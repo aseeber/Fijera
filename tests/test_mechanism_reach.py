@@ -1296,22 +1296,30 @@ def test_the_sealed_keeps_clause_fires_when_the_boundary_reroutes_the_citation(t
     [#620](https://github.com/aseeber/PyFiji/issues/620) retired that name, and
     `AVI_Reader's RIFF demuxer` until
     [#637](https://github.com/aseeber/PyFiji/issues/637) built it**; each replacement is
-    chosen off `--witness "Raw Data..."` rather than typed. `a preference write` is reached
-    from the same row through the same `ImageWriter.write8BitVirtualStack:283` arm, and
-    sealing that arm sends it round by `write16BitVirtualStack:292` — ten hops to the same
-    site by a different route, which is the shape the clause is about. The reroute is one
-    method sideways rather than a different subsystem, which makes it a *stronger* plant
-    than the one it replaces: a pin that only asked "is there a path" would see no change.
+    chosen off `--witness "Raw Data..."` rather than typed. The substitute is reached from
+    the same row through the same `ImageWriter.write8BitVirtualStack:283` arm, and sealing
+    that arm sends it round by `write16BitVirtualStack:292` — the same site by a different
+    route, which is the shape the clause is about. The reroute is one method sideways rather
+    than a different subsystem, which makes it a *stronger* plant than the first one it
+    replaced: a pin that only asked "is there a path" would see no change.
 
-    **The third subject in three retirements, and the hop has not moved once.** That is the
-    useful part of having re-pointed it three times: what this plant is about is the pair of
-    `ImageWriter` virtual-stack arms, and the mechanism on the far end is scenery. The far
-    end is now a mechanism ADR 0011 rules out rather than one a ticket could build, so this
-    specimen has a longer horizon than either of the two it replaces — and the witness still
-    runs through `AVI_Reader.run:370 > AVI_Reader.showDialog:304 > Prefs.set:534`, which is
-    the class #637 transcribed reaching, two statements later, a thing it did not.
+    **The fourth subject in four retirements, and the hop has not moved once.** That is the
+    useful part of having re-pointed it four times: what this plant is about is the pair of
+    `ImageWriter` virtual-stack arms, and the mechanism on the far end is scenery.
+
+    **And the third subject was `a preference write`, chosen at #637 for a reason
+    [#649](https://github.com/aseeber/PyFiji/issues/649) falsified.** That paragraph said
+    *"the far end is now a mechanism ADR 0011 rules out rather than one a ticket could
+    build, so this specimen has a longer horizon than either of the two it replaces"* — and
+    it had the shortest horizon of the three, twelve tickets. A mechanism that is a
+    **ruling** is not harder to retire than one that is code; it is retired by a different
+    kind of ticket, and #646 was that ticket. `an overlay's label properties` is the fourth
+    and is an ordinary absence: `ij.gui.Overlay`'s five label fields, which
+    [#650](https://github.com/aseeber/PyFiji/issues/650) will transcribe. No claim is made
+    here about its horizon.
     """
-    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Raw Data...", "a preference write"))
+    monkeypatch.setattr(mr, "SEALED_KEEPS",
+                        ("Raw Data...", "an overlay's label properties"))
     real = mr.barrier
     hop = ("ij.io.ImageWriter", "write8BitVirtualStack")
     monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))

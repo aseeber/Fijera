@@ -100,22 +100,41 @@ def set_last_name(name: str | None) -> None:
 
 
 def get_default_directory() -> str | None:
-    """OpenDialog.getDefaultDirectory, OpenDialog.java:233-239 — three arms, one built.
+    """OpenDialog.getDefaultDirectory, OpenDialog.java:233-239 — three arms, two built.
 
-    The two that are not:
+    **`:236-237` is built as of [#649](https://github.com/aseeber/PyFiji/issues/649)**,
+    and the sentence it replaces had been wrong in two independent ways since #61:
+
+        if (defaultDirectory==null)
+            defaultDirectory = Prefs.getDefaultDirectory();
+
+    It read *"`ij1/prefs.py` does not carry that key yet — it reads the three ADR 0011
+    named"*, and `dir.image` joined the registry at
+    [#61](https://github.com/aseeber/PyFiji/issues/61), 588 tickets before this one. It
+    was also wrong about which door the arm uses: `Prefs.getDefaultDirectory`
+    (`Prefs.java:451-456`) is `getString(DIR_IMAGE)`, the **chained** lookup over
+    `IJ_Props.txt` and then the user's file, which is `prefs.get_string` here and never
+    needed the registry at all. So the arm was one statement from the day the sentence
+    was written. Found by [ADR 0022](../../../docs/adr/0022-what-pyfiji-writes.md)'s own
+    work, because this function is `Prefs.savePreferences:496`'s first statement and a
+    `dir.image` nothing produces is a key PyFiji's file silently drops.
+
+    The memoisation into `defaultDirectory` is ij1's and is reproduced: the field is
+    assigned here, so a second call does not re-read the file and a `prefs.reset` between
+    them is invisible — which is the behaviour `set_default_directory`'s
+    `defaultDirectorySet` is the other half of.
+
+    The arm that is still not built:
 
       * **`:234-235`**, the command-line-macro arm, returns `IJ.getDir("cwd")` when
         nothing has been set. PyFiji has no macro interpreter, so
         `Prefs.commandLineMacro()` is permanently false and the arm is unreachable
         rather than unbuilt. Named here because the day a macro layer lands it is a
         branch and not a constant.
-      * **`:236-237`**, the preference fallback, reads `dir.image` from
-        `IJ_Prefs.txt`. `ij1/prefs.py` does not carry that key yet — it reads the
-        three ADR 0011 named — so a first call with nothing set returns `None` where
-        ij1 would return the stored folder. A declared shortfall, and the reason it
-        is a shortfall rather than a refusal is that raising here would break every
-        *successful* drop: `DragAndDrop` writes this value and never reads it.
     """
+    global _default_directory
+    if _default_directory is None:                             # :236
+        _default_directory = prefs.get_string(prefs.DIR_IMAGE.name)   # :237
     return _default_directory
 
 

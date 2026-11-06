@@ -8931,7 +8931,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: this one for the first time in four landings — a submenu ticket exists exactly when a
 #: submenu has backlog rows that no class ticket has lifted out, so the two fall together
 #: precisely when a menu empties.
-BACKLOG_GROUPS = 18
+#:
+#: **18 -> 17 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, and it is the
+#: paragraph above happening a second time on the very next landing —
+#: `Help > Examples @ invariant` was `Open as Panel`'s alone, the submenu has no backlog row
+#: left at any tier, and `TICKETS_BY_SUBMENU` falls with this pin again. Two consecutive
+#: landings where a menu empties is the first repeat this pin has seen, and it is worth
+#: noting that neither was predicted: #637's row was the last of a one-row submenu and this
+#: one is the last of an 86-row one, because 85 of those rows are examples keyed by filename
+#: and have never been in the command table.
+BACKLOG_GROUPS = 17
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10498,7 +10507,18 @@ BACKLOG_GROUPS = 18
 #: level out: `TICKETS_BY_SUBMENU` falls 11 -> 10 because the key `File > Import @ invariant`
 #: was itself a ticket, where #636's departing group was part of a class ticket and left that
 #: half alone. A twelfth cause, and the first where the thing that disappears is a *menu*.
-BACKLOG_ROWS = 53
+#:
+#: **53 -> 52 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, a **thirteenth**
+#: cause and the first that is not a transcription at all. `Help > Examples > Open as Panel`
+#: ran because [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 gave PyFiji a
+#: preferences file to write; every statement the row needed was already in the port. The
+#: twelve causes above are twelve ways a *shortfall* can be paid — a method, a window, a
+#: library, a reading — and this is a row leaving the backlog because a **decision** moved.
+#: It is also the second consecutive landing where a whole submenu leaves (`Help > Examples`
+#: after `File > Import`), and for a different reason: that one had a single row at a single
+#: tier, where this submenu has 86 rows and 85 of them carry a *filename* as their action
+#: command (`Menus.addExample`, `:406-411`), so no `classify_row` ever counted them.
+BACKLOG_ROWS = 52
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -11075,7 +11095,15 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # four entries up -- *"every further `SimpleCommands` row will take its group with it"* --
     # has now been wrong three times since it was written, and the class that named #147 is
     # down to **one** group and one row.
-    assert len(groups) == 1, "14 before #147; #185 put one back via URLOpener"
+    # **1 -> 0 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, and the entry
+    # below is where the wrong prediction is: it said this number *"cannot"* move because
+    # `Open as Panel` waits on a preference write ADR 0011 rules out. It moved by an ADR.
+    # `Help > Examples @ invariant` leaves this hub, and `BACKLOG_GROUPS` **does** fall with
+    # it (18 -> 17), which is #596's and #615's outcome rather than the seven-long run of
+    # the other one — the submenu's other 85 rows are the examples, which carry a filename
+    # as their action command and are not in the command table at all, so nothing else held
+    # the group open. **The class that named #147 has no backlog row left.**
+    assert len(groups) == 0, "14 before #147; #185 put one back via URLOpener"
     # **16 -> 13 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, moving with
     # `MENU_GAPS` as the identity on the right says it must: the three
     # `File > Show Folder` rows left the gap table by running. The hub is still the
@@ -11142,7 +11170,16 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # menu command in another submenu. **One row left in the class that named #147, and it
     # cannot leave**: `Open as Panel` waits on a preference write that ADR 0011 rules out, so
     # the identity on the right is now pinned to a number that no transcription can move.
-    assert sum(1 for r in backlog if r["klass"] == hub) == 1 == len(simple_commands.MENU_GAPS)
+    # **1 -> 0 with [#649](https://github.com/aseeber/PyFiji/issues/649), and the sentence
+    # above was right about the transcription and wrong about the number.** No transcription
+    # moved it; an ADR did. `a preference write` was a **ruling** and not an absence —
+    # `prefs.set` had been in the port since #30 — so the one thing the sentence took for a
+    # floor was the one kind of obstacle a ticket can remove without writing any ij1 at all.
+    # Seventeen consecutive landings have now each made this hub narrower and the
+    # seventeenth emptied it: `len(MENU_GAPS)` is 0, the identity still holds, and it holds
+    # over a departure whose reason — *the project changed its mind* — is the seventh and
+    # the only one that is not about ij1, about the port, or about somebody's reading.
+    assert sum(1 for r in backlog if r["klass"] == hub) == 0 == len(simple_commands.MENU_GAPS)
     # The other twenty are registered and running, which is the half the backlog cannot
     # show -- asserted here so the pair of numbers above is a partition of the 24 and not a
     # shrinkage. Twelve of them predate #516; the identity has held through every one of the
@@ -12239,9 +12276,22 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: where a survivor has to be re-filed under the other clause. Four landings, three shapes,
 #: and this is the first evidence that the rule is about the **count of survivors** rather
 #: than about which clause the hub was earning its key by.
-TICKETS = 14
+#:
+#: **14 -> 13 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, and the submenu
+#: half falls again: `Help > Examples @ invariant` was a ticket in its own right, held by
+#: one row of a class whose own ticket had already shrunk past its last class key. So this
+#: is the same ending as the entry above — a hub losing its last row takes its key with it —
+#: arriving on a submenu key two landings running, which is the first repeat of that shape.
+#:
+#: **`TICKETS_BY_CLASS` holds at 4 and that is the sharper reading.** `ij.plugin.SimpleCommands`
+#: has **no backlog row at all** now, and it stopped being a class ticket at #615 when its
+#: span fell to three. A class leaving the backlog outright therefore moves neither of the
+#: two kind counts, because by the time it empties it has long since stopped earning a class
+#: key — which is what the *count of survivors* rule two paragraphs up predicts and had not
+#: been tested at zero.
+TICKETS = 13
 TICKETS_BY_CLASS = 4
-TICKETS_BY_SUBMENU = 10
+TICKETS_BY_SUBMENU = 9
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -13176,7 +13226,17 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # was the whole of a menu — and the `measures` clause has nothing to say either way,
     # because the cell is `invariant`. Five one-class-group endings now, and the middle case
     # has still not been seen since #605.
-    assert len(span_only) == 14
+    #
+    # **14 -> 13 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, by that same
+    # case a **sixth** time in eighteen landings, and the sixth is the one that says what
+    # the clause can and cannot see. `ij.plugin.SimpleCommands` backs one row in one submenu
+    # *now*, so `span_only` keys it by `Help > Examples @ invariant` exactly as it keyed the
+    # five genuine singletons — and this is the class that had **fourteen** groups when #147
+    # measured it, drained over seventeen landings. `spanning` is a property of the backlog
+    # today, so a paid-down hub and a class that was always one row are indistinguishable to
+    # it. The middle case — a class leaving a group somebody else is still in — has still not
+    # been seen since #605, and with 52 rows in 17 groups it has almost nowhere left to happen.
+    assert len(span_only) == 13
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -14253,7 +14313,19 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # reason neither rule can state: the row was the last in its whole menu, so every keying
     # scheme that mentions the submenu collapses onto the same answer. The pair count holds
     # at 8 because the departing class keyed in one line and had no pairs to lose.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (18, 8)
+    #
+    # **#649 scores `(18, 8)` -> `(17, 8)` against a chosen rule falling 14 -> 13**, a
+    # twentieth divergence and the entry above's shape a **third** consecutive time: same
+    # direction, same size, through `TICKETS_BY_SUBMENU` again. `Help > Examples > Open as
+    # Panel` is alone under its submenu key for the same reason `File > Import > AVI...` was
+    # — it is the last row of its whole menu — except that this menu has 86 rows and 85 of
+    # them were never in the command table. So the second *"agreement in the numbers is also
+    # an agreement in the keys"* arrives by the same route as the first and from a submenu
+    # that is not remotely small, which is what says the route is about *the last row in the
+    # command table for this menu* and not about the menu's size. The pair count holds at 8
+    # again, and for a different reason from #637's: the departing class had already stopped
+    # keying by class at all.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (17, 8)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -14754,7 +14826,22 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # to share it with at this tier — there was nothing left of the menu at all. A rival
     # that is handed a backlog of one-row, one-class, one-tier menus is being asked a
     # question with one possible answer, and three of the last eight landings have been that.
-                 else (r["submenu"], r["tier"])) == (16, 2)
+    #
+    # **(16, 2) -> (15, 2) with [#649](https://github.com/aseeber/PyFiji/issues/649)**, one
+    # key and **no pair**, and the rival agrees a **sixteenth** consecutive time — by #620's
+    # identity route a fourth. `ij.plugin.SimpleCommands` has not been in `spanning` since
+    # #615, so this rival and the chosen rule key `Open as Panel` by the same
+    # `Help > Examples @ invariant`, and it is that key's last row. No pair, for #599's
+    # reason: the key was alone in its submenu at that tier.
+    #
+    # **And the warning one paragraph up gets its counter-example on the very next landing.**
+    # It said a rival handed *one-row, one-class, one-tier menus* is being asked a question
+    # with one possible answer, and this menu has **86** rows. What makes it behave
+    # identically is that 85 of them are `Menus.addExample` rows carrying a filename as their
+    # action command (`Menus.java:406-411`), so `classify_row` never saw one. The degenerate
+    # shape is therefore not a property of small menus but of how many rows of a menu the
+    # **command table** holds, and nothing in this ledger had separated those two numbers.
+                 else (r["submenu"], r["tier"])) == (15, 2)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

@@ -172,7 +172,10 @@ def test_the_mechanism_name_has_left_the_vocabulary_with_no_label_on_it():
     names = {name for name, _pattern in command_survey.MECHANISM_NAMES}
     assert "AVI_Reader's RIFF demuxer" not in names
     assert "AVI_Reader's RIFF demuxer" not in mechanism_reach.SITES
-    assert len(names) == 9
+    # **9 -> 8 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, which retired
+    # `a preference write`. Nothing about this row moved; the count is a property of the
+    # whole vocabulary, which is why it is pinned here rather than asserted as a difference.
+    assert len(names) == 8
 
 
 # ---------------------------------------------------------------- the committed cell

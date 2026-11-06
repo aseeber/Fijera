@@ -427,3 +427,51 @@ row and a row-number column, which is to say they gate the bytes of a file, and 
 that ij1 cannot read them back is what makes those bytes predictable. The registry already
 had this shape (`ANTIALIASED_TOOLS`, #16's trap); what is new is that it now decides an
 output rather than a widget.
+
+## Amendment (#649, 2026-11-05): decision 1's second paragraph is superseded, and its first is not
+
+[ADR 0022](0022-what-pyfiji-writes.md) is the record. It carries
+[#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 and R4, and it moves **one
+paragraph of this one**: decision 1's *"No PyFiji file either."* PyFiji now writes
+`~/PyFiji/PyFiji_Prefs.txt`, in `java.util.Properties.store` format, with its keys winning
+over `IJ_Prefs.txt`'s for anything it holds.
+
+Recorded here rather than edited above, which is this file's own rule from the #46 paragraph:
+*a decision record should show what it was decided on*.
+
+**Decision 1's first half is untouched and is now enforced rather than observed.**
+`~/.imagej/IJ_Prefs.txt` is still read-only, and both of the reasons this ADR gave for that
+are still the reasons — a PyFiji save would rewrite the file Fiji reads during exactly the
+transition the fidelity target exists for, and ij1's own save is lossy in ways measured here.
+What changed is that there is now a statement in the port that could write a preferences
+file, so `prefs.save` refuses any destination **named** `IJ_Prefs.txt` and
+`test_the_registry_never_writes` has been rewritten from *there is no save* to *the save will
+not write that file*. The pin is stronger than it was: the old one would have passed on a
+tree with a `prefs.write_preferences` that overwrote the team's file.
+
+**The reason the second paragraph fell is in its own words.** It rested on two things:
+*"nothing yet needs to persist anything"*, and *"inventing a precedence order for the dotted
+namespace … is a decision with no evidence behind it."* The first expired — three rows need
+it, and `Help ▸ Examples ▸ Open as Panel` is the one that landed. The second turned out to
+be **answerable only once something wrote**: a row that stores `Control_Panel.@Main` has to
+read back what PyFiji stored and not what Fiji stored, so there is exactly one sensible
+order, and it could not have been argued for in the abstract. A clause that declines to
+decide for want of evidence is a clause whose repair is the evidence arriving, and that is
+the shape rather than an error in it.
+
+**And decision 1's `.zproject.method` paragraph is now half true.** It says `prefs.set`
+stores in the session and *"nothing reaches the file"*, which was a statement about both
+files and is now a statement about `IJ_Prefs.txt` alone: `prefs.set` — the typed registry
+door — is still session-scoped, and `prefs.set_string` — `Prefs.set(String,String)`, the
+dotted namespace — reaches PyFiji's file at the next quit. The two doors were always two in
+ij1 as well; what had hidden the difference here is that neither of them wrote anything. ADR
+0022 section 3 is which keys go out through which.
+
+**`Menus.pluginsPrefs` is in scope again.** This ADR's hotkey paragraph calls `plugin00`–
+`plugin03` *"the only part of this file visible in a screenshot"*, and
+`menus.install_plugin` has declined to keep the receipt since #30 on the ground that PyFiji
+writes no preferences. ADR 0022 section 3 keeps the field and names
+[#655](https://github.com/aseeber/PyFiji/issues/655) and
+[#656](https://github.com/aseeber/PyFiji/issues/656) as the tickets that fill it; until they
+do, `plugin00` is a `prefs.SAVE_GAPS` entry and a shortcut added in a PyFiji session still
+does not survive a restart.

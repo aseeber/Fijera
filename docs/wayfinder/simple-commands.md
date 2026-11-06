@@ -371,3 +371,95 @@ hand-written `assert not ca.transcribes(...)` that
 [#306](https://github.com/aseeber/PyFiji/issues/306) and #327 added for one mechanism apiece —
 the only two of that shape in the tree — and it is derived because a hand-written pair cannot
 notice a fifteenth sentence being added.
+
+## 11. #649 empties the table, and the last row left without a line of ij1 being written for it
+
+`Help ▸ Examples ▸ Open as Panel` runs. `simple_commands.MENU_GAPS` is **empty** — the hub
+[#147](https://github.com/aseeber/PyFiji/issues/147) raised twenty refusals on has none —
+and `tests/test_simple_commands.py`'s pin moves `(23, 1)` to `(24, 0)`.
+
+### What was in the way
+
+Nothing, in the sense every other section of this document uses the word.
+
+`SimpleCommands.java:188-192` is four statements:
+
+    Prefs.set("Control_Panel.@Main", "51 22 92 426");
+    Prefs.set("Control_Panel.Help.Examples", "144 107 261 373");
+    IJ.run("Control Panel...", "");
+
+`prefs.set` has been in `ij1/prefs.py` since [#30](https://github.com/aseeber/PyFiji/issues/30),
+619 tickets back. `ij1/control_panel.py` transcribed the class at
+[#321](https://github.com/aseeber/PyFiji/issues/321) and
+[#631](https://github.com/aseeber/PyFiji/issues/631) built the window `:191` opens. Both
+`Prefs.set` calls were one line each.
+
+What held the row was [ADR 0011](../adr/0011-preferences.md) deciding PyFiji writes no
+preferences file, and [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 reversing it.
+[ADR 0022](../adr/0022-what-pyfiji-writes.md) is the record.
+
+### Why no instrument could say so
+
+`tools/mechanism_reach.py` sited this mechanism at `("ij.Prefs", "set")` — one class, one
+method, no overload, and the port had it. That is a *correct* siting under this tree's own
+rule (site a mechanism where the row reaches it) and it is as narrow as a site gets. The
+table's departure note calls it the **tenth** way a filing here can be wrong and the first
+that is not about the site at all: the nine before it are nine ways to get a `(class,
+method)` pair wrong, and a pair has no column for *the thing in the way is a decision*.
+
+The one instrument that came closest said so in prose and nothing read it.
+`tools/command_survey.py`'s comment on the entry, written at #631, filed it as **"a decision
+rather than a thing"** and it sat there for eighteen tickets.
+
+The repair is not another column. It is that a refusal whose subject is a ruling belongs in
+front of whoever can change the ruling, which is what #646 is.
+
+### The cell, which did need the window
+
+`command-effects.tsv:420`:
+
+    prefs=(+.Control_Panel.Help.Examples=144 107 261 373,
+           ~.Control_Panel.@Main=1212 247 136 402>51 22 136 426)
+
+`:189` asks for a width of **92** and Fiji leaves **136**. The window opens,
+`ControlPanel.restoreGeometry` hands the rectangle to a decorated frame, Win32 declines a
+tracking width below its minimum, and the `componentMoved` adapter writes the real bounds
+back. `image_window.MIN_FRAME_WIDTH` is that number, measured at
+[#295](https://github.com/aseeber/PyFiji/issues/295) from two specimens computing 122 and 90
+and both coming back 136 — so **three independent records agree on it**: that measurement,
+`ij-prefs-fixture.txt:7`'s `136 402` from a different session at a different origin and a
+different height, and this cell. The port applies the floor in
+`ui/control_panel.TreePanel.set_bounds`, where the window is, and `record_geometry` reads
+whatever the frame says, as ij1 does.
+
+`:190`'s key is not decoration either. With `.Control_Panel.Help.Examples` in the table,
+`loadProperties` finds **two** visible panels and `restoreVisiblePanels` builds a child panel
+for `Help ▸ Examples` as well as restoring the main one — so the drive opens two windows, and
+the cell's `+` on one key against `~` on the other is the record of which one the measuring
+machine already had.
+
+### One measurement was needed and it was about Qt
+
+`ControlPanel.addListeners`' `ComponentAdapter` (`:772-781`) could not be wired while ADR
+0011 stood, because `componentMoved` ends in `recordGeometry()`. Wiring it found that **Qt
+delivers no `moveEvent` to a widget that has never been shown** — measured, not read — so a
+`moveEvent` override alone would have recorded nothing in a suite that shows no window.
+`set_bounds` therefore calls the adapter's body explicitly, which is ij1's behaviour as well:
+AWT fires `COMPONENT_MOVED` from `setBounds` whether or not the frame is showing. On a shown
+window both doors fire and `recordGeometry` is idempotent.
+
+### What `prefs.save` writes, and what it refuses
+
+`Prefs.savePreferences` (`Prefs.java:491-534`) in ij1's statement order, each statement built
+or named in `prefs.SAVE_GAPS`. Eleven entries are named, and the one worth reading here is
+`plugin00`: `Menus.pluginsPrefs` has no counterpart (`menus.py:2203` is the statement that
+declines it), so a shortcut installed in a PyFiji session still does not survive a restart.
+ADR 0022 §3 keeps the field in scope and [#655](https://github.com/aseeber/PyFiji/issues/655)
+and [#656](https://github.com/aseeber/PyFiji/issues/656) are the tickets that fill it.
+
+`prefs.save` refuses any destination whose **name** is `IJ_Prefs.txt`. A name test and not a
+path test: a path test would pass for an `IJ_Prefs.txt` anywhere but `prefs_path`'s three
+rungs, and it is the file Fiji reads wherever a portable install put it.
+`tests/test_prefs.py::test_the_registry_never_writes_ij1s_file` is that claim, and it is
+strictly stronger than the `not hasattr(prefs, "save")` it replaces — which would have passed
+on a tree whose writer was called something else.

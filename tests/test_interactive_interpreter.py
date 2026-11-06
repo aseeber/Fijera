@@ -163,11 +163,22 @@ def test_the_label_left_the_mechanism_queue_and_its_two_neighbours_did_not():
     running, `Fonts...` because the phrase was never true of it, and `Open as Panel` because
     the phrase came true and was not the end of the row. The clause is kept with both
     corrections attached for the reason the paragraph above gives.
+
+    **And the second neighbour runs as of
+    [#649](https://github.com/aseeber/PyFiji/issues/649)**, so all three rows the phrase
+    once covered are out of the queue — by three different routes, and the third is
+    different again from the two above: `Open as Panel` left because
+    [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 reversed the ADR standing in
+    front of it, not because anything was built. `ij.plugin.SimpleCommands` has no refusing
+    row left at all. The assertion below is rewritten to say that rather than re-pointed,
+    because the claim this test holds is *one label and no others*, and the neighbour clause
+    was only ever evidence about how far one English phrase can stretch.
     """
     live = cs.live_refusals()
     assert LABEL not in live
     assert "Fonts..." not in live
-    assert cs.mechanism_named(live["Open as Panel"]) == "a preference write"
+    assert "Open as Panel" not in live
+    assert not simple_commands.MENU_GAPS
     assert LABEL not in simple_commands.MENU_GAPS
     assert simple_commands.MENU_ROWS[LABEL] == "interactive"
     assert "interactive" not in simple_commands.NOT_TRANSCRIBED

@@ -1814,7 +1814,23 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # mechanism lands, about whether landing it is enough, and about how much of the named
     # thing a label actually waits on. The third is the one nothing here can fix: this
     # queue's unit is a name and a name has no inside.
-    assert len(names) == 9
+    #
+    # **9 -> 8 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, the sixteenth
+    # retirement, and a **fifth** case the pane's caution does not cover — the one that is
+    # outside its vocabulary rather than imprecise within it. The caution reads a name as
+    # *something ij1 has and PyFiji has not*, and `a preference write` was never that:
+    # `prefs.set` was built at #30, the two statements `Open as Panel` stops on were one
+    # call each, and what held the row was [ADR 0011](../docs/adr/0011-preferences.md)
+    # deciding PyFiji would write no preferences file. The label ran because
+    # [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 decided otherwise.
+    #
+    # So the caution is now known to be imprecise about whether the mechanism lands, about
+    # whether landing it is enough, about how much of the named thing a row waits on, and —
+    # here — about whether there is a mechanism at all. The fourth is the only one of the
+    # four that a human could have caught by reading, and `tools/command_survey.py`'s own
+    # comment on this entry had filed it as *a decision rather than a thing* eighteen
+    # tickets before anybody acted on it.
+    assert len(names) == 8
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

@@ -633,6 +633,21 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
     it gains is new: this is the first time the assertion has had to be re-pointed because a
     label **moved between entries while refusing**, which is the one event the three earlier
     re-pointings could not produce.
+
+    **AND THE FIFTH RE-POINTING TAKES THE LAST SPECIMEN THIS CLASS HAD.**
+    [#649](https://github.com/aseeber/PyFiji/issues/649) built `Open as Panel` — not by
+    transcribing anything, but because [#646](https://github.com/aseeber/PyFiji/issues/646)'s
+    R3 reversed the ADR standing in front of it — so `ij.plugin.SimpleCommands` has **no
+    live refusal left at all** and there is nothing in this class to re-point to. The named
+    assertion goes and the derived one above it stays, which is the right shape: *the
+    mapping is total* is a claim about every live refusal, and naming one was only ever a
+    reader's aid against the derived loop passing vacuously.
+
+    Five re-pointings, five landings, and the thing this paragraph can finally say is what
+    the count was for: a test that pins a property of a shrinking set by naming a member of
+    it is on a clock, and the clock ran out. What replaces the aid is the emptiness check —
+    `live` is non-empty, so the loop above is not vacuous — which cannot be retired by any
+    row running short of the last one.
     """
     live = cs.live_refusals()
     ambiguous = {label: [name for name, pattern in cs.MECHANISM_NAMES
@@ -642,7 +657,8 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
         {k: v for k, v in ambiguous.items() if len(v) != 1}
     assert "Interactive Interpreter..." not in live
     assert "Fonts..." not in live
-    assert cs.mechanism_named(live["Open as Panel"]) == "a preference write"
+    assert "Open as Panel" not in live
+    assert ambiguous, "the loop above is vacuous on an empty queue"
 
 
 def test_first_match_wins_when_two_patterns_do_compete():
@@ -2509,7 +2525,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # can point at the wrong thing; this one points at exactly the right thing and has no
     # unit in which to say *how much of it*. A queue of refusals counts sentences, and a
     # sentence is the whole of what it names.
-    assert sum(counts) == len(live) == 15, (
+    #
+    # **15 -> 14 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, and it is a
+    # **sixth** shape and the only one where the sentence was right about everything.
+    # `simple_commands.NOT_TRANSCRIBED["opencp"]` named the two `Prefs.set` calls, the table
+    # they write into, the method that copies that table to disk and the two keys that are
+    # the whole of the row's committed cell; every clause was true the day it was written
+    # and true the day it was deleted. The five shapes above are five ways a sentence can be
+    # true and not be the answer. This one *was* the answer, and the answer was not a
+    # shortfall: `prefs.set` was built at #30 and what held the row was
+    # [ADR 0011](../docs/adr/0011-preferences.md) deciding PyFiji would write no preferences
+    # file. [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 reversed it.
+    #
+    # So the common factor the paragraph above names — *a refusal names what a reader should
+    # look at, and nothing derives what is actually first* — has a sixth instance where
+    # nothing was first except a decision. The repair is not an instrument: it is that a
+    # refusal whose subject is a ruling belongs in front of whoever can change the ruling,
+    # and that is what a `wayfinder:grilling` ticket is for.
+    assert sum(counts) == len(live) == 14, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2879,7 +2912,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # of this file's movements were caused by the same reading being got right twice**, once
     # about where the arm stops and once about what it stops on, and that is the only member
     # of this set whose arrival and departure share a cause.
-    assert sources == {"SimpleCommands.java", "NewPlugin.java", "Opener.java",
+    assert sources == {
+                       # ~~`SimpleCommands.java`~~ **left with
+                       # [#649](https://github.com/aseeber/PyFiji/issues/649)**, and it is
+                       # the **first file to leave this set because its class has no live
+                       # refusal at all**. Every departure above went on the standing rule —
+                       # *a file leaves when the last sentence citing it goes* — with the
+                       # class keeping other rows; `ij.plugin.SimpleCommands` had twenty
+                       # refusals when #147 raised them and has none, so this is the rule
+                       # firing and the class emptying on the same commit.
+                       #
+                       # It is also the **seed file of this whole set**: it was the first
+                       # name in the literal from the day the assertion was written, because
+                       # #147's twenty were what made a set worth having. A census that
+                       # outlives its seed is the ordinary end for one, and the thing worth
+                       # recording is that nothing in this ledger predicted it — every entry
+                       # above reasons about which *file* a sentence cites, and none about
+                       # whether a class can run out of sentences.
+                       "NewPlugin.java", "Opener.java",
                        # ~~`Editor.java`~~ **left with
                        # [#607](https://github.com/aseeber/PyFiji/issues/607)**, and it took
                        # a sentence of this ledger with it. The #528 paragraph below says

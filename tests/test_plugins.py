@@ -714,12 +714,23 @@ def test_a_refusal_row_still_says_not_built_yet_and_names_itself():
     named row to stop being one — built, refuted, mis-filed — and the assertion caught all
     three the same way, by going red on the commit.
 
-    `Open as Panel` is `Plugins > Utilities`' own and is
-    [#147](https://github.com/aseeber/PyFiji/issues/147)'s — a non-image top-level window
-    for `ControlPanel`'s `TreePanel`, which really is a window class — so the next ticket to
-    take a row out from under this assertion has one sentence to write and knows where.
+    **And it was `Open as Panel` until
+    [#649](https://github.com/aseeber/PyFiji/issues/649)**, the **fourth** substitution and
+    the first where the row left because a **ruling** moved rather than because anything was
+    built, refuted or mis-filed. `a preference write` named `Prefs.set`, which the port has
+    had since #30; what held the row was ADR 0011 declining to write a preferences file, and
+    [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 reversed it. Four
+    substitutions, four different ways for a named row to stop being one, and the assertion
+    caught every one of them the same way — by going red on the commit.
+
+    The substitute is `Remove Shortcut...`, `Plugins ▸ Shortcuts`' own, and it is chosen for
+    the property the last three substitutions were chosen for and one more: its mechanism is
+    `Menus.uninstallPlugin`, a public method of `ij.Menus` this port has **no line of**, so
+    it cannot leave by a reading or by a ruling. It leaves by somebody writing that method —
+    which is [#655](https://github.com/aseeber/PyFiji/issues/655), and that ticket is
+    blocked on this one, so whoever takes it already has this paragraph to write.
     """
-    label = "Open as Panel"
+    label = "Remove Shortcut..."
     assert not executer.is_built(executer.COMMANDS[label][0], label), (
         f"{label} is built now; point this test at another NotBuilt row and say which ticket "
         f"moved it")

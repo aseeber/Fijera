@@ -48,9 +48,10 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                        # noqa: E402
 
-from pyfiji.ij1 import (browser_launcher, executer, image_plus,    # noqa: E402
-                        macro, macro_installer, macro_tool_runner, menus,
-                        outside, simple_commands, toolbar, undo)
+from pyfiji.ij1 import (browser_launcher, control_panel, executer,  # noqa: E402
+                        image_plus, macro, macro_installer, macro_tool_runner,
+                        menus, outside, prefs, simple_commands, toolbar, undo)
+from pyfiji.ui.control_panel import TreePanel                      # noqa: E402
 from pyfiji.ij1.ij import IJ, NAMED_DIRECTORY_TITLES, get_directory  # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
@@ -97,6 +98,19 @@ JAVA_IJ = (IJ1SRC / "IJ.java").read_text(encoding="utf-8")
 #: `test_the_dispatch_answers_every_argument_ij1s_own_chain_does` for what the whole file
 #: gets wrong.
 RUN_BODY = JAVA.split("public void run(String arg)")[1].split("private synchronized")[0]
+
+#: The team's own preferences file, which `Open as Panel`'s cell is a delta against: its
+#: `~` on `.Control_Panel.@Main` means the measuring machine already had that key.
+PREFS_FIXTURE = (pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
+                 / "ij-prefs-fixture.txt")
+
+
+def _load_fixture():
+    """`tests/test_control_panel._load_fixture` — the reset is the fresh JVM the load
+    belongs to, because this module's `command_survey` import has already served a dozen
+    keys from their defaults and `prefs.load` refuses to arrive after that."""
+    prefs.reset()
+    prefs.load(PREFS_FIXTURE)
 
 #: This module's own source, for the same reason: the arms it handles are read back rather
 #: than listed, so the two chains are compared and neither is transcribed into a test.
@@ -236,7 +250,21 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     # `MENU_GAPS`' macro-language line is empty and this class's one remaining refusal is a
     # preference write (`Open as Panel`, ADR 0011). The hub that named #147 is one row from
     # having no mechanism sentence at all, and the one left cannot be paid.
-    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (23, 1)
+    #
+    # **(23, 1) -> (24, 0) with [#649](https://github.com/aseeber/PyFiji/issues/649), and
+    # the sentence above is wrong in the one way it could not have been checked.** *The one
+    # left cannot be paid* was true of code and false of the tree: `a preference write` was
+    # not an absence, it was ADR 0011 declining to write a file, and
+    # [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 reversed that in a sentence.
+    # So `ij.plugin.SimpleCommands` — the hub #147 raised twenty refusals on, the largest
+    # single arrival this table has ever had — now has **no refusing row at all**, and the
+    # last one left without a line of ij1 being transcribed for it.
+    #
+    # `len(set(gaps.values())) == len(gaps)` is `0 == 0` from here on and says nothing. It
+    # is kept rather than deleted because the claim it makes — *no two of these rows share a
+    # sentence* — is about a table that can grow again, and a clause removed on the landing
+    # that emptied a table is a clause nobody puts back on the landing that refills it.
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (24, 0)
     assert len(set(gaps.values())) == len(gaps), "no two of these rows share a sentence now"
     #: **The three that were on the directory arm are gone from this table**, which is the
     #: other end of the sentence above: #147 predicted seven rows would leave when the
@@ -305,7 +333,24 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     # **calls**, and what it **runs** is a second list nothing in this tree derives. Three of
     # the ten shapes are now *the sentence was wrong about what it named*, and this is the
     # only one of the three where the sentence was not wrong about anything it said.
-    assert len(gaps) == 1
+    # **One -> zero with [#649](https://github.com/aseeber/PyFiji/issues/649)**, an
+    # **eleventh** shape and the only one that is not about a bill at all. `opencp`'s
+    # sentence was accurate in every clause from the day it was written to the day it was
+    # deleted: `:189-190` really do put two keys into `ijPrefs`, `Prefs.savePreferences`
+    # really does copy them to `IJ_Prefs.txt` at quit, and those two keys really are the
+    # whole of the committed cell. Nothing in it could be derived, costed or ordered,
+    # because **what it named was not missing** — `prefs.set` had been in the port since
+    # #30. It was a ruling, ADR 0011's, and
+    # [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 reversed it.
+    #
+    # So the ten shapes above are ten ways a *bill* can mislead an ordering, and this is
+    # the one where there was no bill. A mechanism queue ranked by cost cannot rank a
+    # decision, and `tools/command_survey.py`'s own comment on this entry had said as much
+    # — *a decision rather than a thing* — for eighteen tickets without anything acting on
+    # it. **This table is now empty**, which is the other reason the shape is worth the
+    # lines: the hub #147 raised twenty refusals on has none, and the last to go was the
+    # only one that had never been wrong.
+    assert len(gaps) == 0
     assert not any("showMessage" in m for m in gaps.values())
     #: **Seven, and the one that left is a fifth shape: a row freed by a mechanism paid in
     #: a module this class does not touch.** [#586](https://github.com/aseeber/PyFiji/issues/586)
@@ -1582,34 +1627,66 @@ def test_an_unknown_argument_does_nothing_and_does_not_raise(staged):
     assert whole_state() == before
 
 
-def test_open_as_panel_is_the_trap_the_reference_caught(staged):
-    """Two of three lines are one `prefs.set` call each, and writing them would be **wrong**.
+def test_open_as_panel_reproduces_both_preference_keys_the_reference_recorded(app):
+    """#150's landing rule on the row whose committed cell is preference keys and nothing
+    else, and the trap this test was written for is still the whole of why.
 
     `:189` writes `Control_Panel.@Main` as `"51 22 92 426"` and the reference recorded the
-    pref ending at `51 22 136 426` — width **136**. The Control Panel window opened, resized
-    itself and wrote the value back, so reproducing the cell means reproducing the window and
-    the two visible cheap lines produce a value Fiji never leaves behind.
+    pref ending at `51 22 136 426` — width **136**. The Control Panel window opened, took
+    Win32's minimum tracking width and wrote the value back, so reproducing the cell means
+    reproducing the window, and the two visible cheap lines produce a value Fiji never
+    leaves behind. [#631](https://github.com/aseeber/PyFiji/issues/631) built the window and
+    [#649](https://github.com/aseeber/PyFiji/issues/649) gave the write a file
+    ([ADR 0022](../docs/adr/0022-what-pyfiji-writes.md)).
 
-    **THE WINDOW IS REPRODUCED AS OF [#631](https://github.com/aseeber/PyFiji/issues/631) AND
-    THE TRAP IS STILL HERE, WHICH IS THE SHARPEST FORM THIS TEST HAS HAD.**
-    `ui/control_panel.TreePanel` opens, `ControlPanel.record_geometry` computes exactly the
-    pair `:189` would have written back — `tests/test_control_panel.py` asserts
-    `("Control_Panel.@Main", "51 22 136 426")` off a panel at those bounds — and the row
-    still cannot run, because what it is graded by is the key being **in the file** and
-    ADR 0011 says PyFiji never writes one. So the three lines have come apart exactly as this
-    test said they would: the expensive one is paid, the two cheap ones are the refusal, and
-    the sentence `simple_commands.NOT_TRANSCRIBED["opencp"]` now names them.
+    **The 92 is asserted absent from the cell as well as present in ij1's source**, which is
+    what makes this a test of the window rather than of two assignments: a port that wrote
+    the two literals and opened nothing would satisfy the `Help.Examples` half and fail here.
 
-    Asserted off the reference cell, because this is the kind of claim that reads as a review
-    opinion until a measurement decides it.
+    **Both panels are counted**, because `:190`'s key is what decides which arm of
+    `ControlPanel.load` a click takes: with it in the table `loadProperties` finds two
+    visible panels and `restoreVisiblePanels` builds a child for `Help > Examples` as well
+    as restoring the main one. The cell's `+` on that key and `~` on the other is the same
+    fact — one was absent on the measuring machine and one was not.
     """
-    cell = ROWS["Open as Panel"]["obs_a"]
-    assert "51 22 92 426" in JAVA                                  # what the method writes
-    assert "51 22 136 426" in cell                                 # what Fiji leaves behind
-    assert "51 22 92 426" not in cell
-    assert "prefs=" in cell, "the cell is preference keys and nothing else"
-    with pytest.raises(NotTranscribed, match="Prefs.savePreferences"):
+    _load_fixture()
+    built = []
+
+    def listener(node, pcp, is_main_panel, location):
+        window = TreePanel(node, pcp, is_main_panel, location)
+        built.append(window)
+        return window
+
+    control_panel.show_listener = listener
+    try:
+        executer.register_menu_rows()
+        cell = ROWS["Open as Panel"]["after_a"]
+        assert ROWS["Open as Panel"]["after_a"] == ROWS["Open as Panel"]["after_b"]
+        assert ROWS["Open as Panel"]["tier"] == "invariant"
+        assert "51 22 92 426" in JAVA                              # what the method writes
+        assert "51 22 136 426" in cell                             # what Fiji leaves behind
+        assert "51 22 92 426" not in cell
+        assert cell.startswith("prefs=("), "the cell is preference keys and nothing else"
+        assert prefs.file_value(".Control_Panel.Help.Examples") is None
+        before = prefs.file_value(".Control_Panel.@Main")
+
         simple_commands.SimpleCommands().run("opencp")
+
+        after = prefs.file_value(".Control_Panel.@Main")
+        examples = prefs.file_value(".Control_Panel.Help.Examples")
+        assert len(built) == 2, [w.get_title() for w in built]
+        assert f"+.Control_Panel.Help.Examples={examples}" in cell
+        assert f"~.Control_Panel.@Main={before}>{after}" in cell
+        # And the whole cell, rebuilt from what the port has rather than matched piecewise:
+        # the harness writes the added key first and the changed one second
+        # (`tools/command_effects.js`'s `prefsDelta`), and the order is part of the string.
+        assert cell == (f"prefs=(+.Control_Panel.Help.Examples={examples},"
+                        f"~.Control_Panel.@Main={before}>{after})")
+    finally:
+        for window in built:
+            window.hide()
+            window.deleteLater()
+        control_panel.show_listener = None
 
 
 def test_the_empty_cells_of_the_refusing_rows_have_two_more_reasons(staged):

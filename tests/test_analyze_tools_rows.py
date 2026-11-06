@@ -857,7 +857,22 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # rows, which all run now, are untouched by it either way. A mechanism's shape, its size,
     # its being the whole answer and now *what it cost to get evidence for* are four things
     # this number records and none of them is evidence about these three.
-    assert len(cs.MECHANISM_NAMES) == 9
+    #
+    # **8 after [#649](https://github.com/aseeber/PyFiji/issues/649)**, a twenty-seventh
+    # landing, and the departing name is a shape this list could not have had before: a
+    # **ruling**. `a preference write` leaves with `Help ▸ Examples ▸ Open as Panel`, and
+    # nothing of ij1 was transcribed for it — `prefs.set` had been built since #30 and what
+    # stood in front of the row was ADR 0011 declining to write a preferences file, which
+    # [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 reversed. The list of shapes
+    # that have gone and not moved these three is now a window, a listener registry, a
+    # codec, a toolbar's slot arrays, a modal box, a rasteriser, a whole language, an
+    # entropy coder, a drawing method, a demuxer and a decision. What the twenty-seventh
+    # adds is the cheapest counterpart to the twenty-sixth's most expensive: that one had to
+    # invent 64 AVI files before it could start and this one needed no evidence about ij1 at
+    # all. Cost from one extreme to the other across two consecutive landings, and these
+    # three rows are untouched by either — which is as clean a statement as this number can
+    # make that it is not measuring anything about them.
+    assert len(cs.MECHANISM_NAMES) == 8
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

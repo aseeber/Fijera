@@ -586,12 +586,203 @@ def test_a_session_set_is_visible_and_a_reset_undoes_it():
     assert prefs.get(prefs.DEFAULT_16BIT_RANGE) == 0
 
 
-def test_the_registry_never_writes():
-    """ADR 0011 rules writing out: a PyFiji save would rewrite the file Fiji reads,
-    and ij1's own save is lossy — it drops undotted keys no saver owns and rewrites
-    `prefs.options` to its fixed point."""
-    assert not hasattr(prefs, "save")
-    assert not hasattr(prefs, "save_preferences")
+def test_the_registry_never_writes_ij1s_file(tmp_path):
+    """**`IJ_Prefs.txt` is never written**, which is what this test protects now.
+
+    It asserted `not hasattr(prefs, "save")` from
+    [#30](https://github.com/aseeber/PyFiji/issues/30) until
+    [#649](https://github.com/aseeber/PyFiji/issues/649), and ADR 0011 decision 1 cited it
+    by name for that. There is a `save` now — ADR 0022 — and the claim ADR 0011 was always
+    making is the one below: not *PyFiji cannot write a preferences file* but *PyFiji
+    cannot write **that** preferences file*.
+
+    **The new pin is the stronger of the two**, and that is worth the line rather than an
+    apology for the change. `not hasattr(prefs, "save")` would have passed on a tree whose
+    writer was called `write_preferences` and overwrote the team's own file on every quit;
+    this one fails on any writer that will put bytes in a file called `IJ_Prefs.txt`,
+    whatever the function is named and wherever the directory is. An absence is a weak
+    proxy for a prohibition and it held for 619 tickets because nothing had tried.
+
+    The name test rather than a path test is `prefs.save`'s own ruling: a path test would
+    pass for an `IJ_Prefs.txt` anywhere but `prefs_path`'s three rungs, and it is the file
+    Fiji reads wherever a portable install put it.
+    """
+    with pytest.raises(ValueError, match="which is the file Fiji reads"):
+        prefs.save(tmp_path / prefs.PREFS_NAME)
+    assert not (tmp_path / prefs.PREFS_NAME).exists(), (
+        "the refusal has to come before the open, not after the write")
+    # And the three rungs `prefs_path` searches, by name rather than by location: whichever
+    # of them a launch resolves to, the file at the end of it is this one.
+    assert prefs.PREFS_NAME == "IJ_Prefs.txt"
+    assert prefs.pyfiji_prefs_path().name != prefs.PREFS_NAME
+
+
+def test_the_suite_never_writes_preferences_under_the_real_home(tmp_path_factory):
+    """ADR 0022 section 4, asserted from inside the session it protects.
+
+    `tests/conftest._pyfiji_preferences_go_to_a_temporary_directory` sets the redirect once
+    per session and cannot check itself; this is the check.
+
+    **The claim is pytest's temporary root and not *"outside the home directory"***, which
+    a first draft asserted and which is false on Windows for a reason worth keeping: this
+    box's `TEMP` is `C:\\Users\\<user>\\AppData\\Local\\Temp`, so every `tmp_path` in the
+    suite *is* under the home. The hazard R3 names is writing into the place a real launch
+    writes, not writing into any descendant of `~`, and the two readings only differ on a
+    platform where they differ — which is this one.
+    """
+    here = Path(prefs.pyfiji_prefs_dir()).resolve()
+    root = Path(tmp_path_factory.getbasetemp()).resolve()
+    assert root == here.parent or root in here.parents, (
+        f"{here} is not under pytest's {root}; the session fixture is not in force")
+    prefs.set_pyfiji_prefs_dir(None)
+    try:
+        unredirected = Path(prefs.pyfiji_prefs_dir())
+    finally:
+        prefs.set_pyfiji_prefs_dir(here)
+    assert unredirected != here
+    assert unredirected.name == prefs.PYFIJI_PREFS_FOLDER_NAME == "PyFiji"
+    # **`reset` does not clear it**, which is the asymmetry the whole guarantee rests on.
+    prefs.reset()
+    assert Path(prefs.pyfiji_prefs_dir()).resolve() == here
+
+
+# ---------------------------------------------------------------------------
+# The write half — ADR 0022
+# ---------------------------------------------------------------------------
+
+def test_set_string_is_prefs_sets_three_arms_and_its_refusal():
+    """`Prefs.set(String,String)`, `Prefs.java:225-232`.
+
+    The guard is `indexOf('.')<1` and **not** `<0`, so a key already beginning with a dot
+    is refused too — `ijPrefs` would end up holding `..foo`. `None` is Java's `null` and
+    removes, which is the arm `Prefs.saveLocation` and `ImageJ.run:863` reach.
+    """
+    prefs.reset()
+    prefs.set_string("binary.count", "7")
+    assert prefs.file_value(".binary.count") == "7"
+    prefs.set_string("binary.count", None)
+    assert prefs.file_value(".binary.count") is None
+    prefs.set_string("binary.count", None)          # removing twice is ij1's no-op
+    for refused in ("nodot", ".leading", ""):
+        with pytest.raises(ValueError, match="Key must have a prefix"):
+            prefs.set_string(refused, "x")
+
+
+def test_save_convert_is_properties_own_escaper_and_the_key_value_asymmetry_is_the_point():
+    """`java.util.Properties.saveConvert`, the private helper `store0` calls.
+
+    **The asymmetry is the whole of it**: a key escapes every space and a value escapes
+    only a leading one, because `Properties.load` ends a key at the first unescaped space
+    and ends a value nowhere. `escapeUnicode` is always true on `store(OutputStream,…)`'s
+    path, so the output is pure ASCII and `latin-1` can never meet a byte it did not write.
+
+    Graded by round trip through `parse_properties`, which is the inverse and was here
+    first — so this is the two halves of `Properties` agreeing rather than one of them
+    being asserted against a literal.
+    """
+    assert prefs.save_convert("a b", True) == "a\\ b"
+    assert prefs.save_convert("a b", False) == "a b"
+    assert prefs.save_convert(" lead", False) == "\\ lead"
+    assert prefs.save_convert("x=y:z#w!v", False) == "x\\=y\\:z\\#w\\!v"
+    assert prefs.save_convert("C:\\dir\\", False) == "C\\:\\\\dir\\\\"
+    assert prefs.save_convert("a\tb\nc", False) == "a\\tb\\nc"
+    assert prefs.save_convert("\u00e9", False) == "\\u00e9"
+    for raw in ("a b", " lead", "x=y:z#w!v", "C:\\dir\\", "a\tb", "\u00e9", "#hash"):
+        text = prefs.save_convert("k", True) + "=" + prefs.save_convert(raw, False)
+        assert prefs.parse_properties(text) == {"k": raw}, raw
+
+
+def test_the_written_file_is_the_fixtures_own_bytes_for_the_keys_it_carries():
+    """`store_properties` against `docs/wayfinder/ij-prefs-fixture.txt`, which is the real
+    file's escaping and not this port's idea of it.
+
+    **The strongest check available without a JVM**: the fixture's lines were written by
+    `java.util.Properties.store` on the team's machine, so re-emitting the same key and
+    value has to give the same bytes. `dir.image` is the one that matters — it is the only
+    value in the file carrying a colon *and* backslashes *and* a trailing separator, which
+    is three of `saveConvert`'s branches in one string.
+    """
+    prefs.reset()
+    prefs.load(FIXTURE)
+    raw = {}
+    for line in FIXTURE.read_text(encoding="latin-1").splitlines():
+        if line.startswith("#"):
+            continue
+        raw[line] = True
+    table = {k: prefs.file_value(k) for k in prefs.file_keys()}
+    written = prefs.store_properties(table, "c", "w").splitlines()[2:]
+    missing = [line for line in written if line not in raw]
+    assert missing == [], missing
+    assert "dir.image=C\\:\\\\fixture\\\\dir\\\\" in written
+
+
+def test_a_save_round_trips_every_dotted_key_and_the_registry_keys_with_a_saver(tmp_path):
+    """`Prefs.savePreferences` into PyFiji's file, then `load` reading it back.
+
+    Three claims, and the third is the one ADR 0022 section 2 is for:
+
+    * `savePluginPrefs`' round trip — every dotted key comes back, loaded plugin or not.
+    * The built delegates put their keys in; `SAVE_GAPS`' do not.
+    * **PyFiji's file wins the layering.** Written with `@Main` changed and then loaded
+      over the unmodified fixture, the changed value is what `get` sees.
+    """
+    prefs.reset()
+    prefs.load(FIXTURE)
+    dotted = {k for k in prefs.file_keys() if k.startswith(prefs.KEY_PREFIX)}
+    prefs.set_string("Control_Panel.@Main", "51 22 136 426")
+    written = prefs.save(tmp_path / prefs.PYFIJI_PREFS_NAME, when="w")
+    back = prefs.parse_properties(written.read_text(encoding="latin-1"))
+
+    assert dotted <= set(back), sorted(dotted - set(back))
+    assert back[".Control_Panel.@Main"] == "51 22 136 426"
+    for built in ("jpeg", "fps", "div-by-zero", "noise.sd", "dir.image",
+                  "measurements", "precision", "new.type", "ap.options"):
+        assert built in back, built
+    for gap in prefs.SAVE_GAPS:
+        assert gap not in back, f"{gap} is in SAVE_GAPS and in the file"
+
+    # The layering: ij1's file first, PyFiji's over it.
+    #
+    # **The redirect is saved and restored by hand here**, because `prefs.reset` leaves it
+    # alone on purpose (ADR 0022 section 4) and so no fixture in this file can undo it. A
+    # first draft of this test left `tmp_path` in force and four tests in two other files
+    # went red in combination and passed alone — a leaked module-level slot deciding another
+    # test's outcome, which is the shape `open_dialog.reset`'s own docstring exists for.
+    session_dir = prefs.pyfiji_prefs_dir()
+    try:
+        prefs.reset()
+        prefs.set_pyfiji_prefs_dir(tmp_path)
+        prefs.load(FIXTURE)
+        assert prefs.file_value(".Control_Panel.@Main") == "51 22 136 426"
+        assert prefs.pyfiji_loaded_path() == written
+        assert prefs.loaded_path() == FIXTURE
+        # And a key PyFiji's file does not hold still comes from ij1's, which is the clause
+        # that makes a lossy save affordable.
+        assert prefs.file_value(".bioformats.stackOrder") == "XYCZT"
+        assert prefs.get(prefs.MENU_SIZE) == 15, "an undotted key no delegate re-puts"
+    finally:
+        prefs.set_pyfiji_prefs_dir(session_dir)
+        prefs.reset()
+
+
+def test_save_gaps_accounts_for_every_key_ij1s_own_method_writes_that_this_one_does_not():
+    """ADR 0022 section 3's partition, from both ends.
+
+    `prefs.SAVE_GAPS` is prose, so what a test can grade is that **no entry is stale**: a
+    key named there must not appear in a written file, and a key a delegate writes must not
+    be named there. The first direction is asserted in the test above over a real save; this
+    one is the second, plus the shape of the sentences — every entry cites the ij1 line it
+    declines, which is what keeps it a transcription note rather than a to-do list.
+    """
+    for key, why in prefs.SAVE_GAPS.items():
+        assert "(:" in why and ")" in why, (key, why)
+        assert "--" not in why, (key, "an em dash, not two hyphens")
+    # The four colours are one statement group in ij1 and four entries here, because the
+    # file carries four keys: a gap is keyed by what is missing from the *file*.
+    assert {"roicolor", "showcolor", "fcolor", "bcolor"} <= set(prefs.SAVE_GAPS)
+    # And `prefs.options` is named with its sibling word, because `saveOptions` writes both
+    # and naming one would leave a reader hunting for the other.
+    assert {"prefs.options", "prefs.options2"} <= set(prefs.SAVE_GAPS)
 
 
 def test_the_legal_16bit_ranges_are_ij1s():

@@ -58,6 +58,16 @@ directly, and `ControlPanel`'s panel is Swing.
 > The size cannot see that, and nothing else here can either: a refusal sentence says where
 > a reader should look and nothing in this tree asks whether it names the *first* thing in
 > the way.
+>
+> **AND THE RE-FILED LABEL RAN AT [#649](https://github.com/aseeber/PyFiji/issues/649)
+> WITHOUT ANYTHING BEING BUILT**, which closes the reading above rather than correcting it.
+> `a preference write` was never an absence: `prefs.set` has been in the port since #30, and
+> what stood in front of `Open as Panel` was [ADR 0011](../adr/0011-preferences.md) deciding
+> PyFiji would write no preferences file.
+> [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 reversed that and
+> [ADR 0022](../adr/0022-what-pyfiji-writes.md) records it. So the two labels of this group
+> left by three different routes between them — one paid, one re-filed, one ruled — and the
+> operational test below can see exactly one of the three.
 
 That is not a defect in `MECHANISM_NAMES`. The vocabulary keys on **what kind of thing is
 missing**, and every one of the seven is a top-level window that is not an image — which is

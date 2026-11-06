@@ -609,12 +609,18 @@ def run():
     a decision rather than an absence.** `docs/wayfinder/empty-cells.tsv:12` records the
     harness writing `NOT RUN ... excluded: ends the JVM` against `Quit` because
     `Prefs.savePreferences` *"rewrites IJ_Prefs.txt"* and the reference's own foundation went
-    with it. ADR 0011 rules that write out for PyFiji outright, so nothing here could rewrite
-    it however the row is driven, and `:863`'s `Prefs.set(ImageWindow.LOC_KEY, null)` goes
-    with it: in ij1 it is a *suppression* of a write, which is a statement with no meaning in
-    a port that never writes.
+    with it.
+
+    **That statement is built as of [#649](https://github.com/aseeber/PyFiji/issues/649) and
+    the exclusion is untouched**, which is the sharpest thing this method says about
+    [ADR 0022](../../../docs/adr/0022-what-pyfiji-writes.md). `prefs.save` writes
+    `PyFiji_Prefs.txt` and refuses any destination named `IJ_Prefs.txt`, so the reason the
+    harness gave for not driving `Quit` — *it rewrites the file every other row is measured
+    against* — is a fact about Fiji that PyFiji no longer shares, and the row is still
+    excluded because it ends the process. Two reasons were doing one job and only one of
+    them is left.
     """
-    from pyfiji.ij1 import generic_dialog
+    from pyfiji.ij1 import generic_dialog, prefs
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.window_manager import WindowManager
 
@@ -643,8 +649,14 @@ def run():
         return False                                      # :859
     # `:861` — `if (applet==null)`. True here; see the docstring.
     save_window_locations()                               # :862
-    # `:863-864` — `Prefs.set(ImageWindow.LOC_KEY, null)` and `Prefs.savePreferences()`.
-    # ADR 0011: PyFiji reads `IJ_Prefs.txt` and never writes it. See the docstring.
+    # `:863` — `Prefs.set(ImageWindow.LOC_KEY, null)`, ij1's own *"don't save image window
+    # location"*. A **suppression** of a write, and it stays a comment rather than becoming
+    # a `prefs.set_string(…, None)`: `save_window_locations` above still writes nothing
+    # (ADR 0022 section 3 leaves the geometry keys to #657), so there is no `image.loc` in
+    # the table for this statement to remove. It becomes live with that ticket and not
+    # before — removing a key nothing writes would be a statement with no effect dressed as
+    # a transcription.
+    prefs.save()                                          # :864
     IJ.cleanup()                                          # :866
     if dispose_listener is not None:                      # :867
         dispose_listener()
