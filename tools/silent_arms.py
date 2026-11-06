@@ -2607,7 +2607,20 @@ POPULATION_FLOOR = 482
 #: docstring, and the two paragraphs that left sat at module level, which is not a scope that
 #: raises. A landing can delete a whole-body refusal and both of these buckets will not
 #: notice.
-ROW_EXPOSURE = 224
+#:
+#: **224 -> 225 with [#652](https://github.com/aseeber/PyFiji/issues/652)**, a twenty-fifth
+#: consecutive landing whose arriving row is the row it made run — `Threads` crosses from
+#: `thread_lister.MENU_GAPS` to its `MENU_ROWS`, the entry above's shape a third time on a
+#: third module and the second in two landings to arrive on a **ruling** rather than a build.
+#:
+#: **The corpus falls 612 -> 611 over 186 files** — one, where the landing before it took the
+#: first fall of two. The sentence that left is `thread_lister`'s `NOT_TRANSCRIBED_SENTENCE`
+#: paragraph, and unlike #648's pair it had no twin at the reading end, because the structure
+#: it named (`java.lang.ThreadGroup`) has no module here to state the absence from. So this
+#: count's three falls are one, two, and one, and every one of them is a **ruling** retiring
+#: a sentence rather than a transcription retiring one. The file count is flat at 186 for the
+#: reason it was flat at #648: the module stays and the paragraph goes.
+ROW_EXPOSURE = 225
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

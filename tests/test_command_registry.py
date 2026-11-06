@@ -2564,7 +2564,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the seventh is *a true sentence whose impossibility was a property of the presentation
     # the port chose*, which is narrower and harder: nothing could have derived it, because
     # every site the sentence named was real.
-    assert sum(counts) == len(live) == 13, (
+    #
+    # The **eighth** shape, [#652](https://github.com/aseeber/PyFiji/issues/652), and it is
+    # the one the seventh could not be: a sentence whose impossibility was real, permanent
+    # and correctly named, and whose *mechanism was built for it and did not free it*. #483
+    # paid `ij.text.TextWindow` — the class `Threads`' sentence named, at the line it named —
+    # and the row kept refusing, because the sentence's second clause (*"paying it will not
+    # make this row faithful"*) was the operative one and named `java.lang.ThreadGroup`,
+    # which CPython has not got and never will. R1 drops it from the output. So the seventh
+    # shape is *a true sentence whose impossibility was the port's own presentation* and the
+    # eighth is *a true sentence naming two absences, one payable and one not*, where paying
+    # the first moved nothing and the second was always a ruling. The queue could not tell
+    # these apart: both read as one label under one name for the whole interval.
+    assert sum(counts) == len(live) == 12, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

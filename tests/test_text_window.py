@@ -685,13 +685,28 @@ def test_the_class_frees_one_of_the_five_labels_that_name_it():
     two `saveAs` methods below the `instanceof`), so paying what their own sentence named is
     what freed them. `Threads` and `Show Info...` name collaborators that are not this class's
     at all, which is why they are still here.
+
+    **[#652](https://github.com/aseeber/PyFiji/issues/652) took the group from two to one,
+    and this time nothing about this class was paid at all.** `Threads` left because #646's
+    R1 drops the `java.lang.ThreadGroup` tree its sentence named from the output — the
+    collaborator was never going to arrive, and the ruling says a structure with no analogue
+    is dropped rather than refused. So the paragraph above gets its sharpest confirmation
+    from the row that left *without* its own sentence being paid: the prediction's assumption
+    (that a group's members wait on nothing but the class they name) is wrong in both
+    directions now, because a member can also leave for a reason that has nothing to do with
+    the class or with building anything.
+
+    What is left is `Show Info...`, whose sentence names *"eight collaborators this package
+    has not got"* — and its runtime lines are
+    [#653](https://github.com/aseeber/PyFiji/issues/653) under the same R1, so this group's
+    last member may well leave the same way.
     """
     live = cs.live_refusals()
     named = sorted(label for label, sentence in live.items()
                    if KLASS in sentence and cs.mechanism_named(sentence) == MECHANISM)
     assert LABEL not in named, "the row this ticket freed"
-    assert named == ["Show Info...", "Threads"]
-    assert len(named) == 2
+    assert named == ["Show Info..."]
+    assert len(named) == 1
     # The two #528 freed, which this file's §6 used to count among the four.
     assert "Text File... " not in live
     assert "Text..." not in live
@@ -715,7 +730,11 @@ def test_the_class_frees_one_of_the_five_labels_that_name_it():
 
     # Each of the four says, in the sentence a click shows, what it waits on **besides** the
     # class — which is the property that made the prediction wrong and is the one to keep.
-    assert "java.lang.ThreadGroup" in live["Threads"]
+    # `Threads`' half of this assertion read `"java.lang.ThreadGroup" in live["Threads"]`
+    # until [#652](https://github.com/aseeber/PyFiji/issues/652), and it is gone because the
+    # row is: R1 drops that structure from the output rather than refusing on it. The
+    # property the assertion was for survives in the one sentence left.
+    assert "Threads" not in live
     assert "eight collaborators" in live["Show Info..."]
 
     # And all four still name the entry, so the vocabulary is unmoved — the name dies only
@@ -1820,7 +1839,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # and was a barrier became a method that does its job and is not. That is this census
     # measuring exactly what it says — *no refusal reachable from here* — and it is worth a
     # reader's attention that the direction of travel is the honest one.
-    assert census["refuses"] == 1314, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1314 -> 1313 with [#652](https://github.com/aseeber/PyFiji/issues/652)**, and it is
+    # the first fall this side has taken where the departing method did not leave the
+    # population: `ThreadLister.run` flipped `refuses` -> **`unresolved`**, because the
+    # ruling that let it run routes it through `text_window.open_text_window` and every
+    # `ij1/` path to a window ends in a module-level listener this walk cannot follow. So the
+    # row that started running moved from one not-a-barrier bucket to another, and a reader
+    # taking this number as *how much of the graph is still blocked* would read a landing
+    # that unblocked a row as a one-point improvement for the wrong reason. The third
+    # answer's own pin at `:1882` is where that is written up.
+    assert census["refuses"] == 1313, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1879,9 +1908,25 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # than as the walk gets sharper. `TextPanel.get_text_window` is what is left, and the
     # paragraphs above explaining why it is here remain the explanation of the **category**
     # rather than of the number.
-    assert census["unresolved"] == 1, (
+    #
+    # **1 -> 2 with [#652](https://github.com/aseeber/PyFiji/issues/652)**, the first rise
+    # since #528's and the first ever caused by a row **starting to run**. `ThreadLister.run`
+    # arrives from `refuses`: it ends in `text_window.open_text_window`, which ends in
+    # `open_window`, whose last statement is a call through the module-level
+    # `show_listener` — a name rebound at run time, which is exactly the dispatch this walk
+    # cannot follow. The company it keeps makes the reading: `TextPanel.get_text_window` is
+    # the same shape, an answer that is whatever a listener built.
+    #
+    # **That is ADR 0009 showing up in a number.** `ij1/` reaches `ui/` only through
+    # listeners, so every row that lands on a window from here will arrive in this bucket,
+    # and the paragraphs above — which read this figure as *the part nothing has refused
+    # under yet* and expected it to shrink — now have a second source of growth that is
+    # architectural rather than accidental. The two readings are distinguishable by hand and
+    # not by this number: `get_text_window` and `ThreadLister.run` are both seams, where
+    # #528's arrival was a genuine unfollowable dispatch inside `ij1/`.
+    assert census["unresolved"] == 2, (
         "4 from #375 to #529, 5 at #528 — the first move — 4 again at #578, "
-        "and 1 at #581")
+        "1 at #581, and 2 at #652")
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
     # assertion above records leaving `refuses`. So this landing is the clean case the pair

@@ -1749,6 +1749,15 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # mechanism while this site set could not see the class it opens. `check`'s
     # `second-reading:` clause is what found that — the port said the row was waiting and the
     # `sealed` walk ruled it out — which is the clause working as #193 built it.
+    #
+    # **AND THAT ROW RAN AT [#652](https://github.com/aseeber/PyFiji/issues/652) WITHOUT THIS
+    # NODE MOVING, WHICH IS THE SHARPEST THING THIS ENTRY HAS SAID ABOUT ITSELF.** The site
+    # was added *for* `Threads` and `Threads` was then freed by a ruling (#646's R1) rather
+    # than by the site — #483 had built `TextWindow.<init>` and the row refused on afterwards,
+    # on the text above the window. So a site set answers *what a row would have to reach* and
+    # cannot answer *what a row is waiting for*, and here the two were different for the whole
+    # interval between the build and the landing. The node stays because five other labels
+    # still name this mechanism; what left is the label this node was added to serve.
     "a non-image top-level window": frozenset({
         ("ij.plugin.frame.PlugInFrame", "<init>"),            # PlugInFrame.java:12
         ("ij.plugin.frame.PlugInDialog", "<init>"),           # PlugInDialog.java:11

@@ -929,7 +929,16 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # counterpart in this port -- R1 gives PyFiji's dump a different table under a different
     # heading. One decision in front of a built thing, one in front of a thing that will
     # never be built, and the queue records both as *one label left*.
-    assert len(live) == 13, (
+    #
+    # **And the third in three is the one where the name does NOT leave**
+    # ([#652](https://github.com/aseeber/PyFiji/issues/652), `Threads`): `a non-image
+    # top-level window` keeps five labels, so the queue falls and the vocabulary does not.
+    # That breaks the pairing the two entries above established and it is the sharper
+    # reading of the three — this entry's mechanism was **built for this very label** at
+    # #483 and the label went on refusing, because its sentence named a second absence
+    # (`java.lang.ThreadGroup`) that was never payable. A queue of names can hold *this row
+    # is waiting on X*; it cannot hold *X arrived and the row is still waiting*.
+    assert len(live) == 12, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -984,7 +993,10 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 14 after #649's one-and-one -- the first that cost no transcription of ij1 at "
         "all, because what held its row was ADR 0011 rather than a shortfall, "
         "and 13 after #648's one-and-one -- the same shape one commit later under a "
-        "different clause of the same issue, and the one whose site will never be built")
+        "different clause of the same issue, and the one whose site will never be built, "
+        "and 12 after #652's one label with the name KEPT -- the third ruling-shaped "
+        "departure in three commits and the first whose mechanism had already been built "
+        "FOR IT, at #483, without freeing it")
     # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
     # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
     # landing that freed three at once, and the only one it ever held whose absence was a

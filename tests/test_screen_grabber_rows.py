@@ -1325,7 +1325,20 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # one), and both landings read as one label, one name, one line of the queue. So the
     # column would have to distinguish three states, not two, and the queue has room for
     # none of them.
-    assert len(cs.live_refusals()) == 13
+    #
+    # **13 -> 12 with [#652](https://github.com/aseeber/PyFiji/issues/652)**, and the
+    # vocabulary is **flat at 7** beside it — the first ruling-shaped departure of the three
+    # where the name survives its departing label. `a non-image top-level window` keeps five
+    # labels (`Macro`, `Macro Tool`, `Monitor Memory...`, `Show Info...`, `Startup Macros...`
+    # and `Text Window` less the one that left), so the pair reads `-1, 0` where the two
+    # above read `-1, -1`. **And it supplies the third state the paragraph above says the
+    # sixth column cannot hold**: this name was not absent, was not permanent and was not a
+    # ruling standing in front of a built thing — it was **built, for this very label, and
+    # the label kept refusing** on a second absence its sentence also named. So the three
+    # landings have now shown three different relationships between a queue entry and the
+    # thing it names, in three consecutive commits, and the queue spelled all three the same
+    # way.
+    assert len(cs.live_refusals()) == 12
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

@@ -617,3 +617,210 @@ across the whole landing. `port_barrier`'s pin trio **315/352/81 → 315/351/80*
 `silent_arms`' `ROW_EXPOSURE` **223 → 224** with its corpus **612 → 610** — the first fall of
 two that count has taken, and both sentences were one absence stated from two ends, which the
 old `java_properties` docstring said in as many words.
+
+## 9. `Threads` runs, and the mechanism it named had been built for it and had not freed it
+
+[#652](https://github.com/aseeber/PyFiji/issues/652), the **second** row to apply
+[#646](https://github.com/aseeber/PyFiji/issues/646)'s **R1** and the one the ruling's *drop*
+clause was written against: [ADR 0018](../adr/0018-refusal-classes.md)'s #648 addendum names
+`Thread.getPriority` and the `ThreadGroup` tree in the ruling itself. §2 above is where
+[#321](https://github.com/aseeber/PyFiji/issues/321) made the half of this ruling it could, over
+this very class; §8 is #648 making the other half; this is that half applied back to the row it
+was quoted from.
+
+### 9.1 The mechanism arrived, the row did not move, and nothing could say so
+
+`Threads`' refusal named two absences and the queue keys off the first:
+
+> `java.lang.ThreadGroup` tree to fill the non-image top-level window `ij.text.TextWindow` with —
+> #483 built the window … and this sentence said before it landed that paying it would not make
+> the row faithful
+
+[#483](https://github.com/aseeber/PyFiji/issues/483) built `ij.text.TextWindow`. The row went on
+refusing. The sentence had **predicted** that, in those words, and was right — and the queue could
+not hold the prediction, because a mechanism entry is a name and a pattern, and a sentence keeps
+matching its pattern after the thing it names has arrived. `tests/test_editor.py` files this as a
+**sixth** way to lose a label from `a non-image top-level window`: the first way is *the window was
+built*, and this is the same event observed a long interval later, with a decision in between.
+
+What the second absence was, measured rather than argued: a `ThreadGroup` is a JVM construct and
+CPython has no grouping of threads at all, so it was never payable. **A refusal waiting on an
+unpayable absence is a refusal waiting on a ruling**, and that is the shape R1 exists to end.
+#649's R3 and #648's R1 are the two entries before this one that left on a ruling; this is the
+third in three commits, and `tests/test_command_registry.py` files it as the **eighth** shape a
+mechanism filing can take — a sentence naming two absences, one payable and one not, where paying
+the first moved nothing.
+
+### 9.2 What R1 classifies here, 3 / 0 / 4, and the empty middle is the reading
+
+`ij1/thread_lister.py`'s `KEPT`, `RENAMED_IS_EMPTY` and `DROPPED`, graded from both ends by
+`tests/test_utilities_rows.py::test_r1s_classification_of_this_row_is_graded_from_both_ends`:
+
+| class | n | members |
+| --- | --- | --- |
+| kept | 3 | `Thread.getName`, `Thread.isDaemon`, `Thread.isAlive` |
+| renamed | 0 | — |
+| dropped | 4 | `Thread.getPriority`, `ThreadGroup.getName`, `ThreadGroup.getMaxPriority`, `ThreadGroup.enumerate` |
+
+**The empty middle class is structural and not an omission.** R1's rename clause is for facts the
+runtime states about *itself* — a Java version, a VM vendor, a class path — and `ThreadLister`
+prints none: a thread's name, daemon flag and liveness are the same fact in both runtimes under
+the same name. `java_properties` renames four of eighteen because four of its keys are the JVM
+describing itself. So a row can apply R1 and populate two of its three classes, and which two is
+decided by whether the row prints anything about the runtime at all. The empty set is declared
+with its reason, so the line can only be removed by a ticket that finds a rename here and
+says why.
+
+**The kept three are a table of thunks, not a list of names**, for `system_properties.KEPT`'s
+reason: the mapping from `Thread.getName` to `t.name` is the claim, and a name on its own cannot
+be graded against the thing it names. `running_threads()` is built out of that table, so the
+classification and the tuples the formatter is handed cannot drift.
+
+### 9.3 Dropping a structure costs the output three things, and all three are visible
+
+ij1's text is a tree. PyFiji's is a list, and the difference is three separate losses:
+
+* **The group header lines.** ij1 opens `Thread Group: system  Max Priority: 10` and a blank line,
+  and carries one such pair per group.
+* **The indentation.** Every thread line in ij1 is indented four spaces per enclosing group — never
+  zero, because `listAllThreads:89` always calls `list_group` with the root. Here it is `""`,
+  because the thing it counted is gone.
+* **The ordering.** ij1's is group-major; this is `threading.enumerate()`'s, which is `_active`'s
+  dict order — insertion by thread identifier, main thread first.
+
+The two alternatives were both rejected as the fabrication R1's drop clause forbids: inventing a
+single root group to print a header for, and indenting everything four spaces so the output *looks*
+like ij1's. Neither corresponds to anything this runtime has.
+
+**`list_group` is kept and has no caller.** It is nineteen lines of ij1 transcribed, and deleting
+it would make this port's account of `ThreadLister.java` stop at `:48` — the reading that the group
+line is *dropped* is only legible beside the thing that would have drawn it.
+
+### 9.4 The enumeration is not the structure renamed, and the error runs the other way
+
+`threading.enumerate()` replaces `ThreadGroup.enumerate` as the source of threads, and the two
+answer different questions in opposite directions:
+
+* ij1 climbs to the **root** group, so it reports every thread the JVM has — `Reference Handler`,
+  `Finalizer`, `Signal Dispatcher`, the `ForkJoinPool` workers, AWT's `EventQueue`.
+* `threading.enumerate()` is `list(_active.values()) + list(_limbo.values())`, a registry
+  `threading` fills from `Thread.start()` and `current_thread()`. **A thread started by a C
+  extension is not in it** until it calls into Python and acquires a dummy, so PySide6's own
+  workers can be missing.
+
+So the window **under**-reports where ij1 **over**-reports, and `DROPPED`'s entry says so rather
+than leaving a reader to take the one for a translation of the other.
+
+**And CPython's own docstring is wrong about this in a way that reaches one line of output.**
+`threading.enumerate.__doc__` says the list *"excludes … threads that have not yet been started"*;
+the code returns `_limbo` as well, and a thread in `_limbo` answers `is_alive()` **false**, because
+`self._started` is not set until the bootstrap runs. So `:47`'s `" Not Alive"` suffix *is* reachable
+from this row, in a window no test can open deterministically. The formatter keeps both of `:43`'s
+and `:47`'s arms and they are graded over explicit arguments, which is the only oracle a race has.
+`None` is not reachable: `enumerate()` holds a lock and yields objects, where ij1's array is sized
+from an estimate and padded.
+
+### 9.5 The fourth `TextWindow` constructor to land, and it is the one with twelve callers
+
+`:22` is `new TextWindow("Threads", caw.toString(), 420, 420)` — the **four-argument `String`**
+constructor (`TextWindow.java:44-46`), which delegates to the five-argument `String` one
+(`:56-63`). #483 built the `ArrayList` overload and
+[#528](https://github.com/aseeber/PyFiji/issues/528) the path one; this is the third seam, and
+`grep -rn "new TextWindow(" ij/` says it is much the largest: **20 sites, 15 of which reach it** —
+12 through `:44-46` and 3 directly — against 3 for the `ArrayList` form and 2 for the path form.
+`Show Info...`, `Executer`'s and `IJ`'s exception windows, `ResultsTable.show`'s non-Results arm
+and `NewPlugin`'s table all arrive through it.
+
+**The difference between the two five-argument constructors is one statement and it is a split.**
+`:61` is `textPanel.append(text)`, which splits on newlines; `:78` is `append(ArrayList)`, which
+does not. `ij1/text_panel.append_rows` is `TextPanel.java:199-206` lifted to module level so that
+both callers run the same three statements, and `ij1/text_window.open_string_window` is where the
+split happens for the window. That it happens one layer above ij1's is the `show_listener` seam
+and not a divergence in the result: `append(String)` and `append(ArrayList)` end in the same
+`appendWithoutUpdate` loop and set `unsavedLines` the same way, so the panel is identical.
+
+**It matters by exactly one row.** `list_all_threads()` ends every line in `"\n"`, and Java's
+`split` drops trailing empty fields where Python's does not — so a port that handed the lines over
+as a list would show a blank last row ij1 has not got. `open_window`'s docstring had said in as
+many words that `open_window(title, headings, text.split("\n"), ...)` *"would be wrong"*; this is
+the ticket that needed the right one.
+
+### 9.6 What the cell can see, and what it cannot
+
+`command-effects.tsv:399` is `wins=Results|Threads` on both specimens, 38 ms and 42 ms —
+invariant-tier, one key, and **not one character of the text**. The landing-rule test derives the
+delta off the reference's own `obs` term (`wins=Results>Results|Threads`) the way §8's does, and
+asserts the window's shape rather than its content.
+
+**The content can never be committed as a reference and the reason is not #648's.** §8.6 records
+that `ImageJ Properties` cannot have one because four of its lines carry an absolute user path and
+`tools/redaction_sweep.py --check` forbids that. A thread list carries no path at all —
+`redaction_sweep` has nothing to say about it — and it still cannot have one, because the list is
+*this process's* and no two runs of the suite agree. `tests/test_gel_analyzer.py` files the two as
+two positions on the same span: *ungradable because the content is not reproducible* beside
+*ungradable because this repository forbids committing it*, with the same one-key cell and nothing
+in the membership test able to tell them apart.
+
+What is asserted instead: every line is a `print_thread_info` line at indent `""`, the row count
+equals `len(running_threads())`, no line carries `Priority:` or `Thread Group:` or a leading space,
+the main thread is in it, and the headings are `""` — which is `:45`'s argument and the
+single-column no-headings panel `text_panel.NO_HEADINGS_COLUMNS` describes.
+
+### 9.7 What moved
+
+The mechanism queue **13 → 12** and the vocabulary **flat at 7**, which is the first of the three
+ruling-shaped departures where the name survives its label: `a non-image top-level window` keeps
+five (`Macro`, `Macro Tool`, `Monitor Memory...`, `Show Info...`, `Startup Macros...`,
+`Text Window`, less the one that left). #649's and #648's both read `-1, -1`; this reads `-1, 0`.
+
+`mechanism-reach.tsv` is **byte-identical**, which is the sharpest thing that table has said about
+itself: the `ij.text.TextWindow` node it gained *for this label* stays, and the label leaves
+without it moving. A site set answers *what a row would have to reach* and cannot answer *what a
+row is waiting for*, and here the two were different for the whole interval between #483 and this.
+
+`BACKLOG_ROWS` **51 → 50** with `BACKLOG_GROUPS` **flat at 17** — `Plugins ▸ Utilities @ invariant`
+still holds `Benchmark` and `Monitor Memory...`. The thirteenth cause (*a decision moved*) fires a
+**third** consecutive time, the first run of three that column has recorded for any cause, and all
+three are clauses of one issue. It is also the first cause that can be **predicted** by reading an
+issue rather than recognised afterwards: #646 names five more rows.
+
+The barrier census **927/1314/1 over 2242 → 927/1313/2 over 2242**: nothing arrived, nothing left,
+and exactly one method flipped — `ThreadLister.run`, `refuses` → **`unresolved`**. The total is
+flat because the four functions this ticket added are module-level and that population walks a
+transcribed *class*'s own `def`s, which is worth knowing before reading a flat line as a quiet
+landing. The flip is **ADR 0009 in a number**: `ij1/` reaches `ui/` only through listeners,
+`open_window` ends in a call through a rebound module-level name, and the walk cannot follow it —
+so every row that lands on a window from now on will arrive in that bucket. `port_barrier`'s pin
+trio **315/351/80 → 315/350/79** on one def (`thread_lister._refuse`), the second consecutive
+landing to move it in one direction only.
+
+`silent_arms`' `ROW_EXPOSURE` **224 → 225** with its corpus **612 → 611 over 186 files** — it
+*rises*, where #649's and #648's fell. The difference is whether the ruling **drops** something:
+R1's drop clause owes a declaration (`thread_lister.DROPPED` names two absences a reader can check)
+where R3's preference file owed none. `--rows`' own total is **flat at 234** a fourth landing
+running, which makes four consecutive divergences from that pin's published caution.
+
+`tests/test_gel_analyzer.py`'s `unanswerable` **124 → 125**, and its `("wins",)` group gains the
+**sixth** path to `ij.text.TextWindow` and the **second** that is a constructor of the class rather
+than a caller of one. `UTILITIES_ROWS_321` holds at eight for a **sixth** payout, the first that is
+consecutive with a payout of the same kind.
+
+**Nine bystander pins in six files, and not one was findable before the full single-invocation
+suite ran with every targeted file already green.**
+
+### 9.8 What is not done
+
+* **`list_group` has no caller** and is kept on purpose (§9.3). The day a PyFiji thread-grouping
+  concept exists, R1's drop clause stops applying to it and this function is what the row would
+  reach.
+* **`:23-24`'s empty catch is not reproduced.** In ij1 a failure in either the walk or the window
+  loses the row silently; the old reason was that it would swallow this module's refusal sentence,
+  and the new one is `CONTEXT.md`'s standing caution about swallowing exceptions.
+* **`:27-33`'s alt-key arm** — `SwingUtilities.invokeLater` scheduling `((Object)null).toString()`
+  to *"cause an exception on the EDT"*. Unreachable twice over: `IJ.alt_key_down()` is permanently
+  false for every PyFiji gesture and PyFiji has no EDT.
+* **`IJ.getApplet()!=null` (`:16-17`)** is a named absence rather than a transcribed branch.
+* **`TextWindow.create:110-122`'s remembered geometry** is unchanged by this row: `Threads` is none
+  of the three titles that read a location out of the preferences file, so `:126-130`'s arm is the
+  one ij1 took on the desktop the reference was measured on. `ij1/text_window.py`'s own docstring
+  is where that absence is written up.

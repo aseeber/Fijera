@@ -530,12 +530,27 @@ TRIAGE = (
 #: error across `Wand`, `PolygonFiller` and `FloodFiller`, which a closure property survives
 #: by construction. A rewording that dropped the deferral would leave the residual risk
 #: named and nobody holding it.
+#: **TWO MEMBERS WERE OFF BY ONE IN OPPOSITE DIRECTIONS AND THE SUM HID IT**, found at
+#: [#652](https://github.com/aseeber/PyFiji/issues/652) and corrected below without the ceiling
+#: moving: the first key read 40 against a live 39 and the fifth read 2 against a live 3, so
+#: `40 + 12 + 8 + 2 + 2 + 0` and `39 + 12 + 8 + 2 + 3 + 0` are both 64 and `--check` was green
+#: either way. The report had been printing `<-- was 40` and `<-- was 2` on every run in
+#: between, which is this dict doing the one job the ceiling cannot — **only the total is
+#: asserted**, by `tests/test_claim_audit.py`, so a per-idiom figure is a sentence and not a pin.
+#:
+#: The fifth key's third specimen sits in `tests/test_flatten.py` and arrived with #649: a
+#: deferral to a named open ticket, which is the cheapest kind this census holds. Nobody
+#: re-read the per-idiom line when it did, and the ledger above argues at length that *a debt
+#: nobody re-reads is a debt that becomes a lie*. This is that happening to the ledger's own
+#: arithmetic rather than to a claim — and the keys are named here by **position** rather than
+#: by their text, for the `:514-518` reason one paragraph up: a note that spells a candidate
+#: idiom becomes a candidate.
 TRIAGE_ADMITS = {
-    _DEFER: 40,
+    _DEFER: 39,
     "waits on #N": 12,
     "#N's question": 8,
     _A_LATER: 2,
-    "#N will": 2,
+    "#N will": 3,
     _OPEN_ON: 0,
 }
 TRIAGE_CEILING = 64

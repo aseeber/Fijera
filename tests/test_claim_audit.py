@@ -1744,7 +1744,16 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # `Menus.installPlugin` was the first departure with a successor sentence and no
         # successor entry; this is the second, and the two together say the shape is a habit
         # of re-filing rather than a coincidence.
-        "Thread" + "Lister.run",
+        # **~~`Thread` + `Lister.run`~~ LEFT WITH
+        # [#652](https://github.com/aseeber/PyFiji/issues/652)**, the **ordinary** cause —
+        # the sentence it lived in was deleted, because `Plugins ▸ Utilities ▸ Threads` runs
+        # under #646's R1. What makes it worth a line beside `Event` + `Listener.run` below,
+        # which left the same way, is that **nothing was built for it**: #483 had already
+        # built the `ij.text.TextWindow` this sentence named, and the row kept refusing on the
+        # `java.lang.ThreadGroup` the same sentence named second. So the ordinary cause fires
+        # on a landing that transcribed nothing the sentence was waiting for, which the four
+        # causes on record cannot distinguish — they are all about what the *sentence* names,
+        # and this one is about whether the thing it named could ever arrive.
         # **`Event` + `Listener.run` left with [#538](https://github.com/aseeber/PyFiji/issues/538)**,
         # which built the four listener registries and made that row run. The departure is
         # the ordinary kind — the sentence it lived in was deleted — but the *arrivals* are

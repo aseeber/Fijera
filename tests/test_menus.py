@@ -3244,8 +3244,17 @@ FFT_ROWS = (len(fft.MENU_ROWS) + len(getattr(fft, "MENU_GAPS", {})))
 #: move and the `runs` addition below goes 4 -> 5. Five of the eight read a `MENU_ROWS` now
 #: and three read a `MENU_GAPS` — and the thing worth noticing is that the arrangement did
 #: not care *why* the label crossed, which is one more kind of event it has now survived.
+#:
+#: **A sixth payout, [#652](https://github.com/aseeber/PyFiji/issues/652)**, the first that is
+#: consecutive with a payout of the *same kind*: a second row crossing on a **ruling**, and
+#: the same ruling. `thread_lister`'s `MENU_GAPS` became its `MENU_ROWS` under #646's R1, this
+#: total did not move, and the `runs` addition below goes 5 -> 6. Six of the eight read a
+#: `MENU_ROWS` now and two read a `MENU_GAPS`. The term has now survived four causes — a
+#: frame body, a listener registry, a Swing window and a ruling twice — and the only thing it
+#: has never had to survive is a label leaving the submenu, which cannot happen while
+#: `IJ_Props.txt` is the source.
 UTILITIES_ROWS_321 = (len(java_properties.MENU_ROWS)
-                      + len(thread_lister.MENU_GAPS)
+                      + len(thread_lister.MENU_ROWS)
                       + len(event_listener.MENU_ROWS)
                       + len(benchmark.MENU_GAPS)
                       + len(control_panel.MENU_ROWS)
@@ -8279,6 +8288,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # reading the same dict. `UTILITIES_ROWS_321`'s own entry is
                                # where the fifth payout of that arrangement is written up.
                                + len(java_properties.MENU_ROWS)
+                               # **`+ len(thread_lister.MENU_ROWS)` as of
+                               # [#652](https://github.com/aseeber/PyFiji/issues/652)**, one
+                               # row — `Plugins ▸ Utilities ▸ Threads` — and the **second**
+                               # term on this side added by a ruling, under the same R1 as
+                               # the term directly above. What distinguishes it is that this
+                               # row's mechanism *had* been paid: #483 built the
+                               # `ij.text.TextWindow` its refusal named and the row went on
+                               # refusing, so a term can arrive here a long way after the
+                               # thing its sentence asked for. `UTILITIES_ROWS_321`'s entry
+                               # is where the sixth payout is written up.
+                               + len(thread_lister.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -10553,7 +10573,19 @@ BACKLOG_GROUPS = 17
 #: thirteenth cause is now known to be independent of the group count, which one instance
 #: could not have said — a reader of #649's entry could reasonably have taken *a decision
 #: moved* and *a submenu emptied* for one event.
-BACKLOG_ROWS = 51
+#:
+#: **51 -> 50 with [#652](https://github.com/aseeber/PyFiji/issues/652)**, one row —
+#: `Plugins > Utilities > Threads` — with `BACKLOG_GROUPS` **flat at 17** for the same reason
+#: as the entry above: `Plugins > Utilities @ invariant` still holds `Benchmark` and
+#: `Monitor Memory...`. The thirteenth cause fires a **third** consecutive time, which is the
+#: first run of three this column has recorded for any cause, and all three are clauses of
+#: one issue (#646's R3, R1 and R1 again). So the cause is no longer *a decision moved* in the
+#: abstract: it is **this batch of rulings** working through the rows it unblocked, and the
+#: honest prediction is that it fires again for `Monitor Memory...`, `Show Info...`,
+#: `Labels...`, `Install...` and `Print...` — five more rows the same issue names. A cause
+#: that can be predicted by reading an issue is not the same kind of thing as the twelve
+#: above, every one of which could only be recognised afterwards.
+BACKLOG_ROWS = 50
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

@@ -981,7 +981,16 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # past the window onto the two `Prefs.set` calls in front of the call that reaches it.
     # The fourth way above is a label that never belonged here; this is a label that did
     # belong here, was right to, and stopped belonging without its row moving an inch.
-    assert ranked[MECHANISM] == 7
+    # **7 -> 6 with [#652](https://github.com/aseeber/PyFiji/issues/652)**, `Threads`, and it
+    # is a **sixth** way: the label's window **was** built — #483 built
+    # `ij.text.TextWindow` for this very label — and the label went on refusing on the second
+    # absence its own sentence named, until #646's R1 ruled that absence *dropped from the
+    # output* rather than refused. So the first way (the window being built) and this one are
+    # the same event seen at two different times, separated by every ticket in between: the
+    # mechanism arrived, the label did not move, and what finally moved it was a decision.
+    # A mechanism's size is the number of sentences that match its pattern, and a sentence
+    # keeps matching after the thing it names has arrived.
+    assert ranked[MECHANISM] == 6
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
     # 19 -> 20 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
     # 20 -> 21 with [#607](https://github.com/aseeber/PyFiji/issues/607),
@@ -1001,10 +1010,17 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # arithmetic cannot distinguish those either — it is the same count of sentences that
     # once matched the pattern — and the entry above says why that is the honest form:
     # the subtraction is history, and history is where a label went, not why.
-    assert 31 - ranked[MECHANISM] == 24, (
+    # 24 -> 25 with [#652](https://github.com/aseeber/PyFiji/issues/652), `Threads` — the
+    # thirteenth term, and the one that makes *history is where a label went, not why* cost
+    # something: this label's window was built at #483, the label stayed, and the subtraction
+    # records it leaving a long interval later under a ruling. A reader reconstructing
+    # this arithmetic would put `Threads` against `TextWindow` and be wrong about the cause
+    # while right about the count, which is the second time this list has carried a term
+    # whose story the arithmetic actively misleads about (`Fonts...` is the first).
+    assert 31 - ranked[MECHANISM] == 25, (
         "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one, "
         "#554's three, #555's one, #586's returning one, #588's one, #607's one, "
-        "#623's one and #631's two")
+        "#623's one, #631's two and #652's one")
     group = [label for label, sentence in live.items() if KLASS in sentence]
     # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
     # ticket's doing* is still right: the tenth left two tickets later and the test for it is
@@ -1703,7 +1719,17 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # a ruling can stand in front of a present thing or an absent one and the queue reads
     # the two identically. Two consecutive landings, and the ninth question is now the
     # commonest reason a label leaves rather than the rarest.
-    assert len(live) == 13
+    #
+    # **13 -> 12 with [#652](https://github.com/aseeber/PyFiji/issues/652)**, a third
+    # consecutive ruling-shaped departure and a **third** answer to the same question:
+    # #649's site was built and unused, #648's is unbuildable here, and this one's
+    # (`ij.text.TextWindow`) was **built for this exact label** at #483 and did not free it.
+    # So the ninth question does not decompose into *and is the code there* in either
+    # direction: a label can refuse with its named mechanism absent, present-and-unused, or
+    # present-and-built-for-it, and this queue spells all three the same way. The reason is
+    # in the sentence rather than the name — `Threads`' refusal named two absences and the
+    # queue keys off the first.
+    assert len(live) == 12
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2754,7 +2780,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # counts raises in `src/pyfiji`; a tool is not in `src/pyfiji`; so *a refusal whose
     # answer exists in a tool* and *a refusal whose answer exists nowhere* are the same
     # number here, and two of the three departures were the first kind the whole time.
-    assert port_barrier.REFUSING_DEFS == 351
+    #
+    # **351 -> 350 with [#652](https://github.com/aseeber/PyFiji/issues/652)**, one door
+    # out (`thread_lister._refuse`) and nothing in — the same shape as #648 on the next
+    # commit, and the **second consecutive** landing where this pin and
+    # `WHOLE_BODY_REFUSALS` fall together by one. Two in a row is what makes the simple move
+    # worth a second line: the three landings before #648 each split the pair, and the
+    # property they share is that those built something a refusal stood in front of while
+    # these two built nothing of the kind — a ruling let the row run and the door was
+    # deleted whole.
+    assert port_barrier.REFUSING_DEFS == 350
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3049,7 +3084,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # pin can make and the entries above are three landings of it not happening, which is
     # why it is worth the line: the split the two paragraphs above measure is a property of
     # landings that build something, and this one built nothing a refusal sat in front of.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 80
+    # **80 -> 79 with [#652](https://github.com/aseeber/PyFiji/issues/652)**, -1 against
+    # `REFUSING_DEFS`' -1 a second consecutive landing: one door, `thread_lister._refuse`,
+    # out and nothing in. The simplest move has now happened twice running, which the entry
+    # above calls *a property of landings that build nothing a refusal sat in front of* —
+    # and both of these are #646 rulings, so what the pair is really measuring across these
+    # two commits is a batch of decisions rather than a stretch of transcription.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 79
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3492,7 +3533,26 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # iterate it"* paragraph were one ruling stated from two ends, which the first of them
     # said in as many words. A sentence naming a decision leaves nothing behind, and a pair
     # of sentences naming one decision leaves nothing twice.
-    assert silent_arms.ROW_EXPOSURE == 224
+    #
+    # **224 -> 225 with [#652](https://github.com/aseeber/PyFiji/issues/652)**, a
+    # twenty-fifth consecutive landing whose arriving row is the row it made run (`Threads`,
+    # out of `thread_lister.MENU_GAPS`), with `--rows` **flat at 234** a fourth landing
+    # running -- an eighth divergence and the first run of four. The published caution is now
+    # right seventeen times in twenty-five, and four consecutive divergences is longer than
+    # any run of agreements this ledger has recorded since #612. The honest reading has
+    # stopped being *the two usually move together*: they have not moved together in four
+    # landings, and the three before this one are #649, #648 and this, which are the same
+    # batch of rulings.
+    #
+    # The corpus goes 610 -> **611 over 186 files** — it *rises*, where the two entries above
+    # fell. The arriving row's module deleted its refusal sentence (one fall) and the module
+    # that carries R1's dropped structure wrote **two** new declarations in its place, which
+    # is the ordinary shape and not the ruling shape: `thread_lister.DROPPED` names
+    # `ThreadGroup` and `Thread.getPriority` as absences a reader can check, where #649's and
+    # #648's rulings left nothing behind at all. So the difference between a corpus that
+    # falls on a ruling and one that rises on a ruling is whether the ruling **drops**
+    # something — R1's drop clause owes a declaration and R3's preference file owed none.
+    assert silent_arms.ROW_EXPOSURE == 225
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

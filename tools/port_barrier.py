@@ -739,8 +739,12 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: statement of 4,523 lines of Java is transcribed**. A reader should take nothing about
 #: coverage from a rise of three here.
 #:
-#: **And none of the three has a `_refuse` helper**, where `ij1/memory_monitor.py`,
-#: `ij1/line_width_adjuster.py`, `ij1/profiler.py` and `ij1/thread_lister.py` do. That is
+#: **And none of the three has a `_refuse` helper**, where ~~`ij1/memory_monitor.py`,
+#: `ij1/line_width_adjuster.py`, `ij1/profiler.py` and `ij1/thread_lister.py`~~
+#: `ij1/memory_monitor.py`, `ij1/profiler.py` and `ij1/printer.py` do — **two of the four
+#: named here have had their rows paid since, and the correction is
+#: [#652](https://github.com/aseeber/PyFiji/issues/652)'s** (`line_width_adjuster` built its
+#: row and `thread_lister` built its own; `printer` is the one that arrived). That is
 #: [#301](https://github.com/aseeber/PyFiji/issues/301)'s finding applied: this pin counts a
 #: `def` that can refuse, and a `run` that only *calls* one is a `def`
 #: `claim_audit.refusing_functions` reads as a transcription — so the older four contribute
@@ -883,7 +887,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #:
 #: `WHOLE_BODY_REFUSALS` moves by two, `image_info._refuse` and
 #: `ImageProperties.text_value_changed`, and the pair is worth reading together: a `_refuse`
-#: helper is a whole-body raise **on purpose** (`thread_lister._refuse`'s contract — one raiser
+#: helper is a whole-body raise **on purpose** (`profiler._refuse`'s contract — one raiser
 #: so the class door and the row door cannot drift), and `text_value_changed` is one because
 #: there is genuinely nothing above the raise, its arithmetic having been lifted out into two
 #: module-level functions a test can grade. Both are the shape `ij1/scale_dialog.py` warns
@@ -926,7 +930,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: `fft_math.py` transcribes its class whole, and `fft_filter.py`'s one method needs nothing
 #: PyFiji lacks. The single new refusal is `fft_custom_filter._refuse`, the one-raiser helper
 #: for an RGB image's brightness plane — a whole-body raise on purpose
-#: (`thread_lister._refuse`'s contract), which is why both counts move by one together.
+#: (`profiler._refuse`'s contract), which is why both counts move by one together.
 #:
 #: **And `fft.py`'s own refusals net to zero across the same commit**, which is worth naming
 #: because it would otherwise look like an omission: that module lost `NOT_TRANSCRIBED
@@ -938,7 +942,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: **[#333](https://github.com/aseeber/PyFiji/issues/333) moves all three by two, which is the
 #: first entry in this ledger where they move in lockstep.** `ij1/stack_writer.py` and
 #: `ij1/text_writer.py` are `File ▸ Save As`'s two invariant rows, and each is a module whose
-#: only raising `def` is the `_refuse` one-raiser `thread_lister._refuse`'s contract asks for —
+#: only raising `def` is the `_refuse` one-raiser `profiler._refuse`'s contract asks for —
 #: so two modules bring exactly two refusing defs and both of those are whole-body.
 #:
 #: Four entries above say *neither count is a count of refused rows*, and this one says the
@@ -1031,7 +1035,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: Both names in the pair above moved at
 #: [#529](https://github.com/aseeber/PyFiji/issues/529) and they moved differently, which is
 #: worth a strike rather than a deletion. ~~`imagej_updater._refuse`~~ is **gone**: the row was
-#: paid, and because the module used `thread_lister._refuse`'s one-raiser idiom the whole
+#: paid, and because the module used `profiler._refuse`'s one-raiser idiom the whole
 #: helper went with it (see this file's foot). ~~`imagej_updater.run`~~ is **renamed, not
 #: gone**: it is `ImageJ_Updater.run` now, a method of a class, because `executer.register`
 #: wants a factory it can call -- and the raise it carries is still the one this paragraph
@@ -1188,7 +1192,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #:
 #: The one raise is the module's `_refuse` helper, which is a whole-body refusal by
 #: construction: it is one `raise` and nothing else, and every `MENU_GAPS` module has one for
-#: the reason `thread_lister._refuse` states — `MENU_GAPS` hands its value to
+#: the reason `profiler._refuse` states — `MENU_GAPS` hands its value to
 #: `NeedsMechanism`, so a second spelling inside a method body is how the two drift.
 #:
 #: **And all three counts miss the method that actually refuses.** A click on `List Shortcuts`
@@ -2335,7 +2339,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #:     -1 def, -1 whole body   imagej_updater._refuse   `Help ▸ Refresh Menus` runs
 #:
 #: One `def` and one whole body are **the same `def`**, which is what a landing looks like
-#: when the module's refusal was written as `thread_lister._refuse`'s one-raiser idiom: the
+#: when the module's refusal was written as `profiler._refuse`'s one-raiser idiom: the
 #: class door and the row door said one sentence through one function, so paying the row
 #: deletes the function rather than narrowing it. Compare the entry above, where a landing
 #: *added* a refusal because `clipboard`'s was inside a method that stayed.
@@ -2360,7 +2364,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #:     -2 defs, -2 whole bodies   two `_refuse`s   `Text File... ` and `Text...` run
 #:
 #: The entry directly above was `0, -1, -1` on **one** `def` for the same reason, and this is
-#: that shape doubled: both modules wrote their refusal as `thread_lister._refuse`'s
+#: that shape doubled: both modules wrote their refusal as `profiler._refuse`'s
 #: one-raiser idiom, so the class door and the row door said one sentence through one
 #: function and paying the row deletes the function rather than narrowing it. Two tickets in
 #: a row have now fallen here, where `WHOLE_BODY_REFUSALS` had fallen **twice in its whole
@@ -2505,7 +2509,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: landing is that sentence's positive control: **one absence was paid and the pin moved by
 #: exactly one**, because that absence happened to have been spelled as its own `raise`
 #: rather than routed through a module-level `_refuse`. Had `roi_defaults_dialog` followed
-#: `thread_lister._refuse`'s one-raiser contract the way `channels` does, paying the same
+#: `profiler._refuse`'s one-raiser contract the way `channels` does, paying the same
 #: mechanism would have moved this pin by **zero**. The pin is a census of spellings; the
 #: queue is the census of absences.
 #:
@@ -2874,7 +2878,9 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #:
 #: That is not a defect in the predicate and the pins are not worth re-cutting for it: the
 #: `_refuse` idiom is how five other modules in this tree spell the same thing
-#: (`threshold_adjuster`, `gel_analyzer`, `profiler`, `printer`, `thread_lister`), and what
+#: (`threshold_adjuster`, `gel_analyzer`, `profiler`, `printer`, ~~`thread_lister`~~ —
+#: the last of the five left with [#652](https://github.com/aseeber/PyFiji/issues/652)), and
+#: what
 #: this trio measures is **defs**, not sentences. `tools/claim_audit.py`'s residue is the
 #: instrument that counts sentences and `command_survey.MECHANISM_NAMES` is the one that
 #: counts labels; this one has now been shown to disagree with both on a single commit.
@@ -4102,9 +4108,65 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: refusing and the column moved by six, none of which is that def. **The census answers
 #: *how much of the call graph is clean*, and a cleanly-built caller moves it further than
 #: the refusal it replaced ever did.**
+#:
+#: **[#652](https://github.com/aseeber/PyFiji/issues/652) IS THE SAME ONE-AND-ONE AND IT PUT
+#: THE METHOD IT BUILT INTO `unresolved`, WHICH HAS HELD ONE MEMBER SINCE #581 TOOK IT 4 -> 1.**
+#: `MODULES` flat at 315; `REFUSING_DEFS` 351 -> **350** and `WHOLE_BODY_REFUSALS` 80 -> **79**
+#: on `thread_lister._refuse`, the second consecutive landing to move this trio in one
+#: direction only and the second in a row where what left was an address in front of a row a
+#: #646 ruling then let run. The entry above's reading repeats exactly: the structure that def
+#: stood in front of (`java.lang.ThreadGroup`) is not transcribed here and will not be, so the
+#: two pins fall together and this column cannot say the refused thing is still absent.
+#:
+#: What is new is the third column. `unresolved` **1 -> 2**, and the arrival is
+#: `ThreadLister.run` — the method this ticket built. It resolves to
+#: `text_window.open_text_window`, which resolves to `open_string_window`, which ends in
+#: `open_window`, whose body raises a **`RuntimeError`** when `show_listener` is unset and is
+#: otherwise an indirect call through a module-level name the walk cannot follow. So the one
+#: method the ticket made run is the one the walk cannot grade, and the company it keeps says
+#: why that is right rather than a defect: `TextPanel.get_text_window` is the other member and
+#: it is the same shape, a getter whose answer is whatever a listener built. **A seam is
+#: exactly what this walk cannot see through**, and `ij1/` reaching `ui/` only through
+#: listeners is ADR 0009's rule, so this column will gain a member for every row that lands on
+#: a window from now on. That is a property of the architecture and not of the row, and it is
+#: the reason `unresolved` is counted as a third answer rather than folded into `built`.
+#:
+#: **The barrier census goes 927/1314/1 over 2242 -> 927/1313/2 over 2242: nothing arrived,
+#: nothing left, and exactly one method flipped.** It is `ThreadLister.run`, `refuses` ->
+#: `unresolved`, and the total is flat because the four functions this ticket added
+#: (`thread_lister.list_all_threads`, `text_window.open_string_window` and
+#: `open_text_window`, `text_panel.append_rows`) are **module-level** and this population is
+#: `transcribed_methods`, which walks a transcribed *class*'s own `def`s. A ticket can add
+#: four transcriptions and move this total by zero, which is worth knowing before reading a
+#: flat line here as a quiet landing.
+#:
+#: The census is read off the run rather than predicted, because the #648 entry above is the
+#: landing that got its own two-number sentence wrong by writing it from the previous ledger
+#: line — and a first draft of *this* paragraph made the same mistake in the other direction,
+#: predicting `built` would rise by three. It did not move at all.
+#:
+#: **AND THE IDIOM'S EXEMPLAR MOVES FOR THE SECOND LANDING RUNNING, WHICH IS A SHAPE WORTH
+#: NAMING.** Nine sentences in this file cited `thread_lister._refuse` as *the* one-raiser
+#: contract and they now cite `profiler._refuse`, which is the def `thread_lister`'s own
+#: docstring had named as **its** precedent. #648 did the same thing one step earlier, moving
+#: three citations off `java_properties._refuse` and onto `thread_lister._refuse`. So the
+#: canonical example of the idiom has now been deleted twice in two commits, each time by the
+#: ticket that paid the row it stood in front of, and a ledger that cites a `def` by name is a
+#: ledger that goes stale every time the port gets better. The alternative — citing the
+#: *shape* and not a site — is worse, because an idiom with no example is not checkable;
+#: `claim_audit` is what keeps this honest, and it is the instrument that would have caught a
+#: citation left pointing at nothing.
+#:
+#: **One stale list was found while re-pointing them and it was not this ticket's.** The #329
+#: entry above said *"`ij1/memory_monitor.py`, `ij1/line_width_adjuster.py`, `ij1/profiler.py`
+#: and `ij1/thread_lister.py`"* have a `_refuse` helper; `line_width_adjuster._refuse` has not
+#: existed since its row was built, and nothing noticed because a bare module path is not a
+#: name `claim_audit` resolves. Corrected at the line, which is where this file's own #2877
+#: list is corrected too. A sentence naming four sites ages four times as fast as one naming
+#: one.
 MODULES = 315               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 351         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 80    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 350         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 79    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

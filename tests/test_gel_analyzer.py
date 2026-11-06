@@ -1303,7 +1303,19 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # one thing, and it is worth noticing that it has now admitted a row for a reason that
     # has nothing to do with `PRODUCED`'s contents and everything to do with another
     # ratchet: the two happen to agree here, and nothing derives that they must.
-    assert len(unanswerable) == 124, "built rows with an unanswerable key in their cell"
+    #
+    # **124 -> 125 with [#652](https://github.com/aseeber/PyFiji/issues/652)**, the same rule
+    # a ninth consecutive time, and the arrival is the entry above's **twin**:
+    # `Plugins > Utilities > Threads`' whole recorded observable is `wins=Results|Threads`,
+    # one key, outside `PRODUCED` for the standing reason. What distinguishes it is that the
+    # text *could* in principle be graded — a thread list carries no user path and
+    # `redaction_sweep` has nothing to say about it — and it still cannot be committed as a
+    # reference, because the list is this process's and no two runs agree. So the span gains
+    # a fifth position: *ungradable because the content is not reproducible*, where #648's
+    # was *ungradable because this repository forbids committing it*. Two rows with the same
+    # one-key cell, two different reasons nothing can check the text, and the membership test
+    # cannot tell them apart — which is the whole of what this population is for.
+    assert len(unanswerable) == 125, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == [
                              # **`AVI...` arrives with
                              # [#637](https://github.com/aseeber/PyFiji/issues/637)** and
@@ -1702,6 +1714,13 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Text File... ",
                              "Text Image...",
                              "Text Image... ", "Text Window...", "Text...",
+                             # **#652's one**, and it sorts directly below `Text...` because
+                             # `Th` follows `Tex` — three rows of the same `("wins",)` shape
+                             # in a row, two of which (`Text File... `, `Text...`) are
+                             # `ij.text.TextWindow` labels #528 freed and this one is the
+                             # label that named the same class and was freed by a ruling
+                             # instead. The adjacency is the sort's and the kinship is real.
+                             "Threads",
                              "Ultimate Points",
                              # #605's second, and the other half of `ij.plugin.BatchProcessor`
                              # — see the note beside `Macro... ` sixty rows up. One class,
@@ -2037,7 +2056,21 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # is the `Edit...` reading two paragraphs up a second time — a row can be blind for two
         # reasons and only one of them is a window.
         "Text File... ",
-        "Text Window..."]
+        "Text Window...",
+        # **[#652](https://github.com/aseeber/PyFiji/issues/652)'s one**, and it is the
+        # **sixth** path to `ij.text.TextWindow` on this list and the **second** that is a
+        # constructor of the class rather than a caller of one: `TextWindow(String title,
+        # String text, int w, int h)` (`:44-46`), the four-argument form, where #528's was
+        # the path constructor (`:141-154`). Twelve of ij1's twenty `new TextWindow(` sites
+        # take this one, so #493's correction (*one path, one label*) is about to be tested
+        # by the widest path on the class — `Show Info...`, `Print...`'s exception window and
+        # `IJ.log`'s own window all arrive through it.
+        #
+        # The shape is `("wins",)` for the reason the `ImageJ Properties` entry above gives,
+        # and the pair is worth reading together: two rows, one submenu, one ruling (#646's
+        # R1) and two different `TextWindow` constructors, landing on the same single-key
+        # cell. `PRODUCED` has no window in it whichever constructor opened one.
+        "Threads"]
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
     # macro and `Text Reader`'s does not, on cells recorded in the same sweep.
