@@ -1,9 +1,17 @@
 """Compare PyFiji's `ij.plugin.AVI_Reader` against ij1's own answers, file by file.
 
-Two commands, in this order:
+Four commands, two pairs, each pair in this order:
 
     .venv/Scripts/python.exe tools/avi_reader_survey.py --measure
     .venv/Scripts/python.exe tools/avi_reader_survey.py --compare
+    .venv/Scripts/python.exe tools/avi_reader_survey.py --measure-run
+    .venv/Scripts/python.exe tools/avi_reader_survey.py --compare-run
+
+**The second pair grades a different method over the same files** and was added by
+[#643](https://github.com/aseeber/PyFiji/issues/643): `--compare` is `makeStack`, and
+`--compare-run` is `AVI_Reader.run` driven exactly as `Opener.openImage`'s `case AVI:`
+drives it (`Opener.java:367-371`). It writes no specimen, so `--measure-run` depends on
+`--measure` having run once and never the other way round.
 
 The first is **ij1 measuring itself with no Fiji running** — `docs/agents/measuring.md` §3 —
 and `--measure` is the door that runs it, which is the shape `avi_writer_survey` and
@@ -16,7 +24,10 @@ specimens. Findings in `docs/wayfinder/avi-reader-rows.md`
 **No `--check`.** `png_survey`'s rule and `jpeg_survey`'s after it: a tool whose question is
 *does PyFiji agree with a measured reference* already has one answer and one exit status, and
 adding a `--check` that re-asks it puts a second entry in `check_sweep`'s population for the
-same derivation. `--compare` is the ratchet; `tests/test_avi_reader.py` is what runs it.
+same derivation. `--compare` is the ratchet; `tests/test_avi_reader.py` is what runs it. The
+rule holds for the second pair too, and it is the reason `--compare-run` is a flag here
+rather than a tool of its own: two comparisons in one file are one entry in that population,
+and splitting them would have made the count move for no new question.
 
 WHAT A ROW IS GRADED ON, AND WHY THE ERROR COLUMN IS GRADED TWICE
 ==================================================================
@@ -66,6 +77,17 @@ JRE = pathlib.Path("C:/Utility/Fiji.app/java/win64/"
                    "zulu8.60.0.21-ca-fx-jdk8.0.322-win_x64/jre")
 IJ_JAR = pathlib.Path("C:/Utility/Fiji.app/jars/ij-1.54p.jar")
 ORACLE = REPO / "tools" / "avi_reader_reference.js"
+
+#: The second table and its oracle, added by
+#: [#643](https://github.com/aseeber/PyFiji/issues/643). `REFERENCE` grades `makeStack`;
+#: this one grades the five statements `Opener.openImage`'s `case AVI:` wraps around it
+#: (`Opener.java:367-371`), which is everything `run:331-345` builds **after** the stack —
+#: the title, the 16-bit display range, the frame rate and the `FileInfo`. Two tables rather
+#: than more columns on one, because the second drives a different method over the same
+#: specimens and twice per specimen.
+RUN_REFERENCE = REPO / "docs" / "wayfinder" / "avi-reader-run.tsv"
+RUN_ENV = REPO / "docs" / "wayfinder" / "avi-reader-run-env.tsv"
+ORACLE_RUN = REPO / "tools" / "avi_reader_run_reference.js"
 
 #: The columns `--compare` diffs on an ungated row. `error` is graded separately — see the
 #: module docstring — and `file`, `filemd5`, `group`, `case` and `options` are the key.
@@ -186,6 +208,73 @@ def measure() -> int:
         return 1
     print(f"{env.get('rows')} rows, {env.get('written')} written + {env.get('synth')} "
           f"synthetic + {env.get('errors')} error specimens")
+    return 0
+
+
+def read_run_reference() -> list[dict[str, str]]:
+    if not RUN_REFERENCE.exists():
+        raise SystemExit(f"no reference at {RUN_REFERENCE} — run --measure-run first")
+    with RUN_REFERENCE.open(encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh, delimiter="\t"))
+
+
+def read_run_env() -> dict[str, str]:
+    with RUN_ENV.open(encoding="utf-8", newline="") as fh:
+        return {r["key"]: r["value"] for r in csv.DictReader(fh, delimiter="\t")}
+
+
+def measure_run() -> int:
+    """Run the `run` oracle under `jjs` and check that nothing was drawn.
+
+    **The window count is the instrument and the exit status is not.** The oracle records a
+    failed case into an `outcome` cell and keeps going, exactly as `measure` above does, so
+    the three things checked here are the three a truncated or a *drawing* run would show:
+    `cases.threw`, `windows.max` against `windows.before`, and `images.open`. The second of
+    those is the acceptance criterion of
+    [#643](https://github.com/aseeber/PyFiji/issues/643) made into a number.
+
+    It writes no specimen — see the oracle's header — so unlike `--measure` this is a pure
+    read of the 64 files #637 committed, and re-taking it cannot change them.
+    """
+    for p in (IJ_JAR, ORACLE_RUN, JRE / "bin" / "jjs.exe"):
+        if not p.exists():
+            print(f"absent: {p}", file=sys.stderr)
+            return 1
+    if not SPECIMENS.is_dir():
+        print(f"absent: {SPECIMENS} — run --measure first", file=sys.stderr)
+        return 1
+    cmd = [str(JRE / "bin" / "jjs.exe"), "-cp", str(IJ_JAR), str(ORACLE_RUN)]
+    print(" ".join(cmd))
+    status = subprocess.call(cmd, cwd=str(REPO))
+    if status != 0:
+        return status
+    if not RUN_ENV.exists():
+        print(f"{RUN_ENV.name} was not written — the oracle did not reach its writer",
+              file=sys.stderr)
+        return 1
+    env = read_run_env()
+    if env.get("cases.threw") != "0":
+        print(f"the oracle recorded {env.get('cases.threw')} cases its own driver could not "
+              f"run; see the `errorText` column of {RUN_REFERENCE.name}", file=sys.stderr)
+        return 1
+    if env.get("windows.max") != env.get("windows.before"):
+        print(f"a window appeared while measuring: {env.get('windows.before')} before, "
+              f"{env.get('windows.max')} at most — the table is not usable", file=sys.stderr)
+        return 1
+    if env.get("images.open") != "0":
+        print(f"the oracle left {env.get('images.open')} images open, so something called "
+              f"ImagePlus.show", file=sys.stderr)
+        return 1
+    if env.get("prefs.loaded") != "false":
+        print("the JVM loaded this machine's IJ_Prefs.txt, so the measurement is not ij1's "
+              "field initialisers (#89) — the reference is not usable", file=sys.stderr)
+        return 1
+    if env.get("prefs.written", "-") != "-":
+        print(f"the oracle left {env.get('prefs.written')} in the preference table",
+              file=sys.stderr)
+        return 1
+    print(f"{env.get('rows')} rows over {env.get('specimens')} specimens: "
+          f"{env.get('driven')} driven, {env.get('skipped')} skipped")
     return 0
 
 
@@ -406,17 +495,246 @@ def compare() -> int:
     return 1 if disagreeing else 0
 
 
+#: The eighteen columns `--compare-run` diffs on a driven, ungated row. `group`, `case`,
+#: `file`, `filemd5`, `virtual`, `gated`, `outcome` and `skipped` are the key and the gate.
+#: Fourteen of the eighteen are produced by statements `makeStack` never reaches, which is
+#: the whole reason this table exists beside the other one.
+RUN_ANSWERS = ("title", "w", "h", "bits", "slices", "stackVirtual", "fps", "frameInterval",
+               "dispMin", "dispMax", "fiFileName", "fiDirectory", "labels", "px", "cm",
+               "errorText", "aborting", "shown")
+
+
+def drive_run(path: pathlib.Path, virtual: bool) -> dict[str, str]:
+    """`Opener.java:367-371`'s five statements through PyFiji, answering the run table.
+
+    The five are spelled here rather than called through `opener.open_image` on purpose:
+    this function is the *oracle's* side of the comparison, and `open_image` adds a byte
+    sniff and a `TRANSCRIBED_TYPES` test that have nothing to do with what `run` returns.
+    The door itself is driven over the same table by
+    `tests/test_avi_reader.py::test_file_open_on_an_avi_is_the_run_tables_virtual_row`,
+    which takes the `virtual=true` half because `Opener.java:368` is unconditional.
+    """
+    from pyfiji.ij1 import avi_reader, virtual_stack
+
+    reader = avi_reader.AVI_Reader()                          # Opener.java:367
+    reader.set_virtual(virtual)                               # :368
+    reader.display_dialog_(False)                             # :369, !IJ.macroRunning()
+    reader.run(str(path))                                     # :370
+    imp = reader.get_image_plus()                             # :371
+    cells = {c: "-" for c in RUN_ANSWERS}
+    err = reader.get_error_text()
+    cells["errorText"] = "-" if err is None else escape(err)
+    cells["aborting"] = "true" if reader.aborting else "false"
+    if imp is None:
+        cells["outcome"] = "NULL-IMP"
+        return cells
+    cells["outcome"] = "OK"
+    cells["title"] = escape(imp.title)
+    cells["w"] = str(imp.width)
+    cells["h"] = str(imp.height)
+    bits = imp.bit_depth()
+    cells["bits"] = str(bits)
+    n = imp.stack_size()
+    cells["slices"] = str(n)
+    cells["stackVirtual"] = ("true" if isinstance(imp.planes, virtual_stack.VirtualStack)
+                             else "false")
+    cells["fps"] = _java_double(imp.calibration.fps)
+    cells["frameInterval"] = _java_double(imp.calibration.frame_interval)
+    low, high = imp.display_range()
+    cells["dispMin"] = _java_double(low)
+    cells["dispMax"] = _java_double(high)
+    fi = imp.original_file_info()
+    if fi is not None:
+        cells["fiFileName"] = escape(fi.file_name) if fi.file_name else "-"
+        cells["fiDirectory"] = escape(fi.directory) if fi.directory else "-"
+    labels = imp.slice_labels or [None] * n
+    cells["labels"] = escape("|".join(str(x) for x in labels))
+    planes = [imp.plane(z=i) for i in range(1, n + 1)]
+    cells["px"] = pixel_digest(planes, bits)
+    cells["cm"] = color_model_digest(_palette_of(imp))
+    cells["shown"] = "true" if imp.win is not None else "false"
+    return cells
+
+
+def _palette_of(imp):
+    """The `IndexColorModel` ij1 reads back off `imp.getStack().getColorModel()`.
+
+    **This is not the same quantity as the `makeStack` table's `cm`, and the difference is a
+    statement of ij1's that runs in between.** `ImagePlus.getStack`
+    (`ImagePlus.java:1769-1797`) calls `s.update(ip)` on the way out — `:1796` on the
+    ordinary branch and `:1782` on the one-slice one — and `ImageStack.update`
+    (`ImageStack.java:204-211`) assigns `cm = ip.getColorModel()` at `:209`. So by the time
+    the door's caller asks the image for its stack, the stack's colour model has been
+    *overwritten* with the current processor's, and a `ByteProcessor`, `ShortProcessor` or
+    `FloatProcessor` that nobody gave one to still answers the default 256-entry grayscale
+    ramp. `docs/wayfinder/avi-reader-reference.tsv` reads the stack `makeStack` returned and
+    records `-` for `y800`, `y8`, `grey`, `y16` and `mil`; `avi-reader-run.tsv` reads the
+    image and records the ramp for all five. Both are right about their own question.
+
+    So the PyFiji side is the *image's* LUT and not the reader's `cm`: `None` only for
+    `COLOR_RGB`, where ij1's processor hands back a `DirectColorModel` and
+    `colorModelDigest` falls to `-` (`ColorProcessor.java:61`). Every other type carries one,
+    which is ADR 0007's one `Plane` agreeing with ij1 for once rather than diverging from it.
+
+    **The ramp is why reading the image rather than the reader is not a free pass.** 36 of
+    the 54 compared rows carry ij1's grayscale ramp, whose digest is byte for byte the digest
+    of PyFiji's default LUT, so on those a dropped palette would be invisible; 12 more are
+    RGB and read `-` on both sides. That leaves **six rows over three cases** doing the
+    separating — `inv8-none` (an inverting ramp), `map8-none` (16 entries) and `pal4`
+    (`biClrUsed` of 4), each driven at both `setVirtual` values — and they are what caught
+    `_image_plus_for`'s virtual arm dropping the palette altogether.
+    """
+    from pyfiji.ij1 import image_plus
+
+    if imp.image_type == image_plus.COLOR_RGB:
+        return None
+    lut = imp.luts[0] if getattr(imp, "luts", None) else None
+    return None if lut is None else lut.palette
+
+
+def _skip_verdict(path: pathlib.Path, virtual: bool) -> str | None:
+    """PyFiji's side of the oracle's `whyNotDrivable` — `run:318` and `:329`'s four tests.
+
+    Returns `None` when `run` may be driven. The *reason strings* are not compared across
+    the two sides: a `SKIPPED` row asserts that both readers refuse the file, not that they
+    phrase the refusal alike, because the oracle's reason quotes ij1's `errorText` and
+    `avi_reader.JAVA_FRAMES_ABSENT` already records that those cannot agree whole.
+    """
+    from pyfiji.ij1 import avi_reader
+
+    probe = avi_reader.AVI_Reader()
+    stack = probe.make_stack(str(path), 1, 0, virtual, False, False)
+    if stack is None:
+        return "make_stack returned None"
+    if stack.size() == 0:
+        return "make_stack returned an empty stack"
+    if stack.get_processor(1) is None:
+        return "frame 1 is None"
+    err = probe.get_error_text()
+    if err is not None:
+        return f"error_text: {err}"
+    return None
+
+
+def compare_run() -> int:
+    """Diff PyFiji's `AVI_Reader.run` against the committed run reference.
+
+    **Three questions, not one.** A driven ungated row is compared on all eighteen
+    `RUN_ANSWERS`; a gated one must *raise* `NotTranscribed` naming the arm, exactly as
+    `compare` requires of the `makeStack` table; and a `SKIPPED` row is an assertion in its
+    own right — PyFiji must refuse to drive the same file for the same four reasons, because
+    a port that sailed past `run:318` where ij1 stopped would be a port that calls
+    `IJ.error` where ij1 calls it and then goes on to build an image out of nothing.
+
+    **The specimens are cross-checked against the other table rather than trusted.** Every
+    row's `filemd5` and `gated` are compared with `avi-reader-reference.tsv`'s for the same
+    file, so a re-taken specimen that drifted, or a gating that the two oracles derived
+    differently, fails here instead of quietly grading the wrong bytes.
+
+    **One branch below is unreached today and is kept rather than removed**: a `SKIPPED` row
+    that PyFiji refuses by an `ARM_GAPS` name. It cannot happen on this table because the 14
+    skipped rows are all `e-` specimens, which are ungated — ij1 fails on them for the same
+    reason PyFiji does. It would happen the day somebody adds a specimen that is both
+    malformed *and* PNG-compressed, and dropping the arm would turn that into a `FAIL` with
+    a misleading message rather than a gated row.
+    """
+    from pyfiji.ij1.shortfall import NotTranscribed
+    from pyfiji.ij1 import avi_reader
+
+    rows = read_run_reference()
+    by_file: dict[str, dict[str, str]] = {}
+    for row in read_reference():
+        by_file.setdefault(row["file"], row)
+    disagreeing = 0
+    gated = 0
+    skipped = 0
+    compared = 0
+    for row in rows:
+        case = f"{row['case']}/{row['virtual']}"
+        path = SPECIMENS / row["file"]
+        twin = by_file.get(row["file"])
+        if twin is None:
+            print(f"FAIL {row['group']:8s} {case:26s} {row['file']} is not a specimen of "
+                  f"{REFERENCE.name}")
+            disagreeing += 1
+            continue
+        if twin["filemd5"] != row["filemd5"]:
+            print(f"FAIL {row['group']:8s} {case:26s} filemd5 disagrees with "
+                  f"{REFERENCE.name}: {twin['filemd5']} vs {row['filemd5']}")
+            disagreeing += 1
+            continue
+        if twin["gated"] != row["gated"]:
+            print(f"FAIL {row['group']:8s} {case:26s} gated disagrees with "
+                  f"{REFERENCE.name}: {twin['gated']!r} vs {row['gated']!r}")
+            disagreeing += 1
+            continue
+        arm = GATED_ARMS.get(row["gated"])
+        virtual = row["virtual"] == "true"
+        if row["outcome"] == "SKIPPED":
+            try:
+                verdict = _skip_verdict(path, virtual)
+            except NotTranscribed as e:
+                if arm is not None and avi_reader.ARM_GAPS[arm] in str(e):
+                    gated += 1
+                    continue
+                print(f"FAIL {row['group']:8s} {case:26s} PyFiji refused where ij1's own "
+                      f"probe reached a verdict: {e}")
+                disagreeing += 1
+                continue
+            if verdict is None:
+                print(f"FAIL {row['group']:8s} {case:26s} PyFiji would drive `run` where "
+                      f"ij1 stops at run:318/:329 ({row['skipped']})")
+                disagreeing += 1
+            else:
+                skipped += 1
+            continue
+        try:
+            cells = drive_run(path, virtual)
+        except NotTranscribed as e:
+            if arm is not None and avi_reader.ARM_GAPS[arm] in str(e):
+                gated += 1
+                continue
+            print(f"FAIL {row['group']:8s} {case:26s} PyFiji refused where ij1 ran: {e}")
+            disagreeing += 1
+            continue
+        if arm is not None:
+            print(f"FAIL {row['group']:8s} {case:26s} PyFiji produced an image where ij1's "
+                  f"own answer came from {row['gated']}")
+            disagreeing += 1
+            continue
+        bad = [c for c in RUN_ANSWERS if cells[c] != row[c]]
+        if cells["outcome"] != row["outcome"]:
+            bad.append("outcome")
+        compared += 1
+        for c in bad:
+            print(f"FAIL {row['group']:8s} {case:26s} {c}: ij1={row[c][:70]!r} "
+                  f"pyfiji={cells[c][:70]!r}")
+        if bad:
+            disagreeing += 1
+    print(f"\n{len(rows)} rows: {compared} compared, {gated} gated and refused, "
+          f"{skipped} skipped on both sides, {disagreeing} disagreeing")
+    return 1 if disagreeing else 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--measure", action="store_true",
                     help="run tools/avi_reader_reference.js under jjs")
     ap.add_argument("--compare", action="store_true",
                     help="diff PyFiji against the committed reference")
+    ap.add_argument("--measure-run", action="store_true",
+                    help="run tools/avi_reader_run_reference.js under jjs")
+    ap.add_argument("--compare-run", action="store_true",
+                    help="diff PyFiji's AVI_Reader.run against the committed run reference")
     args = ap.parse_args(argv)
     if args.measure:
         return measure()
     if args.compare:
         return compare()
+    if args.measure_run:
+        return measure_run()
+    if args.compare_run:
+        return compare_run()
     ap.print_help()
     return 0
 

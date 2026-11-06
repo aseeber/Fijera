@@ -46,6 +46,11 @@ pair; two numbers side by side will not.
 
 ## 3. `makeStack` is driven and `run` is not, and the reason is `IJ.error`
 
+> **Superseded in part by §12 ([#643](https://github.com/aseeber/PyFiji/issues/643)).** `run`
+> *is* driven now, by a second instrument, on the specimens that decode. The paragraph below
+> is kept as written because its second sentence is the one #643 found to be wrong about the
+> layer that decides, and striking it would take the finding with it.
+
 `run:299-346` is the menu door and its failure arm is `error(exceptionMessage(e))` at `:309`,
 which is `IJ.error("AVI Reader", msg)` — an AWT dialog on a JVM that is not headless, and the
 `jjs` one is not (`avi-reader-env.tsv` records it). Driving `run` would put a modal window on
@@ -249,3 +254,136 @@ a second copy of its reason, and it goes stale on the day the reason does. Nothi
 tree found it — `claim_audit` is green on it, because `AVI_Reader` is not one of the class
 names that sentence spells, and `port_barrier` cannot see a module's prose at all. **It was
 found by re-reading the ticket's own fourth item**, which is the weakest instrument there is.
+
+## 12. Both doors are wired, and the thing in the way was a reference for `run`
+
+[#643](https://github.com/aseeber/PyFiji/issues/643). The table in §11 now reads:
+
+| door | ij1 | after #643 |
+| --- | --- | --- |
+| `File ▸ Open...` on a `.avi` | `Opener.openImage`'s `case AVI:` (`Opener.java:367-371`) | **built**; `AVI` is in `opener.TRANSCRIBED_TYPES` |
+| a drop on the toolbar's right edge | `IJ.run("AVI...", "open=[...] use")` (`DragAndDrop.java:186-187`) | **built**; one `executer.run_with_options` call |
+
+`docs/wayfinder/avi-reader-run.tsv` is the evidence, written by
+`tools/avi_reader_run_reference.js` under `jjs` with no Fiji running: **128 rows over the 64
+specimens #637 committed**, each driven twice, at `setVirtual(true)` and `false`, through
+exactly `Opener.java:367-371`'s five statements with `displayDialog(false)`. 114 are driven,
+14 are `SKIPPED`, and `tools/avi_reader_survey.py --compare-run` reports **54 compared, 60
+gated and refused, 14 skipped on both sides, 0 disagreeing**.
+
+It writes **no specimen**, which makes it the first reference in this tree whose re-take is
+a pure read — and the second `--measure-run` of the landing came back **byte-identical to
+the first**, both tables and both env files. That is not asserted by a test, because
+asserting it would mean a `jjs` round inside `pytest`; it is recorded here as the one
+property this table has that `avi-reader-reference.tsv` cannot, since that one re-makes 64
+AVI files on every run and `AVI_Writer` is the thing being measured.
+
+### `run`'s success arm had never executed, and two of its statements were wrong
+
+This is the finding, and it is a property of where the committed cell lands rather than of
+anything hard about AVI. `command-effects.tsv:58` is `:308-311`'s error arm, which returns
+at `:310`, thirty-five lines above the method's last statement at `:345` (§4). So
+`run:331-345` — the half that
+builds the `ImagePlus` — was transcribed at #637 with accurate citations and **run by
+nothing**. The first row of the new table to be driven found two defects in it:
+
+- `:335` called `image_plus.ImagePlus(title, stack)` on an `image_stack.Stack`, which is
+  neither a `PlaneSource` nor an array: `ValueError: expected a 2-D plane, a 3-D z-stack…`.
+  `avi_reader._image_plus_for` exists for exactly that mismatch and `open:371` had been
+  calling it since the same ticket. **The in-memory arm of `run` could not return an image at
+  all**; the virtual arm could, because a `VirtualStack` *is* a `PlaneSource`, and it came
+  back without its slice labels.
+- `:339-342` assigned to `imp.original_file_info`, which is a **method** on `ImagePlus`. The
+  assignment shadowed the getter — so `imp.original_file_info()` raised `TypeError` after any
+  `run` — and `imp.file_info`, the attribute every other reader in this port writes, stayed
+  null. One site out of nineteen spelled the wrong way.
+
+A third came out of the same table: `_image_plus_for`'s virtual arm dropped the palette.
+`makeStack:422-423` is `stack.setColorModel(cm)` with no fork, and `:421`'s `stack = this`
+makes the reader its own stack, so ij1 carries a colour model on both arms; PyFiji carried it
+only in memory. `get_processor:1091` was handing the palette to each *frame*, so the pixels
+were right and only the image's own LUT was missing — invisible to a pixel digest, and
+visible on 30 of the 60 `virtual=true` rows. `s-pal4.avi` is the specimen that separates it
+from the 24 rows whose palette is the grayscale ramp PyFiji would have defaulted to anyway.
+
+### The `cm` column means something different in the two tables, and both are right
+
+`avi-reader-reference.tsv` reads `colorModelDigest` off the stack `makeStack` returned and
+records `-` for `y800`, `y8`, `grey`, `y16` and `mil`. `avi-reader-run.tsv` reads it off
+`imp.getStack()` and records the 256-entry grayscale ramp for all five. The statement in
+between is one call deep: `ImagePlus.getStack` (`ImagePlus.java:1769-1797`) ends each of its
+two branches with `s.update(ip)` (`:1796`, and `:1782` on the one-slice branch), and
+`ImageStack.update` (`ImageStack.java:204-211`) assigns `cm = ip.getColorModel()` at `:209`.
+So asking an image for its stack **overwrites** the stack's colour model with the current
+processor's, and a `ByteProcessor` nobody gave one to still answers the default ramp. Two
+tables, one method, two different questions — and the only reason it was noticed is that the
+second table disagreed with PyFiji on 20 rows and the first had agreed on the same files.
+
+A first draft of this paragraph put that statement in `getStack`'s own body and cited
+`ImagePlus.java:1646`, which is inside `getInfoProperty`. `tools/range_citations.py` is
+green on a citation like that — it checks that a cited range exists and is in bounds, not
+that the lines say what the sentence claims — so the thing that caught it was reading the
+method. The same shape as the `original_file_info` defect two subsections above: right about
+the file, wrong about the statement.
+
+### The dialog that could not have appeared, and the premise that was doing no work
+
+§3 declined to drive `run` because its failure arm is `IJ.error`, *"an AWT dialog on a JVM
+that is not headless, and this one is not"*. Both halves of that are true. The second half
+decides nothing: `IJ.error` (`IJ.java:834-854`) ends in `showMessage(title2, msg)`, and
+`IJ.showMessage` (`IJ.java:804-818`) builds a `MessageDialog` **only inside `if (ij!=null)`**,
+printing to `System.out` otherwise. The guard is `IJ.getInstance()!=null`, and
+`avi-reader-env.tsv` has carried `ij.instance false` directly above `headless false` since
+#637 — the cell that settles it was two lines from the sentence that got it wrong, in a table
+the same script wrote.
+
+**The new instrument does not lean on that, and the separation is deliberate.** What it does
+is what the ticket asked for: before any `run`, every candidate goes through a throwaway
+`makeStack` on its own instance and is driven only if `run:318`'s three tests and `run:329`'s
+one all pass — so a specimen that would reach `error(...)` or `IJ.showMessage` is recorded
+`SKIPPED` with its reason and `run` is never called on it. The eight `error` specimens
+disqualify themselves and the script holds no list of them. The `ij.getInstance()` refusal
+and the before/after `java.awt.Window.getWindows().length` are the second ground, checked by
+`measure_run` rather than argued, and the measured answer is **0 windows before, 0 at most, 0
+after, 0 images open**. All 114 driven rows come back with `errorText` `-`, `aborting`
+`false` and `shown` `false`, which is the same claim read off the table instead of off the
+env.
+
+**One of the four tests does all the work, and the table says so.** Every one of the 14
+skipped rows reads *"makeStack returned null"*; the empty-stack, null-frame-1 and
+non-null-`errorText` arms are carried for a half-read movie this tree has no specimen of,
+since each `e-` file fails before its first frame. `tests/test_avi_reader.py` asserts the
+single reason rather than only that there was one, so a specimen reaching a second arm is a
+visible change and not a quiet one.
+
+The reading was right about libjpeg's successor problem one rung down: a correct account of
+one layer is not an account of the layer that branches.
+
+### What each door does that the other does not
+
+Both reach `AVI_Reader.run`, and ij1 makes them differ in three ways, all of them now
+observable in PyFiji:
+
+| | `File ▸ Open...` | right-edge drop |
+| --- | --- | --- |
+| `arg` | the path | `""` (`IJ_Props.txt`'s `import11` carries none) |
+| `displayDialog` | `!IJ.macroRunning()` — **true** on a click, so the parameters dialog opens on top of the file already chosen | left `true`, and `showDialog` takes its **macro** arm off `open=`/`use` |
+| `fileDir` | never set, so `FileInfo.directory` is `null` on all 114 driven rows | set by `showDialog:537` |
+| `:343` | false, so the image is returned unshown | true, so `run` shows it and `openFile` has nothing to return |
+| the three statics `:548-551` | written on a click, not on a macro | never, because `IJ.isMacro()` is true |
+
+`ij.macro_running` is `macroRunning` and not `isMacro`, which is the distinction that decides
+the second row: the flag is true only inside `IJ.run`, `IJ.open`, `IJ.openImage` and
+`IJ.newImage`, so a click arrives with it false.
+
+### The drop's blocker was a conflation, not a gesture
+
+§11 filed the right-edge arm as *"a missing specimen"* — the gesture is a drop on the
+toolbar's right edge, which no row drives and no cell records. That reading held the gesture
+and the arm it reaches to be one thing. They are not. `IJ.run("AVI...", ...)` sets the macro
+options and enters `run` with `arg == ""`, so what the drop reaches is `show_dialog`'s macro
+arm and `makeStack` with `use` ticked — an `AVI_Reader` question, answered by the 60
+`virtual=true` rows of the new table with no desktop anywhere near it.
+`tests/test_drag_and_drop.py` drives `open_file` directly, which is where ij1 puts the
+branch. **A refusal that names the gesture when the code under it is reachable from a
+function call is a refusal priced at the wrong layer**, and it cost six tickets.

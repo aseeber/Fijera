@@ -225,7 +225,17 @@ READER_TYPES = frozenset({TIFF, DICOM, TIFF_AND_DICOM, FITS, PGM, JPEG, GIF, PNG
 #: `openCachedImage` avoids it by name for a *cached sample* only (`:536-537`). So a GIF
 #: dropped into an import folder refuses, and the same GIF through `File ▸ Open Samples`
 #: opens — ij1's own asymmetry, not a gap in the set.
-TRANSCRIBED_TYPES = frozenset({TIFF, PGM, ZIP, JPEG, PNG})
+#:
+#: **`AVI` joined at [#643](https://github.com/aseeber/PyFiji/issues/643)** and it is the
+#: fourth conditional member, refusing from inside for the five arms
+#: `avi_reader.ARM_GAPS` names — `imageio` (a PNG- or JPEG-compressed movie), `yuv`,
+#: `avi2index`, `oversized` and `hyperstack`. What delayed it for six tickets after #637 built the
+#: demuxer was not the reader: `case AVI:` is five statements and every one of them was
+#: already transcribed, and the thing missing was a *reference for the five*, because
+#: `avi-reader-reference.tsv` grades `makeStack` and not the `ImagePlus` `run:331-345`
+#: builds on top of it. `docs/wayfinder/avi-reader-run.tsv` is that reference and
+#: `tools/avi_reader_survey.py --compare-run` is what grades this door against it.
+TRANSCRIBED_TYPES = frozenset({TIFF, PGM, ZIP, JPEG, PNG, AVI})
 
 #: CompositeImage.java:20-22 — the three display modes `mode=` can name.
 COMPOSITE = 1
@@ -1144,7 +1154,7 @@ def open_image(path, silent_mode=False):
     Dispatch is on the file's own bytes and never on its extension, as ij1's is:
     the team's `.tif` fixture and a `.pgm` differ in four bytes, not in a name.
     """
-    from pyfiji.ij1 import pgm_reader
+    from pyfiji.ij1 import avi_reader, pgm_reader
 
     path = pathlib.Path(path)
     file_type = get_file_type(path)
@@ -1158,6 +1168,30 @@ def open_image(path, silent_mode=False):
         return open_jpeg_or_gif(_with_separator(str(path.parent)), path.name)
     if file_type == PNG:                         # Opener.java:359-360
         return open_using_image_io(path)
+    if file_type == AVI:                         # Opener.java:367-371
+        # **Five statements, and the fourth is where this door differs from the menu row's.**
+        # `displayDialog(!IJ.macroRunning())` is `macroRunning` and *not* `isMacro`, which is
+        # the distinction `ij.macro_running`'s own docstring is about: the flag is true only
+        # inside `IJ.run`, `IJ.open`, `IJ.openImage` and `IJ.newImage`, so a click on
+        # `File ▸ Open...` arrives with it **false** and ij1 shows `AVI_Reader`'s own
+        # parameters dialog on top of the file the user already chose. A macro's
+        # `open("x.avi")` arrives with it true and takes the silent arm.
+        #
+        # `run(path)` with a non-empty `arg` is what makes `:343`'s `arg.equals("")` false,
+        # so this door builds the image and does **not** show it — which is `openImage`'s
+        # whole contract and why `Opener.open` is the one that calls `imp.show()`.
+        #
+        # Graded against `docs/wayfinder/avi-reader-run.tsv` over 54 of its 128 rows; the
+        # other 74 are `avi_reader.ARM_GAPS`' two priced arms and the 14 specimens ij1's own
+        # `run:318` stops on. `getImagePlus()` is `None` on every path `run` returns early
+        # from, and ij1's `case AVI:` returns that null unexamined — unlike `case BMP:` two
+        # cases above it (`:361-363`), which dereferences `imp.getWidth()` with no null test
+        # where `case GIF:` and `case PNG:` both have one.
+        reader = avi_reader.AVI_Reader()         # :367
+        reader.set_virtual(True)                 # :368
+        reader.display_dialog_(not IJ.macro_running())        # :369
+        reader.run(str(path))                    # :370
+        return reader.get_image_plus()           # :371
     if file_type == GIF:                         # Opener.java:355-356
         # **The one arm that is a different reader from the same file's other route.**
         # `openCachedImage` sends a cached `.gif` to `openJpegOrGif` by name (`:536-537`)
@@ -1726,21 +1760,21 @@ def open_temp_image(directory, name, silent_mode=True):
 
     **A missing reader still raises.** #41 chose this split rather than swallowing
     everything: a format ij1 *would* have opened and PyFiji has not transcribed —
-    GIF, BMP, DICOM, FITS, and AVI *through this door* — is a gap in this repo and
+    GIF, BMP, DICOM and FITS — is a gap in this repo and
     not a property of the file, so it says so. (JPEG, PNG and ZIP left that list at
-    #57 and #49; the message itself has been derived from `TRANSCRIBED_TYPES` since
-    #57 and this sentence is the one place the names are still written out. **AVI is
-    the awkward member and [#637](https://github.com/aseeber/PyFiji/issues/637) is
-    why**: `ij1/avi_reader.py` transcribes the demuxer and `File ▸ Import ▸ AVI...`
-    runs, so the *reader* is not missing — what is missing is this door's five
-    statements at `Opener.java:367-371`, which are `new AVI_Reader()`,
-    `setVirtual(true)`, `displayDialog(!IJ.macroRunning())`, `run(path)` and
-    `getImagePlus()`. Wiring them changes what `File ▸ Open...` does, and no cell in
-    `command-effects.tsv` and no row of `docs/wayfinder/avi-reader-reference.tsv`
-    measures that: the reference grades `makeStack`, which is the door *below* this
-    one. Left for its own ticket and named here, so that `AVI` staying out of
-    `TRANSCRIBED_TYPES` is a decision with a reason rather than an omission.)
-    Swallowing it would make a folder of GIFs indistinguishable from an empty
+    #57 and #49, and **AVI left it at
+    [#643](https://github.com/aseeber/PyFiji/issues/643)**; the message itself has been
+    derived from `TRANSCRIBED_TYPES` since #57 and this sentence is the one place the
+    names are still written out — which is why it has gone stale twice, once in each
+    direction. #637 built the demuxer and made the clause *"PyFiji has no AVI reader"*
+    false while the door was still shut; #643 built the door and makes naming AVI here
+    false outright. What #643 supplied was not the five statements at
+    `Opener.java:367-371` — every one of them was already transcribed — but the
+    *reference* for them: `docs/wayfinder/avi-reader-reference.tsv` grades `makeStack`,
+    and this door returns the `ImagePlus` `run:331-345` builds on top of it.
+    `docs/wayfinder/avi-reader-run.tsv` is that reference, 128 rows over the same 64
+    specimens, and `tools/avi_reader_survey.py --compare-run` is what grades the door.)
+    Swallowing a missing reader would make a folder of GIFs indistinguishable from an empty
     one, and the message naming the absent
     reader would reach nobody. That is a **declared divergence** from ij1's
     control flow in the one direction that cannot lose data.

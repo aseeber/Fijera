@@ -1002,8 +1002,19 @@ POPULATION = {
     # dialog. So an env row that reads `headless false` is, here, part of the evidence that
     # the instrument is safe rather than a reason to refuse. `docs/wayfinder/fiji-locks.md`
     # has it as that bucket's eighth reason.
-    "sites": 144,
-    "groups": 119,
+    #
+    # **#643 is the first landing to add a `read_env` to a file that ALREADY HAD ONE**, and
+    # it is why `files` is flat where `sites` and `groups` are not.
+    # `avi_reader_survey.read_run_env` keys `avi-reader-run-env.tsv` on `key`, the
+    # twenty-ninth consecutive `read_env` shape — but the tool is `avi_reader_survey`, whose
+    # `read_env` has been in this population since #637, so the third figure of the trio
+    # does not move. Twenty-eight landings in a row made `sites`, `groups` and `files` agree
+    # by each adding a new survey; this one shows which of the three was carrying the
+    # agreement. `accumulators` is **flat for an eighth time**, and for #429's reason an
+    # eighth time: `compare_run` keeps four plain counters and no per-group tally, the same
+    # four `compare` keeps beside it.
+    "sites": 145,
+    "groups": 120,
     "files": 78,
     "accumulators": 36,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
@@ -1137,8 +1148,17 @@ POPULATION = {
     # the whole dict rather than reaching into it, which the walk reads as a grouping.
     # Two tables, one survey, opposite sides of the line — the second time that has
     # happened and the first where the grouping is two levels deep.
-    "measured": 114,
-    "tables": 113,
+    # **#643 moves them by one, over `avi-reader-run-env.tsv`** — and its sibling
+    # `avi-reader-run.tsv` is **not** counted, which is #494's and #578's distinction a
+    # third time and the first time it has landed in a survey that was already on **both**
+    # sides of it. `avi_reader_survey` now holds four readers of four committed tables:
+    # `read_env` and `read_run_env` build `{key: value}` and their gates fetch out of them,
+    # so both are joins; `read_reference` and `read_run_reference` hand back a list in the
+    # table's own order and their comparisons walk it row by row, driving PyFiji once per
+    # row. Four tables, one survey, two on each side — so the line this population draws is
+    # about what a *reader* does and not about which table it reads.
+    "measured": 115,
+    "tables": 114,
     "colliding": 1,
 }
 
@@ -1884,6 +1904,27 @@ KEYED = (
     # `key`/`value` pair list and the join is a lookup, not a merge.
     Keyed('avi_reader_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:avi-reader-env.tsv'),
+
+    # [#643](https://github.com/aseeber/PyFiji/issues/643) — the entry above's twin over the
+    # second table, and the first `read_env` in this population to arrive in a tool that
+    # already had one.
+    #
+    # What its gate checks is different from every other `read_env` here, and it is the
+    # reason this one is worth reading rather than counting. The others ask *did the
+    # measurement run* — `cases.threw`, `prefs.loaded`, `prefs.written`. This one asks those
+    # and then asks **whether anything was drawn**: `windows.max` against `windows.before`,
+    # and `images.open`. `measure_run` refuses the whole table on either, so a `jjs` run that
+    # put a modal `MessageDialog` on somebody's desktop could not be committed as evidence
+    # even if every row in it were correct.
+    #
+    # #578's entry was the first whose env gate was about the desktop and it refused unless
+    # `headless` was true; #637's was the inverse, reading `headless false` as part of the
+    # evidence that the entry point was safe. This is the third shape: the JVM is still not
+    # headless, the entry point is now `run` rather than `makeStack`, and what stands in for
+    # both is a **count of windows taken before and after each of 128 rows**. A gate on an
+    # ambient property replaced by a gate on an observed one.
+    Keyed('avi_reader_survey', 'read_run_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:avi-reader-run-env.tsv'),
 )
 
 

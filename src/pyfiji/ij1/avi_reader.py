@@ -121,6 +121,30 @@ what it extends. The reference's macro arm read the box unticked
 arms are different code and both are driven: `pal8/virtual` and `noindex/virtual` take the
 index and the sequential scan respectively, and each must answer the same pixels as its
 non-virtual twin.
+
+THE OTHER TWO DOORS, AND A SECOND TABLE FOR THE METHOD BOTH OF THEM GO THROUGH
+===============================================================================
+[#643](https://github.com/aseeber/PyFiji/issues/643). `File ▸ Import ▸ AVI...` is not the
+only way ij1 reaches this class. `Opener.openImage`'s `case AVI:` (`Opener.java:367-371`)
+is a `File ▸ Open...` on a `.avi`, and `DragAndDrop.java:186-187` is a drop on the
+toolbar's right edge; both are built and both go through **`run`**, which the table above
+does not grade at all — it grades `makeStack`, the method `run:315` calls.
+
+`docs/wayfinder/avi-reader-run.tsv` is the second table: **128 rows** over the same 64
+specimens, each driven twice at `setVirtual(true)` and `false`, through exactly `Opener`'s
+five statements with `displayDialog(false)`. 114 driven, 14 `SKIPPED`, 54 compared on
+eighteen columns, 60 gated, **0 disagreeing**. Fourteen of the eighteen columns are things
+`makeStack` never produces: the title through `WindowManager.makeUniqueName`, the 16-bit
+display range `:336-337` resets, the frame rate the private `setFramesPerSecond` computes,
+and the two `FileInfo` fields `:340-341` sets.
+
+**It found that `run`'s success arm had never executed.** `command-effects.tsv:58` is the
+error arm and returns at `:310`, thirty-five lines above the method's last statement at
+`:345`, so `:335` and
+`:339-342` were transcribed with correct citations and run by nothing; both were wrong, and
+`_image_plus_for`'s virtual arm was dropping the palette besides. `run`'s own docstring has
+the three. A transcription whose only exercised path returns early is a transcription
+nothing has read.
 """
 from __future__ import annotations
 
@@ -737,7 +761,9 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
         self.start_time = 0                                   # :248
         self.aborting = False                                 # :249
         #: `:250` — `private boolean displayDialog = true`, written only by the public
-        #: `displayDialog(boolean)` setter at `:1625-1627`, which no menu row calls.
+        #: `displayDialog(boolean)` setter at `:1625-1627`, which no menu row calls and
+        #: which `Opener.openImage`'s `case AVI:` calls on every `File ▸ Open...` of a
+        #: `.avi` (`Opener.java:369`, built at #643).
         self.display_dialog = True
         self.error_text = None                                # :251
         # From the AVI header chunk, `:254-263`.
@@ -798,7 +824,26 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
         **`arg.equals("")` at `:343` is true for this row**, because `IJ_Props.txt`'s
         `import11` is a bare class name — so a successful click *shows* the image and a
         successful `AVI_Reader.open(path, ...)` does not. That is the one statement of this
-        method whose behaviour depends on which door was used.
+        method whose behaviour depends on which door was used, and
+        [#643](https://github.com/aseeber/PyFiji/issues/643) is where it starts to matter:
+        `DragAndDrop.java:187` reaches here with `arg == ""` and `Opener.java:370` with the
+        path, so the right-edge drop shows the image and `File ▸ Open...` hands it back
+        unshown.
+
+        **THIS METHOD'S SUCCESS ARM HAD NEVER RUN UNTIL #643, AND IT THREW.** #637
+        transcribed it whole and the one cell that drives this row —
+        `docs/wayfinder/command-effects.tsv:58` — is `:308-311`'s error arm, which returns
+        at `:310`, thirty-five lines above the method's last statement at `:345`. So `:335`
+        and `:339-342` were covered by nothing:
+        `:335` called `image_plus.ImagePlus(title, stack)` on an `image_stack.Stack`, which
+        is neither a `PlaneSource` nor an array and raises `ValueError` — the very mismatch
+        `_image_plus_for` below exists for and which `open:371` had been calling it for
+        since the same ticket — and `:339-342` assigned to `imp.original_file_info`, which
+        is a **method** on `ImagePlus`, so it shadowed the getter and left `imp.file_info`
+        null. Two defects, both in statements with correct citations, both found on the
+        first row of `docs/wayfinder/avi-reader-run.tsv` that was ever driven. A
+        transcription whose only exercised path returns early is a transcription nothing has
+        read.
         """
         from pyfiji.ij1 import file_info, macro, window_manager
 
@@ -842,7 +887,7 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
             IJ.show_message(DIALOG_TITLE, self.error_text)    # :330
         if self.file_name is None:                            # :331
             self.file_name = pathlib.Path(self.path).name     # :332-333
-        self.imp = image_plus.ImagePlus(                      # :335
+        self.imp = _image_plus_for(                           # :335
             window_manager.WindowManager.make_unique_name(self.file_name), stack)
         if self.imp.bit_depth() == 16:                        # :336
             # `:337` is `imp.getProcessor().resetMinAndMax()`; PyFiji's display range lives
@@ -851,11 +896,24 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
             self.imp.reset_min_and_max()                      # :337
         self.set_frames_per_second(self.imp)                  # :338
         # `:339-342` — `new FileInfo()`, two fields, `imp.setFileInfo(fi)`. PyFiji's
-        # `FileInfo` is a dataclass and `ImagePlus` carries the result as
-        # `original_file_info`, which is `ImagePlus.java:63`'s `fileInfo` under the name its
-        # one getter (`getOriginalFileInfo`) gives it — the same two statements with the
-        # field spelled after the reader rather than after the writer.
-        self.imp.original_file_info = file_info.FileInfo(     # :339-342
+        # `FileInfo` is a dataclass and `ImagePlus` carries the result in `file_info`, which
+        # is `ImagePlus.java:73`'s `private FileInfo fileInfo` under the same name;
+        # `original_file_info()` is the **getter**, `getOriginalFileInfo` (`:2461-2469`),
+        # and assigning to it shadows the method.
+        #
+        # **That is not a hypothetical and it is the sentence that used to be here.** This
+        # comment read *"`ImagePlus` carries the result as `original_file_info`, which is
+        # `ImagePlus.java:63`'s `fileInfo` under the name its one getter gives it"*, and the
+        # statement below it assigned to that name — so `imp.original_file_info()` raised
+        # `TypeError` after any `run` and `file_info` stayed null. **Both halves of that
+        # sentence were wrong and in different ways**: the Python name is `file_info`, which
+        # is what the other eighteen assignment sites in this port spell, and `:63` is
+        # `private int lockedCount` — the field is ten lines further down. A citation that is
+        # right about the file and wrong about the line is invisible to
+        # `tools/range_citations.py`, which asks whether a range exists and is in bounds and
+        # never whether it says what the sentence claims; the only instrument for that is
+        # opening the file, which is how the number below it was corrected too (§12).
+        self.imp.file_info = file_info.FileInfo(              # :339-342
             file_name=self.file_name, directory=self.file_dir)
         if arg == "":                                         # :343
             self.imp.show()                                   # :344
@@ -1907,9 +1965,13 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
         """displayDialog(boolean), AVI_Reader.java:1625-1627.
 
         The trailing underscore is the field's name taken by the attribute, which is how
-        Java can spell a setter and its field alike and Python cannot. No menu row calls it;
-        `docs/wayfinder/avi-reader-reference.tsv` does not either, because it drives
-        `makeStack` rather than `run` — see that file's header.
+        Java can spell a setter and its field alike and Python cannot. No menu row calls it:
+        its one caller in ij1 is `Opener.openImage`'s `case AVI:` (`Opener.java:369`), which
+        is `opener.open_image`'s AVI arm here. `docs/wayfinder/avi-reader-reference.tsv`
+        does not call it either, because it drives `makeStack` rather than `run`;
+        `docs/wayfinder/avi-reader-run.tsv` calls it on all 114 of its driven rows, with
+        `False` — the arm `!IJ.macroRunning()` selects, and the only arm a reference with no
+        desktop may take.
         """
         self.display_dialog = display_dialog                  # :1626
 
@@ -1975,19 +2037,29 @@ def _image_plus_for(title, stack):
 
     The slice labels travel with it, which is `ImagePlus.slice_labels` and the other half of
     `image_stack.set_stack`'s bridge.
+
+    **The palette travels on both arms, and it did not until
+    [#643](https://github.com/aseeber/PyFiji/issues/643).** `makeStack:422-423` is
+    `stack.setColorModel(cm)` with no virtual/in-memory fork, and `:421`'s `stack = this`
+    means the reader itself is the stack that gets it — so `stack.palette` answers on either
+    arm and ij1's `imp.getStack().getColorModel()` is non-null on both. The virtual arm here
+    used to drop it, which `docs/wayfinder/avi-reader-run.tsv`'s `cm` column shows on 30 of
+    its 60 virtual rows; `get_processor:1091` was handing the palette to each frame
+    individually, so the pixels were right and only the image's own LUT was missing.
     """
+    palette = getattr(stack, "palette", None)
     if isinstance(stack, VirtualStack):
         imp = image_plus.ImagePlus(title, stack)
         imp.slice_labels = [stack.get_slice_label(n)
                             for n in range(1, stack.size() + 1)]
-        return imp
-    imp = image_plus.ImagePlus(title, stack.volume(), stack.image_type)
-    if any(label is not None for label in stack.labels):
-        imp.slice_labels = list(stack.labels)
-    if stack.palette is not None:
+    else:
+        imp = image_plus.ImagePlus(title, stack.volume(), stack.image_type)
+        if any(label is not None for label in stack.labels):
+            imp.slice_labels = list(stack.labels)
+    if palette is not None:
         from pyfiji.ij1.lut import Lut
 
-        imp.luts = [Lut(np.asarray(stack.palette, dtype=np.uint8))]
+        imp.luts = [Lut(np.asarray(palette, dtype=np.uint8))]
     return imp
 
 

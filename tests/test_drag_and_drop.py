@@ -16,6 +16,7 @@ Seven sections, and the split is by what the evidence is:
   7. **The drop end to end on all three widgets**, against `--open`'s own window.
 """
 import csv
+import os
 import pathlib
 import sys
 import zipfile
@@ -458,12 +459,10 @@ def test_a_directory_is_refused_by_name_on_both_arms(tmp_path):
     ("a.tif", "FileInfoVirtualStack"),
     ("a.TIF", "FileInfoVirtualStack"),
     ("a.tiff", "FileInfoVirtualStack"),
-    ("a.avi", "run_with_options"),
-    ("a.AVI", "run_with_options"),
     ("a.txt", "PyFiji has no TextReader"),
 ])
 def test_the_right_edge_arms_are_refused_by_name(tmp_path, name, match):
-    """`:184-191` — three special cases, all reachable only from the band.
+    """`:184-191` — three special cases, two still refused.
 
     The case tests are ij1's own and they are **not** case-insensitive in general:
     `.tif`/`.TIF`/`.tiff` are tested but not `.TIFF`, and `.txt` has no upper-case
@@ -477,14 +476,16 @@ def test_the_right_edge_arms_are_refused_by_name(tmp_path, name, match):
     matched the pattern anyway. A test that agreed for the wrong reason, over exactly
     the arm it existed to pin.
 
-    **Those two phrases changed at
-    [#637](https://github.com/aseeber/PyFiji/issues/637), and the reason is the second
-    half of that lesson.** The old phrase was *"PyFiji has no AVI reader"*, which the
-    ticket that built the reader made false — a pin written as a quotation of a refusal
-    goes stale the day the refusal's reason does, and nothing but this file says so.
-    `"run_with_options"` is the new one: it names what the arm would call, it is absent
-    from the fall-through message, and it is not a substring of either filename, so the
-    mutation the paragraph above records still fails.
+    **THE `.avi` ROWS LEFT THIS PARAMETRISATION AT
+    [#643](https://github.com/aseeber/PyFiji/issues/643), WHICH IS THE THIRD TIME THEY
+    HAVE MOVED AND THE LAST TIME THEY CAN.** They read `match="AVI"` until the mutation
+    above; `match="PyFiji has no AVI reader"` until #637 built the reader and made the
+    quotation false; `match="run_with_options"` until this ticket, which built the arm —
+    so the phrase naming *what it would call* became the name of what it **does** call,
+    and a pin asserting a refusal could not survive its own prediction coming true.
+    `test_the_right_edge_avi_arm_runs_the_reader` below is the successor, and the lesson
+    is one rung up from #637's: a pin that quotes a refusal goes stale when the reason
+    does, and a pin that quotes the *fix* goes stale when the fix lands.
     """
     p = tmp_path / name
     p.write_bytes(b"\x00" * 8)
@@ -492,6 +493,59 @@ def test_the_right_edge_arms_are_refused_by_name(tmp_path, name, match):
     h.open_as_virtual_stack = True
     with pytest.raises(NotTranscribed, match=match):
         h.open_file(p)
+
+
+@pytest.mark.parametrize("stem", ["s-pal4", "s-y800"])
+@pytest.mark.parametrize("suffix", [".avi", ".AVI"])
+def test_the_right_edge_avi_arm_runs_the_reader(tmp_path, stem, suffix, monkeypatch):
+    """`:186-187` — `IJ.run("AVI...", "open=["+path+"] use")`, built at #643.
+
+    **Driven through `open_file`, which is where ij1 puts the branch.** The gesture is a
+    drop on the toolbar's right edge and no instrument in this tree makes one; the *arm*
+    is a function call, and conflating the two is what filed this statement as
+    specimen-blocked for six tickets (`docs/wayfinder/avi-reader-rows.md` §12).
+
+    What is asserted here is the three things this door does that `Opener`'s does not,
+    because those are what a wrong option string would silently change:
+
+    - the stack is **virtual**, which is the `use` key reaching `Use Virtual Stack`;
+    - `FileInfo.directory` is **set**, because `arg == ""` means `showDialog` ran and
+      `:537` wrote `fileDir` — the `Opener` door leaves it null on all 114 driven rows
+      of `avi-reader-run.tsv`;
+    - the image is **shown**, which is `:343`'s `arg.equals("")` being true here and
+      false there, so `open_file` returns `None` and the image is on `WindowManager`.
+
+    Both suffixes of `:186`'s list are driven, and the `.AVI` copy is a real rename of a
+    real specimen rather than a touched file: the arm has to *decode* to show anything,
+    so a mutant that dropped `.AVI` would fall through to `open_and_add_to_recent` and
+    leave no current image at all.
+
+    **The image list is swapped for an empty one rather than appended to**, and that is not
+    tidiness. This is the only test in this file whose arm calls `ImagePlus.show`, so it is
+    the only one that puts a title into `WindowManager._images` — and
+    `make_unique_name:385-387` consults exactly that list, so a leaked `s-pal4.avi` would
+    make `tests/test_avi_reader.py`'s titles come back as `s-pal4.avi-1` if the two files
+    ever ran the other way round. `.claude/ralph/known-red.txt` records what that class of
+    order-dependence costs to diagnose; `monkeypatch` is three characters cheaper than
+    finding out.
+    """
+    from pyfiji.ij1 import virtual_stack, window_manager
+
+    src = (pathlib.Path(__file__).resolve().parent.parent
+           / "docs" / "wayfinder" / "avi-reader-specimens" / f"{stem}.avi")
+    p = tmp_path / f"{stem}{suffix}"
+    p.write_bytes(src.read_bytes())
+    monkeypatch.setattr(window_manager.WindowManager, "_images", [])
+    window_manager.WindowManager.set_current_image(None)
+    h = dnd.DragAndDrop()
+    h.open_as_virtual_stack = True
+    assert h.open_file(p) is None
+    imp = window_manager.WindowManager.current_image
+    assert imp is not None
+    assert imp.title == p.name
+    assert isinstance(imp.planes, virtual_stack.VirtualStack)
+    assert imp.original_file_info().directory == str(tmp_path) + os.sep
+    assert imp.original_file_info().file_name == p.name
 
 
 def test_an_uppercase_tiff_at_the_right_edge_falls_through_to_the_plain_open(
