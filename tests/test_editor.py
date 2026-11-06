@@ -1674,7 +1674,25 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # told anybody: the queue's largest-first ordering had this row at the top on a price
     # that the one artefact anybody would check it against disproves in its first three
     # statements.
-    assert len(live) == 15
+    #
+    # **15 -> 14 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, one label --
+    # `Open as Panel` -- and it adds a **ninth** question, which is the only one of the nine
+    # that is not about ij1 at all: **is the thing in the way code?** The eight above all
+    # assume it is, and ask whether the sentence naming it is accurate, complete, correctly
+    # sited, reachable, sufficient, or proportionate to the measured cell. `a preference
+    # write` was accurate in every clause from the day it was written to the day it was
+    # deleted, its site was built 619 tickets before the name existed, and the row still
+    # refused -- because what stood in front of it was ADR 0011 deciding not to write a
+    # file. A queue of mechanisms ranked by what they cost cannot price a decision, and
+    # nothing in this tree can tell one entry from the other by looking.
+    #
+    # The one instrument that came closest said so and was not read:
+    # `tools/command_survey.py`'s comment on this entry filed it as *"a decision rather than
+    # a thing"* at #631 and sat there for eighteen tickets. The repair is not another column
+    # -- it is that a mechanism filed as a decision belongs in front of a human, which is
+    # what [#646](https://github.com/aseeber/PyFiji/issues/646) is and why this label is the
+    # first in this ledger to leave through a *ruling ticket* rather than a build one.
+    assert len(live) == 14
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2023,7 +2041,25 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # that moment can be almost none, all of it, or most of it. None of the three is
     # derivable from this count, which is the whole reason the count is pinned next to a
     # ledger instead of standing alone.
-    assert len(declared) == 9
+    #
+    # **9 -> 8 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, one name retired
+    # and none declared, so the pair reads `-1, -1` a **sixth** consecutive time. The name
+    # is `a preference write`, and the entry fourteen paragraphs up is where it arrived:
+    # *"the second entry in this vocabulary whose subject is a ruling … and that is now a
+    # shape rather than an incident."*
+    #
+    # **So this ledger now has both ends of that shape, and the second end is a fourth
+    # relation.** The three relations above are all about how much of the named mechanism
+    # exists when its last label runs — almost none, all of it, most of it. This entry's
+    # mechanism was **fully built eighteen landings before the name was coined**:
+    # `prefs.set` has been in the port since #30. There was never anything to build. What
+    # retired it is [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 and
+    # [ADR 0022](../docs/adr/0022-what-pyfiji-writes.md) — the project deciding to write a
+    # file it had decided not to write — and a vocabulary of *mechanisms* has no column for
+    # that, which is why the entry could sit here for eighteen tickets looking like the
+    # others. One ruling-shaped entry is left, `a plugins directory PyFiji may write into`,
+    # and ADR 0022 section 5 has already ruled *it* in; what is left there is the writing.
+    assert len(declared) == 8
 
 
 # ===========================================================================
@@ -3404,7 +3440,21 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # absences are **raises**, which the test that drives them checks and this sweep cannot,
     # so a landing that turns four absences into three refusals and one declaration should
     # move this corpus by exactly one.
-    assert silent_arms.ROW_EXPOSURE == 222
+    #
+    # **222 -> 223 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, a
+    # twenty-third consecutive landing whose arriving row is the row it made run:
+    # `Open as Panel` crosses from `simple_commands.MENU_GAPS` to its `MENU_ROWS`, which is
+    # #612's case on the same module. `--rows`' own total is flat at 234 a second landing
+    # running, so this is the **sixth** divergence in twenty-three and the first *pair* of
+    # consecutive ones.
+    #
+    # The corpus goes 613 -> **612 over 186 files**, and it is the first fall this count has
+    # taken on a landing that made a row run. The arriving row's module **deleted** a
+    # sentence -- `simple_commands.NOT_TRANSCRIBED["opencp"]` -- and wrote no absence in its
+    # place, because the thing that sentence named was a *ruling* and ADR 0022 moved it. A
+    # sentence naming a missing method usually leaves a narrower sentence behind; one naming
+    # a decision leaves nothing.
+    assert silent_arms.ROW_EXPOSURE == 223
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

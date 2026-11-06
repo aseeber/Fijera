@@ -907,7 +907,16 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # `name 2 / 422`, and both were right — and the committed cell is `:633`'s third
     # statement throwing, so the queue priced 1,634 lines against three. A site is a
     # `(class, method)` pair and this queue's unit is a name; neither can say *where inside*.
-    assert len(live) == 15, (
+    # **15 -> 14 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, one label --
+    # `Open as Panel` -- and it is the first departure from this queue that cost **no
+    # transcription of ij1 at all**. `a preference write`'s site was `prefs.set`, built at
+    # #30; what held the row was ADR 0011 declining to write a preferences file, and
+    # [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 reversed it. Every one of
+    # the twenty-six entries above is a mechanism being built, re-read, or found to be the
+    # wrong name; this one is the project changing its mind, and a queue whose unit is a
+    # *name* has no shape for that. The one ruling-shaped entry left is `a plugins directory
+    # PyFiji may write into`, which ADR 0022 section 5 has now ruled in and #656 will write.
+    assert len(live) == 14, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -1059,7 +1068,7 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # every one of its three declarations and the row was never the size it said. A
     # vocabulary of mechanisms has no unit smaller than a name, so this is the first axis
     # here that is about *granularity* rather than about truth.
-    assert len(cs.MECHANISM_NAMES) == 9, (
+    assert len(cs.MECHANISM_NAMES) == 8, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
@@ -1134,7 +1143,14 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "AVI_Reader's RIFF demuxer, the only entry this vocabulary has held for a FILE "
         "FORMAT, and the first lost on a landing that had to write its own evidence first: "
         "64 AVI files under jjs through ij1's own AVI_Writer, because no cell, no sample "
-        "and no fixture in this repository was one)")
+        "and no fixture in this repository was one), "
+        "and 8 after #649 (one retired, none declared, its ONE label freed -- "
+        "a preference write, the FIRST entry this vocabulary has lost without a line of "
+        "ij1 being transcribed for it: its site prefs.set was built at #30 and what held "
+        "the row was ADR 0011's own ruling, reversed by #646's R3 and recorded in ADR 0022. "
+        "#631's entry above calls it the only name here that CANNOT BE RETIRED BY WRITING "
+        "CODE, which was exactly right and turned out not to be the only way to retire a "
+        "name)")
     by_name: dict[str, int] = {}
     for sentence in live.values():
         name = cs.mechanism_named(sentence)

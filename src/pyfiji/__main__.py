@@ -17,10 +17,13 @@ the format is decided by the file's first bytes rather than by its name, as
 needs no file on disk, which is what a fidelity review on another machine has — but
 it is no longer the only way to see the canvas.
 
-**The preferences file is read here and nowhere else** (ADR 0011). Read, never
-written; `--no-prefs` skips it, which is what a fidelity review on a machine whose
-Fiji is configured differently wants. On the team's own install it changes exactly
-one visible thing: `Plugins ▸ Shortcuts` gains four rows with accelerators.
+**The preferences files are read here and nowhere else** (ADR 0011, ADR 0022). Two of
+them since #649: `~/.imagej/IJ_Prefs.txt`, which is Fiji's and is **never written**, and
+`~/PyFiji/PyFiji_Prefs.txt`, which is PyFiji's own and is written once, at quit, by
+`imagej.run`. PyFiji's wins for any key it holds and Fiji's supplies the rest.
+`--no-prefs` skips both, which is what a fidelity review on a machine whose Fiji is
+configured differently wants. On the team's own install the read changes exactly one
+visible thing: `Plugins ▸ Shortcuts` gains four rows with accelerators.
 
 **`IJ_Props.txt` is a second file and `--no-prefs` does not skip it** (ADR 0017): it is
 the application's own data — a third of the menu tree — and PyFiji ships a copy as ij1's

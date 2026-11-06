@@ -2026,7 +2026,26 @@ MECHANISM_NAMES = (
     # name are large where every other entry's are small. What makes it *this row's* barrier
     # is not narrowness, it is that the cell is made of nothing else — the window the row
     # opens is invisible to the instrument for `Control Panel...`'s own reason.
-    ("a preference write", r"preference write"),
+    #
+    # ~~`("a preference write", r"preference write")`~~ — **retired by
+    # [#649](https://github.com/aseeber/PyFiji/issues/649)**, and it is the **first entry
+    # this table has lost to a ruling rather than to a transcription**. Every departure
+    # before it was a mechanism being built: a window, a library, a method, a jar. This one
+    # was never missing. `Prefs.set` has been in `ij1/prefs.py` since #30 and the two
+    # statements the row stops on were one call each; what stood in front of them was ADR
+    # 0011's *"never write it"*, and [#646](https://github.com/aseeber/PyFiji/issues/646)'s
+    # R3 moved it — `IJ_Prefs.txt` is still read-only and PyFiji writes its own file beside
+    # it ([ADR 0022](../docs/adr/0022-what-pyfiji-writes.md)).
+    #
+    # **So a mechanism queue has two populations in it and only now can tell them apart.**
+    # The entry above, `the plugins directory PyFiji may write into`, is the other one and
+    # is still here: both were filed as *a decision rather than a thing*, and the test of
+    # that reading is what it costs to retire one. This one cost an ADR, four wired
+    # listeners and no new transcription of ij1. A name that leaves this table without a
+    # line of Java arriving is a name that was measuring a policy, and `mechanism_reach`
+    # has no column for the difference — its site set for this entry was `("ij.Prefs",
+    # "set")`, a method the port had already built, which is the clearest statement of the
+    # distinction the table could have made and did not.
     # The second is `Remove Shortcut...`'s, and the pair is worth reading together: they are
     # the two doors ij1 has to a post-build menu and they are **not** halves of one thing.
     # `uninstallPlugin` never touches a menu at all -- it removes one element from

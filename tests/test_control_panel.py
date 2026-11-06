@@ -383,12 +383,19 @@ def test_expanding_a_branch_records_it_and_closes_the_panel_that_duplicates_it(p
 # The write half: computed, returned, and never written
 # ---------------------------------------------------------------------------
 
-def test_the_geometry_a_close_would_write_is_computed_and_the_file_is_not_touched(panels):
-    """`recordGeometry` (`:489-504`) and `saveProperties` (`:420-433`), up to the write.
+def test_the_geometry_a_close_writes_goes_into_the_table_and_never_into_ij1s_file(panels):
+    """`recordGeometry` (`:489-504`) and `saveProperties` (`:420-433`), write included.
 
-    ADR 0011 rules out writing `IJ_Prefs.txt` and `Prefs.set` is the first half of exactly
-    that. What a test can grade is the value, so the pair is returned: the key with `:499`'s
-    `@Main` substitution and the four bounds in ij1's *"following fixed order"*.
+    **It read *up to the write* until [#649](https://github.com/aseeber/PyFiji/issues/649)**,
+    because ADR 0011 ruled `Prefs.set` out and the returned pair was the only form a test
+    could grade. [ADR 0022](../docs/adr/0022-what-pyfiji-writes.md) gives the write a file,
+    so both ends are asserted now — and the return is *still* the oracle for the value,
+    because a value read back out of the table the method just wrote cannot tell a correct
+    write from a wrong key written twice.
+
+    `IJ_Prefs.txt` is untouched, which is the half of ADR 0011 that did not move: the
+    fixture's bytes are compared before and after, and `prefs.save` would refuse that
+    destination by name anyway (`tests/test_prefs.py`).
     """
     _load_fixture()
     before = io.open(FIXTURE, encoding="utf-8").read()
@@ -398,13 +405,14 @@ def test_the_geometry_a_close_would_write_is_computed_and_the_file_is_not_touche
     panel.set_bounds(51, 22, 136, 426)
     assert cp.record_geometry(panel) == ("Control_Panel.@Main", "51 22 136 426"), (
         "the value Open as Panel's committed cell records, which is the measurement "
-        "test_simple_commands.py:1452 reads")
+        "tests/test_simple_commands.py reads")
     assert cp.save_properties() == [("Control_Panel.@Main", "51 22 136 426")], (
         "visiblePanels holds Control_Panel.@Main, which panels is not keyed by, so the "
         "entry that records is registerPanel's")
-    assert io.open(FIXTURE, encoding="utf-8").read() == before
-    assert prefs.file_value(".Control_Panel.@Main") == "1212 247 136 402"
-    assert not hasattr(prefs, "save"), "ADR 0011: there is no save"
+    assert prefs.file_value(".Control_Panel.@Main") == "51 22 136 426", (
+        "the table ij1 mutates, which Prefs.savePreferences copies out at quit")
+    assert io.open(FIXTURE, encoding="utf-8").read() == before, (
+        "ADR 0011 section 1 is untouched: IJ_Prefs.txt is still read-only")
 
 
 def test_closing_a_panel_unsets_the_showing_property_and_writes_nothing(panels):

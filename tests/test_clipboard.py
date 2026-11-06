@@ -470,7 +470,25 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # about the *file* — a name that can never leave this set by its def being built,
     # because its def already is. #304's own specimen is gone, and what remains is the
     # counter-example to #304's claim.
-    assert len(held) == 1, held
+    #
+    # **1 -> 0 with [#649](https://github.com/aseeber/PyFiji/issues/649), and the limit case
+    # left in the only way the paragraph above said it could not be built out of.** It did
+    # not leave by `prefs.set` being built — that was true when it arrived — and it did not
+    # leave by a def changing. It left because `Help ▸ Examples ▸ Open as Panel` ran, and
+    # the row ran because [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 reversed
+    # ADR 0011's *"no PyFiji file either"*. The sentence two paragraphs up — *a name that
+    # can never leave this set by its def being built* — was exactly right and was describing
+    # the wrong exit: an entry leaves `SITES` when its last label runs, and a label can start
+    # running because the project changed its mind.
+    #
+    # **This set is empty, and emptiness is the honest end for it.** Its membership condition
+    # — *a mechanism naming a site the port has a `def` for* — was #304's observation that a
+    # site set can credit a built method, and the four causes above are four ways that can
+    # happen by accident of how far a landing got. The last member was the one case where it
+    # happened **on purpose**, and it is gone. An empty reading is not evidence that nothing
+    # is mis-seeded; it is evidence that every mechanism left is seeded on something this
+    # port genuinely has not got, which is what the table is supposed to look like.
+    assert len(held) == 0, held
     # 8 -> 9 with #578's arrival, 9 -> 8 with #589's departure, and 8 -> 7 with #599's.
     # The pair of counts keeps saying what it is for: eight `(name, class, method)` triples
     # over seven distinct names, so one name holds two defs and the rest hold one. #589 and

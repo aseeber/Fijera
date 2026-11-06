@@ -9,10 +9,20 @@ a `Key` cites where its *live* load and save sites are, and `persisted` is
 and no save cannot claim to persist, because the type will not let it.
 
 **The file is read now** (`load` below), which it was not before
-[#30](https://github.com/aseeber/PyFiji/issues/30) — read only, never written,
-and only for the keys this registry already names. `docs/adr/0011-preferences.md`
-holds the decision and `docs/wayfinder/ij-prefs-audit.md` the per-key evidence for
-all 196 keys in the team's own file.
+[#30](https://github.com/aseeber/PyFiji/issues/30) — and only for the keys this registry
+already names. `docs/adr/0011-preferences.md` holds the decision and
+`docs/wayfinder/ij-prefs-audit.md` the per-key evidence for all 196 keys in the team's own
+file.
+
+**AND THERE ARE TWO FILES SINCE [#649](https://github.com/aseeber/PyFiji/issues/649).**
+`IJ_Prefs.txt` is Fiji's and is still **never written** — `save` refuses a destination with
+that name, which is ADR 0011 section 1 as code rather than as a convention. PyFiji writes
+its own, `~/PyFiji/PyFiji_Prefs.txt`, in `java.util.Properties.store` format, at quit;
+`load` layers it over Fiji's so a key PyFiji holds wins and the rest come from ij1's file.
+`docs/adr/0022-what-pyfiji-writes.md` is the record and
+[#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 is where the ruling was taken.
+`save`, `save_plugin_prefs`, `store_properties` and `save_convert` are the write half, with
+`SAVE_GAPS` for the statements of `Prefs.savePreferences` this port has no producer for.
 
 TWO FILES, ONE CHAINED LOOKUP
 -----------------------------
@@ -108,6 +118,13 @@ CALL_SITE = "call-site"         # read per invocation, as the dotted keys are
 
 #: `Prefs.PREFS_NAME`, `Prefs.java:28`.
 PREFS_NAME = "IJ_Prefs.txt"
+
+#: `Prefs.KEY_PREFIX`, `Prefs.java:41` — the dot `Prefs.get(String,…)` and
+#: `Prefs.set(String,…)` put in front of every key of the dotted namespace, and the one
+#: `savePluginPrefs` (`:674-680`) tests for. Declared here because `set_string` and
+#: `save_plugin_prefs` below are the two statements that read it in ij1;
+#: `control_panel.KEY_PREFIX` is an alias of this one rather than a second spelling.
+KEY_PREFIX = "."
 
 
 class PrefsLoadedTooLate(RuntimeError):
@@ -673,8 +690,74 @@ def prefs_dir() -> str:
     return home + ij.FILE_SEPARATOR + PREFS_FOLDER_NAME            # :436
 
 
+# ---------------------------------------------------------------------------
+# PyFiji's OWN file — [ADR 0022](../../../docs/adr/0022-what-pyfiji-writes.md)
+# ---------------------------------------------------------------------------
+# Not a transcription: ij1 has one preferences file and this is a second one, ruled in by
+# [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 after ADR 0011 had ruled it out
+# on the ground that *"nothing yet needs to persist anything"*. Three rows now do.
+#
+# The **format** is ij1's — `store_properties` below is `java.util.Properties.store`, so a
+# `prefs=` cell is graded on the same key and value lines ij1 would have written — and the
+# **location** deliberately is not. `IJ_Prefs.txt` stays read-only and nothing here can
+# reach it: `save` refuses a destination named `IJ_Prefs.txt`, which is the one rule of
+# ADR 0011 section 1 this file leaves exactly where it was.
+
+#: The directory, under the user's home. Never `.imagej` and never inside a Fiji install —
+#: ADR 0022 section 1. A plain name rather than `%APPDATA%`/XDG, because ij1's own third
+#: rung is `user.home` + a folder and the point of the ruling is that the two files differ
+#: in *owner* and not in shape.
+PYFIJI_PREFS_FOLDER_NAME = "PyFiji"
+
+#: The file. **Not `IJ_Prefs.txt`**, and the reason is `prefs_path`'s first rung: ij1 and
+#: this port both look for `IJ_Prefs.txt` in the current directory before anywhere else, so
+#: a PyFiji launched from its own preferences folder would read its own file as Fiji's. One
+#: character of distinctness buys that back, and the format is identical either way.
+PYFIJI_PREFS_NAME = "PyFiji_Prefs.txt"
+
+#: Where the suite points the file. **`reset` does not clear it**, which is the whole of its
+#: safety: `prefs.reset()` is called from several hundred tests and a reset that restored the
+#: real home would silently re-arm the hazard R3 forbids. `tests/conftest.py` sets it once per
+#: session and `tests/test_prefs.py` asserts it is in force.
+_pyfiji_prefs_dir_override: str | None = None
+
+
+def set_pyfiji_prefs_dir(path: str | Path | None) -> None:
+    """Point PyFiji's own preferences file somewhere else. **Tests only.**
+
+    ADR 0022 section 4: no test may write under the real home directory, so the suite
+    redirects this once and `save` has nowhere else to go.
+    """
+    global _pyfiji_prefs_dir_override
+    _pyfiji_prefs_dir_override = None if path is None else str(path)
+
+
+def pyfiji_prefs_dir() -> str:
+    """The directory PyFiji's own preferences file lives in, and never `None`.
+
+    `prefs_dir`'s third rung with PyFiji's folder name in place of `.imagej`, and **only**
+    that rung: ij1's first two look for an existing `IJ_Prefs.txt` beside the working
+    directory or in the ImageJ directory, which is how a *portable Fiji install* keeps its
+    settings with it. PyFiji is not installed anywhere — ADR 0020 — so there is no second
+    location for it to be portable to, and a search with one rung is written as one rung.
+    """
+    from pyfiji.ij1 import system_properties
+
+    if _pyfiji_prefs_dir_override is not None:
+        return _pyfiji_prefs_dir_override
+    home = system_properties.get_property("user.home")
+    return home + ij.FILE_SEPARATOR + PYFIJI_PREFS_FOLDER_NAME
+
+
+def pyfiji_prefs_path() -> Path:
+    """The file itself. Never `None` — `pyfiji_prefs_dir` always answers, as ij1's
+    `getPrefsDir` does, and whether it *exists* is `load`'s question rather than this one's."""
+    return Path(pyfiji_prefs_dir()) / PYFIJI_PREFS_NAME
+
+
 _file: dict[str, str] = {}
 _loaded_path: Path | None = None
+_own_loaded_path: Path | None = None
 _session: dict[str, Any] = {}
 _read: list[str] = []
 
@@ -803,7 +886,18 @@ def get_string(key: str) -> str | None:
 
 
 def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Path | None:
-    """Read the preferences file. Never writes one — see ADR 0011.
+    """Read the preferences files — ij1's first, then PyFiji's own on top of it.
+
+    **Two files now, and PyFiji's wins** ([ADR 0022](../../../docs/adr/0022-what-pyfiji-writes.md)
+    section 2). `IJ_Prefs.txt` is read exactly as it was, then every key PyFiji's own file
+    holds replaces ij1's. The layering is `Prefs.java:207-208`'s chain with the ends swapped
+    and it is swapped on purpose: there the *shipped* table wins over the user's, here the
+    one the user's own last session wrote wins over the one a Fiji beside us wrote. A key
+    PyFiji's file does not hold still comes from `IJ_Prefs.txt`, which is ADR 0011 section
+    2's key list untouched.
+
+    The answer is still ij1's path, because that is what `loaded_path` has always meant and
+    what every caller reads; `pyfiji_loaded_path` is the other half.
 
     Call this **first**, from the application entry point, as `ImageJ.java:160`
     does. Raises `PrefsLoadedTooLate` if anything has already read a preference,
@@ -817,7 +911,7 @@ def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Pa
     and every dimension in the UI is derived at that scale, so a file asking for
     another one cannot be honoured *or* ignored quietly.
     """
-    global _loaded_path
+    global _loaded_path, _own_loaded_path
     # `Prefs.load` reads `IJ_Props.txt` **first** (`:306-330`) and only then calls
     # `loadPreferences()` (`:332`), so the shipped file is in memory before a single
     # preference is. Kept in that order here, unconditionally, because the props file is
@@ -833,13 +927,22 @@ def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Pa
             "anything that reads a preference at import time — ij1's ordering "
             "guarantee is ImageJ.java:160.")
     p = Path(path) if path is not None else prefs_path()
-    if p is None:
-        _file.clear()
-        _loaded_path = None
-        return None
     _file.clear()
-    _file.update(parse_properties(p.read_text(encoding="latin-1")))
+    if p is not None:
+        _file.update(parse_properties(p.read_text(encoding="latin-1")))
     _loaded_path = p
+    # ADR 0022 section 2 — PyFiji's own file, read **after** ij1's so its keys win. A
+    # missing file is not an error here for `loadPrefs`' own reason (`Prefs.java:479-487`
+    # returns false and nothing complains); on a first launch there is never one.
+    own = pyfiji_prefs_path()
+    _own_loaded_path = None
+    if own.exists():
+        _file.update(parse_properties(own.read_text(encoding="latin-1")))
+        _own_loaded_path = own
+    # The `gui.scale` guard runs whether or not ij1's file was found, because since ADR 0022
+    # **either** file can carry the key: the early return that used to sit here was written
+    # when `p is None` meant nothing had been read at all. With neither file present `get`
+    # serves ADR 0001's own 1.0 and the guard is inert.
     if strict_gui_scale:
         scale = get(GUI_SCALE)
         # The log is empty here by construction — the guard above raised
@@ -848,8 +951,15 @@ def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Pa
         _read.pop()
         if scale != 1.0:
             from pyfiji.ij1.shortfall import NotTranscribed
+            # Which file, rather than ij1's: with two files layered the key may have come
+            # from either, and a message naming the one that does not hold it would send a
+            # reader to edit a line that is not there.
+            blamed = _own_loaded_path if (
+                _own_loaded_path is not None
+                and GUI_SCALE.name in parse_properties(
+                    _own_loaded_path.read_text(encoding="latin-1"))) else p
             raise NotTranscribed(
-                f"{p} sets gui.scale={scale}. ADR 0001 pins it at 1.0 and every "
+                f"{blamed} sets gui.scale={scale}. ADR 0001 pins it at 1.0 and every "
                 "size in the UI is derived there, so PyFiji cannot render this "
                 "machine's Fiji faithfully. Pass strict_gui_scale=False to "
                 "proceed at 1.0 anyway.")
@@ -857,8 +967,18 @@ def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Pa
 
 
 def loaded_path() -> Path | None:
-    """Which file `load` read, or `None` if none was found or none was asked for."""
+    """Which **ij1** file `load` read, or `None` if none was found or none was asked for."""
     return _loaded_path
+
+
+def pyfiji_loaded_path() -> Path | None:
+    """Which **PyFiji** file `load` layered on top, or `None` when there was none.
+
+    `None` on every first launch and on every test that has not written one, which is why
+    it is a second accessor rather than a flag on `loaded_path`: the two files answer
+    different questions and a caller that wanted *"did a previous PyFiji session leave
+    anything"* would otherwise have to compare paths."""
+    return _own_loaded_path
 
 
 def file_value(name: str) -> str | None:
@@ -944,9 +1064,46 @@ def get(key: Key) -> Any:
 
 
 def set(key: Key, value: Any) -> None:      # noqa: A001 — ij1's name is setValue
-    """Change a setting for this session. Never written to disk: ADR 0011 rules
-    writing out, and for the session-scoped keys ij1 does not write either."""
+    """Change a setting for this session, in the **typed** registry.
+
+    This is not `Prefs.set(String,String)` — that is `set_string` below, which is the
+    dotted namespace and reaches the table a save copies. A `Key`'s value lives in
+    `_session` and is carried to PyFiji's own file only by whichever of
+    `savePreferences`' delegates owns it (ADR 0022 section 3), which is why the two
+    doors are still two doors after this port gained a file."""
     _session[key.name] = value
+
+
+def set_string(key: str, text: str | None) -> None:
+    """`Prefs.set(String,String)`, `Prefs.java:225-232` — the dotted namespace, and the
+    first statement in this port that reaches a file PyFiji writes.
+
+        if (key.indexOf('.')<1)
+            throw new IllegalArgumentException("Key must have a prefix");
+        if (text==null)
+            ijPrefs.remove(KEY_PREFIX+key);
+        else
+            ijPrefs.put(KEY_PREFIX+key, text);
+
+    **`indexOf('.')<1` and not `<0`**, so a key *beginning* with a dot is rejected too —
+    `.foo` has its dot at index 0 and `ijPrefs` would end up holding `..foo`. Reproduced
+    as the same test rather than as `"." in key`, which would admit it.
+
+    `None` is Java's `null` and **removes**, which is the arm `Prefs.saveLocation`
+    (`:639-642`) and `ImageJ.run:863` reach; `ValueError` is `IllegalArgumentException`,
+    PyFiji's standing choice for an argument ij1 refuses (ADR 0018).
+
+    Session-scoped until `save` runs, exactly as ij1 is: `Prefs.set` puts into `ijPrefs`
+    and nothing reaches a disk until `savePreferences` copies the table out at quit. What
+    changed with [ADR 0022](../../../docs/adr/0022-what-pyfiji-writes.md) is **which** file
+    that copy lands in, and `IJ_Prefs.txt` is not it.
+    """
+    if key.find(".") < 1:                                           # :226-227
+        raise ValueError("Key must have a prefix")
+    if text is None:                                                # :228
+        _file.pop(KEY_PREFIX + key, None)                           # :229
+    else:
+        _file[KEY_PREFIX + key] = text                              # :231
 
 
 def bit(b: Bit) -> bool:
@@ -1245,7 +1402,14 @@ def reset() -> None:
     _read.clear()
     global _loaded_path, _imagej_dir, _props_loaded, _properties_path, _images_url
     global _auto_run_examples, _black_background, pad_edges, _transparent_index
+    global _own_loaded_path
     _loaded_path = None
+    # PyFiji's own file goes with ij1's, for the same reason: "a fresh launch" means
+    # neither file has been read. **`_pyfiji_prefs_dir_override` deliberately does not**,
+    # and that asymmetry is ADR 0022 section 4 — the override is the suite's guarantee that
+    # nothing writes under the real home, and a `reset` that cleared it would hand the next
+    # `save` the user's own directory. See `set_pyfiji_prefs_dir`.
+    _own_loaded_path = None
     _imagej_dir = None
     # The checkbox's in-memory override, for the same reason as everything else here: a
     # toggle in one test would otherwise decide how `Help ▸ Examples` renders in the next.
@@ -1288,6 +1452,282 @@ def read_log() -> tuple[str, ...]:
     """Which keys have been served since the last `reset`. The ordering guard's
     evidence, and what its error message names."""
     return tuple(_read)
+
+
+# ---------------------------------------------------------------------------
+# The write half — `Prefs.savePreferences` into PyFiji's own file (ADR 0022)
+# ---------------------------------------------------------------------------
+# `java.util.Properties.store` first, because the format is the part of ij1 this port
+# reproduces exactly. `parse_properties` above is `Properties.load`; these two are its
+# inverse, and the pair is what lets a `prefs=` cell be graded on the same lines ij1
+# would have written.
+
+
+def save_convert(s: str, escape_space: bool) -> str:
+    """`java.util.Properties.saveConvert(String,boolean,boolean)`, the OpenJDK 8 private
+    helper `store0` calls for every key and every value.
+
+        case ' ': if (escapeSpace || x == 0) write "\\ " else write " "
+        case '\\t' -> "\\t"   '\\n' -> "\\n"   '\\r' -> "\\r"   '\\f' -> "\\f"
+        case '=' ':' '#' '!'  -> escaped
+        case '\\\\'           -> "\\\\\\\\"
+        default: < 0x20 or > 0x7e  -> "\\uXXXX"
+
+    `escape_space` is `true` for a key and `false` for a value, which is the asymmetry:
+    `a b=c d` round-trips as `a\\ b=c d`, because `Properties.load` ends a key at the first
+    unescaped space and ends a value nowhere. The third Java argument,
+    `escapeUnicode`, is **always true on this path** — `store(OutputStream,String)` is
+    `store0(…, true)` (`Properties.java:826`) — so the file is pure ASCII and the
+    `encoding="latin-1"` `parse_properties` reads with can never meet a byte above 0x7e
+    that this writer produced.
+
+    `tools/prefs_audit._escape_value` was the only model of this in the tree and its own
+    docstring scoped it to *"enough to round-trip through `parse_properties`"*; it now
+    calls this, so there is one spelling.
+    """
+    out = []
+    for i, c in enumerate(s):
+        if c == " ":
+            out.append("\\ " if (escape_space or i == 0) else " ")
+        elif c == "\t":
+            out.append("\\t")
+        elif c == "\n":
+            out.append("\\n")
+        elif c == "\r":
+            out.append("\\r")
+        elif c == "\f":
+            out.append("\\f")
+        elif c in "=:#!":
+            out.append("\\" + c)
+        elif c == "\\":
+            out.append("\\\\")
+        elif ord(c) < 0x20 or ord(c) > 0x7E:
+            out.append(f"\\u{ord(c):04x}")
+        else:
+            out.append(c)
+    return "".join(out)
+
+
+def store_properties(props: dict[str, str], comments: str, when: str) -> str:
+    """`java.util.Properties.store(OutputStream, String)`, `Prefs.savePrefs`'s one
+    statement (`Prefs.java:683-688`) seen from the other side.
+
+    Two comment lines then `key=value` per entry, no spaces around the `=`.
+
+    **`when` is an argument where Java calls `new Date()`**, and that is the one
+    divergence this function has: `store0` writes `"#" + new Date().toString()` as its
+    second line, so ij1's file differs on every save even when nothing in it changed.
+    Passing the stamp in makes the bytes a function of the arguments, which is what lets a
+    test assert the whole file rather than every line but one. `save` below is the caller
+    that supplies the real clock.
+
+    **The key order is sorted, where `Properties` iterates a hash table.** `Properties`
+    extends `Hashtable` and `store0` walks `entrySet()`, so ij1's order is the hash order
+    of the key strings and nothing in Python reproduces it. It is also unobservable in a
+    `prefs=` cell, which is a diff of keys and values — so the choice is between a
+    deterministic file and an arbitrary one, and sorted is the one a reviewer can read.
+    Declared here rather than left to be inferred: the committed
+    `docs/wayfinder/ij-prefs-fixture.txt` *looks* sorted only because
+    `tools/prefs_audit.py --fixture` sorts it, and it is not evidence about ij1's order.
+    """
+    lines = ["#" + comments, "#" + when]
+    for key in sorted(props):
+        lines.append(save_convert(key, True) + "=" + save_convert(props[key], False))
+    return "\n".join(lines) + "\n"
+
+
+def save_plugin_prefs(props: dict[str, str]) -> None:
+    """`Prefs.savePluginPrefs(Properties)`, `Prefs.java:673-681`.
+
+        Enumeration e = ijPrefs.keys();
+        while (e.hasMoreElements()) {
+            String key = (String) e.nextElement();
+            if (key.indexOf(KEY_PREFIX) == 0)
+                prefs.put(key, ijPrefs.getProperty(key));
+        }
+
+    **The round-trip rule, and it is the statement `Open as Panel` needs.** Every key whose
+    stored name begins with a dot is copied back whether or not its plugin is loaded, which
+    is how 144 of the team's 196 keys survive a save (ADR 0011). `Control_Panel.@Main` and
+    `Control_Panel.Help.Examples` are two of them and nothing else writes either.
+
+    It copies from `_file`, which after `load` is ij1's file with PyFiji's own layered over
+    it — so the first quit of a PyFiji launched beside a configured Fiji inherits that
+    install's whole dotted namespace. That is `savePluginPrefs` reproduced and not a copy
+    of the user's file: ij1 does exactly this to its own on every quit. ADR 0022 section 3
+    records what it costs.
+    """
+    for key, value in _file.items():                                # :675-677
+        if key.find(KEY_PREFIX) == 0:                               # :678
+            props[key] = value                                      # :679
+
+
+#: The statements of `Prefs.savePreferences` (`Prefs.java:491-534`) that `save` below does
+#: **not** execute, each with the ij1 line and what is in the way. ADR 0022 section 3's rule
+#: is that PyFiji writes only keys with a transcribed save site, so this dict is the other
+#: half of that sentence: a reader who wants to know why PyFiji's file has no `roicolor` in
+#: it reads the entry rather than diffing two files. `tests/test_prefs.py` grades the
+#: partition — every key ij1's method writes is either produced by `save` or accounted for
+#: here, and nothing is in both.
+SAVE_GAPS = {
+    "roicolor": "Tools.c2hex(Roi.getColor()) (:499) — ij.util.Tools has no counterpart "
+                "in this port, and roi.get_color does",
+    "showcolor": "Tools.c2hex(ImageCanvas.getShowAllColor()) (:500) — neither half is "
+                 "here: ij1/image_canvas.py has no showAllColor and ij.util.Tools is absent",
+    "fcolor": "Tools.c2hex(Toolbar.getForegroundColor()) (:501) — toolbar.get_foreground_color "
+              "is built and ij.util.Tools.c2hex is not",
+    "bcolor": "Tools.c2hex(Toolbar.getBackgroundColor()) (:502) — toolbar.get_background_color "
+              "is built and ij.util.Tools.c2hex is not",
+    "prefs.options": "saveOptions(prefs) (:510) — Prefs.java:603-635 packs 31 live static "
+                     "fields into one word and this port keeps the word rather than the "
+                     "fields: prefs.bit() reads each bit back out of what was loaded, so "
+                     "there is nothing here to pack",
+    "prefs.options2": "saveOptions(prefs) (:510), the second word, for prefs.options' reason",
+    "plugin00": "Menus.savePreferences(prefs) (:515) — Menus.pluginsPrefs has no counterpart "
+                "(menus.py:2203 is the statement that declines it), so a shortcut installed "
+                "in this session leaves no receipt. ADR 0022 section 3 keeps the field in "
+                "scope and #655/#656 are the tickets that fill it",
+    "recent00": "Menus.savePreferences(prefs) (:515), the File > Open Recent rows, read off "
+                "the live menu — PyFiji builds no Open Recent submenu",
+    "menu.size": "Menus.savePreferences(prefs) (:515)'s last statement, which is the one "
+                 "undotted key that method writes outside its two loops",
+    "ij.x": "ij.savePreferences(prefs) (:513-514) — the main window's own location, and "
+            "imagej.save_window_locations is the sibling that already answers titles and "
+            "writes nothing (#657 is the ticket that takes the geometry keys)",
+    "plot.options": "PlotWindow.savePreferences(prefs) (:519) — no counterpart in "
+                    "ij1/plot_window.py, which carries the Keys and not the saver",
+    "threads": "if (threads>1) prefs.put(THREADS, …) (:507) — `Prefs.threads` is a static "
+               "`getThreads` fills lazily and this port deliberately does not keep "
+               "(`get_threads`'s own docstring is the ruling), so there is no field to "
+               "test: ij1 writes the core count only in a session that asked for it, and "
+               "a value computed here would be a machine fact nobody set",
+}
+
+
+def save(path: Path | str | None = None, *, when: str | None = None) -> Path:
+    """`Prefs.savePreferences()`, `Prefs.java:491-534` — into **PyFiji's own file**.
+
+    [ADR 0022](../../../docs/adr/0022-what-pyfiji-writes.md) is the ruling and
+    [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 is where it was taken. ADR
+    0011 section 1 is untouched in the half that matters: `IJ_Prefs.txt` is still never
+    written, and the guard below is that sentence as code rather than as a convention.
+
+    ij1's statement order, with each statement either built or named in `SAVE_GAPS`:
+
+        :495      new Properties()                      a fresh dict — see below
+        :496-498  dir.image, if non-null                open_dialog.get_default_directory *
+        :499-502  the four colours                      SAVE_GAPS — ij.util.Tools.c2hex
+        :503      jpeg                                  file_saver.get_jpeg_quality
+        :504      fps                                   animator.get_frame_rate
+        :505      div-by-zero                           blitter.divide_by_zero
+        :506      noise.sd                              filters.get_sd
+        :507      threads, if >1                        the module field
+        :508-509  the macOS and Linux assignments       unreachable on this desktop
+        :510      saveOptions(prefs)                    SAVE_GAPS — the two packed words
+        :511      savePluginPrefs(prefs)                save_plugin_prefs above
+        :512-514  ij.savePreferences(prefs)             SAVE_GAPS — the window locations
+        :515      Menus.savePreferences(prefs)          SAVE_GAPS — pluginsPrefs, recent, menu.size
+        :516      ParticleAnalyzer.savePreferences      particle_analyzer.save_preferences
+        :517      Analyzer.savePreferences              analyzer.save_preferences
+        :518      ImportDialog.savePreferences          import_dialog.save_preferences
+        :519      PlotWindow.savePreferences            SAVE_GAPS — no counterpart
+        :520      NewImage.savePreferences              new_image.save_preferences
+        :521-526  getPrefsDir + mkdir                   pyfiji_prefs_dir, created here
+        :527-532  the Edit>Options>Reset delete arm      options.NOT_TRANSCRIBED["reset"]
+        :533-534  savePrefs(prefs, path)                store_properties above
+
+    **\\* `:496`'s producer was one statement short and nobody could have seen it from
+    here.** `OpenDialog.getDefaultDirectory`'s preference arm (`:236-237`) had been a
+    declared shortfall since [#61](https://github.com/aseeber/PyFiji/issues/61) on a reason
+    that was false by then — see that function — so `dir.image` would have been dropped
+    from every file this method wrote, silently and consistently with ij1's own
+    `if (dir!=null)`. A save is the first thing in this port that reads *every* producer at
+    once, which is why building it found a gap in one of them; nothing that reads a
+    preference one at a time has that view.
+
+    **`new Properties()` at `:495` is the statement that decides what a save loses**, and
+    it is reproduced: the dict starts empty, so an undotted key no delegate re-puts is gone
+    from the file. ij1's own save is lossy in exactly that way and ADR 0011 measured it;
+    PyFiji's is lossier, by the eleven entries in `SAVE_GAPS`, and the layering is what
+    makes that affordable — a key PyFiji's file does not hold still comes from
+    `IJ_Prefs.txt` on the next `load`.
+
+    **`catch (Throwable)` at `:535-542` is not reproduced.** ij1 swallows a failed save
+    into a `TextWindow` and a four-second `IJ.wait`, so a user whose disk is full is told
+    once and the quit continues. Here an `OSError` propagates to `imagej.run`'s caller,
+    which is ADR 0018's narrowing of a swallowing `catch`: a save that silently did nothing
+    is the one outcome this ticket exists to make impossible.
+    """
+    from pyfiji.ij1 import (analyzer, animator, blitter, file_saver, filters,
+                            import_dialog, new_image, open_dialog, particle_analyzer)
+
+    props: dict[str, str] = {}                                      # :495
+    directory = open_dialog.get_default_directory()                 # :496
+    if directory is not None:                                       # :497
+        props[DIR_IMAGE.name] = directory                           # :498
+    # `:499-502` — the four colours. `SAVE_GAPS`.
+    props[JPEG.name] = str(file_saver.get_jpeg_quality())           # :503
+    props[FPS.name] = _java_double(animator.frame_rate())           # :504
+    props[DIV_BY_ZERO_VALUE.name] = _java_double(blitter.divide_by_zero())   # :505
+    props[NOISE_SD.name] = _java_double(filters.get_sd())           # :506
+    # `:507` — `if (threads>1)`. `SAVE_GAPS`.
+    # `:508-509` — `if (IJ.isMacOSX())` and `if (!IJ.isLinux())`. Two assignments to fields
+    # `saveOptions` reads, and `saveOptions` is in `SAVE_GAPS`, so both are inert here.
+    # `:510` — `saveOptions(prefs)`. `SAVE_GAPS`.
+    save_plugin_prefs(props)                                        # :511
+    # `:512-514` — `ij.savePreferences(prefs)`. `SAVE_GAPS`.
+    # `:515` — `Menus.savePreferences(prefs)`. `SAVE_GAPS`.
+    particle_analyzer.save_preferences(props)                       # :516
+    analyzer.save_preferences(props)                                # :517
+    import_dialog.save_preferences(props)                           # :518
+    # `:519` — `PlotWindow.savePreferences(prefs)`. `SAVE_GAPS`.
+    new_image.save_preferences(props)                               # :520
+    p = Path(path) if path is not None else pyfiji_prefs_path()     # :521-522
+    # **ADR 0011 section 1, as code.** The one file this port may not write, refused at the
+    # only statement that could write one. A name test and not a path test on purpose: a
+    # path test would pass for an `IJ_Prefs.txt` anywhere but the three rungs, and it is the
+    # *file* Fiji reads, wherever a portable install put it.
+    if p.name == PREFS_NAME:
+        raise ValueError(
+            f"{p} is named {PREFS_NAME}, which is the file Fiji reads. ADR 0011 section 1 "
+            "keeps it read-only and ADR 0022 did not reopen that: PyFiji writes "
+            f"{PYFIJI_PREFS_NAME} under {PYFIJI_PREFS_FOLDER_NAME} and nothing else.")
+    p.parent.mkdir(parents=True, exist_ok=True)                     # :523-526
+    # `:527-532` — the `resetPreferences` arm, which deletes the file instead of writing
+    # it. `Edit > Options > Reset... ` is `options.NOT_TRANSCRIBED["reset"]` and nothing in
+    # this port sets the flag, so there is no second arm to branch on.
+    if when is None:
+        import time
+        when = time.asctime()
+    p.write_text(store_properties(props, SAVE_COMMENTS, when),      # :533-534
+                 encoding="latin-1")
+    return p
+
+
+#: `prefs.store(bos, "ImageJ "+ImageJ.VERSION+" Preferences")`, `Prefs.java:686` — with
+#: PyFiji's name in it, because this is PyFiji's file. The shape is ij1's so that a reader
+#: comparing the two sees one word differ; `imagej.version()` is the same rename one class
+#: over, and the reason is the same (ADR 0022 section 1: the format is ij1's and the owner
+#: is not).
+SAVE_COMMENTS = "PyFiji Preferences"
+
+
+def _java_double(value: float) -> str:
+    """`Double.toString(double)` for the three keys `savePreferences` writes that way.
+
+    Java prints `60.0` where Python's `str` prints `60.0` and `1e28` where Python prints
+    `1e+28`; the three values here are a frame rate, a divide-by-zero sentinel and a
+    standard deviation, all of them small finite decimals or an infinity. `Infinity` is
+    the one that differs — Python's `str(float("inf"))` is `inf` — and it is the
+    **default** `div-by-zero` carries, so it is the value a first save writes.
+    """
+    if value != value:                      # NaN, Double.toString's own spelling
+        return "NaN"
+    if value == float("inf"):
+        return "Infinity"
+    if value == float("-inf"):
+        return "-Infinity"
+    return repr(float(value))
 
 
 # ---------------------------------------------------------------------------

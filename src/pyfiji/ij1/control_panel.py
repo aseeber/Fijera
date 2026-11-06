@@ -110,19 +110,23 @@ this panel's tree spells them `Plasma_Cloud.js` where the menu bar spells them
 
 WHAT IS NOT TRANSCRIBED
 =======================
-* **The write half of the persistence**, and it is one sentence for four methods.
-  `saveProperties` (`:420-433`), `clearProperties` (`:435-442`) and `recordGeometry`
-  (`:489-504`) end in `Prefs.set(String,String)` or in a removal from the same table —
-  `ijPrefs`, which `Prefs.savePreferences` writes to `IJ_Prefs.txt` at quit — and
-  [ADR 0011](../../../docs/adr/0011-preferences.md) rules writing it out. So each is
-  transcribed **up to** the write and **returns what ij1 would have stored**, which is the
-  only form a test can grade: `record_geometry` answers `("Control_Panel.@Main",
-  "1212 247 136 402")` for a panel at those bounds and leaves the file alone. The arms that
-  reach them — `windowClosing:945-950` and the `componentMoved` adapter `:772-781` — are
-  named in `ui/control_panel.py` and not wired, for the same reason.
-  **This is also what `Help > Examples > Open as Panel` now refuses on**
-  (`simple_commands.NOT_TRANSCRIBED["opencp"]`): its two visible statements are
-  `Prefs.set` calls and its committed cell is the two keys they leave in the file.
+* ~~**The write half of the persistence**~~ — **paid by
+  [#649](https://github.com/aseeber/PyFiji/issues/649)**, and it was the last thing between
+  `Help > Examples > Open as Panel` and its cell. `saveProperties` (`:420-433`),
+  `clearProperties` (`:435-442`) and `recordGeometry` (`:489-504`) each end in
+  `Prefs.set(String,String)` or in a removal from the same table, and each had been
+  transcribed **up to** the write because ADR 0011 said there was nowhere for one to go.
+  [ADR 0022](../../../docs/adr/0022-what-pyfiji-writes.md) gives PyFiji its own file, so
+  all three now write — through `prefs.set_string`, into the same `ijPrefs` table ij1
+  mutates, and out at quit into `PyFiji_Prefs.txt` rather than into `IJ_Prefs.txt`.
+  **The returns are kept**, which is not redundancy: `record_geometry` answering
+  `("Control_Panel.@Main", "1212 247 136 402")` is what `tests/test_control_panel.py` has
+  graded since #321, and a value a test reads out of the table it just wrote is a weaker
+  oracle than one the method hands back. Both arms that reach them —
+  `windowClosing:945-950` and the `componentMoved` adapter `:772-781` — are wired in
+  `ui/control_panel.py` now, and the second of those is what makes this row's cell
+  reproduce: `:189` writes a width of **92** and the recorded value is **136**, because the
+  frame came back off Win32's minimum tracking width.
 * `populateNode` (`:148-...`) and `buildTreePath` — the **second** tree builder, which
   `doRootFromMenus`' own javadoc says it *"bypasses"* (`:110-111`). It sorts the command
   table's keys with `ij.util.StringSorter.sort` and builds paths from them; the table is what
@@ -163,9 +167,12 @@ RELOAD_PLUGINS_ACTION = "Reload Plugins From Panel"
 ROOT_LABEL_WITH_ARGUMENT = "ImageJ Menus"
 ROOT_LABEL = "Control Panel"
 
-#: `Prefs.KEY_PREFIX` (`Prefs.java:60`) — the dot `Prefs.get`/`Prefs.set` put in front of
+#: `Prefs.KEY_PREFIX` (`Prefs.java:41`) — the dot `Prefs.get`/`Prefs.set` put in front of
 #: every key of the dotted namespace, and the one `loadProperties:409` cuts off again.
-KEY_PREFIX = "."
+#: **An alias since [#649](https://github.com/aseeber/PyFiji/issues/649)**, which gave
+#: `prefs.set_string` a reason to need the same constant: a second literal `"."` would be
+#: two spellings of one of ij1's own fields.
+KEY_PREFIX = prefs.KEY_PREFIX
 
 #: `:408` — the prefix `loadProperties` and `clearProperties` filter on, dot included. The
 #: javadoc at `:385-387` says why it is a prefix at all: *"to facilitate the integration of
@@ -727,18 +734,18 @@ class ControlPanel:
             }
             propertiesChanged = false;
 
-        Returns the `(key, value)` pairs ij1 would have put in `ijPrefs`, in ij1's order —
-        the geometries first, then the expansions — and writes nothing.
-        [ADR 0011](../../../docs/adr/0011-preferences.md) rules out writing `IJ_Prefs.txt`
-        and `Prefs.set` is the first half of exactly that: it mutates the table
-        `Prefs.savePreferences` copies to disk at quit (`Prefs.java:674-680`, the dotted keys
-        that round-trip on the leading dot alone — and every key here is dotted).
+        **Writes, since [#649](https://github.com/aseeber/PyFiji/issues/649)**, and returns
+        the `(key, value)` pairs as well — in ij1's order, the geometries first and then the
+        expansions. `Prefs.set` mutates the table `Prefs.savePreferences` copies to disk at
+        quit (`Prefs.java:674-680`, the dotted keys that round-trip on the leading dot alone
+        — and every key here is dotted); what
+        [ADR 0022](../../../docs/adr/0022-what-pyfiji-writes.md) changed is which file that
+        copy lands in, and `IJ_Prefs.txt` is still not it.
 
-        **A return rather than a raise, because this is reached on a close and not on a
-        click.** The arm that calls it is `TreePanel.windowClosing:945-948`, so a refusal here
-        would turn closing the window into a stack trace; what a test can grade instead is
-        the value, which is the whole of the divergence. `clearProperties` (`:435-442`) is the
-        removal half and is the same decision: there is nothing to remove from.
+        **The return is kept and is still the oracle.** It was the only form a test could
+        grade while the write was forbidden, and it is the better one now: a value read back
+        out of the table this method just wrote cannot tell a correct write from a wrong key
+        written twice. `clearProperties` (`:435-442`) is the removal half and is built below.
 
         **`visiblePanels` holds keys `panels` is not keyed by, so the loop at `:424-428`
         skips the main panel's own entry.** `loadProperties` puts `Control_Panel.@Main` in the
@@ -750,14 +757,45 @@ class ControlPanel:
         """
         pairs = []
         if self.properties_changed:                                      # :422
+            self.clear_properties()                                      # :423
             for key in list(self.visible_panels):                        # :424-425
                 panel = self.panels.get(key)                             # :426
                 if panel is not None:                                    # :427
                     pairs.append(self.record_geometry(panel))            # :427
             for key in list(self.expanded_nodes):                        # :429-430
+                prefs.set_string(key, "expand")                          # :430
                 pairs.append((key, "expand"))                            # :430
         self.properties_changed = False                                  # :432
         return pairs
+
+    def clear_properties(self):
+        """clearProperties, ControlPanel.java:435-442 — every `.Control_Panel.` key, removed.
+
+            Properties properties = Prefs.getControlPanelProperties();
+            for (Enumeration e=properties.keys(); e.hasMoreElements();) {
+                String key = (String)e.nextElement();
+                if (key.startsWith(".Control_Panel."))
+                    properties.remove(key);
+            }
+
+        **ij1 removes through the reference `getControlPanelProperties` hands back**, which
+        is the live `ijPrefs`; `prefs.get_control_panel_properties` returns a **copy**, for
+        the reason its own docstring gives, so the removal goes through
+        `prefs.set_string(key, None)` instead. That is `Prefs.set`'s `text==null` arm
+        (`Prefs.java:228-229`, `ijPrefs.remove(KEY_PREFIX+key)`) — the same statement ij1
+        reaches from `Prefs.saveLocation` — so one door into the table does both halves and
+        nothing hands a caller the table itself. The key is sliced back to its undotted
+        spelling for that call and `set_string` puts the dot on again, which is
+        `loadProperties:409-410`'s round trip in the other direction.
+
+        **Only `saveProperties` calls it**, and it is why a session that collapsed a node
+        does not leave the old geometry behind: the whole prefix is cleared and then
+        rewritten from the live panels.
+        """
+        properties = prefs.get_control_panel_properties()                # :436
+        for key in properties:                                           # :437-438
+            if key.startswith(PREFIX):                                   # :439
+                prefs.set_string(key[1:], None)                          # :440
 
     def set_expanded_state_property(self, item):
         """setExpandedStateProperty, ControlPanel.java:444-448 — the list, not the file."""
@@ -815,15 +853,24 @@ class ControlPanel:
                 self.new_panel_for_key(key)                              # :484
 
     def record_geometry(self, panel):
-        """recordGeometry, ControlPanel.java:489-504 — **up to the write**, as `save_properties`.
+        """recordGeometry, ControlPanel.java:489-504 — and `:503`'s write is built.
 
-        Returns the `(key, "x y w h")` pair ij1 would have set, or `None` when the panel has
-        no frame (`:493`'s `if (frame!=null)`, which the discarded shell of `:695-697` is the
-        only way to reach). The bounds are `JFrame.getBounds()`, the **outer** rectangle —
-        `ui/control_panel.TreePanel.bounds` says what Qt measures there and what it costs.
+        Returns the `(key, "x y w h")` pair as well as setting it, or `None` when the panel
+        has no frame (`:493`'s `if (frame!=null)`, which the discarded shell of `:695-697`
+        is the only way to reach). The bounds are `JFrame.getBounds()`, the **outer**
+        rectangle — `ui/control_panel.TreePanel.bounds` says what Qt measures there and what
+        it costs.
 
         `:499`'s `@Main` special case is the one that makes the key in
         `docs/wayfinder/ij-prefs-fixture.txt:7` the shape it is.
+
+        **This is the statement `Help > Examples > Open as Panel`'s committed cell is made
+        of.** `SimpleCommands.java:189` writes `51 22 92 426`; the cell records
+        `51 22 136 426`, and the 136 arrives here, off the frame, because Win32 will not
+        give a decorated top-level window a tracking width below
+        `image_window.MIN_FRAME_WIDTH`. The port applies that floor in
+        `ui/control_panel.TreePanel.set_bounds`, where the window is, and this method reads
+        whatever the frame says — as ij1 does.
         """
         p_title = p_str_to_key(panel.root_path())                        # :490-491
         bounds = panel.bounds()                                          # :492-494
@@ -832,7 +879,9 @@ class ControlPanel:
         x, y, width, height = bounds                                     # :495-498
         if p_title == ROOT_KEY:                                          # :499
             p_title = MAIN_PANEL_KEY
-        return p_title, f"{x} {y} {width} {height}"                      # :500-502
+        geometry = f"{x} {y} {width} {height}"                           # :500
+        prefs.set_string(p_title, geometry)                              # :503
+        return p_title, geometry
 
     def restore_geometry(self, panel):
         """restoreGeometry, ControlPanel.java:506-522 — the read half, and it is not symmetric.
