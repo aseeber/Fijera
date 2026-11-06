@@ -451,12 +451,20 @@ def test_cleanup_drops_the_two_handles_this_port_holds():
 
 
 def test_save_window_locations_answers_the_titles_and_writes_nothing():
-    """`:872-896` — five windows, nine `Prefs` writes, and **ADR 0011 rules every one out.**
+    """`:872-896` — five windows, nine `Prefs` writes, and **not one of them here.**
 
     So what is transcribed is the guard: which of the five ij1 would have found. The geometry
     is a declared absence with a named cause — the non-image window protocol is `get_title()`
     and `to_front()`, so not one of these five can answer with a rectangle the way
     `ControlPanel` can since #631.
+
+    **The cause is no longer ADR 0011 and the method still writes nothing**, which is the
+    distinction [#649](https://github.com/aseeber/PyFiji/issues/649) leaves here. ADR 0022
+    gives PyFiji a file and `prefs.set_string` a destination, so the ruling that used to
+    forbid these nine writes is gone — and all nine are still absent, because the five
+    windows cannot answer with bounds. A prohibition and a shortfall had been producing the
+    same observable for 600 tickets, and only paying the prohibition could tell them apart.
+    [#657](https://github.com/aseeber/PyFiji/issues/657) is the ticket that pays the other.
     """
     from pyfiji.ij1 import contrast_adjuster, prefs, roi_manager
     from pyfiji.ij1 import text_window as tw
@@ -489,7 +497,13 @@ def test_save_window_locations_answers_the_titles_and_writes_nothing():
     for _title, keys in imagej.WINDOW_TITLES:
         for key in keys:
             assert key not in named, key
-    assert not hasattr(prefs, "save")
+    # **And none of the nine is in the table a save copies**, which is the pin that replaces
+    # `not hasattr(prefs, "save")`. That one asserted the writer did not exist; this one
+    # asserts the writer has nothing of theirs to write, which is the claim the docstring
+    # makes and the one that survives ADR 0022.
+    for _title, keys in imagej.WINDOW_TITLES:
+        for key in keys:
+            assert prefs.file_value("." + key) is None, key
 
 
 # ---------------------------------------------------------------------------

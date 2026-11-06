@@ -2556,7 +2556,32 @@ POPULATION_FLOOR = 482
 #: no live specimen in over 400 tickets, and a new site inside a method with four raises
 #: above and below it still does not make one, because `_always_raises` walks top-level
 #: statements and a guarded raise is not a form it models.
-ROW_EXPOSURE = 222
+#:
+#: **222 -> 223 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, a twenty-third
+#: consecutive landing whose arriving row is the row it made run: `Open as Panel` crosses
+#: from `simple_commands.MENU_GAPS` to its `MENU_ROWS`, which is #612's case on the same
+#: module. `--rows`' own total is **flat at 234** for the second landing running, so the
+#: published caution is right seventeen times in twenty-three and this is the **sixth**
+#: divergence — and the two divergences in a row are the first pair this ledger has had.
+#:
+#: **The corpus falls 613 -> 612 over 186 files, and it is the first fall this count has
+#: taken on a landing that made a row run.** Every previous landing of that shape left the
+#: corpus flat or raised it, because a row running usually means a new module explaining
+#: what it still does not do. Here the arriving row's module *deleted* a sentence —
+#: `simple_commands.NOT_TRANSCRIBED["opencp"]`, whose subject was a preference write — and
+#: wrote no absence in its place, because there is no absence left to write. A sentence that
+#: named a **ruling** leaves nothing behind when the ruling moves, where a sentence that
+#: named a missing method usually leaves a narrower one.
+#:
+#: `--check`'s *can raise* bucket goes 50 -> **47** and the *always raises* bucket stays
+#: **0**, which is #630's finding holding for a seventh landing. The three are the two
+#: `ij1/control_panel.py` methods whose docstrings used to sit inside a scope with a reachable
+#: raise and no longer do (`save_properties`, `record_geometry`) and `open_control_panel`,
+#: which stopped calling `refuse`. **A fall of three in that bucket on a landing that added
+#: one raise is the clearest reading it has given**: the bucket counts sites *in* a scope
+#: that can raise, not raises, so building three methods out of a refusal moves it three
+#: times as far as building a fourth into one.
+ROW_EXPOSURE = 223
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

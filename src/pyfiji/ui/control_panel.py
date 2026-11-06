@@ -234,16 +234,47 @@ class TreePanel(QWidget):
         accounts for; the window listener (`:771`) is `changeEvent`; the two mouse listeners
         (`:782-812`) are `PanelTree`; and the two tree listeners (`:813-814`) are here.
 
-        **The `ComponentListener` (`:772-781`) is named and not wired**, and it is the one
-        arm of this method that could not be: `componentMoved` ends in `recordGeometry()`,
-        which is the preference write ADR 0011 rules out, and a Qt `moveEvent` wired to a
-        method that refuses would turn dragging the window into a stack trace. Its guard is
-        worth keeping on the record because it is a third reading of the same `x==0` the
-        constructor tests: `if (r.x>0)` — a window at the left edge of the screen records no
-        geometry at all.
+        **The `ComponentListener` (`:772-781`) is wired as of
+        [#649](https://github.com/aseeber/PyFiji/issues/649)**, and it was the one arm of
+        this method that could not be until then: `componentMoved` ends in
+        `recordGeometry()`, which was the preference write ADR 0011 ruled out, and a Qt
+        `moveEvent` wired to a method that refuses would have turned dragging the window
+        into a stack trace. `component_moved` below is the adapter's body; the registration
+        is Qt's `moveEvent` override rather than a `connect`, because Qt has no move signal.
+        Its guard is a third reading of the same `x==0` the constructor tests: `if (r.x>0)`
+        — a window at the left edge of the screen records no geometry at all.
         """
         self.tree.itemExpanded.connect(self.tree_expanded)      # :813
         self.tree.itemCollapsed.connect(self.tree_collapsed)    # :814
+
+    def moveEvent(self, event):
+        """Qt's door into the `ComponentAdapter` at `:772-781`. See `component_moved`."""
+        super().moveEvent(event)
+        self.component_moved()
+
+    def component_moved(self):
+        """componentMoved, ControlPanel.java:773-780 — the adapter's whole body.
+
+            Rectangle r = e.getComponent().getBounds();
+            if (r.x>0) {
+                defaultLocation = new Point(r.x, r.y);
+                recordGeometry();
+            }
+
+        **`r.x>0` and not `>=0`**, so a window dragged flush to the left edge of the
+        primary screen records nothing and keeps whatever the file last said. ij1's, and
+        the same off-by-one the constructor leans on at `:737` (`if (pFrame.getLocation().x==0)
+        GUI.center(pFrame)`): a zero x means *nobody has placed this window* in both
+        readings.
+
+        `recordGeometry()` is `TreePanel`'s one-argument forwarder (`:848-850`), which is
+        `pcp.recordGeometry(this)` — so the key and the value are computed in
+        `ij1/control_panel.py` and this end only says *when*.
+        """
+        x, y, _w, _h = self.bounds()                            # :774
+        if x > 0:                                               # :776
+            self.default_location = (x, y)                      # :777
+            self.pcp.record_geometry(self)                      # :778
 
     def add_menu(self, layout):
         """addMenu, ControlPanel.java:745-767 — one item, and which one says what the panel is.
@@ -318,10 +349,34 @@ class TreePanel(QWidget):
 
         `defaultLocation = new Point(x,y)` (`:845`) is the statement that makes a restored
         panel re-use its origin when `setVisible` moves it again.
+
+        **`MIN_FRAME_WIDTH` is applied here, and it is the second place in this port that
+        number appears.** Win32 will not give a decorated top-level window a tracking width
+        below 136, which is the clamp `image_window.MIN_FRAME_WIDTH` records from #43's two
+        specimens computing 122 and 90 and both coming back 136. This window is a `JFrame`
+        in ij1 and a decorated Qt window here, so it meets the same floor — and three
+        independent records agree on the number: that measurement,
+        `docs/wayfinder/ij-prefs-fixture.txt:7`'s `136 402`, and `Open as Panel`'s own cell,
+        where `SimpleCommands.java:189` asks for **92** and Fiji writes back **136**.
+        Applied at the port's seam rather than in `ij1/control_panel.py` because it is the
+        platform's and not ij1's: `setBounds` in ij1 passes 92 straight to the peer and the
+        peer declines it. `ImageWindow` is frameless and so does *not* get this floor —
+        `ui/image_window.set_size` is where that divergence is stated.
+
+        **`component_moved` is called explicitly, and that is measured rather than
+        assumed**: Qt delivers no `moveEvent` to a widget that has never been shown, so the
+        `moveEvent` override below cannot be the only door or the whole restore would record
+        nothing in a suite that shows no window. AWT fires `COMPONENT_MOVED` from
+        `setBounds` whether or not the frame is showing, so the explicit call *is* ij1's
+        behaviour; on a shown window both doors fire and `recordGeometry` is idempotent —
+        it reads the frame and writes one key.
         """
+        from pyfiji.ij1.image_window import MIN_FRAME_WIDTH
+
         self.move(x, y)
-        self.resize(w, h)
+        self.resize(max(w, MIN_FRAME_WIDTH), h)
         self.default_location = (x, y)                          # :845
+        self.component_moved()                                  # AWT's COMPONENT_MOVED
 
     # -- Events, ControlPanel.java:894-996 ---------------------------------
 
@@ -373,10 +428,10 @@ class TreePanel(QWidget):
         """Qt's `WindowActivate`, which is AWT's `windowActivated` (`ui/text_window`'s pair).
 
         `windowClosing` (`:945-950`) is the other half of ij1's `WindowListener` and is
-        **named rather than wired**: `if (isMainPanel) pcp.saveProperties()` is a preference
-        write ADR 0011 rules out, and `unsetPanelShowingProperty` is the half that could run.
-        `close()` below does that half explicitly, so the state is right and the write is the
-        only thing missing.
+        `window_closing` below as of [#649](https://github.com/aseeber/PyFiji/issues/649).
+        Both of its statements run now: `if (isMainPanel) pcp.saveProperties()` was the
+        preference write ADR 0011 ruled out and
+        [ADR 0022](../../../docs/adr/0022-what-pyfiji-writes.md) gave a file to.
         """
         if event.type() == QEvent.ActivationChange and self.isActiveWindow():
             self.window_activated()                             # :952-954
@@ -520,10 +575,9 @@ class TreePanel(QWidget):
 
         ij1 dispatches the event rather than calling `dispose`, so the `windowClosing`
         handler runs and the frame is left showing; `DISPOSE_ON_CLOSE` (`:716`) is what
-        finishes the job when the *user* closes it. The handler's two statements are
-        `saveProperties` — the preference write, named in `changeEvent` — and the same
-        `unsetPanelShowingProperty` this method calls at `:1085`, so on this port the state
-        after a close is right and the file is untouched.
+        finishes the job when the *user* closes it. The dispatch is `window_closing()`
+        here — a direct call, because PyFiji has no AWT event queue to post to and the one
+        listener is this object.
 
         **`hide()` and not `QWidget.close()`**, which is `ui/text_window.TextWindow.close`'s
         ruling and happens to be ij1's here as well: `JFrame.processWindowEvent` applies
@@ -531,12 +585,31 @@ class TreePanel(QWidget):
         unsets the showing property **twice** on this path — once in the listener (`:949`)
         and once here (`:1085`). Both are kept; the second is a no-op by `:470`'s own guard.
         """
-        self.hide()                                                      # :1084
-        self.pcp.unset_panel_showing_property(self.root_path())          # :1085, :949
+        self.window_closing()                                            # :1084, :945-950
+        self.hide()                                                      # :1084, DISPOSE
+        self.pcp.unset_panel_showing_property(self.root_path())          # :1085
+
+    def window_closing(self):
+        """windowClosing, ControlPanel.java:945-950 — two statements, both built.
+
+            if (isMainPanel)
+                pcp.saveProperties();
+            pcp.unsetPanelShowingProperty(getRootPath().toString());
+
+        **Only the main panel saves**, which is ij1's and is why closing a torn-off child
+        first and the main panel second writes the child's last geometry: `saveProperties`
+        walks `visiblePanels`, and `unsetPanelShowingProperty` at `:949` has already taken
+        the child out of that list by the time the main panel's close runs. Reproduced
+        rather than tidied; ij1's own javadoc at `:940-943` describes a third behaviour
+        (closing every other panel when the main one goes) that the body does not have.
+        """
+        if self.is_main_panel:                                           # :947
+            self.pcp.save_properties()                                   # :948
+        self.pcp.unset_panel_showing_property(self.root_path())          # :949
 
     def closeEvent(self, event):
         """The user's close. `DISPOSE_ON_CLOSE` (`:716`) plus `windowClosing` (`:945-950`)."""
-        self.pcp.unset_panel_showing_property(self.root_path())          # :949
+        self.window_closing()                                            # :945-950
         super().closeEvent(event)
 
     def to_front(self):

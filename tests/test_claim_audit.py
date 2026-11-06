@@ -668,22 +668,31 @@ def test_the_module_labels_include_the_rows_that_refuse():
     about one of its twenty gaps sat in a module that read as having none — and the gate
     would have judged eight sentences about a table that does carry those rows.
     """
-    rows = ca.module_rows()["simple_commands"]
+    # **The module was `simple_commands` from #171 until
+    # [#649](https://github.com/aseeber/PyFiji/issues/649)**, and it had to move because
+    # that class's `MENU_GAPS` is now **empty** — the hub whose twenty gaps are the reason
+    # this test exists has none, so the union it checks has nothing left to contribute
+    # there. The claim is unchanged and the specimen is the next module of the same shape:
+    # `new_plugin` carries rows in both tables, six in `MENU_ROWS` and three in
+    # `MENU_GAPS`, so a claim about one of the three still sits in a module a `MENU_ROWS`-only
+    # reading would call rowless for it.
+    #
+    # Worth the line because it is the failure mode the test two below already names: a
+    # specimen chosen from a shrinking set is a test that keeps needing this edit, and the
+    # set that shrank here was not the specimen's — it was the whole class's.
+    rows = ca.module_rows()["new_plugin"]
     assert rows & ca.gapped_rows()
-    # `Open as Panel` since [#623](https://github.com/aseeber/PyFiji/issues/623), which made
-    # `Fonts...` run and so took the specimen out of `MENU_GAPS`. Two of this class's twenty
-    # gaps are left and this is the one whose sentence names a window; see the three tests
-    # below, which moved for the same reason on the same commit.
-    assert "Open as Panel" in rows                     # a MENU_GAPS row, not a MENU_ROWS one
+    assert "Text Window" in rows                       # a MENU_GAPS row, not a MENU_ROWS one
+    assert "Plugin" in rows                            # and the other table, in one module
 
 
 @pytest.mark.parametrize("verb", ["needs", "refuses at"])
 def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, verb):
     """The gate's off switch, and the reason there is no allowlist.
 
-    `Open as Panel` is in `MECHANISM_GAPS`, so a sentence saying that row needs something
-    stands however transcribed that something is — and the day the table stops naming the
-    row, this falls silent by itself rather than being edited.
+    `Remove Shortcut...` is in `MECHANISM_GAPS`, so a sentence saying that row needs
+    something stands however transcribed that something is — and the day the table stops
+    naming the row, this falls silent by itself rather than being edited.
 
     **The specimen was `Fonts...` until
     [#623](https://github.com/aseeber/PyFiji/issues/623)**, which made that row run — so the
@@ -694,6 +703,16 @@ def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, v
     it does so had to follow the table. A specimen chosen from a shrinking set is a test that
     will keep needing this edit.
 
+    **And it was `Open as Panel` until
+    [#649](https://github.com/aseeber/PyFiji/issues/649)**, which is that prediction coming
+    true a second time and by a route the paragraph above did not imagine: the row did not
+    get *built*, a **ruling** moved — `prefs.set` had been in the port since #30 and ADR 0011
+    was what held the row. So the shrinking set shrinks for reasons that have nothing to do
+    with code, and the substitute is picked for that: `Remove Shortcut...` waits on
+    `Menus.uninstallPlugin`, a public method of `ij.Menus` this port has **no line of**, so
+    it cannot leave by a reading or by an ADR. It leaves when somebody writes that method
+    ([#655](https://github.com/aseeber/PyFiji/issues/655)).
+
     **Parametrised over both verbs by #171, and that is the whole of its change to `audit`.**
     This oracle was reachable from `WANT` only: #153 built the row gate while widening the
     verb and wired it to the verb it widened, so the same sentence spelled *"refuses at"*
@@ -701,7 +720,7 @@ def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, v
     requires a row and `CLAIM` still judges the class alone, which is asserted either side of
     this by #96's two founding specimens and by the residue test at the end of the file.
     """
-    text = f'"""A note.\n\n`Open as Panel` {verb} `{_GD}` before it can draw.\n"""\n'
+    text = f'"""A note.\n\n`Remove Shortcut...` {verb} `{_GD}` before it can draw.\n"""\n'
     planted = _plant(tmp_path, "planted.py", text)
     assert not ca.audit([planted]).findings
 
@@ -901,6 +920,16 @@ def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(t
     with a shelf life, and the shelf is this project's own backlog. `Open as Panel` is the
     third and this class has one other gap left.
 
+    **It expired a third time at [#649](https://github.com/aseeber/PyFiji/issues/649)**, and
+    the sentence above was wrong about the way it would go: `Open as Panel` did not *run* in
+    the sense the two expiries before it did — nothing was built for it. `a preference write`
+    named `Prefs.set`, which the port has had since #30, and ADR 0011 was what held the row
+    until [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3. So the shelf life of a
+    row-keyed fixture is shorter than *somebody has to build this*: a ruling can expire it
+    too, and `ij.plugin.SimpleCommands` now has **no** gap left at all. `Remove Shortcut...`
+    is the fourth, chosen because it waits on `Menus.uninstallPlugin` — a method of `ij.Menus`
+    with no line in this port, so it cannot leave by a reading or an ADR.
+
     **The class moved with it and for the same reason.** `ResultsTable` left
     `owed_by_a_prose_ruling()` on that commit too — the four sentences that named it went
     with the four statics — and the second half of this test needs a class the residue
@@ -916,7 +945,7 @@ def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(t
     the other end of the same clause.
     """
     rt = "Over" + "lay"
-    named = f'"""A note.\n\n`Open as Panel` refuses at `{rt}`.\n"""\n'
+    named = f'"""A note.\n\n`Remove Shortcut...` refuses at `{rt}`.\n"""\n'
     assert not ca.audit([_plant(tmp_path, "named.py", named)]).findings, (
         "the row is in gapped_rows(), so this is the half #171 closed — and it closed it with "
         "an oracle #153 already built, not with a rule that reads prose")

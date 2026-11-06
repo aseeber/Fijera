@@ -1417,7 +1417,53 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: with a seed. It reads `name 91 / 422`, which is close to the retired entry's 160 and
 #: means nothing about the size of what is missing — `ResultsTable.sort` is 48 lines and
 #: `Roi`'s three were a canvas gesture.
-DIGEST = "355898e1cc16e15422447d0146f2b3730ba3142bcb33390bb21b2c2b767cf620"
+#: **[#649](https://github.com/aseeber/PyFiji/issues/649) IS `5 11` BY NUMSTAT**, which is
+#: six lines leaving and **five surviving `sealed` readings moving by -1 each**. The count
+#: falls nine -> eight.
+#:
+#: **THE FIRST DRAFT OF THIS PARAGRAPH SAID `0 6`, A PURE SUBTRACTION WITH EVERY SURVIVING
+#: LINE BYTE-IDENTICAL, AND IT WAS WRITTEN FROM A `--write` TAKEN BEFORE THE LANDING WAS
+#: FINISHED.** It reasoned that this ticket transcribed almost no ij1 — `prefs.set_string` is
+#: seven statements and `ControlPanel.clear_properties` is four — so nothing could have moved.
+#: That reasoning was sound and the premise was stale: the landing went on to build one more
+#: statement, `OpenDialog.getDefaultDirectory`'s preference arm, and **that one statement
+#: moved five readings**. The claim was committed, in this file and in `docs/map/decisions.md`
+#: and in the commit message, before the re-derivation that disproved it.
+#:
+#: That is #642's own lesson arriving a second time in three landings — *a ledger entry here
+#: is a claim about the whole asset written from one row of it* — with one thing added that
+#: #642 could not say: the row it was written from was **correct when it was read**. A
+#: digest taken mid-landing is not a reading of the landing, and the only safe time to write
+#: this paragraph is after the last line of source changes.
+#:
+#: **The five moves are #642's mechanism in the same direction.** `get_default_directory`
+#: was a one-line `return _default_directory` and read `built`; it now calls
+#: `prefs.get_string`, which reaches `load_props`, and `sealed` stops where a method is
+#: *built and complete*. So one more sealing point stands across the walk and one fewer row
+#: reaches each of `a non-image top-level window`, `a plugins directory PyFiji may write
+#: into`, `an overlay's label properties`, `ij.gui.RoiProperties` and
+#: `ij.measure.ResultsTable.sort`. Nothing about any of those five mechanisms changed, and
+#: the method that moved them is in neither `SITES` nor any of their witnesses' last hops.
+#:
+#: **AND THAT IS THE TENTH WAY A FILING HERE CAN BE WRONG, WHICH IS THE ONE THIS TABLE IS
+#: STRUCTURALLY UNABLE TO SEE.** `a preference write` leaves with its single site
+#: `("ij.Prefs", "set")` **built before the ticket started** — `ij1/prefs.py` has had
+#: `prefs.set` since [#30](https://github.com/aseeber/PyFiji/issues/30), 619 tickets back.
+#: The nine ways above are nine ways to get a *site* wrong: the seed, where a walk halts, a
+#: site already built, a caller, granularity, a claim read off one row. This one is not
+#: about the site at all. The site was right, it was narrow in the only sense that matters
+#: (one method, one overload), and the row still could not run — because what stood in front
+#: of it was [ADR 0011](../docs/adr/0011-preferences.md) declining to write a file, and a
+#: `(class, method)` pair cannot record a **decision**.
+#:
+#: #628's entry left with one built site among unbuilt ones and #642's left with every site
+#: built *by the landing that retired it*. This one left with its site built by a landing
+#: 619 tickets earlier, which no column here distinguishes from either. The honest reading
+#: is the one `tools/command_survey.py`'s own comment on this entry had already written down
+#: and nothing acted on: it was filed as *a decision rather than a thing*, and a queue of
+#: things cannot rank a decision. One such entry is left — `a plugins directory PyFiji may
+#: write into`, ADR 0022 section 5 — and when it goes it will go the same way.
+DIGEST = "9b124b844c0125da73903af25bf78bd4a38852be0bdfb7421c28b9a913e6aee9"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -2490,9 +2536,24 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # What the width costs is the second-reading clause's usefulness here and nothing else: a
     # wide site set cannot rule a row *out*, so for this name the walk says little, and the
     # thing that says a great deal is the cell — `prefs=` and nothing else, measured.
-    "a preference write": frozenset({
-        ("ij.Prefs", "set"),                                  # Prefs.java:226-233
-    }),
+    #
+    # ~~`"a preference write"`~~ — **gone with [#649](https://github.com/aseeber/PyFiji/issues/649)**,
+    # and the departure is this table's sharpest statement about its own blind spot. The
+    # entry retired with its one site **already built**: `prefs.set` has been in the port
+    # since #30 and `prefs.set_string` — the `(String,String)` overload this line actually
+    # cites — was one function. #628's entry left with one built site among unbuilt ones and
+    # #642's left with every site built by the landing that retired it; this one left with
+    # its site built **before the ticket started**, which no column here can show, because a
+    # `(class, method)` pair records where a row reaches a mechanism and never whether the
+    # thing in the way was code at all. What was in the way was ADR 0011.
+    #
+    # It was also the **widest** set this table has held, and the width was correct and
+    # useless in the same direction the comment above predicted: `Prefs.set` is read by half
+    # of ij1, the walk said nothing, and the cell said everything. It was never in `NARROW`
+    # — it is that tuple's opposite — so it left `broad` instead, where `discrimination`
+    # reads `max - min` over the members: a mechanism at the top of that range leaving is
+    # the one departure that can move the spread without any edge moving, which is #305's
+    # finding about `ImageJ.quit` arriving from the other end.
     # `Plugins > Shortcuts > Remove Shortcut...`, same ticket. **One method with one caller
     # in the tree**, and that caller is `Hotkeys.removeHotkey` (`:117`) — the narrowest site
     # set here, which is what `NARROW` below is for. Not `Menus.savePlugins`, which is the

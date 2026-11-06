@@ -167,23 +167,24 @@ def write_fixture(rows, out: Path) -> None:
 
 
 def _escape_key(k: str) -> str:
-    return re.sub(r"([=: \t\\#!])", r"\\\1", k)
+    """`Properties.saveConvert(key, escapeSpace=true, escapeUnicode=true)`.
+
+    **Was a four-character regex here until
+    [#649](https://github.com/aseeber/PyFiji/issues/649)**, which gave the port a file to
+    write and therefore a real `Properties.store` in `prefs.save_convert`. Two spellings of
+    one escape rule is the shape #636 paid for in `TextRoi`'s baseline, so this is the
+    shared one — and the committed fixture is byte-identical through the change, because
+    no key in it carries a tab or a character outside ASCII.
+    """
+    return prefs.save_convert(k, True)
 
 
 def _escape_value(v: str) -> str:
-    """`Properties.store`'s value rule: escape the backslash and the specials, and
-    only leading whitespace. Enough to round-trip through `parse_properties`."""
-    out = []
-    for i, c in enumerate(v):
-        if c == "\\":
-            out.append("\\\\")
-        elif c in "=:#!":
-            out.append("\\" + c)
-        elif c in " \t" and i == 0:
-            out.append("\\" + c)
-        else:
-            out.append(c)
-    return "".join(out)
+    """`Properties.saveConvert(value, escapeSpace=false, escapeUnicode=true)`.
+
+    The asymmetry is the second argument: a key escapes every space and a value escapes
+    only a leading one. See `_escape_key` for why both now call one function."""
+    return prefs.save_convert(v, False)
 
 
 def write_doc(rows, path: Path, out: Path) -> None:

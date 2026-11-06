@@ -186,10 +186,22 @@ from __future__ import annotations
 import pathlib
 import threading
 
-from pyfiji.ij1 import (browser_launcher, generic_dialog, image_plus, opener,
-                        outside, results_table, undo)
+from pyfiji.ij1 import (browser_launcher, executer, generic_dialog, image_plus,
+                        opener, outside, prefs, results_table, undo)
+from pyfiji.ij1.control_panel import MAIN_PANEL_KEY
 from pyfiji.ij1.ij import IJ, URL2, get_directory
 from pyfiji.ij1.shortfall import NotTranscribed
+
+#: `SimpleCommands.java:189-190` — the two literals `openControlPanel` writes, and the
+#: label it then runs. The geometries are ij1's own and **not** what Fiji leaves behind:
+#: `MAIN_PANEL_GEOMETRY` asks for a 92-px-wide window and `command-effects.tsv:420` records
+#: 136, because Win32 clamps a decorated frame's tracking width. See `open_control_panel`.
+#: `MAIN_PANEL_KEY` comes from `ij1/control_panel.py`, where `recordGeometry:499` and
+#: `restoreGeometry:509` both spell it, rather than being a third literal here.
+MAIN_PANEL_GEOMETRY = "51 22 92 426"
+EXAMPLES_PANEL_KEY = "Control_Panel.Help.Examples"
+EXAMPLES_PANEL_GEOMETRY = "144 107 261 373"
+CONTROL_PANEL_LABEL = "Control Panel..."
 
 #: `choices`, `SimpleCommands.java:17` — a **static**, so the dialog opens on whatever was
 #: picked last. Held at module scope for the same reason `image_math.LAST_MUL_VALUE` is:
@@ -404,10 +416,24 @@ NOT_TRANSCRIBED = {
     # the window. Each was true when written and each was falsified by a landing that paid
     # the thing it named — which is what ADR 0018's lie rule is for, and the only sentence of
     # the three that can survive a landing is the one naming a ruling rather than an absence.
-    "opencp": ("a preference write: :189-190 put Control_Panel.@Main and "
-               "Control_Panel.Help.Examples into ijPrefs, which Prefs.savePreferences "
-               "copies to IJ_Prefs.txt at quit, and the two keys in that file are the whole "
-               "of this row's committed cell (SimpleCommands.java:189-190)"),
+    # ~~`"opencp"`~~ — **removed by
+    # [#649](https://github.com/aseeber/PyFiji/issues/649)**, which built the file. It read
+    # *"a preference write: :189-190 put Control_Panel.@Main and Control_Panel.Help.Examples
+    # into ijPrefs, which Prefs.savePreferences copies to IJ_Prefs.txt at quit, and the two
+    # keys in that file are the whole of this row's committed cell"*, and **every clause of
+    # it was true at the end as well as at the beginning** — which is what makes it the
+    # fifth sentence deleted from this dict and the first that was never wrong about
+    # anything. The three before `"magic"` each left because a clause was false; `"magic"`
+    # left with both conjuncts true and paid by code. This one left because a **ruling**
+    # moved: ADR 0011 said PyFiji writes no preferences, [#646](https://github.com/aseeber/PyFiji/issues/646)'s
+    # R3 gave it its own file, and not one word of the sentence had to be re-read first.
+    #
+    # Worth the lines because `tools/claim_audit.py` cannot see that difference and neither
+    # can `mechanism_reach`: a refusal naming a ruling and a refusal naming an absence are
+    # the same shape in both instruments, and the fourth sentence this row carried was the
+    # only one of the four that could not be falsified by a landing. `ADR 0018`'s lie rule
+    # has nothing to say about a sentence that stops applying because the decision under it
+    # changed, and this is the first entry in this file to leave that way.
     # ~~`"magic"`~~ -- **removed by
     # [#615](https://github.com/aseeber/PyFiji/issues/615)**, which built both halves of it.
     # It read *"MacroInstaller.installFromIJJar and the toolbar's macro-tool slots
@@ -1079,8 +1105,26 @@ class SimpleCommands:
         That is `CONTEXT.md`'s caution about a line credited with a mechanism it does not
         implement, arriving as a *measurement* rather than as a review comment: the two
         `Prefs.set` calls are visible, cheap and wrong on their own.
+
+        **All three statements run as of
+        [#649](https://github.com/aseeber/PyFiji/issues/649)**, and the trap above is still
+        the whole account of why: `prefs.set_string` writes `51 22 92 426`, `:191` opens the
+        window, `ControlPanel.restoreGeometry` hands that rectangle to the frame, Win32
+        declines a tracking width below `image_window.MIN_FRAME_WIDTH`, and the
+        `componentMoved` adapter writes **136** back over the 92. The row's cell is the
+        difference between the literal at `:189` and what the window leaves behind, and
+        nothing but the window can produce it.
+
+        `.Control_Panel.Help.Examples` at `:190` is the other half, and it is the statement
+        that decides which arm of `load()` a click takes: with that key in the table,
+        `loadProperties` finds **two** visible panels and `restoreVisiblePanels` builds a
+        child panel for `Help > Examples` as well as restoring the main one. So this row
+        drives the arm `ij1/control_panel.py`'s module docstring says the measured install
+        took, twice over.
         """
-        self.refuse("opencp")                                       # :191
+        prefs.set_string(MAIN_PANEL_KEY, MAIN_PANEL_GEOMETRY)       # :189
+        prefs.set_string(EXAMPLES_PANEL_KEY, EXAMPLES_PANEL_GEOMETRY)   # :190
+        executer.run_with_options(CONTROL_PANEL_LABEL, "")          # :191
 
     def install_magic_montage_tools(self):
         """installMagicMontageTools, SimpleCommands.java:202-212 — and the shift key picks
@@ -1590,6 +1634,16 @@ MENU_ROWS = {
     # drive that opened no second window. `Search...` two entries up is the other `-` row and
     # has no such re-take, which is why that one is graded by the dialog it lays out alone.
     "Fonts...": "fonts",                      # IJ_Props.txt options07
+
+    # [#649](https://github.com/aseeber/PyFiji/issues/649) -- the twenty-sixth row of this
+    # class to run, and the only one in the whole inventory installed by `Menus.addMenuBar`
+    # at `:248` rather than read out of `IJ_Props.txt`. It is also the only row of this
+    # class whose committed cell is made of **preference keys and nothing else**
+    # (`command-effects.tsv:420`), which is why it was the last label on
+    # `a preference write` and why paying it needed an ADR rather than a transcription: the
+    # window had been built since #631 and both of the statements in front of it were one
+    # call each.
+    "Open as Panel": "opencp",                # Menus.java:248
 }
 
 MENU_COMMAND = SimpleCommands
@@ -1623,14 +1677,17 @@ BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
                 "About This Submenu...",
                 "Results... ", "Table... ", "Image to Results", "Results to Image",
                 "Invert LUTs", "Measure Stack...", "Search...",
-                "Interactive Interpreter...", "Magic Montage Tools", "Fonts...", "Display LUTs")
+                "Interactive Interpreter...", "Magic Montage Tools", "Fonts...", "Display LUTs",
+                "Open as Panel")
 
 #: The rows that refuse, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this
 #: class, declared beside the arm each one stops on.
 #:
-#: **20 at once when #147 wrote this, 3 now**, against one before that ticket. A hand count
-#: against `tests/test_simple_commands.py:196`; see this module's heading for why
-#: `prose_pins` cannot read it whichever way it is spelled.
+#: **20 at once when #147 wrote this, and the table is now empty** —
+#: [#649](https://github.com/aseeber/PyFiji/issues/649) took the last entry. The quantity is
+#: left unstated for #623's reason, recorded below; *empty* is a shape and not a running
+#: total, and it is the one claim about this table that cannot go stale by one. The pin is
+#: `tests/test_simple_commands.py:239`.
 #: Both of these counts **said seven while the table held six**, from #598 until
 #: [#604](https://github.com/aseeber/PyFiji/issues/604) read them. The pin that *is*
 #: checked — `tests/test_simple_commands.py`'s `(len(MENU_ROWS), len(MENU_GAPS))` — was
@@ -1719,7 +1776,16 @@ MENU_GAPS = {
     # One each. `About This Submenu...` was the third entry of this group until
     # [#509](https://github.com/aseeber/PyFiji/issues/509) moved it to `MENU_ROWS`; it is the
     # second line of this table to empty rather than shrink, after `File ▸ Show Folder` above.
-    "Open as Panel": NOT_TRANSCRIBED["opencp"],
+    # ~~`"Open as Panel": NOT_TRANSCRIBED["opencp"]`~~ — **moved to `MENU_ROWS` by
+    # [#649](https://github.com/aseeber/PyFiji/issues/649)**, which is the **fifth** line of
+    # this table to empty rather than shrink and the first to empty on a *ruling* rather
+    # than on code: `a preference write` was never an absence, it was ADR 0011 saying no.
+    # The group it leaves — *one non-image top-level window each* — was already down to this
+    # one row, and the window in question had been built since #631. So the last member of a
+    # group named for a missing window left without a window being built, which is the
+    # fourth distinct way a line of this table has emptied and the one that says most about
+    # the grouping: an English phrase that covers three rows can outlive the thing it
+    # describes for every one of them.
     # **`Magic Montage Tools` was the last line of this table and left at
     # [#615](https://github.com/aseeber/PyFiji/issues/615)**, taking
     # `the toolbar's macro-tool slots` out of `command_survey.MECHANISM_NAMES` with it —

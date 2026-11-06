@@ -101,6 +101,56 @@ def _the_install_is_left_as_it_was_found():
 
 
 @pytest.fixture(scope="session", autouse=True)
+def _pyfiji_preferences_go_to_a_temporary_directory(tmp_path_factory):
+    """**No test may write under the real home directory**, and this is what says so.
+
+    [ADR 0022](../docs/adr/0022-what-pyfiji-writes.md) section 4, which is
+    [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 verbatim. `prefs.save` writes
+    `~/PyFiji/PyFiji_Prefs.txt` in the application; here it writes into a `tmp_path`, and
+    the redirect is set once for the whole session rather than per test so that a test
+    which forgets cannot fall through to the user's own directory.
+
+    **`prefs.reset()` deliberately does not clear it.** That is the asymmetry that makes
+    this safe: several hundred tests call `reset`, and a reset that restored the real home
+    would re-arm the hazard in the middle of the session with nothing to notice.
+    `prefs.set_pyfiji_prefs_dir`'s docstring is the other end.
+
+    Session-scoped and sibling to `_the_install_is_left_as_it_was_found` above for the same
+    reason that one gives: the failure mode is a write going somewhere nobody is looking,
+    and the only cheap defence is to make the destination impossible rather than to check
+    it afterwards. `tests/test_prefs.py` asserts the redirect is in force, which is the
+    check this fixture cannot do for itself.
+    """
+    from pyfiji.ij1 import prefs
+
+    prefs.set_pyfiji_prefs_dir(tmp_path_factory.mktemp("pyfiji-prefs"))
+    yield
+    prefs.set_pyfiji_prefs_dir(None)
+
+
+@pytest.fixture(autouse=True)
+def _no_preferences_file_survives_a_test():
+    """The written file is a module-level slot on disk, and this is its `reset`.
+
+    The session fixture above decides *where*; this decides *how long*. `prefs.save` runs
+    from `imagej.run`, so any test that drives `File ▸ Quit` leaves a complete preferences
+    file behind — and `prefs.load` layers PyFiji's file over ij1's (ADR 0022 section 2), so
+    the next test to load the fixture would read the previous test's quit. That is the
+    same shape `open_dialog.reset` and `WindowManager.reset` exist for, one level out: a
+    slot that outlives a test is a way for one test to decide another's outcome, and here
+    the slot happens to be a file.
+
+    An `unlink` rather than a fresh directory per test, because `tmp_path` in an autouse
+    fixture would make one directory for every test in the suite to hold at most one file.
+    """
+    from pyfiji.ij1 import prefs
+
+    prefs.pyfiji_prefs_path().unlink(missing_ok=True)
+    yield
+    prefs.pyfiji_prefs_path().unlink(missing_ok=True)
+
+
+@pytest.fixture(scope="session", autouse=True)
 def _marshal_on_the_main_thread():
     """Build the `Marshal` on the main thread, before any test's worker can.
 
