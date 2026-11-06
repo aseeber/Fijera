@@ -10,31 +10,31 @@ a non-image top-level window	class	422	0	422
 a non-image top-level window	method	422	0	422
 a non-image top-level window	guarded	421	1	422
 a non-image top-level window	partial	413	9	422
-a non-image top-level window	sealed	390	32	422
+a non-image top-level window	sealed	391	31	422
 a plugins directory PyFiji may write into	name	83	339	422
 a plugins directory PyFiji may write into	class	422	0	422
 a plugins directory PyFiji may write into	method	422	0	422
 a plugins directory PyFiji may write into	guarded	421	1	422
 a plugins directory PyFiji may write into	partial	400	22	422
-a plugins directory PyFiji may write into	sealed	383	39	422
+a plugins directory PyFiji may write into	sealed	384	38	422
 an overlay's label properties	name	66	356	422
 an overlay's label properties	class	422	0	422
 an overlay's label properties	method	422	0	422
 an overlay's label properties	guarded	421	1	422
 an overlay's label properties	partial	398	24	422
-an overlay's label properties	sealed	384	38	422
+an overlay's label properties	sealed	385	37	422
 ij.gui.RoiProperties	name	327	95	422
 ij.gui.RoiProperties	class	422	0	422
 ij.gui.RoiProperties	method	422	0	422
 ij.gui.RoiProperties	guarded	421	1	422
 ij.gui.RoiProperties	partial	397	25	422
-ij.gui.RoiProperties	sealed	383	39	422
+ij.gui.RoiProperties	sealed	384	38	422
 ij.measure.ResultsTable.sort	name	91	331	422
 ij.measure.ResultsTable.sort	class	422	0	422
 ij.measure.ResultsTable.sort	method	422	0	422
 ij.measure.ResultsTable.sort	guarded	421	1	422
 ij.measure.ResultsTable.sort	partial	397	25	422
-ij.measure.ResultsTable.sort	sealed	383	39	422
+ij.measure.ResultsTable.sort	sealed	384	38	422
 java.awt.print.PrinterJob	name	7	415	422
 java.awt.print.PrinterJob	class	422	0	422
 java.awt.print.PrinterJob	method	2	420	422

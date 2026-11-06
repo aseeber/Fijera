@@ -1172,7 +1172,16 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # `AVI_Writer` because this repository held none. `java.awt.Robot` is the opposite on
     # that axis too: there is nothing to measure and nothing to make, because what it names
     # is a capability of the desktop and the desktop either has it or does not.
-    assert len(cs.MECHANISM_NAMES) == 9
+    # **9 -> 8 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, a fifteenth
+    # consecutive bystander move and a thirteenth that moves the vocabulary, with the pair
+    # below keeping its first shape a sixth landing running: `a preference write` held
+    # `Help > Examples > Open as Panel` and nothing else. The contrast this landing adds is
+    # the sharpest one this entry can make. `java.awt.Robot` is **here because the desktop
+    # decides**, and `a preference write` was here because *this project* decided — ADR 0011
+    # saying PyFiji writes no preferences file, with `prefs.set` built since #30. One of
+    # those is reversible by a ticket and the other is not, and nothing in `MECHANISM_NAMES`
+    # distinguishes them; the entry that left did so because somebody asked the owner.
+    assert len(cs.MECHANISM_NAMES) == 8
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1285,7 +1294,17 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # much of the named thing the label was waiting on. The entry priced a 1,634-line class
     # and `command-effects.tsv:58` runs three statements of it. A queue counts labels, a
     # vocabulary counts names, and neither has a unit smaller than a name.
-    assert len(cs.live_refusals()) == 15
+    #
+    # **15 -> 14 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, the first
+    # shape a **sixth** consecutive time: the vocabulary falls 9 -> 8 beside it and the
+    # third number reads `0, -1`. `a preference write` held
+    # `Help > Examples > Open as Panel` and nothing else, so it could not have moved any
+    # other way. What the pair cannot show this time is a **sixth** column and it is the one
+    # this file's own subject makes vivid: whether the named thing is *missing*.
+    # `java.awt.Robot` is absent because the desktop decides; `a preference write` was never
+    # absent at all — `prefs.set` was built at #30 — and the row refused because ADR 0011
+    # said no. Both read identically here: one label, one name, one line of the queue.
+    assert len(cs.live_refusals()) == 14
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

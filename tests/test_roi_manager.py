@@ -358,7 +358,18 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # measuring a toolkit, by reading a specification, by re-reading a field this port
     # already held, by shipping a resource, and by manufacturing evidence from scratch; and
     # what holds them is still a `PlugInFrame`.
-    assert len(names) == 9
+    # **8 since [#649](https://github.com/aseeber/PyFiji/issues/649)** retired
+    # `a preference write` -- a **twenty-seventh** movement, and the nineteen are untouched
+    # a twenty-seventh time on an argument shorter still: a preferences file is not a
+    # window. What it adds is a **seventh** kind of event and the cheapest possible
+    # counterpart to the sixth: #637 had to manufacture 64 AVI files before it could begin,
+    # and this one needed no evidence about ij1 at all, because the mechanism it retired had
+    # been built since #30 and what stood in front of the row was ADR 0011's own ruling.
+    # The nineteen have now outlasted a retirement paid by reading ij1, by measuring a
+    # toolkit, by reading a specification, by re-reading a field this port already held, by
+    # shipping a resource, by manufacturing evidence from scratch, and by the project
+    # changing its mind; and what holds them is still a `PlugInFrame`.
+    assert len(names) == 8
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

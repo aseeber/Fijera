@@ -1417,16 +1417,33 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: with a seed. It reads `name 91 / 422`, which is close to the retired entry's 160 and
 #: means nothing about the size of what is missing — `ResultsTable.sort` is 48 lines and
 #: `Roi`'s three were a canvas gesture.
-#: **[#649](https://github.com/aseeber/PyFiji/issues/649) IS `0 6` BY NUMSTAT A SIXTEENTH
-#: TIME**, a pure subtraction with every surviving line byte-identical — the first since
-#: #642's `11 11` ended the run of five, and the count falls nine -> eight.
+#: **[#649](https://github.com/aseeber/PyFiji/issues/649) IS `5 11` BY NUMSTAT**, which is
+#: six lines leaving and **five surviving `sealed` readings moving by -1 each**. The count
+#: falls nine -> eight.
 #:
-#: The byte-identity is worth one sentence because the entry above spent a paragraph on why
-#: it is not the expected shape: five `sealed` readings moved at #642 because three methods
-#: standing across the walk gained ij1's statements and a reachable refusal. Nothing moved
-#: here, and the reason is that **this landing transcribed almost no ij1**. `prefs.set_string`
-#: is seven statements and `ControlPanel.clear_properties` is four; every other def this
-#: ticket touched already existed and already read `built` or `refuses` the way it does now.
+#: **THE FIRST DRAFT OF THIS PARAGRAPH SAID `0 6`, A PURE SUBTRACTION WITH EVERY SURVIVING
+#: LINE BYTE-IDENTICAL, AND IT WAS WRITTEN FROM A `--write` TAKEN BEFORE THE LANDING WAS
+#: FINISHED.** It reasoned that this ticket transcribed almost no ij1 — `prefs.set_string` is
+#: seven statements and `ControlPanel.clear_properties` is four — so nothing could have moved.
+#: That reasoning was sound and the premise was stale: the landing went on to build one more
+#: statement, `OpenDialog.getDefaultDirectory`'s preference arm, and **that one statement
+#: moved five readings**. The claim was committed, in this file and in `docs/map/decisions.md`
+#: and in the commit message, before the re-derivation that disproved it.
+#:
+#: That is #642's own lesson arriving a second time in three landings — *a ledger entry here
+#: is a claim about the whole asset written from one row of it* — with one thing added that
+#: #642 could not say: the row it was written from was **correct when it was read**. A
+#: digest taken mid-landing is not a reading of the landing, and the only safe time to write
+#: this paragraph is after the last line of source changes.
+#:
+#: **The five moves are #642's mechanism in the same direction.** `get_default_directory`
+#: was a one-line `return _default_directory` and read `built`; it now calls
+#: `prefs.get_string`, which reaches `load_props`, and `sealed` stops where a method is
+#: *built and complete*. So one more sealing point stands across the walk and one fewer row
+#: reaches each of `a non-image top-level window`, `a plugins directory PyFiji may write
+#: into`, `an overlay's label properties`, `ij.gui.RoiProperties` and
+#: `ij.measure.ResultsTable.sort`. Nothing about any of those five mechanisms changed, and
+#: the method that moved them is in neither `SITES` nor any of their witnesses' last hops.
 #:
 #: **AND THAT IS THE TENTH WAY A FILING HERE CAN BE WRONG, WHICH IS THE ONE THIS TABLE IS
 #: STRUCTURALLY UNABLE TO SEE.** `a preference write` leaves with its single site
@@ -1446,7 +1463,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: and nothing acted on: it was filed as *a decision rather than a thing*, and a queue of
 #: things cannot rank a decision. One such entry is left — `a plugins directory PyFiji may
 #: write into`, ADR 0022 section 5 — and when it goes it will go the same way.
-DIGEST = "b134ac03dfe42633cad8332ef2efae582aaf9a6765e0c7dd1942a6762d5a7826"
+DIGEST = "9b124b844c0125da73903af25bf78bd4a38852be0bdfb7421c28b9a913e6aee9"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is

@@ -2346,7 +2346,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # sense that a method which does nothing cannot reach anything. Wiring them to ij1's own
     # statements is the opposite of a regression and this number cannot tell the two apart —
     # which is why it is pinned exactly rather than with a `>=`.
-    assert census["built"] == 921, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **921 -> 922 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, one method,
+    # and the whole census goes 2236 -> 2237 on one arrival with nothing departing: it is
+    # `prefs.save_convert`, a pure string transcription of `Properties.saveConvert` that
+    # calls nothing. The three other functions that landed in `ij1/prefs.py` —
+    # `set_string`, `save_plugin_prefs`, `store_properties` — and `save` itself read as
+    # `refuses`, because `save` reaches the delegates and the delegates reach `prefs.get`,
+    # which is in the same strongly connected component the `clone` paragraph below is
+    # about. A landing that gave this port its first file writer moved `built` by **one**,
+    # and the one is the only thing in it with no edges.
+    assert census["built"] == 922, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2360,7 +2370,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "880 at #588, 881 at #596, 877 at #597, 859 at #605, 869 at #606, "
                                     "876 at #614, 877 at #613, 883 at #615 "
                                     "and 893 at #621, 899 at #631 "
-                                    "and 900 at #630, 909 at #612, 923 at #637")
+                                    "and 900 at #630, 909 at #612, 923 at #637, "
+                                    "921 at #642 and 922 at #649")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
@@ -2747,7 +2758,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # cell ran are the same node, and nothing derivable from a call graph separates them.
     # The seven causes above are all about the *seed*, the *walk* or the *row behind it*;
     # this one is about the unit, and the unit is a method.
-    assert len(by) == 9, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **8 at [#649](https://github.com/aseeber/PyFiji/issues/649)**, one retired by landing
+    # and its one label running -- and it is the **ninth** way this table has recorded for a
+    # filing to be wrong, which is that **the thing in the way is not code**. `a preference
+    # write` was sited on `("ij.Prefs", "set")`: one class, one method, no overload, correct
+    # under this table's own rule, and **built 619 tickets before the name was coined**.
+    # The eight causes above are eight ways to get a site wrong -- the seed, the walk, a
+    # built site, a caller, granularity. This one gets the site exactly right and is still a
+    # useless filing, because what held `Help > Examples > Open as Panel` was ADR 0011
+    # declining to write a preferences file and #646's R3 reversing it. A site records where
+    # a row reaches a mechanism; it has no column for whether there is a mechanism.
+    assert len(by) == 8, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2841,7 +2862,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "site was a (class, method) pair reading name 2 / 422, the "
                            "reading behind that number was true at all three declarations, "
                            "and the committed cell ran three statements of the 1,634-line "
-                           "class it priced -- a method is not one thing")
+                           "class it priced -- a method is not one thing, and 8 at #649 (one retired by landing, its ONE label running), the NINTH way and the first that is not about the site at all: ij.Prefs.set was built at #30 and what held the row was ADR 0011's ruling, reversed by #646's R3")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -3112,7 +3133,23 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # byte-identical"* — true of fourteen of the fifteen landings before it. A per-entry pin
     # is the only thing in the tree that reads a column of that asset rather than its digest,
     # which is why it can contradict a sentence the digest's own author wrote.
-    assert by[MECHANISM]["sealed"] == (390, 32)
+    # **(390, 32) -> (391, 31) with [#649](https://github.com/aseeber/PyFiji/issues/649)**,
+    # the **opposite** direction for the first time in four entries, and by #642's route run
+    # backwards. There three methods gained ij1's statements and *stopped* being complete, so
+    # the walk stopped stopping at them; here one method gained a statement and *started*
+    # reaching a refusal — `OpenDialog.getDefaultDirectory` was a one-line
+    # `return _default_directory` and now calls `prefs.get_string`. One more sealing point,
+    # one fewer row. Five of the asset's eight entries move by exactly -1 and the three that
+    # do not are pinned at their floor by a narrow `name`.
+    #
+    # **And this entry caught a false sentence in `mechanism_reach.DIGEST`'s ledger for the
+    # second time in three landings.** That paragraph had been drafted as `0 6`, *a pure
+    # subtraction with every surviving line byte-identical* — written from a `--write` taken
+    # before the landing's last statement existed, and committed before the re-derivation
+    # that disproved it. #642's instance was a claim read off one row; this one was a claim
+    # read off the right row at the wrong *time*, which is a failure mode a per-entry pin
+    # catches and no reading of the asset can.
+    assert by[MECHANISM]["sealed"] == (391, 31)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are

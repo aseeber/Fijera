@@ -1275,7 +1275,19 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # still says nothing about how much of the cell anybody has graded. **The row is built
     # and the cell is not reproducible**, which is the distinction this population exists to
     # keep and the only one it can make.
-    assert len(unanswerable) == 122, "built rows with an unanswerable key in their cell"
+    #
+    # **122 -> 123 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, the same
+    # rule a seventh consecutive time, and the arrival is the **purest specimen the
+    # population has ever had**: `Help ▸ Examples ▸ Open as Panel`'s whole recorded
+    # observable is `prefs`, one key, which `PRODUCED` does not carry — and that ticket
+    # asserts the cell **whole**, rebuilt from the two values the port leaves in the table
+    # rather than matched piecewise. #628's arrival was a six-key cell checked byte for
+    # byte and #637's was two keys neither of which anything here can produce; this one is a
+    # one-key cell that is **fully graded and entirely outside `PRODUCED`**. So the span of
+    # this population now runs from *checked and answerable by the sweep* through *checked
+    # and invisible to it* to *unanswerable twice over*, and the membership test still says
+    # only the one thing: does this cell name a key `PRODUCED` does not carry.
+    assert len(unanswerable) == 123, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == [
                              # **`AVI...` arrives with
                              # [#637](https://github.com/aseeber/PyFiji/issues/637)** and
@@ -1578,6 +1590,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # unanswerable cell is not an unevidenced row — the cell has
                              # one key, this instrument cannot answer it, and it is checked.
                              "Open Next",
+                             # **#649's one, and it is the fourth `("prefs",)` cell here** —
+                             # beside `Options...` below it and two others. All four are rows
+                             # whose entire observable is a preference, which is the key this
+                             # instrument has never carried; what makes this one the sharpest
+                             # of the four is that its cell is asserted **whole**, rebuilt
+                             # from the values the port leaves in the table rather than
+                             # matched term by term. A cell can be outside `PRODUCED` and
+                             # still be the most completely graded cell in its class.
+                             "Open as Panel",
                              "Options...", "Outline",
                              # **#330's one, and it is the third `("wins",)` cell here** --
                              # see the docstring's eighteenth reading. `Line Width... ` above
@@ -1832,7 +1853,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # its cell never reached. A shape that was a shape because two rows shared it is now one a
     # re-measurement can produce too, which is the strongest form this list has of *the cell
     # decides and the transcription does not*.
-    assert list(shapes.values()).count(("prefs",)) == 3
+    #
+    # **3 -> 4 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, and the fourth is
+    # `Open as Panel` at `prefs=(+.Control_Panel.Help.Examples=…,~.Control_Panel.@Main=…)`.
+    # It arrived a **third** way — not by an arm being transcribed and not by a re-measured
+    # row turning out to have been running, but by a *ruling* changing: the row's three
+    # statements were all buildable and ADR 0011 forbade the file the third one's effect
+    # lands in. So this shape now has three independent production routes and the one thing
+    # they share is the cell. It is also the only member whose cell carries **two** keys of
+    # the same kind and a `~` alongside a `+`, which is the one preference cell in the
+    # reference that records a value *moving* rather than appearing.
+    assert list(shapes.values()).count(("prefs",)) == 4
     assert shapes["Compiler..."] == ("prefs",), "#507's, and the third of the three"
     assert shapes["Options..."] == ("prefs",), "a preference alone, as two other rows are"
     # #320's, and the shortest cell this list has ever held: a throw and nothing else, where
