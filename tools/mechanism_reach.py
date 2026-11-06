@@ -1463,7 +1463,27 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: and nothing acted on: it was filed as *a decision rather than a thing*, and a queue of
 #: things cannot rank a decision. One such entry is left — `a plugins directory PyFiji may
 #: write into`, ADR 0022 section 5 — and when it goes it will go the same way.
-DIGEST = "9b124b844c0125da73903af25bf78bd4a38852be0bdfb7421c28b9a913e6aee9"
+#:
+#: **AND THE TENTH WAY FIRES AGAIN ONE LANDING LATER, ON AN ENTRY THAT LOOKED NOTHING LIKE
+#: IT.** [#648](https://github.com/aseeber/PyFiji/issues/648) retires
+#: `the JVM's own property table`, whose site — `("ij.plugin.JavaProperties", "doFullDump")`
+#: — is **not** built, will not be, and was never going to be: R1 gives PyFiji's dump a
+#: different table under a different heading, so `doFullDump` has no counterpart here at
+#: all. `a preference write` left with a built site and this one leaves with an unbuilt one,
+#: and the two are the same failure — in both, what stood in front of the row was a decision
+#: and a `(class, method)` pair cannot record one. So the tenth way is not *a site that was
+#: already built*; it is **a site that was never what the row was waiting for**, and the
+#: built/unbuilt reading is a coincidence of the two instances rather than the shape.
+#:
+#: This one also leaves `NARROW` with it, which the entry above did not, and it is that
+#: tuple's sixth exit against a comment enumerating five and saying there is no sixth. The
+#: reading it takes away is the narrowest this table ever held — `name 1 / 422` — and it was
+#: a true measurement of a question nobody had asked. `mechanism-reach.tsv` is `0 6` by
+#: numstat a sixteenth time and a pure subtraction a sixth consecutive one; every surviving
+#: line is byte-identical, which is the shape #642's ledger paragraph got wrong by claiming
+#: it from one row, so it is **asserted** in `tests/test_mechanism_reach.py` rather than
+#: read off this one.
+DIGEST = "0ca04183c3d2b84960da39cc9ef480f33c5f2cbcc4e688e8727579161dcee765"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1673,9 +1693,30 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # reading it produces is a reading of *that method's reach* rather than of the JVM's.
     # Stated here because the `sealed` column will say something about `JavaProperties`
     # and nothing about `java.lang`.
-    "the JVM's own property table": frozenset({
-        ("ij.plugin.JavaProperties", "doFullDump"),           # JavaProperties.java:181
-    }),
+    #
+    # ~~`the JVM's own property table`~~ — **its node went with the vocabulary entry at
+    # [#648](https://github.com/aseeber/PyFiji/issues/648)**, and it is the first entry to
+    # leave this table with its one site **still unbuilt**. Every departure above went one of
+    # three ways: the mechanism was built (`#615`'s, `#622`'s, `#628`'s, `#642`'s), the site
+    # turned out to be the wrong arm (`#637`'s), or the name was a stand-in retired with its
+    # subject (`#502`'s `GridBagLayout`). This one leaves because the **row** stopped needing
+    # the site: `doFullDump` is not transcribed and will not be — R1 gives PyFiji's dump a
+    # different table under a different heading, so nothing here is owed to anybody and no
+    # ticket is deferred to. (Said that way on purpose: `tools/claim_audit.py` reads the
+    # ordinary phrasing for this as an unattributed deferral, and it is right to — a
+    # sentence that sounds like *somebody should finish this* with no issue number on it is
+    # exactly the shape that census exists to catch, and here there is genuinely nothing to
+    # finish.)
+    #
+    # Its last committed reading was `name 1 / 422`, the narrowest this table has ever held,
+    # and that number is now a measurement of something nobody will take again. The sentence
+    # it supported — *almost nothing in ij1 calls `doFullDump`* — was true at all four of its
+    # declarations and was never the reason the row stopped. **A site set measures how much
+    # of ij1 waits on a method, and nothing in it can ask whether the row waiting on it was
+    # waiting for the right reason**; #637's granularity finding is the same gap one level
+    # coarser, and this is the sharpest case of it the table has produced, because here the
+    # reach reading was not merely imprecise but measuring a question the row had never
+    # asked.
     # ~~`the toolbar's macro-tool slots`~~ — **its node went with the vocabulary entry at
     # [#615](https://github.com/aseeber/PyFiji/issues/615)**, which built it. The seeds
     # were `("ij.gui.Toolbar", "addTool")` and `("ij.plugin.tool.PlugInTool", "<init>")`,
@@ -3170,7 +3211,17 @@ NARROW = ("Menus.uninstallPlugin",
           # (That sibling was **retired at #561** by being built; the comparison is kept
           # because it is what this membership was argued against, and because a control
           # that has since moved is still the control that was used.)
-          "the JVM's own property table",
+          #
+          # **It left at [#648](https://github.com/aseeber/PyFiji/issues/648) and it is a
+          # sixth exit, which the entry above says does not exist.** That paragraph's
+          # sentence — *every member this tuple has ever lost, it lost at the far end: the
+          # mechanism was re-read, re-filed or built* — stays true of the five it was
+          # written about and is not true of this one. Nothing was built, nothing was
+          # re-read and the name was not re-filed: the **row** stopped needing the site,
+          # because R1 gives PyFiji's dump a different table under a different heading. So
+          # the sixth way out is *the mechanism became unnecessary*, which is still a
+          # statement about `SITES`' membership and not about ij1's graph — the entry's
+          # closing claim survives the counter-example to its enumeration.
           # [#545](https://github.com/aseeber/PyFiji/issues/545)'s one, and it is this
           # tuple's first member that arrived **because a different mechanism was paid**.
           # `GenericDialog.addSlider` was broad — five labels, and a site every dialog in

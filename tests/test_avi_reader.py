@@ -175,7 +175,16 @@ def test_the_mechanism_name_has_left_the_vocabulary_with_no_label_on_it():
     # **9 -> 8 with [#649](https://github.com/aseeber/PyFiji/issues/649)**, which retired
     # `a preference write`. Nothing about this row moved; the count is a property of the
     # whole vocabulary, which is why it is pinned here rather than asserted as a difference.
-    assert len(names) == 8
+    #
+    # **8 -> 7 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, which retired
+    # `the JVM's own property table` under #646's R1 — the second consecutive retirement on
+    # a ruling, and again nothing about this row moved. Two landings in a row have made this
+    # pin false without touching `AVI_Reader`, which is the clearest case yet for the
+    # sentence above: a whole-vocabulary count placed in a row's own file is a bystander pin
+    # by construction, and it is kept here anyway because the two assertions above it are
+    # about this row and the count is what says the vocabulary they are a part of is the
+    # live one.
+    assert len(names) == 7
 
 
 # ---------------------------------------------------------------- the committed cell

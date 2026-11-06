@@ -380,7 +380,23 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
                          #
                          # Its sibling from the same ticket is the control and is not here:
                          # `ij.io.DirectoryChooser`'s constructor has five callers in ij1.
-                         "the JVM's own property table",
+                         #
+                         # **~~`the JVM's own property table`~~ LEFT AT
+                         # [#648](https://github.com/aseeber/PyFiji/issues/648)**, and it is
+                         # this tuple's **sixth** exit against a `tools/mechanism_reach.py`
+                         # comment that enumerates five and says the sixth does not exist.
+                         # Nothing was built, nothing was re-read and the name was not
+                         # re-filed: #646's R1 gave PyFiji's property dump a different table
+                         # under a different heading, so `doFullDump` stopped being what the
+                         # row was waiting for.
+                         #
+                         # The paragraph above is what makes the exit legible rather than
+                         # surprising. It says the graph reads *narrow* and the honest
+                         # reading is *unknowable*, because the node is a **substitute** for
+                         # something outside ij1 — and a substitute's narrowness is a fact
+                         # about the stand-in, not about the mechanism. A membership argued
+                         # that way was always going to leave for a reason the five exits
+                         # above cannot name.
                          # **[#545](https://github.com/aseeber/PyFiji/issues/545)'s one**,
                          # and it is this tuple's first arrival caused by a *different*
                          # mechanism being paid. `GenericDialog.addSlider` was broad — five
@@ -502,9 +518,12 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     **And the reason it emptied is a property of the table's shape rather than an accident.**
     The gap this half is about needs a mechanism the *scan* under-reports — few files spell
     its name — while the *walk* reaches it from nearly every row. Both entries narrow by name
-    today are narrow for the opposite reason: `the JVM's own property table` reads `1 / 1`
-    and `java.awt.print.PrinterJob` reads `7 / 2`, so their sites really are reachable from
-    almost nowhere and the two instruments **agree** about them. Every entry with a wide walk
+    today are narrow for the opposite reason: ~~`the JVM's own property table` reads `1 / 1`
+    and~~ `java.awt.print.PrinterJob` reads `7 / 2`, so their sites really are reachable from
+    almost nowhere and the two instruments **agree** about them. (**One of that pair left at
+    [#648](https://github.com/aseeber/PyFiji/issues/648)** and the paragraph's reading is
+    unchanged: it was the narrower of the two in both instruments, so the *narrow in both*
+    bucket loses its extreme member and keeps its shape.) Every entry with a wide walk
     — the six at `guarded 421` — is also spelled in dozens of files. So the asset has sorted
     itself into *narrow in both* and *wide in both*, and the retired subject was the last
     member of the only shape that is narrow in one and wide in the other. The inequality is

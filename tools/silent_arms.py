@@ -2581,7 +2581,33 @@ POPULATION_FLOOR = 482
 #: one raise is the clearest reading it has given**: the bucket counts sites *in* a scope
 #: that can raise, not raises, so building three methods out of a refusal moves it three
 #: times as far as building a fourth into one.
-ROW_EXPOSURE = 223
+#:
+#: **223 -> 224 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, a twenty-fourth
+#: consecutive landing whose arriving row is the row it made run: `ImageJ Properties`
+#: crosses from `java_properties.MENU_GAPS` to its `MENU_ROWS`, and the entry above's shape
+#: repeats exactly one landing later on a different module. `--rows`' own total is **flat at
+#: 234** for the third landing running, which is a **seventh** divergence and the first
+#: triple — so the published caution is right seventeen times in twenty-four, and three
+#: consecutive divergences is now longer than any run of agreements this ledger has recorded
+#: since #612.
+#:
+#: **The corpus falls 612 -> 610 over 186 files**, and it is the first fall of **two** this
+#: count has taken. The entry above records the first fall at all and explains it: a
+#: sentence naming a **ruling** leaves nothing behind when the ruling moves. Both of these
+#: are that again — `java_properties`' refusal paragraph and `system_properties`' *"Do not
+#: iterate it"* paragraph were one absence stated twice from two ends, which is exactly what
+#: the old `java_properties` docstring claimed about them (*"this module is the same ruling
+#: arriving at the reading end"*). So a pair of sentences written as a pair left as a pair,
+#: and the count that could not see they were one thing going in could not see it coming out
+#: either.
+#:
+#: `--check`'s *can raise* bucket is **flat at 47** and the *always raises* bucket stays
+#: **0**, an eighth landing. Flat is the finding here rather than a non-event: the def that
+#: left (`java_properties._refuse`) carried none of this sweep's own marked absences in its
+#: docstring, and the two paragraphs that left sat at module level, which is not a scope that
+#: raises. A landing can delete a whole-body refusal and both of these buckets will not
+#: notice.
+ROW_EXPOSURE = 224
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

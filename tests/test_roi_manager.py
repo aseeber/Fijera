@@ -369,7 +369,17 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # toolkit, by reading a specification, by re-reading a field this port already held, by
     # shipping a resource, by manufacturing evidence from scratch, and by the project
     # changing its mind; and what holds them is still a `PlugInFrame`.
-    assert len(names) == 8
+    # **7 since [#648](https://github.com/aseeber/PyFiji/issues/648)** retired
+    # `the JVM's own property table` -- a **twenty-eighth** movement, the nineteen untouched
+    # a twenty-eighth time, and the seventh kind of event firing **twice in a row** for the
+    # first time: #646's R1 where #649 was its R3. The two are the same kind and not the
+    # same case, which is the thing worth adding rather than another count -- #649's ruling
+    # stood in front of a site built at #30 and this one in front of
+    # `JavaProperties.doFullDump`, which is not built and never will be. So *the project
+    # changing its mind* covers both a thing it had and would not use and a thing it will
+    # never have, and the nineteen are untouched by either because a property dump is not a
+    # window.
+    assert len(names) == 7
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

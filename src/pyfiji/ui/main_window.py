@@ -363,6 +363,12 @@ class MainWindow(QWidget):
         # deducted, which `ScreenGrabber.java:49` hands its Robot. The 48 px between the two
         # are in `Capture Screen`'s picture (#599).
         gui.screen_bounds_listener = self._screen_bounds
+        # `GraphicsEnvironment.getScreenDevices()` — the whole screen list rather than one
+        # window's screen, which no `GUI` method answers. `JavaProperties.listMonitors`
+        # (`:138-159`) is its one reader in ij1 and `Plugins ▸ Utilities ▸ ImageJ
+        # Properties` is the row (#648); `ij1/gui.screen_device_bounds` says why the
+        # enumeration lives beside the two rectangles.
+        gui.screen_device_bounds_listener = self._screen_device_bounds
         # The seventh seam, and the first that opens a window which is **not** an image:
         # `ij.plugin.CommandFinder`'s `frame = new JFrame("Command Finder")`
         # (`CommandFinder.java:476-481`), which `Plugins ▸ Utilities ▸ Find Commands...`
@@ -1755,6 +1761,25 @@ class MainWindow(QWidget):
         scr = self.screen() or QApplication.primaryScreen()
         g = scr.geometry()
         return g.x(), g.y(), g.width(), g.height()
+
+    def _screen_device_bounds(self):
+        """`gui.screen_device_bounds_listener`'s far end — every screen, in Qt's order.
+
+        `QGuiApplication.screens()` and `QScreen.geometry()` for each, which is
+        `GraphicsEnvironment.getScreenDevices()` and `GraphicsConfiguration.getBounds()`
+        flattened one level; `ij1/gui.screen_device_bounds` argues the flattening.
+
+        **`geometry()` and not `availableGeometry()`**, because `listMonitors` reads
+        `gc[i].getBounds()` (`JavaProperties.java:148`) — the device rectangle, taskbar
+        included — where `getMaxWindowBounds` is the one that deducts insets. The pair is
+        `_screen_bounds` / `_max_window_bounds` above and this is the first side.
+
+        Read live for those two methods' reason, with one of theirs removed: this does not
+        ask `self.screen()` at all, so there is no per-widget association to go stale —
+        the list is the application's.
+        """
+        return tuple((g.x(), g.y(), g.width(), g.height())
+                     for g in (s.geometry() for s in QApplication.screens()))
 
     def show_startup_status(self):
         """`ImageJ.java:247`'s line, shown once when the window opens.

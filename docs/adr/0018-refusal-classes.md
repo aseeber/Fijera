@@ -560,3 +560,96 @@ owed there: `Plugins ▸ Examples ▸ Plasma Cloud` sends `Plasma Cloud`, so its
 true of the file it names, and the two `Help ▸ Examples` siblings send their own filenames and
 take the example rung. The wrong-language sentence the ticket predicted is unreachable from any
 click.
+
+## Addendum, #648: R1 — a runtime fact is reported about *this* process, and a fact with no analogue is dropped
+
+[ImageJ Properties: JavaProperties under R1](https://github.com/aseeber/PyFiji/issues/648)
+writes [#646](https://github.com/aseeber/PyFiji/issues/646)'s **R1** into the tree. The owner
+delegated the ruling on 2026-11-05; the campaign operator made it, and this is where it lives.
+
+### The ruling
+
+> - A row whose content is a fact about the running JVM **runs**, and reports the same kind of
+>   fact about the running PyFiji process, in ij1's order, spacing and window.
+> - Where a key means the same fact on both runtimes (an OS name, a home directory, a
+>   separator), it keeps ij1's **name**.
+> - Where the fact is the runtime's own identity (a Java version, a VM vendor), it takes the
+>   Python analogue under a name that says **Python**. This follows `imagej.version`'s rename
+>   ([#15](https://github.com/aseeber/PyFiji/issues/15)). It is never a Python value under a
+>   Java name.
+> - A field or structure with no analogue (`Thread.getPriority`, the `ThreadGroup` tree) is
+>   **dropped from the output**, as `thread_lister`'s formatters already drop `priority`. It is
+>   not filled with a number nobody measured, and it does not make the row refuse.
+> - Every row that applies R1 carries a table of what was renamed and what was dropped, graded
+>   by a test from both ends, so the divergence is countable.
+
+Rejected, and recorded because the rejections are what the rule means: `NoFaithfulForm` for the
+four rows, which would leave a release user four dead rows whose ij1 purpose — telling you about
+your runtime — has a true answer here; and printing Python values under Java names, which is the
+fabrication the refusals these rows carried were right to forbid.
+
+### It is not a new refusal class and it does not touch §1
+
+R1 decides what a **built** row prints. The axis stays the command-table entry, the three
+classes and `NoFaithfulForm` are unchanged, and nothing here is asked at run time. What R1 does
+is retire four `NeedsMechanism` sentences by making their rows buildable — `ImageJ Properties`
+(#648), `Threads` ([#652](https://github.com/aseeber/PyFiji/issues/652)), `Monitor Memory...`
+([#657](https://github.com/aseeber/PyFiji/issues/657)) and the runtime lines of `Show Info...`
+([#653](https://github.com/aseeber/PyFiji/issues/653)).
+
+It extends the ruling `ij1/thread_lister.py` has stated since
+[#321](https://github.com/aseeber/PyFiji/issues/321) — *a JVM fact is a divergence and an
+unbuilt PyFiji arm is a gap, and a row is filed under the gap* — with the half that sentence
+could not reach, which is what to do with a field that has **no** analogue.
+`docs/wayfinder/the-scope-floor.md` §2's *"fuzzy boundary, named rather than ruled"* is closed
+by the pair.
+
+### What #648 measured, which the ruling did not predict
+
+**The refusal that stood on `ImageJ Properties` was right about the fabrication and wrong about
+where it was**, and that is a ninth distinct way this tree has recorded for a mechanism filing to
+be wrong (after #637's granularity). The sentence named `doFullDump`'s enumeration
+(`JavaProperties.java:181-189`) and argued that printing a hand-chosen table under ij1's
+*All Java Properties* heading *"would be a fabricated table wearing a measured one's name"*.
+Every clause of that is true. The conclusion — that the row cannot run — followed only from
+holding the **heading** fixed, and R1 changes it: `All Python Properties`, the table underneath
+labelled as what it is, and nothing claiming to be the JVM's. The impossibility was four
+characters of presentation, and no site-set instrument could have seen it, because the sites were
+real and the sentence was accurate.
+
+**The eighteen keys classify 11 / 4 / 3**, and two of the splits are readings rather than
+mechanics. `java.io.tmpdir`, `file.separator` and `path.separator` **keep** their names while
+`java.home` and `java.class.path` do not: the `java.` prefix on a temporary directory is a
+spelling accident of the JVM's property namespace, where on a home directory and a class path it
+is the claim. And `IJ.isJava18()` is **dropped** rather than renamed — it is a capability gate,
+`javaVersion >= 8`, whose purpose is to ask whether a Java API is present, and PyFiji branches on
+no Python version boundary, so a renamed line would have had to invent the question before it
+could answer it.
+
+**One key's analogue exists and its accessor is being withdrawn.** `user.country` is kept, read
+through `locale.getdefaultlocale()`, deprecated in 3.11 and scheduled for removal; the
+non-deprecated `locale.getlocale()` answers a platform locale name with no territory component
+(measured: `English_United States`, which `locale.normalize` leaves unchanged). R1's drop clause
+is for a fact with **no analogue**, not for one that is awkward to read, so the fact is kept and
+`system_properties._user_country` answers `None` the day the accessor goes — which is
+`System.getProperty`'s own null and makes the line disappear exactly as it does for a property a
+JVM has not got.
+
+**The classification is graded from both ends and that is the clause with teeth.** Forward: every
+one of `run`'s eighteen keys is in exactly one of `system_properties.KEPT`, `RENAMED` and
+`DROPPED`. Backward: no class holds a name `run` does not show. That is this ADR's
+`NO_FAITHFUL_FORM` both-directions rule (§#151) applied to a classification instead of to a
+refusal population, and for its reason — an authored set grows by accident, and a ruling about
+nothing is as bad as a row ruled by code.
+
+### What is now committed to R1
+
+`ij1/system_properties.py` is the table; `ij1/java_properties.py` is the first row to apply it;
+`ij1/thread_lister.py` states the half that came first. The figures that move if R1 is overturned
+are `UTILITIES_ROWS_321`'s split in `tests/test_menus.py`, the mechanism queue and vocabulary in
+`tools/command_survey.py`, and `mechanism_reach.SITES`' `the JVM's own property table` entry,
+which leaves with the row. **R1 is reversible by a comment on #646**, and what would overturn it
+is a reading that `All Python Properties` is itself a fabrication — that a user reading this
+window wants the JVM's table or nothing. #648 rules that it is not: the heading names the runtime
+the table came from, which is the whole of what the old refusal said was missing.
+

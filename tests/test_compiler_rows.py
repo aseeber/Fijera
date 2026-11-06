@@ -787,9 +787,24 @@ def test_run_reports_a_bad_file_name_rather_than_refusing():
 
 
 def test_get_class_path_refuses_on_the_property_table():
-    """`:168` is `System.getProperty("java.class.path")`, which `ij1/java_properties.py` ruled
-    absent, and it is the first thing appended — so there is no prefix for the rest to hang
-    off. `add_jars` is the half that needs no JVM and is tested above."""
+    """`:168` is `System.getProperty("java.class.path")`, and it is the first thing appended
+    — so there is no prefix for the rest to hang off. `add_jars` is the half that needs no
+    JVM and is tested above.
+
+    **The refusal survives [#648](https://github.com/aseeber/PyFiji/issues/648) and its
+    reason changed.** It used to be *the property table `ij1/java_properties.py` ruled
+    absent*; R1 **renames** that key to `python.path` rather than dropping it, so
+    `system_properties.get_property("java.class.path")` is still `None` — never a Python
+    value under a Java name — and the rename is the right one for a property *dump* and the
+    wrong one for a **compiler classpath**: `sys.path` is where this process looks for
+    modules, not a list of directories any javac would read. Asserted here because it is
+    the one place in the tree where R1's renamed answer would have been a plausible
+    substitute and is not.
+    """
+    from pyfiji.ij1 import system_properties
+
+    assert system_properties.get_property("java.class.path") is None
+    assert system_properties.get_property("python.path") is not None
     with pytest.raises(NotTranscribed, match="java.class.path"):
         compiler.Compiler().get_class_path("C:\\x\\Foo.java")
 

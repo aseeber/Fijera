@@ -1692,7 +1692,18 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # -- it is that a mechanism filed as a decision belongs in front of a human, which is
     # what [#646](https://github.com/aseeber/PyFiji/issues/646) is and why this label is the
     # first in this ledger to leave through a *ruling ticket* rather than a build one.
-    assert len(live) == 14
+    #
+    # **14 -> 13 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, and the
+    # *is the thing in the way code?* question gets its second answer on the next commit --
+    # #646's R1 where the paragraph above is its R3. `the JVM's own property table` was
+    # accurate in every clause too, and the two differ on the one thing this ledger's nine
+    # questions would next want to ask: #649's site was built and unused, this one's is
+    # **not built, not buildable here, and still not what the row was waiting on**. So
+    # *is the thing in the way code* does not decompose into *and is the code there* --
+    # a ruling can stand in front of a present thing or an absent one and the queue reads
+    # the two identically. Two consecutive landings, and the ninth question is now the
+    # commonest reason a label leaves rather than the rarest.
+    assert len(live) == 13
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2059,7 +2070,17 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # that, which is why the entry could sit here for eighteen tickets looking like the
     # others. One ruling-shaped entry is left, `a plugins directory PyFiji may write into`,
     # and ADR 0022 section 5 has already ruled *it* in; what is left there is the writing.
-    assert len(declared) == 8
+    #
+    # **And a FIFTH relation, one landing later**, which is the fourth's mirror:
+    # [#648](https://github.com/aseeber/PyFiji/issues/648) retires
+    # `the JVM's own property table`, whose mechanism was **never built and never will be**
+    # -- `JavaProperties.doFullDump` has no counterpart in this port, because #646's R1
+    # gives PyFiji's dump a different table under a different heading. The fourth relation
+    # is *fully built before the name existed*; this is *never built and the name retired
+    # anyway*, and between them they bracket the whole axis. Both left through a ruling
+    # ticket, so the sentence above about #649 being *the first* is now the first of two,
+    # and a vocabulary of mechanisms still has no column for either.
+    assert len(declared) == 7
 
 
 # ===========================================================================
@@ -2733,7 +2754,7 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # counts raises in `src/pyfiji`; a tool is not in `src/pyfiji`; so *a refusal whose
     # answer exists in a tool* and *a refusal whose answer exists nowhere* are the same
     # number here, and two of the three departures were the first kind the whole time.
-    assert port_barrier.REFUSING_DEFS == 352
+    assert port_barrier.REFUSING_DEFS == 351
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3022,7 +3043,13 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # it has ever been: of the three defs that left, exactly one (`benchmark._refuse`) is a
     # door and the other two have ij1's own statements above them, and the one that arrived
     # (`roi.get_mask`) refuses on a branch. -3 and +1 against -1 and +0.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 81
+    # **81 -> 80 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, -1 against
+    # `REFUSING_DEFS`' -1, so the pair moves **together and by the same amount** -- one
+    # door, `java_properties._refuse`, out and nothing in. That is the simplest move either
+    # pin can make and the entries above are three landings of it not happening, which is
+    # why it is worth the line: the split the two paragraphs above measure is a property of
+    # landings that build something, and this one built nothing a refusal sat in front of.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 80
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3454,7 +3481,18 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # place, because the thing that sentence named was a *ruling* and ADR 0022 moved it. A
     # sentence naming a missing method usually leaves a narrower sentence behind; one naming
     # a decision leaves nothing.
-    assert silent_arms.ROW_EXPOSURE == 223
+    #
+    # **223 -> 224 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, a
+    # twenty-fourth consecutive landing whose arriving row is the row it made run
+    # (`ImageJ Properties`, out of `java_properties.MENU_GAPS`), with `--rows` **flat at
+    # 234** a third landing running -- a seventh divergence and the first *triple*.
+    #
+    # The corpus goes 612 -> **610**, the first fall of two, and the entry above is why it
+    # could be two: `java_properties`' refusal paragraph and `system_properties`' *"Do not
+    # iterate it"* paragraph were one ruling stated from two ends, which the first of them
+    # said in as many words. A sentence naming a decision leaves nothing behind, and a pair
+    # of sentences naming one decision leaves nothing twice.
+    assert silent_arms.ROW_EXPOSURE == 224
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

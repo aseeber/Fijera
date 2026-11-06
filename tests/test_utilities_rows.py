@@ -16,7 +16,8 @@ import pytest
 
 from pyfiji.ij1 import (benchmark, command_finder, control_panel, event_listener,
                         executer, frame_commands, image_plus, java_properties,
-                        memory_monitor, menus, progress_bar, roi, thread_lister)
+                        memory_monitor, menus, prefs, progress_bar, roi,
+                        system_properties, thread_lister)
 from pyfiji.ij1 import ij as ij_module
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -46,7 +47,14 @@ ROWS = {
     # eight-`len()` term in `tests/test_menus.py` unmoved.
     "Monitor Events...": (event_listener, "runs"),       # utilities05
     "Monitor Memory...": (memory_monitor, "refuses"),     # utilities06
-    "ImageJ Properties": (java_properties, "refuses"),   # utilities12
+    # **`refuses` -> `runs` with [#648](https://github.com/aseeber/PyFiji/issues/648)**, and
+    # it is the **first row in this submenu to run on a ruling rather than on a build**:
+    # #646's R1 says a row whose content is a fact about the running JVM reports the same
+    # kind of fact about the running PyFiji process, so the class was transcribable the whole
+    # time and what was missing was permission to rename four keys and drop three. The
+    # submenu's **fifth** running row; #321's eight-`len()` term in `tests/test_menus.py`
+    # holds across the move for #535's reason.
+    "ImageJ Properties": (java_properties, "runs"),      # utilities12
     "Threads": (thread_lister, "refuses"),               # utilities13
     "Benchmark": (benchmark, "refuses"),                 # utilities14
 }
@@ -82,7 +90,7 @@ def test_all_eight_rows_are_discharged_and_each_is_owned_by_one_module():
                    for label in ROWS)
 
 
-def test_the_five_refusals_name_three_mechanisms_and_three_rows_share_one():
+def test_the_three_refusals_name_two_mechanisms_and_two_rows_share_one():
     """#321's headline, derived — **and it is one row smaller as of
     [#538](https://github.com/aseeber/PyFiji/issues/538)**, which is why the name changed.
 
@@ -148,12 +156,26 @@ def test_the_five_refusals_name_three_mechanisms_and_three_rows_share_one():
         # `PlugInFrame` subclass body rather than anything about this submenu.
         "Monitor Memory...": "a non-image top-level window",
         "Threads": "a non-image top-level window",
-        #: **`IJ.getDirectory's unbuilt arms` until [#500](https://github.com/aseeber/PyFiji/issues/500)**, which
+        #: ~~**`IJ.getDirectory's unbuilt arms` until [#500](https://github.com/aseeber/PyFiji/issues/500)**, which
         #: built all ten and so falsified this sentence's load-bearing clause (*the row
         #: goes on to call `IJ.getDir` on eleven titles, seven of which are unbuilt*). The
-        #: name it moved to is new, so the tally in this test's own title moves with it —
-        #: see `test_the_new_name_is_a_principle_rather_than_an_absence`.
-        "ImageJ Properties": "the JVM's own property table",
+        #: name it moved to is new, so the tally in this test's own title moves with it.~~
+        #:
+        #: **`ImageJ Properties` LEFT THIS DICT WITH
+        #: [#648](https://github.com/aseeber/PyFiji/issues/648), AND IT IS THE FIRST ROW IN
+        #: THIS SUBMENU TO LEAVE WITHOUT ANYTHING BEING BUILT FOR IT.** #535 paid a
+        #: `PlugInFrame` subclass body, #538 four listener registries, #631 a `javax.swing
+        #: .JFrame`; this one is #646's R1, a ruling, and the class it unlocked had been
+        #: transcribable since #321. What the refusal was waiting on turned out to be the
+        #: four characters `Java` in `doFullDump`'s heading (`:183`) — see
+        #: `ij1/java_properties.py`'s docstring, which files that as the **ninth** way a
+        #: mechanism filing can be wrong: a refusal can name a real impossibility and still
+        #: be refusing the wrong thing, when the impossibility is a property of the
+        #: presentation the port held fixed.
+        #:
+        #: The name `the JVM's own property table` leaves `MECHANISM_NAMES` with it: this
+        #: was its only label, which `test_the_new_name_is_a_principle_rather_than_an_absence`
+        #: used to be about and `test_r1_is_graded_from_both_ends` is about now.
         #: ~~**`a floating paste selection` until
         #: [#527](https://github.com/aseeber/PyFiji/issues/527)**, which built
         #: `ImagePlus.paste`'s macro arm — the arm `command-effects.tsv:400` was driven
@@ -325,33 +347,90 @@ def test_this_row_reaches_eleven_get_dir_titles_and_all_eleven_now_answer():
         assert title in ij_module.NAMED_DIRECTORY_TITLES
         ij_module.get_directory(title)                     # no raise, on any of the eleven
     #: and the three that were in the queue's own sentence — `home`, `cwd`, `temp` — are
-    #: exactly the three `system_properties` answers, which is why this row's new refusal
-    #: is about the *enumeration* and not about any one key.
-    assert set(java_properties.KEYS_WITH_A_COUNTERPART) == {
-        "user.home", "user.dir", "java.io.tmpdir"}
+    #: three of R1's eleven kept names, which is the measurement `test_r1_is_graded_from
+    #: _both_ends` generalised: before #648 they were the *whole* table.
+    assert {"user.home", "user.dir", "java.io.tmpdir"} <= set(system_properties.KEPT)
 
 
-def test_the_new_name_is_a_principle_rather_than_an_absence():
-    """**What [#500](https://github.com/aseeber/PyFiji/issues/500) changed about this row's refusal, and
-    why the change does not expire.**
+def test_r1_is_graded_from_both_ends():
+    """**R1's last clause, which is the one that makes the divergence countable.**
 
-    The old sentence named `System.getProperty`, which a port *can* answer for a name it
-    has a counterpart for — three of the eighteen now do — so it was never the sharpest
-    truth. The new one names `System.getProperties()`'s enumeration, which no hand-chosen
-    counterpart table can stand in for however many names it grows. The figures in it are
-    derived from `system_properties.answers`, so the sentence cannot go stale the way the
-    old one's *seven* did.
+    [#646](https://github.com/aseeber/PyFiji/issues/646): *"Every row that applies R1
+    carries a table of what was renamed and what was dropped, graded by a test from both
+    ends, so the divergence is countable."* Both ends are two different assertions and
+    neither implies the other:
+
+    * **Forward** — every one of `run`'s eighteen keys is in exactly one of the three
+      classes, so nothing is classified twice and nothing is unclassified. A key added to
+      `PROPERTY_KEYS` without a ruling fails here, and `printed_name` raises for it too.
+    * **Backward** — no class holds a name `run` does not show, so a ruling about nothing
+      cannot accumulate. That is ADR 0018 §`NoFaithfulForm`'s own both-directions rule
+      applied to a classification instead of to a refusal population, and it is why
+      `DROPPED` is a dict with reasons rather than a set: a dropped name has to say what it
+      has no analogue *of*.
+
+    **And the renamed names really are Python's**, which is R1's negative half: a Java key
+    that was renamed answers `None`, so nothing can get a Python value out of it.
     """
-    assert len(java_properties.PROPERTY_KEYS) == 18
-    assert (len(java_properties.KEYS_WITH_A_COUNTERPART)
-            + len(java_properties.KEYS_WITHOUT_A_COUNTERPART) == 18)
-    sentence = java_properties.NOT_TRANSCRIBED_SENTENCE
-    assert "doFullDump" in sentence and "System.getProperties()" in sentence
-    assert "IJ.getDirectory" not in sentence, "the old name, and all ten arms are built"
-    for figure in (len(java_properties.KEYS_WITH_A_COUNTERPART),
-                   len(java_properties.KEYS_WITHOUT_A_COUNTERPART),
-                   len(java_properties.PROPERTY_KEYS)):
-        assert str(figure) in sentence, "a figure in a refusal is the figure a reader quotes"
+    keys = [key for key, _ in java_properties.PROPERTY_KEYS]
+    kept, renamed, dropped = (system_properties.KEPT, system_properties.RENAMED,
+                              system_properties.DROPPED)
+
+    # Forward: a partition of run's own eighteen.
+    assert len(keys) == 18
+    for key in keys:
+        assert sum(key in table for table in (kept, renamed, dropped)) == 1, key
+    assert len(kept) + len(renamed) + len(dropped) == 18
+    assert (len(kept), len(renamed), len(dropped)) == (11, 4, 3)
+
+    # Backward: no class holds a name run does not show.
+    assert set(kept) | set(renamed) | set(dropped) == set(keys)
+
+    # Renamed keys answer null under the Java name and the value under the Python one.
+    for java_name, (python_name, _thunk) in renamed.items():
+        assert system_properties.get_property(java_name) is None, java_name
+        assert python_name.startswith("python."), python_name
+        assert system_properties.answers(python_name)
+        assert java_properties.show({}, java_name) is None
+    # Dropped keys answer null under every name and carry a reason.
+    for java_name, reason in dropped.items():
+        assert system_properties.get_property(java_name) is None, java_name
+        assert system_properties.printed_name(java_name) is None
+        assert len(reason) > 40, java_name
+    # Kept keys keep ij1's name, and nothing in KEPT says `python`.
+    for java_name in kept:
+        assert system_properties.printed_name(java_name) == java_name
+        assert not java_name.startswith("python.")
+
+    # The two `IJ.` lines of `:73-81` that R1 touches, graded the same way. They are not
+    # property keys, so they are outside the three classes above and have their own pair.
+    assert set(java_properties.RUNTIME_LINE_RENAMES) == {"IJ.javaVersion"}
+    assert set(java_properties.RUNTIME_LINES_DROPPED) == {"IJ.isJava18()"}
+    label, thunk = java_properties.RUNTIME_LINE_RENAMES["IJ.javaVersion"]
+    assert label == "IJ.pythonVersion"
+    assert thunk() == system_properties.get_property("python.version")
+
+
+def test_the_full_dump_heading_is_the_four_characters_that_unlocked_the_row():
+    """**The old refusal was right about the fabrication and wrong about where it was.**
+
+    `doFullDump:183` is `list.add("All Java Properties")`, and the sentence this module
+    carried for 327 tickets said that printing a hand-chosen table under that heading
+    *"would be a fabricated table wearing a measured one's name"*. True — and the
+    conclusion that the row cannot run followed only from holding the heading fixed. R1
+    changes it, which is four characters, and the table underneath is then labelled as what
+    it is.
+
+    Asserted as the pair, because the heading alone would pass with ij1's table absent and
+    the table alone would pass under ij1's heading.
+    """
+    assert java_properties.FULL_DUMP_HEADING == "All Python Properties"
+    assert "Java" not in java_properties.FULL_DUMP_HEADING
+    # And the refusal is gone, with no residue: the sentence, the raiser and the gap entry.
+    assert not hasattr(java_properties, "NOT_TRANSCRIBED_SENTENCE")
+    assert not hasattr(java_properties, "MENU_GAPS")
+    executer._register_command_modules()
+    assert "ImageJ Properties" not in executer.MECHANISM_GAPS
 
 
 def test_the_property_keys_are_run_s_order_and_one_of_them_is_mac_only():
@@ -363,13 +442,169 @@ def test_the_property_keys_are_run_s_order_and_one_of_them_is_mac_only():
     assert len(keys) == len(set(keys)) == 18
 
 
-def test_the_properties_row_refuses_on_its_first_statement():
-    executer._register_command_modules()
-    with pytest.raises(NotTranscribed) as excinfo:
-        java_properties.JavaProperties().run("")
-    assert "show(\"java.version\") at :16" in str(excinfo.value)
-    assert str(excinfo.value) == \
-        f"PyFiji has no {executer.MECHANISM_GAPS['ImageJ Properties']} yet"
+def test_list_monitors_compares_with_the_previous_only_and_is_silent_on_one_screen():
+    """`listMonitors:138-159` — three readings, each of which a set-based rewrite loses."""
+    out = []
+    # `n>1` at `:155`: one screen prints nothing at all, not even `Monitor1:`.
+    java_properties.list_monitors([(0, 0, 2560, 1440)], out)
+    assert out == []
+    # Two screens print both, in the toolkit's order.
+    java_properties.list_monitors([(0, 0, 2560, 1440), (2560, 0, 1920, 1080)], out)
+    assert out == ["  Monitor1: x=0,y=0,width=2560,height=1440",
+                   "  Monitor2: x=2560,y=0,width=1920,height=1080"]
+    # `bounds2` is the **previous** rectangle, not a set: A, B, A survives as three.
+    out = []
+    a, b = (0, 0, 100, 100), (100, 0, 100, 100)
+    java_properties.list_monitors([a, b, a], out)
+    assert len(out) == 3
+    # ...and A, A, B as two, because the repeat is adjacent.
+    out = []
+    java_properties.list_monitors([a, a, b], out)
+    assert len(out) == 2
+    # The cap at `:149` drops the eleventh silently.
+    out = []
+    java_properties.list_monitors([(i, 0, 1, 1) for i in range(20)], out)
+    assert len(out) == java_properties.MAX_MONITORS == 10
+
+
+def test_the_prefs_block_is_fourteen_lines_over_thirteen_fields():
+    """`:100-113` — and `useInvertingLut` is printed **twice**, at `:108` and `:110`.
+
+    ij1's duplicate, reproduced rather than tidied (ADR 0005): a port that printed thirteen
+    lines would differ from ij1 in a way a user can see. The two lines always agree, because
+    they read one bit.
+    """
+    block = java_properties.JavaProperties()._prefs_block()
+    labels = [label for label, _ in block]
+    assert len(labels) == 14
+    assert len(set(labels)) == 13
+    assert labels.count("useInvertingLut") == 2
+    assert labels[7:11] == ["requireControlKey", "useInvertingLut",
+                            "antialiasedTools", "useInvertingLut"]
+    values = dict(block)
+    assert all(isinstance(v, bool) for v in values.values())
+    # The four bits #648 added, read through the same word every other bit here is.
+    for bit in (prefs.ONE_HUNDRED_PERCENT_BIT, prefs.BLACK_CANVAS_BIT,
+                prefs.REQUIRE_CONTROL_BIT, prefs.NO_POINT_LABELS_BIT):
+        assert bit in prefs.OPTIONS_BITS and bit not in prefs.OPTIONS2_BITS
+    # `NO_POINT_LABELS` is the block's one unloaded bit, so its printed value is the
+    # declaration however `IJ_Prefs.txt` is set — `ANTIALIASED_TOOLS`' trap inverted.
+    assert prefs.NO_POINT_LABELS_BIT.loaded is False
+    assert prefs.bit(prefs.NO_POINT_LABELS_BIT) is False
+
+
+def test_the_properties_row_runs_and_leaves_the_window_the_reference_recorded(app):
+    """**#150's landing rule**: a row that refused before this ticket now runs, cell asserted.
+
+    `docs/wayfinder/command-effects.tsv:398` is read rather than retyped, and both specimens
+    are read because the two agreeing is what makes this an invariant-tier cell. The
+    `Results` half of `wins=` is another window this row does not open, so the **delta** is
+    derived off the reference's own `obs` term — `tests/test_text_window.py`'s arrangement
+    for the same reason.
+
+    The listener is the application's seam with the `show()` taken out, so what is exercised
+    is `JavaProperties.run`'s eighty statements end to end and the `TextWindow` constructor.
+    **Not one value is asserted**, which is this row's own constraint and not laziness: four
+    of its lines carry an absolute user path and `tools/redaction_sweep.py --check` greps
+    every tracked file for those, so the assertions below are the window's *shape*.
+    """
+    import tools.command_survey as survey
+
+    row = {r["label"]: r for r in survey.effects()}["ImageJ Properties"]
+    assert row["klass"] == "ij.plugin.JavaProperties"
+    assert row["outcome"] == "OK"
+    assert row["after_a"] == row["after_b"] == "wins=Results|Properties"
+    assert row["obs_a"] == row["obs_b"] == "wins=Results>Results|Properties"
+    before, after = row["obs_a"][len("wins="):].split(">")
+    gained = [t for t in after.split("|") if t not in before.split("|")]
+    assert gained == [java_properties.WINDOW_TITLE]
+
+    from pyfiji.ij1 import gui, text_window
+    from pyfiji.ui.text_window import TextWindow
+
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        win = TextWindow(title, headings, lines, width, height)
+        built.append(win)
+        return win
+
+    saved = (gui.screen_bounds_listener, gui.max_window_bounds_listener,
+             gui.screen_device_bounds_listener, text_window.show_listener)
+    gui.screen_bounds_listener = lambda: (0, 0, 2560, 1440)
+    gui.max_window_bounds_listener = lambda: (0, 0, 2560, 1392)
+    gui.screen_device_bounds_listener = lambda: ((0, 0, 2560, 1440),)
+    text_window.show_listener = listener
+    try:
+        executer._register_command_modules()
+        assert executer.COMMANDS["ImageJ Properties"][0] is java_properties.MENU_COMMAND
+        plugin = java_properties.JavaProperties()
+        returned = plugin.run("")
+        assert built and returned is built[0]
+        assert (returned.windowTitle(), returned.width(), returned.height()) == (
+            java_properties.WINDOW_TITLE, java_properties.WINDOW_WIDTH,
+            java_properties.WINDOW_HEIGHT)
+
+        lines = plugin.lines
+        # Every line is either blank, the heading, or indented by exactly two spaces —
+        # `:183` against `:178`/`:187`, and it is what makes the dump read as indented.
+        for line in lines:
+            assert line == "" or line == java_properties.FULL_DUMP_HEADING or (
+                line.startswith("  ") and not line.startswith("   ")), repr(line)
+        assert lines.count("") == 5, ":51, :63, :82, :94, :182"
+        assert lines[-len(system_properties.properties()) - 2] == ""
+        assert lines[-len(system_properties.properties()) - 1] == \
+            java_properties.FULL_DUMP_HEADING
+        # The eleven `IJ.getDir` lines, in `GET_DIR_TITLES`' order and nowhere else.
+        dir_lines = [i for i, line in enumerate(lines) if line.startswith('  IJ.getDir(')]
+        assert len(dir_lines) == 11
+        assert dir_lines == list(range(dir_lines[0], dir_lines[0] + 11))
+        for title, i in zip(java_properties.GET_DIR_TITLES, dir_lines):
+            assert lines[i].startswith(f'  IJ.getDir("{title}"): ')
+        # R1's two dropped `IJ.` lines and three dropped keys are absent by name.
+        text = "\n".join(lines)
+        assert "isJava18" not in text
+        for java_name in system_properties.DROPPED:
+            assert f"  {java_name}: " not in text, java_name
+        # One screen, so `:121`'s arm and an empty monitor block.
+        assert "  Screen size: 2560x1440" in lines
+        assert not [line for line in lines if line.startswith("  Monitor")]
+    finally:
+        for win in built:
+            win.close()
+        (gui.screen_bounds_listener, gui.max_window_bounds_listener,
+         gui.screen_device_bounds_listener, text_window.show_listener) = saved
+
+
+def test_the_row_logs_instead_of_opening_a_window_when_there_is_no_application():
+    """`:131-135`, the `IJ.getInstance()==null` fork — **the only route this class has to a
+    window PyFiji could reach that is not a `TextWindow`**, and not the route a click takes.
+
+    `Executer` runs from a live frame and the committed cell proves it by recording
+    `Properties` rather than `Log`. Driven here because the arm is reachable from Python and
+    because `IJ._has_application()` is exactly `text_window.show_listener is not None`, so
+    with the seam unset the whole report goes to `IJ.log` and `run` returns `None` — which
+    is what ij1's method does, its `TextWindow` local being the only thing it drops.
+    """
+    from pyfiji.ij1 import gui, text_window
+
+    logged = []
+    saved = (gui.screen_bounds_listener, gui.max_window_bounds_listener,
+             gui.screen_device_bounds_listener, text_window.show_listener,
+             IJ.log_listener)
+    gui.screen_bounds_listener = lambda: (0, 0, 2560, 1440)
+    gui.max_window_bounds_listener = lambda: (0, 0, 2560, 1392)
+    gui.screen_device_bounds_listener = lambda: ((0, 0, 2560, 1440),)
+    text_window.show_listener = None
+    IJ.log_listener = logged.append
+    try:
+        plugin = java_properties.JavaProperties()
+        assert plugin.run("") is None
+        assert logged == plugin.lines
+    finally:
+        (gui.screen_bounds_listener, gui.max_window_bounds_listener,
+         gui.screen_device_bounds_listener, text_window.show_listener,
+         IJ.log_listener) = saved
 
 
 # ---------------------------------------------------------------------------

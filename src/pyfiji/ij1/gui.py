@@ -338,6 +338,47 @@ def max_window_bounds():
     return max_window_bounds_listener()
 
 
+#: Every screen's bounds, in the toolkit's own device order — **not a `GUI` method at all**,
+#: and that is why it is a third seam rather than an argument to the second.
+#:
+#: `JavaProperties.listMonitors` (`:138-159`) walks
+#: `GraphicsEnvironment.getScreenDevices()` and each device's
+#: `GraphicsConfiguration.getBounds()`; `ij.gui.GUI` never enumerates. So the thing being
+#: supplied is `java.awt.GraphicsEnvironment`'s and it lives here because the two rectangles
+#: beside it do and because `ij1/` names no Qt — `max_window_bounds_listener`'s arrangement
+#: and its reason, for a third reader.
+#:
+#: `ui/main_window` installs it from `QGuiApplication.screens()`; `None` until it does.
+#: [#648](https://github.com/aseeber/PyFiji/issues/648).
+screen_device_bounds_listener = None
+
+
+def screen_device_bounds():
+    """Every screen's `(x, y, w, h)`, in the toolkit's device order.
+
+    **The enumeration ij1 does with two nested loops** — `getScreenDevices()` and then each
+    device's `getConfigurations()` (`JavaProperties.java:143-153`). The inner loop is
+    flattened away here and the flattening is a divergence worth naming: an AWT
+    `GraphicsDevice` can carry several `GraphicsConfiguration`s (one per pixel format), and
+    Qt's `QScreen` is one screen with one geometry. ij1's own de-duplication is what makes
+    them agree in practice — `:149`'s `!bounds.equals(bounds2)` drops a configuration whose
+    rectangle repeats the previous one, and configurations of one device all share a
+    rectangle — so the sequence this seam supplies is the sequence `java_properties
+    .list_monitors` would have been handed after that filter on every machine either
+    program runs on. The filter is transcribed there anyway, because it is `listMonitors`'
+    statement and because it also catches two *devices* that report the same rectangle,
+    which the flattening does not.
+
+    Raises `RuntimeError` when unset, which is `max_window_bounds`' arrangement: a default
+    here would be a screen list nobody measured, and `ij1/` has no toolkit to ask.
+    """
+    if screen_device_bounds_listener is None:
+        raise RuntimeError(
+            "gui.screen_device_bounds_listener is unset. Install ui/main_window "
+            "or a test double before asking ij1/ for the screen list")
+    return screen_device_bounds_listener()
+
+
 #: `GUI.getScreenBounds(Component)`'s answer for **the main window's screen**, supplied by
 #: whoever owns a toolkit. `ui/main_window` installs it; `None` until it does, which is
 #: `max_window_bounds_listener`'s arrangement above and its reason.

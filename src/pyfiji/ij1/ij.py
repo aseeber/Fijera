@@ -723,6 +723,64 @@ def free_memory(in_use=None, max_bytes=None):
     return f"{in_use_str} of {max_bytes // 1048576}MB ({percent_str}%)"
 
 
+def get_version():
+    """IJ.getVersion, IJ.java:1839-1841 — `return ImageJ.VERSION;`, and **Fiji patches it**.
+
+    Stock ij1 answers `1.54p`. The running Fiji ADR 0005 pins the target to answers
+    `2.14.0/1.54p`, measured through reflection by `tools/startup_line.js` and recorded in
+    `imagej.version`'s docstring: Fiji puts *its own* version before the slash and ij1's
+    after. So the string this method returns is not `ImageJ.VERSION` on the fidelity
+    target, and a transcription that returned `IJ1_VERSION` alone would be faithful to a
+    program this project is not measuring.
+
+    PyFiji keeps Fiji's shape with its own name in Fiji's slot — `0.0.1/1.54p` — which is
+    `imagej.version()`'s substitution one method over and for its reason: *"claiming to be
+    ImageJ 2.14.0 is the one thing worse than admitting not to be"*. Both halves are true
+    here, where neither would be if the slash were dropped.
+
+    **Not R1's rename.** Nothing about this string is a fact about the JVM; it is a fact
+    about which ImageJ is running, and PyFiji is the ImageJ. R1 governs `java.version` and
+    its four siblings in `system_properties.RENAMED`, and this is not one of them.
+    [#648](https://github.com/aseeber/PyFiji/issues/648).
+    """
+    from pyfiji import __version__
+    from pyfiji.ij1.imagej import IJ1_VERSION
+
+    return f"{__version__}/{IJ1_VERSION}"
+
+
+def get_full_version(build=None):
+    """IJ.getFullVersion, IJ.java:1845-1852 — the version with a two-digit build on it.
+
+        String build = ImageJ.BUILD;
+        if (build.length()==0) build = "99";
+        else if (build.length()==1) build = "0" + build;
+        return ImageJ.VERSION+build;
+
+    **`ImageJ.BUILD` is the empty string in 1.54p** (`ImageJ.java:82`), so the first arm
+    fires and ij1's own answer is `1.54p99` — the javadoc says as much: *"1.46n05, or
+    1.46n99 if there is no build number"*. The `99` is a sentinel meaning *released*, and
+    it sorts above every real build, which is what `versionLessThan` compares against.
+
+    PyFiji has no build number either, so the same arm fires. The version it concatenates
+    is `get_version()`'s, for that method's reason, which makes this `0.0.1/1.54p99`.
+    **The one-character arm is transcribed although neither program can reach it**: ij1's
+    `BUILD` is a compile-time literal and this port's is the same absence, so the padding
+    rule would otherwise be a reading of `IJ.java` that nothing in this tree records.
+
+    `build` is an argument so a test can drive all three arms; `None` reads
+    `imagej.IJ_BUILD`, which is both programs' empty string.
+    """
+    from pyfiji.ij1.imagej import IJ_BUILD
+
+    build = IJ_BUILD if build is None else build
+    if len(build) == 0:                                               # :1847
+        build = "99"                                                  # :1848
+    elif len(build) == 1:                                             # :1849
+        build = "0" + build                                           # :1850
+    return get_version() + build                                      # :1851
+
+
 #: `IJ.java:1272` — the box's title. A constant because
 #: `tests/test_plugin_filter_runner.py` grades it against ij1's own literal and because it
 #: is the one string of this arm that a `dlg=` cell would carry if any cell had one.
@@ -1362,6 +1420,40 @@ class Ij:
         between two doors rather than between two spellings of one.
         """
         return sys.platform.startswith("linux")
+
+    # -- IJ.is64Bit, IJ.java:1230-1234 ------------------------------------
+    def is_64_bit(self):
+        """`IJ.is64Bit()`, IJ.java:1230-1234 — a **substring test on `os.arch`**.
+
+            if (osarch==null) osarch = System.getProperty("os.arch");
+            return osarch!=null && osarch.indexOf("64")!=-1;
+
+        Transcribed as the test and not as the fact, which is the whole point of putting
+        it here rather than spelling `sys.maxsize > 2**32` at the call site a fourth time:
+        ij1 does not ask the runtime how wide a pointer is, it asks the *operating system's
+        architecture string* whether `64` appears anywhere in it. Those are different
+        questions and they disagree — a 32-bit JVM on an `amd64` kernel answers **true**
+        here and `sys.maxsize > 2**32` answers false.
+
+        `os.arch` is `system_properties.KEPT`'s, so this reads the same string
+        `java_properties`' own `  os.arch:` line prints and the two cannot drift:
+        `platform.machine()` is `AMD64` on this desktop and `x86_64` on a 64-bit Linux, and
+        both contain `64`. The memoised `osarch` field (`IJ.java:1231`) is not reproduced —
+        `platform.machine()` is already a cached read of `uname` — and a null `os.arch` is
+        the `is not None` conjunct, which `system_properties` can produce if
+        `platform.machine()` ever answers the empty string it documents for an unknown
+        platform.
+
+        **`imagej.version()` and `about_box.about_text` each spell `sys.maxsize > 2**32`
+        instead**, and that is left alone: both are asking *is this interpreter 64-bit*,
+        which is the fact, where this method is transcribing ij1's reading of a string.
+        Collapsing the two would make one of them wrong on the machine where they differ.
+        [#648](https://github.com/aseeber/PyFiji/issues/648).
+        """
+        from pyfiji.ij1 import system_properties
+
+        osarch = system_properties.get_property("os.arch")            # :1231-1232
+        return osarch is not None and "64" in osarch                  # :1233
 
     # -- the Results window's panel, IJ.java:548-552, 629-640, 730-739 ----
     def _has_application(self):

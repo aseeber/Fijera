@@ -1181,7 +1181,17 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # saying PyFiji writes no preferences file, with `prefs.set` built since #30. One of
     # those is reversible by a ticket and the other is not, and nothing in `MECHANISM_NAMES`
     # distinguishes them; the entry that left did so because somebody asked the owner.
-    assert len(cs.MECHANISM_NAMES) == 8
+    # **8 -> 7 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, a sixteenth
+    # consecutive bystander move and a fourteenth that moves the vocabulary, with the pair
+    # below keeping its first shape a seventh landing running. The entry above's contrast
+    # holds and gains its second instance: `the JVM's own property table` was here because
+    # *this project* decided how faithful a printed property list must be, and #646's R1
+    # decided it the other way. **Two consecutive entries have now left because somebody
+    # asked the owner**, which makes the distinction that paragraph says `MECHANISM_NAMES`
+    # cannot draw — *the desktop decides* against *this project decides* — the live axis of
+    # this vocabulary rather than a one-off reading. `java.awt.Robot` is still here and
+    # still on the other side of it.
+    assert len(cs.MECHANISM_NAMES) == 7
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1304,7 +1314,18 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # `java.awt.Robot` is absent because the desktop decides; `a preference write` was never
     # absent at all — `prefs.set` was built at #30 — and the row refused because ADR 0011
     # said no. Both read identically here: one label, one name, one line of the queue.
-    assert len(cs.live_refusals()) == 14
+    #
+    # **14 -> 13 with [#648](https://github.com/aseeber/PyFiji/issues/648)**, the first
+    # shape a **seventh** consecutive time: the vocabulary falls 8 -> 7 beside it and the
+    # third number reads `0, -1`. `the JVM's own property table` held
+    # `Plugins > Utilities > ImageJ Properties` and nothing else. The sixth column the entry
+    # above asks for -- *whether the named thing is missing* -- gets its other value here
+    # and the pair still cannot show it: #649's name was never absent, this one's is absent
+    # and permanent (`JavaProperties.doFullDump` has no counterpart here and will not get
+    # one), and both landings read as one label, one name, one line of the queue. So the
+    # column would have to distinguish three states, not two, and the queue has room for
+    # none of them.
+    assert len(cs.live_refusals()) == 13
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():
