@@ -109,13 +109,13 @@ lowers it and Python exposes none portably) and **daemon**, where ij1's is not.
 
 WHAT IS REFUSED, BY NAME
 ========================
-`openFile` (`:172-207`) forks **six** ways and one is built:
+`openFile` (`:172-207`) forks **six** ways and two are built:
 
     a plain file, normal drop      Opener.openAndAddToRecent      BUILT (:194)
     a directory, normal drop       openDirectory -> FolderOpener  refused (:182, :209-219)
     a directory, right-edge drop   IJ.run("Image Sequence...")    refused (:180)
     .tif/.TIF/.tiff, right edge    FileInfoVirtualStack           refused (:184-185)
-    .avi/.AVI, right edge          IJ.run("AVI...")               refused (:186-187)
+    .avi/.AVI, right edge          IJ.run("AVI...")               BUILT (:186-187)
     .txt, right edge               TextReader                     refused (:188-191)
 
 The extension tests are ij1's own and they are **not** uniformly case-insensitive:
@@ -123,20 +123,30 @@ The extension tests are ij1's own and they are **not** uniformly case-insensitiv
 upper-case twin. Transcribed with the gaps, because a `.TIFF` dropped at the right edge
 falls through to the plain open in Fiji and has to here too.
 
-**THE `.avi` ARM'S REASON CHANGED AT
-[#637](https://github.com/aseeber/PyFiji/issues/637) AND ITS VERDICT DID NOT.** That arm
-said *"PyFiji has no AVI reader"* from `6656739` (2026-07-29) until that ticket built one,
-and the sentence was true every day in between and is false now: `ij1/avi_reader.py`
-transcribes the demuxer and `File ▸ Import ▸ AVI...` runs. **Both statements `:186-187`
-needs exist** — `executer.run_with_options` is `IJ.run(String,String)`, and
-`avi_reader.run` reads `Macro.getOptions` at its own `:300-302`, which is the arm
-`docs/wayfinder/avi-reader-reference.tsv` measured —
-so this is the first of the three right-edge refusals whose blocker is **not** a missing
-transcription. It is a missing *specimen*: `:186-187` is reached only by a drop on the
-toolbar's right edge, a gesture no row in this tree drives and no cell in
-`command-effects.tsv` records, so wiring it would be ADR 0012's guess wearing a citation
-even though the guess is one statement long. Named here and left for its own ticket,
-which is the one-row-per-landing rule and not a claim that it is hard.
+**THE `.avi` ARM'S REASON CHANGED TWICE BEFORE ITS VERDICT DID.** That arm said *"PyFiji
+has no AVI reader"* from `6656739` (2026-07-29) until
+[#637](https://github.com/aseeber/PyFiji/issues/637) built one, which made the sentence
+false and left the refusal standing; #637 re-filed it as *"a missing specimen, not a
+missing transcription"*, which was true and was a claim about **evidence** rather than
+about code. [#643](https://github.com/aseeber/PyFiji/issues/643) supplied the evidence and
+the arm is built. It is `executer.run_with_options("AVI...", "open=[...] use")`, one
+statement, exactly as both earlier sentences said it would be.
+
+**What the evidence had to be, and why it was not `command-effects.tsv`.** The gesture
+`:186-187` needs is a drop on the toolbar's right edge, which no row in this tree drives
+and no cell in that table records — so the blocker looked like one only a `desktop` lock
+could clear. It was not. `IJ.run("AVI...", ...)` sets the macro options and enters
+`avi_reader.run` with `arg == ""`, so what the drop actually reaches is `show_dialog`'s
+macro arm and then `run:315`'s `makeStack` with `use` ticked. That is an `AVI_Reader`
+question, and `docs/wayfinder/avi-reader-run.tsv`'s 60 `virtual=true` rows answer it with
+no desktop at all. **The gesture and the arm it reaches are two different things to have a
+specimen for**, and conflating them is what kept this one statement unbuilt for six
+tickets: `tests/test_drag_and_drop.py` drives the arm from `open_file` directly, which is
+where ij1 puts the branch, and the mouse never enters it.
+
+The two doors do **not** agree on everything and the differences are ij1's, listed at the
+call below: this one sets `file_dir`, shows the image itself, and leaves
+`AVI_Reader`'s three statics alone.
 
 Two named absences rather than refusals, because refusing either would stop the one arm
 this ticket builds. `Recorder.recordOpen(path)` (`:193`) — PyFiji has no macro recorder,
@@ -157,6 +167,7 @@ import threading
 import traceback
 import urllib.parse
 
+from pyfiji.ij1 import executer
 from pyfiji.ij1 import ij as ij_module
 from pyfiji.ij1 import open_dialog
 from pyfiji.ij1.ij import IJ
@@ -538,30 +549,42 @@ class DragAndDrop:
                 "trimFileList then FolderOpener.run over the whole folder; #41 "
                 "built FolderOpener's dialog and import but not this entry")
         name = path.name
-        if self.open_as_virtual_stack:
-            # :184-191. The suffix tests are ij1's own and the case coverage is
-            # uneven on purpose — see VIRTUAL_STACK_TIFF_SUFFIXES.
-            if name.endswith(VIRTUAL_STACK_TIFF_SUFFIXES):        # :184
-                raise NotTranscribed(
-                    "DragAndDrop.openFile's right-edge TIFF arm — "
-                    "FileInfoVirtualStack (DragAndDrop.java:184-185), a stack "
-                    "whose planes are read on demand; PyFiji reads every plane "
-                    "eagerly (ADR 0007)")
-            if name.endswith(VIRTUAL_STACK_AVI_SUFFIXES):         # :186
-                raise NotTranscribed(
-                    'DragAndDrop.openFile\'s right-edge AVI arm — '
-                    'IJ.run("AVI...", "open=[...] use") '
-                    "(DragAndDrop.java:186-187). #637 built the reader and the row "
-                    "runs, so this arm is one statement of "
-                    "`executer.run_with_options` away; what it has no specimen for "
-                    "is the right-edge drop itself (ADR 0012) — see this module's "
-                    "docstring")
-            if name.endswith(VIRTUAL_STACK_TEXT_SUFFIXES):        # :188
-                raise NotTranscribed(
-                    "DragAndDrop.openFile's right-edge text arm — TextReader "
-                    "(DragAndDrop.java:188-191), which reads a table of numbers "
-                    "as pixels; PyFiji has no TextReader")
-        imp = self._open_and_add_to_recent(resolved)              # :193-194
+        # :184-194 is one `if/else if/else if/else` chain and it is transcribed as one:
+        # the final `else` catches both *not a right-edge drop* and *a right-edge drop whose
+        # suffix matched none of the three*, which is why the flag is re-tested on each arm
+        # rather than nested once. The suffix tests are ij1's own and the case coverage is
+        # uneven on purpose — see VIRTUAL_STACK_TIFF_SUFFIXES.
+        imp = None
+        if self.open_as_virtual_stack and name.endswith(VIRTUAL_STACK_TIFF_SUFFIXES):  # :184
+            raise NotTranscribed(
+                "DragAndDrop.openFile's right-edge TIFF arm — "
+                "FileInfoVirtualStack (DragAndDrop.java:184-185), a stack "
+                "whose planes are read on demand; PyFiji reads every plane "
+                "eagerly (ADR 0007)")
+        elif self.open_as_virtual_stack and name.endswith(VIRTUAL_STACK_AVI_SUFFIXES):  # :186
+            # **One statement, and what it reaches is a different arm of `AVI_Reader` from
+            # the one `File ▸ Open...` reaches.** `IJ.run(String,String)` sets the macro
+            # options and `avi_reader.run` is then entered with `arg == ""` — the plugin's
+            # `IJ_Props.txt` row carries none — so `:304`'s `displayDialog` is still `true`
+            # and `show_dialog` runs on its macro arm, reading `avi=` (from `open=`, rewritten
+            # at `:509-510`) and `use` off the option string. Three consequences, none of
+            # them shared with the `Opener` door: `file_dir` is set, so this image's
+            # `FileInfo.directory` is not null where that door's is; `:343`'s `arg.equals("")`
+            # is **true**, so `run` shows the image itself and this method has none to return;
+            # and the three statics at `:548-551` are not written, because `IJ.isMacro()` is
+            # true here.
+            #
+            # `use` is the `Use Virtual Stack` checkbox, so the stack is the one
+            # `docs/wayfinder/avi-reader-run.tsv`'s `virtual=true` rows measure.
+            executer.run_with_options(                            # :187
+                "AVI...", "open=[" + resolved + "] use")
+        elif self.open_as_virtual_stack and name.endswith(VIRTUAL_STACK_TEXT_SUFFIXES):  # :188
+            raise NotTranscribed(
+                "DragAndDrop.openFile's right-edge text arm — TextReader "
+                "(DragAndDrop.java:188-191), which reads a table of numbers "
+                "as pixels; PyFiji has no TextReader")
+        else:                                                     # :192
+            imp = self._open_and_add_to_recent(resolved)          # :193-194
         # :196-198 — three setters, after the open and only for a file.
         set_last = str(path.parent) + ij_module.FILE_SEPARATOR    # :196
         open_dialog.set_last_directory(set_last)

@@ -1,0 +1,18 @@
+key	value
+jar	ij-1.54p.jar
+instrument	jjs (bundled Zulu 8 JRE), no Fiji running
+prefs.keysBefore	0
+prefs.keysAfter	0
+prefs.loaded	false
+prefs.written	-
+ij.instance	false
+headless	false
+windows.before	0
+windows.max	0
+windows.after	0
+images.open	0
+specimens	64
+rows	128
+driven	114
+skipped	14
+cases.threw	0
