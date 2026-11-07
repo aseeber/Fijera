@@ -2,9 +2,11 @@
 
 131 lines, one row, and it is the only row of `Plugins > Utilities` that moves pixels:
 14766 ms and 14566 ms on the two specimens (`command-effects.tsv:400`), 62 operations on a
-5000x5000 16-bit image. **All sixty-two run**, and the row stops three statements from the
-end of `run` at `:90`'s `rt.sort("Time")` — `ResultsTable.java:1616-1663`, the last unbuilt
-statement of this class.
+5000x5000 16-bit image. **All sixty-two run**, and as of
+[#647](https://github.com/aseeber/PyFiji/issues/647) **so does the whole of `run`**: `:90`'s
+`rt.sort("Time")` was the last unbuilt statement of this class and
+`ResultsTable.java:1613-1663` is now `results_table.ResultsTable.sort`, measured against ij1
+under `jjs` rather than read off the source.
 
 **FIVE FILINGS, AND THE FIFTH IS A SINGLE STATEMENT.**
 [#321](https://github.com/aseeber/PyFiji/issues/321) read `:97` as `ij.ImagePlus.paste`'s
@@ -16,7 +18,8 @@ the ground that *"both `command-effects.tsv:400` and `executer.run` drive this r
 `ParticleAnalyzer`'s arms, [#638](https://github.com/aseeber/PyFiji/issues/638) built the
 last of those and found the row standing where #321 had left it, and
 [#642](https://github.com/aseeber/PyFiji/issues/642) built the floating paste and found it
-standing at `:90`.
+standing at `:90`. #647 built the fifth, and it is the only one of the five that was a
+single statement of a class this port already had.
 
 What none of the first four read is that the row **turns the flag off itself**:
 `IJ.run(ImagePlus,String,String)` forwards to `IJ.run(String,String)`, whose last three
@@ -37,17 +40,40 @@ predecessors is not that it is smaller — it is that `counter == OPS == 62` is 
 the drive**, so *"the row stops here"* is a comparison of two independently produced numbers
 rather than a reading of ij1's source. Every one of the four before it was the second kind.
 
-WHY `rt.sort` IS LEFT RATHER THAN BUILT, WHICH IS A DECISION AND NOT AN OVERSIGHT
-================================================================================
-Forty-eight lines is not what stopped #642. **The row cannot be graded if it runs**, and
-that is a property of the committed cell rather than of this class: `rtn=1886` and
-`rt=7861e6ca` are the *system* `ResultsTable` after three particle analyses of a 5000x5000
-image, which is a drive no test in this tree can afford (`:42` alone costs ~105 s here),
-and `rthead= ,` contradicts this repository's own preference fixture — see the last section.
-Building `sort` would move the label from `MENU_GAPS` to `MENU_ROWS` and leave #150's
-landing rule with nothing to assert, which is the false green `CLAUDE.md` exists to prevent.
-So the statement stays absent, the refusal names it exactly, and the ticket that settles
-`rthead` is the one that may build it.
+~~WHY `rt.sort` IS LEFT RATHER THAN BUILT, WHICH IS A DECISION AND NOT AN OVERSIGHT~~
+WHY IT WAS BUILT ANYWAY, AND WHAT #642's HOLD WAS RIGHT AND WRONG ABOUT
+=======================================================================
+#642 held this statement back and its reasoning is reproduced here because four of its five
+clauses are still true. It read: *"The row cannot be graded if it runs"* — `rtn=1886` and
+`rt=7861e6ca` are the **system** `ResultsTable` after three particle analyses of a 5000x5000
+image, a drive no test in this tree can afford (`:42` alone costs ~105 s here);
+`clip=5000x5000:16:1e28922d` is a hand-run reading for the same reason; and `rthead= ,`
+contradicts this repository's own preference fixture, which only a launch settles. All four
+of those hold today and none of them has moved.
+
+**The clause that does not hold is the fifth**: *"Building `sort` would move the label from
+`MENU_GAPS` to `MENU_ROWS` and leave #150's landing rule with nothing to assert."* #150's
+rule (ADR 0014 §*the landing rule*) is *at least one row that refused before now runs, with
+its cell asserted*, and ADR 0014:1464-1470 is the five-term discharge vocabulary that exists
+precisely because a cell can have a term no test can reach. This cell has five terms and
+**one of them is about this class**: `wins=Benchmark Results`, which `obs_a`'s
+`wins=Results>Benchmark Results` names as the window the row opens and which `:91`'s
+`rt.show` produces at any `size`. The other four are about the *system* table and the
+*image*, and they are discharged by name — `the row's other terms`, ADR 0014's third
+discharge — rather than left unmentioned.
+
+So #642 was right that four terms are out of reach and wrong that this leaves nothing to
+assert. `Reduce Dimensionality...` (`tests/test_hyperstack_rows.py:431-433`) and
+`Capture Screen` (`docs/wayfinder/screen-grabber-rows.md` §15) are the two rows that landed
+this way before it, and `tests/test_utilities_rows.py` asserts `wins=` here the way
+`ImageJ Properties` does: read the term off `command_survey.effects()`, diff `obs_a`'s
+`before>after` for the window this row is responsible for, and drive the row to see the
+window carry it.
+
+**What would overturn this**: a launch that settles `rthead` on the install that recorded
+the cell, or a drive that can afford 5000x5000. Either makes three more terms assertable and
+neither makes this landing wrong. `docs/wayfinder/utilities-rows.md` §5 is where both would
+be read.
 
 THE ARM ABOVE THE REFUSAL IS GRADED BY A COMMITTED DIGEST, AND IT AGREES TO THE BYTE
 ====================================================================================
@@ -103,7 +129,9 @@ WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
   `imp.setAutoThreshold("Default dark no-reset")`, which is the same static, so the
   nineteen lines and the three absences under them landed for a row whose committed cell
   grades the number they produce. This row's walk moves two statements, from `:98` to
-  `:101`, and `NOT_TRANSCRIBED_SENTENCE` is re-pointed there.
+  `:101`, and the module's refusal sentence was re-pointed there. (#638 re-pointed it to
+  `:90`; #647 built `:90` and the sentence is gone, so this clause is history rather than a
+  pointer.)
 
   It was the *second* absence on this row when #321 wrote this list, the **first** since
   #527, and is now not an absence at all — which makes it the only entry here that has
@@ -183,17 +211,20 @@ WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
   `:61`, `:63` and `:69` only reach the image if the `Plane` they are given is still a view
   of it, so every line above them has to end in a write-back. Chaining `ip` directly would
   have detached the whole loop at the first blur.
-* `:90` — **`ResultsTable.sort(String)`**, the one statement of `run` with nothing behind it,
-  and as of #642 the one the row refuses on. `rt.addValue(String,String)` puts string values
-  in two columns and `results_table.ResultsTable.add_value` serves it, `showRowNumbers`,
-  `addRow` and `show` are all built; `sort` is not, and ij1 sorts this table **as strings**,
-  which is why `RESULTS` below is written to one decimal with a leading space. The section
-  above says why it is left rather than built.
-* `:91-92` — `rt.show("Benchmark Results")` and the closing status line, the only two
-  statements below the refusal and the only two a user would see: the window the cell's
-  `wins=Benchmark Results` key names, and the elapsed time with the operation count. **Both
-  calls exist here** (`ResultsTable.show` and `IJ.show_status`, which this module already
-  makes twice), so what separates this row from running is one statement and not three.
+* ~~`:90` — **`ResultsTable.sort(String)`**, the one statement of `run` with nothing behind
+  it, and as of #642 the one the row refuses on.~~ **BUILT AT
+  [#647](https://github.com/aseeber/PyFiji/issues/647)**, and the half of that sentence
+  worth keeping is why `RESULTS` below is written to one decimal with a leading space: ij1
+  sorts this table **as strings**, because `addValue(String,String)` puts NaN in the numeric
+  column and the text beside it and `ComparableEntry.isStr` then reads every one of the
+  thirteen rows as a string. `" 6.3"` sorts below `"10.5"` only because the space `:85` pads
+  with ranks below the digits, and `results-table.tsv`'s `bench9`, `bench12` and `bench123`
+  cases are that claim measured at three machine times rather than argued.
+* ~~`:91-92` — `rt.show("Benchmark Results")` and the closing status line, the only two
+  statements below the refusal.~~ **Both run**, and one of them was wrong while it was
+  unreachable: `:84` and `:92` are `IJ.d2s(time,1)` and this module called
+  `ResultsTable.d2s`, whose small-value arm sends anything below `1/10^places` exponential.
+  See the comment at `:84`.
 
 WHAT `rt=7861e6ca` IS, WHICH IS A TABLE WITH NO COLUMNS IN IT
 =============================================================
@@ -210,23 +241,25 @@ rather than papered over.** `docs/wayfinder/ij-prefs-fixture.txt:160` is `measur
 (`AREA|MEAN|MIN_MAX`), and `Analyzer.saveResults:556-562` writes four columns for that word
 — which is what PyFiji produces today, measured. A table with no columns needs
 `Analyzer.getMeasurements()` to have answered **0** on the install that recorded the cell.
-Which of the two is right about that install is a question only a launch can settle, and the
-row cannot be asserted until it is.
+Which of the two is right about that install is a question only a launch can settle, and
+**`rtn`, `rthead` and `rt` are not asserted until it is**.
 
 **[#642](https://github.com/aseeber/PyFiji/issues/642) IS WHERE THAT SENTENCE STARTED
-DECIDING SOMETHING.** It was written as a caveat under a row that could not run; it is now
-the reason the row is held one statement short of running. Two things have to be true before
-`Benchmark` can leave `MENU_GAPS` and neither is about `ij/plugin/Benchmark.java`:
+DECIDING SOMETHING**, and [#647](https://github.com/aseeber/PyFiji/issues/647) is where it
+stopped. It was written as a caveat under a row that could not run; #642 made it the reason
+the row was held one statement short; #647 built the statement and discharged the four terms
+by name instead. Two things are still true and neither is about `ij/plugin/Benchmark.java`:
 
-* the disagreement above has to be settled, on the install that recorded the cell; and
-* `rtn=1886` has to be reachable, which needs the **5000x5000** drive — `:42` alone costs
+* the disagreement above is unsettled, on the install that recorded the cell; and
+* `rtn=1886` is unreachable, which needs the **5000x5000** drive — `:42` alone costs
   ~105 s here and the 62 operations after it are three particle analyses, twelve blurs at
   sigma 40, eighteen rotations and fourteen scalings over 25,000,000 pixels.
 
-So this row's remaining cost is a launch and a long drive, not a transcription, and the
-honest shape for it is the one `:44`'s clipboard digest already has — a hand-run reading in
-`docs/wayfinder/utilities-rows.md` §5, taken once and said to be stale. Nothing in this file
-can produce either figure under a test budget, which is why `sort` is left where ij1 puts it.
+So four of the cell's five terms still cost a launch and a long drive, and the honest shape
+for them is the one `:44`'s clipboard digest already has — a hand-run reading in
+`docs/wayfinder/utilities-rows.md` §5, taken once and said to be stale. What changed at #647
+is which question that answers: it is *how much of the cell is asserted*, not *whether the
+row runs*.
 """
 from __future__ import annotations
 
@@ -234,9 +267,9 @@ import time
 
 from pyfiji.ij1 import image_processor, prefs
 from pyfiji.ij1.duplicator import split
-from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.image_plus import java_double_string
-from pyfiji.ij1.results_table import ResultsTable, d2s
+from pyfiji.ij1.results_table import ResultsTable
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -355,29 +388,6 @@ PARTICLE_COUNT = 1886                                             # :113
 MEAN_AREA = 5843.324496288441                                     # :113
 MEAN_VALUE = 32637.72733693335                                    # :113
 
-#: The mechanism this row waits on. One sentence naming one mechanism,
-#: `profiler.NOT_TRANSCRIBED`'s rule — the absences below it are in this module's docstring
-#: and not in the refusal.
-#:
-#: **RE-POINTED BY [#638](https://github.com/aseeber/PyFiji/issues/638) TO THE MECHANISM
-#: [#321](https://github.com/aseeber/PyFiji/issues/321) FILED IT ON.** It named
-#: `IJ.setAutoThreshold` from #527 to #638 and said the row was *"two statements past this
-#: sentence"*; it is three statements past it in the other direction. `analyzeParticles`
-#: runs whole on `run:45-46`'s **first** pass and the **second** stops on `:97`, because
-#: `:99`'s and `:101`'s own `IJ.run(ImagePlus,String,String)` clear `macroRunning` on the
-#: way out (`IJ.java:327`) and `ImagePlus.paste:2970` forks on it. See `analyze_particles`.
-NOT_TRANSCRIBED_SENTENCE = (
-    "ij.measure.ResultsTable.sort(String) at Benchmark.run:90, the last unbuilt statement "
-    "of this class. ResultsTable.java:1616-1663 sorts a table by one column through "
-    "ComparableEntry (:1665-1683), a comparator that orders every string before every "
-    "number, plus a clone of the whole table and a permutation written back across "
-    "columns, rowLabels and stringColumns; "
-    "ij1/results_table.py has every other method this row calls -- show_row_numbers, "
-    "add_row, add_value(String,String) and show -- and not this one. Everything above it "
-    "runs: run:47-73's fifty-six operations and :75-89's thirteen rows are transcribed, "
-    "and what is below is :91's rt.show and :92's status line")
-
-
 class Benchmark:
     """Benchmark, Benchmark.java:14-131. `PlugIn`, one row, three instance fields.
 
@@ -482,6 +492,15 @@ class Benchmark:
             rt.add_value("Time", columns[0])                           # :80
             rt.add_value("Computer", columns[1])                       # :81
         rt.add_row()                                                   # :83
+        # `IJ.d2s` and **not** `ResultsTable.d2s`, which is what this line said until
+        # [#647](https://github.com/aseeber/PyFiji/issues/647) and is a difference a drive
+        # can see: `ResultsTable.d2s` sends everything below `1/10^places` exponential
+        # (`results_table.d2s`'s second boundary), so at one place a run that took 0.05 s
+        # renders `5.000E-2` there and `0.1` here. The committed cell's two passes are 14.7
+        # and 14.6 seconds and could not have shown it; `tests/test_utilities_rows.py`
+        # drives this row at `size = 8`, where the elapsed time is under 0.1 s **every
+        # time** — so the row that was held one statement short was also, for three
+        # tickets, formatting this cell with the wrong function.
         t = d2s(elapsed, 1)                                            # :84
         if len(t) < 4:                                                 # :85
             t = " " + t
@@ -489,7 +508,11 @@ class Benchmark:
         threads = prefs.get_threads()                                  # :87
         suffix = f" THREAD{'S' if threads > 1 else ''})>>"             # :88
         rt.add_value("Computer", f"<<THIS MACHINE ({threads}{suffix}")  # :89
-        raise NotTranscribed(NOT_TRANSCRIBED_SENTENCE)                 # :90
+        rt.sort("Time")                                                # :90
+        rt.show("Benchmark Results")                                   # :91
+        IJ.show_status(f"!{d2s(elapsed, 1)} seconds to perform "       # :92
+                       f"{self.counter} operations on a "
+                       f"{self.size}x{self.size} 16-bit image")
 
     def analyze_particles(self, imp):
         """analyzeParticles, Benchmark.java:95-117 — **whole, and it runs once.**
@@ -652,12 +675,17 @@ class Benchmark:
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: The one label this class answers. `MENU_GAPS` and no `MENU_ROWS` — `profiler`'s shape.
+#: The one label this class answers. ~~`MENU_GAPS` and no `MENU_ROWS` — `profiler`'s
+#: shape.~~ **`MENU_ROWS` since [#647](https://github.com/aseeber/PyFiji/issues/647)**,
+#: which built `ResultsTable.sort(String)`; this row was filed under five mechanisms in
+#: five tickets and the fifth is the one that was a single statement.
 #:
 #: **The label is `Benchmark` and the class's javadoc calls the row `Run Benchmark`** (`:8`),
 #: which `IJ_Props.txt` `utilities14` does not: it is `"Benchmark"`. The second javadoc in
 #: this submenu to name a row that does not exist — `frame_commands`' says
 #: `Plugins>Utiltiees>Recent Commands` — which is worth knowing before quoting one.
-MENU_GAPS = {
-    "Benchmark": NOT_TRANSCRIBED_SENTENCE,             # IJ_Props.txt utilities14
+MENU_ROWS = {
+    "Benchmark": "",                                   # IJ_Props.txt utilities14
 }
+
+MENU_COMMAND = Benchmark

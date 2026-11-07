@@ -2922,7 +2922,30 @@ MECHANISM_NAMES = (
     # price a thing that is here and would put a transcribed class in `claim_audit`'s
     # residue. `transcribes(ResultsTable, sort)` is false and `transcribes(ResultsTable,
     # add_value)` is true, which is exactly the distinction the method-level name keeps.
-    ("ij.measure.ResultsTable.sort", r"ResultsTable\.sort"),
+    #
+    # ~~("ij.measure.ResultsTable.sort", r"ResultsTable\.sort"),~~
+    # **RETIRED AT [#647](https://github.com/aseeber/PyFiji/issues/647)**, which built the
+    # method. `Benchmark` was its only label, so the entry goes with the row and the
+    # vocabulary falls 6 -> 5.
+    #
+    # **THE METHOD-LEVEL NAMING IS WHAT MADE THE PRICE READABLE, AND THE PRICE WAS RIGHT.**
+    # #642's paragraph above said this was *"the narrowest filing this table has ever
+    # carried"* and that is what it cost to pay: forty-eight lines of `sort` and nineteen of
+    # `ComparableEntry`, in a class the port already had whole. A class-level name
+    # (`ij.measure.ResultsTable`) would have priced a 1,700-line transcription and nothing
+    # would have read the filing as cheap. So the two retirements two tickets apart —
+    # #642's `a floating paste selection` and this one — are the same rule paying out twice.
+    #
+    # **WHAT THE BUILD FOUND THAT THE FILING COULD NOT.** The forty-eight lines are not the
+    # interesting part; the *order* is, and it is not derivable from them.
+    # `ComparableEntry.compareTo` ends in a bare `<`/`>` pair, so a numeric NaN compares
+    # equal to every value, and a column of NaNs between descending numbers comes back from
+    # `Arrays.sort` **in the order it went in**, with no exception, at ten rows and at forty.
+    # `tools/results_table_reference.js`' `sort` group is seventeen tables driven through
+    # ij1 under `jjs` to settle that and three other questions a reading gets wrong. The
+    # lesson for a future filing is the one `avi_reader`'s `run` arm already taught in
+    # another register: **a mechanism's line count prices the transcription and says nothing
+    # about what has to be measured before the transcription can be trusted.**
 )
 
 

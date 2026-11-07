@@ -191,6 +191,7 @@ import os
 import pathlib
 import re
 from decimal import ROUND_HALF_UP, Decimal
+from functools import cmp_to_key
 
 import numpy as np
 
@@ -2142,3 +2143,173 @@ class ResultsTable:
                 else:                                        # :1295-1296
                     rt.add_value(headings[j], value)
         return rt
+
+    def sort(self, column):
+        """`sort(String)`, `:1613-1663` — ij1's own *"Sorts this table on the specified
+        column, with string support. Author: 'mountain_man', 8 April 2019"*.
+
+        Built at [#647](https://github.com/aseeber/PyFiji/issues/647), which is the ticket
+        `Plugins > Utilities > Benchmark` had been waiting on since
+        [#642](https://github.com/aseeber/PyFiji/issues/642): `Benchmark.run:90` is
+        `rt.sort("Time")` and was the last unbuilt statement of that class.
+
+        **THE ORDER IS MEASURED AND NOT REASONED ABOUT**, which is why this landing has an
+        oracle rather than a paragraph. `tools/results_table_reference.js`' `sort` group is
+        sixteen tables driven through ij1's own method under `jjs`, recorded whole before
+        and after as `getRowAsString` renderings, and
+        `tests/test_results_table_reference.py` replays every one of them against this
+        method. Four of the sixteen answer questions the forty-eight lines above cannot:
+
+        * **`nanmix` and `nanbig` come back in the order they went in.** A numeric NaN is
+          not a string to `_ComparableEntry.is_str`, so it falls to `:1681`'s `<`/`>` pair
+          and compares **equal to everything**; a column of NaNs alternating with strictly
+          *descending* numbers therefore reads to `Arrays.sort` as one already-ascending
+          run and is left exactly as it was. Forty rows and ten rows, both untouched, and
+          no exception — `java.util.ComparableTimSort` does not detect this particular
+          contract violation because it never reaches a merge. **A user who sorts a column
+          with a hole in it gets silence, not an error and not a sort.**
+        * **`emptycol` throws a `NullPointerException` from `:1636`**, not the
+          `IllegalArgumentException` of `:1619`: `getColumnIndex` finds a slot that
+          `setDefaultHeadings` named and nothing filled, and `columns[col][i]`
+          dereferences null. Reproduced rather than guarded (ADR 0005) —
+          `self._columns[col][i]` on a `None` is a `TypeError` here, which is
+          `benchmark.analyze_particles`' reading of the same hazard at `:103`'s
+          `len(overlay)`.
+        * **`unicode` is where a comparator borrowed from Python would be wrong.** Java
+          orders `U+1F600` *below* `U+E000`, because `String.compareTo` compares UTF-16
+          code units and the supplementary character's first unit is `\\ud83d`; Python's
+          `<` compares code points and puts it above. `folder_opener.compare_to` is that
+          comparator and this method calls it, so the one spelling serves both.
+        * **`renamed` is the pair to `emptycol` and is not the same table.**
+          `setDefaultHeadings` after a column exists renames slot 0 over the top
+          (`:858-863`), so the sort finds a live column where the other order finds null.
+
+        **WHAT THE OTHER TWELVE CONFIRM**, and it is worth separating from the four: the
+        sort is **stable** (`stable`, and `Benchmark`'s own two `29.7` rows keep their
+        order), every string sorts below every number (`mixed`), `"NaN"` written as a
+        string is *not* a string to `is_str` while `"NaN "` is (`nanstring`), the row
+        labels follow the permutation (`labels`), a short string column is padded to
+        `size()` before anything is compared (`pad`), a named-but-null slot between two
+        live ones is skipped rather than dereferenced (`hole`), an empty table throws
+        nothing (`emptytable`), and a column that does not exist throws (`notfound`).
+
+        **THE STABILITY IS EVIDENCE AND NOT A PROOF**, said plainly. `sorted` and
+        `Arrays.sort` are both Timsort and both promise stability, which settles every
+        case where the comparator is a total order; the NaN arm is *not* one, and two
+        Timsorts are only guaranteed to agree there by coincidence of implementation. All
+        sixteen measured cases agree. What would overturn it is a seventeenth case that
+        does not, and `tools/results_table_reference.js` is where it would be added.
+        """
+        col = self.get_column_index(column)                  # :1617
+        if col == COLUMN_NOT_FOUND:                          # :1618-1619
+            raise ValueError("Column not found")
+        # `:1621-1627` — ij1's own comment: *"pad short string columns with "NaN" to avoid
+        # "holes" after sorting"*. Every string column, not only the one being sorted,
+        # because `:1655-1656` writes back through `set` and a list shorter than `size()`
+        # is an `IndexOutOfBoundsException` there.
+        if self._string_columns is not None:                 # :1622
+            for sc in self._string_columns.values():         # :1623-1624
+                for _ in range(len(sc), self.size()):        # :1625
+                    sc.append("NaN")
+        ces = []                                             # :1629
+        string_column = None                                 # :1630
+        if self._string_columns is not None:                 # :1631-1632
+            string_column = self._string_columns.get(col)
+        for i in range(self.size()):                         # :1633
+            ce = _ComparableEntry()                          # :1634
+            ce.index = i                                     # :1635
+            # `:1636`, and the one statement of this method that can raise on a table the
+            # public doors can build: `columns[col]` is null for a slot `setDefaultHeadings`
+            # named and nothing filled. ij1 gets a `NullPointerException` and this gets a
+            # `TypeError`; neither is guarded, which is ADR 0005.
+            ce.d_value = self._columns[col][i]               # :1636
+            if string_column is not None:                    # :1637-1638
+                ce.s_value = string_column[i]
+            ces.append(ce)                                   # :1639
+        ces = sorted(ces, key=cmp_to_key(_ComparableEntry.compare_to))    # :1641
+        # `:1642-1643` — ij1's own comment: *"copy sorted values back into rt from a
+        # duplicate"*. The clone is taken **after** the padding above, so its string
+        # columns are already `size()` long.
+        rt2 = self.clone()                                   # :1643
+        for i in range(self.get_last_column() + 1):          # :1644
+            if self._columns[i] is None:                     # :1645-1646
+                continue
+            for j in range(self.size()):                     # :1647-1648
+                self._columns[i][j] = rt2._columns[i][ces[j].index]
+            sc = None                                        # :1649
+            scs = self._string_columns                       # :1650
+            if scs is not None:                              # :1651-1652
+                sc = scs.get(i)
+            if sc is not None:                               # :1653
+                sc2 = rt2._string_columns[i]                 # :1654
+                for j in range(self.size()):                 # :1655-1656
+                    sc[j] = sc2[ces[j].index]
+        if self._row_labels is not None:                     # :1659
+            for i in range(self.size()):                     # :1660-1661
+                self._row_labels[i] = rt2._row_labels[ces[i].index]
+
+
+class _ComparableEntry:
+    """`ResultsTable.ComparableEntry`, `:1665-1683` — the comparator `sort` sorts with.
+
+    **A non-static inner class in ij1** with an implicit reference to the enclosing table
+    that it never reads, which is why it is a module-level class here and private rather
+    than bound to `ResultsTable`: the outer reference is the only thing the nesting buys
+    and nothing in these nineteen lines uses it. `sort` above is its one caller, and ij1
+    declares it below `sort` for the same reason this file does.
+
+    **THE ORDER IS: EVERY STRING, THEN EVERY NUMBER**, and the test that decides which a
+    row is (`is_str`) is three conjuncts rather than a type. A cell is a string here only
+    when its *numeric* value is NaN, it has a string beside it, and that string is not
+    spelled `"NaN"` — so the padding `sort:1625` writes is deliberately indistinguishable
+    from a numeric NaN, and a user's own `"NaN"` is swept up with it.
+
+    That third conjunct is `equals` and not `trim().equals()`, which
+    `results-table.tsv`'s `nanstring` case measures from both sides: `"NaN"` sorts with the
+    numbers and `"NaN "` sorts with the strings.
+    """
+
+    __slots__ = ("index", "d_value", "s_value")
+
+    def __init__(self):
+        #: `:1666-1668`. Java zero-initialises the first two and nulls the third; ij1
+        #: assigns `index` and `dValue` at every construction site and `sValue` at only
+        #: some, so the null is reachable and is what `is_str`'s second conjunct tests.
+        self.index = 0
+        self.d_value = 0.0
+        self.s_value = None
+
+    def is_str(self):
+        """`isStr()`, `:1670-1672`."""
+        return (math.isnan(self.d_value)                     # :1671
+                and self.s_value is not None
+                and self.s_value != "NaN")
+
+    def compare_to(self, other):
+        """`compareTo(ComparableEntry)`, `:1674-1682`.
+
+        **`:1681` is `<` and `>` and not `Double.compare`**, which is the whole of the
+        difference between this and a sane comparator: `Double.compare` orders NaN last
+        and `-0.0` below `0.0`, where these two tests answer 0 for *every* pair involving
+        a NaN and 0 for `-0.0` against `0.0`. `line_graph_analyzer`'s comparator is the
+        other one and the pair is worth reading together.
+
+        The consequence is measured rather than argued: a column holding NaNs between
+        descending numbers comes back unsorted and unflagged
+        (`results-table.tsv`'s `nanmix` and `nanbig`).
+        """
+        # The one place the two languages disagree, and it is `folder_opener.compare_to`'s
+        # finding: `String.compareTo` is over UTF-16 code units and Python's `<` is over
+        # code points. Imported here rather than at the top because `folder_opener` reaches
+        # this module through `opener`, which is `_init`'s arrangement and for its reason.
+        from .folder_opener import compare_to
+
+        if self.is_str() and other.is_str():                 # :1675-1676
+            return compare_to(self.s_value, other.s_value)
+        if self.is_str():                                    # :1677-1678
+            return -1
+        if other.is_str():                                   # :1679-1680
+            return +1
+        if self.d_value < other.d_value:                     # :1681
+            return -1
+        return 1 if self.d_value > other.d_value else 0

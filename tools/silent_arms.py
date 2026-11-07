@@ -2622,7 +2622,22 @@ POPULATION_FLOOR = 482
 #: statements with no Qt counterpart. A ruling-shaped refusal leaves nothing behind and
 #: a ruling-shaped *row* can still leave a dozen things behind, which is the distinction
 #: those two entries could not draw from their own evidence.
-ROW_EXPOSURE = 225
+#:
+#: **225 -> 226 with [#647](https://github.com/aseeber/PyFiji/issues/647)**, the same
+#: mechanism a second landing running: `Benchmark` left `MECHANISM_GAPS` and
+#: `ij1/benchmark.py` keeps every absence it marks — `:35-38`'s delegate arm to
+#: `ij.plugin.filter.Benchmark`, which is a class this port has no line of and which the
+#: module raises `NotTranscribed` by the name of. So the module that stopped refusing *as a
+#: row* still refuses inside one, and its one row is now in the blind spot this count is for.
+#:
+#: **And it is the clearest specimen this pin has had of why the blind spot is real.** The
+#: row runs, `command_survey` partitions it under `runs`, and a 512x512 24-bit current image
+#: still sends the click somewhere this port cannot follow — `Benchmark.java:36` delegates to
+#: a different class in a different package. Neither specimen of `command-effects.tsv:400`
+#: takes that arm (64x64x17 8-bit and 96x64x16 16-bit), so no cell grades it and no refusal
+#: names it. That is exactly the shape `ROW_EXPOSURE` counts and exactly the shape nothing
+#: else in this tree would report.
+ROW_EXPOSURE = 226
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
