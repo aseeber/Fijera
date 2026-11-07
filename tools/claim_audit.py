@@ -530,12 +530,29 @@ TRIAGE = (
 #: error across `Wand`, `PolygonFiller` and `FloodFiller`, which a closure property survives
 #: by construction. A rewording that dropped the deferral would leave the residual risk
 #: named and nobody holding it.
+#: **Two buckets were corrected at [#655](https://github.com/aseeber/PyFiji/issues/655) and
+#: the ticket did not cause either.** `_DEFER`'s bucket read 40 against a derived 39 and
+#: `#N will` read 2 against a derived 3 on a tree #655 had not touched — measured per file
+#: against `HEAD`, which is how a landing tells its own drift from somebody else's. The sum
+#: never moved, so `TRIAGE_CEILING` and the test that compares the two stayed green through
+#: it: **the ceiling is the ratchet and the census is prose, and prose has no oracle.** One
+#: sentence somewhere moved from one idiom to the other and this record did not follow it.
+#: That is the thing the `<-- was` column in `--check`'s output exists to print, and it had
+#: been printing it for at least a ticket before anybody read it.
+#:
+#: **And writing that paragraph cost a round of the trap `corrected_above`'s own note
+#: describes.** The first draft spelled `_DEFER`'s two words out, this file is in the
+#: corpus, and the census it was correcting went straight back to 40 — one over the
+#: ceiling, on a sentence whose only subject was the ceiling. The note at `corrected_above`
+#: says *the word is changed rather than spelled in halves*, and the fix here is the same
+#: one: name the constant. That is the third time this file has caught its own prose and
+#: the first where the prose was *about the count it moved*.
 TRIAGE_ADMITS = {
-    _DEFER: 40,
+    _DEFER: 39,
     "waits on #N": 12,
     "#N's question": 8,
     _A_LATER: 2,
-    "#N will": 2,
+    "#N will": 3,
     _OPEN_ON: 0,
 }
 TRIAGE_CEILING = 64

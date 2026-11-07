@@ -690,7 +690,7 @@ def test_the_module_labels_include_the_rows_that_refuse():
 def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, verb):
     """The gate's off switch, and the reason there is no allowlist.
 
-    `Remove Shortcut...` is in `MECHANISM_GAPS`, so a sentence saying that row needs
+    `Startup Macros...` is in `MECHANISM_GAPS`, so a sentence saying that row needs
     something stands however transcribed that something is — and the day the table stops
     naming the row, this falls silent by itself rather than being edited.
 
@@ -708,10 +708,26 @@ def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, v
     true a second time and by a route the paragraph above did not imagine: the row did not
     get *built*, a **ruling** moved — `prefs.set` had been in the port since #30 and ADR 0011
     was what held the row. So the shrinking set shrinks for reasons that have nothing to do
-    with code, and the substitute is picked for that: `Remove Shortcut...` waits on
-    `Menus.uninstallPlugin`, a public method of `ij.Menus` this port has **no line of**, so
-    it cannot leave by a reading or by an ADR. It leaves when somebody writes that method
+    with code, and the substitute was picked for that: `Remove Shortcut...` waited on
+    `Menus.uninstallPlugin`, a public method of `ij.Menus` the port had **no line of**, so
+    it could not leave by a reading or by an ADR. It left when somebody wrote that method
     ([#655](https://github.com/aseeber/PyFiji/issues/655)).
+
+    **And that prediction was wrong in the way the two before it were right.** The sentence
+    said the row *cannot leave by a reading or by an ADR*, and the ADR is exactly what
+    moved: [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 ruled that PyFiji may
+    keep `Menus.pluginsPrefs` and write it to its own file, and the fifteen lines of
+    `Menus.uninstallPlugin` were written the same week. The method really was absent, so the
+    sentence was not false about the port — it was false about **what was holding the row**,
+    which no table in this repository records. Three specimens, three departures, and the
+    one picked for being immune to a ruling was retired by one.
+
+    **The fourth specimen is `Startup Macros...`**, and it is picked on the opposite
+    principle, because the third showed that *immune to a ruling* is not a property anybody
+    here can establish: it is picked for being one of **six** labels on one mechanism
+    (`a non-image top-level window`, `ij.plugin.frame.Editor`'s window), so the specimen
+    survives any landing that does not build the whole editor. A set that shrinks is best
+    sampled where it is thickest.
 
     **Parametrised over both verbs by #171, and that is the whole of its change to `audit`.**
     This oracle was reachable from `WANT` only: #153 built the row gate while widening the
@@ -720,9 +736,13 @@ def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, v
     requires a row and `CLAIM` still judges the class alone, which is asserted either side of
     this by #96's two founding specimens and by the residue test at the end of the file.
     """
-    text = f'"""A note.\n\n`Remove Shortcut...` {verb} `{_GD}` before it can draw.\n"""\n'
+    text = f'"""A note.\n\n`Startup Macros...` {verb} `{_GD}` before it can draw.\n"""\n'
     planted = _plant(tmp_path, "planted.py", text)
     assert not ca.audit([planted]).findings
+    # The specimen is a live gap **today**, asserted rather than assumed: the three before
+    # it each stopped being one and the test went red on the sentence rather than on the
+    # table. This line is what makes the next failure say which.
+    assert "Startup Macros..." in ca._executer().MECHANISM_GAPS
 
 
 def test_the_module_that_owns_the_row_is_the_third_way_to_find_it(tmp_path):
@@ -927,8 +947,18 @@ def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(t
     until [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3. So the shelf life of a
     row-keyed fixture is shorter than *somebody has to build this*: a ruling can expire it
     too, and `ij.plugin.SimpleCommands` now has **no** gap left at all. `Remove Shortcut...`
-    is the fourth, chosen because it waits on `Menus.uninstallPlugin` — a method of `ij.Menus`
-    with no line in this port, so it cannot leave by a reading or an ADR.
+    was the fourth, chosen because it waited on `Menus.uninstallPlugin` — a method of
+    `ij.Menus` with no line in this port, so it could not leave by a reading or an ADR.
+
+    **It expired a fourth time at [#655](https://github.com/aseeber/PyFiji/issues/655), on
+    the clause the third expiry had just added.** The method was written, which is the way
+    the first two went — and the reason it could be written was R3 again, which is the way
+    the third went. Both halves of the shelf-life rule fired on one row at once, so the
+    sentence above is not *shorter than somebody has to build this*; it is that **the
+    fixture's shelf life is the backlog's, whatever moves the backlog.** `Startup Macros...`
+    is the fifth and is chosen on a different principle, stated at
+    `test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding`: it is one of six
+    labels on one mechanism, so the expiry needs an editor window rather than a ruling.
 
     **The class moved with it and for the same reason.** `ResultsTable` left
     `owed_by_a_prose_ruling()` on that commit too — the four sentences that named it went
@@ -945,7 +975,7 @@ def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(t
     the other end of the same clause.
     """
     rt = "Over" + "lay"
-    named = f'"""A note.\n\n`Remove Shortcut...` refuses at `{rt}`.\n"""\n'
+    named = f'"""A note.\n\n`Startup Macros...` refuses at `{rt}`.\n"""\n'
     assert not ca.audit([_plant(tmp_path, "named.py", named)]).findings, (
         "the row is in gapped_rows(), so this is the half #171 closed — and it closed it with "
         "an oracle #153 already built, not with a rule that reads prose")

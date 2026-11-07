@@ -4112,9 +4112,34 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: A ticket that retires a guard inside a working function moves the first and not the
 #: second, and this is the first landing in this file's history to do both in one commit for
 #: two different reasons.
+#: **#655 moves two of the three and the third is the reading.** `MODULES` is flat at 316 —
+#: the landing wrote no module, it wrote four functions into two that existed — and
+#: `REFUSING_DEFS`/`WHOLE_BODY_REFUSALS` each fall by exactly one, on `hotkeys._refuse`
+#: leaving. That is the #648 shape repeated, a whole-body raise departing and both counts
+#: moving together, and the #657 entry above is what makes it worth a line: that one moved
+#: the two counts by *different* amounts and said the difference measures *how many
+#: functions can refuse* against *how many exist only to*. Here they move together, which
+#: is what a ticket that retires nothing but an address looks like.
+#:
+#: **The barrier census goes 928/1318/1 over 2247 -> 928/1319/1 over 2248, and the single
+#: arrival is on the refusing side.** `Hotkeys.remove_hotkey` is the method that ends this
+#: mechanism's absence and it reads `refuses`, because every statement in it is a dialog:
+#: `GenericDialog.show_dialog`, `IJ.show_message`, `IJ.show_message_with_cancel`. **So a
+#: landing that retires a `MECHANISM_NAMES` entry moved `built` by nothing**, which is the
+#: converse of the #648 entry above and sharper than the #637 one: there a decoder's new
+#: methods read `refuses` because five named gaps sat *under* them, and here the gaps are
+#: in the widgets the method must use to be a dialog at all. A row cannot be clicked without
+#: them, so a method that is faithful to a dialog-shaped arm cannot be a barrier.
+#:
+#: `menus.uninstall_plugin`, `menus.save_preferences` and `menus.plugins_prefs` are **not in
+#: this population at all** and that is this file's own shape rather than an omission:
+#: `transcribed_methods` keys on `(class, method)` and `ij1/menus.py` is a module of free
+#: functions with no class to key on. Three of the four functions #655 wrote are invisible
+#: here and all three are reached from the fourth, which is counted. Worth knowing before
+#: reading a delta of 1 as a landing of 1.
 MODULES = 316               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 349         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 79    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 348         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 78    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

@@ -562,6 +562,23 @@ _menus: dict[str, Menu] = {}            # :104 — `menus = new Properties()`
 _plugins_table: dict[str, str] = {}     # :105 — the command table, keyed by label
 _shortcuts: dict[int, str] = {}         # :106 — code -> label
 _menu_separators: dict | None = None    # :257 — non-null only during installPlugins
+
+#: `Menus.pluginsPrefs`, `:68` — *"commands saved in IJ_Prefs"*, and a `Vector<String>`
+#: where every other table here is a `Hashtable`. The order is the whole reason: it decides
+#: the `plugin00`, `plugin01`, … key a receipt is written under
+#: (`savePreferences:1690`) and therefore the order `installPlugins` reads them back in on
+#: the next launch, and `uninstallPlugin` removes the **first** element whose text contains
+#: the command (`:1534`) rather than a keyed entry.
+#:
+#: **Kept as of [#655](https://github.com/aseeber/PyFiji/issues/655)**, on R3
+#: ([#646](https://github.com/aseeber/PyFiji/issues/646), written down as
+#: [ADR 0022](../../../docs/adr/0022-what-pyfiji-writes.md) §3). It was named and not kept
+#: from [#76](https://github.com/aseeber/PyFiji/issues/76) to here, because PyFiji wrote no
+#: preferences and a list nothing persisted would have reproduced `Remove Shortcut...`'s
+#: cell while misrepresenting what the row is for — `live-menu-bar.md` §4 is where both
+#: sides of that were stated. ADR 0022 §3 answered it, so the list exists *and* reaches a
+#: file: `save_preferences` below is `Prefs.savePreferences`' `:515` statement.
+_plugins_prefs: list[str] = []          # :107 — `pluginsPrefs = new Vector()`
 _add_sorted = False                     # :100
 _n_plugins = 0
 _n_macros = 0
@@ -1346,10 +1363,15 @@ def reset_menu_bar():
     rebuild rather than a patch — and what makes a *second* `add_menu_bar` in one
     process safe, which PyFiji needs and a JVM gets for free.
 
-    `installingJars`, `duplicateCommand`, `error` and `pluginsPrefs` have no counterpart
-    yet — all four belong to `installJarPlugins`
-    ([#69](https://github.com/aseeber/PyFiji/issues/69)). Named rather than stubbed, so a
-    reader can see the block is complete for what exists.
+    `installingJars`, `duplicateCommand` and `error` have no counterpart yet — all three
+    belong to `installJarPlugins` ([#69](https://github.com/aseeber/PyFiji/issues/69)).
+    Named rather than stubbed, so a reader can see the block is complete for what exists.
+
+    **`pluginsPrefs` was the fourth of those and is `_plugins_prefs` as of
+    [#655](https://github.com/aseeber/PyFiji/issues/655)**, cleared here at `:107` like the
+    two tables above it. The clear is what stops `Help ▸ Refresh Menus` doubling every
+    receipt: `install_plugins` appends one per `pluginNN` key it installs, and a rebuild
+    runs that loop again over the same file.
 
     **`macroShortcuts` is `_macro_shortcuts` as of #70** and it is `None` here rather than
     empty, because `getMacroShortcuts` (`:1356-1359`) makes the table lazily and the
@@ -1369,6 +1391,7 @@ def reset_menu_bar():
     _menus.clear()                                                  # :104
     _plugins_table.clear()                                          # :105
     _shortcuts.clear()                                              # :106
+    _plugins_prefs.clear()                                          # :107
     _macro_shortcuts = None
     # #69's scan outputs. `get_plugins` nulls `jarFiles`/`macroFiles` itself at
     # `:1071-1072`, so clearing them here is about a *reset with no scan following it* —
@@ -2147,13 +2170,19 @@ def install_plugin(plugin, menu_code, command, shortcut, ij=None) -> int:
 
     **`pluginsPrefs.addElement` at `:1524` is the line that explains the team's
     `IJ_Prefs.txt`.** Its `plugin03` reads `h,"*recent commands[9]",fiji.util.Recent_Commands`
-    — which is *this* statement's output, saved by `Menus.savePlugins` at shutdown. So the
-    preferences row is the **record of a previous launch's install**, not the reason the row
-    exists: `installPlugins` reading it back cannot produce the row, because `:621`'s
+    — which is *this* statement's output, saved by `Menus.savePreferences` at shutdown. So
+    the preferences row is the **record of a previous launch's install**, not the reason the
+    row exists: `installPlugins` reading it back cannot produce the row, because `:621`'s
     `found` test fails for a non-`ij.` class that lives in a jar rather than as a loose
     `.class` file. Three tickets read the prefs line as the row's source; it is its receipt.
-    PyFiji does not write preferences, so the element is named here and not kept — the same
-    position `install_plugins` takes at `:633`.
+
+    **The receipt is kept as of [#655](https://github.com/aseeber/PyFiji/issues/655)** —
+    `_plugins_prefs` above — and `:1523` is the statement that makes it a *different string
+    from the label*: the bracketed shortcut goes back on for a plain key and not for a
+    function key, because `:1507` has already spelled `" [F5]"` into `command` itself. The
+    measured specimens are `options-census.pristine.a.tsv`'s four, every one written by this
+    statement in a previous session —
+    `h,"*PNG...[0]",ij.plugin.Hotkeys("PNG...")` and its three siblings.
 
     `item.addActionListener(ij)` is the bar's listener, so `ij` is accepted and unused for
     the reason `MenuItem.listener` gives: `None` means the bar's.
@@ -2200,8 +2229,115 @@ def install_plugin(plugin, menu_code, command, shortcut, ij=None) -> int:
         item = MenuItem(command, key_code, shift)                     # :1518
     menu.add(item)                                                    # :1520
     _plugins_table[command] = plugin                                  # :1522, pluginsTable
-    # `:1523-1524` — `pluginsPrefs` is what `savePlugins` writes back; see the docstring.
+    # `:1523` — ij1 reassigns the parameter, and the condition is `code>0 && !functionKey`
+    # rather than `code!=0`: `convertShortcutToCode` returns 0 for a name it does not know,
+    # so an unrecognised shortcut leaves the receipt bare exactly as an empty one does.
+    shortcut = f"[{shortcut}]" if code > 0 and not function_key else ""   # :1523
+    _plugins_prefs.append(f'{menu_code},"{command}{shortcut}",{plugin}')  # :1524
     return NORMAL_RETURN                                              # :1525
+
+
+def plugins_prefs() -> tuple[str, ...]:
+    """`Menus.pluginsPrefs`' elements in order. **PyFiji's own accessor.**
+
+    ij1 has none: the field is private and its two readers — `savePreferences` (`:1689`)
+    and `uninstallPlugin` (`:1531`) — are methods of the same class. A reader is needed
+    here because the thing the measured reference watches *is* this list
+    (`docs/wayfinder/the-options-census.md` §1's `shortcuts` term is
+    `Menus.pluginsPrefs` itself), so a test that graded the row through the written file
+    alone would be grading `Prefs.savePreferences` and calling it `Remove Shortcut...`.
+
+    A tuple rather than the list, for `menus.shortcuts()`' reason one table over: a caller
+    that could append would be a second `installPlugin` with no menu row behind it.
+    """
+    return tuple(_plugins_prefs)
+
+
+def uninstall_plugin(command) -> int:
+    """`Menus.uninstallPlugin`, `Menus.java:1529-1544` — *"deletes a command installed by
+    Plugins/Shortcuts/Add Shortcut"*, and it deletes no command.
+
+        boolean found = false;
+        for (Enumeration en=pluginsPrefs.elements(); en.hasMoreElements();) {
+            String cmd = (String)en.nextElement();
+            if (cmd.contains(command)) {
+                boolean ok = pluginsPrefs.removeElement((Object)cmd);
+                found = true;
+                break;
+            }
+        }
+        if (found) return NORMAL_RETURN; else return COMMAND_NOT_FOUND;
+
+    **It touches only `pluginsPrefs`** — no menu, no `pluginsTable`, no accelerator — which
+    is why `Hotkeys.removeHotkey`'s own dialog reads *"Shortcuts are not removed\\nuntil
+    ImageJ is restarted"* (`Hotkeys.java:98`). So this is not `installPlugin`'s other half
+    (`docs/wayfinder/shortcuts-rows.md` §2): install writes four places and uninstall
+    unwrites one of them, and the row only becomes visible at the next `installPlugins`.
+
+    **`:1534`'s test is `contains` and the receipt is not the label**, which is the whole
+    of what makes this method worth transcribing rather than inlining. The caller passes
+    `*PNG...` and the element is `h,"*PNG...[0]",ij.plugin.Hotkeys("PNG...")`, so a
+    substring test is what matches them — and it matches **more** than the caller means:
+    `*Tile` is a substring of a receipt for `*Tiles`, and the `break` then makes the first
+    such element the one that goes. Transcribed as ij1 spells it.
+
+    **`boolean ok` at `:1534` is assigned and never read.** `Vector.removeElement` returns
+    whether it removed anything and ij1 drops the answer, setting `found` from the test
+    above instead; the local is named here and not kept, because a Python name nothing
+    reads is a lint error where a Java one is a warning. It cannot differ: the element came
+    out of the enumeration being walked.
+
+    Returns `COMMAND_NOT_FOUND` (`-5`) for a command no receipt mentions — the one return
+    code of the six that is this method's own, and `Hotkeys.removeHotkey:118` counts the
+    rows it did remove by testing for `NORMAL_RETURN` rather than by trusting its list.
+    """
+    found = False                                                     # :1530
+    for cmd in list(_plugins_prefs):                                  # :1531-1532
+        if command in cmd:                                            # :1533
+            _plugins_prefs.remove(cmd)                                # :1534
+            found = True                                              # :1535
+            break                                                     # :1536
+    if found:                                                         # :1539
+        return NORMAL_RETURN                                          # :1540
+    return COMMAND_NOT_FOUND                                          # :1542
+
+
+def save_preferences(props: dict[str, str]) -> None:
+    """`Menus.savePreferences(Properties)`, `Menus.java:1684-1703` — *"called once when
+    ImageJ quits"*, and `Prefs.savePreferences`' `:515` statement.
+
+        if (pluginsPrefs==null) return;
+        int index = 0;
+        for (Enumeration en=pluginsPrefs.elements(); en.hasMoreElements();) {
+            String key = "plugin" + (index/10)%10 + index%10;
+            prefs.put(key, (String)en.nextElement());
+            index++;
+        }
+        int n = openRecentMenu.getItemCount();
+        for (int i=0; i<n; i++) { ... prefs.put("recent"+key, ...); }
+        prefs.put(Prefs.MENU_SIZE, Integer.toString(fontSize));
+
+    **The first loop is built and the other two statements are not**, and the partition is
+    `prefs.SAVE_GAPS`' rather than this module's: `recent00` and `menu.size` keep their
+    entries there, because the test that grades *every key ij1's save writes* reads one
+    table and reading two would let a key fall between them.
+
+    `(index/10)%10` and `index%10` are integer arithmetic on a two-digit field, so the
+    hundredth receipt would be written as `plugin00` again — ij1's own wrap, and unreachable
+    from the other side: `installPlugins` stops at 100 (`:602`). Transcribed as the two
+    digits ij1 computes rather than as a `%02d`, because they are not the same function.
+
+    **The `pluginsPrefs==null` guard at `:1686` has no counterpart**: `_plugins_prefs` is a
+    list from import and `reset_menu_bar` clears it rather than replacing it, so the state
+    ij1 guards against — `savePreferences` on a JVM where `addMenuBar` never ran — is an
+    empty list here and writes nothing, which is the same outcome by a different route.
+    """
+    index = 0                                                         # :1688
+    for value in _plugins_prefs:                                      # :1689-1691
+        props[f"plugin{(index // 10) % 10}{index % 10}"] = value      # :1690, :1692
+        index += 1                                                    # :1693
+    # `:1695-1701` — the `recent<NN>` rows, read off `openRecentMenu`'s live items, and
+    # `:1702`'s `menu.size`. Both are `prefs.SAVE_GAPS` entries; see the docstring.
 
 
 def install_plugins():
@@ -2266,6 +2402,7 @@ def install_plugins():
             TOOLS_MENU: lambda: get_menu("Analyze>Tools"),
             UTILITIES_MENU: lambda: _utilities_menu,
         }.get(menu_code, lambda: _plugins_menu)()                     # `case PLUGINS_MENU: default:`
+        prefs_value = value                                          # :617
         value = value[2:]                                            # :619, drop code+comma
         # `:620` — `lastIndexOf(',')+1`, which is **not** `parse_plugin_item`'s split:
         # that one strips leading spaces off the class name (`:547-549`) and this one
@@ -2284,9 +2421,12 @@ def install_plugins():
         # folder scan adds it, alphabetically, with the rest of the user's plugins.
         if found and menu is not _plugins_menu:                        # :631
             add_plugin_item(menu, value)                               # :632
-            # `:633`'s `pluginsPrefs.addElement(prefsValue)` is what `Menus.savePlugins`
-            # writes back to `IJ_Prefs.txt`; PyFiji does not write preferences, so the
-            # list is named and not kept.
+            # `:633` — the receipt is `prefsValue`, the **whole** line including the menu
+            # code, captured at `:617` before `:619` strips the first two characters off
+            # `value`. So a row read back from the file is re-saved byte for byte, which is
+            # what makes a launch that installs nothing leave the four `pluginNN` keys
+            # exactly as it found them.
+            _plugins_prefs.append(prefs_value)                         # :633
             if class_name.endswith('")'):                              # :634
                 arg_start = class_name.rfind('("')                     # :635
                 if arg_start > 0:

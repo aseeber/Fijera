@@ -181,3 +181,128 @@ The one thing §1 did not say is the sharper half of it: `CommandLister.getShort
 be *called* at all on a JVM with no menu bar, because `Menus.getShortcuts` at
 `Menus.java:1351` has no lazy build and returns null. So the local `:156` throws away is one
 ij1 could only ever have obtained after `addMenuBar`.
+
+## 8. The removal, and the submenu is finished
+
+[#655](https://github.com/aseeber/PyFiji/issues/655). No Fiji was launched, no lock was
+taken, no capture, no `jjs`.
+
+§2 above put `Remove Shortcut...` on `Menus.uninstallPlugin` *"because there the method
+really is absent and the Vector under it is one `menus.install_plugin` names at
+`:1523-1524` and deliberately does not keep"*. Both halves are paid: the Vector is
+`menus._plugins_prefs`, `menus.uninstall_plugin` is `Menus.java:1529-1544` statement for
+statement, and `hotkeys.remove_hotkey` is the whole of `Hotkeys.java:88-125`.
+
+**What let it happen is a ruling and not a reading.** `live-menu-bar.md` §4 stated both
+sides of *is a session-scoped `pluginsPrefs` faithful?* and took neither;
+[#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 gave PyFiji a preferences file of
+its own, so the question stopped being binary — the list is kept **and** written, under
+`plugin00`, `plugin01`, … through `Menus.savePreferences`
+([ADR 0022](../adr/0022-what-pyfiji-writes.md) §3). `prefs.save`'s `:515` slot had been a
+`SAVE_GAPS` entry naming this ticket; it is now a call.
+
+### 8.1 The oracle is the census and not the cell
+
+`command-effects.tsv:383` is `OK` with `-` in `after` and `obs` on **both** specimens: of
+the harness's twenty-five terms, not one moved. That is the same cell `Add Shortcut... `
+has (§6), and for the same reason — a `Vector` is not one of the twenty-five terms.
+
+What graded this landing is `options-census.pristine.a.tsv`, whose `shortcuts` term **is**
+`Menus.pluginsPrefs`:
+
+```
+n=4/h,"*Z Project...[u]",…  h,"*Tile[J]",…  h,"*PNG...[0]",…  h,"*recent commands[9]",…
+  > n=3/h,"*Z Project...[u]",…  h,"*Tile[J]",…  h,"*recent commands[9]",…
+```
+
+Four receipt strings before and three after. `tests/test_hotkeys.py` §6 parses them out of
+the committed file and drives the port into the same four — three read back from
+`ij-prefs-fixture.txt` by `install_plugins` and the fourth installed by the statement that
+installed it on the team's machine, `fiji_hooks.install_recent_commands` calling
+`menus.install_plugin` with arguments read off `Fiji_Plugins-3.1.3.jar`'s bytecode. The row
+is then driven and the three that remain are asserted byte for byte.
+
+**So the fourth receipt is the one that tests `:1523-1524`** and the other three test
+`install_plugins`' pass-through. `h,"*recent commands[9]",fiji.util.Recent_Commands` is the
+bracket arm — `code>0 && !functionKey` — and it is the only one of the four this tree
+produces from arguments rather than from a file.
+
+### 8.2 `*PNG...` goes, and §3.4's reading is now driven rather than restated
+
+§3.4 said the entry a macro-driven click removes is decided by `getShortcuts`' sort, not by
+the Vector's order. That is now a test rather than a reading: `*PNG...` is `plugin02` and
+the **third** element of the four, and it is what goes, because
+`gd.addChoice("Shortcut:", shortcuts, "")` selects nothing and `getNextChoice` returns index
+0 of a `CASE_INSENSITIVE_ORDER` sort that puts `*PNG...` ahead of `*recent commands`,
+`*Tile` and `*Z Project...`.
+
+`Menus.uninstallPlugin` has no preference of its own at all: `:1533` is
+`cmd.contains(command)` and `:1536` is `break`, so it takes the **first receipt whose text
+contains the string**. That is wider than the caller means — a receipt for `*Tiles` contains
+`*Tile` — and it is transcribed as ij1 spells it, with a test naming the collision rather
+than a guard preventing it.
+
+### 8.3 Whether the dialog lays out depends on the user's own shortcut labels
+
+Measured under ij1's own advances at `Dialog 12`, over the four states this dialog can be
+in:
+
+| installed shortcuts | what spans two columns | verdict |
+|---|---|---|
+| 1 | the message `Label`, 176 px against 130 | refuses |
+| 2 | the checkbox, 165 px against 130 | refuses |
+| 3 | the checkbox, 165 px against 152 | refuses |
+| 4 | — `*recent commands` widens the choice | **lays out** |
+
+`arrange_grid` takes a column's width from the widest **single-column** cell in it, and the
+only single-column cells this dialog has are the `Shortcut:` label and its `Choice`. So the
+width available to the checkbox and the message is decided by the longest installed
+shortcut label, which is the user's own data — and the team's four-shortcut install, the
+one the census was taken on, is on the laying-out side of the line.
+
+**That is `GridBagLayout's column-growth pass` and
+[#502](https://github.com/aseeber/PyFiji/issues/502) is the ruling.** It measured seven
+labels against that mechanism, found ij1 lays out **none** of them on the arm the reference
+took — `showDialog` under macro options is `dispose(); return;` — and retired the name from
+`MECHANISM_NAMES` because no row was waiting on it. This row is the eighth label with the
+property and the first measured to sit on **both** sides of it depending on what the user
+installed.
+
+### 8.4 The row removes nothing a user can see, and that is the whole of it
+
+`uninstallPlugin` touches the Vector and nothing else: no `MenuItem`, no accelerator, no
+`pluginsTable` entry, no registry entry. `tests/test_hotkeys.py` asserts all four are still
+there when the row returns, which is ij1's own dialog speaking — *"Shortcuts are not removed
+until ImageJ is restarted"* (`Hotkeys.java:98`).
+
+The round trip is what makes the row mean anything, and it is driven end to end: save →
+`PyFiji_Prefs.txt` holds `plugin00`-`plugin02`; load → PyFiji's file layers over ij1's and
+the bar is built from it; remove; save → two keys where there were three, and `*PNG...` is
+not in the file. `IJ_Prefs.txt` is never written, which `prefs.save`'s own name check
+enforces rather than leaves to convention (ADR 0011 §1).
+
+### 8.5 §2's claim is now tested from both ends
+
+§2 said `installPlugin` and `uninstallPlugin` are two doors to a post-build menu and **not**
+halves of one thing. #515 built the install and this row did not move a step; #655 built the
+removal and neither install row moved a character. Two landings, one submenu, no shared
+cause — which is as strong as that claim can be made without a third door existing.
+
+### 8.6 What the submenu looks like finished
+
+`Plugins ▸ Shortcuts` has **ten** rows on the team's install, every one of them in the
+command table, and all ten are now answered. It is the first whole submenu of the measured
+bar with no backlog row left at any tier — `tests/test_menus.py`'s `BACKLOG_GROUPS` 17 → 16
+and `TICKETS_BY_SUBMENU` 9 → 8 are that, and `BACKLOG_ROWS` 50 → 49.
+
+Ten rows cost **five** tickets: #306 read the class and discharged four labels by name, #338
+took `List Shortcuts`, #493 took `List Commands`, #515 took the two installs, #655 took the
+removal. Three of the ten are `MENU_ANY_ARGUMENT` rows whose whole behaviour is another
+row's and cost nothing of their own, which is §1's finding priced: **the count of rows a
+submenu has was never the count of tickets it owes.**
+
+What leaves the instruments with it: `Menus.uninstallPlugin` out of `MECHANISM_NAMES`
+(queue 12 → 11 labels, vocabulary 7 → 6), its one site out of `mechanism_reach.SITES` and
+six rows out of `mechanism-reach.tsv`, its membership out of `NARROW` — leaving that tuple
+with **one** member for the first time — and `SEALED_KEEPS` re-homed to its sixth host,
+`Show Info...` on `a non-image top-level window`.

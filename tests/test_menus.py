@@ -8995,7 +8995,14 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: noting that neither was predicted: #637's row was the last of a one-row submenu and this
 #: one is the last of an 86-row one, because 85 of those rows are examples keyed by filename
 #: and have never been in the command table.
-BACKLOG_GROUPS = 17
+#:
+#: **17 -> 16 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, a **third**
+#: consecutive menu emptying and `TICKETS_BY_SUBMENU` falling with it a third time.
+#: `Plugins > Shortcuts @ invariant` was `Remove Shortcut...`'s alone. The three differ in
+#: the one way this pin can see: #637's submenu had one row in the command table, #649's had
+#: one of 86, and this one had **ten of ten** — every row of `Plugins > Shortcuts` is in the
+#: table and every one is now answered, which no previous emptying could say.
+BACKLOG_GROUPS = 16
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -9970,8 +9977,11 @@ BACKLOG_GROUPS = 17
 #: `Menus.installPlugin` call"*; a reading that was wrong about that would have landed one
 #: and left the other, and the ledger would be recording a fall of one.
 #: `BACKLOG_GROUPS` does not move: `Plugins ▸ Shortcuts @ invariant` still holds
-#: `Remove Shortcut...`, which waits on `Menus.uninstallPlugin` and was never the install
-#: row's other half.
+#: ~~`Remove Shortcut...`, which waits on `Menus.uninstallPlugin`~~ — built at #655,
+#: [which is where that group does move](https://github.com/aseeber/PyFiji/issues/655) — and
+#: that row was never the install row's other half, which is the half of the sentence #655
+#: confirmed rather than retired: it landed on a preferences ruling and the install row did
+#: not change by a character.
 #: **125 -> 123 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, two rows:
 #: `Edit > Selection > Enlarge...` and `Image > Properties...`. Two rows, two labels, two
 #: classes, **one mechanism** — `GenericDialog.addToSameRow`, built — which is #515's shape
@@ -10606,7 +10616,21 @@ BACKLOG_GROUPS = 17
 #: and seven new specimens committed before its decision could be acted on. A row can
 #: leave this backlog because a decision moved and still have cost a measurement, which
 #: neither of the two entries above could have distinguished from the cheap case.
-BACKLOG_ROWS = 50
+#:
+#: **50 -> 49 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, one row —
+#: `Plugins > Shortcuts > Remove Shortcut...` — and it is a **fourth** consecutive landing
+#: whose cause is a clause of #646. R3 again, the same ruling that moved #649's row and half
+#: of #657's, and the third time in four that this count has fallen without the thing in
+#: front of the row having been code.
+#:
+#: **And this one is the instance that separates the two halves the entry above could not.**
+#: #657's reading was that *a row can leave because a decision moved and still have cost a
+#: measurement*. Here the decision moved **and** fifteen lines of `Menus.uninstallPlugin`,
+#: four methods and a dialog were written — a transcription of exactly the kind this count
+#: was built to measure — and the count cannot tell this landing from #649's, which wrote
+#: none. Four causes in four commits, one column, and the column has never been able to
+#: name any of them.
+BACKLOG_ROWS = 49
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -12391,9 +12415,29 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: two kind counts, because by the time it empties it has long since stopped earning a class
 #: key — which is what the *count of survivors* rule two paragraphs up predicts and had not
 #: been tested at zero.
-TICKETS = 13
+#:
+#: **13 -> 12 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, and the submenu
+#: half falls a **third** consecutive time: 9 -> 8, class half flat at 4 again.
+#: `Plugins > Shortcuts @ invariant` held `Remove Shortcut...` and nothing else, so the key
+#: goes with the row — #637's and #649's ending, arriving a third time and on a submenu key
+#: every time.
+#:
+#: **Three in a row is where the ledger above stops being able to say anything new**, and
+#: it is worth writing that down rather than adding a fourth paragraph of the same shape.
+#: The *count of survivors* rule has now predicted the outcome correctly for four
+#: consecutive landings; what none of the four has produced is the case the rule is
+#: interesting for — a hub shrinking past its last row while a survivor is re-filed under
+#: the other clause. Until one arrives, this ledger is recording agreement with itself.
+#:
+#: The thing #655 does add is about the submenu it emptied: `Plugins > Shortcuts` is now
+#: the **first whole submenu of the measured bar with no backlog row left**, ten rows on
+#: the team's install and every one of them answered. Three of the ten are
+#: `MENU_ANY_ARGUMENT` rows whose behaviour is another row's, so emptying it needed four
+#: tickets rather than ten (#306, #338, #493, #515, #655) — and the count of rows a submenu
+#: has was never the count of tickets it owes.
+TICKETS = 12
 TICKETS_BY_CLASS = 4
-TICKETS_BY_SUBMENU = 9
+TICKETS_BY_SUBMENU = 8
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -13338,7 +13382,17 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # today, so a paid-down hub and a class that was always one row are indistinguishable to
     # it. The middle case — a class leaving a group somebody else is still in — has still not
     # been seen since #605, and with 52 rows in 17 groups it has almost nowhere left to happen.
-    assert len(span_only) == 13
+    #
+    # **13 -> 12 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, the same case a
+    # **seventh** time in nineteen landings, and the gap holds at 28 again.
+    # `ij.plugin.Hotkeys` is the entry above's shape with the history written down: it had
+    # **seven** backlog rows in one group at #306 and one at #649, so by today both rules key
+    # it as a singleton — and it is the class whose paragraph four hundred lines up was
+    # chosen to show that *seven rows in one group* earns no key under either rule. The row
+    # that finally emptied it was keyed the way a one-row class is, by a submenu nobody else
+    # was in. Seven endings of this shape and the middle case has still not been seen since
+    # #605, now with 49 rows in 16 groups.
+    assert len(span_only) == 12
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -14427,7 +14481,19 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # command table for this menu* and not about the menu's size. The pair count holds at 8
     # again, and for a different reason from #637's: the departing class had already stopped
     # keying by class at all.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (17, 8)
+    #
+    # **#655 scores `(17, 8)` -> `(16, 8)` against a chosen rule falling 13 -> 12**, a
+    # twenty-first divergence and the same agreement a **fourth** consecutive time — same
+    # direction, same size, `TICKETS_BY_SUBMENU` again, `Plugins > Shortcuts > Remove
+    # Shortcut...` alone under its submenu key. Four in a row is what makes the reading
+    # above worth narrowing rather than repeating: this comment counts occasions on which
+    # the two rules would raise **different** tickets, and the last four landings have all
+    # been menus emptying, which is the one event on which no keying scheme can disagree.
+    # So the divergence total has stopped moving for a reason that is about *what tickets
+    # the campaign has left* — the cheap single-row submenus — and not about either rule.
+    # The pair count holds at 8 for #649's reason again: `ij.plugin.Hotkeys` had already
+    # stopped keying by class, four rows ago.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (16, 8)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -14943,7 +15009,21 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # action command (`Menus.java:406-411`), so `classify_row` never saw one. The degenerate
     # shape is therefore not a property of small menus but of how many rows of a menu the
     # **command table** holds, and nothing in this ledger had separated those two numbers.
-                 else (r["submenu"], r["tier"])) == (15, 2)
+    #
+    # **(15, 2) -> (14, 2) with [#655](https://github.com/aseeber/PyFiji/issues/655)**, one
+    # key and no pair, and the rival agrees a **seventeenth** consecutive time — #620's
+    # identity route a fifth. `ij.plugin.Hotkeys` left `spanning` at #493, so this rival and
+    # the chosen rule both key `Remove Shortcut...` by `Plugins > Shortcuts @ invariant`,
+    # and it is that key's last row.
+    #
+    # **It is also the counter-example to the counter-example.** The entry above found a
+    # menu of 86 rows behaving degenerately because 85 were invisible to `classify_row`;
+    # `Plugins > Shortcuts` has **ten** rows and the command table holds **all ten**, so
+    # this one is degenerate for neither reason — it is degenerate because the other nine
+    # are built. Three readings of the same agreement now: a one-row menu, a menu with one
+    # row in the table, and a menu with ten rows of which nine are finished. What the rival
+    # cannot see is the same thing in all three, which is that the key had one row left.
+                 else (r["submenu"], r["tier"])) == (14, 2)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

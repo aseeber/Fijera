@@ -26,18 +26,26 @@ Three shapes, the first of which no previous class ticket has had available:
   the command table really draws, every gap sentence names exactly one declared mechanism, and
   the three delegating rows are asserted to be *built* and to raise their **target's** ruling.
 
-WHAT IS NOT TESTED HERE, AND WHY
-================================
-`installHotkey` and `removeHotkey` are not transcribed, so their dialogs have nothing to
-assert against. What is asserted instead is that the helpers each of them would call **do**
-work — `get_available_shortcuts` and `get_shortcuts` — because that is the content of the two
-rulings: what is missing is the install and the removal, not the lists. `Remove Shortcut...`'s
-reference is the sharpest case, and #174's reading of it is checked here rather than restated:
-the entry a macro-driven click removes is decided by `getShortcuts`' sort, and PyFiji's sort
-puts the same label first.
+WHAT WAS NOT TESTED HERE, AND IS NOW
+====================================
+~~*"`installHotkey` and `removeHotkey` are not transcribed, so their dialogs have nothing to
+assert against."*~~ — true of the first until
+[#515](https://github.com/aseeber/PyFiji/issues/515) and of the second until
+[#655](https://github.com/aseeber/PyFiji/issues/655). What the paragraph then asserted
+instead was that the helpers each dialog would call **do** work —
+`get_available_shortcuts` and `get_shortcuts` — because that was the content of the two
+rulings: what was missing was the install and the removal, not the lists.
+
+`Remove Shortcut...`'s reference was the sharpest case and still is. #174's reading of it —
+*the entry a macro-driven click removes is decided by `getShortcuts`' sort* — used to be
+checked here as a property of the sort alone, because nothing could do the removing. §6
+below now drives the removal and grades it against the measurement #174 read:
+`docs/wayfinder/options-census.pristine.a.tsv`'s `shortcuts` term, four receipt strings
+before and three after, with `*PNG...` the one that goes.
 """
 from __future__ import annotations
 
+import contextlib
 import math
 import pathlib
 import re
@@ -48,8 +56,11 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                        # noqa: E402
 
-from pyfiji.ij1 import (executer, hotkeys, menus, prefs,           # noqa: E402
-                        text_window, window_organizer, writer, z_projector)
+from pyfiji import fiji_hooks                                      # noqa: E402
+
+from pyfiji.ij1 import (executer, fonts, generic_dialog, hotkeys,  # noqa: E402
+                        macro, menus, prefs, text_window, window_organizer,
+                        writer, z_projector)
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 
@@ -64,6 +75,14 @@ RETIRED_MECHANISM = "a displayed " + "ResultsTable"
 #: [#515](https://github.com/aseeber/PyFiji/issues/515) retired it. Spelled in halves for
 #: `RETIRED_MECHANISM`'s reason, which is the same reason and the same three tools.
 RETIRED_MENU_MECHANISM = "a menu bar that " + "gains a row after the build"
+
+#: The mechanism `Remove Shortcut...` refused on until
+#: [#655](https://github.com/aseeber/PyFiji/issues/655) built the method and retired it.
+#: Spelled in halves for `RETIRED_MECHANISM`'s reason — and this one needs it hardest of the
+#: three, because it is a **method name** rather than a noun phrase: `claim_audit` reads
+#: `Class.method` out of prose, so a whole spelling here would be this file claiming the
+#: port owes a method it has.
+RETIRED_METHOD = "Menus." + "uninstallPlugin"
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -94,10 +113,13 @@ ROWS = {r["label"]: r for r in cs.effects()}
 #: subset: `test_the_gap_labels_are_the_command_tables_own` derives the same pairing out
 #: of `menus.get_commands()` and fails if this and the table come apart.
 #:
-#: **Three of the four are still refusals.** `List Commands` runs as of
-#: [#493](https://github.com/aseeber/PyFiji/issues/493) and is kept here because the pairing it
-#: asserts — this label, this argument, ij1's own table — is a fact about the registry that
-#: outlives the refusal, and dropping it would stop checking it.
+#: **None of the four is a refusal any more** — `List Commands` ran at
+#: [#493](https://github.com/aseeber/PyFiji/issues/493), the two installs at
+#: [#515](https://github.com/aseeber/PyFiji/issues/515) and `Remove Shortcut...` at
+#: [#655](https://github.com/aseeber/PyFiji/issues/655) — and all four are kept here because
+#: the pairing this table asserts (this label, this argument, ij1's own table) is a fact
+#: about the registry that outlives the refusal, and dropping it would stop checking it.
+#: That was #493's reason for keeping the first and it has now held for all four.
 GAPS = {
     "Add Shortcut... ": "install",
     "Add Shortcut by Name... ": "install2",
@@ -521,17 +543,26 @@ def test_the_gap_labels_are_the_command_tables_own():
     of `menus.get_commands()` rather than trusted to `GAPS` above, so the two coming apart is a
     failure here.
 
-    **`List Commands` is the fourth key and is not in `MENU_GAPS`**
-    ([#493](https://github.com/aseeber/PyFiji/issues/493)), so `GAPS` above is asserted as a
+    **`List Commands` was the fourth key and is not in `MENU_GAPS`**
+    ([#493](https://github.com/aseeber/PyFiji/issues/493)), so `GAPS` above was asserted as a
     superset of one rather than as an equal: the label is still a row of ij1's table at the
     same argument, which is what the loop checks, and it is no longer a refusal.
+
+    **All four are out as of [#655](https://github.com/aseeber/PyFiji/issues/655)** and
+    `GAPS` is now a superset of *nothing*, which is the strongest this assertion has been
+    and the weakest `MENU_GAPS` has: the loop above is the whole of what is left to check,
+    and it checks the thing worth keeping — that these four labels are ij1's own table's, at
+    ij1's own arguments, trailing spaces and all. The subset test becomes an emptiness test
+    rather than being deleted, because an entry *arriving* in that table would be a module
+    declaring a refusal this class no longer has.
     """
     table = menus.get_commands()
     for label, arg in GAPS.items():
         assert table[label] == f'ij.plugin.Hotkeys("{arg}")', label
-    assert set(GAPS) - set(hotkeys.MENU_GAPS) == {
-        "List Commands", "Add Shortcut... ", "Add Shortcut by Name... "}
-    assert set(hotkeys.MENU_GAPS) < set(GAPS)
+    assert set(GAPS) - set(hotkeys.MENU_GAPS) == set(GAPS) == {
+        "List Commands", "Add Shortcut... ", "Add Shortcut by Name... ",
+        "Remove Shortcut..."}
+    assert hotkeys.MENU_GAPS == {}
     assert [label for label in GAPS if label.endswith(" ")] == [
         "Add Shortcut... ", "Add Shortcut by Name... "]
 
@@ -548,11 +579,20 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
     [#493](https://github.com/aseeber/PyFiji/issues/493) built `ResultsTable.show`; what left
     is `a displayed ResultsTable`, and it left the alphabet as well as this list.
 
-    **One sentence and one name since
+    **One sentence and one name from
     [#515](https://github.com/aseeber/PyFiji/issues/515)**, which built the live menu bar and
     took the two `Add Shortcut` rows with it. They were the pair #306 declared as *one
     mechanism twice over* and they left as a pair, so the assertion below went from two names
     to one without ever being two-rows-one-name for a commit in between.
+
+    **No sentences and no names since
+    [#655](https://github.com/aseeber/PyFiji/issues/655)**, so the loop runs zero times and
+    the assertion that carried the gate is a check on `MECHANISM_NAMES` instead: the name
+    this module was the only holder of has to be **gone from the vocabulary**, which is the
+    same rule from the other end — `command_survey`'s *a name with no live refusal is dead
+    vocabulary*. A loop over an empty table asserts nothing, and the retired-name list below
+    is what stops this test quietly becoming a no-op. It now has three members and all three
+    left this module.
     """
     names = []
     for label, sentence in hotkeys.MENU_GAPS.items():
@@ -560,8 +600,8 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
                 if re.search(pattern, sentence)]
         assert len(hits) == 1, (label, hits)
         names.append(hits[0])
-    assert sorted(set(names)) == ["Menus.uninstallPlugin"]
-    for retired in (RETIRED_MECHANISM, RETIRED_MENU_MECHANISM):
+    assert names == [] and hotkeys.MENU_GAPS == {}
+    for retired in (RETIRED_MECHANISM, RETIRED_MENU_MECHANISM, RETIRED_METHOD):
         assert retired not in {name for name, _ in cs.MECHANISM_NAMES}
     # The two install rows shared one name and one sentence, which was the module's own
     # claim: they differ only in how their dialog asks for a command. #515 built both at
@@ -572,24 +612,34 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
 def test_the_two_new_mechanisms_are_named_for_what_pyfiji_lacks_and_not_for_what_it_has():
     """The distinction the `Add Shortcut...` ruling turns on, asserted in both directions.
 
-    `Menus.installPlugin` **is** transcribed, so the mechanism cannot be named for it — the
-    sentence names an effect and says the method is present. `Menus.uninstallPlugin` is
-    **not**, so that one is named for the method. `claim_audit.transcribes` is the owner of
-    that question and is asked here rather than reasoned about, which is what makes the pair a
-    derivation: if somebody transcribes `uninstall_plugin` tomorrow, this fails and the ruling
-    is re-read.
+    `Menus.installPlugin` **is** transcribed, so the mechanism could not be named for it —
+    the sentence names an effect and says the method is present. `Menus.uninstallPlugin` was
+    **not**, so that one was named for the method. `claim_audit.transcribes` is the owner of
+    that question and is asked here rather than reasoned about, which is what makes the pair
+    a derivation — and the derivation did exactly what its own docstring promised:
+
+        *if somebody transcribes `uninstall_plugin` tomorrow, this fails and the ruling is
+        re-read.*
+
+    [#655](https://github.com/aseeber/PyFiji/issues/655) is that tomorrow. The test is
+    re-pointed rather than deleted, because both halves of #306's distinction are still
+    checkable and the *second* half is now the interesting one: a mechanism named for a
+    method must leave `MECHANISM_NAMES` the moment the method exists, or the queue is
+    carrying a name its own rule calls dead vocabulary. So what used to be *the port does
+    not have this* is now *the port has this and the vocabulary knows*, which is the same
+    clause read from the far side.
     """
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
     import claim_audit as ca
 
     assert ca.transcribes("Menus", "installPlugin")
-    assert not ca.transcribes("Menus", "uninstallPlugin")
-    assert hasattr(menus, "install_plugin") and not hasattr(menus, "uninstall_plugin")
-    assert "Menus.uninstallPlugin" in hotkeys.MENU_GAPS["Remove Shortcut..."]
-    # The install half of this pair is gone and the half that made the pair worth asserting
-    # is what is left: `transcribes` says the port has `installPlugin`, and the row that
-    # waited on it now runs, which is the direction this test was written to watch.
-    assert "Add Shortcut... " not in hotkeys.MENU_GAPS
+    assert ca.transcribes("Menus", "uninstallPlugin")
+    assert hasattr(menus, "install_plugin") and hasattr(menus, "uninstall_plugin")
+    assert RETIRED_METHOD not in {name for name, _ in cs.MECHANISM_NAMES}
+    # Both rows are out and the table is empty, which is the pair's end state: the install
+    # left at #515 on a mechanism that was never a method, the removal at #655 on one that
+    # always was, and neither landing moved the other row by a character.
+    assert not {"Add Shortcut... ", "Remove Shortcut..."} & set(hotkeys.MENU_GAPS)
 
 
 @pytest.mark.parametrize("starred", sorted(DELEGATED))
@@ -648,3 +698,425 @@ def test_a_delegating_row_is_built_and_raises_its_targets_ruling(starred):
             IJ.logs.clear()
             hotkeys.Hotkeys().run(arg)
             assert IJ.logs == ["<<error>> No Image: There are no images open"]
+
+
+# ---------------------------------------------------------------------------
+# 6. `Remove Shortcut...` — #655
+# ---------------------------------------------------------------------------
+
+#: The `shortcuts` column of `docs/wayfinder/options-census.pristine.a.tsv`, which is
+#: `Menus.pluginsPrefs` itself and the **only** committed reference that watched this row do
+#: anything. `command-effects.tsv:383` is `-` in `after` and `obs` on both specimens; the
+#: census drove the row with the same options and read the Vector before and after.
+CENSUS = ROOT / "docs" / "wayfinder" / "options-census.pristine.a.tsv"
+
+
+@contextlib.contextmanager
+def clicking(listener):
+    """The two seams a **click** needs that a macro drive does not, together.
+
+    `generic_dialog.show_listener` is the dismissal — the user pressing OK or Cancel, and
+    whatever they changed before they did — and `generic_dialog.measurer` is the text
+    measurer `layout` refuses without. The measurer is `tests/test_binner.py`'s `real`:
+    ij1's own advances at `Dialog 12`, which is the font a `GenericDialog` has and the
+    closest thing to the geometry a click gets with no toolkit installed.
+
+    **It is the arm that decides whether this row runs**, which is #525's rule: a macro can
+    only ever take index 0 of the choice, so a drive that never lays the dialog out has not
+    shown that a user could pick.
+    """
+    generic_dialog.show_listener = listener
+    # A factory, not the measure itself — `layout` calls `measurer()` to get one
+    # (`generic_dialog.py:3322`), which is what lets the application install a `QFontMetrics`
+    # bound to a widget that does not exist yet.
+    generic_dialog.measurer = lambda: (
+        lambda text: fonts.java_string_bounds_width(text, 12))
+    try:
+        yield
+    finally:
+        generic_dialog.show_listener = None
+        generic_dialog.measurer = None
+
+
+def census_shortcuts():
+    """`n=4/<receipt> <receipt>…>n=3/…` for this row, as two lists of receipt strings.
+
+    Parsed rather than retyped, for `test_live_menu_bar`'s reason: the four strings are
+    `Menus.installPlugin:1524`'s own output from a previous session on the team's machine,
+    and a copy of them here would be this file asserting against itself.
+
+    The split is on `") ` and not on a space, which is the one boundary a receipt cannot
+    contain: three of the four end in `ij.plugin.Hotkeys("<label>")` and the fourth is
+    `fiji.util.Recent_Commands`, which has no argument and is last in both halves.
+    """
+    for line in CENSUS.read_text(encoding="utf-8").splitlines()[1:]:
+        row = line.split("\t")
+        if row[3] == "Remove Shortcut...":
+            out = []
+            for half in row[16].split(">"):
+                count, receipts = half.split("/", 1)
+                parts = receipts.split('") ')
+                items = [p + '")' for p in parts[:-1]] + [parts[-1]]
+                out.append((int(count[len("n="):]), items))
+            return out
+    raise AssertionError("the census no longer drives this row")
+
+
+def the_teams_four():
+    """The census's state, reached the way the team's machine reached it — no seeding.
+
+    Three of the four receipts are already here: `install_plugins` read `plugin00`-`02` out
+    of the fixture and kept them verbatim (`Menus.java:617`, `:633`). The fourth is Fiji's,
+    and `install_plugins` is right to have dropped it — `:621`'s `found` test refuses a
+    non-`ij.` class when there is no `plugins/` folder to find it in, which is why a bare
+    PyFiji shows nine rows in this submenu where the team's shows ten.
+
+    So it is installed through the statement that put it there on the team's machine:
+    `fiji_hooks.install_recent_commands` calls `menus.install_plugin` with arguments read
+    off `Fiji_Plugins-3.1.3.jar`'s bytecode. The receipt that produces is `:1523-1524`'s
+    output and is asserted against the census's, byte for byte, by the caller.
+    """
+    assert menus.install_plugin(fiji_hooks.RECENT_COMMANDS, menus.SHORTCUTS_MENU,
+                                *fiji_hooks.RECENT_COMMANDS_ROW, None) == menus.NORMAL_RETURN
+    return list(menus.plugins_prefs())
+
+
+def test_the_censuss_four_receipts_are_what_install_plugin_writes():
+    """The join between the two halves of this row, and it is a format claim.
+
+    `Menus.installPlugin:1523-1524` builds `menuCode,"command[shortcut]",plugin` and
+    `uninstallPlugin:1533` matches on a substring of it. The census recorded four of those
+    strings from a session on the team's machine; this asserts that PyFiji produces the
+    same four bytes for byte, three of them read back out of the preferences file and the
+    fourth written by `install_plugin` itself on this run.
+
+    **The fourth is the one that tests the statement** — the other three are strings the
+    port copied — and it is the hardest of the four to get right: `[9]` is `:1523`'s
+    bracket arm, which only fires for a non-function key with a known code.
+    """
+    (before_n, before), (after_n, after) = census_shortcuts()
+    assert (before_n, after_n) == (4, 3)
+    assert the_teams_four() == before
+    assert before[-1] == 'h,"*recent commands[9]",fiji.util.Recent_Commands'
+
+
+def test_uninstall_plugin_reproduces_the_measured_transition_exactly():
+    """`n=4>n=3`, over the census's own four — the sharpest oracle this row has.
+
+    What is under test is `Menus.uninstallPlugin` alone: given the state the team's machine
+    was in, does the statement at `:1533-1536` remove the element the census says it
+    removed? It does, and the one that goes is the **third** — `*PNG...` is `plugin02` —
+    so this grades #174's reading from the other end as well: the entry removed is the one
+    `getShortcuts`' case-insensitive sort puts first, and nothing in `uninstallPlugin`
+    prefers the earliest receipt.
+    """
+    (_n, _before), (_m, after) = census_shortcuts()
+    the_teams_four()
+    assert hotkeys.get_shortcuts()[0] == "*PNG...", (
+        "the choice's index 0, which is what a macro-driven click takes")
+    assert menus.uninstall_plugin("*PNG...") == menus.NORMAL_RETURN
+    assert list(menus.plugins_prefs()) == after
+
+
+def test_a_command_no_receipt_mentions_is_command_not_found():
+    """`:1542`'s other return, and the reason `removeHotkey` counts rather than trusts.
+
+    Four of ij1's six `Menus` return codes belong to `installPlugin`; this is the one that
+    is this method's own, and `Hotkeys.removeHotkey:118` is the only caller that reads it.
+    """
+    before = list(menus.plugins_prefs())
+    assert menus.uninstall_plugin("*Nothing Like This") == menus.COMMAND_NOT_FOUND
+    assert list(menus.plugins_prefs()) == before
+
+
+def test_the_substring_test_matches_more_than_the_caller_means():
+    """`:1533` is `cmd.contains(command)` and this is what that costs, transcribed.
+
+    A receipt for `*Tiles` contains the string `*Tile`, so asking to remove `*Tile` takes
+    whichever of the two the `Vector` holds first. ij1's, and reproduced rather than
+    tightened: the labels a user can choose come out of the same table the receipts were
+    written from, so on this tree the two cannot disagree — but the statement can, and a
+    guard here would be a claim about the tree.
+    """
+    menus._plugins_prefs[:] = ['h,"*Tiles[q]",ij.plugin.Hotkeys("Tiles")',
+                               'h,"*Tile[J]",ij.plugin.Hotkeys("Tile")']
+    assert menus.uninstall_plugin("*Tile") == menus.NORMAL_RETURN
+    assert list(menus.plugins_prefs()) == ['h,"*Tile[J]",ij.plugin.Hotkeys("Tile")']
+
+
+def test_the_row_removes_a_receipt_and_leaves_the_menu_row_where_it_is():
+    """#150's landing rule for `Plugins ▸ Shortcuts ▸ Remove Shortcut...`, driven.
+
+    The whole content of this row is the first assertion and the whole content of ij1's own
+    dialog message is the other four: *"Shortcuts are not removed until ImageJ is
+    restarted."* The menu item, its accelerator, its command-table entry and the shortcut
+    code are all still there when the row returns, and that is not a shortfall — it is
+    `Menus.uninstallPlugin` touching one list and nothing else.
+
+    Driven the way the census drove it: `macro.set_options` with no `shortcut=` key, so
+    `getNextChoice` returns index 0 of the sorted list.
+    """
+    sub = menus.find_menu("Plugins > Shortcuts")
+    before_items = [item.label for item in sub.items]
+    assert "*PNG..." in before_items
+    IJ.statuses.clear()
+    macro.set_options("path=o.tif")
+    try:
+        executer.run("Remove Shortcut...")
+    finally:
+        macro.set_options(None)
+
+    assert [r for r in menus.plugins_prefs() if "*PNG..." in r] == []
+    assert [item.label for item in sub.items] == before_items
+    assert menus.get_commands()["*PNG..."] == 'ij.plugin.Hotkeys("PNG...")'
+    assert menus.shortcut_code("0") in menus.shortcuts()
+    assert IJ.statuses[-1] == "1 shortcut removed; ImageJ restart required"
+
+
+def test_the_committed_cell_grades_the_invariance_and_the_census_grades_the_row():
+    """Both references, side by side, because neither says what the other says.
+
+    `command-effects.tsv:383` is `OK` with `-` in `after` and `obs` on both specimens: of
+    the harness's twenty-five terms not one moved, and the row had just taken a receipt out
+    of `Menus.pluginsPrefs`. That is the same shape `Add Shortcut... `'s cell has
+    (`tests/test_live_menu_bar.py`), and for the same reason — the Vector is not one of the
+    twenty-five terms.
+
+    The difference is that this row **is** one of the census's seven, so the thing the cell
+    cannot see is measured by a committed file anyway. Both are asserted here rather than
+    reasoned about: a reader who trusted only the effect reference would conclude this row
+    does nothing at all.
+    """
+    row = ROWS["Remove Shortcut..."]
+    assert row["klass"] == "ij.plugin.Hotkeys" and row["arg"] == "remove"
+    assert row["tier"] == "invariant"
+    for specimen in ("a", "b"):
+        assert row[f"outcome_{specimen}"] == "OK"
+        assert row[f"after_{specimen}"] == "-"
+        assert row[f"obs_{specimen}"] == "-"
+    driven = [line.split("\t")[3] for line in
+              CENSUS.read_text(encoding="utf-8").splitlines()[1:]]
+    assert "Remove Shortcut..." in driven
+
+
+def test_the_empty_arm_prints_the_message_and_drops_the_caption(capsys):
+    """`:90-92`, and it is reachable on any tree nobody has installed a shortcut on.
+
+    `get_shortcuts` answers `None` rather than `[]` for a command table with no `*` key,
+    which is the value `:90` tests. The box is captioned `Remove...` where this class's
+    other two are captioned `Hotkeys` — ij1's inconsistency, transcribed — and **the
+    caption is exactly what a headless run loses**: `IJ.showMessage`'s `ij==null` arm is
+    `System.out.println(msg)` (`IJ.java:817`), so the title never reaches the console. That
+    is `ij.show_message`'s own declared transcription and this is a second site for it.
+    """
+    for label in [k for k in menus.get_commands() if k.startswith("*")]:
+        del menus._plugins_table[label]
+    assert hotkeys.get_shortcuts() is None
+    before = list(menus.plugins_prefs())
+    hotkeys.Hotkeys().run("remove")
+    printed = capsys.readouterr().out
+    assert printed == "No shortcuts found.\n"
+    assert "Remove..." not in printed, "`:817` prints msg and drops title"
+    assert list(menus.plugins_prefs()) == before
+
+
+def test_remove_all_is_a_second_dialog_and_a_macro_says_yes_to_it():
+    """`:104-110`, the checkbox arm, and the key a macro has to spell to reach it.
+
+    `GenericDialog.getNextBoolean` looks up `Macro.trimKey` of the saved label, which
+    truncates at the first space — so *"Remove all 3 shortcuts"* is keyed **`remove`**, and
+    that is what an options string has to carry. Derived here rather than written down,
+    because the label counts the shortcuts and the count is the tree's.
+
+    `IJ.showMessageWithCancel` is a `GenericDialog` (`IJ.java:876-881`), so under macro
+    options it returns **OK** without showing anything — ij1's own fork, and the arm every
+    reference in this repository is taken on. All three receipts go.
+    """
+    shortcuts = hotkeys.get_shortcuts()
+    assert len(shortcuts) == 3
+    key = macro.trim_key(f"Remove all {len(shortcuts)} shortcuts")
+    assert key == "remove"
+    IJ.statuses.clear()
+    macro.set_options(f"{key} path=o.tif")
+    try:
+        hotkeys.Hotkeys().run("remove")
+    finally:
+        macro.set_options(None)
+    assert list(menus.plugins_prefs()) == []
+    assert IJ.statuses[-1] == "3 shortcuts removed; ImageJ restart required"
+    # `:110` — the static is cleared on the remove-all arm and holds the chosen label on
+    # the other. Both are ij1's and neither is read again by this class.
+    assert hotkeys.command == ""
+
+
+def test_a_cancelled_dialog_removes_nothing():
+    """`:100-101`, and the arm no macro can take — so it is driven through the listener.
+
+    `show_dialog` without macro options needs `generic_dialog.show_listener`, which is the
+    seam every dialog row's tests use. Cancelling there is what a user clicking *Cancel*
+    does, and the assertion is that the `Vector` is untouched: this row has no other state
+    to leak.
+    """
+    before = the_teams_four()
+
+    def cancel(gd):
+        gd.was_canceled = True
+
+    with clicking(cancel):
+        hotkeys.Hotkeys().run("remove")
+    assert list(menus.plugins_prefs()) == before
+
+
+def test_a_click_chooses_and_the_choice_is_the_one_removed():
+    """The arm a **click** takes, which is #525's rule and the reason this row counts as run.
+
+    The macro arm above can only ever take index 0; a user picks. The listener selects
+    `*Z Project...` — the last of the four by the sort and the *first* receipt in the list
+    — so this separates *what the dialog chose* from *where the receipt sits*, which the
+    macro drive cannot.
+
+    Driven on the team's four rather than on this tree's three, and that is not a
+    convenience: see the test below, which measures why.
+    """
+    the_teams_four()
+
+    def choose(gd):
+        gd.choice[0].selected = gd.choice[0].items.index("*Z Project...")
+
+    IJ.statuses.clear()
+    with clicking(choose):
+        hotkeys.Hotkeys().run("remove")
+    assert [r for r in menus.plugins_prefs() if "*Z Project..." in r] == []
+    assert len(menus.plugins_prefs()) == 3
+    assert IJ.statuses[-1] == "1 shortcut removed; ImageJ restart required"
+
+
+def test_whether_the_dialog_lays_out_depends_on_the_users_own_shortcut_labels():
+    """The growth-pass wall, measured across the four states this dialog can be in.
+
+    `arrange_grid` takes a column's width from the widest **single-column** cell in it
+    (`generic_dialog.py:1495`), and every widget this dialog adds but the choice spans two.
+    So what decides whether the dialog lays out is the width of the `Shortcut:` label plus
+    the widest **installed shortcut label** — which is the user's own data:
+
+        1 shortcut   the message Label needs 176px, the columns give 130  refuses
+        2 shortcuts  the checkbox needs 165px, the columns give 130       refuses
+        3 shortcuts  the checkbox needs 165px, the columns give 152       refuses
+        4 shortcuts  `*recent commands` widens the choice                 lays out
+
+    Measured under ij1's own advances at `Dialog 12`. **The fourth is the team's**, so the
+    machine the census was taken on is one where a click works, and this tree's three is
+    one where it does not.
+
+    **That is not a shortfall of this row and
+    [#502](https://github.com/aseeber/PyFiji/issues/502) is the ruling.** It measured seven
+    labels against `GridBagLayout's column-growth pass`, found that ij1 lays out **none** of
+    them on the arm the reference took — `showDialog` under macro options is
+    `dispose(); return;` — and retired the mechanism from `MECHANISM_NAMES` because no row
+    was waiting on it. The wall is in front of a *click*, it is real, and it belongs to
+    `generic_dialog` rather than to any row. This row is the eighth label with the property
+    and the first measured to be on **both** sides of it depending on what the user
+    installed.
+    """
+    layouts = {}
+    for names in (["*PNG..."], ["*PNG...", "*Tile"],
+                  ["*PNG...", "*Tile", "*Z Project..."],
+                  ["*PNG...", "*recent commands", "*Tile", "*Z Project..."]):
+        gd = generic_dialog.GenericDialog("Remove")
+        gd.add_choice("Shortcut:", names, "")
+        if len(names) > 1:
+            gd.add_checkbox(f"Remove all {len(names)} shortcuts", False)
+        gd.add_message("Shortcuts are not removed\nuntil ImageJ is restarted.")
+        try:
+            gd.layout(measure=lambda text: fonts.java_string_bounds_width(text, 12))
+            layouts[len(names)] = "lays out"
+        except NotTranscribed as problem:
+            layouts[len(names)] = str(problem).split(";")[0]
+
+    assert layouts[4] == "lays out", "the team's own four, and the census's"
+    assert layouts[3] == ("a Checkbox spanning 2 columns needs 165.0px where they give "
+                          "152.0px")
+    assert layouts[2] == ("a Checkbox spanning 2 columns needs 165.0px where they give "
+                          "130.0px")
+    assert layouts[1] == ("a Label spanning 2 columns needs 176.0px where they give "
+                          "130.0px"), (
+        "with one shortcut there is no checkbox and the message is what overflows")
+
+
+def test_the_receipt_survives_a_quit_and_the_removal_outlives_one_too(tmp_path):
+    """The round trip the ticket asked for, end to end, through PyFiji's own file.
+
+    Five steps, each one a thing ij1 does at a different moment:
+
+    1. `install_plugins` reads `pluginNN` out of the loaded preferences and keeps a receipt
+       (`Menus.java:603`, `:633`).
+    2. `prefs.save` writes them back under the same keys (`Prefs.java:515` ->
+       `Menus.savePreferences:1689-1693`), into `PyFiji_Prefs.txt` and **never** into
+       `IJ_Prefs.txt` — ADR 0011 §1, enforced by `save`'s own name check.
+    3. A second `load` layers PyFiji's file over ij1's, so the keys the previous session
+       wrote win (ADR 0022 §2).
+    4. `Remove Shortcut...` takes one out.
+    5. The next save writes two keys where the first wrote three, and the receipt that was
+       removed is gone from the file.
+
+    **Step 3 is what makes the row mean anything.** `uninstallPlugin` touches no menu, so
+    the only observable it has is what the *next* launch builds — which is exactly what
+    ij1's own dialog says at `Hotkeys.java:98`. A test that stopped at step 4 would be
+    asserting a list.
+
+    The file goes under `tmp_path`: `conftest` has already redirected
+    `prefs.pyfiji_prefs_dir` for the whole session, and this narrows it again per test so
+    the two saves below are the only writes in it.
+    """
+    prefs.set_pyfiji_prefs_dir(tmp_path)
+    try:
+        first = prefs.save(when="Sat Nov 07 00:00:00 GMT 2026")
+        assert first.name == "PyFiji_Prefs.txt"
+        written = prefs.parse_properties(first.read_text(encoding="latin-1"))
+        plugins = {k: v for k, v in written.items() if k.startswith("plugin")}
+        assert plugins == {
+            "plugin00": 'h,"*Z Project...[u]",ij.plugin.Hotkeys("Z Project...")',
+            "plugin01": 'h,"*Tile[J]",ij.plugin.Hotkeys("Tile")',
+            "plugin02": 'h,"*PNG...[0]",ij.plugin.Hotkeys("PNG...")'}
+
+        # The relaunch: ij1's file, then PyFiji's over it, then the bar built from both.
+        prefs.reset()
+        prefs.load(FIXTURE)
+        assert prefs.pyfiji_loaded_path() == first
+        menus.reset_menu_bar()
+        menus.menu_bar()
+        executer.register_menu_rows()
+        assert len(menus.plugins_prefs()) == 3
+
+        macro.set_options("path=o.tif")
+        try:
+            executer.run("Remove Shortcut...")
+        finally:
+            macro.set_options(None)
+
+        second = prefs.save(when="Sat Nov 07 00:00:01 GMT 2026")
+        again = prefs.parse_properties(second.read_text(encoding="latin-1"))
+        plugins = {k: v for k, v in again.items() if k.startswith("plugin")}
+        assert plugins == {
+            "plugin00": 'h,"*Z Project...[u]",ij.plugin.Hotkeys("Z Project...")',
+            "plugin01": 'h,"*Tile[J]",ij.plugin.Hotkeys("Tile")'}
+        assert "*PNG..." not in second.read_text(encoding="latin-1")
+    finally:
+        prefs.reset()
+        prefs.load(FIXTURE)
+
+
+def test_the_keys_are_ij1s_two_digit_arithmetic_and_not_a_format():
+    """`"plugin" + (index/10)%10 + index%10`, `Menus.java:1690`, transcribed as written.
+
+    Integer division on a two-digit field, so the hundred-and-first receipt is written under
+    `plugin00` again — ij1's own wrap, unreachable from the reading side because
+    `installPlugins` stops at 100 (`:602`). Driven here because the difference from a
+    `%02d` is invisible at three receipts and total at a hundred and one.
+    """
+    menus._plugins_prefs[:] = [f'h,"*r{i}",ij.plugin.Hotkeys("r{i}")' for i in range(101)]
+    props = {}
+    menus.save_preferences(props)
+    assert props["plugin00"] == 'h,"*r100",ij.plugin.Hotkeys("r100")', (
+        "the 101st receipt wrapped onto the first key, which is what the arithmetic says")
+    assert len([k for k in props if k.startswith("plugin")]) == 100

@@ -1763,14 +1763,17 @@ SAVE_GAPS = {
                      "fields: prefs.bit() reads each bit back out of what was loaded, so "
                      "there is nothing here to pack",
     "prefs.options2": "saveOptions(prefs) (:510), the second word, for prefs.options' reason",
-    "plugin00": "Menus.savePreferences(prefs) (:515) — Menus.pluginsPrefs has no counterpart "
-                "(menus.py:2203 is the statement that declines it), so a shortcut installed "
-                "in this session leaves no receipt. ADR 0022 section 3 keeps the field in "
-                "scope and #655/#656 are the tickets that fill it",
-    "recent00": "Menus.savePreferences(prefs) (:515), the File > Open Recent rows, read off "
-                "the live menu — PyFiji builds no Open Recent submenu",
-    "menu.size": "Menus.savePreferences(prefs) (:515)'s last statement, which is the one "
-                 "undotted key that method writes outside its two loops",
+    "recent00": "Menus.savePreferences(prefs) (:515)'s second loop (Menus.java:1695-1701), "
+                "the File > Open Recent rows, read off openRecentMenu.getItemCount() — "
+                "PyFiji builds no Open Recent submenu, so the live menu the loop counts is "
+                "not there to count. menus.save_preferences is the transcription and this "
+                "is the statement of it that is named rather than built",
+    "menu.size": "Menus.savePreferences(prefs) (:515)'s last statement (Menus.java:1702), "
+                 "the one undotted key that method writes outside its two loops. The value "
+                 "is the static Menus.fontSize, which Menus.setFontSize (:1647) writes and "
+                 "AppearanceOptions.java:94 is the only caller of; this port keeps neither "
+                 "— menus.menu_font_size reads prefs.MENU_SIZE itself — so a save here "
+                 "would echo the key it had just loaded rather than record a session",
     "ij.x": "ij.savePreferences(prefs) (:513-514) — the main window's own location "
             "(ImageJ.java:719-723, IJ_X and IJ_Y off getLocation()). **The reason moved at "
             "#657 and the entry did not**: that ticket built Prefs.saveLocation and "
@@ -1815,7 +1818,9 @@ def save(path: Path | str | None = None, *, when: str | None = None) -> Path:
         :510      saveOptions(prefs)                    SAVE_GAPS — the two packed words
         :511      savePluginPrefs(prefs)                save_plugin_prefs above
         :512-514  ij.savePreferences(prefs)             SAVE_GAPS — the window locations
-        :515      Menus.savePreferences(prefs)          SAVE_GAPS — pluginsPrefs, recent, menu.size
+        :515      Menus.savePreferences(prefs)          menus.save_preferences — the
+                                                        pluginNN receipts; its other two
+                                                        statements are SAVE_GAPS
         :516      ParticleAnalyzer.savePreferences      particle_analyzer.save_preferences
         :517      Analyzer.savePreferences              analyzer.save_preferences
         :518      ImportDialog.savePreferences          import_dialog.save_preferences
@@ -1837,7 +1842,7 @@ def save(path: Path | str | None = None, *, when: str | None = None) -> Path:
     **`new Properties()` at `:495` is the statement that decides what a save loses**, and
     it is reproduced: the dict starts empty, so an undotted key no delegate re-puts is gone
     from the file. ij1's own save is lossy in exactly that way and ADR 0011 measured it;
-    PyFiji's is lossier, by the eleven entries in `SAVE_GAPS`, and the layering is what
+    PyFiji's is lossier, by the entries in `SAVE_GAPS`, and the layering is what
     makes that affordable — a key PyFiji's file does not hold still comes from
     `IJ_Prefs.txt` on the next `load`.
 
@@ -1848,7 +1853,8 @@ def save(path: Path | str | None = None, *, when: str | None = None) -> Path:
     is the one outcome this ticket exists to make impossible.
     """
     from pyfiji.ij1 import (analyzer, animator, blitter, file_saver, filters,
-                            import_dialog, new_image, open_dialog, particle_analyzer)
+                            import_dialog, menus, new_image, open_dialog,
+                            particle_analyzer)
 
     props: dict[str, str] = {}                                      # :495
     directory = open_dialog.get_default_directory()                 # :496
@@ -1865,7 +1871,7 @@ def save(path: Path | str | None = None, *, when: str | None = None) -> Path:
     # `:510` — `saveOptions(prefs)`. `SAVE_GAPS`.
     save_plugin_prefs(props)                                        # :511
     # `:512-514` — `ij.savePreferences(prefs)`. `SAVE_GAPS`.
-    # `:515` — `Menus.savePreferences(prefs)`. `SAVE_GAPS`.
+    menus.save_preferences(props)                                   # :515
     particle_analyzer.save_preferences(props)                       # :516
     analyzer.save_preferences(props)                                # :517
     import_dialog.save_preferences(props)                           # :518

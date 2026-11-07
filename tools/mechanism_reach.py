@@ -1483,7 +1483,22 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: line is byte-identical, which is the shape #642's ledger paragraph got wrong by claiming
 #: it from one row, so it is **asserted** in `tests/test_mechanism_reach.py` rather than
 #: read off this one.
-DIGEST = "0ca04183c3d2b84960da39cc9ef480f33c5f2cbcc4e688e8727579161dcee765"
+#:
+#: **[#655](https://github.com/aseeber/PyFiji/issues/655) makes it `0 6` a seventeenth time
+#: and a pure subtraction a seventh consecutive one**: `Menus.uninstallPlugin`'s six lines
+#: go — `name 83`, `class 422`, `method 7`, `guarded 1`, `partial 1`, `sealed 1` — and every
+#: surviving line is byte-identical, asserted rather than claimed. That is seven consecutive
+#: landings in which this asset has only ever lost rows, and the reason is #406's: the walk
+#: is over `build/ij1src/` and a Python module landing cannot move an edge of it, so the
+#: only thing a landing can do here is retire a key. **The `sealed` column is the exception
+#: that proves it** — it asks what PyFiji has built — and it did not move either, because
+#: the four methods #655 wrote are reached from one row that was already walking through
+#: them.
+#:
+#: The digest below was taken **after** the last source change of the landing, which is
+#: `1e06d2b`'s rule and the thing that commit got wrong: a digest taken mid-landing is not a
+#: reading of the landing.
+DIGEST = "8853a3fda9357db93f2928af1e0fc51499d74666f3cc5d1e9fe49397cac86a7d"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -2595,13 +2610,27 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # reads `max - min` over the members: a mechanism at the top of that range leaving is
     # the one departure that can move the spread without any edge moving, which is #305's
     # finding about `ImageJ.quit` arriving from the other end.
-    # `Plugins > Shortcuts > Remove Shortcut...`, same ticket. **One method with one caller
-    # in the tree**, and that caller is `Hotkeys.removeHotkey` (`:117`) — the narrowest site
-    # set here, which is what `NARROW` below is for. Not `Menus.savePlugins`, which is the
-    # other reader of `pluginsPrefs` and runs at shutdown rather than on this row.
-    "Menus.uninstallPlugin": frozenset({
-        ("ij.Menus", "uninstallPlugin"),                      # Menus.java:1529
-    }),
+    # ~~`"Menus.uninstallPlugin"`~~ — **gone with
+    # [#655](https://github.com/aseeber/PyFiji/issues/655)**, which transcribed the method.
+    # Its one site was `("ij.Menus", "uninstallPlugin")`, reached from one caller in the
+    # tree — `Hotkeys.removeHotkey` (`:117`) — and it was the narrowest set this table has
+    # held, which is why `NARROW` below was seeded on it.
+    #
+    # **It is the second consecutive departure whose blocker this table could not show, and
+    # the first where the site was both unbuilt and not the obstacle.** The entry above
+    # retired with its one site built before its ticket started, and said that a
+    # `(class, method)` pair never records whether the thing in the way was code. This one
+    # is the sharper case: `menus.uninstall_plugin` genuinely did not exist, so the site was
+    # honest, and it still was not what the row was waiting for — the sentence that refused
+    # named ADR 0007 §7 and the method is fifteen lines of Java that
+    # [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 unblocked. A site set that
+    # is *correct* and a site set that *explains* are different things, and this table only
+    # ever claimed the first.
+    #
+    # Six rows leave `mechanism-reach.tsv` with it, which is the second pure subtraction of
+    # this asset's history after #352's; the surviving entries' `sealed` readings move
+    # wherever the landing made a method complete, and that is not a property of this
+    # departure but of the same commit's transcriptions.
     # **`ij.process.FHT` HAD A SITE SET HERE FROM #324 UNTIL
     # [#352](https://github.com/aseeber/PyFiji/issues/352) PAID THE MECHANISM.** It was the
     # constructor, both transforms and `getPowerSpectrum` — the last one deliberately, because
@@ -2980,7 +3009,28 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
 #: necessary as it was. A set whose first member's departure changes nothing is a set that
 #: stopped being about that member, which is what the second arrival already meant and what
 #: nobody had had occasion to check.
-NARROW = ("Menus.uninstallPlugin",
+NARROW = (
+          # ~~`"Menus.uninstallPlugin"`~~ — **retired by
+          # [#655](https://github.com/aseeber/PyFiji/issues/655)**, the fifth exit again
+          # (the mechanism was built, so the name left `SITES` and the membership went with
+          # it) and the **seventh departure**, leaving this tuple with one member for the
+          # first time in its history.
+          #
+          # **What it takes with it is the paragraph above's evidence.** #630's entry closed
+          # on *"measured on the run this lands, the narrowest reading in the table does not
+          # move at all — `Menus.uninstallPlugin` reads `guarded` at 1 of 422 as well — so
+          # the member the exemption was invented for leaves and the exemption is exactly as
+          # necessary as it was"*. That was true and it was true **because of this member**:
+          # it was the thing tying the minimum. With it gone the tie is gone too, so the
+          # spread this tuple exempts is a different number on the run #655 lands and
+          # `tests/test_text_window.py`'s per-entry pin is where that is read. A reading
+          # that is stable only while two members agree is a reading about the agreement.
+          #
+          # It was also the second of the three members whose narrowness was a *grep* rather
+          # than a reading (`drawColorBar`'s and `HistogramWindow`'s are the others), and
+          # that grep never stopped being right: `Hotkeys.java:117` is still the one call
+          # site in the tree. Six of the seven departures and this one makes it seven —
+          # not one was decided by a count of callers.
           # [#308](https://github.com/aseeber/PyFiji/issues/308)'s, and the fourth. Its site is
           # `ij.plugin.filter.Printer.print`, whose only callers in the tree are that class's
           # own two arms — so `guarded` rules out 420 of 422 and the two rows it leaves are
@@ -3491,16 +3541,45 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
 #: property the four earlier hosts all had by accident and no note had ever stated — **a
 #: witness long enough to have a middle.**
 #:
-#: `Remove Shortcut...` on `Menus.uninstallPlugin` is the fifth host, chosen from **12**
+#: `Remove Shortcut...` on `Menus.uninstallPlugin` was the fifth host, chosen from **12**
 #: pairs an exhaustive probe found under the full shape (every live refusal whose row
 #: reaches its own declared mechanism, witness of two hops or more, sealed and unsealed
 #: identical, the hop before the site not already a barrier, and planting a barrier there
-#: deleting the sealed witness). Its witness is
-#: `Hotkeys.run > Hotkeys.removeHotkey:21 > Menus.uninstallPlugin:117`, and the mechanism is
-#: one of `NARROW`'s oldest members — one call site in the whole tree — so the plant has
+#: deleting the sealed witness). Its witness was
+#: `Hotkeys.run > Hotkeys.removeHotkey:21 > Menus.uninstallPlugin:117`, and the mechanism was
+#: one of `NARROW`'s oldest members — one call site in the whole tree — so the plant had
 #: nowhere to route around to. The probe is `build/`-scratch rather than committed, and the
-#: 12 is a measurement of *today's* queue: it was 8 at #193 and 390 unconstrained.
-SEALED_KEEPS = ("Remove Shortcut...", "Menus.uninstallPlugin")
+#: 12 was a measurement of *that day's* queue: it was 8 at #193 and 390 unconstrained.
+#:
+#: **`Show Info...` on `a non-image top-level window` is the sixth**, moved by
+#: [#655](https://github.com/aseeber/PyFiji/issues/655), which built `Menus.uninstallPlugin`
+#: and the row with it. That is the **second** move caused by the host's *row* being built
+#: rather than by its method being paid — #545's was the first — and the two are not the
+#: same event seen twice: #545's row ran because somebody else's mechanism landed under it,
+#: and this row ran because the pinned mechanism itself did. The clause's general
+#: retirement condition two paragraphs up is what survived both, and it is still not met:
+#: the queue has eleven live refusals and seven of them reach their own mechanism.
+#:
+#: Re-run on the day it moved, the same exhaustive probe finds **7** pairs with a witness of
+#: two hops or more and exactly **2** that also lose the sealed witness when a barrier is
+#: planted one hop before the site: this pair and `Overlay Options...` on
+#: `ij.gui.RoiProperties`. The second is the one this note *rejected* at #545 as *"fails the
+#: discrimination, because its witness runs through `OverlayCommands.options`, which
+#: `transcribed` does not seal on"* — and it now passes the plant, so what that sentence
+#: recorded was a measurement of #545's tree and not a property of the row. It is still not
+#: chosen, for a reason the earlier note never had to state: **its mechanism carries one
+#: label and this one carries six**, so a pin hosted there is one landing from moving again,
+#: and every move of this plant has cost two files and a paragraph.
+#:
+#: Its witness is `ImageInfo.run > ImageInfo.showInfo:23 > Editor.<init>:527`, which has the
+#: middle #545 discovered the plant needs. The hop planted on is `ImageInfo.showInfo`, and
+#: it differs from all five earlier hosts in one way worth naming: `claim_audit.transcribes`
+#: says the port does **not** have that method, where the first four hosts were methods it
+#: did. The plant is unaffected — it simulates `barrier` answering `True`, and a node the
+#: port has no line of is exactly a node a boundary bug could wrongly seal — but the
+#: *plausibility* argument #193 wrote for the first host does not transfer, and this is
+#: where that is said rather than left for a reader to assume it still holds.
+SEALED_KEEPS = ("Show Info...", "a non-image top-level window")
 
 #: The size of ij1's giant strongly-connected component, and the class whose membership in it is
 #: why the class-level reading is a tautology. Pinned so that a tree which stops being a blob
@@ -4535,9 +4614,13 @@ def findings(tree: Tree | None = None) -> tuple[list[str], bool]:
         elif shut is None:
             findings.append(f"sealed-keeps: the `sealed` reading has gone back to losing {label!r}'"
                          f"s {mechanism!r} witness. #193's boundary seals over PyFiji's own "
-                         f"call graph so that it does not; either `port_barrier` now calls "
-                         f"`FileSaver.saveAsTiff` a barrier, or the port has built "
-                         f"`ij.io.SaveDialog` and this pin retires with SEALED_KEEPS")
+                         f"call graph so that it does not; either `port_barrier` now calls a "
+                         f"node on that witness a barrier -- the hop before the site is the "
+                         f"one to read, `--witness {label!r}` spells the whole path -- or the "
+                         f"port has built {mechanism!r} and this pin moves to another host, "
+                         f"as it did at #545 and #655. The two names this sentence carried "
+                         f"until #655 were `FileSaver.saveAsTiff` and `ij.io.SaveDialog`, "
+                         f"which were the first host's and had been wrong for four moves")
         elif _spell(shut) != _spell(open_path):
             findings.append(f"sealed-keeps: {label!r}'s sealed witness is {_spell(shut)} and its "
                          f"unsealed one is {_spell(open_path)}. #193 measured them identical -- "
