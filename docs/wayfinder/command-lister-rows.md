@@ -184,8 +184,10 @@ because *a non-image top-level window* was already in it.
 the three mechanisms struck above left one per ticket: *a displayed ResultsTable* at #493,
 *a menu bar that gains a row after the build* at #515, *Menus.uninstallPlugin* at #655. The
 sentence *"answered end to end"* was written here about the **rows existing**, and it is only
-now true in the other sense as well — this is the first whole submenu of the measured bar
-with no backlog row left (`docs/wayfinder/shortcuts-rows.md` §8.6).
+now true in the other sense as well: the submenu leaves the backlog query altogether, the
+third to do so in three landings (`docs/wayfinder/shortcuts-rows.md` §8.6, where a first
+draft of that sentence called it the first of the bar and is struck with the measurement
+that says 37 of 50).
 
 The residue is a shape worth naming for whoever builds `ij.text.TextWindow`. Three rows now
 wait on that one mechanism with their content **already transcribed and graded**:

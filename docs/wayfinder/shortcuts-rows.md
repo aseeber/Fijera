@@ -290,10 +290,21 @@ cause — which is as strong as that claim can be made without a third door exis
 
 ### 8.6 What the submenu looks like finished
 
-`Plugins ▸ Shortcuts` has **ten** rows on the team's install, every one of them in the
-command table, and all ten are now answered. It is the first whole submenu of the measured
-bar with no backlog row left at any tier — `tests/test_menus.py`'s `BACKLOG_GROUPS` 17 → 16
-and `TICKETS_BY_SUBMENU` 9 → 8 are that, and `BACKLOG_ROWS` 50 → 49.
+`Plugins ▸ Shortcuts` has **ten** rows on the team's install and **nine** on this tree —
+the tenth is Fiji's `*recent commands`, which `install_plugins` drops without a `plugins/`
+folder (`Menus.java:621`) — and every one of them is now answered. The submenu leaves the
+backlog query altogether: `tests/test_menus.py`'s `BACKLOG_GROUPS` 17 → 16 and
+`TICKETS_BY_SUBMENU` 9 → 8 are that, and `BACKLOG_ROWS` 50 → 49.
+
+**~~It is the first whole submenu of the measured bar with no backlog row left.~~** That
+was this section's first draft and it is **false**: measured on the landing, **37 of the
+bar's 50 submenus owe nothing**, and this is the 37th rather than the first. What is true
+is the narrower claim `test_menus.py` already has an idiom for — a submenu *leaving the
+query*, which #637 did for `File ▸ Import` and #649 for `Help ▸ Examples`, so this is the
+**third in three landings**. The over-claim is kept struck rather than deleted because it
+is the ordinary failure of writing a superlative from one measurement: the thing counted
+(this submenu's backlog) was measured and the thing claimed (every other submenu's) was
+not.
 
 Ten rows cost **five** tickets: #306 read the class and discharged four labels by name, #338
 took `List Shortcuts`, #493 took `List Commands`, #515 took the two installs, #655 took the

@@ -12429,12 +12429,20 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: interesting for — a hub shrinking past its last row while a survivor is re-filed under
 #: the other clause. Until one arrives, this ledger is recording agreement with itself.
 #:
-#: The thing #655 does add is about the submenu it emptied: `Plugins > Shortcuts` is now
-#: the **first whole submenu of the measured bar with no backlog row left**, ten rows on
-#: the team's install and every one of them answered. Three of the ten are
-#: `MENU_ANY_ARGUMENT` rows whose behaviour is another row's, so emptying it needed four
-#: tickets rather than ten (#306, #338, #493, #515, #655) — and the count of rows a submenu
-#: has was never the count of tickets it owes.
+#: The thing #655 does add is about the submenu it emptied, and the first draft of this
+#: paragraph got it wrong in the way a superlative usually is wrong. It read: ~~*`Plugins >
+#: Shortcuts` is now the **first whole submenu of the measured bar with no backlog row
+#: left**.*~~ Measured on the landing, **37 of the bar's 50 submenus owe nothing** and this
+#: is the 37th. The claim was written from the one submenu this ticket measured, which is
+#: the thirty-second caution again: a difference between two populations should be computed
+#: from both.
+#:
+#: What survives is the narrower reading this file already has an idiom for — a submenu
+#: *leaving the query*, #637's `File > Import` and #649's `Help > Examples`, so this is the
+#: third in three landings — plus the thing that is genuinely this submenu's: ten rows on
+#: the team's install, **three of them `MENU_ANY_ARGUMENT` rows whose behaviour is another
+#: row's**, so answering it cost five tickets rather than ten (#306, #338, #493, #515,
+#: #655). The count of rows a submenu has was never the count of tickets it owes.
 TICKETS = 12
 TICKETS_BY_CLASS = 4
 TICKETS_BY_SUBMENU = 8
@@ -15018,11 +15026,13 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     #
     # **It is also the counter-example to the counter-example.** The entry above found a
     # menu of 86 rows behaving degenerately because 85 were invisible to `classify_row`;
-    # `Plugins > Shortcuts` has **ten** rows and the command table holds **all ten**, so
-    # this one is degenerate for neither reason — it is degenerate because the other nine
-    # are built. Three readings of the same agreement now: a one-row menu, a menu with one
-    # row in the table, and a menu with ten rows of which nine are finished. What the rival
-    # cannot see is the same thing in all three, which is that the key had one row left.
+    # this submenu draws **nine** rows on the tree these counts are taken over — ten on the
+    # team's install, the tenth being Fiji's `*recent commands`, which `install_plugins`
+    # drops without a `plugins/` folder — and they are rows the query can see. So this one
+    # is degenerate for neither earlier reason: it is degenerate because the other eight
+    # are **built**. Three readings of the same agreement now — a one-row menu, a menu with
+    # one row in the table, and a menu the campaign has nearly finished — and what the
+    # rival cannot see is the same thing in all three: the key had one row left.
                  else (r["submenu"], r["tier"])) == (14, 2)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
