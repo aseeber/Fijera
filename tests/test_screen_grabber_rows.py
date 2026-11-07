@@ -1191,7 +1191,9 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # cannot draw — *the desktop decides* against *this project decides* — the live axis of
     # this vocabulary rather than a one-off reading. `java.awt.Robot` is still here and
     # still on the other side of it.
-    assert len(cs.MECHANISM_NAMES) == 7
+    # **7 -> 6 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, which retired
+    # `Menus.uninstallPlugin` and has nothing to do with this row.
+    assert len(cs.MECHANISM_NAMES) == 6
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1328,7 +1330,13 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # **13 -> 12 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, one label
     # off the queue's largest entry with the name kept -- so the pair this test is about
     # reads `-1, 0`, the ordinary shape, for the first time in three landings.
-    assert len(cs.live_refusals()) == 12
+    # **12 -> 11 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, one label
+    # and one name, so the pair reads `-1, -1` again -- and it is the **third** state the
+    # paragraph above says the column would have to distinguish: a name that was absent,
+    # buildable and correctly sited, between #649's never-absent one and #648's
+    # absent-and-permanent one. Three states measured, one line of the queue for all
+    # three.
+    assert len(cs.live_refusals()) == 11
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

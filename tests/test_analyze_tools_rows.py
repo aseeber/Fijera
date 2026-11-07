@@ -893,7 +893,9 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # built, so *a ruling left the vocabulary* covers two different states of the thing
     # ruled about — and these three rows are untouched by either, which is the twelfth
     # distinct shape this number has reported with these three rows flat.
-    assert len(cs.MECHANISM_NAMES) == 7
+    # **7 -> 6 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, which retired
+    # `Menus.uninstallPlugin` and has nothing to do with this row.
+    assert len(cs.MECHANISM_NAMES) == 6
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():
