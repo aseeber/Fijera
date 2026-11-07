@@ -1821,7 +1821,19 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # outlives the mechanism it named and stops naming it. A reader of the two entries
         # above would predict a name leaves when its row runs or when its sentence is
         # deleted; here the row still refuses and the sentence is still a sentence.
-        "IJ." + "currentMemory",
+        #
+        # **~~`"IJ." + "currentMemory"`~~ LEFT with
+        # [#657](https://github.com/aseeber/PyFiji/issues/657)**, by the first cause and
+        # not the third: `ij1/memory_monitor.py`'s refusal was the only sentence in the
+        # tree that named it, the row runs, and the sentence is deleted. What makes the
+        # departure worth a line is the entry above, which admitted this name as *the one
+        # of the six where the method PyFiji has is the one the sentence cites* -- a
+        # refusal that names something **built** in order to say what it is short of.
+        #
+        # That shape is now unrepresented here, and its exit is clean: the row that
+        # carried it did not stop citing `IJ.currentMemory`, it stopped having a
+        # sentence. A residue entry admitted for *naming a built thing* can only ever
+        # leave that way, because the thing it names cannot become more built.
         # #358's two -- and it is one now.
         #
         # **[#545](https://github.com/aseeber/PyFiji/issues/545) takes the class out and puts
@@ -2317,7 +2329,25 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # left rather than six, and the blast radius #406 priced has shrunk with it:
             # `test_command_registry.py`'s `sources` set has already lost `RoiManager.java`
             # and `SyncWindows.java` to the same route.
-            "ij.plugin.frame." + "Plug" + "InFrame",
+            #
+            # **~~Three is zero and THE MEMBER LEAVES~~, with
+            # [#657](https://github.com/aseeber/PyFiji/issues/657)**. #588 freed
+            # `Curve Fitting...`, #597 freed `Record...` and this one freed
+            # `Monitor Memory...`, so the six sentences #406 counted are none and the
+            # entry goes with the last of them. **The re-pointing #406 declared and did
+            # not do was never done, and is now unowed**: six edits became three became
+            # zero by the rows simply landing, over 251 tickets and five tickets.
+            #
+            # That is the reading this paragraph was kept alive for, and it comes out
+            # the opposite way from how it was framed. The entry argued that a residue
+            # member survives any one row landing because **any** live sentence keeps it
+            # -- true, and what it could not say is that the population only ever
+            # shrinks: no new sentence has named this class since #406 built it, because
+            # a refusal written after a class is transcribed does not name the class. So
+            # a residue entry admitted by a mechanism ticket has a half-life and not a
+            # balance, and the sibling entry below -- `PlugInDialog`, five sentences at
+            # #499 and five now -- is the control that says so: nothing has landed under
+            # it, and its count has not moved either.
             # **#499's one, and it is the paragraph above happening a second time to the
             # sibling class.** `ui/plug_in_dialog.PlugInDialog` is now transcribed and **five**
             # refusal sentences still name the class it is -- `Brightness/Contrast...`,

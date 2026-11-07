@@ -159,8 +159,15 @@ def test_antialiasing_changes_nothing_for_the_four_primitives_this_port_draws():
         else:
             differ.add(primitive)
     assert agree == crisp
+    # The seven `drawLine-tie*` rows arrived with #657 and every one of them is on the
+    # blended side, which is the half of that ticket's finding that did **not** change: a
+    # tie decides where the un-antialiased pen lands and decides nothing at all about the
+    # antialiased raster, whose 10 or 11 colours are still out of reach.
     assert differ == {"drawLine-diag", "drawLine-odd", "drawOval", "drawPolygon",
-                      "drawRoundRect", "stroke2", "drawString"}
+                      "drawRoundRect", "stroke2", "drawString",
+                      "drawLine-tie", "drawLine-tie-up", "drawLine-tie-flat",
+                      "drawLine-tie-34", "drawLine-tie-neg",
+                      "drawLine-tie-rev", "drawLine-tie-neg-rev"}
     for primitive in crisp:
         assert cases[("on", primitive)]["colors.n"] == "2", primitive
     for primitive in differ:
@@ -262,14 +269,21 @@ def test_the_un_antialiased_column_is_two_colours_in_every_row_and_nothing_had_r
 
     Every assertion this file made about the `java2d` group until
     [#622](https://github.com/aseeber/PyFiji/issues/622) was about the hint being **on**,
-    because `flatten` is the only caller that sets it. With it off, all eleven primitives
+    because `flatten` is the only caller that sets it. With it off, all eighteen primitives
     are two colours — the pen at full coverage — so the refusals above are properties of
     `flatten`'s `Graphics2D` and not of the primitives. `LutViewer.java:49-51` is the
     caller that reads the other column: it sets `KEY_TEXT_ANTIALIASING` and nothing else.
+
+    **Eleven until [#657](https://github.com/aseeber/PyFiji/issues/657)**, which added the
+    seven `drawLine-tie*` slopes and is the second caller of that other column —
+    `MemoryMonitor.java:50` sets the same hint, and `ij1/memory_monitor.py` draws its plot
+    through the same `RasterPainter`. The clause above that calls `LutViewer` *the* caller
+    is kept as the history it is and the count is derived, not retyped.
     """
     cases = _cases("java2d")
     primitives = {primitive for (hint, primitive) in cases}
-    assert len(primitives) == 11
+    assert len(primitives) == 18
+    assert len([p for p in primitives if p.startswith("drawLine-tie")]) == 7
     for primitive in sorted(primitives):
         assert cases[("off", primitive)]["colors.n"] == "2", primitive
 
@@ -291,6 +305,13 @@ def test_the_un_antialiased_line_rasteriser_is_graded_by_all_three_measured_slop
 
     Reversal is asserted beside it because a polyline draws every interior vertex twice and
     a rasteriser that answered differently by direction would leave a visible seam.
+
+    > **The reversal clause holds for these three and is false in general**
+    > ([#657](https://github.com/aseeber/PyFiji/issues/657)). It could never have failed
+    > here: a run with no half-integer step inks the same pixels either way, and none of
+    > these three has one. The test below measures two lines that do, and Java2D moves one
+    > pixel when they are drawn backwards. So this assertion is kept, scoped to the slopes
+    > it was measured on, and is no longer read as a property of `drawLine`.
     """
     from pyfiji.raster_painter import _bresenham
 
@@ -316,19 +337,77 @@ def test_the_un_antialiased_line_rasteriser_is_graded_by_all_three_measured_slop
         [0, 1, 1, 2, 3, 4, 4, 5, 6, 7, 7, 8]
 
 
-def test_a_half_integer_step_is_refused_because_the_reference_has_no_such_slope():
-    """#18's rule, at the one place `_bresenham` cannot read an answer off the measurement.
+def test_the_half_integer_step_is_measured_and_rounds_away_from_zero():
+    """**#18's rule retired at the one place it had bitten, by measuring instead of guessing.**
 
-    A tie needs `2*i*minor % (2*major) == major`; `drawLine(0,0,2,1)`'s middle step is one,
-    and not one of the three measured slopes produces one. So the rule is not extrapolated
-    — and the caller that matters never reaches it, because `LutViewer`'s polyline steps
-    one LUT entry at a time and `scaledX` advances exactly one pixel between entries.
+    A tie needs `2*i*minor % (2*major) == major`, and none of the three slopes above produces
+    one, so `_bresenham` used to raise *"exactly halfway"* rather than extrapolate. The
+    sentence beside that raise said the caller that mattered could not reach one —
+    *"`LutViewer`'s polyline steps `dx=1` between consecutive LUT entries"* — and
+    [#657](https://github.com/aseeber/PyFiji/issues/657) found the clause true of `LutViewer`
+    and false of `MemoryMonitor`, whose plot **also** steps `dx=1` and therefore makes *y* the
+    major axis, where `i` runs to `|dy|` and every even `|dy|` ties.
+
+    Five specimens answer it, and the fifth is the only one that decides anything: the other
+    four have a non-negative minor delta, where *half away from zero* and *half toward
+    +infinity* agree. `drawLine-tie-neg` separates them.
+
+    **AND THE REVERSAL THE TEST ABOVE ASSERTS IS FALSE, WHICH IS THIS TICKET'S SECOND
+    FINDING.** `test_the_un_antialiased_line_rasteriser_is_graded_by_all_three_measured_slopes`
+    has required `_bresenham(x2,y2,x1,y1)` to ink the same pixels as `_bresenham(x1,y1,x2,y2)`
+    since #622, with the stated reason that *"a polyline draws every interior vertex twice and
+    a rasteriser that answered differently by direction would leave a visible seam."* It has
+    never failed, and it has never been able to: a run with **no tie** has the same pixel set
+    either way, and none of its three slopes has one. Two more specimens draw `drawLine-tie`
+    and `drawLine-tie-neg` backwards, and Java2D moves the tie pixel:
+
+        (2,3)-(3,7)  ->  (2,3) (2,4) (3,5) (3,6) (3,7)
+        (3,7)-(2,3)  ->  (2,3) (2,4) (2,5) (3,6) (3,7)
+
+    The tie rounds away from zero in the minor's own direction, and the minor direction flips
+    with the line — so `drawLine` really is asymmetric at exactly one pixel of exactly those
+    runs, and **`_bresenham` was already asymmetric in the same place by the same amount.**
+    Nothing in this port changes; what changes is that the older test's reversal clause is now
+    scoped to the slopes it was measured on, which is the whole of what it ever asserted.
+
+    Asserted as the inked pixel set of each measured raster, the same way the three slopes
+    above are.
     """
     from pyfiji.raster_painter import _bresenham
 
-    with pytest.raises(NotTranscribed, match="exactly halfway"):
-        _bresenham(0, 0, 2, 1)
-    assert len(_bresenham(0, 0, 1, 1)) == 2, "dx=1 has no interior step to round"
+    cases = _cases("java2d")
+    ties = {
+        "drawLine-tie": (2, 3, 3, 7),
+        "drawLine-tie-up": (2, 11, 3, 7),
+        "drawLine-tie-flat": (3, 2, 7, 3),
+        "drawLine-tie-34": (2, 2, 6, 5),
+        "drawLine-tie-neg": (3, 3, 2, 7),
+        "drawLine-tie-rev": (3, 7, 2, 3),
+        "drawLine-tie-neg-rev": (2, 7, 3, 3),
+    }
+    for primitive, (x1, y1, x2, y2) in ties.items():
+        raster = _raster(cases[("off", primitive)])
+        ink = {(x, y)
+               for y, line in enumerate(raster)
+               for x in range(len(line) // 6)
+               if line[x * 6:x * 6 + 6] != "000000"}
+        assert len(ink) == 5, primitive
+        assert set(_bresenham(x1, y1, x2, y2)) == ink, primitive
+
+    # Each of the seven really does tie, derived rather than asserted of: without this the
+    # loop above would pass on seven lines that never exercise the rule it is named for.
+    for x1, y1, x2, y2 in ties.values():
+        major = max(abs(x2 - x1), abs(y2 - y1))
+        minor = min(abs(x2 - x1), abs(y2 - y1))
+        assert any((2 * i * minor) % (2 * major) == major for i in range(major + 1))
+
+    # The discriminator spelled out. `drawLine(3,3,2,7)` has a minor delta of -1, so a rule
+    # rounding the half toward +infinity would put the tie step at 0 and leave x at 3.
+    assert _bresenham(3, 3, 2, 7) == [(3, 3), (3, 4), (2, 5), (2, 6), (2, 7)]
+
+    # And the asymmetry, measured on both sides rather than inferred from one.
+    assert set(_bresenham(2, 3, 3, 7)) != set(_bresenham(3, 7, 2, 3))
+    assert set(_bresenham(2, 3, 3, 7)) ^ set(_bresenham(3, 7, 2, 3)) == {(3, 5), (2, 5)}
 
 
 def test_the_glyph_the_two_callers_wait_on_is_greyscale_and_the_shipped_atlas_is_not():
@@ -929,7 +1008,7 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # counterpart in this port -- R1 gives PyFiji's dump a different table under a different
     # heading. One decision in front of a built thing, one in front of a thing that will
     # never be built, and the queue records both as *one label left*.
-    assert len(live) == 13, (
+    assert len(live) == 12, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -984,7 +1063,12 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
         "and 14 after #649's one-and-one -- the first that cost no transcription of ij1 at "
         "all, because what held its row was ADR 0011 rather than a shortfall, "
         "and 13 after #648's one-and-one -- the same shape one commit later under a "
-        "different clause of the same issue, and the one whose site will never be built")
+        "different clause of the same issue, and the one whose site will never be built, "
+        "and 12 after #657's one label off the queue's LARGEST entry with the name kept -- "
+        "the first departure to spend TWO rulings on one row (R1 for the figure, R3 for "
+        ".memory.loc) and the first whose named mechanism had been BUILT 251 tickets earlier "
+        "without the row moving, because the sentence named a window and a window was never "
+        "the whole of what was in the way")
     # **20 -> 19 with [#599](https://github.com/aseeber/PyFiji/issues/599)** (one retired,
     # none declared, its THREE labels freed -- the first entry this vocabulary has lost on a
     # landing that freed three at once, and the only one it ever held whose absence was a

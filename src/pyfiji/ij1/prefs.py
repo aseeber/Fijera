@@ -106,6 +106,7 @@ reader would switch off the toolbar antialiasing #16 and #17 matched.
 """
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -1137,6 +1138,123 @@ def set_string(key: str, text: str | None) -> None:
         _file[KEY_PREFIX + key] = text                              # :231
 
 
+def save_location(key: str, loc: tuple[int, int] | None) -> None:
+    """`Prefs.saveLocation(String,Point)`, `Prefs.java:639-642`.
+
+        if (!doNotSaveWindowLocations)
+            set(key, loc!=null?loc.x+","+loc.y:null);
+
+    Two statements and one of them is a preference about preferences:
+    `DO_NOT_SAVE_WINDOW_LOCS` is bit 8 of `options2`, and the team's file says
+    `prefs.options2=2`, so the bit is clear and this port takes the writing arm on
+    ADR 0001's desktop. The `null` arm is `set_string`'s removal arm, reached from
+    `ImageJ.java:863` and from a caller whose window has no location to give.
+
+    **This is the first location this port has ever written**, and what made it
+    writable is not this function. `Prefs.set(String,String)` has been here since
+    [#30](https://github.com/aseeber/PyFiji/issues/30); what was in the way was
+    [ADR 0011](../../../docs/adr/0011-preferences.md)'s *"No PyFiji file either"*,
+    which [ADR 0022](../../../docs/adr/0022-what-pyfiji-writes.md) superseded under
+    [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3. So the six modules
+    that each wrote *"`ij1/prefs.py` has no location family"* were describing the
+    consequence of a decision rather than a missing transcription, and every one of
+    those sentences is corrected by [#657](https://github.com/aseeber/PyFiji/issues/657)
+    rather than by a later one.
+
+    The point is a plain `(x, y)` tuple, which is `gui.center`'s choice and its
+    reason: `java.awt.Point` carries nothing this needs and PyFiji has no
+    equivalent class.
+    """
+    if not bit(DO_NOT_SAVE_WINDOW_LOCS_BIT):                        # :640
+        set_string(key, f"{loc[0]},{loc[1]}" if loc is not None else None)   # :641
+
+
+def get_location(key: str) -> tuple[int, int] | None:
+    """`Prefs.getLocation(String)`, `Prefs.java:647-671` — ij1's own *"Returns null if
+    the key is not found or the location is not valid (e.g., offscreen)."*
+
+    Eleven statements, and the half that matters is the validation: a saved point is
+    refused unless the screen containing it still has 100 px to its right and 40 px
+    below it (`:658`). A user who saved a window on a monitor that is no longer
+    plugged in gets the centred window rather than one off the edge of the world, and
+    reproducing that is the whole reason this is not two `int(...)` calls.
+
+        Rectangle bounds = GUI.getScreenBounds(p);
+        if (bounds!=null && p.x+100<=bounds.x+bounds.width && p.y+40<=bounds.y+bounds.height)
+
+    `gui.get_screen_bounds` is the `Point` overload, built for this caller.
+
+    **`Tools.parseDouble` and not `Integer.parseInt`**, so `1152.0,318.0` is a legal
+    stored location and `(int)` truncates it. `Tools.parseDouble` answers **NaN**
+    where `prefs.parse_double` (`:245`, `Double.valueOf`) raises, so the `except` here
+    is the two `Double.isNaN` tests (`:653`, `:655`) spelled in Python's grammar; a
+    stored `"NaN"` parses in both languages and is caught by the explicit test beside
+    it. `index==value.length()-1` (`:653`) is the trailing-comma case `"1152,"`, whose
+    right-hand half is the empty string.
+
+    **`±Infinity` is the one input where the two languages diverge and the answer does
+    not.** Java's `(int)Infinity` saturates to `Integer.MAX_VALUE`, which no screen
+    rectangle contains, so `:657`'s lookup answers `null` and `:671` returns `null`;
+    Python's `int(inf)` raises instead. Both doors end in `None`, so the non-finite
+    test below covers both arms at once rather than reproducing a saturation whose
+    only consequence is the return this already makes.
+
+    WHAT IS NOT TRANSCRIBED, AND IT IS THE SAME ABSENCE TWICE
+    ========================================================
+    `:659-668`, the `locKeys` first-time arm. On the **first** read of a given key in
+    a session ij1 asks whether the ImageJ window is on the primary screen while the
+    saved point is not, and returns `null` if so — a second, narrower offscreen guard
+    for the multi-monitor case. It needs `IJ.getInstance().getLocation()`, the main
+    window's own position, and this port has no seam for it: `SAVE_GAPS["ij.x"]` is
+    that same absence written from the saving side. Both are
+    [#657](https://github.com/aseeber/PyFiji/issues/657)'s declared residue; see
+    ADR 0022's #657 addendum for why the geometry keys arrive with their windows.
+
+    The consequence is narrow and is worth stating as a behaviour rather than as a
+    gap: a point this port accepts and ij1 would have refused is one on a secondary
+    monitor, read back by a session whose main window is on the primary one. It is
+    *on a screen* either way — `:658` has already said so — so the divergence is a
+    window appearing where the user left it in a case ij1 declines to.
+    """
+    # `ij1/gui.py` reaches back into this module from two of its own functions, so the
+    # import is made at the call the way `gui.show_dialog`'s is and for the same reason.
+    from pyfiji.ij1 import gui
+
+    # `:648` is `ijPrefs.getProperty(KEY_PREFIX+key)` — the **table**, not
+    # `Prefs.getString(String)` and not `Prefs.get(String,String)`. `get_string` above is
+    # the first of those and reads a different pair of files in a different order
+    # (`IJ_Props.txt` first, through `props()`), so routing this through it would have made
+    # a shipped props key able to decide where a user's window opens.
+    value = _file.get(KEY_PREFIX + key)                             # :648
+    if value is None:                                               # :649
+        return None
+    index = value.find(",")                                         # :650
+    if index == -1:                                                 # :651
+        return None
+    try:
+        xloc = parse_double(value[:index])                          # :652
+    except ValueError:
+        return None                                                 # :653, isNaN
+    if not math.isfinite(xloc) or index == len(value) - 1:          # :653
+        return None
+    try:
+        yloc = parse_double(value[index + 1:])                      # :654
+    except ValueError:
+        return None                                                 # :655, isNaN
+    if not math.isfinite(yloc):                                     # :655
+        return None
+    # `new Point((int)xloc, (int)yloc)` (`:656`). Java's `(int)` truncates toward
+    # zero where Python's `//` floors, so `int()` and not `math.floor` — a window
+    # saved at a negative x on a left-hand monitor is the case they differ in.
+    p = (int(xloc), int(yloc))                                      # :656
+    bounds = gui.get_screen_bounds(p)                               # :657
+    if (bounds is not None                                          # :658
+            and p[0] + 100 <= bounds[0] + bounds[2]
+            and p[1] + 40 <= bounds[1] + bounds[3]):
+        return p                                                    # :669
+    return None                                                     # :671
+
+
 def bit(b: Bit) -> bool:
     """The value in force for one member of `prefs.options`.
 
@@ -1653,9 +1771,18 @@ SAVE_GAPS = {
                 "the live menu — PyFiji builds no Open Recent submenu",
     "menu.size": "Menus.savePreferences(prefs) (:515)'s last statement, which is the one "
                  "undotted key that method writes outside its two loops",
-    "ij.x": "ij.savePreferences(prefs) (:513-514) — the main window's own location, and "
-            "imagej.save_window_locations is the sibling that already answers titles and "
-            "writes nothing (#657 is the ticket that takes the geometry keys)",
+    "ij.x": "ij.savePreferences(prefs) (:513-514) — the main window's own location "
+            "(ImageJ.java:719-723, IJ_X and IJ_Y off getLocation()). **The reason moved at "
+            "#657 and the entry did not**: that ticket built Prefs.saveLocation and "
+            "Prefs.getLocation, so what is in the way here is no longer the location family "
+            "but the main window's own position, for which ij1/ has no seam — "
+            "gui.max_window_bounds and its two siblings answer about screens and none of "
+            "them answers where the application put itself. It is the same absence "
+            "prefs.get_location declares from the reading side, where :659-668's locKeys arm "
+            "needs IJ.getInstance().getLocation() and is the one clause of that method this "
+            "port does not make. imagej.save_window_locations is the sibling that answers "
+            "titles and writes nothing, and its five windows wait on their own keys under "
+            "ADR 0022's #657 addendum",
     "plot.options": "PlotWindow.savePreferences(prefs) (:519) — no counterpart in "
                     "ij1/plot_window.py, which carries the Keys and not the saver",
     "threads": "if (threads>1) prefs.put(THREADS, …) (:507) — `Prefs.threads` is a static "
@@ -3533,6 +3660,25 @@ NO_POINT_LABELS_BIT = Bit(
          "there the declaration is `true` and here it is `false`.",
 )
 
+DO_NOT_SAVE_WINDOW_LOCS_BIT = Bit(
+    "DO_NOT_SAVE_WINDOW_LOCS", 8, "Prefs.doNotSaveWindowLocations", loaded=True,
+    default=False,
+    note="Prefs.java:59 (the mask), :177 (the field) and :594 (the load) -- bit 8 of "
+         "**options2**, and `Edit > Options > Misc...`'s *\"Save window locations\"* "
+         "checkbox inverted (`MiscOptions` writes the negation). Not in ij1's "
+         "`defaultOptions` for either word, the declaration is a bare "
+         "`public static boolean` and therefore false, and the team's file says "
+         "`prefs.options2=2` -- so the bit is clear three ways over and "
+         "`save_location` takes its writing arm on ADR 0001's desktop.\n"
+         "\n"
+         "**It is the first bit in this table with a live reader that writes.** The "
+         "three before it (`ONE_HUNDRED_PERCENT`, `BLACK_CANVAS`, `REQUIRE_CONTROL`) "
+         "are printed and not obeyed; this one gates `Prefs.saveLocation:640`, which "
+         "[#657](https://github.com/aseeber/PyFiji/issues/657) built, so clearing it "
+         "in a session stops `.memory.loc` being written exactly as it does in ij1. "
+         "A reader who sets it should expect that and not a printed line.",
+)
+
 OPTIONS_BITS: tuple[Bit, ...] = (
     MULTI_POINT_MODE_BIT, KEEP_UNDO_BUFFERS_BIT, USE_INVERTING_LUT_BIT,
     INTEL_BYTE_ORDER_BIT, BLACK_BACKGROUND_BIT,
@@ -3548,7 +3694,8 @@ OPTIONS_BITS: tuple[Bit, ...] = (
 #: silently, and with an answer that is sometimes right. `USE_FILE_CHOOSER` at
 #: position 1 would have read `ANTIALIASING`'s bit out of the wrong word.
 OPTIONS2_BITS: tuple[Bit, ...] = (USE_FILE_CHOOSER_BIT, REVERSE_NEXT_PREVIOUS_ORDER_BIT,
-                                  AUTO_RUN_EXAMPLES_BIT, NON_BLOCKING_DIALOGS_BIT)
+                                  AUTO_RUN_EXAMPLES_BIT, NON_BLOCKING_DIALOGS_BIT,
+                                  DO_NOT_SAVE_WINDOW_LOCS_BIT)
 
 #: The four bits of the team's `prefs.options` that differ from ij1's default,
 #: none of which is loaded. Their arithmetic is asserted in the test suite:

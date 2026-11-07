@@ -382,7 +382,12 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # the other end — the two that left **shared one window class between them**, so the
     # entry's labels and its window classes came apart by two in a single commit and
     # `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` lost a whole key.
-    assert len(on_entry) == 7
+    # **7 -> 6 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, one label,
+    # and it is the entry above read from the same end a second time: `Monitor
+    # Memory...` was the last label of its window class, so the entry's labels and its
+    # window classes came apart again and `WINDOW_CLASSES` lost a second whole key --
+    # `ij.plugin.frame.PlugInFrame`, the class #406 named the entry after.
+    assert len(on_entry) == 6
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     # 4 -> 3 with [#555](https://github.com/aseeber/PyFiji/issues/555), the ninth departure
     # and the ninth from this half.
@@ -399,7 +404,15 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # left, and what keeps it there is not a window class: `MemoryMonitor.java:64-70` is a
     # `while (!done)` loop the click never returns from, which is the first time this half has
     # been down to a single label whose obstacle is below the constructor rather than at it.
-    assert len(at_super) == 1
+    # **1 -> 0 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, the eleventh
+    # departure and the eleventh from this half -- **eleven for eleven**, and the half
+    # is empty. The sentence above was right about what kept the last one there and
+    # wrong about what would pay it: a `while (!done)` loop is what it named, and what
+    # the loop needed was a ruling rather than a transcription. So the half that
+    # arrived at a `super(` has emptied without one of its eleven ever having been
+    # freed by a window class being built -- which is what this count has claimed since
+    # #495 and could not finish saying until now.
+    assert len(at_super) == 0
     # `Edit...` was this submenu's own member of the entry and joined it through a constructor
     # call rather than a `super(` — it is gone with
     # [#495](https://github.com/aseeber/PyFiji/issues/495), which is the second label to leave
@@ -1607,7 +1620,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # -- because what the recorder writes is the row's label, from `Executer`, and the
     # modules this landing added sit below it. The numerator counts files that **mention**
     # the recorder, which is not the same as files a recorded click reaches.
-    assert (recorder_hits, total) == (81, 315)
+    # **315 -> 316 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, one
+    # module and the numerator flat a **third** consecutive landing -- and this one is
+    # the cleanest of the three, because `ui/memory_monitor.py` is a `ui/` file and the
+    # recorder is a word that lives in `ij1/`. The denominator counts every module this
+    # port has; the numerator counts files that **mention** the recorder; and a window
+    # class added on the far side of the ADR 0009 seam can only ever move the first.
+    assert (recorder_hits, total) == (81, 316)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

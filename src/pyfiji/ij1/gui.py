@@ -101,6 +101,15 @@ than a clause: the two that take a `Point` and the two that shrink by insets are
 still absent, and `ij1/image_info.py`'s entry for `:378` says what that costs the
 one other caller in this tree.
 
+> **Two of the four, as of [#657](https://github.com/aseeber/PyFiji/issues/657).**
+> `get_screen_bounds(point)` is built below, because `Prefs.getLocation:657` asks
+> which screen a saved window location is on and there is no other way to answer.
+> It takes `getScreenBounds(Point)` and `shrinkByInsets` together — the second
+> arrives with null insets from `:91-93` and returns its argument — so the sentence
+> above is now one `Point` overload short and one insets-shrinker short rather than
+> two of each. `getMaxWindowBounds(Point)` (`:104-106`) is the remaining `Point`
+> door and has no caller in this tree at all.
+
 **The reason beside the one-argument overload used to read *"whose five callers
 are all tool-options dialogs PyFiji has no tools for"*, and it was wrong in both
 halves** ([#340](https://github.com/aseeber/PyFiji/issues/340)). `grep -rn
@@ -420,3 +429,46 @@ def screen_bounds():
             "gui.screen_bounds_listener is unset. Install ui/main_window "
             "or a test double before asking ij1/ for a screen rectangle")
     return screen_bounds_listener()
+
+
+def get_screen_bounds(point):
+    """`GUI.getScreenBounds(Point)`, GUI.java:60-71,91-93 — **which screen is that on?**
+
+        for (GraphicsConfiguration config : getScreenConfigs()) {
+            Rectangle bounds = config.getBounds();
+            if (bounds != null && bounds.contains(point)) {
+                Insets insets = accountForInsets ? … : null;
+                return shrinkByInsets(bounds, insets);
+            }
+        }
+        return null;
+
+    The **first** of the two `Point` overloads the module docstring names as absent, and
+    it is here because `Prefs.getLocation` is the only caller in this tree that needs one:
+    `:657` asks it whether a saved window location is still on a screen. The second —
+    `getMaxWindowBounds(Point)` (`:104-106`), the insets-shrinking twin — stays absent,
+    because `accountForInsets` arrives false from `getScreenBounds(Point)` (`:91-93`) and
+    nothing in `ij1/` reaches the other door.
+
+    So `shrinkByInsets` is **not** skipped, it is called with null insets, which
+    `GUI.java:113-116` returns unchanged. That is the one statement of this method a
+    reader would otherwise go looking for.
+
+    **`null` means *no screen contains it*, not *no screen*.** Both of this method's
+    callers (ij1's one and this port's one) treat the null as "offscreen", and that is
+    only sound because the loop is over every device: `screen_device_bounds` is the seam
+    that supplies them, in the toolkit's own order, and `ij1/` has no other way to know a
+    second monitor exists.
+
+    `point` is `(x, y)` and the answer is `(x, y, w, h)` or `None`, which are `center`'s
+    two tuple shapes. `Rectangle.contains(Point)` is half-open on the far edges —
+    `x <= px < x+w` — so a point exactly on the right or bottom edge of a screen belongs
+    to the *next* one, which is the arithmetic below and not a simplification of it.
+
+    Built for [#657](https://github.com/aseeber/PyFiji/issues/657).
+    """
+    px, py = point
+    for bx, by, bw, bh in screen_device_bounds():                    # :62
+        if bx <= px < bx + bw and by <= py < by + bh:                # :63-64
+            return (bx, by, bw, bh)                                  # :66, null insets
+    return None                                                      # :70

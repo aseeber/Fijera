@@ -106,10 +106,17 @@ bug in the transcription instead of in ij1.
 
 WHAT IS NOT TRANSCRIBED
 =======================
-* **`Prefs.getLocation(LOC_KEY)` / `Prefs.saveLocation`** (`:52-56`, `:63`). `ij1/prefs.py`
-  has no location family at all, so the window is centred on every open and remembers
-  nothing. `ij1/line_width_adjuster.py` carries the same absence and the evidence that it
-  costs its cell nothing; `LOC_KEY` below carries this row's version of that evidence.
+* **`Prefs.getLocation(LOC_KEY)` / `Prefs.saveLocation`** (`:52-56`, `:63`). Neither is
+  called here, so the window is centred on every open and remembers nothing.
+  `ij1/line_width_adjuster.py` carries the same absence and the evidence that it costs
+  its cell nothing; `LOC_KEY` below carries this row's version of that evidence.
+
+  **The reason moved with [#657](https://github.com/aseeber/PyFiji/issues/657) and the
+  behaviour did not.** This bullet used to read *"`ij1/prefs.py` has no location family
+  at all"*, which was true of thirteen sites in twelve files until that ticket built the
+  pair for `MemoryMonitor`. What is absent now is this class's own two calls, and ADR
+  0022's *What this does not decide* is why they are: each geometry key arrives with the
+  window that writes it.
 * ~~**`IJ.notifyEventListeners(IJEventListener.COLOR_PICKER_CLOSED)`** (`:64`)~~ — **built by
   [#538](https://github.com/aseeber/PyFiji/issues/538)**, and it is the one statement of
   `close()` that is neither the superclass's nor the static's. `tools/silent_arms.py` is what

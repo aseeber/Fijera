@@ -641,11 +641,29 @@ def test_the_class_backs_nine_rows_and_the_refusal_census_sees_six(app):
     # is what one ticket can carry and the body size predicts nothing** — and the sentence
     # directly above it got to make a two-way prediction and was right: the next group of one
     # did come from the other end.
-    assert len(refusing) == 1
+    #
+    # **1 -> 0 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, a **sixth**
+    # consecutive group of one, and **the entry is empty**: `Monitor Memory...` was the last
+    # of the nine. Six bodies at 2,987, 192, 1,208, 328, 1,029 and **134** lines, one label
+    # each — and the sixth is the smallest by a factor of two and a half, which the reading
+    # above predicts nothing about and is not supposed to.
+    #
+    # **What the last one settles is the other half of #406's prediction.** The groups came
+    # off as 8, 1, 1, 1, 1, 1 and 1 against a predicted 8, 6, 3, 2, 2, 2 and 1 — right about
+    # the first and the total, wrong about every group in between, and wrong in one
+    # direction throughout. A prediction about group sizes is a prediction about what a
+    # ticket is shaped like, and six of the seven tickets were shaped like one body. The
+    # last of them was not shaped like a body at all: `MemoryMonitor`'s 134 lines were
+    # transcribable from the day the class was filed, and what held the row was a rounding
+    # case in a rasteriser, a loop that needed ADR 0009 ruled over it, and a file ADR 0011
+    # forbade. So the final group of one is the one instance where the body was never the
+    # thing being paid — which is also why it is the smallest.
+    assert len(refusing) == 0
     assert sorted(set(by_label) - refusing) == ["Color Threshold...", "Commands...",
                                                 "Curve Fitting...", "Line Width... ",
-                                                PASTE_CONTROL, "ROI Manager...",
-                                                "Record...", "Synchronize Windows"]
+                                                "Monitor Memory...", PASTE_CONTROL,
+                                                "ROI Manager...", "Record...",
+                                                "Synchronize Windows"]
 
 
 def test_no_row_this_class_backs_is_left_unanswered(app):

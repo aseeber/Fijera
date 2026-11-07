@@ -2607,7 +2607,22 @@ POPULATION_FLOOR = 482
 #: docstring, and the two paragraphs that left sat at module level, which is not a scope that
 #: raises. A landing can delete a whole-body refusal and both of these buckets will not
 #: notice.
-ROW_EXPOSURE = 224
+#:
+#: **224 -> 225 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, and it is
+#: the ordinary rise after two landings of falls: `Monitor Memory...` left
+#: `MECHANISM_GAPS` and `ij1/memory_monitor.py` kept every absence it marks -- `:55-60`'s
+#: three listener installs, `PlotCanvas.update`, `createImage`'s null, the two `DROPPED`
+#: entries and the rest. So the module that stopped refusing still marks absences, and
+#: its one row is now in the blind spot this count is for.
+#:
+#: **What makes it worth a line is the contrast with the two falls above.** #649 and
+#: #648 each *deleted* a module's absence paragraph, because a sentence naming a ruling
+#: leaves nothing narrower behind when the ruling lands. This row also landed on rulings
+#: -- two of them -- and its absences are **not** about the rulings: they are AWT
+#: statements with no Qt counterpart. A ruling-shaped refusal leaves nothing behind and
+#: a ruling-shaped *row* can still leave a dozen things behind, which is the distinction
+#: those two entries could not draw from their own evidence.
+ROW_EXPOSURE = 225
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -2834,10 +2849,24 @@ ROW_EXPOSURE = 224
 #: `bounded`'s population is partly an artefact of where `WINDOW` happens to stop, so a
 #: landing that lengthens a bullet can move it without writing a single new absence. The two
 #: gates that did not move are `subject` 13 and `arity` 3.
+#:
+#: **`corrected` 10 -> 9 with [#657](https://github.com/aseeber/PyFiji/issues/657)**,
+#: and it is the first fall this gate has taken. The published warning is the other
+#: direction (*one that starts rejecting more has begun hiding a defect*) and says
+#: nothing about a fall, so it is read here rather than waved through: the candidate
+#: that stopped being rejected is `raster_painter._bresenham`'s half-integer paragraph,
+#: which said the step was refused and now says it was measured. The item no longer
+#: claims the thing is unbuilt, so there is nothing for `corrected` to correct -- the
+#: absence left the corpus rather than the gate letting it through.
+#:
+#: That is the gate working, and it is also the reading #638's entry above asked for:
+#: `corrected` is about an item that **says** the thing is built, so an item that stops
+#: saying the thing is *unbuilt* leaves by the front door. The three gates that did not
+#: move are `bounded` 9, `subject` 13 and `arity` 3.
 GATED = {
     "bounded": 9,
     "subject": 13,
-    "corrected": 10,
+    "corrected": 9,
     "arity": 3,
 }
 

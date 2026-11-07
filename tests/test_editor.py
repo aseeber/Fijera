@@ -981,7 +981,12 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # past the window onto the two `Prefs.set` calls in front of the call that reaches it.
     # The fourth way above is a label that never belonged here; this is a label that did
     # belong here, was right to, and stopped belonging without its row moving an inch.
-    assert ranked[MECHANISM] == 7
+    # **7 -> 6 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, one label
+    # and a **sixth** way to lose one: `Monitor Memory...`'s sentence named a window
+    # class that had been built for 251 tickets. The fifth way was a sentence moving
+    # forward past a built window; this is a sentence standing still while the thing it
+    # named arrived behind it and changed nothing.
+    assert ranked[MECHANISM] == 6
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
     # 19 -> 20 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
     # 20 -> 21 with [#607](https://github.com/aseeber/PyFiji/issues/607),
@@ -1001,10 +1006,16 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # arithmetic cannot distinguish those either — it is the same count of sentences that
     # once matched the pattern — and the entry above says why that is the honest form:
     # the subtraction is history, and history is where a label went, not why.
-    assert 31 - ranked[MECHANISM] == 24, (
+    # 24 -> 25 with [#657](https://github.com/aseeber/PyFiji/issues/657), the thirteenth
+    # term, and the first whose label left because the mechanism its sentence named had
+    # been **built for 251 tickets**. The arithmetic cannot distinguish that from the
+    # other twelve either, which is the same point a third time: 31 counts sentences
+    # that once matched the pattern, and a sentence can go on matching long after the
+    # thing it names has arrived.
+    assert 31 - ranked[MECHANISM] == 25, (
         "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one, "
         "#554's three, #555's one, #586's returning one, #588's one, #607's one, "
-        "#623's one and #631's two")
+        "#623's one, #631's two and #657's one")
     group = [label for label, sentence in live.items() if KLASS in sentence]
     # **10 of 10 since #528**, and the clause above that says the fall is nine *of this
     # ticket's doing* is still right: the tenth left two tickets later and the test for it is
@@ -1703,7 +1714,10 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # a ruling can stand in front of a present thing or an absent one and the queue reads
     # the two identically. Two consecutive landings, and the ninth question is now the
     # commonest reason a label leaves rather than the rarest.
-    assert len(live) == 13
+    # **13 -> 12 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, a third
+    # consecutive departure on a #646 ruling -- two of them this time, R1 and R3 on one
+    # row. The ninth question stays the commonest reason a label leaves.
+    assert len(live) == 12
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2364,7 +2378,11 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # after `zip_output_stream` and `png_image_writer`. The pair is also the first arrival
     # here that moves neither half of the barrier census, because one is module functions and
     # the other has no `.java` file to be credited against.
-    assert port_barrier.MODULES == 315
+    # **315 -> 316 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, one
+    # module -- `ui/memory_monitor.py` -- and it is the first arrival here credited to a
+    # `ui/` file alone, because the `ij1/` half of that row already existed as a refusal
+    # module. A row can move this pin by one and add no new ij1 class at all.
+    assert port_barrier.MODULES == 316
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2754,7 +2772,17 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # counts raises in `src/pyfiji`; a tool is not in `src/pyfiji`; so *a refusal whose
     # answer exists in a tool* and *a refusal whose answer exists nowhere* are the same
     # number here, and two of the three departures were the first kind the whole time.
-    assert port_barrier.REFUSING_DEFS == 351
+    #
+    # **351 -> 349 with [#657](https://github.com/aseeber/PyFiji/issues/657)**: two
+    # raisers leave and none arrives, and the two left for different reasons that this
+    # pin cannot tell apart. `memory_monitor._refuse` went the ordinary way -- its row
+    # runs. `raster_painter._bresenham`'s went because it was **measured**: it refused a
+    # half-integer Bresenham step on #18's rule, five new specimens in
+    # `flatten-reference.tsv` answered it, and the expression already under the raise
+    # turned out to be the answer. So one departure is a transcription arriving and the
+    # other is a guess becoming a measurement with **no line of behaviour changing**,
+    # and this pin reads them as the same -2.
+    assert port_barrier.REFUSING_DEFS == 349
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3049,7 +3077,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # pin can make and the entries above are three landings of it not happening, which is
     # why it is worth the line: the split the two paragraphs above measure is a property of
     # landings that build something, and this one built nothing a refusal sat in front of.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 80
+    #
+    # **80 -> 79 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, where
+    # `REFUSING_DEFS` fell by two -- the widest the two pins have ever parted on one
+    # commit in this direction. `memory_monitor._refuse` was a whole body and is in
+    # both counts; `raster_painter._bresenham`'s raise sat inside a loop with eleven
+    # statements around it and is in only the first. So the pair reads *one function
+    # that existed only to refuse, and one that refused in passing*, which is the
+    # distinction these two pins were separated to make and the first landing where
+    # one commit supplies both kinds at once.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 79
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3492,7 +3529,22 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # iterate it"* paragraph were one ruling stated from two ends, which the first of them
     # said in as many words. A sentence naming a decision leaves nothing behind, and a pair
     # of sentences naming one decision leaves nothing twice.
-    assert silent_arms.ROW_EXPOSURE == 224
+    #
+    # **224 -> 225 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, a
+    # twenty-fifth consecutive landing whose arriving row is the row it made run
+    # (`Monitor Memory...`, out of `memory_monitor.MENU_GAPS`), with `--rows` **flat
+    # at 234** a fourth landing running -- an eighth divergence and the first
+    # *quadruple*.
+    #
+    # The corpus goes 610 -> **605** over **186 -> 187** files, and the entry above is
+    # what makes the direction readable: #649's and #648's falls came from sentences
+    # that named *rulings*, which leave nothing behind when the ruling lands. This row
+    # landed on two rulings and its module's absences **rose**, because they are not
+    # about the rulings at all -- `:55-60`'s three listener installs, `PlotCanvas
+    # .update` and `createImage`'s null are AWT statements with no Qt counterpart. A
+    # ruling-shaped refusal leaves nothing behind; a ruling-shaped *row* can leave a
+    # dozen things behind, and nothing before this landing could tell the two apart.
+    assert silent_arms.ROW_EXPOSURE == 225
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

@@ -184,9 +184,12 @@ ABSENT_ABOVE_THE_WINDOW = (
     ("GUI.getScreenBounds",
      ((378, "GUI.getScreenBounds"),), "ij1/gui.py:71",
      "the screen *this window* is on, which the Screen location line subtracts to get a "
-     "device-relative position. ij1/gui.py holds one overload of the getScreenBounds family "
-     "since #599 and it answers for the main window only -- the composite is the caller's own "
-     "toolkit's, and a per-component rectangle is the half of :80-88 that did not come with it"),
+     "device-relative position. ij1/gui.py holds two overloads of the getScreenBounds "
+     "family -- screen_bounds for the main window since #599 and get_screen_bounds(point) "
+     "since #657, which Prefs.getLocation:657 asks whether a saved location is still on a "
+     "screen -- and neither takes a component. The composite is the caller's own toolkit's, "
+     "and a per-component rectangle is the half of :80-88 that two landings have now gone "
+     "past without supplying"),
     ("Interpreter.getInstance",
      ((409, "Interpreter.getInstance"),), None,
      "whether a macro is running, which adds one line. ij1/macro.py ports batchMode alone"),

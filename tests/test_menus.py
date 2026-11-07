@@ -3244,13 +3244,27 @@ FFT_ROWS = (len(fft.MENU_ROWS) + len(getattr(fft, "MENU_GAPS", {})))
 #: move and the `runs` addition below goes 4 -> 5. Five of the eight read a `MENU_ROWS` now
 #: and three read a `MENU_GAPS` — and the thing worth noticing is that the arrangement did
 #: not care *why* the label crossed, which is one more kind of event it has now survived.
+#:
+#: **A sixth payout, [#657](https://github.com/aseeber/PyFiji/issues/657)**, back to back
+#: with the fifth and the second in a row moved by a **ruling** — two of them, #646's R1
+#: for the plotted figure and R3 for `.memory.loc`. `memory_monitor`'s `MENU_GAPS` became
+#: a `MENU_ROWS`, this total did not move, and the `runs` addition below goes 5 -> 6. Six
+#: of the eight read a `MENU_ROWS` now and two read a `MENU_GAPS`.
+#:
+#: **This is the sixth payout and the last one that can be a surprise.** Two labels are
+#: left — `Threads` and `Benchmark` — and both have open tickets, so the arrangement will
+#: spend its remaining credit and then be eight `len()`s over eight `MENU_ROWS`, at which
+#: point it says nothing a literal `8` would not. What six payouts have bought is written
+#: down rather than re-derived each time: a submenu's **size** is stable under every way a
+#: row can move, and the six crossings differ in cause (a window body, a mechanism, a
+#: registration, two rulings) and in nothing this term can see.
 UTILITIES_ROWS_321 = (len(java_properties.MENU_ROWS)
                       + len(thread_lister.MENU_GAPS)
                       + len(event_listener.MENU_ROWS)
                       + len(benchmark.MENU_GAPS)
                       + len(control_panel.MENU_ROWS)
                       + len(frame_commands.MENU_ROWS)
-                      + len(memory_monitor.MENU_GAPS)
+                      + len(memory_monitor.MENU_ROWS)
                       + len(command_finder.MENU_ROWS))
 
 #: `File ▸ Import`'s seven remaining rows, [#331](https://github.com/aseeber/PyFiji/issues/331)
@@ -4255,6 +4269,15 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
     arrivals by that door is no longer a flip in composition but the normal way this list
     grows, which is what the #604 paragraph above half-predicted.
 
+    **Eight became nine with [#657](https://github.com/aseeber/PyFiji/issues/657)**, a
+    fourth consecutive arrival by the same door and the second window, so the #631
+    paragraph's reading holds for a fourth time: `Monitor Memory...` is `IJ_Props.txt`'s
+    `popup13` and `Plugins ▸ Utilities`' sixth row, and one `MENU_ROWS` entry puts it in
+    `commands` on both paths. **Five of the nine are now this campaign's** against four that
+    were already built when the list was written, so the composition the #604 paragraph said
+    had flipped has flipped past the halfway mark -- this list is more a record of what the
+    campaign has landed than of what Fiji's popup happens to name.
+
     Asserted over a synthetic `<popup>` row rather than over an install, which is what makes
     this an offline reading of `command-inventory.tsv` and not a claim about a machine.
     """
@@ -4264,7 +4287,8 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
     built_popup = [l for l in popup_labels
                    if l in commands and command_survey.is_built(commands[l][0], l)]
     assert sorted(built_popup) == ["Control Panel...", "Duplicate...", "Find Commands...",
-                                   "Original Scale", "Paste Control...", "Record...",
+                                   "Monitor Memory...", "Original Scale",
+                                   "Paste Control...", "Record...",
                                    "Rename...", "Search..."], built_popup
     assert not [r for r in ours if r["path"].startswith("<popup> > ")], (
         "no install, so the twelve are absent and the residue below is the whole of it")
@@ -8279,6 +8303,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # reading the same dict. `UTILITIES_ROWS_321`'s own entry is
                                # where the fifth payout of that arrangement is written up.
                                + len(java_properties.MENU_ROWS)
+                               # **`+ len(memory_monitor.MENU_ROWS)` as of
+                               # [#657](https://github.com/aseeber/PyFiji/issues/657)**,
+                               # one row -- `Plugins > Utilities > Monitor Memory...`
+                               # -- and the **second** term on this side added by a
+                               # ruling, back to back with the one above it. This one
+                               # took two of them (#646's R1 and R3), which no other
+                               # row has needed, and the mechanism its refusal named
+                               # had been built 251 tickets earlier without the row
+                               # moving -- so the thing this term cannot see is not
+                               # only *whether* a transcription happened but whether
+                               # the one the sentence named was ever the obstacle.
+                               + len(memory_monitor.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -10553,7 +10589,24 @@ BACKLOG_GROUPS = 17
 #: thirteenth cause is now known to be independent of the group count, which one instance
 #: could not have said — a reader of #649's entry could reasonably have taken *a decision
 #: moved* and *a submenu emptied* for one event.
-BACKLOG_ROWS = 51
+#:
+#: **51 -> 50 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, one row --
+#: `Plugins > Utilities > Monitor Memory...` -- with `BACKLOG_GROUPS` **flat at 17**
+#: again, because `Plugins > Utilities @ invariant` still holds `Benchmark` and
+#: `Threads`. **The thirteenth cause fires a third consecutive time**, which this
+#: column has never seen any cause do: #649's R3 and R4, #648's R1, and now R1 and R3
+#: together on one row. Three landings on four clauses of one issue, and the count that
+#: was built to measure transcription has measured none for three commits.
+#:
+#: **What the third instance adds is the limit of the reading the second one took.**
+#: #648's entry concluded that the thirteenth cause is independent of the group count,
+#: from one instance that moved this pin alone. This one moves this pin alone too -- so
+#: the independence holds -- and it is the instance that shows the cause is not even a
+#: property of the *row*: `MemoryMonitor` needed a rasteriser's rounding rule measured
+#: and seven new specimens committed before its decision could be acted on. A row can
+#: leave this backlog because a decision moved and still have cost a measurement, which
+#: neither of the two entries above could have distinguished from the cheap case.
+BACKLOG_ROWS = 50
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10909,7 +10962,15 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     # the name are three different window classes — so *it will then move by three* was a
     # prediction about a name doing what only a class can do. #406's own ticket body made
     # that same error about this same entry, which is why the §1 reading exists.
-    assert len(collided) == 2, [p for p, _, _ in collided]
+    # **2 -> 1 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, and the
+    # entry above is confirmed from the other side: the mechanism moved again, by one
+    # again, and again by a *class* rather than by the name. `Monitor Memory...` ran
+    # and its popup twin left with it; `Startup Macros...` stays, because its bar row
+    # is Fiji's Script Editor and that is a different window class. So the retracted
+    # prediction (*it will then move by three*) has now been wrong twice in the same
+    # direction by the same amount, which is as clear a reading of
+    # `docs/wayfinder/non-image-windows.md` §1 as this count can give.
+    assert len(collided) == 1, [p for p, _, _ in collided]
     for path, wrong, right in collided:
         assert (wrong["klass"], wrong["arg"], wrong["iface"]) == (
             right["klass"], right["arg"], right["iface"]), path
@@ -10936,7 +10997,13 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     # sixth time: `Control Panel...`'s menu-bar row ran and took its `<popup>` twin out of
     # the backlog. The assertion above it has the reading about why that was *one* and not
     # three.
-    assert len(twins) == 2, twins
+    # **2 -> 1 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, the same
+    # shape a **seventh** time and the second window of the same mechanism name:
+    # `Monitor Memory...`'s menu-bar row ran and took its `<popup>` twin with it. What
+    # is left is one twin, `Startup Macros...`, whose bar row is Fiji's Script Editor
+    # -- so this list is now one label from empty, and the thing that will empty it is
+    # the one window class in that entry nobody in this tree can transcribe.
+    assert len(twins) == 1, twins
     four = [p for p, wrong, _ in collided if not wrong["path"].startswith("<popup> > ")]
     # **The four are gone with [#495](https://github.com/aseeber/PyFiji/issues/495)**, which
     # built `ij.plugin.frame.Editor` and ran all four rows out of the backlog. They were the

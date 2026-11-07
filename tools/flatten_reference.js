@@ -389,6 +389,38 @@ var PRIMITIVES = {
     "drawLine-h":    function (g) { g.drawLine(2, 8, 13, 8); },
     "drawLine-diag": function (g) { g.drawLine(2, 2, 13, 13); },
     "drawLine-odd":  function (g) { g.drawLine(2, 3, 13, 11); },
+    // The four below are #657's, and they exist because the three above cannot answer the
+    // question `raster_painter._bresenham` raises: none of them produces a step that falls
+    // **exactly halfway** between two pixels, so nothing in this table could say which way
+    // `sun.java2d.loops.DrawLine` breaks that tie. `MemoryMonitor`'s plot reaches one on
+    // every segment whose vertical delta is even, which is most frames.
+    //
+    // A tie needs `2*i*minor % (2*major) == major`. The five vary the four things that could
+    // decide it: the direction of the **major** run, which axis is major, whether the minor
+    // run is 1, and — the one that distinguishes two candidate rules rather than confirming
+    // one — the **sign of the minor delta**. `(2,3)-(3,7)` is dx=1 dy=4 and ties at i=2;
+    // `(2,11)-(3,7)` is the same line upward; `(3,2)-(7,3)` transposes it; `(2,2)-(6,5)` is
+    // major=4 minor=3, which ties at i=2 with a minor run that is not a single step.
+    //
+    // `(3,3)-(2,7)` is the fifth and it is the discriminator: dx=-1, so a rule that rounds
+    // the half **away from zero** puts the tie step at -1 and a rule that rounds it **toward
+    // +infinity** (`Math.round`'s own, on a signed quotient) puts it at 0. The other four
+    // cannot tell those apart, because every one of them has a non-negative minor delta.
+    "drawLine-tie":      function (g) { g.drawLine(2, 3, 3, 7); },
+    "drawLine-tie-up":   function (g) { g.drawLine(2, 11, 3, 7); },
+    "drawLine-tie-flat": function (g) { g.drawLine(3, 2, 7, 3); },
+    "drawLine-tie-34":   function (g) { g.drawLine(2, 2, 6, 5); },
+    "drawLine-tie-neg":  function (g) { g.drawLine(3, 3, 2, 7); },
+    // And the two reversals, which #657 added after the five above had already answered what
+    // it came for -- a second thing to measure, found by the first measurement. A tie is
+    // the one step where a Bresenham run is **not** symmetric under swapping the endpoints:
+    // rounding the half away from zero moves the pixel in the minor direction, and the minor
+    // direction flips with the line. `drawLine-h`, `-diag` and `-odd` could not ask this,
+    // because a run with no tie has the same pixel set either way -- which is why
+    // `tests/test_flatten.py` has asserted reversal since #622 and never learnt anything
+    // from it. These two draw `drawLine-tie` and `drawLine-tie-neg` backwards.
+    "drawLine-tie-rev":     function (g) { g.drawLine(3, 7, 2, 3); },
+    "drawLine-tie-neg-rev": function (g) { g.drawLine(2, 7, 3, 3); },
     "drawOval":      function (g) { g.drawOval(4, 4, 8, 8); },
     "drawPolygon":   function (g) { g.drawPolygon([2, 13, 8], [2, 5, 13], 3); },
     "fillRect":      function (g) { g.fillRect(4, 4, 8, 8); },
@@ -403,7 +435,10 @@ var PRIMITIVES = {
                         g.setFont(new Font("SansSerif", Font.PLAIN, 9));
                         g.drawString("Ab", 2, 11); }
 };
-var PRIMITIVE_ORDER = ["drawRect", "drawLine-h", "drawLine-diag", "drawLine-odd", "drawOval",
+var PRIMITIVE_ORDER = ["drawRect", "drawLine-h", "drawLine-diag", "drawLine-odd",
+                       "drawLine-tie", "drawLine-tie-up", "drawLine-tie-flat",
+                       "drawLine-tie-34", "drawLine-tie-neg",
+                       "drawLine-tie-rev", "drawLine-tie-neg-rev", "drawOval",
                        "drawPolygon", "fillRect", "drawRoundRect", "stroke2", "stroke3",
                        "drawString"];
 for (var pi = 0; pi < PRIMITIVE_ORDER.length; pi++) {

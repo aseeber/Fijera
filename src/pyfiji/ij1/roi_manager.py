@@ -1854,10 +1854,15 @@ class RoiManager:
 
         `super.close()` is the window's, so what is here is the five statements after it. Two
         of them are named absences — `resetMultiMeasureResults` (`:2663`, two statics
-        `ij1/analyzer.py:148-149` already names) and `Prefs.saveLocation` (`:2664`, and
-        `ij1/prefs.py` has no location family at all, which is
-        `line_width_adjuster.LOC_KEY`'s reading) — and the third is the early return that
-        makes the rest of the method unreachable for most closes.
+        `ij1/analyzer.py:148-149` already names) and `Prefs.saveLocation` (`:2664`, which
+        is `line_width_adjuster.LOC_KEY`'s reading) — and the third is the early return
+        that makes the rest of the method unreachable for most closes.
+
+        `Prefs.saveLocation` itself exists as of
+        [#657](https://github.com/aseeber/PyFiji/issues/657); this sentence used to say
+        *"`ij1/prefs.py` has no location family at all"* and now names the call rather
+        than the function, on ADR 0022's clause that each geometry key arrives with the
+        window that writes it.
 
         **The guard is why this is buildable at all** (`:2665-2666`): with *Show All*
         unticked, or under a macro, the method returns four statements in. The arm below it
