@@ -142,9 +142,16 @@ def test_the_entry_it_leaves_is_the_widest_in_the_queue_and_keeps_its_name():
     `a preference write` — and the name is still here, which is this test's whole subject.
     The count is a pin and not the claim: what it says is that an entry wide enough to
     survive #623 was wide enough to survive a landing twice that size.
+
+    **Six as of [#657](https://github.com/aseeber/PyFiji/issues/657)**, and the entry
+    has now outlived the window class it was named after: that landing emptied the
+    `ij.plugin.frame.PlugInFrame` group outright, and the name is still here on six
+    labels naming five other classes. Which is this test's subject stated at its
+    strongest -- *the one name no single landing can retire* has survived the landing
+    that took the largest of its groups to zero.
     """
     named = [cs.mechanism_named(s) for s in cs.live_refusals().values()]
-    assert named.count("a non-image top-level window") == 7
+    assert named.count("a non-image top-level window") == 6
     assert "a non-image top-level window" in [n for n, _p in cs.MECHANISM_NAMES]
 
 

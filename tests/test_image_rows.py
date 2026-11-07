@@ -210,9 +210,24 @@ def _absent_probes():
         # absent is the **argument**: `ImageInfo.java:378` asks for the screen the *image*
         # window is on and the seam answers for the main window, taking no component. So the
         # probe is on the signature, which is the thing the entry's reason now names.
+        #
+        # **Narrowed again by [#657](https://github.com/aseeber/PyFiji/issues/657)**,
+        # and the probe had to move for the second time for the same reason it moved
+        # the first. That ticket built `gui.get_screen_bounds(point)` --
+        # `GUI.getScreenBounds(Point)`, for `Prefs.getLocation:657`'s offscreen guard --
+        # so `not hasattr(gui, "get_screen_bounds")` is now **false**, and the probe as
+        # #599 left it would have failed while the entry's own reason stayed true word
+        # for word. What `ImageInfo.java:378` asks for is the screen a **component** is
+        # on, and neither seam takes one: `screen_bounds` takes nothing and
+        # `get_screen_bounds` takes a point. So the probe is on both signatures, which
+        # is the whole of the absence that is left.
+        #
+        # Twice in 58 tickets a build has falsified this probe's *spelling* without
+        # touching its *subject*, which is as strong an argument for probing the
+        # signature as this census is ever going to produce.
         "GUI.getScreenBounds": lambda: (
-            not hasattr(gui, "get_screen_bounds")
-            and list(inspect.signature(gui.screen_bounds).parameters) == []),
+            list(inspect.signature(gui.screen_bounds).parameters) == []
+            and list(inspect.signature(gui.get_screen_bounds).parameters) == ["point"]),
         "Interpreter.getInstance": lambda: not hasattr(macro, "Interpreter"),
         # Probed through the module that *already* refuses on the same `getExifData`, so this
         # entry is checked against a live refusal rather than against the absence of a name in
@@ -571,7 +586,13 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # `Show Info...` is still on the entry and its eight collaborators above it are still
     # untouched for the fourth landing running — which is this ledger's point, and the first
     # time it has been made against a landing that built a window class of its own.
-    assert len(on_the_window) == 7
+    # **7 -> 6 with [#657](https://github.com/aseeber/PyFiji/issues/657)**:
+    # `Monitor Memory...` ran, and `Show Info...` is still on the entry with its eight
+    # collaborators untouched for a **fifth** landing running. This one makes the point
+    # from the sharpest direction yet -- the landing emptied the entry's
+    # `ij.plugin.frame.PlugInFrame` group outright, which is the largest of the six
+    # window classes under this name, and the eight above are still eight.
+    assert len(on_the_window) == 6
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.

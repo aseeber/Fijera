@@ -3529,7 +3529,22 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # iterate it"* paragraph were one ruling stated from two ends, which the first of them
     # said in as many words. A sentence naming a decision leaves nothing behind, and a pair
     # of sentences naming one decision leaves nothing twice.
-    assert silent_arms.ROW_EXPOSURE == 224
+    #
+    # **224 -> 225 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, a
+    # twenty-fifth consecutive landing whose arriving row is the row it made run
+    # (`Monitor Memory...`, out of `memory_monitor.MENU_GAPS`), with `--rows` **flat
+    # at 234** a fourth landing running -- an eighth divergence and the first
+    # *quadruple*.
+    #
+    # The corpus goes 610 -> **605** over **186 -> 187** files, and the entry above is
+    # what makes the direction readable: #649's and #648's falls came from sentences
+    # that named *rulings*, which leave nothing behind when the ruling lands. This row
+    # landed on two rulings and its module's absences **rose**, because they are not
+    # about the rulings at all -- `:55-60`'s three listener installs, `PlotCanvas
+    # .update` and `createImage`'s null are AWT statements with no Qt counterpart. A
+    # ruling-shaped refusal leaves nothing behind; a ruling-shaped *row* can leave a
+    # dozen things behind, and nothing before this landing could tell the two apart.
+    assert silent_arms.ROW_EXPOSURE == 225
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
