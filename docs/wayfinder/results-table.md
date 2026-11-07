@@ -4,7 +4,7 @@
 **the format** — the growable table, `d2s`, and the CSV `saveAs`/`open` pair — under
 [`plugin-mechanisms.md`](plugin-mechanisms.md) §4's decision and ADR 0020's #96 addendum.
 Module: [`src/pyfiji/ij1/results_table.py`](../../src/pyfiji/ij1/results_table.py).
-Reference: `results-table.tsv`, 913 cells, and `results-table-env.tsv`.
+Reference: `results-table.tsv`, 1283 cells, and `results-table-env.tsv`.
 Test: `tests/test_results_table_reference.py`.
 
 Everything below was measured out of `ij-1.54p.jar` under the bundled JRE's `jjs`
@@ -195,3 +195,65 @@ the absence it referred to is.
 why in eleven lines: a single pass toggling on every `"`, with no escape convention, so a
 doubled `""` closes and reopens and an unbalanced quote leaves the rest of the *file*
 quoted. Transcribed as written; not a thing to improve.
+
+## 10. `sort(String)` is a comparator that is not an order, and a sort that can be a no-op
+
+[#647](https://github.com/aseeber/PyFiji/issues/647) built `sort(String)` (`:1613-1663`) and
+its private `ComparableEntry` (`:1665-1683`) for `Benchmark.run:90`'s `rt.sort("Time")`. The
+`sort` group of `results-table.tsv` is **seventeen tables driven through ij1's own method
+under `jjs`**, recorded whole before and after as `getRowAsString` renderings — 370 rows,
+appended after `edge` and never inserted, so `git diff --numstat` reads `370 0`.
+
+The method is forty-eight lines and the *order* is not derivable from them. Four findings:
+
+**1. A NaN in a column makes the sort a silent no-op.** `isStr()` is
+`Double.isNaN(dValue) && sValue!=null && !sValue.equals("NaN")` (`:1671`), so a numeric NaN
+falls to `:1681`'s bare `<`/`>` pair — which answers `0` against **every** other value. The
+comparator is therefore not a total order: NaN ties with 3 and with 5 while 5 beats 3. A
+column of NaNs alternating with strictly *descending* numbers reads to `Arrays.sort` as one
+already-ascending run and comes back unchanged, at ten rows (`nanmix`) and at forty
+(`nanbig`) — the second is past `MIN_MERGE`, so past the merge path where
+`java.util.ComparableTimSort`'s *"Comparison method violates its general contract!"* check
+lives. It does not fire. **A user who sorts a column with a hole in it gets silence: not an
+error, and not a sort.**
+
+**2. The throw you get depends on which slot the heading found.** `:1618-1619`'s
+`IllegalArgumentException("Column not found")` is the only `throw` ij1 writes, and it is not
+the only exception the method raises: `emptycol` — `setDefaultHeadings()` first, then a
+column, so `Id` lands at slot 38 and slots 0-37 are named and null — reaches `:1636`'s
+`columns[col][i]` on a null and gets a `NullPointerException`. `renamed` is the same two
+statements in the other order and is a **different table**: `setDefaultHeadings` after a
+column exists renames slot 0 over the top (`:858-863`), so the sort finds a live column. An
+empty table (`emptytable`) throws nothing at all, because every loop is empty and
+`getLastColumn()` is -1.
+
+**3. The string order is `String.compareTo`, which is UTF-16 and not code points.** `unicode`
+puts U+1F600 **below** U+E000, because the supplementary character's first code unit is
+`\ud83d`. Python's `<` would put it above. This port calls `folder_opener.compare_to`, which
+already existed for ij1's filename sorts; one spelling serves both.
+
+**4. Every string sorts below every number, and `"NaN"` is not a string.** `mixed` is the
+first half — only `addValue(String,String)` can produce a mixed column, because it writes NaN
+into the numeric column and the text beside it (`:261-262`). `nanstring` is the second:
+`:1671`'s third conjunct is `equals` and not `trim().equals()`, so `"NaN"` sorts with the
+numbers and `"NaN "` sorts with the strings. That is also what makes `:1625`'s padding — ij1
+pads every short string column with the literal `"NaN"` before comparing anything —
+indistinguishable from a numeric NaN by design rather than by accident.
+
+The other twelve cases confirm what the source does read like: the sort is **stable**
+(`stable`, and `Benchmark`'s own two `29.7` rows keep their order), the row labels follow the
+permutation (`labels`, `:1659-1662`), a short string column is padded before anything is
+compared (`pad`), and a named-but-null slot between two live ones is skipped rather than
+dereferenced (`hole`, `:1645-1646`).
+
+**The stability is evidence and not a proof**, said plainly. `sorted` and `Arrays.sort` are
+both Timsort and both promise stability, which settles every case where the comparator is a
+total order; the NaN arm is not one, and two Timsorts are only guaranteed to agree there by
+coincidence of implementation. All seventeen measured cases agree. What would overturn it is
+an eighteenth that does not, and `tools/results_table_reference.js` is where it would be
+added.
+
+**Callers.** ij1 has three: `Benchmark.java:90`, `Functions.java:7551`'s `Table.sort` macro
+member (built here at the same ticket — six statements, all of which the port already had),
+and `TextPanel.java:1207`'s `Table > Sort...`, which wants `getOrCreateResultsTable` and is
+not built.

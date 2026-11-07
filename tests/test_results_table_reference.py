@@ -1,6 +1,6 @@
 """ij1's `ResultsTable` is a format, and every byte of it is measured.
 
-The reference is `docs/wayfinder/results-table.tsv` — 913 cells recorded by
+The reference is `docs/wayfinder/results-table.tsv` — 1283 cells recorded by
 `tools/results_table_reference.js` under the bundled JRE's `jjs` with **no Fiji
 running**, plus `-env.tsv` saying the run never loaded this machine's preferences.
 Findings in `docs/wayfinder/results-table.md`
@@ -14,8 +14,8 @@ for `f"{v:.3f}"` writes `35.000`, and `2.000` where a port reaching for *"integr
 print bare"* writes `2` — in the same file, thirty rows apart, because the rule is decided
 **per column** and not per value.
 
-FIVE TIERS, FAILING DIFFERENTLY ON PURPOSE
-==========================================
+SIX TIERS, FAILING DIFFERENTLY ON PURPOSE
+=========================================
 - **`d2s` against ij1, cell for cell** — 40 values at 10 precisions, each value carried as
   its raw IEEE bits so a Python literal that rounds differently cannot stand in for the
   double ij1 measured (`docs/agents/measuring.md`, #93's rule).
@@ -33,6 +33,11 @@ FIVE TIERS, FAILING DIFFERENTLY ON PURPOSE
   a public promised name, where a faithful-looking Python transcription throws an
   `OverflowError` or a `ValueError` and ij1 returns a string. Measured rather than
   reasoned about, which is the difference between this tier and a paragraph.
+- **Seventeen permutations** — the `sort` group, appended by
+  [#647](https://github.com/aseeber/PyFiji/issues/647) when `ResultsTable.sort(String)`
+  was built for `Benchmark.run:90`. Every tier above grades a *rendering*; this one grades
+  an *order*, and four of its cases are orders a reading of ij1's forty-eight lines gets
+  wrong. See the block above `SORT_BENCH`.
 
 WHY THE BYTE ASSERTIONS PASS A LINE SEPARATOR IN
 ================================================
@@ -123,20 +128,23 @@ def _tabs(text: str) -> str:
 # The reference's own shape and provenance
 # ---------------------------------------------------------------------------
 
-def test_the_reference_still_carries_all_six_groups_at_full_size():
+def test_the_reference_still_carries_all_seven_groups_at_full_size():
     """A reference that quietly lost a group still reports that every cell agrees.
 
     The `pin` group is the one worth counting: it is four cases of thirty rows, and three
     of the four exist only to *differ* from each other."""
     rows = _rows()
-    assert len(rows) == 913
+    assert len(rows) == 1283
     sizes = {name: len(_group(name))
-             for name in ["d2s", "auto", "pin", "csv", "spots", "edge"]}
+             for name in ["d2s", "auto", "pin", "csv", "spots", "edge", "sort"]}
     assert sizes["d2s"] == 400, "40 values x 10 precisions"
     assert sizes["auto"] == 240, "the same 40 values x 6 precisions, through a table"
     assert sizes["pin"] == 120, "four doors x thirty rows"
     assert sizes["spots"] == 41
     assert sizes["edge"] == 33, "appended after the first run, never inserted"
+    assert sizes["sort"] == 370, "appended at #647, never inserted"
+    assert {r["name"] for r in _group("sort")} == set(SORT_CASES), (
+        "every measured case has a builder here and every builder has a case")
     assert sum(sizes.values()) == len(rows), "every row belongs to a named group"
     assert {r["name"] for r in _group("pin")} == {
         "add.early", "add.late", "add.never", "set.late"}
@@ -852,3 +860,304 @@ def test_reset_nulls_every_slot_and_keeps_the_width_it_grew_to():
     assert rt.get_last_column() == -1
     assert rt.get_column_heading(299) is None
     assert rt.size() == 0
+
+
+# ---------------------------------------------------------------------------
+# The `sort` group — `ResultsTable.sort(String)` and `ComparableEntry`
+# ---------------------------------------------------------------------------
+#
+# Sixteen tables driven through ij1's own `sort` under `jjs` and recorded whole, before
+# and after, as `getRowAsString` renderings
+# ([#647](https://github.com/aseeber/PyFiji/issues/647)). The builders below are the
+# script's, statement for statement, so that the only thing the comparison can be about is
+# the method.
+#
+# **THIS TIER FAILS DIFFERENTLY FROM THE FIVE ABOVE IT**, which is why it is a tier and not
+# a handful of cases bolted onto `auto`. The others grade a *rendering* — one value in, one
+# string out. This one grades a *permutation*, and the four cases that earn it are the ones
+# where the permutation is not what the source reads like: `nanmix` and `nanbig` come back
+# untouched because the comparator answers 0 for every pair involving a NaN, `emptycol`
+# throws from a dereference rather than from ij1's own `throw`, `renamed` is a different
+# table from `emptycol` written in the other order, and `unicode` orders a supplementary
+# character below U+E000 where Python's `<` would not.
+
+#: `Benchmark.java:15-28`, verbatim and in ij1's order — the script's `BENCH`.
+SORT_BENCH = [
+    (" 6.3", "Custom PC (AMD 9700X, Zen 5, 2024)"),
+    (" 6.8", "MacBook Pro (M3 Pro, 2023)"),
+    (" 9.5", "MacBook Pro (M1 Max, 2021)"),
+    ("10.5", "Custom PC (12th Gen Core i9, 2022)"),
+    ("10.9", "MacBook Air (M1, 2020, Native)"),
+    ("17.2", "iMac Pro (2017)"),
+    ("18.1", "MacBook Air (M1, 2020, Rosetta)"),
+    ("22.8", "Dell T7920 (Dual Xeon, 282GB RAM, 2018)"),
+    ("24.7", '27" iMac (Early 2015)'),
+    ("29.7", '13" MacBook Pro (Late 2015)'),
+    ("29.7", '15" MacBook Pro (Early 2013)'),
+    ("62.3", "Acer Aspire laptop (Core i5, 2014)"),
+]
+
+#: Which Python exception this port raises for each Java throwable the reference recorded,
+#: and nothing else.
+#:
+#: `IllegalArgumentException -> ValueError` is already this class's mapping —
+#: `_add_value` raises `ValueError("Column out of range")` where `:201-202` throws one.
+#: `NullPointerException -> TypeError` is a *dereference* rather than a mapping:
+#: `sort:1636` indexes a null column and the Python statement indexes a `None`, which is
+#: `benchmark.analyze_particles`' reading of the same hazard at `:103`. The message is
+#: compared for the first and not for the second, because Java's is the bare word `null`
+#: and Python's names the subscript.
+SORT_THROWS = {
+    "java.lang.IllegalArgumentException": ValueError,
+    "java.lang.NullPointerException": TypeError,
+}
+
+
+def _sort_bench(this_time):
+    """`Benchmark.run:75-89`, which is what `:90`'s `sort("Time")` is handed."""
+    rt = ResultsTable()
+    rt.show_row_numbers(True)
+    for time_, computer in SORT_BENCH:
+        rt.add_row()
+        rt.add_value("Time", time_)
+        rt.add_value("Computer", computer)
+    rt.add_row()
+    rt.add_value("Time", this_time)
+    rt.add_value("Computer", "<<THIS MACHINE (8 THREADS)>>")
+    return rt
+
+
+def _sort_id_table(n):
+    """An `Id` column holding each row's pre-sort index, so the permutation is data."""
+    rt = ResultsTable()
+    for i in range(n):
+        rt.add_row()
+        rt.add_value("Id", float(i))
+    return rt
+
+
+def _sort_numeric():
+    values = [3.0, -1.0, 0.0, -0.0, 2.5, 1e300,
+              math.nan, math.inf, -math.inf, 1.0]
+    rt = _sort_id_table(len(values))
+    for i, value in enumerate(values):
+        rt.set_value("V", i, value)
+    return rt
+
+
+def _sort_nan_run(n):
+    rt = _sort_id_table(n)
+    for i in range(n):
+        rt.set_value("V", i, math.nan if i % 2 == 0 else float(n - i))
+    return rt
+
+
+def _sort_mixed():
+    values = ["pear", 3.0, "apple", 1.0, "Zebra", 2.0, "banana", 10.0]
+    rt = _sort_id_table(len(values))
+    for i, value in enumerate(values):
+        rt.set_value("V", i, value)
+    return rt
+
+
+def _sort_nanstring():
+    rt = _sort_id_table(6)
+    rt.set_value("V", 0, "NaN")
+    rt.set_value("V", 1, "banana")
+    rt.set_value("V", 2, 2.0)
+    rt.set_value("V", 3, "NaN ")
+    rt.set_value("V", 4, math.nan)
+    rt.set_value("V", 5, "apple")
+    return rt
+
+
+def _sort_pad():
+    names = ["delta", "alpha", "echo", "charlie", "bravo", "golf", "foxtrot", "hotel"]
+    rt = _sort_id_table(8)
+    for i in range(8):
+        rt.set_value("A", i, names[i])
+        if i < 3:
+            rt.set_value("B", i, f"b{i}")
+    return rt
+
+
+def _sort_labels():
+    rt = _sort_id_table(6)
+    for i in range(6):
+        rt.set_value("V", i, float(6 - i))
+        rt.set_label(f"L{i}", i)
+    return rt
+
+
+def _sort_stable():
+    keys = [2.0, 1.0, 2.0, 1.0, 2.0, 1.0]
+    rt = _sort_id_table(6)
+    for i in range(6):
+        rt.set_value("V", i, keys[i])
+        rt.set_value("Tag", i, f"t{i}")
+    return rt
+
+
+def _sort_unicode():
+    values = ["a", "B", "A", "b", "\ue000", "\U0001f600"]
+    rt = _sort_id_table(len(values))
+    for i, value in enumerate(values):
+        rt.set_value("V", i, value)
+    return rt
+
+
+def _sort_emptycol():
+    """`setDefaultHeadings` **first**, so `Id` goes to slot 38 and slot 0 stays null."""
+    rt = ResultsTable()
+    rt.set_default_headings()
+    for i in range(3):
+        rt.add_row()
+        rt.add_value("Id", float(i))
+    return rt
+
+
+def _sort_renamed():
+    """The same two statements the other way round, which is not the same table."""
+    rt = _sort_id_table(3)
+    rt.set_default_headings()
+    return rt
+
+
+def _sort_emptytable():
+    rt = ResultsTable()
+    rt.set_default_headings()
+    return rt
+
+
+def _sort_hole():
+    rt = ResultsTable()
+    rt.set_default_headings()
+    for i, area in enumerate([3.0, 1.0, 2.0]):
+        if i > 0:
+            rt.increment_counter()
+        rt.add_value(ResultsTable.AREA, area)
+        rt.add_value(ResultsTable.MEAN, area * 10)
+        rt.add_value(ResultsTable.MIN, area * 100)
+        rt.add_value(ResultsTable.MAX, area * 1000)
+    return rt
+
+
+#: name -> (sorted column, builder). The script's seventeen cases in the script's order.
+SORT_CASES = {
+    "bench9": ("Time", lambda: _sort_bench(" 9.9")),
+    "bench12": ("Time", lambda: _sort_bench("12.3")),
+    "bench123": ("Time", lambda: _sort_bench("123.4")),
+    "numeric": ("V", _sort_numeric),
+    "nanmix": ("V", lambda: _sort_nan_run(10)),
+    "nanbig": ("V", lambda: _sort_nan_run(40)),
+    "mixed": ("V", _sort_mixed),
+    "nanstring": ("V", _sort_nanstring),
+    "pad": ("A", _sort_pad),
+    "labels": ("V", _sort_labels),
+    "stable": ("V", _sort_stable),
+    "unicode": ("V", _sort_unicode),
+    "emptycol": ("Area", _sort_emptycol),
+    "renamed": ("Area", _sort_renamed),
+    "emptytable": ("Area", _sort_emptytable),
+    "notfound": ("Nope", lambda: _sort_id_table(3)),
+    "hole": ("Area", _sort_hole),
+}
+
+
+def _sort_case(name):
+    return {r["arg"]: r for r in _group("sort") if r["name"] == name}
+
+
+def _sort_text(cell: str) -> str:
+    """The reference's escaped spelling, read back as the UTF-8 it was written as."""
+    return _unescape(cell).decode("utf-8")
+
+
+def _sort_bits(rt, col, index):
+    """`bitsAt` from the script: the cell's double, or the throwable it answers with."""
+    if col < 0:
+        return ""
+    try:
+        return struct.pack(">d", rt.get_value_as_double(col, index)).hex()
+    except ValueError as exc:
+        return f"ValueError|{exc}"
+
+
+def _sort_rendering(rt, col, prefix, recorded):
+    """Every row of the table against the reference's `pre.` or `post.` rows."""
+    assert len(recorded) == rt.size()
+    for index in range(rt.size()):
+        row = recorded[index]
+        assert _sort_text(row["value"]) == rt.get_row_as_string(index), (
+            f"{prefix}.{index}")
+        expected = row["bits"]
+        if "|" in expected:
+            java_class, message = expected.split("|", 1)
+            assert SORT_THROWS[java_class] is ValueError
+            assert _sort_bits(rt, col, index) == f"ValueError|{message}"
+        else:
+            assert _sort_bits(rt, col, index) == expected, f"{prefix}.{index} bits"
+
+
+@pytest.mark.parametrize("name", sorted(SORT_CASES))
+def test_sort_reproduces_ij1s_permutation_on_every_measured_table(name):
+    """`sort(String)` against ij1, row for row, before and after.
+
+    The `pre.` rows are asserted as well as the `post.` ones, and that is not padding: a
+    builder that produced a different table here would make the `post.` comparison a
+    statement about two different inputs. The `pre.` half is what makes the `post.` half
+    about `sort`.
+    """
+    column, build = SORT_CASES[name]
+    recorded = _sort_case(name)
+    assert recorded, f"the reference has no case {name!r}"
+    rt = build()
+    col = rt.get_column_index(column)
+    assert col == int(recorded["col"]["value"])
+    assert rt.get_column_headings() == _sort_text(recorded["headings"]["value"])
+    assert rt.size() == int(recorded["size"]["value"])
+
+    pre = [recorded[f"pre.{i}"] for i in range(rt.size())]
+    _sort_rendering(rt, col, "pre", pre)
+
+    thrown = recorded["throw"]["value"]
+    if thrown:
+        java_class, _message = thrown.split("|", 1)
+        with pytest.raises(SORT_THROWS[java_class]):
+            rt.sort(column)
+    else:
+        rt.sort(column)
+
+    post = [recorded[f"post.{i}"] for i in range(rt.size())]
+    _sort_rendering(rt, col, "post", post)
+
+
+def test_the_sort_group_covers_the_four_things_the_source_cannot_settle():
+    """A case list that quietly lost `nanbig` would still report seventeen green cases.
+
+    Each clause below is the *finding* rather than the case name, so a case renamed into
+    existence without its measurement cannot satisfy it."""
+    case = _sort_case("nanbig")
+    size = int(case["size"]["value"])
+    assert size == 40, "past Arrays.sort's MIN_MERGE of 32, so past the merge path"
+    assert not case["throw"]["value"], "TimSort did not detect this contract violation"
+    assert all(case[f"pre.{i}"]["value"] == case[f"post.{i}"]["value"]
+               for i in range(size)), "a NaN in every other row makes sort a no-op"
+
+    assert _sort_case("emptycol")["throw"]["value"] == (
+        "java.lang.NullPointerException|null"), "the dereference at :1636, not :1619's throw"
+    assert _sort_case("notfound")["throw"]["value"] == (
+        "java.lang.IllegalArgumentException|Column not found"), ":1618-1619"
+    assert not _sort_case("renamed")["throw"]["value"], (
+        "the same two statements in the other order find a live column")
+
+    unicode_case = _sort_case("unicode")
+    order = [_sort_text(unicode_case[f"post.{i}"]["value"]).split("\t")[0]
+             for i in range(int(unicode_case["size"]["value"]))]
+    assert order == ["2", "1", "0", "3", "5", "4"], (
+        "A B a b U+1F600 U+E000 -- the supplementary character below the private-use one, "
+        "which is String.compareTo's UTF-16 order and not Python's code-point order")
+
+    stable = _sort_case("stable")
+    tags = [_sort_text(stable[f"post.{i}"]["value"]).split("\t")[2] for i in range(6)]
+    assert tags == ["t1", "t3", "t5", "t0", "t2", "t4"], "stable, and Benchmark needs it"

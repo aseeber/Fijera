@@ -1495,10 +1495,43 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: the four methods #655 wrote are reached from one row that was already walking through
 #: them.
 #:
+#: **[#647](https://github.com/aseeber/PyFiji/issues/647) makes it `0 6` an eighteenth time
+#: and a pure subtraction an eighth consecutive one**: `ij.measure.ResultsTable.sort`'s six
+#: lines go — `name 91`, `class 422`, `method 422`, `guarded 421`, `partial 397`,
+#: `sealed 384` — and every surviving line is byte-identical, asserted rather than claimed.
+#:
+#: **THE NARROWEST DECLARATION THIS TABLE EVER HELD HAD THE WIDEST POSSIBLE REACH, AND THE
+#: TWO FACTS SIT IN THE SAME SIX LINES.** `command_survey`'s comment on this entry called it
+#: *"the narrowest filing this table has ever carried"* and meant the declaration: one
+#: `(class, method)` pair, no overload, no seed, one label. Its `method` reading was
+#: **422 / 422** — sealing `ResultsTable.sort` itself ruled out not one row — because the
+#: method sits inside the 288-member cycle `SCC_SIZE` pins, so every row in the reference can
+#: reach it on paper. Only `name` separated anything, at 91. `java.awt.print.PrinterJob` is
+#: the opposite shape and is the one member of `NARROW`: a far broader-sounding name, and
+#: `method 2 / 422`.
+#:
+#: So **declaration width and reach are independent**, and this is the cleanest instance of
+#: it this file has carried: a reader who priced this mechanism off its `reaches` column
+#: would have read it as the most expensive of the six, and what it cost was sixty-seven
+#: lines in a class the port already had whole.
+#:
+#: **AND IT IS THE ELEVENTH WAY A FILING HERE CAN BE WRONG, WHICH IS NOT A WAY OF BEING
+#: WRONG ABOUT THE SITE.** Ways one to nine are nine ways to get a site wrong; way ten
+#: (#611, #648) is a site that was never what the row was waiting for. This entry's site was
+#: right, narrow, unbuilt, and exactly what the row was waiting for — every column here was
+#: correct — and the landing still could not be trusted until seventeen tables had been
+#: driven through ij1 under `jjs`, because `ComparableEntry.compareTo` is **intransitive**
+#: over NaN and `Arrays.sort` answers an unsorted array rather than throwing. So the eleventh
+#: way is: **a correct filing prices the transcription and is structurally silent about the
+#: evidence the transcription needs.** No column of this table could carry it, at any width,
+#: because the property is of a comparator and not of a `(class, method)` pair. The tenth way
+#: says a site can be the wrong question; this one says a *right* site can be an incomplete
+#: one. `tools/results_table_reference.js`' `sort` group is where the missing half lives.
+#:
 #: The digest below was taken **after** the last source change of the landing, which is
 #: `1e06d2b`'s rule and the thing that commit got wrong: a digest taken mid-landing is not a
 #: reading of the landing.
-DIGEST = "8853a3fda9357db93f2928af1e0fc51499d74666f3cc5d1e9fe49397cac86a7d"
+DIGEST = "81b51856d75f834c20ad089672eaeb101e0d11f4422329d261c7db4967d58d59"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -2013,9 +2046,29 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # class any live refusal names. So the `name` reading here is a measurement of how
     # narrow a declaration can be before the `(class, method)` unit stops being able to
     # express it, and the answer is that one method is still inside it.
-    "ij.measure.ResultsTable.sort": frozenset({
-        ("ij.measure.ResultsTable", "sort"),
-    }),
+    # ~~`ij.measure.ResultsTable.sort`~~ **RETIRED AT
+    # [#647](https://github.com/aseeber/PyFiji/issues/647)**, with its one site:
+    #
+    #     ("ij.measure.ResultsTable", "sort"),
+    #
+    # `MECHANISM_NAMES` no longer declares the name — `Benchmark` was its only label and the
+    # row runs — so `SITES` loses the key with it and the asset loses six lines.
+    #
+    # **IT LEAVES WITH ITS SITE BUILT, WHICH IS THE SECOND ENTRY IN THIS FILE TO DO SO**
+    # (#642's `a floating paste selection` was the first, three retirements ago). The
+    # paragraph above claimed this was the narrowest a declaration in this table can get —
+    # one method, no overload, no seed — and that held all the way to the build: what landed
+    # is `results_table.ResultsTable.sort` and the `_ComparableEntry` it sorts with, and
+    # nothing else moved in `ij1/results_table.py`.
+    #
+    # **AND THE NARROWNESS TURNED OUT TO BE ABOUT THE WRONG AXIS.** A one-site entry is as
+    # narrow as this unit can express, and it still said nothing about the thing that
+    # actually had to be settled before the site could be trusted — `ComparableEntry`'s order
+    # is intransitive over NaN, and `Arrays.sort` leaves a NaN-interleaved descending column
+    # untouched rather than sorting or throwing. That is a property of the *comparator* and
+    # not of the `(class, method)` pair, so no reading of this table at any width could have
+    # carried it. `tools/results_table_reference.js`' `sort` group is where it lives instead.
+    # The `name` reading's measurement stands: one method is still inside the unit.
     # ~~`IJ.setAutoThreshold`~~ (`Plugins ▸ Utilities ▸ Benchmark`,
     # [#527](https://github.com/aseeber/PyFiji/issues/527)) was here until #638, with
     #

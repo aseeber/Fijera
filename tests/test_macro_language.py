@@ -1855,7 +1855,24 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # written. The name was accurate about every one of them and the row was still held
     # by ADR 0007 section 7. Nothing about this file's subject moved, which is now true
     # of three consecutive landings on this count.
-    assert len(names) == 6
+    #
+    # **6 -> 5 with [#647](https://github.com/aseeber/PyFiji/issues/647)**, and it is the
+    # **first retirement in four that the caution's vocabulary describes correctly**:
+    # `ij.measure.ResultsTable.sort` was something ij1 had and PyFiji had not, the row was
+    # waiting on exactly it, and building it ran the row. No ruling, no decision, no
+    # mismatch between the name and the obstacle. Four landings of the fifth case followed
+    # by one ordinary one is what makes the ledger above a reading of the *sample* rather
+    # than of the caution.
+    #
+    # **And this one does move this file's subject**, which breaks the other streak in the
+    # paragraph above: `Table.sort` (`Functions.java:7551`) is `doTable`'s one member this
+    # landing built, out of `TABLE_MEMBERS_ABSENT` and into `TABLE_MEMBERS`, 29 absent
+    # members to 28. #648 is the only other retirement that touched a macro built-in, and
+    # the two are opposites — that one deleted a refusal because a **ruling** reached the
+    # macro door as well as the row, this one because the same forty-eight lines served
+    # both. One mechanism, two doors, one commit, in both cases, and the vocabulary count
+    # records exactly one of them in both cases too.
+    assert len(names) == 5
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

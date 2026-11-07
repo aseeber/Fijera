@@ -54,8 +54,8 @@
 // `Edit ▸ Options ▸ Input/Output...` can move them within a session. That is why `saveAs`
 // writes a header row and no row numbers here and would do the same on the team's machine.
 //
-// SIX GROUPS
-// ==========
+// SEVEN GROUPS
+// ============
 //   d2s     `ResultsTable.d2s(double,int)` over every boundary it has, at nine precisions,
 //           carrying each value's raw IEEE bits so the Python side gets the same double
 //           rather than the same literal (#93's rule).
@@ -73,6 +73,10 @@
 //           contract rests on, and it is measured here rather than hoped for in Python.
 //   edge    appended after the first run: three arms where a faithful-looking Python
 //           transcription *raises* where ij1 answers. See the block above the group.
+//   sort    appended by [#647](https://github.com/aseeber/PyFiji/issues/647):
+//           `sort(String)` (`:1616-1663`) and the `ComparableEntry` order
+//           (`:1665-1683`), measured rather than reasoned about. See the block above the
+//           group for the four things a reading of that source cannot settle.
 var Prefs = Java.type("ij.Prefs");
 
 // ------------------------------------------------------------------ ambient state
@@ -426,6 +430,303 @@ for (var pi3 = 0; pi3 < PARSE.length; pi3++) {
     row("edge", "parseDouble", escapeBytes(String(PARSE[pi3]).getBytes()),
         bitsOf(parsed), parsed);
 }
+
+// ------------------------------------------------------------------ group `sort`
+// **Appended after the `edge` run**, never inserted, so the rows above come back
+// byte-identical and `git diff --numstat` shows only insertions (`measuring.md` 3).
+//
+// `ResultsTable.sort(String)` (`:1616-1663`) and its private `ComparableEntry`
+// (`:1665-1683`), which `Benchmark.run:90` is the last unbuilt statement of
+// ([#647](https://github.com/aseeber/PyFiji/issues/647)). Four things a reading of those
+// forty-eight lines cannot settle, which is the whole reason this group exists rather
+// than a paragraph:
+//
+//   * **Whether the sort is stable.** `Arrays.sort(Object[])` promises stability in the
+//     javadoc and `java.util.ComparableTimSort` delivers it, but ij1 does not say so and
+//     `Benchmark`'s own table has a duplicate key (`29.7` twice, `:24-25`). Measured by
+//     giving every table an `Id` column holding its pre-sort index, so the permutation is
+//     readable off the output rather than inferred from it.
+//   * **What `ComparableEntry` does with a NaN that is not a string.** `isStr()` is
+//     `Double.isNaN(dValue) && sValue!=null && !sValue.equals("NaN")` (`:1671`), so a
+//     numeric NaN and a string cell spelled `"NaN"` both fall to `:1681`'s `<`/`>` pair,
+//     which answers 0 against *every* other value. That is not a total order -- NaN ties
+//     with 3 and with 5 while 5 beats 3 -- and TimSort detects some such violations and
+//     throws `IllegalArgumentException: Comparison method violates its general contract!`.
+//     Whether this one is detected depends on the run length and the merge path, which is
+//     why `nanbig` is forty rows and `nanmix` is ten.
+//   * **`String.compareTo` against Python's `<`.** Java compares UTF-16 code units, so a
+//     supplementary character sorts *below* U+E000; Python compares code points and puts
+//     it above (`folder_opener.compare_to`'s finding). `unicode` is the case that tells a
+//     comparator borrowed from Python from the one ij1 has.
+//   * **Which inputs throw and with what.** `:1618-1619`'s `IllegalArgumentException`, the
+//     `NullPointerException` a named-but-empty slot produces at `:1636`, and the empty
+//     table that throws nothing at all.
+//
+// Values are escaped as **UTF-8** bytes and not as the platform charset the `parseDouble`
+// rows above use, because `unicode` carries two characters windows-1252 cannot encode and
+// a `?` in a tsv is indistinguishable from a real one.
+function esc8(s) {
+    return escapeBytes(String(s).getBytes("UTF-8"));
+}
+
+// `java.lang.Throwable` as `class|message`, which is what the Python side has to match.
+// A Nashorn `catch` binds a wrapper around the Java throwable on some paths and the
+// throwable itself on others, so `getCause` is asked for rather than assumed.
+function javaThrow(e) {
+    var je = (e.getCause && e.getCause()) ? e.getCause() : e;
+    return je.getClass().getName() + "|" + je.getMessage();
+}
+
+// `getValueAsDouble(int,int)` **throws** on a slot that has a heading and no column
+// (`:470-476`'s second sentence, `Column not defined: 0`), which `emptycol` is the whole
+// point of and which a reading of `sort` alone would never reach. Recorded in the bits
+// field rather than allowed to end the run.
+function bitsAt(rt, col, i) {
+    if (col < 0) return "";
+    try {
+        return bitsOf(rt.getValueAsDouble(col, i));
+    } catch (e) {
+        return javaThrow(e);
+    }
+}
+
+// Every case is recorded whole, before and after: `getRowAsString(i)` renders the row
+// label, the row number and every live column in one string, so a permutation that moved
+// one column and not another cannot hide behind a per-column reading.
+function sortCase(name, column, build) {
+    var rt = build();
+    var col = rt.getColumnIndex(column);
+    row("sort", name, "col", "", col);
+    row("sort", name, "headings", "", esc8(rt.getColumnHeadings()));
+    row("sort", name, "size", "", rt.size());
+    var i;
+    for (i = 0; i < rt.size(); i++)
+        row("sort", name, "pre." + i, bitsAt(rt, col, i), esc8(rt.getRowAsString(i)));
+    var thrown = "";
+    try {
+        rt.sort(column);
+    } catch (e) {
+        thrown = javaThrow(e);
+    }
+    row("sort", name, "throw", "", esc8(thrown));
+    for (i = 0; i < rt.size(); i++)
+        row("sort", name, "post." + i, bitsAt(rt, col, i), esc8(rt.getRowAsString(i)));
+}
+
+// `Benchmark.java:15-28`'s twelve reference machines, verbatim and in ij1's order, plus
+// the row `:83-89` appends for the machine that ran it. `:85` pads a time shorter than
+// four characters with one leading space, which is the only reason `" 6.3"` sorts below
+// `"10.5"` at all.
+var BENCH = [
+    [" 6.3", "Custom PC (AMD 9700X, Zen 5, 2024)"],
+    [" 6.8", "MacBook Pro (M3 Pro, 2023)"],
+    [" 9.5", "MacBook Pro (M1 Max, 2021)"],
+    ["10.5", "Custom PC (12th Gen Core i9, 2022)"],
+    ["10.9", "MacBook Air (M1, 2020, Native)"],
+    ["17.2", "iMac Pro (2017)"],
+    ["18.1", "MacBook Air (M1, 2020, Rosetta)"],
+    ["22.8", "Dell T7920 (Dual Xeon, 282GB RAM, 2018)"],
+    ["24.7", "27\" iMac (Early 2015)"],
+    ["29.7", "13\" MacBook Pro (Late 2015)"],
+    ["29.7", "15\" MacBook Pro (Early 2013)"],
+    ["62.3", "Acer Aspire laptop (Core i5, 2014)"]
+];
+
+function benchTable(thisTime) {
+    var rt = new ResultsTable();
+    rt.showRowNumbers(true);                       // Benchmark.java:76
+    for (var i = 0; i < BENCH.length; i++) {       // :77-82
+        rt.addRow();
+        rt["addValue(String,String)"]("Time", BENCH[i][0]);
+        rt["addValue(String,String)"]("Computer", BENCH[i][1]);
+    }
+    rt.addRow();                                   // :83
+    rt["addValue(String,String)"]("Time", thisTime);                          // :86
+    rt["addValue(String,String)"]("Computer", "<<THIS MACHINE (8 THREADS)>>");  // :89
+    return rt;
+}
+
+// Three machine times, chosen for where `:85`'s padding puts them: a padded single digit
+// sorts into the top block, a two-digit time sorts by its first character, and a
+// three-digit time is the one `:85` does **not** pad and therefore sorts above `" 6.3"`
+// only if a space really does rank below `1`.
+sortCase("bench9", "Time", function () { return benchTable(" 9.9"); });
+sortCase("bench12", "Time", function () { return benchTable("12.3"); });
+sortCase("bench123", "Time", function () { return benchTable("123.4"); });
+
+// An `Id` column holding each row's pre-sort index, so the permutation is data.
+function idTable(n) {
+    var rt = new ResultsTable();
+    for (var i = 0; i < n; i++) {
+        rt.addRow();
+        rt["addValue(String,double)"]("Id", i);
+    }
+    return rt;
+}
+
+// The two `setValue` overloads, selected by signature rather than by Nashorn's guess --
+// `setValue(String,int,String)` and `setValue(String,int,double)` differ in what they
+// write to `stringColumns`, which is the whole of what `isStr()` reads.
+function setStr(rt, column, row_, value) {
+    rt["setValue(String,int,String)"](column, row_, value);
+}
+function setNum(rt, column, row_, value) {
+    rt["setValue(String,int,double)"](column, row_, value);
+}
+
+var NUMERIC = [3.0, -1.0, 0.0, Double_.parseDouble("-0.0"), 2.5, 1e300,
+               Number.NaN, Infinity, -Infinity, 1.0];
+sortCase("numeric", "V", function () {
+    var rt = idTable(NUMERIC.length);
+    for (var i = 0; i < NUMERIC.length; i++) setNum(rt, "V", i, NUMERIC[i]);
+    return rt;
+});
+
+// Ten rows, every other one a numeric NaN: the comparator's intransitive arm at a length
+// TimSort handles with binary insertion sort alone.
+sortCase("nanmix", "V", function () {
+    var rt = idTable(10);
+    for (var i = 0; i < 10; i++)
+        setNum(rt, "V", i, i % 2 === 0 ? Number.NaN : (10 - i) * 1.0);
+    return rt;
+});
+
+// Forty rows of the same shape, which is past TimSort's 32-element threshold and
+// therefore past the merge path where the contract check lives.
+sortCase("nanbig", "V", function () {
+    var rt = idTable(40);
+    for (var i = 0; i < 40; i++)
+        setNum(rt, "V", i, i % 2 === 0 ? Number.NaN : (40 - i) * 1.0);
+    return rt;
+});
+
+// Strings and numbers in one column, which only the String door can produce: it writes
+// NaN into the numeric column and the text beside it (`:261-262`, `:607-625`), so
+// `isStr()` is what tells the two apart row by row.
+var MIXED = ["pear", 3.0, "apple", 1.0, "Zebra", 2.0, "banana", 10.0];
+sortCase("mixed", "V", function () {
+    var rt = idTable(MIXED.length);
+    for (var i = 0; i < MIXED.length; i++) {
+        if (typeof MIXED[i] === "string") setStr(rt, "V", i, MIXED[i]);
+        else setNum(rt, "V", i, MIXED[i]);
+    }
+    return rt;
+});
+
+// The one string a string column can hold that `isStr()` refuses (`:1671`), beside the
+// numeric NaN it is indistinguishable from and the real strings it is not. `"NaN "` has a
+// trailing space and `equals` is not `trim`, so it is a string again.
+sortCase("nanstring", "V", function () {
+    var rt = idTable(6);
+    setStr(rt, "V", 0, "NaN");
+    setStr(rt, "V", 1, "banana");
+    setNum(rt, "V", 2, 2.0);
+    setStr(rt, "V", 3, "NaN ");
+    setNum(rt, "V", 4, Number.NaN);
+    setStr(rt, "V", 5, "apple");
+    return rt;
+});
+
+// `:1622-1627`'s padding: `B` is written on the first three rows of eight, so its
+// `ArrayList` is three long while `size()` is eight and five `"NaN"`s are appended before
+// anything is sorted. Without that pass `:1656`'s `sc.set(j, ...)` is out of bounds.
+var PAD_NAMES = ["delta", "alpha", "echo", "charlie", "bravo", "golf", "foxtrot", "hotel"];
+sortCase("pad", "A", function () {
+    var rt = idTable(8);
+    for (var i = 0; i < 8; i++) {
+        setStr(rt, "A", i, PAD_NAMES[i]);
+        if (i < 3) setStr(rt, "B", i, "b" + i);
+    }
+    return rt;
+});
+
+// `:1659-1662` -- the row labels follow the permutation, and they are the one array the
+// column loop does not touch.
+sortCase("labels", "V", function () {
+    var rt = idTable(6);
+    for (var i = 0; i < 6; i++) {
+        setNum(rt, "V", i, (6 - i) * 1.0);
+        rt.setLabel("L" + i, i);
+    }
+    return rt;
+});
+
+// Duplicate keys with distinct companions: the whole of the stability question, and the
+// shape `Benchmark`'s own two `29.7` rows have.
+var STABLE_KEYS = [2.0, 1.0, 2.0, 1.0, 2.0, 1.0];
+sortCase("stable", "V", function () {
+    var rt = idTable(6);
+    for (var i = 0; i < 6; i++) {
+        setNum(rt, "V", i, STABLE_KEYS[i]);
+        setStr(rt, "Tag", i, "t" + i);
+    }
+    return rt;
+});
+
+// `String.compareTo` is case-sensitive and compares UTF-16 code units. The last value is
+// U+1F600, a supplementary character whose first code unit is `\ud83d` -- below U+E000,
+// the value before it -- so Java and Python disagree about those two rows and about
+// nothing else in this group.
+var UNICODE = ["a", "B", "A", "b", "", "😀"];
+sortCase("unicode", "V", function () {
+    var rt = idTable(UNICODE.length);
+    for (var i = 0; i < UNICODE.length; i++) setStr(rt, "V", i, UNICODE[i]);
+    return rt;
+});
+
+// `setDefaultHeadings` names slots 0-37 and creates no column, so `getColumnIndex("Area")`
+// finds slot 0 and `columns[0]` is null: `:1636` dereferences it. The order matters and is
+// the point -- `setDefaultHeadings` **first**, then a column, which `getFreeColumn` puts at
+// slot 38 because slots 0-37 now have names (`:444-465`).
+sortCase("emptycol", "Area", function () {
+    var rt = new ResultsTable();
+    rt.setDefaultHeadings();
+    for (var i = 0; i < 3; i++) {
+        rt.addRow();
+        rt["addValue(String,double)"]("Id", i);
+    }
+    return rt;
+});
+
+// The same two statements in the other order, which is **not** the same table: slot 0 is
+// `Id`'s column and `setDefaultHeadings` renames it `Area` over the top (`:858-863`), so
+// `sort("Area")` finds a live column and sorts the Id values. Measured beside the case
+// above because the pair is the whole of what `setDefaultHeadings` does to an existing
+// table, and a reader who only had one of them would draw the wrong rule from it.
+sortCase("renamed", "Area", function () {
+    var rt = idTable(3);
+    rt.setDefaultHeadings();
+    return rt;
+});
+
+// The same table with no rows at all. `size()` is 0, every loop is empty and
+// `getLastColumn()` is -1, so nothing is dereferenced and nothing throws.
+sortCase("emptytable", "Area", function () {
+    var rt = new ResultsTable();
+    rt.setDefaultHeadings();
+    return rt;
+});
+
+// `:1617-1619`, the only `throw` ij1 writes in this method.
+sortCase("notfound", "Nope", function () { return idTable(3); });
+
+// A hole between two live columns: `setDefaultHeadings` first, then slots 0, 1, 4 and 5
+// through the indexed door, which is `Analyzer.saveResults`' shape and leaves 2 and 3
+// named and null. `:1645-1646`'s `continue` is the arm that keeps the write-back from
+// dereferencing them.
+var HOLE_AREAS = [3.0, 1.0, 2.0];
+sortCase("hole", "Area", function () {
+    var rt = new ResultsTable();
+    rt.setDefaultHeadings();
+    for (var i = 0; i < HOLE_AREAS.length; i++) {
+        if (i > 0) rt.incrementCounter();
+        rt["addValue(int,double)"](ResultsTable.AREA, HOLE_AREAS[i]);
+        rt["addValue(int,double)"](ResultsTable.MEAN, HOLE_AREAS[i] * 10);
+        rt["addValue(int,double)"](ResultsTable.MIN, HOLE_AREAS[i] * 100);
+        rt["addValue(int,double)"](ResultsTable.MAX, HOLE_AREAS[i] * 1000);
+    }
+    return rt;
+});
 
 // ------------------------------------------------------------------ write
 var w = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(OUT), "UTF-8"));

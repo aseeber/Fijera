@@ -1017,7 +1017,18 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # of Java were written for it. **A decision stood in front of all three**, and the
     # only one of the three where building the code was also required is the one that
     # looks, in this count, exactly like the two where it was not.
-    assert len(live) == 11, (
+    #
+    # **And a fourth at [#647](https://github.com/aseeber/PyFiji/issues/647), which breaks
+    # the run**: `ij.measure.ResultsTable.sort` left with **no decision anywhere near it** —
+    # the name was absent, buildable, correctly sited and the whole of what
+    # `Plugins > Utilities > Benchmark` was waiting on, and sixty-seven lines of Java were
+    # written for it. So the paragraph above now has its control: four consecutive
+    # departures, three of them #646's clauses and one of them the ordinary kind, and the
+    # queue records all four identically as *one label left*. That the count cannot tell a
+    # ruling from a transcription is the finding; that it cannot tell them apart **even
+    # with a control in the same run of four** is what makes it a property of the count
+    # rather than of the sample.
+    assert len(live) == 10, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -1196,7 +1207,17 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # accurate-and-never-buildable. So the twelfth axis is not about the state of the
     # code at all: a ruling can stand in front of a name whatever the code is doing,
     # and this vocabulary has now lost one of each.
-    assert len(cs.MECHANISM_NAMES) == 6, (
+    # **6 -> 5 with [#647](https://github.com/aseeber/PyFiji/issues/647)**, and it is the
+    # twelfth axis *not* firing for the first time in four landings: `ij.measure.
+    # ResultsTable.sort` was accurate, absent, buildable and the whole of what its one row
+    # was waiting on, and no ruling stood anywhere near it. Four consecutive entries left
+    # this vocabulary because somebody decided something; this one left because somebody
+    # wrote sixty-seven lines. The axis is real and it is not the only axis.
+    assert len(cs.MECHANISM_NAMES) == 5, (
+        # The chain below runs to #649 and is not exhaustive after it: #648, #655 and #647
+        # each took one more and are recorded in the comment block above rather than here,
+        # because what this string collects is the *firsts* and those three repeat shapes
+        # it already has.
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "

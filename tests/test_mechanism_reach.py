@@ -1061,10 +1061,26 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # the three. A `(class, method)` site that any macro built-in can reach is reachable at
     # whatever depth the interpreter sits at, which is a property of `ij.macro.Functions`
     # and not of the mechanism.
-    assert "  14   ij.measure.ResultsTable.sort" in text, (
-        "#587 retired the one fourteen-hop entry and #642 brought the far end back, "
-        "through Functions.sortTable rather than through Benchmark")
-    assert "Functions.sortTable" in text
+    #
+    # **AND [#647](https://github.com/aseeber/PyFiji/issues/647) TAKES IT AWAY AGAIN**, by
+    # building the method. The far end is back at thirteen with `ij.gui.RoiProperties` alone
+    # there, untouched now through a fourteen arriving, a fourteen leaving, a second fourteen
+    # arriving and a second one leaving. Four movements of this line and four with the
+    # thirteen standing still.
+    #
+    # The arrival/retirement pair is worth reading together, because the second half is where
+    # the first half's finding pays: #642's paragraph above says the longest path in this
+    # report belonged to a mechanism whose own label reached it in **one** hop, and that
+    # `Functions.sortTable` rather than `Benchmark.java:90` is what made it fourteen. #647
+    # built *both* — `ResultsTable.sort` and `Table.sort` — so the entry leaves by the short
+    # path and the long one at the same time, and nothing can say which of the two retired
+    # it. A witness report that leads on the interpreter's depth cannot distinguish a
+    # mechanism paid at hop 1 from one paid at hop 14.
+    assert "  14   ij.measure.ResultsTable.sort" not in text, (
+        "#642 brought the far end back at fourteen through Functions.sortTable and #647 "
+        "built the method, so it is thirteen again")
+    assert "ResultsTable." + "sort" not in text
+    assert "Functions." + "sortTable" not in text
     assert "GenericDialog." + "addTextAreas" not in text, "retired at #562"
     assert "GenericDialog." + "addPanel" not in text, "retired at #553"
     assert "GenericDialog.addCheckboxGroup" not in text

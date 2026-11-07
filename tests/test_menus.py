@@ -3266,10 +3266,22 @@ FFT_ROWS = (len(fft.MENU_ROWS) + len(getattr(fft, "MENU_GAPS", {})))
 #: down rather than re-derived each time: a submenu's **size** is stable under every way a
 #: row can move, and the six crossings differ in cause (a window body, a mechanism, a
 #: registration, two rulings) and in nothing this term can see.
+#:
+#: **A seventh payout, [#647](https://github.com/aseeber/PyFiji/issues/647)**, and the
+#: paragraph above was right that it could not be a surprise — `benchmark`'s `MENU_GAPS`
+#: became a `MENU_ROWS` on `ResultsTable.sort(String)` landing, this total did not move, and
+#: the `runs` addition below goes 6 -> 7. Seven of the eight read a `MENU_ROWS` and one
+#: reads a `MENU_GAPS`. One label is left (`Threads`), so the next payout is the last and
+#: this term retires into a literal `8`.
+#:
+#: **The seventh crossing is the first in three that was not a ruling**, which is worth a
+#: line because the paragraph above lists the causes six payouts had seen and *a statement*
+#: was not among them: a window body, a mechanism, a registration, two rulings. #647's cause
+#: is one statement of one method, and the term did not move for that either.
 UTILITIES_ROWS_321 = (len(java_properties.MENU_ROWS)
                       + len(thread_lister.MENU_GAPS)
                       + len(event_listener.MENU_ROWS)
-                      + len(benchmark.MENU_GAPS)
+                      + len(benchmark.MENU_ROWS)
                       + len(control_panel.MENU_ROWS)
                       + len(frame_commands.MENU_ROWS)
                       + len(memory_monitor.MENU_ROWS)
@@ -8332,6 +8344,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # only *whether* a transcription happened but whether
                                # the one the sentence named was ever the obstacle.
                                + len(memory_monitor.MENU_ROWS)
+                               # **`+ len(benchmark.MENU_ROWS)` as of
+                               # [#647](https://github.com/aseeber/PyFiji/issues/647)**,
+                               # one row -- `Plugins > Utilities > Benchmark` -- and the
+                               # first term on this side in three that a ruling did **not**
+                               # add. `ij.measure.ResultsTable.sort` was absent, buildable
+                               # and exactly what the row waited on, and sixty-seven lines
+                               # of Java paid it. So the two entries above name what this
+                               # term cannot see about a ruling, and this one is the control
+                               # that makes the pair legible: three consecutive crossings,
+                               # two by decision and one by transcription, and all three
+                               # arrive here as the same `len(...)`.
+                               + len(benchmark.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -10647,7 +10671,21 @@ BACKLOG_GROUPS = 16
 #: was built to measure — and the count cannot tell this landing from #649's, which wrote
 #: none. Four causes in four commits, one column, and the column has never been able to
 #: name any of them.
-BACKLOG_ROWS = 49
+#:
+#: **49 -> 48 with [#647](https://github.com/aseeber/PyFiji/issues/647)**, one row —
+#: `Plugins > Utilities > Benchmark` — and it **ends** the run of four: no clause of #646 is
+#: anywhere near it, nothing was decided, and sixty-seven lines of
+#: `ResultsTable.sort(String)` and `ComparableEntry` were written. This is the cheap case the
+#: four entries above kept saying the column cannot distinguish from the others, finally
+#: present to be not-distinguished from them.
+#:
+#: **And it is the reading those four entries were building toward.** The claim running
+#: through them is that this count cannot name its own cause. Four landings of decisions is
+#: consistent with a column that is merely *idle*; the fifth is a transcription, the count
+#: falls by exactly one in the same way, and the two kinds are now known to be
+#: indistinguishable here rather than merely unobserved apart. A control arriving fifth is
+#: still a control.
+BACKLOG_ROWS = 48
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

@@ -23,12 +23,6 @@ ij.gui.RoiProperties	method	422	0	422
 ij.gui.RoiProperties	guarded	421	1	422
 ij.gui.RoiProperties	partial	397	25	422
 ij.gui.RoiProperties	sealed	384	38	422
-ij.measure.ResultsTable.sort	name	91	331	422
-ij.measure.ResultsTable.sort	class	422	0	422
-ij.measure.ResultsTable.sort	method	422	0	422
-ij.measure.ResultsTable.sort	guarded	421	1	422
-ij.measure.ResultsTable.sort	partial	397	25	422
-ij.measure.ResultsTable.sort	sealed	384	38	422
 java.awt.print.PrinterJob	name	7	415	422
 java.awt.print.PrinterJob	class	422	0	422
 java.awt.print.PrinterJob	method	2	420	422

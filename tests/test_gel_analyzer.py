@@ -1319,7 +1319,24 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # that the one thing is about `PRODUCED`'s vocabulary and not about evidence: a
     # cell this repository grades twice over, by its term and by its arithmetic, is in
     # the same list as one it is forbidden to take a reference for.
-    assert len(unanswerable) == 125, "built rows with an unanswerable key in their cell"
+    #
+    # **125 -> 126 with [#647](https://github.com/aseeber/PyFiji/issues/647)**, the same
+    # rule a tenth consecutive time, and `Plugins > Utilities > Benchmark` is the **widest**
+    # arrival this list has taken: four of its five cell terms are unanswerable here --
+    # `rtn`, `rthead` and `rt` are the system `ResultsTable` after a 5000x5000 drive and
+    # `clip` is that image's clipboard digest -- where every arrival above it brought one
+    # term or two. The fifth, `wins=Benchmark Results`, is asserted by
+    # `tests/test_utilities_rows.py`.
+    #
+    # **And the span gets a fifth point that is new in kind.** The four above run from
+    # *checked and answerable* to *ungradable by this repository's own rules*, and all four
+    # are about what a **reference** may record. This one is about what a **test budget**
+    # can drive: `Benchmark.java:42` alone is ~105 s on this box and the 62 operations after
+    # it are three particle analyses, twelve blurs at sigma 40, eighteen rotations and
+    # fourteen scalings over 25,000,000 pixels. Nothing forbids the measurement and nothing
+    # about it is undecided; it is simply too expensive -- and the membership test cannot
+    # tell that from the other four either.
+    assert len(unanswerable) == 126, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == [
                              # **`AVI...` arrives with
                              # [#637](https://github.com/aseeber/PyFiji/issues/637)** and

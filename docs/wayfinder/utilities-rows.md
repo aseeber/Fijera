@@ -274,9 +274,12 @@ The tree that method builds **is** transcribed here, because PyFiji has everythi
 `Benchmark.run`'s tenth statement is `imp.copy()` (`:44`), and the effect reference recorded
 what it left behind: `clip=5000x5000:16:1e28922d` (`command-effects.tsv:400`).
 
-**As of [#642](https://github.com/aseeber/PyFiji/issues/642) the whole of `run` is
-transcribed but `:90`**, and the row stops three statements from the end on
-`rt.sort("Time")`. The eleventh statement, `:97`'s `imp.paste()`, was where it stopped from
+**As of [#647](https://github.com/aseeber/PyFiji/issues/647) the whole of `run` is
+transcribed and the row runs**, with one of the cell's five terms asserted and the other
+four discharged by name — §5.1 below. ~~As of
+[#642](https://github.com/aseeber/PyFiji/issues/642) the whole of `run` is transcribed but
+`:90`, and the row stops three statements from the end on `rt.sort("Time")`.~~ The eleventh
+statement, `:97`'s `imp.paste()`, was where it stopped from
 #321 to #638: `ImagePlus.paste:2970` forks on `IJ.isMacro()`, the first of `run:45-46`'s
 three passes takes the `copyBits` arm under the drive's flag, and `:99` and `:101` clear that
 flag (`IJ.java:327`) so the second and third take `Roi.startPaste`. Both arms are built now
@@ -300,12 +303,13 @@ produces, measured. A column-less table needs `Analyzer.getMeasurements()` to ha
 be asserted until it is.
 
 **[#642](https://github.com/aseeber/PyFiji/issues/642) is where that caveat started deciding
-something.** It was written under a row that could not run; it is now the reason the row is
+something.** It was written under a row that could not run; it became the reason the row was
 held one statement short of running. `ResultsTable.sort(String)` is forty-eight lines and
-nothing in the port blocks it — what blocks the *row* is that `rtn=1886` needs the 5000x5000
-drive and `rthead= ,` needs the install. Building `sort` would move the label into
-`MENU_ROWS` and leave [#150](https://github.com/aseeber/PyFiji/issues/150)'s landing rule
-with nothing to assert, so the statement stays absent and the refusal names it exactly.
+nothing in the port blocked it — what blocked the *row* is that `rtn=1886` needs the
+5000x5000 drive and `rthead= ,` needs the install. ~~Building `sort` would move the label
+into `MENU_ROWS` and leave [#150](https://github.com/aseeber/PyFiji/issues/150)'s landing
+rule with nothing to assert, so the statement stays absent and the refusal names it
+exactly.~~ **That last sentence is where #642 was wrong and #647 is why** — see §5.1.
 
 Run here:
 
@@ -343,6 +347,76 @@ Two smaller readings from the same class:
   stayed *"because nothing shows a dot"* — a named absence whose stated reason went false the
   moment this class was read. `ij1/progress_bar.show` has handled `progress < 0` since it was
   written, so the flattening was the only thing between the two, and #321 removed it.
+
+### 5.1 `Benchmark` runs, one of its five cell terms is asserted, and four are discharged
+
+[#647](https://github.com/aseeber/PyFiji/issues/647) built `ResultsTable.sort(String)`
+(`ResultsTable.java:1613-1663`) and its private `ComparableEntry` (`:1665-1683`), wired
+`run:90-92`, and moved the label from `MENU_GAPS` to `MENU_ROWS`. `Plugins > Utilities` now
+has **seven** running rows of eight and `Threads` is the last.
+
+**WHAT #642's HOLD WAS RIGHT AND WRONG ABOUT.** Four of its five clauses still hold and have
+not moved: `rtn=1886` and `rt=7861e6ca` are the *system* table after three particle analyses
+of a 5000x5000 image, `clip=5000x5000:16:1e28922d` is the same drive, and `rthead= ,`
+contradicts `ij-prefs-fixture.txt:160`. The fifth clause — *"leave #150's landing rule with
+nothing to assert"* — does not. #150's rule asks for *one row that refused before, running,
+with its cell asserted*, and [ADR 0014](../adr/0014-evidence-tiers.md):1464-1470 is the
+five-term discharge vocabulary that exists because a cell can carry a term no test can reach.
+This cell has five terms and exactly one is about `ij/plugin/Benchmark.java`:
+`wins=Benchmark Results`, which `obs_a`'s `wins=Results>Benchmark Results` names as the
+window the row opens and which `:91`'s `rt.show` produces at any `size`. The other four are
+discharged under ADR 0014's third discharge, *the row's other terms*, named rather than left
+unmentioned. `Reduce Dimensionality...` (`tests/test_hyperstack_rows.py:431-433`) and
+`Capture Screen` (`screen-grabber-rows.md` §15) are the two rows that landed this way before
+it.
+
+**THE SORT ORDER IS MEASURED AND NOT READ.** `tools/results_table_reference.js` grew a
+seventh group, `sort`, appended after `edge` and never inserted: **seventeen tables driven
+through ij1 under `jjs` with no Fiji running**, recorded whole before and after as
+`getRowAsString` renderings — 370 rows, `0` deletions by `git diff --numstat`.
+`tests/test_results_table_reference.py` replays every one against
+`results_table.ResultsTable.sort` and all seventeen agree. Four of them answer questions the
+forty-eight lines cannot:
+
+* **A NaN makes the sort a silent no-op.** `ComparableEntry.compareTo` ends in a bare
+  `<`/`>` pair (`:1681`), so a numeric NaN compares **equal to everything**; a column of NaNs
+  alternating with strictly *descending* numbers reads to `Arrays.sort` as one
+  already-ascending run and comes back **exactly as it went in**, with no exception, at ten
+  rows (`nanmix`) and at forty (`nanbig`) — past `MIN_MERGE`, so past the merge path where
+  `java.util.ComparableTimSort`'s contract check lives. The comparator is intransitive and
+  TimSort does not notice.
+* **`emptycol` throws a `NullPointerException` from `:1636`**, not `:1619`'s
+  `IllegalArgumentException`: `getColumnIndex` finds a slot `setDefaultHeadings` named and
+  nothing filled, and `columns[col][i]` dereferences null. `renamed` is the same two
+  statements in the other order and is a *different table* — `setDefaultHeadings` after a
+  column exists renames slot 0 over the top (`:858-863`) and the sort succeeds.
+* **`unicode` separates `String.compareTo` from Python's `<`.** Java orders U+1F600 *below*
+  U+E000, because it compares UTF-16 code units and the supplementary character's first unit
+  is `\ud83d`; Python compares code points and would put it above.
+  `folder_opener.compare_to` is the comparator this port already had for exactly that, and
+  `sort` calls it.
+* **`"NaN"` written as a string is not a string to `isStr`** and `"NaN "` is (`nanstring`),
+  because `:1671`'s third conjunct is `equals` and not `trim().equals()`. That is also what
+  makes `:1625`'s padding indistinguishable from a numeric NaN by design.
+
+**AND THE ROW HAD A DEFECT IN A STATEMENT NOBODY COULD REACH.** `run:84` and `:92` are
+`IJ.d2s(time,1)` and `ij1/benchmark.py` called `ResultsTable.d2s`, whose small-value arm
+sends anything below `1/10^places` exponential — so a run of 0.05 s rendered `5.000E-2` where
+ij1 writes `0.1`. The committed cell's two passes are 14766 ms and 14566 ms and could never
+have shown it; `tests/test_utilities_rows.py` drives the row at `size = 8`, where the elapsed
+time is under 0.1 s **every time**. A statement held three tickets behind a refusal was also,
+for three tickets, calling the wrong function.
+
+**The other caller that was waiting.** ij1 has three callers of `ResultsTable.sort(String)`:
+`Benchmark.java:90`, `Functions.java:7551`'s `Table.sort` macro member, and
+`TextPanel.java:1207`'s `Table > Sort...`. The second is built here too — six statements, all
+of which this port already had — and leaves `Functions.TABLE_MEMBERS_ABSENT` for
+`TABLE_MEMBERS`, 29 absent members to 28. The third is not: it wants
+`getOrCreateResultsTable`, which `ij1/text_panel.py`'s header names absent.
+
+**What would overturn the discharge**: a launch that settles `rthead` on the install that
+recorded the cell, or a drive that can afford 5000x5000. Either makes three more terms
+assertable and neither makes this landing wrong.
 
 ## 6. What the seven refusals cost, and why it is one name
 

@@ -1193,7 +1193,15 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # still on the other side of it.
     # **7 -> 6 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, which retired
     # `Menus.uninstallPlugin` and has nothing to do with this row.
-    assert len(cs.MECHANISM_NAMES) == 6
+    # **6 -> 5 with [#647](https://github.com/aseeber/PyFiji/issues/647)**, which retired
+    # `ij.measure.ResultsTable.sort`. **It is the first entry to leave this vocabulary in
+    # four landings that nobody had to ask the owner about** — four of the five before it
+    # left on a ruling (#649, #648, #655 and ADR 0011's reversal) and this one left because
+    # somebody wrote sixty-seven lines. So the axis the paragraph above calls live — *the
+    # desktop decides* against *this project decides* — has a third value under it that it
+    # could not see: *nobody decided anything, the code was simply absent*. `java.awt.Robot`
+    # is still here and is still on the other side of all three.
+    assert len(cs.MECHANISM_NAMES) == 5
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1336,7 +1344,14 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # buildable and correctly sited, between #649's never-absent one and #648's
     # absent-and-permanent one. Three states measured, one line of the queue for all
     # three.
-    assert len(cs.live_refusals()) == 11
+    # **11 -> 10 with [#647](https://github.com/aseeber/PyFiji/issues/647)**, one label
+    # and one name, so the pair reads `-1, -1` a second landing running — and it is a
+    # **fourth** state for that column: `ij.measure.ResultsTable.sort` was absent,
+    # buildable, correctly sited **and** the whole of what the row was waiting for, where
+    # #655's was absent-buildable-and-not-what-the-row-waited-on. Four states measured and
+    # still one line of the queue for all four, which is now less a gap in the column than
+    # a statement about what a queue of names can be.
+    assert len(cs.live_refusals()) == 10
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

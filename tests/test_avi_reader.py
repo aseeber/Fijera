@@ -192,7 +192,14 @@ def test_the_mechanism_name_has_left_the_vocabulary_with_no_label_on_it():
     # bystander pin by construction; three in a row is the same case and no stronger,
     # which is worth saying rather than counting again -- the argument was complete at
     # two and the pin is kept for the reason given there.
-    assert len(names) == 6
+    #
+    # **6 -> 5 with [#647](https://github.com/aseeber/PyFiji/issues/647)**, a **fourth**
+    # consecutive landing making this pin false without touching `AVI_Reader` -- and the
+    # first of the four whose cause is **not** a clause of #646. `ij.measure.ResultsTable
+    # .sort` was built, not ruled on. That changes nothing about the bystander argument,
+    # which is the point: it was complete at two and is indifferent to *why* the vocabulary
+    # moved.
+    assert len(names) == 5
 
 
 # ---------------------------------------------------------------- the committed cell

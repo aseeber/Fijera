@@ -1833,7 +1833,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # in it."* The explanation is gone because there is nothing left to explain: the
         # mechanism is built, the row's stop is one statement, and a sentence that names one
         # statement names nothing this port has.
-        "Bench" + "mark.run",
+        #
+        # **~~`"Bench" + "mark.run"`~~ LEAVES WITH
+        # [#647](https://github.com/aseeber/PyFiji/issues/647)**, by the first cause: the
+        # mechanism is built, the row runs, and `benchmark.NOT_TRANSCRIBED_SENTENCE` is
+        # deleted outright. It is the **last** of the five names this one row has put into
+        # this set across six re-filings — `Undo.setup`, `ImagePlus`, `ImagePlus.paste`,
+        # `IJ.isMacro` and this one — and it is the only one that survived every churn,
+        # because every sentence the row ever had had to say *where* it stopped.
+        #
+        # **What the whole run shows is that this set tracks sentences and not debts**, and
+        # the row is the cleanest demonstration of it in the tree: eight names churned
+        # across three reversals while the port's actual shortfall went from a canvas
+        # gesture to a plugin filter to a rasteriser to one statement, and not one of those
+        # four moves is legible here. The arrival/departure column measures how a ruling is
+        # phrased. That is what it is for, and this is what it looks like when the phrasing
+        # moves six times and the debt moves once.
         # **~~`"Control" + "Panel"`~~ AND ~~`"Window" + "Manager"`~~ LEFT TOGETHER with
         # [#631](https://github.com/aseeber/PyFiji/issues/631)**, and the pair is this set's
         # first **double** departure out of one landing where the two entries had different
