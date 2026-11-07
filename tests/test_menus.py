@@ -3163,11 +3163,19 @@ ROI_DEFAULTS_POPUP_ROWS = (("Roi Defaults...", None),)
 #: argument belong to an install and so can be in no module's table.
 #:
 #: So the literal is a pin on the survey rather than a reading of the module, and the split
-#: below is derived from it: `HOTKEYS_ROWS - len(hotkeys.MENU_GAPS)` is the three, which is what
-#: `--pane tickets` counts for `ij.plugin.Hotkeys @ all tiers` less the four this class declines.
+#: below is derived from it: `HOTKEYS_ROWS - len(hotkeys.MENU_GAPS)` is what `--pane tickets`
+#: counts for `ij.plugin.Hotkeys @ all tiers` less whatever this class declines.
 #: Read the seven off `.venv/Scripts/python.exe tools/command_survey.py --pane tickets`; it is
 #: the one figure on this line a `len()` cannot re-derive, and `browser_launcher`'s five rows
 #: are the precedent for that being how an `ANY_ARGUMENT` class has to be counted.
+#:
+#: **The subtrahend was four at #306, one after #515 and is zero as of
+#: [#655](https://github.com/aseeber/PyFiji/issues/655)**, so the term is now the whole seven
+#: and the literal is doing all the work. The `- len(...)` is kept rather than folded away:
+#: it is the half of the expression that would notice this class declaring a refusal again,
+#: and a `7` on its own would absorb that silently. (The sentence above read *"is the three
+#: … less the four this class declines"* through three landings that each made it one
+#: further out of date, which is what a derived figure spelled as a literal in prose does.)
 HOTKEYS_ROWS = 7
 
 #: `ij.plugin.FFT`'s five rows, [#324](https://github.com/aseeber/PyFiji/issues/324) —
@@ -6977,6 +6985,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `File > Save As > PNG...` — counted in *those* rows' buckets,
                                # not twice here. `Add Selection...`'s point a fourth time, and
                                # the sharpest: here the raise is not even in this class.
+                               #
+                               # **The term is the whole seven as of
+                               # [#655](https://github.com/aseeber/PyFiji/issues/655)**, which
+                               # built `Remove Shortcut...` and emptied `MENU_GAPS`. The
+                               # subtraction stays for the reason `HOTKEYS_ROWS`' own note
+                               # gives: it is the half that would notice this class declaring
+                               # a refusal again, and it absorbed this landing's `+1` without
+                               # anybody editing a number here — which is exactly what a
+                               # derived term is for and is why this one was never a literal.
                                + (HOTKEYS_ROWS - len(hotkeys.MENU_GAPS))
                                # #324's three, and `UNBUILT_ARMS` is untouched again — the
                                # `per_module` dict asserted below does not gain an `fft` key,
