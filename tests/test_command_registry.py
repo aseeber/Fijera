@@ -2584,8 +2584,10 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # fifteen lines of Java was ADR 0007 §7 leaving persistence undecided, which the same
     # sentence said out loud in its last clause and no instrument reads.
     #
-    # **Three of the last four retirements here have been #646's rulings** (#649's R3,
-    # #648's R1, and now R3 again), and the property the queue has been showing since the
+    # **Three of the last four retirements here name one of #646's rulings as the thing
+    # that moved them** — #649's R3, #648's R1, and now R3 again. Read off those three
+    # entries and claiming nothing about the fourth, which is #657's and is filed under the
+    # eighth shape above for a reason of its own. The property the queue has been showing since the
     # sixth shape is now stateable in one line: **this count measures labels, and what it
     # has been counting lately is decisions.** The sixth shape said a refusal cannot
     # distinguish *nobody has written this* from *nobody has decided this*; the ninth adds

@@ -2103,7 +2103,9 @@ MECHANISM_NAMES = (
     # ruling, `mechanism_reach.SITES` had `("ij.Menus", "uninstallPlugin")` for this entry --
     # a real method, correctly cited, absent for a reason no site set can express -- and
     # that is the second time in two tickets the queue has been right about a name and
-    # silent about what was in the way.
+    # silent about what was in the way. Three of this table's last four retirements name a
+    # clause of #646 as what moved them -- #649's R3, #648's R1 and this one's R3 -- which
+    # is read off those three entries and claims nothing about the fourth.
     # **`ij.process.FHT` WAS AN ENTRY HERE FROM [#324](https://github.com/aseeber/PyFiji/issues/324)
     # UNTIL [#352](https://github.com/aseeber/PyFiji/issues/352), AND WHAT IT LEFT BEHIND IS A
     # RULE ABOUT THIS TABLE RATHER THAN A GAP IN IT.** It carried one row, `Process > FFT >
