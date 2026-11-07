@@ -65,7 +65,16 @@ ROWS = {
     # holds across the move for #535's reason.
     "ImageJ Properties": (java_properties, "runs"),      # utilities12
     "Threads": (thread_lister, "refuses"),               # utilities13
-    "Benchmark": (benchmark, "refuses"),                 # utilities14
+    # **`refuses` -> `runs` with [#647](https://github.com/aseeber/PyFiji/issues/647)**, the
+    # submenu's **seventh** running row and the only one of the seven whose mechanism was a
+    # single statement: `rt.sort("Time")` at `Benchmark.java:90`. It is also the first row in
+    # this submenu to land with **four of its five cell terms discharged by name** rather
+    # than asserted — `rtn`, `rthead`, `rt` and `clip` are the system table and the image
+    # after a 5000x5000 drive, and `wins=Benchmark Results` is the one term that is about
+    # `ij/plugin/Benchmark.java`. See `benchmark.py`'s second section on why #642's hold was
+    # right about the four and wrong about the fifth. #321's eight-`len()` term in
+    # `tests/test_menus.py` holds across the move for #535's reason, for the seventh time.
+    "Benchmark": (benchmark, "runs"),                    # utilities14
 }
 
 
@@ -99,9 +108,12 @@ def test_all_eight_rows_are_discharged_and_each_is_owned_by_one_module():
                    for label in ROWS)
 
 
-def test_the_three_refusals_name_two_mechanisms_and_two_rows_share_one():
+def test_the_last_refusal_names_one_mechanism_and_nothing_shares_it():
     """#321's headline, derived — **and it is one row smaller as of
-    [#538](https://github.com/aseeber/PyFiji/issues/538)**, which is why the name changed.
+    [#538](https://github.com/aseeber/PyFiji/issues/538)**, which is why the name changed,
+    and one row smaller again at [#647](https://github.com/aseeber/PyFiji/issues/647),
+    which is why it changed a second time. Seven of the eight rows run and `Threads` is
+    the last.
 
     The tally is the finding. Four of the seven rows stopped at **the same** absence — a
     window that is not an image — which is why a submenu of eight unrelated classes costs the
@@ -223,7 +235,13 @@ def test_the_three_refusals_name_two_mechanisms_and_two_rows_share_one():
         #: thing a reader of `Benchmark.java` would stop at rather than the thing the row
         #: stopped at. `test_the_benchmark_row_runs_every_one_of_its_sixty_two_operations`
         #: derives the 62 from the drive, so *"the row stops here"* is measured.
-        "Benchmark": "ij.measure.ResultsTable.sort",
+        #:
+        #: **AND IT IS BUILT AT [#647](https://github.com/aseeber/PyFiji/issues/647)**, so
+        #: `Benchmark` leaves this dict and `ij.measure.ResultsTable.sort` leaves
+        #: `MECHANISM_NAMES` with it — this was its only label. Five filings, five tickets,
+        #: and the fifth was forty-eight lines of a class this port already had whole.
+        #: `test_sort_reproduces_ij1s_permutation_on_every_measured_table` is where those
+        #: forty-eight lines are graded, against seventeen tables driven through ij1 itself.
     }
     # And who else names it — the set rather than its emptiness, for the reason above.
     # **Two members until #538**, one until #614, and none now: `Monitor Events...` left by
@@ -895,9 +913,9 @@ def test_sixty_two_operations_is_six_loops_and_the_constant_is_derived():
 
 
 @pytest.mark.parametrize("macro", [True, False])
-def test_the_benchmark_row_runs_every_one_of_its_sixty_two_operations(macro):
-    """**The whole of `run` but one statement, at a size a test can afford — and the two
-    drives now differ in nothing this method reports.**
+def test_the_benchmark_row_runs_every_one_of_its_sixty_two_operations(app, macro):
+    """**The whole of `run` at a size a test can afford — and the two drives differ in
+    nothing this method reports.**
 
     `size` is an instance field in ij1 as well (`:29`), so lowering it is not a stand-in for
     the row — it is the same statements over fewer pixels. What the 5000x5000 image buys is
@@ -919,11 +937,32 @@ def test_the_benchmark_row_runs_every_one_of_its_sixty_two_operations(macro):
     most needs. The arms still differ — `test_the_two_arms_of_the_fork_differ_in_what_they_do`
     below is where that is asserted — and what no longer differs is the outcome.
 
-    `b.counter == benchmark.OPS` is the measurement the row's re-filing rests on: 62 is
+    `b.counter == benchmark.OPS` is the measurement the row's re-filing rested on: 62 is
     derived from `OPERATION_COUNTS` and counted by `showProgress:120`, so the claim *"the
-    row stops at `:90`"* is a comparison of two independently produced numbers rather than a
-    reading of the source.
+    row stops at `:90`"* was a comparison of two independently produced numbers rather than
+    a reading of the source. **The row no longer stops**
+    ([#647](https://github.com/aseeber/PyFiji/issues/647)), and the same comparison now says
+    something stronger: every one of the 62 is reported *and* `:92`'s closing status line
+    quotes the count back, so the number is produced twice inside one drive and compared.
+
+    **THE LAST STATUS LINE IS WHERE `IJ.d2s` AND `ResultsTable.d2s` SEPARATE.** `:84` and
+    `:92` are `IJ.d2s(time,1)` and this module called the table's own `d2s` until #647 —
+    which sends anything below `1/10^places` exponential. At `size = 8` the elapsed time is
+    always under 0.1 s, so this assertion is the one that could see it; at 5000x5000 it is
+    14.7 s and could not.
     """
+    from pyfiji.ij1 import text_window
+    from pyfiji.ui.text_window import TextWindow
+
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        win = TextWindow(title, headings, lines, width, height)
+        built.append(win)
+        return win
+
+    saved = text_window.show_listener
+    text_window.show_listener = listener
     executer._register_command_modules()
     image_plus.reset_clipboard()
     b = benchmark.Benchmark()
@@ -931,11 +970,12 @@ def test_the_benchmark_row_runs_every_one_of_its_sixty_two_operations(macro):
     before_status = len(IJ.statuses)
     IJ.set_macro_running(macro)
     try:
-        with pytest.raises(NotTranscribed) as excinfo:
-            b.run("")
+        b.run("")
     finally:
         IJ.set_macro_running(False)
-    assert "ResultsTable.sort" in str(excinfo.value)
+        text_window.show_listener = saved
+        for win in built:
+            win.close()
     # `:39`'s status line, `:42`'s image and `:44`'s copy all happened.
     assert IJ.statuses[before_status] == "Creating 8x8 16-bit image"
     board = image_plus.get_clipboard()
@@ -943,7 +983,138 @@ def test_the_benchmark_row_runs_every_one_of_its_sixty_two_operations(macro):
     # And every one of `:30`'s 62 operations was reported (`:96`, `:49`, `:53`, `:59`,
     # `:65`, `:71`), which is the row reaching `:90` and nothing short of it.
     assert b.counter == benchmark.OPS == 62
-    assert IJ.statuses[-1] == "!62/62 (Scale)"
+    assert IJ.statuses[-2] == "!62/62 (Scale)"
+    # `:91`'s window, which is the cell's `wins=Benchmark Results` term.
+    assert [win.windowTitle() for win in built] == ["Benchmark Results"]
+    # `:92`, and the two numbers in it are the row's own: `IJ.d2s` of the elapsed seconds,
+    # then `counter` and `size` read back off the instance.
+    tail = IJ.statuses[-1]
+    assert tail.startswith("!") and "E-" not in tail, "IJ.d2s, not ResultsTable.d2s"
+    assert tail.endswith(" seconds to perform 62 operations on a 8x8 16-bit image")
+
+
+def test_the_benchmark_window_holds_thirteen_rows_in_ij1s_string_sorted_order(app):
+    """`:90`'s `rt.sort("Time")` seen from the window, which is the only place a user is.
+
+    Thirteen rows, twelve of them `RESULTS` and one this machine's. The order is
+    `String.compareTo` over the `Time` column and not a numeric order, because
+    `addValue(String,String)` writes NaN into the numeric column and the text beside it —
+    `results_table.ComparableEntry.is_str` then reads all thirteen as strings.
+    `docs/wayfinder/results-table.tsv`'s `bench9`, `bench12` and `bench123` cases are the
+    same three sorts driven through ij1 itself.
+
+    What is asserted here is the row *this machine* contributes, because it is the only one
+    whose position depends on a number this port produced: at `size = 8` the elapsed time is
+    a fraction of a second, `:84` renders it `0.0` or `0.1`, `:85` pads it to `" 0.0"`, and
+    the leading space puts it **first** — above `" 6.3"`.
+    """
+    from pyfiji.ij1 import text_window
+    from pyfiji.ui.text_window import TextWindow
+
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        win = TextWindow(title, headings, lines, width, height)
+        built.append(win)
+        return win
+
+    saved = text_window.show_listener
+    text_window.show_listener = listener
+    executer._register_command_modules()
+    b = benchmark.Benchmark()
+    b.size = 8
+    try:
+        b.run("")
+        panel = built[0].get_text_panel()
+        rows = [panel.get_line(i) for i in range(panel.get_line_count())]
+    finally:
+        text_window.show_listener = saved
+        for win in built:
+            win.close()
+    assert len(rows) == 13, "twelve reference machines and this one"
+    times = [row.split("\t")[1] for row in rows]
+    assert times == sorted(times), "String.compareTo order, which is also sorted() here"
+    # This machine's row is first, and that is `:85`'s padding rather than its speed.
+    assert rows[0].split("\t")[2] .startswith("<<THIS MACHINE (")
+    assert times[0].startswith(" 0."), "d2s(elapsed, 1) padded to four characters"
+    assert times[1:] == [t.split("|")[0] for t in benchmark.RESULTS], (
+        "and RESULTS is already in its own sorted order, which is why ij1 can type it so")
+
+
+def test_the_benchmark_row_lands_its_window_and_names_the_terms_it_cannot_assert(app):
+    """**#150's landing rule**, and the first row in this submenu to meet it with most of
+    its cell discharged rather than asserted.
+
+    `docs/wayfinder/command-effects.tsv:400` is read rather than retyped, and both specimens
+    are read because the two agreeing is what makes this an invariant-tier cell. The cell has
+    five terms:
+
+    * **`wins=Benchmark Results`** — asserted, below, the way `ImageJ Properties` asserts
+      its own: the window this row is *responsible for* is the delta of `obs_a`'s
+      `before>after`, not the whole `wins=` list, because `Results` is a window this row
+      does not open.
+    * **`rtn=1886`, `rthead= ,` and `rt=7861e6ca`** — the *system* `ResultsTable` after
+      three particle analyses of a 5000x5000 image. Discharged under ADR 0014's third
+      discharge, *the row's other terms*, and named here rather than left unmentioned:
+      `rtn` needs the 5000x5000 drive (`:42` alone is ~105 s on this box) and `rthead`
+      contradicts `docs/wayfinder/ij-prefs-fixture.txt:160`'s `measurements=19`, which only
+      a launch settles.
+    * **`clip=5000x5000:16:1e28922d`** — the same drive, and already a hand-run reading in
+      `docs/wayfinder/utilities-rows.md` §5 with `tests/test_new_image.py` named as its
+      oracle.
+
+    The two constants below are what keeps the discharge honest: `PARTICLE_COUNT` is ij1's
+    own `:113` expectation and the cell's `rtn`, arrived at two ways, so a port that lost
+    the number would fail here even though no test can reach 1886 rows.
+    """
+    import tools.command_survey as survey
+
+    row = {r["label"]: r for r in survey.effects()}["Benchmark"]
+    assert row["klass"] == "ij.plugin.Benchmark"
+    assert row["outcome"] == "OK"
+    assert row["after_a"] == row["after_b"] == (
+        "wins=Benchmark Results; rtn=1886; rthead= ,; rt=7861e6ca; "
+        "clip=5000x5000:16:1e28922d")
+    wins = row["obs_a"].split("; ")[0]
+    assert wins == "wins=Results>Benchmark Results"
+    before, after = wins[len("wins="):].split(">")
+    gained = [t for t in after.split("|") if t not in before.split("|")]
+    assert gained == ["Benchmark Results"]
+    # The three terms this port cannot reach, read off the cell rather than retyped, so a
+    # reference whose figures moved makes somebody look at them again.
+    assert "rtn=1886" in row["after_a"]
+    assert benchmark.PARTICLE_COUNT == 1886, "ij1's :113 guard and the cell's rtn"
+    assert "clip=5000x5000:16:1e28922d" in row["after_a"]
+
+    from pyfiji.ij1 import text_window
+    from pyfiji.ui.text_window import TextWindow
+
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        win = TextWindow(title, headings, lines, width, height)
+        built.append(win)
+        return win
+
+    saved_listener = text_window.show_listener
+    saved_size = benchmark.DEFAULT_SIZE
+    text_window.show_listener = listener
+    # Driven through `executer.run` and not by hand — #502's rule and the reason the old
+    # version of this assertion could not be written: the label was a `MENU_GAPS` entry, so
+    # the registry refused above the guard. `DEFAULT_SIZE` is lowered rather than the
+    # instance's `size`, because `run` constructs the plugin itself; `size` is an instance
+    # field in ij1 too (`:29`), so this is the same statements over fewer pixels.
+    benchmark.DEFAULT_SIZE = 8
+    try:
+        executer._register_command_modules()
+        assert executer.COMMANDS["Benchmark"][0] is benchmark.MENU_COMMAND
+        executer.run("Benchmark")
+    finally:
+        benchmark.DEFAULT_SIZE = saved_size
+        text_window.show_listener = saved_listener
+        for win in built:
+            win.close()
+    assert [win.windowTitle() for win in built] == gained
 
 
 @pytest.mark.parametrize("macro, floats", [(True, False), (False, True)])

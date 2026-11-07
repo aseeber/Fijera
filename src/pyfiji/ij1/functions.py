@@ -3042,10 +3042,17 @@ class Functions:
         default_item = self.get_last_string()                     # :4204
         gd.add_radio_button_group(label, items, rows, columns, default_item)   # :4205
 
-    #: `doTable`'s members this slice answers (`:7232`, `:7262`, `:7264`, `:7248`).
-    TABLE_MEMBERS = ("size", "title", "headings", "update")
+    #: `doTable`'s members this slice answers (`:7232`, `:7262`, `:7264`, `:7248`,
+    #: `:7274`).
+    #:
+    #: **`sort` joined them at [#647](https://github.com/aseeber/PyFiji/issues/647)**, which
+    #: built `ResultsTable.sort(String)` for `Benchmark.run:90` and found this the only other
+    #: caller in ij1's tree whose every statement this port already had. `TextPanel.sort`
+    #: (`TextPanel.java:1207-1230`) is the third and is not built: it wants
+    #: `getOrCreateResultsTable`, which `ij1/text_panel.py`'s header names absent.
+    TABLE_MEMBERS = ("size", "title", "headings", "update", "sort")
 
-    #: The other twenty-nine, as data — twenty-seven matched exactly and two by prefix.
+    #: The other twenty-eight, as data — twenty-six matched exactly and two by prefix.
     #: `setColumn` is the one `macros/MeasureStack.txt:21`
     #: can reach, and it is here rather than above because `ResultsTable.setColumn` is a
     #: named absence of `ij1/results_table.py` (`results_table.py:146`) — the member is
@@ -3054,7 +3061,7 @@ class Functions:
         "create", "get", "getColumn", "columnExists", "getString", "set", "setColumn",
         "reset", "applyMacro", "deleteRows", "deleteColumn", "renameColumn", "save",
         "open", "allHeadings", "showRowNumbers", "showRowIndexes",
-        "sort", "hideRowNumbers", "rename", "getSelectionStart",
+        "hideRowNumbers", "rename", "getSelectionStart",
         "getSelectionEnd", "setSelection", "setLocAndSize", "setLocationAndSize",
         "showHistogramTable", "list")
 
@@ -3100,13 +3107,15 @@ class Functions:
                 0, 0.0, self._results_table(self.get_title_arg()).get_column_headings())
         if name == "update":                                      # :7247-7248
             return self._update_table()
+        if name == "sort":                                        # :7273-7274
+            return self._sort_table()
         if (name in Functions.TABLE_MEMBERS_ABSENT                # :7233-7294
                 or name.startswith(Functions.TABLE_PREFIXES_ABSENT)):
             raise NotTranscribed(
-                f"Table.{name} is one of the twenty-nine members of Functions.doTable "
+                f"Table.{name} is one of the twenty-eight members of Functions.doTable "
                 f"(Functions.java:7231-7294) this port does not have. setColumn wants "
                 f"ResultsTable.setColumn, which results_table.py's docstring names absent; "
-                f"the rest want the table's editing, sorting and window API. The four in "
+                f"the rest want the table's editing and window API. The five in "
                 f"Functions.TABLE_MEMBERS are built")
         self.interp.error("Unrecognized function name")           # :7296
         return None
@@ -3122,6 +3131,56 @@ class Functions:
         rt = self._results_table(self.get_title_arg())            # :7402-7403
         rt.show(rt.get_title())                                   # :7404
         return None
+
+    def _sort_table(self) -> None:
+        """`sortTable`, `:7551-7561` — `Table.sort(column)` and `Table.sort(column, title)`.
+
+        Built at [#647](https://github.com/aseeber/PyFiji/issues/647) beside
+        `ResultsTable.sort(String)` itself. The whole of the method is six statements and
+        every one of them already existed here; what made it unbuildable was the one in the
+        middle.
+
+        **`getTitle` and not `getTitleArg`** (`:7552` against `:7277`), which is the
+        difference between *an optional argument list* and *an optional second argument*:
+        this member's left paren has already been eaten by `get_first_string`, so the title
+        is read after a comma if there is one and the right paren is demanded either way.
+        The two helpers are eight lines apart in ij1 and are the only pair in `doTable` that
+        can be swapped without a syntax error — `Table.sort("Time")` would still parse and
+        `Table.sort("Time", "Results")` would not.
+
+        **The `catch` is `Exception` and the error is the message alone** (`:7556-7558`), so
+        `sort`'s `IllegalArgumentException("Column not found")` reaches the macro as a bare
+        *Column not found* with no function name in front of it. `ValueError` is what this
+        port raises there (`results_table.sort`'s mapping) and `TypeError` is what a
+        named-but-empty slot gives, and ij1's `Exception` catches both of their Java
+        counterparts — so both are caught here and neither escapes to the interpreter as a
+        crash.
+
+        `:7559`'s `rt.show(rt.getTitle())` runs **after** the catch and not inside the try,
+        so a macro that names a column that does not exist still gets the window.
+        """
+        column = self.get_first_string()                          # :7552
+        rt = self._results_table(self.get_title())                # :7553
+        try:                                                      # :7554-7558
+            rt.sort(column)                                       # :7555
+        except (ValueError, TypeError) as e:                      # :7556-7557
+            self.interp.error(str(e))
+        rt.show(rt.get_title())                                   # :7559
+        return None                                               # :7560
+
+    def get_title(self) -> str | None:
+        """`getTitle`, `:7605-7613` — the optional *second* argument of a `Table` member.
+
+        `get_title_arg` is the other one and the pair is worth reading together: that one
+        peeks for a left paren and this one peeks for a comma, because this one is called
+        from a member whose left paren is already eaten.
+        """
+        title = None                                              # :7606
+        if self.interp.next_token() == ord(','):                  # :7607-7610
+            self.interp.get_comma()
+            title = self.get_string()
+        self.interp.get_right_paren()                             # :7611
+        return title                                              # :7612
 
     def _results_table(self, title):
         """`getResultsTable(String)`, `:7626-7635`, with `getRT`'s front-window arm absent —

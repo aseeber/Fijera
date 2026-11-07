@@ -1723,7 +1723,14 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # paragraph above: `Menus.uninstallPlugin` was **absent, buildable and correctly
     # sited**, where #649's was built-and-unused and #648's can never be built. Three
     # points on that axis now, and the row was held by a ruling at all three.
-    assert len(live) == 11
+    # **11 -> 10 with [#647](https://github.com/aseeber/PyFiji/issues/647)**, and it
+    # **ends the run**: `ij.measure.ResultsTable.sort` was absent, buildable, correctly
+    # sited *and* exactly what the row was waiting on. No ruling anywhere near it, so the
+    # ninth question is answered *yes, the thing in the way was code* for the first time in
+    # five landings. That is the control the paragraph above has been missing: four
+    # departures on rulings is consistent with the queue being unable to see anything else,
+    # and the fifth shows the two kinds leaving by the same `-1` regardless.
+    assert len(live) == 10
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2108,7 +2115,16 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # absent-and-buildable -- three relations between a retired name and the code under
     # it, all three retired through a ruling ticket, and this vocabulary reads all three
     # the same way.
-    assert len(declared) == 6
+    #
+    # **And a SEVENTH, at [#647](https://github.com/aseeber/PyFiji/issues/647)**, which is
+    # the control the six above it lack: `ij.measure.ResultsTable.sort` was absent,
+    # buildable, correctly sited and the whole of what its row was waiting on, and it was
+    # retired by **writing the code** rather than through a ruling ticket. Three of the six
+    # relations above bracket an axis about the *state of the code*; this seventh says the
+    # axis the last four landings were actually moving along was *who decided* -- and now
+    # that there is one point off it, the vocabulary can be seen reading both the same way
+    # rather than only suspected of it.
+    assert len(declared) == 5
 
 
 # ===========================================================================
@@ -3570,7 +3586,24 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # .update` and `createImage`'s null are AWT statements with no Qt counterpart. A
     # ruling-shaped refusal leaves nothing behind; a ruling-shaped *row* can leave a
     # dozen things behind, and nothing before this landing could tell the two apart.
-    assert silent_arms.ROW_EXPOSURE == 225
+    #
+    # **225 -> 226 with [#647](https://github.com/aseeber/PyFiji/issues/647)**, a
+    # twenty-sixth consecutive landing whose arriving row is the row it made run
+    # (`Benchmark`, out of `benchmark.MENU_GAPS`). The module's absences are **flat**: it
+    # keeps `:35-38`'s delegate arm to `ij.plugin.filter.Benchmark`, a class with no line
+    # here, and every struck-through entry above it was already struck. So this is the
+    # plainest instance the pin has -- a row crosses, nothing else moves, and the count
+    # rises by exactly one.
+    #
+    # **What that buys is the contrast with the three entries above.** #649's and #648's
+    # corpus fell because the sentences named *rulings*; #657's rose because a
+    # ruling-shaped row left AWT absences behind. This one is neither: the refusal that
+    # left named a **method**, the method was built, and the sentence was deleted with
+    # nothing narrower to put in its place -- and the corpus did not move, because the
+    # absence that remains in this module was never the row's refusal. A refusal sentence
+    # and a module's named absences are independent, which the three ruling-shaped landings
+    # could not show on their own.
+    assert silent_arms.ROW_EXPOSURE == 226
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

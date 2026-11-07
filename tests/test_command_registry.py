@@ -2594,7 +2594,20 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # that the two can be true of one row at once, and that building the code does not tell
     # you which one was load-bearing — only the order does, and the order is in the issue
     # tracker rather than in any file here.
-    assert sum(counts) == len(live) == 11, (
+    #
+    # **11 -> 10 with [#647](https://github.com/aseeber/PyFiji/issues/647)**, one label and
+    # the vocabulary 6 -> 5 with `ij.measure.ResultsTable.sort` going with it. **It is the
+    # ordinary shape and that is what makes it worth a line**: no ruling, no decision, no
+    # mismatch between the sentence and the obstacle. The name was something ij1 had and
+    # PyFiji had not, the row was waiting on exactly it, and sixty-seven lines ran the row.
+    #
+    # So the paragraph above -- *this count measures labels, and what it has been counting
+    # lately is decisions* -- gets its **control**. Four consecutive retirements on #646's
+    # clauses is consistent with a count that is merely idle; the fifth is a transcription,
+    # the count falls by one in exactly the same way, and the two kinds are now known to be
+    # indistinguishable here rather than merely unobserved apart. A control arriving fifth
+    # is still a control, and this is the first entry in the list that is not a new shape.
+    assert sum(counts) == len(live) == 10, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -3096,14 +3109,28 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # which statement the row stops at and not a property of re-filing.
                        "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java",
-                       # `ResultsTable.java` **arrives**, from `Benchmark`'s new sentence
-                       # citing `:1616-1663` and `:1665-1683`. It is the **first file in
-                       # this set the port transcribes 1,700 lines of**, which is why the
-                       # mechanism is named for the method: a class-level name would have
-                       # put a transcribed class in `claim_audit`'s residue, and
-                       # `transcribes(ResultsTable, sort)` is false where
-                       # `transcribes(ResultsTable, add_value)` is true.
-                       "ResultsTable.java",
+                       # ~~`ResultsTable.java`~~ arrived at #642 from `Benchmark`'s new
+                       # sentence citing `:1616-1663` and `:1665-1683`, as the **first file
+                       # in this set the port transcribes 1,700 lines of** — which is why
+                       # the mechanism was named for the method rather than the class.
+                       #
+                       # **AND IT LEAVES AT [#647](https://github.com/aseeber/PyFiji/issues/647),
+                       # FIVE TICKETS LATER, BY THE #352 ROUTE: THE ROW RAN.** That is the
+                       # **shortest stay this set has recorded**, shorter than
+                       # `AVI_Reader.java`'s 130 issue numbers which the paragraph above
+                       # calls the shortest — corrected here rather than left standing, and
+                       # the two are not the same kind of brevity. `AVI_Reader.java` was
+                       # short because a long-standing misreading was got right twice; this
+                       # one is short because the citation was right the first time and what
+                       # it cited was forty-eight lines.
+                       #
+                       # **So the pair #642 set up is complete and both halves hold.** That
+                       # entry's finding was that a re-filing is *not* citation-neutral,
+                       # against fifteen tickets of evidence that it is — the file arrived on
+                       # a sentence that moved rather than on a row that stopped moving. The
+                       # departure is the ordinary kind, so the set has now seen this one
+                       # file enter by the exceptional route and leave by the standard one,
+                       # which no other member has done.
                        # ~~`ImageWindow.java`~~ and ~~`HyperStackConverter.java`~~ **both
                        # left with [#580](https://github.com/aseeber/PyFiji/issues/580)**,
                        # out of **one** deleted sentence — the second pair to leave together

@@ -388,7 +388,16 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # had, a thing it will never have, and a thing it simply had not written. The
     # nineteen are untouched by all three, because a shortcut receipt is not a window
     # either.
-    assert len(names) == 6
+    #
+    # **5 since [#647](https://github.com/aseeber/PyFiji/issues/647)** retired
+    # `ij.measure.ResultsTable.sort` -- a **thirtieth** movement, the nineteen untouched a
+    # thirtieth time, and the **first in four that is not the seventh kind of event at all**.
+    # Nobody changed their mind: the name was absent, the row waited on exactly it, and
+    # sixty-seven lines were written. So the run of three above ends, and what it leaves is
+    # the reading rather than the streak -- the nineteen have now survived every kind of
+    # event this vocabulary has, decisions and transcriptions alike, which is a stronger
+    # statement than three more of the same kind would have been.
+    assert len(names) == 5
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

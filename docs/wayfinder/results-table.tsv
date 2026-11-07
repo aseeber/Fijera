@@ -912,3 +912,373 @@ edge	parseDouble	.5	3fe0000000000000	0.5
 edge	parseDouble	5.	4014000000000000	5
 edge	parseDouble	1e3	408f400000000000	1000
 edge	parseDouble	1E3	408f400000000000	1000
+sort	bench9	col		0
+sort	bench9	headings		 \tTime\tComputer
+sort	bench9	size		13
+sort	bench9	pre.0	7ff8000000000000	1\t 6.3\tCustom PC (AMD 9700X, Zen 5, 2024)
+sort	bench9	pre.1	7ff8000000000000	2\t 6.8\tMacBook Pro (M3 Pro, 2023)
+sort	bench9	pre.2	7ff8000000000000	3\t 9.5\tMacBook Pro (M1 Max, 2021)
+sort	bench9	pre.3	7ff8000000000000	4\t10.5\tCustom PC (12th Gen Core i9, 2022)
+sort	bench9	pre.4	7ff8000000000000	5\t10.9\tMacBook Air (M1, 2020, Native)
+sort	bench9	pre.5	7ff8000000000000	6\t17.2\tiMac Pro (2017)
+sort	bench9	pre.6	7ff8000000000000	7\t18.1\tMacBook Air (M1, 2020, Rosetta)
+sort	bench9	pre.7	7ff8000000000000	8\t22.8\tDell T7920 (Dual Xeon, 282GB RAM, 2018)
+sort	bench9	pre.8	7ff8000000000000	9\t24.7\t27" iMac (Early 2015)
+sort	bench9	pre.9	7ff8000000000000	10\t29.7\t13" MacBook Pro (Late 2015)
+sort	bench9	pre.10	7ff8000000000000	11\t29.7\t15" MacBook Pro (Early 2013)
+sort	bench9	pre.11	7ff8000000000000	12\t62.3\tAcer Aspire laptop (Core i5, 2014)
+sort	bench9	pre.12	7ff8000000000000	13\t 9.9\t<<THIS MACHINE (8 THREADS)>>
+sort	bench9	throw		
+sort	bench9	post.0	7ff8000000000000	1\t 6.3\tCustom PC (AMD 9700X, Zen 5, 2024)
+sort	bench9	post.1	7ff8000000000000	2\t 6.8\tMacBook Pro (M3 Pro, 2023)
+sort	bench9	post.2	7ff8000000000000	3\t 9.5\tMacBook Pro (M1 Max, 2021)
+sort	bench9	post.3	7ff8000000000000	4\t 9.9\t<<THIS MACHINE (8 THREADS)>>
+sort	bench9	post.4	7ff8000000000000	5\t10.5\tCustom PC (12th Gen Core i9, 2022)
+sort	bench9	post.5	7ff8000000000000	6\t10.9\tMacBook Air (M1, 2020, Native)
+sort	bench9	post.6	7ff8000000000000	7\t17.2\tiMac Pro (2017)
+sort	bench9	post.7	7ff8000000000000	8\t18.1\tMacBook Air (M1, 2020, Rosetta)
+sort	bench9	post.8	7ff8000000000000	9\t22.8\tDell T7920 (Dual Xeon, 282GB RAM, 2018)
+sort	bench9	post.9	7ff8000000000000	10\t24.7\t27" iMac (Early 2015)
+sort	bench9	post.10	7ff8000000000000	11\t29.7\t13" MacBook Pro (Late 2015)
+sort	bench9	post.11	7ff8000000000000	12\t29.7\t15" MacBook Pro (Early 2013)
+sort	bench9	post.12	7ff8000000000000	13\t62.3\tAcer Aspire laptop (Core i5, 2014)
+sort	bench12	col		0
+sort	bench12	headings		 \tTime\tComputer
+sort	bench12	size		13
+sort	bench12	pre.0	7ff8000000000000	1\t 6.3\tCustom PC (AMD 9700X, Zen 5, 2024)
+sort	bench12	pre.1	7ff8000000000000	2\t 6.8\tMacBook Pro (M3 Pro, 2023)
+sort	bench12	pre.2	7ff8000000000000	3\t 9.5\tMacBook Pro (M1 Max, 2021)
+sort	bench12	pre.3	7ff8000000000000	4\t10.5\tCustom PC (12th Gen Core i9, 2022)
+sort	bench12	pre.4	7ff8000000000000	5\t10.9\tMacBook Air (M1, 2020, Native)
+sort	bench12	pre.5	7ff8000000000000	6\t17.2\tiMac Pro (2017)
+sort	bench12	pre.6	7ff8000000000000	7\t18.1\tMacBook Air (M1, 2020, Rosetta)
+sort	bench12	pre.7	7ff8000000000000	8\t22.8\tDell T7920 (Dual Xeon, 282GB RAM, 2018)
+sort	bench12	pre.8	7ff8000000000000	9\t24.7\t27" iMac (Early 2015)
+sort	bench12	pre.9	7ff8000000000000	10\t29.7\t13" MacBook Pro (Late 2015)
+sort	bench12	pre.10	7ff8000000000000	11\t29.7\t15" MacBook Pro (Early 2013)
+sort	bench12	pre.11	7ff8000000000000	12\t62.3\tAcer Aspire laptop (Core i5, 2014)
+sort	bench12	pre.12	7ff8000000000000	13\t12.3\t<<THIS MACHINE (8 THREADS)>>
+sort	bench12	throw		
+sort	bench12	post.0	7ff8000000000000	1\t 6.3\tCustom PC (AMD 9700X, Zen 5, 2024)
+sort	bench12	post.1	7ff8000000000000	2\t 6.8\tMacBook Pro (M3 Pro, 2023)
+sort	bench12	post.2	7ff8000000000000	3\t 9.5\tMacBook Pro (M1 Max, 2021)
+sort	bench12	post.3	7ff8000000000000	4\t10.5\tCustom PC (12th Gen Core i9, 2022)
+sort	bench12	post.4	7ff8000000000000	5\t10.9\tMacBook Air (M1, 2020, Native)
+sort	bench12	post.5	7ff8000000000000	6\t12.3\t<<THIS MACHINE (8 THREADS)>>
+sort	bench12	post.6	7ff8000000000000	7\t17.2\tiMac Pro (2017)
+sort	bench12	post.7	7ff8000000000000	8\t18.1\tMacBook Air (M1, 2020, Rosetta)
+sort	bench12	post.8	7ff8000000000000	9\t22.8\tDell T7920 (Dual Xeon, 282GB RAM, 2018)
+sort	bench12	post.9	7ff8000000000000	10\t24.7\t27" iMac (Early 2015)
+sort	bench12	post.10	7ff8000000000000	11\t29.7\t13" MacBook Pro (Late 2015)
+sort	bench12	post.11	7ff8000000000000	12\t29.7\t15" MacBook Pro (Early 2013)
+sort	bench12	post.12	7ff8000000000000	13\t62.3\tAcer Aspire laptop (Core i5, 2014)
+sort	bench123	col		0
+sort	bench123	headings		 \tTime\tComputer
+sort	bench123	size		13
+sort	bench123	pre.0	7ff8000000000000	1\t 6.3\tCustom PC (AMD 9700X, Zen 5, 2024)
+sort	bench123	pre.1	7ff8000000000000	2\t 6.8\tMacBook Pro (M3 Pro, 2023)
+sort	bench123	pre.2	7ff8000000000000	3\t 9.5\tMacBook Pro (M1 Max, 2021)
+sort	bench123	pre.3	7ff8000000000000	4\t10.5\tCustom PC (12th Gen Core i9, 2022)
+sort	bench123	pre.4	7ff8000000000000	5\t10.9\tMacBook Air (M1, 2020, Native)
+sort	bench123	pre.5	7ff8000000000000	6\t17.2\tiMac Pro (2017)
+sort	bench123	pre.6	7ff8000000000000	7\t18.1\tMacBook Air (M1, 2020, Rosetta)
+sort	bench123	pre.7	7ff8000000000000	8\t22.8\tDell T7920 (Dual Xeon, 282GB RAM, 2018)
+sort	bench123	pre.8	7ff8000000000000	9\t24.7\t27" iMac (Early 2015)
+sort	bench123	pre.9	7ff8000000000000	10\t29.7\t13" MacBook Pro (Late 2015)
+sort	bench123	pre.10	7ff8000000000000	11\t29.7\t15" MacBook Pro (Early 2013)
+sort	bench123	pre.11	7ff8000000000000	12\t62.3\tAcer Aspire laptop (Core i5, 2014)
+sort	bench123	pre.12	7ff8000000000000	13\t123.4\t<<THIS MACHINE (8 THREADS)>>
+sort	bench123	throw		
+sort	bench123	post.0	7ff8000000000000	1\t 6.3\tCustom PC (AMD 9700X, Zen 5, 2024)
+sort	bench123	post.1	7ff8000000000000	2\t 6.8\tMacBook Pro (M3 Pro, 2023)
+sort	bench123	post.2	7ff8000000000000	3\t 9.5\tMacBook Pro (M1 Max, 2021)
+sort	bench123	post.3	7ff8000000000000	4\t10.5\tCustom PC (12th Gen Core i9, 2022)
+sort	bench123	post.4	7ff8000000000000	5\t10.9\tMacBook Air (M1, 2020, Native)
+sort	bench123	post.5	7ff8000000000000	6\t123.4\t<<THIS MACHINE (8 THREADS)>>
+sort	bench123	post.6	7ff8000000000000	7\t17.2\tiMac Pro (2017)
+sort	bench123	post.7	7ff8000000000000	8\t18.1\tMacBook Air (M1, 2020, Rosetta)
+sort	bench123	post.8	7ff8000000000000	9\t22.8\tDell T7920 (Dual Xeon, 282GB RAM, 2018)
+sort	bench123	post.9	7ff8000000000000	10\t24.7\t27" iMac (Early 2015)
+sort	bench123	post.10	7ff8000000000000	11\t29.7\t13" MacBook Pro (Late 2015)
+sort	bench123	post.11	7ff8000000000000	12\t29.7\t15" MacBook Pro (Early 2013)
+sort	bench123	post.12	7ff8000000000000	13\t62.3\tAcer Aspire laptop (Core i5, 2014)
+sort	numeric	col		1
+sort	numeric	headings		Id\tV
+sort	numeric	size		10
+sort	numeric	pre.0	4008000000000000	0\t3.000
+sort	numeric	pre.1	bff0000000000000	1\t-1.000
+sort	numeric	pre.2	0000000000000000	2\t0.000
+sort	numeric	pre.3	8000000000000000	3\t-0.000
+sort	numeric	pre.4	4004000000000000	4\t2.500
+sort	numeric	pre.5	7e37e43c8800759c	5\t1.000E300
+sort	numeric	pre.6	7ff8000000000000	6\tNaN
+sort	numeric	pre.7	7ff0000000000000	7\tInfinity
+sort	numeric	pre.8	fff0000000000000	8\t-Infinity
+sort	numeric	pre.9	3ff0000000000000	9\t1.000
+sort	numeric	throw		
+sort	numeric	post.0	fff0000000000000	8\t-Infinity
+sort	numeric	post.1	bff0000000000000	1\t-1.000
+sort	numeric	post.2	0000000000000000	2\t0.000
+sort	numeric	post.3	8000000000000000	3\t-0.000
+sort	numeric	post.4	3ff0000000000000	9\t1.000
+sort	numeric	post.5	4004000000000000	4\t2.500
+sort	numeric	post.6	4008000000000000	0\t3.000
+sort	numeric	post.7	7e37e43c8800759c	5\t1.000E300
+sort	numeric	post.8	7ff8000000000000	6\tNaN
+sort	numeric	post.9	7ff0000000000000	7\tInfinity
+sort	nanmix	col		1
+sort	nanmix	headings		Id\tV
+sort	nanmix	size		10
+sort	nanmix	pre.0	7ff8000000000000	0\tNaN
+sort	nanmix	pre.1	4022000000000000	1\t9
+sort	nanmix	pre.2	7ff8000000000000	2\tNaN
+sort	nanmix	pre.3	401c000000000000	3\t7
+sort	nanmix	pre.4	7ff8000000000000	4\tNaN
+sort	nanmix	pre.5	4014000000000000	5\t5
+sort	nanmix	pre.6	7ff8000000000000	6\tNaN
+sort	nanmix	pre.7	4008000000000000	7\t3
+sort	nanmix	pre.8	7ff8000000000000	8\tNaN
+sort	nanmix	pre.9	3ff0000000000000	9\t1
+sort	nanmix	throw		
+sort	nanmix	post.0	7ff8000000000000	0\tNaN
+sort	nanmix	post.1	4022000000000000	1\t9
+sort	nanmix	post.2	7ff8000000000000	2\tNaN
+sort	nanmix	post.3	401c000000000000	3\t7
+sort	nanmix	post.4	7ff8000000000000	4\tNaN
+sort	nanmix	post.5	4014000000000000	5\t5
+sort	nanmix	post.6	7ff8000000000000	6\tNaN
+sort	nanmix	post.7	4008000000000000	7\t3
+sort	nanmix	post.8	7ff8000000000000	8\tNaN
+sort	nanmix	post.9	3ff0000000000000	9\t1
+sort	nanbig	col		1
+sort	nanbig	headings		Id\tV
+sort	nanbig	size		40
+sort	nanbig	pre.0	7ff8000000000000	0\tNaN
+sort	nanbig	pre.1	4043800000000000	1\t39
+sort	nanbig	pre.2	7ff8000000000000	2\tNaN
+sort	nanbig	pre.3	4042800000000000	3\t37
+sort	nanbig	pre.4	7ff8000000000000	4\tNaN
+sort	nanbig	pre.5	4041800000000000	5\t35
+sort	nanbig	pre.6	7ff8000000000000	6\tNaN
+sort	nanbig	pre.7	4040800000000000	7\t33
+sort	nanbig	pre.8	7ff8000000000000	8\tNaN
+sort	nanbig	pre.9	403f000000000000	9\t31
+sort	nanbig	pre.10	7ff8000000000000	10\tNaN
+sort	nanbig	pre.11	403d000000000000	11\t29
+sort	nanbig	pre.12	7ff8000000000000	12\tNaN
+sort	nanbig	pre.13	403b000000000000	13\t27
+sort	nanbig	pre.14	7ff8000000000000	14\tNaN
+sort	nanbig	pre.15	4039000000000000	15\t25
+sort	nanbig	pre.16	7ff8000000000000	16\tNaN
+sort	nanbig	pre.17	4037000000000000	17\t23
+sort	nanbig	pre.18	7ff8000000000000	18\tNaN
+sort	nanbig	pre.19	4035000000000000	19\t21
+sort	nanbig	pre.20	7ff8000000000000	20\tNaN
+sort	nanbig	pre.21	4033000000000000	21\t19
+sort	nanbig	pre.22	7ff8000000000000	22\tNaN
+sort	nanbig	pre.23	4031000000000000	23\t17
+sort	nanbig	pre.24	7ff8000000000000	24\tNaN
+sort	nanbig	pre.25	402e000000000000	25\t15
+sort	nanbig	pre.26	7ff8000000000000	26\tNaN
+sort	nanbig	pre.27	402a000000000000	27\t13
+sort	nanbig	pre.28	7ff8000000000000	28\tNaN
+sort	nanbig	pre.29	4026000000000000	29\t11
+sort	nanbig	pre.30	7ff8000000000000	30\tNaN
+sort	nanbig	pre.31	4022000000000000	31\t9
+sort	nanbig	pre.32	7ff8000000000000	32\tNaN
+sort	nanbig	pre.33	401c000000000000	33\t7
+sort	nanbig	pre.34	7ff8000000000000	34\tNaN
+sort	nanbig	pre.35	4014000000000000	35\t5
+sort	nanbig	pre.36	7ff8000000000000	36\tNaN
+sort	nanbig	pre.37	4008000000000000	37\t3
+sort	nanbig	pre.38	7ff8000000000000	38\tNaN
+sort	nanbig	pre.39	3ff0000000000000	39\t1
+sort	nanbig	throw		
+sort	nanbig	post.0	7ff8000000000000	0\tNaN
+sort	nanbig	post.1	4043800000000000	1\t39
+sort	nanbig	post.2	7ff8000000000000	2\tNaN
+sort	nanbig	post.3	4042800000000000	3\t37
+sort	nanbig	post.4	7ff8000000000000	4\tNaN
+sort	nanbig	post.5	4041800000000000	5\t35
+sort	nanbig	post.6	7ff8000000000000	6\tNaN
+sort	nanbig	post.7	4040800000000000	7\t33
+sort	nanbig	post.8	7ff8000000000000	8\tNaN
+sort	nanbig	post.9	403f000000000000	9\t31
+sort	nanbig	post.10	7ff8000000000000	10\tNaN
+sort	nanbig	post.11	403d000000000000	11\t29
+sort	nanbig	post.12	7ff8000000000000	12\tNaN
+sort	nanbig	post.13	403b000000000000	13\t27
+sort	nanbig	post.14	7ff8000000000000	14\tNaN
+sort	nanbig	post.15	4039000000000000	15\t25
+sort	nanbig	post.16	7ff8000000000000	16\tNaN
+sort	nanbig	post.17	4037000000000000	17\t23
+sort	nanbig	post.18	7ff8000000000000	18\tNaN
+sort	nanbig	post.19	4035000000000000	19\t21
+sort	nanbig	post.20	7ff8000000000000	20\tNaN
+sort	nanbig	post.21	4033000000000000	21\t19
+sort	nanbig	post.22	7ff8000000000000	22\tNaN
+sort	nanbig	post.23	4031000000000000	23\t17
+sort	nanbig	post.24	7ff8000000000000	24\tNaN
+sort	nanbig	post.25	402e000000000000	25\t15
+sort	nanbig	post.26	7ff8000000000000	26\tNaN
+sort	nanbig	post.27	402a000000000000	27\t13
+sort	nanbig	post.28	7ff8000000000000	28\tNaN
+sort	nanbig	post.29	4026000000000000	29\t11
+sort	nanbig	post.30	7ff8000000000000	30\tNaN
+sort	nanbig	post.31	4022000000000000	31\t9
+sort	nanbig	post.32	7ff8000000000000	32\tNaN
+sort	nanbig	post.33	401c000000000000	33\t7
+sort	nanbig	post.34	7ff8000000000000	34\tNaN
+sort	nanbig	post.35	4014000000000000	35\t5
+sort	nanbig	post.36	7ff8000000000000	36\tNaN
+sort	nanbig	post.37	4008000000000000	37\t3
+sort	nanbig	post.38	7ff8000000000000	38\tNaN
+sort	nanbig	post.39	3ff0000000000000	39\t1
+sort	mixed	col		1
+sort	mixed	headings		Id\tV
+sort	mixed	size		8
+sort	mixed	pre.0	7ff8000000000000	0\tpear
+sort	mixed	pre.1	4008000000000000	1\t3
+sort	mixed	pre.2	7ff8000000000000	2\tapple
+sort	mixed	pre.3	3ff0000000000000	3\t1
+sort	mixed	pre.4	7ff8000000000000	4\tZebra
+sort	mixed	pre.5	4000000000000000	5\t2
+sort	mixed	pre.6	7ff8000000000000	6\tbanana
+sort	mixed	pre.7	4024000000000000	7\t10
+sort	mixed	throw		
+sort	mixed	post.0	7ff8000000000000	4\tZebra
+sort	mixed	post.1	7ff8000000000000	2\tapple
+sort	mixed	post.2	7ff8000000000000	6\tbanana
+sort	mixed	post.3	7ff8000000000000	0\tpear
+sort	mixed	post.4	3ff0000000000000	3\t1
+sort	mixed	post.5	4000000000000000	5\t2
+sort	mixed	post.6	4008000000000000	1\t3
+sort	mixed	post.7	4024000000000000	7\t10
+sort	nanstring	col		1
+sort	nanstring	headings		Id\tV
+sort	nanstring	size		6
+sort	nanstring	pre.0	7ff8000000000000	0\tNaN
+sort	nanstring	pre.1	7ff8000000000000	1\tbanana
+sort	nanstring	pre.2	4000000000000000	2\t2
+sort	nanstring	pre.3	7ff8000000000000	3\tNaN 
+sort	nanstring	pre.4	7ff8000000000000	4\t
+sort	nanstring	pre.5	7ff8000000000000	5\tapple
+sort	nanstring	throw		
+sort	nanstring	post.0	7ff8000000000000	4\t
+sort	nanstring	post.1	7ff8000000000000	3\tNaN 
+sort	nanstring	post.2	7ff8000000000000	5\tapple
+sort	nanstring	post.3	7ff8000000000000	1\tbanana
+sort	nanstring	post.4	7ff8000000000000	0\tNaN
+sort	nanstring	post.5	4000000000000000	2\t2
+sort	pad	col		1
+sort	pad	headings		Id\tA\tB
+sort	pad	size		8
+sort	pad	pre.0	7ff8000000000000	0\tdelta\tb0
+sort	pad	pre.1	7ff8000000000000	1\talpha\tb1
+sort	pad	pre.2	7ff8000000000000	2\techo\tb2
+sort	pad	pre.3	7ff8000000000000	3\tcharlie\t0
+sort	pad	pre.4	7ff8000000000000	4\tbravo\t0
+sort	pad	pre.5	7ff8000000000000	5\tgolf\t0
+sort	pad	pre.6	7ff8000000000000	6\tfoxtrot\t0
+sort	pad	pre.7	7ff8000000000000	7\thotel\t0
+sort	pad	throw		
+sort	pad	post.0	7ff8000000000000	1\talpha\tb1
+sort	pad	post.1	7ff8000000000000	4\tbravo\t0
+sort	pad	post.2	7ff8000000000000	3\tcharlie\t0
+sort	pad	post.3	7ff8000000000000	0\tdelta\tb0
+sort	pad	post.4	7ff8000000000000	2\techo\tb2
+sort	pad	post.5	7ff8000000000000	6\tfoxtrot\t0
+sort	pad	post.6	7ff8000000000000	5\tgolf\t0
+sort	pad	post.7	7ff8000000000000	7\thotel\t0
+sort	labels	col		1
+sort	labels	headings		Label\tId\tV
+sort	labels	size		6
+sort	labels	pre.0	4018000000000000	L0\t0\t6
+sort	labels	pre.1	4014000000000000	L1\t1\t5
+sort	labels	pre.2	4010000000000000	L2\t2\t4
+sort	labels	pre.3	4008000000000000	L3\t3\t3
+sort	labels	pre.4	4000000000000000	L4\t4\t2
+sort	labels	pre.5	3ff0000000000000	L5\t5\t1
+sort	labels	throw		
+sort	labels	post.0	3ff0000000000000	L5\t5\t1
+sort	labels	post.1	4000000000000000	L4\t4\t2
+sort	labels	post.2	4008000000000000	L3\t3\t3
+sort	labels	post.3	4010000000000000	L2\t2\t4
+sort	labels	post.4	4014000000000000	L1\t1\t5
+sort	labels	post.5	4018000000000000	L0\t0\t6
+sort	stable	col		1
+sort	stable	headings		Id\tV\tTag
+sort	stable	size		6
+sort	stable	pre.0	4000000000000000	0\t2\tt0
+sort	stable	pre.1	3ff0000000000000	1\t1\tt1
+sort	stable	pre.2	4000000000000000	2\t2\tt2
+sort	stable	pre.3	3ff0000000000000	3\t1\tt3
+sort	stable	pre.4	4000000000000000	4\t2\tt4
+sort	stable	pre.5	3ff0000000000000	5\t1\tt5
+sort	stable	throw		
+sort	stable	post.0	3ff0000000000000	1\t1\tt1
+sort	stable	post.1	3ff0000000000000	3\t1\tt3
+sort	stable	post.2	3ff0000000000000	5\t1\tt5
+sort	stable	post.3	4000000000000000	0\t2\tt0
+sort	stable	post.4	4000000000000000	2\t2\tt2
+sort	stable	post.5	4000000000000000	4\t2\tt4
+sort	unicode	col		1
+sort	unicode	headings		Id\tV
+sort	unicode	size		6
+sort	unicode	pre.0	7ff8000000000000	0\ta
+sort	unicode	pre.1	7ff8000000000000	1\tB
+sort	unicode	pre.2	7ff8000000000000	2\tA
+sort	unicode	pre.3	7ff8000000000000	3\tb
+sort	unicode	pre.4	7ff8000000000000	4\t\xee\x80\x80
+sort	unicode	pre.5	7ff8000000000000	5\t\xf0\x9f\x98\x80
+sort	unicode	throw		
+sort	unicode	post.0	7ff8000000000000	2\tA
+sort	unicode	post.1	7ff8000000000000	1\tB
+sort	unicode	post.2	7ff8000000000000	0\ta
+sort	unicode	post.3	7ff8000000000000	3\tb
+sort	unicode	post.4	7ff8000000000000	5\t\xf0\x9f\x98\x80
+sort	unicode	post.5	7ff8000000000000	4\t\xee\x80\x80
+sort	emptycol	col		0
+sort	emptycol	headings		 \tId
+sort	emptycol	size		3
+sort	emptycol	pre.0	java.lang.IllegalArgumentException|Column not defined: 0	1\t0
+sort	emptycol	pre.1	java.lang.IllegalArgumentException|Column not defined: 0	2\t1
+sort	emptycol	pre.2	java.lang.IllegalArgumentException|Column not defined: 0	3\t2
+sort	emptycol	throw		java.lang.NullPointerException|null
+sort	emptycol	post.0	java.lang.IllegalArgumentException|Column not defined: 0	1\t0
+sort	emptycol	post.1	java.lang.IllegalArgumentException|Column not defined: 0	2\t1
+sort	emptycol	post.2	java.lang.IllegalArgumentException|Column not defined: 0	3\t2
+sort	renamed	col		0
+sort	renamed	headings		 \tArea
+sort	renamed	size		3
+sort	renamed	pre.0	0000000000000000	1\t0
+sort	renamed	pre.1	3ff0000000000000	2\t1
+sort	renamed	pre.2	4000000000000000	3\t2
+sort	renamed	throw		
+sort	renamed	post.0	0000000000000000	1\t0
+sort	renamed	post.1	3ff0000000000000	2\t1
+sort	renamed	post.2	4000000000000000	3\t2
+sort	emptytable	col		0
+sort	emptytable	headings		 \t
+sort	emptytable	size		0
+sort	emptytable	throw		
+sort	notfound	col		-1
+sort	notfound	headings		Id
+sort	notfound	size		3
+sort	notfound	pre.0		0
+sort	notfound	pre.1		1
+sort	notfound	pre.2		2
+sort	notfound	throw		java.lang.IllegalArgumentException|Column not found
+sort	notfound	post.0		0
+sort	notfound	post.1		1
+sort	notfound	post.2		2
+sort	hole	col		0
+sort	hole	headings		 \tArea\tMean\tMin\tMax
+sort	hole	size		3
+sort	hole	pre.0	4008000000000000	1\t3\t30\t300\t3000
+sort	hole	pre.1	3ff0000000000000	2\t1\t10\t100\t1000
+sort	hole	pre.2	4000000000000000	3\t2\t20\t200\t2000
+sort	hole	throw		
+sort	hole	post.0	3ff0000000000000	1\t1\t10\t100\t1000
+sort	hole	post.1	4000000000000000	2\t2\t20\t200\t2000
+sort	hole	post.2	4008000000000000	3\t3\t30\t300\t3000
