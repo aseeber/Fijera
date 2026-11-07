@@ -168,10 +168,16 @@ AUTO_THRESHOLD = 5000     # ContrastAdjuster.java:22
 
 #: `:19`, `public static final String LOC_KEY = "b&c.loc"` — the one preference key this
 #: class writes, and it is written by `close()` (`:1164`) rather than by any of the three
-#: rows. `ij1/prefs.py` has no location family, so `:80` and `:1164` are named absences the
-#: way `line_width_adjuster.LOC_KEY`'s are; the key is declared for `memory_monitor.SIZE`'s
-#: reason, that a reader finding it absent would have to guess whether that was a reading or
-#: an oversight.
+#: rows. `:80` and `:1164` are named absences the way `line_width_adjuster.LOC_KEY`'s are;
+#: the key is declared for `memory_monitor.LOC_KEY`'s reason, that a reader finding it
+#: absent would have to guess whether that was a reading or an oversight.
+#:
+#: **Until [#657](https://github.com/aseeber/PyFiji/issues/657) the reason was *"`ij1/
+#: prefs.py` has no location family"*, and it is not any more**: that ticket built
+#: `Prefs.getLocation`/`saveLocation` for `.memory.loc`. The two statements here are
+#: still absent, now on ADR 0022's clause rather than on a missing transcription — each
+#: geometry key arrives with the window that writes it, and `B&C`'s window is not this
+#: ticket's.
 LOC_KEY = "b&c.loc"
 
 #: `:64`, `:71` and `:73` — the three titles one object wears, keyed by the argument the

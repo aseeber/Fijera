@@ -138,15 +138,38 @@ def _bresenham(x1: int, y1: int, x2: int, y2: int):
     `0,1,1,2,3,4,4,5,6,7,7,8`. `(2*i*minor + major) // (2*major)` is that expression in
     integers, half rounding **up**, which is `Math.round`'s rule and not Python's.
 
-    **The half-integer step is refused rather than guessed.** A tie needs
-    `2*i*minor % (2*major) == major`, which none of the three measured lines produces, so
-    the reference cannot say whether Java2D's native loop breaks it up or down. #18's rule
-    is that a missing row is not the nearest one, and the one caller that draws slanted
-    lines here never reaches one: `LutViewer`'s polyline steps `dx=1` between consecutive
-    LUT entries, where `i` is 0 or 1 and `i*minor/major` is an integer both times.
-    """
-    from pyfiji.ij1.shortfall import NotTranscribed
+    ~~**"The half-integer step is refused rather than guessed."**~~ —
+    **[#657](https://github.com/aseeber/PyFiji/issues/657) measured it, and the expression
+    above turned out to be the answer already.** A tie needs
+    `2*i*minor % (2*major) == major`, which none of the three lines above produces, so this
+    raised rather than guessing, and the sentence named the one caller that could not reach
+    one: *"`LutViewer`'s polyline steps `dx=1` between consecutive LUT entries, where `i` is
+    0 or 1."* `MemoryMonitor`'s plot also steps `dx=1` and reaches a tie on **every segment
+    whose vertical delta is even**, because there `dx=1` makes the *y* axis major and `i`
+    runs to `|dy|`. One sentence, two callers, opposite conclusions from the same clause —
+    the major axis is what differs and the clause did not name it.
 
+    Five specimens in the same table are the answer:
+
+        java2d/off/drawLine-tie       (2,3)-(3,7)    dx=1  dy=4   tie at i=2, step 1
+        java2d/off/drawLine-tie-up    (2,11)-(3,7)   dx=1  dy=-4  tie at i=2, step 1
+        java2d/off/drawLine-tie-flat  (3,2)-(7,3)    dx=4  dy=1   tie at i=2, step 1
+        java2d/off/drawLine-tie-34    (2,2)-(6,5)    dx=4  dy=3   tie at i=2, step 2
+        java2d/off/drawLine-tie-neg   (3,3)-(2,7)    dx=-1 dy=4   tie at i=2, step 1
+
+    **The fifth is the only one that decides anything.** The other four have a non-negative
+    minor delta, where *round half away from zero* and *round half toward +infinity* agree;
+    `drawLine-tie-neg` separates them, and its measured pen is `(3,3) (3,4) (2,5) (2,6)
+    (2,7)` — the tie steps **away from zero**. So the rule is a magnitude rounded up and then
+    signed, which is what the three lines below already were, and the whole of the fix was
+    deleting the guard in front of them.
+
+    Two things did **not** change, and both are why the refusal was right to be narrow.
+    `draw_line` still refuses every slanted line while `KEY_ANTIALIASING` is on — the same
+    five specimens measure 10 or 11 colours each with the hint on against 2 with it off — and
+    the three rows above are byte-identical across the re-measure, so this extends the
+    reference rather than correcting it.
+    """
     dx, dy = x2 - x1, y2 - y1
     ax, ay = abs(dx), abs(dy)
     major, minor = (ax, ay) if ax >= ay else (ay, ax)
@@ -154,13 +177,6 @@ def _bresenham(x1: int, y1: int, x2: int, y2: int):
     sy = 1 if dy > 0 else -1
     points = []
     for i in range(major + 1):
-        if (2 * i * minor) % (2 * major) == major:
-            raise NotTranscribed(
-                f"PyFiji has no rounding rule for step {i} of the un-antialiased line "
-                f"({x1},{y1})-({x2},{y2}) yet: it falls exactly halfway between two "
-                f"pixels, and docs/wayfinder/flatten-reference.tsv measures three slopes "
-                f"of which not one produces a half-integer step, so nothing here can say "
-                f"which way sun.java2d.loops.DrawLine breaks the tie")
         step = (2 * i * minor + major) // (2 * major)
         if ax >= ay:
             points.append((x1 + sx * i, y1 + sy * step))

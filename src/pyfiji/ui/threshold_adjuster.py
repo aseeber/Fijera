@@ -597,10 +597,13 @@ class ThresholdAdjusterWindow(PlugInDialog):
     def _place(self):
         """`:273-277` — the remembered location, or centred on ImageJ's screen.
 
-        `ij1/prefs.py` has no location family, so this port always takes the else-arm;
-        `ui/contrast_adjuster._place` carries the same absence and the same evidence that it
-        costs the committed cell nothing, the cell having no `wpos` term for a non-image
-        window.
+        This port always takes the else-arm; `ui/contrast_adjuster._place` carries the same
+        absence and the same evidence that it costs the committed cell nothing, the cell
+        having no `wpos` term for a non-image window. The reason used to be that
+        `ij1/prefs.py` had no location family, and
+        [#657](https://github.com/aseeber/PyFiji/issues/657) built one: what is absent now
+        is this window's own call, on ADR 0022's clause that each geometry key arrives with
+        the window that writes it.
 
         **And this window centres in both arms where `Channels` centres in one**, which is
         `docs/wayfinder/analyze-tools-rows.md` §5's distinction: `:276-277`'s `else` is a

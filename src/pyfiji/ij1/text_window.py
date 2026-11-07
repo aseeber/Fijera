@@ -201,11 +201,16 @@ import pathlib
 #: debug location. Spelled as ij1 spells them, which is the form
 #: `docs/wayfinder/ij-prefs-fixture.txt` records with a leading dot.
 #:
-#: **Declared and unread.** `ij1/prefs.py` has no `getLocation`/`saveLocation` pair and its
-#: `Key` table has no entry for any of these, so nothing below looks one up. They are here
-#: because `remembered_geometry` has to name what it cannot ask for, and because
+#: **Declared and unread.** Nothing below looks one up. They are here because
+#: `remembered_geometry` has to name what it cannot ask for, and because
 #: `ij-prefs-fixture.txt` carries a measured value for seven of them — see the module
 #: docstring.
+#:
+#: **The first half of that reason went false at
+#: [#657](https://github.com/aseeber/PyFiji/issues/657)**, which built
+#: `Prefs.getLocation`/`saveLocation`; the second did not, because this port's `Key` table
+#: still has no entry for any of these six and `remembered_geometry` still answers `None`.
+#: Two absences were written as one sentence and only one of them was paid.
 LOC_KEY = "results.loc"                                          # :19
 WIDTH_KEY = "results.width"                                      # :20
 HEIGHT_KEY = "results.height"                                    # :21
@@ -491,9 +496,12 @@ def remembered_geometry(title):
         else if (title.equals("Debug")) { loc=Prefs.getLocation(DEBUG_LOC_KEY); w=width; h=height; }
         if (loc!=null && w>0 && h>0) { setSize(w,h); setLocation(loc); }
 
-    Answers `None` for every title, which is the whole of this port's behaviour: `Prefs`
-    here has no `getLocation` and no `Key` for any of the seven names above, so `loc` is null
-    on every path and `:123`'s conjunction fails on its first term. See the module docstring
+    Answers `None` for every title, which is the whole of this port's behaviour: this
+    function asks for none of the seven names above, so `loc` is null on every path and
+    `:123`'s conjunction fails on its first term. (*"`Prefs` here has no `getLocation`"*
+    until [#657](https://github.com/aseeber/PyFiji/issues/657), which built it for
+    `.memory.loc`; what keeps this function answering `None` is the `Key` half of the same
+    sentence, which that ticket did not touch.) See the module docstring
     for what that costs — nothing for `Keyboard Shortcuts` and the entire geometry of
     `Results` and `Log` on the team's install.
 

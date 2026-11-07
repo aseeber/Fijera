@@ -1303,7 +1303,23 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # one thing, and it is worth noticing that it has now admitted a row for a reason that
     # has nothing to do with `PRODUCED`'s contents and everything to do with another
     # ratchet: the two happen to agree here, and nothing derives that they must.
-    assert len(unanswerable) == 124, "built rows with an unanswerable key in their cell"
+    #
+    # **124 -> 125 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, the same
+    # rule a ninth consecutive time, and the arrival is the **inverse** of the three
+    # above it. `Plugins > Utilities > Monitor Memory...`' whole recorded observable is
+    # `prefs`, one key, which `PRODUCED` does not carry -- and unlike #648's, this cell
+    # is not ungradable: its one term reproduces exactly, and its value is derivable
+    # from `gui.center` with no screen at all. The row is here because the *instrument*
+    # cannot check the key, not because nothing can.
+    #
+    # So the span the entry above described -- *checked and answerable* through
+    # *unanswerable twice over* to *ungradable by this repository's own rules* -- gets
+    # a fourth point that sits back at the near end while still being admitted. The
+    # membership test says only the one thing, and this is the clearest evidence yet
+    # that the one thing is about `PRODUCED`'s vocabulary and not about evidence: a
+    # cell this repository grades twice over, by its term and by its arithmetic, is in
+    # the same list as one it is forbidden to take a reference for.
+    assert len(unanswerable) == 125, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == [
                              # **`AVI...` arrives with
                              # [#637](https://github.com/aseeber/PyFiji/issues/637)** and
@@ -1588,6 +1604,20 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # against, and the answer is a test that asserts the state the
                              # observable does not carry (`tests/test_utilities_rows.py`).
                              "Monitor Events...",
+                             # **#657's one, and it sorts next to #538's for the same
+                             # reason the two rows sit next to each other in the
+                             # menu.** `Monitor Memory...`'s whole cell is
+                             # `prefs=(+.memory.loc=1152,318)`, a key `PRODUCED` does
+                             # not carry -- so the instrument can read none of it,
+                             # and that is the whole of why it is here. **Unlike every
+                             # entry above, the cell itself is not weak**: its term is
+                             # reproduced by a test and its value is derived from
+                             # `gui.center` with no screen at all. The neighbour two
+                             # lines up is *unanswerable and insufficient*; this one is
+                             # unanswerable and fully sufficient, which is the pair
+                             # this list needed to show that its membership says
+                             # nothing whatever about evidence.
+                             "Monitor Memory...",
                              "Montage to Stack...",
                              # **#518's one**, and it takes this list's commonest shape
                              # (`log`, `threw`, `wins`) from a row whose *mechanism was
@@ -1890,7 +1920,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # they share is the cell. It is also the only member whose cell carries **two** keys of
     # the same kind and a `~` alongside a `+`, which is the one preference cell in the
     # reference that records a value *moving* rather than appearing.
-    assert list(shapes.values()).count(("prefs",)) == 4
+    #
+    # **4 -> 5 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, and the
+    # fifth is `Monitor Memory...` at `prefs=(+.memory.loc=1152,318)` -- the third
+    # route again, a *ruling* changing, back to back with the fourth and under two
+    # clauses of the same issue. Two consecutive arrivals by a route that had one
+    # instance is what turns it from an anecdote into a route.
+    #
+    # **And it is the first member whose cell's VALUE this repository can derive.**
+    # `1152,318` is `gui.center` over AWT's packed frame on ADR 0001's desktop, so
+    # the one number in it falls out of a function built at #36. Every member above
+    # carries a value only a drive could have produced; this one carries a value a
+    # reader can check with arithmetic, and it is in the same shape class as all of
+    # them -- which is this list's own claim (*the cell decides and the transcription
+    # does not*) extended one step: the cell decides, and what produced the cell's
+    # contents does not either.
+    assert list(shapes.values()).count(("prefs",)) == 5
     assert shapes["Compiler..."] == ("prefs",), "#507's, and the third of the three"
     assert shapes["Options..."] == ("prefs",), "a preference alone, as two other rows are"
     # #320's, and the shortest cell this list has ever held: a throw and nothing else, where

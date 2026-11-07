@@ -69,13 +69,21 @@ are. See that module for why the thread lives on the widget's side of the seam.
 
 WHAT IS NOT TRANSCRIBED
 =======================
-* **`Prefs.getLocation(LOC_KEY)` / `Prefs.saveLocation`** (`:73-75`, `:158`). `ij1/prefs.py`
-  has neither — there is no location family in this port at all — so the window is centred on
-  every open and remembers nothing. The cell says this costs nothing *here*: `.line.loc` is
-  absent from the team's `IJ_Prefs.txt` because Fiji has never reached `:158` on that desktop
-  either, so the reference and this port agree on the file's contents and disagree on why.
-  `Monitor Memory...`'s cell is where the disagreement would show, and it is another ticket's
-  row.
+* **`Prefs.getLocation(LOC_KEY)` / `Prefs.saveLocation`** (`:73-75`, `:158`). Neither is
+  called here, so the window is centred on every open and remembers nothing. The cell says
+  this costs nothing *here*: `.line.loc` is absent from the team's `IJ_Prefs.txt` because
+  Fiji has never reached `:158` on that desktop either, so the reference and this port
+  agree on the file's contents and disagree on why.
+
+  > **The disagreement showed exactly where this bullet said it would**
+  > ([#657](https://github.com/aseeber/PyFiji/issues/657)). `Monitor Memory...`'s cell is
+  > `prefs=(+.memory.loc=1152,318)` — a key the reference's own launch *did* write — so
+  > that row could not be landed without `Prefs.getLocation`/`saveLocation`, and it built
+  > them. The clause this bullet opened with (*"there is no location family in this port
+  > at all"*) has therefore been false since that landing; what is absent is this class's
+  > own two calls, on ADR 0022's clause that each geometry key arrives with the window
+  > that writes it. The prediction was right, it was written 86 tickets early, and the
+  > ticket that fulfilled it found this sentence waiting.
 * **The `Recorder` bracket in `close()`** (`:166-175`) — `Roi.setStrokeWidth` recorded when
   the width really changed, in two flavours by `Recorder.scriptMode()`.
   `ij1/generic_dialog.py` rules the whole `Recorder` family out.

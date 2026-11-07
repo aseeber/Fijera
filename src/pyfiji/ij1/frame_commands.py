@@ -103,9 +103,12 @@ are below. What is named rather than built, in ij1's own order:
 * `:79` — `Dimension size = getSize()`, assigned and never read. **Dead in ij1**, like
   `ColorGenerator.colors` in `ij1/color_picker.py` and `Channels.id` next door; named because
   a reader diffing the two files needs to find it and its deadness is the finding.
-* `:80-82` — `Prefs.getLocation(LOC_KEY)`. `ij1/prefs.py` has no location family, so this is
-  `null` on every open and the window keeps `pack()`'s position; `ui/color_picker.py` records
-  the same absence and the same evidence that it costs the cell nothing.
+* `:80-82` — `Prefs.getLocation(LOC_KEY)`, not called, so this is `null` on every open and
+  the window keeps `pack()`'s position; `ui/color_picker.py` records the same absence and
+  the same evidence that it costs the cell nothing. The reason used to be *"`ij1/prefs.py`
+  has no location family"* and is not since
+  [#657](https://github.com/aseeber/PyFiji/issues/657) built the pair; what is absent is
+  this class's call, on ADR 0022's clause that each key arrives with its own window.
 * `:87-117`'s `actionPerformed`, the `Edit` button's `GenericDialog`. ~~*"Two of its three
   widget calls are absent from `ij1/generic_dialog.py`: `addTextAreas` (`:99`) and
   `enableYesNoCancel` (`:106`)"*~~ — **all three are built**, the second since #378 and the

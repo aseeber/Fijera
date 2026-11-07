@@ -190,8 +190,12 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     # which is what the test is for -- and this is the first landing in the ledger where the
     # entry lost a label to a **new name** rather than to a row running, so *the entry keeps
     # its name because N other rows still want it* now has two ways of being true.
-    assert len(still) == 7, (
-        "the entry keeps its name because seven other rows still want it; 22 before "
+    # **7 -> 6 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, one label
+    # -- `Monitor Memory...` -- and neither of this submenu's two rows moved again, for
+    # the ninth landing running. The ledger's two ways of being true gain nothing new
+    # here: this one left by the first way, its row running.
+    assert len(still) == 6, (
+        "the entry keeps its name because six other rows still want it; 22 before "
         "#528, which took `Text File... ` and `Text...`, 20 before #537, which took "
         "`ROI Manager...`, 19 before #535, which took `Channels Tool...` and `Commands...`, "
         "17 before #547, which took `Synchronize Windows`, 16 before #554, which took "
@@ -202,7 +206,10 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
         "first of them all whose sentence named this mechanism and whose row wanted an "
         "ij.gui.GenericDialog subclass instead, and 9 before #631, which took TWO -- "
         "`Control Panel...` by running and `Open as Panel` by re-filing onto a "
-        "preference write once the window its sentence named was built")
+        "preference write once the window its sentence named was built, and 7 before "
+        "#657, which took `Monitor Memory...` -- the last label of the "
+        "ij.plugin.frame.PlugInFrame group, whose window class had been built 251 "
+        "tickets earlier without the row moving")
 
 
 def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_up_with():

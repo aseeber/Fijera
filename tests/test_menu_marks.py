@@ -311,7 +311,14 @@ def test_every_marked_row_raises_when_it_is_clicked(app):
     # drop than #392's for its reason — the remaining queue is 35 tickets and the marked set
     # is 98, so a guard one round number below today would be tripped again inside a handful
     # of landings. The only direction it can move in is still down.
-    assert len(drawn) > 50, f"only {len(drawn)} rows are marked, so this checks almost nothing"
+    # **And at 50, on [#657](https://github.com/aseeber/PyFiji/issues/657)**, which
+    # unmarked one -- `Monitor Memory...` -- and walked the floor through for the sixth
+    # time, this time by landing exactly **on** it rather than past it. Lowered to
+    # `> 45`: the remaining queue is twelve labels and the marked set is 50, so a guard
+    # at the next round number down would be tripped again inside a handful of landings,
+    # which is #554's own reasoning one step further along. The only direction it can
+    # move in is still down.
+    assert len(drawn) > 45, f"only {len(drawn)} rows are marked, so this checks almost nothing"
     ran = sorted(p for p in drawn if _click(by_path[p]["command"]) != "refused")
     assert ran == [], f"{len(ran)} marked rows do not refuse when clicked: {ran}"
     del win

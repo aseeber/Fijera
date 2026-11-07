@@ -228,7 +228,57 @@ reason instead of two.
 answers titles and writes nothing, and `ImageWindow.LOC_KEY`'s suppression at
 `ImageJ.java:863` stays a comment, because removing a key nothing writes is a statement with
 no effect dressed as a transcription. [#657](https://github.com/aseeber/PyFiji/issues/657) is
-the ticket. `ThresholdAdjuster`'s six keys, `ContrastAdjuster`'s one, `TextWindow`'s three,
+the ticket.
+
+> ## Addendum, #657: the location family is built, and the remaining geometry keys arrive
+> with their windows
+>
+> [#657](https://github.com/aseeber/PyFiji/issues/657) is the ticket the clause above named,
+> and it answers the question in two halves rather than one.
+>
+> **`Prefs.saveLocation` and `Prefs.getLocation` are transcribed** (`Prefs.java:639-642` and
+> `:647-671`), with `gui.get_screen_bounds(point)` — `GUI.getScreenBounds(Point)` — built
+> under them for `:657`'s offscreen guard, and `prefs.DO_NOT_SAVE_WINDOW_LOCS_BIT` for
+> `:640`'s gate. `Plugins ▸ Utilities ▸ Monitor Memory...` writes `.memory.loc` through them
+> at its own `close()` and reads it back at its own open, which is `command-effects.tsv:394`.
+> The key is dotted, so `savePluginPrefs` carries it to the file under section 3's existing
+> round-trip rule and no `SAVE_GAPS` entry moved.
+>
+> **The remaining geometry keys stay where section 3 put them**, and the rule is now stated
+> rather than implied: *a geometry key arrives with the window that writes it*. That is the
+> same clause this section already applied to `ThresholdAdjuster`'s six, `ContrastAdjuster`'s
+> one, `TextWindow`'s three, `Recorder`'s mode, `Editor`'s six and `Commands`' two — #657
+> extends it to the two it had left open, and gives each a reason that is no longer *"there
+> is no location family"*:
+>
+> * **`imagej.save_window_locations`'s five windows** (`ImageJ.java:872-896`). The method
+>   answers which of the five titles is registered and writes nothing, because the non-image
+>   window protocol is `get_title()` and `to_front()` and neither of those is a position.
+>   Giving `ui/plug_in_frame.PlugInFrame` a `location()` would make all five writable at once
+>   and would land five keys on a quit whose cells no reference grades — which is the false
+>   green `CLAUDE.md` exists to prevent, five times over.
+> * **`SAVE_GAPS["ij.x"]`**, the main window's own position (`ImageJ.java:719-723`). `ij1/`
+>   has no seam for it: `gui.max_window_bounds` and its two siblings answer about *screens*,
+>   and none of them answers where the application put itself. It is the same absence
+>   `prefs.get_location` declares from the reading side — `:659-668`'s `locKeys` arm is the
+>   one clause of that method this port does not make, and it needs
+>   `IJ.getInstance().getLocation()`.
+>
+> **What that costs, stated rather than left to be found.** A PyFiji that quits does not
+> remember where its main window or any of those five were; a Fiji started afterwards reads
+> its own `IJ_Prefs.txt` for them and is unaffected, because section 2 falls through and
+> section 1 keeps that file read-only. And `prefs.get_location` accepts one class of point
+> ij1 would refuse: a location on a secondary monitor, read by a session whose main window is
+> on the primary one. It is on a screen either way — `:658` has already said so — so the
+> divergence is a window appearing where the user left it in a case ij1 declines to.
+>
+> **What would overturn this.** A fourth seam for the main window's location, which would
+> make `ij.x`, `ij.y` and `:659-668` all payable at once, and whose cost is one more thing
+> `ui/main_window` installs. The reason not to take it here is that nothing needs it: no row
+> reads those keys and the `locKeys` arm is unreachable on a one-monitor desktop. If a ticket
+> ever drives a two-monitor launch and finds a window opening where ij1 would have centred
+> it, that is the measurement, and `docs/wayfinder/ij-prefs-audit.md` is where the keys are
+> censused. `ThresholdAdjuster`'s six keys, `ContrastAdjuster`'s one, `TextWindow`'s three,
 `Recorder`'s mode, `Editor`'s six and `Commands`' two are each named at their own absence and
 each arrives with the window that writes it. `Edit ▸ Options ▸ Reset... `'s delete arm
 (`Prefs.java:527-532`) is `options.NOT_TRANSCRIBED["reset"]` and nothing in this port sets the
