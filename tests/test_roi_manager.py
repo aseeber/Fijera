@@ -379,7 +379,16 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # changing its mind* covers both a thing it had and would not use and a thing it will
     # never have, and the nineteen are untouched by either because a property dump is not a
     # window.
-    assert len(names) == 7
+    #
+    # **6 since [#655](https://github.com/aseeber/PyFiji/issues/655)** retired
+    # `Menus.uninstallPlugin` -- a **twenty-ninth** movement, the nineteen untouched a
+    # twenty-ninth time, and the seventh kind of event firing three times running: R3,
+    # R1, R3 again. The third case is the one the other two bracket -- a site that was
+    # absent and buildable -- so *the project changing its mind* now covers a thing it
+    # had, a thing it will never have, and a thing it simply had not written. The
+    # nineteen are untouched by all three, because a shortcut receipt is not a window
+    # either.
+    assert len(names) == 6
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

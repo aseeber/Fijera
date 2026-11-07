@@ -2574,7 +2574,27 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the eighth is *a true sentence whose named thing arrived and freed nothing*, and
     # no instrument in this tree can see it, because the queue has no column for whether
     # a named mechanism exists yet.
-    assert sum(counts) == len(live) == 12, (
+    #
+    # **12 -> 11 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, one label and
+    # the vocabulary 7 -> 6 with `Menus.uninstallPlugin` going with it. **It is the eighth
+    # shape's mirror and the ninth in this list**: the eighth was *a true sentence whose
+    # named thing arrived and freed nothing*; this is *a true sentence whose named thing was
+    # genuinely absent and was still not what the row was waiting for*. `menus.uninstall_plugin`
+    # did not exist, so every clause of the sentence held — and what stood in front of
+    # fifteen lines of Java was ADR 0007 §7 leaving persistence undecided, which the same
+    # sentence said out loud in its last clause and no instrument reads.
+    #
+    # **Three of the last four retirements here name one of #646's rulings as the thing
+    # that moved them** — #649's R3, #648's R1, and now R3 again. Read off those three
+    # entries and claiming nothing about the fourth, which is #657's and is filed under the
+    # eighth shape above for a reason of its own. The property the queue has been showing since the
+    # sixth shape is now stateable in one line: **this count measures labels, and what it
+    # has been counting lately is decisions.** The sixth shape said a refusal cannot
+    # distinguish *nobody has written this* from *nobody has decided this*; the ninth adds
+    # that the two can be true of one row at once, and that building the code does not tell
+    # you which one was load-bearing — only the order does, and the order is in the issue
+    # tracker rather than in any file here.
+    assert sum(counts) == len(live) == 11, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -3170,7 +3190,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # case"*, a refusing class citing its own file for the lines its
                        # arms stop at, and the plainest case is also the one that leaves
                        # most cleanly: no other sentence in the tree had ever cited it.
-                       "Hotkeys.java", "Menus.java",
+                       # ~~`Hotkeys.java`~~ and ~~`Menus.java`~~ **both left with
+                       # [#655](https://github.com/aseeber/PyFiji/issues/655)**, on the
+                       # standing rule — the one sentence citing either went with its row —
+                       # and they are the **third pair to leave on one commit** after
+                       # #528's and #589's. What distinguishes this pair is the #306
+                       # paragraph eight hundred lines above, which put `Menus.java` here
+                       # as *the first file cited by a sentence for a method PyFiji has
+                       # transcribed in full* and called `Hotkeys.java` *the ordinary case
+                       # beside it*. Both readings were about `Menus.installPlugin`, which
+                       # the sentence cited to say **nothing is missing there** — and the
+                       # file leaves on the other method in it, the one that was missing.
+                       #
+                       # So a file can enter this set to witness an *absence of* a gap and
+                       # leave when a different gap in the same file is paid, which is the
+                       # sharpest thing a citation census can say about its own unit: the
+                       # unit is the file, the claim is about a method, and the two come
+                       # apart whenever a class is large enough to hold both.
                        # **[#516](https://github.com/aseeber/PyFiji/issues/516) is two out
                        # and none in**, from five rows leaving the queue across three
                        # files:

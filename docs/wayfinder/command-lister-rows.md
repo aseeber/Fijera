@@ -175,10 +175,19 @@ seventy lines apart.
 
 One row discharged, and `Plugins ▸ Shortcuts` is now answered end to end: six rows by
 `ij.plugin.Hotkeys` ([#306](https://github.com/aseeber/PyFiji/issues/306)), three of those
-delegating to other labels, and this one. Four of the seven refuse, on three mechanisms — *a
+delegating to other labels, and this one. ~~Four of the seven refuse, on three mechanisms — *a
 menu bar that gains a row after the build*, *Menus.uninstallPlugin*, *a displayed
-ResultsTable* — and this adds a fourth name to the submenu without adding one to the queue,
+ResultsTable*~~ — and this adds a fourth name to the submenu without adding one to the queue,
 because *a non-image top-level window* was already in it.
+
+**None of the seven refuses as of [#655](https://github.com/aseeber/PyFiji/issues/655)**, and
+the three mechanisms struck above left one per ticket: *a displayed ResultsTable* at #493,
+*a menu bar that gains a row after the build* at #515, *Menus.uninstallPlugin* at #655. The
+sentence *"answered end to end"* was written here about the **rows existing**, and it is only
+now true in the other sense as well: the submenu leaves the backlog query altogether, the
+third to do so in three landings (`docs/wayfinder/shortcuts-rows.md` §8.6, where a first
+draft of that sentence called it the first of the bar and is struck with the measurement
+that says 37 of 50).
 
 The residue is a shape worth naming for whoever builds `ij.text.TextWindow`. Three rows now
 wait on that one mechanism with their content **already transcribed and graded**:

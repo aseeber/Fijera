@@ -1717,7 +1717,13 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # **13 -> 12 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, a third
     # consecutive departure on a #646 ruling -- two of them this time, R1 and R3 on one
     # row. The ninth question stays the commonest reason a label leaves.
-    assert len(live) == 12
+    # **12 -> 11 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, a fourth
+    # consecutive departure naming a #646 ruling -- R3 again, the same clause as #649's.
+    # It is also the ninth question's sharpest instance yet and the one that settles the
+    # paragraph above: `Menus.uninstallPlugin` was **absent, buildable and correctly
+    # sited**, where #649's was built-and-unused and #648's can never be built. Three
+    # points on that axis now, and the row was held by a ruling at all three.
+    assert len(live) == 11
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2094,7 +2100,15 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # anyway*, and between them they bracket the whole axis. Both left through a ruling
     # ticket, so the sentence above about #649 being *the first* is now the first of two,
     # and a vocabulary of mechanisms still has no column for either.
-    assert len(declared) == 7
+    #
+    # **And a SIXTH, at [#655](https://github.com/aseeber/PyFiji/issues/655)**, which is
+    # the point between the two that bracket the axis: `Menus.uninstallPlugin` was absent
+    # and buildable, the name was right about the method, and the row was held by
+    # ADR 0007 section 7 until #646's R3 moved it. Built-and-unused, never-buildable,
+    # absent-and-buildable -- three relations between a retired name and the code under
+    # it, all three retired through a ruling ticket, and this vocabulary reads all three
+    # the same way.
+    assert len(declared) == 6
 
 
 # ===========================================================================
@@ -2782,7 +2796,14 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # turned out to be the answer. So one departure is a transcription arriving and the
     # other is a guess becoming a measurement with **no line of behaviour changing**,
     # and this pin reads them as the same -2.
-    assert port_barrier.REFUSING_DEFS == 349
+    #
+    # **349 -> 348 with [#655](https://github.com/aseeber/PyFiji/issues/655)**: one raiser
+    # leaves, `hotkeys._refuse`, and it is the plainest departure this pin records -- a
+    # four-line address standing in for `Hotkeys.removeHotkey`, deleted by that method
+    # being written. Read against the entry above, which is the interesting pair: there
+    # two departures had two different causes and this pin called them one number; here
+    # one departure has the only cause this pin was designed for.
+    assert port_barrier.REFUSING_DEFS == 348
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3086,7 +3107,12 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # that existed only to refuse, and one that refused in passing*, which is the
     # distinction these two pins were separated to make and the first landing where
     # one commit supplies both kinds at once.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 79
+    # **79 -> 78 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, with
+    # `REFUSING_DEFS` falling by one beside it: `hotkeys._refuse` was a whole body, so
+    # the two counts move together. That is the #657 entry above read from the other
+    # side -- there they parted because `_bresenham`'s raise sat inside a working
+    # function, and here there is no such function to leave behind.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 78
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():

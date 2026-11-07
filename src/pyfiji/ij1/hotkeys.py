@@ -81,7 +81,10 @@ FIVE THINGS ONLY READING THE SOURCE SAYS
    mechanisms, and neither waits on the other. **Demonstrated rather than argued as of
    [#515](https://github.com/aseeber/PyFiji/issues/515)**: that ticket paid the install's
    mechanism and `Remove Shortcut...` did not move a step, which is the strongest form
-   this claim can take.
+   this claim can take — and [#655](https://github.com/aseeber/PyFiji/issues/655) paid
+   this one without the install row moving either, which is the same claim from the other
+   end. `remove_hotkey` below draws no menu row and removes none: what it writes is the
+   list the *next* `install_plugins` reads.
 
 5. **`Remove Shortcut...`'s reference removes `*PNG...` and not the first entry
    installed.** `options-census.pristine.a.tsv` reads `n=4>n=3` on the `shortcuts` term,
@@ -89,9 +92,11 @@ FIVE THINGS ONLY READING THE SOURCE SAYS
    shortcuts, "")` selects nothing (`java.awt.Choice.select` is a no-op for an absent
    item) so `getNextChoice` returns index 0, and `getShortcuts` sorts
    `CASE_INSENSITIVE_ORDER` — which puts `*PNG...` ahead of `*recent commands`, `*Tile`
-   and `*Z Project...`. That reading is #174's and PyFiji can already produce the list it
-   turns on: `get_shortcuts()` below is the whole of `:182-196`, so what this row waits
-   on is the removal and not the choice.
+   and `*Z Project...`. That reading is #174's, and #655 drove it: the census's own
+   `n=4>n=3` is four receipt strings before and three after, and PyFiji produces the same
+   three from the same four. **It is the sharpest grading this row can get and it is not
+   in `command-effects.tsv` at all** — `:383` is `OK` with `-` in `after` and `obs` on
+   both specimens, because the harness's twenty-five terms cannot see a `Vector`.
 
 NOT TRANSCRIBED
 ===============
@@ -99,12 +104,10 @@ NOT TRANSCRIBED
   unloading a class whose statics matter, which is `command`/`shortcut` at `:14-15`.
   Python has no unloading to guard against; `url_opener` and `analyzer` decline it in
   the same words.
-* `removeHotkey` (`:88-125`) — one of the two dialogs, and the one left.
-  [#515](https://github.com/aseeber/PyFiji/issues/515) built `installHotkey` (`:31-86`)
-  when `ui/main_window` became the menu tree's peer; this arm refuses by naming its
-  mechanism, `NOT_TRANSCRIBED` below is where that sentence lives, and the helper it
-  would call (`get_shortcuts`) is transcribed, because a refusal is worth more when it
-  names the one thing missing than when it stands in front of a method nobody has read.
+
+Nothing else. **This class is whole as of #655**, which is the first state it has been in
+since #306 declared four of its rows at once; `MENU_GAPS` below is empty and kept, for the
+reason its own comment gives.
 """
 from __future__ import annotations
 
@@ -115,7 +118,6 @@ from pyfiji.ij1.folder_opener import compare_ignore_case
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.results_table import ResultsTable
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `Hotkeys.java:13` — `private static final String TITLE = "Hotkeys"`, the caption on two
 #: of `installHotkey`'s three error boxes. The third (`:80`) has none, which is ij1's and
@@ -194,35 +196,21 @@ COMMANDS_TITLE = "Commands"
 #: [#493](https://github.com/aseeber/PyFiji/issues/493) took `list` out: the window its
 #: sentence named is built, so the row runs and `list_commands` below is the caller.
 #:
-#: **It is one sentence for one argument as of
+#: **It was one sentence for one argument from
 #: [#515](https://github.com/aseeber/PyFiji/issues/515)**, which built the live bar and took
 #: `install` and `install2` out together — the pair that #306 declared as *two rows sharing
 #: one mechanism because they are the same arm twice*, and they left the same way for the
-#: same reason. What is left is `remove`, and its last clause is gone with them: the menu
-#: `uninstallPlugin` leaves alone is no longer a menu anything is waiting for.
-NOT_TRANSCRIBED = {
-    "remove": ("Menus.uninstallPlugin, which takes a shortcut's receipt out of "
-               "Menus.pluginsPrefs and touches nothing else (Menus.java:1529-1543, where "
-               ":1534's cmd.contains(command) is the line that decides). That Vector is "
-               "the one menus.install_plugin names at :1523-1524 and deliberately does "
-               "not keep, because PyFiji writes no preferences and ADR 0007 section 7 "
-               "leaves that undecided — so this row is still not the install row's other "
-               "half even now the install row runs: removeHotkey's own dialog says the "
-               "shortcut is not removed until a restart (Hotkeys.java:98), and what it "
-               "would remove is a receipt rather than the row"),
-}
-
-
-def _refuse(key):
-    """The mechanism sentence for one argument, raised.
-
-    A function rather than an inline `raise` at each site, so `NOT_TRANSCRIBED` is the
-    one place a mechanism is named and `tests/test_hotkeys.py` can walk it. The wording
-    is `executer.NeedsMechanism.run`'s, so the class door and the row door are one string
-    apart rather than two sentences apart — `commands._refuse`'s reason, and the same
-    shape.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+#: same reason — **and it is empty as of
+#: [#655](https://github.com/aseeber/PyFiji/issues/655)**, which built `Menus.uninstallPlugin`
+#: and the `Vector` under it on R3's ruling (ADR 0022 §3). The sentence that left said the
+#: row was *"still not the install row's other half even now the install row runs"*, and
+#: that reading survives its own refusal: see header finding 4.
+#:
+#: **Kept as an empty dict rather than deleted**, because it is the table `run`'s four
+#: arguments are measured against: `tests/test_hotkeys.py` asks of each retired argument
+#: that it is *not* in here, and a name that does not exist cannot be asked that. The dict
+#: is the one place this module would name a mechanism, and it names none.
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 class Hotkeys:
@@ -244,7 +232,7 @@ class Hotkeys:
         if arg in ("install", "install2"):               # :18-19
             self.install_hotkey(arg)
         elif arg == "remove":                            # :20-21
-            _refuse("remove")
+            self.remove_hotkey()
         elif arg == "list":                              # :22-23
             self.list_commands()
         else:
@@ -346,6 +334,87 @@ class Hotkeys:
             IJ.show_message(f'The "{shortcut}" shortcut is in use.')
         else:                                            # :82
             shortcut = ""                                # :83
+
+    def remove_hotkey(self):
+        """Hotkeys.removeHotkey, Hotkeys.java:88-125 — `Remove Shortcut...`, whole.
+
+        **The row removes receipts and not rows**, which is the one thing a reader has to
+        hold on to: every statement below either reads `Menus.getCommands()` or writes
+        `Menus.pluginsPrefs`, and ij1's own dialog says so at `:98` — *"Shortcuts are not
+        removed until ImageJ is restarted"*. The `*PNG...` the user picks is still on the
+        bar, still bound to its key and still in `pluginsTable` when this method returns.
+        That is why the row was never the install row's other half (header finding 4) and
+        why it could be built on a ruling about **preferences**
+        ([#646](https://github.com/aseeber/PyFiji/issues/646)'s R3, ADR 0022 §3) rather
+        than on anything about menus.
+
+        **`:89`'s `null` is the empty case and it is reachable here.** `get_shortcuts`
+        answers `None` for a command table with no `*` key, which is every tree that has
+        not read a `pluginNN` row and had nobody install one — a bare PyFiji boot. The box
+        is captioned `Remove...` and the two other boxes this class shows are captioned
+        `Hotkeys`, which is ij1's inconsistency and `install_hotkey`'s note records the
+        same shape one method over.
+
+        **The choice's default is `""` and that is not a bug** (`:95`): `java.awt.Choice.
+        select` is a no-op for an item that is not in the list, so the dialog opens on
+        index 0 — the alphabetically first installed shortcut,
+        `CASE_INSENSITIVE_ORDER`. `generic_dialog.add_choice` reproduces it at `:3203-3206`
+        by falling to `selected = 0`, which is `GenericDialog.java:767` and not a PyFiji
+        convenience. The measured reference turns on exactly this: with four shortcuts
+        installed the macro removed `*PNG...`, which is index 0 of the sorted list and
+        `plugin02` of the file.
+
+        **`removeAll` leaves `shortcuts` alone and the else arm replaces it** (`:111-114`),
+        so the loop at `:116` walks either every installed label or the single chosen one.
+        `command = ""` at `:110` is the static being cleared rather than a value anything
+        reads — the loop below uses the array.
+
+        **`:118`'s test is why `uninstall_plugin` returns a code at all.** `count` is the
+        number of removals that *found* something, not the length of the list walked, so a
+        `removeAll` over four labels whose receipts have already gone reports *"No
+        shortcuts removed"*. On this tree the two can only differ through `:1533`'s
+        substring test, because the labels come out of the same table the receipts were
+        written from.
+
+        The status line is ij1's own pluralisation, including the clause that tells the
+        user what the dialog already told them.
+        """
+        global command
+
+        shortcuts = get_shortcuts()                      # :89
+        if shortcuts is None:                            # :90
+            IJ.show_message("Remove...", "No shortcuts found.")   # :91
+            return                                       # :92
+        gd = GenericDialog("Remove")                     # :94
+        gd.add_choice("Shortcut:", shortcuts, "")        # :95
+        if len(shortcuts) > 1:                           # :96
+            gd.add_checkbox(f"Remove all {len(shortcuts)} shortcuts", False)   # :97
+        gd.add_message("Shortcuts are not removed\nuntil ImageJ is restarted.")   # :98
+        gd.show_dialog()                                 # :99
+        if gd.was_canceled:                              # :100
+            return                                       # :101
+        command = gd.get_next_choice()                   # :102
+        remove_all = False                               # :103
+        if len(shortcuts) > 1:                           # :104
+            remove_all = gd.get_next_boolean()           # :105
+        if remove_all:                                   # :106
+            ok = IJ.show_message_with_cancel(            # :107
+                "Remove", f"Remove all {len(shortcuts)} shortcuts?")
+            if not ok:                                   # :108
+                return                                   # :109
+            command = ""                                 # :110
+        else:
+            shortcuts = [command]                        # :112-113
+        count = 0                                        # :115
+        for label in shortcuts:                          # :116
+            err = menus.uninstall_plugin(label)          # :117
+            if err == menus.NORMAL_RETURN:               # :118
+                count += 1                               # :119
+        if count == 0:                                   # :121
+            IJ.show_status("No shortcuts removed")       # :122
+        else:
+            IJ.show_status(f"{count} shortcut{'s' if count > 1 else ''} removed; "
+                           "ImageJ restart required")    # :124
 
     def _resolve_by_name(self, gd):
         """`Hotkeys.java:47-61` — the three-probe ladder, and `False` means `:58`'s return.
@@ -538,19 +607,24 @@ def get_shortcuts() -> list[str] | None:
 MENU_ANY_ARGUMENT = "ij.plugin.Hotkeys"
 MENU_COMMAND = Hotkeys
 
-#: The one row that refuses, `label -> mechanism`
-#: ([#306](https://github.com/aseeber/PyFiji/issues/306)). Bare noun phrases, because
-#: `NeedsMechanism.run` says *"PyFiji has no {arg} yet"* around them; indirected through
-#: `NOT_TRANSCRIBED` so the click and the class door say the same words, which is
-#: `commands.MENU_GAPS`' arrangement.
+#: The rows that refuse, `label -> mechanism`
+#: ([#306](https://github.com/aseeber/PyFiji/issues/306)) — **and there are none**.
 #:
 #: **It was four until [#493](https://github.com/aseeber/PyFiji/issues/493)**, which built
-#: `ResultsTable.show` and took `List Commands` out, and **one since
-#: [#515](https://github.com/aseeber/PyFiji/issues/515)** took the two `Add Shortcut` rows.
-#: Nothing replaced any of the three: this class's rows are
-#: claimed by `MENU_ANY_ARGUMENT` above, which `executer.register_menu_rows` reads *after*
-#: this table — so a label removed from here is a label the class answers, and there is no
-#: `MENU_ROWS` entry to add.
+#: `ResultsTable.show` and took `List Commands` out, **one since
+#: [#515](https://github.com/aseeber/PyFiji/issues/515)** took the two `Add Shortcut` rows,
+#: and **empty since [#655](https://github.com/aseeber/PyFiji/issues/655)** took
+#: `Remove Shortcut...`. Nothing replaced any of the four: this class's rows are claimed by
+#: `MENU_ANY_ARGUMENT` above, which `executer.register_menu_rows` reads *after* this table
+#: — so a label removed from here is a label the class answers, and there is no `MENU_ROWS`
+#: entry to add. That sentence was written by #306 as a prediction about three labels and
+#: is now a reading of all four.
+#:
+#: **Empty and kept**, which is `executer.ROW_DECLARATIONS`' contract rather than a
+#: leftover: `batch_processor`, `clipboard`, `imagej_updater` and `screen_grabber` each
+#: spell the same empty dict, and the walk at `executer.py:1666` reads every module's
+#: through one `or {}`. What the declaration says here is *this class declines nothing*,
+#: which is a stronger claim than its absence would make.
 #:
 #: **The trailing spaces that used to make two of these labels load-bearing are still
 #: load-bearing and are now `install_hotkey`'s business rather than this table's**: they are
@@ -559,6 +633,4 @@ MENU_COMMAND = Hotkeys
 #: exactly one of them to a typed name. `Remove Shortcut...` and `List Commands` have none.
 #: Measured off `menus.get_commands()` rather than assumed, in
 #: `test_the_gap_labels_are_the_command_tables_own`.
-MENU_GAPS = {
-    "Remove Shortcut...": NOT_TRANSCRIBED["remove"],
-}
+MENU_GAPS: dict[str, str] = {}

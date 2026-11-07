@@ -1,10 +1,4 @@
 mechanism	reading	reaches	ruled_out	of_rows
-Menus.uninstallPlugin	name	83	339	422
-Menus.uninstallPlugin	class	422	0	422
-Menus.uninstallPlugin	method	7	415	422
-Menus.uninstallPlugin	guarded	1	421	422
-Menus.uninstallPlugin	partial	1	421	422
-Menus.uninstallPlugin	sealed	1	421	422
 a non-image top-level window	name	118	304	422
 a non-image top-level window	class	422	0	422
 a non-image top-level window	method	422	0	422

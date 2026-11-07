@@ -723,14 +723,25 @@ def test_a_refusal_row_still_says_not_built_yet_and_names_itself():
     substitutions, four different ways for a named row to stop being one, and the assertion
     caught every one of them the same way — by going red on the commit.
 
-    The substitute is `Remove Shortcut...`, `Plugins ▸ Shortcuts`' own, and it is chosen for
-    the property the last three substitutions were chosen for and one more: its mechanism is
-    `Menus.uninstallPlugin`, a public method of `ij.Menus` this port has **no line of**, so
-    it cannot leave by a reading or by a ruling. It leaves by somebody writing that method —
-    which is [#655](https://github.com/aseeber/PyFiji/issues/655), and that ticket is
-    blocked on this one, so whoever takes it already has this paragraph to write.
+    **And it was `Remove Shortcut...` until
+    [#655](https://github.com/aseeber/PyFiji/issues/655)**, the **fifth** substitution — and
+    the paragraph that chose it is the one worth keeping, because it was wrong in a way the
+    four before it could not be. It read: *its mechanism is `Menus.uninstallPlugin`, a public
+    method of `ij.Menus` this port has **no line of**, so it cannot leave by a reading or by
+    a ruling. It leaves by somebody writing that method.* Somebody did write that method —
+    and the reason they could is that #646's R3 let PyFiji keep `Menus.pluginsPrefs`, which
+    is a **ruling**, the one exit the sentence had ruled out. So the fifth way a named row
+    stops being one is *both at once*: the method really was absent and the ruling really
+    was what held it, and a specimen chosen for being immune to one of the four earlier
+    exits was taken by two of them in one commit.
+
+    The substitute is `Print...`, `File`'s own, on `java.awt.print.PrinterJob` — and it is
+    deliberately **not** chosen for being immune to anything. Five substitutions have now
+    taught that immunity is not a property anybody here can establish in advance; what this
+    one has instead is that its ruling is already taken (#646's R5) and still unbuilt, so
+    when it goes it will go by the ordinary route and this paragraph will say so.
     """
-    label = "Remove Shortcut..."
+    label = "Print..."
     assert not executer.is_built(executer.COMMANDS[label][0], label), (
         f"{label} is built now; point this test at another NotBuilt row and say which ticket "
         f"moved it")

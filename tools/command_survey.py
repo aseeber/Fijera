@@ -2074,14 +2074,38 @@ MECHANISM_NAMES = (
     # has no column for the difference — its site set for this entry was `("ij.Prefs",
     # "set")`, a method the port had already built, which is the clearest statement of the
     # distinction the table could have made and did not.
-    # The second is `Remove Shortcut...`'s, and the pair is worth reading together: they are
-    # the two doors ij1 has to a post-build menu and they are **not** halves of one thing.
-    # `uninstallPlugin` never touches a menu at all -- it removes one element from
-    # `Menus.pluginsPrefs` (`Menus.java:1531-1538`), which is why the row's own dialog says
-    # the shortcut is not gone until ImageJ restarts. Named for the method, which is
-    # `ImagePlus.flatten`'s precedent: `ij.Menus` is a class PyFiji builds three thousand
-    # lines of, and this is the one public method of it with no transcription.
-    ("Menus.uninstallPlugin", r"Menus\.uninstallPlugin"),
+    # ~~`("Menus.uninstallPlugin", r"Menus\.uninstallPlugin")`~~ -- **retired by
+    # [#655](https://github.com/aseeber/PyFiji/issues/655)**, which transcribed the method
+    # (`Menus.java:1529-1544`), the `Vector` under it and `Hotkeys.removeHotkey`'s whole
+    # dialog, so `Plugins > Shortcuts > Remove Shortcut...` runs and the name has no row.
+    # It carried one label for its whole life, which is what #306 raised it with.
+    #
+    # It was named for the method, on `ImagePlus.flatten`'s precedent: `ij.Menus` is a class
+    # PyFiji builds three thousand lines of, and this was the one public method of it with
+    # no transcription. The reading beside it still holds and is still worth keeping --
+    # `installPlugin` and `uninstallPlugin` are the two doors ij1 has to a post-build menu
+    # and are **not** halves of one thing, because `uninstallPlugin` never touches a menu at
+    # all, which is why the row's own dialog says the shortcut is not gone until ImageJ
+    # restarts. #515 built the install and this row did not move; #655 built the removal and
+    # the install row did not move. The claim is now tested from both ends.
+    #
+    # **AND IT IS THE ENTRY THAT BREAKS THE PARTITION THE COMMENT ABOVE PROPOSED.** That
+    # one says a mechanism queue holds two populations -- *a decision* and *a thing* -- and
+    # offers the cost of a retirement as the test: `a preference write` left on an ADR with
+    # no line of Java arriving, so it had been measuring a policy. This entry was filed as a
+    # thing, is unambiguously a thing, and **left on the same ADR**: the sentence that
+    # refused said *"PyFiji writes no preferences and ADR 0007 section 7 leaves that
+    # undecided"*, so what stood in front of fifteen lines of Java was a ruling and not the
+    # Java. Both names waited on [#646](https://github.com/aseeber/PyFiji/issues/646)'s R3
+    # and one of them also waited on a transcription. So the populations are not two kinds
+    # of *name*; they are two kinds of *blocker*, a name can have both, and the retirement
+    # cost separates them only when there is exactly one. This table has no column for a
+    # ruling, `mechanism_reach.SITES` had `("ij.Menus", "uninstallPlugin")` for this entry --
+    # a real method, correctly cited, absent for a reason no site set can express -- and
+    # that is the second time in two tickets the queue has been right about a name and
+    # silent about what was in the way. Three of this table's last four retirements name a
+    # clause of #646 as what moved them -- #649's R3, #648's R1 and this one's R3 -- which
+    # is read off those three entries and claims nothing about the fourth.
     # **`ij.process.FHT` WAS AN ENTRY HERE FROM [#324](https://github.com/aseeber/PyFiji/issues/324)
     # UNTIL [#352](https://github.com/aseeber/PyFiji/issues/352), AND WHAT IT LEFT BEHIND IS A
     # RULE ABOUT THIS TABLE RATHER THAN A GAP IN IT.** It carried one row, `Process > FFT >

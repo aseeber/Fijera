@@ -1847,7 +1847,15 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # #612 and now returns `system_properties.properties()`' keys, because R1 rules the
     # macro function as well as the row. One ruling, two doors, one commit — and the
     # vocabulary count records exactly one of them.
-    assert len(names) == 7
+    #
+    # **7 -> 6 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, R3 again and
+    # the caution's fifth failure a third time — with the variation that finishes it.
+    # `Menus.uninstallPlugin` was absent and **buildable**, so it is neither #649's
+    # already-built site nor #648's never-buildable one, and fifteen lines of Java were
+    # written. The name was accurate about every one of them and the row was still held
+    # by ADR 0007 section 7. Nothing about this file's subject moved, which is now true
+    # of three consecutive landings on this count.
+    assert len(names) == 6
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():
