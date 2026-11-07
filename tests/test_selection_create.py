@@ -529,13 +529,22 @@ def test_the_three_sentences_that_named_this_class_no_longer_say_it_is_absent():
     `tests/test_utilities_rows.py` is where its positive content is graded. A pin on a
     sentence written in another module is only ever a negative claim; pinning the positive
     half is what made this one go red on a landing that was right.
+
+    **AND AT [#647](https://github.com/aseeber/PyFiji/issues/647) THE SENTENCE IS GONE
+    ALTOGETHER**, because `ResultsTable.sort(String)` was built and `Benchmark` runs. The
+    two `not in` clauses that pinned it are deleted rather than re-pointed: the strongest
+    form of *this sentence no longer says the class is absent* is that there is no sentence.
+    What is left for `benchmark` here is the docstring sweep below, which is the half that
+    was always the real assertion — a module's prose may keep a struck clause and may not
+    keep a live one, whether or not the module still refuses at all.
     """
     from pyfiji.ij1 import benchmark, color_thresholder, roi_enlarger
 
     assert "ThresholdToSelection" not in roi_enlarger.DISTANCE_MAP_ABSENT.split("—")[0]
     assert "processor-level threshold" in roi_enlarger.DISTANCE_MAP_ABSENT
-    assert "Composite ROIs arm" not in benchmark.NOT_TRANSCRIBED_SENTENCE
-    assert "Show: arm" not in benchmark.NOT_TRANSCRIBED_SENTENCE
+    assert not hasattr(benchmark, "NOT_TRANSCRIBED_SENTENCE"), (
+        "built at #647 -- the row runs and the sentence is deleted, not re-pointed")
+    assert "Benchmark" in benchmark.MENU_ROWS and not hasattr(benchmark, "MENU_GAPS")
     # The struck halves of a correction are allowed to keep the false clause — that is the
     # whole idiom (`claim_audit.CORRECTED`). What must not survive is an *unstruck* one.
     strike = re.compile(r"~~.*?~~", re.S)

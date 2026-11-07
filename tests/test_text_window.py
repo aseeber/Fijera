@@ -1856,7 +1856,24 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # **not in this population**: `transcribed_methods` keys on `(class, method)` and
     # `ij1/menus.py` is a module of free functions. Three of the four functions #655 wrote
     # are invisible here and all three are reached from the fourth.
-    assert census["refuses"] == 1319, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1319 -> 1325 with [#647](https://github.com/aseeber/PyFiji/issues/647)**: **three
+    # arrive and three flip**, which is the second landing in this ledger whose two halves
+    # on this side are equal (#642 was the first). The arrivals are `ResultsTable.sort`,
+    # `Functions._sort_table` and `Functions.get_title`; the flips are
+    # `Analyzer.get_file_name`, `Fitter.get_title` and `RoiManager.get_title`, every one of
+    # them `built` -> `refuses` and **not one of them touched by this landing**. See the
+    # `built` pin below for why: the walk's by-name fallback unions every `get_title` in
+    # `src/pyfiji`, and the arrival of a fourth one that reads an argument through the
+    # interpreter gives three unrelated callers a barrier they have no edge to.
+    #
+    # `_ComparableEntry.__init__`, `.is_str` and `.compare_to` are **not in this
+    # population**, which is the other half of the same keying: `transcribed_methods` keys
+    # on `(class, method)` against ij1's own class names, and `ComparableEntry` is a private
+    # inner class this port spells with a leading underscore. So a landing that wrote six
+    # methods is read here as three arrivals — and the three it cannot see are exactly the
+    # comparator whose order was the whole thing that had to be measured.
+    assert census["refuses"] == 1325, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2422,7 +2439,28 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # column by **zero**, which is the sharpest statement in this ledger of what the column
     # measures: it counts call graphs with no refusal in them, and a dialog row cannot have
     # one. The whole census goes 2247 -> 2248.
-    assert census["built"] == 928, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **928 -> 925 with [#647](https://github.com/aseeber/PyFiji/issues/647)**, and **not
+    # one of the three is a method this landing wrote**: `Analyzer.get_file_name`,
+    # `Fitter.get_title` and `RoiManager.get_title` all flip `built` -> `refuses` because
+    # the landing added a **fourth** `get_title` to the tree — `Functions.get_title`
+    # (`Functions.java:7605`), which reads an argument through the interpreter and so has a
+    # refusal downstream. The walk's by-name fallback unions every `get_title` in
+    # `src/pyfiji`, so three classes that call their *own* `getTitle()` inherit a barrier
+    # from a macro-language helper they have no edge to.
+    #
+    # **This is the #637 entry's failure mode arriving on a method name rather than on a
+    # constructor**, and it is worse in the way that matters: that one resolved
+    # `AVI_Reader.<init>` to all 242 `__init__`s, which a reader could at least predict from
+    # the name being universal. `get_title` is an ordinary method name with four definitions
+    # in the whole tree, and adding the fourth moved three verdicts in three unrelated
+    # classes. **A name-keyed call graph has no safe arity**: the population it over-unions
+    # is decided by the name, and a name shared by four methods is enough.
+    #
+    # The pin is kept at the derived number rather than corrected toward "what this landing
+    # built", for `claim_audit.CORRECTED`'s reason: the column says what the walk reports,
+    # and the walk reports this.
+    assert census["built"] == 925, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2846,7 +2884,26 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # said. All three filings were correct and all three rows were held by a ruling, which
     # is the strongest form the ninth way can take: **the site being right tells you
     # nothing about whether the site is what is in the way.**
-    assert len(by) == 6, ("44 at #378, 48 at #493 (one retired, five declared), "
+    #
+    # **6 at [#647](https://github.com/aseeber/PyFiji/issues/647)**, one retired by landing
+    # and its one label running — and it is the **control** the three instances above have
+    # been missing. `("ij.measure.ResultsTable", "sort")` was absent, buildable, correctly
+    # sited **and** exactly what the row was waiting on; writing it ran the row. So the
+    # ninth way's three instances are now three instances and not the rule: a correct
+    # filing *can* be the whole story, and the four landings together say that whether it
+    # is turns on something no column here records.
+    #
+    # **What this entry adds on its own is the ELEVENTH way**, and it is not about the site
+    # either. This one's `method` reading was **422 / 422** — the narrowest declaration this
+    # table has ever held, reaching every row in the reference, because the method sits
+    # inside `SCC_SIZE`'s cycle — and the thing that actually had to be settled before the
+    # transcription could be trusted was that `ComparableEntry.compareTo` is **intransitive
+    # over NaN**, so `Arrays.sort` answers an unsorted array rather than throwing. That is a
+    # property of a *comparator*, which no `(class, method)` pair can carry at any width.
+    # **A correct filing prices the transcription and is structurally silent about the
+    # evidence the transcription needs.** Seventeen tables under `jjs` are where that half
+    # lives (`tools/results_table_reference.js`' `sort` group).
+    assert len(by) == 5, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "

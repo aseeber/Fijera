@@ -549,9 +549,18 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
         "built at #555 for Image > Adjust > Threshold... and no longer a mechanism name, "
         "because no label waits on it -- the control for the assertion above")
     assert claim_audit.transcribes("ResultsTable", "add_value")
-    assert not claim_audit.transcribes("ResultsTable", "sort"), (
-        "#642's arriving mechanism, and the reason it is named for the method and not the "
-        "class -- a class-level name would have put a transcribed class in the residue")
+    # **~~`assert not claim_audit.transcribes("ResultsTable", "sort")`~~ INVERTED BY
+    # [#647](https://github.com/aseeber/PyFiji/issues/647)**, which built the method. The
+    # clause stays, with the sense flipped, because what it is here to grade is unchanged:
+    # #642 named this mechanism for the **method** and not the class on the ground that
+    # `transcribes(ResultsTable, add_value)` was already true, so a class-level name would
+    # have put a transcribed class in `claim_audit`'s residue. The predicate answering
+    # `True` for *both* now is that argument's end state and the sharpest form of it --
+    # the class was never the absence, and at no point in the name's life did the two
+    # methods agree.
+    assert claim_audit.transcribes("ResultsTable", "sort"), (
+        "built at #647, where #642's method-level naming paid out: the mechanism is gone "
+        "and the class was transcribed throughout")
 
 
 def test_a_macro_driven_paste_blits_and_a_clicked_one_floats():
