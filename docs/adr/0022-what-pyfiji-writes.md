@@ -128,10 +128,13 @@ than the fields), `threads` (`Prefs.threads` is a static `getThreads` fills lazi
 
 **`new Properties()` at `:495` is reproduced, so a save is lossy and the layering is what
 makes that affordable.** ij1's own save drops every undotted key no delegate re-puts;
-PyFiji's drops those and the `SAVE_GAPS` entries besides — **ten** as of #655, and the
+PyFiji's drops those and the `SAVE_GAPS` entries besides — **eleven** as of #655, and the
 figure is read off `len(prefs.SAVE_GAPS)` rather than counted here, because this sentence
-said *eleven* while the dict held twelve from the day it was written. Because section 2
-falls through to `IJ_Prefs.txt`, a key PyFiji does not write is not a key PyFiji forgets.
+said *eleven* while the dict held **twelve** from the day it was written, and #655's own
+first draft of this correction said *ten*. Two readings of one number, two errors, and both
+were the same mistake: a count written beside a dict instead of taken from it. Because
+section 2 falls through to `IJ_Prefs.txt`, a key PyFiji does not write is not a key PyFiji
+forgets.
 
 **`Menus.pluginsPrefs` is kept and saved, and this record said so without building it.** The
 field had no counterpart in `ij1/menus.py` — `menus.py:2203` was the statement that declined
@@ -148,7 +151,7 @@ installed through `Plugins ▸ Shortcuts ▸ Add Shortcut...` may leave a receip
 [#655](https://github.com/aseeber/PyFiji/issues/655) built it. `menus._plugins_prefs` is the
 `Vector`, `menus.save_preferences` is `Menus.java:1684-1703`, and `prefs.save`'s `:515` slot
 is a call rather than a comment — so `plugin00`, `plugin01`, … are keys PyFiji writes, and
-`SAVE_GAPS` falls to **ten** entries.
+`SAVE_GAPS` falls **twelve → eleven**, derived with `len()` rather than counted.
 
 **Two of that method's three statements stay in `SAVE_GAPS` and neither is this ticket's
 doing.** `recent<NN>` is read off `openRecentMenu.getItemCount()` and PyFiji builds no

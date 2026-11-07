@@ -264,9 +264,10 @@ one the census was taken on, is on the laying-out side of the line.
 [#502](https://github.com/aseeber/PyFiji/issues/502) is the ruling.** It measured seven
 labels against that mechanism, found ij1 lays out **none** of them on the arm the reference
 took — `showDialog` under macro options is `dispose(); return;` — and retired the name from
-`MECHANISM_NAMES` because no row was waiting on it. This row is the eighth label with the
-property and the first measured to sit on **both** sides of it depending on what the user
-installed.
+`MECHANISM_NAMES` because no row was waiting on it. This row has the same property — *one
+more* rather than *the eighth*, because the name is retired and nothing derives that
+population now, so a count here would have no oracle — and it is the first this repository
+has measured on **both** sides of the line depending on what the user installed.
 
 ### 8.4 The row removes nothing a user can see, and that is the whole of it
 

@@ -1014,9 +1014,11 @@ def test_whether_the_dialog_lays_out_depends_on_the_users_own_shortcut_labels():
     them on the arm the reference took — `showDialog` under macro options is
     `dispose(); return;` — and retired the mechanism from `MECHANISM_NAMES` because no row
     was waiting on it. The wall is in front of a *click*, it is real, and it belongs to
-    `generic_dialog` rather than to any row. This row is the eighth label with the property
-    and the first measured to be on **both** sides of it depending on what the user
-    installed.
+    `generic_dialog` rather than to any row. #502 named seven labels; this row is one more
+    with the same property and, as far as this repository has measured, the first on
+    **both** sides of it depending on what the user installed. *One more* rather than *the
+    eighth*: the name is retired, so nothing derives that population any more and a count
+    here would be a hand count with no oracle.
     """
     layouts = {}
     for names in (["*PNG..."], ["*PNG...", "*Tile"],

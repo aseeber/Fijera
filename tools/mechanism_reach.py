@@ -3563,10 +3563,11 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
 #: Re-run on the day it moved, the same exhaustive probe finds **7** pairs with a witness of
 #: two hops or more and exactly **2** that also lose the sealed witness when a barrier is
 #: planted one hop before the site: this pair and `Overlay Options...` on
-#: `ij.gui.RoiProperties`. The second is the one this note *rejected* at #545 as *"fails the
+#: `ij.gui.RoiProperties`. The second is the one this note *rejected* when
+#: [#501](https://github.com/aseeber/PyFiji/issues/501) chose the fourth host — *"fails the
 #: discrimination, because its witness runs through `OverlayCommands.options`, which
 #: `transcribed` does not seal on"* — and it now passes the plant, so what that sentence
-#: recorded was a measurement of #545's tree and not a property of the row. It is still not
+#: recorded was a measurement of that day's tree and not a property of the row. It is still not
 #: chosen, for a reason the earlier note never had to state: **its mechanism carries one
 #: label and this one carries six**, so a pin hosted there is one landing from moving again,
 #: and every move of this plant has cost two files and a paragraph.
