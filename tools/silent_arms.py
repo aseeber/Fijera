@@ -2610,10 +2610,10 @@ POPULATION_FLOOR = 482
 #:
 #: **224 -> 225 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, and it is
 #: the ordinary rise after two landings of falls: `Monitor Memory...` left
-#: `MECHANISM_GAPS` and `ij1/memory_monitor.py` kept its named absences -- `:55-60`'s
+#: `MECHANISM_GAPS` and `ij1/memory_monitor.py` kept every absence it marks -- `:55-60`'s
 #: three listener installs, `PlotCanvas.update`, `createImage`'s null, the two `DROPPED`
-#: entries and the rest. So the module that stopped refusing is still a named-absence
-#: module, and its one row is now in the blind spot this count is for.
+#: entries and the rest. So the module that stopped refusing still marks absences, and
+#: its one row is now in the blind spot this count is for.
 #:
 #: **What makes it worth a line is the contrast with the two falls above.** #649 and
 #: #648 each *deleted* a module's absence paragraph, because a sentence naming a ruling
