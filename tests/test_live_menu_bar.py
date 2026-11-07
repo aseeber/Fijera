@@ -48,7 +48,10 @@ from pyfiji.ij1 import executer, hotkeys, macro, menus            # noqa: E402
 from pyfiji.ij1.ij import IJ                                      # noqa: E402
 from pyfiji.ui.main_window import MainWindow                      # noqa: E402
 
-#: The two labels this ticket moved out of `hotkeys.MENU_GAPS`, and the one it left.
+#: The two labels this ticket moved out of `hotkeys.MENU_GAPS`, and the one it left —
+#: which [#655](https://github.com/aseeber/PyFiji/issues/655) has since taken as well, so
+#: the second name reads *left refusing by this ticket* and not *refusing today*. Kept under
+#: its own name because the test below is about which ticket moved what.
 LANDED = ("Add Shortcut... ", "Add Shortcut by Name... ")
 LEFT_REFUSING = "Remove Shortcut..."
 
@@ -421,20 +424,28 @@ def test_the_two_probe_repairs_and_the_bracket_repair_are_measured_not_asserted(
     assert "Add Shortcut" not in table
 
 
-def test_the_landed_rows_are_out_of_the_queue_and_the_third_is_not(app):
+def test_the_landed_rows_are_out_of_the_queue_and_so_is_the_third_now(app):
     """`command_survey`'s partition, which is what the ticket's acceptance is written on.
 
-    The two that left are the pair #306 declared as one mechanism twice over; the one that
-    stays is `Menus.uninstallPlugin`, which never touches a menu and so was never waiting
-    on this.
+    The two that left here are the pair #306 declared as one mechanism twice over. The one
+    that stayed was `Menus.uninstallPlugin`, which never touches a menu and so was never
+    waiting on this — and that is the claim this test was written to hold, measured twice:
+    #515 built the live bar and `Remove Shortcut...` did not move,
+    [#655](https://github.com/aseeber/PyFiji/issues/655) built the removal and neither
+    install row moved. **Two landings, one submenu, no shared cause**, which is the
+    strongest form the *they are not halves of one thing* reading can take.
+
+    So the assertion flips rather than going: all three labels are out of the queue, and the
+    third is checked for being built *through this ticket's own door* — `cs.is_built` on the
+    class the registry holds — because a row that left the queue without becoming buildable
+    is the failure mode #150's landing rule exists for.
     """
     live = cs.live_refusals()
-    for label in LANDED:
+    for label in (*LANDED, LEFT_REFUSING):
         assert label not in live, label
         assert label not in hotkeys.MENU_GAPS, label
         assert cs.is_built(executer.COMMANDS[label][0], label), label
-    assert LEFT_REFUSING in live
-    assert cs.mechanism_named(live[LEFT_REFUSING]) == "Menus.uninstallPlugin"
+    assert "Menus.uninstallPlugin" not in {cs.mechanism_named(s) or "" for s in live.values()}
 
 
 def test_a_run_time_row_is_not_marked_and_the_mark_is_pyfijis_own(app):

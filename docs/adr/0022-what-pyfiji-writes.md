@@ -128,17 +128,47 @@ than the fields), `threads` (`Prefs.threads` is a static `getThreads` fills lazi
 
 **`new Properties()` at `:495` is reproduced, so a save is lossy and the layering is what
 makes that affordable.** ij1's own save drops every undotted key no delegate re-puts;
-PyFiji's drops those and the eleven `SAVE_GAPS` entries besides. Because section 2 falls
-through to `IJ_Prefs.txt`, a key PyFiji does not write is not a key PyFiji forgets.
+PyFiji's drops those and the `SAVE_GAPS` entries besides — **eleven** as of #655, and the
+figure is read off `len(prefs.SAVE_GAPS)` rather than counted here, because this sentence
+said *eleven* while the dict held **twelve** from the day it was written, and #655's own
+first draft of this correction said *ten*. Two readings of one number, two errors, and both
+were the same mistake: a count written beside a dict instead of taken from it. Because
+section 2 falls through to `IJ_Prefs.txt`, a key PyFiji does not write is not a key PyFiji
+forgets.
 
-**`Menus.pluginsPrefs` is kept and saved, and this record says so without building it.** The
-field has no counterpart in `ij1/menus.py` today — `menus.py:2203` is the statement that
-declines it — so `plugin00` is a `SAVE_GAPS` entry rather than a written key, and
+**`Menus.pluginsPrefs` is kept and saved, and this record said so without building it.** The
+field had no counterpart in `ij1/menus.py` — `menus.py:2203` was the statement that declined
+it — so `plugin00` was a `SAVE_GAPS` entry rather than a written key, and
 [#655](https://github.com/aseeber/PyFiji/issues/655) and
-[#656](https://github.com/aseeber/PyFiji/issues/656) are the tickets that fill it. What this
-decision settles for them is that there is somewhere to put it: a shortcut installed through
-`Plugins ▸ Shortcuts ▸ Add Shortcut...` may leave a receipt, and `uninstallPlugin` may take
-one out.
+[#656](https://github.com/aseeber/PyFiji/issues/656) were named as the tickets that would
+fill it. What this decision settled for them is that there is somewhere to put it: a shortcut
+installed through `Plugins ▸ Shortcuts ▸ Add Shortcut...` may leave a receipt, and
+`uninstallPlugin` may take one out.
+
+### Addendum (#655, 2026-11-07): the receipt is written, and `Menus.savePreferences` is one
+### statement of three
+
+[#655](https://github.com/aseeber/PyFiji/issues/655) built it. `menus._plugins_prefs` is the
+`Vector`, `menus.save_preferences` is `Menus.java:1684-1703`, and `prefs.save`'s `:515` slot
+is a call rather than a comment — so `plugin00`, `plugin01`, … are keys PyFiji writes, and
+`SAVE_GAPS` falls **twelve → eleven**, derived with `len()` rather than counted.
+
+**Two of that method's three statements stay in `SAVE_GAPS` and neither is this ticket's
+doing.** `recent<NN>` is read off `openRecentMenu.getItemCount()` and PyFiji builds no
+`Open Recent` submenu; `menu.size` is the static `Menus.setFontSize` writes, which this port
+does not keep — `menus.menu_font_size` reads the preference itself, so a save there would
+echo the key it had just loaded. The partition is kept in **one** table, `prefs.SAVE_GAPS`,
+rather than split between the two modules, because the test that grades *every key ij1's
+save writes* reads one table and reading two would let a key fall between them.
+
+**What the round trip costs, stated where the decision is.** A PyFiji launched beside a
+configured Fiji reads that install's `pluginNN` keys, keeps the receipts its own
+`install_plugins` accepted, and writes **those** back at quit — so a receipt ij1 would have
+kept and PyFiji drops (`Menus.java:621`'s `found` test, for a plugin class PyFiji cannot
+find) is gone from PyFiji's file for good. It is still in `IJ_Prefs.txt`, which PyFiji never
+writes, so Fiji is unaffected; what diverges is PyFiji's own copy. That is section 2's
+layering doing exactly what it was decided to do, and it is the first key family where the
+layering can **lose** a row rather than merely shadow one.
 
 **The cost of `savePluginPrefs` being faithful is worth naming.** It copies every dotted key
 in the table back, loaded plugin or not — 144 of the team's 196 keys survive a save on that

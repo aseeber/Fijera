@@ -237,6 +237,17 @@ new datum, no defect anywhere in the thing being measured.
 > than being repealed. A set whose first member's departure moves no number is a set that had
 > stopped being about that member.
 
+> **And the tie broke at [#655](https://github.com/aseeber/PyFiji/issues/655)**, which built
+> `Menus.uninstallPlugin`. The paragraph above holds for the landing it describes and its
+> last two sentences do not survive this one: the narrowest `guarded` reading in the table is
+> now `java.awt.print.PrinterJob`'s **2 of 422**, because the member that tied the minimum
+> was the one that left. So *removing that member buys nothing once a second has arrived* was
+> true only while the second was still there, and the honest form is narrower — **a summary
+> statistic that is stable across a departure is stable because two members agree, and it is
+> a reading about the agreement rather than about the statistic.** `NARROW` is down to one
+> member for the first time, which is the state in which a spread taken as `max - min` has
+> nothing left to be a spread over.
+
 ## 6. Verification
 
 ```

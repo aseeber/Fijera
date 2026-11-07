@@ -41,6 +41,13 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 #: by 339 rows.
 SKETCH_GAP = 10
 
+#: `File ▸ Quit`'s effect row, for the one plant that needs a row reaching a mechanism on no
+#: arm. Read off the reference rather than written down, because what the plant needs is the
+#: **relation** and not the row: see
+#: `test_the_sealed_keeps_clause_fires_when_the_row_reaches_the_mechanism_on_no_arm`, which
+#: has been re-pointed three times by three landings and now derives its mechanism too.
+_QUIT = {r["label"]: r for r in cs.effects()}["Quit"]
+
 
 #: The mechanism every **planted** tree below is about, and it is a retired name on purpose.
 #:
@@ -275,8 +282,15 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     # narrowest reading in the table is unchanged and the exemption is exactly as necessary
     # as it was. A set whose first member's departure moves no number is a set that stopped
     # being about that member.
-    assert mr.NARROW == ("Menus.uninstallPlugin",
-                         "java.awt.print.PrinterJob",
+    # **`Menus.uninstallPlugin` left at [#655](https://github.com/aseeber/PyFiji/issues/655)**,
+    # built, and the tuple is down to **one** member for the first time in its history. It
+    # is also the member the entry above leaned on: that paragraph said #630's departure
+    # *measures nothing* because this name tied the minimum at 1 of 422 — and with the tie
+    # gone the minimum is `java.awt.print.PrinterJob`'s 2, so the spread the exemption
+    # covers moved on this landing without any surviving member's reading changing. A
+    # statistic that only held while two members agreed was a statistic about the
+    # agreement, which is #630's own lesson arriving one level up.
+    assert mr.NARROW == ("java.awt.print.PrinterJob",
                          # **[#482](https://github.com/aseeber/PyFiji/issues/482)'s eight**,
                          # and they are the largest arrival this tuple has had by a factor of
                          # four. One ticket paid `ij.io.SaveDialog` and the ten
@@ -590,12 +604,27 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     # `an ImageIO encoder` is the only substitute node left and it is the *over*-reporting
     # case (`guarded 421`), because `FileSaver.saveAsJpeg` is reachable from nearly every
     # row. So the specimen below is a narrow mechanism rather than an unfollowable edge:
-    # `Menus.uninstallPlugin` is walked from one row and spelled in eighty-three, and
-    # what it demonstrates is the **scan** being loose rather than the walk being blind.
-    # Two different reasons for one inequality, and the asset cannot tell them apart —
-    # which is the honest statement of what this pin covers now.
-    assert reaches[("Menus.uninstallPlugin", "name")] > reaches[
-        ("Menus.uninstallPlugin", "guarded")] * SKETCH_GAP
+    # ~~`Menus.uninstallPlugin` is walked from one row and spelled in eighty-three, and
+    # what it demonstrates is the **scan** being loose rather than the walk being blind.~~
+    #
+    # **[#655](https://github.com/aseeber/PyFiji/issues/655) built that mechanism and the
+    # inequality has no specimen left at all.** Of the six survivors, five read `guarded`
+    # at 421 of 422 and the sixth (`java.awt.print.PrinterJob`) reads 7 against 2 — so
+    # nothing in this table is walked from a handful of rows while being spelled in
+    # dozens, and the direction this pin covered is **empty**.
+    #
+    # Asserted as empty rather than deleted, which is `test_menus.py`'s rule for a witness
+    # that expires: the day a narrow mechanism with a widely-spelled name arrives, this
+    # line goes red and the specimen can be restored with a paragraph. A deleted assertion
+    # would make that arrival invisible, and the arrival is the interesting event — it is
+    # what *a loose scan over a narrow walk* looks like, and the table has held exactly
+    # two of them (`ij.plugin.GifWriter` until #606, this one until #655).
+    sketchy = {name for (name, reading) in reaches
+               if reading == "name"
+               and reaches[(name, "name")] > reaches[(name, "guarded")] * SKETCH_GAP}
+    assert sketchy == set(), (
+        "a narrow walk under a widely-spelled name is back; restore the specimen above "
+        f"and say which ticket brought it: {sorted(sketchy)}")
 
 
 def test_check_is_green_and_says_what_it_will_not_assert():
@@ -1140,12 +1169,24 @@ def _seal_the_witness_away(monkeypatch):
     the sealed reading keeps the witness. Four hosts in a row had a middle by accident and
     `SEALED_KEEPS`' note never said the plant needed one; it does now.
 
-    `Remove Shortcut...` is the row, `Menus.uninstallPlugin` the mechanism, and the witness
-    is `Hotkeys.run > Hotkeys.removeHotkey:21 > Menus.uninstallPlugin:117` — so the plant is
-    on `removeHotkey`, one hop, as every version of this has been.
+    `ij.plugin.ImageInfo.showInfo` is the **sixth**, and
+    [#655](https://github.com/aseeber/PyFiji/issues/655) moved it for the same reason #545
+    did — the host's *row* was built — with one difference worth the line: #545's row ran
+    because somebody else's mechanism landed under it, and this one ran because **the
+    pinned mechanism itself** was built. `Show Info...` is the row,
+    `a non-image top-level window` the mechanism, and the witness is
+    `ImageInfo.run > ImageInfo.showInfo:23 > Editor.<init>:527`, so the plant is on
+    `showInfo`, one hop before the site, as every version of this has been.
+
+    **It is the first host whose planted node the port has no line of.**
+    `claim_audit.transcribes("ImageInfo", "showInfo")` is false, where the first four hosts
+    were methods `port_barrier` called `refuses`. The plant is unaffected — it simulates
+    `barrier` answering `True`, and a node with no counterpart is exactly what a boundary
+    bug could wrongly seal — but #193's *plausibility* argument does not transfer, and
+    `SEALED_KEEPS`' own note is where that is said rather than assumed.
     """
     real = mr.barrier
-    hop = ("ij.plugin.Hotkeys", "removeHotkey")
+    hop = ("ij.plugin.ImageInfo", "showInfo")
     monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))
 
 
@@ -1182,7 +1223,7 @@ def test_both_readings_catch_the_regression_independently(tree, monkeypatch):
     # not with the queue: #545 moved the plant and the old literal
     # (`Make Circular Selection... -> GenericDialog.addSlider`) named a row that now runs
     # and a mechanism that no longer exists, so it was asserting a fact about history.
-    assert any("Remove Shortcut... -> Menus." + "uninstallPlugin" in line
+    assert any("Show Info... -> a non-image top-level window" in line
                for line in found), found
 
 
@@ -1291,8 +1332,20 @@ def test_the_sealed_keeps_clause_fires_when_the_row_reaches_the_mechanism_on_no_
     is the one `tests/test_claim_audit.py` drew twice over in the same week — a control
     naming a live mechanism is a bet on nobody paying it — and the reading below is why
     this one is cheap to re-point: the asset states the property.
+
+    **Spent a third time at [#655](https://github.com/aseeber/PyFiji/issues/655)**, which
+    built `Menus.uninstallPlugin`, and the re-point is the cheapest this plant has had —
+    because the bet above was lost once more and the lesson taken: the mechanism is now
+    **derived** rather than named. `Quit` reaches **none** of the six in `SITES` on any
+    arm, measured on this run, so the plant takes the first one the walk rules out and
+    cannot be spent again by a landing. Three re-points on three landings is what it takes
+    for a fixture to stop naming the thing it needs and start asking for it.
     """
-    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Quit", "Menus." + "uninstallPlugin"))
+    unreachable = sorted(
+        name for name in mr.SITES
+        if tree.witness(_QUIT["klass"], _QUIT["arg"], name) is None)
+    assert unreachable, "Quit now reaches every declared mechanism; this plant needs one it does not"
+    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Quit", unreachable[0]))
     found = mr.findings(tree)[0]
     assert _tags(found) == {"sealed-keeps"}, found
     assert any("even unsealed" in line for line in found), found

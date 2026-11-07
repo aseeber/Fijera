@@ -1838,7 +1838,25 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # it has always said it answers — and #657 is the first entry where the gap between
     # those two questions is a measured property of the caller's own rendering hints rather
     # than of an unbuilt arm.
-    assert census["refuses"] == 1318, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1318 -> 1319 with [#655](https://github.com/aseeber/PyFiji/issues/655)**: one
+    # arrives, none leaves and none flips, and the arrival is `Hotkeys.remove_hotkey` —
+    # the method that ends a mechanism's absence, on the refusing side. Every statement in
+    # it is a dialog (`GenericDialog.show_dialog`, `IJ.show_message`,
+    # `IJ.show_message_with_cancel`), so a refusal is reachable from it by construction.
+    #
+    # Read against the #637 entry above, which is the opposite end of the same rule: there
+    # a decoder's new methods read `refuses` because five named gaps sat *under* them, and
+    # here the gaps are in the widgets the row must use to **be** a dialog at all. A
+    # faithful transcription of a dialog-shaped arm cannot be a barrier however complete it
+    # is, and this is the first landing in this list where a ticket that retired a
+    # `MECHANISM_NAMES` entry moved `built` by nothing.
+    #
+    # `menus.uninstall_plugin`, `menus.save_preferences` and `menus.plugins_prefs` are
+    # **not in this population**: `transcribed_methods` keys on `(class, method)` and
+    # `ij1/menus.py` is a module of free functions. Three of the four functions #655 wrote
+    # are invisible here and all three are reached from the fourth.
+    assert census["refuses"] == 1319, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1857,7 +1875,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "1220 at #613, 1230 at #615, 1234 at #621 "
                                       "and 1237 at #623, 1254 at #631 "
                                       "and 1255 at #630, 1277 at #612, 1279 at #638, "
-                                      "1308 at #637, 1314 at #642, 1318 at #657")
+                                      "1308 at #637, 1314 at #642, 1318 at #657, "
+                                      "1319 at #655")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -2397,6 +2416,12 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `draw_line` and a `draw_string` under hints that cannot take them. The sharpest reading
     # this column has offered: on a row that produces a measured raster, the only barrier is
     # the statement that produces nothing.
+    # **928 and flat with [#655](https://github.com/aseeber/PyFiji/issues/655)**, whose one
+    # arrival is on the other side — see the `refuses` pin above. A landing that retired a
+    # `MECHANISM_NAMES` entry, wrote four methods and emptied a submenu's backlog moved this
+    # column by **zero**, which is the sharpest statement in this ledger of what the column
+    # measures: it counts call graphs with no refusal in them, and a dialog row cannot have
+    # one. The whole census goes 2247 -> 2248.
     assert census["built"] == 928, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
@@ -2810,7 +2835,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # useless filing, because what held `Help > Examples > Open as Panel` was ADR 0011
     # declining to write a preferences file and #646's R3 reversing it. A site records where
     # a row reaches a mechanism; it has no column for whether there is a mechanism.
-    assert len(by) == 7, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **7 at [#655](https://github.com/aseeber/PyFiji/issues/655)**, one retired by landing
+    # and its one label running — and it is the ninth way a **third** time, with the one
+    # variation that completes the axis the two instances above bracket. #649's site was
+    # built before the name existed and #648's can never be built; this one was genuinely
+    # **absent and buildable**, `("ij.Menus", "uninstallPlugin")` with no counterpart in the
+    # port, so the site was right in every sense this table can check — and the row was
+    # still waiting on ADR 0007 §7 rather than on the method. Three instances: a site that
+    # was already built, a site that will never be, and a site that was exactly what it
+    # said. All three filings were correct and all three rows were held by a ruling, which
+    # is the strongest form the ninth way can take: **the site being right tells you
+    # nothing about whether the site is what is in the way.**
+    assert len(by) == 6, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -2904,7 +2940,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                            "site was a (class, method) pair reading name 2 / 422, the "
                            "reading behind that number was true at all three declarations, "
                            "and the committed cell ran three statements of the 1,634-line "
-                           "class it priced -- a method is not one thing, and 8 at #649 (one retired by landing, its ONE label running), the NINTH way and the first that is not about the site at all: ij.Prefs.set was built at #30 and what held the row was ADR 0011's ruling, reversed by #646's R3, and 7 at #648 (one retired by landing, its ONE label running), the ninth way AGAIN on the next commit and the first repeat in this list: #646's R1 where that was its R3, and the mirror of it -- JavaProperties.doFullDump is NOT built and never will be, so the two instances bracket the axis the ninth way opened rather than repeating one point on it")
+                           "class it priced -- a method is not one thing, and 8 at #649 (one retired by landing, its ONE label running), the NINTH way and the first that is not about the site at all: ij.Prefs.set was built at #30 and what held the row was ADR 0011's ruling, reversed by #646's R3, and 7 at #648 (one retired by landing, its ONE label running), the ninth way AGAIN on the next commit and the first repeat in this list: #646's R1 where that was its R3, and the mirror of it -- JavaProperties.doFullDump is NOT built and never will be, so the two instances bracket the axis the ninth way opened rather than repeating one point on it, and 6 at #655 (one retired by landing, its ONE label running), the ninth way a THIRD time and the point between the two that bracket it -- Menus.uninstallPlugin was absent, buildable and correctly sited, and the row was held by ADR 0007 section 7 all the same, so a site being right in every sense this table can check says nothing about whether the site is what is in the way")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -3074,7 +3110,20 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
         # So the four causes stay four and one of them now has two instances, which is the
         # only thing this set can report about itself: a flat reading says *the boundary
         # seals nothing* and the reason is always authored somewhere else.
-    assert len(flat) == 2, "sealed still discriminates on the rest"
+        #
+        # **2 -> 1 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, and the
+        # departure is the **fourth** kind again — `Menus.uninstallPlugin` read `guarded 1`,
+        # `partial 1`, `sealed 1` because `Hotkeys.java:117` is its one call site in all of
+        # ij1, which is #630's cause exactly. Two of the four causes now have two instances
+        # each and the set is down to one member: `java.awt.print.PrinterJob`, reading 2
+        # rather than 1, which is a *fifth* shape of flatness this list has never had to
+        # name — flat across the three readings at a value that is not the minimum.
+        #
+        # It also takes the paragraph above it with it: *"the narrowest reading in the asset
+        # does not move when it goes, because `Menus.uninstallPlugin` ties it at 1 of 422"*
+        # was true of #630 and is what #655 removes. The tie was the evidence, so the
+        # evidence leaves with the member.
+    assert len(flat) == 1, "sealed still discriminates on the rest"
     # **`sealed` moves (362, 60) -> (356, 66) with
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was
     # not touched by the ticket -- which is the reading the pair exists to make possible. Six
@@ -3245,9 +3294,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # table` leaves with its row, so this list is an edit of one literal where a named
     # witness would have needed the paragraph above written a fifth time. The two that are
     # left are the two the entry above says it goes red the same way for.
-    assert sorted(flat) == ["Menus.uninstallPlugin",
-                            "java.awt.print.PrinterJob"], flat
-    assert len(flat) >= 2, "a derived witness list needs something in it"
+    # **AND [#655](https://github.com/aseeber/PyFiji/issues/655) TOOK A FOURTH**, leaving
+    # one — so the literal is a one-element list and the paragraph above is now the whole
+    # argument for keeping it. A set with one member still answers the question this pin
+    # asks (*which mechanisms does the boundary seal nothing of*) and it answers it the
+    # same way when the member is zero: an empty list here would mean `sealed` has started
+    # discriminating everywhere, which is a finding and not a reason to delete the line.
+    assert sorted(flat) == ["java.awt.print.PrinterJob"], flat
+    # `>= 2` until #655, when the set fell to one. The guard's job is to stop the loop below
+    # being vacuous, and `>= 1` is the whole of that; the `2` was the count on the day it
+    # was written doing duty as a floor, which is the shape this file's own ledgers warn
+    # about. Read the count off the literal above, not from here.
+    assert len(flat) >= 1, "a derived witness list needs something in it"
     for name in flat:
         assert by[name]["sealed"] == by[name]["guarded"], name
 

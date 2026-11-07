@@ -326,5 +326,21 @@ ways:
   misrepresents what the row is for, which is the shape ADR 0007 §7 exists to stop being
   decided by whichever ticket arrives first.
 
-Left to the human, with the row refusing by name. It is one sentence of `hotkeys.py` and a
-`MENU_GAPS` entry either way.
+~~Left to the human, with the row refusing by name. It is one sentence of `hotkeys.py` and a
+`MENU_GAPS` entry either way.~~
+
+**The human answered, and the answer is neither of the two above.**
+[#646](https://github.com/aseeber/PyFiji/issues/646)'s R3 gave PyFiji a preferences file of
+its own ([ADR 0022](../adr/0022-what-pyfiji-writes.md) §3), so the Vector is kept **and
+persisted**: the *against* case's whole objection — *a Vector nothing persists reproduces
+the row's cell and misrepresents what the row is for* — is answered by there being something
+to persist into, rather than by being overruled.
+[#655](https://github.com/aseeber/PyFiji/issues/655) built it, and
+`docs/wayfinder/shortcuts-rows.md` §8 is the account.
+
+**Both sides of the argument above were right about their own half and the question was
+malformed.** It asked whether a session-scoped list is *faithful*, and offered the measured
+cell as the test for one side and the next launch as the test for the other — but those are
+two different fidelity claims, and a third option nobody listed satisfies both. The sentence
+*"it is one sentence of `hotkeys.py` and a `MENU_GAPS` entry either way"* was the tell: a
+question whose two answers cost the same is usually missing its third.

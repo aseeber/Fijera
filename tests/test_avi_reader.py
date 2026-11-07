@@ -184,7 +184,15 @@ def test_the_mechanism_name_has_left_the_vocabulary_with_no_label_on_it():
     # by construction, and it is kept here anyway because the two assertions above it are
     # about this row and the count is what says the vocabulary they are a part of is the
     # live one.
-    assert len(names) == 7
+    #
+    # **7 -> 6 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, a **third**
+    # consecutive retirement on a clause of #646 and a third landing making this pin
+    # false without touching `AVI_Reader`. The sentence above said two in a row was the
+    # clearest case yet for calling a whole-vocabulary count in a row's own file a
+    # bystander pin by construction; three in a row is the same case and no stronger,
+    # which is worth saying rather than counting again -- the argument was complete at
+    # two and the pin is kept for the reason given there.
+    assert len(names) == 6
 
 
 # ---------------------------------------------------------------- the committed cell

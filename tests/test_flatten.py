@@ -1008,7 +1008,16 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # counterpart in this port -- R1 gives PyFiji's dump a different table under a different
     # heading. One decision in front of a built thing, one in front of a thing that will
     # never be built, and the queue records both as *one label left*.
-    assert len(live) == 12, (
+    #
+    # **And a third, at [#655](https://github.com/aseeber/PyFiji/issues/655)**, under
+    # R3 again -- so three of the last four departures are #646's clauses and the shape
+    # the paragraph above calls *one entry in twenty-seven* is now the ordinary case.
+    # This one is the middle of the three: `Menus.uninstallPlugin` was absent and
+    # buildable, unlike #649's built site and #648's unbuildable one, and fifteen lines
+    # of Java were written for it. **A decision stood in front of all three**, and the
+    # only one of the three where building the code was also required is the one that
+    # looks, in this count, exactly like the two where it was not.
+    assert len(live) == 11, (
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "
@@ -1179,7 +1188,15 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # with R1 renaming four keys and dropping three. Nothing was transcribed for either.
     # The eleven axes above are eleven ways a sentence about ij1 can fall short; this one is
     # a sentence about ij1 that was never the subject.
-    assert len(cs.MECHANISM_NAMES) == 7, (
+    #
+    # **7 -> 6 with [#655](https://github.com/aseeber/PyFiji/issues/655)**, a third
+    # landing on a clause of #646 and the twelfth axis a third time -- with the one
+    # variation that completes it. `Menus.uninstallPlugin` was accurate, absent and
+    # **buildable**, where the two above were accurate-and-already-built and
+    # accurate-and-never-buildable. So the twelfth axis is not about the state of the
+    # code at all: a ruling can stand in front of a name whatever the code is doing,
+    # and this vocabulary has now lost one of each.
+    assert len(cs.MECHANISM_NAMES) == 6, (
         "34 before #526, 35 after it (one retired, two declared), 34 again after #536 "
         "(one retired, none declared), 33 after #537 (one retired, none declared, "
         "three labels freed out of two entries), 32 after #539 (one retired, none "
