@@ -52,9 +52,13 @@ it would look.
 
 WHAT IS NOT TRANSCRIBED
 =======================
-* **`Prefs.getLocation(LOC_KEY)` / `Prefs.saveLocation` (`:58`, `:71`).** `ij1/prefs.py` has
-  no location family and ADR 0011 forbids writing preferences at all, so the same absence
-  `color_picker.py:97-100` and `line_width_adjuster` already carry. `LOC_KEY` below is this
+* **`Prefs.getLocation(LOC_KEY)` / `Prefs.saveLocation` (`:58`, `:71`).** Neither is called
+  here — the same absence `color_picker.py:97-100` and `line_width_adjuster` already carry.
+  **Both halves of the reason this bullet used to give have since gone false**: ADR 0022
+  superseded ADR 0011's *"no PyFiji file either"* under #646's R3, and
+  [#657](https://github.com/aseeber/PyFiji/issues/657) built the location family. What is
+  absent is this class's two calls, on ADR 0022's clause that each geometry key arrives
+  with the window that writes it. `LOC_KEY` below is this
   row's evidence that it costs the cell nothing: `docs/wayfinder/ij-prefs-audit.md` has rows
   for `.b&c.loc` and `.debug.loc` and **none for `fonts.loc`**, so the team's file has never
   held one, `loc` is null on the reference's own launch, and `:63-66`'s two statements —

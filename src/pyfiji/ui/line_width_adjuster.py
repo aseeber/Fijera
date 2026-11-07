@@ -154,10 +154,17 @@ class LineWidthAdjusterWindow(PlugInFrame):
     def _center(self):
         """`GUI.centerOnImageJScreen(this)`, LineWidthAdjuster.java:77.
 
-        ij1's `:73-76` reads `Prefs.getLocation(LOC_KEY)` first and centres only when there is
-        no saved point; `ij1/prefs.py` has no location family at all, so this port always
-        takes the else-arm. That absence is written up in `ij1/line_width_adjuster.py`, with
-        the evidence that it costs the committed cell nothing.
+        ij1's `:73-76` reads `Prefs.getLocation(LOC_KEY)` first and centres only when there
+        is no saved point; this port always takes the else-arm. That absence is written up
+        in `ij1/line_width_adjuster.py`, with the evidence that it costs the committed cell
+        nothing — and with the correction
+        [#657](https://github.com/aseeber/PyFiji/issues/657) made to it, which is that the
+        location family now exists and this window does not call it.
+
+        **`ui/memory_monitor.MemoryMonitorWindow` is the sibling that does**, and its
+        `__init__` is this method's two-armed form: `prefs.get_location` first, `_center`
+        only when that answers `None`. The two files are three lines apart in shape and
+        the difference is one ADR clause.
 
         `GUI.centerOnImageJScreen(win)` is `center(win, IJ.getInstance())` (`GUI.java:38-40`),
         i.e. `gui.center` against the screen the **main window** is on —

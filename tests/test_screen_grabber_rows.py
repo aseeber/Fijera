@@ -1325,7 +1325,10 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # one), and both landings read as one label, one name, one line of the queue. So the
     # column would have to distinguish three states, not two, and the queue has room for
     # none of them.
-    assert len(cs.live_refusals()) == 13
+    # **13 -> 12 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, one label
+    # off the queue's largest entry with the name kept -- so the pair this test is about
+    # reads `-1, 0`, the ordinary shape, for the first time in three landings.
+    assert len(cs.live_refusals()) == 12
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

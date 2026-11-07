@@ -2564,7 +2564,17 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the seventh is *a true sentence whose impossibility was a property of the presentation
     # the port chose*, which is narrower and harder: nothing could have derived it, because
     # every site the sentence named was real.
-    assert sum(counts) == len(live) == 13, (
+    # **13 -> 12 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, and it is
+    # the **eighth** shape a mechanism filing can take: a sentence whose named mechanism
+    # was BUILT 251 tickets before the row moved. `ui/plug_in_frame.PlugInFrame` landed
+    # at #406 -- the class the sentence named, at the line it named -- and this row went
+    # on refusing, because a `MECHANISM_GAPS` entry holds ONE sentence and this one named
+    # a window while three other things stood behind it. The seventh shape was *a true
+    # sentence whose impossibility was a property of the presentation the port chose*;
+    # the eighth is *a true sentence whose named thing arrived and freed nothing*, and
+    # no instrument in this tree can see it, because the queue has no column for whether
+    # a named mechanism exists yet.
+    assert sum(counts) == len(live) == 12, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -3237,7 +3247,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # this set — the sentence named `RoiDefaultsDialog.java:50-51`, the
                        # call site, not `Toolbar.java:1069`, the body.
                        "Printer.java",
-                       "MemoryMonitor.java",
+                       # ~~`MemoryMonitor.java`~~ **left with
+                       # [#657](https://github.com/aseeber/PyFiji/issues/657)**, by
+                       # this set's first reason -- its one citing row runs -- and it
+                       # is the **last file in this set whose own sentence cited
+                       # `PlugInFrame.java` as well**. The #535 paragraph just below
+                       # records `PlugInFrame.java` leaving on that class's other
+                       # row; this file was the survivor of that pair, and what kept
+                       # it was not the frame -- the sentence's second clause named a
+                       # `while (!done)` loop and a `Graphics2D` plot, and those are
+                       # what #657 paid. A citation can outlive the mechanism it
+                       # names by 251 tickets, which is the eighth shape of mechanism
+                       # filing this file records and the first one this set can see.
                        # ~~`PlugInFrame.java`~~ **left with
                        # [#535](https://github.com/aseeber/PyFiji/issues/535)**, by the same
                        # first reason: its one citing row runs. **And it is the one departure

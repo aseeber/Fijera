@@ -623,7 +623,16 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # `a preference write`. `WINDOW_CLASSES` loses the `ControlPanel` key entirely, which is
     # the second entry that table has removed and the first removed by one commit taking
     # both of its members.
-    assert per_name[MECHANISM] == 7
+    # **7 -> 6 with [#657](https://github.com/aseeber/PyFiji/issues/657)**: `Plugins >
+    # Utilities > Monitor Memory...`, the entry's thirteenth fall and the **sixth**
+    # consecutive one under a `PlugInFrame` subclass — and the first of the six where the
+    # subclass's body was not what was in the way. `MemoryMonitor` is 134 lines and all of
+    # them were transcribable; what held the row was a rounding case `raster_painter` had
+    # measured three slopes and refused to guess, a loop ADR 0009 had to be ruled over, and
+    # a preferences file ADR 0011 forbade. `WINDOW_CLASSES` loses the `PlugInFrame` key
+    # entirely, which is the third entry that table has removed and the first where the
+    # removed class is the one #406 named the whole entry after.
+    assert per_name[MECHANISM] == 6
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -750,7 +759,15 @@ WINDOW_CLASSES = (
     # click never returns from. So the group has emptied of the thing it is named for while
     # keeping a member, which is what the `0 -> 1` paragraph above says about a different
     # group and the reason the entry stays rather than being removed.
-    ("ij.plugin.frame." + "PlugInFrame", 1),
+    # **1 -> 0 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, and the group is
+    # **gone from this table** — the third removal it has had, after `ij.plugin.Text`'s
+    # (#528) and `ControlPanel`'s (#631). It is the one removal that matters to the table's
+    # own name: `WINDOW_CLASSES` exists because #406 predicted `PlugInFrame` was *"the
+    # mechanism for most of the 25"*, and the class it names now accounts for none of what
+    # is left. A **sixth** consecutive landing with no window class built, on the largest
+    # body of the six — and the three things that actually paid it were a rasteriser's one
+    # unmeasured rounding case, #646's timer ruling and ADR 0022's preferences file, none of
+    # which is a window and none of which any sentence in this entry had ever named.
     # **3 -> 4 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and it is the only
     # group here that has ever grown by a label *arriving from another group in this same
     # table*. `Startup Macros...` is a fourth label under ij1-patcher's editor hook, reached at
@@ -1088,7 +1105,21 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # (`ControlPanel`'s `TreePanel`) whose group this landing removed outright. So a landing
     # can empty a window class's group, free a label, re-file another, and still move nothing
     # under `PlugInFrame` — which is as independent as the two can be shown to be.
-    assert len(still) == 7
+    # **7 -> 6 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, and the label is
+    # `Monitor Memory...` — **the `PlugInFrame` group's last one**, unmoved for the three
+    # landings above and gone now. So the group this test is named for is empty, and the
+    # sentence #597 wrote about its last member turns out to have been the whole account of
+    # why: *"what keeps it is not a window class at all."* It was kept by three things and
+    # not one of them was a frame — a rasteriser's one unmeasured rounding case, a thread
+    # ADR 0009 had to rule on, and a preferences file ADR 0011 forbade until ADR 0022.
+    #
+    # The standing claim survives its own exhaustion. For eleven landings this test asserted
+    # that a label leaving the entry moves nothing under `PlugInFrame`; the one landing that
+    # finally moved the `PlugInFrame` group did so by paying none of the mechanisms the
+    # group is named for. The six that stay name five window classes, and the class that
+    # gave this entry its name is no longer one of them.
+    assert len(still) == 6
+    assert "Monitor Memory..." not in still, "#657, and the PlugInFrame group's last label"
     assert "Control Panel..." not in still, "#631, by running"
     assert "Open as Panel" not in still, "#631, by re-filing onto a preference write"
     assert "Text..." not in still and "Text File... " not in still, "#528"
@@ -1183,10 +1214,17 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # removal this table has had and the first where the removed group's two labels left by
     # different routes (one ran, one re-filed). The partition still holds, which is the only
     # thing this sum can say and is what makes the removal readable at all.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 7
-    assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 1, (
+    # **7 -> 6 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, one label and one
+    # whole key, so `WINDOW_CLASSES` is **five** classes over six labels. The third removal
+    # this table has had and the first where the removed group is the one the table was
+    # written to measure: #406 predicted `PlugInFrame` was the mechanism for most of the 25
+    # and it is now the mechanism for none of the 6. The partition still holds, which is the
+    # only thing this sum can say.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 6
+    assert "ij.plugin.frame." + "PlugInFrame" not in dict(WINDOW_CLASSES), (
         "the frame this ticket built answered six of the entry until #537, #535, #547, "
-        "#588 and #597 built five of their contents -- #406's body said most")
+        "#588, #597 and #657 built six of their contents -- #406's body said most, and the "
+        "honest reading is that it was six of twenty-five and is now none of six")
     assert max(n for _, n in WINDOW_CLASSES) == 4, (
         "and the largest group is Fiji's Script Editor's alone, which has not moved since "
         "#495 -- the three-way tie #554 recorded lasted one landing, because #555 took "

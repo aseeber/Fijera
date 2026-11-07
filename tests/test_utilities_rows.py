@@ -46,7 +46,16 @@ ROWS = {
     # mechanism rather than on a window body, and the second in two commits to leave #321's
     # eight-`len()` term in `tests/test_menus.py` unmoved.
     "Monitor Events...": (event_listener, "runs"),       # utilities05
-    "Monitor Memory...": (memory_monitor, "refuses"),     # utilities06
+    # **`refuses` -> `runs` with [#657](https://github.com/aseeber/PyFiji/issues/657)**, the
+    # submenu's **sixth** running row and the first anywhere to spend **two** of #646's
+    # rulings on one row: R1 decides that the plotted figure is this process's memory and R3
+    # decides that `.memory.loc` may be written at all. It is also the first row in this
+    # submenu whose named mechanism had been **built 251 tickets earlier** — #406's
+    # `ui/plug_in_frame.PlugInFrame` is the class the sentence named, at the line it named —
+    # and which went on refusing anyway, because a window was never the whole of what was in
+    # the way. #321's eight-`len()` term in `tests/test_menus.py` holds across the move for
+    # #535's reason, for the sixth time.
+    "Monitor Memory...": (memory_monitor, "runs"),        # utilities06
     # **`refuses` -> `runs` with [#648](https://github.com/aseeber/PyFiji/issues/648)**, and
     # it is the **first row in this submenu to run on a ruling rather than on a build**:
     # #646's R1 says a row whose content is a fact about the running JVM reports the same
@@ -154,7 +163,15 @@ def test_the_three_refusals_name_two_mechanisms_and_two_rows_share_one():
         # finding — *a submenu of eight unrelated classes costs the vocabulary a single name*
         # — survives at three quarters of its original weight, and what paid it was a
         # `PlugInFrame` subclass body rather than anything about this submenu.
-        "Monitor Memory...": "a non-image top-level window",
+        # **`Monitor Memory...` left this dict with
+        # [#657](https://github.com/aseeber/PyFiji/issues/657)**, the third of these window
+        # rows to run and the first whose window class was **already built when its ticket
+        # opened**. The name stays and the sharers go **two to one**, so #321's finding —
+        # *a submenu of eight unrelated classes costs the vocabulary a single name* — is
+        # down to a quarter of its original weight and `Threads` is the last of the four.
+        # What paid this one was not a window at all: `ui/plug_in_frame.PlugInFrame` had
+        # been there since #406 and the row's three remaining obstacles were a rasteriser
+        # (`raster_painter`), a thread (#646's timer ruling) and a file ADR 0011 forbade.
         "Threads": "a non-image top-level window",
         #: ~~**`IJ.getDirectory's unbuilt arms` until [#500](https://github.com/aseeber/PyFiji/issues/500)**, which
         #: built all ten and so falsified this sentence's load-bearing clause (*the row
@@ -717,29 +734,40 @@ def test_a_stored_command_list_is_accepted_only_if_a_divider_is_in_its_first_twe
     assert frame_commands.stored_list(late) == frame_commands.reset_list()
 
 
-def test_the_one_plug_in_frame_row_left_refuses_on_its_constructors_first_statement():
-    """**Two rows until [#535](https://github.com/aseeber/PyFiji/issues/535), one after it.**
+def test_both_plug_in_frame_rows_run_and_neither_sentence_is_left_standing():
+    """**Two rows until [#535](https://github.com/aseeber/PyFiji/issues/535), one after it,
+    and none after [#657](https://github.com/aseeber/PyFiji/issues/657).**
 
     `Commands...` and `Monitor Memory...` were a matched pair — both `PlugInFrame` subclasses,
     both refusing at `super(title)`, both with a window title that is not their label — and
-    #535 built one of them. What separates them is **not** the window, which is why the pair
+    #535 built one of them. What separated them was **not** the window, which is why the pair
     came apart on a ticket that wrote no window class: `MemoryMonitor`'s constructor *never
-    returns* (`while (!done)` at `MemoryMonitor.java:64-70`), so its row needs a thread and a
+    returns* (`while (!done)` at `MemoryMonitor.java:64-70`), so its row needed a thread and a
     plot where this one needed a list and a button.
 
-    The departure is asserted as the shape this file uses for one — a `getattr` probe for the
-    sentence that is gone, rather than an absence nobody looks for.
+    **That sentence named the right two things and neither was paid by a transcription.**
+    The thread is #646's timer ruling and the plot is `raster_painter`, which had existed
+    since #526 and whose one unmeasured case — the half-integer Bresenham step — was the
+    actual blocker. So the pair came apart twice, 122 tickets apart, and on neither occasion
+    was the `PlugInFrame` the reason.
+
+    Both departures are asserted as the shape this file uses for one — a `getattr` probe for
+    the sentence that is gone, rather than an absence nobody looks for.
     """
     executer._register_command_modules()
-    assert getattr(frame_commands, "NOT_TRANSCRIBED_SENTENCE", None) is None, (
-        "the row runs, so the sentence is gone rather than left standing and unread")
-    assert frame_commands.WINDOW_TITLE == "Commands"
-
-    with pytest.raises(NotTranscribed) as excinfo:
-        memory_monitor.MemoryMonitor().run("")
-    assert "ij.plugin.frame.PlugInFrame" in str(excinfo.value)
-    assert 'super("Memory")' in str(excinfo.value)
-    assert memory_monitor.WINDOW_TITLE == "Memory"
+    for module, title in ((frame_commands, "Commands"), (memory_monitor, "Memory")):
+        assert getattr(module, "NOT_TRANSCRIBED_SENTENCE", None) is None, (
+            f"{module.__name__}'s row runs, so the sentence is gone rather than left "
+            "standing and unread")
+        assert module.WINDOW_TITLE == title
+        # The pair's third shared property, and the one neither landing changed: the
+        # window's title is not the row's label, so a port that registered the label would
+        # have produced a `wins=` cell one word wrong on both rows. They differ in *how*
+        # — `Commands...` is the title plus an ellipsis, `Monitor Memory...` shares no
+        # prefix with `Memory` at all — so the assertion is inequality and not a prefix
+        # test, which the second row would pass for the wrong reason.
+        assert module.WINDOW_TITLE not in module.MENU_ROWS
+        assert all(label != module.WINDOW_TITLE for label in module.MENU_ROWS)
 
 
 def test_the_memory_monitors_buffer_is_the_plots_width_plus_one():

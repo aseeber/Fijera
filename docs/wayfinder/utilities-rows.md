@@ -192,6 +192,53 @@ whose observable the instrument cannot see, not a row with no observable** — a
 `PlugInFrame` cells above is the control that says so, because those two classes differ from
 this one in exactly the registration.
 
+### 3.1 `Monitor Memory...` runs, and its cell is half arithmetic ([#657](https://github.com/aseeber/PyFiji/issues/657))
+
+The row lands on **two** of [#646](https://github.com/aseeber/PyFiji/issues/646)'s rulings,
+which no other row in the tree has needed: **R1** for the plotted figure and **R3** for
+`.memory.loc`. The paragraph above stands word for word — the 2092 ms is still the harness,
+the empty `wins=` is still the dismissal — and what this section adds is what the cell's one
+term turns out to be made of.
+
+**`1152,318` is `gui.center` and nothing else.** `MemoryMonitor.java:47` is
+`GUI.centerOnImageJScreen(this)`, which is `center(win, IJ.getInstance())` against the work
+area; feed it AWT's packed frame on ADR 0001's desktop and the committed value falls out:
+
+    left = 0 + max(0, (2560 - 256) // 2) = 1152
+    top  = 0 + max(0, (1392 - 120) // 4) =  318
+
+where `2560x1392` is `availableGeometry()` and `getMaxWindowBounds()` both (§`gui
+.screen_bounds`) and `256x120` is the 250x90 canvas plus a non-resizable Win32 frame. So the
+only number in this cell is a function this port has had since
+[#36](https://github.com/aseeber/PyFiji/issues/36), and what the row had to supply was the
+**writing**. The `/4` is what makes the derivation a check rather than a coincidence: a top
+bias, a `/3` and a `/2` all centre horizontally and not one of them produces 318.
+
+**The port writes a different pair and that is the honest divergence.** Qt's decorations are
+not Win32 AWT's, so PyFiji's frame goes through the same two divisions and lands elsewhere.
+`tests/test_memory_monitor.py` §5 asserts both halves separately — the literal against
+`gui.center(AWT_FRAME, WORK_AREA)`, the port's own against `gui.center` of its own frame —
+because a test that asserted `1152,318` of this port would be asserting AWT's title bar, and
+one that asserted only that a key appeared would not notice a port that wrote `0,0`.
+
+**And the thing that was actually in the way was none of the three this file named.** The
+refusal sentence named a `PlugInFrame`, and `ui/plug_in_frame.PlugInFrame` was built at
+[#406](https://github.com/aseeber/PyFiji/issues/406), 251 tickets before the row moved. The
+module docstring's three remaining obstacles were a `Graphics2D` plot, a `min`-priority
+thread and a `close()` that writes a preference, and each was paid by something that is not a
+transcription of `MemoryMonitor`:
+
+| named obstacle | what paid it |
+|---|---|
+| the `Graphics2D` plot | `raster_painter.RasterPainter`, built at #526 — and its one unmeasured case, the half-integer Bresenham step, measured here by five new `java2d/off/drawLine-tie*` specimens |
+| the `min`-priority thread | #646's ruling: a `QTimer` on the GUI thread at ij1's 50 ms, under ADR 0009 |
+| `.memory.loc` | ADR 0022, which superseded ADR 0011's *"No PyFiji file either"* under R3 |
+
+So the row was gated by a rasteriser's rounding rule, a threading decision and a filesystem
+decision, and the one thing its own refusal named had been sitting built underneath it for
+251 tickets. **A `MECHANISM_GAPS` entry holds one sentence, and this one named the obstacle
+that went away first.**
+
 ## 4. Two javadocs naming rows that do not exist, and two fields with no writer
 
 Four readings taken while transcribing, each of which a careful reader would otherwise take

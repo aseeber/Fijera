@@ -498,10 +498,13 @@ class ContrastAdjusterWindow(PlugInDialog):
             Point loc = Prefs.getLocation(LOC_KEY);
             if (loc!=null) setLocation(loc); else GUI.centerOnImageJScreen(this);
 
-        `ij1/prefs.py` has no location family at all, so this port always takes the
-        else-arm — `ui/line_width_adjuster._center` carries the same absence and the same
-        evidence that it costs the committed cell nothing, the cell having no `wpos` term
-        for a non-image window.
+        This port always takes the else-arm — `ui/line_width_adjuster._center` carries the
+        same absence and the same evidence that it costs the committed cell nothing, the
+        cell having no `wpos` term for a non-image window. The reason used to be that
+        `ij1/prefs.py` had no location family, and
+        [#657](https://github.com/aseeber/PyFiji/issues/657) built one: what is absent now
+        is this window's own call, on ADR 0022's clause that each geometry key arrives with
+        the window that writes it.
 
         `:245`'s `if (IJ.isMacOSX()) setResizable(false)` is **not** taken: ADR 0001 pins the
         target at Windows, where ij1's B&C window *is* resizable. The `setFixedSize` in

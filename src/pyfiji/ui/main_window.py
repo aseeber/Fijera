@@ -18,7 +18,8 @@ from pyfiji.ij1 import (channels, color_picker, command_finder, contrast_adjuste
                         control_panel, editor,
                         executer, fitter, frame_commands, gui, histogram_window, image_canvas,
                         image_plus, imagej, line_width_adjuster, lut_window,
-                        macro_installer, menus, paste_controller, recorder, roi_manager,
+                        macro_installer, memory_monitor, menus, paste_controller, recorder,
+                        roi_manager,
                         sync_windows, text_window, threshold_adjuster)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
@@ -391,6 +392,12 @@ class MainWindow(QWidget):
         # bookkeeping, because `_build_plug_in_frame` takes the factory as its payload.
         line_width_adjuster.show_listener = self._open_line_width_adjuster
         paste_controller.show_listener = self._open_paste_controller
+        # **Three subclasses as of [#657](https://github.com/aseeber/PyFiji/issues/657)**,
+        # and the third is the first one that ticks: `MemoryMonitor`'s `while (!done)` loop
+        # is a `QTimer` the window starts from its own `showEvent`, so it needs nothing of
+        # this slot either — which is the prediction above holding for a window whose whole
+        # subject is that it keeps running after the click returns.
+        memory_monitor.show_listener = self._open_memory_monitor
         self.marshal.plug_in_frame.connect(self._build_plug_in_frame)
         # The ninth seam, and the **second window class** under the same mechanism name:
         # `ij.text.TextWindow` ([#483](https://github.com/aseeber/PyFiji/issues/483)), which
@@ -1389,6 +1396,18 @@ class MainWindow(QWidget):
         from pyfiji.ui.line_width_adjuster import LineWidthAdjusterWindow
 
         return self._open_plug_in_frame(LineWidthAdjusterWindow)
+
+    def _open_memory_monitor(self):
+        """`memory_monitor.show_listener` — `Plugins ▸ Utilities ▸ Monitor Memory...`.
+
+        The import is inside for `_open_line_width_adjuster`'s reason. Nothing else is
+        needed: the timer that replaces `MemoryMonitor.java:63-69`'s loop is the window's and
+        starts from `showEvent`, which `_build_plug_in_frame`'s `show()` is what fires — so
+        the loop begins where ij1 begins it without this seam knowing there is one.
+        """
+        from pyfiji.ui.memory_monitor import MemoryMonitorWindow
+
+        return self._open_plug_in_frame(MemoryMonitorWindow)
 
     def _open_control_panel(self, node, pcp, is_main_panel, location):
         """`control_panel.show_listener` — `Plugins ▸ Utilities ▸ Control Panel...`.

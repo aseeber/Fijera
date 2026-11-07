@@ -160,8 +160,11 @@ WINDOW_TITLE = "Threshold"
 #: rather than explained.
 #:
 #: Five of the six are *read* by `ui/threshold_adjuster` as of #555 and `LOC_KEY` is not, for
-#: `contrast_adjuster.LOC_KEY`'s reason: `ij1/prefs.py` has no location family, so both the
-#: `Prefs.getLocation` at `:273` and the `Prefs.saveLocation` at `:937` are named absences.
+#: `contrast_adjuster.LOC_KEY`'s reason: the `Prefs.getLocation` at `:273` and the
+#: `Prefs.saveLocation` at `:937` are both named absences. **The reason used to be that
+#: `ij1/prefs.py` had no location family and is not since
+#: [#657](https://github.com/aseeber/PyFiji/issues/657)**; it is now ADR 0022's clause that
+#: each geometry key arrives with the window that writes it, and this one has not.
 LOC_KEY = "threshold.loc"
 MODE_KEY = "threshold.mode"
 DARK_BACKGROUND = "threshold.dark"

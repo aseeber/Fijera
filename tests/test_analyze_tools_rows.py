@@ -558,7 +558,11 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `SimpleCommands.java:189-190`. The entry above says nine sentences matched the pattern
     # and one of them matched it wrongly; this one says a sentence can match it *rightly* and
     # still not name the thing in front of the row.
-    assert ranked[MECHANISM] == 7
+    # **7 -> 6 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, one label
+    # (`Monitor Memory...`) and the entry's `ij.plugin.frame.PlugInFrame` group emptied
+    # outright. None of this submenu's rows is involved, which is this pin's standing
+    # claim holding for the eighth time.
+    assert ranked[MECHANISM] == 6
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which

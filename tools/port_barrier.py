@@ -4102,9 +4102,19 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: refusing and the column moved by six, none of which is that def. **The census answers
 #: *how much of the call graph is clean*, and a cleanly-built caller moves it further than
 #: the refusal it replaced ever did.**
-MODULES = 315               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 351         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 80    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **#657 moves all three at once, which four of the five landings before it did not.**
+#: `ui/memory_monitor.py` is a module, so `MODULES` goes 315 -> 316; `memory_monitor._refuse`
+#: and `raster_painter._bresenham`'s half-integer raise both leave, so `REFUSING_DEFS` falls
+#: by two and `WHOLE_BODY_REFUSALS` by one — `_refuse` was a whole body and `_bresenham`'s
+#: raise sat inside a loop. The asymmetry is the thing worth reading: a whole-body refusal
+#: is a def that does nothing else, and `_bresenham` had eleven statements around its raise,
+#: so the two counts measure *how many functions can refuse* and *how many exist only to*.
+#: A ticket that retires a guard inside a working function moves the first and not the
+#: second, and this is the first landing in this file's history to do both in one commit for
+#: two different reasons.
+MODULES = 316               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 349         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 79    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

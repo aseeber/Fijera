@@ -229,9 +229,18 @@ class RoiManagerWindow(PlugInFrame):
     def _center(self):
         """`:157-161` — `Prefs.getLocation(LOC_KEY)`, else `GUI.centerOnImageJScreen(this)`.
 
-        `ij1/prefs.py` has no location family at all, so this port always takes the
-        else-arm — `line_width_adjuster`'s reading exactly, and `ij1/roi_manager.LOC_KEY`
-        carries the evidence that the key really is in the team's `IJ_Prefs.txt`.
+        This port always takes the else-arm — `line_width_adjuster`'s reading exactly, and
+        `ij1/roi_manager.LOC_KEY` carries the evidence that the key really is in the team's
+        `IJ_Prefs.txt`. The reason used to be that `ij1/prefs.py` had no location family;
+        [#657](https://github.com/aseeber/PyFiji/issues/657) built one, and what is absent
+        now is this window's own call, on ADR 0022's clause that each geometry key arrives
+        with the window that writes it.
+
+        **This is the one of the four whose key the team's file really holds**, so it is
+        the one where the two arms would differ on a real launch — `.manager.loc` is in
+        `ij-prefs-fixture.txt` and `.line.loc`, `.b&c.loc`'s sibling and `.threshold.loc`
+        are a different story at each site. Worth the line now that the else-arm is a
+        choice rather than the only reachable one.
 
         `GUI.centerOnImageJScreen(win)` is `center(win, IJ.getInstance())` (`GUI.java:38-40`),
         i.e. `gui.center` against the screen the **main window** is on; `_imagej_screen` is

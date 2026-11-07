@@ -1820,7 +1820,25 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # and was a barrier became a method that does its job and is not. That is this census
     # measuring exactly what it says — *no refusal reachable from here* — and it is worth a
     # reader's attention that the direction of travel is the honest one.
-    assert census["refuses"] == 1314, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    #
+    # **1314 -> 1318 with [#657](https://github.com/aseeber/PyFiji/issues/657)**: five
+    # arrive, **none leaves and none flips**, which is only the second landing in this list
+    # with no movement on either of the other two axes. Four of the five read `refuses` and
+    # the fifth reads `built`, and the split is the whole account of what the row draws:
+    # `MemoryMonitor.__init__`, `add_text`, `update_plot` and `tick` all reach
+    # `raster_painter`'s surviving raises — `draw_line`'s antialiased arm and
+    # `draw_string`'s un-antialiased one — **neither of which this caller can take**,
+    # because `MemoryMonitor.java:50` sets the text hint on and never names the shape hint.
+    # `MemoryMonitor.wait` is the one that reads `built`, and it is the method whose entire
+    # body is `IJ.wait(50)`.
+    #
+    # So the fifth method of a class that draws a picture is a barrier and the four that
+    # draw it are not, on a row whose every pixel is produced at hints that cannot refuse.
+    # That is this census answering *what is reachable* rather than *what is taken*, which
+    # it has always said it answers — and #657 is the first entry where the gap between
+    # those two questions is a measured property of the caller's own rendering hints rather
+    # than of an unbuilt arm.
+    assert census["refuses"] == 1318, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1839,7 +1857,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "1220 at #613, 1230 at #615, 1234 at #621 "
                                       "and 1237 at #623, 1254 at #631 "
                                       "and 1255 at #630, 1277 at #612, 1279 at #638, "
-                                      "1308 at #637")
+                                      "1308 at #637, 1314 at #642, 1318 at #657")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -2371,7 +2389,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `gui.screen_bounds` and `text_window.open_window`, and not one of those can raise
     # `NotTranscribed`. So the same rule produces 12/31 on one class and 6/0 on another, and
     # what decides it is nothing about either class's size.
-    assert census["built"] == 927, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    #
+    # **927 -> 928 with [#657](https://github.com/aseeber/PyFiji/issues/657)**, one method
+    # of the five that class added, and it is `MemoryMonitor.wait` — a def whose whole body
+    # is `IJ.wait(50)`. The other four draw the window's picture and every one of them reads
+    # `refuses`, because `raster_painter`'s two surviving raises are reachable from a
+    # `draw_line` and a `draw_string` under hints that cannot take them. The sharpest reading
+    # this column has offered: on a row that produces a measured raster, the only barrier is
+    # the statement that produces nothing.
+    assert census["built"] == 928, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2387,7 +2413,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "and 893 at #621, 899 at #631 "
                                     "and 900 at #630, 909 at #612, 923 at #637, "
                                     "921 at #642, 922 at #649 "
-                                    "and 927 at #648")
+                                    "and 927 at #648, 928 at #657")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
