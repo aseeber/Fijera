@@ -1873,7 +1873,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # inner class this port spells with a leading underscore. So a landing that wrote six
     # methods is read here as three arrivals — and the three it cannot see are exactly the
     # comparator whose order was the whole thing that had to be measured.
-    assert census["refuses"] == 1325, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1325 -> 1328 (batch 2026-11-13): +1 P2 `set_options`, +2 P4 `add_results`, `update_results`.
+    assert census["refuses"] == 1328, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1893,7 +1894,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "and 1237 at #623, 1254 at #631 "
                                       "and 1255 at #630, 1277 at #612, 1279 at #638, "
                                       "1308 at #637, 1314 at #642, 1318 at #657, "
-                                      "1319 at #655")
+                                      "1319 at #655, 1325 at #647, 1328 at batch 2026-11-13")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.

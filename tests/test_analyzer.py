@@ -136,6 +136,9 @@ def _restore_statics():
     yield
     analyzer.set_results_table(None)
     analyzer._load_statics()
+    # The redirect trio, `:45-47`, which `Set Measurements...` writes.
+    analyzer._redirect_target, analyzer._redirect_title = 0, ""
+    analyzer._redirect_image = None
 
 
 # ---------------------------------------------------------------------------
@@ -502,29 +505,201 @@ def test_measure_runs_through_the_registry_and_not_only_by_hand(which, tmp_path)
     assert rt.get_column_headings() == " \tArea\tMean\tMin\tMax"
 
 
-def test_set_measurements_is_an_unbuilt_arm_of_this_class():
-    """What `Set Measurements...` is since
-    [#502](https://github.com/aseeber/PyFiji/issues/502), in the three facts that separate
-    `an unbuilt arm` from `NeedsMechanism`.
-
-    The row was filed on `GridBagLayout's column-growth pass`, and #502 measured the arm
-    `command-effects.tsv:353` records: `GenericDialog.showDialog` returns at `:1509-1512`
-    before `pack()`, so no layout is ever asked for and the row was never behind that
-    mechanism. What it is behind is `doSetDialog` itself, which is one `_refuse` line --
-    which is a statement of this class and therefore an arm, not a wall.
-
-    A click still raises, which the registry-level test in `tests/test_command_registry.py`
-    confirms over every such label; what is asserted here is the declaration that makes the
-    bucket right.
+def test_set_measurements_is_a_built_arm_of_this_class():
+    """~~What `Set Measurements...` is since
+    [#502](https://github.com/aseeber/PyFiji/issues/502)~~ -- an unbuilt arm until
+    `doSetDialog` and `setOptions` were transcribed. #502's reading survives the build: the
+    arm `command-effects.tsv:353` records returns from `GenericDialog.showDialog` before any
+    layout, so what stood in front of the row was the transcription and nothing below it.
     """
     cs.pyfiji_rows()
     assert "Set Measurements..." in analyzer.MENU_ROWS
-    assert "Set Measurements..." not in analyzer.BUILT_LABELS
+    assert "Set Measurements..." in analyzer.BUILT_LABELS
     assert "Set Measurements..." not in executer.MECHANISM_GAPS
     assert executer.COMMANDS["Set Measurements..."][0] is analyzer.Analyzer
-    assert not executer.is_built(analyzer.Analyzer, "Set Measurements...")
-    with pytest.raises(NotTranscribed, match="doSetDialog"):
-        executer.run("Set Measurements...")
+    assert executer.is_built(analyzer.Analyzer, "Set Measurements...")
+    assert "set" not in analyzer.NOT_TRANSCRIBED
+    executer.run_with_options("Set Measurements...", "area mean min centroid "
+                              "redirect=None decimal=3")
+    assert analyzer.get_measurements() == (measurements.AREA | measurements.MEAN
+                                           | measurements.MIN_MAX | measurements.CENTROID)
+
+
+# ---------------------------------------------------------------------------
+# Set Measurements... -- `doSetDialog` and `setOptions`, `Analyzer.java:149-259`
+# ---------------------------------------------------------------------------
+
+#: `list[]`, `:29-32`, the bit names in the order `setOptions` reads them, sliced off the
+#: source so a reordering upstream fails here.
+JAVA_LIST = [name.strip() for name in JAVA.split("private static final int[] list = {")[1]
+             .split("};")[0].replace("\n", "").split(",")]
+
+#: The twenty-four checkbox labels in dialog order, off `labels[i]="..."` in
+#: `doSetDialog`'s body (`:175-192` and `:197-202`).
+JAVA_LABELS = re.findall(r'labels\[\d+\]="([^"]+)"', DO_SET_DIALOG_BODY)
+
+#: The tail every driven call carries, so the choice and the number are answered and no
+#: field falls back to an unanswered default.
+TAIL = "redirect=None decimal=3"
+
+
+def set_measurements(options):
+    """The row through the registry, as a macro reaches it: `IJ.run(label, options)`."""
+    executer.run_with_options("Set Measurements...", options)
+
+
+def test_the_bit_list_is_ij1s_list_in_ij1s_order():
+    """`LIST` against `:29-32`, name for name -- the order is the contract between the
+    twenty-four checkboxes and the twenty-four bits, and ij1's own comment says so."""
+    assert len(JAVA_LIST) == len(analyzer.LIST) == 24
+    assert len(JAVA_LABELS) == 24
+    for name, bit in zip(JAVA_LIST, analyzer.LIST):
+        assert getattr(measurements, name) == bit, name
+
+
+@pytest.mark.parametrize("i", range(24))
+def test_each_checkbox_key_sets_exactly_its_own_bit(i):
+    """The macro key is the first word of ij1's label (`Macro.trimKey`), so
+    `min` is *Min & max gray value* and `feret's` is *Feret's diameter*. Each key alone
+    leaves exactly `list[i]` set and every other bit clear (`:237-245`)."""
+    key = JAVA_LABELS[i].split(" ")[0].split(":")[0].lower()
+    set_measurements(f"{key} {TAIL}")
+    assert analyzer.get_measurements() == getattr(measurements, JAVA_LIST[i]), key
+
+
+def test_no_key_clears_every_bit():
+    """A box a macro does not name is read false, so the bare arm writes 0 -- the
+    `m=19>0` the options census recorded on the pristine walk."""
+    assert analyzer.get_measurements() == 19
+    set_measurements(TAIL)
+    assert analyzer.get_measurements() == 0
+
+
+def test_circularity_and_slice_are_rewritten_to_shape_and_stack():
+    """`:167-170`, the two retired spellings."""
+    set_measurements(f"circularity {TAIL}")
+    assert analyzer.get_measurements() == measurements.SHAPE_DESCRIPTORS
+    set_measurements(f"slice {TAIL}")
+    assert analyzer.get_measurements() == measurements.STACK_POSITION
+
+
+def test_both_rewrites_start_from_the_original_string_so_the_first_is_lost():
+    """`:169-170` rewrites `macroOptions`, the string read at `:166`, and not what `:168`
+    stored -- so with both spellings present, `circularity` reaches the dialog unrewritten
+    and names no box."""
+    assert 'Macro.setOptions(macroOptions.replaceAll("slice ", "stack "))' in (
+        DO_SET_DIALOG_BODY)
+    set_measurements(f"circularity slice {TAIL}")
+    assert analyzer.get_measurements() == measurements.STACK_POSITION
+
+
+@pytest.mark.parametrize("given, want", [("5", 5), ("0", 0), ("12", 9), ("-2", 0),
+                                         ("4.9", 4)])
+def test_decimal_places_are_cast_and_clamped(given, want):
+    """`:221-223`: `(int)` of the number, then clamped to 0..9; and the system table takes
+    the new precision (`:225-227`)."""
+    set_measurements(f"area redirect=None decimal={given}")
+    assert analyzer.get_precision() == want
+    assert analyzer.get_results_table().precision == want
+
+
+def test_scientific_notation_sends_the_table_negative():
+    """`:224-227`: a flipped `SCIENTIFIC_NOTATION` bit re-sets the table's precision even
+    when the decimal count is unchanged, and the sign carries the notation."""
+    set_measurements("area scientific redirect=None decimal=3")
+    assert analyzer.get_precision() == 3
+    assert analyzer.get_results_table().precision == -3
+
+
+def test_redirect_none_is_target_zero_and_title_none():
+    """`:216-217`: index 0 is `NONE`, so the target is 0 and the title is the string
+    `"None"` -- the census's `rt=` moving from empty to `None` on the bare arm."""
+    set_measurements(f"area {TAIL}")
+    assert analyzer._redirect_target == 0
+    assert analyzer._redirect_title == "None"
+    assert analyzer.is_redirect_image() is False
+
+
+def _census_cell(name):
+    """`options-census.armed.a.tsv`'s `Set Measurements...` row: the options it drove and
+    the `meas` term before and after."""
+    path = (pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder" / name)
+    for line in path.read_text(encoding="utf-8").splitlines():
+        cols = line.split("\t")
+        if len(cols) > 6 and cols[3] == "Set Measurements...":
+            meas = next(c for c in cols if c.startswith("m="))
+            after = dict(kv.split("=", 1) for kv in meas.split(">")[1].split("/"))
+            return cols[6].removeprefix("options: "), after
+    raise AssertionError(name)
+
+
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_the_armed_census_cell_is_reproduced(which, tmp_path):
+    """The armed options census drove `area mean min perimeter redirect=second decimal=5`
+    and recorded `m=147/p=5/ri=1/rt=second`: four bits, precision five, and a redirect onto
+    the specimen's second image. The target id is the image's own, so it is compared with
+    that image rather than with the reference's number."""
+    from pyfiji.ij1.window_manager import WindowManager
+
+    options, after = _census_cell(f"options-census.armed.{which}.tsv")
+    cs.precondition(which, tmp_path / which)
+    set_measurements(options)
+    assert analyzer.get_measurements() == int(after["m"]) == 147
+    assert analyzer.get_precision() == int(after["p"]) == 5
+    assert int(analyzer.is_redirect_image()) == int(after["ri"]) == 1
+    assert analyzer._redirect_title == after["rt"] == "second"
+    second = WindowManager.get_image(analyzer._redirect_target)
+    assert second is not None and second.title == "second"
+
+
+def test_unticking_display_label_drops_a_label_column_called_label():
+    """`:253-254` and `ResultsTable.java:302-305`: the system table forgets its row labels
+    when *Display label* is off, and only when the column is called `Label`."""
+    rt = seed_system_table()
+    rt.set_label("one", 0)
+    assert rt.get_headings()[0] == "Label"
+    set_measurements(f"area display {TAIL}")
+    assert rt.get_headings()[0] == "Label"
+    set_measurements(f"area {TAIL}")
+    assert rt.get_headings() == ["X", "Y"]
+
+
+def test_a_label_column_with_another_name_survives():
+    rt = seed_system_table()
+    rt.add_label("Name", "one")
+    set_measurements(f"area {TAIL}")
+    assert rt.get_headings()[0] == "Name"
+
+
+def test_measure_after_set_measurements_takes_exactly_those_columns(tmp_path):
+    """Acceptance 2: the dialog's bits are what `Measure` reads. Started from a word that
+    differs from `area mean min`, so the columns can only come from the dialog."""
+    cs.precondition("a", tmp_path / "a")
+    analyzer.set_measurements(measurements.AREA | measurements.STD_DEV)
+    set_measurements(f"area mean min {TAIL}")
+    executer.run("Measure")
+    rt = analyzer.get_results_table()
+    assert rt.size() == 1
+    assert rt.get_column_headings() == " \tArea\tMean\tMin\tMax"
+
+
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_set_measurements_reproduces_the_measured_cell(which, tmp_path):
+    """`command-effects.tsv:353`, both specimens: `OK` and `after = -`, so nothing the
+    harness watched moved. Driven from the reference's precondition, seeded table and
+    recorded option string (`empty-cells.tsv` quotes it), and graded on the three table
+    keys this file can compute -- they are what the row could have moved."""
+    row = ROWS["Set Measurements..."]
+    assert row["tier"] == "invariant"
+    assert row["outcome_a"] == row["outcome_b"] == "OK"
+    assert row["after_a"] == row["after_b"] == "-"
+    assert "rt=2" in row[f"pre_{which}"]
+    cs.precondition(which, tmp_path / which)
+    seed_system_table()
+    before = observe()
+    set_measurements(f"area mean min {TAIL}")
+    assert observe() == before
+    assert before["rtn"] == "2" and before["rthead"] == " ,X,Y"
 
 
 def test_measure_is_one_label_at_two_paths_and_both_of_them_run():
@@ -640,8 +815,9 @@ def test_set_measurements_stops_at_the_layout_and_every_widget_it_asks_for_is_bu
     # The loop above is what makes that reading true and is unchanged: every call in the
     # method is one PyFiji has, so what is missing is the *transcription* and not a widget
     # and not a pass.
-    assert "doSetDialog" in analyzer.NOT_TRANSCRIBED["set"]
-    assert "column-growth pass" not in analyzer.NOT_TRANSCRIBED["set"]
+    # ~~`assert "doSetDialog" in analyzer.NOT_TRANSCRIBED["set"]`~~ -- the transcription
+    # landed, and the sentence went with it.
+    assert "set" not in analyzer.NOT_TRANSCRIBED
     # `addCheckboxGroup` is *named* in the sentence and that is no longer a claim about a
     # mechanism: it is one of the eighteen-odd statements the sentence enumerates as
     # untranscribed. The assertion that matters is that neither word is a declared
@@ -776,8 +952,12 @@ def test_the_four_arms_return_what_ij1_returns():
     assert a.setup("sum", None) == plugin_filter.DONE
     assert a.setup("clear", None) == plugin_filter.DONE
     assert a.setup("", None) == plugin_filter.DOES_ALL + plugin_filter.NO_CHANGES
-    with pytest.raises(NotTranscribed):
-        a.setup("set", None)
+    from pyfiji.ij1 import macro
+    macro.set_options("area redirect=None decimal=3")
+    try:
+        assert a.setup("set", None) == plugin_filter.DONE
+    finally:
+        macro.set_options(None)
     assert "DOES_ALL+NO_CHANGES" in SETUP_BODY.replace(" ", "")
 
 

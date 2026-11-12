@@ -1161,3 +1161,65 @@ def test_the_sort_group_covers_the_four_things_the_source_cannot_settle():
     stable = _sort_case("stable")
     tags = [_sort_text(stable[f"post.{i}"]["value"]).split("\t")[2] for i in range(6)]
     assert tags == ["t1", "t3", "t5", "t0", "t2", "t4"], "stable, and Benchmark needs it"
+
+
+# ===========================================================================
+# addResults and updateResults, `ResultsTable.java:1040-1058`
+# ===========================================================================
+
+def _two_row_table():
+    rt = ResultsTable()
+    rt.increment_counter()
+    rt.add_value("Area", 9)
+    return rt
+
+
+def test_add_results_with_no_panel_prints_the_headings_on_row_one_and_only_the_row_after(
+        capsys):
+    """`:1041-1048`: `IJ.setColumnHeadings` when `counter==1` — which prints with no panel
+    (`IJ.java:635`) — then `System.out.println(getRowAsString(counter-1))`."""
+    from pyfiji.ij1.ij import IJ
+
+    assert IJ.get_text_panel() is None
+    rt = _two_row_table()
+    rt.add_results()
+    assert capsys.readouterr().out.splitlines() == [
+        rt.get_column_headings(), rt.get_row_as_string(0)]
+    rt.increment_counter()
+    rt.add_value("Area", 5)
+    rt.add_results()
+    assert capsys.readouterr().out.splitlines() == [rt.get_row_as_string(1)]
+    rt.update_results()                                      # :1054, no panel: nothing
+    assert capsys.readouterr().out == ""
+
+
+def test_add_results_appends_to_the_panel_without_touching_the_table_and_update_reheads():
+    """With a panel: the heading line clears it on row one (`TextPanel.setColumnHeadings`),
+    each row is `appendWithoutUpdate`, and `updateResults` re-reads the headings without
+    the clear (`updateColumnHeadings`, `:1055`) so a column added after row one shows up
+    over the rows already there."""
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.text_panel import TextPanel
+
+    panel = TextPanel("Results")
+    panel.append_line("stale")
+    IJ.set_text_panel(panel)
+    try:
+        rt = _two_row_table()
+        rt.add_results()
+        assert panel.get_line_count() == 1, "row one's heading line cleared the stale row"
+        assert panel.get_line(0) == rt.get_row_as_string(0)
+        assert panel.get_column_headings() == "Area"
+        rt.increment_counter()
+        rt.add_value("Area", 5)
+        rt.add_value("Mean", 200)
+        rt.add_results()
+        assert panel.get_line_count() == 2
+        assert panel.get_line(1) == rt.get_row_as_string(1)
+        assert panel.get_column_headings() == "Area", "no re-head until updateResults"
+        rt.update_results()
+        assert panel.get_column_headings() == rt.get_column_headings() == "Area\tMean"
+        assert panel.get_line_count() == 2, "updateColumnHeadings keeps the rows"
+        assert rt.size() == 2
+    finally:
+        IJ.set_text_panel(None)

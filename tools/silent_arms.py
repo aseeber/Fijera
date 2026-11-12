@@ -2637,7 +2637,8 @@ POPULATION_FLOOR = 482
 #: takes that arm (64x64x17 8-bit and 96x64x16 16-bit), so no cell grades it and no refusal
 #: names it. That is exactly the shape `ROW_EXPOSURE` counts and exactly the shape nothing
 #: else in this tree would report.
-ROW_EXPOSURE = 226
+#: Batch 2026-11-13 (pilot brief P1): `Select None` now runs and joins the exposed rows, 226 -> 227.
+ROW_EXPOSURE = 227
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
