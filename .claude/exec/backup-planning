@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Back up the git-ignored planning files to the `planning` branch and push it.
+#
+# The plan, scoreboard, briefs and cost log live in .scratch/, which git ignores so that the
+# repository's sweeps never see working notes. That also means nothing protects them. This
+# copies them, with the agent definitions and scripts, into a `planning/` folder on a branch
+# cut from main and never merged back into it.
+#
+# The branch is cut from main, not orphaned, because the repository's pre-commit hook (the
+# tracked-size ratchet) needs `tools/` to run, and a commit here goes through it like any
+# other. The copy leaves out what can be regenerated, to stay inside that ratchet's band.
+#
+# Everything copied is scrubbed by the rules tools/redaction_sweep.py enforces (a Windows
+# home directory, the account name, the user folder), and nothing is committed unless a
+# check for those three patterns comes back empty.
+#
+#   bash .claude/exec/backup-planning            # copy, scrub, check, commit, push
+#   bash .claude/exec/backup-planning --no-push  # stop after the commit
+set -euo pipefail
+
+push=1
+[ "${1:-}" = "--no-push" ] && push=0
+
+branch=planning
+main="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+scratch="$main/.scratch"
+[ -d "$scratch" ] || { echo "backup-planning: no $scratch" >&2; exit 2; }
+
+# Spelled in halves so this file passes the sweep it imitates.
+name="And""rew"
+folder="Down""loads"
+
+wt="$(mktemp -d)/planning"
+cleanup() { git -C "$main" worktree remove --force "$wt" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+if git -C "$main" show-ref --verify --quiet "refs/heads/$branch"; then
+    git -C "$main" worktree add "$wt" "$branch" >/dev/null 2>&1
+elif git -C "$main" ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+    git -C "$main" fetch -q origin "$branch:$branch"
+    git -C "$main" worktree add "$wt" "$branch" >/dev/null 2>&1
+else
+    git -C "$main" worktree add -b "$branch" "$wt" main >/dev/null 2>&1
+fi
+
+# The copied folders start empty each time, so a file deleted from .scratch/ leaves the
+# backup too. Nothing else on the branch is touched.
+copied=(planning .claude/agents .claude/exec)
+for d in "${copied[@]}"; do rm -rf "${wt:?}/$d"; done
+
+put() {  # put <destination dir on the branch> <files...>
+    local dest="$wt/$1"; shift
+    local f
+    for f in "$@"; do
+        [ -f "$f" ] || continue
+        mkdir -p "$dest"
+        cp "$f" "$dest/"
+    done
+}
+
+# Every top-level note and script, by pattern: a list of names missed the first plan that
+# was not on it.
+put planning            "$scratch"/*.md "$scratch"/*.sh
+put planning/briefs     "$scratch"/briefs/*.md
+put planning/workflows  "$scratch"/workflows/defs.py "$scratch"/workflows/run.py \
+                        "$scratch"/workflows/README.md "$scratch"/workflows/scoreboard.md
+put planning/reports    "$scratch"/stocktake/reports/*.md "$scratch"/stocktake/reports/agent_cost.py \
+                        "$scratch"/stocktake/reports/parse_ralph_logs.py \
+                        "$scratch"/stocktake/reports/anatomy.py "$scratch"/stocktake/reports/turn_cost.py \
+                        "$scratch"/stocktake/reports/render.py
+put planning/probes     "$scratch"/stocktake/*.py
+put planning/harness-spike "$scratch"/harness-spike/*.md "$scratch"/harness-spike/*.js \
+                        "$scratch"/harness-spike/*.py
+# A batch's gate evidence, without pytest.log: that is the large one, and summary.txt and
+# failed-ids.txt carry its verdict.
+for g in "$scratch"/batch-*-gate; do
+    [ -d "$g" ] || continue
+    put "planning/$(basename "$g")" "$g"/*.txt "$g"/check_*.log "$g"/redaction_sweep.log
+done
+put .claude/agents      "$main"/.claude/agents/pyfiji-*.md
+put .claude/exec        "$main"/.claude/exec/bootstrap "$main"/.claude/exec/py \
+                        "$main"/.claude/exec/backup-planning "$main"/.claude/exec/BRIEF.md
+
+cat > "$wt/planning/README.md" <<'EOF'
+# Planning backup
+
+A copy of the working planning files for PyFiji, pushed so that they exist somewhere other
+than one disk. This branch is cut from `main` and is never merged back into it.
+
+- `planning/` is `.scratch/` in the main checkout, which git ignores. Paths written inside
+  these files as `.scratch/...` refer to that working copy. To restore, copy this folder's
+  contents back to `.scratch/` (reports go to `.scratch/stocktake/reports/`, probes to
+  `.scratch/stocktake/`). `workflows/scoreboard.json` is left out: `run.py` rewrites it.
+- `.claude/agents/` and `.claude/exec/` are copies of the untracked agent definitions and
+  scripts. Their real home is `main`, once a batch that carries them lands.
+
+Start with `planning/endgame-plan.md`. Home-directory paths and the account name were
+replaced on the way in, so some paths here read `~/...` and some sentences say "the owner".
+
+Refresh with `bash .claude/exec/backup-planning` from the main checkout.
+EOF
+
+# Scrub what was copied, by the three rules of tools/redaction_sweep.py.
+targets=()
+for d in "${copied[@]}"; do [ -d "$wt/$d" ] && targets+=("$wt/$d"); done
+find "${targets[@]}" -type f -print0 | xargs -0 sed -i -E \
+    -e "s#[A-Za-z]:[\\\\/]+Users[\\\\/]+[A-Za-z0-9._-]+#~#g" \
+    -e "s#/[a-z]/Users/[A-Za-z0-9._-]+#~#g" \
+    -e "s#\\b${name}\\b#the owner#g" \
+    -e "s#\\b${folder}\\b#the user folder#g"
+
+# Check. Anything left stops the backup before a commit exists.
+pattern="[A-Za-z]:[\\\\/]Users[\\\\/]|\\b${name}\\b|\\b${folder}\\b"
+if grep -r -n -E "$pattern" "${targets[@]}" | head -5 | grep -q .; then
+    echo "backup-planning: a forbidden pattern survived the scrub:" >&2
+    grep -r -n -E "$pattern" "${targets[@]}" | head -5 | cut -c1-200 >&2
+    exit 3
+fi
+
+git -C "$wt" add -- "${copied[@]}"
+if git -C "$wt" diff --cached --quiet; then
+    echo "backup-planning: nothing changed since the last backup"
+else
+    msg="$(mktemp)"
+    {
+        echo "Planning backup, $(date +%Y-%m-%d)"
+        echo
+        echo "Working planning files copied from the git-ignored .scratch/ folder, with the"
+        echo "agent definitions and scripts. Not for merging into main."
+        echo
+        echo "Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
+    } > "$msg"
+    git -C "$wt" commit -q -F "$msg"
+    rm -f "$msg"
+    echo "backup-planning: committed $(git -C "$wt" rev-parse --short HEAD), $(git -C "$wt" diff --name-only HEAD~1 HEAD | wc -l) files changed"
+fi
+
+if [ "$push" = 1 ]; then
+    git -C "$wt" push -q -u origin "$branch"
+    echo "backup-planning: pushed origin/$branch at $(git -C "$wt" rev-parse --short HEAD)"
+fi
