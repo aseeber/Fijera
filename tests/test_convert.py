@@ -488,6 +488,9 @@ def test_the_command_unlocks_even_when_the_conversion_raises():
     rest of the session with no way to clear it from the UI."""
     imp = ImagePlus.from_array("s", np.zeros((4, 4), np.float32))
     WindowManager.set_current_image(imp)
+    # The uncalibrated 32-bit arm converts now; the calibrated one still refuses
+    # (`convert_and_calibrate`, ImageConverter.java:99), so it is the raise used here.
+    prefs.set(prefs.CALIBRATE_CONVERSIONS, True)
     with pytest.raises(NotTranscribed):
         Converter().run("8-bit")
     assert not imp.locked
@@ -874,3 +877,46 @@ def test_every_type_row_is_registered_and_none_of_the_nine_is_unbuilt_now():
     # intact, which is the arm this file's specimen reaches.
     executer.run("16-bit")
     assert imp.image_type == GRAY16
+
+
+# -- the 32-bit arm, `:36` through `TypeConverter.convertFloatToByte` ------------------
+
+@pytest.mark.parametrize("specimen", ["f32", "f32r"])
+def test_a_single_32bit_image_converts_to_8bit_as_the_calibrate_reference_records(specimen):
+    """`ImageConverter.java:36` on a `FloatProcessor`, which is `convertFloatToByte`
+    (`TypeConverter.java:76-89`). The oracle is `calibrate-reference.tsv`'s `ic` rows with
+    `calib` 0 — the value that reaches this arm; `calib` 1 goes to `convertAndCalibrate`.
+    `f32` has no range set (scanned, -12.25..1.5); `f32r` has -5.5..20.25 set, and the two
+    digests differ because the set range is what the bytes are scaled through.
+    """
+    import calibrate_survey as cal
+    from pyfiji.ij1.image_converter import get_do_scaling
+
+    row = next(r for r in cal.read_reference()
+               if (r["group"], r["specimen"], r["calib"]) == ("ic", specimen, "0"))
+    imp = cal.make_image(specimen)
+    got_in = cal.in_cells(imp)
+    assert {k: got_in[k] for k in cal.COMPARED_IN} == {k: row[k] for k in cal.COMPARED_IN}
+    ImageConverter(imp).convert_to_gray8()
+    got = cal.cells(imp)
+    got["scaling_out"] = "true" if get_do_scaling() else "false"
+    assert {k: got[k] for k in cal.COMPARED} == {k: row[k] for k in cal.COMPARED}
+    assert imp.image_type == int(row["type"]) == GRAY8
+    assert got["range"] == "0000000000000000,406fe00000000000"      # 0..255
+
+
+def test_a_32bit_display_range_is_what_the_8bit_bytes_are_scaled_through():
+    """`create8BitImage` (`FloatProcessor.java:211-212`, via `TypeConverter.java:77-81`):
+    the display minimum goes to 0, the maximum to 255, outside values clamp, and the
+    8-bit result's range is 0..255 (`ByteProcessor.java:20`)."""
+    pixels = np.array([[-10.0, 0.0, 50.0, 100.0, 200.0]], np.float32)
+    imp = ImagePlus.from_array("s", pixels)
+    imp.set_display_range(0.0, 100.0)
+    WindowManager.set_current_image(imp)
+    Converter().run("8-bit")
+    assert imp.image_type == GRAY8
+    out = imp.plane().tolist()[0]
+    assert out[0] == 0 and out[1] == 0
+    assert out[3] == 255 and out[4] == 255
+    assert 0 < out[2] < 255
+    assert imp.display_range() == (0.0, 255.0)
