@@ -701,3 +701,81 @@ def test_the_mechanism_left_the_vocabulary_in_both_tables_at_once():
 
     assert "GenericDialog.addToSameRow" not in mechanism_reach.SITES
     assert "GenericDialog.addToSameRow" not in dict(cs.MECHANISM_NAMES)
+
+
+# ===========================================================================
+# 7. Select None — `ij.plugin.Selection`'s third arm, `:45-47`
+# ===========================================================================
+
+NONE = "Select None"
+
+
+def test_select_none_is_registered_on_selections_own_none_argument():
+    """`IJ_Props.txt` selection02 is `ij.plugin.Selection("none")`, and the row runs."""
+    from pyfiji.ij1 import selection
+
+    factory, argument = executer.COMMANDS[NONE]
+    assert factory is selection.Selection
+    assert argument == "none"
+    assert NONE in selection.BUILT_LABELS
+    assert "none" not in selection.UNBUILT_ARGUMENTS
+    assert executer.is_built(factory, NONE) is True
+
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_select_none_reproduces_both_committed_cells_on_both_specimens(staged, request):
+    """`command-effects.tsv`'s `Select None` row: `img.roi=none` after, and the observed
+    transition `img.roi=0:32,32,16,16>none`, identical on both specimens (`invariant`)."""
+    which = request.node.callspec.params["staged"]
+    before = cs.roi_string(staged.roi)
+    drive(NONE)
+    recorded = ROWS[NONE][f"after_{which}"]
+    keys = [key for key, _ in cs.cell_keys(recorded)]
+    assert keys == ["img.roi"]
+    assert cs.observable(keys) == recorded == "img.roi=none"
+    assert f"img.roi={before}>{cs.observable(keys).partition('=')[2]}" \
+        == ROWS[NONE][f"obs_{which}"] == "img.roi=0:32,32,16,16>none"
+
+
+def test_select_none_after_select_all_leaves_no_selection(staged):
+    """The brief's reproduce: `Select All` installs one, `Select None` (`:47`) removes it."""
+    executer.run_with_options("Select All", "")
+    assert cs.roi_string(staged.roi) == "0:0,0,64,64"
+    executer.run_with_options(NONE, "")
+    assert staged.roi is None
+
+
+def test_select_none_with_no_selection_changes_nothing(staged):
+    """`deleteRoi` on an image with no selection is a no-op: no log, no abort, no roi."""
+    staged.roi = None
+    drive(NONE)
+    assert staged.roi is None
+    assert IJ.logs == []
+    assert not macro.aborted()
+
+
+def test_select_none_with_no_image_reports_no_image_from_a_click():
+    """`:35-37` — `IJ.noImage()`, whose title is what makes it abort."""
+    from pyfiji.ij1 import selection
+
+    WindowManager.set_current_image(None)
+    IJ.set_macro_running(False)
+    assert not IJ.is_macro()
+    selection.Selection().run("none")
+    assert IJ.get_error_message() == "There are no images open"
+    assert macro.aborted()
+
+
+def test_select_none_with_no_image_inside_a_macro_does_nothing():
+    """`:36`'s fork: `IJ.isMacro() && arg.equals("none")` is the one quiet return."""
+    from pyfiji.ij1 import selection
+
+    WindowManager.set_current_image(None)
+    IJ.set_macro_running(True)
+    try:
+        assert IJ.is_macro()
+        selection.Selection().run("none")
+    finally:
+        IJ.set_macro_running(False)
+    assert IJ.logs == []
+    assert not macro.aborted()
