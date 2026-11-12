@@ -83,12 +83,9 @@ ASPECT_RATIO = 0.5
 
 NOT_TRANSCRIBED = {
     "line": (
-        "ij.gui.Line.getPixels and ij.plugin.Straightener, which ProfilePlot's three line "
-        "arms need -- getStraightLineProfile:184-200 for a straight line, "
-        "getIrregularProfile:249-295 for a polyline walked at 0.01-pixel steps, and "
-        "getWideLineProfile:297-321 for either at a stroke width above 1. Both specimens of "
-        "command-effects.tsv:357 carry a rectangle, so the measured arm of every row this "
-        "class backs is the column average at :80-81"),
+        "ij.plugin.Straightener and ProfilePlot's irregular/wide line arms -- "
+        "getIrregularProfile:249-295 for a polyline/freeline walked at 0.01-pixel steps, "
+        "and getWideLineProfile:297-321 for a line or polyline at stroke width above 1"),
     "rotated": (
         "ij.gui.RotatedRectRoi, whose getParams:52-65 arm turns a rotated rectangle into a "
         "Line with a stroke width and then takes the line arm above. PyFiji has no such Roi "
@@ -271,13 +268,28 @@ class ProfilePlot:
         self.units = cal.get_units()                            # :68
         self.y_label = cal.value_unit                           # :69
         plane = imp.processor()                                 # :70
-        if roi_type != roi_module.RECTANGLE:                    # :71-78
+        if roi_type == roi_module.LINE:                         # :71-75
+            if roi.stroke_width > 1:
+                _refuse("line")
+            self.profile = self._get_straight_line_profile(roi, cal, plane)
+        elif roi_type in (roi_module.POLYLINE, roi_module.FREELINE):  # :76-77
             _refuse("line")
-        if average_horizontally:                                # :78-79
+        elif average_horizontally:                              # :78-79
             self.profile, self.x_inc = get_row_average_profile(
                 roi.bounds_rect(), cal, plane)
         else:                                                   # :80-81
             self.profile = get_column_average_profile(roi.bounds_rect(), plane)
+
+    def _get_straight_line_profile(self, roi, cal, plane):
+        """`getStraightLineProfile`, ProfilePlot.java:184-200."""
+        from pyfiji.ij1 import plot_window
+        values = roi.get_pixels(plane, interpolate=plot_window.interpolate)
+        if cal is not None and cal.pixel_width != cal.pixel_height:
+            pixel_length = roi.get_raw_length()
+            if pixel_length != 0.0:
+                calibrated_length = roi.get_length(cal)
+                self.x_inc = calibrated_length * 1.0 / pixel_length
+        return values
         # `:82`'s `ip.setCalibrationTable(null)` clears a field a `Plane` does not carry
         # across calls; `:83-87` reads the canvas magnification, which only `get_plot_size`
         # uses and which is 1.0 for a window-less image either way.
