@@ -860,7 +860,7 @@ def test_auto_thresholder_names_the_seventeen_methods_and_builds_two_of_them():
     enum = (JAVA_DIR / "process" / "AutoThresholder.java").read_text(encoding="utf-8")
     body = enum.split("public enum Method {")[1].split("}")[0]
     assert [line.strip().rstrip(",") for line in body.strip().splitlines()] == list(methods)
-    # Fifteen of the seventeen refuse, and `bilevel` answers for *every* name on a
+    # Fourteen of the seventeen refuse, and `bilevel` answers for *every* name on a
     # one- or two-bin histogram, so the refusal has to be asked on one that is not bilevel.
     flat = [0] * 256
     for i in range(0, 256, 8):
@@ -869,7 +869,7 @@ def test_auto_thresholder_names_the_seventeen_methods_and_builds_two_of_them():
                if not _answers(auto_thresholder.get_threshold, name, flat)]
     assert refused == [name for name in methods
                        if name not in auto_thresholder.BUILT_METHODS]
-    assert len(refused) == 15
+    assert len(refused) == 14
     # And a name the enum has no constant for is a `ValueError`, not a refusal — `:92-96`'s
     # `Method.valueOf`, which is a different failure from an untranscribed algorithm.
     with pytest.raises(ValueError):
