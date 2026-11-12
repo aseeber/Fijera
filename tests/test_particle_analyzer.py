@@ -160,10 +160,14 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
     **sentences**, and a landing can raise it by splitting one that had been saying two
     things. That is the same hazard `ij1/shape_roi.py` named for classes, arriving for
     option words — and it is why the set is pinned by name here rather than by `len`.
+
+    **`display` left with the Display-results ticket**, built rather than reworded:
+    `ResultsTable.add_results`/`update_results` serve `:977` and `:649`, and §6 below grades
+    them.
     """
     assert set(pa.NOT_TRANSCRIBED) == {
         "show", "glasbey", "manager", "summary", "circularity", "redirect", "rgb",
-        "display", "insitu", "four"}
+        "insitu", "four"}
     for arm, sentence in pa.NOT_TRANSCRIBED.items():
         with pytest.raises(NotTranscribed) as raised:
             pa._refuse(arm)
@@ -190,8 +194,10 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
 #: has to be deleted from here rather than left with its `pytest.raises`, which is the one
 #: maintenance step a table keyed by *what refuses* cannot be reminded of by anything but a
 #: red test.
+#:
+#: **`display` left the same way**, when `ResultsTable.add_results` built `saveResults:977`;
+#: its keyword now reaches the rows §6 counts.
 ARMS_BY_KEYWORD = {
-    "display": "display",
     "add": "manager",
     "summarize": "summary",
     "show=Outlines": "show",
@@ -876,3 +882,114 @@ def test_benchmarks_own_options_string_now_completes_and_leaves_an_overlay():
         areas.append(imp.get_statistics().area)
     imp.delete_roi()
     assert sorted(areas) == [1.0, 2.0, 9.0, 24.0], "the board's four particles, measured"
+
+
+# ===========================================================================
+# 8. Display results: ResultsTable.addResults per particle, updateResults after the loop
+# ===========================================================================
+
+def blob_masks():
+    """Four separated blobs on a 16x16 plane, each its own boolean mask so the test can
+    count its pixels without the port: a 3x3 square, a plus, an L and a 2x6 bar. No two
+    touch, diagonally or otherwise, so the 8-connected wand traces each alone."""
+    def mask(*cells):
+        m = np.zeros((16, 16), bool)
+        for y, x in cells:
+            m[y, x] = True
+        return m
+
+    square = np.zeros((16, 16), bool)
+    square[1:4, 1:4] = True
+    plus = mask((2, 10), (3, 9), (3, 10), (3, 11), (4, 10))
+    ell = mask((8, 2), (9, 2), (10, 2), (11, 2), (12, 2), (12, 3), (12, 4), (12, 5))
+    bar = np.zeros((16, 16), bool)
+    bar[9:11, 8:14] = True
+    return [square, plus, ell, bar]
+
+
+def scan_order(masks):
+    """The order `analyze:623-633`'s row-major scan meets the blobs: by first pixel."""
+    return sorted(masks, key=lambda m: tuple(np.argwhere(m)[0]))
+
+
+def blob_image(masks):
+    a = np.zeros((16, 16), np.uint8)
+    for m in masks:
+        a[m] = 200
+    return thresholded(a)
+
+
+def test_display_results_fills_the_system_table_one_row_per_blob_with_counted_areas():
+    """`display clear` with no Results window: `analyze:575-576` takes the accumulator,
+    `saveResults:977` appends each row, and every `Area` is the blob's own pixel count."""
+    masks = blob_masks()
+    imp = blob_image(masks)
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+    executer.run_with_options(LABEL, "size=0-Infinity display clear", imp)
+    rt = analyzer.get_results_table()
+    expected = [float(m.sum()) for m in scan_order(masks)]
+    assert expected == [9.0, 5.0, 8.0, 12.0]
+    assert rt.size() == len(masks)
+    assert list(rt.get_column("Area")) == expected
+
+
+def test_with_no_window_each_row_is_printed_as_measure_prints_its_row(capsys):
+    """`addResults:1041-1048` with `IJ.getTextPanel()` null is `System.out.println`, and its
+    first row is preceded by `IJ.setColumnHeadings`' own println — the same two lines
+    `Analyzer.displayResults` gives a `Measure` of the first blob on the same image."""
+    masks = blob_masks()
+    imp = blob_image(masks)
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+    assert IJ.is_results_window() is False
+    imp.set_roi(Roi(1, 1, 3, 3))                                  # the square, exactly
+    measure = analyzer.Analyzer(imp)
+    measure.setup("", imp)
+    measure.run(imp.processor())
+    measured = capsys.readouterr().out.splitlines()
+    assert len(measured) == 2, "Measure's heading line and its one row"
+    imp.delete_roi()
+
+    executer.run_with_options(LABEL, "size=0-Infinity display clear", imp)
+    printed = capsys.readouterr().out.splitlines()
+    rt = analyzer.get_results_table()
+    assert printed[0] == measured[0], "the heading line comes first and is Measure's"
+    assert printed[1] == measured[1], "the square's row is the row Measure wrote for it"
+    assert printed == ([rt.get_column_headings()]
+                       + [rt.get_row_as_string(i) for i in range(rt.size())])
+    assert len(printed) == 1 + len(masks)
+
+
+def test_with_a_results_window_rows_append_unrepainted_and_one_update_follows(app,
+                                                                             monkeypatch):
+    """`appendWithoutUpdate` per particle (`addResults:1046`) and one `updateDisplay` after
+    the loop (`analyze:649` -> `updateResults:1056`). The repaint is recorded with the line
+    count it saw, so *after the loop* is asserted rather than assumed; `TextWindow.append`
+    is the repainting append and must not be reached."""
+    seed_results_window()
+    window = IJ.get_results_window()
+    assert window is not None
+    panel = IJ.get_text_panel()
+    repaints, appends = [], []
+    real_update = window.update_display
+    monkeypatch.setattr(window, "update_display",
+                        lambda: (repaints.append(panel.get_line_count()), real_update()))
+    monkeypatch.setattr(window, "append", lambda s: appends.append(s))
+
+    masks = blob_masks()
+    imp = blob_image(masks)
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+    executer.run_with_options(LABEL, "size=0-Infinity display clear", imp)
+
+    rt = analyzer.get_results_table()
+    assert rt.size() == len(masks)
+    assert list(rt.get_column("Area")) == [float(m.sum()) for m in scan_order(masks)]
+    assert IJ.get_text_panel() is panel
+    assert [panel.get_line(i) for i in range(panel.get_line_count())] == [
+        rt.get_row_as_string(i) for i in range(rt.size())]
+    assert panel.get_column_headings() == rt.get_column_headings()
+    assert repaints == [len(masks)], "one updateDisplay, after the last append"
+    assert appends == []
+    assert window.table.rowCount() == len(masks)
