@@ -282,8 +282,8 @@ CODECS = [
     ("packbits", None),
     ("deflate", None),
     ("deflate_pred", None),
-    ("lzw", opener.CompressionNotAvailable),
-    ("lzw_pred", opener.CompressionNotAvailable),
+    ("lzw", None),
+    ("lzw_pred", None),
     ("jpeg", opener.NotTranscribed),
 ]
 
@@ -293,21 +293,51 @@ def test_each_compression_either_opens_or_refuses_by_name(name, raises):
     path = COMPR / f"{name}.tif"
     if raises is None:
         imp = opener.open_image(path)
+        plane = imp.planes.plane(0, 0, 0)
         source = np.load(COMPR / "source.npy")
-        assert np.array_equal(imp.planes.plane(0, 0, 0), source)
+        assert np.array_equal(plane, source)
+        digest = hashlib.md5(plane.astype("<u2").tobytes()).hexdigest()
+        assert f"md5={digest}" in REF[("compr", name)]
         return
     with pytest.raises(raises) as e:
         opener.open_image(path)
     assert "page 1" in str(e.value)
 
 
-def test_the_lzw_refusal_names_the_extra_and_says_ij1_reads_it():
-    """A gap stated as a gap. The message is the only place a user meets ADR 0012."""
-    with pytest.raises(opener.CompressionNotAvailable) as e:
-        opener.open_image(COMPR / "lzw.tif")
-    msg = str(e.value)
-    assert "imagecodecs" in msg and "pyfiji[codecs]" in msg
-    assert "ij1 reads it" in msg
+def test_the_lzw_specimens_decode_to_fijis_digest():
+    """Pillow's bundled libtiff decodes both plain LZW and predictor=2 LZW."""
+    source = np.load(COMPR / "source.npy")
+    for name in ("lzw", "lzw_pred"):
+        imp = opener.open_image(COMPR / f"{name}.tif")
+        plane = imp.planes.plane(0, 0, 0)
+        assert np.array_equal(plane, source)
+        digest = hashlib.md5(plane.astype("<u2").tobytes()).hexdigest()
+        assert digest == "629f60630a73663c1dbff2661064a737"
+        assert f"md5={digest}" in REF[("compr", name)]
+
+
+def test_multipage_and_stream_lzw_tiffs_decode_every_slice_in_order(tmp_path):
+    """Multi-page LZW TIFFs and BytesIO streams decode each frame in order."""
+    import io
+    from PIL import Image
+
+    source = np.load(COMPR / "source.npy")
+    slices = [source, (source + 7).astype(np.uint16), (source ^ 0x00FF).astype(np.uint16)]
+    frames = [Image.fromarray(s) for s in slices]
+
+    multi_path = tmp_path / "multi_lzw.tif"
+    frames[0].save(multi_path, format="TIFF", compression="tiff_lzw",
+                   save_all=True, append_images=frames[1:])
+    imp = opener.open_image(multi_path)
+    assert imp.stack_size() == 3
+    for z, want in enumerate(slices):
+        assert np.array_equal(imp.planes.plane(0, z, 0), want)
+
+    buf = io.BytesIO(multi_path.read_bytes())
+    imp_stream = opener.open_tiff_stream(buf, "multi_lzw.tif")
+    assert imp_stream.stack_size() == 3
+    for z, want in enumerate(slices):
+        assert np.array_equal(imp_stream.planes.plane(0, z, 0), want)
 
 
 def test_fiji_reads_every_16_bit_compression_to_the_same_digest():
