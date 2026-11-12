@@ -1163,3 +1163,79 @@ def test_roi_hash_code_changes_when_the_roi_moves_and_not_otherwise():
     assert threshold_adjuster.roi_hash_code(roi) == first
     roi.y = 21
     assert threshold_adjuster.roi_hash_code(roi) != first, "moved in y"
+
+
+# ---------------------------------------------------------------------------
+# AutoThresholder.Otsu — brief P6. The oracle is a headless `jjs` run against the pinned
+# `ij-1.54p.jar` (`-Djava.awt.headless=true`, static calls only, no ImageJ instance): the
+# four histograms below were built identically in the script and here, and the answers are
+# what `AutoThresholder.Otsu(int[])` and `new AutoThresholder().getThreshold(Method.Otsu, h)`
+# printed on 2026-11-12. Both agreed on every case.
+# ---------------------------------------------------------------------------
+
+def _otsu_specimen(kind: str, n: int) -> list[int]:
+    """The script's four histogram recipes. `floor(x + 0.5)` is JavaScript's `Math.round`."""
+    import math
+
+    out = []
+    for i in range(n):
+        if kind == "bimodal":
+            v = math.floor(1000 * math.exp(-((i - 60) / 15) ** 2)
+                           + 600 * math.exp(-((i - 180) / 25) ** 2) + 0.5)
+        elif kind == "ramp":
+            v = (i * 37 + 11) % 101
+        elif kind == "sparse":
+            v = 1 + (i % 5) if i % 8 == 0 else 0
+        else:                                   # "wide16": a 16-bit histogram, cropped at :51-61
+            v = 5 + ((i * 13) % 29) if 300 <= i < 900 else 0
+        out.append(v)
+    return out
+
+
+#: (recipe, length, what headless ij1 answered for both `Otsu` and `getThreshold`).
+OTSU_ORACLE = [("bimodal", 256, 120), ("ramp", 256, 127), ("sparse", 256, 120),
+               ("wide16", 1200, 598)]
+
+
+@pytest.mark.parametrize("kind,n,expected", OTSU_ORACLE)
+def test_otsu_agrees_with_headless_ij1(kind, n, expected):
+    hist = _otsu_specimen(kind, n)
+    assert auto_thresholder.get_threshold("Otsu", hist) == expected
+    if n == 256:
+        # No crop on an 8-bit histogram, so the direct call answers the same.
+        assert auto_thresholder.otsu(hist) == expected
+
+
+def test_otsu_on_an_empty_histogram_is_integer_min_value():
+    """`:869`'s `1.0/0` is Infinity and every `histo` is NaN, so `:898` never fires and
+    `:891`'s `Integer.MIN_VALUE` comes back — headless ij1 printed `-2147483648`. Python's
+    division would have raised instead."""
+    assert auto_thresholder.otsu([0] * 256) == -2147483648
+
+
+def test_otsu_is_short_circuited_by_bilevel():
+    """`:46-48` run `bilevel` before the switch, so a two-bin histogram never reaches Otsu."""
+    hist = [0] * 256
+    hist[10], hist[200] = 50, 70
+    assert auto_thresholder.get_threshold("Otsu", hist) == 199
+
+
+def test_otsu_dark_sets_the_threshold_above_the_otsu_bin(app):
+    """Workflow 1's `setAutoThreshold("Otsu dark")`: the dark, non-inverted arm keeps the band
+    above the answer, `threshold+1 .. 255`, as `Default` does in
+    `test_the_eight_bit_answer_is_the_rois_and_not_the_planes`."""
+    hist = _otsu_specimen("bimodal", 256)
+    plane = np.repeat(np.arange(256, dtype=np.uint8), hist)
+    side = int(np.ceil(np.sqrt(plane.size)))
+    pad = side * side - plane.size
+    # Pad with copies of the mode bin's value so the histogram is a known edit of the recipe.
+    plane = np.concatenate([plane, np.full(pad, 60, np.uint8)]).reshape(side, side)
+    padded = np.bincount(plane.ravel(), minlength=256).tolist()
+    expected = auto_thresholder.otsu(padded)
+    imp = ImagePlus("otsu", plane)
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+
+    ij_module.IJ.set_auto_threshold(imp, "Otsu dark")
+
+    assert (imp.min_threshold, imp.max_threshold) == (expected + 1.0, 255.0)

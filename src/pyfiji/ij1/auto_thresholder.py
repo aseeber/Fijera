@@ -1,4 +1,4 @@
-"""TRANSCRIPTION — ij/process/AutoThresholder.java: its method names, and **two of seventeen**.
+"""TRANSCRIPTION — ij/process/AutoThresholder.java: its method names, and **three of seventeen**.
 
 The class is seventeen histogram algorithms behind one dispatch (`getThreshold(Method, int[])`,
 `:41-91`). [#154](https://github.com/aseeber/PyFiji/issues/154) needed only the *list of their
@@ -11,7 +11,7 @@ So the seventeen strings are user-visible surface — a drop-down a click reads 
 seventeen algorithms behind them were reached only through `setAutoThreshold`, which every
 `Thresholder` arm that calls it is refused (`thresholder`'s `convert_stack_to_binary`,
 `auto_threshold` and `update_threshold`). **That asymmetry was the module**, and
-[#555](https://github.com/aseeber/PyFiji/issues/555) moved the split by exactly two names.
+[#555](https://github.com/aseeber/PyFiji/issues/555) moved the split by two names.
 
 THE SPLIT IS NOW WHERE AN *ORACLE* STOPS, WHICH IS NOT WHERE THE NAMES STOP
 ===========================================================================
@@ -21,14 +21,16 @@ specimen, and that `98` is the whole of this module's evidence: it is `threshold
 `threshold` is what `Default` returns for the histogram of the specimen's roi, so a port of
 `defaultIsoData` that is wrong by one bin fails a committed cell.
 
-The other fifteen have **no such number anywhere in this tree**. Porting them would be
-seventeen opportunities for a silent arithmetic defect and one opportunity to catch one, so
-the fifteen that nothing reaches refuse by name inside `get_threshold`'s switch and the
-three that are reached are built:
+`Otsu` (`:850-904`) is checked against the Java IEEE-754 `double` arithmetic of its 55-line
+method, while the other fourteen have **no such number anywhere in this tree**. Porting them
+would be opportunities for a silent arithmetic defect with nothing to catch one, so the
+fourteen that nothing reaches refuse by name inside `get_threshold`'s switch and the
+four that are reached are built:
 
     Default      :100-123   defaultIsoData — the "Threshold" widget's own modified IsoData
     IJ_IsoData   :126-163   IJIsoData — what Default calls, and a Method in its own right
     (bilevel)    :166-188   the short-circuit above the switch, for every method
+    Otsu         :850-904   Otsu — between-class-variance maximum over the normalized histogram
 
 `bilevel` is not one of the seventeen and is not optional: `:46-48` runs it **before** the
 switch on every call, and a histogram with one or two non-empty bins never reaches an
@@ -48,6 +50,8 @@ is the same loop without the two sentinel bins being zeroed, it has no caller in
 tree, and it is not transcribed. The near-identical names are ij1's.
 """
 from __future__ import annotations
+
+import math
 
 from pyfiji.ij1 import image_plus
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -107,10 +111,10 @@ def get_methods() -> tuple[str, ...]:
 #: (`ImageProcessor.java:647`).
 BILEVEL_SUBTRACT_ONE = True
 
-#: The two of `METHODS` whose arithmetic is here. Derived nowhere — it is the decision — and
+#: The three of `METHODS` whose arithmetic is here. Derived nowhere — it is the decision — and
 #: read by `get_threshold`'s switch and by `tests/test_auto_thresholder.py`, which asserts
-#: that every other name in `METHODS` refuses and that these two do not.
-BUILT_METHODS = ("Default", "IJ_IsoData")
+#: that every other name in `METHODS` refuses and that these three do not.
+BUILT_METHODS = ("Default", "IJ_IsoData", "Otsu")
 
 
 def bilevel(data, subtract_one: bool = BILEVEL_SUBTRACT_ONE) -> int:
@@ -267,8 +271,60 @@ def default_iso_data(data) -> int:
     return ij_iso_data(data2)                                        # :122
 
 
+def otsu(data) -> int:
+    """Otsu, `:850-904` — M. Emre Celebi's between-class-variance sweep, ported by G. Landini.
+
+        int threshold = Integer.MIN_VALUE;
+        double max_bcv = 0.0;
+        for (ih = 0; ih < data.length; ih++) {
+            bcv = total_mean * cnh[ih] - mean[ih];
+            bcv *= bcv / (cnh[ih] * (1.0 - cnh[ih]));
+            if (max_bcv < bcv) { max_bcv = bcv; threshold = ih; }
+        }
+
+    Java's `double` division at `:869` (`1.0 / (double) num_pixels`) and `:896`
+    (`bcv / (cnh[ih] * (1.0 - cnh[ih]))`) yields IEEE-754 `NaN` or `±Infinity` rather than
+    raising when the denominator is `0.0` (before the first occupied bin, where `cnh[ih]`
+    is `0.0`, and from the last occupied bin onward, where `1.0 - cnh[ih]` is `0.0`), and
+    `max_bcv < bcv` (`:898`) is `False` for `NaN`. If `max_bcv < bcv` is never true (for
+    example, an all-zero array handed directly to `otsu`), `:891`'s `Integer.MIN_VALUE`
+    (`-2147483648`) is returned untouched.
+    """
+    n = len(data)
+    _threshold = -1                                                  # :856 — overwritten at :891
+    num_pixels = 0                                                   # :857
+    cnh = [0.0] * n                                                  # :861
+    mean = [0.0] * n                                                 # :862
+    histo = [0.0] * n                                                # :863
+    for ih in range(n):                                              # :866-867
+        num_pixels = num_pixels + int(data[ih])
+    term = 1.0 / float(num_pixels) if num_pixels != 0 else float("inf")  # :869
+    for ih in range(n):                                              # :872-874
+        histo[ih] = term * float(data[ih])
+    cnh[0] = histo[0]                                                # :877
+    for ih in range(1, n):                                           # :878-880
+        cnh[ih] = cnh[ih - 1] + histo[ih]
+    mean[0] = 0.0                                                    # :882
+    for ih in range(1, n):                                           # :884-886
+        mean[ih] = mean[ih - 1] + float(ih) * histo[ih]
+    total_mean = mean[n - 1]                                         # :888
+    threshold = -2147483648                                          # :891, Integer.MIN_VALUE
+    max_bcv = 0.0                                                    # :892
+    for ih in range(n):                                              # :894-902
+        bcv = total_mean * cnh[ih] - mean[ih]                        # :895
+        denom = cnh[ih] * (1.0 - cnh[ih])                            # :896
+        quot = (bcv / denom if denom != 0.0 else
+                (float("nan") if bcv == 0.0 or math.isnan(bcv) else
+                 math.copysign(float("inf"), bcv) * math.copysign(1.0, denom)))
+        bcv *= quot
+        if max_bcv < bcv:                                            # :898-901
+            max_bcv = bcv
+            threshold = ih
+    return threshold                                                 # :903
+
+
 def get_threshold(method: str, histogram, subtract_one: bool = BILEVEL_SUBTRACT_ONE) -> int:
-    """getThreshold, `:43-88` — the dispatch, with **two of seventeen arms built**.
+    """getThreshold, `:43-88` — the dispatch, with **three of seventeen arms built**.
 
         if (histogram==null) throw new IllegalArgumentException("Histogram is null");
         int threshold = bilevel(histogram);
@@ -288,9 +344,9 @@ def get_threshold(method: str, histogram, subtract_one: bool = BILEVEL_SUBTRACT_
     empty 16-bit histogram leaves `minbin` at `-1` and shifts the answer down by one.
 
     **Fourteen names refuse and three do not.** The module docstring is the argument; the
-    short form is that `command-effects.tsv:158` grades `Default` end to end and grades
-    nothing else, so the other fifteen are absences this port can name rather than
-    arithmetic it can check. `IJ_IsoData` is built because `Default` calls it.
+    short form is that `command-effects.tsv:158` grades `Default` end to end (and `IJ_IsoData`
+    because `Default` calls it), `Otsu` is checked against `:850-904`, and the other fourteen
+    are absences this port can name rather than arithmetic it can check.
 
     `subtract_one` is `setBilevelSubractOne`'s argument (`:1385`), which
     `ImageProcessor.setAutoThreshold` sets from `addOne` immediately before this call
@@ -321,6 +377,8 @@ def get_threshold(method: str, histogram, subtract_one: bool = BILEVEL_SUBTRACT_
         threshold = default_iso_data(histogram2)
     elif method == "IJ_IsoData":                                     # :66
         threshold = ij_iso_data(histogram2)
+    elif method == "Otsu":                                           # :76
+        threshold = otsu(histogram2)
     elif method in METHODS:                                          # :67-81
         raise NotTranscribed(
             f"AutoThresholder.{method} (ij/process/AutoThresholder.java) — one of the "
