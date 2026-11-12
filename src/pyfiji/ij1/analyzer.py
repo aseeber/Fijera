@@ -179,6 +179,8 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 from . import prefs
 from .float_processor import java_float
 from .ij import IJ
@@ -210,7 +212,7 @@ from .measurements import (
     STD_DEV,
 )
 from .plugin_filter import DOES_ALL, DONE, NO_CHANGES
-from .results_table import LAST_HEADING, ResultsTable
+from .results_table import COLUMN_NOT_FOUND, LAST_HEADING, ResultsTable
 from .shortfall import NotTranscribed
 
 #: The eleven measurement bits `Analyzer.save_results` declines, as one word — the shape
@@ -357,11 +359,9 @@ NOT_TRANSCRIBED = {
               "selection's three vertices (Analyzer.java:442-456) and which "
               "Prefs.reflexAngle then subtracts from 360. ij1/roi.py carries the vertices "
               "and no PolygonRoi geometry over them"),
-    "length": ("Roi.getLength and ij.gui.ProfilePlot, which Analyzer.measureLength needs "
-               "together (Analyzer.java:458-528): the first for the Length column and the "
-               "second for the profile a line's mean and standard deviation are computed "
-               "over. ij1/profile_plot.py is that class's two static fields and neither of "
-               "them"),
+    "length": ("PolygonRoi.getLength, Roi.convertLineToArea and ij.plugin.Straightener "
+               "which Analyzer.measureLength needs for irregular and wide lines "
+               "(Analyzer.java:443-530)"),
     "redirect": ("Analyzer.getRedirectStats and getRedirectImageOrStack "
                  "(Analyzer.java:332-378), which re-measure a second image through the "
                  "Redirect to: choice. The fields are here because doSetDialog writes "
@@ -859,7 +859,8 @@ class Analyzer:
         if roi is not None and roi.type == _roi_module().ANGLE:          # :269-272
             _refuse("angle")
         if roi is not None and roi.is_line():                # :273-276
-            _refuse("length")
+            self.measure_length(roi)
+            return
         if is_redirect_image():                              # :278-281
             # `getRedirectStats` — named in the header, behind the same `ImageStatistics`
             # options the redirect's own measurement would ask for.
@@ -868,6 +869,70 @@ class Analyzer:
         # `:283-284` — `if (!IJ.isResultsWindow() && IJ.getInstance()!=null) reset()`.
         # Unreachable; see the docstring.
         self.save_results(stats, roi)                        # :285
+
+    def measure_length(self, roi) -> None:
+        """`measureLength(Roi)`, `Analyzer.java:443-530`."""
+        imp2 = self.imp
+        if is_redirect_image():
+            _refuse("redirect")
+        roi_mod = _roi_module()
+        if roi.type in (roi_mod.POLYLINE, roi_mod.FREELINE):
+            _refuse("length")
+        width = int(round(roi.stroke_width))
+        if width > 1:
+            _refuse("length")
+        if self.rt.size() > 0:
+            if not IJ.is_results_window():
+                self.reset()
+            update = False
+            if self.rt.get_column_index("Length") == COLUMN_NOT_FOUND:
+                update = True
+            if roi.type == roi_mod.LINE and _show_angle:
+                if self.rt.get_column_index("Angle") == COLUMN_NOT_FOUND:
+                    update = True
+            if update:
+                self.clear_summary()
+                self.rt.update(self.measurements, imp2, roi)
+        measure_bits = AREA | MEAN | STD_DEV | MODE | MIN_MAX | CENTROID | MEDIAN
+        if (self.measurements & measure_bits) == 0:
+            self.clear_summary()
+            self.increment_counter()
+            cal = None if imp2 is None else imp2.calibration
+            self.rt.add_value("Length", roi.get_length(cal))
+            if roi.type == roi_mod.LINE and _show_angle:
+                self.rt.add_value("Angle", roi.get_angle(cal))
+            if (self.measurements & LABELS) != 0:
+                self.rt.add_label("Label", self.get_file_name())
+            return
+        from pyfiji.ij1 import image_plus, image_processor, image_statistics
+        from pyfiji.ij1.profile_plot import ProfilePlot
+        plot = ProfilePlot(imp2)
+        values = plot.get_profile()
+        if values is None:
+            return
+        ip2 = image_processor.Plane(
+            np.asarray(values, dtype=np.float32).reshape(1, len(values)),
+            image_plus.GRAY32,
+        )
+        ip2 = self._convert_to_original_depth(imp2, ip2)
+        limit = LIMIT if (self.measurements & LIMIT) != 0 else 0
+        # Gate MEDIAN on self.measurements so Analyzer stays compatible until image_statistics adds MEDIAN
+        stats_word = (
+            AREA | MEAN | STD_DEV | MODE | MIN_MAX
+            | (MEDIAN if (self.measurements & MEDIAN) else 0)
+            | limit
+        )
+        stats = image_statistics.get_statistics(ip2, stats_word, imp2.calibration)
+        if roi.type == roi_mod.LINE:
+            x1d, y1d, x2d, y2d = roi_mod.line_ends(roi)
+            cal = imp2.calibration
+            stats.x_centroid = cal.get_x((x1d + x2d) / 2.0)
+            stats.y_centroid = cal.get_y_with_height((y1d + y2d) / 2.0, imp2.height)
+        self.save_results(stats, roi)
+
+    def _convert_to_original_depth(self, imp, ip):
+        """`convertToOriginalDepth(ImagePlus, FloatProcessor)`, `Analyzer.java:532-538`."""
+        return ip
 
     def reset(self) -> bool:
         """`reset()`, `:301-308` — ij1's own private helper, and the method that calls the
@@ -1209,8 +1274,15 @@ class Analyzer:
         # All three are refused in `measure` one method above, on the geometry
         # `ij1/roi.py` does not have; a caller reaching this method directly with such a
         # selection gets the same sentence from there rather than a wrong number here.
-        if roi is not None and (roi.type == _roi_module().ANGLE or roi.is_line()):
-            _refuse("angle" if roi.type == _roi_module().ANGLE else "length")
+        if roi is not None and roi.type == _roi_module().ANGLE:
+            _refuse("angle")
+        elif roi is not None and roi.is_line():
+            if roi.type != _roi_module().LINE:
+                _refuse("length")
+            cal = None if self.imp is None else self.imp.calibration
+            self.rt.add_value("Length", roi.get_length(cal))
+            if roi.type == _roi_module().LINE and _show_angle:
+                self.rt.add_value("Angle", roi.get_angle(cal))
         # `:707-712` — `RotatedRectRoi`'s `RRLength`/`RRWidth` pair and `:713-719`'s
         # `Group`/`GroupName`. Named absences on the same footing: `ij1/roi.py` has no
         # `RotatedRectRoi` subclass and no `group` field at all (ADR 0007's ruling, in

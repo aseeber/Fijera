@@ -615,12 +615,12 @@ def test_every_admitted_selection_reaches_the_constructor(roi_type):
     """
     subject = profiler.Profiler()
     subject.imp = _image_with(roi_module.Roi(0, 0, 8, 8, type=roi_type))
-    if roi_type == roi_module.RECTANGLE:
+    if roi_type in (roi_module.RECTANGLE, roi_module.LINE, roi_module.ANGLE):
         assert subject.get_plot() is not None
         return
-    with pytest.raises(NotTranscribed, match=r"ij\.gui\.Line\.getPixels") as raised:
+    with pytest.raises(NotTranscribed, match=r"getIrregularProfile:249-295") as raised:
         subject.get_plot()
-    assert "getStraightLineProfile:184-200" in str(raised.value)
+    assert "getWideLineProfile:297-321" in str(raised.value)
 
 
 @pytest.mark.parametrize("roi_type", [roi_module.OVAL, roi_module.POLYGON,
@@ -950,3 +950,49 @@ def _image_with(roi):
                                image_plus.GRAY8)
     imp.roi = roi
     return imp
+
+
+def test_straight_line_profile_plot_and_roi_geometry():
+    """`ProfilePlot` on a 1px `LINE` selection + `Roi.get_length` / `get_angle` / `get_pixels`."""
+    import numpy as np
+    from pyfiji.ij1 import calibration, image_plus, plot, profile_plot
+
+    ys, xs = np.mgrid[0:256, 0:256]
+    arr8 = ((xs + ys) & 0xFF).astype(np.uint8)
+    imp = image_plus.ImagePlus("ramp8", arr8, image_plus.GRAY8)
+    cal = calibration.Calibration()
+    cal.pixel_width = 2.0
+    cal.pixel_height = 3.0
+    cal.set_unit("um")
+    imp.set_calibration(cal)
+    line = roi_module.Roi(
+        10, 20, 40, 30, type=roi_module.LINE, bounds=(10.0, 20.0, 50.0, 50.0)
+    )
+    imp.roi = line
+
+    assert line.get_raw_length() == 50.0
+    assert line.get_length(cal) == 120.41594578792295
+    assert line.get_angle(cal) == -48.366460663429805
+
+    pp = profile_plot.ProfilePlot(imp)
+    assert len(pp.profile) == 51
+    assert pp.profile[0] == 30.0
+    assert pp.profile[1] == 31.400000000000002
+    assert pp.profile[-1] == 100.00000000000003
+    assert pp.x_inc == 2.408318915758459
+
+    subject = profiler.Profiler()
+    subject.imp = imp
+    result = subject.get_plot()
+    assert isinstance(result, plot.Plot)
+
+
+def test_wide_line_profile_refuses_straightener():
+    """A line selection wider than 1px refuses cleanly via `NOT_TRANSCRIBED`."""
+    from pyfiji.ij1 import profile_plot
+
+    imp = _image_with(
+        roi_module.Roi(0, 0, 6, 6, type=roi_module.LINE, stroke_width=2.0)
+    )
+    with pytest.raises(NotTranscribed, match=r"getWideLineProfile:297-321"):
+        profile_plot.ProfilePlot(imp)
