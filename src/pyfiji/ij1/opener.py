@@ -276,7 +276,8 @@ class CompressionNotAvailable(NotTranscribed):
 # constants and nothing else, so ij1's codec set is closed and four entries long.
 # tifffile covers three of them with no help: Deflate through stdlib `zlib`,
 # PackBits in pure Python, and uncompressed trivially — measured with and without
-# a horizontal predictor by `tools/tiff_compressed.py`.
+# a horizontal predictor by `tools/tiff_compressed.py`. The fourth, LZW, goes through
+# Pillow's bundled libtiff when `imagecodecs` is absent (the same tool measured it exact).
 #
 # The values are TIFF tag 259's, not `FileInfo`'s: this dispatches on what is in
 # the file, where ij1 dispatches on what `TiffDecoder` mapped it to.
@@ -288,11 +289,13 @@ TIFF_DEFLATE_ADOBE = 8
 TIFF_DEFLATE = 32946
 TIFF_PACKBITS = 32773
 
-#: Decoded here with no optional dependency at all.
-COMPRESSION_SUPPORTED = frozenset({TIFF_NONE, TIFF_PACKBITS, TIFF_DEFLATE,
-                                   TIFF_DEFLATE_ADOBE})
+#: Decoded here with no optional dependency at all (Pillow's bundled libtiff
+#: decodes LZW when `imagecodecs` is absent; `ImageReader.java:948-949`).
+COMPRESSION_SUPPORTED = frozenset({TIFF_NONE, TIFF_PACKBITS, TIFF_LZW,
+                                   TIFF_DEFLATE, TIFF_DEFLATE_ADOBE})
 #: Decoded by ij1, and by tifffile only with `imagecodecs` — `pyfiji[codecs]`.
-COMPRESSION_NEEDS_CODECS = frozenset({TIFF_LZW})
+#: Empty since Pillow (baseline since #57) decodes `TIFF_LZW`.
+COMPRESSION_NEEDS_CODECS = frozenset()
 
 
 def refuse_compression(code: int, page: int) -> None:
@@ -300,10 +303,11 @@ def refuse_compression(code: int, page: int) -> None:
 
     Three outcomes and each is a different sentence:
 
-    - in `COMPRESSION_SUPPORTED`, return.
-    - LZW: `CompressionNotAvailable`, naming `pyfiji[codecs]`. ij1 reads it
-      (measured on real files, `tiff-reference.tsv`), so this is a gap and says
-      so — it is not a claim that the file is bad.
+    - in `COMPRESSION_SUPPORTED`, return. LZW is there since brief P7: tifffile decodes it
+      when `imagecodecs` is installed, and `read_tiff_planes` falls back to Pillow's
+      bundled libtiff when it is not (`_decode_lzw_page`).
+    - in `COMPRESSION_NEEDS_CODECS` (empty today): `CompressionNotAvailable`, naming
+      `pyfiji[codecs]` — a gap stated as a gap, not a claim that the file is bad.
     - anything else, JPEG included: `NotTranscribed`. ij1 refuses these too
       (`TiffDecoder.java:437-443` errors with *"ImageJ cannot open TIFF files
       compressed in this fashion"*), and for JPEG that refusal is *stricter* than
@@ -1017,11 +1021,46 @@ def read_tiff_planes(source, silent_mode=False):
                 IJ.beep()
                 IJ.show_progress(1.0)
                 return None
-            refuse_compression(int(page.compression), i + 1)
-            out.append(page.asarray())
+            comp = int(page.compression)
+            refuse_compression(comp, i + 1)
+            try:
+                plane = page.asarray()
+            except ValueError:
+                if comp != TIFF_LZW:
+                    raise
+                plane = _decode_lzw_page(source, i)               # ImageReader.java:948-949
+            out.append(plane)
             IJ.show_progress_index(i, n)                          # :889
     IJ.show_progress(1.0)                                         # :901
     return out, header
+
+
+def _decode_lzw_page(source, index: int) -> np.ndarray:
+    """Decode LZW-compressed TIFF frame `index` via Pillow (`ImageReader.java:948-949`).
+
+    `tifffile` raises `ValueError` on `TIFF_LZW` when `imagecodecs` is absent;
+    `Pillow>=10` (a baseline dependency since #57) bundles `libtiff` and decodes
+    both plain LZW and horizontal differencing (`predictor=2`) to the same pixels
+    Fiji does (`tools/tiff_compressed.py`).
+    """
+    from PIL import Image
+
+    def frame(im):
+        im.seek(index)
+        arr = np.asarray(im)
+        # A big-endian file comes back as `>u2`; tifffile hands back native order, so match it.
+        return arr.astype(arr.dtype.newbyteorder("="), copy=True)
+
+    if hasattr(source, "read"):
+        pos = source.tell()
+        try:
+            source.seek(0)
+            with Image.open(source) as im:
+                return frame(im)
+        finally:
+            source.seek(pos)
+    with Image.open(source) as im:
+        return frame(im)
 
 
 def get_file_type(path) -> int:
