@@ -13,7 +13,7 @@ FLOORS, AND THE TABLE IS NOT ONE OF THEM
 usually read as one command with options. They are not — they stop in four different
 places, and the split is not where a reader of the class would draw it:
 
-    "set"    doSetDialog        :149      GenericDialog.addCheckboxGroup     refuses
+    "set"    doSetDialog        :149      GenericDialog.addCheckboxGroup     ~~refuses~~ runs
     "sum"    summarize          :888      the accumulator alone              runs
     "clear"  resetCounter       :938      the accumulator alone              runs
     ""       measure -> run     :258      ResultsTable.setDefaultHeadings    refuses
@@ -31,7 +31,9 @@ readings against the arm the reference took and neither survives. `doSetDialog` 
 `_refuse` line here, every other call in it is a method `ij1/generic_dialog.py` already has
 — `setInsets`, `addChoice`, `addNumericField`, `addHelp` and the three `getNext*` readers —
 and the layout is a wall in front of a *click* that the macro arm returns above. So the row
-is **an unbuilt arm of this class** and is a `MENU_ROWS` label outside `BUILT_LABELS`.
+~~is **an unbuilt arm of this class** and is a `MENU_ROWS` label outside `BUILT_LABELS`~~
+was an unbuilt arm, and is built now: `do_set_dialog` and `set_options` are `:149-255`
+statement for statement, and the label is in `BUILT_LABELS`.
 `Measure` is stopped one level below that, in the table itself, and **not** by the
 statistics engine a reading of the class from the top would price it at — it is the one of
 the two that is still a mechanism.
@@ -128,16 +130,16 @@ NOT TRANSCRIBED, each named rather than dropped
     `getLength`, `getFeretValues` and `getConvexHull`, `ij.process.EllipseFitter` and
     `ij.gui.ProfilePlot` are all below that again; `oval_mask.py` already names the first
     three.
-  * **`doSetDialog` and `setOptions`** (`:149-255`) — behind
-    `NOT_TRANSCRIBED["set"]`'s widget. `setOptions` is only ever called from that dialog,
-    so it has no second door.
+  * ~~**`doSetDialog` and `setOptions`** (`:149-255`)~~ — transcribed, and the
+    `NOT_TRANSCRIBED["set"]` sentence that named them is gone. `setOptions` is still only
+    ever called from that dialog, so it has no second door.
   * **`displayResults` and `updateHeadings`** (`:845-870`) — `IJ.setColumnHeadings`,
     `IJ.getTextPanel` and `IJ.write`, which is the `ij.text.TextPanel` PyFiji does not
     have. **`IJ.write` is the one call in this class that *creates* the Results window
     rather than refreshing it** (`IJ.java:539-546`), which is exactly why `Measure` could
     not have shipped as a row that quietly fills a table nobody can see.
   * **`addRoiToOverlay`** (`:119-147`) — reached only when the `ADD_TO_OVERLAY` bit is set,
-    which only `doSetDialog` sets, and it ends in `Overlay.drawLabels`/`drawNames`/
+    which `doSetDialog` and `setMeasurement` set, and it ends in `Overlay.drawLabels`/`drawNames`/
     `drawBackgrounds`, three flags `ij1/overlay.py` **declines** under its own *WHAT IS NOT
     HERE* and `ui/canvas.py` could not paint if it had them. (*Carries* until
     [#318](https://github.com/aseeber/PyFiji/issues/318), which read the sentence while
@@ -223,6 +225,14 @@ from .shortfall import NotTranscribed
 UNSERVED = (CENTROID | CENTER_OF_MASS | PERIMETER | SHAPE_DESCRIPTORS | ELLIPSE | FERET
             | MEDIAN | SKEWNESS | KURTOSIS | AREA_FRACTION | LIMIT)
 
+#: `:29-32`, `private static final int[] list` — ij1's own comment: *"Order must agree with
+#: order of checkboxes in Set Measurements dialog box"*. Eighteen bits for the first grid
+#: and six for the second, and `setOptions` reads one `getNextBoolean` per entry.
+LIST = (AREA, MEAN, STD_DEV, MODE, MIN_MAX,
+        CENTROID, CENTER_OF_MASS, PERIMETER, RECT, ELLIPSE, SHAPE_DESCRIPTORS, FERET,
+        INTEGRATED_DENSITY, MEDIAN, SKEWNESS, KURTOSIS, AREA_FRACTION, STACK_POSITION,
+        LIMIT, LABELS, INVERT_Y, SCIENTIFIC_NOTATION, ADD_TO_OVERLAY, NaN_EMPTY_CELLS)
+
 # ---------------------------------------------------------------------------
 # The statics. One process, one of each — `Analyzer.java:19-56`.
 # ---------------------------------------------------------------------------
@@ -291,10 +301,9 @@ _umeans: list[float] | None = None
 #: `docs/wayfinder/filler-reference.tsv`.
 mark_width = 0
 
-#: `:45-47`, the "Redirect To:" trio. `doSetDialog` is their only writer and it refuses, so
-#: they hold their initial values for the whole of a PyFiji session — which is what makes
-#: `is_redirect_image()` answer False and the measuring half's redirect arm unreachable
-#: twice over.
+#: `:45-47`, the "Redirect To:" trio. `doSetDialog` and `set_redirect_image` write them.
+#: Choosing an image under *Redirect to:* makes `is_redirect_image()` answer True, and
+#: `measure` then refuses on `NOT_TRANSCRIBED["redirect"]`.
 _redirect_target = 0
 _redirect_title = ""
 _redirect_image = None
@@ -361,8 +370,8 @@ NOT_TRANSCRIBED = {
     "overlay": ("Analyzer.addRoiToOverlay (Analyzer.java:119-147), which ends in "
                 "Overlay.drawLabels, drawNames and drawBackgrounds -- three flags "
                 "ij1/overlay_labels.py declines and ui/canvas.py could not paint. "
-                "Unreachable from any row: the ADD_TO_OVERLAY bit's only writer is "
-                "doSetDialog, which is the arm that refuses"),
+                "Reached from Measure once the ADD_TO_OVERLAY bit is set, by "
+                "Set Measurements... or by setMeasurement"),
     # `"update"` was here until [#596](https://github.com/aseeber/PyFiji/issues/596), which
     # built `ResultsTable.update` because `macros/MeasureStack.txt` is the first row that
     # reaches it. The sentence is deleted rather than struck through (#573's rule) and it
@@ -372,13 +381,10 @@ NOT_TRANSCRIBED = {
     # `applyMacro`. **A line range in prose about a class this port does not transcribe has
     # no oracle anywhere**, and this one was wrong in two of its three figures from the day
     # it was written.
-    "set": ("Analyzer.doSetDialog:149-231 itself, which is not transcribed: eighteen "
-            "labels and eighteen bit tests, two addCheckboxGroup calls, the Redirect to: "
-            "choice, the decimal-places field, and then setOptions(gd) and the precision "
-            "block that re-shows the table. Not one statement of it is below, so this is an "
-            "unbuilt arm of a class that is otherwise here and not a mechanism anybody is "
-            "waiting on -- which is why the label is a MENU_ROWS row outside BUILT_LABELS "
-            "rather than a MENU_GAPS entry"),
+    #
+    # `"set"` was here until `Set Measurements...` was built: `do_set_dialog` and
+    # `set_options` transcribe `:149-255` whole, and the sentence is deleted for the same
+    # rule.
 }
 
 
@@ -592,7 +598,8 @@ def is_redirect_image() -> bool:
     """`isRedirectImage()`, `:313-315` — ij1's own *"Returns true if an image is selected
     in the 'Redirect To:' popup menu"*.
 
-    Always False here, because `doSetDialog` is the only writer and it refuses.
+    True once `Set Measurements...` picks an image under *Redirect to:*, or once
+    `set_redirect_image` is handed one.
     """
     return _redirect_target != 0
 
@@ -651,6 +658,17 @@ def reset_counter() -> bool:
     _unsaved_measurements = False                            # :957
     # `:958` — `if (tp!=null) tp.clear()`. The display half of the same line.
     return True                                              # :959
+
+
+def _disable_row_labels(rt: ResultsTable) -> None:
+    """`ResultsTable.disableRowLabels()`, `ResultsTable.java:302-305`, written here.
+
+    Two lines, and `setOptions` is their only caller in ij1, so they sit beside it rather
+    than in `results_table.py`, which names the method under its own *no caller here*
+    bullet. `_row_labels` is the field `rowLabels` is in that class.
+    """
+    if rt.row_label_heading == "Label":                      # :303
+        rt._row_labels = None                                # :304
 
 
 def set_default_headings() -> None:
@@ -763,8 +781,8 @@ class Analyzer:
         Its three statements are `measure()`, then `displayResults()` unless the selection
         is a point, then `addRoiToOverlay()` if the bit is set.
         [#508](https://github.com/aseeber/PyFiji/issues/508) built the first two;
-        `addRoiToOverlay` is still named in the header, and its guard is a bit only
-        `doSetDialog` sets.
+        `addRoiToOverlay` is still named in the header, and its guard is a bit
+        `doSetDialog` and `setMeasurement` set.
 
         **`roi.getType()!=Roi.POINT` is what keeps `displayResults` off the point arm**
         (`:113-114`), because `measurePoint` has already written one row per point and
@@ -798,8 +816,8 @@ class Analyzer:
         if roi is None or roi.type != _roi_module().POINT:      # :113-114
             self.display_results()
         if self.measurements & ADD_TO_OVERLAY:               # :115-116
-            # `addRoiToOverlay` — named in the header. Unreachable: the bit's only writer
-            # is `doSetDialog`, which is the arm that refuses.
+            # `addRoiToOverlay` — named in the header. Reached once `Set Measurements...`
+            # ticks *Add to overlay*.
             _refuse("overlay")
 
     def measure(self) -> None:
@@ -880,11 +898,127 @@ class Analyzer:
     def do_set_dialog(self) -> None:
         """`doSetDialog()`, `:149-231` — the `Set Measurements...` dialog.
 
-        Refuses on the first widget it asks for. `WindowManager.get_id_list` and
-        `get_image(int)` — the *"Redirect to:"* choice's contents, `:152-163` — are built
-        for this method and are what it gets past.
+        Twenty-four checkboxes in two `addCheckboxGroup` grids, the *"Redirect to:"*
+        choice and the decimal-places field, read back in that order: `setOptions(gd)`
+        takes the twenty-four booleans against `LIST` (`:29-32`), then the choice, then the
+        number. Under macro options each box's key is the first word of its label, so
+        `min` is *Min & max gray value* and `feret's` is *Feret's diameter*.
+
+        **The two macro-option rewrites both start from the string read at `:166`**
+        (`:167-170`), so when an option string holds `circularity ` *and* `slice `, the
+        second `setOptions` writes the original string with only `slice ` rewritten and the
+        `shape ` rewrite is lost. Transcribed as it stands.
+
+        **The precision block re-shows the table only when something moved** (`:225-230`):
+        a changed decimal count or a flipped `SCIENTIFIC_NOTATION` bit. The clamp at
+        `:222-223` is the dialog's own and is the third clamp of three on a precision; see
+        `set_precision`.
         """
-        _refuse("set")
+        from .generic_dialog import GenericDialog
+        from .ij import URL2
+        from . import macro
+        from .window_manager import WindowManager
+        from .float_processor import java_int
+
+        global _redirect_target, _redirect_title, _redirect_image, precision
+        none = "None"                                        # :150
+        w_list = WindowManager.get_id_list()                 # :152
+        if w_list is None:                                   # :153-155
+            titles = [none]
+        else:                                                # :156-163
+            titles = [none]
+            for image_id in w_list:
+                imp = WindowManager.get_image(image_id)      # :160
+                titles.append(imp.title if imp is not None else "")         # :161
+        t_imp = WindowManager.get_image(_redirect_target)    # :164
+        target = t_imp.title if t_imp is not None else none              # :165
+        macro_options = macro.get_options()                  # :166
+        if macro_options is not None and "circularity " in macro_options:    # :167-168
+            macro.set_options(macro_options.replace("circularity ", "shape "))
+        if macro_options is not None and "slice " in macro_options:          # :169-170
+            macro.set_options(macro_options.replace("slice ", "stack "))
+
+        m = system_measurements
+        gd = GenericDialog("Set Measurements")               # :172
+        labels = ["Area", "Mean gray value", "Standard deviation",           # :173-192
+                  "Modal gray value", "Min & max gray value", "Centroid",
+                  "Center of mass", "Perimeter", "Bounding rectangle", "Fit ellipse",
+                  "Shape descriptors", "Feret's diameter", "Integrated density",
+                  "Median", "Skewness", "Kurtosis", "Area_fraction", "Stack position"]
+        states = [bool(m & bit) for bit in LIST[:18]]        # :175-192
+        gd.set_insets(0, 0, 0)                               # :193
+        gd.add_checkbox_group(10, 2, labels, states)         # :194
+        labels = ["Limit to threshold", "Display label",     # :195-202
+                  "Invert Y coordinates", "Scientific notation", "Add to overlay",
+                  "NaN empty cells"]
+        states = [bool(m & bit) for bit in LIST[18:]]        # :197-202
+        gd.set_insets(0, 0, 0)                               # :203
+        gd.add_checkbox_group(3, 2, labels, states)          # :204
+        gd.set_insets(15, 0, 0)                              # :205
+        gd.add_choice("Redirect to:", titles, target)        # :206
+        gd.set_insets(5, 0, 0)                               # :207
+        gd.add_numeric_field("Decimal places (0-9):", precision, 0, 2, "")  # :208
+        gd.add_help(URL2 + "/docs/menus/analyze.html#set")   # :209
+        gd.show_dialog()                                     # :210
+        if gd.was_canceled:                                  # :211-212
+            return
+        old_measurements = system_measurements               # :213
+        self.set_options(gd)                                 # :214
+        index = gd.get_next_choice_index()                   # :215
+        _redirect_target = 0 if index == 0 else w_list[index - 1]       # :216
+        _redirect_title = titles[index]                      # :217
+        imp = WindowManager.get_image(_redirect_target)      # :218
+        _redirect_image = (imp if imp is not None                        # :219
+                           and getattr(imp, "win", None) is None else None)
+
+        prec = int(java_int(gd.get_next_number()))           # :221, `(int)` of a double
+        if prec < 0:                                         # :222
+            prec = 0
+        if prec > 9:                                         # :223
+            prec = 9
+        notation_changed = ((old_measurements & SCIENTIFIC_NOTATION)        # :224
+                            != (system_measurements & SCIENTIFIC_NOTATION))
+        if prec != precision or notation_changed:            # :225
+            precision = prec                                 # :226
+            self.rt.set_precision(-precision if (system_measurements & SCIENTIFIC_NOTATION)
+                                  else precision)            # :227
+            if self.rt.size() > 0:                           # :228-229
+                self.rt.show("Results")
+
+    def set_options(self, gd) -> None:
+        """`setOptions(GenericDialog)`, `:233-255` — the twenty-four booleans, in `LIST`'s
+        order, written into `systemMeasurements` one bit at a time.
+
+        **`previous` is assigned and never read** (`:235`, `:240`): the test that would read
+        it is commented out at `:238`. Left out, as a dead local.
+
+        `:246-247` empties a table of more than one row when no Results window is open
+        **and** there is an `ImageJ` — `measure`'s `:283-284` again, unreachable here for
+        the same `IJ.getInstance()` reason.
+
+        **`disableRowLabels` runs on `systemRT` and not on `rt`** (`:253-254`), and drops a
+        label column only when that column is called `Label` (`ResultsTable.java:302-305`):
+        unticking *Display label* forgets a measured table's labels, and leaves alone a
+        table whose label column a plugin named something else.
+        """
+        global system_measurements
+        old_measurements = system_measurements               # :234
+        for bit in LIST:                                     # :237-245
+            if gd.get_next_boolean():                        # :239
+                system_measurements |= bit                   # :242
+            else:
+                system_measurements &= ~bit                  # :244
+        # `:246-247` — `if (rt!=null && rt.size()>1 && !IJ.isResultsWindow() &&
+        # IJ.getInstance()!=null) rt.reset()`. Unreachable; see the docstring.
+        if ((old_measurements & ~SCIENTIFIC_NOTATION)                        # :248
+                != (system_measurements & ~SCIENTIFIC_NOTATION)
+                and IJ.is_results_window()):
+            self.rt.set_precision(-precision if (system_measurements & SCIENTIFIC_NOTATION)
+                                  else precision)            # :249
+            self.clear_summary()                             # :250
+            self.rt.update(system_measurements, self.imp, None)          # :251
+        if (system_measurements & LABELS) == 0:              # :253-254
+            _disable_row_labels(_system_rt)
 
     def increment_counter(self) -> None:
         """`incrementCounter()`, `:882-886`.
@@ -1235,8 +1369,8 @@ class Analyzer:
 # Row declarations — `executer.ROW_DECLARATIONS`
 # ---------------------------------------------------------------------------
 
-#: ~~The two rows a click **runs**~~ — three rows, `label -> argument`, and the third is
-#: not one a click runs. Every argument is `IJ_Props.txt`'s, verbatim from the menu entries
+#: ~~The two rows a click **runs**~~ — ~~three rows, `label -> argument`, and the third is
+#: not one a click runs~~ four rows, `label -> argument`, and a click runs all four. Every argument is `IJ_Props.txt`'s, verbatim from the menu entries
 #: `menus.py:3334`, `:3340` and `:3331` build.
 #:
 #: **`Set Measurements...` arrived here from `MENU_GAPS` with
@@ -1262,7 +1396,7 @@ MENU_COMMAND = Analyzer
 
 #: ~~Two~~ **three** of `MENU_ROWS`' four, because three are built. A label in `MENU_ROWS`
 #: and not here classifies as `an unbuilt arm` and stays in the backlog — which is what
-#: `Set Measurements...` is, and what `tests/test_command_registry.py`'s
+#: `Set Measurements...` ~~is~~ was, and what `tests/test_command_registry.py`'s
 #: `test_every_label_outside_built_labels_refuses_by_name` clicks to confirm.
 #:
 #: Spelled out rather than derived from `MENU_ROWS`, because `tuple(MENU_ROWS)` is the
@@ -1274,7 +1408,11 @@ MENU_COMMAND = Analyzer
 #: 16-bit one. The two headings between `Mean` and `Min` are the hole: `AREA+MEAN+MIN_MAX`
 #: fills slots 0, 1, 4 and 5 and `StdDev`/`Mode` are named and empty, which is what the
 #: sparse table that ticket built is for and is visible nowhere else in the port.
-BUILT_LABELS = ("Summarize", "Clear Results", "Measure")
+#:
+#: **`Set Measurements...` joined as the fourth**, which makes this tuple `MENU_ROWS`' whole
+#: key set; it stays spelled out for the reason above, since `measure`'s selection arms
+#: still refuse.
+BUILT_LABELS = ("Summarize", "Clear Results", "Set Measurements...", "Measure")
 
 #: ~~The rows that refuse~~ — **empty as of
 #: [#508](https://github.com/aseeber/PyFiji/issues/508)**, and the entry it held was
