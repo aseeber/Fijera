@@ -2955,7 +2955,8 @@ RUNNING_ROWS = 51
 #: plus side, and this row had no plus-side term at all until this commit gave it one. So a
 #: departure from this bucket and a change to that compensation are independent for the
 #: first time in the direction #502 predicted, having only ever been shown in the other.
-UNBUILT_ARMS = 8
+#: 8 -> 7, batch 2026-11-13: P2 `Set Measurements...` left for `runs`.
+UNBUILT_ARMS = 7
 
 #: **The `runs` expression's compensation, which was `UNBUILT_ARMS` until
 #: [#502](https://github.com/aseeber/PyFiji/issues/502) and is no longer the same number.**
@@ -8387,7 +8388,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # `converter.LABELS` now, so `options` is the only key left and the paragraph above has
     # gone from naming two classes to naming one. That is the second module to leave this
     # bucket the way #303's did, and it is the larger of the two: seven rows rather than four.
-    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 8
+    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 7
     # **The filter was `> 1` until [#482](https://github.com/aseeber/PyFiji/issues/482)**,
     # and it made this sum blind to exactly one shape: a module with a **single** row whose
     # arm is unbuilt. `executer` only requires `BUILT_LABELS` of a module registering more
@@ -8419,7 +8420,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # it is the only one that moves `UNBUILT_ARMS` without moving
     # `OVERCOUNTED_ARMS_IN_THE_RUNS_SUM` beside it.
     assert {k: v for k, v in per_module.items() if v} == {
-        "options": 6, "avi_writer": 1, "analyzer": 1}
+        "options": 6, "avi_writer": 1}  # batch 2026-11-13: P2 took `analyzer` out
     assert sum(per_module.values()) == UNBUILT_ARMS
     assert (per_module["options"] + per_module["avi_writer"]
             == OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
@@ -9043,7 +9044,8 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: the one way this pin can see: #637's submenu had one row in the command table, #649's had
 #: one of 86, and this one had **ten of ten** — every row of `Plugins > Shortcuts` is in the
 #: table and every one is now answered, which no previous emptying could say.
-BACKLOG_GROUPS = 16
+#: 16 -> 15, batch 2026-11-13: P2 emptied `Analyze @ invariant`.
+BACKLOG_GROUPS = 15
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10685,7 +10687,8 @@ BACKLOG_GROUPS = 16
 #: falls by exactly one in the same way, and the two kinds are now known to be
 #: indistinguishable here rather than merely unobserved apart. A control arriving fifth is
 #: still a control.
-BACKLOG_ROWS = 48
+#: 48 -> 46, batch 2026-11-13: P1 and P2 each took one row out.
+BACKLOG_ROWS = 46
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -12498,9 +12501,10 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: the team's install, **three of them `MENU_ANY_ARGUMENT` rows whose behaviour is another
 #: row's**, so answering it cost five tickets rather than ten (#306, #338, #493, #515,
 #: #655). The count of rows a submenu has was never the count of tickets it owes.
-TICKETS = 12
+#: 12 -> 11, batch 2026-11-13: P2 emptied the `Analyze @ invariant` submenu ticket.
+TICKETS = 11
 TICKETS_BY_CLASS = 4
-TICKETS_BY_SUBMENU = 8
+TICKETS_BY_SUBMENU = 7
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -13455,7 +13459,8 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # that finally emptied it was keyed the way a one-row class is, by a submenu nobody else
     # was in. Seven endings of this shape and the middle case has still not been seen since
     # #605, now with 49 rows in 16 groups.
-    assert len(span_only) == 12
+    # 12 -> 11, batch 2026-11-13: P2 emptied `Analyze @ invariant`.
+    assert len(span_only) == 11
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -14556,7 +14561,8 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # the campaign has left* — the cheap single-row submenus — and not about either rule.
     # The pair count holds at 8 for #649's reason again: `ij.plugin.Hotkeys` had already
     # stopped keying by class, four rows ago.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (16, 8)
+    # (16, 8) -> (15, 8), batch 2026-11-13: P2 emptied `Analyze @ invariant`.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (15, 8)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -15088,7 +15094,8 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # are **built**. Three readings of the same agreement now — a one-row menu, a menu with
     # one row in the table, and a menu the campaign has nearly finished — and what the
     # rival cannot see is the same thing in all three: the key had one row left.
-                 else (r["submenu"], r["tier"])) == (14, 2)
+    # (14, 2) -> (13, 2), batch 2026-11-13: P2 emptied `Analyze @ invariant`.
+                 else (r["submenu"], r["tier"])) == (13, 2)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 
