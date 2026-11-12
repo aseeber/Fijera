@@ -493,7 +493,8 @@ def test_every_label_outside_built_labels_refuses_by_name():
 
     refusing = [(m.__name__, label) for m in _multi_label_modules()
                 for label in m.MENU_ROWS if label not in m.BUILT_LABELS]
-    assert len(refusing) == 7, f"the per-arm backlog moved: {sorted(refusing)}"
+    # 7 -> 6, batch 2026-11-13: P2 built `Set Measurements...`.
+    assert len(refusing) == 6, f"the per-arm backlog moved: {sorted(refusing)}"
     for name, label in refusing:
         imp = ImagePlus.from_array("s", np.zeros((3, 8, 8), np.uint8))
         WindowManager.set_current_image(imp)

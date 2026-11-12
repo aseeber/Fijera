@@ -127,8 +127,8 @@ decide only the first table of a session where the field decides every one after
 NOT TRANSCRIBED, each named rather than dropped
 ===============================================
 
-  * **The window, and everything that reaches it.** `update`, `addResults`,
-    `updateResults`, `getResultsWindow`, `getActiveTable`, `selectRow`, and the second half
+  * **The window, and everything that reaches it.** `update`, ~~`addResults`,
+    `updateResults`~~, `getResultsWindow`, `getActiveTable`, `selectRow`, and the second half
     of `show`. All of them want a `TextWindow`, and ADR 0020's #96 addendum leaves it in
     map #77's fog with the Log window. This is the boundary the word *format* buys.
     **`show`, `setIsResultsTable` and `getResultsTable()`'s static form left this bullet
@@ -1861,6 +1861,58 @@ class ResultsTable:
                 window.update_display()                       # :1130, tp.updateDisplay()
         if new_window and window is not None:                 # :1132
             window.scroll_to_top()                            # :1132, tp.scrollToTop()
+
+    def add_results(self):
+        """`addResults()`, `:1040-1049` — ij1's own *"Adds the last row in this table to the
+        Results window without updating it."*
+
+            if (counter==1) IJ.setColumnHeadings(getColumnHeadings());
+            TextPanel textPanel = IJ.getTextPanel();
+            String s = getRowAsString(counter-1);
+            if (textPanel!=null) textPanel.appendWithoutUpdate(s);
+            else System.out.println(s);
+
+        `ParticleAnalyzer.saveResults:977` is the caller, once per particle, and
+        `update_results` below is the one repaint that follows its loop (`:649`). The pair
+        is `Analyzer.displayResults`' first-row heading and its `IJ.write` with the repaint
+        taken out: `appendWithoutUpdate` does not redraw, so a thousand particles are one
+        `updateDisplay` rather than a thousand. With no panel both lines go to stdout, which
+        is what `Analyzer.display_results` prints for a `Measure` on the same table.
+        """
+        from .ij import IJ
+
+        if self.counter == 1:                                # :1041
+            IJ.set_column_headings(self.get_column_headings())   # :1042
+        text_panel = IJ.get_text_panel()                     # :1043
+        s = self.get_row_as_string(self.counter - 1)         # :1044
+        if text_panel is not None:                           # :1045
+            text_panel.append_without_update(s)              # :1046
+        else:
+            print(s)                                         # :1048
+
+    def update_results(self):
+        """`updateResults()`, `:1052-1058` — *"Updates the Results window."*
+
+            TextPanel textPanel = IJ.getTextPanel();
+            if (textPanel!=null) {
+                textPanel.updateColumnHeadings(getColumnHeadings());
+                textPanel.updateDisplay();
+            }
+
+        **`updateDisplay` is reached the way `show:1130` reaches it**: `TextPanel.java:234-241`
+        is four widget statements and no model, so `ij1/text_panel.py` has no such method and
+        the repaint is `ui/text_window.update_display`, found through
+        `IJ.get_results_window` without `ij1/` importing `ui/`. A panel whose window has left
+        the registry has nothing to repaint, which is `show`'s reading of the same state.
+        """
+        from .ij import IJ
+
+        text_panel = IJ.get_text_panel()                     # :1053
+        if text_panel is not None:                           # :1054
+            text_panel.update_column_headings(self.get_column_headings())   # :1055
+            window = IJ.get_results_window()
+            if window is not None:
+                window.update_display()                      # :1056, tp.updateDisplay()
 
     def clone(self) -> "ResultsTable":
         """`clone()`, `:1408-1439` — *"Duplicates this ResultsTable."*

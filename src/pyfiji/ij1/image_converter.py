@@ -77,7 +77,8 @@ from pyfiji.ij1.lut import Lut, grayscale, inverting
 # gives: `Converter` was PyFiji's first command, so a conversion PyFiji had not built
 # was the only shortfall there was. This module is one of its 30-odd callers now.
 from pyfiji.ij1.shortfall import NotTranscribed
-from pyfiji.ij1.type_converter import convert_rgb_to_byte, convert_short_to_byte
+from pyfiji.ij1.type_converter import (convert_float_to_byte, convert_rgb_to_byte,
+                                       convert_short_to_byte)
 
 
 class UnsupportedConversion(ValueError):
@@ -196,8 +197,8 @@ def convert_and_calibrate(imp, type_name: str) -> None:
     Two arms, and neither is *this* method falling short:
 
     * **32-bit input on the 8-bit arm** — `ip.convertToByte(true)` on a `FloatProcessor` is
-      `TypeConverter.convertFloatToByte`, which `convert_to_gray8` already refuses by the
-      same name one branch above.
+      `TypeConverter.convertFloatToByte`. `convert_to_gray8`'s uncalibrated arm (`:36`)
+      reaches that method and runs it; this arm still refuses it by name.
     * **A calibrated 16-bit image**, which `:32-33` sends through `convertToGray32` first
       and therefore arrives here as 32-bit. The refusal is the one above; the reference's
       `s16` and `cal16` rows are what it covers.
@@ -518,17 +519,26 @@ class ImageConverter:
                 # calibrated conversion would be immediately overwritten by an
                 # uncalibrated one — the same pixels ij1 does *not* produce.
                 if self.type == GRAY32:
-                    raise NotTranscribed(
-                        "TypeConverter.convertFloatToByte (TypeConverter.java:76) — "
-                        "32-bit to 8-bit is not milestone 1's conversion")
-                lo, hi = imp.display_range()
-                out = convert_short_to_byte(imp.plane(), lo, hi, get_do_scaling())
-                # :36 — `imp.setProcessor(null, ip.convertToByte(doScaling))`. The
-                # explicit GRAY8 is the one thing that cannot be transcribed: ij1
-                # derives the type from the processor's Java class, and a `uint8`
-                # array is ambiguous between GRAY8 and COLOR_256.
-                imp.set_processor(None, out, GRAY8)
-                _reset_byte_range(imp)
+                    # :36 again, reaching `TypeConverter.convertToByte`'s float case
+                    # (`TypeConverter.java:39-40`) and so `convertFloatToByte`
+                    # (`:76-89`). `imp.processor()` carries the display range, unset
+                    # meaning scanned, which is what `create8BitImage` scales through:
+                    # 0 at the minimum, 255 at the maximum. The palette rides along as
+                    # ij1's `bp.setColorModel(ip.getColorModel())` (`:79`, `:85`).
+                    out = convert_float_to_byte(imp.processor(), get_do_scaling())
+                    imp.set_processor(None, out.pixels, GRAY8)
+                    # A new ByteProcessor's range is 0..255 (`ByteProcessor.java:20`);
+                    # on the unscaled arm `:86`'s `resetMinAndMax` says the same.
+                    _reset_byte_range(imp)
+                else:
+                    lo, hi = imp.display_range()
+                    out = convert_short_to_byte(imp.plane(), lo, hi, get_do_scaling())
+                    # :36 — `imp.setProcessor(null, ip.convertToByte(doScaling))`. The
+                    # explicit GRAY8 is the one thing that cannot be transcribed: ij1
+                    # derives the type from the processor's Java class, and a `uint8`
+                    # array is ambiguous between GRAY8 and COLOR_256.
+                    imp.set_processor(None, out, GRAY8)
+                    _reset_byte_range(imp)
             # :38 — `record()`, the Recorder, which PyFiji does not have. Both arms
             # reach it and neither returns, so `:50-54`'s `useInvertingLut` postlude
             # runs for the calibrated conversion exactly as it does for the plain one.

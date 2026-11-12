@@ -396,12 +396,13 @@ NOT_TRANSCRIBED = {
         "original out of \"OriginalImage\", both of which only "
         "ij.plugin.frame.ColorThresholder writes. ij1/color_thresholder.py has no path "
         "that sets either"),
-    "display": (
-        "ResultsTable.addResults and ResultsTable.updateResults, the two that append a "
-        "measured row to the Results window's ij.text.TextPanel rather than to the table "
-        "(:649, :977). The Display results checkbox is the door and the reference's own "
-        "ap.options ticks it; showResults:1150-1153 is the third site of the same idea and "
-        "is transcribed, because IJ.getTextPanel and ResultsTable.show are both built"),
+    # **PAID BY THE DISPLAY-RESULTS TICKET**, and struck rather than reworded for the reason
+    # `composite` above was: every clause was true when written and the arm now runs.
+    # `ResultsTable.add_results` and `update_results` are the two methods; the repaint,
+    # `TextPanel.updateDisplay`, is `ui/text_window.update_display` reached through
+    # `IJ.get_results_window`, which is how `ResultsTable.show:1130` already reached it.
+    # ~~"display": ResultsTable.addResults and ResultsTable.updateResults, the two that
+    # append a measured row to the Results window's TextPanel (:649, :977)…~~
     "insitu": (
         "IN_SITU_SHOW, the macro-only in_situ keyword, which replaces the analysed image "
         "with the Show: output in place (:1138-1145) through ij.Undo.setup and "
@@ -1187,7 +1188,7 @@ class ParticleAnalyzer:
         if show_progress:                                         # :646
             IJ.show_progress(1.0)                                 # :647
         if show_results and self.show_results_table and self.rt.size() > 0:   # :648
-            _refuse("display")                                    # :649
+            self.rt.update_results()                              # :649
         imp.delete_roi()                                          # :650
         # `:651`'s `ip.resetRoi()` and `:652`'s `ip.reset()` are `work` going out of scope.
         if display_summary:                                       # :653
@@ -1476,7 +1477,9 @@ class ParticleAnalyzer:
         measurement actually lands. The second is the `maxCircularity>1.0` repair — a user
         who asked for circularity above 1 gets the *uncomputed* value written back over the
         clamped one — and it needs `PolygonRoi.getLength`, so it refuses by the same name
-        the filter does.
+        the filter does. The last, `rt.addResults()`, is `ResultsTable.add_results`: one
+        unrepainted append per particle, and `analyze:649`'s `update_results` is the
+        repaint after the loop.
 
         **`XStart`/`YStart` are written by heading and every other column by slot**, which
         is the one place this method differs in kind from `Analyzer.saveResults`: they are
@@ -1491,7 +1494,7 @@ class ParticleAnalyzer:
             self.rt.add_value("XStart", stats.xstart)             # :973
             self.rt.add_value("YStart", stats.ystart)             # :974
         if self.show_results_table and self.show_results_flag:    # :976
-            _refuse("display")                                    # :977
+            self.rt.add_results()                                 # :977
 
     def draw_particle(self, roi, count, show_results) -> None:
         """drawParticle, ParticleAnalyzer.java:1012-1021 — the five-way switch on *Show:*.
@@ -1647,10 +1650,11 @@ class ParticleAnalyzer:
         paragraph.** It is `IJ.getTextPanel()` and `rt.show("Results")`, both of which this
         port has had since [#493](https://github.com/aseeber/PyFiji/issues/493) — so a
         refusal here would name something built, which is the one thing a named absence may
-        not do. It is unreachable anyway, because `showResults` true means
-        `saveResults:976` refused one method earlier; transcribing it is strictly better
-        than refusing on a method that works, and `claim_audit` is the instrument that would
-        have found the difference.
+        not do. ~~It is unreachable anyway, because `showResults` true means
+        `saveResults:976` refused one method earlier~~ — reachable now that
+        `ResultsTable.add_results` serves `:977`; with *Clear results* ticked
+        `beginningCount` is 0 and `:1152` still declines the redraw, so the rows
+        `add_results` appended are the window's whole content.
         """
         count = self.rt.size()                                    # :1110
         last_slice = not self.process_stack or self.slice == self.imp.stack_size()   # :1112

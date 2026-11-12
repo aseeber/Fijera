@@ -195,7 +195,10 @@ def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     # that names a class rather than a statement goes stale* — arriving for an option word
     # instead of a class, and it is why the set is pinned by name in
     # `tests/test_particle_analyzer.py` rather than only by `len` here.
-    assert len(particle_analyzer.NOT_TRANSCRIBED) == 10
+    #
+    # **Ten → nine with the Display-results ticket**, which built `ResultsTable.addResults`
+    # and `updateResults` and so paid `display`: a departure by building, as `composite` was.
+    assert len(particle_analyzer.NOT_TRANSCRIBED) == 9
 
 
 def test_a_refusal_sentence_never_quotes_another_refusals_name():

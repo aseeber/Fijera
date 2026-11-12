@@ -1617,8 +1617,8 @@ def test_select_all_is_one_of_two_built_arms_and_the_chain_is_covered_exactly():
     args = dict.fromkeys(_re.findall(r'arg\.equals\("(\w+)"\)', body))
     built = set(selection.MENU_ROWS.values())
     assert set(args) == set(selection.UNBUILT_ARGUMENTS) | built
-    assert len(args) == 21, "twenty-one arguments, two built"
-    assert built == {"all", "from"}
+    assert len(args) == 21, "twenty-one arguments, three built"
+    assert built == {"all", "none", "from"}               # "none" is Select None, :45-47
     assert "rect" in selection.UNBUILT_ARGUMENTS, (
         "Selection.java:82-83 is fitRectangle and is the chain's last branch")
 
