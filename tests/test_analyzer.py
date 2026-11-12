@@ -975,9 +975,115 @@ def test_the_five_owned_rows_are_all_still_shown_and_none_is_unbuilt():
     for path in OWNED_PATHS:
         assert path in shown, path
         if path in backlog:
-            # `an unbuilt arm` joined `NeedsMechanism` here with
-            # [#502](https://github.com/aseeber/PyFiji/issues/502) and both are
-            # `command_survey.BACKLOG` buckets, so the criterion -- *none of them is in a
+            # ``command_survey.BACKLOG`` buckets, so the criterion -- *none of them is in a
             # bucket somebody still has to build* -- is unchanged and the shape under it
             # is not.
             assert backlog[path] in ("NeedsMechanism", "an unbuilt arm"), path
+
+
+# ---------------------------------------------------------------------------
+# Line selection Measure (`Analyzer.measureLength` / `Roi.getLength` / `getAngle`)
+# ---------------------------------------------------------------------------
+
+def test_line_selection_measure_matches_ij1_oracle_bit_for_bit():
+    """`Analyzer.measureLength` (`Analyzer.java:443-530`) on a 1px straight LINE."""
+    import numpy as np
+    from pyfiji.ij1 import calibration, image_plus, results_table, roi as roi_module
+
+    ys, xs = np.mgrid[0:256, 0:256]
+    arr8 = ((xs + ys) & 0xFF).astype(np.uint8)
+    imp = image_plus.ImagePlus("ramp8", arr8, image_plus.GRAY8)
+    imp.roi = roi_module.Roi(
+        10, 10, 190, 140, type=roi_module.LINE, bounds=(10.0, 10.0, 200.0, 150.0)
+    )
+    rt = results_table.ResultsTable()
+    saved_rt = analyzer.get_results_table()
+    saved_meas = analyzer.get_measurements()
+    try:
+        analyzer.set_results_table(rt)
+        analyzer.set_measurements(19)
+        analyzer.Analyzer(imp).measure()
+        assert rt.size() == 1
+        assert rt.get_headings() == ["Area", "Mean", "Min", "Max", "Angle", "Length"]
+        assert rt.get_value("Area", 0) == 237.0
+        assert rt.get_value("Mean", 0) == 111.36699516624842
+        assert rt.get_value("Min", 0) == 0.31355932354927063
+        assert rt.get_value("Max", 0) == 253.51695251464844
+        assert rt.get_value("Angle", 0) == -36.384351815835885
+        assert rt.get_value("Length", 0) == 236.00847442411893
+
+        # Anisotropic pixel calibration affects Area (px * pw * ph), Angle, Length
+        cal = calibration.Calibration()
+        cal.pixel_width = 2.0
+        cal.pixel_height = 3.0
+        imp.set_calibration(cal)
+        imp.roi = roi_module.Roi(
+            10, 20, 40, 30, type=roi_module.LINE, bounds=(10.0, 20.0, 50.0, 50.0)
+        )
+        rt_cal = results_table.ResultsTable()
+        analyzer.set_results_table(rt_cal)
+        analyzer.Analyzer(imp).measure()
+        assert rt_cal.get_value("Area", 0) == 306.0
+        assert rt_cal.get_value("Mean", 0) == 64.99999996260101
+        assert rt_cal.get_value("Angle", 0) == -48.366460663429805
+        assert rt_cal.get_value("Length", 0) == 120.41594578792295
+    finally:
+        analyzer.set_results_table(saved_rt)
+        analyzer.set_measurements(saved_meas)
+
+
+def test_line_selection_zero_measurements_fast_path_and_float32():
+    """`measureLength` writes Length/Angle directly when no intensity bit is selected."""
+    import numpy as np
+    from pyfiji.ij1 import image_plus, results_table, roi as roi_module
+
+    ys, xs = np.mgrid[0:64, 0:64]
+    arr32 = (xs * 0.5 + ys * 0.25).astype(np.float32)
+    imp32 = image_plus.ImagePlus("f32", arr32, image_plus.GRAY32)
+    imp32.roi = roi_module.Roi(
+        2, 5, 18, 10, type=roi_module.LINE, bounds=(2.0, 5.0, 20.0, 15.0)
+    )
+    rt0 = results_table.ResultsTable()
+    rt32 = results_table.ResultsTable()
+    saved_rt = analyzer.get_results_table()
+    saved_meas = analyzer.get_measurements()
+    try:
+        analyzer.set_results_table(rt0)
+        analyzer.set_measurements(0)
+        analyzer.Analyzer(imp32).measure()
+        assert rt0.get_headings() == ["Angle", "Length"]
+        assert rt0.get_value("Angle", 0) == -29.054604099077146
+        assert rt0.get_value("Length", 0) == 20.591260281974
+
+        analyzer.set_results_table(rt32)
+        analyzer.set_measurements(19)
+        analyzer.Analyzer(imp32).measure()
+        assert rt32.get_value("Area", 0) == 22.0
+        assert rt32.get_value("Mean", 0) == 7.9999999891627915
+        assert rt32.get_value("Min", 0) == 2.25
+        assert rt32.get_value("Max", 0) == 13.75
+    finally:
+        analyzer.set_results_table(saved_rt)
+        analyzer.set_measurements(saved_meas)
+
+
+def test_line_selection_refuses_irregular_and_wide_lines():
+    """`POLYLINE`, `FREELINE`, and stroke width > 1 still refuse via `NOT_TRANSCRIBED`."""
+    import numpy as np
+    from pyfiji.ij1 import image_plus, results_table, roi as roi_module
+
+    imp = image_plus.ImagePlus("b", np.zeros((16, 16), dtype=np.uint8), image_plus.GRAY8)
+    saved_rt = analyzer.get_results_table()
+    try:
+        analyzer.set_results_table(results_table.ResultsTable())
+        for kind in (roi_module.POLYLINE, roi_module.FREELINE):
+            imp.roi = roi_module.Roi(1, 1, 8, 8, type=kind)
+            with pytest.raises(NotTranscribed):
+                analyzer.Analyzer(imp).measure()
+        imp.roi = roi_module.Roi(
+            1, 1, 8, 8, type=roi_module.LINE, stroke_width=3.0, bounds=(1.0, 1.0, 9.0, 9.0)
+        )
+        with pytest.raises(NotTranscribed):
+            analyzer.Analyzer(imp).measure()
+    finally:
+        analyzer.set_results_table(saved_rt)
