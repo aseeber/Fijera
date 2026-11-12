@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Make a fresh worktree able to run this project's tests, then prove it.
+#
+# Two things a new worktree lacks: the machine-local inputs under build/ (git-ignored:
+# the ij1 source, cached samples, headless reference output), and an interpreter that
+# imports this checkout rather than the main one. This copies the first and checks the
+# second. The inputs are COPIED, never junctioned: `git worktree remove --force` follows
+# a junction and deletes the main checkout's build/.
+#
+#   bash <main checkout>/.claude/exec/bootstrap      # run once, from inside the worktree
+set -euo pipefail
+
+norm() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi | tr 'A-Z' 'a-z'; }
+
+top="$(git rev-parse --show-toplevel)"
+main="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [ "$(norm "$top")" = "$(norm "$main")" ]; then
+    echo "bootstrap: $top is the main checkout. Briefs are carried out in a worktree." >&2
+    exit 2
+fi
+
+# Inputs only. Per-ticket scratch that earlier agents left in build/ stays behind.
+mkdir -p "$top/build"
+copied=0
+for d in "$main"/build/*/; do
+    [ -d "$d" ] || continue
+    name="$(basename "$d")"
+    case "$name" in
+        [0-9][0-9][0-9]*|_*|*head*|pb_*|pbmain|__pycache__|scratch*|*-scratch|probe*) continue ;;
+    esac
+    if [ ! -e "$top/build/$name" ]; then
+        cp -r "$d" "$top/build/$name"
+        copied=$((copied + 1))
+    fi
+done
+
+resolved="$(bash "$here/py" -c 'import pathlib, pyfiji; print(pathlib.Path(pyfiji.__file__).resolve().parents[2])')"
+if [ "$(norm "$resolved")" != "$(norm "$top")" ]; then
+    echo "bootstrap: pyfiji imports from $resolved, not from $top" >&2
+    exit 3
+fi
+
+echo "ready: $top (copied $copied build inputs; imports resolve here)"

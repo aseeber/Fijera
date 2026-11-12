@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Run every pinned total in one go, from whichever checkout you are in. About five minutes.
+#
+# A brief leaves central pinned totals for the batch close; this is how the close (and an
+# executor, before it reports) finds all of them. In the 2026-11-13 close the first three
+# files were briefed and the full gate found the other two -- this list is the whole set
+# known so far. Add a file here when a gate finds a pin outside it.
+#
+#   bash .claude/exec/pins-check          # run from the checkout root (main or a worktree)
+#
+# Exit 0 when every pin holds. Otherwise each red is printed; move its number (one line of
+# comment naming the batch), never the derivation.
+set -uo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$(git rev-parse --show-toplevel)"
+py() { bash "$here/py" "$@"; }
+
+rc=0
+out="$(py -m pytest -q -p no:cacheprovider \
+    tests/test_menus.py tests/test_command_registry.py tests/test_text_window.py \
+    tests/test_analyze_rows.py tests/test_recorder.py tests/test_silent_arms.py 2>&1)" || rc=1
+printf '%s\n' "$out" | grep -E '^(FAILED|ERROR) |passed|failed'
+
+for t in port_barrier silent_arms; do
+    if py "tools/$t.py" --check >/dev/null 2>&1; then
+        echo "ok    tools/$t.py --check"
+    else
+        echo "RED   tools/$t.py --check   (run it alone to see which pin)"
+        rc=1
+    fi
+done
+
+[ "$rc" -eq 0 ] && echo "pins-check: every pin holds" || echo "pins-check: pins to move (see above)"
+exit "$rc"
