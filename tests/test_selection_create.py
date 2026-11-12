@@ -174,7 +174,7 @@ def test_the_other_eighteen_rows_of_this_class_stay_notbuilt_with_no_sentence():
               if r["klass"] == "ij.plugin.Selection"}
     assert LABEL in built <= labels
     assert len(labels) >= 20
-    assert len(labels - built) == 18
+    assert len(labels - built) == 17                # 18 until Select None was built
     for label in labels - built:
         factory, _argument = executer.COMMANDS[label]
         assert factory.__name__ == "NotBuilt", label
@@ -299,8 +299,9 @@ def test_an_unknown_argument_and_the_nineteen_unbuilt_ones_refuse_by_name(staged
     quietly for every argument but `"add"`, so a `Selection` run on an empty desktop refuses
     nothing and proves nothing. The fixture is the precondition for that reason.
     """
-    assert len(selection.UNBUILT_ARGUMENTS) == 19
+    assert len(selection.UNBUILT_ARGUMENTS) == 18           # "none" left with Select None
     assert "from" not in selection.UNBUILT_ARGUMENTS
+    assert "none" not in selection.UNBUILT_ARGUMENTS
     for argument in selection.UNBUILT_ARGUMENTS:
         with pytest.raises(NotTranscribed) as caught:
             selection.Selection().run(argument)
