@@ -456,15 +456,15 @@ def test_the_statistics_options_refuse_on_the_word_and_not_on_the_class():
     # both compute when no threshold narrows them.
     centred = image_statistics.get_statistics(plane, measurements.CENTROID)
     assert (centred.x_centroid, centred.y_centroid) == (16.0, 12.0)
-    for bit, word in ((measurements.LIMIT, "a processor-level threshold"),
-                      (measurements.ELLIPSE, "shape and moment options"),
-                      (measurements.MEDIAN, "shape and moment options"),
-                      (measurements.CENTER_OF_MASS, "shape and moment options"),
-                      (measurements.AREA_FRACTION, "shape and moment options")):
-        with pytest.raises(NotTranscribed) as caught:
-            image_statistics.get_statistics(plane, measurements.MIN_MAX | bit)
-        assert word in str(caught.value)
-    assert "getCentroid" not in image_statistics.NOT_TRANSCRIBED["options"]
+    with pytest.raises(NotTranscribed) as caught:
+        image_statistics.get_statistics(plane, measurements.MIN_MAX | measurements.LIMIT)
+    assert "a processor-level threshold" in str(caught.value)
+    assert "options" not in image_statistics.NOT_TRANSCRIBED
+    for bit in (measurements.ELLIPSE, measurements.MEDIAN,
+                measurements.CENTER_OF_MASS, measurements.AREA_FRACTION):
+        assert image_statistics.IMPLEMENTED & bit
+        st = image_statistics.get_statistics(plane, measurements.MIN_MAX | bit)
+        assert st.pixel_count == 768
     # **The calibration clause was `cal=object()` until
     # [#409](https://github.com/aseeber/PyFiji/issues/409), and a sentinel was enough
     # because the guard was `cal is not None`.** It is the table now, not the object:
