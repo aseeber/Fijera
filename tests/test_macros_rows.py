@@ -1626,7 +1626,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # recorder is a word that lives in `ij1/`. The denominator counts every module this
     # port has; the numerator counts files that **mention** the recorder; and a window
     # class added on the far side of the ADR 0009 seam can only ever move the first.
-    assert (recorder_hits, total) == (81, 316)
+    # **316 -> 317 with Batch 2 (2026-11-12, P6-P9)**: +1 module (`ij1/ellipse_fitter.py`), 0 new `Recorder` mentions.
+    assert (recorder_hits, total) == (81, 317)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
