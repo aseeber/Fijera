@@ -1275,8 +1275,8 @@ class Roi:
             return 2
         return 4
 
-    def get_length(self):
-        """`Roi.getLength()`, Roi.java:340-354 — the **base** class's, which is a perimeter.
+    def get_length(self, cal=None):
+        """`Roi.getLength()` (`Roi.java:340-354`) and `Line.getLength()` (`Line.java:430-437`).
 
             double perimeter = 2.0*width*pw + 2.0*height*ph;
             if (cornerDiameter > 0) {   // Ramanujan's approximation
@@ -1285,20 +1285,24 @@ class Roi:
                 perimeter += Math.PI*(3*(a+b) - Math.sqrt((3*a+b)*(a+3*b))) - 4*(a+b);
             }
 
-        `pw` and `ph` are the **ROI's own image**'s pixel dimensions (`:342-346`), read
-        through a back-reference ADR 0007 §6 declines — a `Roi` here does not know which
-        image it is on — so both are 1.0 and the calibration arm is named rather than
-        written. Every caller in this tree measures an uncalibrated selection, which is
-        what makes that safe rather than merely convenient.
+        `pw` and `ph` are the **ROI's own image**'s pixel dimensions (`Roi.java:342-346`,
+        `Line.java:432-434`), read through a back-reference ADR 0007 §6 declines — a
+        `Roi` here does not know which image it is on — so callers that need calibration
+        pass `cal` explicitly, while uncalibrated callers (`equals` below) omit it and
+        get `1.0`.
 
-        **`PolygonRoi` and `Line` override it and those overrides are declined with the
-        subclass tree**, so a polygon answers its bounding box's perimeter here where ij1
-        answers the sum of its segments. The one reader is `equals` below, and the
-        divergence it causes is stated there.
-
-        Arrived with [#537](https://github.com/aseeber/PyFiji/issues/537), which needed
-        `equals` for `RoiManager.addRoi`'s duplicate test.
+        **`PolygonRoi` overrides it and that override remains declined**, so a polygon
+        answers its bounding box's perimeter here where ij1 answers the sum of its
+        segments. `LINE` now executes `Line.getLength()`.
         """
+        if self.type == LINE:
+            x1d, y1d, x2d, y2d = line_ends(self)
+            pw = cal.pixel_width if cal is not None else 1.0
+            ph = cal.pixel_height if cal is not None else 1.0
+            return math.sqrt(
+                (x2d - x1d) * pw * (x2d - x1d) * pw
+                + (y2d - y1d) * ph * (y2d - y1d) * ph
+            )
         perimeter = 2.0 * self.width + 2.0 * self.height          # :347
         if self.corner_diameter > 0:                              # :348
             a = 0.5 * min(self.corner_diameter, self.width)       # :349
@@ -1306,6 +1310,39 @@ class Roi:
             perimeter += (math.pi * (3 * (a + b) - math.sqrt((3 * a + b) * (a + 3 * b)))
                           - 4 * (a + b))                          # :351
         return perimeter                                          # :353
+
+    def get_raw_length(self):
+        """`Line.getRawLength()` (`Line.java:440-442`) — uncalibrated pixel length."""
+        x1d, y1d, x2d, y2d = line_ends(self)
+        return math.sqrt((x2d - x1d) * (x2d - x1d) + (y2d - y1d) * (y2d - y1d))
+
+    def get_float_angle(self, x1, y1, x2, y2, cal=None):
+        """`Roi.getFloatAngle(x1, y1, x2, y2)` (`Roi.java:1926-1935`)."""
+        dx = x2 - x1
+        dy = y1 - y2
+        if cal is not None:
+            dx *= cal.pixel_width
+            dy *= cal.pixel_height
+        return (180.0 / math.pi) * math.atan2(dy, dx)
+
+    def get_angle(self, cal=None):
+        """`Line.getAngle()` / `Roi.getAngle()` (`Line.java:425-427`, `Roi.java:1921-1923`)."""
+        if self.type == LINE:
+            x1d, y1d, x2d, y2d = line_ends(self)
+            return self.get_float_angle(x1d, y1d, x2d, y2d, cal=cal)
+        x, y, width, height = self.bounds_rect()
+        return self.get_float_angle(x, y, x + width, y + height, cal=cal)
+
+    def get_pixels(self, plane, interpolate=None):
+        """`Line.getPixels()` (`Line.java:447-452`) — sampled values along a 1px line."""
+        if self.stroke_width > 1:
+            raise NotTranscribed("ij.plugin.Straightener.straightenLine (Line.java:451)")
+        if interpolate is None:
+            from pyfiji.ij1 import plot_window
+            interpolate = plot_window.interpolate
+        from pyfiji.ij1 import image_processor
+        x1d, y1d, x2d, y2d = line_ends(self)
+        return image_processor.get_line(plane, x1d, y1d, x2d, y2d, interpolate=interpolate)
 
     def equals(self, other):
         """`Roi.equals(Object)`, Roi.java:2403-2412 — **three fields, not the whole object.**

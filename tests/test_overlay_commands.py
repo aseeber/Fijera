@@ -686,8 +686,9 @@ def test_the_centroid_is_what_decides_the_row_and_it_is_eight_and_eight(staged):
     assert not imp.roi.contains(8, 8), "OverlayCommands.java:83"
     # The seven that are still one sentence, and the one that is not.
     assert image_statistics.IMPLEMENTED & measurements.CENTROID
+    assert image_statistics.IMPLEMENTED & measurements.CENTER_OF_MASS
     with pytest.raises(NotTranscribed):
-        image_statistics.get_statistics(imp.processor(), measurements.CENTER_OF_MASS)
+        image_statistics.get_statistics(imp.processor(), measurements.LIMIT)
 
 
 @pytest.mark.parametrize("staged", ["a"], indirect=True)
