@@ -1874,7 +1874,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # methods is read here as three arrivals — and the three it cannot see are exactly the
     # comparator whose order was the whole thing that had to be measured.
     # 1325 -> 1328 (batch 2026-11-13): +1 P2 `set_options`, +2 P4 `add_results`, `update_results`.
-    assert census["refuses"] == 1328, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1328 -> 1333 (batch 2026-11-12, P6-P9): +5 new methods (`Analyzer.measure_length`, `EllipseFitter.draw_ellipse`, `EllipseFitter.make_roi`, `ProfilePlot._get_straight_line_profile`, `Roi.get_pixels`), 0 flipped.
+    assert census["refuses"] == 1333, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1894,7 +1895,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "and 1237 at #623, 1254 at #631 "
                                       "and 1255 at #630, 1277 at #612, 1279 at #638, "
                                       "1308 at #637, 1314 at #642, 1318 at #657, "
-                                      "1319 at #655, 1325 at #647, 1328 at batch 2026-11-13")
+                                      "1319 at #655, 1325 at #647, 1328 at batch 2026-11-13, "
+                                      "1333 at batch 2026-11-12")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -2461,7 +2463,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # The pin is kept at the derived number rather than corrected toward "what this landing
     # built", for `claim_audit.CORRECTED`'s reason: the column says what the walk reports,
     # and the walk reports this.
-    assert census["built"] == 925, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 925 -> 935 (batch 2026-11-12, P6-P9): +10 built (6 EllipseFitter, 3 Roi, 1 Analyzer._convert_to_original_depth), 0 flipped.
+    assert census["built"] == 935, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2477,7 +2480,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "and 893 at #621, 899 at #631 "
                                     "and 900 at #630, 909 at #612, 923 at #637, "
                                     "921 at #642, 922 at #649 "
-                                    "and 927 at #648, 928 at #657")
+                                    "and 927 at #648, 928 at #657, 935 at batch 2026-11-12")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)

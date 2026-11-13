@@ -658,7 +658,8 @@ def test_a_def_that_only_raises_is_not_a_transcription():
     assert "get_threshold" not in ca.refusing_functions("ij1/auto_thresholder.py")
     assert ca.transcribes("AutoThresholder", "getThreshold")
     assert ca.transcribes("AutoThresholder", "getMethods")
-    assert not ca.transcribes("AutoThresholder", "Otsu")
+    assert ca.transcribes("AutoThresholder", "Otsu")
+    assert not ca.transcribes("AutoThresholder", "Huang")
 
 
 def test_the_module_labels_include_the_rows_that_refuse():
