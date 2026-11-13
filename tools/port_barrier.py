@@ -4137,9 +4137,10 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: functions with no class to key on. Three of the four functions #655 wrote are invisible
 #: here and all three are reached from the fourth, which is counted. Worth knowing before
 #: reading a delta of 1 as a landing of 1.
-MODULES = 316               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 348         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 78    # of those, the ones `claim_audit.refusing_functions` also sees
+# Batch 2026-11-12 (P6-P9): +1 ij1/ellipse_fitter.py; +3 refusing defs (EllipseFitter.draw_ellipse/make_roi, Roi.get_pixels); +2 whole-body.
+MODULES = 317               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 351         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 80    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
