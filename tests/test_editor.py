@@ -2412,7 +2412,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # module -- `ui/memory_monitor.py` -- and it is the first arrival here credited to a
     # `ui/` file alone, because the `ij1/` half of that row already existed as a refusal
     # module. A row can move this pin by one and add no new ij1 class at all.
-    assert port_barrier.MODULES == 316
+    # **316 -> 317 with Batch 2 (2026-11-12, P6-P9)**: +1 module (`ij1/ellipse_fitter.py`).
+    assert port_barrier.MODULES == 317
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2819,7 +2820,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # being written. Read against the entry above, which is the interesting pair: there
     # two departures had two different causes and this pin called them one number; here
     # one departure has the only cause this pin was designed for.
-    assert port_barrier.REFUSING_DEFS == 348
+    # **348 -> 351 with Batch 2 (2026-11-12, P6-P9)**: +3 refusing defs (`EllipseFitter.draw_ellipse`, `EllipseFitter.make_roi`, `Roi.get_pixels`).
+    assert port_barrier.REFUSING_DEFS == 351
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3128,7 +3130,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # the two counts move together. That is the #657 entry above read from the other
     # side -- there they parted because `_bresenham`'s raise sat inside a working
     # function, and here there is no such function to leave behind.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 78
+    # **78 -> 80 with Batch 2 (2026-11-12, P6-P9)**: +2 whole-body refusals (`EllipseFitter.draw_ellipse`, `EllipseFitter.make_roi`).
+    assert port_barrier.WHOLE_BODY_REFUSALS == 80
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3603,7 +3606,8 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # absence that remains in this module was never the row's refusal. A refusal sentence
     # and a module's named absences are independent, which the three ruling-shaped landings
     # could not show on their own.
-    assert silent_arms.ROW_EXPOSURE == 226
+    # **226 -> 227 with Batch 1 (2026-11-13, P1 `Select None`)**: held at 227 across Batch 2 (`P6`-`P9`).
+    assert silent_arms.ROW_EXPOSURE == 227
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
