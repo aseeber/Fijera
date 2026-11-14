@@ -1,5 +1,4 @@
-"""TRANSCRIPTION — ij/plugin/filter/LutApplier.java, `Image ▸ Lookup Tables ▸ Apply LUT` —
-**five lines of it, which is the whole of what the row's evidence covers.**
+"""TRANSCRIPTION — ij/plugin/filter/LutApplier.java, `Image ▸ Lookup Tables ▸ Apply LUT`.
 
     void apply(ImagePlus imp, ImageProcessor ip) {
         if (ip.isThreshold()) {
@@ -7,24 +6,15 @@
             IJ.runPlugIn("ij.plugin.Thresholder", "skip");
             return;
         }
+        ...
 
-`:27-32`. [ADR 0014](../../../docs/adr/0014-evidence-tiers.md)'s fixed precondition **sets a
-threshold**, so the first statement of the method under test hands the row to another class
-and returns — which is why both of this row's recorded cells are `ij.plugin.Thresholder`'s.
-They are not quite `Make Binary`'s: the two differ by the missing `undo` term on both
-specimens and by `img.thr` on specimen A, and both differences are the *runner*'s rather than
-this file's — see below.
-[#146](https://github.com/aseeber/PyFiji/issues/146) is where that was found, by deriving the
-cells rather than by reading this file, and it is `CONTEXT.md`'s hundred-and-thirtieth
-caution: *the class a menu row names is not necessarily the class that does the work.*
-
-So `:33-102` — 70 of the class's 130 lines — has **zero reference rows out of 424**: the
-display-range gate, the 256- or 65536-entry table, `getDefault16bitRange`, `ip.reset(mask)`,
-the RGB arm, `applyRGBStack`, the `IJ.setupDialog` stack branch and `ContrastAdjuster.update`.
-Every one refuses by name in `apply` below. Naming them individually rather than refusing the
-method wholesale is ADR 0018's rule and it earns its keep here: the next ticket to reach this
-row is the one that gives PyFiji a `Brightness/Contrast` window, and it needs to know which of
-the eight it is paying for.
+`:27-32` hands thresholded images to `ij.plugin.Thresholder`. `:33-42` checks the
+click-only 0..255 display-range gate. `:55-107` applies the display-range LUT ramp to
+non-thresholded 8-bit (`GRAY8`/`COLOR_256`) and 16-bit (`GRAY16`) single images and
+stacks, respecting ROI bounding boxes, non-rectangular ROI masks (`ip.reset(mask)`),
+`getDefault16bitRange()`, `IJ.setupDialog`, `Undo.reset()`, and `ContrastAdjuster.update()`.
+`:43-54` (`COLOR_RGB`) still refuses at `ColorProcessor.caSnapshot(false)` (while
+`apply_rgb_stack` at `:109-128` is built).
 
 WHY THIS ROW GOES THROUGH `PlugInFilterRunner` AND WHY THAT DECIDES A CELL
 =========================================================================
@@ -56,9 +46,11 @@ the image over rather than sharing it.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import color_processor, plugin_filter
-from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB
+from pyfiji.ij1 import (byte_processor, color_processor, contrast_adjuster,
+                        image_processor, plugin_filter, plugin_filter_runner,
+                        short_processor, undo)
+from pyfiji.ij1.ij import IJ, setup_dialog
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.thresholder import Thresholder
 
@@ -134,7 +126,8 @@ class LutApplier:
         The runner's `_call` is what knows this, through `changes_the_image_itself`; see there
         for why that is a declaration on the filter rather than a special case in the runner.
         """
-        self.apply(self.imp, plane)                          # :24
+        self.apply(self.imp, plane, roi=roi, mask=mask,
+                   snapshot=snapshot, _from_runner=True)     # :24
 
     #: NOT an ij1 field. `PlugInFilterRunner._call` reads it: this filter clears
     #: `NO_CHANGES` and returns no pixels, because it mutates the `ImagePlus` itself. ij1
@@ -144,14 +137,9 @@ class LutApplier:
     #: runner. See `run` above.
     changes_the_image_itself = True
 
-    def apply(self, imp, ip):
-        """apply, `:27-103` — **the first branch, then eight named refusals.**
-
-        The measured path is `:28-32` and nothing else. Everything below the branch is a
-        display-range operation on an image with no threshold, which ADR 0014's precondition
-        makes unreachable for all 424 rows; the refusals are ordered as ij1's own statements
-        are, so a reader following a line number lands on the right one.
-        """
+    def apply(self, imp, ip, *, roi=None, mask=None, snapshot=None,
+              _from_runner=False):
+        """apply, `:27-103` — threshold delegation, RGB gate, and display-range LUT table."""
         # `:28`'s `ip.isThreshold()` asks the **processor**, and the `ip` the runner hands a
         # PyFiji filter is a `Plane` — a frozen value with "no ROI, no mask, no snapshot, no
         # threshold" (`image_processor.Plane`). So the question goes to the image, which is
@@ -199,17 +187,75 @@ class LutApplier:
                 "ColorProcessor.caSnapshot(false) and ContrastAdjuster.update() (:52-53) "
                 "for both arms. Needs the ColorProcessor contrast snapshot and the B&C "
                 "window. The stack branch (:45-46) is `apply_rgb_stack` and is built.")
-        raise NotTranscribed(
-            f"LutApplier.apply's table (:55-102) — the whole of what this row does to an "
-            f"image with no threshold, and no reference row reaches it (ADR 0014's "
-            f"precondition sets one). Six parts: ip.resetMinAndMax (:55); "
-            f"getDefault16bitRange (:59-61), a session setting ContrastAdjuster owns; the "
-            f"{'65536' if depth == 16 else '256'}-entry ramp table (:63-72); imp.getMask "
-            f"and ip.reset(mask) (:73, :88, :94, :98), which is the roi-shaped undo "
-            f"PlugInFilterRunner does for a masking filter and this does by hand; "
-            f"IJ.setupDialog's Process Stack? question (:76-91), whose ten arms #144 "
-            f"measured; and ContrastAdjuster.update (:105-107). "
-            f"min={self.min} max={self.max} depth={depth}")
+        imp.reset_min_and_max()                              # :55, ip.resetMinAndMax()
+        default_range = contrast_adjuster.default_16bit_range()
+        value_range = 256                                    # :56
+        if depth == 16:                                      # :57
+            value_range = 65536                              # :58
+            if default_range > 0:                            # :60
+                value_range = contrast_adjuster.to_int(      # :61
+                    2.0 ** default_range) - 1
+        table = contrast_adjuster.apply_table_values(        # :63-72
+            depth, self.min, self.max, default_range)
+        if _from_runner and roi is not None:
+            roi_rect = roi
+        else:
+            raw_rect = (
+                (imp.roi.x, imp.roi.y, imp.roi.width, imp.roi.height)
+                if imp.roi is not None and imp.roi.is_area() else None)
+            roi_rect = image_processor.set_roi(ip, raw_rect)
+            mask = image_processor.set_roi_mask(
+                ip, raw_rect, plugin_filter_runner.mask_of(imp))   # :73
+        if imp.stack_size() > 1:                             # :74
+            imp.materialise_stack()                          # :75, imp.getStack()
+            flags = setup_dialog(imp, 0)                     # :76
+            if flags == plugin_filter.DONE:                  # :77
+                imp.set_display_range(self.min, self.max)    # :78
+                return                                       # :79
+            if flags == plugin_filter.DOES_STACKS:           # :81
+                current = imp.current_slice                  # :82
+                for i in range(1, imp.stack_size() + 1):     # :83
+                    imp.set_slice(i)                         # :84
+                    slice_snapshot = None
+                    if mask is not None:                     # :86
+                        _, slice_snapshot = image_processor.snapshot(
+                            imp.processor())
+                    self._apply_table_to_slice(              # :87-88
+                        imp, table, roi_rect, mask, slice_snapshot)
+                imp.set_slice(current)                       # :90
+                undo.Undo.reset()                            # :91
+            else:                                            # :92-95
+                self._apply_table_to_slice(
+                    imp, table, roi_rect, mask, snapshot)
+        else:                                                # :96-99
+            self._apply_table_to_slice(
+                imp, table, roi_rect, mask, snapshot)
+        if depth == 16:                                      # :100
+            imp.set_display_range(0, value_range - 1)        # :101
+        self._reset_contrast_adjuster()                      # :102
+
+    def _apply_table_to_slice(self, imp, table, roi_rect, mask, snapshot):
+        """Apply `table` to the current slice and restore outside `mask` (`:87-88` / `:93-94` / `:97-98`)."""
+        view = imp.plane()
+        x, y, w, h = roi_rect
+        if imp.image_type in (GRAY8, COLOR_256):
+            box = view[y:y + h, x:x + w]
+            box[...] = byte_processor.apply_table(box, table)
+        elif imp.image_type == GRAY16:
+            pixels, _ = short_processor.apply_table(view, table, rect=(x, y, w, h))
+            view[...] = pixels
+        if mask is not None and snapshot is not None:
+            restored = plugin_filter_runner._reset_outside_mask(
+                imp.processor(), snapshot, roi_rect, mask)
+            view[...] = restored.pixels
+
+    def _reset_contrast_adjuster(self):
+        """resetContrastAdjuster, :105-107 -> ContrastAdjuster.update()."""
+        if hasattr(contrast_adjuster, "update"):
+            contrast_adjuster.update()
+        elif contrast_adjuster.instance is not None:         # ContrastAdjuster.java:1214
+            contrast_adjuster.instance.previous_image_id = 0  # :1215
+            contrast_adjuster.instance.setup()               # :1216
 
     def apply_rgb_stack(self, imp):
         """applyRGBStack, `:109-128` — **the question, then a display range per slice.**
