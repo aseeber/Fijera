@@ -66,23 +66,24 @@ WHAT THE DEFAULT CLICK ACTUALLY DOES, WHICH IS NOT DRAW
 =======================================================
 
 `useOverlay` is **true** in the default configuration (`:785`), so an accepted dialog adds
-`Roi`s to the image's overlay and touches no pixel. That is what makes this row reachable at
-all: `drawOverlayOnProcessor:612` goes through `ImageProcessor.drawString`, which is a
-`Graphics2D` and is a named absence in three modules already. The overlay arm needs the
-**ruler** and not the pen, and the ruler is measurable.
+`Roi`s to the image's overlay and touches no pixel. That is what makes the default row
+reachable without drawing; `draw_overlay_on_processor` (`:612`) handles the non-overlay
+burned-in path across 8-bit, 16-bit, 32-bit, and RGB planes for measured glyph sizes and
+colors, while the overlay arm needs the **ruler** alone.
 
 WHAT IS NOT TRANSCRIBED, each named rather than dropped
 =======================================================
 
-  * **`draw_overlay_on_processor`** — the `useOverlay` **off** arm, `:612-655`. It rasterizes
-    the overlay into the pixels, which for the `TextRoi` means `ImageProcessor.drawString`.
-    Refused by name below. Reached only by unticking `Overlay` in the dialog or by a macro,
-    and never on the default click.
   * **The rotation of the vertical label**, `:336`'s `setAngle(90.0)`. The angle is carried on
-    the `Roi` (`roi.Roi.angle`, added here) and nothing reads it, because `text_roi` does not
-    transform a rotated text box. A vertical bar's *bar* is exact; its label's box is the
-    unrotated one.
-  * **`imp.draw()` / `updateAndDraw()`** — repaints, which are `ui/`'s.
+    the `Roi` (`roi.Roi.angle`, added here) and `draw_overlay_on_processor` refuses rotated
+    text (`angle != 0`), because neither `text_roi` nor `glyph_pixels` rasterizes a rotated
+    box. A vertical bar's *bar* is exact; its label's box is the unrotated one.
+  * **Partial coverage in `draw_overlay_on_processor`**: font sizes outside the measured
+    atlases (`glyph_pixels.txt` `{9, 12, 14, 18}` for RGB, `glyph_pixels_grey.txt` for 8/16/32),
+    Serif (`Times New Roman`) glyphs, un-antialiased `TextRoi`, non-greyscale 8-bit text ink or
+    palette, and RGB text colors other than black/white (`text_blend.txt`).
+  * **`imp.draw()`** — `update_and_draw()` is now called live (`update_scalebar`) to push
+    updated slice pixels to `repaint_listener`; `ImagePlus.draw()` remains unbuilt.
 
 `docs/wayfinder/scale-bar-rows.md` has the measurements
 ([#378](https://github.com/aseeber/PyFiji/issues/378)).
@@ -92,11 +93,15 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from pyfiji.ij1 import (generic_dialog, image_processor, image_stack, macro,
-                        image_properties, roi as roi_module, roi_decoder, text_roi)
+import numpy as np
+
+from pyfiji.ij1 import (fonts, generic_dialog, image_plus, image_processor,
+                        image_stack, macro, image_properties,
+                        roi as roi_module, roi_decoder, text_roi)
 from pyfiji.ij1 import ij as ij_module
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.raster_painter import RasterPainter
 
 #: `:19`. The order is the dialog's and the indices below are ij1's own constants at `:20`.
 LOCATIONS = ("Upper Right", "Lower Right", "Lower Left", "Upper Left", "At Selection")
@@ -928,10 +933,11 @@ class ScaleBar:
         (`:583-585`) and not by an error, which is the `At Selection` arm with no selection.
 
         The `useOverlay` branch adds the new ROIs to the image's own overlay, keeping
-        whatever was already there (`:592-596`). The other branch draws into the pixels and
-        is `draw_overlay_on_processor`'s named absence — `previewOnly` chooses the current
-        slice or the whole stack, and the stack loop calls `imp.updateAndDraw()` **inside**
-        it (`:603`), once per slice.
+        whatever was already there (`:592-596`). The other branch burns them into the
+        pixels via `draw_overlay_on_processor` — `previewOnly` chooses the current slice or
+        the whole stack, copying the returned frozen `Plane` pixels back into the image's
+        live backing store, and the stack loop calls `imp.update_and_draw()` **inside** it
+        (`:607`), once per slice, followed by `set_stack` (`:609`).
         """
         self.remove_scalebar()                                      # :579
         try:
@@ -944,41 +950,44 @@ class ScaleBar:
             self.imp.set_overlay(existing + bar)                    # :594-596
         else:
             if preview_only:                                        # :598
-                self.draw_overlay_on_processor(bar, self.imp.processor())      # :600
+                proc = self.imp.processor()                         # :599
+                updated = self.draw_overlay_on_processor(bar, proc)  # :600
+                np.copyto(proc.pixels, updated.pixels)
+                self.imp.update_and_draw()                          # :601
             else:
                 stack = image_stack.stack_of(self.imp)              # :603
-                for i in range(1, stack.size + 1):                  # :604
-                    self.draw_overlay_on_processor(bar, stack.processor(i))    # :605-606
+                for i in range(1, stack.size() + 1):                # :604
+                    proc = stack.get_processor(i)                   # :605
+                    updated = self.draw_overlay_on_processor(bar, proc)  # :606
+                    np.copyto(stack.get_pixels(i), updated.pixels)
+                    self.imp.update_and_draw()                      # :607
+                image_stack.set_stack(self.imp, stack)              # :609
 
     def draw_overlay_on_processor(self, overlay, processor):
-        """`drawOverlayOnProcessor`, `:614-655` — **not transcribed, and the reason is one
-        method deep.**
+        """`drawOverlayOnProcessor`, `:614-655` — burns an overlay into a frozen `Plane`.
 
-        Its 8-bit and RGB arm is `processor.drawOverlay(overlay)` (`:616`), which is
-        `drawRoi` per ROI, which for the `TextRoi` is `ImageProcessor.drawString` — a
-        `BufferedImage`, a `Graphics2D` and `Java2.setAntialiasedText`
-        (`ImageProcessor.java:1439-1467`). `ij1/hyper_stack_maker.py:363-399` has the full
-        argument and this is the same wall.
+        On 8-bit (`GRAY8`/`COLOR_256`) and 24-bit RGB (`COLOR_RGB`), ij1 calls
+        `processor.drawOverlay(overlay)` (`:616-618`). Because `ByteProcessor.createImage()`
+        uses an opaque-less `IndexColorModel`, Java2D falls back to greyscale text
+        antialiasing (`VALUE_TEXT_ANTIALIAS_ON` / `RasterPainter`), whereas
+        `ColorProcessor.createImage()` uses an opaque `DirectColorModel(24)` and draws
+        LCD subpixel glyphs (`glyph_pixels.txt` + `text_blend.txt`).
 
-        Its 16- and 32-bit arm (`:621-654`) is more than a dispatch and is named here so it
-        is not read as the same absence twice: it draws the overlay into a **throwaway
-        8-bit buffer**, remaps every non-zero pixel through the target's display range
-        (`:648`), and — because it detects a drawn pixel by testing `> 0` — rewrites a black
-        fill as `Color(1,1,1)` first (`:635-637`) so that black is drawable at all. On a
-        32-bit target it then writes `Float.floatToIntBits(p)` of an **int** (`:650-651`),
-        so a scale bar on a float image lands on whole numbers only. All of that is
-        arithmetic this port could do; none of it is reachable without the rasterizer above.
-
-        Reached only with `Overlay` unticked, which is not the default (`:785`).
+        On 16-bit and 32-bit (`:620-655`), ij1 draws the overlay into an all-zero
+        `ByteProcessor` (remapping `fillColor`/`strokeColor` via `getBestIndex`, bumping
+        black `(0,0,0)` to `(1,1,1)` so drawn pixels are detectable as `p > 0`), then
+        rescales every `p > 0` through `processor`'s display range (`(int)Math.round(...)`,
+        and `(float)` truncation on 32-bit).
         """
+        if processor.image_type == image_plus.COLOR_RGB:
+            return _draw_rgb_overlay(overlay, processor)
+        if processor.image_type in (image_plus.GRAY8, image_plus.COLOR_256):
+            return _draw_8bit_overlay(overlay, processor)
+        if processor.image_type in (image_plus.GRAY16, image_plus.GRAY32):
+            return _draw_16_32_overlay(overlay, processor)
         raise NotTranscribed(
-            "ImageProcessor.drawString, which ScaleBar reaches through "
-            "drawOverlayOnProcessor:616's processor.drawOverlay when `Overlay` is unticked: "
-            "ij1 rasterizes the label with java.awt.Graphics2D against a BufferedImage "
-            "(ImageProcessor.java:1439-1467), and no glyph rasterizer is transcribed here. "
-            "The default configuration has useOverlay true (ScaleBar.java:823), so the row's "
-            "own click builds Rois and never reaches this; what is missing is the arm that "
-            "burns them into the pixels")
+            f"ScaleBar.draw_overlay_on_processor does not support image type "
+            f"{processor.image_type!r}")
 
     # -- the dialog ---------------------------------------------------------
     def ask_user_configuration(self, current_roi_exists: bool):
@@ -1206,6 +1215,206 @@ class _BarDialogListener:
             cfg.v_digits = get_digits(numeric_fields[1].text)       # :736-737
         self.plugin.update_scalebar(True)                           # :738
         return True                                                 # :739
+
+
+def _is_grey_triple(color: tuple[int, int, int]) -> bool:
+    return color[0] == color[1] and color[1] == color[2]
+
+
+def _grey_lum(color: tuple[int, int, int]) -> tuple[int, int, int]:
+    """Java2D `IndexColorModel.getDataElements(rgb)` BT.601 integer luminance."""
+    lum = (int(color[0]) * 77 + int(color[1]) * 150 + int(color[2]) * 29 + 128) >> 8
+    return (lum, lum, lum)
+
+
+def _validate_text_roi_for_atlas(roi) -> tuple[str, str, int]:
+    """Check `TextRoi` capabilities common to both measured glyph atlases."""
+    if roi.text is None:
+        raise NotTranscribed("ScaleBar.draw_overlay_on_processor reached a SUBTYPE_TEXT Roi with no text")
+    if roi.angle != 0.0:
+        raise NotTranscribed(
+            f"ScaleBar.draw_overlay_on_processor does not transcribe rotated TextRoi "
+            f"(angle={roi.angle}) — vertical label rotation requires Java2D AffineTransform")
+    if not roi.anti_alias:
+        raise NotTranscribed(
+            "ScaleBar.draw_overlay_on_processor does not transcribe non-antialiased TextRoi "
+            "(Edit > Options > Fonts... Antialiased unticked)")
+    family, style, size = (roi.text_font if roi.text_font is not None else
+                           (text_roi.DEFAULT_FAMILY, text_roi.DEFAULT_STYLE, text_roi.DEFAULT_SIZE))
+    if fonts.resolve_family(family).lower() not in ("dialog", "sansserif", "arial"):
+        raise NotTranscribed(
+            f"ScaleBar.draw_overlay_on_processor has no measured glyphs for font family "
+            f"{family!r} — measured atlases cover Arial / SansSerif / Dialog only")
+    return family, style, size
+
+
+def _text_roi_line_x(roi, line: str, sx: int, sw: int,
+                     family: str, style: str, size: int) -> int:
+    if roi.justification == text_roi.LEFT:
+        return sx
+    width = fonts.font_metrics_string_width(line, size, style, family)
+    if width is None:
+        raise NotTranscribed(
+            f"ScaleBar.draw_overlay_on_processor has no measured advance for "
+            f"{family} {style} {size}")
+    if roi.justification == text_roi.CENTER:
+        return sx + int((sw - width) / 2)
+    return sx + sw - width
+
+
+def _draw_rgb_overlay(overlay, processor: image_processor.Plane) -> image_processor.Plane:
+    """`ColorProcessor.drawOverlay`, using LCD subpixel glyphs (`glyph_pixels.txt`)."""
+    h, w = processor.height, processor.width
+    out = processor.pixels.copy()
+    painter = RasterPainter(w, h, buffer=out)
+
+    for r in overlay:
+        if r.subtype != roi_decoder.SUBTYPE_TEXT:
+            roi_module.draw_roi(
+            painter, int(r.x), int(r.y), int(r.width), int(r.height),
+            1.0, show_handles=False, roi=r)
+            continue
+        family, style, size = _validate_text_roi_for_atlas(r)
+        colour = r.stroke_color if r.stroke_color is not None else roi_module.ROI_COLOR
+        if r.fill_color is not None:
+            painter.set_color(r.fill_color)
+            painter.fill_rect(int(r.x), int(r.y), int(r.width), int(r.height))
+        fg = (int(colour[0]) << 16) | (int(colour[1]) << 8) | int(colour[2])
+        blend = fonts.text_blend(True, fg)
+        if blend is None:
+            raise NotTranscribed(
+                f"ScaleBar.draw_overlay_on_processor has no measured RGB LCD text blend "
+                f"for ink {colour!r} — src/pyfiji/ij1/text_blend.txt covers Black and White only")
+        table = np.frombuffer(b"".join(blend), dtype=np.uint8).reshape(len(blend), 256)
+        _, descent, _, font_height = fonts.java_font_metrics(size, family)
+        channels = np.empty((h, w, 3), dtype=np.uint8)
+        channels[:, :, 0] = (out >> 16) & 0xFF
+        channels[:, :, 1] = (out >> 8) & 0xFF
+        channels[:, :, 2] = out & 0xFF
+        before = channels.copy()
+        sx, sy, sw = int(r.x), int(r.y), int(r.width)
+        for line in text_roi.split_lines(r.text):
+            px = _text_roi_line_x(r, line, sx, sw, family, style, size)
+            placed = image_processor._text_glyphs(line, size, style, True)
+            if placed is None:
+                raise NotTranscribed(
+                    f"ScaleBar.draw_overlay_on_processor has no measured RGB LCD glyphs for "
+                    f"{style} {size}px or code point in {line!r} — glyph_pixels.txt covers "
+                    f"sizes 9, 12, 14 and 18")
+            glyphs, _ = placed
+            shifted = [(px + pen, glyph) for pen, glyph in glyphs]
+            image_processor._composite(channels, shifted, sy + font_height - descent, table)
+            sy += font_height
+        changed = np.any(channels != before, axis=2)
+        if changed.any():
+            c = channels[changed].astype(np.uint32)
+            out[changed] = np.uint32(0xFF000000) | (c[:, 0] << 16) | (c[:, 1] << 8) | c[:, 2]
+
+    return processor.like(out)
+
+
+def _draw_8bit_overlay(overlay, processor: image_processor.Plane) -> image_processor.Plane:
+    """`ByteProcessor.drawOverlay`, greyscale Java2D text (`glyph_pixels_grey.txt`)."""
+    h, w = processor.height, processor.width
+    palette = processor.palette
+    pal = None
+    if palette is not None:
+        arr = np.asarray(palette, dtype=np.int64)
+        if not np.all((arr[:, 0] == arr[:, 1]) & (arr[:, 1] == arr[:, 2])):
+            raise NotTranscribed(
+                "ScaleBar.draw_overlay_on_processor does not transcribe Java2D "
+                "ByteIndexed dithering for non-greyscale 8-bit LUTs")
+        ramp = np.arange(256, dtype=np.int64)
+        if not (len(arr) == 256 and np.array_equal(arr[:, 0], ramp)):
+            pal = arr
+
+    init_argb = image_processor.convert_to_rgb(processor).pixels.copy()
+    painter = RasterPainter(w, h, buffer=init_argb.copy())
+
+    for r in overlay:
+        if r.subtype == roi_decoder.SUBTYPE_TEXT:
+            _validate_text_roi_for_atlas(r)
+            ink = r.stroke_color if r.stroke_color is not None else roi_module.ROI_COLOR
+            if not _is_grey_triple(ink):
+                raise NotTranscribed(
+                    f"ScaleBar.draw_overlay_on_processor does not transcribe Java2D "
+                    f"ByteIndexed dithering for non-greyscale 8-bit text ink {ink!r}")
+            if r.fill_color is not None and not _is_grey_triple(r.fill_color):
+                if pal is not None:
+                    raise NotTranscribed(
+                        f"ScaleBar.draw_overlay_on_processor does not map non-greyscale fill "
+                        f"{r.fill_color!r} against a custom 8-bit LUT")
+                r = replace(r, fill_color=_grey_lum(r.fill_color))
+        else:
+            fc, sc = r.fill_color, r.stroke_color
+            fc_non_grey = fc is not None and not _is_grey_triple(fc)
+            sc_non_grey = sc is not None and not _is_grey_triple(sc)
+            if fc_non_grey or sc_non_grey:
+                if pal is not None:
+                    raise NotTranscribed(
+                        "ScaleBar.draw_overlay_on_processor does not map non-greyscale ROI "
+                        "colors against a custom 8-bit LUT")
+                r = replace(
+                    r,
+                    fill_color=_grey_lum(fc) if fc_non_grey else fc,
+                    stroke_color=_grey_lum(sc) if sc_non_grey else sc,
+                )
+        roi_module.draw_roi(
+            painter, int(r.x), int(r.y), int(r.width), int(r.height),
+            1.0, show_handles=False, roi=r)
+
+    if pal is None:
+        out = (painter.buffer & 0xFF).astype(np.uint8)
+    else:
+        out = processor.pixels.copy()
+        changed = painter.buffer != init_argb
+        if changed.any():
+            grey = (painter.buffer[changed] & 0xFF).astype(np.int64)
+            pal_g = pal[:, 0]
+            out[changed] = np.argmin(np.abs(grey[:, None] - pal_g[None, :]), axis=1).astype(np.uint8)
+    return processor.like(out)
+
+
+def _remap_8bit_buffer_color(processor: image_processor.Plane,
+                             color: tuple[int, int, int] | None) -> tuple[int, int, int] | None:
+    if color is None:
+        return None
+    idx = image_processor.best_index(processor, color)
+    if idx == 0:
+        return (1, 1, 1)
+    return (idx, idx, idx)
+
+
+def _draw_16_32_overlay(overlay, processor: image_processor.Plane) -> image_processor.Plane:
+    """`ScaleBar.drawOverlayOnProcessor:620-655` — buffer ByteProcessor + range remap."""
+    h, w = processor.height, processor.width
+    painter = RasterPainter(w, h)
+
+    for r in overlay:
+        if r.subtype == roi_decoder.SUBTYPE_TEXT:
+            _validate_text_roi_for_atlas(r)
+        remapped = replace(
+            r,
+            fill_color=_remap_8bit_buffer_color(processor, r.fill_color),
+            stroke_color=_remap_8bit_buffer_color(processor, r.stroke_color),
+        )
+        roi_module.draw_roi(
+            painter, int(remapped.x), int(remapped.y),
+            int(remapped.width), int(remapped.height),
+            1.0, show_handles=False, roi=remapped)
+
+    buf = (painter.buffer & 0xFF).astype(np.uint8)
+    mask = buf > 0
+    out = processor.pixels.copy()
+    if mask.any():
+        lo, hi = processor.range()
+        scaled = buf[mask].astype(np.float64) * ((hi - lo) / 255.0) + float(np.float32(lo))
+        rounded = np.floor(scaled + 0.5).astype(np.int64)
+        if processor.image_type == image_plus.GRAY16:
+            out[mask] = np.clip(rounded, 0, 65535).astype(np.uint16)
+        else:
+            out[mask] = rounded.astype(np.int32).astype(np.float32)
+    return processor.like(out)
 
 
 # ---------------------------------------------------------------------------
