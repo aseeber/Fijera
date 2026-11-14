@@ -459,37 +459,39 @@ class PlugInFilterRunner:
         self.do_stack = (slices > 1
                          and bool(self.flags & plugin_filter.DOES_STACKS))  # :95
         started = time.monotonic()                                    # :96, startTiming
-        if self.do_stack or self.processed_as_preview == 0:            # :97
-            self.pass_ = 0                                            # :100
-            if not self.do_stack:                                     # :101-123
-                self._one_slice()
+        try:
+            if self.do_stack or self.processed_as_preview == 0:        # :97
+                self.pass_ = 0                                        # :100
+                if not self.do_stack:                                 # :101-123
+                    self._one_slice()
+                else:
+                    self._whole_stack(slices)
+            if (self.flags & plugin_filter.FINAL_PROCESSING            # :161-162
+                    and not IJ.escape_pressed()):
+                the_filter.setup("final", self.imp)
+            if IJ.escape_pressed():                                   # :163-165
+                IJ.show_status(command + " INTERRUPTED")
+                IJ.show_progress(1.0)
             else:
-                self._whole_stack(slices)
-        if (self.flags & plugin_filter.FINAL_PROCESSING                # :161-162
-                and not IJ.escape_pressed()):
-            the_filter.setup("final", self.imp)
-        if IJ.escape_pressed():                                       # :163-165
-            IJ.show_status(command + " INTERRUPTED")
-            IJ.show_progress(1.0)
-        else:
-            # `:167`. The string carries a wall clock and no reference row holds it; see
-            # the module docstring.
-            #
-            # **`preview_time` is in seconds here where ij1's is milliseconds**, and the
-            # two agree only because it is always 0 while the preview thread is unbuilt.
-            # `IJ.show_time` takes elapsed seconds (its own docstring says why), so the
-            # subtraction has to be in the same units — noted rather than left, because a
-            # preview thread that started writing milliseconds into it would make this
-            # line wrong by a factor of a thousand and the status string is the one thing
-            # no reference row can catch.
-            IJ.show_time(self.imp, time.monotonic() - started - self.preview_time,
-                         command + ": ", slices if self.do_stack else 1)
-        IJ.show_progress(1.0)                                         # :168
-        if self.ip_changed:                                           # :169-172
-            self.imp.changes = True
-            self.imp.repaint_window()                                 # :171, updateAndDraw
-        # `:173-177`'s `win.running`/`running2` are a named absence.
-        self.imp.unlock()                                             # :178
+                # `:167`. The string carries a wall clock and no reference row holds it; see
+                # the module docstring.
+                #
+                # **`preview_time` is in seconds here where ij1's is milliseconds**, and the
+                # two agree only because it is always 0 while the preview thread is unbuilt.
+                # `IJ.show_time` takes elapsed seconds (its own docstring says why), so the
+                # subtraction has to be in the same units — noted rather than left, because a
+                # preview thread that started writing milliseconds into it would make this
+                # line wrong by a factor of a thousand and the status string is the one thing
+                # no reference row can catch.
+                IJ.show_time(self.imp, time.monotonic() - started - self.preview_time,
+                             command + ": ", slices if self.do_stack else 1)
+            IJ.show_progress(1.0)                                     # :168
+            if self.ip_changed:                                       # :169-172
+                self.imp.changes = True
+                self.imp.repaint_window()                             # :171, updateAndDraw
+            # `:173-177`'s `win.running`/`running2` are a named absence.
+        finally:
+            self.imp.unlock()                                         # :178
 
     # ------------------------------------------------------------------ the two paths
     def _one_slice(self):
