@@ -2204,3 +2204,49 @@ def test_the_absence_list_holds_the_preview_thread_and_has_let_the_runner_go():
         assert named in absences, named
     assert "plugin_filter.py` had the twenty flag bits with **nothing that\nread them**" \
         in pfr.__doc__, "the sentence that says why this module is the mechanism"
+
+
+def test_runner_unlocks_image_when_run_or_final_raises_not_transcribed():
+    """A filter raising NotTranscribed inside run() or setup('final') must unlock imp.
+
+    show_dialog() already unlocked on NotTranscribed; without try/finally around
+    _one_slice/_whole_stack/setup('final'), any mid-run refusal leaked imp.locked == True
+    and blocked all subsequent commands on that ImagePlus.
+    """
+    from pyfiji.ij1.image_plus import GRAY8, ImagePlus
+
+    class RefusingRun:
+        def setup(self, arg, imp):
+            return plugin_filter.DOES_8G | plugin_filter.DOES_STACKS | plugin_filter.NO_CHANGES
+
+        def run(self, plane, *, roi=None, mask=None, snapshot=None):
+            raise NotTranscribed("refused inside run")
+
+    class RefusingFinal:
+        def setup(self, arg, imp):
+            if arg == "final":
+                raise NotTranscribed("refused inside final")
+            return plugin_filter.DOES_8G | plugin_filter.FINAL_PROCESSING | plugin_filter.NO_CHANGES
+
+        def run(self, plane, *, roi=None, mask=None, snapshot=None):
+            return None
+
+    single = ImagePlus.from_array("single.tif", np.zeros((4, 4), dtype=np.uint8), image_type=GRAY8)
+    stack = ImagePlus.from_array("stack.tif", np.zeros((2, 4, 4), dtype=np.uint8), image_type=GRAY8)
+
+    for target in (single, stack):
+        WindowManager.set_temp_current_image(target)
+        try:
+            with pytest.raises(NotTranscribed, match="refused inside run"):
+                pfr.PlugInFilterRunner(RefusingRun(), "Refusing Run", "")
+            assert not target.locked
+        finally:
+            WindowManager.set_temp_current_image(None)
+
+    WindowManager.set_temp_current_image(single)
+    try:
+        with pytest.raises(NotTranscribed, match="refused inside final"):
+            pfr.PlugInFilterRunner(RefusingFinal(), "Refusing Final", "")
+        assert not single.locked
+    finally:
+        WindowManager.set_temp_current_image(None)
