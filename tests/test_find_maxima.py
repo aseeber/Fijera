@@ -529,3 +529,63 @@ def test_the_filler_ignores_horizontal_edges_and_still_closes_the_polygon():
     assert np.array_equal(mask != 0, np.array([[1, 1, 1],
                                                [1, 0, 0],
                                                [1, 0, 0]], dtype=bool))
+
+
+def test_list_and_count_output_types_write_results_matching_ij1(app):
+    """`:787-821` — `List` resets & populates X/Y, `Count` appends only when `Results` is open."""
+    from pyfiji.ij1 import analyzer, executer, macro, measurements as meas_mod, text_window
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
+    from pyfiji.ui.text_window import TextWindow
+
+    img = np.zeros((16, 16), dtype=np.uint8)
+    img[4, 5] = 200
+    img[11, 12] = 180
+    imp = image_plus.ImagePlus.from_array("pts.tif", img)
+
+    WindowManager.reset()
+    analyzer.reset_counter()
+    was_batch = macro.batch_mode
+    macro.batch_mode = True
+    built = []
+    try:
+        imp.show()
+        # 1. LIST resets counter and writes X/Y into the system ResultsTable.
+        sys_rt = analyzer.get_results_table()
+        sys_rt.increment_counter()
+        sys_rt.add_value("Area", 99.0)
+        executer.run_with_options("Find Maxima...", "prominence=20 output=List")
+        assert sys_rt.size() == 2
+        coords = [(int(sys_rt.get_value("X", i)), int(sys_rt.get_value("Y", i))) for i in range(2)]
+        assert set(coords) == {(5, 4), (12, 11)}
+
+        # 2. COUNT with no Results window leaves system ResultsTable untouched (:798-799).
+        assert not IJ.is_results_window()
+        executer.run_with_options("Find Maxima...", "prominence=20 output=Count")
+        assert sys_rt.size() == 2
+
+        # 3. COUNT with an open Results window appends Count row (and Label if enabled).
+        def listener(title, headings, lines, width, height):
+            win = TextWindow(title, headings, lines, width, height)
+            built.append(win)
+            return win
+
+        text_window.show_listener = listener
+        IJ.get_text_panel()
+        assert IJ.is_results_window()
+        old_meas = analyzer.get_measurements()
+        analyzer.set_measurements(old_meas | meas_mod.LABELS)
+        try:
+            executer.run_with_options("Find Maxima...", "prominence=20 output=Count")
+        finally:
+            analyzer.set_measurements(old_meas)
+        assert sys_rt.size() == 3
+        assert int(sys_rt.get_value("Count", 2)) == 2
+        assert sys_rt.get_label(2) == "pts.tif"
+    finally:
+        for win in built:
+            win.close()
+        text_window.show_listener = None
+        macro.batch_mode = was_batch
+        analyzer.reset_counter()
+        WindowManager.reset()
