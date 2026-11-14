@@ -1087,3 +1087,198 @@ def test_line_selection_refuses_irregular_and_wide_lines():
             analyzer.Analyzer(imp).measure()
     finally:
         analyzer.set_results_table(saved_rt)
+
+
+def test_unserved_drops_nine_measured_bits_and_keeps_feret_and_limit():
+    """Only `FERET` and `LIMIT` remain in `UNSERVED` and refuse in `save_results`."""
+    import numpy as np
+    from pyfiji.ij1 import image_plus, image_statistics, results_table
+
+    assert analyzer.UNSERVED == (measurements.FERET | measurements.LIMIT)
+    imp = image_plus.ImagePlus("b", np.zeros((8, 8), dtype=np.uint8), image_plus.GRAY8)
+    saved_rt = analyzer.get_results_table()
+    saved_meas = analyzer.get_measurements()
+    try:
+        analyzer.set_results_table(results_table.ResultsTable())
+        analyzer.set_measurements(measurements.FERET)
+        with pytest.raises(NotTranscribed) as raised:
+            analyzer.Analyzer(imp).measure()
+        assert str(raised.value) == f"PyFiji has no {analyzer.NOT_TRANSCRIBED['options']} yet"
+
+        analyzer.set_results_table(results_table.ResultsTable())
+        analyzer.set_measurements(measurements.LIMIT)
+        with pytest.raises(NotTranscribed) as raised_stat:
+            analyzer.Analyzer(imp).measure()
+        assert str(raised_stat.value) == f"PyFiji has no {image_statistics.NOT_TRANSCRIBED['limit']} yet"
+
+        a = analyzer.Analyzer(imp, measurements.LIMIT, results_table.ResultsTable())
+        with pytest.raises(NotTranscribed) as raised_save:
+            a.save_results(image_statistics.ImageStatistics(imp.processor()), None)
+        assert str(raised_save.value) == f"PyFiji has no {analyzer.NOT_TRANSCRIBED['options']} yet"
+    finally:
+        analyzer.set_results_table(saved_rt)
+        analyzer.set_measurements(saved_meas)
+
+
+def test_save_results_all_nine_new_statistics_bits_match_ij1_oracle():
+    """All 5 IJ1 1.54p ground-truth oracle cases for CENTROID..SHAPE_DESCRIPTORS."""
+    import math
+    import numpy as np
+    from pyfiji.ij1 import calibration, image_plus, results_table, roi as roi_module, wand
+
+    ys, xs = np.mgrid[0:32, 0:32]
+    arr = ((xs * 7 + ys * 5) & 0xFF).astype(np.uint8)
+    mask_bits = (
+        measurements.AREA
+        | measurements.MEAN
+        | measurements.MIN_MAX
+        | measurements.CENTROID
+        | measurements.CENTER_OF_MASS
+        | measurements.PERIMETER
+        | measurements.ELLIPSE
+        | measurements.SHAPE_DESCRIPTORS
+        | measurements.MEDIAN
+        | measurements.SKEWNESS
+        | measurements.KURTOSIS
+        | measurements.AREA_FRACTION
+    )
+
+    saved_rt = analyzer.get_results_table()
+    saved_meas = analyzer.get_measurements()
+    saved_prec = analyzer.get_precision()
+    try:
+        analyzer.set_precision(6)
+        analyzer.set_measurements(mask_bits)
+
+        def run_case(imp):
+            rt = results_table.ResultsTable()
+            analyzer.set_results_table(rt)
+            analyzer.Analyzer(imp).measure()
+            return rt
+
+        # 1. no_roi (note: Plane carries no threshold in PyFiji, so measure() gives
+        # unthresholded non-zero %Area = 1020/1024*100 = 99.609375)
+        imp1 = image_plus.ImagePlus("test", arr.copy(), image_plus.GRAY8)
+        rt1 = run_case(imp1)
+        assert rt1.get_value("Area", 0) == pytest.approx(1024.0, abs=1e-6)
+        assert rt1.get_value("Mean", 0) == pytest.approx(132.5, abs=1e-6)
+        assert rt1.get_value("Min", 0) == pytest.approx(0.0, abs=1e-6)
+        assert rt1.get_value("Max", 0) == pytest.approx(255.0, abs=1e-6)
+        assert rt1.get_value("X", 0) == pytest.approx(16.0, abs=1e-6)
+        assert rt1.get_value("Y", 0) == pytest.approx(16.0, abs=1e-6)
+        assert rt1.get_value("XM", 0) == pytest.approx(16.394340, abs=1e-6)
+        assert rt1.get_value("YM", 0) == pytest.approx(16.058491, abs=1e-6)
+        assert rt1.get_value("Perim.", 0) == pytest.approx(128.0, abs=1e-6)
+        assert rt1.get_value("Major", 0) == pytest.approx(36.108133, abs=1e-6)
+        assert rt1.get_value("Minor", 0) == pytest.approx(36.108133, abs=1e-6)
+        assert rt1.get_value("Angle", 0) == pytest.approx(0.0, abs=1e-6)
+        assert rt1.get_value("Circ.", 0) == pytest.approx(0.785398, abs=1e-6)
+        assert rt1.get_value("Median", 0) == pytest.approx(139.0, abs=1e-6)
+        assert rt1.get_value("Skew", 0) == pytest.approx(-0.129543, abs=1e-6)
+        assert rt1.get_value("Kurt", 0) == pytest.approx(-1.175503, abs=1e-6)
+        assert rt1.get_value("%Area", 0) == pytest.approx(99.609375, abs=1e-6)
+        assert rt1.get_value("AR", 0) == pytest.approx(1.0, abs=1e-6)
+        assert rt1.get_value("Round", 0) == pytest.approx(1.0, abs=1e-6)
+        assert rt1.get_value("Solidity", 0) == pytest.approx(1.0, abs=1e-6)
+        # First row sets decimal places on shape descriptor columns
+        for col in (
+            results_table.CIRCULARITY,
+            results_table.ASPECT_RATIO,
+            results_table.ROUNDNESS,
+            results_table.SOLIDITY,
+        ):
+            assert rt1._decimal_places[col] == 6
+
+        # 2. OvalRoi(4, 5, 11, 7)
+        imp2 = image_plus.ImagePlus("test", arr.copy(), image_plus.GRAY8)
+        imp2.roi = roi_module.Roi(4, 5, 11, 7, type=roi_module.OVAL)
+        rt2 = run_case(imp2)
+        assert rt2.get_value("Area", 0) == pytest.approx(61.0, abs=1e-6)
+        assert rt2.get_value("Mean", 0) == pytest.approx(103.0, abs=1e-6)
+        assert rt2.get_value("Min", 0) == pytest.approx(63.0, abs=1e-6)
+        assert rt2.get_value("Max", 0) == pytest.approx(143.0, abs=1e-6)
+        assert rt2.get_value("X", 0) == pytest.approx(9.5, abs=1e-6)
+        assert rt2.get_value("Y", 0) == pytest.approx(8.5, abs=1e-6)
+        assert rt2.get_value("XM", 0) == pytest.approx(10.023635, abs=1e-6)
+        assert rt2.get_value("YM", 0) == pytest.approx(8.646427, abs=1e-6)
+        assert rt2.get_value("Perim.", 0) == pytest.approx(28.624484, abs=1e-6)
+        assert rt2.get_value("Major", 0) == pytest.approx(11.095557, abs=1e-6)
+        assert rt2.get_value("Minor", 0) == pytest.approx(6.999884, abs=1e-6)
+        assert rt2.get_value("Angle", 0) == pytest.approx(0.0, abs=1e-6)
+        assert rt2.get_value("Circ.", 0) == pytest.approx(0.935544, abs=1e-6)
+        assert rt2.get_value("Median", 0) == pytest.approx(103.0, abs=1e-6)
+        assert rt2.get_value("Skew", 0) == pytest.approx(0.0, abs=1e-6)
+        assert rt2.get_value("Kurt", 0) == pytest.approx(-1.015622, abs=1e-6)
+        assert rt2.get_value("%Area", 0) == pytest.approx(100.0, abs=1e-6)
+        assert rt2.get_value("AR", 0) == pytest.approx(1.585106, abs=1e-6)
+        assert rt2.get_value("Round", 0) == pytest.approx(0.630873, abs=1e-6)
+        assert rt2.get_value("Solidity", 0) == pytest.approx(1.0, abs=1e-6)
+
+        # 3. PolygonRoi([2,10,12,5], [2,2,7,9], 4, POLYGON) uncalibrated
+        imp3 = image_plus.ImagePlus("test", arr.copy(), image_plus.GRAY8)
+        imp3.roi = roi_module.Roi(
+            2, 2, 10, 7, type=roi_module.POLYGON, xs=[2, 10, 12, 5], ys=[2, 2, 7, 9]
+        )
+        rt3 = run_case(imp3)
+        assert rt3.get_value("Area", 0) == pytest.approx(47.0, abs=1e-6)
+        assert rt3.get_value("Mean", 0) == pytest.approx(68.382979, abs=1e-6)
+        assert rt3.get_value("X", 0) == pytest.approx(7.031915, abs=1e-6)
+        assert rt3.get_value("Y", 0) == pytest.approx(5.031915, abs=1e-6)
+        assert rt3.get_value("XM", 0) == pytest.approx(7.582452, abs=1e-6)
+        assert rt3.get_value("YM", 0) == pytest.approx(5.326073, abs=1e-6)
+        assert rt3.get_value("Perim.", 0) == pytest.approx(28.281048, abs=1e-6)
+        assert rt3.get_value("Major", 0) == pytest.approx(8.784152, abs=1e-6)
+        assert rt3.get_value("Minor", 0) == pytest.approx(6.812525, abs=1e-6)
+        assert rt3.get_value("Angle", 0) == pytest.approx(163.462476, abs=1e-6)
+        assert rt3.get_value("Circ.", 0) == pytest.approx(0.738443, abs=1e-6)
+        assert rt3.get_value("Median", 0) == pytest.approx(70.0, abs=1e-6)
+        assert rt3.get_value("Skew", 0) == pytest.approx(-0.237438, abs=1e-6)
+        assert rt3.get_value("Kurt", 0) == pytest.approx(-0.526329, abs=1e-6)
+        assert rt3.get_value("%Area", 0) == pytest.approx(100.0, abs=1e-6)
+        assert rt3.get_value("AR", 0) == pytest.approx(1.289412, abs=1e-6)
+        assert rt3.get_value("Round", 0) == pytest.approx(0.775547, abs=1e-6)
+        assert rt3.get_value("Solidity", 0) == pytest.approx(0.989474, abs=1e-6)
+
+        # 4. PolygonRoi calibrated (pixelWidth=0.5, pixelHeight=0.25) -> AR=NaN, Round=inf
+        imp4 = image_plus.ImagePlus("test", arr.copy(), image_plus.GRAY8)
+        cal = calibration.Calibration()
+        cal.pixel_width = 0.5
+        cal.pixel_height = 0.25
+        imp4.set_calibration(cal)
+        imp4.roi = roi_module.Roi(
+            2, 2, 10, 7, type=roi_module.POLYGON, xs=[2, 10, 12, 5], ys=[2, 2, 7, 9]
+        )
+        rt4 = run_case(imp4)
+        assert rt4.get_value("Area", 0) == pytest.approx(5.875, abs=1e-6)
+        assert rt4.get_value("Perim.", 0) == pytest.approx(11.441201, abs=1e-6)
+        assert rt4.get_value("Major", 0) == 0.0
+        assert rt4.get_value("Minor", 0) == 0.0
+        assert rt4.get_value("Circ.", 0) == pytest.approx(0.563994, abs=1e-6)
+        assert math.isnan(rt4.get_value("AR", 0))
+        assert rt4.get_value("Round", 0) == float("inf")
+        assert rt4.get_value("Solidity", 0) == pytest.approx(0.989474, abs=1e-6)
+
+        # 5. traced_L on 24x24 byte image
+        arr_l = np.zeros((24, 24), dtype=np.uint8)
+        arr_l[4:10, 4:7] = 255
+        arr_l[7:10, 7:11] = 255
+        w = wand.Wand(arr_l)
+        w.auto_outline(4, 4, 255, 255)
+        lxs = w.xpoints[:w.npoints]
+        lys = w.ypoints[:w.npoints]
+        imp5 = image_plus.ImagePlus("traced_L", arr_l, image_plus.GRAY8)
+        imp5.roi = roi_module.Roi(
+            min(lxs), min(lys), max(lxs) - min(lxs), max(lys) - min(lys),
+            type=roi_module.TRACED_ROI, xs=lxs, ys=lys,
+        )
+        rt5 = run_case(imp5)
+        assert rt5.get_value("Area", 0) == pytest.approx(30.0, abs=1e-6)
+        assert rt5.get_value("Perim.", 0) == pytest.approx(22.485281, abs=1e-6)
+        assert rt5.get_value("Circ.", 0) == pytest.approx(0.745649, abs=1e-6)
+        assert rt5.get_value("AR", 0) == pytest.approx(1.585607, abs=1e-6)
+        assert rt5.get_value("Round", 0) == pytest.approx(0.630673, abs=1e-6)
+        assert rt5.get_value("Solidity", 0) == pytest.approx(0.833333, abs=1e-6)
+    finally:
+        analyzer.set_results_table(saved_rt)
+        analyzer.set_measurements(saved_meas)
+        analyzer.set_precision(saved_prec)

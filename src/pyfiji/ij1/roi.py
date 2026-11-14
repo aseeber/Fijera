@@ -27,6 +27,7 @@ sentence names it only because that tool lists this file as a site quoting it,
 and goes red if the number moves and this line does not.
 """
 import math
+import struct
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -1276,40 +1277,59 @@ class Roi:
         return 4
 
     def get_length(self, cal=None):
-        """`Roi.getLength()` (`Roi.java:340-354`) and `Line.getLength()` (`Line.java:430-437`).
+        """`Roi.getLength()` (`Roi.java:340-354`), `Line.getLength()` (`Line.java:430-437`),
+        `OvalRoi.getLength()` (`OvalRoi.java:428-438`), and `PolygonRoi.getLength()`
+        (`PolygonRoi.java:1255-1486`).
 
-            double perimeter = 2.0*width*pw + 2.0*height*ph;
-            if (cornerDiameter > 0) {   // Ramanujan's approximation
-                double a = 0.5*Math.min(cornerDiameter, width)*pw;
-                double b = 0.5*Math.min(cornerDiameter, height)*ph;
-                perimeter += Math.PI*(3*(a+b) - Math.sqrt((3*a+b)*(a+3*b))) - 4*(a+b);
-            }
-
-        `pw` and `ph` are the **ROI's own image**'s pixel dimensions (`Roi.java:342-346`,
+        `pw` and `ph` are the ROI's own image's pixel dimensions (`Roi.java:342-346`,
         `Line.java:432-434`), read through a back-reference ADR 0007 §6 declines — a
         `Roi` here does not know which image it is on — so callers that need calibration
         pass `cal` explicitly, while uncalibrated callers (`equals` below) omit it and
         get `1.0`.
-
-        **`PolygonRoi` overrides it and that override remains declined**, so a polygon
-        answers its bounding box's perimeter here where ij1 answers the sum of its
-        segments. `LINE` now executes `Line.getLength()`.
         """
+        pw = cal.pixel_width if cal is not None else 1.0
+        ph = cal.pixel_height if cal is not None else 1.0
         if self.type == LINE:
             x1d, y1d, x2d, y2d = line_ends(self)
-            pw = cal.pixel_width if cal is not None else 1.0
-            ph = cal.pixel_height if cal is not None else 1.0
             return math.sqrt(
                 (x2d - x1d) * pw * (x2d - x1d) * pw
                 + (y2d - y1d) * ph * (y2d - y1d) * ph
             )
-        perimeter = 2.0 * self.width + 2.0 * self.height          # :347
-        if self.corner_diameter > 0:                              # :348
-            a = 0.5 * min(self.corner_diameter, self.width)       # :349
-            b = 0.5 * min(self.corner_diameter, self.height)      # :350
+        if self.type == OVAL:                                     # OvalRoi.java:428-438
+            a = 0.5 * self.width * pw
+            b = 0.5 * self.height * ph
+            return math.pi * (3.0 * (a + b) - math.sqrt((3.0 * a + b) * (a + 3.0 * b)))
+        if self.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE):
+            return _polygon_length(self, pw, ph)
+        perimeter = 2.0 * self.width * pw + 2.0 * self.height * ph   # :347
+        if self.corner_diameter > 0:                                  # :348
+            a = 0.5 * min(self.corner_diameter, self.width) * pw      # :349
+            b = 0.5 * min(self.corner_diameter, self.height) * ph     # :350
             perimeter += (math.pi * (3 * (a + b) - math.sqrt((3 * a + b) * (a + 3 * b)))
-                          - 4 * (a + b))                          # :351
-        return perimeter                                          # :353
+                          - 4 * (a + b))                              # :351
+        return perimeter                                              # :353
+
+    def get_float_convex_hull(self):
+        """`Roi.getFloatConvexHull()` (`Roi.java:478-481`) via `FloatPolygon.getConvexHull()`
+        (`FloatPolygon.java:155-218`).
+
+        Returns `(xs, ys)` of float convex hull vertices in image pixel coordinates. For
+        `OVAL`, flattens `Ellipse2D.Double(x-0.0004, y-0.0004, w+0.0008, h+0.0008)` directly
+        (`OvalRoi.java:337-339`, `ShapeRoi.FLATNESS`) while leaving `float_polygon()`'s
+        refusal intact for `xy_writer` callers.
+        """
+        if self.type == OVAL:
+            xs, ys = _oval_float_polygon(self.x, self.y, self.width, self.height)
+        elif self.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE) and not self.xs:
+            return [], []
+        else:
+            xs, ys = self.float_polygon()
+        return _convex_hull(xs, ys)
+
+    def get_convex_hull(self):
+        """`Roi.getConvexHull()` (`Roi.java:471-474`) — rounded integer convex hull `(xs, ys)`."""
+        fx, fy = self.get_float_convex_hull()
+        return to_int_r(fx), to_int_r(fy)
 
     def get_raw_length(self):
         """`Line.getRawLength()` (`Line.java:440-442`) — uncalibrated pixel length."""
@@ -1363,12 +1383,6 @@ class Roi:
         is about: the manager stores a **clone** with a position and a name written onto it
         (`:413-418`), so a field-by-field `==` against the image's live selection answers
         false and the duplicate test would never fire.
-
-        **Two ROIs that differ only in their vertices compare equal**, because
-        `get_length()` above is the base class's and `PolygonRoi`'s override is declined.
-        That is reachable: two traced selections with the same bounding box. Stated rather
-        than guarded, because the guard would be the subclass ADR 0007 §6 says not to
-        invent.
         """
         if not isinstance(other, Roi):                            # :2404
             return False                                          # :2411
@@ -2519,6 +2533,253 @@ def _stroke_line_width(roi, line_width: int) -> int:
     if roi.stroke_width > 1.0:
         return int(math.floor(roi.stroke_width + 0.5))
     return line_width
+
+
+def _is_traced_polygon(roi: Roi) -> bool:
+    """`PolygonRoi.isTraced()` (`PolygonRoi.java:1420-1448`)."""
+    from pyfiji.ij1 import roi_decoder                        # noqa: PLC0415
+
+    if roi.type == TRACED_ROI:
+        return True
+    if roi.type != POLYGON or roi.subtype == roi_decoder.SUBTYPE_ROTATED_RECT:
+        return False
+    xs, ys = roi.xs, roi.ys
+    if not xs or not ys or len(xs) != len(ys):
+        return False
+    n = len(xs)
+    for i in range(n):
+        if xs[i] != int(xs[i]) or ys[i] != int(ys[i]):
+            return False
+        nexti = 0 if i + 1 == n else i + 1
+        if (xs[nexti] - xs[i]) != 0 and (ys[nexti] - ys[i]) != 0:
+            return False
+    return True
+
+
+def _traced_perimeter(roi: Roi, pw: float, ph: float) -> float:
+    """`PolygonRoi.getTracedPerimeter(ImagePlus)` (`PolygonRoi.java:1348-1385`)."""
+    if not roi.xs or not roi.ys or len(roi.xs) != len(roi.ys):
+        return float("nan")
+    if roi.type == TRACED_ROI and any(v != int(v) for v in (*roi.xs, *roi.ys)):
+        return float("nan")
+    n = len(roi.xs)
+    if n < 4:
+        return 0.0
+    xs = [int(v) for v in roi.xs]
+    ys = [int(v) for v in roi.ys]
+    sumdx = 0
+    sumdy = 0
+    n_corners = 0
+    dx1 = xs[0] - xs[n - 1]
+    dy1 = ys[0] - ys[n - 1]
+    side1 = abs(dx1) + abs(dy1)
+    corner = False
+    for i in range(n):
+        nexti = 0 if i + 1 == n else i + 1
+        dx2 = xs[nexti] - xs[i]
+        dy2 = ys[nexti] - ys[i]
+        sumdx += abs(dx1)
+        sumdy += abs(dy1)
+        side2 = abs(dx2) + abs(dy2)
+        if side1 > 1 or not corner:
+            corner = True
+            n_corners += 1
+        else:
+            corner = False
+        dx1 = dx2
+        dy1 = dy2
+        side1 = side2
+    return sumdx * pw + sumdy * ph - (n_corners * ((pw + ph) - math.sqrt(pw * pw + ph * ph)))
+
+
+def _smoothed_line_length(xs, ys, pw: float, ph: float) -> float:
+    """`PolygonRoi.getSmoothedLineLength(ImagePlus)` (`PolygonRoi.java:1255-1303`)."""
+    n = len(xs)
+    w2 = pw * pw
+    h2 = ph * ph
+    dx = (xs[0] + xs[1] + xs[2]) / 3.0 - xs[0]
+    dy = (ys[0] + ys[1] + ys[2]) / 3.0 - ys[0]
+    length = math.sqrt(dx * dx * w2 + dy * dy * h2)
+    for i in range(1, n - 2):
+        dx = (xs[i + 2] - xs[i - 1]) / 3.0
+        dy = (ys[i + 2] - ys[i - 1]) / 3.0
+        length += math.sqrt(dx * dx * w2 + dy * dy * h2)
+    dx = xs[n - 1] - (xs[n - 3] + xs[n - 2] + xs[n - 1]) / 3.0
+    dy = ys[n - 1] - (ys[n - 3] + ys[n - 2] + ys[n - 1]) / 3.0
+    length += math.sqrt(dx * dx * w2 + dy * dy * h2)
+    return length
+
+
+def _smoothed_perimeter(xs, ys, pw: float, ph: float) -> float:
+    """`PolygonRoi.getSmoothedPerimeter(ImagePlus)` (`PolygonRoi.java:1307-1335`)."""
+    length = _smoothed_line_length(xs, ys, pw, ph)
+    dx = xs[-1] - xs[0]
+    dy = ys[-1] - ys[0]
+    return length + math.sqrt(dx * dx * pw * pw + dy * dy * ph * ph)
+
+
+def _polygon_length(roi: Roi, pw: float, ph: float) -> float:
+    """`PolygonRoi.getLength(ImagePlus)` (`PolygonRoi.java:1397-1486`)."""
+    if _is_traced_polygon(roi):
+        return _traced_perimeter(roi, pw, ph)
+    xs = roi.xs or []
+    ys = roi.ys or []
+    n = len(xs)
+    if n > 2:
+        if roi.type == FREEROI:
+            return _smoothed_perimeter(xs, ys, pw, ph)
+        if roi.type == FREELINE and not (roi.width == 0 or roi.height == 0):
+            return _smoothed_line_length(xs, ys, pw, ph)
+    if n < 2:
+        return 0.0
+    length = 0.0
+    for i in range(n - 1):
+        dx = (xs[i + 1] - xs[i]) * pw
+        dy = (ys[i + 1] - ys[i]) * ph
+        length += math.sqrt(dx * dx + dy * dy)
+    if roi.is_area():
+        dx = (xs[0] - xs[n - 1]) * pw
+        dy = (ys[0] - ys[n - 1]) * ph
+        length += math.sqrt(dx * dx + dy * dy)
+    return length
+
+
+def _f32(value: float) -> float:
+    return struct.unpack("f", struct.pack("f", value))[0]
+
+
+def _pt_seg_dist_sq(x1: float, y1: float, x2: float, y2: float,
+                    px: float, py: float) -> float:
+    """`java.awt.geom.Line2D.ptSegDistSq` for `CubicCurve2D.getFlatnessSq`."""
+    x2 -= x1
+    y2 -= y1
+    px -= x1
+    py -= y1
+    dotprod = px * x2 + py * y2
+    if dotprod <= 0.0:
+        projlen_sq = 0.0
+    else:
+        px = x2 - px
+        py = y2 - py
+        dotprod = px * x2 + py * y2
+        projlen_sq = 0.0 if dotprod <= 0.0 else (dotprod * dotprod) / (x2 * x2 + y2 * y2)
+    len_sq = px * px + py * py - projlen_sq
+    return 0.0 if len_sq < 0.0 else len_sq
+
+
+def _oval_float_polygon(x: int, y: int, width: int, height: int,
+                        flatness: float = 0.1, limit: int = 10):
+    """Flatten `Ellipse2D.Double(x-0.0004, y-0.0004, w+0.0008, h+0.0008)` (`OvalRoi.java:338`)."""
+    ex = x - 0.0004
+    ey = y - 0.0004
+    ew = width + 0.0008
+    eh = height + 0.0008
+    if ew < 0.0 or eh < 0.0:
+        return [], []
+    ctrl = 0.5522847498307933
+    pcv = 0.5 + ctrl * 0.5
+    ncv = 0.5 - ctrl * 0.5
+    segments = (
+        (1.0, pcv, pcv, 1.0, 0.5, 1.0),
+        (ncv, 1.0, 0.0, pcv, 0.0, 0.5),
+        (0.0, ncv, ncv, 0.0, 0.5, 0.0),
+        (pcv, 0.0, 1.0, ncv, 1.0, 0.5),
+    )
+    flat_sq = flatness * flatness
+    xs: list[float] = [_f32(ex + ew)]
+    ys: list[float] = [_f32(ey + 0.5 * eh)]
+
+    def _subdivide(x1, y1, cx1, cy1, cx2, cy2, x2, y2, level):
+        d1 = _pt_seg_dist_sq(x1, y1, x2, y2, cx1, cy1)
+        d2 = _pt_seg_dist_sq(x1, y1, x2, y2, cx2, cy2)
+        if level < limit and max(d1, d2) >= flat_sq:
+            x12 = (x1 + cx1) * 0.5
+            y12 = (y1 + cy1) * 0.5
+            cx = (cx1 + cx2) * 0.5
+            cy = (cy1 + cy2) * 0.5
+            x21 = (cx2 + x2) * 0.5
+            y21 = (cy2 + y2) * 0.5
+            cx12 = (x12 + cx) * 0.5
+            cy12 = (y12 + cy) * 0.5
+            cx21 = (cx + x21) * 0.5
+            cy21 = (cy + y21) * 0.5
+            mx = (cx12 + cx21) * 0.5
+            my = (cy12 + cy21) * 0.5
+            _subdivide(x1, y1, x12, y12, cx12, cy12, mx, my, level + 1)
+            _subdivide(mx, my, cx21, cy21, x21, y21, x2, y2, level + 1)
+        else:
+            xs.append(_f32(x2))
+            ys.append(_f32(y2))
+
+    curx = ex + ew
+    cury = ey + 0.5 * eh
+    for c0, c1, c2, c3, c4, c5 in segments:
+        nx = ex + c4 * ew
+        ny = ey + c5 * eh
+        _subdivide(curx, cury, ex + c0 * ew, ey + c1 * eh,
+                   ex + c2 * ew, ey + c3 * eh, nx, ny, 0)
+        curx, cury = nx, ny
+    if len(xs) > 1 and xs[-1] == xs[0] and ys[-1] == ys[0]:
+        xs.pop()
+        ys.pop()
+    return xs, ys
+
+
+def _convex_hull(xs, ys):
+    """`FloatPolygon.getConvexHull()` (`FloatPolygon.java:155-218`) — Jarvis march."""
+    n = len(xs)
+    if n == 0:
+        return [], []
+    smallest_y = min(ys)
+    smallest_x = float("inf")
+    p1 = 0
+    for i in range(n):
+        if ys[i] == smallest_y and xs[i] < smallest_x:
+            smallest_x = xs[i]
+            p1 = i
+    pstart = p1
+    xx: list[float] = []
+    yy: list[float] = []
+    while True:
+        x1 = float(xs[p1])
+        y1 = float(ys[p1])
+        p2 = p1
+        x2 = 0.0
+        y2 = 0.0
+        while True:
+            p2 = 0 if p2 + 1 == n else p2 + 1
+            if p2 == p1:
+                break
+            x2 = float(xs[p2])
+            y2 = float(ys[p2])
+            if not (x2 == x1 and y2 == y1):
+                break
+        p3 = 0 if p2 + 1 == n else p2 + 1
+        if p2 != p1:
+            while True:
+                x3 = float(xs[p3])
+                y3 = float(ys[p3])
+                det = x1 * (y2 - y3) - y1 * (x2 - x3) + (y3 * x2 - y2 * x3)
+                collinear_and_further = False
+                if det == 0.0 and p3 != p2:
+                    d2sqr = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
+                    d3sqr = (x3 - x1) * (x3 - x1) + (y3 - y1) * (y3 - y1)
+                    collinear_and_further = d3sqr > d2sqr
+                if det > 0.0 or collinear_and_further:
+                    x2, y2, p2 = x3, y3, p3
+                p3 = 0 if p3 + 1 == n else p3 + 1
+                if p3 == p1:
+                    break
+        xx.append(x1)
+        yy.append(y1)
+        if p2 == p1:
+            break
+        p1 = p2
+        if len(xx) > 1 and float(xs[p1]) == xx[0] and float(ys[p1]) == yy[0]:
+            break
+        if p1 == pstart:
+            break
+    return xx, yy
 
 
 def to_int_r(values):
