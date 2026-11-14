@@ -630,8 +630,12 @@ def test_lut_applier_refuses_the_seventy_lines_no_reference_row_reaches(tmp_path
     imp = WindowManager.current_image
     imp.reset_threshold()                   # past `:28`, into the 70 lines
     imp.luts[0].min, imp.luts[0].max = 10.0, 200.0        # past the display-range gate
-    with pytest.raises(NotTranscribed, match=r"apply's table \(:55-102\)"):
-        lut_applier.LutApplier().apply(imp, imp.processor())
+    # B4-4 built `apply`'s 8/16-bit table (`:55-102`); under macro options (avoiding the
+    # interactive "Process Stack?" dialog) this arm completes and resets display range (`:101`).
+    macro.set_options(MACRO_OPTIONS)
+    lut_applier.LutApplier().apply(imp, imp.processor())
+    macro.set_options(None)
+    assert imp.display_range() == (0.0, 255.0)
     # The RGB arm, which needs an RGB image to reach at all.
     rgb = ImagePlus("rgb", np.zeros((4, 4), np.uint32), image_type=COLOR_RGB)
     rgb.luts[0].min, rgb.luts[0].max = 10.0, 200.0
