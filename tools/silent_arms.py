@@ -2931,8 +2931,11 @@ GATED = {
 #: the module. A pin by `path:line` into a file whose header is a ledger will move on most
 #: landings in that file, and the assertion below is worth it only because it walks the
 #: candidate all the way down rather than matching the line's text.
+#: **`maximum_finder.py:175` -> `:157` (batch 2026-11-14, B3-5)**: transcribing
+#: `LIST` and `COUNT` updated the header prose above the static-array bullet, shifting
+#: that bullet up 18 lines.
 ARITY_NEAR_MISSES = ("src/pyfiji/ij1/image_statistics.py:127",
-                     "src/pyfiji/ij1/maximum_finder.py:175")
+                     "src/pyfiji/ij1/maximum_finder.py:157")
 
 #: Sites whose item text the boundary rules could not separate, pinned by file with the shape
 #: that beats them. `ij1/__init__.py` is a **column-aligned index**: a module name at column 4
