@@ -1164,6 +1164,9 @@ class ImagePlus:
         #: already false — transcribed because the statement is there, measured because
         #: the reference reads it back.
         self._set_ij_menu_bar = False
+        #: `ImagePlus.java:103` — `private Plot plot`. Written by `set_plot` when a
+        #: `Plot` is shown (`Plot.show:1643`) and read back by `get_plot`.
+        self._plot = None
 
     # -- classmethod --------------------------------------------------------
     @classmethod
@@ -5472,7 +5475,7 @@ class ImagePlus:
 
         **Transcribed because the caller is a statement of a row that runs**
         ([#614](https://github.com/aseeber/PyFiji/issues/614)):
-        `Orthogonal_Views.calibrate:201` and `:210` set it false on each derived view, which
+        `Orthogonal_Views.calibrate:201`/`:210` set it false on each derived view, which
         is a plug-in declining the pause for two windows it is about to move. Two of the
         eighteen cells `docs/wayfinder/orthogonal-views-reference.tsv`'s `calibrate` group
         measures are `yz.menuBar`/`xz.menuBar`, and they have been a **constant** on this
@@ -5484,6 +5487,14 @@ class ImagePlus:
         line is already named as inert.
         """
         self._set_ij_menu_bar = b
+
+    def set_plot(self, plot):
+        """ImagePlus.setPlot(Plot), ImagePlus.java:3521-3523 — attach the `Plot` behind a plot image."""
+        self._plot = plot                                       # :3522
+
+    def get_plot(self):
+        """ImagePlus.getPlot(), ImagePlus.java:3525-3527 — the attached `Plot`, or None."""
+        return self._plot                                       # :3526
 
     def hide(self):
         """ImagePlus.hide, ImagePlus.java:456-471 — **not `close`**, and the pair matters.
