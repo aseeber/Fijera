@@ -1876,7 +1876,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1325 -> 1328 (batch 2026-11-13): +1 P2 `set_options`, +2 P4 `add_results`, `update_results`.
     # 1328 -> 1333 (batch 2026-11-12, P6-P9): +5 new methods (`Analyzer.measure_length`, `EllipseFitter.draw_ellipse`, `EllipseFitter.make_roi`, `ProfilePlot._get_straight_line_profile`, `Roi.get_pixels`), 0 flipped.
     # 1333 -> 1334 (batch 2026-11-14, B3): 0 new methods, +1 flipped (`MaximumFinder._analyze_and_mark_maxima` `built` -> `refuses` via `ResultsTable.show` in B3-5 `LIST`/`COUNT`).
-    assert census["refuses"] == 1334, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1334 -> 1340 (batch 2026-11-14, B4): +6 new refusing methods (`FFT.do_masking`, `LutApplier._apply_table_to_slice`, `LutApplier._reset_contrast_adjuster`, `ParticleAnalyzer.update_slice_summary`, `Roi.get_convex_hull`, `Roi.get_float_convex_hull`), 0 left, 0 flipped.
+    assert census["refuses"] == 1340, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1897,7 +1898,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                       "and 1255 at #630, 1277 at #612, 1279 at #638, "
                                       "1308 at #637, 1314 at #642, 1318 at #657, "
                                       "1319 at #655, 1325 at #647, 1328 at batch 2026-11-13, "
-                                      "1333 at batch 2026-11-12, 1334 at batch 2026-11-14")
+                                      "1333 at batch 2026-11-12, 1334 at batch 2026-11-14 B3, "
+                                      "1340 at batch 2026-11-14 B4")
     # **4 -> 5 with [#528](https://github.com/aseeber/PyFiji/issues/528)**, and it is the
     # **first time this figure has moved at all** — ten landings held it at 4 and the sentence
     # that used to stand here said so.
@@ -2466,7 +2468,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # and the walk reports this.
     # 925 -> 935 (batch 2026-11-12, P6-P9): +10 built (6 EllipseFitter, 3 Roi, 1 Analyzer._convert_to_original_depth), 0 flipped.
     # 935 -> 936 (batch 2026-11-14, B3): +2 built (`ImagePlus.set_plot`, `ImagePlus.get_plot` in B3-1), -1 flipped (`MaximumFinder._analyze_and_mark_maxima`).
-    assert census["built"] == 936, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 936 -> 940 (batch 2026-11-14, B4): +4 new built methods (`Analyzer._get_polygon_area`, `ParticleAnalyzer.add_mean`, `ParticleAnalyzer.add_means`, `ResultsTable.get_default_heading`), 0 left, 0 flipped.
+    assert census["built"] == 940, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2483,7 +2486,7 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
                                     "and 900 at #630, 909 at #612, 923 at #637, "
                                     "921 at #642, 922 at #649 "
                                     "and 927 at #648, 928 at #657, 935 at batch 2026-11-12, "
-                                    "936 at batch 2026-11-14")
+                                    "936 at batch 2026-11-14 B3, 940 at batch 2026-11-14 B4")
 
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     # **`clone` went `built -> refuses` at [#555](https://github.com/aseeber/PyFiji/issues/555)
