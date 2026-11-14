@@ -164,9 +164,13 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
     **`display` left with the Display-results ticket**, built rather than reworded:
     `ResultsTable.add_results`/`update_results` serve `:977` and `:649`, and §6 below grades
     them.
+
+    **`summary` left with B4-6**, built rather than reworded:
+    `ResultsTable.get_default_heading`, `update_slice_summary`, `add_means`, and `add_mean`
+    serve `:591` and `:653`, and §7 below grades them.
     """
     assert set(pa.NOT_TRANSCRIBED) == {
-        "show", "glasbey", "manager", "summary", "circularity", "redirect", "rgb",
+        "show", "glasbey", "manager", "circularity", "redirect", "rgb",
         "insitu", "four"}
     for arm, sentence in pa.NOT_TRANSCRIBED.items():
         with pytest.raises(NotTranscribed) as raised:
@@ -197,9 +201,10 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
 #:
 #: **`display` left the same way**, when `ResultsTable.add_results` built `saveResults:977`;
 #: its keyword now reaches the rows §6 counts.
+#:
+#: **`summarize` left with B4-6**; its keyword now reaches the summary table §7 grades.
 ARMS_BY_KEYWORD = {
     "add": "manager",
-    "summarize": "summary",
     "show=Outlines": "show",
     "four": "four",
 }
@@ -993,3 +998,313 @@ def test_with_a_results_window_rows_append_unrepainted_and_one_update_follows(ap
     assert repaints == [len(masks)], "one updateDisplay, after the last append"
     assert appends == []
     assert window.table.rowCount() == len(masks)
+
+
+# ===========================================================================
+# 7. Summarize (`updateSliceSummary`, `addMeans`, `addMean`)
+# ===========================================================================
+
+def _oracle_case_1_image() -> ImagePlus:
+    """32x32 single slice `parts.tif` with 3 binary-255 particles (16, 6 L-shape, 4 px)."""
+    a = np.zeros((32, 32), dtype=np.uint8)
+    a[2:6, 2:6] = 255           # 16 px (4x4 square)
+    a[10:14, 10] = 255          # 6 px L-shape (4 vertical + 2 horizontal)
+    a[13, 11:13] = 255
+    a[20:22, 20:22] = 255       # 4 px (2x2 square)
+    imp = ImagePlus("parts.tif", a[None, :, :])
+    imp.set_threshold(100, 255, NO_LUT_UPDATE)
+    return imp
+
+
+def _oracle_case_2_stack() -> ImagePlus:
+    """32x32 2-slice stack `stk.tif`: slice 1 (`first`, 9+4 px) and slice 2 (`empty`, 0 px)."""
+    s1 = np.zeros((32, 32), dtype=np.uint8)
+    s1[2:5, 2:5] = 255          # 9 px, mean 255
+    s1[10:12, 10:12] = 165      # 4 px, mean 165 -> slice mean of means = 210
+    s2 = np.zeros((32, 32), dtype=np.uint8)
+    imp = ImagePlus("stk.tif", np.stack([s1, s2]))
+    imp.set_slice_label("first", 1)
+    imp.set_slice_label("empty", 2)
+    imp.set_threshold(100, 255, NO_LUT_UPDATE)
+    return imp
+
+
+def test_summarize_single_slice_matches_oracle_case_1(app):
+    """Single-slice Summarize matches IJ1 1.54p oracle Case 1 (`Summary` window)."""
+    from pyfiji.ij1 import measurements
+    from pyfiji.ui.text_window import TextWindow
+
+    text_window.show_listener = TextWindow
+    analyzer.set_measurements(measurements.AREA | measurements.MEAN | measurements.MIN_MAX)
+    analyzer.set_precision(4)
+    imp = _oracle_case_1_image()
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+
+    executer.run_with_options(LABEL, "size=0-Infinity summarize clear", imp)
+
+    frame = WindowManager.get_frame("Summary")
+    assert frame is not None
+    assert text_window.is_text_window(frame)
+    summary_rt = frame.get_text_panel().get_results_table()
+    assert summary_rt is not None
+    assert summary_rt.size() == 1
+    assert summary_rt.get_column_headings() == (
+        "Slice\tCount\tTotal Area\tAverage Size\t%Area\tMean")
+    assert summary_rt.get_row_as_string(0) == "parts.tif\t3\t26\t8.6667\t2.5391\t255"
+    assert summary_rt.get_value("Count", 0) == 3.0
+    assert summary_rt.get_value("Total Area", 0) == 26.0
+    assert summary_rt.get_value("Average Size", 0) == pytest.approx(26.0 / 3.0)
+    assert summary_rt.get_value("%Area", 0) == pytest.approx(26.0 * 100.0 / 1024.0)
+    assert summary_rt.get_value("Mean", 0) == 255.0
+
+
+def test_summarize_stack_with_empty_slice_matches_oracle_case_2(app):
+    """2-slice stack Summarize with 0-particle slice matches IJ1 1.54p oracle Case 2."""
+    import math
+    from pyfiji.ij1 import measurements
+    from pyfiji.ui.text_window import TextWindow
+
+    text_window.show_listener = TextWindow
+    analyzer.set_measurements(measurements.AREA | measurements.MEAN | measurements.MIN_MAX)
+    analyzer.set_precision(4)
+    imp = _oracle_case_2_stack()
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+
+    executer.run_with_options(LABEL, "size=0-Infinity summarize clear stack", imp)
+
+    frame = WindowManager.get_frame("Summary of stk.tif")
+    assert frame is not None
+    assert text_window.is_text_window(frame)
+    summary_rt = frame.get_text_panel().get_results_table()
+    assert summary_rt is not None
+    assert summary_rt.size() == 2
+    assert summary_rt.get_column_headings() == (
+        "Slice\tCount\tTotal Area\tAverage Size\t%Area\tMean")
+    assert summary_rt.get_row_as_string(0) == "first\t2\t13\t6.5000\t1.2695\t210"
+    assert summary_rt.get_row_as_string(1) == "empty\t0\t0\tNaN\t0.0000\tNaN"
+    assert summary_rt.get_value("Count", 1) == 0.0
+    assert summary_rt.get_value("Total Area", 1) == 0.0
+    assert math.isnan(summary_rt.get_value("Average Size", 1))
+    assert summary_rt.get_value("%Area", 1) == 0.0
+    assert math.isnan(summary_rt.get_value("Mean", 1))
+
+
+def test_summarize_stack_empty_slice_label_falls_back_to_slice_number(app):
+    """Unlabeled stack slices fall back to `str(slice)` (`ParticleAnalyzer.java:694`)."""
+    from pyfiji.ij1 import measurements
+    from pyfiji.ui.text_window import TextWindow
+
+    text_window.show_listener = TextWindow
+    analyzer.set_measurements(measurements.AREA)
+    s1 = np.zeros((16, 16), dtype=np.uint8)
+    s1[2:4, 2:4] = 255
+    s2 = np.zeros((16, 16), dtype=np.uint8)
+    imp = ImagePlus("unlabeled.tif", np.stack([s1, s2]))
+    imp.set_threshold(100, 255, NO_LUT_UPDATE)
+    WindowManager.add_image(imp)
+    WindowManager.set_current_image(imp)
+
+    executer.run_with_options(LABEL, "size=0-Infinity summarize clear stack", imp)
+
+    summary_rt = WindowManager.get_frame("Summary of unlabeled.tif").get_text_panel().get_results_table()
+    assert summary_rt.get_column_headings() == "Slice\tCount\tTotal Area\tAverage Size\t%Area"
+    assert [summary_rt.get_string_value("Slice", i) for i in range(2)] == ["1", "2"]
+
+
+def test_summarize_reuses_open_summary_window_across_runs(app):
+    """A second single-slice Summarize appends to the open `Summary` window."""
+    from pyfiji.ij1 import measurements
+    from pyfiji.ui.text_window import TextWindow
+
+    text_window.show_listener = TextWindow
+    analyzer.set_measurements(measurements.AREA | measurements.MEAN)
+
+    imp1 = _oracle_case_1_image()
+    WindowManager.add_image(imp1)
+    WindowManager.set_current_image(imp1)
+    executer.run_with_options(LABEL, "size=0-Infinity summarize clear", imp1)
+
+    imp2 = ImagePlus("board.tif", board()[None, :, :])
+    imp2.set_threshold(100, 255, NO_LUT_UPDATE)
+    WindowManager.add_image(imp2)
+    WindowManager.set_current_image(imp2)
+    executer.run_with_options(LABEL, "size=0-Infinity summarize clear", imp2)
+
+    frame = WindowManager.get_frame("Summary")
+    summary_rt = frame.get_text_panel().get_results_table()
+    assert summary_rt.size() == 2
+    assert summary_rt.get_string_value("Slice", 0) == "parts.tif"
+    assert summary_rt.get_string_value("Slice", 1) == "board.tif"
+    assert summary_rt.get_value("Count", 0) == 3.0
+    assert summary_rt.get_value("Count", 1) == 4.0
+
+
+def test_set_summary_table_suppresses_window_and_ignores_open_summary(app):
+    """`set_summary_table` clears `show_summary_table` and writes into the injected table."""
+    from pyfiji.ij1 import measurements
+    from pyfiji.ui.text_window import TextWindow
+
+    text_window.show_listener = TextWindow
+    existing = ResultsTable()
+    existing.increment_counter()
+    existing.add_value("Slice", "prior")
+    existing.add_value("Count", 99)
+    existing.show("Summary")
+
+    custom = ResultsTable()
+    pa.set_summary_table(custom)
+    imp = _oracle_case_1_image()
+    rt = ResultsTable()
+    plugin = pa.ParticleAnalyzer(
+        pa.CLEAR_WORKSHEET | pa.DISPLAY_SUMMARY,
+        measurements.AREA | measurements.MEAN,
+        rt,
+    )
+    assert plugin.analyze(imp) is True
+    assert plugin.show_summary_table is False
+    assert custom.size() == 1
+    assert custom.get_string_value("Slice", 0) == "parts.tif"
+    assert custom.get_value("Count", 0) == 3.0
+    assert custom.get_value("Total Area", 0) == 26.0
+    # Pre-existing open Summary window was not modified.
+    prior_rt = WindowManager.get_frame("Summary").get_text_panel().get_results_table()
+    assert prior_rt.size() == 1
+    assert prior_rt.get_string_value("Slice", 0) == "prior"
+
+
+def test_summarize_total_area_with_roi_mask_and_calibration():
+    """`total_area` uses calibrated rect area or masked `ImageStatistics` area (`:591-595`)."""
+    from pyfiji.ij1 import measurements
+
+    a = np.zeros((10, 10), dtype=np.uint8)
+    a[2:4, 2:4] = 255  # 4 px inside both rect and mask
+    imp = ImagePlus("roi.tif", a[None, :, :])
+    imp.calibration.pixel_width = 2.0
+    imp.calibration.pixel_height = 0.5  # 1.0 calibrated unit^2 per pixel
+    imp.set_threshold(100, 255, NO_LUT_UPDATE)
+
+    # Rectangle ROI 5x4 -> total_area = (5 * 2.0) * (4 * 0.5) = 20.0 -> %Area = 4*100/20 = 20.0
+    summary_rect = ResultsTable()
+    pa.set_summary_table(summary_rect)
+    plugin_rect = pa.ParticleAnalyzer(pa.DISPLAY_SUMMARY, measurements.AREA, ResultsTable())
+    assert plugin_rect.analyze(imp, rect=(1, 1, 5, 4)) is True
+    assert plugin_rect.total_area == pytest.approx(20.0)
+    assert summary_rect.get_value("%Area", 0) == pytest.approx(20.0)
+
+    # Masked ROI: 8 active pixels in rows 1..2 of rect (1, 1, 5, 4); only row y=2 (2 px)
+    # of a[2:4, 2:4] falls inside mask[:2, :4] -> total_area = 8.0, particle area = 2.0 -> %Area = 25.0
+    mask = np.zeros((4, 5), dtype=np.uint8)
+    mask[:2, :4] = 255
+    summary_mask = ResultsTable()
+    pa.set_summary_table(summary_mask)
+    plugin_mask = pa.ParticleAnalyzer(pa.DISPLAY_SUMMARY, measurements.AREA, ResultsTable())
+    assert plugin_mask.analyze(imp, rect=(1, 1, 5, 4), mask=mask) is True
+    assert plugin_mask.total_area == pytest.approx(8.0)
+    assert summary_mask.get_value("Total Area", 0) == pytest.approx(2.0)
+    assert summary_mask.get_value("%Area", 0) == pytest.approx(25.0)
+
+
+def test_add_means_covers_all_columns_slice_window_and_nan_handling():
+    """`add_means` / `add_mean` handle every column bit, `start` slice window, and `NaN`s."""
+    import math
+    from pyfiji.ij1 import measurements
+
+    rt = ResultsTable()
+    rt.set_default_headings()
+
+    # Row 0 belongs to an earlier slice and must be ignored when start=1.
+    rows = [
+        {
+            ResultsTable.AREA: 999.0, ResultsTable.MEAN: 1000.0, ResultsTable.MODE: 1000.0,
+            ResultsTable.PERIMETER: 1000.0, ResultsTable.MAJOR: 1000.0,
+            ResultsTable.MINOR: 1000.0, ResultsTable.ANGLE: 1000.0,
+            ResultsTable.CIRCULARITY: 1.0, ResultsTable.SOLIDITY: 1.0,
+            ResultsTable.FERET: 1000.0, ResultsTable.FERET_X: 100.0,
+            ResultsTable.FERET_Y: 100.0, ResultsTable.FERET_ANGLE: 90.0,
+            ResultsTable.MIN_FERET: 1000.0, ResultsTable.INTEGRATED_DENSITY: 1000.0,
+            ResultsTable.MEDIAN: 1000.0, ResultsTable.SKEWNESS: 5.0,
+            ResultsTable.KURTOSIS: 5.0,
+        },
+        {
+            ResultsTable.AREA: 10.0, ResultsTable.MEAN: 10.0, ResultsTable.MODE: 10.0,
+            ResultsTable.PERIMETER: 12.0, ResultsTable.MAJOR: 4.0,
+            ResultsTable.MINOR: 2.0, ResultsTable.ANGLE: 0.0,
+            ResultsTable.CIRCULARITY: 0.8, ResultsTable.SOLIDITY: 0.9,
+            ResultsTable.FERET: 5.0, ResultsTable.FERET_X: 2.0,
+            ResultsTable.FERET_Y: 4.0, ResultsTable.FERET_ANGLE: 30.0,
+            ResultsTable.MIN_FERET: 3.0, ResultsTable.INTEGRATED_DENSITY: 100.0,
+            ResultsTable.MEDIAN: 10.0, ResultsTable.SKEWNESS: math.nan,
+            ResultsTable.KURTOSIS: math.nan,
+        },
+        {
+            ResultsTable.AREA: 20.0, ResultsTable.MEAN: 20.0, ResultsTable.MODE: 30.0,
+            ResultsTable.PERIMETER: 18.0, ResultsTable.MAJOR: 8.0,
+            ResultsTable.MINOR: 6.0, ResultsTable.ANGLE: 90.0,
+            ResultsTable.CIRCULARITY: 0.6, ResultsTable.SOLIDITY: 0.7,
+            ResultsTable.FERET: 9.0, ResultsTable.FERET_X: 6.0,
+            ResultsTable.FERET_Y: 8.0, ResultsTable.FERET_ANGLE: 60.0,
+            ResultsTable.MIN_FERET: 5.0, ResultsTable.INTEGRATED_DENSITY: 400.0,
+            ResultsTable.MEDIAN: 20.0, ResultsTable.SKEWNESS: 1.5,
+            ResultsTable.KURTOSIS: math.nan,
+        },
+    ]
+    for row in rows:
+        rt.increment_counter()
+        for col, val in row.items():
+            rt.add_value(col, val)
+
+    all_summary_meas = (
+        measurements.MEAN | measurements.MODE | measurements.PERIMETER
+        | measurements.ELLIPSE | measurements.SHAPE_DESCRIPTORS | measurements.FERET
+        | measurements.INTEGRATED_DENSITY | measurements.MEDIAN
+        | measurements.SKEWNESS | measurements.KURTOSIS
+    )
+    plugin = pa.ParticleAnalyzer(pa.DISPLAY_SUMMARY, all_summary_meas, rt)
+    plugin.imp = _oracle_case_1_image()
+    plugin.show_summary_table = False
+    plugin.summary_table = ResultsTable()
+    plugin.total_area = 100.0
+    plugin.particle_count = 2
+    plugin.update_slice_summary()
+
+    s = plugin.summary_table
+    assert s.get_column_headings() == (
+        "Slice\tCount\tTotal Area\tAverage Size\t%Area\t"
+        "Mean\tMode\tPerim.\tMajor\tMinor\tAngle\tCirc.\tSolidity\t"
+        "Feret\tFeretX\tFeretY\tFeretAngle\tMinFeret\tIntDen\tMedian\tSkew\tKurt"
+    )
+    assert s.get_value("Count", 0) == 2.0
+    assert s.get_value("Total Area", 0) == 30.0
+    assert s.get_value("Average Size", 0) == 15.0
+    assert s.get_value("%Area", 0) == 30.0
+    assert s.get_value("Mean", 0) == 15.0
+    assert s.get_value("Mode", 0) == 20.0
+    assert s.get_value("Perim.", 0) == 15.0
+    assert s.get_value("Major", 0) == 6.0
+    assert s.get_value("Minor", 0) == 4.0
+    assert s.get_value("Angle", 0) == 45.0
+    assert s.get_value("Circ.", 0) == pytest.approx(0.7)
+    assert s.get_value("Solidity", 0) == pytest.approx(0.8)
+    assert s.get_value("Feret", 0) == 7.0
+    assert s.get_value("FeretX", 0) == 4.0
+    assert s.get_value("FeretY", 0) == 6.0
+    assert s.get_value("FeretAngle", 0) == 45.0
+    assert s.get_value("MinFeret", 0) == 4.0
+    assert s.get_value("IntDen", 0) == 250.0
+    assert s.get_value("Median", 0) == 15.0
+    # Skew has [NaN, 1.5] -> FloatStatistics ignores NaN -> mean 1.5; Kurt has [NaN, NaN] -> NaN.
+    assert s.get_value("Skew", 0) == pytest.approx(1.5)
+    assert math.isnan(s.get_value("Kurt", 0))
+
+    # A 0-particle follow-up slice (start == len(c)) appends NaNs across all mean columns.
+    plugin.particle_count = 0
+    plugin.update_slice_summary()
+    assert s.size() == 2
+    assert s.get_value("Count", 1) == 0.0
+    assert math.isnan(s.get_value("Average Size", 1))
+    assert s.get_value("%Area", 1) == 0.0
+    for heading in ("Mean", "Mode", "Perim.", "Major", "Circ.", "Feret", "IntDen", "Skew", "Kurt"):
+        assert math.isnan(s.get_value(heading, 1))
+
