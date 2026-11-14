@@ -182,11 +182,13 @@ class ImageCalculator:
         """
         global title1, title2, operator, create_window, float_result
 
-        w_list = WindowManager.images                          # :32
-        if not w_list:                                         # :33-36
+        id_list = WindowManager.get_id_list()                  # :32
+        if id_list is None:                                    # :33-36
             IJ.no_image()
             return None
-        titles = [imp.title for imp in w_list]                 # :38-45
+        w_list = [WindowManager.get_image(image_id)            # :38-45
+                  for image_id in id_list]
+        titles = [imp.title if imp is not None else "" for imp in w_list]
         gd = generic_dialog.GenericDialog("Image Calculator")   # :46
         gd.add_choice("Image1:", titles,                        # :48-52
                       titles[0] if title1 == "" else title1)
