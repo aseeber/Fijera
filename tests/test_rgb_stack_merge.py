@@ -933,3 +933,24 @@ def test_an_rgb_source_in_a_two_channel_merge_is_the_one_row_ij1_throws_on():
         rgbm.merge_channels([rgb, _image("a", 10)], True)
     threw = [r for r in REF if r["outcome"] == "THREW"]
     assert len(threw) == 1 and threw[0]["channels"] == "rgb+tgt8"
+
+
+def test_merge_channels_finds_batch_mode_images_via_get_id_list():
+    """`mergeStacks` (`:35`) reads `WindowManager.getIDList()`, so batch-mode images are visible."""
+    WindowManager.reset()
+    IJ.logs.clear()
+    was_batch = macro.batch_mode
+    macro.batch_mode = True
+    try:
+        for title, val in (("r.tif", 10), ("g.tif", 20), ("b.tif", 30)):
+            _image(title, val).show()
+        assert list(WindowManager.images) == []
+        executer.run_with_options("Merge Channels...", "c1=r.tif c2=g.tif c3=b.tif create keep")
+        merged = WindowManager.current_image
+        assert merged is not None
+        assert merged.n_channels == 3
+        assert not any("No images are open." in line for line in IJ.logs)
+    finally:
+        macro.batch_mode = was_batch
+        WindowManager.reset()
+        IJ.logs.clear()
