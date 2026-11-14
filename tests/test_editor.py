@@ -2821,7 +2821,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # two departures had two different causes and this pin called them one number; here
     # one departure has the only cause this pin was designed for.
     # **348 -> 351 with Batch 2 (2026-11-12, P6-P9)**: +3 refusing defs (`EllipseFitter.draw_ellipse`, `EllipseFitter.make_roi`, `Roi.get_pixels`).
-    assert port_barrier.REFUSING_DEFS == 351
+    # **351 -> 352 with Batch 4 (2026-11-14, B4)**: +4 in `ij1/scale_bar.py` (`_draw_8bit_overlay`, `_draw_rgb_overlay`, `_text_roi_line_x`, `_validate_text_roi_for_atlas`), -3 retired in `ij1/image_converter.py` (`convert_to_hsb`, `convert_to_hsb32`, `convert_to_rgb_stack`).
+    assert port_barrier.REFUSING_DEFS == 352
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3131,7 +3132,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # side -- there they parted because `_bresenham`'s raise sat inside a working
     # function, and here there is no such function to leave behind.
     # **78 -> 80 with Batch 2 (2026-11-12, P6-P9)**: +2 whole-body refusals (`EllipseFitter.draw_ellipse`, `EllipseFitter.make_roi`).
-    assert port_barrier.WHOLE_BODY_REFUSALS == 80
+    # **80 -> 79 with Batch 4 (2026-11-14, B4)**: -1 retired whole-body refusal (`ScaleBar.draw_overlay_on_processor` in B4-3).
+    assert port_barrier.WHOLE_BODY_REFUSALS == 79
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
