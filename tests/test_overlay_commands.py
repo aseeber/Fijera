@@ -1186,6 +1186,26 @@ def test_the_run_ladder_has_no_else_in_ij1_and_names_that_where_pyfiji_raises():
     assert "ladder has no else" in str(raised.value)
 
 
+def test_flatten_uses_module_setup_dialog_in_batch_mode():
+    """`OverlayCommands.flatten` (`:327`) calls `ij.setup_dialog` without AttributeError on `IJ`."""
+    from pyfiji.ij1 import macro, roi as roi_module
+    from pyfiji.ij1.window_manager import WindowManager
+
+    was_batch = macro.batch_mode
+    macro.batch_mode = True
+    WindowManager.reset()
+    try:
+        imp = _shown_image()
+        imp.set_overlay([roi_module.Roi(1, 1, 4, 4)])
+        executer.run_with_options("Flatten", "")
+        flattened = WindowManager.current_image
+        assert flattened is not None and flattened is not imp
+        assert flattened.bit_depth() == 24
+    finally:
+        macro.batch_mode = was_batch
+        WindowManager.reset()
+
+
 class _StubWindow:
     """The two members `ImagePlus.hide` reaches: a `close()` that detaches, and `mag`.
 
