@@ -227,9 +227,12 @@ here, and `reset()` is what keeps it from leaking between tests.
 """
 from __future__ import annotations
 
+import numpy as np
+
 from pyfiji.ij1 import fht as fht_module
-from pyfiji.ij1 import (generic_dialog, image_plus, image_processor, shortfall,
-                        window_manager)
+from pyfiji.ij1 import (float_processor, generic_dialog, image_plus,
+                        image_processor, image_statistics, lut as lut_module,
+                        shortfall, type_converter, window_manager)
 from pyfiji.ij1.ij import IJ, URL2
 from pyfiji.ij1.image_plus import COLOR_RGB
 
@@ -286,26 +289,20 @@ def reset():
 #: transcribed from today, so `NotBuilt`'s *"ij1 answers this row with ij.plugin.FFT"*
 #: would be a lie about every one of the five rows.
 #:
-#: `forward` and `options` are the two `MENU_GAPS` values. Of the other two, `fht_inverse`
-#: and `complex_inverse` are two branches of the **built** `Inverse FFT` — which is
-#: `animator._hyperstack_fog`'s arrangement and #141's point restated: a built label is not a
-#: built method. `composite` is the odd one: it sits on the `fft` arm, above `forward`, and is
-#: reachable only from `run("options")`' fall-through — a path the registry no longer offers,
-#: since both of those labels refuse. It is written out rather than folded into `forward`
-#: because the two are different absences and `ij1/gui.py` has been carrying the first
-#: since #29.
+#: `forward` and `options` are the two `MENU_GAPS` values. Of the remaining entries,
+#: `fht_inverse` and `complex_inverse` are two branches of the **built** `Inverse FFT` —
+#: which is `animator._hyperstack_fog`'s arrangement and #141's point restated: a built
+#: label is not a built method. `composite` is the odd one: it sits on the `fft` arm, above
+#: `forward`, and is reachable only from `run("options")`' fall-through — a path the
+#: registry no longer offers, since both of those labels refuse. It is written out rather
+#: than folded into `forward` because the two are different absences and `ij1/gui.py` has
+#: been carrying the first since #29.
 #:
 #: **There is no entry for `redisplayPowerSpectrum:454-455`, and that is deliberate**:
 #: `redisplay_power_spectrum`'s docstring is where that absence is named, because a `_refuse`
 #: call nothing can reach would be a line doing nothing while its sentence claims a
 #: mechanism.
 NOT_TRANSCRIBED = {
-    "inverse": (
-        "FFT.doMasking (:246-296), which doInverseTransform runs before it transforms "
-        "anything: it reads the displayed 8-bit mask's own statistics, calls changeValues "
-        "twice and smooths the result with a 3x3 periodic average, and it is the whole of "
-        "how a user filters a spectrum by painting on it. Reachable only from an image "
-        "carrying an FHT property, which since #352 is an image doForwardTransform made"),
     # ~~`"options"`~~ was an entry here until
     # [#502](https://github.com/aseeber/PyFiji/issues/502), and it had **no caller**: nothing
     # in this file ever wrote `_refuse("options")`, so the sentence's only reader was
@@ -419,6 +416,47 @@ def swap_quadrants_stack(imp):
     for i in range(1, imp.stack_size() + 1):                    # :481
         c, z, t = imp.position_from_index(i)
         swap_quadrants(imp.processor(c, z, t))                  # :482
+
+
+def change_values_and_symmetrize(plane, v1: int, v2: int) -> None:
+    """`changeValuesAndSymmetrize(ImageProcessor, byte, byte)`, FFT.java:402-416.
+
+    Replaces pixels != `v1` with `v2` and sets the frequency-domain conjugate partner
+    of every `v1` pixel to `v1` in place on a square 8-bit plane.
+    """
+    pixels = plane.pixels.ravel()
+    n = plane.width
+    orig_idx = np.flatnonzero(pixels == (v1 & 0xFF))
+    pixels[:] = v2 & 0xFF
+    if orig_idx.size == 0:
+        return
+    pixels[orig_idx] = v1 & 0xFF
+    mirror = np.empty_like(orig_idx)
+    left = (orig_idx % n) == 0
+    top = (~left) & (orig_idx < n)
+    interior = (~left) & (~top)
+    mirror[left] = np.where(orig_idx[left] > 0, n * n - orig_idx[left], 0)
+    mirror[top] = n - orig_idx[top]
+    mirror[interior] = n * (n + 1) - orig_idx[interior]
+    pixels[mirror] = v1 & 0xFF
+
+
+def smooth_mask(plane) -> None:
+    """`smooth(ImageProcessor)`, FFT.java:421-448 — 3x3 periodic box average `(sum+4)//9`."""
+    a = plane.pixels
+    a_int = a.astype(np.int32)
+    s = (
+        np.roll(np.roll(a_int, 1, axis=0), 1, axis=1)
+        + np.roll(a_int, 1, axis=0)
+        + np.roll(np.roll(a_int, 1, axis=0), -1, axis=1)
+        + np.roll(a_int, 1, axis=1)
+        + a_int
+        + np.roll(a_int, -1, axis=1)
+        + np.roll(np.roll(a_int, -1, axis=0), 1, axis=1)
+        + np.roll(a_int, -1, axis=0)
+        + np.roll(np.roll(a_int, -1, axis=0), -1, axis=1)
+    )
+    a[:] = ((s + 4) // 9).astype(np.uint8)
 
 
 class FFT:
@@ -731,14 +769,94 @@ class FFT:
             IJ.show_status(msg)
 
     def do_inverse_transform(self, fht):
-        """`doInverseTransform(FHT)`, FFT.java:202-244 — and it opens on `doMasking`.
+        """`doInverseTransform(FHT)`, FFT.java:202-245 — copy, mask, inverse FHT, crop.
 
-        Reachable since [#352](https://github.com/aseeber/PyFiji/issues/352) and not before:
-        it needs an image carrying an `FHT` property, which `do_forward_transform` above is
-        the only writer of. What it waits on is `doMasking` — the painted-mask filter — and
-        that is what `NOT_TRANSCRIBED["inverse"]` names.
+        Copies `fht` so repeated `Inverse FFT` clicks on a power spectrum do not mutate the
+        stored spectrum (`:203`), applies `do_masking` (`:204`), runs `inverse_transform`,
+        swaps quadrants if `quadrant_swap_needed`, resets display range, crops back to
+        `original_width`×`original_height` when `pad` padded the input (`:211-214`), converts
+        to the original bit depth (`8`/`16`/`32`; `24` still waits on
+        `ColorProcessor.setBrightness`), restores `original_color_model` when present, copies
+        calibration, and displays `"Inverse FFT of <title>"` (stripping a `"FFT of "` prefix).
         """
-        _refuse("inverse")                                          # :204
+        fht = fht.get_copy()                                        # :203
+        self.do_masking(fht)                                        # :204
+        self.show_status("Inverse transform")                       # :205
+        fht.inverse_transform()                                     # :206
+        if fht.quadrant_swap_needed:                                # :207-208
+            fht.swap_quadrants()
+        fht.reset_min_and_max()                                     # :209
+        ip2 = fht.plane                                             # :210
+        if fht.original_width > 0:                                  # :211-214
+            ip2 = image_processor.crop(
+                ip2, (0, 0, fht.original_width, fht.original_height))
+        bit_depth = (fht.original_bit_depth if fht.original_bit_depth > 0
+                     else self.imp.bit_depth())                     # :215
+        if not self.show_output and bit_depth != 24:                # :216-217
+            bit_depth = 32
+        if bit_depth == 8:                                          # :219
+            ip2 = type_converter.convert_to_byte(ip2, False)
+        elif bit_depth == 16:                                       # :220
+            ip2 = type_converter.convert_to_short(ip2, False)
+        elif bit_depth == 24:                                       # :221-231
+            self.show_status("Setting brightness")
+            if fht.rgb is None or ip2 is None:
+                IJ.error("FFT", "Unable to set brightness")
+                return
+            _refuse("rgb")
+        # case 32: pass                                             # :232
+        if bit_depth != 24 and fht.original_color_model is not None:   # :234-235
+            ip2 = ip2.like(ip2.pixels, palette=fht.original_color_model)
+        title = self.imp.title                                      # :236
+        if title.startswith("FFT of "):                             # :237-238
+            title = title[7:]
+        luts = None
+        if bit_depth != 24 and ip2.palette is not None:
+            luts = [ip2.palette if isinstance(ip2.palette, lut_module.Lut)
+                    else lut_module.Lut(ip2.palette)]
+        imp2 = image_plus.ImagePlus.from_array(                     # :239
+            "Inverse FFT of " + title, ip2.pixels,
+            image_type=ip2.image_type, luts=luts)
+        imp2.set_calibration(self.imp.calibration)                  # :240
+        if self.show_output:                                        # :241-242
+            imp2.show()
+        else:                                                       # :243-244
+            self.imp2 = imp2
+
+    def do_masking(self, ip):
+        """`doMasking(FHT)`, FFT.java:365-397 — filter or pass frequencies from 0/255 pixels."""
+        if self.stack_size > 1:                                     # :366-367
+            return
+        fht = ip.pixels                                             # :368
+        mask = self.imp.processor()                                 # :369
+        bit_depth = mask.bit_depth                                  # :370
+        mask = type_converter.convert_to_byte(mask, False)          # :371
+        if mask.width != ip.width or mask.height != ip.height:      # :372-373
+            return
+        # :374 — `mask.resetRoi()`; ADR 0007 gives `Plane` no ROI.
+        stats = image_statistics.get_statistics(mask)               # :375
+        if stats.histogram[0] == 0 and stats.histogram[255] == 0:   # :376-380
+            if bit_depth == 8 and ip.power_spectrum_mean != stats.mean:
+                IJ.show_message(
+                    "Inverse FFT",
+                    "No pixels have been set to 0 (black) or\n"
+                    "255 (white) so filtering will not be done.")
+            return
+        pass_mode = stats.histogram[255] != 0                       # :381
+        IJ.show_status("Masking: " + ("pass" if pass_mode else "filter"))   # :382
+        mask = mask.like(mask.pixels.copy())                        # :383
+        if pass_mode:                                               # :384-385
+            change_values_and_symmetrize(mask, 255, 0)
+        else:                                                       # :386-387
+            change_values_and_symmetrize(mask, 0, 255)
+        for _ in range(3):                                          # :388-389
+            smooth_mask(mask)
+        if IJ.alt_key_down():                                       # :390-391 (IJ has no debugMode)
+            image_plus.ImagePlus.from_array(
+                "mask", mask.pixels.copy(), image_type=mask.image_type).show()
+        swap_quadrants(mask)                                        # :392
+        mask_pixels = mask.pixels.ravel().astype(np.float32)        # :393-396
+        fht[:] = float_processor.java_float((fht * mask_pixels) / 255.0)
 
     def do_fht_inverse_transform(self):
         """`doFHTInverseTransform`, FFT.java:526-536 — `Inverse FFT` on an `FHT of ...`.

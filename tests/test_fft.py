@@ -780,3 +780,131 @@ def test_add_selections_no_selection_dialog_reaches_the_same_absence():
     assert '(~~*"Nothing measured reaches that' in doc, (
         "the struck claim, kept rather than deleted -- docs/wayfinder/the-drifting-"
         "citation.md's rule")
+
+
+# ===========================================================================
+# 7. The inverse transform & doMasking (B4-5)
+# ===========================================================================
+
+def _oracle_g8():
+    from pyfiji.ij1.image_plus import ImagePlus
+    y, x = np.mgrid[0:16, 0:16]
+    arr = ((x * 13 + y * 29 + (x * y) % 17) % 256).astype(np.uint8)
+    return ImagePlus.from_array("g8.tif", arr)
+
+
+def _forward_and_open(imp):
+    WindowManager.set_temp_current_image(imp)
+    try:
+        fft.FFT().run("fft")
+    finally:
+        WindowManager.set_temp_current_image(None)
+    return WindowManager.get_image_by_title("FFT of " + imp.title)
+
+
+def test_inverse_fft_roundtrip_8bit_matches_ij1_oracle(staged):
+    """Unmasked `Inverse FFT` on a 16x16 8-bit spectrum recovers pixels with maxDiff=0."""
+    fft_imp = _forward_and_open(_oracle_g8())
+    assert fft_imp is not None
+    assert (fft_imp.width, fft_imp.height) == (16, 16)
+    WindowManager.set_temp_current_image(fft_imp)
+    try:
+        fft.FFT().run("inverse")
+    finally:
+        WindowManager.set_temp_current_image(None)
+    inv = WindowManager.get_image_by_title("Inverse FFT of g8.tif")
+    assert inv is not None
+    assert inv.bit_depth() == 8
+    assert (inv.width, inv.height) == (16, 16)
+    src = _oracle_g8().processor().pixels
+    got = inv.processor().pixels
+    assert int(np.max(np.abs(got.astype(np.int32) - src.astype(np.int32)))) == 0
+    assert got.ravel()[:4].tolist() == [0, 13, 26, 39]
+
+
+def test_inverse_fft_black_mask_filters_and_matches_ij1_oracle(staged):
+    """Setting 0 (black) pixels in the spectrum enters filter mode via `doMasking`."""
+    fft_imp = _forward_and_open(_oracle_g8())
+    px = fft_imp.processor().pixels
+    px[6:10, 6:10] = 0
+    WindowManager.set_temp_current_image(fft_imp)
+    try:
+        fft.FFT().run("inverse")
+    finally:
+        WindowManager.set_temp_current_image(None)
+    inv = WindowManager.get_image_by_title("Inverse FFT of g8.tif")
+    assert inv is not None
+    assert inv.processor().pixels.ravel()[:16].tolist() == [
+        0, 0, 0, 0, 0, 0, 0, 8, 20, 27, 30, 32, 34, 38, 52, 81
+    ]
+
+
+def test_inverse_fft_white_mask_passes_and_matches_ij1_oracle(staged):
+    """Setting 255 (white) pixels in the spectrum enters pass mode (`histogram[255]!=0`)."""
+    fft_imp = _forward_and_open(_oracle_g8())
+    px = fft_imp.processor().pixels
+    px[6:10, 6:10] = 255
+    WindowManager.set_temp_current_image(fft_imp)
+    try:
+        fft.FFT().run("inverse")
+    finally:
+        WindowManager.set_temp_current_image(None)
+    inv = WindowManager.get_image_by_title("Inverse FFT of g8.tif")
+    assert inv is not None
+    assert inv.processor().pixels.ravel()[:16].tolist() == [
+        93, 81, 84, 94, 99, 97, 89, 83, 84, 90, 100, 111, 122, 131, 130, 114
+    ]
+
+
+def test_inverse_fft_padded_16bit_non_square_matches_ij1_oracle(staged):
+    """Non-square 12x10 16-bit input pads to 16x16 on forward and crops/converts back."""
+    from pyfiji.ij1.image_plus import ImagePlus
+    y, x = np.mgrid[0:10, 0:12]
+    arr = ((y * 700 + x * 400) % 65535).astype(np.uint16)
+    src = ImagePlus.from_array("g16.tif", arr)
+    fft_imp = _forward_and_open(src)
+    assert (fft_imp.width, fft_imp.height) == (16, 16)
+    WindowManager.set_temp_current_image(fft_imp)
+    try:
+        fft.FFT().run("inverse")
+    finally:
+        WindowManager.set_temp_current_image(None)
+    inv = WindowManager.get_image_by_title("Inverse FFT of g16.tif")
+    assert inv is not None
+    assert (inv.width, inv.height, inv.bit_depth()) == (12, 10, 16)
+    assert inv.processor().pixels.ravel()[:16].tolist() == [
+        0, 400, 800, 1200, 1600, 2000, 2400, 2800,
+        3200, 3600, 4000, 4400, 700, 1100, 1500, 1900,
+    ]
+
+
+def test_inverse_fft_non_binary_edited_mask_logs_show_message(staged, capsys):
+    """Editing mask pixels without hitting 0 or 255 triggers `IJ.showMessage` and leaves FHT unmasked."""
+    fft_imp = _forward_and_open(_oracle_g8())
+    px = fft_imp.processor().pixels
+    px[8, 8] = 128
+    px[px == 0] = 1
+    px[px == 255] = 254
+    capsys.readouterr()
+    WindowManager.set_temp_current_image(fft_imp)
+    try:
+        fft.FFT().run("inverse")
+    finally:
+        WindowManager.set_temp_current_image(None)
+    captured = capsys.readouterr().out
+    assert "No pixels have been set to 0 (black) or" in captured
+
+
+def test_inverse_fft_rgb_original_still_refuses_on_brightness_setter(staged):
+    """An FHT whose `original_bit_depth` is 24 still refuses on `ColorProcessor.setBrightness`."""
+    from pyfiji.ij1 import fht as fht_module
+    fft_imp = _forward_and_open(_oracle_g8())
+    fht_obj = fft_imp.get_property("FHT")
+    fht_obj.original_bit_depth = 24
+    fht_obj.rgb = object()
+    WindowManager.set_temp_current_image(fft_imp)
+    try:
+        with pytest.raises(NotTranscribed, match="setBrightness"):
+            fft.FFT().run("inverse")
+    finally:
+        WindowManager.set_temp_current_image(None)
