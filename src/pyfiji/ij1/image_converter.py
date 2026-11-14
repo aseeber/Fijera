@@ -1,23 +1,20 @@
 """TRANSCRIPTION — ij/process/ImageConverter.java, one image's type change.
 
 `convertToGray8` (milestone 1's conversion, `docs/wayfinder/first-milestones.md`),
-`convertToGray32` (#92's), and as of
-[#365](https://github.com/aseeber/PyFiji/issues/365) `convertToGray16` and `convertToRGB` —
-so **all thirteen of the class's `convertTo*`/`convert*To*` methods are here** and four of
-them convert.
+`convertToGray32` (#92's), [#365](https://github.com/aseeber/PyFiji/issues/365)'s
+`convertToGray16` and `convertToRGB`, [#606](https://github.com/aseeber/PyFiji/issues/606)'s
+`convertRGBtoIndexedColor`, and `convertToRGBStack` / `convertToHSB` / `convertToHSB32`
+are transcribed — so **all thirteen of the class's `convertTo*`/`convert*To*` methods are
+here** and eight of them convert.
 
-**The other nine are their type guards and nothing else**, which is a shape worth naming
-before reading them. Every one of `convertToRGBStack`, `convertToHSB`, `convertToHSB32`,
-`convertToLab`, `convertRGBStackToRGB`, `convertHSBToRGB`, `convertHSB32ToRGB`,
-`convertLabToRGB` and `convertRGBtoIndexedColor` opens with a test that throws
+**The other five are their type guards and nothing else**, which is a shape worth naming
+before reading them. `convertToLab`, `convertRGBStackToRGB`, `convertHSBToRGB`,
+`convertHSB32ToRGB`, and `convertLabToRGB` open with a test that throws
 `IllegalArgumentException` — *"Image must be RGB"*, *"2 or 3 slice 8-bit stack required"*,
-*"3-slice 8-bit stack required"* — and **that throw is the whole of what five `Image ▸ Type`
-rows do on both of ADR 0014's specimens**, because neither specimen is RGB and both are
-stacks. `command-effects.tsv:149` and `:151-154` record the same *Supported Conversions*
-dialog on both passes, which is why those five rows are `invariant`. So the guards are
+*"3-slice 8-bit stack required"*, *"3-slice 32-bit stack required"* — and **the guard is
+what every `Image ▸ Type` refusal on non-RGB stacks executes**. So those guards are
 transcriptions of measured behaviour and the bodies below them are named absences reached
-only by an RGB input — see each method for which mechanism it names and why nothing in this
-repository could grade the alternative.
+only by an RGB or labelled-stack input — see each method for which mechanism it names.
 
 **The two are not two instances of one shape**, which is worth knowing before reading
 either. `convertToGray8` reads two preferences and records a macro option; `convertToGray32`
@@ -843,46 +840,24 @@ class ImageConverter:
             imp.setDimensions(3, 1, 1);
             if (imp.isComposite()) ((CompositeImage)imp).setMode(IJ.GRAYSCALE);
 
-        **The type guard is the whole of this row's measured behaviour.** ADR 0014's two
-        specimens are an 8-bit stack and a 16-bit stack, so a click on either takes
-        `Converter.convert`'s stack branch into `StackConverter.convertToRGBHyperstack`,
-        whose own guard is the same test — and `command-effects.tsv:151` records the
-        *Supported Conversions* dialog on both, identically, which is why the row is
-        `invariant`. The body below the guard is reached only by a **single-plane RGB image**,
-        which `File ▸ Open Samples` has produced since #43 — `Clown`, `Leaf`, `Nile Bend`,
-        `Embryos` and `Cardio (RGB DICOM)` all record `img.bd=24` at one slice — so this arm
-        was reachable before [#365](https://github.com/aseeber/PyFiji/issues/365) and what
-        that ticket changed is the sentence it raises: `Converter.convert`'s catch-all named
-        the branch, and this names the mechanism.
-
-        The body below the guard therefore raises, and the thing it needs is not the
-        arithmetic: `color_processor.get_rgb` already splits the three channels. What is
-        missing is the **dimension re-cut** — `setStack` with a 3-slice stack onto a 1x1x1
-        image and then `setDimensions(3, 1, 1)`, which ADR 0007's `(nT, nZ, nC, H, W)` array
-        has to be reshaped for in the right order — together with
-        `CompositeImage.setMode(GRAYSCALE)`. Both would be written against nothing: no cell
-        in `command-effects.tsv` reaches them and neither `convert-reference.tsv` nor
-        `convert32-reference.tsv` has an RGB source. *Building it would mean committing
-        pixels no instrument in this repository can grade.*
-
-        The sentence above says *raises* rather than using this repository's usual two-word
-        phrase for it, and that is not a stylistic choice: `tools/silent_arms.py` greps the
-        tree for the phrase and treats it as a declaration, so writing it in a scope where
-        **every** path raises puts a site into a population #195 measured as empty. It
-        caught the first draft of this docstring, which is the same rule
-        `tools/redaction_sweep.py` states about its own search terms — the third tool in
-        this repository to read its own prose as data.
+        `color_processor.get_rgb` extracts the three 8-bit channels (dropping alpha, per
+        `ColorProcessor.java:527-538`), `imp.trim_processor()` clears any paste snapshot,
+        and `_install_three_channel_stack` installs the `"Red"`, `"Green"`, `"Blue"` stack
+        with dimensions `(3, 1, 1)` and grayscale 0..255 LUTs.
         """
+        from pyfiji.ij1 import color_processor, composite_image
+
         if self.type != COLOR_RGB:                                   # :206-207
             raise UnsupportedConversion("Image must be RGB")
-        raise NotTranscribed(
-            "ImageConverter.convertToRGBStack's body (:209-233) — ImagePlus.setStack of a "
-            "3-slice stack onto a single-plane image followed by setDimensions(3,1,1), and "
-            "CompositeImage.setMode(IJ.GRAYSCALE) at :231-232. Reached only by a "
-            "single-plane RGB image, which no cell of command-effects.tsv holds")
+        imp = self.imp
+        r, g, b = color_processor.get_rgb(imp.processor())           # :211-220
+        _install_three_channel_stack(
+            imp, GRAY8, (("Red", r), ("Green", g), ("Blue", b)))     # :221-230
+        if imp.composite:                                            # :231-232
+            composite_image.set_mode(imp, composite_image.GRAYSCALE)
 
     def convert_to_hsb(self):
-        """ImageConverter.convertToHSB, ImageConverter.java:236-248.
+        """ImageConverter.convertToHSB, ImageConverter.java:236-248 — `getHSBStack`.
 
             if (type!=ImagePlus.COLOR_RGB) throw new IllegalArgumentException("Image must be RGB");
             ColorProcessor cp = (ColorProcessor)imp.getProcessor();
@@ -891,47 +866,46 @@ class ImageConverter:
             imp.setStack(null, stack);
             imp.setDimensions(3, 1, 1);
 
-        The guard is the row's measured behaviour, exactly as `convertToRGBStack`'s is; see
-        that method for the argument and for what the body would cost.
-
-        **What this one needs beyond the re-cut is `java.awt.Color.RGBtoHSB`**, per pixel
-        (`ColorProcessor.java:443-457`, through `getHSBStack` at `:477-490`) — the JDK's
-        single-precision hue/saturation/brightness, of which
-        `lut_loader._hsb_to_rgb` is currently the *inverse* at `saturation == brightness == 1f`.
-        That docstring names its own trigger: *"the day a second caller wants `HSBtoRGB` or
-        the rest of `java.awt.Color`, that is the trigger to move it rather than to copy
-        it."* This is that caller, and a `java_color.py` beside `java_random.py` and
-        `strict_math.py` is where it goes — with a reference to grade it, which is the part
-        that is not free.
+        `color_processor.get_hsb` transcribes `ColorProcessor.getHSB(byte[],byte[],byte[])`
+        (`ColorProcessor.java:444-457`) via `java_color.rgb_to_hsb` and the widening
+        `(byte)((int)(hsb[i]*255.0))` truncation (`:453-455`), then
+        `ColorProcessor.getHSBStack` (`:477-490`) builds three 8-bit slices labelled
+        `"Hue"`, `"Saturation"`, `"Brightness"` with a grayscale color model and 0..255
+        display range.
         """
+        from pyfiji.ij1 import color_processor
+
         if self.type != COLOR_RGB:                                   # :237-238
             raise UnsupportedConversion("Image must be RGB")
-        raise NotTranscribed(
-            "ColorProcessor.getHSBStack (ColorProcessor.java:477-490) — java.awt.Color."
-            "RGBtoHSB per pixel into three 8-bit slices labelled Hue/Saturation/Brightness, "
-            "then ImageConverter.java:246-247's setStack and setDimensions(3,1,1). Reached "
-            "only by a single-plane RGB image; lut_loader._hsb_to_rgb is the inverse at "
-            "saturation=brightness=1f and names this as its trigger to move")
+        imp = self.imp
+        h, s, b = color_processor.get_hsb(imp.processor())           # :240-244, ColorProcessor:477-490
+        _install_three_channel_stack(
+            imp, GRAY8, (("Hue", h), ("Saturation", s), ("Brightness", b)))  # :245-247
 
     def convert_to_hsb32(self):
         """ImageConverter.convertToHSB32, ImageConverter.java:251-263 — `getHSB32Stack`.
 
-        The same shape as `convertToHSB` above with the float overload of `getHSB`
-        (`ColorProcessor.java:459-473`, `getHSB32Stack` at `:494-507`), so the three slices
-        are 32-bit and carry `hsb[0..2]` **unquantised** where the 8-bit pair goes through
-        `(byte)((int)(hsb[i]*255.0))`. The two truncations are the whole difference between
-        the two rows, and both are downstream of the same `Color.RGBtoHSB`.
+        The 32-bit float counterpart of `convert_to_hsb` via
+        `ColorProcessor.getHSB(float[],float[],float[])` (`ColorProcessor.java:460-473`) and
+        `getHSB32Stack` (`:494-507`), storing unquantised `float32` `hsb[0..2]` values in
+        `"Hue"`, `"Saturation"`, `"Brightness"` slices. Because `getHSB32Stack` leaves the
+        stack range unset (`Double.MAX_VALUE`), `imp.setStack` + `getProcessor(1)` scans slice
+        1 (`Hue`) with `FloatProcessor.findMinAndMax`, and that range persists across slice
+        switches on the reused processor.
 
         **`imp.setDimensions(3, 1, 1)` and not `(3, nSlices, 1)`**, which is the asymmetry
         against `StackConverter.convertToHSB32Hyperstack` (`StackConverter.java:328`) — this
         method's input is one plane, so the three channels are all there is.
         """
+        from pyfiji.ij1 import color_processor, java_color
+
         if self.type != COLOR_RGB:                                   # :252-253
             raise UnsupportedConversion("Image must be RGB")
-        raise NotTranscribed(
-            "ColorProcessor.getHSB32Stack (ColorProcessor.java:494-507) — java.awt.Color."
-            "RGBtoHSB per pixel into three 32-bit slices, then ImageConverter.java:261-262. "
-            "Reached only by a single-plane RGB image; see convert_to_hsb")
+        imp = self.imp
+        r, g, b = color_processor.get_rgb(imp.processor())
+        h, s, b = java_color.rgb_to_hsb(r, g, b)                     # :255-259, ColorProcessor:494-507
+        _install_three_channel_stack(
+            imp, GRAY32, (("Hue", h), ("Saturation", s), ("Brightness", b)))  # :260-262
 
     def convert_to_lab(self):
         """ImageConverter.convertToLab, ImageConverter.java:266-281.
@@ -1160,3 +1134,29 @@ def _reset_byte_range(imp):
     """
     for lut in imp.luts:
         lut.min, lut.max = 0.0, 255.0
+
+
+def _install_three_channel_stack(
+    imp,
+    image_type: int,
+    labeled_slices: tuple[tuple[str, np.ndarray], ...],
+) -> None:
+    """Trim the processor, install a 3-slice stack, and reshape to `(3, 1, 1)`."""
+    from pyfiji.ij1 import float_processor, image_stack
+
+    imp.trim_processor()                                             # :221 / :245 / :260
+    cm = grayscale()                                                 # :224 / ColorProcessor:484 / :501
+    stack = image_stack.Stack(imp.width, imp.height, image_type,
+                              palette=cm.palette)                    # :225 / :485 / :502
+    for label, pixels in labeled_slices:
+        stack.add_slice(pixels, label)
+    image_stack.set_stack(imp, stack)                                # :229 / :246 / :261
+    imp.set_dimensions(3, 1, 1)                                      # :230 / :247 / :262
+    imp.color_model = cm
+    imp.luts = [grayscale() for _ in range(3)]
+    if image_type == GRAY8:
+        _reset_byte_range(imp)
+    else:
+        lo, hi = float_processor.find_min_and_max(labeled_slices[0][1])
+        for lut in imp.luts:
+            lut.min, lut.max = lo, hi
