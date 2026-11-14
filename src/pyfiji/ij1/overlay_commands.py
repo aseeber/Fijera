@@ -245,7 +245,7 @@ from __future__ import annotations
 
 from pyfiji.ij1 import (image_roi, macro, overlay_labels, prefs,
                         roi as roi_module, roi_decoder, roi_manager, undo)
-from pyfiji.ij1.ij import IJ, d2s
+from pyfiji.ij1.ij import IJ, d2s, setup_dialog
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `OverlayCommands.defaultRoi`, the static at `:18` and its initialiser at `:21-24`:
@@ -1211,7 +1211,7 @@ def flatten():
         IJ.error("Flatten",                                    # :324
                  "Overlay or selection required to flatten RGB image")
         return                                                 # :325
-    flags = IJ.setup_dialog(imp, 0)                            # :327
+    flags = setup_dialog(imp, 0)                               # :327
     if flags == plugin_filter.DONE:                            # :328-329
         return
     if (flags & plugin_filter.DOES_STACKS) and not (imp.composite and not overlay):

@@ -33,25 +33,12 @@ click can run**: `setup`, `showDialog`, `dialogItemChanged`, `setNPasses` and
 `run(ImageProcessor)` are all below, and the whole click is asserted against
 `docs/wayfinder/pfr-reference.tsv`.
 
-**Three of the six output types still refuse, and one of them is the dialog's default.**
+**One of the six output types still refuses, and it is the dialog's default.**
 `dialogOutputType` starts at `POINT_SELECTION` (`:65`), whose display is an
-`ij.gui.PointRoi`, and `LIST` and `COUNT` want a **displayed** `ij.measure.ResultsTable`.
-Each says which class it needs. The other three — `Single Points`, `Maxima Within
-Tolerance` and now `Segmented Particles` — open an image. All three compute the *same*
-coordinates (`displayOrCount`, `:653`), so what the missing three lack is presentation,
-not arithmetic.
-
-**And *"a `ResultsTable`"* is no longer what `LIST` and `COUNT` are missing**
-([#122](https://github.com/aseeber/PyFiji/issues/122)). `results_table.py` is here, and
-`rt.incrementCounter()`/`rt.addValue("X", …)` at `:790-793` is arithmetic it can do. What
-is still absent is the *window and the accumulator around it*: `ResultsTable.getResultsTable()`
-is `Analyzer.getResultsTable()`, one process-wide table that must already be displayed
-(`ResultsTable.java:98-100`), and both arms end in `rt.show("Results")`. `COUNT` additionally wants
-`IJ.isResultsWindow()`, `Analyzer.getMeasurements()`'s `LABELS` bit and the slice label it
-builds from it (`:797-819`). ADR 0020's #96 addendum leaves that host surface in map #77's
-fog with the Log window, so the two rows refuse for a **host** reason now rather than for a
-missing format — which is a smaller gap named more exactly, and is what the named absence
-below says.
+`ij.gui.PointRoi`. `Single Points`, `Maxima Within Tolerance`, and `Segmented Particles`
+open an image, and `LIST` and `COUNT` now fill and show the system `ResultsTable`
+(`:787-821`, `#122`). All six compute the *same* coordinates (`displayOrCount`, `:653`), so
+what `POINT_SELECTION` lacks is presentation, not arithmetic.
 
 NO `ImageProcessor`, SO THE ARGUMENT LIST CARRIES WHAT `ip` WAS ASKED FOR
 ========================================================================
@@ -163,15 +150,10 @@ NOT TRANSCRIBED, each named rather than dropped
     search. Only `ByteProcessor`'s `255 - v` is measured; `_inverted_copy` names what
     the other three want and why guessing would be worse.
   * **`POINT_SELECTION`'s `PointRoi`** (`:780-785`), with its two size rules for fewer
-    than 15 points and for exactly one; and **`LIST`/`COUNT`**' `ResultsTable` output
-    (`:787-821`). All three compute the *same* coordinates — `displayOrCount` at
-    `:653` — so `find_maxima` returns them for all three and only the presentation is
-    missing. **What is missing of that presentation is now the window and not the
-    table** (#122): `results_table.ResultsTable` builds and formats what these two rows
-    would fill, and `Analyzer.resetCounter`, `Analyzer.getResultsTable`,
-    `Analyzer.getMeasurements`'s `LABELS` bit, `IJ.isResultsWindow` and `rt.show` are
-    what have no stand-in. Naming the format was the shorter sentence and it stopped
-    being the true one.
+    than 15 points and for exactly one. `LIST` and `COUNT` (`:787-821`) are now
+    transcribed against `results_table.ResultsTable`, `Analyzer.get_results_table`,
+    `Analyzer.reset_counter`, `Analyzer.get_measurements`'s `LABELS` bit, and
+    `IJ.is_results_window` (#122).
   * **The static array overloads** `findMaxima(double[], ...)` and
     `findMinima(double[], ...)` (`:304`, `:401`, `:409`, `:414`). A 1-D peak finder
     that shares no code with the image path — different callers, different ticket.
@@ -1144,6 +1126,41 @@ class MaximumFinder:
 
         if display_or_count and self.xy_coordinates is None:            # `:775-776`
             self.xy_coordinates = []
+        if output_type == LIST:                                         # `:787-795`
+            from . import analyzer
+
+            analyzer.reset_counter()
+            rt = analyzer.get_results_table()
+            for x, y in self.xy_coordinates:
+                rt.increment_counter()
+                rt.add_value("X", float(x))
+                rt.add_value("Y", float(y))
+            rt.show("Results")
+        elif output_type == COUNT:                                      # `:796-821`
+            from . import analyzer, image_stack, measurements as meas_mod, results_table
+
+            rt = analyzer.get_results_table()
+            if not IJ.is_results_window():                              # `:798-799`
+                rt = results_table.ResultsTable()
+            rt.increment_counter()                                      # `:800`
+            rt.set_value("Count", rt.size() - 1, len(self.xy_coordinates))  # `:801`
+            measurements = analyzer.get_measurements()                  # `:802`
+            if (measurements & meas_mod.LABELS) and self.imp is not None:   # `:803`
+                s = self.imp.title                                      # `:804`
+                roi_name = roi.name if roi is not None else None        # `:805`
+                if roi_name is not None:                                # `:806-807`
+                    s += ":" + roi_name
+                if self.imp.stack_size() > 1:                           # `:808`
+                    stack = image_stack.stack_of(self.imp)              # `:809`
+                    current_slice = self.imp.current_slice              # `:810`
+                    label = stack.get_short_slice_label(current_slice)  # `:811`
+                    colon = "" if s == "" else ":"                      # `:812`
+                    if label is not None and label != "":               # `:813-814`
+                        s += colon + label
+                    else:                                               # `:815-816`
+                        s += colon + str(current_slice)
+                rt.set_label(s, rt.size() - 1)                          # `:818`
+            rt.show("Results")                                          # `:820`
 
     # -------------------------------------------------------------- the watershed
     # `make8bit` through `makeFateTable`, the half #85 named and did not build. Every

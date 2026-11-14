@@ -658,3 +658,32 @@ def test_get_raw_statistics_takes_the_rectangle_only_from_an_area_selection():
     boxed.roi = roi_module.Roi(8, 8, 16, 16)
     assert boxed.roi.is_area() is True
     assert boxed.get_raw_statistics().pixel_count == 256
+
+
+def test_set_plot_and_get_plot_roundtrip_and_batch_profile_plot():
+    """`ImagePlus.setPlot`/`getPlot` (`ImagePlus.java:3521-3527`) lets batch `Plot.show` attach a Plot."""
+    from pyfiji.ij1 import executer, macro, roi as roi_module
+    from pyfiji.ij1.window_manager import WindowManager
+
+    WindowManager.reset()
+    imp = ImagePlus.from_array("line.tif", np.arange(64, dtype=np.uint8).reshape(8, 8))
+    assert imp.get_plot() is None
+    sentinel = object()
+    imp.set_plot(sentinel)
+    assert imp.get_plot() is sentinel
+
+    was_batch = macro.batch_mode
+    macro.batch_mode = True
+    try:
+        imp.set_plot(None)
+        imp.show()
+        imp.set_roi(roi_module.Roi(1, 2, 5, 0, type=roi_module.LINE, bounds=(1.0, 2.0, 6.0, 2.0)))
+        executer.run_with_options("Plot Profile", "")
+        current = WindowManager.current_image
+        assert current is not None
+        assert current.get_plot() is not None
+        assert current.get_property("XValues") is not None
+        assert current.get_property("YValues") is not None
+    finally:
+        macro.batch_mode = was_batch
+        WindowManager.reset()
