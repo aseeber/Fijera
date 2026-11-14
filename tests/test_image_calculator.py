@@ -1230,3 +1230,34 @@ def test_the_inert_survivors_are_named_rather_than_asserted():
     rgb.set_display_range(0.0, 254.0)
     rgb.reset_min_and_max()
     assert rgb.display_range() == (0.0, 254.0)
+
+
+def test_image_calculator_finds_batch_mode_images_via_get_id_list():
+    """`run` (`:32`) reads `WindowManager.getIDList()`, so batch-mode images are visible."""
+    from pyfiji.ij1 import macro
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
+
+    WindowManager.reset()
+    IJ.logs.clear()
+    was_batch = macro.batch_mode
+    macro.batch_mode = True
+    try:
+        num = ImagePlus.from_array("num.tif", np.full((1, 1, 1, 4, 4), 10.0, dtype=np.float32))
+        den = ImagePlus.from_array("den.tif", np.full((1, 1, 1, 4, 4), 2.0, dtype=np.float32))
+        num.show()
+        den.show()
+        assert list(WindowManager.images) == []
+        executer.run_with_options(
+            "Image Calculator...",
+            "image1=num.tif operation=Divide image2=den.tif create 32-bit",
+        )
+        out = WindowManager.current_image
+        assert out is not None
+        assert out.bit_depth() == 32
+        assert np.allclose(out.plane(), 5.0)
+        assert not any("No Image" in line for line in IJ.logs)
+    finally:
+        macro.batch_mode = was_batch
+        WindowManager.reset()
+        IJ.logs.clear()

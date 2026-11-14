@@ -367,14 +367,14 @@ class RGBStackMerge:
         """
         global _static_create_composite, _static_keep, _static_ignore_luts
 
-        w_list = WindowManager.images                        # :35
-        if not w_list:                                       # :36-39
+        id_list = WindowManager.get_id_list()                # :35
+        if id_list is None:                                  # :36-39
             self.error("No images are open.")
             return None
-        # `:41-46` — one title per open image plus the sentinel. ij1 writes `""` for an ID
-        # whose image `getImage` returned null, which PyFiji's list cannot contain; the
-        # empty string is still a `names` case, because it changes what `getName` scans.
-        titles = [imp.title for imp in w_list] + [NONE]
+        # `:41-46` — one title per open image (windowed or batch mode) plus the sentinel.
+        w_list = [WindowManager.get_image(image_id)          # :41-45
+                  for image_id in id_list]
+        titles = [imp.title if imp is not None else "" for imp in w_list] + [NONE]
         names = self.get_initial_names(titles)               # :47
         create_composite = _static_create_composite          # :48
         keep = _static_keep                                  # :49
