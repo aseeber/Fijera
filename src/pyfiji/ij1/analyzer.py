@@ -124,12 +124,11 @@ them needs both.
 NOT TRANSCRIBED, each named rather than dropped
 ===============================================
 
-  * **`measure`, `saveResults`, `measurePoint`, `measureAngle`, `measureLength`,
-    `savePoints`, `getFileName` and `getArea`** (`:258-809`) — the measuring half, behind
-    `NOT_TRANSCRIBED["measure"]`'s floor and then `ij.process.ImageStatistics`. `Roi`'s
-    `getLength`, `getFeretValues` and `getConvexHull`, `ij.process.EllipseFitter` and
-    `ij.gui.ProfilePlot` are all below that again; `oval_mask.py` already names the first
-    three.
+  * **`measurePoint`, `measureAngle`, irregular/wide `measureLength` and `savePoints`**
+    (`:383-530`, `:747-800`) — the remaining unbuilt measuring arms behind
+    `NOT_TRANSCRIBED["point"]`, `["angle"]` and `["length"]`; `FERET` and `LIMIT`
+    remain refused in `UNSERVED` behind `Roi.getFeretValues` and `ImageStatistics`'s
+    limit flag. `ij.gui.ProfilePlot` is outside this class.
   * ~~**`doSetDialog` and `setOptions`** (`:149-255`)~~ — transcribed, and the
     `NOT_TRANSCRIBED["set"]` sentence that named them is gone. `setOptions` is still only
     ever called from that dialog, so it has no second door.
@@ -215,17 +214,13 @@ from .plugin_filter import DOES_ALL, DONE, NO_CHANGES
 from .results_table import COLUMN_NOT_FOUND, LAST_HEADING, ResultsTable
 from .shortfall import NotTranscribed
 
-#: The eleven measurement bits `Analyzer.save_results` declines, as one word — the shape
-#: `image_statistics.IMPLEMENTED` has one class down, and for its reason: the cost of a
-#: measurement is decided by the option word and not by the method.
+#: The two measurement bits `Analyzer.save_results` still declines, as one word — the
+#: shape `image_statistics.IMPLEMENTED` has one class down, and for its reason: the cost
+#: of a measurement is decided by the option word and not by the method.
 #:
-#: **Nine of the eleven are already refused by `image_statistics.get_statistics`**, so
-#: `measure` cannot carry them this far; the two this class is the first floor for are
-#: `PERIMETER` and `FERET`, which want `Roi.getConvexHull` and `Roi.getFeretValues`
-#: rather than any statistic — and `PERIMETER` wants **five methods that are one method**,
-#: see `save_results`.
-UNSERVED = (CENTROID | CENTER_OF_MASS | PERIMETER | SHAPE_DESCRIPTORS | ELLIPSE | FERET
-            | MEDIAN | SKEWNESS | KURTOSIS | AREA_FRACTION | LIMIT)
+#: `LIMIT` is refused by `image_statistics.get_statistics`; `FERET` is refused here
+#: because `Roi.getFeretValues` is not yet transcribed.
+UNSERVED = FERET | LIMIT
 
 #: `:29-32`, `private static final int[] list` — ij1's own comment: *"Order must agree with
 #: order of checkboxes in Set Measurements dialog box"*. Eighteen bits for the first grid
@@ -341,15 +336,10 @@ _show_angle = True
 #: finding rather than an omission.** It is the second gate behind `Measure` and the first
 #: is two methods above it — the header has the reading.
 NOT_TRANSCRIBED = {
-    "options": ("Roi.getLength, Roi.getConvexHull and Roi.getFeretValues, which "
-                "Analyzer.saveResults reaches behind the PERIMETER, SHAPE_DESCRIPTORS and "
-                "FERET measurement bits (Analyzer.java:572-597, :622-650) and which are "
-                "three methods of ij.gui.Roi rather than any statistic -- oval_mask.py "
-                "names the first three from the other end. The eight shape and moment bits "
-                "beside them (CENTROID, CENTER_OF_MASS, ELLIPSE, MEDIAN, SKEWNESS, "
-                "KURTOSIS, AREA_FRACTION) and LIMIT are declined one class down by "
-                "image_statistics.get_statistics, so a word carrying any of the eleven "
-                "stops before a row is appended rather than halfway through one"),
+    "options": ("Roi.getFeretValues and threshold-limited ImageStatistics, which "
+                "Analyzer.saveResults reaches behind the FERET and LIMIT measurement bits "
+                "(Analyzer.java:629-651) so a word carrying either stops before a row is "
+                "appended rather than halfway through one"),
     "point": ("ij.gui.PointRoi, which Analyzer.measurePoint and savePoints read six "
               "methods of (Analyzer.java:383-440, :747-800) -- getContainedFloatPoints, "
               "getCounter, getPointPosition and the rest. ij1/roi.py has the POINT type "
@@ -702,6 +692,15 @@ _system_rt.show_row_numbers(True)                            # :55
 # ---------------------------------------------------------------------------
 # The filter
 # ---------------------------------------------------------------------------
+
+def _java_div(num: float, den: float) -> float:
+    """IEEE 754 float division (`0.0/0.0 -> NaN`, `x/0.0 -> +-inf`), matching Java `/`."""
+    if den != 0.0:
+        return num / den
+    if num == 0.0 or math.isnan(num):
+        return float("nan")
+    return math.copysign(float("inf"), num * den)
+
 
 class Analyzer:
     """`ij.plugin.filter.Analyzer`, `Analyzer.java:17-1070`. A `PlugInFilter`.
@@ -1171,32 +1170,12 @@ class Analyzer:
 
         **WHAT THE OPTION WORD COSTS, AND WHERE THE REFUSAL GOES**
         =========================================================
-        Eleven bits are declined, and the guard is at the top rather than inside each
-        branch — `image_statistics.get_statistics`' shape one class down, for its reason:
-        the refusal is on the *word* and not on the method, so a caller learns the price
-        before any row is appended. Nine of the eleven are refused by that function
-        already, so they cannot reach here through `measure`; the two this method is the
-        **first** floor for are `PERIMETER` and `FERET`, which want `Roi.getConvexHull`
-        and `Roi.getFeretValues` — two methods `ij1/oval_mask.py` already names and
-        neither of which is about statistics at all.
-
-        **`PERIMETER` IS THE ONE DECLINE WHOSE METHOD NOW EXISTS, AND IT STAYS DECLINED.**
-        Its whole statement is `perimeter = roi.getLength()` (`:575`), and
-        [#537](https://github.com/aseeber/PyFiji/issues/537) built `Roi.getLength` for
-        `RoiManager.addRoi`'s duplicate test. That buys a *rectangle* and nothing else:
-        `grep -l "public double getLength" ij/gui/*.java` gives six files in 1.54p, so
-        **five of the six are overrides** — `OvalRoi`, `PolygonRoi`, `Line`, `EllipseRoi`
-        and `ShapeRoi` — and all five are declined with the subclass tree ADR 0007 §6
-        leaves out. Serving the bit off the base method would answer a polygon its
-        *bounding box's* perimeter: a wrong number where there is now a refusal, which is
-        the one trade this file never makes. A method being present is not the same fact
-        as the bit being payable, and this is the first decline here where the two differ.
-
-        That is worth stating as a finding rather than as an apology: reading this method
-        from the top prices `Analyze ▸ Measure` at the statistics engine, and the default
-        measurement word — `AREA+MEAN+MIN_MAX` (`:40`) — asks for nothing the engine does
-        not already compute unconditionally. Nine of the eleven declines are a *dialog*
-        away, not a build away.
+        Two bits remain declined (`FERET` and `LIMIT`), and the guard is at the top rather
+        than inside each branch — `image_statistics.get_statistics`' shape one class down,
+        for its reason: the refusal is on the *word* and not on the method, so a caller
+        learns the price before any row is appended. `LIMIT` is refused by that function
+        already, so it cannot reach here through `measure`; `FERET` wants
+        `Roi.getFeretValues`, which is not yet transcribed.
 
         **THE `umeans` BLOCK IS A CALIBRATION CACHE AND IT IS NOT GUARDED BY ANY BIT**
         (`:550-553`). `stats.umean` is the **uncalibrated** mean, kept for the first twenty
@@ -1240,9 +1219,48 @@ class Analyzer:
             if _show_min:                                    # :561
                 self.rt.add_value(ResultsTable.MIN, stats.min)
             self.rt.add_value(ResultsTable.MAX, stats.max)   # :562
-        # `:564-702` — the eleven declined bits' branches, in ij1's order: CENTROID,
-        # CENTER_OF_MASS, PERIMETER/SHAPE_DESCRIPTORS, ELLIPSE, FERET, MEDIAN, SKEWNESS,
-        # KURTOSIS, AREA_FRACTION and LIMIT. Refused on the word above rather than here.
+        if self.measurements & CENTROID:                     # :564-567
+            self.rt.add_value(ResultsTable.X_CENTROID, stats.x_centroid)
+            self.rt.add_value(ResultsTable.Y_CENTROID, stats.y_centroid)
+        if self.measurements & CENTER_OF_MASS:               # :568-571
+            self.rt.add_value(ResultsTable.X_CENTER_OF_MASS, stats.x_center_of_mass)
+            self.rt.add_value(ResultsTable.Y_CENTER_OF_MASS, stats.y_center_of_mass)
+        if (self.measurements & PERIMETER) or (self.measurements & SHAPE_DESCRIPTORS):  # :572-598
+            if roi is not None:
+                cal = None if self.imp is None else self.imp.calibration
+                perimeter = roi.get_length(cal)
+            else:
+                perimeter = (float(self.imp.width * 2 + self.imp.height * 2)
+                             if self.imp is not None else 0.0)
+            if self.measurements & PERIMETER:
+                self.rt.add_value(ResultsTable.PERIMETER, perimeter)
+            if self.measurements & SHAPE_DESCRIPTORS:
+                circularity = (0.0 if perimeter == 0.0
+                               else 4.0 * math.pi * (stats.area / (perimeter * perimeter)))
+                if circularity > 1.0:
+                    circularity = 1.0
+                self.rt.add_value(ResultsTable.CIRCULARITY, circularity)
+                is_area = roi is None or roi.is_area()
+                if roi is not None:
+                    ch_x, ch_y = roi.get_convex_hull()
+                    convex_area = self._get_polygon_area(ch_x, ch_y)
+                else:
+                    convex_area = float(stats.pixel_count)
+                self.rt.add_value(ResultsTable.ASPECT_RATIO,
+                                  _java_div(stats.major, stats.minor) if is_area else 0.0)
+                self.rt.add_value(
+                    ResultsTable.ROUNDNESS,
+                    _java_div(4.0 * stats.area, math.pi * stats.major * stats.major)
+                    if is_area else 0.0,
+                )
+                self.rt.add_value(ResultsTable.SOLIDITY,
+                                  _java_div(float(stats.pixel_count), convex_area)
+                                  if is_area else float("nan"))
+                if self.rt.size() == 1:
+                    self.rt.set_decimal_places(ResultsTable.CIRCULARITY, precision)
+                    self.rt.set_decimal_places(ResultsTable.ASPECT_RATIO, precision)
+                    self.rt.set_decimal_places(ResultsTable.ROUNDNESS, precision)
+                    self.rt.set_decimal_places(ResultsTable.SOLIDITY, precision)
         if self.measurements & RECT:                         # :598-621
             if roi is not None and roi.is_line():            # :599-616
                 x, y, w, h = roi.bounds_rect()               # :600-604
@@ -1263,11 +1281,23 @@ class Analyzer:
                 self.rt.add_value(ResultsTable.ROI_Y, stats.roi_y)
                 self.rt.add_value(ResultsTable.ROI_WIDTH, stats.roi_width)
                 self.rt.add_value(ResultsTable.ROI_HEIGHT, stats.roi_height)
+        if self.measurements & ELLIPSE:                      # :624-628
+            self.rt.add_value(ResultsTable.MAJOR, stats.major)
+            self.rt.add_value(ResultsTable.MINOR, stats.minor)
+            self.rt.add_value(ResultsTable.ANGLE, stats.angle)
         if self.measurements & INTEGRATED_DENSITY:           # :651-654
             self.rt.add_value(ResultsTable.INTEGRATED_DENSITY,
                               stats.area * stats.mean)       # :652
             self.rt.add_value(ResultsTable.RAW_INTEGRATED_DENSITY,
                               stats.pixel_count * stats.umean)        # :653
+        if self.measurements & MEDIAN:                       # :656
+            self.rt.add_value(ResultsTable.MEDIAN, stats.median)
+        if self.measurements & SKEWNESS:                     # :657
+            self.rt.add_value(ResultsTable.SKEWNESS, stats.skewness)
+        if self.measurements & KURTOSIS:                     # :658
+            self.rt.add_value(ResultsTable.KURTOSIS, stats.kurtosis)
+        if self.measurements & AREA_FRACTION:                # :659
+            self.rt.add_value(ResultsTable.AREA_FRACTION, stats.area_fraction)
         if self.measurements & STACK_POSITION:               # :659-690
             self._save_stack_position(roi)
         # `:691-702` — the angle, line and point arms, keyed off the selection's type.
@@ -1334,6 +1364,18 @@ class Analyzer:
             # is how #596 came to build `ResultsTable.update` — and it is the only path in
             # this tree that does.
             self.rt.update(self.measurements, imp, roi)      # :686
+
+    @staticmethod
+    def _get_polygon_area(xs, ys) -> float:
+        """`Analyzer.getArea(Polygon)` (`Analyzer.java:734-744`) — uncalibrated pixel shoelace."""
+        if xs is None or ys is None:
+            return float("nan")
+        n = len(xs)
+        carea = 0
+        for i in range(n):
+            iminus1 = n - 1 if i == 0 else i - 1
+            carea += (xs[i] + xs[iminus1]) * (ys[i] - ys[iminus1])
+        return abs(carea / 2.0)
 
     def display_results(self) -> None:
         """`displayResults()`, `:845-863` — ij1's own *"Writes the last row in the system
