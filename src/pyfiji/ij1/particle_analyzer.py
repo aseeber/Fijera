@@ -339,16 +339,10 @@ NOT_TRANSCRIBED = {
         "addToRoiManager (:981-1008) opens by IJ.run(\"ROI Manager...\") when no window is "
         "up. The Add to Manager checkbox is the only door and the reference's own "
         "ap.options ticks it"),
-    "summary": (
-        "ResultsTable.getColumn(int) and ResultsTable.getDefaultHeading(int), the two "
-        "indexed doors #508's sparse model did not open: updateSliceSummary:685 reads the "
-        "AREA column by SLOT and addMean:763 names the column it averages the same way, so "
-        "a summary built on the String overloads would key on whatever a measurement word "
-        "happened to spell. Behind them is the rest of updateSliceSummary (:664-715) and "
-        "addMeans (:717-764) -- a second ResultsTable keyed off the Summary window's "
-        "TextPanel, and a mean per column through a FloatProcessor crop. The Summarize "
-        "checkbox is the door and neither the reference's arm nor this desktop's "
-        "ap.options ticks it"),
+    # **PAID BY B4-6**, and struck rather than reworded for the reason `composite` and
+    # `display` are: every clause was true when written and the Summarize arm now runs via
+    # `ResultsTable.get_default_heading`, `update_slice_summary`, `add_means`, and `add_mean`.
+    # ~~"summary": ResultsTable.getColumn(int) and ResultsTable.getDefaultHeading(int)...~~
     # **CORRECTED BY [#615](https://github.com/aseeber/PyFiji/issues/615), which found it
     # stale in two independent clauses and is the sentence `ij1/shape_roi.py`'s own rule
     # missed.** It used to end *"and it needs the ShapeRoi ADR 0007 section 6 leaves out"*.
@@ -1136,7 +1130,14 @@ class ParticleAnalyzer:
             self.r = rect if rect is not None else (0, 0, width, height)      # :589
             self.mask = mask                                      # :590
             if display_summary:                                   # :591
-                _refuse("summary")                                # :592-595
+                if self.mask is not None:                         # :592
+                    self.total_area = image_statistics.get_statistics(
+                        wip, measurements_module.AREA, self.calibration,
+                        self.r, self.mask).area                   # :593
+                else:                                             # :594
+                    pw = self.calibration.pixel_width if self.calibration else 1.0
+                    ph = self.calibration.pixel_height if self.calibration else 1.0
+                    self.total_area = self.r[2] * pw * self.r[3] * ph        # :595
         r = self.r
         min_x, max_x = r[0], r[0] + r[2]                          # :598
         min_y, max_y = r[1], r[1] + r[3]
@@ -1192,7 +1193,7 @@ class ParticleAnalyzer:
         imp.delete_roi()                                          # :650
         # `:651`'s `ip.resetRoi()` and `:652`'s `ip.reset()` are `work` going out of scope.
         if display_summary:                                       # :653
-            _refuse("summary")                                    # :654
+            self.update_slice_summary()                           # :654
         if add_to_manager and self.roi_manager is not None:       # :655
             _refuse("manager")                                    # :656
         self.max_particle_count = max(self.particle_count, self.max_particle_count)  # :657
@@ -1495,6 +1496,96 @@ class ParticleAnalyzer:
             self.rt.add_value("YStart", stats.ystart)             # :974
         if self.show_results_table and self.show_results_flag:    # :976
             self.rt.add_results()                                 # :977
+
+    def update_slice_summary(self) -> None:
+        """updateSliceSummary, ParticleAnalyzer.java:664-715."""
+        from pyfiji.ij1 import text_window
+
+        slices = self.imp.stack_size()                            # :665
+        title = "Summary" if slices == 1 else f"Summary of {self.imp.title}"
+        if self.summary_table is None:
+            frame = WindowManager.get_frame(title)                # :667, :675
+            if frame is not None and text_window.is_text_window(frame):   # :668, :676
+                table = frame.get_text_panel().get_results_table()        # :670, :678
+                if table is not None:                             # :671, :679
+                    self.summary_table = table                    # :672, :680
+        if self.summary_table is None:                            # :683
+            self.summary_table = ResultsTable()                   # :684
+        areas = self.rt.get_column(ResultsTable.AREA)             # :685
+        if areas is None:                                         # :686-687
+            areas = []
+        label = self.imp.title                                    # :688
+        if slices > 1:                                            # :689
+            if self.process_stack:                                # :690
+                label = self.imp.short_slice_label(self.slice)    # :691
+            else:                                                 # :692
+                label = self.imp.short_slice_label(self.imp.current_slice)    # :693
+            label = label if label is not None and label != "" else str(self.slice)   # :694
+        self.summary_table.increment_counter()                    # :696
+        self.summary_table.add_value("Slice", label)              # :697
+
+        total = 0.0                                               # :699
+        start = len(areas) - self.particle_count                  # :700
+        if start < 0:                                             # :701
+            return                                                # :702
+        for i in range(start, len(areas)):                        # :703
+            total += areas[i]                                     # :704
+        self.summary_table.add_value("Count", self.particle_count)            # :707
+        self.summary_table.add_value("Total Area", total)         # :708
+        self.summary_table.add_value(
+            "Average Size", image_statistics._div(total, float(self.particle_count)))  # :709
+        self.summary_table.add_value(
+            "%Area", image_statistics._div(total * 100.0, self.total_area))   # :710
+        self.add_means(start if len(areas) > 0 else -1)           # :711
+        if self.show_summary_table:                               # :713
+            self.summary_table.show(title)                        # :714
+
+    def add_means(self, start: int) -> None:
+        """addMeans, ParticleAnalyzer.java:717-746."""
+        if self.measurements & measurements_module.MEAN:          # :718
+            self.add_mean(ResultsTable.MEAN, start)
+        if self.measurements & measurements_module.MODE:          # :719
+            self.add_mean(ResultsTable.MODE, start)
+        if self.measurements & measurements_module.PERIMETER:     # :720-721
+            self.add_mean(ResultsTable.PERIMETER, start)
+        if self.measurements & measurements_module.ELLIPSE:       # :722-726
+            self.add_mean(ResultsTable.MAJOR, start)
+            self.add_mean(ResultsTable.MINOR, start)
+            self.add_mean(ResultsTable.ANGLE, start)
+        if self.measurements & measurements_module.SHAPE_DESCRIPTORS:   # :727-730
+            self.add_mean(ResultsTable.CIRCULARITY, start)
+            self.add_mean(ResultsTable.SOLIDITY, start)
+        if self.measurements & measurements_module.FERET:         # :731-737
+            self.add_mean(ResultsTable.FERET, start)
+            self.add_mean(ResultsTable.FERET_X, start)
+            self.add_mean(ResultsTable.FERET_Y, start)
+            self.add_mean(ResultsTable.FERET_ANGLE, start)
+            self.add_mean(ResultsTable.MIN_FERET, start)
+        if self.measurements & measurements_module.INTEGRATED_DENSITY:  # :738-739
+            self.add_mean(ResultsTable.INTEGRATED_DENSITY, start)
+        if self.measurements & measurements_module.MEDIAN:        # :740-741
+            self.add_mean(ResultsTable.MEDIAN, start)
+        if self.measurements & measurements_module.SKEWNESS:      # :742-743
+            self.add_mean(ResultsTable.SKEWNESS, start)
+        if self.measurements & measurements_module.KURTOSIS:      # :744-745
+            self.add_mean(ResultsTable.KURTOSIS, start)
+
+    def add_mean(self, column: int, start: int) -> None:
+        """addMean, ParticleAnalyzer.java:748-764."""
+        value = math.nan                                          # :749
+        if start != -1 and column >= 0:                           # :750-751
+            c = self.rt.get_column(column)                        # :751
+            if c is not None and start < len(c):                  # :752-757
+                limit = image_statistics.FLOAT_MAX
+                total = 0.0
+                count = 0
+                for v in c[start:]:
+                    if -limit <= v <= limit:
+                        total += v
+                        count += 1
+                value = image_statistics._div(total, float(count))            # :760
+        self.summary_table.add_value(
+            ResultsTable.get_default_heading(column), value)      # :763
 
     def draw_particle(self, roi, count, show_results) -> None:
         """drawParticle, ParticleAnalyzer.java:1012-1021 — the five-way switch on *Show:*.

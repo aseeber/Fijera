@@ -1394,6 +1394,13 @@ class ResultsTable:
             self._headings[i] = heading
         self.show_row_numbers(True)                          # :862
 
+    @staticmethod
+    def get_default_heading(index: int) -> str:
+        """`getDefaultHeading(int)`, `:1400-1405`."""
+        if 0 <= index < len(DEFAULT_HEADINGS):               # :1401-1402
+            return DEFAULT_HEADINGS[index]
+        return "null"                                        # :1404
+
     # -------------------------------------------------------------- display flags
 
     def set_precision(self, precision: int):
