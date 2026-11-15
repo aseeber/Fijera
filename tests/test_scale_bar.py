@@ -36,6 +36,7 @@ from pyfiji.ij1 import (calibration, executer, fonts, generic_dialog,  # noqa: E
                         image_plus, image_processor, roi_decoder, scale_bar, text_roi)
 from pyfiji.ij1.image_processor import Plane                         # noqa: E402
 from pyfiji.ij1.roi import Roi                                       # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
 
 REFERENCE = ss.read_tsv(ss.REFERENCE)
 ENV = ss.read_env()
@@ -314,16 +315,204 @@ def test_the_default_click_adds_rois_and_touches_no_pixel():
     assert np.array_equal(imp.plane(), before)
 
 
-def test_burning_the_bar_into_the_pixels_refuses_by_name():
-    """The `Overlay` **unticked** arm, which is `ImageProcessor.drawString` one method down.
-    A macro reaches it, because `askUserConfiguration:232` forces `useOverlay` false."""
+def test_draw_overlay_on_processor_8bit_greyscale_and_invlut():
+    """8-bit `draw_overlay_on_processor` returns a new `Plane`, uses greyscale Java2D
+    antialiasing, writes back through `update_scalebar`, and respects inverted grey LUTs."""
+    imp = ss.image("cal8")
+    before = np.array(imp.plane(), copy=True)
+    sb = scale_bar.ScaleBar(imp)
+    sb.config.use_overlay = False
+    sb.config.color = "White"
+    sb.config.bcolor = "Black"
+    sb.compute_default_bar_width(False)
+    bar = sb.create_scale_bar_overlay()
+
+    # Frozen Plane contract: draw_overlay_on_processor returns updated Plane without
+    # mutating the caller's Plane array.
+    proc = imp.processor()
+    burned = sb.draw_overlay_on_processor(bar, proc)
+    assert np.array_equal(proc.pixels, before)
+    assert not np.array_equal(burned.pixels, before)
+
+    sb.update_scalebar(True)
+    got = imp.plane()
+    assert np.array_equal(got, burned.pixels)
+    # Background rect is 0, bar rect is 255, and antialiased glyph pixels take intermediate greys.
+    bg, bar_roi, text_roi_el = bar
+    assert np.all(got[bar_roi.y:bar_roi.y + bar_roi.height,
+                      bar_roi.x:bar_roi.x + bar_roi.width] == 255)
+    t_patch = got[text_roi_el.y:text_roi_el.y + text_roi_el.height,
+                  text_roi_el.x:text_roi_el.x + text_roi_el.width]
+    assert np.any((t_patch > 0) & (t_patch < 255))
+    assert got[0, 0] == before[0, 0]
+
+    # Inverted grey LUT maps white -> index 0 and black -> index 255.
+    inv_pal = tuple((255 - i, 255 - i, 255 - i) for i in range(256))
+    inv_plane = Plane(np.full((60, 120), 128, dtype=np.uint8),
+                      image_plus.GRAY8, palette=inv_pal)
+    inv_ov = [
+        Roi(x=10, y=10, width=60, height=30, fill_color=(0, 0, 0), name=scale_bar.SCALE_BAR),
+        Roi(x=15, y=14, width=50, height=4, fill_color=(255, 255, 255), name=scale_bar.SCALE_BAR),
+        scale_bar._text_roi(20, 19, "50um", "SanSerif", "BOLD", 14, stroke=(255, 255, 255)),
+    ]
+    inv_out = sb.draw_overlay_on_processor(inv_ov, inv_plane).pixels
+    assert inv_out[0, 0] == 128
+    assert inv_out[11, 11] == 255
+    assert inv_out[15, 20] == 0
+
+
+def test_draw_overlay_on_processor_16bit_and_32bit_range_remap_and_black_bump():
+    """16-bit and 32-bit render into an all-zero 8-bit buffer with black bumped to (1,1,1),
+    then remap `p > 0` through `processor.range()` with `(int)Math.round` (and `(float)` on 32-bit)."""
+    # 16-bit range 1000..5000: Black (0 -> 1) => round(1 * 4000 / 255 + 1000) = 1016; White (255) => 5000.
+    arr16 = np.full((1, 1, 1, 50, 80), 2000, dtype=np.uint16)
+    imp16 = image_plus.ImagePlus("p16", arr16, image_type=image_plus.GRAY16)
+    imp16.set_display_range(1000.0, 5000.0)
+    ov = [
+        Roi(x=10, y=10, width=60, height=30, fill_color=(0, 0, 0), name=scale_bar.SCALE_BAR),
+        Roi(x=15, y=14, width=50, height=4, fill_color=(255, 255, 255), name=scale_bar.SCALE_BAR),
+        scale_bar._text_roi(20, 19, "50um", "SanSerif", "BOLD", 14, stroke=(255, 255, 255)),
+    ]
+    out16 = scale_bar.ScaleBar(imp16).draw_overlay_on_processor(ov, imp16.processor()).pixels
+    assert out16.dtype == np.uint16
+    assert out16[0, 0] == 2000
+    assert out16[11, 11] == 1016
+    assert out16[15, 20] == 5000
+    t16 = out16[19:39, 20:65]
+    assert np.any((t16 > 1016) & (t16 < 5000))
+
+    # 32-bit range 0.0..1.5: Black (1) => round(1*1.5/255)=0 => 0.0; White (255) => round(1.5)=2 => 2.0.
+    arr32 = np.full((1, 1, 1, 50, 80), 0.25, dtype=np.float32)
+    imp32 = image_plus.ImagePlus("p32", arr32, image_type=image_plus.GRAY32)
+    imp32.set_display_range(0.0, 1.5)
+    out32 = scale_bar.ScaleBar(imp32).draw_overlay_on_processor(ov, imp32.processor()).pixels
+    assert out32.dtype == np.float32
+    assert out32[0, 0] == np.float32(0.25)
+    assert out32[11, 11] == np.float32(0.0)
+    assert out32[15, 20] == np.float32(2.0)
+    assert set(np.unique(out32[19:39, 20:65]).tolist()).issubset({0.0, 1.0, 2.0})
+
+
+def test_draw_overlay_on_processor_rgb_lcd_text_and_background():
+    """24-bit RGB uses LCD subpixel text blending (`text_blend.txt`) and opaque `0xFF000000` alpha."""
+    arr = np.full((1, 1, 1, 60, 100), 0xFF204060, dtype=np.uint32)
+    imp = image_plus.ImagePlus("rgb", arr, image_type=image_plus.COLOR_RGB)
+    ov = [
+        Roi(x=10, y=10, width=80, height=40, fill_color=(0, 0, 0), name=scale_bar.SCALE_BAR),
+        Roi(x=20, y=14, width=60, height=4, fill_color=(255, 255, 255), name=scale_bar.SCALE_BAR),
+        scale_bar._text_roi(25, 20, "50um", "SanSerif", "BOLD", 14, stroke=(255, 255, 255)),
+    ]
+    out = scale_bar.ScaleBar(imp).draw_overlay_on_processor(ov, imp.processor()).pixels
+    assert out.dtype == np.uint32
+    assert out[0, 0] == 0xFF204060
+    assert out[11, 11] == 0xFF000000
+    assert out[15, 25] == 0xFFFFFFFF
+    patch = out[20:42, 25:80]
+    r = (patch >> 16) & 0xFF
+    g = (patch >> 8) & 0xFF
+    b = patch & 0xFF
+    # LCD subpixel rendering produces pixels with non-equal R/G/B channels on glyph edges.
+    assert np.any((r != g) | (g != b))
+    assert np.all((patch >> 24) == 0xFF)
+
+
+def test_update_scalebar_stack_preview_and_label_all_writeback():
+    """`preview_only=True` updates only the active slice without collapsing the stack;
+    `preview_only=False` (`label_all=True`) burns into every slice."""
+    arr = np.zeros((1, 3, 1, 120, 160), dtype=np.uint8)
+    imp = image_plus.ImagePlus("stk", arr, image_type=image_plus.GRAY8)
+    imp.calibration = calibration.Calibration(pixel_width=1.0, pixel_height=1.0, unit="um")
+    imp.set_position(1, 2, 1)
+
+    sb = scale_bar.ScaleBar(imp)
+    sb.config.use_overlay = False
+    sb.config.h_bar_width = 50.0
+    sb.update_scalebar(preview_only=True)
+
+    assert imp.n_slices == 3
+    assert np.all(imp.plane(1, 1, 1) == 0)
+    assert np.any(imp.plane(1, 2, 1) == 255)
+    assert np.all(imp.plane(1, 3, 1) == 0)
+
+    sb.config.label_all = True
+    sb.update_scalebar(preview_only=False)
+    for z in range(1, 4):
+        assert np.any(imp.plane(1, z, 1) == 255)
+
+
+def test_preview_toggle_burned_to_overlay_restores_snapshot():
+    """Dialog preview workflow: macro/unchecked `use_overlay=False` burns pixels, then toggling
+    `use_overlay=True` calls `remove_scalebar()` to restore `snapshot_pixels` and adds overlay ROIs."""
+    imp = ss.image("cal8")
+    original = np.array(imp.plane(), copy=True)
+    sb = scale_bar.ScaleBar(imp)
+    _, sb.snapshot_pixels = image_processor.snapshot(imp.processor())
+    sb.compute_default_bar_width(False)
+
+    sb.config.use_overlay = False
+    sb.update_scalebar(True)
+    assert not np.array_equal(imp.plane(), original)
+    assert imp.overlay in (None, [])
+
+    sb.config.use_overlay = True
+    sb.update_scalebar(True)
+    assert np.array_equal(imp.plane(), original)
+    assert imp.overlay is not None and len(imp.overlay) == 2
+
+
+def test_draw_overlay_on_processor_partial_refusals():
+    """Unsupported font sizes, vertical rotated labels, and unsupported RGB/8-bit text inks
+    raise `NotTranscribed`, while a vertical bar with `hide_text=True` succeeds."""
+    # Font size outside measured atlas {9, 12, 14, 18}.
     imp = ss.image("cal8")
     sb = scale_bar.ScaleBar(imp)
     sb.config.use_overlay = False
+    sb.config.font_size = 24
     sb.compute_default_bar_width(False)
-    with pytest.raises(Exception) as excinfo:
+    with pytest.raises(NotTranscribed):
         sb.update_scalebar(True)
-    assert "drawString" in str(excinfo.value)
+
+    # Vertical rotated label (`angle == 90.0`).
+    sb_vert = scale_bar.ScaleBar(ss.image("cal8"))
+    sb_vert.config.use_overlay = False
+    sb_vert.config.show_horizontal = False
+    sb_vert.config.show_vertical = True
+    sb_vert.compute_default_bar_width(False)
+    with pytest.raises(NotTranscribed, match="rotated"):
+        sb_vert.update_scalebar(True)
+
+    # Vertical bar without text has no TextRoi and burns cleanly.
+    sb_vert.config.hide_text = True
+    sb_vert.update_scalebar(True)
+    assert np.any(sb_vert.imp.plane() == 255)
+
+    # Unsupported RGB text ink (Red not in text_blend.txt).
+    rgb_imp = image_plus.ImagePlus(
+        "rgb", np.zeros((1, 1, 1, 80, 120), dtype=np.uint32), image_type=image_plus.COLOR_RGB)
+    rgb_imp.calibration = calibration.Calibration(1.0, 1.0, unit="um")
+    sb_rgb = scale_bar.ScaleBar(rgb_imp)
+    sb_rgb.config.use_overlay = False
+    sb_rgb.config.color = "Red"
+    sb_rgb.compute_default_bar_width(False)
+    with pytest.raises(NotTranscribed, match="text_blend"):
+        sb_rgb.update_scalebar(True)
+
+    # Unsupported 8-bit non-greyscale text ink under default ramp vs custom LUT.
+    sb_col8 = scale_bar.ScaleBar(ss.image("cal8"))
+    sb_col8.config.use_overlay = False
+    sb_col8.config.color = "Red"
+    sb_col8.compute_default_bar_width(False)
+    with pytest.raises(NotTranscribed, match="ByteIndexed"):
+        sb_col8.update_scalebar(True)
+
+    inv_pal = tuple((255 - i, 255 - i, 255 - i) for i in range(256))
+    inv_plane = Plane(np.zeros((80, 120), dtype=np.uint8),
+                      image_plus.GRAY8, palette=inv_pal)
+    with pytest.raises(NotTranscribed, match="custom 8-bit LUT"):
+        sb_col8.draw_overlay_on_processor(
+            [Roi(x=10, y=10, width=20, height=4, fill_color=(255, 0, 0),
+                 name=scale_bar.SCALE_BAR)],
+            inv_plane)
 
 
 def test_a_bar_at_a_selection_with_no_selection_draws_nothing_rather_than_erroring():

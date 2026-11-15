@@ -733,9 +733,6 @@ def test_the_single_image_rgb_arms_name_theirs_too():
     grey = ImagePlus.from_array("s", np.zeros((4, 4), np.uint8))
     rgb = ImagePlus.from_array("s", np.zeros((4, 4), np.uint32), image_type=COLOR_RGB)
     wanted = {
-        "convert_to_rgb_stack": "setDimensions(3,1,1)",
-        "convert_to_hsb": "RGBtoHSB",
-        "convert_to_hsb32": "getHSB32Stack",
         "convert_to_lab": "ColorSpaceConverter",
     }
     for name, mechanism in wanted.items():
@@ -744,6 +741,22 @@ def test_the_single_image_rgb_arms_name_theirs_too():
         with pytest.raises(NotTranscribed) as raised:
             getattr(ImageConverter(rgb), name)()
         assert mechanism in str(raised.value), name
+
+    # **`convert_to_rgb_stack`, `convert_to_hsb`, and `convert_to_hsb32` stopped refusing
+    # with Batch 4 (`B4-2`)**; their type guard (`UnsupportedConversion` on non-RGB) survives
+    # and RGB single planes convert to 3-slice 8-bit or 32-bit stacks.
+    for name, expected_type, expected_bits in (
+        ("convert_to_rgb_stack", GRAY8, 8),
+        ("convert_to_hsb", GRAY8, 8),
+        ("convert_to_hsb32", GRAY32, 32),
+    ):
+        with pytest.raises(UnsupportedConversion):
+            getattr(ImageConverter(grey), name)()
+        single = ImagePlus.from_array("s", np.zeros((4, 4), np.uint32), image_type=COLOR_RGB)
+        getattr(ImageConverter(single), name)()
+        assert single.stack_size() == 3, name
+        assert single.image_type == expected_type, name
+        assert single.bit_depth() == expected_bits, name
 
     # **`convert_rgb_to_indexed_color` stopped refusing at
     # [#606](https://github.com/aseeber/PyFiji/issues/606)**, which built
