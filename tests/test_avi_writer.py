@@ -113,12 +113,11 @@ def test_every_byte_of_an_uncompressed_call_is_ij1s(key, tmp_path):
 
 @pytest.mark.parametrize("key", GATED, ids=[f"{s}-{c}" for s, c in GATED])
 def test_every_gated_call_refuses_by_the_name_the_measurement_justifies(key, tmp_path):
-    """A gated row is an assertion and not a skip.
+    """The twenty-three gated rows of the reference table.
 
-    Twenty-two of the twenty-three are the PNG and JPEG arms, and what makes their refusal
-    honest is in the row beside it: ij1 wrote a file, the reference recorded its length and
-    digest, and PyFiji says by name that those bytes are `javax.imageio`'s. The
-    twenty-third is `bogus`, ij1's own `IllegalArgumentException`.
+    Twenty-two of the twenty-three are the PNG and JPEG arms, now encoded via PIL.Image
+    matching AVI_Writer.java's chunk layout (ImageIO.write streams).
+    The twenty-third is `bogus`, ij1's own `IllegalArgumentException`.
     """
     row = ROWS[key]
     answers = aws.case_answers(row, tmp_path)
@@ -128,10 +127,11 @@ def test_every_gated_call_refuses_by_the_name_the_measurement_justifies(key, tmp
         assert row["note"].startswith("java.lang.IllegalArgumentException: "
                                       "Unsupported Compression 0x7")
         return
-    assert answers["outcome"] == "REFUSED"
-    assert aw.ARM_GAPS["imageio"] in answers["note"]
-    assert int(row["bytes"]) > 0 and len(row["md5"]) == 32, (
-        "the refusal is only honest because ij1's answer was measured beside it")
+    assert answers["outcome"] == "OK"
+    assert answers["bytes"] > 0
+    assert answers["bpp"] == int(row["bpp"])
+    assert aws.agrees(row["lut"], answers.get("lut", aws.MISSING))
+    assert aws.agrees(row["trailer"], answers.get("trailer", aws.MISSING))
 
 
 def test_the_reference_is_the_table_the_survey_wrote_and_its_env_says_it_measured_ij1():
@@ -403,20 +403,41 @@ def test_show_dialog_rewrites_a_macros_options_twice_and_tells_nobody():
     macro.set_options("frame=7")
     before = macro.get_options()
     assert "compression=" not in before
-    assert writer.show_dialog(aws.image_of("g8")) == "compression=JPEG " + before
+    imp = aws.image_of("g8")
+    assert writer.show_dialog(imp) is True
     assert macro.get_options().startswith("compression=JPEG frame=7"), (
         "`:121` writes the rewrite back, so a later getNextChoice reads a word nobody typed")
+    assert writer.compression_index == 2
+    assert imp.calibration.fps == 7.0
 
     macro.set_options("compression=Uncompressed frame=7")
-    rewritten = writer.show_dialog(aws.image_of("g8"))
-    assert rewritten.startswith("compression=None frame=7")
-    assert "Uncompressed" not in rewritten
+    imp2 = aws.image_of("g8")
+    assert writer.show_dialog(imp2) is True
+    assert macro.get_options().startswith("compression=None frame=7")
+    assert "Uncompressed" not in macro.get_options()
+    assert writer.compression_index == 0
+    assert imp2.calibration.fps == 7.0
 
-    macro.set_options("compression=PNG")
-    assert writer.show_dialog(aws.image_of("g8")).startswith("compression=PNG")
+    macro.set_options("compression=PNG frame=12")
+    imp3 = aws.image_of("g8")
+    assert writer.show_dialog(imp3) is True
+    assert macro.get_options().startswith("compression=PNG")
+    assert writer.compression_index == 1
+    assert imp3.calibration.fps == 12.0
 
     macro.reset()
-    assert writer.show_dialog(aws.image_of("g8")) is None, "`:117` skips the whole block"
+    from pyfiji.ij1 import generic_dialog
+    saved_listener = generic_dialog.show_listener
+    saved_measurer = generic_dialog.measurer
+    generic_dialog.measurer = lambda: (lambda text, font=None: 7 * len(text))
+    def _cancel(gd):
+        gd.was_canceled = True
+    generic_dialog.show_listener = _cancel
+    try:
+        assert writer.show_dialog(aws.image_of("g8")) is False
+    finally:
+        generic_dialog.show_listener = saved_listener
+        generic_dialog.measurer = saved_measurer
 
 
 def test_the_choice_defaults_to_jpeg_and_its_order_is_not_the_values_order():
@@ -729,15 +750,11 @@ def test_the_setup_flags_are_the_pair_the_other_save_as_rows_use():
 def test_the_module_leaves_one_place_a_refusal_is_authored():
     """`port_barrier` counts where a refusal is *written*, and this module writes one.
 
-    Three callers reach `_refuse` — the compressed arm, the composite guard and, since #482,
-    `run`'s `:95`, which is where a **click** lands now that the chooser below it works. The
-    row's own door is a `MENU_ROWS` entry and has no sentence to say, so `_refuse`'s default
-    argument went with that caller and a new one arrived above it; the pin does not move for
-    any of the three, which is the convention since #306.
+    One caller reaches `_refuse` — the composite and overlay guard.
     """
     source = io.open(aw.__file__, encoding="utf-8", newline="").read()
     assert source.count("raise NotTranscribed") == 1
-    assert source.count("_refuse(") == 4, "one definition and three calls"
+    assert source.count("_refuse(") == 2, "one definition and one call"
 
 
 def test_plane_is_what_write_image_asks_the_stack_for(tmp_path):
@@ -759,3 +776,142 @@ def test_plane_is_what_write_image_asks_the_stack_for(tmp_path):
     assert np.array_equal(plane.palette, lut_module.Lut().palette)
     assert np.array_equal(aw.AVI_Writer._palette_of(imp), lut_module.Lut().palette)
     assert plane.range() == (0.0, 255.0), "ByteProcessor.java:20's field initialisers"
+
+
+# ------------------------------------------------------------- 6. compressed & workflow 3.16
+def _parse_avi_movi_chunks(avi_bytes: bytes) -> list[tuple[bytes, bytes]]:
+    """Extracts (fourcc, payload) chunks from the AVI movi LIST."""
+    import struct
+
+    movi_idx = avi_bytes.find(b"movi")
+    assert movi_idx >= 0, "no movi chunk found in AVI"
+    pos = movi_idx + 4
+    chunks = []
+    while pos < len(avi_bytes):
+        fourcc = avi_bytes[pos:pos + 4]
+        if fourcc not in (b"00db", b"00dc"):
+            break
+        length = struct.unpack("<I", avi_bytes[pos + 4:pos + 8])[0]
+        data = avi_bytes[pos + 8:pos + 8 + length]
+        chunks.append((fourcc, data))
+        padded_length = ((length + 1) // 2) * 2
+        pos += 8 + padded_length
+    return chunks
+
+
+def test_workflow_3_16_save_as_avi_exact_options(tmp_path):
+    """Workflow step 3.16: Save as AVI with compression=None frame=7 save=[{tmp}/w3.avi].
+
+    Verifies the file is a valid RIFF AVI, readable back by AVI_Reader with exact
+    frame count (3) and 100% pixel parity on every slice.
+    """
+    from pyfiji.ij1 import avi_reader
+
+    imp = aws.image_of("g8")
+    out_path = tmp_path / "w3.avi"
+    macro.set_options(f"compression=None frame=7 save=[{out_path}]")
+    writer = aw.AVI_Writer()
+    writer.setup("", imp)
+    writer.run(None)
+
+    assert out_path.exists()
+    assert out_path.stat().st_size > 0
+    raw = out_path.read_bytes()
+    assert raw[:4] == b"RIFF" and raw[8:12] == b"AVI "
+
+    reader = avi_reader.AVI_Reader()
+    read_stack = reader.make_stack(str(out_path), 1, 0, False, False, False)
+    orig_stack = image_stack.stack_of(imp)
+    assert read_stack.size() == imp.stack_size() == 3
+    for i in range(read_stack.size()):
+        p_orig = orig_stack.get_processor(i + 1).pixels
+        p_read = read_stack.get_processor(i + 1).pixels
+        assert np.array_equal(p_orig, p_read), f"Slice {i + 1} pixel mismatch"
+    assert imp.calibration.fps == 7.0
+
+
+def test_compression_png_writes_valid_chunks_readable_cleanly(tmp_path):
+    """Writing with compression=PNG creates valid 00dc chunks with valid PNG streams.
+
+    Verifies decoded frames have exact pixel parity for 8-bit, 24-bit RGB, and indexed.
+    """
+    from PIL import Image
+
+    # 1. 8-bit grayscale
+    imp8 = aws.image_of("g8")
+    p8 = tmp_path / "g8_png.avi"
+    macro.set_options(f"compression=PNG frame=10 save=[{p8}]")
+    w8 = aw.AVI_Writer()
+    w8.setup("", imp8)
+    w8.run(None)
+
+    chunks8 = _parse_avi_movi_chunks(p8.read_bytes())
+    assert len(chunks8) == imp8.stack_size() == 3
+    orig8 = image_stack.stack_of(imp8)
+    for i, (fourcc, data) in enumerate(chunks8):
+        assert fourcc == b"00dc"
+        assert data[:8] == b"\x89PNG\r\n\x1a\n"
+        im = Image.open(io.BytesIO(data))
+        assert im.format == "PNG"
+        assert np.array_equal(np.array(im), orig8.get_processor(i + 1).pixels)
+
+    # 2. 24-bit RGB
+    imp_rgb = aws.image_of("rgb")
+    p_rgb = tmp_path / "rgb_png.avi"
+    macro.set_options(f"compression=PNG frame=5 save=[{p_rgb}]")
+    w_rgb = aw.AVI_Writer()
+    w_rgb.setup("", imp_rgb)
+    w_rgb.run(None)
+
+    chunks_rgb = _parse_avi_movi_chunks(p_rgb.read_bytes())
+    assert len(chunks_rgb) == imp_rgb.stack_size() == 2
+    for i, (fourcc, data) in enumerate(chunks_rgb):
+        assert fourcc == b"00dc"
+        assert data[:8] == b"\x89PNG\r\n\x1a\n"
+        im = Image.open(io.BytesIO(data))
+        assert im.format == "PNG"
+        assert im.mode == "RGB"
+        assert im.size == (imp_rgb.width, imp_rgb.height)
+
+    # 3. Indexed color with custom LUT (inv8)
+    imp_inv = aws.image_of("inv8")
+    p_inv = tmp_path / "inv8_png.avi"
+    macro.set_options(f"compression=PNG frame=7 save=[{p_inv}]")
+    w_inv = aw.AVI_Writer()
+    w_inv.setup("", imp_inv)
+    w_inv.run(None)
+
+    chunks_inv = _parse_avi_movi_chunks(p_inv.read_bytes())
+    assert len(chunks_inv) == imp_inv.stack_size() == 2
+    orig_inv = image_stack.stack_of(imp_inv)
+    for i, (fourcc, data) in enumerate(chunks_inv):
+        assert fourcc == b"00dc"
+        assert data[:8] == b"\x89PNG\r\n\x1a\n"
+        im = Image.open(io.BytesIO(data))
+        assert im.format == "PNG"
+        assert np.array_equal(np.array(im), orig_inv.get_processor(i + 1).pixels)
+
+
+def test_compression_jpeg_writes_valid_chunks_readable_cleanly(tmp_path):
+    """Writing with compression=JPEG creates valid 00dc chunks with valid JPEG streams.
+
+    Verifies chunks are valid JPEG images of matching dimensions and RGB mode.
+    """
+    from PIL import Image
+
+    imp = aws.image_of("g8")
+    p = tmp_path / "g8_jpeg.avi"
+    macro.set_options(f"compression=JPEG frame=7 save=[{p}]")
+    writer = aw.AVI_Writer()
+    writer.setup("", imp)
+    writer.run(None)
+
+    chunks = _parse_avi_movi_chunks(p.read_bytes())
+    assert len(chunks) == imp.stack_size() == 3
+    for fourcc, data in chunks:
+        assert fourcc == b"00dc"
+        assert data[:3] == b"\xff\xd8\xff"
+        im = Image.open(io.BytesIO(data))
+        assert im.format == "JPEG"
+        assert im.mode == "RGB"
+        assert im.size == (imp.width, imp.height)
