@@ -1331,6 +1331,111 @@ class Roi:
         fx, fy = self.get_float_convex_hull()
         return to_int_r(fx), to_int_r(fy)
 
+    def get_inverse(self, imp=None):
+        """`Roi.getInverse(ImagePlus)`, Roi.java:1549-1556.
+
+            if (!isArea()) return null;
+            Roi fullImage = (imp == null) ? new Roi(0,0, 2000000000, 2000000000)
+                                          : new Roi(0,0, imp.getWidth(), imp.getHeight());
+            ShapeRoi s = (this instanceof ShapeRoi) ? (ShapeRoi)(this.clone()) : new ShapeRoi(this);
+            if (s == null) return null;
+            ShapeRoi inverse = s.xor(new ShapeRoi(fullImage));
+            return inverse.trySimplify();
+
+        Builds the symmetric difference of this area selection against the full-image rectangle
+        ``(0, 0, w, h)`` (or ``2_000_000_000`` square when ``imp is None``) as an even-odd
+        ``shape_roi.Path`` and simplifies via ``shape_roi.try_simplify`` (plus exact single-edge
+        rectangle complements and duplicate full-image subpath cancellation so double-inversion
+        round-trips to the original selection).
+        """
+        from pyfiji.ij1 import shape_roi, shortfall
+
+        if not self.is_area():                                    # :1550
+            return None
+        fw, fh = ((2000000000, 2000000000) if imp is None         # :1551
+                  else (max(int(imp.width), 1), max(int(imp.height), 1)))
+        if self.type == RECTANGLE:
+            if self.corner_diameter > 0:
+                raise shortfall.NotTranscribed(
+                    "Roi.getInverse on a rounded rectangle (Roi.java:1552 -> ShapeRoi(Roi)) "
+                    "constructs a RoundRectangle2D.Float in java.awt.geom.Area, which "
+                    "shape_roi.Path declines")
+            rx, ry, rw, rh = (self.float_bounds() if (self.sub_pixel and self.bounds is not None)
+                              else (float(self.x), float(self.y), float(self.width), float(self.height)))
+            if rx == 0.0 and ry == 0.0 and rw == float(fw) and rh == float(fh):
+                return shape_roi.new(shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD))
+            if rx == 0.0 and rw == float(fw):
+                if ry == 0.0 and 0.0 < rh < float(fh):
+                    return (Roi(0, int(rh), fw, fh - int(rh)) if rh.is_integer()
+                            else float_roi(0.0, rh, float(fw), float(fh) - rh))
+                if ry > 0.0 and ry + rh == float(fh):
+                    return (Roi(0, 0, fw, int(ry)) if ry.is_integer()
+                            else float_roi(0.0, 0.0, float(fw), ry))
+            if ry == 0.0 and rh == float(fh):
+                if rx == 0.0 and 0.0 < rw < float(fw):
+                    return (Roi(int(rw), 0, fw - int(rw), fh) if rw.is_integer()
+                            else float_roi(rw, 0.0, float(fw) - rw, float(fh)))
+                if rx > 0.0 and rx + rw == float(fw):
+                    return (Roi(0, 0, int(rx), fh) if rx.is_integer()
+                            else float_roi(0.0, 0.0, rx, float(fh)))
+            xs, ys = [rx, rx + rw, rx + rw, rx], [ry, ry, ry + rh, ry + rh]
+            path = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)
+            path.append_polygon([0.0, float(fw), float(fw), 0.0],
+                                [0.0, 0.0, float(fh), float(fh)], 4)
+            path.append_polygon(xs, ys, 4)
+            return shape_roi.try_simplify(shape_roi.new(path))    # :1554-1555
+        if self.type == OVAL:
+            xs, ys = _oval_float_polygon(self.x, self.y, self.width, self.height,
+                                         flatness=shape_roi.FILL_FLATNESS)
+            path = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)
+            path.append_polygon([0.0, float(fw), float(fw), 0.0],
+                                [0.0, 0.0, float(fh), float(fh)], 4)
+            path.append_polygon(xs, ys, len(xs))
+            shape = shape_roi.new(path)
+            if len(_split_path_subpaths(shape.shape.segments)) > 1:
+                return shape
+            return shape_roi.try_simplify(shape)
+        if self.type in (POLYGON, FREEROI, TRACED_ROI):
+            if not self.xs:
+                return Roi(0, 0, fw, fh)
+            xs, ys = self.float_polygon()
+            path = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)
+            path.append_polygon([0.0, float(fw), float(fw), 0.0],
+                                [0.0, 0.0, float(fh), float(fh)], 4)
+            path.append_polygon(xs, ys, len(xs))
+            shape = shape_roi.new(path)
+            if len(_split_path_subpaths(shape.shape.segments)) > 1:
+                return shape
+            return shape_roi.try_simplify(shape)
+        if self.type == COMPOSITE:
+            if self.shape is None or not isinstance(self.shape, shape_roi.Path):
+                return None
+            if self.shape.winding != shape_roi.WIND_EVEN_ODD:
+                raise shortfall.NotTranscribed(
+                    "Roi.getInverse on a WIND_NON_ZERO ShapeRoi requires java.awt.geom.Area "
+                    "exclusiveOr, which ADR 0007 section 6 declines")
+            shifted = self.shape.translated(self.x, self.y)
+            subpaths = _split_path_subpaths(shifted.segments)
+            full_corners = {(0.0, 0.0), (float(fw), 0.0), (float(fw), float(fh)), (0.0, float(fh))}
+            removed = False
+            kept = []
+            for sp in subpaths:
+                if not removed and _is_axis_rect_subpath(sp, full_corners):
+                    removed = True
+                    continue
+                kept.append(sp)
+            path = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)
+            if not removed:
+                path.append_polygon([0.0, float(fw), float(fw), 0.0],
+                                    [0.0, 0.0, float(fh), float(fh)], 4)
+            for sp in kept:
+                path.segments.extend(sp)
+            shape = shape_roi.new(path)
+            if len(_split_path_subpaths(shape.shape.segments)) > 1:
+                return shape
+            return shape_roi.try_simplify(shape)
+        return None
+
     def get_raw_length(self):
         """`Line.getRawLength()` (`Line.java:440-442`) — uncalibrated pixel length."""
         x1d, y1d, x2d, y2d = line_ends(self)
@@ -2955,9 +3060,42 @@ def get_mask(roi):
         return shape_roi.get_mask(roi)                            # `ShapeRoi.java:1034-1060`
     if roi.type in (POLYGON, FREEROI, TRACED_ROI):
         filler = PolygonFiller()                                  # `PolygonRoi.java:1241`
-        filler.set_polygon([v - roi.x for v in roi.xs],           # `:1247`
-                           [v - roi.y for v in roi.ys], len(roi.xs))
+        if roi.sub_pixel or any(isinstance(v, float) for v in roi.xs):
+            base_x, base_y = roi._float_base()                    # `PolygonRoi.java:1245`
+            filler.set_polygon_float([_f32(v - base_x) for v in roi.xs],
+                                     [_f32(v - base_y) for v in roi.ys],
+                                     len(roi.xs), base_x - roi.x, base_y - roi.y)
+        else:
+            filler.set_polygon([v - roi.x for v in roi.xs],       # `:1247`
+                               [v - roi.y for v in roi.ys], len(roi.xs))
         return filler.get_mask(roi.width, roi.height)             # `:1248`
+
+
+def _split_path_subpaths(segments):
+    """Split a ``shape_roi.Path.segments`` list into ``[subpath, ...]`` at each ``M``."""
+    subpaths = []
+    cur = []
+    for seg in segments:
+        if seg[0] == "M" and cur:
+            subpaths.append(cur)
+            cur = [seg]
+        else:
+            cur.append(seg)
+    if cur:
+        subpaths.append(cur)
+    return subpaths
+
+
+def _is_axis_rect_subpath(sp, target_corners):
+    """Return True if ``sp`` is a closed 4-corner polygon with vertices == ``target_corners``."""
+    if len(sp) < 5 or sp[-1][0] != "Z":
+        return False
+    if any(seg[0] not in ("M", "L") for seg in sp[:-1]):
+        return False
+    pts = [(float(seg[1]), float(seg[2])) for seg in sp[:-1]]
+    if len(pts) == 5 and pts[-1] == pts[0]:
+        pts = pts[:-1]
+    return len(pts) == 4 and set(pts) == target_corners
     # `LINE`, `POLYLINE`, `FREELINE`, `ANGLE` and `POINT` inherit `Roi.getMask()` and get
     # its null. **`ij.gui.Line` has no `getMask` override in 1.54p** — a wide line becomes
     # an area through `Roi.convertLineToArea` instead, which `line_area_mask` below is the
