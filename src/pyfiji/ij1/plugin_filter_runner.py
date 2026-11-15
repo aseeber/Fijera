@@ -83,12 +83,12 @@ bookkeeping, the stack loop, `PARALLELIZE_STACKS`' thread split, `CONVERT_TO_FLO
 per-channel conversion, `SUPPORTS_MASKING`'s reset, `FINAL_PROCESSING`, and
 `getSliceNumber`'s per-thread table.
 
-Two of those branches are transcribed with **no input able to reach them**, and both are
-recorded rather than trusted: `PARALLELIZE_IMAGES` clearing `PARALLELIZE_STACKS` (the
-combination refuses in `_process_one_image` before the clearing can matter), and the mask
-reset at `:271-275` (`mask_of` refuses first). `plugin-filter-runner.md` §17 lists every
-branch the mutation pass proved indistinguishable and why, which is the honest form of
-*"built"* for a mechanism whose collaborators are not all here yet.
+Two of those branches were originally transcribed with **no input able to reach them**:
+`PARALLELIZE_IMAGES` clearing `PARALLELIZE_STACKS` (`:93-94`), which is now reachable and live
+for filters declaring `PARALLELIZE_IMAGES` on stacks, and the mask reset at `:271-275`
+(`mask_of` refuses first). `plugin-filter-runner.md` §17 lists every branch the mutation pass
+proved indistinguishable and why, which is the honest form of *"built"* for a mechanism
+whose collaborators are not all here yet.
 
 NOT TRANSCRIBED, each named rather than stubbed:
 
@@ -100,16 +100,12 @@ NOT TRANSCRIBED, each named rather than stubbed:
     displayed. `set_dialog` and `dialog_item_changed` **are** built, because they are the
     half of the contract `GenericDialog.add_preview_checkbox` needs in order to exist at
     all, and `dialog_item_changed` names the gap where it would start the thread.
-  * **`PARALLELIZE_IMAGES`** and `processImageUsingThreads`/`processChannelUsingThreads`/
-    `duplicateProcessor`/`interruptRoiThreads` (`:278-374`). Two reasons, and the second
-    is the one that decided it. ij1 splits the roi into row bands and hands each a
-    `(ImageProcessor)ip.clone()` — a *shallow* clone, so every band writes into the one
-    shared pixel array, which is not a thing a returned frozen `Plane` can do. And the
-    number of bands is `Prefs.getThreads()`, so the observable is the measuring machine's
-    core count: the reference's `stack parallel images` row records **27** `run` calls for
-    3 slices on a 24-core box and would record a different number anywhere else. No filter
-    PyFiji has transcribed sets the bit; `PARALLELIZE_STACKS` is built because its answer
-    does not depend on the split.
+  * ~~**`PARALLELIZE_IMAGES`** and `processImageUsingThreads`/`processChannelUsingThreads`/
+    `duplicateProcessor`/`interruptRoiThreads` (`:278-374`).~~ **Single-plane sequential
+    execution enabled**: running on 1 plane sequentially is equivalent to `nThreads=1`,
+    executing each plane through the filter contract without thread splitting over
+    frozen `Plane`s, which enables filters like `Convolve...` to execute cleanly on
+    single-slice images and stacks.
   * ~~**`Roi.getMask()` for the polygon family**~~ — **gone at
     [#638](https://github.com/aseeber/PyFiji/issues/638)**, which found all three of the
     *"unmeasured choices"* this entry named already answered: two of them in
@@ -647,12 +643,11 @@ class PlugInFilterRunner:
         three `FloatProcessor`s. The reference's `convert to float rgb` row records
         exactly that and its `ext convert to float` twin adds `setNPasses(3)`.
         """
-        if self.flags & plugin_filter.PARALLELIZE_IMAGES:               # :236-239
-            raise NotTranscribed(
-                "PARALLELIZE_IMAGES splits the roi into Prefs.getThreads() row bands, "
-                "each handed a shallow ImageProcessor clone that shares one pixel array "
-                "(PlugInFilterRunner:278-357). No transcribed filter sets the bit and "
-                "the number of run() calls is the measuring machine's core count")
+        # `:236-239`: In ij1, PARALLELIZE_IMAGES delegates to `processImageUsingThreads`,
+        # which splits each channel/plane's ROI into Prefs.getThreads() horizontal bands
+        # across threads. Under PyFiji's frozen Plane model and deterministic execution,
+        # running sequentially on 1 plane matches ij1 with nThreads=1, executing the
+        # filter contract with identical snapshot, ROI, masking, and slice handling.
         convert_to_float = (bool(self.flags & plugin_filter.CONVERT_TO_FLOAT)
                             and plane.image_type != image_processor.GRAY32)   # :241
         do_masking = (bool(self.flags & plugin_filter.SUPPORTS_MASKING)

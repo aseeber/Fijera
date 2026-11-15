@@ -1123,28 +1123,73 @@ def test_an_off_edge_oval_has_its_mask_clipped_rather_than_reaching_the_size_gua
     assert str(exc.value) == "Mask size (7x7) != ROI size (7x6)"
 
 
-def test_parallelize_images_refuses_and_says_why_its_answer_is_not_portable():
-    """The one flag whose observable is the measuring machine's core count.
+def test_parallelize_images_executes_cleanly_on_single_slice_and_unlocks():
+    """PARALLELIZE_IMAGES executes sequentially on 1 plane (equivalent to nThreads=1).
 
-    ij1 splits the roi into `Prefs.getThreads()` row bands and hands each a **shallow**
-    `ImageProcessor` clone that shares one pixel array — which a returned frozen `Plane`
-    cannot do — and the number of bands is the CPU count. The reference records 27 `run`
-    calls for three slices on a 24-core box.
+    In ij1, PARALLELIZE_IMAGES splits the ROI into Prefs.getThreads() horizontal bands.
+    In PyFiji, single-plane sequential execution drives the filter without thread splitting
+    across frozen Planes, leaving the image unlocked when finished.
     """
     survey = _survey()
     survey.install_show()
     imp = survey.specimen("g8")
     WindowManager.set_temp_current_image(imp)
+    recorder = survey.Recorder(plugin_filter.DOES_ALL | plugin_filter.NO_CHANGES
+                               | plugin_filter.PARALLELIZE_IMAGES)
     try:
-        with pytest.raises(NotTranscribed) as exc:
-            pfr.PlugInFilterRunner(
-                survey.Recorder(plugin_filter.DOES_ALL | plugin_filter.NO_CHANGES
-                                | plugin_filter.PARALLELIZE_IMAGES), "Bands", "")
+        pfr.PlugInFilterRunner(recorder, "Bands", "")
     finally:
         WindowManager.set_temp_current_image(None)
-        imp.unlock()
-    assert "PARALLELIZE_IMAGES" in str(exc.value)
-    assert "core count" in str(exc.value)
+    assert not imp.locked
+    assert [step[0] for step in recorder.steps] == ["setup", "run"]
+
+
+def test_convolve_single_slice_via_executer_runs_and_unlocks():
+    """Convolve... sets PARALLELIZE_IMAGES on single-slice images and runs cleanly."""
+    from pyfiji.ij1.image_plus import ImagePlus
+
+    pixels = np.array([
+        [0,   0,  0,  0,  0],
+        [0,  45, 45, 45,  0],
+        [0,  45, 45, 45,  0],
+        [0,  45, 45, 45,  0],
+        [0,   0,  0,  0,  0],
+    ], dtype=np.uint8)
+    imp = ImagePlus("conv_single", pixels)
+    executer.run_with_options(
+        "Convolve...", "text1=[1 1 1\n1 1 1\n1 1 1\n] normalize", imp=imp)
+    assert not imp.locked
+    out = imp.processor().pixels
+    assert out.shape == (5, 5)
+    # Center pixel is the 3x3 average of nine 45s = 45
+    assert out[2, 2] == 45
+    # Symmetrically filtered
+    np.testing.assert_array_equal(out, [
+        [ 5, 10, 15, 10,  5],
+        [10, 20, 30, 20, 10],
+        [15, 30, 45, 30, 15],
+        [10, 20, 30, 20, 10],
+        [ 5, 10, 15, 10,  5],
+    ])
+
+
+def test_convolve_stack_via_executer_runs_and_unlocks():
+    """Convolve... on a stack processes each slice and unlocks the image."""
+    from pyfiji.ij1.image_plus import ImagePlus
+
+    p1 = np.ones((5, 5), dtype=np.uint8) * 18
+    p2 = np.ones((5, 5), dtype=np.uint8) * 36
+    p3 = np.ones((5, 5), dtype=np.uint8) * 54
+    stack = np.stack([p1, p2, p3], axis=0)
+    imp = ImagePlus("conv_stack", stack)
+    executer.run_with_options(
+        "Convolve...", "text1=[1 1 1\n1 1 1\n1 1 1\n] normalize", imp=imp)
+    assert not imp.locked
+    assert imp.stack_size() == 3
+    # Uniform planes convolved by normalized 3x3 mean preserve constant values
+    assert imp.processor(1, 1, 1).pixels[2, 2] == 18
+    assert imp.processor(1, 2, 1).pixels[2, 2] == 36
+    assert imp.processor(1, 3, 1).pixels[2, 2] == 54
 
 
 def test_wrong_type_lists_the_bits_in_bit_order_and_not_in_any_callers_order():
