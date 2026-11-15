@@ -83,10 +83,9 @@ def _clean(sample_row_state):
     """`conftest.sample_row_state`, plus this module's one global.
 
     `overlay_commands.default_roi` is ij1's `private static` and two of the class's own doors
-    write it -- both refused today, so nothing in the shipped port moves it, but
-    `test_set_position_reads_the_default_rois_position_and_nothing_else` does. A leak would
-    make the next test's `Add Selection...` position its ROI differently, which is the one
-    field of the added ROI the reference cannot see.
+    write it -- `options()` still refuses, while `add_selection`'s alt/macro `RoiProperties`
+    arm mutates it in place. Saving a `.clone()` isolates a leak that would otherwise make the
+    next test's `Add Selection...` inherit stroke, fill, width, or position.
 
     **`opacity` and `zero_transparent` joined it with
     [#519](https://github.com/aseeber/PyFiji/issues/519)** and they are statics a *shipped*
@@ -95,7 +94,7 @@ def _clean(sample_row_state):
     behaviour and not something to isolate away in the module -- so the isolation is here,
     where a leak would make a later test's dialog start somewhere the first test put it.
     """
-    saved = (overlay_commands.default_roi, overlay_commands.opacity,
+    saved = (overlay_commands.default_roi.clone(), overlay_commands.opacity,
              overlay_commands.zero_transparent)
     yield
     (overlay_commands.default_roi, overlay_commands.opacity,
@@ -610,7 +609,7 @@ def test_an_image_roi_in_the_selection_is_deleted_after_being_added_to_the_overl
         # **Cleared before the second `Add Selection...`**, and the reason is this class's
         # own macro fork: `:137` is `IJ.altKeyDown() || (IJ.macroRunning() &&
         # Macro.getOptions()!=null)`, so an options string left set would send the add down
-        # the `RoiProperties` arm it refuses on rather than down a click's.
+        # the `RoiProperties` dialog arm rather than down a plain click's.
         macro.set_options(None)
     assert overlay_commands.image_roi.is_image_roi(imp.roi)
     executer.run("Add Selection...")
@@ -971,25 +970,49 @@ def test_the_watched_overlay_keys_cannot_tell_the_two_arms_of_that_fork_apart():
         assert unwatched not in body, unwatched
 
 
-def test_the_alt_arm_refuses_by_name_and_no_pyfiji_gesture_reaches_it(staged):
+def test_no_pyfiji_click_reaches_the_alt_arm_and_alt_click_drives_roi_properties(staged):
     """`:137`'s `IJ.altKeyDown() || (IJ.macroRunning() && Macro.getOptions()!=null)`.
 
-    Both halves: the refusal exists and names `RoiProperties`, and neither disjunct can be
-    true at a click. `IJ.alt_key_down` is `clipboard`'s finding reused -- a plain static ij1
-    sets from a real modifier and PyFiji never does.
+    Neither disjunct is true at a plain click, and setting `IJ.alt_key_down` opens the
+    `"Add to Overlay"` `RoiProperties` dialog instead of refusing.
     """
+    from pyfiji.ij1 import generic_dialog                            # noqa: PLC0415
+
     assert IJ.alt_key_down() is False
     assert IJ.macro_running() is False
 
-    saved = IJ.alt_key_down
+    imp = WindowManager.current_image
+    before = len(imp.overlay)
+    seen = []
+
+    def _ok_dialog(gd):
+        seen.append((gd.title, [c.text for c in gd.cells if c.kind == "Label"]))
+        gd.string_field[0].text = "red"
+        gd.number_field[0].text = "3"
+        gd.was_canceled = False
+
+    saved_alt = IJ.alt_key_down
+    saved_measurer = generic_dialog.measurer
+    saved_listener = generic_dialog.show_listener
     try:
         IJ.alt_key_down = lambda: True
-        with pytest.raises(NotTranscribed) as raised:
-            executer.run("Add Selection...")
+        generic_dialog.measurer = lambda: (lambda s: len(s) * 8)
+        generic_dialog.show_listener = _ok_dialog
+        executer.run("Add Selection...")
     finally:
-        IJ.alt_key_down = saved
-    assert "RoiProperties" in str(raised.value)
-    assert "OverlayCommands.java:138-139" in str(raised.value)
+        IJ.alt_key_down = saved_alt
+        generic_dialog.measurer = saved_measurer
+        generic_dialog.show_listener = saved_listener
+
+    assert len(seen) == 1
+    assert seen[0][0] == "Add to Overlay"
+    assert "Stroke color:" in seen[0][1]
+    assert len(imp.overlay) == before + 1
+    added = imp.overlay[-1]
+    assert added.stroke_color == (255, 0, 0)
+    assert added.stroke_width == 3.0
+    assert overlay_commands.default_roi.stroke_color == (255, 0, 0)
+    assert overlay_commands.default_roi.stroke_width == 3.0
 
 
 @pytest.mark.parametrize("staged", ["a"], indirect=True)
@@ -1047,8 +1070,8 @@ def test_set_position_reads_the_default_rois_position_and_nothing_else():
 
     The class's whole default behaviour on a stack is one field of a 1x1 rectangle nobody
     sees, set by the static initialiser's own comment (*"set stacks positions by default"*).
-    Both arms are driven by moving that static, which is the only door PyFiji has to it --
-    the two ij1 writers are `options()` and the alt arm, and both refuse.
+    Both arms are driven by moving that static (`options()` still refuses, while the
+    alt/macro `RoiProperties` arm can now move `default_roi.position` as well).
     """
     imp = _shown_image(slices=4)
     roi = Roi(1, 1, 2, 2)
@@ -1233,3 +1256,148 @@ def _shown_image(slices=1):
     imp = ImagePlus.from_array("t.tif", arr)
     WindowManager.set_temp_current_image(imp)
     return imp
+
+
+# ---------------------------------------------------------------------------
+# 8. `RoiProperties` via `Add Selection...` (alt & macro arms, step 5.13)
+# ---------------------------------------------------------------------------
+
+def test_add_selection_text_roi_macro_step_5_13():
+    """Workflow step 5.13: adding a `SUBTYPE_TEXT` ROI via `run_with_options("", ...)`."""
+    from pyfiji.ij1 import roi_decoder, text_roi                 # noqa: PLC0415
+
+    imp = _shown_image()
+    r = Roi(
+        10, 10, 60, 20,
+        type=roi_module.RECTANGLE,
+        subtype=roi_decoder.SUBTYPE_TEXT,
+        text="Hello",
+        text_font=(text_roi.DEFAULT_FAMILY, 0, 14),
+    )
+    imp.set_roi(r)
+    executer.run_with_options("Add Selection...", "")
+
+    assert imp.overlay is not None and len(imp.overlay) == 1
+    added = imp.overlay[-1]
+    assert added.subtype == roi_decoder.SUBTYPE_TEXT
+    assert added.text == "Hello"
+    assert added.text_font == (text_roi.DEFAULT_FAMILY, 0, 14)
+
+
+def test_add_selection_macro_options_set_stroke_width_fill_new_and_default_roi():
+    """Macro options drive `RoiProperties("Add to Overlay", roi)` and update `default_roi`."""
+    imp = _shown_image()
+    imp.set_roi(Roi(1, 1, 4, 4))
+    executer.run_with_options("Add Selection...", "stroke=green width=2")
+    assert len(imp.overlay) == 1
+    first = imp.overlay[0]
+    assert first.stroke_color == (0, 255, 0)
+    assert first.stroke_width == 2.0
+    assert first.fill_color is None
+    assert overlay_commands.default_roi.stroke_color == (0, 255, 0)
+    assert overlay_commands.default_roi.stroke_width == 2.0
+
+    # `new` replaces the overlay (`roi.name = "new-overlay"`), and `fill=` on an area ROI
+    # clears `default_roi.stroke_color` because `OverlayCommands.java:141-143` calls
+    # `setStrokeColor` then `setFillColor` on the plain rectangle `defaultRoi`.
+    imp.set_roi(Roi(2, 2, 3, 3))
+    executer.run_with_options("Add Selection...", "stroke=red width=3 fill=blue new")
+    assert len(imp.overlay) == 1
+    second = imp.overlay[0]
+    assert second.name == "new-overlay"
+    assert second.fill_color == (0, 0, 255)
+    assert second.stroke_color == (255, 0, 0)
+    assert second.stroke_width == 3.0
+    assert overlay_commands.default_roi.fill_color == (0, 0, 255)
+    assert overlay_commands.default_roi.stroke_color is None
+    assert overlay_commands.default_roi.stroke_width == 3.0
+
+
+def test_add_selection_text_roi_macro_options_update_font_angle_justification_and_text():
+    """TextRoi options in `RoiProperties` update font size, angle, justification, AA, text."""
+    from pyfiji.ij1 import roi_decoder, text_roi                 # noqa: PLC0415
+
+    imp = _shown_image()
+    r = Roi(
+        5, 5, 40, 20,
+        type=roi_module.RECTANGLE,
+        subtype=roi_decoder.SUBTYPE_TEXT,
+        text="Hello",
+        text_font=(text_roi.DEFAULT_FAMILY, 0, 14),
+    )
+    imp.set_roi(r)
+    executer.run_with_options(
+        "Add Selection...",
+        "stroke=yellow font=20 angle=15 justification=Center antialiased text1=Updated",
+    )
+    added = imp.overlay[-1]
+    assert added.stroke_color == (255, 255, 0)
+    assert added.text_font == (text_roi.DEFAULT_FAMILY, 0, 20)
+    assert added.angle == 15.0
+    assert added.justification == text_roi.CENTER
+    assert added.anti_alias is True
+    assert added.text == "Updated"
+
+
+def test_add_selection_stack_position_checkbox_and_cancel_leave_state_accurate():
+    """`Show on all Slices` updates `default_roi.position`; canceling aborts the add."""
+    from pyfiji.ij1 import generic_dialog                            # noqa: PLC0415
+
+    imp = _shown_image(slices=3)
+    imp.set_slice(2)
+    assert overlay_commands.default_roi.position == 1
+    imp.set_roi(Roi(1, 1, 3, 3))
+
+    executer.run_with_options("Add Selection...", "stroke=cyan show")
+    assert len(imp.overlay) == 1
+    assert imp.overlay[0].position == 0
+    assert overlay_commands.default_roi.position == 0
+
+    canceled_seen = []
+
+    def _cancel(gd):
+        canceled_seen.append(gd.title)
+        gd.was_canceled = True
+
+    saved_alt = IJ.alt_key_down
+    saved_measurer = generic_dialog.measurer
+    saved_listener = generic_dialog.show_listener
+    try:
+        IJ.alt_key_down = lambda: True
+        generic_dialog.measurer = lambda: (lambda s: len(s) * 8)
+        generic_dialog.show_listener = _cancel
+        imp.set_roi(Roi(2, 2, 3, 3))
+        executer.run("Add Selection...")
+    finally:
+        IJ.alt_key_down = saved_alt
+        generic_dialog.measurer = saved_measurer
+        generic_dialog.show_listener = saved_listener
+    assert canceled_seen == ["Add to Overlay"]
+    assert len(imp.overlay) == 1
+    assert overlay_commands.default_roi.stroke_color == (0, 255, 255)
+
+
+def test_roi_properties_properties_title_sets_name_position_group_and_refuses_point():
+    """`RoiProperties("Properties...", imp, roi)` handles name/position/group & PointRoi."""
+    from pyfiji.ij1 import macro                                     # noqa: PLC0415
+    from pyfiji.ij1.roi_properties import RoiProperties              # noqa: PLC0415
+
+    imp = _shown_image(slices=4)
+    r = Roi(1, 1, 4, 4)
+    IJ.set_macro_running(True)
+    macro.set_options("name=cell-1 position=3 group=2 stroke=white width=2 fill=none")
+    try:
+        assert RoiProperties("Properties...", imp, r).show_dialog() is True
+    finally:
+        macro.set_options(None)
+        IJ.set_macro_running(False)
+    assert r.name == "cell-1"
+    assert r.position == 3
+    assert r.group == 2
+    assert r.stroke_color == (255, 255, 255)
+    assert r.stroke_width == 2.0
+
+    pt = Roi(2, 2, 1, 1, type=roi_module.POINT, xs=(2,), ys=(2,))
+    with pytest.raises(NotTranscribed) as caught:
+        RoiProperties("Add to Overlay", imp, pt).show_dialog()
+    assert "PointRoi" in str(caught.value)
