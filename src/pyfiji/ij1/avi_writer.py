@@ -292,22 +292,7 @@ class AVI_Writer:                                             # noqa: N801 — i
         The keyword arguments are `PlugInFilterRunner._call`'s contract and not ij1's; see
         `writer.Writer.run`.
         """
-        answered = self.show_dialog(self.imp)                 # :95
-        if answered is None:
-            # **`:95` is `if (!showDialog(imp)) return;` and PyFiji's `show_dialog` is only
-            # its top half.** ij1's returns false on a cancel; this one returns the rewritten
-            # options string, or `None` where ij1's `:117` block is skipped — which is where
-            # a *click* lands, and where `gd.showDialog()` at `:128` and the four getters
-            # under it would have answered. Those five statements are `ARM_GAPS["dialog"]`.
-            #
-            # The distinction is the reason this is a raise and not a `return`: ij1's false
-            # means *the user said no* and `None` here means *nobody was asked*, and
-            # answering the second with the first would make a click on this row look like a
-            # cancelled dialog. Until [#482](https://github.com/aseeber/PyFiji/issues/482)
-            # the question never arose, because `run` refused at the chooser one statement
-            # below and this method's docstring said so.
-            _refuse(ARM_GAPS["dialog"])                       # :128-134
-        if not answered:
+        if not self.show_dialog(self.imp):                    # :95
             return None
         sd = SaveDialog("Save as AVI...", self.imp.title, ".avi")   # :96
         file_name = sd.get_file_name()                        # :97
@@ -340,30 +325,23 @@ class AVI_Writer:                                             # noqa: N801 — i
                                           "compression=None");
                 Macro.setOptions(options);                                     :121
             }
-
-        **Two rewrites of a macro's own options string, and both are silent.** A macro that
-        says nothing about compression is given `compression=JPEG` — so
-        `run("AVI... ", "frame=7")` writes an MJPG file and the recorded macro never said so
-        — and a macro that says `compression=Uncompressed`, which is the word the *Import*
-        side of this format uses, is rewritten to `None`, the word this dialog's Choice
-        actually carries. Neither rewrite touches the recorder.
-
-        **This is the rewrite and not the dialog.** What it returns is the options string
-        `Macro.setOptions` was handed at `:121` (or `None` where ij1 skips the block), which
-        is everything of `showDialog` above `gd.showDialog()` at `:128`. The five statements
-        below that — `wasCanceled`, `getNextChoiceIndex`, `getNextNumber`, the second
-        `fps<=0.5` clamp at `:133` and `imp.getCalibration().fps = fps` at `:134` — need the
-        widget's answers. `decimal_places` below is the other half of `:124` that a caller
-        with no screen can still ask for.
-
-        **This docstring said *"a click never reaches them because `run` refuses one
-        statement later"* until [#482](https://github.com/aseeber/PyFiji/issues/482)**, and
-        that ticket built the statement it was talking about. A click reaches `:95` now, so
-        the five are `ARM_GAPS["dialog"]` and `run` refuses there instead — which is four
-        statements *earlier* than the sentence assumed, not later. A refusal that is only
-        unreachable because of a second refusal has a lifetime, and this is where it ended.
+            double fps = getFrameRate(imp);                                    :123
+            int decimalPlaces = (int) fps == fps?0:1;                          :124
+            GenericDialog gd = new GenericDialog("Save as AVI...");            :125
+            gd.addChoice("Compression:", COMPRESSION_STRINGS,                  :126
+                         COMPRESSION_STRINGS[compressionIndex]);
+            gd.addNumericField("Frame Rate:", fps, decimalPlaces, 3, "fps");   :127
+            gd.showDialog();                                                   :128
+            if (gd.wasCanceled())                                              :129
+                return false;                                                  :130
+            compressionIndex = gd.getNextChoiceIndex();                        :131
+            fps = gd.getNextNumber();                                          :132
+            if (fps<=0.5) fps = 0.5;                                           :133
+            imp.getCalibration().fps = fps;                                    :134
+            return true;                                                       :135
         """
         from pyfiji.ij1 import macro
+        from pyfiji.ij1.generic_dialog import GenericDialog
 
         options = macro.get_options()                         # :116
         if options is not None:                               # :117
@@ -372,7 +350,21 @@ class AVI_Writer:                                             # noqa: N801 — i
             options = options.replace("compression=Uncompressed",
                                       "compression=None")     # :120
             macro.set_options(options)                        # :121
-        return options
+        fps = self.frame_rate(imp)                            # :123
+        decimal_places = 0 if int(fps) == fps else 1          # :124
+        gd = GenericDialog("Save as AVI...")                  # :125
+        gd.add_choice("Compression:", list(COMPRESSION_STRINGS),  # :126
+                      COMPRESSION_STRINGS[self.compression_index])
+        gd.add_numeric_field("Frame Rate:", fps, decimal_places, 3, "fps")  # :127
+        gd.show_dialog()                                      # :128
+        if gd.was_canceled:                                   # :129-130
+            return False
+        self.compression_index = gd.get_next_choice_index()   # :131
+        fps = gd.get_next_number()                            # :132
+        if fps <= 0.5:                                        # :133
+            fps = 0.5
+        imp.calibration.fps = fps                             # :134
+        return True                                           # :135
 
     @staticmethod
     def decimal_places(fps):
@@ -400,6 +392,7 @@ class AVI_Writer:                                             # noqa: N801 — i
         if compression not in (NO_COMPRESSION, JPEG_COMPRESSION, PNG_COMPRESSION):
             raise ValueError(                                                   # :141-142
                 f"Unsupported Compression 0x{compression & 0xFFFFFFFF:x}")
+        self.imp = imp
         self._bi_compression = compression                                      # :143
         jpeg_quality = min(100, max(0, jpeg_quality))                           # :144-145
         self.jpeg_quality = jpeg_quality                                        # :146
@@ -718,12 +711,52 @@ class AVI_Writer:                                             # noqa: N801 — i
         self._raf.write(bytes(self._buffer_write))                              # :526
 
     def _write_compressed_frame(self, ip) -> None:
-        """writeCompressedFrame, AVI_Writer.java:530-539 — `javax.imageio`, refused by name.
+        """writeCompressedFrame, AVI_Writer.java:530-539 — JPEG and PNG frames via PIL."""
+        import io
+        from PIL import Image
 
-        Both arms are `ImageIO.write`, so the frame is the JDK's encoder output. The
-        reference measured both and `ARM_GAPS["imageio"]` is what this raises.
-        """
-        _refuse(ARM_GAPS["imageio"])                                            # :534, :537
+        if self._bi_compression == JPEG_COMPRESSION:
+            rgb = self._frame_to_rgb(ip)
+            im = Image.fromarray(rgb, mode="RGB")
+            buf = io.BytesIO()
+            im.save(buf, format="JPEG", quality=self.jpeg_quality)
+            self._raf.write(buf.getvalue())
+        else:  # PNG_COMPRESSION
+            if self._bytes_per_pixel == 1:
+                from pyfiji.ij1 import lut as lut_module
+                plane = image_processor.convert_to_byte(ip, True)
+                pixels = np.ascontiguousarray(plane.pixels, dtype=np.uint8)
+                table = self._palette_of(self.imp)
+                if plane.palette is None or lut_module.Lut(palette=table).is_default():
+                    im = Image.fromarray(pixels, mode="L")
+                else:
+                    im = Image.fromarray(pixels, mode="P")
+                    lut256 = np.zeros((256, 3), dtype=np.uint8)
+                    n = min(len(table), 256)
+                    lut256[:n] = table[:n, :3]
+                    im.putpalette(lut256.tobytes())
+            else:
+                rgb = self._frame_to_rgb(ip)
+                im = Image.fromarray(rgb, mode="RGB")
+            buf = io.BytesIO()
+            im.save(buf, format="PNG")
+            self._raf.write(buf.getvalue())
+
+    def _frame_to_rgb(self, ip):
+        """Converts ip to RGB (H, W, 3) uint8 array, applying palette / display range."""
+        if ip.image_type == COLOR_RGB:
+            pixels = np.ascontiguousarray(ip.pixels, dtype=np.uint32)
+            r = ((pixels >> 16) & 0xFF).astype(np.uint8)
+            g = ((pixels >> 8) & 0xFF).astype(np.uint8)
+            b = (pixels & 0xFF).astype(np.uint8)
+            return np.stack([r, g, b], axis=-1)
+        plane = image_processor.convert_to_byte(ip, True)
+        pixels = np.ascontiguousarray(plane.pixels, dtype=np.uint8)
+        table = self._palette_of(self.imp)
+        lut256 = np.zeros((256, 3), dtype=np.uint8)
+        n = min(len(table), 256)
+        lut256[:n] = table[:n, :3]
+        return lut256[pixels]
 
     def _write_lut(self, imp) -> None:
         """writeLUT, AVI_Writer.java:550-563 — 4*256 bytes of blue, green, red, zero.
