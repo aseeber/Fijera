@@ -9,34 +9,20 @@ true of both. So the cell grades `:24-27` and nothing else, which is
 [#335](https://github.com/aseeber/PyFiji/issues/335)'s recurring finding: three of this
 submenu's four non-window rows are measured reaching a type guard.
 
-THE THREE LIVE ARMS CONVERGE ON ONE ABSENT PAIR
-===============================================
-That is this module's finding, and it is what makes the row cheaper to *price* than its
-291 lines suggest:
+THE THREE LIVE ARMS AND THEIR STATUS
+===================================
+* **composite** (`:37-38`): transcribed across `composite_to_rgb`,
+  `composite_image_to_rgb`, `convert_hyperstack`, `show_dialog` and
+  `dialog_item_changed`, using `composite_image.update_image` / `get_image_rgb`.
+* **`GRAY16`** (`:39-40`): `sixteen_bits_to_rgb` crops to the ROI, scales each slice with
+  `convert_to_byte(True)` and calls `ImageConverter.convert_rgb_stack_to_rgb`.
+* **`GRAY8`, 2 or 3 slices** (`:41-47`): delegates to
+  `ImageConverter.convert_rgb_stack_to_rgb`.
 
-| arm                       | `:37-47` | ends at                                       |
-| ------------------------- | -------- | --------------------------------------------- |
-| composite                 | `:38`    | a `CompositeImage`'s blended `getImage()`     |
-| `GRAY16`                  | `:40`    | `ImageConverter.convertRGBStackToRGB` (`:248`)|
-| `GRAY8`, 2 or 3 slices    | `:42-46` | `ImageConverter.convertRGBStackToRGB` (`:45`) |
-
-The bottom two are the **same call**, and `ij1/image_converter.py` already refuses it by
-name: its body is `ColorProcessor.setRGB` of three byte planes and then
-`ImagePlus.setImage(Image)` and `ImagePlus.killStack`, neither of which ADR 0007's plane
-source has a door for. So two of this row's three arms are not waiting on anything in
-*this* file, and the 16-bit arm's own work — a crop to the ROI and a scaled
-`convertToByte` per slice (`:238-243`) — is transcribed below and reaches that same wall.
-
-The composite arm is the one with its own absence, and it has it **twice**: both
-`compositeImageToRGB` (`:180`, the COMPOSITE-mode blend) and `convertHyperstack` (`:148`,
-once per z and t) build a `ColorProcessor` out of `imp.getImage()` — the pixels a
-`CompositeImage` *displays* after mixing its channels through their LUTs.
-`ij1/image_plus.display_image` is the single-plane form of that call and
-`ij1/composite_image.py` holds the modes and the per-channel LUTs, and what neither holds
-is the mix. The hyperstack path wants one more thing on top — a `GenericDialog` whose
-message `Label` is rewritten from a `DialogListener` as its two checkboxes move
-(`:252-280`) — and it is named in the refusal's second clause rather than in its first,
-because the blend is what both paths end at.
+Both non-composite arms still reach `ij1/image_converter.py`'s `convert_rgb_stack_to_rgb`
+refusal (`ColorProcessor.setRGB`). Within `convert_hyperstack`, the `HSB_Stack` property
+arm (`:143-146`) reaches `ImageConverter.convert_hsb_to_rgb`, which still refuses in
+`ij1/image_converter.py`.
 
 FOUR THINGS ONLY READING THE SOURCE SAYS
 ========================================
@@ -56,26 +42,16 @@ FOUR THINGS ONLY READING THE SOURCE SAYS
 4. **`Undo.reset()` at `:35` is unconditional** and comes before the fork, so the row
    discards the undo buffer even on the composite arm that does not touch the source's
    pixels.
-
-WHAT IS NOT TRANSCRIBED
-=======================
-* `CompositeImage.updateImage` and the blended `ImagePlus.getImage` behind it (`:148`,
-  `:179-180`, `:201`) — the composite arm refuses by name.
-* `GenericDialog.getMessage` and the `DialogListener` that rewrites it (`:252-280`) — the
-  hyperstack path's dialog, named in the same refusal's second clause.
-* `Duplicator` and `ImageConverter.convertHSBToRGB` (`:143-145`) — the `HSB_Stack`
-  property arm inside `convertHyperstack`, below the refusal.
-* `Overlay.crop` (`:167-171`) and `ImagePlus.setProperties` (`:108`, `:208`) — below the
-  refusal; `ij1/overlay.py` has the first of them and nothing here reaches it.
-* `WindowManager.getUniqueName` (`:97`) — below the refusal.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (duplicator, image_converter, image_processor, image_stack,
-                        undo)
+from pyfiji.ij1 import (composite_image, duplicator, image_converter,
+                        image_processor, image_stack, overlay, undo)
+from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import GRAY8, GRAY16
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, java_round_to_int
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 #: `:13`, `private static boolean staticKeep = true` — a class field, so it survives
 #: between invocations and a macro run does not see the last click's answer (`:21` re-reads
@@ -83,20 +59,6 @@ from pyfiji.ij1.shortfall import NotTranscribed
 #: that is what `static` is, and because `ij1/rgb_stack_merge.py` keeps its own the same
 #: way.
 static_keep = True
-
-#: The composite arm, named where the arm is. Not a `MENU_GAPS` entry and therefore not a
-#: `command_survey.MECHANISM_NAMES` name: the row this module registers is built — its
-#: measured click is the guard at `:24-27` — so declaring a mechanism here would put a name
-#: in the queue with no refused row behind it. `channel_splitter.SPLIT_GREYS_ABSENT`'s rule.
-BLEND_ABSENT = (
-    "a CompositeImage's blended getImage(), which is the pixels a composite displays once "
-    "its channels have been mixed through their LUTs: RGBStackConverter builds a "
-    "ColorProcessor out of one at RGBStackConverter.java:148, :180 and :201, so every path "
-    "of the composite arm ends there. ij1/image_plus.display_image is the single-plane "
-    "form and ij1/composite_image.py holds the modes and the per-channel LUTs; the mix is "
-    "what neither has. The hyperstack path wants one thing more before it — a "
-    "GenericDialog whose message Label is rewritten from a DialogListener as its Slices "
-    "and Frames checkboxes move (:252-280)")
 
 
 def convert_to_rgb(imp):
@@ -143,6 +105,14 @@ class RGBStackConverter:
     """
 
     def __init__(self):
+        self.width = 0                                             # :9
+        self.height = 0                                            # :9
+        self.channels1 = 0                                         # :10
+        self.slices1 = 0                                           # :11
+        self.slices2 = 0                                           # :11
+        self.frames1 = 0                                           # :12
+        self.frames2 = 0                                           # :12
+        self.image_size = 0.0                                      # :16
         self.image = None                                          # :15
         self.keep = False                                          # :14
 
@@ -192,15 +162,188 @@ class RGBStackConverter:
         imp.unlock()                                               # :48
 
     def composite_to_rgb(self, imp, title):
-        """compositeToRGB, RGBStackConverter.java:70-116 — the arm with its own absence.
+        """compositeToRGB, RGBStackConverter.java:70-116.
 
-        The fork at `:75-78` is `channels==images`, i.e. a composite with one z and one t,
-        which goes to `compositeImageToRGB` and never sees a dialog. Everything else is a
-        real hyperstack and asks first (`:93`). Both ends at the blend — see
-        `BLEND_ABSENT`, and the module docstring for why the dialog is the second clause of
-        that sentence rather than a refusal of its own.
+        The fork at `:75-78` is `channels == images`, i.e. a composite with one z and one
+        t, which goes to `composite_image_to_rgb` and never sees a dialog. Everything else
+        is a real hyperstack and asks first (`:93`) unless `self.image` is set (`:88-91`).
         """
-        raise NotTranscribed(f"PyFiji has no {BLEND_ABSENT} yet")  # :76, :93
+        channels = imp.n_channels                                  # :71
+        slices = imp.n_slices                                      # :72
+        frames = imp.n_frames                                      # :73
+        images = channels * slices * frames                        # :74
+        if channels == images:                                     # :75-78
+            self.composite_image_to_rgb(imp, title)
+            return
+        self.width = imp.width                                     # :79
+        self.height = imp.height                                   # :80
+        self.image_size = self.width * self.height * 4.0 / (1024.0 * 1024.0)  # :81
+        self.channels1 = imp.n_channels                            # :82
+        self.slices1 = self.slices2 = imp.n_slices                 # :83
+        self.frames1 = self.frames2 = imp.n_frames                 # :84
+        if self.image is not None:                                 # :88-91
+            self.slices2 = self.slices1
+            self.frames2 = self.frames1
+            self.keep = False
+        else:                                                      # :92-95
+            if not self.show_dialog():
+                return
+        title2 = (WindowManager.get_unique_name(imp.title)
+                  if self.keep else imp.title)                     # :97
+        imp2 = imp.create_hyper_stack(
+            title2, 1, self.slices2, self.frames2, 24)             # :98
+        self.convert_hyperstack(imp, imp2)                         # :99
+        if imp.get_window() is None and not self.keep:             # :100-104
+            imp.set_image(imp2)
+            imp.set_overlay(imp2.overlay)
+            return
+        imp2.open_as_hyperstack = self.slices2 > 1 or self.frames2 > 1  # :105
+        info = imp.get_property("Info")                            # :106
+        if info is not None:                                       # :107
+            imp2.set_property("Info", info)
+        imp2.set_properties(imp.properties_as_array())             # :108
+        imp2.show()                                                # :109
+        if not self.keep:                                          # :110-113
+            imp.changes = False
+            imp.close()
+        if imp2.get_window() is not None:                          # :114-115
+            IJ.select_window(imp2.id)
+
+    def convert_hyperstack(self, imp, imp2):
+        """convertHyperstack, RGBStackConverter.java:118-174."""
+        slices = imp2.n_slices                                     # :119
+        frames = imp2.n_frames                                     # :120
+        c1, z1, t1 = imp.position                                  # :121-123
+        stack2 = image_stack.stack_of(imp2)                        # :127
+        imp.set_position(c1, 1, 1)                                 # :128
+        hsb_stack = imp.get_prop("HSB_Stack") is not None          # :132
+        for z in range(1, slices + 1):                             # :133
+            z_src = z1 if slices == 1 else z                       # :134
+            for t in range(1, frames + 1):                         # :135
+                t_src = t1 if frames == 1 else t                   # :137
+                imp.set_position(c1, z_src, t_src)                 # :139
+                is_hsb = hsb_stack and imp.n_channels == 3         # :140
+                n2 = imp2.stack_index(1, z, t)                     # :141
+                if is_hsb:                                         # :142-146
+                    hsb_imp = duplicator.Duplicator().run(
+                        imp, 1, 3, z_src, z_src, t_src, t_src)
+                    ic = image_converter.ImageConverter(hsb_imp)
+                    ic.convert_hsb_to_rgb()
+                    stack2.set_pixels(hsb_imp.plane(), n2)
+                else:                                              # :147-150
+                    rgb = composite_image.get_image_rgb(imp)
+                    stack2.set_pixels(rgb, n2)
+        imp.set_position(c1, z1, t1)                               # :153
+        image_stack.set_stack(imp2, stack2)                        # :154, `resetStack()`
+        imp2.set_position(1, 1, 1)                                 # :155
+        ov = imp.overlay                                           # :158
+        if ov is not None:                                         # :159-173
+            first_c, last_c = c1, c1
+            first_z, last_z = z1, z1
+            first_t, last_t = t1, t1
+            if imp.composite and imp.display_mode == composite_image.COMPOSITE:
+                first_c = 1
+                last_c = imp.n_channels
+            if self.slices2 > 1:
+                first_z, last_z = 1, self.slices2
+            if self.frames2 > 1:
+                first_t, last_t = 1, self.frames2
+            overlay2 = overlay.duplicate(ov)
+            if self.slices2 > 1 and self.frames2 > 1:
+                overlay.crop_czt(overlay2, first_c, last_c,
+                                 first_z, last_z, first_t, last_t)
+            else:
+                overlay.crop_czt(overlay2, c1, c1,
+                                 first_z, last_z, first_t, last_t)
+            imp2.set_overlay(overlay2)
+
+    def composite_image_to_rgb(self, imp, title):
+        """compositeImageToRGB, RGBStackConverter.java:176-223."""
+        if imp.display_mode == composite_image.COMPOSITE:          # :177
+            imp2 = imp.create_image_plus()                         # :178
+            rgb = composite_image.update_image(imp)                # :179-180
+            imp2.set_processor(title, rgb, COLOR_RGB)              # :180
+            ov = imp.overlay                                       # :182
+            overlay2 = None                                        # :183
+            if ov is not None:                                     # :184-188
+                overlay2 = overlay.duplicate(ov)
+                overlay.crop_slices(overlay2, 1, imp.n_channels)
+                imp2.set_overlay(overlay2)
+            if self.image is not None and imp.get_window() is None:  # :189-191
+                imp.set_image(imp2)
+                imp.set_overlay(overlay2)
+            else:                                                  # :192-193
+                imp2.show()
+            return                                                 # :194
+        stack = image_stack.Stack(imp.width, imp.height, COLOR_RGB)  # :196
+        c = imp.position[0]                                        # :197
+        n = imp.n_channels                                         # :198
+        for i in range(1, n + 1):                                  # :199-202
+            imp.set_position(i, 1, 1)
+            stack.add_slice(composite_image.get_image_rgb(imp))
+        imp.set_position(c, 1, 1)                                  # :203
+        imp2 = imp.create_image_plus()                             # :204
+        image_stack.set_stack(imp2, stack)                         # :205
+        imp2.set_title(title)
+        info = imp.get_property("Info")                            # :206
+        if info is not None:                                       # :207
+            imp2.set_property("Info", info)
+        imp2.set_properties(imp.properties_as_array())             # :208
+        ov = imp.overlay                                           # :209
+        overlay2 = None                                            # :210
+        if ov is not None:                                         # :211-215
+            overlay2 = overlay.duplicate(ov)
+            overlay.crop_slices(overlay2, 1, imp.n_channels)
+            imp2.set_overlay(overlay2)
+        if self.image is not None and imp.get_window() is None:    # :216-218
+            imp.set_image(imp2)
+            imp.set_overlay(overlay2)
+        else:                                                      # :219-222
+            imp2.show()
+            imp2.set_slice(c)
+
+    def show_dialog(self):
+        """showDialog, RGBStackConverter.java:252-270."""
+        gd = GenericDialog("Convert to RGB")                       # :253
+        gd.set_insets(10, 20, 5)                                   # :254
+        gd.add_message("Create RGB image with:")                   # :255
+        gd.set_insets(0, 35, 0)                                    # :256
+        if self.slices1 != 1:                                      # :257
+            gd.add_checkbox(f"Slices ({self.slices1})", True)
+        gd.set_insets(0, 35, 0)                                    # :258
+        if self.frames1 != 1:                                      # :259
+            gd.add_checkbox(f"Frames ({self.frames1})", True)
+        gd.set_insets(5, 20, 0)                                    # :260
+        gd.add_message(self.get_new_dimensions() + "      ")       # :261
+        gd.set_insets(15, 20, 0)                                   # :262
+        gd.add_checkbox("Keep source", self.keep)                  # :263
+        gd.add_dialog_listener(self)                               # :264
+        gd.show_dialog()                                           # :265
+        return not gd.was_canceled                                 # :266-269
+
+    def dialog_item_changed(self, gd, e):
+        """dialogItemChanged, RGBStackConverter.java:272-280."""
+        global static_keep
+
+        if self.slices1 != 1:                                      # :274
+            self.slices2 = self.slices1 if gd.get_next_boolean() else 1
+        if self.frames1 != 1:                                      # :275
+            self.frames2 = self.frames1 if gd.get_next_boolean() else 1
+        self.keep = gd.get_next_boolean()                          # :276
+        if not IJ.is_macro():                                      # :277
+            static_keep = self.keep
+        message = gd.get_message()                                 # :278
+        if message is not None:
+            message.text = self.get_new_dimensions()
+        return True                                                # :279
+
+    def get_new_dimensions(self):
+        """getNewDimensions, RGBStackConverter.java:282-288."""
+        s1 = f"x{self.slices2}" if self.slices2 > 1 else ""        # :283
+        s2 = f"x{self.frames2}" if self.frames2 > 1 else ""        # :284
+        s = f"{self.width}x{self.height}{s1}{s2}"                  # :285
+        mb = java_round_to_int(self.image_size * self.slices2 * self.frames2)  # :286
+        return f"{s} ({mb}MB)"                                     # :287
 
     def sixteen_bits_to_rgb(self, imp):
         """sixteenBitsToRGB, RGBStackConverter.java:225-250 — a crop, a scale, then the

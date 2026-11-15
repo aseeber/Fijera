@@ -58,20 +58,11 @@ and #28's `composite.tif` is the file that says so — `mode=composite`, `imp ch
 the file's own green channel LUT, `imp isInvertedLut` the grayscale ramp's `false`, one
 image, both recorded. See `ImagePlus.color_model` for the one line that connects them.
 
-**What is not built is the blend itself.** `updateComposite`
-(`ImageProcessor.java:2732-2805`) combines the channels' 8-bit indices through those LUTs
-into one RGB raster, and PyFiji has no renderer for it. Nor is any *single* palette drawn:
-`ui/canvas.py` draws an `IndexColorModel` buffer as `Format_Grayscale8`, which shows the
-index as the grey — right for the default ramp and wrong for `blobs.gif`'s inverting LUT
-or any coloured channel. That gap predates this module and is wider than it.
-
-> **#63 narrowed it without closing it, and moved where it is decided.** The canvas now
-> picks its format from ij1's own colour model, so `DirectColorModel` gets
-> `Format_RGB32` and a real RGB image draws — but the `IndexColorModel` row is still
-> `Format_Grayscale8` rather than `Format_Indexed8` with the palette as a colour table.
-> So the remaining gap is **exactly the palette**, it lives on one line
-> (`ui.canvas.QIMAGE_FORMAT`), and it is named there as well as here. See
-> [`canvas-pixels.md`](../../../docs/wayfinder/canvas-pixels.md) §7 and §9.
+**Blended RGB generation (`update_image` / `get_image_rgb`)** transcribes `updateImage`
+(:210-338), `makeInvertedComposite` (:343-418) and `ImageProcessor.updateComposite`
+(`ImageProcessor.java:2732-2828`) into a packed `0xFFrrggbb` `uint32` array per slice
+position across `COMPOSITE` (Sum, Max, Min and Invert projections over `active[]`),
+`COLOR` and `GRAYSCALE` modes. Canvas `QImage` formatting in `ui/canvas.py` is separate.
 """
 from __future__ import annotations
 
@@ -254,9 +245,9 @@ def wrap(imp, mode=COLOR, channels=None,
       of whether anyone declared the axes, which is a fact about history that the shape
       cannot supply. `image_plus.ImagePlus.dimensions_set` carries it; one writer
       (`ImagePlus.java:1290`), one reader (this line).
-    * **`:86-90`, the `active[]` flags.** Which channels are *shown* in a composite blend:
-      all of them in COMPOSITE, channel 1 alone otherwise. Read only by `updateImage`'s
-      blend, which PyFiji has no renderer for — see the module docstring.
+    * ~~**`:86-90`, the `active[]` flags.**~~ **BUILT**: initialized on `imp.active_channels`
+      (length `MAX_CHANNELS`; all `True` in COMPOSITE, channel 1 alone otherwise) and read
+      by `update_image`'s blend.
     * **`:83-85`, the `Info` property and `setProperties`.** Both already reach the image
       during the read (`opener._open_tiff`), which is where `FileOpener` puts them; the
       constructor is re-copying them off the old object, and there is no old object here.
@@ -309,6 +300,10 @@ def wrap(imp, mode=COLOR, channels=None,
     else:
         imp.set_dimensions(channels, z, t)
     setup_luts(imp, channels, channel_luts, display_ranges)
+    if imp.display_mode == COMPOSITE:                   # :87-91
+        imp.active_channels = [True] * MAX_CHANNELS
+    else:
+        imp.active_channels = [True] + [False] * (MAX_CHANNELS - 1)
     if channels != stack_size:                          # :95-96
         imp.open_as_hyperstack = True
     return imp
@@ -842,9 +837,7 @@ def copy_luts(imp, source):
     (`:583-590`), so the sharing stops at the array and the entries are already private.
     Transcribed as a list of clones for that reason.
 
-    `active[]` (`:616-619`) has no counterpart — which channels are *shown* in a blend, read
-    only by `updateImage`, and `wrap`'s docstring names that gap for the constructor's copy
-    of the same flags.
+    When `mode2 == COMPOSITE`, `active[]` (`:615-619`) is copied across as well.
     """
     channels = imp.n_channels                                       # :603
     if not source.composite or source.n_channels != channels:       # :604-605
@@ -858,7 +851,11 @@ def copy_luts(imp, source):
         # gave it, whatever palettes came across. `set_channel_lut` writes `color_model` only
         # under `getWindow()!=null` (`:669-670`) for the same reason.
         imp.luts[:] = luts
-    set_mode(imp, source.display_mode)                              # :613-614
+    mode2 = source.display_mode                                     # :613
+    set_mode(imp, mode2)                                            # :614
+    if mode2 == COMPOSITE:                                          # :615-619
+        src_active = get_active_channels(source)
+        imp.active_channels = list(src_active[:MAX_CHANNELS])
     if has_custom_luts(source):                                     # :620-621
         imp.custom_luts = True
 
@@ -884,16 +881,17 @@ def set_mode(imp, mode):
     The nine-channels clamp is the constructor's too (`:66-67`), and it is here as well
     because the mode can be set after a `setDimensions` widened the channel count.
 
-    `active[]`, `img`, `cip`, `rgbPixels`, `awtImage` and `currentChannel` are all render
-    caches ADR 0007 has no counterpart for — `wrap`'s docstring names the same gap. What is
-    transcribed besides the mode is the GRAYSCALE arm's palette reset (`:541-542`), which is
-    observable: a composite switched to grayscale loses its front palette, and
-    `has_custom_luts` then answers false for a flag that is still set.
+    `img`, `cip`, `rgbPixels`, `awtImage` and `currentChannel` are Java AWT render caches
+    with no separate store under ADR 0007; `active[]` is updated on `imp.active_channels`
+    and the GRAYSCALE arm's palette reset (`:541-542`) is reproduced on `imp.color_model`.
     """
     if mode < COMPOSITE or mode > GRAYSCALE:                        # :518-519
         return
     if mode == COMPOSITE and imp.n_channels > MAX_CHANNELS:         # :520-521
         mode = COLOR
+    old_mode = imp.display_mode
+    if not (mode == COMPOSITE and old_mode == COMPOSITE):           # :522-525
+        imp.active_channels = [True] * MAX_CHANNELS
     imp.display_mode = mode                                        # :528
     if mode == GRAYSCALE:                                          # :541-542
         imp.color_model = grayscale()
@@ -906,3 +904,217 @@ def set_mode(imp, mode):
     from pyfiji.ij1 import channels
 
     channels.update_channels()                                     # :543
+
+
+# ---------------------------------------------------------------------------
+# Blended RGB rendering — updateImage (:210-418) + ImageProcessor.updateComposite
+# ---------------------------------------------------------------------------
+
+def get_active_channels(imp) -> list[bool]:
+    """CompositeImage.getActiveChannels, `:513-515` — length `MAX_CHANNELS`."""
+    active = getattr(imp, "active_channels", None)
+    if active is None:
+        if imp.display_mode == COMPOSITE:
+            active = [True] * MAX_CHANNELS
+        else:
+            active = [True] + [False] * (MAX_CHANNELS - 1)
+        imp.active_channels = active
+    elif len(active) < MAX_CHANNELS:
+        active.extend([False] * (MAX_CHANNELS - len(active)))
+    return active
+
+
+def set_active_channels(imp, flags) -> list[bool]:
+    """Set the `active[]` mask (up to `MAX_CHANNELS` booleans) on a composite."""
+    active = [bool(flags[i]) if i < len(flags) else False
+              for i in range(MAX_CHANNELS)]
+    imp.active_channels = active
+    return active
+
+
+def _channel_range(imp, c_idx: int, plane: np.ndarray) -> tuple[float, float]:
+    """Channel display range matching `cip[i].setLut(lut[i])` / `setMinAndMax`."""
+    from pyfiji.ij1 import float_processor
+    from pyfiji.ij1.image_plus import COLOR_256, GRAY8, GRAY32
+
+    lut = imp.luts[c_idx]
+    # `ImageProcessor.setLut` (:212) skips `setMinAndMax` when `(lut.min == 0.0 &&
+    # lut.max == 0.0)`: ByteProcessor keeps `0..255`, while Short/Float scan the plane.
+    if lut.is_set and not (lut.min == 0.0 and lut.max == 0.0):
+        lo, hi = float(lut.min), float(lut.max)
+        if imp.image_type in (GRAY8, COLOR_256) and hi < lo:
+            return 0.0, 255.0
+        return lo, hi
+    if imp.image_type in (GRAY8, COLOR_256):
+        return 0.0, 255.0
+    if imp.image_type == GRAY32:
+        return float_processor.find_min_and_max(plane)
+    return float(plane.min()), float(plane.max())
+
+
+def _to_display_8bit(imp, plane: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    """Scale a channel plane to 8-bit indices matching `ip.create8BitImage()` + LUT range."""
+    from pyfiji.ij1 import byte_processor, float_processor, short_processor
+    from pyfiji.ij1.image_plus import COLOR_256, GRAY8, GRAY16, GRAY32
+
+    if imp.image_type == GRAY32:
+        return float_processor.to_display(plane, lo, hi)
+    if imp.image_type == GRAY16:
+        return short_processor.to_display(plane, lo, hi)
+    if imp.image_type in (GRAY8, COLOR_256):
+        return byte_processor.to_display(plane, lo, hi)
+    raise ValueError(f"Unsupported composite image type: {imp.image_type}")
+
+
+def _lut_rgb(palette: np.ndarray, indices: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Map 8-bit display indices through `palette` `(mapSize, 3)` -> `(R, G, B)` uint8."""
+    rgb = palette[indices]
+    return rgb[..., 0], rgb[..., 1], rgb[..., 2]
+
+
+def _make_inverted_composite(imp, z: int, t: int, active: list[bool]) -> np.ndarray:
+    """CompositeImage.makeInvertedComposite, CompositeImage.java:343-418."""
+    from pyfiji.ij1 import color_processor, float_processor
+
+    n_channels = imp.n_channels
+    h, w = imp.height, imp.width
+    n_chn_active = sum(1 for c in range(n_channels) if active[c])
+    sum_r = np.zeros((h, w), dtype=np.int32)
+    sum_g = np.zeros((h, w), dtype=np.int32)
+    sum_b = np.zeros((h, w), dtype=np.int32)
+    for c in range(n_channels):                                     # :350-407
+        if not active[c]:
+            continue
+        plane = imp.plane(c + 1, z, t)
+        lo, hi = _channel_range(imp, c, plane)
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+            scale = np.float64(255.0) / np.float64(hi - lo)         # :371
+            scaled = (plane.astype(np.float64) - np.float64(lo)) * scale
+            v = float_processor.java_int(np.floor(scaled))          # :388-390
+        v = np.clip(v, 0, 255).astype(np.intp)                      # :392-393
+        pal = imp.luts[c].palette
+        sum_r += pal[v, 0]
+        sum_g += pal[v, 1]
+        sum_b += pal[v, 2]
+    offset = (n_chn_active - 1) * 255                               # :408-410
+    new_r = np.clip(sum_r - offset, 0, 255).astype(np.uint8)        # :412-414
+    new_g = np.clip(sum_g - offset, 0, 255).astype(np.uint8)
+    new_b = np.clip(sum_b - offset, 0, 255).astype(np.uint8)
+    return color_processor.pack_rgb(np.stack((new_r, new_g, new_b), axis=-1))
+
+
+def update_image(imp) -> np.ndarray:
+    """CompositeImage.updateImage, `:210-338` + `ImageProcessor.updateComposite`.
+
+    Renders the composite's current `(c, z, t)` position into a packed `(H, W)` `uint32`
+    `0xFFrrggbb` raster matching `new ColorProcessor(imp.getImage()).getPixels()`:
+
+    * **`mode != COMPOSITE`** (`COLOR` or `GRAYSCALE`): renders channel `c` through
+      `lut[c-1]` in `COLOR` mode or `imp.color_model` in `GRAYSCALE` mode, using that
+      channel's display range.
+    * **`mode == COMPOSITE` with `n_channels == 1`**: single-channel `ip.createImage()`
+      through `imp.color_model` and the channel's display range.
+    * **`mode == COMPOSITE` with `n_channels >= 2`**: combines all active channels across
+      `SUM` (default, additive RGB clamped to `[0, 255]`), `MAX`, `MIN`, or `INVERT`
+      (selected via the `"CompositeProjection"` image property).
+    """
+    from pyfiji.ij1 import color_processor
+    from pyfiji.ij1.image_plus import COLOR_RGB
+
+    c, z, t = imp.position
+    n_channels = imp.n_channels
+    ch = min(c, n_channels)                                         # :217
+    current_channel = ch - 1                                        # :221
+    mode = imp.display_mode if imp.display_mode is not None else COLOR
+
+    if imp.image_type == COLOR_RGB:
+        rgb_pixels = imp.plane(ch, z, t).astype(np.uint32, copy=True)
+        imp._composite_rgb = rgb_pixels
+        return rgb_pixels
+
+    if mode != COMPOSITE:                                           # :226-244
+        plane = imp.plane(ch, z, t)
+        lo, hi = _channel_range(imp, current_channel, plane)
+        idx = _to_display_8bit(imp, plane, lo, hi)
+        palette = (imp.luts[current_channel].palette if mode == COLOR
+                   else imp.color_model.palette)
+        r, g, b = _lut_rgb(palette, idx)
+        rgb_pixels = color_processor.pack_rgb(np.stack((r, g, b), axis=-1))
+        imp._composite_rgb = rgb_pixels
+        return rgb_pixels
+
+    if n_channels == 1:                                             # :246-253
+        plane = imp.plane(1, z, t)
+        lo, hi = _channel_range(imp, 0, plane)
+        idx = _to_display_8bit(imp, plane, lo, hi)
+        r, g, b = _lut_rgb(imp.color_model.palette, idx)
+        rgb_pixels = color_processor.pack_rgb(np.stack((r, g, b), axis=-1))
+        imp._composite_rgb = rgb_pixels
+        return rgb_pixels
+
+    projection = "SUM"                                              # :290-299
+    prop = imp.get_prop("CompositeProjection")
+    if prop is not None:
+        if "Max" in prop or "max" in prop:
+            projection = "MAX"
+        elif "Min" in prop or "min" in prop:
+            projection = "MIN"
+        elif "Invert" in prop or "invert" in prop:
+            projection = "INVERT"
+
+    active = get_active_channels(imp)
+    if projection == "INVERT":                                      # :307-308
+        rgb_pixels = _make_inverted_composite(imp, z, t, active)
+        imp._composite_rgb = rgb_pixels
+        return rgb_pixels
+
+    h, w = imp.height, imp.width
+    if active[0]:                                                   # :321-322
+        plane0 = imp.plane(1, z, t)
+        lo0, hi0 = _channel_range(imp, 0, plane0)
+        idx0 = _to_display_8bit(imp, plane0, lo0, hi0)
+        r0, g0, b0 = _lut_rgb(imp.luts[0].palette, idx0)
+        r_acc = r0.astype(np.int32)
+        g_acc = g0.astype(np.int32)
+        b_acc = b0.astype(np.int32)
+    else:                                                           # :323-327
+        fill = 255 if projection == "MIN" else 0
+        r_acc = np.full((h, w), fill, dtype=np.int32)
+        g_acc = np.full((h, w), fill, dtype=np.int32)
+        b_acc = np.full((h, w), fill, dtype=np.int32)
+
+    for i in range(1, n_channels):                                  # :330-331
+        if not active[i]:
+            continue
+        plane_i = imp.plane(i + 1, z, t)
+        lo_i, hi_i = _channel_range(imp, i, plane_i)
+        idx_i = _to_display_8bit(imp, plane_i, lo_i, hi_i)
+        cr, cg, cb = _lut_rgb(imp.luts[i].palette, idx_i)
+        cr_i, cg_i, cb_i = cr.astype(np.int32), cg.astype(np.int32), cb.astype(np.int32)
+        if projection == "SUM":                                     # ImageProcessor:2760-2771
+            r_acc = np.minimum(r_acc + cr_i, 255)
+            g_acc = np.minimum(g_acc + cg_i, 255)
+            b_acc = np.minimum(b_acc + cb_i, 255)
+        elif projection == "MAX":                                   # ImageProcessor:2772-2786
+            r_acc = np.maximum(r_acc, cr_i)
+            g_acc = np.maximum(g_acc, cg_i)
+            b_acc = np.maximum(b_acc, cb_i)
+        else:                                                       # MIN_PROJECTION :2787-2802
+            r_acc = np.minimum(r_acc, cr_i)
+            g_acc = np.minimum(g_acc, cg_i)
+            b_acc = np.minimum(b_acc, cb_i)
+
+    rgb = np.stack((r_acc, g_acc, b_acc), axis=-1).astype(np.uint8)
+    rgb_pixels = color_processor.pack_rgb(rgb)
+    imp._composite_rgb = rgb_pixels
+    return rgb_pixels
+
+
+def get_image_rgb(imp) -> np.ndarray:
+    """CompositeImage.getImage() raster as packed `(H, W)` `uint32` `0xFFrrggbb`."""
+    return update_image(imp)
+
+
+def update_channel_and_draw(imp) -> None:
+    """CompositeImage.updateChannelAndDraw, `:107-110`."""
+    imp.update_and_draw()
