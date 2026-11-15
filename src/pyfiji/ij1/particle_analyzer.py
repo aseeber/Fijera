@@ -273,6 +273,12 @@ _static_results_table: ResultsTable | None = None                 # :154
 _static_summary_table: ResultsTable | None = None                 # :154
 
 
+def set_roi_manager(rm) -> None:
+    """`setRoiManager(RoiManager)`, `:1202-1204` — one-shot manager for the next `analyze`."""
+    global _static_roi_manager
+    _static_roi_manager = rm
+
+
 def set_results_table(rt: ResultsTable | None) -> None:
     """`setResultsTable(ResultsTable)`, `:1208-1210` — the one-shot the next `analyze` eats.
 
@@ -334,11 +340,8 @@ NOT_TRANSCRIBED = {
         "for Roi.getGroupColor's recorded reason rather than for want of a method: the "
         "palette would come out of the install rather than out of this repository. The "
         "Show: Overlay arm beside it strokes Color.cyan (:1037) and runs"),
-    "manager": (
-        "ij.plugin.frame.RoiManager.add(ImagePlus,Roi,int) and its setEditMode, which "
-        "addToRoiManager (:981-1008) opens by IJ.run(\"ROI Manager...\") when no window is "
-        "up. The Add to Manager checkbox is the only door and the reference's own "
-        "ap.options ticks it"),
+    # **PAID BY B5-2** — Add to Manager now runs via `add_to_roi_manager`, `RoiManager.add_at`,
+    # and `RoiManager.set_edit_mode`.
     # **PAID BY B4-6**, and struck rather than reworded for the reason `composite` and
     # `display` are: every clause was true when written and the Summarize arm now runs via
     # `ResultsTable.get_default_heading`, `update_slice_summary`, `add_means`, and `add_mean`.
@@ -700,6 +703,9 @@ class ParticleAnalyzer:
         self.output_image = None                                  # :155
         self.exclusion_roi = None                                 # :151
         self.roi_manager = None                                   # :152
+        self.add_to_manager = False                               # :482
+        self.reset_counter = False                                # :476
+        self.line_width = DEFAULT_LINE_WIDTH                      # :165
         self.record_starts = False                                # :113
         self.in_situ_show = False                                 # :114
         self.no_threshold = False                                 # :169
@@ -1054,6 +1060,8 @@ class ParticleAnalyzer:
             add_to_manager = True
             self.roi_manager = _static_roi_manager
             _static_roi_manager = None
+        self.add_to_manager = add_to_manager
+        self.reset_counter = reset_counter
         self.hyperstack = imp.is_hyperstack()                     # :488
         if _static_results_table is not None:                     # :489-493
             self.rt = _static_results_table
@@ -1194,8 +1202,8 @@ class ParticleAnalyzer:
         # `:651`'s `ip.resetRoi()` and `:652`'s `ip.reset()` are `work` going out of scope.
         if display_summary:                                       # :653
             self.update_slice_summary()                           # :654
-        if add_to_manager and self.roi_manager is not None:       # :655
-            _refuse("manager")                                    # :656
+        if self.add_to_manager and self.roi_manager is not None:  # :655
+            self.roi_manager.set_edit_mode(imp, True)             # :656
         self.max_particle_count = max(self.particle_count, self.max_particle_count)  # :657
         self.total_count += self.particle_count                   # :658
         if not self.canceled:                                     # :659
@@ -1409,8 +1417,8 @@ class ParticleAnalyzer:
             stats.xstart = x                                      # :933
             stats.ystart = y
             self.save_results(stats, roi)                         # :934
-            if add_to_manager:                                    # :935
-                _refuse("manager")                                # :936
+            if add_to_manager and self.add_to_manager:            # :935
+                self.add_to_roi_manager(roi, mask, self.particle_count)  # :936
             # `:937-942` — **ij1 promotes the choice, draws, and puts it back**, and the
             # save/restore is not decoration: `showChoice` is a field read by `drawParticle`
             # and by `showResults`, and leaving it promoted would send `:1113`'s install
@@ -1427,6 +1435,43 @@ class ParticleAnalyzer:
         # `:944-945` — the particle is painted out whether or not it was counted, which is
         # what makes a filtered-out particle cost one trace rather than one per pixel.
         _fill_rect(work, r, mask, self.fill_color)
+
+    def add_to_roi_manager(self, roi, mask, particle_number):
+        """`addToRoiManager(Roi, ImageProcessor, int)`, `ParticleAnalyzer.java:981-1008`."""
+        from pyfiji.ij1 import roi_manager as rm_module
+        from pyfiji.ij1.interpreter import Interpreter
+
+        if self.roi_manager is None:                                # :982
+            if macro.get_options() is not None and Interpreter.is_batch_mode():  # :983
+                interp = Interpreter.get_instance()
+                if interp is not None and getattr(interp, "func", None) is not None:
+                    self.roi_manager = getattr(interp.func, "roiManager", None)  # :984
+            if self.roi_manager is None:                            # :985
+                rm = rm_module.get_instance()
+                if rm is None:                                      # :986-988
+                    if rm_module.show_listener is not None and not Interpreter.is_batch_mode():
+                        from pyfiji.ij1 import executer
+
+                        executer.run("ROI Manager...")              # :988
+                        rm = rm_module.get_instance()
+                    else:
+                        rm = rm_module.get_roi_manager()
+                if rm is None:                                      # :990
+                    self.add_to_manager = False                     # :991
+                    return
+                self.roi_manager = rm                               # :992
+            if self.reset_counter:                                  # :994
+                self.roi_manager.run_command("reset")               # :995
+        if self.imp.stack_size() > 1:                               # :997
+            n = self.imp.current_slice                              # :998
+            if self.hyperstack:                                     # :999
+                pos = self.imp.position_from_index(n)               # :1000
+                roi.set_position(pos[0], pos[1], pos[2])            # :1001
+            else:
+                roi.set_position(n)                                 # :1003
+        if self.line_width != 1:                                    # :1005
+            roi.set_stroke_width(self.line_width)                   # :1006
+        self.roi_manager.add_at(self.imp, roi, particle_number)     # :1007
 
     def _inside_exclusion_roi(self, work, wand, r):
         """`analyzeParticle:897-912` — *"Exclude particle if any point along boundary is not
