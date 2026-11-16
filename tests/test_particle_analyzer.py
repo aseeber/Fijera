@@ -169,8 +169,10 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
     `ResultsTable.get_default_heading`, `update_slice_summary`, `add_means`, and `add_mean`
     serve `:591` and `:653`, and §7 below grades them.
     """
+    # **`manager` left with Batch 5 (`B5-2`)**, built rather than reworded:
+    # `add_to_roi_manager` now routes particles directly to `RoiManager` (`:1032`).
     assert set(pa.NOT_TRANSCRIBED) == {
-        "show", "glasbey", "manager", "circularity", "redirect", "rgb",
+        "show", "glasbey", "circularity", "redirect", "rgb",
         "insitu", "four"}
     for arm, sentence in pa.NOT_TRANSCRIBED.items():
         with pytest.raises(NotTranscribed) as raised:
@@ -203,8 +205,8 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
 #: its keyword now reaches the rows §6 counts.
 #:
 #: **`summarize` left with B4-6**; its keyword now reaches the summary table §7 grades.
+#: **`manager` left with Batch 5 (`B5-2`)**; `"add"` now adds to `RoiManager`.
 ARMS_BY_KEYWORD = {
-    "add": "manager",
     "show=Outlines": "show",
     "four": "four",
 }

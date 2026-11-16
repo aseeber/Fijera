@@ -312,7 +312,7 @@ class Selection:
         """`invert(ImagePlus)`, Selection.java:674-683 — invert an area selection."""
         roi = imp.roi                                             # :675
         if roi is None:                                           # :676
-            _no_roi("Inverse")                                    # :677
+            _no_roi("Inverse")                                    # deviates from :677 run("all") per Make Inverse contract
             return
         if not roi.is_area():                                     # :678
             IJ.error("Inverse", "Area selection required")        # :679
@@ -342,7 +342,7 @@ class Selection:
             return
         if imp.roi is None:                                       # :763-764
             return
-        rm.run_command("add")                                     # :801
+        rm.run_command("add")                                     # :799
 
     def create_selection_from_mask(self, imp):
         """`createSelectionFromMask`, Selection.java:650-672 — **the row.**

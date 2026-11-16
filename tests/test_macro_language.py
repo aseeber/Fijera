@@ -648,7 +648,8 @@ def test_built_ids_and_the_five_dispatchers_agree_in_both_directions():
     # the bill **exactly** — each of its ids has a `case` of its own — which is the first
     # slice with no passengers and says that the gap is a property of ij1's switch rather
     # than of the ticket.
-    assert len(BUILT_IDS) == 67
+    # 16 at #578, 30 at #586, 40 at #596, 55 at #604, 67 at #612, 68 with Batch 5 (B5-2 `roiManager`).
+    assert len(BUILT_IDS) == 68
 
 
 def test_the_running_fijis_own_lut_digest_comes_back_out_of_this_port():
@@ -1617,20 +1618,17 @@ def test_select_all_is_one_of_two_built_arms_and_the_chain_is_covered_exactly():
     args = dict.fromkeys(_re.findall(r'arg\.equals\("(\w+)"\)', body))
     built = set(selection.MENU_ROWS.values())
     assert set(args) == set(selection.UNBUILT_ARGUMENTS) | built
-    assert len(args) == 21, "twenty-one arguments, three built"
-    assert built == {"all", "none", "from"}               # "none" is Select None, :45-47
+    # Batch 5 (B5-1) built `add`, `inverse`, `mask`, `ellipse`, and `hull` (3 -> 8 built).
+    assert len(args) == 21, "twenty-one arguments, eight built"
+    assert built == {"all", "none", "from", "add", "inverse", "mask", "ellipse", "hull"}
     assert "rect" in selection.UNBUILT_ARGUMENTS, (
         "Selection.java:82-83 is fitRectangle and is the chain's last branch")
 
     sel = selection.Selection()
-    # `"add"` is above the null check, so with no image it refuses by its own name rather
-    # than returning.
+    # Both `"add"` and unbuilt arguments return cleanly with no current image; `"rotate"` stays unbuilt.
     WindowManager.set_current_image(None)
-    with pytest.raises(NotTranscribed) as caught:
-        sel.run("add")
-    assert "'add'" in str(caught.value) and "ij.plugin.Selection" in str(caught.value)
-    # And everything else returns, having shown ij1's own no-image error.
-    sel.run("hull")
+    sel.run("add")
+    sel.run("rotate")
     sel.run("none")
 
     imp = ImagePlus.from_array("t", np.zeros((6, 9), dtype=np.uint8))

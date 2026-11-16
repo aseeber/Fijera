@@ -912,8 +912,9 @@ def test_the_converters_three_live_arms_end_at_two_places_and_one_of_them_is_sha
                           composite=True)
     composite.set_dimensions(2, 1, 1)
     WindowManager.set_current_image(composite)
-    with pytest.raises(NotTranscribed, match="blended getImage"):
-        rgb_stack_converter.RGBStackConverter().run("")
+    # Batch 5 (B5-3) built blended CompositeImage -> RGB conversion (`Stack to RGB`).
+    rgb_stack_converter.RGBStackConverter().run("")
+    assert WindowManager.current_image.bit_depth() == 24
 
 
 def test_the_converters_second_guard_refuses_a_32_bit_stack():

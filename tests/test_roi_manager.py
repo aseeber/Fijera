@@ -985,8 +985,10 @@ def test_every_unbuilt_widget_names_the_ij1_method_it_stops_on():
     # `Delete`, `Deselect` and `More »`, so the second figure is every widget this window has
     # less those four — which is the arithmetic a reader counting the table against
     # `BUTTON_LABELS` and `POPUP_ITEMS` would do, written down once.
-    assert len(roi_manager.BUTTON_REFUSALS) == 5
-    assert (len(roi_manager.BUTTON_LABELS) - 4 + len(roi_manager.POPUP_ITEMS)) == 29
+    # Batch 5 (B5-2) built Measure and Save, reducing BUTTON_REFUSALS from 5 to 4
+    # and POPUP_METHODS from 6 to 4.
+    assert len(roi_manager.BUTTON_REFUSALS) == 4
+    assert (len(roi_manager.BUTTON_LABELS) - 5 + len(roi_manager.POPUP_ITEMS)) == 28
     assert set(roi_manager.POPUP_METHODS) < set(roi_manager.POPUP_ITEMS)
     # `action_performed`'s docstring prices ij1's ladder at **thirty-four** `command.equals`
     # tests over `:210-293`, which is the figure the table argument rests on. Counted off the
@@ -1019,10 +1021,12 @@ def test_a_refusing_button_reports_rather_than_vanishing_into_qt():
     manager = roi_manager.get_instance()
     IJ.logs.clear()
 
-    manager.window.buttons["Measure"].click()
+    # Batch 5 (B5-2) built "Measure"; test a still-unbuilt button ("Update") for
+    # the qt slot catch -> IJ.logs report.
+    manager.window.buttons["Update"].click()
     assert len(IJ.logs) == 1
-    assert "Measure" in IJ.logs[0]
-    assert "RoiManager.measure" in IJ.logs[0]
+    assert "Update" in IJ.logs[0]
+    assert "RoiManager.update" in IJ.logs[0]
     assert manager.get_count() == 0
 
 
@@ -1037,11 +1041,19 @@ def test_every_popup_item_refuses_and_six_of_them_name_a_method_of_this_class():
     executer.run(MANAGER_ROW)
     manager = roi_manager.get_instance()
     assert set(roi_manager.POPUP_METHODS) < set(roi_manager.POPUP_ITEMS)
-    assert len(roi_manager.POPUP_METHODS) == 6
+    # Batch 5 (B5-2) moved Save to RUN_COMMAND_VERBS / built arms; 4 popup methods remain.
+    assert len(roi_manager.POPUP_METHODS) == 4
     for label in roi_manager.POPUP_ITEMS:
+        if label == "Save...":
+            assert manager.action_performed(label) is None
+            continue
         with pytest.raises(NotTranscribed) as caught:
             manager.action_performed(label)
-        assert "PyFiji has no " in str(caught.value), label
+        # Batch 5 (B5-2) built "Open...", which now stops at OpenDialog's AWT arm rather than _refuse_popup.
+        if label == "Open...":
+            assert "OpenDialog" in str(caught.value), label
+        else:
+            assert "PyFiji has no " in str(caught.value), label
 
 
 def test_run_command_separates_a_verb_it_cannot_do_from_a_verb_ij1_has_not_got():
@@ -1068,7 +1080,8 @@ def test_run_command_separates_a_verb_it_cannot_do_from_a_verb_ij1_has_not_got()
     # in it"*, which is the argument for a table rather than a raise per arm. Both halves are
     # derived here rather than restated, because a figure in a docstring is only as fresh as
     # whatever last produced it and nothing else in this file produces these two.
-    assert len(roi_manager._RUN_COMMAND_LADDER) == 22
+    # Batch 5 (B5-2) built "measure" and "save", shifting _RUN_COMMAND_LADDER 22 -> 20.
+    assert len(roi_manager._RUN_COMMAND_LADDER) == 20
     assert (len(roi_manager._RUN_COMMAND_LADDER)
             + len(roi_manager.RUN_COMMAND_VERBS)) == 30
 

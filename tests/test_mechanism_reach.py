@@ -1202,7 +1202,9 @@ def _seal_the_witness_away(monkeypatch):
     `SEALED_KEEPS`' own note is where that is said rather than assumed.
     """
     real = mr.barrier
-    hop = ("ij.plugin.ImageInfo", "showInfo")
+    # Batch 5 (B5-6) built ImageInfo (`Show Info...`); seventh host is `Startup Macros...`
+    # whose witness passes through `Commands.openStartupMacros`.
+    hop = ("ij.plugin.Commands", "openStartupMacros")
     monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))
 
 
@@ -1239,7 +1241,7 @@ def test_both_readings_catch_the_regression_independently(tree, monkeypatch):
     # not with the queue: #545 moved the plant and the old literal
     # (`Make Circular Selection... -> GenericDialog.addSlider`) named a row that now runs
     # and a mechanism that no longer exists, so it was asserting a fact about history.
-    assert any("Show Info... -> a non-image top-level window" in line
+    assert any("Startup Macros... -> a non-image top-level window" in line
                for line in found), found
 
 

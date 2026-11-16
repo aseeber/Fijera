@@ -2608,7 +2608,8 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the count falls by one in exactly the same way, and the two kinds are now known to be
     # indistinguishable here rather than merely unobserved apart. A control arriving fifth
     # is still a control, and this is the first entry in the list that is not a new shape.
-    assert sum(counts) == len(live) == 10, (
+    # **10 -> 9 with Batch 5 (`B5-6`)**: `Show Info...` ran (`ImageInfo`).
+    assert sum(counts) == len(live) == 9, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
