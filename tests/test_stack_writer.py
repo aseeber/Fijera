@@ -176,6 +176,7 @@ def test_use_slice_labels_as_filenames(tmp_path):
 @pytest.mark.parametrize("fmt,ext", [
     ("PNG", ".png"),
     ("JPEG", ".jpg"),
+    ("GIF", ".gif"),
     ("BMP", ".bmp"),
     ("ZIP", ".zip"),
     ("Raw", ".raw"),
@@ -192,14 +193,14 @@ def test_supported_formats(tmp_path, fmt, ext):
     assert files == [f"img_00{ext}", f"img_01{ext}"]
 
 
-def test_gif_format_refuses(tmp_path):
-    """GIF single-slice writer is unbuilt in IJ1/FileSaver and raises NotTranscribed."""
+def test_gif_format_writes_sequence(tmp_path):
+    """Batch 5 (B5-9) built GifWriter so Image Sequence format=GIF writes valid GIF frames."""
     imp, _ = _make_stack(2, width=4, height=4, title="gif_test.tif")
     d = tmp_path / "gif"
     d.mkdir()
-    with pytest.raises(NotTranscribed) as exc_info:
-        executer.run_with_options("Image Sequence... ", f"dir=[{d}] format=GIF name=img_ start=0 digits=2")
-    assert "GifWriter" in str(exc_info.value)
+    executer.run_with_options("Image Sequence... ", f"dir=[{d}] format=GIF name=img_ start=0 digits=2")
+    files = sorted(f.name for f in d.glob("*.gif"))
+    assert files == ["img_00.gif", "img_01.gif"]
 
 
 # ---------------------------------------------------------------------------

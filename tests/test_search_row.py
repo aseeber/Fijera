@@ -725,4 +725,5 @@ def test_the_fifteen_ids_this_ticket_added_are_twelve_names_and_three_passengers
     # the gap is ij1's switch* -- has its control: a second twelve-name bill, paid whole,
     # costing exactly twelve ids. The gap is a property of which `case` labels ij1 shares
     # and of nothing about the ticket.
-    assert len(functions.BUILT_IDS) == 67
+    # **67 -> 68 with Batch 5 (`B5-2`)**: built `roiManager` (`_ROI_MANAGER = 1048`).
+    assert len(functions.BUILT_IDS) == 68
