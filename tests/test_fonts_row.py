@@ -151,7 +151,8 @@ def test_the_entry_it_leaves_is_the_widest_in_the_queue_and_keeps_its_name():
     that took the largest of its groups to zero.
     """
     named = [cs.mechanism_named(s) for s in cs.live_refusals().values()]
-    assert named.count("a non-image top-level window") == 6
+    # **Five as of Batch 5 (`B5-6`)**: `Show Info...` ran and left the entry.
+    assert named.count("a non-image top-level window") == 5
     assert "a non-image top-level window" in [n for n, _p in cs.MECHANISM_NAMES]
 
 

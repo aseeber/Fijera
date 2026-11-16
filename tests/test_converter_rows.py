@@ -1084,5 +1084,7 @@ def test_a_composite_stack_asked_for_rgb_names_the_class_that_would_flatten_it()
     composite = composite_image.wrap(imp, composite_image.COMPOSITE)
     WindowManager.set_current_image(composite)
     assert composite.composite
-    with pytest.raises(NotTranscribed, match="RGBStackConverter"):
-        StackConverter(composite).convert_to_rgb()
+    # Batch 5 (B5-5) built `RGBStackConverter.convert_to_rgb`, so converting a
+    # composite stack to RGB now succeeds cleanly instead of raising.
+    StackConverter(composite).convert_to_rgb()
+    assert composite.image_type == COLOR_RGB

@@ -402,10 +402,11 @@ def test_a_non_image_is_none_and_a_missing_reader_raises(tmp_path):
     # which nothing here transcribes — and `openCachedImage` only avoids that reader for a
     # *cached sample* (`:536-537`). So the same GIF opens through `File ▸ Open Samples` and
     # refuses through an import, which is ij1's own asymmetry.
-    (tmp_path / "frames.gif").write_bytes(b"GIF89a" + b"\x00" * 128)
+    # **DICOM remains unbuilt in `READER_TYPES`** after Batch 5 (`B5-9`) built GIF, BMP, and FITS.
+    (tmp_path / "scan.dcm").write_bytes(b"\x00" * 128 + b"DICM")
     with pytest.raises(NotTranscribed) as e:
-        opener.open_temp_image(str(tmp_path), "frames.gif")
-    assert "gif (6)" in str(e.value) and "no reader for" in str(e.value)
+        opener.open_temp_image(str(tmp_path), "scan.dcm")
+    assert "dcm (2)" in str(e.value) and "no reader for" in str(e.value)
     # And it is `shortfall.NotTranscribed` by inheritance, which is what
     # `Executer.run` catches to report a PyFiji shortfall in words rather than as an
     # ij1 exception report. Three same-named classes existed and only one was caught;
