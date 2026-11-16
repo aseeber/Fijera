@@ -457,9 +457,11 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
     # the off-path re-filing. Checked rather than assumed: the first draft of this paragraph
     # said the macro arm was untouched and only its *name* had gone, which would have been a
     # different cause entirely, and reading `ij1/functions.py` is what said otherwise.
+    # **TWO -> ONE WITH Batch 5 (2026-11-15, B5-2/B5-3).** `ij.gui.RoiProperties` leaves
+    # because `RoiManager.set_properties` and `ij1/roi_properties.py` are transcribed and the
+    # refusal naming `ij.gui.RoiProperties` on `saveAsRaw`'s path is gone.
     assert behind == {
         "a non-image top-level window",
-        "ij.gui.RoiProperties",
     }, ("the set of mechanisms this reading can see behind the witness has moved — read "
         "the docstring before repinning, and check whether a NAME collision moved it "
         "rather than a refusal")

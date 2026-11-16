@@ -4139,9 +4139,10 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: reading a delta of 1 as a landing of 1.
 # Batch 2026-11-12 (P6-P9): +1 ij1/ellipse_fitter.py; +3 refusing defs (EllipseFitter.draw_ellipse/make_roi, Roi.get_pixels); +2 whole-body.
 # Batch 2026-11-14 (B4): +4 refusing defs in ij1/scale_bar.py (_draw_8bit_overlay, _draw_rgb_overlay, _text_roi_line_x, _validate_text_roi_for_atlas), -3 retired in ij1/image_converter.py (convert_to_hsb, convert_to_hsb32, convert_to_rgb_stack); -1 whole-body (ScaleBar.draw_overlay_on_processor).
-MODULES = 317               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 352         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 79    # of those, the ones `claim_audit.refusing_functions` also sees
+# Batch 2026-11-15 (B5): +2 modules (ij1/roi_properties.py, ij1/fits_reader.py); net +3 refusing defs (352 -> 355); net -2 whole-body (79 -> 77, image_info._refuse and macro/button arms retired).
+MODULES = 319               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 355         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 77    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

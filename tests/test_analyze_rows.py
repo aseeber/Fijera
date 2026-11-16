@@ -200,7 +200,9 @@ def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     # and `updateResults` and so paid `display`: a departure by building, as `composite` was.
     # **Nine → eight with Batch 4 (`B4-6`)**, which built `ParticleAnalyzer.update_slice_summary`
     # / `add_means` and `ResultsTable.get_default_heading` and so paid `summary`.
-    assert len(particle_analyzer.NOT_TRANSCRIBED) == 8
+    # **Eight -> seven with Batch 5 (`B5-2`)**, which built `add_to_roi_manager` (`:1032`)
+    # and paid `manager`.
+    assert len(particle_analyzer.NOT_TRANSCRIBED) == 7
 
 
 def test_a_refusal_sentence_never_quotes_another_refusals_name():

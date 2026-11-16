@@ -1531,7 +1531,8 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: The digest below was taken **after** the last source change of the landing, which is
 #: `1e06d2b`'s rule and the thing that commit got wrong: a digest taken mid-landing is not a
 #: reading of the landing.
-DIGEST = "81b51856d75f834c20ad089672eaeb101e0d11f4422329d261c7db4967d58d59"
+# Batch 2026-11-15 (B5): updated after ImageInfo (`Show Info...`), Selection, RoiManager, AVI_Writer, StackWriter, File Formats.
+DIGEST = "f6ea5bd32d22e625da36651fff5b755fd950e4c232ff2e1405d2a6f1c225c4c3"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -3633,7 +3634,12 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
 #: port has no line of is exactly a node a boundary bug could wrongly seal — but the
 #: *plausibility* argument #193 wrote for the first host does not transfer, and this is
 #: where that is said rather than left for a reader to assume it still holds.
-SEALED_KEEPS = ("Show Info...", "a non-image top-level window")
+#: **`Startup Macros...` on `a non-image top-level window` is the seventh**, moved by
+#: Batch 2026-11-15 (`B5-6`), which built `ImageInfo` (`Show Info...`) so `Show Info...`
+#: left the queue while `Startup Macros...`'s witness
+#: (`Commands.run > Commands.openStartupMacros:47 > IJ.open:167 > Opener.open:1959 > Editor.<init>:140`)
+#: satisfies all requirements and stops cleanly when `Commands.openStartupMacros` is sealed.
+SEALED_KEEPS = ("Startup Macros...", "a non-image top-level window")
 
 #: The size of ij1's giant strongly-connected component, and the class whose membership in it is
 #: why the class-level reading is a tautology. Pinned so that a tree which stops being a blob

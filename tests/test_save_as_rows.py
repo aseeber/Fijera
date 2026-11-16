@@ -194,7 +194,9 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     # -- `Monitor Memory...` -- and neither of this submenu's two rows moved again, for
     # the ninth landing running. The ledger's two ways of being true gain nothing new
     # here: this one left by the first way, its row running.
-    assert len(still) == 6, (
+    # **6 -> 5 with Batch 5 (`B5-6`)**, one label -- `Image > Show Info...` -- left the
+    # `TextWindow` queue by running `ImageInfo` (headless `IJ.log`, GUI `TextWindow`).
+    assert len(still) == 5, (
         "the entry keeps its name because six other rows still want it; 22 before "
         "#528, which took `Text File... ` and `Text...`, 20 before #537, which took "
         "`ROI Manager...`, 19 before #535, which took `Channels Tool...` and `Commands...`, "

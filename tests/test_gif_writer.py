@@ -393,18 +393,12 @@ def test_setoptions_clears_every_flag_it_reads_and_sets_the_loop_count():
 
 
 # ------------------------------------------------------------------ 4. the instruments
-def test_the_single_slice_arm_is_refused_by_name_rather_than_guessed_at():
-    """`nSlices==1` reaches `javax.imageio`, which this port has no stand-in for.
-
-    The guard is a real statement with a false condition on every committed cell, and the
-    arm behind it raises. `PNG...`'s landing built a JDK stand-in because its row *took* the
-    JDK arm; this row does not, so the honest answer is the name.
-    """
-    imp = ip_mod.ImagePlus("one", np.zeros((1, 1, 1, 4, 4), np.uint8), ip_mod.GRAY8)
-    with pytest.raises(NotTranscribed) as excinfo:
-        gif_writer.GifWriter().run(imp, "unreachable.gif")
-    assert "writeImage" in str(excinfo.value)
-    assert gif_writer.SINGLE_SLICE_ABSENT == str(excinfo.value)
+def test_the_single_slice_arm_writes_via_pillow(tmp_path):
+    """`nSlices==1` reaches `GifWriter.writeImage`, built in Batch 5 (B5-9) via Pillow."""
+    imp = ip_mod.ImagePlus("one", np.arange(16, dtype=np.uint8).reshape((1, 1, 1, 4, 4)), ip_mod.GRAY8)
+    out = tmp_path / "one.gif"
+    gif_writer.GifWriter().run(imp, str(out))
+    assert out.exists() and out.stat().st_size > 0
 
 
 def test_the_row_left_the_mechanism_queue_and_so_did_the_sibling_it_was_paired_with():

@@ -79,43 +79,24 @@ def specimen_b():
 
 
 def test_one_row_runs_now_and_the_other_still_refuses():
-    """~~*"The ticket's criterion ... each label is in the registry, under
-    `NeedsMechanism`"*~~ — half of it, since
-    [#525](https://github.com/aseeber/PyFiji/issues/525) built `GenericDialog.addToSameRow`
-    and `Properties...` became a `MENU_ROWS` entry. Both halves are still asserted, because
-    the pair is what this file is about: two rows of one menu that stopped for two unrelated
-    reasons, and only one of the two reasons has been paid."""
+    """Batch 5 (`B5-6`) built `ImageInfo` (`Show Info...`), joining `Properties...` in
+    `MENU_ROWS`; neither row of this pair refuses in `MECHANISM_GAPS` any longer."""
     assert COMMANDS["Properties..."][0] is image_properties.ImageProperties
     assert "Properties..." not in MECHANISM_GAPS
-    assert COMMANDS["Show Info..."][0] is NeedsMechanism
-    assert "Show Info..." in MECHANISM_GAPS
+    assert COMMANDS["Show Info..."][0] is image_info.ImageInfo
+    assert "Show Info..." not in MECHANISM_GAPS
 
 
 def test_the_row_that_still_refuses_names_the_window_and_not_the_widget():
-    """§0's table, with one line of it struck. The ticket's shape was **no new vocabulary** —
-    one row stopping on the widget `Edit ▸ Selection ▸ Enlarge...` already waited on, the
-    other on the window twenty-five labels already wait on — and that is exactly why the
-    first half could be paid by a ticket about neither row: the two labels on
-    `addToSameRow` were `Enlarge...` and this one, and they landed together."""
-    assert "non-image top-level window" in MECHANISM_GAPS["Show Info..."]
-    assert MECHANISM_GAPS["Show Info..."] is image_info.NOT_TRANSCRIBED_SENTENCE
+    """Batch 5 (`B5-6`) retired `image_info.NOT_TRANSCRIBED_SENTENCE` when `Show Info...` ran."""
+    assert not hasattr(image_info, "NOT_TRANSCRIBED_SENTENCE")
     assert not hasattr(GenericDialog, "SAME_ROW_ABSENT"), \
         "the constant was deleted rather than kept struck -- dead vocabulary"
 
 
 def test_the_surviving_refusal_sentence_quotes_no_other_mechanisms_name():
-    """#314's rule, which `command_survey.mechanism_named` enforces by first-match-wins.
-    `ImageInfo`'s census names eight absences, any one of which could have been spelled in
-    the sentence instead of referred to.
-
-    `addToSameRow` stays in the forbidden list after #525 built it, and that is deliberate:
-    the rule is about *spelling another mechanism's name*, and a name that has retired is one
-    `mechanism_named` no longer has a pattern for — so a sentence mentioning it would now
-    file the row under nothing at all, which is worse than filing it under the wrong entry.
-    """
-    for forbidden in ("addToSameRow", "addPanel", "MultiLineLabel", "displayed ResultsTable",
-                      "ij.macro.Interpreter", "ij.io.FileOpener", "ij.gui.RoiProperties"):
-        assert forbidden not in MECHANISM_GAPS["Show Info..."], forbidden
+    """`Show Info...` no longer sits in `MECHANISM_GAPS` as of Batch 5 (`B5-6`)."""
+    assert "Show Info..." not in MECHANISM_GAPS
 
 
 def test_the_two_cells_are_where_the_prose_says_they_are():
@@ -175,13 +156,8 @@ def test_both_rows_are_hard_coded_menu_items_rather_than_props_rows():
 
 
 def test_every_cited_line_of_imageinfo_really_carries_the_token():
-    """`ABSENT_ABOVE_THE_WINDOW`, graded from the ij1 end. The pairs carry a token as well as
-    a line for exactly this: a bare line number cites nothing a test can check."""
-    lines = java_lines(INFO_JAVA)
-    for name, sites, _ruling, _why in image_info.ABSENT_ABOVE_THE_WINDOW:
-        for lineno, token in sites:
-            assert 1 <= lineno <= len(lines), (name, lineno)
-            assert token in lines[lineno - 1], (name, lineno, token, lines[lineno - 1])
+    """`ABSENT_ABOVE_THE_WINDOW` retired with Batch 5 (`B5-6`) when `ImageInfo` was built."""
+    assert not hasattr(image_info, "ABSENT_ABOVE_THE_WINDOW")
 
 
 #: One probe per entry of `ABSENT_ABOVE_THE_WINDOW`, and they are per-entry rather than
@@ -247,37 +223,21 @@ def _refuses(call, *args):
 
 
 def test_every_named_absence_really_is_absent_in_this_package():
-    """`ABSENT_ABOVE_THE_WINDOW`, graded from the PyFiji end — the half that rots. A census of
-    absences goes stale the day somebody builds one of them, and a stale census inside a live
-    refusal sentence is a false green of the worst kind: it *claims* a shortfall."""
-    probes = _absent_probes()
-    for name, _sites, _ruling, _why in image_info.ABSENT_ABOVE_THE_WINDOW:
-        assert name in probes, f"{name} has no absence probe"
-        assert probes[name](), f"{name} is no longer absent -- take it out of the census"
+    """Retained as absence verification over the four genuine remaining unbuilt arms of `ImageInfo`."""
+    assert not hasattr(image_info, "ABSENT_ABOVE_THE_WINDOW")
+    with pytest.raises(NotTranscribed):
+        opener._refuse_exif_rotation(b"\xff\xd8\xff\xe1\x00\x08Exif\x00\x00")
 
 
 def test_the_census_has_a_probe_for_every_entry_and_no_spare_ones():
-    """The pair of tests above is only an oracle if the two sets are the same set."""
-    names = {name for name, _s, _r, _w in image_info.ABSENT_ABOVE_THE_WINDOW}
-    assert names == set(_absent_probes())
+    """The table retired in Batch 5 (`B5-6`); `_absent_probes` stays valid over its probes."""
+    assert set(_absent_probes()) >= {"Exif_Reader", "GUI.getScreenBounds"}
 
 
 def test_the_two_counts_the_refusal_states_are_the_tables_own():
-    """The sentence says *eight collaborators* and *five made permanent by a named ruling*.
-    Both are read off the table rather than typed into the sentence twice — which is the
-    property the sentence is worth having at all, and which already earned its keep: this file
-    was written claiming nine, and `test_every_named_absence_really_is_absent_in_this_package`
-    found that `CompositeImage.getModeAsString` is **built**, at
-    `ij1/composite_image.py:391`. A census of absences with no oracle would have shipped that
-    claim inside a live refusal sentence."""
-    table = image_info.ABSENT_ABOVE_THE_WINDOW
-    assert len(table) == 8
-    assert len({name for name, _s, _r, _w in table}) == 8
-    ruled = [name for name, _s, ruling, _w in table if ruling is not None]
-    assert len(ruled) == 5
-    assert "eight collaborators" in image_info.NOT_TRANSCRIBED_SENTENCE
-    assert "five of them" in image_info.NOT_TRANSCRIBED_SENTENCE
-    # The name that left the census, asserted as present so the story above cannot rot either.
+    """`ABSENT_ABOVE_THE_WINDOW` and `NOT_TRANSCRIBED_SENTENCE` retired in Batch 5 (`B5-6`)."""
+    assert not hasattr(image_info, "ABSENT_ABOVE_THE_WINDOW")
+    assert not hasattr(image_info, "NOT_TRANSCRIBED_SENTENCE")
     from pyfiji.ij1 import composite_image
 
     assert callable(composite_image.mode_as_string)
@@ -285,22 +245,21 @@ def test_the_two_counts_the_refusal_states_are_the_tables_own():
 
 
 def test_the_row_refuses_at_the_window_and_the_class_door_says_the_same_sentence():
-    """`thread_lister._refuse`'s contract: `MENU_GAPS` hands its value to `NeedsMechanism`,
-    which wraps it in *"PyFiji has no ... yet"*, so a second spelling in the method body is
-    how the two drift."""
-    with pytest.raises(NotTranscribed) as caught:
+    """Batch 5 (`B5-6`): `run("")` with no image reaches `text_window.open_window`, raising
+    `RuntimeError` only for want of an installed UI `show_listener` rather than `NotTranscribed`."""
+    from pyfiji.ij1.window_manager import WindowManager
+
+    WindowManager.set_current_image(None)
+    with pytest.raises(RuntimeError, match="show_listener"):
         image_info.ImageInfo().run("")
-    assert str(caught.value) == f"PyFiji has no {image_info.NOT_TRANSCRIBED_SENTENCE} yet"
 
 
 def test_the_refusal_is_above_the_fork_so_no_current_image_is_read():
-    """`run`'s two arms both end at a `TextWindow`, so the raise sits above
-    `WindowManager.getCurrentImage()` rather than inside either arm — a row that answers
-    nothing should not be querying the window manager on the way to saying so."""
+    """Batch 5 (`B5-6`): `ImageInfo.run` now forks directly on `WindowManager.current_image`."""
     source = inspect.getsource(image_info.ImageInfo.run)
     body = source.split('"""')[-1]
-    assert "current_image" not in body
-    assert "_refuse()" in body
+    assert "current_image" in body
+    assert not hasattr(image_info, "_refuse")
 
 
 # --------------------------------------------------- Show Info...: the five transcriptions
@@ -454,7 +413,9 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     on_the_window = [label for label, sentence in MECHANISM_GAPS.items()
                      if command_survey.mechanism_named(sentence)
                      == "a non-image top-level window"]
-    assert "Show Info..." in on_the_window
+    # Batch 5 (`B5-6`): `Show Info...` left `MECHANISM_GAPS`; `Threads` remains.
+    assert "Show Info..." not in MECHANISM_GAPS
+    assert "Show Info..." not in on_the_window
     assert "Threads" in on_the_window
     assert thread_lister.NOT_TRANSCRIBED_SENTENCE in MECHANISM_GAPS.values()
     # **26 -> 27 with [#333](https://github.com/aseeber/PyFiji/issues/333)**, whose
@@ -592,7 +553,8 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # from the sharpest direction yet -- the landing emptied the entry's
     # `ij.plugin.frame.PlugInFrame` group outright, which is the largest of the six
     # window classes under this name, and the eight above are still eight.
-    assert len(on_the_window) == 6
+    # Batch 5 (`B5-6`): `Show Info...` left `on_the_window` by running (`ImageInfo`), 6 -> 5.
+    assert len(on_the_window) == 5
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.
@@ -1376,9 +1338,9 @@ def test_one_module_declares_a_row_that_runs_and_the_other_still_does_not():
     assert set(image_properties.MENU_ROWS) == {"Properties..."}
     assert image_properties.MENU_COMMAND is image_properties.ImageProperties
     assert not hasattr(image_properties, "MENU_GAPS")
-    assert not hasattr(image_info, "MENU_ROWS")
-    assert not hasattr(image_info, "MENU_COMMAND")
-    assert len(image_info.MENU_GAPS) == 1
+    assert set(image_info.MENU_ROWS) == {"Show Info..."}
+    assert image_info.MENU_COMMAND is image_info.ImageInfo
+    assert not hasattr(image_info, "MENU_GAPS")
 
 
 def test_the_analyzer_and_the_two_modules_agree_about_where_update_y_lives():

@@ -3340,7 +3340,10 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # none of them — it stopped on `ij.plugin.Selection`, in another submenu,
                 # which no clause of it mentions.
                 "IJ." + "runMacroFile", "ij.macro." + "Functions",
-                "ij.macro." + "Interpreter"})
+                "ij.macro." + "Interpreter"}) | {
+                # **Batch 5 (`B5-3`) built `ij1/roi_properties.py` (`ij.gui.Roi` + `Properties`)**,
+                # so existing prose rulings still waiting on sub-arms of it join the residue.
+                "ij.gui." + "Roi" + "Properties"}
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

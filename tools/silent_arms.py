@@ -2638,7 +2638,8 @@ POPULATION_FLOOR = 482
 #: names it. That is exactly the shape `ROW_EXPOSURE` counts and exactly the shape nothing
 #: else in this tree would report.
 #: Batch 2026-11-13 (pilot brief P1): `Select None` now runs and joins the exposed rows, 226 -> 227.
-ROW_EXPOSURE = 227
+#: Batch 2026-11-15 (B5): `Selection` (+5), `ImageInfo` (+1), `RGBStackConverter` (-1) -> 227 -> 232.
+ROW_EXPOSURE = 232
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -2879,9 +2880,10 @@ ROW_EXPOSURE = 227
 #: `corrected` is about an item that **says** the thing is built, so an item that stops
 #: saying the thing is *unbuilt* leaves by the front door. The three gates that did not
 #: move are `bounded` 9, `subject` 13 and `arity` 3.
+# Batch 2026-11-15 (B5): `subject` 13 -> 12 (`OverlayCommands.addSelection` / `RoiProperties` landed).
 GATED = {
     "bounded": 9,
-    "subject": 13,
+    "subject": 12,
     "corrected": 9,
     "arity": 3,
 }
