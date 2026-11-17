@@ -1351,7 +1351,8 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # #655's was absent-buildable-and-not-what-the-row-waited-on. Four states measured and
     # still one line of the queue for all four, which is now less a gap in the column than
     # a statement about what a queue of names can be.
-    assert len(cs.live_refusals()) == 10
+    # **10 -> 9 with Batch 5 (`B5-6`)**, `Show Info...` ran and left the queue.
+    assert len(cs.live_refusals()) == 9
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

@@ -150,21 +150,18 @@ def test_the_bytes_group_has_no_pyfiji_side_for_exactly_the_arms_that_still_refu
     assert set(survey.BYTE_ARGS) - want == {"tiff", "zip", "png", "gif", "jpeg"}
     assert {"tiff"} | (set(writer.BUILT_ARMS) & set(survey.BYTE_ARGS)) == {
         "tiff", "zip", "png", "gif", "jpeg"}
-    # **And `gif` wears a sentinel of its own, which is the fourth and the first about
-    # an arm** ([#606](https://github.com/aseeber/PyFiji/issues/606)). The arm is built
-    # and five of the six specimens are single-slice, where `GifWriter.java:46` sends
-    # the write to `javax.imageio`. Asserted from both sides: the cases wearing
-    # `OTHER_ARM` are exactly `{"gif"}`, and the one specimen that is a stack is the one
-    # specimen compared byte for byte.
+    # **And `gif` single-slice uses `OTHER_ARM` on container `size`/`md5` while `hex` is
+    # compared pixel-for-pixel** (Batch 5 B5-9 replaced the `SINGLE_SLICE_ABSENT` refusal
+    # with Pillow GIF encoding; only `g8stack` still compares container bytes/md5 exact).
     other = {row["case"] for row in survey.read_reference()
              if row["group"] == "bytes"
              and survey.case_answers(row).get(row["field"]) == survey.OTHER_ARM}
     assert other == {"gif"}
-    compared = {row["specimen"] for row in survey.read_reference()
-                if row["group"] == "bytes" and row["case"] == "gif"
-                and row["field"] == "hex"
-                and survey.case_answers(row).get("hex") != survey.OTHER_ARM}
-    assert compared == {"g8stack"}
+    compared_md5 = {row["specimen"] for row in survey.read_reference()
+                    if row["group"] == "bytes" and row["case"] == "gif"
+                    and row["field"] == "md5"
+                    and survey.case_answers(row).get("md5") != survey.OTHER_ARM}
+    assert compared_md5 == {"g8stack"}
 
 
 def test_the_reference_is_the_shape_its_finding_claims():
@@ -311,36 +308,32 @@ def test_the_path_arms_split_into_four_that_refuse_and_seven_that_write(arg, tmp
         assert written[0].stat().st_size > 0, f"{arg} returned true and wrote nothing"
         assert written[0].name == (f"x{arg}.dat.zip" if arg == "zip" else f"x{arg}.dat")
         if arg == "gif":
-            from pyfiji.ij1 import gif_writer
-            with pytest.raises(NotTranscribed,
-                               match=re.escape("GifWriter.writeImage")):
-                getattr(FileSaver(survey.build("g8")), method)(
-                    str(target / "single.dat"))
-            assert gif_writer.SINGLE_SLICE_ABSENT.startswith("GifWriter.writeImage")
+            # Batch 5 (B5-9) built single-slice GIF writing (`GifWriter.write_image`),
+            # so a single-slice specimen now writes cleanly too.
+            single = target / "single.dat"
+            assert getattr(FileSaver(survey.build("g8")), method)(str(single)) is True
+            assert single.stat().st_size > 0
         return
     ij_name = file_saver._OTHER_FORMATS[method][0]
     with pytest.raises(NotTranscribed, match=re.escape(ij_name)):
         getattr(FileSaver(survey.build("g8")), method)("/nowhere/x.dat")
 
 
-def test_a_path_arm_refusal_does_not_name_the_chooser_and_a_dialog_arm_does():
+def test_a_path_arm_refusal_does_not_name_the_chooser_and_a_dialog_arm_does(tmp_path):
     """The two sentences are different on purpose and the difference is the ticket.
 
-    Before #449 both doors said the encoder's name; the click door then said the chooser's.
-    **#482 built the chooser and the pair survives with a third value on one side**: the
-    dialog arm now stops for want of an *installed dialog* rather than of a class, and the
-    path arm is unchanged. Asserted as a pair so that collapsing them back into one would be
-    red, which is what this test was for and still is.
+    Before B5-9, `gif` single-slice was the last `Writer` path arm still raising `NotTranscribed`;
+    now only a dialog arm with no path raises (`ui/save_dialog.install`), while all path arms
+    attempt the write (`zip` still raises `NotTranscribed` on virtual stacks).
     """
     saver = FileSaver(survey.build("g8"))
     with pytest.raises(NotTranscribed) as dialog_arm:
         saver.save_as_gif()
-    with pytest.raises(NotTranscribed) as path_arm:
-        saver.save_as_gif("/nowhere/x.gif")
     assert "ui/save_dialog.install" in str(dialog_arm.value)
-    assert "SaveDialog" not in str(path_arm.value)
-    assert "GifWriter" in str(path_arm.value)
     assert "GifWriter" not in str(dialog_arm.value)
+    out = tmp_path / "x.gif"
+    assert saver.save_as_gif(str(out)) is True
+    assert out.exists() and out.stat().st_size > 0
 
 
 # ---------------------------------------------- 3. the titles and extensions, from the tree

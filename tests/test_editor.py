@@ -986,7 +986,8 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # class that had been built for 251 tickets. The fifth way was a sentence moving
     # forward past a built window; this is a sentence standing still while the thing it
     # named arrived behind it and changed nothing.
-    assert ranked[MECHANISM] == 6
+    # **6 -> 5 with Batch 5 (`B5-6`)**, `Show Info...` left the queue by running (`ImageInfo`).
+    assert ranked[MECHANISM] == 5
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
     # 19 -> 20 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
     # 20 -> 21 with [#607](https://github.com/aseeber/PyFiji/issues/607),
@@ -1012,7 +1013,8 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # other twelve either, which is the same point a third time: 31 counts sentences
     # that once matched the pattern, and a sentence can go on matching long after the
     # thing it names has arrived.
-    assert 31 - ranked[MECHANISM] == 25, (
+    # Batch 5 (B5-6): `Show Info...` left `ranked[MECHANISM]` (6 -> 5, 31 - 5 = 26).
+    assert 31 - ranked[MECHANISM] == 26, (
         "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one, "
         "#554's three, #555's one, #586's returning one, #588's one, #607's one, "
         "#623's one, #631's two and #657's one")
@@ -1730,7 +1732,8 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # five landings. That is the control the paragraph above has been missing: four
     # departures on rulings is consistent with the queue being unable to see anything else,
     # and the fifth shows the two kinds leaving by the same `-1` regardless.
-    assert len(live) == 10
+    # **10 -> 9 with Batch 5 (`B5-6`)**: `Show Info...` ran (`ImageInfo`).
+    assert len(live) == 9
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2413,7 +2416,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # `ui/` file alone, because the `ij1/` half of that row already existed as a refusal
     # module. A row can move this pin by one and add no new ij1 class at all.
     # **316 -> 317 with Batch 2 (2026-11-12, P6-P9)**: +1 module (`ij1/ellipse_fitter.py`).
-    assert port_barrier.MODULES == 317
+    # **317 -> 319 with Batch 5 (2026-11-15, B5)**: +2 modules (`ij1/roi_properties.py`, `ij1/fits_reader.py`).
+    assert port_barrier.MODULES == 319
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2822,7 +2826,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # one departure has the only cause this pin was designed for.
     # **348 -> 351 with Batch 2 (2026-11-12, P6-P9)**: +3 refusing defs (`EllipseFitter.draw_ellipse`, `EllipseFitter.make_roi`, `Roi.get_pixels`).
     # **351 -> 352 with Batch 4 (2026-11-14, B4)**: +4 in `ij1/scale_bar.py` (`_draw_8bit_overlay`, `_draw_rgb_overlay`, `_text_roi_line_x`, `_validate_text_roi_for_atlas`), -3 retired in `ij1/image_converter.py` (`convert_to_hsb`, `convert_to_hsb32`, `convert_to_rgb_stack`).
-    assert port_barrier.REFUSING_DEFS == 352
+    # **352 -> 355 with Batch 5 (2026-11-15, B5)**: net +3 refusing defs across B5 modules.
+    assert port_barrier.REFUSING_DEFS == 355
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3133,7 +3138,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # function, and here there is no such function to leave behind.
     # **78 -> 80 with Batch 2 (2026-11-12, P6-P9)**: +2 whole-body refusals (`EllipseFitter.draw_ellipse`, `EllipseFitter.make_roi`).
     # **80 -> 79 with Batch 4 (2026-11-14, B4)**: -1 retired whole-body refusal (`ScaleBar.draw_overlay_on_processor` in B4-3).
-    assert port_barrier.WHOLE_BODY_REFUSALS == 79
+    # **79 -> 77 with Batch 5 (2026-11-15, B5)**: net -2 whole-body refusals across B5 modules.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 77
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3609,7 +3615,8 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # and a module's named absences are independent, which the three ruling-shaped landings
     # could not show on their own.
     # **226 -> 227 with Batch 1 (2026-11-13, P1 `Select None`)**: held at 227 across Batch 2 (`P6`-`P9`).
-    assert silent_arms.ROW_EXPOSURE == 227
+    # **227 -> 232 with Batch 5 (2026-11-15, B5)**: `Selection` (+5), `ImageInfo` (+1), `RGBStackConverter` (-1).
+    assert silent_arms.ROW_EXPOSURE == 232
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

@@ -677,9 +677,10 @@ def test_a_cached_gif_refuses_with_ij1s_own_reason(tmp_path, cached_sample):
     imp = opener.open_cached_image("http://imagej.net/images/blobs.gif")
     assert imp.title == "blobs.gif"
     assert imp.original_file_info().file_format == opener.FORMAT_GIF_OR_JPG
-    # The other route, on the same bytes, is still a refusal that names ij1's reader.
-    with pytest.raises(NotTranscribed, match="GIF_Reader"):
-        opener.open_image(path)
+    # Batch 5 (B5-9) built GIF reading inside `opener.open_image` via Pillow; both routes
+    # now open the cached GIF cleanly.
+    via_open = opener.open_image(path)
+    assert via_open is not None and (via_open.width, via_open.height) == (imp.width, imp.height)
 
 
 def test_the_warm_path_opens_without_touching_the_network(tmp_path, cached_zip,

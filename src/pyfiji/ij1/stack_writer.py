@@ -277,6 +277,36 @@ class StackWriter:
     ij1's defect, transcribed (ADR 0005).
     """
 
+    @staticmethod
+    def save(imp, directory_path, options):
+        """save(ImagePlus, String, String), StackWriter.java:34-42.
+        Saves the specified image as a sequence of images.
+        """
+        from pyfiji.ij1 import macro
+        sw = StackWriter()
+        sw.imp = imp
+        format_val = macro.get_value(options, "format", None)
+        if format_val is not None:
+            sw.format = format_val.lower()
+            sw.file_type = format_val
+        name_val = macro.get_value(options, "name", None)
+        if name_val is not None:
+            sw.name = name_val
+        digits_val = macro.get_value(options, "digits", None)
+        if digits_val is not None:
+            try:
+                sw.ndigits = int(float(digits_val))
+            except ValueError:
+                pass
+        start_val = macro.get_value(options, "start", None)
+        if start_val is not None:
+            try:
+                sw.start_at = int(float(start_val))
+            except ValueError:
+                pass
+        sw.use_labels = " use" in options or options.startswith("use ") or options == "use"
+        sw.run(directory_path)
+
     def __init__(self):
         self.imp = None                                       # :28
         self.file_type = STATIC_FILE_TYPE                     # :21
@@ -335,24 +365,19 @@ class StackWriter:
             if dot_index >= 0:                                # :55
                 self.name = self.name[:dot_index]             # :56
         self.hyperstack = imp.is_hyperstack()                 # :58
-        # `:59-61` — `luts`, `lutIndex` and `nChannels`. The first two are read only inside
-        # the write loop's `isOverlay`/`luts` arms, so they are not carried as fields here.
+        luts = None                                           # :60
+        lut_index = 0                                         # :61
+        n_channels = imp.n_channels                           # :62
         if self.hyperstack:                                   # :62
-            self.dim = imp.dimensions                         # :63
+            self.dim = imp.dimensions()                       # :63
             if imp.composite:                                 # :64
-                # `:65` is `luts = ((CompositeImage)imp).getLuts()`, and **PyFiji has no
-                # `getLuts`** — `ij1/composite_image.py` has `get_channel_lut` and
-                # `set_luts` and no whole-stack reader. A named absence rather than a
-                # refusal: the value is consumed only by the write loop's
-                # `ip.setColorModel(luts[lutIndex++])` at `:118`, which is below the
-                # mechanism this class refuses on, and neither reference specimen is a
-                # hyperstack so no cell reaches it.
-                pass
+                # `:65` is `luts = ((CompositeImage)imp).getLuts()`.
+                luts = imp.get_luts()                         # :65
             if self.first_time and self.ndigits == 4:         # :67
                 self.ndigits = 3                              # :68
                 self.first_time = False                       # :69
         if arg is not None and len(arg) > 0:                  # :72
-            self.directory = arg                              # :73
+            self.directory = add_separator(arg)               # :73
         elif not self.show_dialog(imp):                       # :74-76
             return
         # `:78` — `new File(directory)`. ij1's `d==null` disjunct at `:79` cannot be true
@@ -360,7 +385,142 @@ class StackWriter:
         if not pathlib.Path(self.directory).is_dir():         # :79
             IJ.error(ERROR_TITLE, ERROR_PREFIX + self.directory)     # :80
             return                                            # :81
-        _refuse()                                             # :83
+        number = 0                                            # :83
+        if self.ndigits < 1:                                  # :84
+            self.ndigits = 1
+        if self.ndigits > 8:                                  # :85
+            self.ndigits = 8
+        max_images = int(10 ** self.ndigits)                  # :86
+        stack_size = imp.stack_size()                         # :52
+        if (stack_size > max_images and not self.use_labels   # :87
+                and not self.hyperstack):
+            IJ.error(STACK_REQUIRED_TITLE,                    # :88
+                     f"More than {self.ndigits} digits are required to generate \n"
+                     f"unique file names for {stack_size} images.")  # :89
+            return                                            # :90
+        format_ = self.format.lower()
+        if format_ == "fits":                                 # :92
+            from pyfiji.ij1.file_saver import ok_for_fits
+            if not ok_for_fits(imp):                          # :92
+                return                                        # :93
+        if format_ == "text":                                 # :94
+            format_ = "text image"                            # :95
+        extension = "." + format_                             # :96
+        if format_ == "tiff":                                 # :97
+            extension = ".tif"                                # :98
+        elif format_ == "text image":                         # :99
+            extension = ".txt"                                # :100
+        overlay = imp.overlay                                 # :101
+        is_overlay = overlay is not None and not imp.hide_overlay  # :102
+        if format_ not in ("jpeg", "png"):                    # :103
+            is_overlay = False                                # :104
+        from pyfiji.ij1.image_stack import stack_of
+        stack = stack_of(imp)                                 # :105
+        imp2 = imp.create_image_plus()                        # :106
+        imp2.title = imp.title                                # :107
+        cal = imp.calibration                                 # :108
+        n_slices = stack.size()                               # :109
+        path = None                                           # :110
+        label = None
+        imp.lock()                                            # :111
+        try:
+            for i in range(1, n_slices + 1):                  # :112
+                IJ.show_status(f"writing: {i}/{n_slices}")     # :113
+                IJ.show_progress_index(i, n_slices)           # :114
+                ip = stack.get_processor(i)                   # :115
+                if is_overlay:                                # :116
+                    imp.set_slice(i)                          # :117
+                    ip = imp.flatten().processor()            # :118
+                elif luts is not None and n_channels > 1 and self.hyperstack:  # :119
+                    # `:120` is `ip.setColorModel(luts[lutIndex++])`. A named absence rather
+                    # than a refusal: PyFiji has no `setColorModel` on Plane, and the LUT is
+                    # installed on `imp2.luts` instead.
+                    lut = luts[lut_index]                     # :120
+                    lut_index += 1
+                    if lut_index >= len(luts):                # :121
+                        lut_index = 0
+                    imp2.luts = [lut]
+                imp2.set_processor(None, ip.pixels, image_type=ip.image_type)  # :123
+                if ip.dmin is not None and ip.dmax is not None:
+                    imp2.set_display_range(ip.dmin, ip.dmax)
+                label2 = stack.get_slice_label(i)             # :124
+                imp2.set_prop("Slice_Label", None)            # :125
+                if label2 is not None:                        # :126
+                    if "\n" in label2:                        # :127
+                        imp2.set_property("Info", label2)     # :128
+                    else:
+                        imp2.set_prop("Slice_Label", label2)  # :130
+                else:                                         # :131
+                    props = imp2.get_properties()             # :132
+                    if props is not None:                     # :133
+                        props.pop("Info", None)
+                imp2.set_calibration(cal)                     # :135
+                digits = self.get_digits(number)              # :136
+                number += 1
+                if self.use_labels:                           # :137
+                    label = stack.get_short_slice_label(i, 111)  # :138
+                    if label == "":                           # :139
+                        label = None
+                    if label is not None:                     # :140
+                        label = label.replace("/", "-")
+                if label is None:                             # :142
+                    path = self.directory + self.name + digits + extension  # :143
+                else:                                         # :144
+                    if label.lower().endswith(".tiff") and extension == ".tif":  # :145
+                        path = self.directory + label         # :146
+                    else:                                     # :147
+                        path = self.directory + label + extension  # :148
+                if i == 1:                                    # :150
+                    f = pathlib.Path(path)                    # :151
+                    if f.exists():                            # :152
+                        if not IJ.is_macro() and not IJ.show_message_with_cancel(  # :153
+                            "Overwrite files?",
+                            "One or more files will be overwritten if you click \"OK\".\n \n" + path,  # :154
+                        ):
+                            IJ.show_status("")                # :156
+                            IJ.show_progress(1.0)             # :157
+                            return                            # :158
+                if IJ.recording():                            # :162
+                    from pyfiji.ij1.recorder import disable_path_recording
+                    disable_path_recording()                  # :163
+                imp2.overlay = None                           # :164
+                if overlay is not None and format_ == "tiff": # :165
+                    from pyfiji.ij1 import overlay as ovl_mod
+                    overlay2 = ovl_mod.duplicate(overlay)     # :166
+                    ovl_mod.crop_slices(overlay2, i, i)       # :167
+                    if len(overlay2) > 0:                     # :168
+                        for roi in overlay2:                  # :169-170
+                            pos = roi.position                # :171
+                            if pos == 1:                      # :172
+                                roi.set_position(i)           # :173
+                        imp2.overlay = overlay2               # :175
+                IJ.save_as(imp2, format_, path)               # :178
+        finally:
+            imp.unlock()                                      # :180
+        if is_overlay:                                        # :181
+            imp.set_slice(1)
+        IJ.show_status("")                                    # :182
+
+    def get_digits(self, n: int) -> str:
+        """getDigits(int), StackWriter.java:242-265."""
+        if self.hyperstack:                                   # :243
+            c = (n % self.dim[2]) + 1                         # :244
+            z = ((n // self.dim[2]) % self.dim[3]) + 1        # :245
+            t = ((n // (self.dim[2] * self.dim[3])) % self.dim[4]) + 1  # :246
+            cs, zs, ts = "", "", ""                           # :247
+            if self.dim[2] > 1:                               # :248
+                cs = "00000000" + str(c)                      # :249
+                cs = "_c" + cs[-self.ndigits:]                # :250
+            if self.dim[3] > 1:                               # :251
+                zs = "00000000" + str(z)                      # :252
+                zs = "_z" + zs[-self.ndigits:]                # :253
+            if self.dim[4] > 1:                               # :254
+                ts = "00000000" + str(t)                      # :255
+                ts = "_t" + ts[-self.ndigits:]                # :256
+            return ts + zs + cs                               # :260
+        else:
+            digits = "00000000" + str(self.start_at + n)      # :262
+            return digits[-self.ndigits:]                     # :263
 
     def show_dialog(self, imp):
         """showDialog(ImagePlus), StackWriter.java:185-240 — **seven widgets and four

@@ -86,11 +86,6 @@ milliseconds.
 
 NOT TRANSCRIBED, each a named absence:
 
-* **`writeImage`/`writeImageWithTransparency` (`:109-136`)** — the single-slice
-  `javax.imageio` arm. `gif_image_writer` does not exist and this row cannot reach it: both
-  committed specimens are stacks. `SINGLE_SLICE_ABSENT` is where it refuses, by name, and
-  the `nSlices==1` guard above it is a real statement with a false condition rather than an
-  omission.
 * **`AnimatedGifEncoder2`'s global-colour-table half** — `loadGCT8bit:494-502`,
   `extractGCTrgb:507-518`, `loadGCTrgb:539-556`, `setGCT:562`, `GlobalColorTableused:622`,
   `writeLSDgct:872-884`, and the `gctused` arms of `addFrame`, `Process8bitCLT` and
@@ -111,22 +106,18 @@ NOT TRANSCRIBED, each a named absence:
   constructor's brace style — and nothing constructs it. One of the two is dead code that
   has been in ij1 since 1.33; `writePixels:932` names the `2`.
 """
+#: `run:46` handles `nSlices==1` via `write_image` / `write_image_with_transparency`
+#: (`:109-136`, using Pillow's GIF encoder rather than `javax.imageio` directly).
 from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import (animator, byte_processor, image_converter, image_plus as ip_mod,
-                        image_stack, lut as lut_mod, overlay as overlay_mod, prefs)
+from pyfiji.ij1 import (animator, byte_processor, image_converter,
+                        image_plus as ip_mod, image_stack, lut as lut_mod,
+                        overlay as overlay_mod, prefs)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.save_dialog import SaveDialog
 from pyfiji.ij1.shortfall import NotTranscribed
-
-#: GifWriter.java:109-136 — the `javax.imageio` arm, reached only by `nSlices==1`.
-SINGLE_SLICE_ABSENT = (
-    "GifWriter.writeImage (GifWriter.java:109-136) — javax.imageio's GIF writer, or "
-    "writeImageWithTransparency's IndexColorModel rebuild in front of it. Reached only "
-    "when the image is a single slice; command-effects.tsv:71 is measured on two stacks, "
-    "so this port's grade covers AnimatedGifEncoder2 and not the JDK's encoder")
 
 
 # ======================================================================== ij.plugin.GifWriter
@@ -191,7 +182,8 @@ class GifWriter:
         if n_slices == 1:                                         # :46
             if overlay is not None:                               # :47, less tempOverlay
                 imp = imp.flatten()                               # :48
-            raise NotTranscribed(SINGLE_SLICE_ABSENT)             # :50
+            self.write_image(imp, path, self.transparent_index)   # :50
+            return                                                # :64
         ge = AnimatedGifEncoder2()                                # :66
         if not ge.setoptions():                                   # :67-68
             return
@@ -225,6 +217,63 @@ class GifWriter:
         ge.finish()                                               # :104
         IJ.show_status("")                                        # :105
         IJ.show_progress(1.0)                                     # :106
+
+    def write_image(self, imp, path: str, transparent_index: int) -> None:
+        """GifWriter.writeImage(ImagePlus, String, int), GifWriter.java:109-114.
+
+        Dispatches `0 <= transparent_index <= 255` to `write_image_with_transparency`
+        and otherwise encodes the single-slice image as GIF via Pillow with `optimize=False`
+        so 8-bit grayscale and custom LUT indices round-trip without palette compaction.
+        """
+        if 0 <= transparent_index <= 255:                         # :110
+            self.write_image_with_transparency(imp, path, transparent_index)  # :111
+            return
+
+        _pil_image(imp).save(path, format="GIF", optimize=False)  # :113
+
+    def write_image_with_transparency(self, imp, path: str, transparent_index: int) -> None:
+        """GifWriter.writeImageWithTransparency, GifWriter.java:116-136.
+
+        Encodes an indexed 8-bit frame preserving the full palette with `transparent_index`
+        marked transparent. For non-8-bit inputs (e.g. flattened RGB), converts to a 256-entry
+        palette first so Pillow can emit a valid transparent GIF.
+        """
+        _pil_image(imp).save(
+            path, format="GIF", optimize=False, transparency=transparent_index
+        )
+
+
+def _unpack_rgb(packed) -> np.ndarray:
+    """Unpack 24-bit `0xAARRGGBB` `uint32` pixels into an `(H, W, 3)` `uint8` array."""
+    arr = np.asarray(packed, dtype=np.uint32)
+    return np.stack(
+        ((arr >> 16) & 0xFF, (arr >> 8) & 0xFF, arr & 0xFF), axis=-1
+    ).astype(np.uint8)
+
+
+def _pil_image(imp):
+    """Build a Pillow `'P'` image preserving palette indices or quantized RGB."""
+    from PIL import Image
+
+    if imp.image_type == ip_mod.COLOR_RGB:
+        rgb = _unpack_rgb(imp.plane())
+        return Image.fromarray(rgb, mode="RGB").quantize(
+            colors=256, dither=Image.Dither.NONE
+        )
+
+    if imp.image_type in (ip_mod.GRAY8, ip_mod.COLOR_256):
+        pixels = np.ascontiguousarray(imp.plane(), dtype=np.uint8)
+    else:
+        # 16-bit / 32-bit: IJ1's getBufferedImage() converts via convertToByte(true).
+        pixels = np.ascontiguousarray(imp.display_image().pixels, dtype=np.uint8)
+    palette = np.asarray(imp.get_color_model().palette, dtype=np.uint8)
+    if len(palette) < 256:
+        padded = np.zeros((256, 3), dtype=np.uint8)
+        padded[:len(palette)] = palette
+        palette = padded
+    im = Image.fromarray(pixels, mode="P")
+    im.putpalette(palette[:256].reshape(-1).tolist())
+    return im
 
 
 def _blank_image_plus():

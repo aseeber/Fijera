@@ -969,7 +969,8 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # `Monitor Memory...` ran, on two rulings and a measurement rather than on a window.
     # The entry is still the queue's largest, and it is now larger than second place by
     # more than it is large -- six against the next entry's one.
-    assert by_mechanism["a non-image top-level window"] == 6
+    # **6 -> 5 with Batch 5 (`B5-6`)**: `Image > Show Info...` ran.
+    assert by_mechanism["a non-image top-level window"] == 5
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a
@@ -1088,7 +1089,8 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # the leader again and by one label this time. The runner-up is untouched at one for
     # the sixth landing running, so the margin is six to one and the entry above's point
     # holds on the second consecutive landing to change the leader's size.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (6, 1)
+    # **(6, 1) -> (5, 1) with Batch 5 (`B5-6`)**: `Image > Show Info...` ran.
+    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (5, 1)
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

@@ -632,7 +632,8 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # a preferences file ADR 0011 forbade. `WINDOW_CLASSES` loses the `PlugInFrame` key
     # entirely, which is the third entry that table has removed and the first where the
     # removed class is the one #406 named the whole entry after.
-    assert per_name[MECHANISM] == 6
+    # **6 -> 5 with Batch 5 (`B5-6`)**: `Image > Show Info...` ran.
+    assert per_name[MECHANISM] == 5
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -928,7 +929,8 @@ WINDOW_CLASSES = (
     # #528 freed the two whose extra was the thing it built while leaving the two whose extra
     # it did not touch. The rule's useful half — *the fall is the number of sentences whose
     # extra you paid* — survives a landing that paid an extra rather than a class.
-    ("ij.text." + "TextWindow", 2),
+    # **2 -> 1 with Batch 5 (`B5-6`)**: `Show Info...` ran, leaving `Threads` alone.
+    ("ij.text." + "TextWindow", 1),
     # **`ij.plugin.Text,` IS GONE, AND IT IS THE FIRST ENTRY THIS TABLE HAS LOST BECAUSE THE
     # CLASS IT NAMED IS NOT A WINDOW CLASS** ([#623](https://github.com/aseeber/PyFiji/issues/623)).
     # Its one label was `Fonts...`, whose sentence read *a non-image top-level window for
@@ -1118,7 +1120,8 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # finally moved the `PlugInFrame` group did so by paying none of the mechanisms the
     # group is named for. The six that stay name five window classes, and the class that
     # gave this entry its name is no longer one of them.
-    assert len(still) == 6
+    # **6 -> 5 with Batch 5 (`B5-6`)**: `Image > Show Info...` ran (`Text Window` remains with the other four).
+    assert len(still) == 5
     assert "Monitor Memory..." not in still, "#657, and the PlugInFrame group's last label"
     assert "Control Panel..." not in still, "#631, by running"
     assert "Open as Panel" not in still, "#631, by re-filing onto a preference write"
@@ -1139,13 +1142,14 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # **#528 freed the other two**, so the four this line named are two. They are the two whose
     # sentences say paying the window would not make the row faithful; the two that left are
     # the two that named something past it.
-    assert {"Threads", "Show Info..."} <= set(still)
+    # **Batch 5 (`B5-6`) freed `Show Info...`, leaving `"Threads"` alone here.**
+    assert {"Threads"} <= set(still)
     # #356's arrival was `Editor`'s ninth and #495 landed it, so the assertion inverts: the
     # row runs and names no mechanism at all. Kept as the negative for the reason the positive
     # was written -- a group's arrivals and departures should both be readable by name here.
     assert "Edit..." not in still
-    # #319's arrival, and it is `ij.text.TextWindow`'s third. Named here for the same reason.
-    assert "Show Info..." in still
+    # #319's arrival, freed by Batch 5 (`B5-6`).
+    assert "Show Info..." not in still
     # The row this ticket freed is the only member of #316's four, and it is gone from the
     # list -- which is the same fact `test_the_queues_largest_entry_falls_by_exactly_one_label`
     # asserts by arithmetic, read here by name.
@@ -1220,7 +1224,8 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # written to measure: #406 predicted `PlugInFrame` was the mechanism for most of the 25
     # and it is now the mechanism for none of the 6. The partition still holds, which is the
     # only thing this sum can say.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 6
+    # **6 -> 5 with Batch 5 (`B5-6`)**: `Show Info...` ran, leaving five classes over five labels.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 5
     assert "ij.plugin.frame." + "PlugInFrame" not in dict(WINDOW_CLASSES), (
         "the frame this ticket built answered six of the entry until #537, #535, #547, "
         "#588, #597 and #657 built six of their contents -- #406's body said most, and the "

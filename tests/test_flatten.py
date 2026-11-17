@@ -1028,7 +1028,8 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # ruling from a transcription is the finding; that it cannot tell them apart **even
     # with a control in the same run of four** is what makes it a property of the count
     # rather than of the sample.
-    assert len(live) == 10, (
+    assert len(live) == 9, (
+        "10 after #647; 9 after Batch 5 (`B5-6` Show Info...); "
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
         "three of five; 64 after #546's one of one; 63 after #547's one of one; "

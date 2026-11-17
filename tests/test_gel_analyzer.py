@@ -1336,7 +1336,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # fourteen scalings over 25,000,000 pixels. Nothing forbids the measurement and nothing
     # about it is undecided; it is simply too expensive -- and the membership test cannot
     # tell that from the other four either.
-    assert len(unanswerable) == 126, "built rows with an unanswerable key in their cell"
+    # **126 -> 128 with Batch 5**, two more built rows whose cells hold keys outside `PRODUCED`.
+    assert len(unanswerable) == 128, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == [
                              # **`AVI...` arrives with
                              # [#637](https://github.com/aseeber/PyFiji/issues/637)** and
@@ -1722,6 +1723,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # specimen-dependent rows moved pixels, and the one invariant
                              # row met a guard and logged a sentence.
                              "Shadows Demo",
+                             # Batch 5 (B5-6): `Show Info...` ran; cell carries `wins`/`log` outside PRODUCED.
+                             "Show Info...",
                              "Skeletonize", "Split Channels",
                              "Stack From List...",
                              "Stack to RGB",
@@ -2073,6 +2076,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # keyed on which AWT superclass the reference could see and on nothing else; this is
         # the strongest evidence it has.
         "Record...",
+        # **Batch 5 (`B5-6`)**: `Show Info...` ran; its cell carries `wins` alone.
+        "Show Info...",
         # **[#547](https://github.com/aseeber/PyFiji/issues/547)'s one**, and it is the entry
         # above read a second time: `Synchronize Windows` is a `PlugInFrame`, so the dismisser
         # does not sight it, so `wins=` is the whole cell. What makes it worth a line beside

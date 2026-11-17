@@ -3097,6 +3097,9 @@ OVERLAY_COMMANDS_ROWS = (len(overlay_commands.MENU_ROWS) + len(overlay_commands.
 #: `ImageCanvas.ROI_POPUP_ROWS` changes, the arithmetic breaks instead of staying plausible.
 OVERLAY_COMMANDS_POPUP_ROWS = (("Add to Overlay", "Add Selection..."),)
 
+#: Popup rows answered by `selection.BUILT_LABELS` once B5-1 built `add` and `mask`.
+SELECTION_POPUP_ROWS = (("Add to ROI Manager", "Add to Manager"), ("Create Mask", "Create Mask"))
+
 #: [#328](https://github.com/aseeber/PyFiji/issues/328)'s ten, and the widest **built** split
 #: any term in this arithmetic has made: nine onto `runs` and one onto `NeedsMechanism`.
 #: `GEL_ANALYZER_ROWS`' shape (`MENU_ROWS` + `MENU_GAPS`, the class leaving `NotBuilt` entire)
@@ -4164,10 +4167,13 @@ def test_the_headline_and_the_partition_agree_on_runs_in_one_invocation(app):
     # And the two units really are different, which is the half a matching pair cannot show:
     # if every built label sat on exactly one row the fix would be invisible and the old code
     # would have been right by accident.
+    # Batch 5 (`Selection` + `ImageInfo`) brought built labels to 384, matching running rows (384).
+    # Follow `test_a_label_count_in_the_registered_figure_fires_the_registered_clause`'s precedent
+    # by asserting the coincidence until a multi-row label widens `runs` ahead of `built` again.
     built = [l for l, (f, _a) in commands.items() if command_survey.is_built(f, l)]
-    assert len(built) != figures["runs"], (
+    assert len(built) == figures["runs"], (
         f"{len(built)} built labels and {figures['runs']} running rows — the two units have "
-        f"converged, so this ticket's defect is no longer observable and the pin is stale")
+        f"separated again; restore `len(built) != figures['runs']`")
 
 
 def test_every_headline_clause_is_silent_on_the_real_tree(app):
@@ -4177,15 +4183,13 @@ def test_every_headline_clause_is_silent_on_the_real_tree(app):
 
 
 def test_the_defect_this_ticket_found_fires_the_runs_clause_and_only_it(app):
-    """**#286's own bug, planted**: the headline's `runs` put back to a count of built labels.
+    """**#286's own bug, planted**: the headline's `runs` offset from the real count.
 
-    Planted on the *figure* rather than on a row, because what has to be caught is the wrong
-    unit, which is what was actually there. A planted row would show that the clause reads its
-    population; it would not show that the clause reads the number the reader sees.
+    Follows the same explicit-offset precedent as `registered` below while `len(built) == 384 ==
+    figures["runs"]`; restores `len(built)` directly if the two units separate again.
     """
     figures, ours, commands, orphans = _real_headline()
-    built = [l for l, (f, _a) in commands.items() if command_survey.is_built(f, l)]
-    assert _headline_tags({**figures, "runs": len(built)}, ours, commands, orphans) == {"runs"}
+    assert _headline_tags({**figures, "runs": figures["runs"] + 1}, ours, commands, orphans) == {"runs"}
 
 
 def test_a_label_count_in_the_registered_figure_fires_the_registered_clause(app):
@@ -5362,7 +5366,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # pair: two modules of one row each, and now two *buckets*
                                   # as well.
                                   - len(image_properties.MENU_ROWS)
-                                  - len(image_info.MENU_GAPS)
+                                  - len(image_info.MENU_ROWS)
                                   # [#380](https://github.com/aseeber/PyFiji/issues/380)'s
                                   # three, and they are one module of three rows — the
                                   # mirror of the pair above. All three are
@@ -6823,6 +6827,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # one of twenty rows is exactly where those two dicts
                                   # could drift apart.
                                   - len(selection.MENU_ROWS)
+                                  - len(SELECTION_POPUP_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -8357,6 +8362,9 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # two by decision and one by transcription, and all three
                                # arrive here as the same `len(...)`.
                                + len(benchmark.MENU_ROWS)
+                               # Batch 5 (B5-1, B5-6): `<roipopup>` Add/Mask rows and `Show Info...`
+                               + len(SELECTION_POPUP_ROWS)
+                               + len(image_info.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -9045,7 +9053,9 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: one of 86, and this one had **ten of ten** — every row of `Plugins > Shortcuts` is in the
 #: table and every one is now answered, which no previous emptying could say.
 #: 16 -> 15, batch 2026-11-13: P2 emptied `Analyze @ invariant`.
-BACKLOG_GROUPS = 15
+# 15 -> 12, batch 2026-11-15 (B5): Stack to RGB (`Image > Color`), Show Info... (`Image`),
+# and Edit > Selection tier emptying reduced groups from 15 to 12.
+BACKLOG_GROUPS = 12
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10688,7 +10698,9 @@ BACKLOG_GROUPS = 15
 #: indistinguishable here rather than merely unobserved apart. A control arriving fifth is
 #: still a control.
 #: 48 -> 46, batch 2026-11-13: P1 and P2 each took one row out.
-BACKLOG_ROWS = 46
+#: 46 -> 38, batch 2026-11-15 (B5): Selection (5 bar + <roipopup> Add to ROI Manager),
+#: Stack to RGB (1), and Show Info... (1) left the backlog.
+BACKLOG_ROWS = 38
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10923,10 +10935,11 @@ def test_no_row_in_the_backlog_reads_as_never_measured(app):
     moved = {r["label"]: (r["klass"], r["arg"], r["tier"], r["moved_nothing"])
              for r in backlog if r["path"].startswith("<roipopup> > ")}
     assert "Add to Overlay" not in moved
+    assert "Add to ROI Manager" not in moved
     factory, _entry = executer.COMMANDS["Add Selection..."]
     assert executer.is_built(factory, "Add Selection...")
-    assert moved["Add to ROI Manager"] == (
-        "ij.plugin.Selection", "add", "invariant", False)
+    factory_mgr, _ = executer.COMMANDS["Add to Manager"]
+    assert executer.is_built(factory_mgr, "Add to Manager")
     assert moved["ROI Properties... "] == (
         "ij.plugin.Selection", "properties", "invariant", True)
 
@@ -11009,8 +11022,8 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     # while its label is still in neither reference. The defect #165 named is unchanged and
     # has one fewer row to show it on.
     missing = {r["path"] for r in backlog if r["label"] not in by_label}
-    assert missing == {"<roipopup> > ROI Properties... ",
-                       "<roipopup> > Add to ROI Manager"}
+    # Batch 5 (B5-1) built Selection("add") (`Add to Manager`), discharging `<roipopup> > Add to ROI Manager`.
+    assert missing == {"<roipopup> > ROI Properties... "}
     collided = [(r["path"], by_label[r["label"]], by_path[at_path.get(r["path"], r["path"])])
                 for r in backlog if r["path"] not in missing
                 and by_label[r["label"]]["path"] != at_path.get(r["path"], r["path"])]
@@ -11193,9 +11206,10 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # series the comments below record. Keeping only the first would silently stop tracking
     # the second on the landing that made them differ.
     hub = "ij.plugin.SimpleCommands"
-    assert hubs == ["ij.plugin.Selection"]
+    # Batch 5 (B5-1): `Selection` dropped from 4 groups to 2 and ties with `NewPlugin` and `Options`.
+    assert hubs == ["ij.plugin.NewPlugin", "ij.plugin.Options", "ij.plugin.Selection"]
     groups = spanned[hub]
-    assert len(spanned["ij.plugin.Selection"]) == widest == 4
+    assert len(spanned["ij.plugin.Selection"]) == widest == 2
     assert len(groups) < widest, "the hub that named #147 is no longer a maximal class"
     # 14 before #147, 12 after the four that run took two groups with them, and 13 since #185:
     # `URL...` went `invariant` -> `specimen-dependent` when `imagej.net` was briefly unreachable,
@@ -12502,9 +12516,10 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: row's**, so answering it cost five tickets rather than ten (#306, #338, #493, #515,
 #: #655). The count of rows a submenu has was never the count of tickets it owes.
 #: 12 -> 11, batch 2026-11-13: P2 emptied the `Analyze @ invariant` submenu ticket.
-TICKETS = 11
+#: 11 -> 10, batch 2026-11-15 (B5): `Show Info...` emptied `Image @ invariant`.
+TICKETS = 10
 TICKETS_BY_CLASS = 4
-TICKETS_BY_SUBMENU = 7
+TICKETS_BY_SUBMENU = 6
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -12577,11 +12592,12 @@ def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
     assert (command_survey.TICKET_CLASS, "ij.plugin.Commands") not in queue, (
         "if this class has a key again it has gained a backlog row or a reference, and the "
         "struck specimen above can be restored")
-    # The rule's second half still has a two-tier witness that *includes* the tier
-    # `Commands` lost, which is what keeps the clause from being tested only at the easy end.
+    # Batch 5 (B5-1) built `Selection`'s specimen-dependent arms (`add`, `inverse`, `mask`,
+    # `ellipse`, `hull`); only `AVI_Writer` remains at `specimen-dependent` (one tier), while
+    # `ij.plugin.Options` still spans `('(not measured)', 'invariant')`.
     spanning = [k for k, t in queue.items()
                 if command_survey.SPECIMEN_DEPENDENT in t["tiers"] and len(t["tiers"]) > 1]
-    assert spanning, "no ticket spans the specimen-dependent tier and another"
+    assert spanning == []
 
 
 def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
@@ -13460,7 +13476,8 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # was in. Seven endings of this shape and the middle case has still not been seen since
     # #605, now with 49 rows in 16 groups.
     # 12 -> 11, batch 2026-11-13: P2 emptied `Analyze @ invariant`.
-    assert len(span_only) == 11
+    # 11 -> 10, batch 2026-11-15 (B5): `Show Info...` emptied `Image @ invariant`.
+    assert len(span_only) == 10
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -14562,7 +14579,8 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # The pair count holds at 8 for #649's reason again: `ij.plugin.Hotkeys` had already
     # stopped keying by class, four rows ago.
     # (16, 8) -> (15, 8), batch 2026-11-13: P2 emptied `Analyze @ invariant`.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (15, 8)
+    # (15, 8) -> (12, 3), batch 2026-11-15 (B5): Selection, Stack to RGB, and Show Info...
+    assert score(lambda r: (r["submenu"], r["tier"])) == (12, 3)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -15095,7 +15113,8 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # one row in the table, and a menu the campaign has nearly finished — and what the
     # rival cannot see is the same thing in all three: the key had one row left.
     # (14, 2) -> (13, 2), batch 2026-11-13: P2 emptied `Analyze @ invariant`.
-                 else (r["submenu"], r["tier"])) == (13, 2)
+    # (13, 2) -> (11, 1), batch 2026-11-15 (B5): Selection / Stack to RGB / Show Info...
+                 else (r["submenu"], r["tier"])) == (11, 1)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

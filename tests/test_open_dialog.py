@@ -402,29 +402,13 @@ def _write_pgm(directory) -> pathlib.Path:
     return path
 
 
-def test_a_gif_refuses_by_name_rather_than_silently_doing_nothing(picks):
-    """Criterion 4, and the refusal is `getFileType`'s `case GIF` (`Opener.java:355-356`).
-
-    **The ticket expected this to be a JPEG** — *"a JPEG picked from the dialog is the
-    likeliest thing a demo audience will try"* — and that premise is out of date: #57
-    built the JPEG path, so a JPEG opens (below). What a demo *can* still hit is a GIF
-    through this door, because `File ▸ Open...` is the one route that reaches
-    `ij.plugin.GIF_Reader` where the two warm routes reach `openJpegOrGif` by ij1's own
-    special case at `:536-537`. #56's finding, arriving where it matters.
-
-    Asserted as **prevention** and not as wording (the thirty-sixth caution): no image, no
-    window, nothing shown. The message is checked only for the class a reader would go
-    looking for.
-    """
+def test_a_gif_opens_through_the_dialog(picks):
+    """Criterion 4 updated: Batch 5 (B5-9) built GIF reading in `opener.open_image`."""
     gif = ROOT / "docs" / "wayfinder" / "jdk-specimens" / "i-opaque.gif"
     assert gif.exists()
-    picks["answer"] = str(gif)
-    with pytest.raises(NotTranscribed) as excinfo:
-        commands.Commands().run(ARGUMENT)
-    assert WindowManager.current_image is None
-    assert WindowManager.images == ()
-    assert picks["shown"] == []
-    assert "GIF_Reader" in str(excinfo.value)
+    imp = open_through_the_dialog(picks, gif)
+    assert imp is not None and imp.title == "i-opaque.gif"
+    assert WindowManager.current_image is imp
 
 
 def test_a_jpeg_does_open_which_the_ticket_did_not_expect(picks, cached_sample):
@@ -448,15 +432,17 @@ def test_an_unreadable_format_refuses_and_names_what_is_transcribed(picks, tmp_p
     difference between *"cannot open this"* and *"here is the door you want"*. Also
     prevention-asserted.
     """
-    path = tmp_path / "x.bmp"
-    path.write_bytes(b"BM" + b"\0" * 200)
+    # Batch 5 (B5-9) built BMP reading; `.roi` (`Iout` magic) stays an unbuilt format
+    # `getFileType` recognises (`ROI`) and `open_image` refuses.
+    path = tmp_path / "x.roi"
+    path.write_bytes(b"Iout" + b"\0" * 200)
     picks["answer"] = str(path)
     with pytest.raises(NotTranscribed) as excinfo:
         commands.Commands().run(ARGUMENT)
     assert WindowManager.images == ()
     assert picks["shown"] == []
     message = str(excinfo.value)
-    assert "getFileType returned bmp" in message
+    assert "getFileType returned roi" in message
     assert "tif" in message                     # what it *can* read
 
 
