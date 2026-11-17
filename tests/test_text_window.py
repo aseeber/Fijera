@@ -690,8 +690,9 @@ def test_the_class_frees_one_of_the_five_labels_that_name_it():
     named = sorted(label for label, sentence in live.items()
                    if KLASS in sentence and cs.mechanism_named(sentence) == MECHANISM)
     assert LABEL not in named, "the row this ticket freed"
-    assert named == ["Show Info...", "Threads"]
-    assert len(named) == 2
+    # Batch 5 (B5-6) built ImageInfo (`Show Info...`), leaving only `Threads` here.
+    assert named == ["Threads"]
+    assert len(named) == 1
     # The two #528 freed, which this file's §6 used to count among the four.
     assert "Text File... " not in live
     assert "Text..." not in live
@@ -713,10 +714,9 @@ def test_the_class_frees_one_of_the_five_labels_that_name_it():
     by_class = {label for label, sentence in live.items() if KLASS in sentence}
     assert by_class == set(named)
 
-    # Each of the four says, in the sentence a click shows, what it waits on **besides** the
-    # class — which is the property that made the prediction wrong and is the one to keep.
+    # Each remaining label says in its sentence what it waits on **besides** the class.
+    # Batch 5 (B5-6) retired `Show Info...`, leaving `Threads`.
     assert "java.lang.ThreadGroup" in live["Threads"]
-    assert "eight collaborators" in live["Show Info..."]
 
     # And all four still name the entry, so the vocabulary is unmoved — the name dies only
     # when its last live refusal leaves.
@@ -1877,7 +1877,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1328 -> 1333 (batch 2026-11-12, P6-P9): +5 new methods (`Analyzer.measure_length`, `EllipseFitter.draw_ellipse`, `EllipseFitter.make_roi`, `ProfilePlot._get_straight_line_profile`, `Roi.get_pixels`), 0 flipped.
     # 1333 -> 1334 (batch 2026-11-14, B3): 0 new methods, +1 flipped (`MaximumFinder._analyze_and_mark_maxima` `built` -> `refuses` via `ResultsTable.show` in B3-5 `LIST`/`COUNT`).
     # 1334 -> 1340 (batch 2026-11-14, B4): +6 new refusing methods (`FFT.do_masking`, `LutApplier._apply_table_to_slice`, `LutApplier._reset_contrast_adjuster`, `ParticleAnalyzer.update_slice_summary`, `Roi.get_convex_hull`, `Roi.get_float_convex_hull`), 0 left, 0 flipped.
-    assert census["refuses"] == 1340, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1340 -> 1377 (batch 2026-11-15, B5): net +37 transcribed methods classified `refuses` across B5-1..B5-9 (`Selection`, `RoiManager`, `ImageInfo`, `AVI_Writer`, `StackWriter`, `GifWriter`, `FITS_Reader`, `Opener`).
+    assert census["refuses"] == 1377, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2469,7 +2470,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 925 -> 935 (batch 2026-11-12, P6-P9): +10 built (6 EllipseFitter, 3 Roi, 1 Analyzer._convert_to_original_depth), 0 flipped.
     # 935 -> 936 (batch 2026-11-14, B3): +2 built (`ImagePlus.set_plot`, `ImagePlus.get_plot` in B3-1), -1 flipped (`MaximumFinder._analyze_and_mark_maxima`).
     # 936 -> 940 (batch 2026-11-14, B4): +4 new built methods (`Analyzer._get_polygon_area`, `ParticleAnalyzer.add_mean`, `ParticleAnalyzer.add_means`, `ResultsTable.get_default_heading`), 0 left, 0 flipped.
-    assert census["built"] == 940, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 940 -> 949 (batch 2026-11-15, B5): net +9 transcribed methods classified `built` across B5-1..B5-9.
+    assert census["built"] == 949, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -3319,7 +3321,10 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # that disproved it. #642's instance was a claim read off one row; this one was a claim
     # read off the right row at the wrong *time*, which is a failure mode a per-entry pin
     # catches and no reading of the asset can.
-    assert by[MECHANISM]["sealed"] == (391, 31)
+    # **(391, 31) -> (390, 32) with Batch 5 (2026-11-15, B5)**: one fewer row seals before
+    # `a non-image top-level window` as Batch 5 retired four mechanisms (`a file-open dialog`
+    # / `a directory-chooser dialog` / `ij.text.TextWindow` wait arms etc.) and rebuilt callers.
+    assert by[MECHANISM]["sealed"] == (390, 32)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are

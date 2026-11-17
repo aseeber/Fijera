@@ -86,9 +86,8 @@ its arm columns say `unread`. The reading, taken here:
   colour, a fill colour, a stroke width or a position. None is watched. The recorded cell
   `img.ovl=1;0:4,4,8,8 > 2;0:4,4,8,8;0:32,32,16,16` (`command-effects.tsv:235`) is therefore
   what **both** arms produce, and `undo=1>7` is `Undo.OVERLAY_ADDITION` on both. PyFiji's
-  clicked arm reproduces it; the alt arm refuses by name inside the built row, which is
-  `clipboard.show_system_clipboard`'s shape and `executer.ROW_DECLARATIONS`' rule that what
-  puts a label in `BUILT_LABELS` is that the click the reference recorded completes.
+  clicked arm reproduces it; the alt/macro arm runs `RoiProperties("Add to Overlay", roi)`
+  (`ij1/roi_properties.py`) and updates `default_roi` from the result.
 
 `Roi.isDrawingTool()` IS `return false;` AND THE REAL BODY IS COMMENTED OUT
 ==========================================================================
@@ -232,12 +231,12 @@ NOT TRANSCRIBED, and each is an absence this module reaches rather than one it s
   this class refuse on; what changed is that the *statement* is now a statement.
 * **`Roi.getStroke()`** as a method. `roi.py` records that a zero `stroke_width` *is*
   `getStroke()==null` (`Roi.java:2112-2129`), so `:127` and `:403` read the field.
-* **`RoiProperties` inside `add_selection`** (`:138-146`). The alt arm; see the reading
-  above.
+* ~~**`RoiProperties` inside `add_selection`** (`:138-146`)~~ — now built in
+  `ij1/roi_properties.py` and wired into `add_selection`.
 * **`PointRoi.crop`** in `measure` (`:73`) -- `NOT_TRANSCRIBED["points"]`, inside the built
   row and behind a guard that needs an overlay element which is a point set. That is the
-  third refusal this module keeps *inside* a row that runs, after `add_selection`'s
-  `RoiProperties` and `_delete_after_add`'s composite gate.
+  second refusal this module keeps *inside* a row that runs, after
+  `_delete_after_add`'s composite gate.
 * **`imp.draw()`** at `measure`'s `:95` -- made now rather than skipped, and it moves nothing
   because `ui/canvas.py` paints no overlay.
 """
@@ -246,6 +245,7 @@ from __future__ import annotations
 from pyfiji.ij1 import (image_roi, macro, overlay_labels, prefs,
                         roi as roi_module, roi_decoder, roi_manager, undo)
 from pyfiji.ij1.ij import IJ, d2s, setup_dialog
+from pyfiji.ij1.roi_properties import RoiProperties
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `OverlayCommands.defaultRoi`, the static at `:18` and its initialiser at `:21-24`:
@@ -410,13 +410,11 @@ def add_selection():
     `Edit > Selection > Properties...`, so the door is another class's row and the test is
     transcribed rather than reachable.
 
-    NOT TRANSCRIBED:
-
-    * **`RoiProperties` at `:138-146`** -- the alt arm, refused by name below. Reached by
-      `IJ.altKeyDown()`, which is false for every PyFiji gesture (`ij.IJ.alt_key_down`), or
-      by a macro, which PyFiji has no interpreter for. The refusal is inside the built row,
-      which is `clipboard.show_system_clipboard`'s shape.
-    ~~* **`roi instanceof ImageRoi` at `:157`** -- `SUBTYPE_IMAGE` is one of the three
+    ~~* **`RoiProperties` at `:138-146`**~~ -- now wired through `ij1/roi_properties.py`
+      for both `IJ.altKeyDown()` and macro calls (`IJ.macroRunning()` with
+      `macro.get_options() is not None`); writes `stroke_color`, `stroke_width`,
+      `fill_color`, and `position` (when slice presence changed) back to `default_roi`.
+    ~~* **`roi instanceof ImageRoi` at `:157`**~~ -- `SUBTYPE_IMAGE` is one of the three
       subtypes `roi_decoder` refuses, and `Add Image...`, the only row that makes one,
       refuses too. So no `Roi` reaching here can be one and the disjunct is false rather
       than skipped.~~ **It is live as of
@@ -446,14 +444,18 @@ def add_selection():
     overlay = imp.overlay                                      # :125
     _apply_default_stroke(roi)                                 # :126-133
     set_position(imp, roi)                                     # :134
+    has_position = roi.position != 0 or roi.hyperstack_position  # :135
     if IJ.alt_key_down() or (IJ.macro_running()                # :137
                              and macro.get_options() is not None):
-        raise NotTranscribed(
-            "PyFiji has no ij.gui.RoiProperties for alt+Add Selection...: ij1 opens the "
-            "\"Add to Overlay\" form of that dialog (OverlayCommands.java:138-139) and then "
-            "writes the stroke colour, stroke width, fill colour and position it returns "
-            "into this class's defaultRoi static (:141-145). The unmodified click runs; see "
-            "the reading of macro-fork.tsv:236 in this module's header")
+        rp = RoiProperties("Add to Overlay", roi)              # :138
+        if not rp.show_dialog():                               # :139
+            return
+        has_position2 = roi.position != 0 or roi.hyperstack_position  # :140
+        default_roi.stroke_color = roi.stroke_color            # :141
+        default_roi.set_stroke_width(roi.stroke_width)         # :142
+        default_roi.set_fill_color(roi.fill_color)             # :143
+        if has_position2 != has_position:                      # :144
+            default_roi.set_position(1 if has_position2 else 0)  # :145
     name = roi.name                                            # :147
     new_overlay = name is not None and name == "new-overlay"   # :148
     # `:149`'s second clone, `roiClone`, is read by nothing. See the docstring.
@@ -1514,8 +1516,8 @@ NOT_TRANSCRIBED = {
     # well.
     #
     # **What replaced it is not this row's mechanism**: `points` below is inside the built
-    # row, behind a guard ij1's own precondition makes false, which is
-    # `add_selection`'s `RoiProperties` arrangement and not a `MENU_GAPS` entry.
+    # row, behind a guard ij1's own precondition makes false, which is the same shape
+    # `_delete_after_add`'s composite gate keeps and not a `MENU_GAPS` entry.
     "points": ("PointRoi.crop, which measure() calls at OverlayCommands.java:73 to clip an "
                "overlay point set to the area selection before measuring it "
                "(PointRoi.java:990-999). ADR 0007 section 6 declines the Roi subclass "

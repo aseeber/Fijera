@@ -770,11 +770,13 @@ def test_an_unreadable_format_is_refused_by_name(tmp_path):
     a missing reader. A `.bmp` is the right specimen now: `getFileType` recognises it
     (`Opener.java:1419-1420`) and ij1 has a `BMP_Reader` this repository does not.
     """
-    p = tmp_path / "x.bmp"
-    p.write_bytes(b"BM" + b"\x00" * 130)
+    # Batch 5 (B5-9) built GIF, BMP, and FITS readers; `.roi` (`Iout` magic) stays an
+    # unbuilt format `getFileType` recognises (`ROI` = 11) and `open_image` refuses.
+    p = tmp_path / "x.roi"
+    p.write_bytes(b"Iout" + b"\x00" * 130)
     with pytest.raises(opener.NotTranscribed) as e:
         opener.open_image(p)
-    assert "getFileType returned bmp (8)" in str(e.value)
+    assert "getFileType returned roi (11)" in str(e.value)
     for file_type in opener.TRANSCRIBED_TYPES:
         assert opener.type_name(file_type).upper() in str(e.value).upper()
 

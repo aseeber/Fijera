@@ -95,12 +95,11 @@ Refused by name, each at the statement that is missing rather than at the button
 * `Update`, `Rename...` and the alt-click arm of `Add` — all three stop at
   `promptForName:690-699`'s `GenericDialog`… no: `Update` (`:622-651`) stops at nothing of
   its own and is listed here for scope rather than for a gap, see `BUTTON_REFUSALS`;
-* `Measure` — `measure:1041-1078` into a `ij.measure.ResultsTable` through
-  `ij.plugin.filter.Analyzer`;
 * `Properties...` — `setProperties:1509`, which is `ij.gui.RoiProperties`, the name
   `Image ▸ Overlay ▸ Overlay Options...` already refuses on;
 * `Flatten [F]` — `flatten:1645-1654`, which is `ImagePlus.flatten` through `IJ.run`;
-* every one of the twenty-four `More »` popup items (`:177-200`).
+* twenty-two of the twenty-four `More »` popup items (`:177-200`; `Open...` and `Save...`
+  run via `roi_decoder`, `roi_encoder`, and `zipfile`).
 
 `BUTTON_REFUSALS` below is that table, and it is what `action_performed` raises out of, so a
 reader counting what this row cannot do counts a dict rather than greps a ladder.
@@ -123,10 +122,8 @@ object ij1 built on the way.
 
 WHAT IS STILL NOT TRANSCRIBED
 =============================
-In ij1's order, and all of it reachable only from a widget this port refuses:
-`open:800-842` and `saveMultiple:945-1004` (`.roi` and `.zip` through `ij.io.RoiDecoder`,
-`RoiEncoder`, `OpenDialog` and `SaveDialog` — the encoder half exists since #123);
-`measure:1041-1078` and `multiMeasure:1100-1207`; `multiCrop:1338-1378`;
+In ij1's order, and all of it reachable only from a widget or macro arm not yet built:
+`multiMeasure:1100-1207`; `multiCrop:1338-1378`;
 `drawOrFill:1465-1507`; `combine:1660-1673`, `and:1736-1781`, `xor:1783-1794` and
 `split:1975-1991`; `sort:1802-1818`; `specify:1820-1826`; `removePositions:1828-1897`;
 `options:1918-1959` with its `Prefs.showAllSliceOnly` and `useNamesAsLabels` writes;
@@ -185,11 +182,16 @@ remember their position in three different places and **none of the three cells 
 """
 from __future__ import annotations
 
+import pathlib
+import zipfile
+
 from pyfiji.ij1 import macro, window_manager, yes_no_cancel_dialog
 from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
+
+_UNSET = object()
 
 #: `:31`, `public static final String LOC_KEY = "manager.loc"` — read at `showWindow:157` and
 #: written at `close:2664`. **The team's `IJ_Prefs.txt` carries it**
@@ -297,8 +299,7 @@ instance = None
 
 #: `:73`, `private static String errorMessage` — the most recent `.roi`/`.zip` I/O failure,
 #: read back by the static `getErrorMessage:2915-2917`. Written to `None` by the constructor
-#: (`:101`) and by nothing else here, because its two other writers are inside `open` and
-#: `openZip`, which are not built.
+#: (`:101`) and by `open`, `open_zip`, `save_one`, `save_multiple`, and `_save_zip`.
 error_message = None
 
 #: What `ui/` installs so that this class can open its window — the same seam as
@@ -580,9 +581,6 @@ BUTTON_REFUSALS = {
     "Rename...": (
         "RoiManager.rename and the GenericDialog behind it, a one-field Rename As: prompt "
         "the manager puts over itself (RoiManager.java:653-680, promptForName:690-699)"),
-    "Measure": (
-        "RoiManager.measure, which runs ij.plugin.filter.Analyzer over each selected ROI in "
-        "turn and shows the rows in a ResultsTable (RoiManager.java:1041-1078)"),
     "Properties...": (
         "RoiManager.setProperties, the stroke, fill, group, name and position dialog this "
         "window opens over its selected ROIs (RoiManager.java:1509-1643)"),
@@ -591,13 +589,8 @@ BUTTON_REFUSALS = {
         "runs Image > Overlay > Flatten over the result (RoiManager.java:1645-1654)"),
 }
 
-#: The six popup verbs that are a **method of this class** and the eighteen that are not.
-#: `_popup_refusal` spells the sentence; this is the split, and it is worth keeping because
-#: `macro-fork.tsv:370`'s eighteen sites are not these eighteen and a reader who assumed they
-#: were would look for the fork sites in the wrong half.
+#: The remaining popup verbs that are a **method of this class** and unbuilt.
 POPUP_METHODS = {
-    "Open...": "RoiManager.open (RoiManager.java:800-842)",
-    "Save...": "RoiManager.save (RoiManager.java:2519-2541)",
     "Fill": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
     "Draw": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
     "AND": "RoiManager.and (RoiManager.java:1736-1781)",
@@ -607,13 +600,8 @@ POPUP_METHODS = {
 #: `runCommand(String)`'s verbs that this port executes, `:2223-2325`. Everything else in that
 #: ladder raises, and a verb ij1's ladder does not have at all answers `False` the way ij1
 #: does (`:2322`) — the two are different answers and `run_command` keeps them apart.
-#:
-#: Five of the eight are reached by a built widget; `reset` is reached by `setOverlay:2905`,
-#: and `debug` and `enable interrupts` are reached by nothing at all — they are here because
-#: ij1's arms for them are *empty* and *one assignment*, so there is no absence under either
-#: and leaving them out would have made two built things look missing.
-RUN_COMMAND_VERBS = ("add", "delete", "deselect", "reset", "show all", "show none",
-                     "debug", "enable interrupts")
+RUN_COMMAND_VERBS = ("add", "add & draw", "delete", "measure", "deselect", "reset",
+                     "show all", "show none", "debug", "enable interrupts")
 
 # The one sentence `Analyze ▸ Tools ▸ ROI Manager...` used to refuse with is deleted rather
 # than kept, and `NOT_TRANSCRIBED_SENTENCE` with it. It read *"a non-image top-level window
@@ -630,6 +618,32 @@ RUN_COMMAND_VERBS = ("add", "delete", "deselect", "reset", "show all", "show non
 POLYGON_FAMILY = (roi_module.POLYGON, roi_module.FREEROI, roi_module.TRACED_ROI,
                   roi_module.POLYLINE, roi_module.FREELINE, roi_module.ANGLE,
                   roi_module.POINT)
+
+
+def get_unique_name(names, index):
+    """`getUniqueName(String[], int)`, `RoiManager.java:1006-1023`."""
+    name = names[index]
+    n = 1
+    index2 = _get_index_in_names(names, index, name)
+    while index2 != -1:
+        index2 = _get_index_in_names(names, index, name)
+        if index2 != -1:
+            last_dash = name.rfind("-")
+            if last_dash != -1 and len(name) - last_dash < 5:
+                name = name[:last_dash]
+            name = f"{name}-{n}"
+            n += 1
+        index2 = _get_index_in_names(names, index, name)
+    names[index] = name
+    return name
+
+
+def _get_index_in_names(names, index, name):
+    """`getIndex(String[], int, String)`, `RoiManager.java:1025-1032`."""
+    for i, existing in enumerate(names):
+        if i != index and existing == name:
+            return i
+    return -1
 
 
 def _parse_double(s, default_value=float("nan")):
@@ -659,13 +673,14 @@ class RoiManager:
     what is here is everything they decide, plus `Iterable`, which is `__iter__` below.
     """
 
-    def __init__(self):
+    def __init__(self, show=False):
         """The fields `:42-80` declares that a click can reach, and nothing else.
 
         Not ij1's constructor — that is `run` below, for `memory_monitor.MemoryMonitor.run`'s
         reason. ij1 initialises these at their declarations and PyFiji has no class-body
         initialiser that runs per instance, so they are here; the citation on each is the
-        declaration's line.
+        declaration's line. `show=False` keeps `RoiManager()` as the hidden constructor; passing
+        `show=True` delegates to `run("")`.
         """
         #: `:47`, `private ArrayList rois` — the ROIs themselves, **clones** of whatever was
         #: added. Parallel to `list_model` by index and kept so by every mutation.
@@ -727,6 +742,9 @@ class RoiManager:
         #: manager that has not been shown — ij1's second constructor (`:106-112`) is exactly
         #: that state and `text_panel.TextPanel.parent` is the same field for the same reason.
         self.window = None
+        self.restore_centered = False                             # :59
+        if show:
+            self.run("")
 
     # -- the constructor, :87-103 ------------------------------------------
     def run(self, arg):
@@ -743,23 +761,15 @@ class RoiManager:
         and `Executer` cannot reach it — `IJ.runPlugIn` instantiates through the no-argument
         one. `RoiManager()` with no `run` is that second constructor here, which is a shape
         the split in the module docstring gives for free.
-
-        **The second early return is a sentence and not an `if`** (`:93-98`), #536's rule:
-        `IJ.isMacro() && Interpreter.getBatchModeRoiManager()!=null` has a right conjunct
-        nothing in PyFiji can make non-null, so the arm cannot be entered and a branch nothing
-        can enter reads as live code to every instrument in `tools/`. What it would do is
-        give the manager a list model and no window — which is `__init__`'s state, reached by
-        not calling this method.
-
-        `errorMessage = null` (`:101`) is the module global, and `list = new JList()` (`:100`)
-        is the widget `showWindow:123` then gives the model to; both are folded into the two
-        statements below for the reason the module docstring gives.
         """
         global instance
 
         # `:88` — `super("ROI Manager")` is `ui/plug_in_frame.PlugInFrame.__init__`, made by
         # the listener below rather than here.
         if instance is not None:                                  # :89
+            if (instance.window is None and show_listener is not None
+                    and not macro.is_batch_mode()):
+                instance.window = show_listener(instance)
             window_manager.to_front(instance)                     # :90
             return                                                # :91
         self._set_instance_and_show()
@@ -768,22 +778,17 @@ class RoiManager:
         """`:99-102` — `instance = this`, `list = new JList()`, `errorMessage = null`,
         `showWindow()`.
 
-        Its own method so that `get_roi_manager` and `OverlayCommands.toRoiManager` reach the
-        same four statements the row does; ij1 reaches them by calling the constructor, which
-        Python cannot do twice on one object.
+        When `show_listener` is unset or batch mode is active, registers `instance` headlessly
+        with `window = None` instead of opening a UI frame.
         """
         global error_message, instance
 
-        if show_listener is None:
-            raise RuntimeError(
-                "RoiManager.run has no way to open a window: roi_manager.show_listener is "
-                "unset. Install ui/main_window (the application does) or build a "
-                "RoiManagerWindow directly (a test does).")
         instance = self                                           # :99
         error_message = None                                      # :101
-        # `:102` — `showWindow()`, 50 lines of which `WindowManager.addWindow` at `:119` and
-        # `show()` at `:162` are the two a committed cell can see. The window does both.
-        self.window = show_listener(self)                         # :102
+        if show_listener is not None and not macro.is_batch_mode():
+            # `:102` — `showWindow()`, 50 lines of which `WindowManager.addWindow` at `:119`
+            # and `show()` at `:162` are the two a committed cell can see.
+            self.window = show_listener(self)                     # :102
 
     # -- the registered-window protocol, forwarded ------------------------
     def get_title(self):
@@ -1151,6 +1156,278 @@ class RoiManager:
         self.update_show_all()                                    # :490
         self._display()
 
+    def add_and_draw(self, alt_key_down=False):
+        """`addAndDraw(boolean)`, `RoiManager.java:537-549`."""
+        from pyfiji.ij1 import executer, undo
+
+        if alt_key_down:                                          # :538
+            if not self.add_roi_prompting(True):                  # :539
+                return
+        elif not self.add_roi_prompting(False):                   # :540
+            return                                                # :541
+        imp = WindowManager.current_image                         # :542
+        if imp is not None:                                       # :543
+            undo.Undo.setup(undo.COMPOUND_FILTER, imp)            # :544
+            executer.run_with_options("Draw", "slice", imp)       # :545
+            undo.Undo.setup(undo.COMPOUND_FILTER_DONE, imp)       # :546
+
+    def rename(self, name2):
+        """`rename(String)`, `RoiManager.java:653-680`."""
+        index = self.get_selected_index()                         # :654
+        if index < 0:                                             # :655
+            return self.error("Exactly one item in the list must be selected.")
+        name = self.list_model[index]                             # :657
+        if name2 is None:                                         # :658
+            raise NotTranscribed(
+                f"PyFiji has no {BUTTON_REFUSALS['Rename...']} yet")
+        if name2 == name:                                         # :662
+            return False                                          # :663
+        roi = self.rois[index]                                    # :664
+        roi.name = name2                                          # :665
+        position = get_slice_number(name2)                        # :666
+        if position > 0 and not roi.hyperstack_position:          # :667
+            roi.set_position(position)                            # :668
+        self.rois[index] = roi                                    # :669
+        self.list_model[index] = name2                            # :670
+        self.selected = (index,)                                  # :671
+        self._display()
+        imp = WindowManager.current_image                         # :672
+        if imp is not None and imp.roi is not None:               # :673
+            imp.set_roi(roi)                                      # :674
+        return True                                               # :679
+
+    def rename_at(self, index, new_name):
+        """`rename(int, String)`, `RoiManager.java:682-688`."""
+        if index < 0 or index >= self.get_count():                # :683
+            raise ValueError(f"Index out of range: {index}")      # :684
+        roi = self.rois[index]                                    # :685
+        roi.name = new_name                                       # :686
+        self.list_model[index] = new_name                         # :687
+        self._display()
+
+    def open(self, path):
+        """`open(String)`, `RoiManager.java:800-842`."""
+        global error_message
+
+        macro.set_options(None)                                   # :801
+        name = None                                               # :802
+        if path is None or path == "":                            # :803
+            from pyfiji.ij1.open_dialog import OpenDialog
+
+            od = OpenDialog("Open Selection(s)...", "")           # :804
+            directory = od.get_directory()                        # :805
+            name = od.get_file_name()                             # :806
+            if name is None:                                      # :807
+                return False                                      # :808
+            path = directory + name                               # :809
+        if path.endswith(".zip"):                                 # :818
+            return self.open_zip(path)                            # :820
+        from pyfiji.ij1 import opener, roi_decoder
+
+        if name is None:                                          # :825
+            name = opener.get_name(path)
+        try:
+            data = pathlib.Path(path).read_bytes()                # :826
+        except OSError as exc:
+            error_message = str(exc)
+            return False
+        roi = roi_decoder.decode(data, name)                      # :826
+        if roi is not None:                                       # :827
+            if roi.name is not None:                              # :828
+                name = roi.name                                   # :829
+            if name.endswith(".roi"):                             # :830
+                name = name[:-4]                                  # :831
+            self.list_model.append(name)                          # :832
+            self.rois.append(roi)                                 # :833
+            error_message = None                                  # :834
+            ok = True                                             # :835
+        else:
+            error_message = f"Unable to open ROI at {path}"       # :837
+            ok = False                                            # :838
+        self.update_show_all()                                    # :840
+        self._display()
+        return ok                                                 # :841
+
+    def open_zip(self, path):
+        """`openZip(String)`, `RoiManager.java:845-890`."""
+        global error_message
+        from pyfiji.ij1 import roi_decoder
+
+        n_rois = 0                                                # :848
+        error_message = None                                      # :849
+        try:
+            with zipfile.ZipFile(path, "r") as zf:                # :851
+                for info in zf.infolist():                        # :854-855
+                    entry_name = info.filename                    # :856
+                    if entry_name.endswith(".roi"):               # :857
+                        data = zf.read(entry_name)                # :858-862
+                        roi = roi_decoder.decode(data, entry_name)  # :863-864
+                        if roi is not None:                       # :865
+                            label = entry_name[:-4]               # :866
+                            self.list_model.append(label)         # :867
+                            self.rois.append(roi)                 # :868
+                            n_rois += 1                           # :869
+        except (OSError, zipfile.BadZipFile) as exc:              # :875
+            error_message = str(exc)                              # :876
+            self.error(error_message)                             # :877
+        if n_rois == 0 and error_message is None:                 # :884
+            error_message = f'This ZIP archive does not contain ".roi" files: {path}'
+            self.error(error_message)                             # :886
+        self.update_show_all()                                    # :888
+        self._display()
+        return error_message is None                              # :889
+
+    def save(self, path):
+        """`save(String)`, `RoiManager.java:898-907`."""
+        if self.get_count() == 0:                                 # :899
+            return self.error("The selection list is empty.")     # :900
+        indexes = self.get_indexes()                              # :901
+        if len(indexes) > 1:                                      # :902
+            return self.save_multiple(indexes, path)              # :903
+        return self.save_one(indexes, path)                       # :905
+
+    def save_one(self, indexes, path):
+        """`saveOne(int[], String)`, `RoiManager.java:909-943`."""
+        global error_message
+
+        if len(indexes) == 0:                                     # :910
+            return self.error("The list is empty")                # :911
+        roi = self.rois[indexes[0]]                               # :912
+        if path is None:                                          # :913
+            macro.set_options(None)                               # :914
+            name = self.list_model[indexes[0]]                    # :915
+            from pyfiji.ij1.save_dialog import SaveDialog
+
+            sd = SaveDialog("Save Selection...", name, ".roi")    # :916
+            name2 = sd.get_file_name()                            # :917
+            if name2 is None:                                     # :918
+                return False                                      # :919
+            directory = sd.get_directory()                        # :920
+            if not name2.endswith(".roi"):                        # :921
+                name2 = name2 + ".roi"
+            new_name = name2[:-4]                                 # :922
+            self.rois[indexes[0]] = roi                           # :923
+            roi.name = new_name                                   # :924
+            self.list_model[indexes[0]] = new_name                # :925
+            self._display()
+            path = directory + name2                              # :926
+        from pyfiji.ij1 import roi_encoder
+
+        error_message = None                                      # :929
+        try:
+            roi_encoder.write(roi, path)                          # :931
+        except OSError as exc:                                    # :932
+            error_message = str(exc)                              # :933
+            IJ.error("ROI Manager", error_message)                # :934
+            return False
+        return True                                               # :942
+
+    def save_multiple(self, indexes, path):
+        """`saveMultiple(int[], String)`, `RoiManager.java:945-1004`."""
+        global error_message
+        from pyfiji.ij1 import roi_encoder
+
+        macro.set_options(None)                                   # :946
+        if path is None or path == "":                            # :947
+            from pyfiji.ij1.save_dialog import SaveDialog
+
+            sd = SaveDialog("Save ROIs...", "RoiSet", ".zip")     # :948
+            name = sd.get_file_name()                             # :949
+            if name is None:                                      # :950
+                return False                                      # :951
+            if not (name.endswith(".zip") or name.endswith(".ZIP")):  # :952
+                name = name + ".zip"                              # :953
+            directory = sd.get_directory()                        # :954
+            path = directory + name                               # :955
+        IJ.show_status(f"Saving {len(indexes)} ROIs  to {path}")  # :958
+        names = list(self.list_model)                             # :960-962
+        error_message = None                                      # :963
+        used = set()
+        try:
+            with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as zf:  # :965
+                for i, idx in enumerate(indexes):                 # :968
+                    IJ.show_progress_index(i, len(indexes))       # :969
+                    roi = self.rois[idx]                          # :970
+                    label = self.list_model[idx]                  # :971
+                    if roi is None:                               # :973
+                        continue
+                    if not label.endswith(".roi"):                # :974
+                        label += ".roi"
+                    if label in used:                             # :977, duplicate ZipEntry
+                        label = get_unique_name(names, idx)       # :978
+                        if not label.endswith(".roi"):            # :979
+                            label += ".roi"
+                    used.add(label)
+                    data = roi_encoder.save_as_byte_array(roi)    # :982
+                    if data is not None:
+                        zf.writestr(label, data)
+        except OSError as exc:                                    # :986
+            error_message = str(exc)                              # :987
+            self.error(error_message)                             # :988
+            return False                                          # :989
+        IJ.show_progress(1.0)                                     # :995
+        IJ.show_status(f"{len(indexes)} ROIs, {path}")            # :996
+        return True                                               # :1003
+
+    def _save_zip(self, name, save_selected):
+        """`save(String, boolean)`, `RoiManager.java:2519-2539`."""
+        global error_message
+
+        error_message = None                                      # :2520
+        if not name.endswith(".zip") and name != "":              # :2521
+            error_message = "Name must end with '.zip'"           # :2522
+            return self.error(error_message)                      # :2523
+        if self.get_count() == 0:                                 # :2525
+            return self.error("The list is empty")                # :2526
+        indexes = self.get_indexes() if save_selected else self.get_all_indexes()  # :2528-2531
+        ok = self.save_multiple(indexes, None if name == "" else name)  # :2533-2536
+        self.macro = False                                        # :2537
+        return ok                                                 # :2538
+
+    def measure(self, imp):
+        """`measure(ImagePlus)`, `RoiManager.java:1041-1078`."""
+        from pyfiji.ij1 import analyzer as analyzer_module
+        from pyfiji.ij1 import executer, measurements as measurements_module
+
+        if imp is None:                                           # :1042
+            return False                                          # :1043
+        indexes = self.get_indexes()                              # :1044
+        if len(indexes) == 0:                                     # :1045
+            return False
+        all_slice_one = True                                      # :1046
+        if imp.stack_size() > 1:                                  # :1047
+            for idx in indexes:                                   # :1048
+                roi = self.rois[idx]                              # :1049
+                label = self.list_model[idx]                      # :1050
+                if get_slice_number_for(roi, label) > 1 or roi.hyperstack_position:  # :1051
+                    all_slice_one = False                         # :1052
+                    break                                         # :1053
+        if not all_slice_one:                                     # :1056
+            if not imp.lock():                                    # :1057
+                return False
+        saved_measurements = analyzer_module.get_measurements()   # :1058
+        if imp.stack_size() > 1:                                  # :1059
+            analyzer_module.set_measurements(
+                saved_measurements | measurements_module.SLICE)   # :1060
+        current_slice = imp.current_slice                         # :1061
+        analyzer_module.set_measurements(
+            saved_measurements & (~measurements_module.ADD_TO_OVERLAY))  # :1062
+        try:
+            for idx in indexes:                                   # :1063
+                self.no_update_mode = True                        # :1064
+                if self.restore(imp, idx, not all_slice_one):     # :1065
+                    executer.run_with_options("Measure", "", imp)  # :1066
+                else:
+                    break                                         # :1068
+        finally:
+            analyzer_module.set_measurements(saved_measurements)  # :1070
+            imp.set_slice(current_slice)                          # :1071
+            if len(indexes) > 1:                                  # :1072
+                imp.delete_roi()                                  # :1073
+            if not all_slice_one:                                 # :1075
+                imp.unlock()                                      # :1076
+        return True                                               # :1077
+
     # -- deleting, :551-620 ------------------------------------------------
     def delete(self, replacing):
         """delete(boolean), RoiManager.java:551-591 — the Delete button.
@@ -1242,9 +1519,19 @@ class RoiManager:
         self._display()
 
     # -- selecting, :700-765 and :2554-2651 --------------------------------
-    def select(self, index):
-        """select(int), RoiManager.java:2554-2556 — `select(null, index)`."""
-        self.select_on(None, index)                               # :2555
+    def select(self, index, shift_key_down=False, alt_key_down=False):
+        """`select(int)` (`:2554-2556`) and `select(int, boolean, boolean)` (`:2576-2593`)."""
+        if not (shift_key_down or alt_key_down):                  # :2577
+            self.select_on(None, index)                           # :2555, :2578
+            return
+        imp = IJ.get_image()                                      # :2579
+        if imp is None:                                           # :2580
+            return
+        previous_roi = imp.roi                                    # :2582
+        if previous_roi is None:                                  # :2583
+            self.select_on(None, index)                           # :2584
+            return
+        raise NotTranscribed("Roi.update(boolean, boolean) (Roi.java:2513-2539)")
 
     def select_on(self, imp, index):
         """select(ImagePlus, int), RoiManager.java:2559-2568 — ij1's *"Assigns the ROI at the
@@ -1598,6 +1885,12 @@ class RoiManager:
             self.run_command("add")                               # :217
         elif label == "Delete":                                   # :220
             self.delete(False)                                    # :221
+        elif label == "Measure":                                  # :225
+            self.measure(self.get_image())                        # :225
+        elif label == "Open...":                                  # :226
+            self.open(None)                                       # :227
+        elif label == "Save...":                                  # :228
+            self.save(None)                                       # :229
         elif label == "Deselect":                                 # :243
             self.deselect()                                       # :244
         elif label in BUTTON_REFUSALS:
@@ -1720,41 +2013,54 @@ class RoiManager:
             self.deselect()                                       # :2891
             self.image_id = 0                                     # :2892
 
-    # -- the macro door, :2223-2325 ----------------------------------------
-    def run_command(self, cmd):
-        """runCommand(String), RoiManager.java:2223-2325 — a second `run(String)`-shaped
-        dispatcher, which `macro_fork`'s `DISPATCH_LITERALS` counts.
-
-        Thirty verbs, **eight** of which this port executes (`RUN_COMMAND_VERBS`); the other
-        twenty-two are `_RUN_COMMAND_LADDER`, the two sets are disjoint, and
-        `tests/test_roi_manager.py` derives both figures. **The two kinds of no are kept
-        apart**: a verb ij1's ladder has and PyFiji does not raises, and a verb ij1's ladder
-        does not have answers `False` (`:2322`), which is ij1's contract and what
-        `setOverlay:2913`'s caller would read.
+    # -- the macro door, :2223-2394, :2543-2551 -----------------------------
+    def run_command(self, cmd, name=_UNSET, line_width=_UNSET):
+        """`runCommand(String)`, `runCommand(ImagePlus, String)`, `runCommand(String, String)`
+        and `runCommand(String, String, double)`, `RoiManager.java:2223-2394` & `:2543-2551`.
 
         `macro = true` for the duration (`:2225`, `:2323`) is what makes `delete` skip its
         confirmation dialog; that is the field's whole purpose and `delete:561` is its one
         reader.
-
-        `IJ.shiftKeyDown()`/`altKeyDown()` (`:2228-2229`) are read for the `add` verb and both
-        answer false here — `ij1/ij.py` has no key state, because PyFiji's modifier keys reach
-        a command through `ui/` and no row asks for them. So `add` takes the plain arm, which
-        is the arm `Add [t]` wants.
         """
+        if not isinstance(cmd, str):                              # :2328-2333, (imp, cmd)
+            WindowManager.set_temp_current_image(cmd)             # :2329
+            try:
+                return self.run_command(name)                     # :2330
+            finally:
+                WindowManager.set_temp_current_image(None)        # :2331
+
+        if line_width is not _UNSET:                              # :2543-2551, (cmd, hex, lw)
+            hex_color = None if name is _UNSET else name
+            if hex_color is None and line_width == 1.0 and (
+                    IJ.alt_key_down() and not macro.is_batch_mode()):
+                self.add_roi_prompting(True)                      # :2545
+            else:
+                if hex_color is not None:
+                    raise NotTranscribed("Colors.decode (Colors.java:139-160)")
+                self._add_roi(None, False, None, int(round(line_width)))  # :2548
+            return True                                           # :2550
+
+        if name is not _UNSET:                                    # :2337-2394, (cmd, name)
+            return self._run_command_two(cmd, name)
+
         cmd = cmd.lower()                                         # :2224
         self.macro = True                                         # :2225
         ok = True                                                 # :2226
         try:
             if cmd == "add":                                      # :2227
                 # `:2228-2235` — `Interpreter.isBatchMode()` zeroes both modifiers, and both
-                # are already false here. See the docstring.
+                # are already false here.
                 self.add(False, False)                            # :2234
-            elif cmd in ("add & draw", "update", "update2"):      # :2238-2242
+            elif cmd == "add & draw":                             # :2237
+                self.add_and_draw(False)                          # :2238
+            elif cmd in ("update", "update2"):                    # :2239-2242
                 self._refuse_verb(cmd)
             elif cmd == "delete":                                 # :2243
                 self.delete(False)                                # :2244
-            elif cmd in ("measure", "draw", "fill", "label", "and", "or", "combine",
-                         "xor", "split", "sort"):                 # :2245-2269
+            elif cmd == "measure":                                # :2245
+                self.measure(self.get_image())                    # :2247
+            elif cmd in ("draw", "fill", "label", "and", "or", "combine",
+                         "xor", "split", "sort"):                 # :2257-2272
                 self._refuse_verb(cmd)
             elif cmd.startswith("multi measure") or cmd.startswith("multi-measure"):
                 self._refuse_verb("multi measure")                # :2270-2271
@@ -1798,6 +2104,43 @@ class RoiManager:
         finally:
             self.macro = False                                    # :2323
         return ok                                                 # :2324
+
+    def _run_command_two(self, cmd, name):
+        """`runCommand(String, String)`, `RoiManager.java:2337-2394`."""
+        from pyfiji.ij1 import opener, prefs
+
+        cmd = cmd.lower()                                         # :2338
+        self.macro = True                                         # :2339
+        try:
+            if cmd == "open":                                     # :2340
+                return self.open(opener.make_full_path(name))     # :2341
+            if cmd == "save":                                     # :2344
+                if name is not None and name.endswith(".roi"):    # :2346
+                    return self.save_one(self.get_indexes(), name)  # :2347
+                return self._save_zip(name, False)                # :2349
+            if cmd == "save selected":                            # :2351
+                if name is not None and name.endswith(".roi"):    # :2352
+                    return self.save_one(self.get_indexes(), name)  # :2353
+                return self._save_zip(name, True)                 # :2355
+            if cmd == "rename":                                   # :2356
+                self.rename(name)                                 # :2357
+                return True                                       # :2359
+            if cmd in ("set color", "set fill color"):            # :2360-2369
+                raise NotTranscribed("Colors.decode (Colors.java:139-160)")
+            if cmd == "set line width":                           # :2370
+                raise NotTranscribed("RoiManager.setProperties (RoiManager.java:1509-1643)")
+            if cmd == "associate":                                # :2376
+                raise NotTranscribed(
+                    "RoiManager.options / Prefs.showAllSliceOnly (RoiManager.java:1918-1959)")
+            if cmd == "centered":                                 # :2380
+                self.restore_centered = (name == "true")          # :2381
+                return True                                       # :2383
+            if cmd == "usenames":                                 # :2384
+                raise NotTranscribed(
+                    "RoiManager.options / Prefs.useNamesAsLabels (RoiManager.java:1918-1959)")
+            return False                                          # :2393
+        finally:
+            self.macro = False
 
     @staticmethod
     def _refuse_verb(cmd):
@@ -1897,10 +2240,8 @@ class RoiManager:
 #: module-level constant, and because `RUN_COMMAND_VERBS` above is the complement a test
 #: reads against `:2223-2325`.
 _RUN_COMMAND_LADDER = {
-    "add & draw": "RoiManager.addAndDraw (RoiManager.java:537-549)",
     "update": f"{BUTTON_REFUSALS['Update']}",
     "update2": f"{BUTTON_REFUSALS['Update']}",
-    "measure": f"{BUTTON_REFUSALS['Measure']}",
     "draw": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
     "fill": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
     "label": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",

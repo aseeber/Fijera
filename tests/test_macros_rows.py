@@ -387,7 +387,8 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # Memory...` was the last label of its window class, so the entry's labels and its
     # window classes came apart again and `WINDOW_CLASSES` lost a second whole key --
     # `ij.plugin.frame.PlugInFrame`, the class #406 named the entry after.
-    assert len(on_entry) == 6
+    # **6 -> 5 with Batch 5 (`B5-6`)**: `Show Info...` ran.
+    assert len(on_entry) == 5
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     # 4 -> 3 with [#555](https://github.com/aseeber/PyFiji/issues/555), the ninth departure
     # and the ninth from this half.
@@ -1627,7 +1628,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # port has; the numerator counts files that **mention** the recorder; and a window
     # class added on the far side of the ADR 0009 seam can only ever move the first.
     # **316 -> 317 with Batch 2 (2026-11-12, P6-P9)**: +1 module (`ij1/ellipse_fitter.py`), 0 new `Recorder` mentions.
-    assert (recorder_hits, total) == (81, 317)
+    # **317 -> 319 with Batch 5 (2026-11-15, B5-3/B5-9)**: +2 modules (`ij1/roi_properties.py`, `ij1/fits_reader.py`), 0 new `Recorder` mentions.
+    assert (recorder_hits, total) == (81, 319)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1843,7 +1845,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # implements it. That is the entry above's reading at its sharpest: this half of
     # the pair rose on a module that **has** the thing it names, and the search cannot
     # tell that from a module declaring it absent.
-    assert interpreter_hits == 57
+    # **57 -> 58 with Batch 5**, one modified module added an `Interpreter` reference.
+    assert interpreter_hits == 58
     # **The skip list is per-word as of [#597](https://github.com/aseeber/PyFiji/issues/597)**,
     # and the reason is a case this pair had never produced: `ij1/ij.py` and
     # `ui/main_window.py` **started** naming the recorder on that landing — `IJ.recording()`
@@ -2230,7 +2233,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # *capability* rather than an absence, a caller, a note or an unreachable call. The
     # pin has now been raised by every relationship a word can have to the work it names
     # except the one a reader assumes it counts.
-    assert (before, before_interp) == (67, 51)
+    # **(67, 51) -> (67, 52) with Batch 5 (`B5-6`)**, `ij1/image_info.py` added an `Interpreter` reference.
+    assert (before, before_interp) == (67, 52)
     assert recorder_hits > interpreter_hits
 
 

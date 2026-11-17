@@ -174,7 +174,9 @@ def test_the_other_eighteen_rows_of_this_class_stay_notbuilt_with_no_sentence():
               if r["klass"] == "ij.plugin.Selection"}
     assert LABEL in built <= labels
     assert len(labels) >= 20
-    assert len(labels - built) == 17                # 18 until Select None was built
+    # Batch 5 (B5-1) built 5 more Selection arms (`add`, `inverse`, `mask`, `ellipse`, `hull`),
+    # reducing `labels - built` from 17 to 12.
+    assert len(labels - built) == 12                # 17 before B5-1 built add/inverse/mask/ellipse/hull
     for label in labels - built:
         factory, _argument = executer.COMMANDS[label]
         assert factory.__name__ == "NotBuilt", label
@@ -299,9 +301,10 @@ def test_an_unknown_argument_and_the_nineteen_unbuilt_ones_refuse_by_name(staged
     quietly for every argument but `"add"`, so a `Selection` run on an empty desktop refuses
     nothing and proves nothing. The fixture is the precondition for that reason.
     """
-    assert len(selection.UNBUILT_ARGUMENTS) == 18           # "none" left with Select None
+    assert len(selection.UNBUILT_ARGUMENTS) == 13           # 18 before B5-1 built add/inverse/mask/ellipse/hull
     assert "from" not in selection.UNBUILT_ARGUMENTS
     assert "none" not in selection.UNBUILT_ARGUMENTS
+    assert "add" not in selection.UNBUILT_ARGUMENTS
     for argument in selection.UNBUILT_ARGUMENTS:
         with pytest.raises(NotTranscribed) as caught:
             selection.Selection().run(argument)
@@ -318,9 +321,10 @@ def test_with_no_image_every_argument_but_add_returns_quietly():
     manager has its own, and `"none"` under a macro is allowed to do nothing at all.
     """
     WindowManager.set_current_image(None)
-    with pytest.raises(NotTranscribed):
-        selection.Selection().run("add")
-    for argument in ("all", "none", "from", "hull"):
+    # `"add"` is now built (B5-1) and opens/adds through RoiManager above the null check;
+    # the remaining unbuilt arguments (`"properties"`, `"all"`, `"none"`, `"from"`) return None
+    # or handle empty desktop quietly when no current image is open.
+    for argument in ("all", "none", "from", "rotate"):
         assert selection.Selection().run(argument) is None
 
 

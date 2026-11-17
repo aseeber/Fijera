@@ -562,7 +562,8 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # (`Monitor Memory...`) and the entry's `ij.plugin.frame.PlugInFrame` group emptied
     # outright. None of this submenu's rows is involved, which is this pin's standing
     # claim holding for the eighth time.
-    assert ranked[MECHANISM] == 6
+    # **6 -> 5 with Batch 5 (`B5-6`)**, `Image > Show Info...` ran.
+    assert ranked[MECHANISM] == 5
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which

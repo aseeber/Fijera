@@ -219,12 +219,8 @@ READER_TYPES = frozenset({TIFF, DICOM, TIFF_AND_DICOM, FITS, PGM, JPEG, GIF, PNG
 #: refuses from inside is in `awt_image`'s docstring — a CMYK JPEG, an interlaced PNG, a
 #: colour-type/bit-depth pair no specimen measured.
 #:
-#: **`GIF` is deliberately absent**, and it is the one entry where the same file behaves
-#: differently on two paths. `getFileType`'s `case GIF` goes to `ij.plugin.GIF_Reader`
-#: (`Opener.java:355-356`), which nothing here transcribes and nothing has measured;
-#: `openCachedImage` avoids it by name for a *cached sample* only (`:536-537`). So a GIF
-#: dropped into an import folder refuses, and the same GIF through `File ▸ Open Samples`
-#: opens — ij1's own asymmetry, not a gap in the set.
+#: **`GIF`, `BMP`, and `FITS` joined later**, routing to `_open_gif`, `_open_bmp`, and
+#: `fits_reader.run` respectively (`Opener.java:355-365`).
 #:
 #: **`AVI` joined at [#643](https://github.com/aseeber/PyFiji/issues/643)** and it is the
 #: fourth conditional member, refusing from inside for the five arms
@@ -235,7 +231,7 @@ READER_TYPES = frozenset({TIFF, DICOM, TIFF_AND_DICOM, FITS, PGM, JPEG, GIF, PNG
 #: `avi-reader-reference.tsv` grades `makeStack` and not the `ImagePlus` `run:331-345`
 #: builds on top of it. `docs/wayfinder/avi-reader-run.tsv` is that reference and
 #: `tools/avi_reader_survey.py --compare-run` is what grades this door against it.
-TRANSCRIBED_TYPES = frozenset({TIFF, PGM, ZIP, JPEG, PNG, AVI})
+TRANSCRIBED_TYPES = frozenset({TIFF, FITS, PGM, ZIP, JPEG, GIF, BMP, PNG, AVI})
 
 #: CompositeImage.java:20-22 — the three display modes `mode=` can name.
 COMPOSITE = 1
@@ -390,6 +386,10 @@ FORMAT_TIFF = 2
 #: another by it, which is the point: ij1 records *how* the pixels arrived (a Toolkit
 #: decode) rather than which of the two formats they arrived in.
 FORMAT_GIF_OR_JPG = 3
+#: `FileInfo.java:81` — `FITS`, set by `FitsDecoder.getInfo`.
+FORMAT_FITS = 4
+#: `FileInfo.java:82` — `BMP`, set by `BMPDecoder.getFileInfo`.
+FORMAT_BMP = 5
 #: `FileInfo.java:86` — `IMAGEIO`, set by `openUsingImageIO` at `:772`. One row.
 FORMAT_IMAGEIO = 9
 #: `FileInfo.java:83`. Set by `DicomDecoder.getFileInfo` at `:541` and then **overwritten**
@@ -1232,16 +1232,12 @@ def open_image(path, silent_mode=False):
         reader.run(str(path))                    # :370
         return reader.get_image_plus()           # :371
     if file_type == GIF:                         # Opener.java:355-356
-        # **The one arm that is a different reader from the same file's other route.**
-        # `openCachedImage` sends a cached `.gif` to `openJpegOrGif` by name (`:536-537`)
-        # because `GIF_Reader` *"does not correctly handle inverting LUTs"* — so a GIF
-        # reaching *here* came through `File ▸ Open...` or an import, and ij1 gives it to
-        # `GIF_Reader` (741 lines, a transcription no measured row would exercise).
-        raise NotTranscribed(
-            f"{path.name}: `getFileType`'s `case GIF` goes to `ij.plugin.GIF_Reader` "
-            "(Opener.java:355-356), which is a *different* path from the same file "
-            "opened through `File ▸ Open Samples` — that one is `openJpegOrGif` by ij1's "
-            "own special case at :536-537. Nothing has measured GIF_Reader's output")
+        return _open_gif(path)
+    if file_type == BMP:                         # Opener.java:361-363
+        return _open_bmp(path)
+    if file_type == FITS:                        # Opener.java:364-365
+        from pyfiji.ij1 import fits_reader
+        return fits_reader.run(path)
     # The list of what *is* built comes out of `TRANSCRIBED_TYPES` rather than being
     # written here, so a reader arriving updates one place. It was a sentence until #57
     # added two types and the sentence spelled one of them differently from
@@ -1756,6 +1752,103 @@ def open_using_image_io(path):
     return imp
 
 
+def _pil_single_frame_to_image_plus(title: str, im):
+    """Convert one loaded Pillow image into a PyFiji `ImagePlus`."""
+    from pyfiji.ij1.color_processor import pack_rgb
+    from pyfiji.ij1.image_plus import ImagePlus
+    from pyfiji.ij1.lut import Lut
+
+    if im.mode == "P":
+        arr = np.asarray(im, dtype=np.uint8)
+        raw_pal = im.getpalette()
+        if raw_pal:
+            n_entries = min(len(raw_pal) // 3, 256)
+            pal = np.asarray(raw_pal[:n_entries * 3], dtype=np.uint8).reshape(
+                n_entries, 3
+            )
+            return ImagePlus.from_array(
+                title, arr, image_type=GRAY8, luts=[Lut(pal)]
+            )
+        return ImagePlus.from_array(title, arr, image_type=GRAY8)
+    if im.mode == "L":
+        return ImagePlus.from_array(
+            title, np.asarray(im, dtype=np.uint8), image_type=GRAY8
+        )
+    if im.mode == "1":
+        arr = np.where(np.asarray(im, dtype=bool), np.uint8(255), np.uint8(0))
+        return ImagePlus.from_array(title, arr, image_type=GRAY8)
+    rgb = np.asarray(im.convert("RGB"), dtype=np.uint8)
+    return ImagePlus.from_array(title, pack_rgb(rgb), image_type=COLOR_RGB)
+
+
+def _open_gif(path):
+    """Open a GIF file (`Opener.java:355-356` / `ij.plugin.GIF_Reader` conventions).
+
+    Single-frame GIFs keep indexed/grayscale `GRAY8` (with palette `Lut` when present)
+    or `COLOR_RGB`; multi-frame GIFs decode every frame as `COLOR_RGB` and collapse
+    to `GRAY8` when all frames are grayscale and `OPEN_GRAYSCALE_JPEGS_AS_RGB` is false
+    (`GIF_Reader.java:39-40`).
+    """
+    from PIL import Image, ImageSequence
+    from pyfiji.ij1 import prefs
+    from pyfiji.ij1.color_processor import pack_rgb
+    from pyfiji.ij1.image_plus import ImagePlus
+
+    path = pathlib.Path(path)
+    with Image.open(path) as im:
+        n_frames = getattr(im, "n_frames", 1)
+        if n_frames <= 1:
+            im.load()
+            imp = _pil_single_frame_to_image_plus(path.name, im)
+        else:
+            rgb_frames = [
+                np.asarray(frame.convert("RGB"), dtype=np.uint8)
+                for frame in ImageSequence.Iterator(im)
+            ]
+            all_gray = (
+                not prefs.get(prefs.OPEN_GRAYSCALE_JPEGS_AS_RGB)
+                and all(
+                    np.array_equal(f[..., 0], f[..., 1])
+                    and np.array_equal(f[..., 1], f[..., 2])
+                    for f in rgb_frames
+                )
+            )
+            if all_gray:
+                imp = ImagePlus.from_array(
+                    path.name,
+                    np.stack([f[..., 0] for f in rgb_frames], axis=0),
+                    image_type=GRAY8,
+                )
+            else:
+                imp = ImagePlus.from_array(
+                    path.name,
+                    np.stack([pack_rgb(f) for f in rgb_frames], axis=0),
+                    image_type=COLOR_RGB,
+                )
+    imp.file_info = FileInfo(
+        directory=_with_separator(str(path.resolve().parent)),
+        file_name=path.name,
+        file_format=FORMAT_GIF_OR_JPG,
+    )
+    return imp
+
+
+def _open_bmp(path):
+    """Open a BMP file (`Opener.java:361-363` / `ij.plugin.BMP_Reader` conventions)."""
+    from PIL import Image
+
+    path = pathlib.Path(path)
+    with Image.open(path) as im:
+        im.load()
+        imp = _pil_single_frame_to_image_plus(path.name, im)
+    imp.file_info = FileInfo(
+        directory=_with_separator(str(path.resolve().parent)),
+        file_name=path.name,
+        file_format=FORMAT_BMP,
+    )
+    return imp
+
+
 def _with_separator(directory: str) -> str:
     """`dir + File.separator` — one trailing separator, never two.
 
@@ -1799,10 +1892,10 @@ def open_temp_image(directory, name, silent_mode=True):
 
     **A missing reader still raises.** #41 chose this split rather than swallowing
     everything: a format ij1 *would* have opened and PyFiji has not transcribed —
-    GIF, BMP, DICOM and FITS — is a gap in this repo and
+    DICOM — is a gap in this repo and
     not a property of the file, so it says so. (JPEG, PNG and ZIP left that list at
-    #57 and #49, and **AVI left it at
-    [#643](https://github.com/aseeber/PyFiji/issues/643)**; the message itself has been
+    #57 and #49, **AVI left it at [#643](https://github.com/aseeber/PyFiji/issues/643)**,
+    and GIF, BMP and FITS left it here; the message itself has been
     derived from `TRANSCRIBED_TYPES` since #57 and this sentence is the one place the
     names are still written out — which is why it has gone stale twice, once in each
     direction. #637 built the demuxer and made the clause *"PyFiji has no AVI reader"*

@@ -731,8 +731,9 @@ def test_the_gif_arm_of_openurl_never_reaches_gif_reader(tmp_path, served_urls,
     cs.precondition("a", tmp_path / "a")
     imp = opener.open_url(CLOWN)
     assert imp is not None and (imp.width, imp.height) == (320, 200)
-    assert opener.GIF not in opener.TRANSCRIBED_TYPES, (
-        "File ▸ Open... on a GIF still refuses, because that door alone reaches GIF_Reader")
+    # Batch 5 (B5-9) built `File ▸ Open...` GIF decoding too, so `opener.GIF` now sits in
+    # `TRANSCRIBED_TYPES` (`open_url` still routes via `openJpegOrGifUsingURL`).
+    assert opener.GIF in opener.TRANSCRIBED_TYPES
 
 
 def test_the_cold_gif_carries_no_file_info_from_the_reader(served_urls, fetched_url):

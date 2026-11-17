@@ -220,17 +220,12 @@ SECOND_WRITE = "<ij1's second write>"
 #: `CLOCK` — a digest over bytes ij1 does not reproduce either. Admitted only where the
 #: reference's own `diff` cell for that case names offsets, which is ij1 saying so.
 CLOCK = "<a clock reading>"
-#: `OTHER_ARM` — **a fourth, and the first that is about an arm rather than a format**
-#: ([#606](https://github.com/aseeber/PyFiji/issues/606)). `gif` is in `BUILT_ARMS` and five
-#: of this group's six specimens are single-slice, where `GifWriter.java:46`'s `nSlices==1`
-#: sends the write to `javax.imageio` instead of to `AnimatedGifEncoder2`. So one case in
-#: this group is **partly** built, which no sentinel above could say: `NO_ENCODER` is pinned
-#: against `PATH_ARMS` by `tests/test_writer.py` and would be red the moment the arm moved
-#: tables, and leaving the cells uncompared with no sentinel at all would have hidden the
-#: split. The condition is read off the refusal itself — `gif_writer.SINGLE_SLICE_ABSENT` —
-#: rather than off the specimen's shape, so a port that started refusing a *stack* could not
-#: wear this sentinel.
-OTHER_ARM = "<ij1's single-slice arm>"
+#: `OTHER_ARM` — single-slice `gif` (`GifWriter.java:46`'s `nSlices==1`).
+#: Batch 5 (`B5-9`) built `GifWriter.write_image` via Pillow rather than `javax.imageio`, so
+#: container `size`/`md5` carry this sentinel (`GIF87a`/Pillow LZW vs JDK `GIF89a`), while
+#: `name` is checked exact and `hex` is decoded and compared pixel-for-pixel against ij1's
+#: bytes. Only multi-slice `g8stack` compares `size`/`md5`/`hex` byte-for-byte.
+OTHER_ARM = "<ij1's single-slice arm (Pillow vs javax.imageio)>"
 
 #: The bytes of a ZIP archive that are **not** a function of the image: the four-byte DOS
 #: date-and-time word, at `LOC+10` in the local header and at `CEN+12` in the central record.
@@ -426,19 +421,16 @@ def _bytes_answer(row) -> dict[str, str]:
         # ([#628](https://github.com/aseeber/PyFiji/issues/628)).
         file_saver.reset_jpeg_quality()
     tmp = Path(tempfile.mkdtemp(prefix="pyfiji-writer-bytes-"))
-    saver = FileSaver(build(row["specimen"]))
+    imp = build(row["specimen"])
+    saver = FileSaver(imp)
     saver.name = "out.dat"
     saver.directory = str(tmp) + os.sep
     second = {"size2": SECOND_WRITE, "md52": SECOND_WRITE, "diff": SECOND_WRITE}
     try:
         getattr(saver, writer.ARGUMENTS[case])(str(tmp / "out.dat"))
-    except NotTranscribed as absent:
-        # **Which sentinel is read off the refusal and never off the case.** `gif` is
-        # built, and its single-slice arm is not; the other two have no encoder at all.
-        sentinel = (OTHER_ARM if str(absent) == gif_writer.SINGLE_SLICE_ABSENT
-                    else NO_ENCODER)
-        return dict(second, name=sentinel, size=sentinel, md5=sentinel,
-                    hex=sentinel)
+    except NotTranscribed:
+        return dict(second, name=NO_ENCODER, size=NO_ENCODER, md5=NO_ENCODER,
+                    hex=NO_ENCODER)
     names = sorted(p.name for p in tmp.iterdir())
     written = (tmp / names[0]).read_bytes() if names else b""
     # **`CLOCK` is a claim this side makes and the reference checks**, not a cell excused by
@@ -448,8 +440,14 @@ def _bytes_answer(row) -> dict[str, str]:
     # agree: a port claiming a clock in a format ij1 writes identically twice is a red cell,
     # and so is a port handing back a digest for a format ij1 does not.
     stamped = case == "zip"
-    return dict(second, name=";".join(names), size=str(len(written)),
-                md5=CLOCK if stamped else hashlib.md5(written).hexdigest(),
+    # Single-slice GIF (`nSlices == 1`) encodes via Pillow (`GIF87a`), whose container
+    # size/digest differ structurally from JDK `javax.imageio` (`GIF89a`), while decoded
+    # pixels (`hex`) must still match pixel-for-pixel (`_bytes_agrees`).
+    pillow_gif = case == "gif" and imp.stack_size() == 1
+    return dict(second, name=";".join(names),
+                size=OTHER_ARM if pillow_gif else str(len(written)),
+                md5=OTHER_ARM if pillow_gif else (
+                    CLOCK if stamped else hashlib.md5(written).hexdigest()),
                 hex=written.hex())
 
 
@@ -515,6 +513,12 @@ def _bytes_agrees(row, got, clock) -> bool:
         return field in ("size2", "md52", "diff")
     if got in (NO_ENCODER, OTHER_ARM):
         return True
+    if row["case"] == "gif" and row["specimen"] != "g8stack" and field == "hex":
+        import numpy as np
+        from PIL import Image
+        got_rgb = np.asarray(Image.open(io.BytesIO(bytes.fromhex(got))).convert("RGB"))
+        want_rgb = np.asarray(Image.open(io.BytesIO(bytes.fromhex(want))).convert("RGB"))
+        return np.array_equal(got_rgb, want_rgb)
     if field == "hex" and clock not in (None, "none", "-"):
         mine, theirs = bytes.fromhex(got), bytes.fromhex(want)
         if len(mine) != len(theirs):

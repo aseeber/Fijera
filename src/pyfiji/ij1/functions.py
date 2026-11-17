@@ -79,10 +79,11 @@ NOT TRANSCRIBED
   still absent is the *latching* — ADR 0007's `Plane` is frozen, so a drawing colour is
   computed per call rather than left on a processor — and `globalLineWidth`, whose only
   writer is the `setLineWidth` built-in and which therefore cannot be non-zero.
-* **`defaultImp`/`defaultIP` caching, `writer`, `roiManager`, `resultsPending`,
+* **`defaultImp`/`defaultIP` caching, `writer`, `resultsPending`,
   `unUpdatedTable` and `plot`** — the state `Interpreter.finishUp` tears down, named
   absent there as well. `resetImage` and `fontSet` left this list at #612: the first is
   built as the one statement of it this port can have and the second is a real field.
+  `roiManager` is built as of B5-2 via `roi_manager()`.
 
 THE THIRD SLICE IS ONE BUILT-IN AND NINE THAT CARRY IT
 =======================================================
@@ -185,6 +186,9 @@ _AWT_COLORS = {
 _FONT_STYLES = ("PLAIN", "BOLD", "ITALIC", "BOLDITALIC")
 
 
+#: `macro_constants.NUMERIC_FUNCTIONS` ("roiManager", 1048).
+_ROI_MANAGER = 1048
+
 #: Every built-in id the five dispatchers below answer, as **data**.
 #:
 #: Written out because a dispatcher is an `if` chain and an `if` chain cannot be asked a
@@ -221,7 +225,8 @@ BUILT_IDS = frozenset(
        # property of ij1's switch rather than of the ticket.
        mc.SELECT_WINDOW, mc.SET_FOREGROUND_COLOR, mc.SET_BACKGROUND_COLOR,
        mc.SET_COLOR, mc.MAKE_RECTANGLE, mc.DRAW_STRING, mc.SET_BATCH_MODE,
-       mc.SET_JUSTIFICATION, mc.SET_FONT, mc.NEW_IMAGE, mc.RENAME))
+       mc.SET_JUSTIFICATION, mc.SET_FONT, mc.NEW_IMAGE, mc.RENAME,
+       _ROI_MANAGER))
 
 
 class Functions:
@@ -290,6 +295,11 @@ class Functions:
         #: (`:123`), which is not built. `update_and_draw` reads it and takes the redraw
         #: arm on every call here because nothing can clear it.
         self.autoUpdate = True
+        #: `:58` — `RoiManager roiManager`, set during batch-mode `roiManager(...)` calls.
+        self.roiManager = None
+        #: `:37` — modifier flags checked by `roiManager("select", index)`.
+        self.shiftKeyDown = False
+        self.altKeyDown = False
 
     # -- the five dispatchers ------------------------------------------------------------
 
@@ -319,6 +329,8 @@ class Functions:
             return self.starts_with_ends_with(identifier)         # :225
         if identifier == mc.PARSE_INT:
             return self.parse_int()                               # :229
+        if identifier == _ROI_MANAGER:
+            return self.roi_manager()                             # :234
         self._refuse(identifier, "a numeric built-in")
         return 0.0
 
@@ -3476,6 +3488,116 @@ class Functions:
         if len(array) == 0 or self.interp.next_next_token() == ord('.'):
             return False
         return array[0].get_type() == variable_module.STRING
+
+    def is_array_arg(self) -> bool:
+        """`isArrayArg()`, `:3153-3162`."""
+        from pyfiji.ij1 import variable as variable_module
+
+        next_token = self.pgm.code[self.interp.pc + 1]            # :3154
+        tok = next_token & 0xFF                                   # :3155
+        if tok == mc.ARRAY_FUNCTION:                              # :3156
+            return True
+        if tok != mc.WORD:                                        # :3157
+            return False
+        v = self.interp.lookup_variable_at(next_token >> mc.TOK_SHIFT)  # :3158
+        if v is None:                                             # :3159
+            return False
+        return (v.get_type() == variable_module.ARRAY
+                and self.interp.next_next_token() != ord('['))    # :3161
+
+    def set_multiple_indexes(self, rm) -> float:
+        """`setMultipleIndexes(RoiManager)`, `:3164-3178`."""
+        if self.interp.next_token() == ord(','):                  # :3165
+            self.interp.get_comma()                               # :3166
+        indexes = self.get_numeric_array()                        # :3167
+        self.interp.get_right_paren()                             # :3168
+        selected = []                                             # :3169
+        count = rm.get_count()                                    # :3170
+        for idx_val in indexes:                                   # :3171
+            idx = _jint(idx_val)                                  # :3172
+            if idx < 0 or idx >= count:                           # :3173
+                self.interp.error(f"Invalid index: {idx}")        # :3174
+            selected.append(idx)
+        rm.set_selected_indexes(selected)                         # :3176
+        return float("nan")                                       # :3177
+
+    def roi_manager(self) -> float:
+        """`roiManager()`, `:3076-3151` — macro interface to `RoiManager`."""
+        from pyfiji.ij1 import executer
+        from pyfiji.ij1 import roi_manager as rm_module
+        from pyfiji.ij1.interpreter import Interpreter
+
+        cmd = self.get_first_string().lower()                     # :3077-3078
+        path = None                                               # :3079
+        color = None                                              # :3080
+        line_width = 1.0                                          # :3081
+        index = 0                                                 # :3082
+        count_or_index = float("nan")                             # :3084
+        two_arg_command = cmd in (                                # :3085-3088
+            "open", "save", "rename", "set color", "set fill color",
+            "set line width", "associate", "centered", "usenames",
+            "save selected",
+        )
+        select = (cmd == "select")                                # :3089
+        multi_select = False                                      # :3090
+        add = (cmd == "add")                                      # :3091
+        if two_arg_command:                                       # :3092
+            path = self.get_last_string()                         # :3093
+        elif add:                                                 # :3094
+            if self.interp.next_token() == ord(','):              # :3095
+                self.interp.get_comma()                           # :3096
+                color = self.get_string()                         # :3097
+            if self.interp.next_token() == ord(','):              # :3099
+                self.interp.get_comma()                           # :3100
+                line_width = self.interp.get_expression()         # :3101
+            self.interp.get_right_paren()                         # :3103
+        elif select:                                              # :3104
+            self.interp.get_comma()                               # :3105
+            multi_select = self.is_array_arg()                    # :3106
+            if not multi_select:                                  # :3107
+                index = _jint(self.interp.get_expression())       # :3108
+                self.interp.get_right_paren()                     # :3109
+        elif cmd == "translate":                                  # :3111
+            self.get_next_arg()                                   # :3112
+            self.get_last_arg()                                   # :3113
+        else:
+            self.interp.get_right_paren()                         # :3115
+
+        if rm_module.get_instance() is None and self.roiManager is None:  # :3116
+            if Interpreter.is_batch_mode() or rm_module.show_listener is None:  # :3117
+                # Headless / batch mode: register a windowless singleton so subsequent
+                # macros and callers (e.g. RoiManager.get_roi_manager) share its ROIs.
+                self.roiManager = rm_module.get_roi_manager()     # :3118
+            else:
+                executer.run("ROI Manager...")                    # :3120
+        rm = (self.roiManager if self.roiManager is not None
+              else rm_module.get_instance())                      # :3122
+        if rm is None:                                            # :3123
+            self.interp.error("ROI Manager not found")            # :3124
+        if multi_select:                                          # :3125
+            return self.set_multiple_indexes(rm)                  # :3126
+        if two_arg_command:                                       # :3127
+            rm.run_command(cmd, path)                             # :3128
+        elif add:                                                 # :3129
+            rm.run_command("Add", color, line_width)              # :3130
+        elif select:                                              # :3131
+            n = rm.get_count()                                    # :3132
+            self.check_index(index, 0, n - 1)                     # :3133
+            if self.shiftKeyDown or self.altKeyDown:              # :3134
+                rm.select(index, self.shiftKeyDown, self.altKeyDown)  # :3135
+                self.shiftKeyDown = self.altKeyDown = False       # :3136
+            else:
+                rm.select(index)                                  # :3138
+        elif cmd in ("count", "size"):                            # :3139
+            count_or_index = float(rm.get_count())                # :3140
+        elif cmd == "index":                                      # :3141
+            count_or_index = float(rm.get_selected_index())       # :3142
+        elif cmd == "translate":                                  # :3143
+            raise NotTranscribed("RoiManager.translate (RoiManager.java:2491-2507)")
+        else:                                                     # :3146
+            if not rm.run_command(cmd):                           # :3147
+                self.interp.error("Invalid ROI Manager command")  # :3148
+        return count_or_index                                     # :3150
 
     def check_index(self, index: int, lower: int, upper: int) -> None:
         """`:687-690`."""
