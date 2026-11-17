@@ -110,6 +110,7 @@ KEYWORD_IDS = (MACRO, VAR, IF, ELSE, WHILE, DO, FOR, FUNCTION,
 #: the id has to be named to say the field is still unwritten.
 RUN = 300
 SELECT_WINDOW = 302
+WAIT = 303
 PRINT = 307
 #: `:34`. Named only because ij1 writes `case PRINT: case WRITE:` as one arm (`:105`) and a
 #: port that collapsed the two would be claiming a choice ij1 does not make.
@@ -186,20 +187,24 @@ ROUND = 1009
 SIN = 1010
 SQRT = 1011
 TAN = 1012
+GET_TIME = 1013
 NSLICES = 1021
 LENGTH_OF = 1022
 ATAN = 1027
 INDEX_OF = 1030
 LAST_INDEX_OF = 1031
+CHAR_CODE_AT = 1032
 STARTS_WITH = 1034
 ENDS_WITH = 1035
 ATAN2 = 1036
 PARSE_INT = 1039
+PARSE_FLOAT = 1040
 ASIN = 1046
 ACOS = 1047
 IS = 1050
 STACK = 1052
 MATCHES = 1053
+MATH = 1059
 
 #: `:90-98` paired with `:99-107`.
 NUMERIC_FUNCTIONS = (
@@ -221,12 +226,16 @@ NUMERIC_FUNCTIONS = (
 
 # `:110-115` — the string functions this port names.
 D2S = 2000
+TO_HEX = 2001
+TO_BINARY = 2002
 GET_STRING = 2004
 SUBSTRING = 2005
+FROM_CHAR_CODE = 2006
 GET_DIRECTORY = 2008
 GET_ARGUMENT = 2009
 TO_LOWER_CASE = 2011
 TO_UPPER_CASE = 2012
+TO_STRING = 2015
 REPLACE = 2016
 DIALOG = 2017
 FILE = 2019
