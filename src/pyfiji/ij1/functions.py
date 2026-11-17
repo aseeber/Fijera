@@ -226,11 +226,41 @@ BUILT_IDS = frozenset(
        mc.SELECT_WINDOW, mc.SET_FOREGROUND_COLOR, mc.SET_BACKGROUND_COLOR,
        mc.SET_COLOR, mc.MAKE_RECTANGLE, mc.DRAW_STRING, mc.SET_BATCH_MODE,
        mc.SET_JUSTIFICATION, mc.SET_FONT, mc.NEW_IMAGE, mc.RENAME,
-       _ROI_MANAGER))
+       _ROI_MANAGER,
+       # Batch 6 (B6-1): 15 built-ins for strings, math, list, wait, time & IJ.*
+       mc.WAIT, mc.MATH, mc.GET_TIME, mc.LENGTH_OF, mc.CHAR_CODE_AT,
+       mc.PARSE_FLOAT, mc.MATCHES, mc.TO_HEX, mc.TO_BINARY, mc.FROM_CHAR_CODE,
+       mc.TO_STRING, mc.REPLACE, mc.STRING, mc.LIST, mc.IJ_CALL))
 
 
 class Functions:
     """`:30-8471`, sliced to the core."""
+
+    #: `doMath` (`:339-405`), `doString` (`:4957-4995`), `doList` (`:5710-5797`),
+    #: `doIJ` (`:6667-6700`) built vs. absent member inventories (B6-1).
+    MATH_MEMBERS = (
+        "min", "max", "pow", "atan2", "constrain", "map",
+        "ceil", "abs", "cos", "exp", "floor", "log", "log10", "round",
+        "sin", "sqr", "sqrt", "tan", "atan", "asin", "acos", "erf",
+        "toRadians", "toDegrees",
+    )
+    MATH_MEMBERS_ABSENT = ()
+    STRING_MEMBERS = (
+        "append", "getResultsHeadings", "resetBuffer", "buffer",
+        "join", "trim", "pad", "format",
+    )
+    STRING_MEMBERS_ABSENT = ("copy", "copyResults", "paste", "show", "setFontSize")
+    LIST_MEMBERS = (
+        "get", "getValue", "set", "add", "put", "clear", "reset",
+        "setList", "getList", "size", "getSize", "setMeasurements",
+        "setCommands", "indexOf", "fromArrays", "toArrays",
+    )
+    LIST_MEMBERS_ABSENT = ()
+    IJ_MEMBERS = (
+        "pad", "deleteRows", "log", "freeMemory", "currentMemory",
+        "maxMemory", "getToolName", "getFullVersion", "checksum",
+    )
+    IJ_MEMBERS_ABSENT = ("redirectErrorMessages", "renameResults")
 
     def __init__(self, interp, pgm):
         self.interp = interp
@@ -300,23 +330,34 @@ class Functions:
         #: `:37` — modifier flags checked by `roiManager("select", index)`.
         self.shiftKeyDown = False
         self.altKeyDown = False
+        #: `:45`, `:47` — `StringBuffer buffer` and `Properties props` (`String.*` / `List.*`).
+        self.buffer = None
+        self.props = None
 
     # -- the five dispatchers ------------------------------------------------------------
 
     def get_function_value(self, identifier: int) -> float:
         """`getFunctionValue`, `:196-249` — the `NUMERIC_FUNCTION` band."""
+        from pyfiji.ij1 import macro_builtins_str_math as str_math
+
         if identifier == mc.GET_PIXEL:
             return self.get_pixel()
         if identifier in _MATH1:
             return self.math(identifier)
+        if identifier == mc.MATH:
+            return str_math.do_math(self)                         # :204
         if identifier in _MATH2:
             return self.math2(identifier)
+        if identifier == mc.GET_TIME:
+            return str_math.get_time(self)                        # :206
         if identifier == mc.IS:
             return self.is_()
         if identifier == mc.STACK:
             return self.do_stack()
         if identifier == mc.NSLICES:
             return self.get_stack_size()                          # :214
+        if identifier == mc.LENGTH_OF:
+            return str_math.length_of(self)                       # :215
         if identifier == mc.INDEX_OF:
             # **`indexOf(null)` and not `indexOf()`** (`:221`): the `null` is the *string
             # to search*, and passing it is what tells `index_of` to read its own first
@@ -325,21 +366,35 @@ class Functions:
             # only the member one was reachable; this is the top-level spelling, which is
             # the one `macros/Search.txt:86` uses.
             return self.index_of(None)                            # :221
+        if identifier == mc.CHAR_CODE_AT:
+            return str_math.char_code_at(self)                    # :223
         if identifier in (mc.STARTS_WITH, mc.ENDS_WITH):
             return self.starts_with_ends_with(identifier)         # :225
+        if identifier == mc.PARSE_FLOAT:
+            return _parse_double(self.get_string_arg())           # :228
         if identifier == mc.PARSE_INT:
             return self.parse_int()                               # :229
         if identifier == _ROI_MANAGER:
             return self.roi_manager()                             # :234
+        if identifier == mc.MATCHES:
+            return self.matches(None)                             # :239
         self._refuse(identifier, "a numeric built-in")
         return 0.0
 
     def get_string_function(self, identifier: int) -> str:
         """`getStringFunction`, `:251-…` — the `STRING_FUNCTION` band."""
+        from pyfiji.ij1 import macro_builtins_str_math as str_math
+
         if identifier == mc.D2S:
             return self.d2s()
+        if identifier == mc.TO_HEX:
+            return str_math.to_base_string(self, 16)              # :255
+        if identifier == mc.TO_BINARY:
+            return str_math.to_base_string(self, 2)               # :256
         if identifier == mc.SUBSTRING:
             return self.substring(None)
+        if identifier == mc.FROM_CHAR_CODE:
+            return str_math.from_char_code(self)                  # :260
         if identifier == mc.TO_LOWER_CASE:
             from pyfiji.ij1.interpreter import _to_lower_us
 
@@ -348,6 +403,10 @@ class Functions:
             from pyfiji.ij1.interpreter import _to_upper_us
 
             return _to_upper_us(self.get_string_arg())
+        if identifier == mc.TO_STRING:
+            return str_math.do_to_string(self)                    # :269
+        if identifier == mc.REPLACE:
+            return self.replace(None)                             # :270
         if identifier == mc.DIALOG:
             return self.do_dialog()                               # :271
         if identifier == mc.GET_STRING:
@@ -365,6 +424,12 @@ class Functions:
             return self.interp.argument if self.interp.argument is not None else ""
         if identifier == mc.FILE:
             return self.do_file()                                 # :273
+        if identifier == mc.STRING:
+            return str_math.do_string(self)                       # :278
+        if identifier == mc.LIST:
+            return str_math.do_list(self)                         # :281
+        if identifier == mc.IJ_CALL:
+            return str_math.do_ij(self)                           # :283
         self._refuse(identifier, "a string built-in")
         return ""
 
@@ -418,6 +483,10 @@ class Functions:
         """
         if identifier == mc.REQUIRES:
             self.requires()
+        elif identifier == mc.WAIT:
+            from pyfiji.ij1 import macro_builtins_str_math as str_math
+
+            str_math.do_wait(self)                                # :101
         elif identifier == mc.UPDATE_DISPLAY:
             # **`:124` is three statements and only the third is the method.** The
             # parentheses are eaten *here* — `updateDisplay()` itself parses nothing — and
