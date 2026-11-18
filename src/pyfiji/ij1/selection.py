@@ -69,13 +69,17 @@ than an arm that silently does not exist, and this paragraph is where that is sa
 from __future__ import annotations
 
 import math
+import time
 
 import numpy as np
 
-from pyfiji.ij1 import (blitter, image_plus, image_processor, image_statistics,
+from pyfiji.ij1 import (blitter, convolver, edm, generic_dialog, image_plus,
+                        image_processor, image_statistics, macro, measurements,
                         prefs, rank_filters, roi as roi_module, roi_decoder,
-                        roi_manager, threshold_to_selection, undo)
+                        roi_enlarger, roi_manager, roi_properties, roi_rotator,
+                        shape_roi, threshold_to_selection, toolbar, undo, wand)
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import java_round_to_int
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -89,52 +93,26 @@ NOT_A_MASK = ("This command creates a composite selection from\n"
               "The current image is not a mask and has not\n"
               "been thresholded.")
 
-#: The thirteen arguments `run` answers for and this port does not build, as the **words ij1
-#: types** rather than as labels. `_refuse` raises on any of them so that a Python caller
-#: reaching the class by hand gets the same answer a click gets; a click does not reach them
-#: at all, because `MENU_ROWS` names the built labels and `executer.register_menu_rows` files
-#: the rest as `NotBuilt`. See the module docstring on why there is no sentence per arm.
-#:
-#: **This tuple plus `MENU_ROWS`' eight arguments is the chain, and that is asserted rather
-#: than counted**: `tests/test_macro_language.py` reads every `arg.equals` literal out of
-#: `Selection.java:29-84` and requires the union to be exactly the twenty-one.
-UNBUILT_ARGUMENTS = ("restore", "spline", "interpolate", "circle", "toarea",
-                     "toline", "properties", "band", "tobox", "rotate",
-                     "translate", "enlarge", "rect")
+#: All twenty-one `Selection.run` arguments are now transcribed, so this tuple is empty.
+UNBUILT_ARGUMENTS: tuple[str, ...] = ()
+
+#: `Selection.java:21-27` — class statics persisted across invocations.
+band_size: int = 15                                               # :21
+smooth: bool = False                                              # :24
+adjust: bool = False                                              # :25
+translate_x: float = 0.0                                          # :26
+translate_y: float = 0.0                                          # :27
+_KERNEL = [1.0, 1.0, 1.0, 1.0, 1.0]                               # :19
 
 
 class Selection:
-    """Selection, Selection.java:17-1106. `PlugIn` and `Measurements`, twenty rows.
-
-    One instance field in ij1 that this port needs — `imp`, assigned by `run` at `:30` from
-    `WindowManager.getCurrentImage()` — and seven statics that belong to arms nobody here
-    takes (`bandSize`, `linec`, `fillc`, `lineWidth`, `smooth`, `adjust`, `translateX/Y`).
-    The statics are not declared: ADR 0018 §3's rule for an arm with no transcription applies
-    to its state as well, and a `lineWidth = 1` with no reader is a claim that the arm exists.
-    """
+    """Selection, Selection.java:17-1106. `PlugIn` and `Measurements`, twenty rows."""
 
     def __init__(self):
         self.imp = None
 
     def run(self, arg):
-        """`run(String)`, Selection.java:29-84 — the twenty-one-way chain.
-
-        The first three statements are not part of the chain and all three matter:
-        `:30` takes the current image, `:31-34` answers `"add"` **before** the null check, and
-        `:35-39` is the null check itself — whose own fork (`IJ.isMacro() && arg.equals
-        ("none")`) is the one argument that is allowed to do nothing quietly with no image.
-
-        **`"add"` is the only arm tested above the null check**, so
-        `Edit ▸ Selection ▸ Add to Manager` reaches `addToRoiManager(null)` on an empty
-        desktop where every other argument returns at `:35-39`. ij1 does that because the ROI
-        Manager's *Add* is meaningful with no current image; the ordering is the behaviour and
-        is kept.
-
-        The eight built arms are in ij1's own chain order — `"add"` at `:31`, `"all"` at `:40`,
-        `"none"` at `:45`, `"ellipse"` at `:56`, `"hull"` at `:58`, `"mask"` at `:60`,
-        `"from"` at `:62`, `"inverse"` at `:64` — and everything else refuses by argument rather
-        than by label, which is `UNBUILT_ARGUMENTS` above.
-        """
+        """`run(String)`, Selection.java:29-84 — the twenty-one-way chain."""
         # `WindowManager.getCurrentImage()`. A property here rather than a getter, which is
         # #613's ruling on that class: ij1's `currentImage` is a static field and
         # `ij1/window_manager.py` reads it the other way round.
@@ -158,6 +136,14 @@ class Selection:
             if self.imp.ok_to_delete_roi():                       # :46
                 self.imp.delete_roi()                             # :47
             return
+        if arg == "restore":                                      # :48
+            return self.restore_roi(self.imp)                     # :49
+        if arg == "spline":                                       # :50
+            return self.fit_spline()                              # :51
+        if arg == "interpolate":                                  # :52
+            return self.interpolate()                             # :53
+        if arg == "circle":                                       # :54
+            return self.fit_circle(self.imp)                      # :55
         if arg == "ellipse":                                      # :56
             return self.create_ellipse(self.imp)                  # :57
         if arg == "hull":                                         # :58
@@ -168,11 +154,339 @@ class Selection:
             return self.create_selection_from_mask(self.imp)      # :63
         if arg == "inverse":                                      # :64
             return self.invert(self.imp)                          # :65
-        if arg in UNBUILT_ARGUMENTS:                              # :48-83
-            _refuse(arg)
+        if arg == "toarea":                                       # :66
+            return self.line_to_area(self.imp)                    # :67
+        if arg == "toline":                                       # :68
+            return self.area_to_line(self.imp)                    # :69
+        if arg == "properties":                                   # :70
+            self.set_properties("Properties ", self.imp)          # :71
+            self.imp.draw()
+            return
+        if arg == "band":                                         # :72
+            return self.make_band(self.imp)                       # :73
+        if arg == "tobox":                                        # :74
+            return self.to_bounding_box(self.imp)                 # :75
+        if arg == "rotate":                                       # :76
+            return self.rotate(self.imp)                          # :77
+        if arg == "translate":                                    # :78
+            return self.translate(self.imp)                       # :79
+        if arg == "enlarge":                                      # :80
+            return self.enlarge(self.imp)                         # :81
+        if arg == "rect":                                         # :82
+            return self.fit_rectangle(self.imp)                   # :83
         raise NotTranscribed(
             f"ij.plugin.Selection has no {arg!r} argument: Selection.java:29-84 is a chain "
             "of twenty-one and this is none of them")
+
+    def restore_roi(self, imp):
+        """`imp.restoreRoi()`, Selection.java:48-49 -> ImagePlus.java:2261-2291."""
+        if hasattr(imp, "restore_roi"):
+            return imp.restore_roi()
+        previous_roi = roi_module.get_previous_roi()              # ImagePlus.java:2268
+        if previous_roi is None:                                  # :2269
+            return
+        p_roi = previous_roi                                      # :2270
+        rx, ry, rw, rh = p_roi.bounds_rect()                      # :2271
+        fits = (
+            rw <= imp.width                                       # :2272
+            or rh <= imp.height
+            or (rx < imp.width and ry < imp.height)
+            or _is_smaller(imp, p_roi)
+        )
+        if fits:
+            imp.roi = p_roi.clone()                               # :2273
+            if rx >= imp.width or ry >= imp.height or (rx + rw) < 0 or (ry + rh) < 0:  # :2275
+                imp.roi.set_location(int((imp.width - rw) / 2), int((imp.height - rh) / 2))  # :2276
+            elif rw == imp.width and rh == imp.height:            # :2277
+                imp.roi.set_location(0, 0)                        # :2278
+            imp.draw()                                            # :2279
+            imp.roi.notify_listeners(roi_module.MODIFIED, imp)    # :2280
+
+    def rotate(self, imp):
+        """`rotate(ImagePlus)`, Selection.java:86-97."""
+        if not imp.ok_to_delete_roi():                            # :87
+            return
+        if IJ.macro_running():                                    # :89
+            options = macro.get_options()                         # :90
+            if options is not None and ("grid=" in options or "interpolat" in options):  # :91
+                from pyfiji.ij1 import executer                   # noqa: PLC0415
+                executer.run_with_options("Rotate... ", options, imp)  # :92
+                return                                            # :93
+        roi_rotator.RoiRotator().run("")                          # :96
+
+    def enlarge(self, imp):
+        """`enlarge(ImagePlus)`, Selection.java:99-108."""
+        if not imp.ok_to_delete_roi():                            # :100
+            return
+        roi = imp.roi                                             # :101
+        if roi is not None:                                       # :102
+            undo.Undo.setup(undo.ROI, imp)                        # :103
+            _roi_copy = roi.clone()                               # :104
+            roi_enlarger.RoiEnlarger().run("")                    # :105
+        else:
+            _no_roi("Enlarge")                                    # :107
+
+    def fit_circle(self, imp):
+        """`fitCircle(ImagePlus)`, Selection.java:119-235 — equivalent-area or Chernov/Pratt circle."""
+        if not imp.ok_to_delete_roi():                            # :120
+            return
+        roi = imp.roi                                             # :121
+        if roi is None:                                           # :122
+            _no_roi("Fit Circle")                                 # :123
+            return                                                # :124
+        if roi.is_area():                                         # :127
+            undo.Undo.setup(undo.ROI, imp)                        # :128
+            plane = imp.processor()                               # :129
+            mask = roi_module.get_mask(roi)                       # :130
+            stats = image_statistics.get_statistics(              # :131
+                plane,
+                measurements.AREA | image_statistics.CENTROID,
+                None,
+                rect=(roi.x, roi.y, roi.width, roi.height),
+                mask=mask,
+            )
+            r = math.sqrt(stats.pixel_count / math.pi)            # :132
+            imp.delete_roi()                                      # :133
+            d = java_round_to_int(2.0 * r)                        # :134
+            roi2 = roi_module.Roi(                                # :135
+                java_round_to_int(stats.x_centroid - r),
+                java_round_to_int(stats.y_centroid - r),
+                d,
+                d,
+                type=roi_module.OVAL,
+            )
+            _transfer_properties(roi, roi2)                       # :136
+            imp.set_roi(roi2)                                     # :137
+            return                                                # :138
+
+        x, y = roi.polygon()                                      # :141
+        n = len(x)                                                # :142
+        if n < 3:                                                 # :145
+            IJ.error("Fit Circle", "At least 3 points are required to fit a circle.")  # :146
+            return                                                # :147
+        sumx = sum(x)                                             # :151-155
+        sumy = sum(y)
+        meanx = sumx / n                                          # :156
+        meany = sumy / n                                          # :157
+        mxx = myy = mxy = mxz = myz = mzz = 0.0                   # :161
+        for i in range(n):                                        # :162-172
+            xi = x[i] - meanx
+            yi = y[i] - meany
+            zi = xi * xi + yi * yi
+            mxy += xi * yi
+            mxx += xi * xi
+            myy += yi * yi
+            mxz += xi * zi
+            myz += yi * zi
+            mzz += zi * zi
+        mxx /= n                                                  # :173-178
+        myy /= n
+        mxy /= n
+        mxz /= n
+        myz /= n
+        mzz /= n
+        mz = mxx + myy                                            # :181
+        cov_xy = mxx * myy - mxy * mxy                            # :182
+        mxz2 = mxz * mxz                                          # :183
+        myz2 = myz * myz                                          # :184
+        a2 = 4.0 * cov_xy - 3.0 * mz * mz - mzz                   # :185
+        a1 = mzz * mz + 4.0 * cov_xy * mz - mxz2 - myz2 - mz * mz * mz  # :186
+        a0 = mxz2 * myy + myz2 * mxx - mzz * cov_xy - 2.0 * mxz * myz * mxy + mz * mz * cov_xy  # :187
+        a22 = a2 + a2                                             # :188
+        epsilon = 1e-12                                           # :189
+        ynew = 1e20                                               # :190
+        iter_max = 20                                             # :191
+        xnew = 0.0                                                # :192
+        for iteration in range(1, iter_max + 1):                  # :196
+            yold = ynew                                           # :198
+            ynew = a0 + xnew * (a1 + xnew * (a2 + 4.0 * xnew * xnew))  # :199
+            if abs(ynew) > abs(yold):                             # :200
+                xnew = 0.0                                        # :202
+                break                                             # :203
+            dy = a1 + xnew * (a22 + 16.0 * xnew * xnew)           # :205
+            xold = xnew                                           # :206
+            xnew = xold - _jdiv(ynew, dy)                         # :207
+            if xnew != 0.0 and abs((xnew - xold) / xnew) < epsilon:  # :208
+                break                                             # :209
+            if iteration >= iter_max:                             # :210
+                xnew = 0.0                                        # :212
+            if xnew < 0.0:                                        # :214
+                xnew = 0.0                                        # :216
+        det = xnew * xnew - xnew * mz + cov_xy                    # :222
+        center_x = _jdiv(mxz * (myy - xnew) - myz * mxy, 2.0 * det)  # :223
+        center_y = _jdiv(myz * (mxx - xnew) - mxz * mxy, 2.0 * det)  # :224
+        inner = center_x * center_x + center_y * center_y + mz + 2.0 * xnew
+        radius = math.sqrt(inner) if inner >= 0.0 else float("nan")  # :225
+        if math.isnan(radius):                                    # :226
+            IJ.error("Fit Circle", "Points are collinear.")       # :227
+            return                                                # :228
+        center_x += meanx                                         # :230
+        center_y += meany                                         # :231
+        undo.Undo.setup(undo.ROI, imp)                            # :232
+        imp.delete_roi()                                          # :233
+        _make_oval(                                               # :234
+            imp,
+            java_round_to_int(center_x - radius),
+            java_round_to_int(center_y - radius),
+            java_round_to_int(2.0 * radius),
+            java_round_to_int(2.0 * radius),
+        )
+
+    def fit_spline(self):
+        """`fitSpline()`, Selection.java:237-264."""
+        roi = self.imp.roi                                        # :238
+        if roi is None:                                           # :239
+            _no_roi("Spline")                                     # :240
+            return
+        t = roi.type                                              # :241
+        segmented = t in (roi_module.POLYGON, roi_module.POLYLINE)  # :242
+        if not (segmented or t in (roi_module.FREEROI, roi_module.TRACED_ROI, roi_module.FREELINE)):  # :243
+            IJ.error("Spline Fit", "Polygon or polyline selection required")  # :244
+            return
+        if roi.subtype == roi_decoder.SUBTYPE_ELLIPSE:            # :245
+            return                                                # :246
+        p = roi                                                   # :247
+        undo.Undo.setup(undo.ROI, self.imp)                       # :248
+        if not segmented and len(p.xs) > 3:                       # :249
+            if p.sub_pixel_resolution():                          # :250
+                p = self.trim_float_polygon(p, p.get_length(cal=None))  # :251
+            else:
+                p = self.trim_polygon(p, p.get_length(cal=None))  # :253
+        options = macro.get_options()                             # :255
+        ic = self.imp.get_canvas()
+        mag = ic.get_magnification() if ic is not None else 1.0
+        if options is not None and "straighten" in options:       # :256
+            p.fit_spline_for_straightening()                      # :257
+        elif options is not None and "remove" in options:         # :258
+            p.remove_spline_fit()                                 # :259
+        else:
+            p.fit_spline(mag=mag)                                 # :261
+        self.imp.draw()                                           # :262
+
+    def interpolate(self):
+        """`interpolate()`, Selection.java:266-327."""
+        global smooth, adjust
+
+        roi = self.imp.roi                                        # :267
+        if roi is None:                                           # :268
+            _no_roi("Interpolate")                                # :269
+            return
+        if roi.type == roi_module.POINT:                          # :270
+            return                                                # :271
+        if IJ.is_macro() and macro.get_options() is None:         # :272
+            macro.set_options("interval=1")                       # :273
+        gd = generic_dialog.GenericDialog("Interpolate")          # :274
+        gd.add_numeric_field("Interval:", 1.0, 1, 4, "pixel")     # :275
+        gd.add_checkbox("Smooth", False if IJ.is_macro() else smooth)  # :276
+        gd.add_checkbox("Adjust interval to match", False if IJ.is_macro() else adjust)  # :277
+        gd.show_dialog()                                          # :278
+        if gd.was_canceled:                                       # :279
+            return                                                # :280
+        interval = gd.get_next_number()                           # :281
+        smooth = gd.get_next_boolean()                            # :282
+        undo.Undo.setup(undo.ROI, self.imp)                       # :283
+        adjust = gd.get_next_boolean()                            # :284
+        sign = -1 if adjust else 1                                # :285
+        if roi.type == roi_module.COMPOSITE:                      # :287-303
+            subpaths = roi_module._split_path_subpaths(roi.shape.segments) if roi.shape is not None else []
+            if len(subpaths) > 1:
+                raise NotTranscribed(
+                    "Selection.interpolate on a multi-subpath ShapeRoi needs ShapeRoi.getRois "
+                    "and ShapeRoi.not (Selection.java:287-303)"
+                )
+            px, py, _ = shape_roi.get_float_polygon(roi, shape_roi.FLATNESS, False, False, True)
+            poly_x, poly_y = roi_module._get_interpolated_polygon(px, py, sign * interval, False)
+            new_roi = roi_module.polygon_roi_from_points(poly_x, poly_y, roi_module.FREEROI, sub_pixel=True)
+        else:
+            poly_x, poly_y = roi.get_interpolated_polygon(sign * interval, smooth)  # :305
+            t = roi.type                                          # :306
+            roi_type = roi_module.FREELINE if roi.is_line() else roi_module.FREEROI  # :307
+            if t == roi_module.POLYGON and interval > 1.0:        # :308
+                roi_type = roi_module.POLYGON                     # :309
+            if t in (roi_module.RECTANGLE, roi_module.OVAL, roi_module.FREEROI) and interval >= 8.0:  # :310
+                roi_type = roi_module.POLYGON                     # :311
+            if t in (roi_module.LINE, roi_module.FREELINE) and interval >= 8.0:  # :312
+                roi_type = roi_module.POLYLINE                    # :313
+            if t == roi_module.POLYLINE and interval >= 8.0:      # :314
+                roi_type = roi_module.POLYLINE                    # :315
+            ic = self.imp.get_canvas()                            # :316
+            if len(poly_x) <= 150 and ic is not None and ic.get_magnification() >= 12.0:  # :317
+                roi_type = roi_module.POLYLINE if roi.is_line() else roi_module.POLYGON  # :318
+            new_roi = roi_module.polygon_roi_from_points(         # :319
+                poly_x, poly_y, roi_type, sub_pixel=True
+            )
+        if roi.stroke_width > 0:                                  # :321
+            new_roi.set_stroke_width(roi.stroke_width)            # :322
+        new_roi.stroke_color = roi.stroke_color                   # :323
+        new_roi.name = roi.name                                   # :324
+        _transfer_properties(roi, new_roi)                        # :325
+        self.imp.set_roi(new_roi)                                 # :326
+
+    def trim_polygon(self, roi, length: float):
+        """`trimPolygon(PolygonRoi, double)`, Selection.java:338-376."""
+        rx, ry, _, _ = roi.bounds_rect()
+        x = [int(v - rx) for v in roi.xs]                         # :339
+        y = [int(v - ry) for v in roi.ys]                         # :340
+        n = len(x)                                                # :341
+        x = _smooth_int(x, n)                                     # :342
+        y = _smooth_int(y, n)                                     # :343
+        curvature = _get_curvature_int(x, y, n)                   # :344
+        threshold = _rodbard(length)                              # :346
+        distance = math.hypot(x[1] - x[0], y[1] - y[0])           # :348
+        out_x = [x[0] + rx]                                       # :349
+        out_y = [y[0] + ry]
+        x2 = y2 = 0
+        for i in range(1, n - 1):                                 # :352
+            x1, y1, x2, y2 = x[i], y[i], x[i + 1], y[i + 1]
+            distance += math.hypot(x2 - x1, y2 - y1) + 1.0        # :354
+            distance += curvature[i] * 2.0                        # :355
+            if distance >= threshold:                             # :356
+                out_x.append(x2 + rx)                             # :357
+                out_y.append(y2 + ry)                             # :358
+                distance = 0.0                                    # :360
+        roi_type = roi_module.POLYLINE if roi.type == roi_module.FREELINE else roi_module.POLYGON  # :363
+        if roi_type == roi_module.POLYLINE and distance > 0.0:    # :364
+            out_x.append(x2 + rx)                                 # :365
+            out_y.append(y2 + ry)                                 # :366
+        p = roi_module.polygon_roi_from_points(out_x, out_y, roi_type, sub_pixel=False)  # :369
+        if roi.stroke_width > 0:                                  # :370
+            p.set_stroke_width(roi.stroke_width)                  # :371
+        p.stroke_color = roi.stroke_color                         # :372
+        p.name = roi.name                                         # :373
+        self.imp.set_roi(p)                                       # :374
+        return p                                                  # :375
+
+    def trim_float_polygon(self, roi, length: float):
+        """`trimFloatPolygon(PolygonRoi, double)`, Selection.java:459-497."""
+        xs, ys = roi.float_polygon()                              # :460-462
+        n = len(xs)                                               # :463
+        x = _smooth_float(xs, n)                                  # :464
+        y = _smooth_float(ys, n)                                  # :465
+        curvature = _get_curvature_float(x, y, n)                 # :466
+        threshold = _rodbard(length)                              # :467
+        distance = math.hypot(x[1] - x[0], y[1] - y[0])           # :469
+        out_x = [x[0]]                                            # :470
+        out_y = [y[0]]
+        x2 = y2 = 0.0
+        for i in range(1, n - 1):                                 # :472
+            x1, y1, x2, y2 = x[i], y[i], x[i + 1], y[i + 1]
+            distance += math.hypot(x2 - x1, y2 - y1) + 1.0        # :474
+            distance += curvature[i] * 2.0                        # :475
+            if distance >= threshold:                             # :476
+                out_x.append(shape_roi.f32(x2))                   # :477
+                out_y.append(shape_roi.f32(y2))                   # :478
+                distance = 0.0                                    # :480
+        roi_type = roi_module.POLYLINE if roi.type == roi_module.FREELINE else roi_module.POLYGON  # :483
+        if roi_type == roi_module.POLYLINE and distance > 0.0:    # :484
+            out_x.append(shape_roi.f32(x2))                       # :485
+            out_y.append(shape_roi.f32(y2))                       # :486
+        p = roi_module.polygon_roi_from_points(out_x, out_y, roi_type, sub_pixel=True)  # :489
+        if roi.stroke_width > 0:                                  # :490
+            p.set_stroke_width(roi.stroke_width)                  # :491
+        p.stroke_color = roi.stroke_color                         # :492
+        p.name = roi.name                                         # :494
+        self.imp.set_roi(p)                                       # :495
+        return p                                                  # :496
 
     def create_ellipse(self, imp):
         """`createEllipse(ImagePlus)`, Selection.java:519-543 — fit a 72-point `EllipseRoi`."""
@@ -384,6 +698,274 @@ class Selection:
                    f"{threshold}-{threshold}")                    # :669-670
         return _threshold_to_selection(imp, threshold, threshold)     # :671
 
+    def line_to_area(self, imp):
+        """`lineToArea(ImagePlus)`, Selection.java:685-698."""
+        roi = imp.roi                                             # :686
+        if roi is None or not roi.is_line():                      # :687
+            IJ.error("Line to Area", "Line selection required")   # :688
+            return
+        undo.Undo.setup(undo.ROI, imp)                            # :689
+        roi2 = roi_module.convert_line_to_area(roi)               # :690, :696-698
+        imp.set_roi(roi2)                                         # :691
+        roi_module.set_previous_roi(roi)                          # :692
+
+    def area_to_line(self, imp):
+        """`areaToLine(ImagePlus)`, Selection.java:700-731."""
+        roi = imp.roi                                             # :701
+        if roi is None or not roi.is_area():                      # :702
+            IJ.error("Area to Line", "Area selection required")   # :703
+            return
+        undo.Undo.setup(undo.ROI, imp)                            # :706
+        type1 = roi.type                                          # :711
+        if type1 == roi_module.COMPOSITE:                         # :712
+            IJ.error("Area to Line", "Composite selections cannot be converted to lines.")  # :713
+            return
+        px, py = roi.polygon()                                    # :707
+        fp = roi.float_polygon() if roi.sub_pixel_resolution() else None  # :708
+        if fp is None and type1 == roi_module.TRACED_ROI:         # :716
+            w, h = imp.width, imp.height
+            px = [w - 1 if v >= w else v for v in px]             # :718
+            py = [h - 1 if v >= h else v for v in py]             # :719
+        type2 = roi_module.POLYLINE                               # :722
+        if type1 in (roi_module.OVAL, roi_module.FREEROI, roi_module.TRACED_ROI) or roi.is_spline_fit():  # :723-724
+            type2 = roi_module.FREELINE                           # :725
+        if fp is None:                                            # :726
+            roi2 = roi_module.polygon_roi_from_points(px, py, type2, sub_pixel=False)
+        else:
+            roi2 = roi_module.polygon_roi_from_points(fp[0], fp[1], type2, sub_pixel=True)
+        _transfer_properties(roi, roi2)                           # :727
+        bx, by, _, _ = roi.float_bounds()                         # :728
+        roi2.set_location_double(bx - 0.5, by - 0.5)              # :729
+        imp.set_roi(roi2)                                         # :730
+
+    def to_bounding_box(self, imp):
+        """`toBoundingBox(ImagePlus)`, Selection.java:733-747."""
+        roi = imp.roi                                             # :734
+        if roi is None:                                           # :735
+            _no_roi("To Bounding Box")                            # :736
+            return
+        if not imp.ok_to_delete_roi():                            # :739
+            return
+        undo.Undo.setup(undo.ROI, imp)                            # :741
+        rx, ry, rw, rh = roi.bounds_rect()                        # :742
+        imp.delete_roi()                                          # :743
+        roi2 = roi_module.Roi(rx, ry, rw, rh)                     # :744
+        _transfer_properties(roi, roi2)                           # :745
+        imp.set_roi(roi2)                                         # :746
+
+    def set_properties(self, title: str, imp) -> bool:
+        """`setProperties(String, ImagePlus)`, Selection.java:806-873."""
+        if imp is None:                                           # :807
+            return False
+        roi = imp.roi                                             # :808
+        if roi is not None and roi.type == roi_module.POINT and toolbar.MULTI_POINT_MODE and IJ.alt_key_down():  # :809
+            raise NotTranscribed("PointRoi.displayCounts (Selection.java:810) is not transcribed")
+        if roi is None:                                           # :816
+            IJ.error("This command requires a selection.")        # :817
+            return False
+        rp = roi_properties.RoiProperties(title, imp, roi)        # :827
+        return rp.show_dialog()                                   # :828, :872
+
+    def make_band(self, imp):
+        """`makeBand(ImagePlus)`, Selection.java:879-956."""
+        global band_size
+
+        roi = imp.roi                                             # :880
+        if roi is None:                                           # :881
+            _no_roi("Make Band")                                  # :882
+            return
+        roi_orig = roi                                            # :885
+        if not roi.is_area():                                     # :886
+            IJ.error("Make Band", "Area selection required")      # :887
+            return
+        cal = imp.calibration                                     # :890
+        pixels = float(band_size)                                 # :891
+        size = pixels * cal.pixel_width                           # :892
+        decimal_places = 0 if int(size) == size else 2            # :893-895
+        gd = generic_dialog.GenericDialog("Make Band")            # :896
+        gd.add_numeric_field("Band Size:", size, decimal_places, 4, cal.get_units())  # :897
+        gd.show_dialog()                                          # :898
+        if gd.was_canceled:                                       # :899
+            return
+        size = gd.get_next_number()                               # :901
+        if math.isnan(size):                                      # :902
+            IJ.error("Make Band", "invalid number")               # :903
+            return
+        n = java_round_to_int(size / cal.pixel_width)             # :906
+        if n > 255:                                               # :907
+            IJ.error("Make Band", "Cannot make bands wider that 255 pixels")  # :908
+            return
+        width = imp.width                                         # :911
+        height = imp.height                                       # :912
+        rx, ry, rw, rh = roi.bounds_rect()                        # :913
+        ip_mask = roi_module.get_mask(roi)                        # :914
+        if ip_mask is None:                                       # :915
+            ip_mask = np.full((max(rh, 0), max(rw, 0)), 255, dtype=np.uint8)  # :916-917
+        mask_arr = np.zeros((height, width), dtype=np.uint8)      # :919
+        x0 = max(rx, 0)
+        y0 = max(ry, 0)
+        x1 = min(rx + rw, width)
+        y1 = min(ry + rh, height)
+        if x1 > x0 and y1 > y0:                                   # :920, mask.insert(ip, r.x, r.y)
+            mask_arr[y0:y1, x0:x1] = ip_mask[(y0 - ry):(y1 - ry), (x0 - rx):(x1 - rx)]
+        edm_imp = image_plus.ImagePlus.from_array("mask", mask_arr)  # :921
+        save_bb = prefs.black_background()                        # :922
+        prefs.set_black_background(False)                         # :923
+        save_type = edm.get_output_type()                         # :924
+        edm.set_output_type(edm.BYTE_OVERWRITE)                   # :925
+        try:
+            edm_filter = edm.EDM()                                # :926
+            edm_filter.setup("", edm_imp)
+            edm_plane = edm_filter.run(edm_imp.processor())
+        finally:
+            edm.set_output_type(save_type)                        # :927
+            prefs.set_black_background(save_bb)                   # :928
+        edm_arr = np.asarray(edm_plane.pixels)                    # :929
+        xx = -1                                                   # :931
+        yy = -1
+        for y in range(max(ry, 0), min(ry + rh, height)):         # :932
+            for x in range(max(rx, 0), min(rx + rw, width)):      # :933
+                if int(edm_arr[y, x]) < n:                        # :934
+                    xx, yy = x, y                                 # :935
+                    break
+            if xx >= 0 or yy >= 0:                                # :939
+                break
+        if xx < 0 or yy < 0 or n < 0:                             # :942-943
+            IJ.error("Make Band", "Unable to make band")
+            return
+        w_tracer = wand.Wand(edm_arr)                             # :942, IJ.doWand
+        w_tracer.auto_outline(xx, yy, 0, n)
+        if w_tracer.npoints <= 0:                                 # :943
+            IJ.error("Make Band", "Unable to make band")          # :944
+            return
+        outer_xs = w_tracer.xpoints[:w_tracer.npoints]
+        outer_ys = w_tracer.ypoints[:w_tracer.npoints]
+        roi2 = _band_subtraction_shape(outer_xs, outer_ys, roi)   # :947-951
+        undo.Undo.setup(undo.ROI, imp)                            # :952
+        _transfer_properties(roi_orig, roi2)                      # :953
+        imp.set_roi(roi2)                                         # :954
+        band_size = n                                             # :955
+
+    def fit_rectangle(self, imp):
+        """`fitRectangle(ImagePlus)`, Selection.java:965-1067."""
+        if not imp.ok_to_delete_roi():                            # :966
+            return
+        start_time = time.monotonic()                             # :967
+        roi = imp.roi                                             # :968
+        if roi is None:                                           # :969
+            _no_roi("Fit Rectangle")                              # :970
+            return
+        if roi.type == roi_module.LINE or roi.is_drawing_tool():  # :971
+            IJ.error(                                             # :972
+                "Fit Rectangle",
+                "Area selection, point selection, or segmented or free line required",
+            )
+            return
+        if not roi.is_area():                                     # :973
+            px, py = roi.float_polygon()                          # :975
+            n = len(px)                                           # :976
+            if n < 3:                                             # :977
+                IJ.error("Fit Rectangle", "At least three points are required")  # :978
+                return
+            colinear = True                                       # :981
+            for i in range(2, n):                                 # :982
+                prod = (px[i] - px[0]) * (py[i] - py[0]) - (px[i] - px[1]) * (py[i] - py[1])
+                if prod != 0.0:                                   # :984
+                    colinear = False
+            if colinear:                                          # :986
+                IJ.error("Fit Rectangle", "Points are colinear")  # :987
+                return
+        hull = roi.get_float_convex_hull()                        # :989
+        if hull is not None and len(hull[0]) > 0:                 # :990
+            xp, yp = hull                                         # :992-993
+            np_pts = len(xp)                                      # :991
+            _, _, rw, rh = roi.bounds_rect()                      # :994
+            min_area = 2.0 * rw * rh                              # :995
+            if min_area <= 0.0:
+                min_area = float("inf")
+            min_fd = 0.0                                          # :996
+            imin = i2min = jmin = -1                              # :997-999
+            min_hmin = min_hmax = 0.0                             # :1000-1001
+            for i in range(np_pts):                               # :1002
+                max_ld = 0.0                                      # :1003
+                imax = i2max = jmax = -1                          # :1004-1006
+                i2 = 0 if i == np_pts - 1 else i + 1              # :1007-1008
+                edge_len = math.hypot(xp[i2] - xp[i], yp[i2] - yp[i])
+                if edge_len == 0.0:
+                    continue
+                for j in range(np_pts):                           # :1009
+                    d = abs((xp[i2] - xp[i]) * (yp[j] - yp[i]) - (xp[j] - xp[i]) * (yp[i2] - yp[i])) / edge_len  # :1011
+                    if max_ld < d:                                # :1012
+                        max_ld = d
+                        imax, jmax, i2max = i, j, i2
+                hmin = hmax = 0.0                                 # :1019-1020
+                for k in range(np_pts):                           # :1021
+                    hd = ((xp[i2max] - xp[imax]) * (xp[k] - xp[imax]) + (yp[k] - yp[imax]) * (yp[i2max] - yp[imax])) / edge_len  # :1023
+                    hmin = min(hmin, hd)                          # :1024
+                    hmax = max(hmax, hd)                          # :1025
+                area = max_ld * (hmax - hmin)                     # :1027
+                if min_area > area:                               # :1028
+                    min_area = area
+                    min_fd = max_ld
+                    min_hmin, min_hmax = hmin, hmax
+                    imin, i2min, jmin = imax, i2max, jmax
+            elen_min = math.hypot(xp[i2min] - xp[imin], yp[i2min] - yp[imin])
+            pd = ((xp[i2min] - xp[imin]) * (yp[jmin] - yp[imin]) - (xp[jmin] - xp[imin]) * (yp[i2min] - yp[imin])) / elen_min  # :1039
+            pair_angle = math.atan2(yp[i2min] - yp[imin], xp[i2min] - xp[imin])  # :1040
+            min_angle = pair_angle + math.pi / 2.0                # :1041
+            xm = xp[imin] + math.cos(pair_angle) * (min_hmax + min_hmin) / 2.0 + math.cos(min_angle) * pd / 2.0  # :1044
+            ym = yp[imin] + math.sin(pair_angle) * (min_hmax + min_hmin) / 2.0 + math.sin(min_angle) * pd / 2.0  # :1045
+            hm = min_hmax - min_hmin                              # :1046
+            if min_fd > abs(hm):                                  # :1048
+                pair_angle -= math.pi / 2.0                       # :1049
+                min_fd = abs(hm)                                  # :1050
+                hm = pd                                           # :1051
+            if pair_angle * hm > 0.0:                             # :1054
+                hm = -hm
+            x1 = xm + math.cos(pair_angle) * hm / 2.0             # :1056
+            y1 = ym + math.sin(pair_angle) * hm / 2.0             # :1057
+            x2 = xm - math.cos(pair_angle) * hm / 2.0             # :1058
+            y2 = ym - math.sin(pair_angle) * hm / 2.0             # :1059
+            undo.Undo.setup(undo.ROI, imp)                        # :1060
+            imp.delete_roi()                                      # :1061
+            roi2 = roi_module.make_rotated_rect_roi(x1, y1, x2, y2, min_fd)  # :1062
+            _transfer_properties(roi, roi2)                       # :1063
+            imp.set_roi(roi2)                                     # :1064
+            IJ.show_time(imp, start_time, "Fit Rectangle ", 1)    # :1065
+
+    def translate(self, imp):
+        """`translate(ImagePlus)`, Selection.java:1069-1100."""
+        global translate_x, translate_y
+
+        if not imp.ok_to_delete_roi():                            # :1070
+            return
+        roi = imp.roi                                             # :1072
+        options = macro.get_options()                             # :1073
+        if options is not None and "interpolation=" in options:   # :1074
+            from pyfiji.ij1 import executer                       # noqa: PLC0415
+            executer.run_with_options("Translate...", options, imp)  # :1075
+            return                                                # :1076
+        if roi is None:                                           # :1078
+            _no_roi("Translate")                                  # :1079
+            return
+        dx = translate_x                                          # :1082
+        dy = translate_y                                          # :1083
+        gd = generic_dialog.GenericDialog("Translate")            # :1084
+        gd.add_numeric_field("X offset (pixels): ", dx, 0)        # :1085
+        gd.add_numeric_field("Y offset (pixels): ", dy, 0)        # :1086
+        gd.show_dialog()                                          # :1087
+        if gd.was_canceled:                                       # :1088
+            return
+        dx = gd.get_next_number()                                 # :1090
+        dy = gd.get_next_number()                                 # :1091
+        rx, ry, _, _ = roi.float_bounds()                         # :1092
+        roi.set_location_double(rx + dx, ry + dy)                 # :1093
+        if imp is not None:                                       # :1094
+            imp.draw()                                            # :1095
+        if options is None:                                       # :1096
+            translate_x = dx                                      # :1097
+            translate_y = dy                                      # :1098
+
 
 def _threshold_to_selection(imp, min_threshold=None, max_threshold=None):
     """`IJ.runPlugIn("ij.plugin.filter.ThresholdToSelection", "")`, Selection.java:653 and :671.
@@ -511,44 +1093,134 @@ def _create_threshold_mask(imp):
     return mask_imp
 
 
-def _refuse(arg):
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `commands._refuse`'s contract, with one difference that is ADR 0018 §3's: there is no
-    `NOT_TRANSCRIBED` table of sentences here, because thirteen of these arms have no
-    transcription and therefore no statement to name. See the module docstring.
-    """
-    raise NotTranscribed(
-        f"PyFiji has no ij.plugin.Selection {arg!r} arm yet: Selection.java:29-84 answers "
-        "twenty-one arguments and this port builds 'add' (Add to Manager), 'all' (Select All), "
-        "'none' (Select None), 'ellipse' (Fit Ellipse), 'hull' (Convex Hull), 'mask' "
-        "(Create Mask), 'from' (Create Selection) and 'inverse' (Make Inverse)")
+def _is_smaller(imp, r) -> bool:
+    """`ImagePlus.isSmaller(Roi)`, ImagePlus.java:2285-2291."""
+    mask = roi_module.get_mask(r)                                 # :2286
+    if mask is None:                                              # :2287
+        return False
+    return int(np.count_nonzero(np.asarray(mask) == 255)) <= imp.width * imp.height  # :2288-2290
 
 
-#: Eight labels of the class's twenty, each with `IJ_Props.txt`'s own argument. The remaining
-#: unbuilt entries stay out of `MENU_ROWS` per ADR 0018 §3.
-#:
-#: `Create Selection` is **not** on `<roipopup>`: that menu's four `Selection` rows are
-#: `Add to ROI Manager`, `Fit Spline`, `ROI Properties...` and `Create Mask`
-#: (`command_survey --pane backlog`).
+def _jdiv(numerator: float, denominator: float) -> float:
+    if denominator != 0.0:
+        return numerator / denominator
+    if numerator == 0.0 or numerator != numerator:
+        return float("nan")
+    return float("inf") if numerator > 0.0 else float("-inf")
+
+
+def _make_oval(imp, x: int, y: int, width: int, height: int) -> None:
+    """`IJ.makeOval(int, int, int, int)`, IJ.java:1320-1327."""
+    if width <= 0 or height < 0:                                  # :1321
+        imp.delete_roi()                                          # :1322
+    else:
+        imp.set_roi(roi_module.Roi(x, y, width, height, type=roi_module.OVAL))  # :1325
+
+
+def _rodbard(x: float) -> float:
+    """`Selection.rodbard(double)`, Selection.java:378-389."""
+    ex = 5.0 if x == 0.0 else math.exp(math.log(x / 700.0) * 0.88)  # :382-385
+    y = (3.9 - 44.0) / (1.0 + ex)                                 # :386-387
+    return y + 44.0                                               # :388
+
+
+def _smooth_int(a: list[int], n: int) -> list[int]:
+    """`Selection.smooth(int[], int)`, Selection.java:395-415."""
+    if n < 3:                                                     # :399
+        return list(a)
+    out = [0.0] * n                                               # :396
+    out[0] = float(a[0])                                          # :402
+    out[n - 1] = float(a[n - 1])                                  # :403
+    for i in range(1, n - 1):                                     # :405
+        out[i] = (a[i - 1] + a[i] + a[i + 1]) / 3.0               # :406-410
+    return [java_round_to_int(v) for v in out]                    # :412-413
+
+
+def _smooth_float(a: list[float], n: int) -> list[float]:
+    """`Selection.smooth(float[], int)`, Selection.java:421-437."""
+    if n < 3:                                                     # :425
+        return list(a)
+    out = [0.0] * n                                               # :422
+    out[0] = shape_roi.f32(a[0])                                  # :428
+    out[n - 1] = shape_roi.f32(a[n - 1])                          # :429
+    for i in range(1, n - 1):                                     # :430
+        out[i] = shape_roi.f32((a[i - 1] + a[i] + a[i + 1]) / 3.0)  # :431-434
+    return out                                                    # :436
+
+
+def _get_curvature_int(x: list[int], y: list[int], n: int) -> list[float]:
+    """`Selection.getCurvature(int[], int[], int)`, Selection.java:439-457."""
+    x2 = np.array([[float(v) for v in x]], dtype=np.float32)      # :440-445
+    y2 = np.array([[float(v) for v in y]], dtype=np.float32)
+    conv = convolver.Convolver()
+    px_out, _ = conv.convolve(image_processor.Plane(x2, image_plus.GRAY32), _KERNEL, 5, 1)  # :448
+    py_out, _ = conv.convolve(image_processor.Plane(y2, image_plus.GRAY32), _KERNEL, 5, 1)  # :449
+    cx = px_out.pixels[0]
+    cy = py_out.pixels[0]
+    return [shape_roi.f32(math.hypot(float(cx[i]) - x[i], float(cy[i]) - y[i])) for i in range(n)]  # :452-455
+
+
+def _get_curvature_float(x: list[float], y: list[float], n: int) -> list[float]:
+    """`Selection.getCurvature(float[], float[], int)`, Selection.java:499-517."""
+    x2 = np.array([[float(v) for v in x]], dtype=np.float32)      # :500-505
+    y2 = np.array([[float(v) for v in y]], dtype=np.float32)
+    conv = convolver.Convolver()
+    px_out, _ = conv.convolve(image_processor.Plane(x2, image_plus.GRAY32), _KERNEL, 5, 1)  # :508
+    py_out, _ = conv.convolve(image_processor.Plane(y2, image_plus.GRAY32), _KERNEL, 5, 1)  # :509
+    cx = px_out.pixels[0]
+    cy = py_out.pixels[0]
+    return [shape_roi.f32(math.hypot(float(cx[i]) - x[i], float(cy[i]) - y[i])) for i in range(n)]  # :512-515
+
+
+def _band_subtraction_shape(outer_xs, outer_ys, inner_roi):
+    """`roi2.not(roi1)` for `makeBand` (`Selection.java:947-951`): outer EDM boundary minus inner ROI."""
+    path = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)
+    path.append_polygon(outer_xs, outer_ys, len(outer_xs))
+    t = inner_roi.type
+    if t == roi_module.RECTANGLE:
+        if inner_roi.corner_diameter > 0:
+            raise NotTranscribed("Selection.makeBand on a rounded rectangle needs java.awt.geom.Area")
+        rx, ry, rw, rh = inner_roi.float_bounds()
+        path.append_polygon([rx, rx + rw, rx + rw, rx], [ry, ry, ry + rh, ry + rh], 4)
+    elif t == roi_module.OVAL:
+        ox, oy = roi_module._oval_float_polygon(
+            inner_roi.x, inner_roi.y, inner_roi.width, inner_roi.height,
+            flatness=shape_roi.FILL_FLATNESS,
+        )
+        path.append_polygon(ox, oy, len(ox))
+    elif t in (roi_module.POLYGON, roi_module.FREEROI, roi_module.TRACED_ROI):
+        px, py = inner_roi.float_polygon()
+        path.append_polygon(px, py, len(px))
+    elif t == roi_module.COMPOSITE:
+        if inner_roi.shape is None or inner_roi.shape.winding != shape_roi.WIND_EVEN_ODD:
+            raise NotTranscribed("Selection.makeBand on a WIND_NON_ZERO ShapeRoi needs java.awt.geom.Area")
+        shifted = inner_roi.shape.translated(inner_roi.x, inner_roi.y)
+        path.segments.extend(shifted.segments)
+    return shape_roi.new(path)
+
+
+#: All twenty labels of `ij.plugin.Selection` in `IJ_Props.txt`.
 MENU_ROWS = {
     "Select All": "all",                              # IJ_Props.txt selection01 · Ctrl+A
     "Select None": "none",                            # IJ_Props.txt selection02
-    "Add to Manager": "add",                          # IJ_Props.txt selection04 · t
-    "Fit Ellipse": "ellipse",                         # IJ_Props.txt selection07
-    "Convex Hull": "hull",                            # IJ_Props.txt selection08
-    "Create Mask": "mask",                            # IJ_Props.txt selection10
+    "Restore Selection": "restore",                   # IJ_Props.txt selection03
+    "Fit Spline": "spline",                           # IJ_Props.txt selection04
+    "Fit Circle": "circle",                           # IJ_Props.txt selection05
+    "Fit Ellipse": "ellipse",                         # IJ_Props.txt selection06
+    "Fit Rectangle": "rect",                          # IJ_Props.txt selection07
+    "Interpolate": "interpolate",                     # IJ_Props.txt selection08
+    "Convex Hull": "hull",                            # IJ_Props.txt selection09
+    "Make Inverse": "inverse",                        # IJ_Props.txt selection10
     "Create Selection": "from",                       # IJ_Props.txt selection11
-    "Make Inverse": "inverse",                        # IJ_Props.txt selection12
+    "Create Mask": "mask",                            # IJ_Props.txt selection12
+    "Properties... ": "properties",                   # IJ_Props.txt selection14 · trailing space
+    "Rotate...": "rotate",                            # IJ_Props.txt selection16
+    "Translate... ": "translate",                     # IJ_Props.txt selection17 · trailing space
+    "Make Band...": "band",                           # IJ_Props.txt selection19
+    "To Bounding Box": "tobox",                       # IJ_Props.txt selection22
+    "Line to Area": "toarea",                         # IJ_Props.txt selection23
+    "Area to Line": "toline",                         # IJ_Props.txt selection24
+    "Add to Manager": "add",                          # IJ_Props.txt selection26 · t
 }
 MENU_COMMAND = Selection
-BUILT_LABELS = (
-    "Select All",
-    "Select None",
-    "Add to Manager",
-    "Fit Ellipse",
-    "Convex Hull",
-    "Create Mask",
-    "Create Selection",
-    "Make Inverse",
-)
+BUILT_LABELS = tuple(MENU_ROWS)
