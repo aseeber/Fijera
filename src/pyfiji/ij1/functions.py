@@ -234,7 +234,14 @@ BUILT_IDS = frozenset(
        # Batch 6 (B6-2): Array.*, Results (*Result*), and remaining Table.*/File.*
        mc.ARRAY_FUNC, mc.SET_RESULT, mc.UPDATE_RESULTS, mc.GET_RESULT,
        mc.GET_RESULTS_COUNT, mc.NRESULTS, mc.GET_RESULT_LABEL,
-       mc.GET_RESULT_STRING))
+       mc.GET_RESULT_STRING,
+       # Batch 6 (B6-3): Image, Pixels, ROIs, Thresholds, File I/O & Overlay.*
+       mc.RESET_MIN_MAX, mc.SET_MIN_MAX, mc.SET_THRESHOLD, mc.MAKE_LINE,
+       mc.MAKE_OVAL, mc.PUT_PIXEL, mc.SET_PIXEL, mc.SELECT_IMAGE,
+       mc.GET_STATISTICS, mc.GET_PIXEL_SIZE, mc.OPEN, mc.CLOSE, mc.SAVE_AS,
+       mc.SET_AUTO_THRESHOLD, mc.GET_RAW_STATISTICS, mc.MAKE_POLYGON,
+       mc.GET_WIDTH, mc.GET_HEIGHT, mc.NIMAGES, mc.IS_OPEN,
+       mc.GET_SLICE_NUMBER, mc.GET_VALUE, mc.OVERLAY, mc.GET_TITLE))
 
 
 class Functions:
@@ -349,12 +356,16 @@ class Functions:
         self.resultsPending = False
         self.unUpdatedTable = None
         self.currentTable = None
+        #: `:64-65` — `offscreenOverlay` and `overlayClipboard` (`Overlay.*`).
+        self.offscreenOverlay = None
+        self.overlayClipboard = None
 
     # -- the five dispatchers ------------------------------------------------------------
 
     def get_function_value(self, identifier: int) -> float:
         """`getFunctionValue`, `:196-249` — the `NUMERIC_FUNCTION` band."""
         from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
+        from pyfiji.ij1 import macro_builtins_image_io as img_io
         from pyfiji.ij1 import macro_builtins_str_math as str_math
 
         if identifier == mc.GET_PIXEL:
@@ -367,6 +378,10 @@ class Functions:
             return self.math2(identifier)
         if identifier == mc.GET_TIME:
             return str_math.get_time(self)                        # :206
+        if identifier == mc.GET_WIDTH:
+            return img_io.get_width(self)                         # :207
+        if identifier == mc.GET_HEIGHT:
+            return img_io.get_height(self)                        # :208
         if identifier in (mc.GET_RESULTS_COUNT, mc.NRESULTS):
             return arr_tbl.get_results_count(self)                # :210
         if identifier == mc.GET_RESULT:
@@ -375,10 +390,14 @@ class Functions:
             return self.is_()
         if identifier == mc.STACK:
             return self.do_stack()
+        if identifier == mc.NIMAGES:
+            return img_io.get_image_count(self)                   # :213
         if identifier == mc.NSLICES:
             return self.get_stack_size()                          # :214
         if identifier == mc.LENGTH_OF:
             return str_math.length_of(self)                       # :215
+        if identifier == mc.IS_OPEN:
+            return img_io.is_open(self)                           # :219
         if identifier == mc.INDEX_OF:
             # **`indexOf(null)` and not `indexOf()`** (`:221`): the `null` is the *string
             # to search*, and passing it is what tells `index_of` to read its own first
@@ -395,16 +414,23 @@ class Functions:
             return _parse_double(self.get_string_arg())           # :228
         if identifier == mc.PARSE_INT:
             return self.parse_int()                               # :229
+        if identifier == mc.GET_SLICE_NUMBER:
+            return img_io.get_slice_number(self)                  # :231
         if identifier == _ROI_MANAGER:
             return self.roi_manager()                             # :234
+        if identifier == mc.GET_VALUE:
+            return img_io.get_value(self)                         # :237
         if identifier == mc.MATCHES:
             return self.matches(None)                             # :239
+        if identifier == mc.OVERLAY:
+            return img_io.do_overlay(self)                        # :242
         self._refuse(identifier, "a numeric built-in")
         return 0.0
 
     def get_string_function(self, identifier: int) -> str:
         """`getStringFunction`, `:251-…` — the `STRING_FUNCTION` band."""
         from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
+        from pyfiji.ij1 import macro_builtins_image_io as img_io
         from pyfiji.ij1 import macro_builtins_str_math as str_math
 
         if identifier == mc.D2S:
@@ -413,6 +439,8 @@ class Functions:
             return str_math.to_base_string(self, 16)              # :255
         if identifier == mc.TO_BINARY:
             return str_math.to_base_string(self, 2)               # :256
+        if identifier == mc.GET_TITLE:
+            return img_io.get_title(self)                         # :257
         if identifier == mc.SUBSTRING:
             return self.substring(None)
         if identifier == mc.FROM_CHAR_CODE:
@@ -594,6 +622,66 @@ class Functions:
             # `def rename` here would be a method ij1 does not have, and the next
             # reader comparing the two files would go looking for it.
             self.get_image().set_title(self.get_string_arg())     # :168
+        elif identifier == mc.RESET_MIN_MAX:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.reset_min_and_max(self)                        # :103
+        elif identifier == mc.SET_MIN_MAX:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.set_min_and_max(self)                          # :107
+        elif identifier == mc.SET_THRESHOLD:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.set_threshold(self)                            # :108
+        elif identifier == mc.MAKE_LINE:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.make_line(self)                                # :113
+        elif identifier == mc.MAKE_OVAL:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.make_oval(self)                                # :115
+        elif identifier in (mc.SET_PIXEL, mc.PUT_PIXEL):
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.set_pixel(self)                                # :132
+        elif identifier == mc.SELECT_IMAGE:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.select_image(self)                             # :136
+        elif identifier == mc.GET_PIXEL_SIZE:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.get_pixel_size(self)                           # :154
+        elif identifier == mc.OPEN:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.open_(self)                                    # :159
+        elif identifier == mc.CLOSE:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.close_(self)                                   # :162
+        elif identifier == mc.SAVE_AS:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.save_as(self)                                  # :166
+        elif identifier == mc.SET_AUTO_THRESHOLD:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.set_auto_threshold(self)                       # :167
+        elif identifier == mc.GET_STATISTICS:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.get_statistics(self, True)                     # :169
+        elif identifier == mc.GET_RAW_STATISTICS:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.get_statistics(self, False)                    # :170
+        elif identifier == mc.MAKE_POLYGON:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.make_polygon(self)                             # :179
         else:
             self._refuse(identifier, "a built-in statement")
 
@@ -889,7 +977,7 @@ class Functions:
         if named is not None:
             return named
         if color.startswith("#"):                                 # :680
-            colors.get_color(color, (0, 0, 0))                    # :681 — raises
+            return colors.decode(color, (0, 0, 0))                # :681
         self.interp.error(                                        # :683
             "'red', 'green', or '#0000ff' etc. expected")
         return None                                               # :684
