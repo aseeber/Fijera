@@ -230,7 +230,11 @@ BUILT_IDS = frozenset(
        # Batch 6 (B6-1): 15 built-ins for strings, math, list, wait, time & IJ.*
        mc.WAIT, mc.MATH, mc.GET_TIME, mc.LENGTH_OF, mc.CHAR_CODE_AT,
        mc.PARSE_FLOAT, mc.MATCHES, mc.TO_HEX, mc.TO_BINARY, mc.FROM_CHAR_CODE,
-       mc.TO_STRING, mc.REPLACE, mc.STRING, mc.LIST, mc.IJ_CALL))
+       mc.TO_STRING, mc.REPLACE, mc.STRING, mc.LIST, mc.IJ_CALL,
+       # Batch 6 (B6-2): Array.*, Results (*Result*), and remaining Table.*/File.*
+       mc.ARRAY_FUNC, mc.SET_RESULT, mc.UPDATE_RESULTS, mc.GET_RESULT,
+       mc.GET_RESULTS_COUNT, mc.NRESULTS, mc.GET_RESULT_LABEL,
+       mc.GET_RESULT_STRING))
 
 
 class Functions:
@@ -261,6 +265,14 @@ class Functions:
         "maxMemory", "getToolName", "getFullVersion", "checksum",
     )
     IJ_MEMBERS_ABSENT = ("redirectErrorMessages", "renameResults")
+    ARRAY_MEMBERS = (
+        "copy", "trim", "sort", "rankPositions", "getStatistics",
+        "sequence", "getSequence", "fill", "reverse", "invert",
+        "concat", "slice", "print", "resample", "findMaxima", "findMinima",
+        "show", "fourier", "getVertexAngles", "rotate",
+        "deleteValue", "delete", "deleteIndex", "filter",
+    )
+    ARRAY_MEMBERS_ABSENT = ()
 
     def __init__(self, interp, pgm):
         self.interp = interp
@@ -333,11 +345,16 @@ class Functions:
         #: `:45`, `:47` — `StringBuffer buffer` and `Properties props` (`String.*` / `List.*`).
         self.buffer = None
         self.props = None
+        #: `:44`, `:51-52`, `:57` — Results/Table tracking (`setResult`, `updateResults`, `Table.*`).
+        self.resultsPending = False
+        self.unUpdatedTable = None
+        self.currentTable = None
 
     # -- the five dispatchers ------------------------------------------------------------
 
     def get_function_value(self, identifier: int) -> float:
         """`getFunctionValue`, `:196-249` — the `NUMERIC_FUNCTION` band."""
+        from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
         from pyfiji.ij1 import macro_builtins_str_math as str_math
 
         if identifier == mc.GET_PIXEL:
@@ -350,6 +367,10 @@ class Functions:
             return self.math2(identifier)
         if identifier == mc.GET_TIME:
             return str_math.get_time(self)                        # :206
+        if identifier in (mc.GET_RESULTS_COUNT, mc.NRESULTS):
+            return arr_tbl.get_results_count(self)                # :210
+        if identifier == mc.GET_RESULT:
+            return arr_tbl.get_result(self)                       # :211
         if identifier == mc.IS:
             return self.is_()
         if identifier == mc.STACK:
@@ -383,6 +404,7 @@ class Functions:
 
     def get_string_function(self, identifier: int) -> str:
         """`getStringFunction`, `:251-…` — the `STRING_FUNCTION` band."""
+        from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
         from pyfiji.ij1 import macro_builtins_str_math as str_math
 
         if identifier == mc.D2S:
@@ -424,12 +446,16 @@ class Functions:
             return self.interp.argument if self.interp.argument is not None else ""
         if identifier == mc.FILE:
             return self.do_file()                                 # :273
+        if identifier == mc.GET_RESULT_LABEL:
+            return arr_tbl.get_result_label(self)                 # :276
         if identifier == mc.STRING:
             return str_math.do_string(self)                       # :278
         if identifier == mc.LIST:
             return str_math.do_list(self)                         # :281
         if identifier == mc.IJ_CALL:
             return str_math.do_ij(self)                           # :283
+        if identifier == mc.GET_RESULT_STRING:
+            return arr_tbl.get_result_string(self)                # :284
         self._refuse(identifier, "a string built-in")
         return ""
 
@@ -443,6 +469,10 @@ class Functions:
             return self.get_file_list()                           # :299
         if identifier == mc.GET_LIST:
             return self.get_list()                                # :302
+        if identifier == mc.ARRAY_FUNC:
+            from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
+
+            return arr_tbl.do_array(self)                         # :303
         self._refuse(identifier, "an array built-in")
         return []
 
@@ -510,6 +540,14 @@ class Functions:
             self.exit()                                           # :137
         elif identifier == mc.GET_VOXEL_SIZE:
             self.get_voxel_size()                                 # :141
+        elif identifier == mc.SET_RESULT:
+            from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
+
+            arr_tbl.set_result(self)                              # :148
+        elif identifier == mc.UPDATE_RESULTS:
+            from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
+
+            arr_tbl.update_results(self)                          # :149
         elif identifier == mc.SAVE_SETTINGS:
             self.save_settings()                                  # :156
         elif identifier == mc.RESTORE_SETTINGS:
@@ -2325,14 +2363,19 @@ class Functions:
     #: `doFile`'s members this slice answers (`:4350-4351`, `:4425-4426`) — one from each
     #: side of the `new File(getStringArg())` fold, which is why they are not interchangeable
     #: to a reader: the first consumes its own parentheses and the second does not.
-    FILE_MEMBERS = ("openAsString", "exists")
+    FILE_MEMBERS = (
+        "openAsString", "separator", "rename", "copy", "append", "saveString",
+        "getLength", "length", "getNameWithoutExtension", "getDirectory",
+        "getAbsolutePath", "getParent", "exists", "isDirectory", "isFile",
+        "makeDirectory", "mkdir", "lastModified", "dateLastModified", "delete",
+    )
 
-    #: The fifteen arms **above** `:4406`, matched by `equals`, minus the one built. These
+    #: The nine arms **above** `:4406` still absent, matched by `equals`. These
     #: parse their own arguments, so an arm that refuses here has not yet read anything.
     FILE_MEMBERS_ABSENT = (
-        "open", "openAsRawString", "openUrlAsString", "openDialog", "close", "separator",
-        "directory", "name", "nameWithoutExtension", "rename", "copy", "append",
-        "saveString", "openSequence")
+        "open", "openAsRawString", "openUrlAsString", "openDialog", "close",
+        "directory", "name", "nameWithoutExtension", "openSequence",
+    )
 
     #: The two arms above `:4406` that are `startsWith` and not `equals` (`:4395`, `:4398`),
     #: so `File.setDefaultDirectory` and `File.setDefaultDir` are one member — the same
@@ -2340,14 +2383,9 @@ class Functions:
     #: that grades these against `Functions.java` greps for the literal ij1 writes.
     FILE_PREFIXES_ABSENT = ("setDefaultDir", "getDefaultDir")
 
-    #: The fourteen arms **below** `:4406`, minus the one built. Separate from the tuple
-    #: above because the fold is a statement that runs between them: a member here has
-    #: already had `getStringArg()` called on its behalf, so its refusal must come after
-    #: that read or the parser is left mid-expression.
-    FILE_MEMBERS_ABSENT2 = (
-        "getLength", "length", "getNameWithoutExtension", "getName", "getDirectory",
-        "getAbsolutePath", "getParent", "isDirectory", "isFile", "makeDirectory", "mkdir",
-        "lastModified", "dateLastModified", "delete")
+    #: The one arm **below** `:4406` still absent (`getName`), kept separate from the tuple
+    #: above because `:4406` (`new File(getStringArg())`) runs before it.
+    FILE_MEMBERS_ABSENT2 = ("getName",)
 
     #: Empty, and declared rather than omitted: `:4407-4439` has **no** `startsWith` arm,
     #: and a reader comparing the two halves should find that stated. `str.startswith(())`
@@ -2390,7 +2428,7 @@ class Functions:
         The counts in both refusal sentences are `len()` of the tuples above rather than
         words, so adding a member moves them.
         """
-        import os
+        from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
 
         self.interp.get_token()                                   # :4341
         if self.interp.token != ord('.'):
@@ -2402,20 +2440,24 @@ class Functions:
         name = self.interp.tokenString                            # :4347
         if name == "openAsString":                                # :4350-4351
             return self.open_as_string()
+        handled, pre_result = arr_tbl.do_file_pre_fold(self, name)
+        if handled:
+            return pre_result
         if (name in Functions.FILE_MEMBERS_ABSENT                 # :4348-4404
                 or name.startswith(Functions.FILE_PREFIXES_ABSENT)):
             raise NotTranscribed(
                 f"File.{name} is one of the {Functions.FILE_ABSENT_COUNT} members of "
                 f"Functions.doFile (Functions.java:4348-4440) this port does not have -- "
-                f"java.io.File's mutators, OpenDialog's four statics, IJ.openUrlAsString "
-                f"and FolderOpener. It is one of the "
+                f"OpenDialog's statics, IJ.openUrlAsString, open/close and FolderOpener. "
+                f"It is one of the "
                 f"{len(Functions.FILE_MEMBERS_ABSENT) + len(Functions.FILE_PREFIXES_ABSENT)}"
                 f" above :4406's `new File(getStringArg())`, so its argument is unread. "
-                f"The two in Functions.FILE_MEMBERS are built")
+                f"The {len(Functions.FILE_MEMBERS)} in Functions.FILE_MEMBERS are built")
         # `:4406` — the fold. Every member below here shares this one argument read.
         path = self.get_string_arg()                              # :4406
-        if name == "exists":                                      # :4425-4426
-            return "1" if os.path.exists(path) else "0"
+        handled, post_result = arr_tbl.do_file_post_fold(self, name, path)
+        if handled:
+            return post_result
         if (name in Functions.FILE_MEMBERS_ABSENT2                # :4407-4439
                 or name.startswith(Functions.FILE_PREFIXES_ABSENT2)):
             raise NotTranscribed(
@@ -2423,7 +2465,7 @@ class Functions:
                 f"Functions.doFile (Functions.java:4348-4440) this port does not have. It "
                 f"is one of the {len(Functions.FILE_MEMBERS_ABSENT2)} below :4406's "
                 f"`new File(getStringArg())`, so it has already consumed its argument. "
-                f"The two in Functions.FILE_MEMBERS are built")
+                f"The {len(Functions.FILE_MEMBERS)} in Functions.FILE_MEMBERS are built")
         self.interp.error(f"Unrecognized File function {name}")   # :4440
         return None
 
@@ -3131,20 +3173,19 @@ class Functions:
     #: caller in ij1's tree whose every statement this port already had. `TextPanel.sort`
     #: (`TextPanel.java:1207-1230`) is the third and is not built: it wants
     #: `getOrCreateResultsTable`, which `ij1/text_panel.py`'s header names absent.
-    TABLE_MEMBERS = ("size", "title", "headings", "update", "sort")
+    TABLE_MEMBERS = (
+        "create", "size", "get", "getColumn", "columnExists", "getString",
+        "set", "setColumn", "reset", "update", "deleteRows", "deleteColumn",
+        "renameColumn", "save", "open", "title", "headings", "allHeadings",
+        "showRowNumbers", "showRowIndexes", "sort", "hideRowNumbers", "rename",
+    )
 
-    #: The other twenty-eight, as data — twenty-six matched exactly and two by prefix.
-    #: `setColumn` is the one `macros/MeasureStack.txt:21`
-    #: can reach, and it is here rather than above because `ResultsTable.setColumn` is a
-    #: named absence of `ij1/results_table.py` (`results_table.py:146`) — the member is
-    #: refused by the name of the method it wants, not stubbed.
+    #: The remaining eight exact-match members + two prefix members still deferred
+    #: (`applyMacro` and UI/window-only calls).
     TABLE_MEMBERS_ABSENT = (
-        "create", "get", "getColumn", "columnExists", "getString", "set", "setColumn",
-        "reset", "applyMacro", "deleteRows", "deleteColumn", "renameColumn", "save",
-        "open", "allHeadings", "showRowNumbers", "showRowIndexes",
-        "hideRowNumbers", "rename", "getSelectionStart",
-        "getSelectionEnd", "setSelection", "setLocAndSize", "setLocationAndSize",
-        "showHistogramTable", "list")
+        "applyMacro", "getSelectionStart", "getSelectionEnd", "setSelection",
+        "setLocAndSize", "setLocationAndSize", "showHistogramTable", "list",
+    )
 
     #: The two arms of `doTable` that are `startsWith` and not `equals` (`:7272`, `:7282`),
     #: so `Table.saveColumnHeaders` and `Table.saveColumnHeader` are the same member and both
@@ -3154,100 +3195,22 @@ class Functions:
     TABLE_PREFIXES_ABSENT = ("saveColumnHeader", "showArray")
 
     def do_table(self) -> Variable | None:
-        """`doTable`, `:7222-7296` — `Table.<member>`, over a `ResultsTable` found by title.
+        """`doTable`, `:7222-7296` — `Table.<member>`, delegated to `macro_builtins_array_table`."""
+        from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
 
-        **Four members, and all four are reads of `getResultsTable`** (`:7626-7635`), which
-        is where the title-less form resolves: a `null` title becomes `"Results"` and a
-        `"Results"` with no window is `Analyzer.getResultsTable()`, the process-wide
-        accumulator. So `Table.size` with no argument is the number of measurements taken,
-        which is what `macros/MeasureStack.txt:18` asks it for.
-
-        `getRT`'s front-window arm (`:7637-7660`) is **not** transcribed and the member that
-        would show it is not built: it walks `WindowManager.getFrontWindow()` for a
-        `TextWindow` and asks it for its table, which this port's text windows do not carry
-        (`ij1/text_window.py` is the panel and `ui/text_window.py` the widget, and the
-        `ResultsTable` behind a non-Results table window is held by neither). Every member
-        here passes `None`, so the arm that would answer is the `"Results"` one in every
-        case a built member can produce — stated rather than silently skipped.
-        """
-        self.interp.get_token()                                   # :7223
-        if self.interp.token != ord('.'):
-            self.interp.error("'.' expected")
-        self.interp.get_token()                                   # :7226
-        if self.interp.token not in (mc.WORD, mc.NUMERIC_FUNCTION, mc.PREDEFINED_FUNCTION,
-                                     mc.STRING_FUNCTION):         # :7227-7228
-            self.interp.error("Function name expected: ")
-        name = self.interp.tokenString                            # :7229
-        if name == "size":                                        # :7231-7232
-            return Variable(0, float(self._results_table(self.get_title_arg()).size()),
-                            None)
-        if name == "title":                                       # :7261-7262
-            return Variable(0, 0.0, self._results_table(self.get_title_arg()).get_title())
-        if name == "headings":                                    # :7263-7264
-            return Variable(
-                0, 0.0, self._results_table(self.get_title_arg()).get_column_headings())
-        if name == "update":                                      # :7247-7248
-            return self._update_table()
-        if name == "sort":                                        # :7273-7274
-            return self._sort_table()
-        if (name in Functions.TABLE_MEMBERS_ABSENT                # :7233-7294
-                or name.startswith(Functions.TABLE_PREFIXES_ABSENT)):
-            raise NotTranscribed(
-                f"Table.{name} is one of the twenty-eight members of Functions.doTable "
-                f"(Functions.java:7231-7294) this port does not have. setColumn wants "
-                f"ResultsTable.setColumn, which results_table.py's docstring names absent; "
-                f"the rest want the table's editing and window API. The five in "
-                f"Functions.TABLE_MEMBERS are built")
-        self.interp.error("Unrecognized function name")           # :7296
-        return None
+        return arr_tbl.do_table(self)
 
     def _update_table(self) -> None:
-        """`updateTable`, `:7401-7408`.
+        """`updateTable`, `:7401-7408` — delegated to `macro_builtins_array_table`."""
+        from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
 
-        `unUpdatedTable` and `resultsPending` are two of the eight fields
-        `Interpreter.finishUp` tears down and are named absent in this module's docstring,
-        so what is left is the `show` — which is the whole observable: `Table.update` is how
-        a macro makes a window catch up with rows it wrote behind the window's back.
-        """
-        rt = self._results_table(self.get_title_arg())            # :7402-7403
-        rt.show(rt.get_title())                                   # :7404
-        return None
+        return arr_tbl._update_table(self)
 
     def _sort_table(self) -> None:
-        """`sortTable`, `:7551-7561` — `Table.sort(column)` and `Table.sort(column, title)`.
+        """`sortTable`, `:7551-7561` — delegated to `macro_builtins_array_table`."""
+        from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
 
-        Built at [#647](https://github.com/aseeber/PyFiji/issues/647) beside
-        `ResultsTable.sort(String)` itself. The whole of the method is six statements and
-        every one of them already existed here; what made it unbuildable was the one in the
-        middle.
-
-        **`getTitle` and not `getTitleArg`** (`:7552` against `:7277`), which is the
-        difference between *an optional argument list* and *an optional second argument*:
-        this member's left paren has already been eaten by `get_first_string`, so the title
-        is read after a comma if there is one and the right paren is demanded either way.
-        The two helpers are eight lines apart in ij1 and are the only pair in `doTable` that
-        can be swapped without a syntax error — `Table.sort("Time")` would still parse and
-        `Table.sort("Time", "Results")` would not.
-
-        **The `catch` is `Exception` and the error is the message alone** (`:7556-7558`), so
-        `sort`'s `IllegalArgumentException("Column not found")` reaches the macro as a bare
-        *Column not found* with no function name in front of it. `ValueError` is what this
-        port raises there (`results_table.sort`'s mapping) and `TypeError` is what a
-        named-but-empty slot gives, and ij1's `Exception` catches both of their Java
-        counterparts — so both are caught here and neither escapes to the interpreter as a
-        crash.
-
-        `:7559`'s `rt.show(rt.getTitle())` runs **after** the catch and not inside the try,
-        so a macro that names a column that does not exist still gets the window.
-        """
-        column = self.get_first_string()                          # :7552
-        rt = self._results_table(self.get_title())                # :7553
-        try:                                                      # :7554-7558
-            rt.sort(column)                                       # :7555
-        except (ValueError, TypeError) as e:                      # :7556-7557
-            self.interp.error(str(e))
-        rt.show(rt.get_title())                                   # :7559
-        return None                                               # :7560
+        return arr_tbl._sort_table(self)
 
     def get_title(self) -> str | None:
         """`getTitle`, `:7605-7613` — the optional *second* argument of a `Table` member.
@@ -3264,18 +3227,10 @@ class Functions:
         return title                                              # :7612
 
     def _results_table(self, title):
-        """`getResultsTable(String)`, `:7626-7635`, with `getRT`'s front-window arm absent —
-        see `do_table`."""
-        from pyfiji.ij1 import analyzer
+        """`getResultsTable(String)`, `:7626-7635` — delegated to `macro_builtins_array_table`."""
+        from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
 
-        rt = None                                                 # :7627, getRT
-        if title is None:                                         # :7628
-            title = "Results"
-        if rt is None and title == "Results":                     # :7629-7630
-            rt = analyzer.get_results_table()
-        if rt is None:                                            # :7631-7632
-            self.interp.error(f'"{title}" table not found')
-        return rt                                                 # :7634
+        return arr_tbl.get_results_table(self, title)
 
     def get_title_arg(self) -> str | None:
         """`getTitleArg`, `:7615-7624` — **an argument list that may not be there at all.**
@@ -3493,10 +3448,11 @@ class Functions:
         self.interp.get_token()
         if (self.interp.token == mc.VARIABLE_FUNCTION
                 and self.pgm.table[self.interp.tokenAddress].type == mc.TABLE):
-            raise NotTranscribed(
-                "an array argument spelled as a Table member reaches Functions.doTable "
-                "(Functions.java:618-624), the ij.measure.ResultsTable half of the macro "
-                "language, which this port does not have")
+            v = self.get_variable_function(mc.TABLE)              # :618-624
+            if v is not None:
+                arr = v.get_array()
+                if arr is not None:
+                    return arr
         # `:625-626` and `:627` — ij1 computes both flags and `newArray` implies the type
         # *is* `NEW_ARRAY`, so the first branch below is the second with its argument
         # spelled out. Kept as two branches because that is how the source reads and the
@@ -3516,10 +3472,12 @@ class Functions:
             size = v.get_array_size()
             if a is not None and len(a) != size:                  # :638-645
                 a = list(a[:size])
+                v.set_array(a)
+                a = v.get_array()
         if a is None:                                             # :646-647
             self.interp.error("Array expected")
             a = []
-        return list(a)
+        return a
 
     def _get_string_function_arg(self, s: str | None) -> str:
         """`:2779-2786` — *was this called as `f(s, …)` or as `s.f(…)`?*
