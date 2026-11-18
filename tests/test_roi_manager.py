@@ -397,7 +397,8 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # the reading rather than the streak -- the nineteen have now survived every kind of
     # event this vocabulary has, decisions and transcriptions alike, which is a stronger
     # statement than three more of the same kind would have been.
-    assert len(names) == 5
+    # **5 -> 4 with Batch 6 (`B6-7`)**: `OverlayCommands.options` retired `ij.gui.RoiProperties`.
+    assert len(names) == 4
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

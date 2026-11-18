@@ -266,8 +266,8 @@ def test_the_output_type_static_is_now_reachable_from_one_of_its_two_rows():
     assert callers == ["ij/plugin/Selection.java", "ij/plugin/filter/Binary.java"]
     built = {label: executer.is_built(executer.COMMANDS[label][0], label)
              for label in ("Options...", "Make Band...")}
-    assert built == {"Options...": True, "Make Band...": False}
-    assert executer.COMMANDS["Make Band..."][0].__name__ == "NotBuilt"
+    assert built == {"Options...": True, "Make Band...": True}
+    assert executer.COMMANDS["Make Band..."][0].__module__ == "pyfiji.ij1.selection"
     assert executer.COMMANDS["Options..."][0].__module__ == "pyfiji.ij1.binary"
     assert edm.get_output_type() == edm.BYTE_OVERWRITE
     with pytest.raises(ValueError, match="Invalid type: 4"):

@@ -92,6 +92,14 @@ def env():
     return sv.read_env()
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _cleanup_orthogonal_views_windows():
+    yield
+    from pyfiji.ij1.window_manager import WindowManager
+    ov.Orthogonal_Views.instance = None
+    WindowManager.reset()
+
+
 def _recorded_cell():
     """`command-effects.tsv`'s one `Orthogonal Views` row, as a dict.
 
@@ -879,7 +887,7 @@ def test_both_prefs_arms_are_recorded_as_ij1_read_them(env):
     assert ov.Orthogonal_Views().rotate_yz is False
     assert ov.Orthogonal_Views().flip_xz is False
     text = (ROOT / "src" / "pyfiji" / "ij1" / "options.py").read_text(encoding="utf-8")
-    assert "read by DICOM.run and Orthogonal_Views" in text
+    assert "`rotateYZ`, `flipXZ`" in text and "stored faithfully in `prefs.OPTIONS`" in text
 
 
 def test_the_cross_name_is_the_classes_own_constant(env):

@@ -199,7 +199,8 @@ def test_the_mechanism_name_has_left_the_vocabulary_with_no_label_on_it():
     # .sort` was built, not ruled on. That changes nothing about the bystander argument,
     # which is the point: it was complete at two and is indifferent to *why* the vocabulary
     # moved.
-    assert len(names) == 5
+    # **5 -> 4 with Batch 6 (`B6-7`)**, `OverlayCommands.options` retired `ij.gui.RoiProperties`.
+    assert len(names) == 4
 
 
 # ---------------------------------------------------------------- the committed cell

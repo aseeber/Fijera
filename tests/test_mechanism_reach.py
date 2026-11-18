@@ -593,8 +593,9 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     # on a class in another submenu. `ij.gui.RoiProperties` replaces it at `327` against
     # `421`, which is the same shape with more room: a class a third of the tree's files
     # mention and the walk reaches from nearly all 422 rows.
-    assert reaches[("ij.gui.RoiProperties", "guarded")] < reaches[
-        ("ij.gui.RoiProperties", "name")] * SKETCH_GAP
+    # Batch 6 (`B6-7`) retired `ij.gui.RoiProperties` (`Overlay Options...`); check a surviving wide entry.
+    assert reaches[("an overlay's label properties", "guarded")] < reaches[
+        ("an overlay's label properties", "name")] * SKETCH_GAP
     # And the inequality the other way round, which until
     # [#606](https://github.com/aseeber/PyFiji/issues/606) was `ij.plugin.GifWriter` at
     # `name 30` against `guarded 1` — the walk reaching a string-dispatch substitute from
@@ -1030,7 +1031,9 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # left `mechanism_reach.SITES` when `Help > About ImageJ...` ran. Nothing about this
     # row changed: its citations are unchanged and the report simply lost a line.
     assert "an unmeasured Java2D advance" not in text, "retired at #589"
-    assert "  13   ij.gui.RoiProperties" in text, "alone at thirteen now, not a tie"
+    # Batch 6 (`B6-7`) retired `ij.gui.RoiProperties` as well, leaving `a plugins directory...` at 7 hops.
+    assert ("ij.gui." + "RoiProperties") not in text
+    assert "   7   a plugins directory PyFiji may write into" in text
     # ~~`assert "  14   " not in text`~~ — **#579 put a fourteen back**, and the two it put
     # it back for are above: a re-seeding rather than an arrival, and a path through the
     # interpreter rather than through the row's own chain. The two thirteens are untouched,
@@ -1279,7 +1282,7 @@ def test_the_second_reading_clause_fires_alone_on_a_row_the_walk_rules_out(tree,
     expires fastest on exactly the entries the queue is best at — the small ones — so the
     hosts this line keeps losing are the hosts it was easiest to choose.
     """
-    mechanism = "ij.gui." + "RoiProperties"
+    mechanism = "java.awt.print." + "PrinterJob"
     ruled_out = next(r["label"] for r in mr.rows()
                      if r["klass"] in tree.paths
                      and tree.witness(r["klass"], r["arg"], mechanism,
