@@ -192,7 +192,7 @@ def test_the_corrected_text_passes_where_the_false_one_failed(tmp_path):
 _ABSENT_CANDIDATES = ("Sel" + "ection", "App" + "earanceOptions", "Arr" + "owToolOptions",
                       "Col" + "ors", "Poi" + "ntToolOptions", "Pro" + "xySettings",
                       "Rec" + "tToolOptions", "Sta" + "rtup", "Wan" + "dToolOptions",
-                      "Ort" + "hogonal_Views")
+                      "Ort" + "hogonal_Views", "Mem" + "ory")
 
 
 def _an_absent_class():
@@ -975,7 +975,7 @@ def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(t
     `test_the_two_mechanism_claims_ninety_six_found_are_caught_by_the_rule` above, and this is
     the other end of the same clause.
     """
-    rt = "Over" + "lay"
+    rt = "Edi" + "tor"
     named = f'"""A note.\n\n`Startup Macros...` refuses at `{rt}`.\n"""\n'
     assert not ca.audit([_plant(tmp_path, "named.py", named)]).findings, (
         "the row is in gapped_rows(), so this is the half #171 closed — and it closed it with "
@@ -3340,10 +3340,13 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # none of them — it stopped on `ij.plugin.Selection`, in another submenu,
                 # which no clause of it mentions.
                 "IJ." + "runMacroFile", "ij.macro." + "Functions",
-                "ij.macro." + "Interpreter"}) | {
-                # **Batch 5 (`B5-3`) built `ij1/roi_properties.py` (`ij.gui.Roi` + `Properties`)**,
-                # so existing prose rulings still waiting on sub-arms of it join the residue.
-                "ij.gui." + "Roi" + "Properties"}
+                "ij.macro." + "Interpreter"}) - frozenset({
+                # Batch 6 (`B6-7`, `B6-8`) built `OverlayOptions`, `Colors`, and the remaining
+                # `Options` dialogs, retiring their `MECHANISM_GAPS` sentences.
+                "Over" + "lay",
+                "Opt" + "ions",
+                "Analyzer." + "drawLabels"}) | {
+                "Sta" + "rtup"}
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

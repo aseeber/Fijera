@@ -489,8 +489,9 @@ def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness
     # is mis-seeded; it is evidence that every mechanism left is seeded on something this
     # port genuinely has not got, which is what the table is supposed to look like.
     # **0 -> 1 with Batch 5 (`B5-3`)**: `ij1/roi_properties.py` built `RoiProperties.show_dialog`,
-    # while `ij.gui.RoiProperties` remains in `SITES`.
-    assert held == [("ij.gui." + "RoiProperties", "RoiProperties", "showDialog")], held
+    # while `ij.gui.RoiProperties` remained in `SITES`.
+    # **1 -> 0 with Batch 6 (`B6-7`)**: `OverlayCommands.options` retired `ij.gui.RoiProperties` from `SITES`.
+    assert held == [], held
     # 8 -> 9 with #578's arrival, 9 -> 8 with #589's departure, and 8 -> 7 with #599's.
     # The pair of counts keeps saying what it is for: eight `(name, class, method)` triples
     # over seven distinct names, so one name holds two defs and the rest hold one. #589 and

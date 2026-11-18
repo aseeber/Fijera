@@ -1028,7 +1028,9 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # ruling from a transcription is the finding; that it cannot tell them apart **even
     # with a control in the same run of four** is what makes it a property of the count
     # rather than of the sample.
-    assert len(live) == 9, (
+    # 9 -> 8 after Batch 6 (B6-7): `Overlay Options...` left (`ij.gui.RoiProperties` retired).
+    assert len(live) == 8, (
+        "8 after Batch 6 (`B6-7` Overlay Options...); "
         "10 after #647; 9 after Batch 5 (`B5-6` Show Info...); "
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
         "70 after #539's one; 69 after #538's one; 68 after #548's one; 65 after #545's "
@@ -1214,7 +1216,8 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # was waiting on, and no ruling stood anywhere near it. Four consecutive entries left
     # this vocabulary because somebody decided something; this one left because somebody
     # wrote sixty-seven lines. The axis is real and it is not the only axis.
-    assert len(cs.MECHANISM_NAMES) == 5, (
+    # **5 -> 4 with Batch 6 (`B6-7`)**, `ij.gui.RoiProperties` retired (`Overlay Options...` runs).
+    assert len(cs.MECHANISM_NAMES) == 4, (
         # The chain below runs to #649 and is not exhaustive after it: #648, #655 and #647
         # each took one more and are recorded in the comment block above rather than here,
         # because what this string collects is the *firsts* and those three repeat shapes

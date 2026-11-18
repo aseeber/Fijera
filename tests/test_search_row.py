@@ -649,7 +649,8 @@ def test_the_declared_dialog_and_file_members_split_the_two_namespaces_exactly()
     assert set(re.findall(r'name\.equals\("(\w+)"\)', body)) == declared
     assert (set(re.findall(r'name\.startsWith\("(\w+)"\)', body))
             == set(Functions.FILE_PREFIXES_ABSENT) | set(Functions.FILE_PREFIXES_ABSENT2))
-    assert Functions.FILE_ABSENT_COUNT == 30
+    # 30 -> 12 in Batch 6 (B6-2 built File.* filesystem/stream helpers).
+    assert Functions.FILE_ABSENT_COUNT == 12
 
 
 @pytest.mark.parametrize("src,name", [
@@ -726,4 +727,5 @@ def test_the_fifteen_ids_this_ticket_added_are_twelve_names_and_three_passengers
     # costing exactly twelve ids. The gap is a property of which `case` labels ij1 shares
     # and of nothing about the ticket.
     # **67 -> 68 with Batch 5 (`B5-2`)**: built `roiManager` (`_ROI_MANAGER = 1048`).
-    assert len(functions.BUILT_IDS) == 68
+    # **68 -> 115 with Batch 6 (`B6-1`/`B6-2`/`B6-3`)**.
+    assert len(functions.BUILT_IDS) == 115

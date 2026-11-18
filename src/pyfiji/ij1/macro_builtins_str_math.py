@@ -595,7 +595,7 @@ def do_string(func) -> str | None:
         )
     if name == "show":                                            # :4979-4980
         raise NotTranscribed(
-            "String.show calls Functions.showText (Functions.java:5040-5043, :5597-5625), "
+            "String.show calls Functions.showText (Functions.java:4809-4835), "
             "which builds a TextWindow and is not transcribed"
         )
     if name == "setFontSize":                                     # :4989-4991

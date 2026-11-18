@@ -41,6 +41,12 @@ from pyfiji.ij1 import executer, generic_dialog, menus
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
+
+
+@pytest.fixture(autouse=True)
+def _reset_window_manager():
+    yield
+    WindowManager.reset()
 from pyfiji.ui import menu_style
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.main_window import MainWindow, qt_label
@@ -216,7 +222,8 @@ def test_the_roi_popup_is_marked_and_the_image_popup_is_not(app):
     """
     win, _leaves, _commands = _tree()
     popup = win.roi_popup(win.image_windows[-1].canvas)
-    assert popup.marked, "the ROI popup marks nothing, and seven of its eight rows refuse"
+    # Batch 6 (B6-6) built Fit Spline and Properties...; all 8 ROI popup rows now run.
+    assert not popup.marked, "all eight ROI popup rows are now built"
     image_popup = win.image_popup()
     if image_popup is not None:
         assert not image_popup.marked, (
@@ -319,7 +326,8 @@ def test_every_marked_row_raises_when_it_is_clicked(app):
     # which is #554's own reasoning one step further along. The only direction it can
     # move in is still down.
     # **And at 38, on Batch 5 (2026-11-15)**, lowered to `> 35`.
-    assert len(drawn) > 35, f"only {len(drawn)} rows are marked, so this checks almost nothing"
+    # **And at 10, on Batch 6 (2026-11-18)**, lowered to `>= 10`.
+    assert len(drawn) >= 10, f"only {len(drawn)} rows are marked, so this checks almost nothing"
     ran = sorted(p for p in drawn if _click(by_path[p]["command"]) != "refused")
     # Batch 5 (B5-7) built `AVI_Writer.show_dialog`, so clicking with `show_listener=None`
     # hits GenericDialog's headless listener error rather than `NotTranscribed` while

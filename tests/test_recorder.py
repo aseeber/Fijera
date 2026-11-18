@@ -425,7 +425,8 @@ RAISES = (
 #: Measured, not chosen: `test_this_ports_recorder_reproduces_ij1s_own_recorded_text` derives
 #: the three sets and asserts this partition of the built labels.
 #: Batch 2026-11-13: one label the pilot briefs built now records and agrees, 56/78 -> 57/79.
-AGREEING, BUILT = 57, 79
+#: Batch 2026-11-18 (B6): Selection + Options/Colors/OverlayOptions brought agreeing/built 57/79 -> 65/87.
+AGREEING, BUILT = 65, 87
 
 
 def _work_dir(root, label):
