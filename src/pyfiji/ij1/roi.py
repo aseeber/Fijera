@@ -980,6 +980,18 @@ class Roi:
     #: door arrives it is the first thing to re-check.
     paste_snapshot: object | None = field(default=None, compare=False, repr=False)
 
+    #: `PolygonRoi.xSpline` / `ySpline` (`PolygonRoi.java:21`), stored in absolute image
+    #: coordinates when spline-fitted and `None` otherwise.
+    x_spline: tuple[float, ...] | None = None
+    y_spline: tuple[float, ...] | None = None
+
+    #: `Roi.xcenter` / `ycenter` (`Roi.java:124-125`), persisted by `RoiRotator`.
+    x_center: float = field(default=float("nan"), compare=False, repr=False)
+    y_center: float = field(default=0.0, compare=False, repr=False)
+
+    #: `RotatedRectRoi.rectWidth` (`RotatedRectRoi.java:14`), preserved across `getParams`.
+    rect_width: float | None = field(default=None, compare=False, repr=False)
+
     def update_wide_line(self, width):
         """`Roi.updateWideLine(float)`, Roi.java:2045-2054 — what the Line Width slider does
         to the selection under it.
@@ -1270,6 +1282,8 @@ class Roi:
         one-point selection answers 1 through the first arm — which is what makes
         `size2<=1` at `:1264` mean *"a click, not a drag"*.
         """
+        if self.x_spline is not None:                             # PolygonRoi:1602
+            return len(self.x_spline)
         if self.xs:
             return len(self.xs)
         if self.type == LINE:
@@ -1648,6 +1662,10 @@ class Roi:
         if self.type == LINE:                                     # Line:498-501
             xs, ys = line_polygon(self)
             return to_int_r(xs), to_int_r(ys)
+        if self.x_spline is not None:                             # PolygonRoi:1552-1555
+            base_x, base_y = self._float_base()
+            return ([int(v - base_x) + self.x for v in self.x_spline],
+                    [int(v - base_y) + self.y for v in self.y_spline])
         if self.xs:                                               # PolygonRoi:1549-1571
             if self.sub_pixel:                                    # `xpf!=null`, :1556-1558
                 base_x, base_y = self._float_base()
@@ -1724,6 +1742,8 @@ class Roi:
                 "ShapeRoi.getFloatPolygon, which ij1/shape_roi.py declines -- the class is "
                 "built as of #548 and its FLATNESS subdivision of a curve is not. "
                 "Only a corner_diameter above zero reaches it")
+        if self.x_spline is not None:                             # PolygonRoi:1581-1585
+            return [float(v) for v in self.x_spline], [float(v) for v in self.y_spline]
         if self.xs:                                               # PolygonRoi's override
             return [float(v) for v in self.xs], [float(v) for v in self.ys]
         if self.type != RECTANGLE:
@@ -1793,6 +1813,149 @@ class Roi:
         if self.xs:
             self.xs = tuple(v + dx for v in self.xs)
             self.ys = tuple(v + dy for v in self.ys)
+        if self.x_spline is not None:
+            self.x_spline = tuple(v + dx for v in self.x_spline)
+            self.y_spline = tuple(v + dy for v in self.y_spline)
+
+    def set_location_double(self, x: float, y: float) -> None:
+        """`Roi.setLocation(double, double)` (`Roi.java:273-291`),
+        `PolygonRoi.setLocation(double, double)` (`PolygonRoi.java:1689-1693`), and
+        `Line.setLocation(double, double)` (`Line.java:664-666`).
+        """
+        x = float(x)
+        y = float(y)
+        if self.type == LINE:                                     # Line.java:664-666
+            x1d, y1d, x2d, y2d = line_ends(self)
+            bx = min(x1d, x2d)
+            by = min(y1d, y2d)
+            nx1 = x + (x1d - bx)
+            ny1 = y + (y1d - by)
+            nx2 = x + (x2d - bx)
+            ny2 = y + (y2d - by)
+            nbx, nby = min(nx1, nx2), min(ny1, ny2)
+            nbw, nbh = abs(nx2 - nx1), abs(ny2 - ny1)
+            self.x, self.y, self.width, self.height = int_bounds(nbx, nby, nbw, nbh, True)
+            self.bounds = (nx1, ny1, nx2, ny2)
+            return
+        if int(x) == x and int(y) == y:                           # Roi.java:275
+            old_bx, old_by = self._float_base()
+            ix, iy = int(x), int(y)
+            if self.bounds is not None:                           # Roi.java:260-269
+                dx_f = x - old_bx
+                dy_f = y - old_by
+                if not old_bx.is_integer() or not old_by.is_integer():
+                    self.width = int(math.ceil(self.bounds[2]))
+                    self.height = int(math.ceil(self.bounds[3]))
+                self.bounds = (float(ix), float(iy), float(self.bounds[2]), float(self.bounds[3]))
+                self.x, self.y = ix, iy
+                if self.xs:
+                    self.xs = tuple(v + dx_f for v in self.xs)
+                    self.ys = tuple(v + dy_f for v in self.ys)
+                if self.x_spline is not None:
+                    self.x_spline = tuple(v + dx_f for v in self.x_spline)
+                    self.y_spline = tuple(v + dy_f for v in self.y_spline)
+                if self.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE, POINT):
+                    self.x, self.y, self.width, self.height = int_bounds(
+                        *self.bounds, self.is_line_or_point()
+                    )
+            else:
+                self.set_location(ix, iy)
+            return
+        old_bx, old_by = self._float_base()
+        dx_f = x - old_bx
+        dy_f = y - old_by
+        ix, iy = int(x), int(y)
+        if self.bounds is not None:                               # Roi.java:277-284
+            if not (x - self.bounds[0]).is_integer() or not (y - self.bounds[1]).is_integer():
+                self.width = int(math.ceil(self.bounds[0] + self.bounds[2])) - ix
+                self.height = int(math.ceil(self.bounds[1] + self.bounds[3])) - iy
+            self.bounds = (x, y, float(self.bounds[2]), float(self.bounds[3]))
+        else:                                                     # Roi.java:285-288
+            self.bounds = (x, y, float(self.width), float(self.height))
+        self.x, self.y = ix, iy
+        if self.xs:
+            self.xs = tuple(v + dx_f for v in self.xs)
+            self.ys = tuple(v + dy_f for v in self.ys)
+        if self.x_spline is not None:
+            self.x_spline = tuple(v + dx_f for v in self.x_spline)
+            self.y_spline = tuple(v + dy_f for v in self.y_spline)
+        if self.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE, POINT):  # :289
+            self.x, self.y, self.width, self.height = int_bounds(
+                *self.bounds, self.is_line_or_point()
+            )
+        self.sub_pixel = True                                     # Roi.java:290
+
+    def get_rotation_center(self) -> tuple[float, float]:
+        """`Roi.getRotationCenter()` (`Roi.java:2680-2689`) and `Line.getRotationCenter()` (`Line.java:668-674`)."""
+        if self.type == LINE:                                     # Line.java:668-674
+            x1d, y1d, x2d, y2d = line_ends(self)
+            return _f32(x1d + (x2d - x1d) / 2.0), _f32(y1d + (y2d - y1d) / 2.0)
+        rx, ry, rw, rh = self.float_bounds()                      # Roi.java:2682
+        if math.isnan(self.x_center):                             # Roi.java:2683
+            self.x_center = rx + rw / 2.0                         # Roi.java:2684
+            self.y_center = ry + rh / 2.0                         # Roi.java:2685
+        return _f32(self.x_center), _f32(self.y_center)           # Roi.java:2687
+
+    def set_rotation_center(self, x: float, y: float) -> None:
+        """`Roi.setRotationCenter(double, double)` (`Roi.java:2691-2694`)."""
+        self.x_center = float(x)                                  # :2692
+        self.y_center = float(y)                                  # :2693
+
+    def is_spline_fit(self) -> bool:
+        """`PolygonRoi.isSplineFit()` (`PolygonRoi.java:1015-1017`)."""
+        return self.x_spline is not None
+
+    def remove_spline_fit(self) -> None:
+        """`PolygonRoi.removeSplineFit()` (`PolygonRoi.java:1009-1012`)."""
+        self.x_spline = None
+        self.y_spline = None
+
+    def fit_spline(self, evaluation_points: int | None = None, *, mag: float = 1.0) -> None:
+        """`PolygonRoi.fitSpline()` / `fitSpline(int)` (`PolygonRoi.java:926-1007`)."""
+        if evaluation_points is None:                             # :996-1007
+            length = self.get_length(cal=None)                    # :997, getUncalibratedLength()
+            evaluation_points = int(length / 2.0)                 # :998
+            if mag < 1.0:                                         # :1001-1002
+                evaluation_points = int(evaluation_points * mag)
+            if evaluation_points < 100:                           # :1004-1005
+                evaluation_points = 100
+        xs, ys = _compute_spline(self, evaluation_points)         # :927
+        _apply_spline(self, xs, ys)                               # :928
+
+    def fit_spline_for_straightening(self) -> None:
+        """`PolygonRoi.fitSplineForStraightening()` (`PolygonRoi.java:1022-1027`)."""
+        eval_pts = int(self.get_length(cal=None) * 2.0) + 1       # :1024
+        xs, ys = _compute_spline(self, eval_pts)                  # :1024
+        xs_eq, ys_eq = _get_equidistant_points(xs, ys, len(xs), 1.0)  # :1025
+        _apply_spline(self, xs_eq, ys_eq)                         # :1026
+
+    def get_interpolated_polygon(
+        self, interval: float = 1.0, smooth: bool = False
+    ) -> tuple[list[float], list[float]]:
+        """`Roi.getInterpolatedPolygon(double, boolean)` (`Roi.java:626-736`) and
+        `PolygonRoi.getInterpolatedPolygon(double, boolean)` (`PolygonRoi.java:1605-1620`).
+        """
+        if self.type == LINE:                                     # Roi.java:627
+            x1, y1, x2, y2 = line_ends(self)
+            px = [_f32(x1), _f32(x2)]
+            py = [_f32(y1), _f32(y2)]
+        elif self.type == OVAL:                                   # OvalRoi.java:337-339
+            px, py = _oval_float_polygon(self.x, self.y, self.width, self.height)
+        else:
+            px, py = self.float_polygon()
+            px = [_f32(v) for v in px]
+            py = [_f32(v) for v in py]
+        if smooth and self.type in (TRACED_ROI, FREEROI, FREELINE):  # PolygonRoi:1607-1618
+            n_p = len(px)
+            for i in range(1, n_p - 2):
+                px[i] = _f32((px[i - 1] + px[i] + px[i + 1]) / 3.0)
+                py[i] = _f32((py[i - 1] + py[i] + py[i + 1]) / 3.0)
+            if self.type != FREELINE and n_p >= 2:
+                px[0] = _f32((px[n_p - 1] + px[0] + px[1]) / 3.0)
+                py[0] = _f32((py[n_p - 1] + py[0] + py[1]) / 3.0)
+                px[n_p - 1] = _f32((px[n_p - 2] + px[n_p - 1] + px[0]) / 3.0)
+                py[n_p - 1] = _f32((py[n_p - 2] + py[n_p - 1] + py[0]) / 3.0)
+        return _get_interpolated_polygon(px, py, interval, self.is_line())
 
     def translate(self, dx, dy):
         """`Roi.translate(double,double)`, Roi.java:293-302 — **two arms and one predicate.**
@@ -2727,8 +2890,12 @@ def _polygon_length(roi: Roi, pw: float, ph: float) -> float:
     """`PolygonRoi.getLength(ImagePlus)` (`PolygonRoi.java:1397-1486`)."""
     if _is_traced_polygon(roi):
         return _traced_perimeter(roi, pw, ph)
-    xs = roi.xs or []
-    ys = roi.ys or []
+    if roi.x_spline is not None:                                # PolygonRoi:1409-1410
+        xs = roi.x_spline
+        ys = roi.y_spline
+    else:
+        xs = roi.xs or []
+        ys = roi.ys or []
     n = len(xs)
     if n > 2:
         if roi.type == FREEROI:
@@ -3058,17 +3225,20 @@ def get_mask(roi):
         return oval_mask.get_mask(roi.width, roi.height)          # `OvalRoi.java:403-425`
     if roi.type == COMPOSITE:
         return shape_roi.get_mask(roi)                            # `ShapeRoi.java:1034-1060`
-    if roi.type in (POLYGON, FREEROI, TRACED_ROI):
+    if roi.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE):
+        pts_x = roi.x_spline if roi.x_spline is not None else roi.xs
+        pts_y = roi.y_spline if roi.y_spline is not None else roi.ys
         filler = PolygonFiller()                                  # `PolygonRoi.java:1241`
-        if roi.sub_pixel or any(isinstance(v, float) for v in roi.xs):
-            base_x, base_y = roi._float_base()                    # `PolygonRoi.java:1245`
-            filler.set_polygon_float([_f32(v - base_x) for v in roi.xs],
-                                     [_f32(v - base_y) for v in roi.ys],
-                                     len(roi.xs), base_x - roi.x, base_y - roi.y)
+        if roi.x_spline is not None or roi.sub_pixel or any(isinstance(v, float) for v in pts_x):
+            base_x, base_y = roi._float_base()                    # `PolygonRoi.java:1243-1245`
+            filler.set_polygon_float([_f32(v - base_x) for v in pts_x],
+                                     [_f32(v - base_y) for v in pts_y],
+                                     len(pts_x), base_x - roi.x, base_y - roi.y)
         else:
-            filler.set_polygon([v - roi.x for v in roi.xs],       # `:1247`
-                               [v - roi.y for v in roi.ys], len(roi.xs))
+            filler.set_polygon([v - roi.x for v in pts_x],        # `:1247`
+                               [v - roi.y for v in pts_y], len(pts_x))
         return filler.get_mask(roi.width, roi.height)             # `:1248`
+    return None                                                   # `Roi.java:1738`
 
 
 def _split_path_subpaths(segments):
@@ -3096,12 +3266,6 @@ def _is_axis_rect_subpath(sp, target_corners):
     if len(pts) == 5 and pts[-1] == pts[0]:
         pts = pts[:-1]
     return len(pts) == 4 and set(pts) == target_corners
-    # `LINE`, `POLYLINE`, `FREELINE`, `ANGLE` and `POINT` inherit `Roi.getMask()` and get
-    # its null. **`ij.gui.Line` has no `getMask` override in 1.54p** — a wide line becomes
-    # an area through `Roi.convertLineToArea` instead, which `line_area_mask` below is the
-    # straight-line arm of, and its caller `Filler.fill:102-105` asks for the rectangle and
-    # the mask together rather than for a mask alone.
-    return None                                                   # `Roi.java:1738`
 
 
 def line_area_mask(roi):
@@ -3266,10 +3430,15 @@ def draw_pixels(plane, roi, value, line_width: int = 1):
         return image_processor.draw_points(plane, list(roi.xs), list(roi.ys), value,
                                            analyzer.mark_width)               # `:332`
     if roi.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE):
-        if not roi.xs:
+        pts_x = roi.x_spline if roi.x_spline is not None else roi.xs
+        pts_y = roi.y_spline if roi.y_spline is not None else roi.ys
+        if not pts_x:
             return plane
         close = roi.type in (POLYGON, FREEROI, TRACED_ROI)    # PolygonRoi.java:334-335
-        return image_processor.draw_polyline(plane, list(roi.xs), list(roi.ys),
+        if roi.x_spline is not None:                          # PolygonRoi.java:314-320
+            pts_x = [int(math.floor(v + 0.5)) for v in pts_x]
+            pts_y = [int(math.floor(v + 0.5)) for v in pts_y]
+        return image_processor.draw_polyline(plane, list(pts_x), list(pts_y),
                                              value, width, close)
     # **This sentence used to end *"and COMPOSITE is the type no PyFiji selection carries"*
     # and [#548](https://github.com/aseeber/PyFiji/issues/548) made that false** — `shape_roi`
@@ -3286,3 +3455,458 @@ def draw_pixels(plane, roi, value, line_width: int = 1):
         f"Roi.drawPixels on a selection of type {roi.type} is not transcribed; "
         f"ij1/roi.py is one class where ij1 has eleven, and ShapeRoi.drawPixels is a "
         f"PathIterator flattened at ShapeRoi.flatness, which PyFiji has no flattener for")
+
+
+def _jdiv(numerator: float, denominator: float) -> float:
+    """Java `double / double`: returns NaN for 0/0 and +/-inf for x/0."""
+    if denominator != 0.0:
+        return numerator / denominator
+    if numerator == 0.0 or numerator != numerator:
+        return float("nan")
+    return float("inf") if numerator > 0.0 else float("-inf")
+
+
+class _FloatSplineFitter:
+    """`SplineFitter(float[], float[], int, boolean)`, `SplineFitter.java:30-32, 92-219`."""
+
+    EXTEND_BY = 7                                                 # :17
+
+    def __init__(self, x, y, n: int, closed: bool):
+        if closed:                                                # :93-115
+            extend_by = self.EXTEND_BY
+            if extend_by >= n:
+                extend_by = n - 1
+            n2 = n + 2 * extend_by
+            xx = [0.0] * n2
+            yy = [0.0] * n2
+            for i in range(extend_by):
+                xx[i] = _f32(x[n - (extend_by - i + 1)] - x[n - 1])
+                yy[i] = _f32(y[n - (extend_by - i + 1)])
+            for i in range(extend_by, extend_by + n):
+                xx[i] = _f32(x[i - extend_by])
+                yy[i] = _f32(y[i - extend_by])
+            for i in range(extend_by + n, n2):
+                xx[i] = _f32(x[i + 1 - (extend_by + n)] - x[0] + x[n - 1])
+                yy[i] = _f32(y[i + 1 - (extend_by + n)])
+            n = n2
+            x = xx
+            y = yy
+        y2 = [0.0] * n                                            # :120
+        c_p = [0.0] * n                                           # :121
+        new_x = float(x[1])                                       # :131
+        new_y = float(y[1])                                       # :132
+        cj = float(x[1] - x[0])                                   # :133
+        new_dj = _jdiv(float(y[1] - y[0]), cj)                    # :134
+        j = 1                                                     # :137
+        while j < n - 1:                                          # :138
+            old_x = new_x                                         # :139
+            old_y = new_y                                         # :140
+            aj = cj                                               # :141
+            old_dj = new_dj                                       # :142
+            new_x = float(x[j + 1])                               # :144
+            new_y = float(y[j + 1])                               # :145
+            cj = new_x - old_x                                    # :146
+            new_dj = _jdiv(new_y - old_y, cj)                     # :147
+            bj = 2.0 * (cj + aj)                                  # :148
+            inv_denom = _jdiv(1.0, bj - aj * c_p[j - 1])          # :149
+            dj = 6.0 * (new_dj - old_dj)                          # :150
+            y2[j] = (dj - aj * y2[j - 1]) * inv_denom             # :151
+            c_p[j] = cj * inv_denom                               # :152
+            j += 1                                                # :153
+        while j > 0:                                              # :157
+            j -= 1                                                # :158
+            y2[j] = y2[j] - c_p[j] * y2[j + 1]                    # :159
+        self.y2 = y2
+        self.xpoints = x
+        self.ypoints = y
+        self.npoints = n
+
+    def eval_spline(self, xp: float) -> float:
+        """`evalSpline(float[], float[], int, double)`, `SplineFitter.java:198-219`."""
+        x = self.xpoints
+        y = self.ypoints
+        ls = 0                                                    # :203
+        rs = self.npoints - 1                                     # :204
+        while rs > 1 + ls:                                        # :205
+            m = int(math.floor(0.5 * (ls + rs)))                  # :206
+            if x[m] < xp:                                         # :207
+                ls = m
+            else:
+                rs = m
+        ba = float(x[rs] - x[ls])                                 # :211
+        xa = xp - x[ls]                                           # :212
+        bx = float(x[rs]) - xp                                    # :213
+        ba2 = ba * ba                                             # :214
+        lower = xa * y[rs] + bx * y[ls]                           # :215
+        c = (xa * xa - ba2) * xa * self.y2[rs]                    # :216
+        d = (bx * bx - ba2) * bx * self.y2[ls]                    # :217
+        return _jdiv(lower + _jdiv(c + d, 6.0), ba)               # :218
+
+
+def _compute_spline(roi: Roi, evaluation_points: int) -> tuple[list[float], list[float]]:
+    """`PolygonRoi.getSpline(int, float[], float[])`, `PolygonRoi.java:948-993`."""
+    if not roi.sub_pixel:                                         # :949-952
+        roi.enable_sub_pixel_resolution()
+    base_x, base_y = roi._float_base()
+    xpf = [_f32(v - base_x) for v in roi.xs]
+    ypf = [_f32(v - base_y) for v in roi.ys]
+    n_points = len(xpf)
+    is_line = roi.is_line()
+    n_nodes = n_points if is_line else n_points + 1               # :958
+    node_positions = [0.0] * n_nodes                              # :960
+    last_node_pos = _f32(0.0)                                     # :961
+    for i in range(1, n_points):                                  # :963
+        dx = _f32(xpf[i] - xpf[i - 1])
+        dy = _f32(ypf[i] - ypf[i - 1])
+        d_len = _f32(math.sqrt(math.sqrt(dx * dx + dy * dy)))     # :966
+        if d_len < _f32(0.001):                                   # :967
+            d_len = _f32(0.001)
+        last_node_pos = _f32(last_node_pos + d_len)               # :968
+        node_positions[i] = last_node_pos                         # :969
+    if not is_line:                                               # :971
+        dx = _f32(xpf[n_points - 1] - xpf[0])
+        dy = _f32(ypf[n_points - 1] - ypf[0])
+        d_len = _f32(math.sqrt(math.sqrt(dx * dx + dy * dy)))     # :974
+        if d_len < _f32(0.001):                                   # :975
+            d_len = _f32(0.001)
+        last_node_pos = _f32(last_node_pos + d_len)               # :976
+        node_positions[n_nodes - 1] = last_node_pos               # :977
+        xpf.append(xpf[0])                                        # :979
+        ypf.append(ypf[0])                                        # :980
+    sfx = _FloatSplineFitter(node_positions, xpf, n_nodes, not is_line)  # :982
+    sfy = _FloatSplineFitter(node_positions, ypf, n_nodes, not is_line)  # :983
+    scale = float(last_node_pos) / (evaluation_points - 1)        # :986
+    xs_out = [_f32(sfx.eval_spline(i * scale) + base_x) for i in range(evaluation_points)]
+    ys_out = [_f32(sfy.eval_spline(i * scale) + base_y) for i in range(evaluation_points)]
+    return xs_out, ys_out
+
+
+def _apply_spline(roi: Roi, abs_xs: list[float], abs_ys: list[float]) -> None:
+    """`PolygonRoi.setSpline` + `resetSplineFitBoundingRect` (`PolygonRoi.java:932-942, 750-774`)."""
+    roi.x_spline = tuple(abs_xs)
+    roi.y_spline = tuple(abs_ys)
+    if abs_xs and roi.state == NORMAL:                            # :940-941, :750-774
+        bx = min(abs_xs)
+        by = min(abs_ys)
+        bw = max(abs_xs) - bx
+        bh = max(abs_ys) - by
+        roi.bounds = (float(bx), float(by), float(bw), float(bh))
+        roi.x, roi.y, roi.width, roi.height = int_bounds(
+            bx, by, bw, bh, roi.is_line_or_point()
+        )
+
+
+def _get_equidistant_points(
+    xpoints: list[float], ypoints: list[float], npoints: int, segment_length: float
+) -> tuple[list[float], list[float]]:
+    """`PolygonRoi.getEquidistantPoints`, `PolygonRoi.java:1036-1076` (uncalibrated)."""
+    if npoints <= 0:
+        return [], []
+    length = 0.0
+    for i in range(npoints - 1):
+        length += math.hypot(xpoints[i + 1] - xpoints[i], ypoints[i + 1] - ypoints[i])
+    np_out = int(math.floor(length / segment_length + 0.5)) + 1   # :1041, Math.round
+    if np_out < 2:
+        np_out = 2
+    step = length / (np_out - 1)                                  # :1042
+    xp_out = [0.0] * np_out                                       # :1043
+    yp_out = [0.0] * np_out                                       # :1044
+    xp_out[0] = xpoints[0]                                        # :1051
+    yp_out[0] = ypoints[0]                                        # :1052
+    length_read = 0.0                                             # :1053
+    points_written = 1                                            # :1054
+    x2, y2 = xpoints[0], ypoints[0]                               # :1056
+    for i in range(1, npoints):                                   # :1057
+        x1, y1 = x2, y2
+        x2, y2 = xpoints[i], ypoints[i]
+        dx = x2 - x1
+        dy = y2 - y1
+        distance = math.hypot(dx, dy)                             # :1062
+        length_read += distance                                   # :1063
+        dist_over = length_read - points_written * step           # :1064
+        while (dist_over >= 0.0 or i == npoints - 1) and points_written < np_out:  # :1065
+            frac = 0.0 if distance == 0.0 else dist_over / distance
+            xp_out[points_written] = _f32(x2 - frac * dx)         # :1069
+            yp_out[points_written] = _f32(y2 - frac * dy)         # :1070
+            dist_over -= step                                     # :1071
+            points_written += 1                                   # :1072
+    return xp_out, yp_out
+
+
+def _line_circle_intersection(
+    ax: float, ay: float, bx: float, by: float,
+    cx: float, cy: float, rad: float, ignore_outside: bool
+) -> list[float]:
+    """`Roi.lineCircleIntersection`, `Roi.java:794-836`."""
+    dx_ac = cx - ax
+    dy_ac = cy - ay
+    len_ac = math.hypot(dx_ac, dy_ac)
+    dx_ab = bx - ax
+    dy_ab = by - ay
+    x_b2 = math.hypot(dx_ab, dy_ab)
+    phi1 = math.atan2(dy_ab, dx_ab)
+    phi2 = math.atan2(dy_ac, dx_ac)
+    phi3 = phi1 - phi2
+    x_c2 = len_ac * math.cos(phi3)
+    y_c2 = len_ac * math.sin(phi3)
+    if abs(y_c2) > rad:                                           # :813
+        return []
+    half_chord = math.sqrt(rad * rad - y_c2 * y_c2)               # :815
+    sect_one = x_c2 - half_chord                                  # :816
+    sect_two = x_c2 + half_chord                                  # :817
+    coords: list[float] = []
+    if (0.0 <= sect_one <= x_b2) or not ignore_outside:           # :820
+        coords.append(math.cos(phi1) * sect_one + ax)
+        coords.append(math.sin(phi1) * sect_one + ay)
+    if (0.0 <= sect_two <= x_b2) or not ignore_outside:           # :826
+        coords.append(math.cos(phi1) * sect_two + ax)
+        coords.append(math.sin(phi1) * sect_two + ay)
+    if half_chord == 0.0 and len(coords) > 2:                     # :832
+        coords = coords[:2]
+    return coords
+
+
+def _get_interpolated_polygon(
+    px: list[float], py: list[float], interval: float, is_line: bool
+) -> tuple[list[float], list[float]]:
+    """`Roi.getInterpolatedPolygon(FloatPolygon, double, boolean)`, `Roi.java:639-736`."""
+    from pyfiji.ij1.ij import IJ                                  # noqa: PLC0415
+
+    allow_to_adjust = interval < 0                                # :640
+    interval = abs(interval)                                      # :641
+    npoints = len(px)                                             # :645
+    if npoints < 2:                                               # :646
+        return list(px), list(py)
+    if abs(interval) < 0.01:                                      # :648
+        IJ.error("Interval must be >= 0.01")
+        return list(px), list(py)
+    length = 0.0                                                  # FloatPolygon.getLength
+    for i in range(npoints - 1):
+        length += math.hypot(px[i + 1] - px[i], py[i + 1] - py[i])
+    if not is_line:
+        length += math.hypot(px[0] - px[npoints - 1], py[0] - py[npoints - 1])
+        px = list(px) + [px[0]]                                   # :653-658
+        py = list(py) + [py[0]]
+        npoints += 1
+    else:
+        px = list(px)
+        py = list(py)
+    npoints2 = int(10 + (length * 1.5) / interval)                # :660
+    try_interval = interval                                       # :662
+    min_diff = 1e9                                                # :663
+    best_interval = 0.0                                           # :664
+    dest_x = [0.0] * max(npoints2, 4)                             # :667
+    dest_y = [0.0] * max(npoints2, 4)                             # :668
+    n_trials = 50                                                 # :669
+    trial = 0                                                     # :670
+    dest_ptr = 0
+    while trial <= n_trials:                                      # :671
+        dest_x[0] = px[0]                                         # :672
+        dest_y[0] = py[0]                                         # :673
+        src_ptr = 0                                               # :674
+        dest_ptr = 0                                              # :675
+        x_a = px[0]                                               # :676
+        y_a = py[0]                                               # :677
+        while src_ptr < npoints - 1:                              # :679
+            x_c = dest_x[dest_ptr]                                # :680
+            y_c = dest_y[dest_ptr]                                # :681
+            x_b = px[src_ptr + 1]                                 # :682
+            y_b = py[src_ptr + 1]                                 # :683
+            intersections = _line_circle_intersection(
+                x_a, y_a, x_b, y_b, x_c, y_c, try_interval, True
+            )
+            if len(intersections) >= 2:                           # :685
+                x_a, y_a = intersections[0], intersections[1]
+                dest_ptr += 1
+                if dest_ptr >= len(dest_x):
+                    dest_x.extend([0.0] * len(dest_x))
+                    dest_y.extend([0.0] * len(dest_y))
+                dest_x[dest_ptr] = x_a
+                dest_y[dest_ptr] = y_a
+            else:                                                 # :691
+                src_ptr += 1
+                x_a = px[src_ptr]
+                y_a = py[src_ptr]
+        dest_ptr += 1
+        if dest_ptr >= len(dest_x):
+            dest_x.extend([0.0] * 4)
+            dest_y.extend([0.0] * 4)
+        dest_x[dest_ptr] = px[npoints - 1]                        # :698
+        dest_y[dest_ptr] = py[npoints - 1]                        # :699
+        dest_ptr += 1                                             # :700
+        if not allow_to_adjust:                                   # :701
+            if is_line:
+                dest_ptr -= 1
+            break
+        n_segments = dest_ptr - 1                                 # :707
+        last_seg = math.hypot(
+            dest_x[dest_ptr - 2] - dest_x[dest_ptr - 1],
+            dest_y[dest_ptr - 2] - dest_y[dest_ptr - 1],
+        )
+        diff = last_seg - try_interval                            # :712
+        if abs(diff) < min_diff:                                  # :713
+            min_diff = abs(diff)
+            best_interval = try_interval
+        feedback_factor = 0.66                                    # :717
+        try_interval = try_interval + feedback_factor * diff / n_segments  # :718
+        if (try_interval < 0.8 * interval or abs(diff) < 0.05 or trial == n_trials - 1) and trial < n_trials:
+            trial = n_trials                                      # :721
+            try_interval = best_interval
+        else:
+            trial += 1                                            # :724
+    if not is_line:                                               # :726
+        dest_ptr -= 1
+    return ([_f32(dest_x[j]) for j in range(dest_ptr)],
+            [_f32(dest_y[j]) for j in range(dest_ptr)])
+
+
+def make_rotated_rect_roi(
+    x1: float, y1: float, x2: float, y2: float, rect_width: float
+) -> Roi:
+    """`new RotatedRectRoi(x1, y1, x2, y2, rectWidth)`, `RotatedRectRoi.java:16-22, 81-98, 139-151`."""
+    from pyfiji.ij1 import roi_decoder                            # noqa: PLC0415
+
+    length = math.hypot(x2 - x1, y2 - y1)                         # :82
+    wsa = 0.5 * rect_width * (y2 - y1) / length                   # :83
+    wca = -0.5 * rect_width * (x2 - x1) / length                  # :84
+    xs = (_f32(x1 + wsa), _f32(x2 + wsa), _f32(x2 - wsa), _f32(x1 - wsa))  # :86-93
+    ys = (_f32(y1 + wca), _f32(y2 + wca), _f32(y2 - wca), _f32(y1 - wca))
+    ix = math.floor(min(xs))                                      # FloatPolygon.calculateBounds:102
+    iy = math.floor(min(ys))                                      # :103
+    iw = int(max(xs) - ix + 0.5)                                  # :104
+    ih = int(max(ys) - iy + 0.5)                                  # :104
+    return Roi(
+        ix, iy, iw, ih,
+        type=POLYGON,
+        xs=xs,
+        ys=ys,
+        sub_pixel=True,
+        bounds=None,                                              # :21, :146
+        subtype=roi_decoder.SUBTYPE_ROTATED_RECT,
+        rect_width=float(rect_width),
+    )
+
+
+def get_rotated_rect_params(roi: Roi) -> tuple[float, float, float, float, float]:
+    """`RotatedRectRoi.getParams()`, `RotatedRectRoi.java:211-219`."""
+    xs, ys = roi.xs, roi.ys
+    hx3 = xs[3] + (xs[0] - xs[3]) / 2.0                           # :62-65, :213
+    hy3 = ys[3] + (ys[0] - ys[3]) / 2.0                           # :67-70, :214
+    hx1 = xs[1] + (xs[2] - xs[1]) / 2.0                           # :215
+    hy1 = ys[1] + (ys[2] - ys[1]) / 2.0                           # :216
+    w = roi.rect_width if roi.rect_width is not None else math.hypot(xs[0] - xs[3], ys[0] - ys[3])
+    return hx3, hy3, hx1, hy1, float(w)
+
+
+def polygon_roi_from_points(
+    xs, ys, roi_type: int, sub_pixel: bool | None = None
+) -> Roi:
+    """`new PolygonRoi(int[]|float[], ..., type)`, `PolygonRoi.java:34-69, 552-584`."""
+    if sub_pixel is None:
+        sub_pixel = any(isinstance(v, float) for v in xs) or any(isinstance(v, float) for v in ys)
+    line_conv = roi_type in (POLYLINE, FREELINE, ANGLE, POINT)
+    if sub_pixel:
+        fxs = tuple(_f32(v) for v in xs)
+        fys = tuple(_f32(v) for v in ys)
+        bx = min(fxs)
+        by = min(fys)
+        bw = max(fxs) - bx
+        bh = max(fys) - by
+        ix, iy, iw, ih = int_bounds(bx, by, bw, bh, line_conv)
+        return Roi(
+            ix, iy, iw, ih,
+            type=roi_type,
+            xs=fxs,
+            ys=fys,
+            sub_pixel=True,
+            bounds=(float(bx), float(by), float(bw), float(bh)),
+        )
+    ixs = tuple(int(v) for v in xs)
+    iys = tuple(int(v) for v in ys)
+    ix, iy = min(ixs), min(iys)
+    iw, ih = max(ixs) - ix, max(iys) - iy
+    if line_conv:                                                 # PolygonRoi.java:580-582
+        iw += 1
+        ih += 1
+    return Roi(ix, iy, iw, ih, type=roi_type, xs=ixs, ys=iys, sub_pixel=False, bounds=None)
+
+
+def convert_line_to_area(line_roi: Roi) -> Roi | None:
+    """`Roi.convertLineToArea(Roi)`, `Roi.java:2751-2852`."""
+    if line_roi is None or not line_roi.is_line():                # :2752-2753
+        raise ValueError("Line selection required")
+    line_width = line_roi.stroke_width                            # :2754
+    if line_width < 1.0:                                          # :2755-2756
+        line_width = 1.0
+    roi2 = None                                                   # :2757
+    if line_roi.type == LINE:                                     # :2758
+        x1, y1, x2, y2 = line_ends(line_roi)                      # :2759
+        roi2 = make_rotated_rect_roi(x1, y1, x2, y2, line_width)  # :2760
+        line_roi.set_stroke_width(line_width)                     # :2761
+    else:                                                         # :2762-2843
+        from pyfiji.ij1 import image_plus, threshold_to_selection   # noqa: PLC0415
+        from pyfiji.ij1.image_processor import Plane                # noqa: PLC0415
+        from pyfiji.ij1.polygon_filler import PolygonFiller       # noqa: PLC0415
+
+        bx, by, bw, bh = line_roi.bounds_rect()                   # :2763
+        iw = max(int(math.floor(bx + bw + line_width + 0.5)), 1)  # :2764-2766
+        ih = max(int(math.floor(by + bh + line_width + 0.5)), 1)
+        arr = np.zeros((ih, iw), dtype=np.uint8)
+        pf = PolygonFiller()                                      # :2767
+        radius = line_width / 2.0                                 # :2769
+        px, py = line_roi.float_polygon()                         # :2770
+        n = len(px)                                               # :2771
+        if n >= 2:
+            dx1 = px[1] - px[0]
+            dy1 = py[1] - py[0]
+            l = math.hypot(dx1, dy1)
+            dx1 = dx1 / l if l != 0.0 else 0.0
+            dy1 = dy1 / l if l != 0.0 else 0.0
+            dx0, dy0 = dx1, dy1
+            xfrom = px[0] - 0.5 * dx1                             # :2783
+            yfrom = py[0] - 0.5 * dy1                             # :2784
+            for i in range(1, n):                                 # :2786
+                xto, yto = px[i], py[i]                           # :2787-2788
+                if i == n - 1:                                    # :2789
+                    xto += 0.5 * dx1
+                    yto += 0.5 * dy1
+                xv = [_f32(xfrom + radius * dy1), _f32(xfrom - radius * dy1),
+                      _f32(xto - radius * dy1), _f32(xto + radius * dy1)]
+                yv = [_f32(yfrom - radius * dx1), _f32(yfrom + radius * dx1),
+                      _f32(yto + radius * dx1), _f32(yto - radius * dx1)]
+                pf.set_polygon_float(xv, yv, 4, 0.5, 0.5)         # :2801
+                np.maximum(arr, pf.get_mask(iw, ih), out=arr)     # :2802
+                if i > 1:                                         # :2804
+                    right_turn = (dx1 * dy0 > dx0 * dy1)          # :2805
+                    xt0, yt0 = xfrom, yfrom                       # :2806-2807
+                    if right_turn:                                # :2808
+                        xt1 = xfrom - radius * dy0
+                        yt1 = yfrom + radius * dx0
+                        xt2 = xfrom - radius * dy1
+                        yt2 = yfrom + radius * dx1
+                        xt0 += 0.5 * (radius * dy0 + radius * dy1)
+                        yt0 -= 0.5 * (radius * dx0 + radius * dx1)
+                    else:                                         # :2815
+                        xt1 = xfrom + radius * dy0
+                        yt1 = yfrom - radius * dx0
+                        xt2 = xfrom + radius * dy1
+                        yt2 = yfrom - radius * dx1
+                        xt0 -= 0.5 * (radius * dy0 + radius * dy1)
+                        yt0 += 0.5 * (radius * dx0 + radius * dx1)
+                    pf.set_polygon_float([_f32(xt0), _f32(xt1), _f32(xt2)],
+                                         [_f32(yt0), _f32(yt1), _f32(yt2)], 3, 0.5, 0.5)
+                    np.maximum(arr, pf.get_mask(iw, ih), out=arr)  # :2824
+                dx0, dy0 = dx1, dy1
+                xfrom, yfrom = xto, yto
+                if i < n - 1:                                     # :2831
+                    dx1 = px[i + 1] - px[i]
+                    dy1 = py[i + 1] - py[i]
+                    l = math.hypot(dx1, dy1)
+                    dx1 = dx1 / l if l != 0.0 else 0.0
+                    dy1 = dy1 / l if l != 0.0 else 0.0
+        roi2 = threshold_to_selection.convert(Plane(arr, image_plus.GRAY8), 255.0, 255.0)  # :2840-2842
+    if roi2 is None:                                              # :2844-2845
+        return None
+    roi2.stroke_color = line_roi.stroke_color                     # :2846, transferProperties
+    roi2.set_stroke_width(0.0)                                    # :2847
+    return roi2                                                   # :2851
