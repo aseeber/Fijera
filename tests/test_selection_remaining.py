@@ -85,6 +85,9 @@ def _make_8bit(w: int = 64, h: int = 64, title: str = "img.tif", arr=None):
 
 @pytest.fixture
 def clean_env(app):
+    from pyfiji.ij1 import translator
+    saved_tx_off = translator.X_OFFSET
+    saved_ty_off = translator.Y_OFFSET
     saved_show = image_plus.show_listener
     saved_band = selection.band_size
     saved_smooth = selection.smooth
@@ -127,6 +130,8 @@ def clean_env(app):
     selection.translate_y = saved_ty
     roi_rotator.default_angle = saved_angle
     roi_rotator.rotate_around_image_center = saved_center
+    translator.X_OFFSET = saved_tx_off
+    translator.Y_OFFSET = saved_ty_off
     image_plus.show_listener = saved_show
     WindowManager.reset()
 

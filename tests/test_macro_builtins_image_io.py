@@ -33,11 +33,14 @@ def _run_macro_last(code: str) -> str:
 
 @pytest.fixture(autouse=True)
 def _clean_state():
+    from pyfiji.ij1 import threshold_adjuster
+    saved_method = threshold_adjuster.method
     WindowManager.reset()
     analyzer.set_results_table(None)
     yield
     WindowManager.reset()
     analyzer.set_results_table(None)
+    threshold_adjuster.method = saved_method
 
 
 def _ramp(h: int = 8, w: int = 8, dtype=np.uint8) -> np.ndarray:
