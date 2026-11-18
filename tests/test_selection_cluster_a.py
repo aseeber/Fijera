@@ -124,8 +124,9 @@ def test_cluster_a_menu_registration_and_unbuilt_partition():
         assert registered_arg == arg
         assert label in selection.BUILT_LABELS
         assert arg not in selection.UNBUILT_ARGUMENTS
-    assert len(selection.UNBUILT_ARGUMENTS) == 13
-    assert len(set(selection.UNBUILT_ARGUMENTS) | set(selection.MENU_ROWS.values())) == 21
+    # Batch 6 (B6-6) built all remaining Selection arms.
+    assert len(selection.UNBUILT_ARGUMENTS) == 0
+    assert len(set(selection.UNBUILT_ARGUMENTS) | set(selection.MENU_ROWS.values())) == 20
 
 
 def test_add_runs_above_null_image_check_while_other_cluster_arms_call_no_image(clean_env):

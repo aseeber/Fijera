@@ -38,7 +38,8 @@ def test_b6_1_fifteen_ids_are_in_built_ids_and_named():
     }
     assert len(expected) == 15
     assert expected <= BUILT_IDS
-    assert len(BUILT_IDS) == 83
+    # 83 in B6-1 -> 91 in B6-2 -> 115 in B6-3.
+    assert len(BUILT_IDS) == 115
     names = {mc.FUNCTION_NAMES[i] for i in expected}
     assert names == {
         "wait", "Math", "getTime", "lengthOf", "charCodeAt",
@@ -222,10 +223,14 @@ def test_string_buffer_join_trim_pad_and_headings():
     assert _run_macro_last('print(String.pad("ab", 4));') == "00ab"
 
     rt = analyzer.get_results_table()
-    rt.reset()
-    rt.increment_counter()
-    rt.add_value("Area", 10.0)
-    assert _run_macro_last("print(String.getResultsHeadings());") == rt.get_column_headings()
+    try:
+        rt.reset()
+        rt.increment_counter()
+        rt.add_value("Area", 10.0)
+        assert _run_macro_last("print(String.getResultsHeadings());") == rt.get_column_headings()
+    finally:
+        rt.reset()
+        analyzer.set_results_table(None)
 
 
 def test_string_format_matches_java_formatter_with_doubles():
@@ -299,10 +304,14 @@ def test_ij_namespace_built_members():
     assert _run_macro_last('print(IJ.checksum("string SHA-256", "hello"));') == hashlib.sha256(b"hello").hexdigest()
 
     rt = analyzer.get_results_table()
-    rt.reset()
-    for val in (10.0, 20.0, 30.0):
-        rt.increment_counter()
-        rt.add_value("Area", val)
-    _run_macro_logs("IJ.deleteRows(0, 1);")
-    assert rt.size() == 1
-    assert rt.get_value("Area", 0) == 30.0
+    try:
+        rt.reset()
+        for val in (10.0, 20.0, 30.0):
+            rt.increment_counter()
+            rt.add_value("Area", val)
+        _run_macro_logs("IJ.deleteRows(0, 1);")
+        assert rt.size() == 1
+        assert rt.get_value("Area", 0) == 30.0
+    finally:
+        rt.reset()
+        analyzer.set_results_table(None)

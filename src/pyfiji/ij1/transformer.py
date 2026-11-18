@@ -90,13 +90,10 @@ four statements to travel together would be wrong about three quarters of them.
 WHAT IS NOT HERE, AND IT IS ONE CALL ON ONE ARM
 ================================================
 
-**`Overlay.rotate` (`Overlay.java:355-368`)**, reached from `rotateOverlay:85` and needing
-`ij.plugin.RoiRotator` — the same class `ij1/rotator.py:446` already refuses by name, and
-the only two rows in the tree that have ever wanted it. `rotate_overlay` below is the
-refusal, and **it is unreachable on any image without an overlay**: `setup:19-20` leaves
-the field `null` when `imp.getOverlay()` is null, and `:80` tests it. Where `Rotator` had
-to reason about an *empty* overlay because its own `setup` manufactures one, this class
-has the plain null and the arm is simply not taken.
+**`Overlay.rotate` (`Overlay.java:355-368`)**, reached from `rotateOverlay:85` — `ij1/overlay.py`
+does not yet transcribe `Overlay.rotate` (which delegates each ROI to `roi_rotator.rotate`),
+the same missing method `ij1/rotator.py:437` refuses at, and the only two rows in the tree that
+reach it. `rotate_overlay` below is the refusal, and **it is unreachable on any image without an overlay**: `setup:19-20` leaves the field `null` when `imp.getOverlay()` is null, and `:80` tests it. Where `Rotator` had to reason about an *empty* overlay because its own `setup` manufactures one, this class has the plain null and the arm is simply not taken.
 
 `firstSlice` (`:14`, `:80`, `:89`) is a **dead guard**, and this is the second thing the
 flag word decides. It exists so that a stack rotation turns the overlay once rather than
@@ -338,14 +335,13 @@ class Transformer:
         if self.overlay is None or len(self.overlay) == 0:   # :80
             return
         raise shortfall.NotTranscribed(
-            "Overlay.rotate:355-368 turns every ROI of an overlay through "
-            "ij.plugin.RoiRotator.rotate, a class PyFiji has no spelling for -- the same "
-            "refusal ij1/rotator.py:446 already carries, and these two rows are the only "
-            "callers in the pinned tree. Transformer.setup:19-20 leaves the field null "
-            "when the image has no overlay and :80 tests it, so no specimen without one "
-            "reaches this. Overlay.translate(double,double):196-199 is the second half and "
-            "ij1/overlay.py has it as translate_double since #447, so the rotation is now "
-            "the whole of what this arm still owes")
+            "Overlay.rotate:355-368 is not yet transcribed in ij1/overlay.py (it turns every "
+            "ROI via RoiRotator.rotate) -- the same refusal ij1/rotator.py:437 carries, and "
+            "these two rows are the only callers in the pinned tree. Transformer.setup:19-20 "
+            "leaves the field null when the image has no overlay and :80 tests it, so no "
+            "specimen without one reaches this. Overlay.translate(double,double):196-199 is "
+            "the second half and ij1/overlay.py has it as translate_double since #447, so "
+            "Overlay.rotate is now the whole of what this arm still owes")
 
 
 #: The four rows, from `IJ_Props.txt:192-196`'s `transform01`, `02`, `04` and `05`.

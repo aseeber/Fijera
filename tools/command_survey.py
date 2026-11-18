@@ -1594,12 +1594,7 @@ MECHANISM_NAMES = (
     # measuring, the eleven set operations, the second half of `runCommand` — is still
     # absent and refuses by the **method** that is missing rather than by the class, which
     # is `ij1/roi_manager.BUTTON_REFUSALS`.
-    # `Image ▸ Overlay ▸ Overlay Options...`. **Not `ij.gui.RoiDefaultsDialog`**, which backs
-    # two rows of its own ([#302](https://github.com/aseeber/PyFiji/issues/302)) and is a
-    # different class in the same package: `OverlayCommands.options` constructs
-    # `RoiProperties("Overlay Options", imp, roi)` (`:413`), and the title is what selects the
-    # four overlay-wide checkboxes that decide this row's measured cell.
-    ("ij.gui.RoiProperties", r"ij\.gui\.RoiProperties"),
+    # `Image ▸ Overlay ▸ Overlay Options...` retired in Batch 6 (`B6-7`).
     # [#318](https://github.com/aseeber/PyFiji/issues/318)'s one, `Image ▸ Overlay ▸
     # Labels...`, and it is **the second entry here that is an ADR 0007 consequence** —
     # `a processor-level threshold` above is the first and is the precedent for the name as
