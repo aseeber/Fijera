@@ -1,0 +1,22 @@
+key	value
+instrument	jjs (bundled Zulu 8 JRE), no Fiji running
+sizes	9,12,14,15,18
+advances.checked	2240
+advances.diffs	0
+stencils.checked	2240
+stencils.diffs	0
+stencils.shapeHintDiffs	0
+decompose.tested	1500
+decompose.failed	0
+flatten.textroi.digest	5f48fc84
+flatten.calbar_textroi.digest	73186f6d
+grade.0	PLAIN|9|true|255,255,255,255|0,0,0|0 255 Wj@#|4|16|120|28|6f3290c2
+grade.1	PLAIN|12|true|255,255,255,255|0,0,0|Mean: 127.500|4|18|120|28|6d19903e
+grade.2	PLAIN|12|false|200,200,200,255|255,0,0|AVWAWA µm|4|18|120|28|e4666df5
+grade.3	BOLD|12|true|0,0,0,255|255,255,255|255|4|18|80|28|9dd46188
+grade.4	PLAIN|14|true|100,150,200,128|0,255,255|StdDev: 73.9|4|20|120|30|74f0ff33
+grade.5	BOLD|14|true|0,0,0,0|128,64,192|Calibration|4|20|120|30|67cd21dc
+grade.6	PLAIN|15|true|255,255,255,255|0,0,0|Label 15px|-6|20|60|24|a74082d4
+grade.7	BOLD|15|true|255,255,255,255|0,0,255|Bold 15px!|4|20|100|28|60ecc85a
+grade.8	PLAIN|18|true|240,240,240,255|10,20,30|18pt Text|4|22|120|32|10e761bf
+grade.9	BOLD|18|false|255,255,255,255|0,128,0|Bold 18!|4|22|120|32|97207c95
