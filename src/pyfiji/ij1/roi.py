@@ -92,6 +92,11 @@ MOVING_HANDLE = 4
 # that gave a `Roi` a `clipboard` to answer the question about.
 NOT_PASTING = -1
 
+# `Roi.java:55-56` — `public static final int FERET_ARRAYSIZE = 16;` and
+# `public static final int FERET_ARRAY_POINTOFFSET = 8;`.
+FERET_ARRAYSIZE = 16
+FERET_ARRAY_POINTOFFSET = 8
+
 # `ij.gui.RoiListener`'s six transition ids, RoiListener.java:9-14. **A third small-int
 # space on a `Roi`, after the eleven types and the five states above**, and the one most
 # worth keeping apart from `MOVING`: `MOVING` is 1 as a *state* and `MOVED` is 2 as an
@@ -1323,9 +1328,135 @@ class Roi:
                           - 4 * (a + b))                              # :351
         return perimeter                                              # :353
 
+    def get_ferets_diameter(self, imp=None) -> float:
+        """`Roi.getFeretsDiameter()` (`Roi.java:358-361`).
+
+        Returns Feret's diameter (greatest distance between any two points along the
+        ROI boundary), or `0.0` when `get_feret_values()` returns `None`.
+        """
+        a = self.get_feret_values(imp=imp)                            # :359
+        return a[0] if a is not None else 0.0                         # :360
+
+    def get_feret_values(self, imp=None) -> list[float] | None:
+        """`Roi.getFeretValues()` (`Roi.java:384-466`) and `OvalRoi.getFeretValues()`
+        (`OvalRoi.java:44-68`).
+
+        Returns a 16-element float list `[Feret, FeretAngle, MinFeret, FeretX, FeretY,
+        0.0, 0.0, 0.0, FeretX1, FeretY1, FeretX2, FeretY2, MinFeretX, MinFeretY,
+        MinFeretX2, MinFeretY2]`, or `None` when the convex hull is empty.
+
+        Calibration follows IJ1 1.54p literally: only `pixel_width` and `pixel_height`
+        are read (`Roi.java:385-390`, `OvalRoi.java:46-51`); neither `xOrigin`/`yOrigin`
+        nor `Analyzer.isInvertY()` is applied. For `OVAL`, `a[3]`/`a[4]` are scaled by
+        `pw`/`ph` (`OvalRoi.java:56-57`); for all other ROI types, `Roi.java:417` writes
+        unscaled pixel coordinates `xf1, yf1` into `a[3], a[4]`.
+
+        Because a `Roi` here holds no `imp` back-reference (ADR 0007 §6), callers pass
+        `imp` (an `ImagePlus` or `Calibration`) explicitly; if `imp` is omitted, any
+        attached `self.imp` is checked and otherwise `pw = ph = 1.0`.
+        """
+        pw, ph = _feret_pixel_scale(self, imp)                        # :385-390
+        if self.type == OVAL:                                         # OvalRoi.java:44-68
+            a = [0.0] * FERET_ARRAYSIZE                               # OvalRoi.java:45
+            x = float(self.x)
+            y = float(self.y)
+            w = float(self.width)
+            h = float(self.height)
+            high_aspect = ph * h > pw * w                             # OvalRoi.java:52
+            a[0] = h * ph if high_aspect else w * pw                  # OvalRoi.java:53
+            a[1] = 90.0 if high_aspect else 0.0                       # OvalRoi.java:54
+            a[2] = w * pw if high_aspect else h * ph                  # OvalRoi.java:55
+            a[3] = (x + (0.5 * w if high_aspect else 0.0)) * pw       # OvalRoi.java:56
+            a[4] = (y + (h if high_aspect else 0.5 * h)) * ph         # OvalRoi.java:57
+            i = FERET_ARRAY_POINTOFFSET                               # OvalRoi.java:58
+            a[i] = x + (0.5 * w if high_aspect else 0.0)              # OvalRoi.java:59
+            a[i + 1] = y + (h if high_aspect else 0.5 * h)            # OvalRoi.java:60
+            a[i + 2] = x + (0.5 * w if high_aspect else w)            # OvalRoi.java:61
+            a[i + 3] = y + (0.0 if high_aspect else 0.5 * h)          # OvalRoi.java:62
+            a[i + 4] = x + (0.0 if high_aspect else 0.5 * w)          # OvalRoi.java:63
+            a[i + 5] = y + (0.5 * h if high_aspect else h)            # OvalRoi.java:64
+            a[i + 6] = x + (w if high_aspect else 0.5 * w)            # OvalRoi.java:65
+            a[i + 7] = y + (0.5 * h if high_aspect else 0.0)          # OvalRoi.java:66
+            return a                                                  # OvalRoi.java:67
+
+        hx, hy = self.get_float_convex_hull()                         # :392
+        n = len(hx)
+        if n == 0:                                                    # :393
+            return None
+
+        a = [0.0] * FERET_ARRAYSIZE                                   # :395
+        p1 = 0                                                        # :397
+        p2 = 0
+        diameter_sqr = 0.0                                            # :398
+        for i in range(n):                                            # :399
+            for j in range(i + 1, n):                                 # :400
+                dx = (hx[i] - hx[j]) * pw                             # :401
+                dy = (hy[i] - hy[j]) * ph                             # :402
+                dsqr = dx * dx + dy * dy                              # :403
+                if dsqr > diameter_sqr:                               # :404
+                    diameter_sqr = dsqr
+                    p1 = i
+                    p2 = j
+        if hx[p1] > hx[p2]:                                           # :407-409
+            p1, p2 = p2, p1
+        xf1, yf1 = hx[p1], hy[p1]                                     # :410
+        xf2, yf2 = hx[p2], hy[p2]                                     # :411
+        angle = (180.0 / math.pi) * math.atan2(
+            (yf1 - yf2) * ph, (xf2 - xf1) * pw
+        )                                                             # :412
+        if angle < 0.0:                                               # :413
+            angle += 180.0                                            # :414
+        a[0] = math.sqrt(diameter_sqr)                                # :415
+        a[1] = angle                                                  # :416
+        a[3] = xf1                                                    # :417
+        a[4] = yf1                                                    # :417
+        i = FERET_ARRAY_POINTOFFSET                                   # :418
+        a[i] = hx[p1]                                                 # :419
+        a[i + 1] = hy[p1]                                             # :419
+        a[i + 2] = hx[p2]                                             # :420
+        a[i + 3] = hy[p2]                                             # :420
+
+        x0 = hx[n - 1]                                                # :428
+        y0 = hy[n - 1]                                                # :429
+        min_feret = float("inf")                                      # :430
+        xy_end = [0.0, 0.0, 0.0, 0.0]                                 # :431
+        xy_ei = [0.0, 0.0, 0.0, 0.0]                                  # :432
+        for i in range(n):                                            # :433
+            xprev = x0                                                # :434
+            yprev = y0                                                # :435
+            x0 = hx[i]                                                # :436
+            y0 = hy[i]                                                # :437
+            xnorm = (y0 - yprev) * ph                                 # :438
+            ynorm = (xprev - x0) * pw                                 # :439
+            norm_len = math.sqrt(xnorm * xnorm + ynorm * ynorm)       # :440
+            max_dist = 0.0                                            # :443
+            if norm_len != 0.0:
+                norm_factor = 1.0 / norm_len                          # :440
+                xnorm *= norm_factor * pw                             # :441
+                ynorm *= norm_factor * ph                             # :442
+                for j in range(n):                                    # :444
+                    x1 = hx[j]                                        # :445
+                    y1 = hy[j]                                        # :446
+                    dx = x1 - x0                                      # :447
+                    dy = y1 - y0                                      # :448
+                    dist = dx * xnorm + dy * ynorm                    # :449
+                    if dist > max_dist:                               # :450
+                        max_dist = dist                               # :451
+                        xy_ei[0] = x1                                 # :452
+                        xy_ei[1] = y1                                 # :453
+                        xy_ei[2] = xy_ei[0] - (xnorm / pw * dist) / pw  # :454
+                        xy_ei[3] = xy_ei[1] - (ynorm / ph * dist) / ph  # :455
+            if max_dist < min_feret:                                  # :458
+                min_feret = max_dist                                  # :459
+                xy_end = xy_ei[:]                                     # :460
+        a[2] = min_feret                                              # :463
+        a[FERET_ARRAY_POINTOFFSET + 4:FERET_ARRAY_POINTOFFSET + 8] = xy_end  # :464
+        return a                                                      # :465
+
     def get_float_convex_hull(self):
         """`Roi.getFloatConvexHull()` (`Roi.java:478-481`) via `FloatPolygon.getConvexHull()`
-        (`FloatPolygon.java:155-218`).
+        (`FloatPolygon.java:155-218`), and `ShapeRoi.getFloatConvexHull()`
+        (`ShapeRoi.java:1175-1178`).
 
         Returns `(xs, ys)` of float convex hull vertices in image pixel coordinates. For
         `OVAL`, flattens `Ellipse2D.Double(x-0.0004, y-0.0004, w+0.0008, h+0.0008)` directly
@@ -1334,7 +1465,18 @@ class Roi:
         """
         if self.type == OVAL:
             xs, ys = _oval_float_polygon(self.x, self.y, self.width, self.height)
-        elif self.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE) and not self.xs:
+        elif self.type == COMPOSITE:                                  # ShapeRoi.java:1175-1178
+            from pyfiji.ij1 import shape_roi
+            res = shape_roi.get_float_polygon(self, 0.1, False, False, True)
+            if res is None:
+                return [], []
+            xs, ys, n = res
+            xs, ys = xs[:n], ys[:n]
+        elif (
+            self.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE, POINT)
+            and not self.xs
+            and self.x_spline is None
+        ):
             return [], []
         else:
             xs, ys = self.float_polygon()
@@ -2995,6 +3137,21 @@ def _oval_float_polygon(x: int, y: int, width: int, height: int,
         xs.pop()
         ys.pop()
     return xs, ys
+
+
+def _feret_pixel_scale(roi, imp=None) -> tuple[float, float]:
+    """Read `(pw, ph)` for `get_feret_values()` (`Roi.java:385-390`, `OvalRoi.java:46-51`)."""
+    target = imp if imp is not None else getattr(roi, "imp", None)
+    if target is None:
+        return 1.0, 1.0
+    cal = getattr(target, "calibration", None)
+    if cal is None and hasattr(target, "get_calibration"):
+        cal = target.get_calibration()
+    if cal is None and hasattr(target, "pixel_width"):
+        cal = target
+    if cal is None:
+        return 1.0, 1.0
+    return float(cal.pixel_width), float(cal.pixel_height)
 
 
 def _convex_hull(xs, ys):
