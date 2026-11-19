@@ -1089,32 +1089,26 @@ def test_line_selection_refuses_irregular_and_wide_lines():
         analyzer.set_results_table(saved_rt)
 
 
-def test_unserved_drops_nine_measured_bits_and_keeps_feret_and_limit():
-    """Only `FERET` and `LIMIT` remain in `UNSERVED` and refuse in `save_results`."""
+def test_unserved_cleared_and_options_refusal_retired():
+    """`FERET` and `LIMIT` are now served; `UNSERVED == 0` and `"options"` is retired."""
+    import math
     import numpy as np
-    from pyfiji.ij1 import image_plus, image_statistics, results_table
+    from pyfiji.ij1 import image_plus, results_table
 
-    assert analyzer.UNSERVED == (measurements.FERET | measurements.LIMIT)
+    assert analyzer.UNSERVED == 0
+    assert "options" not in analyzer.NOT_TRANSCRIBED
     imp = image_plus.ImagePlus("b", np.zeros((8, 8), dtype=np.uint8), image_plus.GRAY8)
     saved_rt = analyzer.get_results_table()
     saved_meas = analyzer.get_measurements()
     try:
-        analyzer.set_results_table(results_table.ResultsTable())
-        analyzer.set_measurements(measurements.FERET)
-        with pytest.raises(NotTranscribed) as raised:
-            analyzer.Analyzer(imp).measure()
-        assert str(raised.value) == f"PyFiji has no {analyzer.NOT_TRANSCRIBED['options']} yet"
-
-        analyzer.set_results_table(results_table.ResultsTable())
-        analyzer.set_measurements(measurements.LIMIT)
-        with pytest.raises(NotTranscribed) as raised_stat:
-            analyzer.Analyzer(imp).measure()
-        assert str(raised_stat.value) == f"PyFiji has no {image_statistics.NOT_TRANSCRIBED['limit']} yet"
-
-        a = analyzer.Analyzer(imp, measurements.LIMIT, results_table.ResultsTable())
-        with pytest.raises(NotTranscribed) as raised_save:
-            a.save_results(image_statistics.ImageStatistics(imp.processor()), None)
-        assert str(raised_save.value) == f"PyFiji has no {analyzer.NOT_TRANSCRIBED['options']} yet"
+        rt = results_table.ResultsTable()
+        analyzer.set_results_table(rt)
+        analyzer.set_measurements(measurements.FERET | measurements.LIMIT)
+        analyzer.Analyzer(imp).measure()
+        assert rt.size() == 1
+        assert rt.get_value("Feret", 0) == pytest.approx(math.hypot(8, 8))
+        assert rt.get_value("MinThr", 0) == 0.0
+        assert rt.get_value("MaxThr", 0) == 255.0
     finally:
         analyzer.set_results_table(saved_rt)
         analyzer.set_measurements(saved_meas)

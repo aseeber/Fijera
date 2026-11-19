@@ -685,11 +685,12 @@ def test_the_centroid_is_what_decides_the_row_and_it_is_eight_and_eight(staged):
     assert imp.roi.bounds_rect() == (32, 32, 16, 16)
     assert imp.roi.is_area(), "OverlayCommands.java:66-67, so roi0 survives"
     assert not imp.roi.contains(8, 8), "OverlayCommands.java:83"
-    # The seven that are still one sentence, and the one that is not.
+    # Batch 7 (B7-2) wired LIMIT via optional threshold and retired NOT_TRANSCRIBED["limit"].
     assert image_statistics.IMPLEMENTED & measurements.CENTROID
     assert image_statistics.IMPLEMENTED & measurements.CENTER_OF_MASS
-    with pytest.raises(NotTranscribed):
-        image_statistics.get_statistics(imp.processor(), measurements.LIMIT)
+    assert image_statistics.IMPLEMENTED & measurements.LIMIT
+    assert "limit" not in image_statistics.NOT_TRANSCRIBED
+    assert image_statistics.get_statistics(imp.processor(), measurements.LIMIT).pixel_count > 0
 
 
 @pytest.mark.parametrize("staged", ["a"], indirect=True)
