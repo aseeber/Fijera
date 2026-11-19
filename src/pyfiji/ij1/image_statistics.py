@@ -150,7 +150,7 @@ import math
 import numpy as np
 
 from pyfiji.ij1 import shortfall
-from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, NO_THRESHOLD
 from pyfiji.ij1.measurements import (AREA_FRACTION, CENTER_OF_MASS, CENTROID, ELLIPSE,
                                      KURTOSIS, LIMIT, MEDIAN, MIN_MAX, MODE,
                                      SHAPE_DESCRIPTORS, SKEWNESS)
@@ -180,17 +180,10 @@ FLOAT_MAX = float(np.finfo(np.float32).max)
 IMPLEMENTED = (
     MIN_MAX | MODE | CENTROID | ELLIPSE | SHAPE_DESCRIPTORS
     | CENTER_OF_MASS | SKEWNESS | KURTOSIS | MEDIAN | AREA_FRACTION
+    | LIMIT
 )
 
 NOT_TRANSCRIBED = {
-    "limit": (
-        "a processor-level threshold, which the LIMIT bit reads through "
-        "ip.getMinThreshold() to restrict every statistic to the thresholded band "
-        "(ByteStatistics.java:21-30 and the same three lines in each sibling). PyFiji's "
-        "Plane carries no threshold (ADR 0007), so the four functions below that take one "
-        "have nothing to read. The three StackStatistics methods are handed an ImagePlus "
-        "instead and do read it -- #392 built that half, and _limit_to_threshold is where "
-        "the two paths part"),
     "calibration": (
         "ij.measure.Calibration's cTable in a statistics call, which every constructor "
         "branches on and takes different arithmetic for "
@@ -279,7 +272,9 @@ class ImageStatistics:
         self.minor = 0.0                                # :40
         self.angle = 0.0                                # :41
         self.area_fraction = 0.0                        # :50
-        self.ef = None                                  # :59
+        self.ef = None                                  # :67
+        self.lower_threshold = math.nan                 # :52
+        self.upper_threshold = math.nan                 # :54
         self.hist_min = 0.0                             # :55
         self.hist_max = 0.0                             # :56
         self.max_count = 0                              # :58
@@ -445,6 +440,14 @@ class ImageStatistics:
         else:
             self.std_dev = 0.0
 
+    def _save_threshold(self, min_threshold: float, max_threshold: float, cal) -> None:
+        """`saveThreshold(double, double, Calibration)`, `ImageStatistics.java:320-327`."""
+        if cal is not None:                             # :321-324
+            min_threshold = cal.get_c_value(min_threshold)
+            max_threshold = cal.get_c_value(max_threshold)
+        self.lower_threshold = float(min_threshold)     # :325
+        self.upper_threshold = float(max_threshold)     # :326
+
 
 # ---------------------------------------------------------------------------
 # ImageProcessor.getHistogram(), four overrides. The one method whose answer is a
@@ -559,7 +562,8 @@ _FLOAT_HISTOGRAM_OPTIONS = MIN_MAX | MODE
 
 def get_statistics(plane, m_options: int = MIN_MAX, cal=None, rect=None,
                    mask=None, hist_size: int = 256, hist_min: float = 0.0,
-                   hist_max: float = 0.0) -> ImageStatistics:
+                   hist_max: float = 0.0,
+                   threshold: tuple[float, float] | None = None) -> ImageStatistics:
     """`ImageStatistics.getStatistics(ip, mOptions, cal)`, `:92-104`.
 
         Object pixels = ip.getPixels();
@@ -573,42 +577,29 @@ def get_statistics(plane, m_options: int = MIN_MAX, cal=None, rect=None,
     colour image is a `ByteProcessor` with an `IndexColorModel` and its `getBitDepth()` is
     8, which is what `ByteStatistics`' own guard at `:17-18` tests.
 
-    Any option outside `MIN_MAX|MODE|CENTROID` refuses by name; see `NOT_TRANSCRIBED`. The
-    refusal is on the *option word* rather than on the class, which is the whole finding of
-    this module's header: the missing bits are a method per subclass each, and the bit a
-    given row needs is usually one. `CENTROID` is the second bit to be bought that way and
-    the first of the eight shape and moment options — see `IMPLEMENTED`.
-
-    **`hist_size`/`hist_min`/`hist_max` are processor state in ij1 and parameters here.**
-    `ShortStatistics:81-83` and `FloatStatistics:52-54` read them off the processor
-    (`setHistogramSize`, `setHistogramRange`), which a `Plane` does not carry (ADR 0007) —
-    the same move `rect` and `mask` already make for `ip.getRoi()` and `ip.getMaskArray()`.
-    **The byte and colour arms take no such parameter and that is ij1's**:
-    `ByteStatistics` and `ColorStatistics` hard-code 256 bins and never ask, which is why
-    `ImagePlus.getStatistics:1139-1140` converts an 8-bit or RGB image to short before a
-    custom bin count can reach them. [#569](https://github.com/aseeber/PyFiji/issues/569)
-    bought these three because `HistogramPlot.draw:69` passes a range on every 16-bit
-    click; before it, both were 0.0 at every call site in the tree and the second
-    assignment in `_short_statistics` restored the first.
+    **`hist_size`/`hist_min`/`hist_max` and `threshold` are processor state in ij1 and
+    parameters here.** `ShortStatistics:81-83`, `FloatStatistics:52-54` and the `LIMIT`
+    threshold guards (`ByteStatistics.java:21-32`, `ShortStatistics.java:23-34`,
+    `FloatStatistics.java:22-33`) read them off the processor, which a `Plane` does not
+    carry (ADR 0007) — the same move `rect` and `mask` already make for `ip.getRoi()` and
+    `ip.getMaskArray()`.
     """
-    unimplemented = m_options & ~IMPLEMENTED
-    if unimplemented & LIMIT:
-        _refuse("limit")
     t = plane.image_type
     if t in (GRAY8, COLOR_256):
-        return _byte_statistics(plane, m_options, cal, rect, mask)
+        return _byte_statistics(plane, m_options, cal, rect, mask, threshold)
     if t == GRAY16:
         return _short_statistics(plane, m_options, cal, rect, mask,
-                                 hist_size, hist_min, hist_max)
+                                 hist_size, hist_min, hist_max, threshold)
     if t == COLOR_RGB:
-        return _color_statistics(plane, m_options, cal, rect, mask)
+        return _color_statistics(plane, m_options, cal, rect, mask, threshold)
     if t == GRAY32:
         return _float_statistics(plane, m_options, cal, rect, mask,
-                                 hist_size, hist_min, hist_max)
+                                 hist_size, hist_min, hist_max, threshold)
     raise ValueError("Pixels are not byte, short, int or float")
 
 
-def _byte_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
+def _byte_statistics(plane, m_options, cal, rect, mask,
+                     threshold=None) -> ImageStatistics:
     """`ByteStatistics(ip, mOptions, cal)`, ByteStatistics.java:16-56.
 
     The histogram comes first and `setup` second (`:19-20`), which matters only because
@@ -618,35 +609,43 @@ def _byte_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
     `getRawStatistics` runs **unconditionally**, so mean, standard deviation, mode and
     area are filled whatever the option word says; `MIN_MAX` adds only the two-ended walk.
     The `pixelCount==0` arm (`:39-40`) puts NaN in both, and it is reachable from a
-    selection that clips to nothing.
+    selection that clips to nothing or a threshold band with no pixels.
     """
     st = ImageStatistics(plane, cal, rect)
     st.histogram = get_histogram(plane, rect, mask)      # :19
-    st._get_raw_statistics(0, 255)                       # :37, minT/maxT are 0 and 255
+    limit_to_threshold = bool(m_options & LIMIT)         # :23
+    if (not limit_to_threshold or threshold is None      # :24-30
+            or threshold[0] == NO_THRESHOLD):
+        min_threshold, max_threshold = 0, 255
+    else:
+        min_threshold = max(0, min(255, int(threshold[0])))
+        max_threshold = max(0, min(255, int(threshold[1])))
+    if limit_to_threshold:                               # :31-32
+        st._save_threshold(min_threshold, max_threshold, cal)
+    st._get_raw_statistics(min_threshold, max_threshold)  # :37
     if m_options & MIN_MAX:                              # :38
         if st.pixel_count == 0:                          # :39-40
             st.min = math.nan
             st.max = math.nan
         else:
-            st._get_raw_min_and_max(0, 255)              # :44
-    # `:46-49` is `if (ELLIPSE|SHAPE_DESCRIPTORS) fitEllipse(...); else if (CENTROID) ...`,
-    # and the first arm cannot be reached: `get_statistics` above refuses both bits by name
-    # before any constructor runs. So the `else if` is spelled as the plain test it reduces
-    # to, which is `_short_statistics`' and `_float_statistics`' arrangement below.
-    if m_options & (ELLIPSE | SHAPE_DESCRIPTORS):            # :46-47
-        _fit_ellipse(st, plane, m_options, rect, mask, cal)
+            st._get_raw_min_and_max(min_threshold, max_threshold)  # :44
+    if m_options & (ELLIPSE | SHAPE_DESCRIPTORS):        # :46-47
+        _fit_ellipse(st, plane, m_options, rect, mask, cal, threshold)
     elif m_options & CENTROID:                           # :48-49
-        _get_centroid_byte(st, plane, rect, mask, cal, 0, 255)
+        _get_centroid_byte(st, plane, rect, mask, cal, min_threshold, max_threshold)
     if m_options & (CENTER_OF_MASS | SKEWNESS | KURTOSIS):  # :50-51
-        _calculate_moments_byte(st, plane, rect, mask, cal, 0, 255, getattr(plane, "c_table", None))
+        _calculate_moments_byte(st, plane, rect, mask, cal,
+                                min_threshold, max_threshold,
+                                getattr(plane, "c_table", None))
     if m_options & MEDIAN:                               # :52-53
-        _calculate_median(st, st.histogram, 0, 255, cal)
+        _calculate_median(st, st.histogram, min_threshold, max_threshold, cal)
     if m_options & AREA_FRACTION:                        # :54-55
-        _calculate_area_fraction(st, plane, st.histogram)
+        _calculate_area_fraction(st, plane, st.histogram, threshold)
     return st
 
 
-def _color_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
+def _color_statistics(plane, m_options, cal, rect, mask,
+                      threshold=None) -> ImageStatistics:
     """`ColorStatistics(ip, mOptions, cal)`, ColorStatistics.java:17-36.
 
     Byte's arithmetic over a derived quantity: the histogram is
@@ -667,7 +666,7 @@ def _color_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
     # `:28-31` — and this is the one of the four that calls the **base** `getCentroid`, with
     # no threshold pair at all (`ImageStatistics.java:187`).
     if m_options & (ELLIPSE | SHAPE_DESCRIPTORS):            # :28-29
-        _fit_ellipse(st, plane, m_options, rect, mask, cal)
+        _fit_ellipse(st, plane, m_options, rect, mask, cal, threshold)
     elif m_options & CENTROID:                           # :30-31
         _get_centroid(st, plane, rect, mask, cal)
     if m_options & (CENTER_OF_MASS | SKEWNESS | KURTOSIS):  # :32-33
@@ -678,7 +677,8 @@ def _color_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
 
 
 def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
-                      hist_min=0.0, hist_max=0.0) -> ImageStatistics:
+                      hist_min=0.0, hist_max=0.0,
+                      threshold=None) -> ImageStatistics:
     """`ShortStatistics(ip, mOptions, cal)`, ShortStatistics.java:18-64.
 
     Two histograms and two mins. `histogram16` is the raw array — `getHistogram2()`'s
@@ -704,7 +704,15 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
 
     st = ImageStatistics(plane, cal, rect)
     st.n_bins = 256                                      # :22
-    min_threshold, max_threshold = 0, 65535              # :26-28
+    limit_to_threshold = bool(m_options & LIMIT)         # :25
+    if (not limit_to_threshold or threshold is None      # :26-32
+            or threshold[0] == NO_THRESHOLD):
+        min_threshold, max_threshold = 0, 65535
+    else:
+        min_threshold = max(0, min(65535, int(threshold[0])))
+        max_threshold = max(0, min(65535, int(threshold[1])))
+    if limit_to_threshold:                               # :33-34
+        st._save_threshold(min_threshold, max_threshold, cal)
     x, y, w, h = image_processor.set_roi(plane, rect)
     small_roi = w * h < 250000                           # :36
     hist = get_histogram2(plane, rect, mask) if small_roi else get_histogram(
@@ -771,7 +779,7 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
     # `:48-51` — and `max_threshold` here is the **clamped** one, which is what makes this
     # path's `limit` flag true. See `_get_centroid_short`.
     if m_options & (ELLIPSE | SHAPE_DESCRIPTORS):            # :48-49
-        _fit_ellipse(st, plane, m_options, rect, mask, cal)
+        _fit_ellipse(st, plane, m_options, rect, mask, cal, threshold)
     elif m_options & CENTROID:                           # :50-51
         _get_centroid_short(st, plane, rect, mask, cal, min_threshold, max_threshold)
     if m_options & (CENTER_OF_MASS | SKEWNESS | KURTOSIS):  # :52-53
@@ -783,7 +791,7 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
         else:
             st.median = math.nan
     if m_options & AREA_FRACTION:                        # :62-63
-        _calculate_area_fraction(st, plane, st.histogram16)
+        _calculate_area_fraction(st, plane, st.histogram16, threshold)
     return st
 
 
@@ -804,7 +812,8 @@ def _get_mode_from_bins(st: ImageStatistics) -> None:
 
 
 def _float_statistics(plane, m_options, cal, rect, mask, hist_size=256,
-                      hist_min=0.0, hist_max=0.0) -> ImageStatistics:
+                      hist_min=0.0, hist_max=0.0,
+                      threshold=None) -> ImageStatistics:
     """`FloatStatistics(ip, mOptions, cal)`, FloatStatistics.java:18-47 and `:49-118`.
 
     Two passes over the roi: one for the extremes and one for the histogram, and the
@@ -825,7 +834,15 @@ def _float_statistics(plane, m_options, cal, rect, mask, hist_size=256,
     from pyfiji.ij1 import float_processor, image_processor
 
     st = ImageStatistics(plane, cal, rect)
-    min_threshold, max_threshold = -FLOAT_MAX, FLOAT_MAX             # :26-27
+    limit_to_threshold = bool(m_options & LIMIT)                     # :24
+    if (not limit_to_threshold or threshold is None                  # :25-31
+            or threshold[0] == NO_THRESHOLD):
+        min_threshold, max_threshold = -FLOAT_MAX, FLOAT_MAX
+    else:
+        min_threshold = float(threshold[0])
+        max_threshold = float(threshold[1])
+    if limit_to_threshold:                                           # :32-33
+        st._save_threshold(min_threshold, max_threshold, cal)
     x, y, w, h = image_processor.set_roi(plane, rect)
     box = np.asarray(plane.pixels[y:y + h, x:x + w], dtype=np.float64)
     if mask is not None:
@@ -879,7 +896,7 @@ def _float_statistics(plane, m_options, cal, rect, mask, hist_size=256,
     if m_options & MODE:                                             # :35-36
         _get_float_mode(st)                                          # :120-133
     if m_options & (ELLIPSE | SHAPE_DESCRIPTORS):                    # :37-38
-        _fit_ellipse(st, plane, m_options, rect, mask, cal)
+        _fit_ellipse(st, plane, m_options, rect, mask, cal, threshold)
     elif m_options & CENTROID:                                       # :39-40
         _get_centroid_float(st, plane, rect, mask, cal,
                             min_threshold, max_threshold)
@@ -890,7 +907,7 @@ def _float_statistics(plane, m_options, cal, rect, mask, hist_size=256,
         _get_float_median(st, plane, rect, mask,
                           min_threshold, max_threshold)
     if m_options & AREA_FRACTION:                                    # :45-46
-        _calculate_float_area_fraction(st, plane, rect, mask)
+        _calculate_float_area_fraction(st, plane, rect, mask, threshold)
     return st
 
 
@@ -924,12 +941,32 @@ def _get_float_mode(st: ImageStatistics) -> None:
 _DOUBLE_MIN_VALUE = float(np.ldexp(1.0, -1074))
 
 
-def _fit_ellipse(st: ImageStatistics, plane, m_options: int, rect, mask, cal) -> None:
+def _fit_ellipse(st: ImageStatistics, plane, m_options: int, rect, mask, cal,
+                 threshold=None) -> None:
     """`ImageStatistics.fitEllipse`, `ImageStatistics.java:209-254`."""
     from pyfiji.ij1.ellipse_fitter import EllipseFitter
 
+    fit_mask = mask
+    if (m_options & LIMIT) and threshold is not None and threshold[0] != NO_THRESHOLD:
+        from pyfiji.ij1 import image_processor
+
+        rx, ry, rw, rh = image_processor.set_roi(plane, rect)
+        if mask is None:
+            m_arr = np.full((rh, rw), 255, dtype=np.uint8)
+        else:
+            m_arr = np.array(
+                image_processor.set_roi_mask(plane, rect, mask),
+                dtype=np.uint8,
+                copy=True,
+            )
+            if m_arr.shape != (rh, rw):
+                m_arr = np.full((rh, rw), 255, dtype=np.uint8)
+        t1, t2 = threshold
+        pv = image_processor.pixel_values(plane)[ry:ry + rh, rx:rx + rw]
+        m_arr[(pv < t1) | (pv > t2)] = 0
+        fit_mask = m_arr
     ef = st.ef if st.ef is not None else EllipseFitter()
-    ef.fit(plane, st, rect=rect, mask=mask)
+    ef.fit(plane, st, rect=rect, mask=fit_mask)
     st.ef = ef
     psize = st.pw if (st.pw != 0.0 and abs(st.pw - st.ph) / st.pw < 0.01) else 0.0
     st.major = ef.major * psize
@@ -1073,12 +1110,15 @@ def _get_float_median(st: ImageStatistics, plane, rect, mask,
         st.median = float(sorted_vals[middle])
 
 
-def _calculate_area_fraction(st: ImageStatistics, plane, hist) -> None:
+def _calculate_area_fraction(st: ImageStatistics, plane, hist,
+                             threshold=None) -> None:
     """`ImageStatistics.calculateAreaFraction`, `ImageStatistics.java:276-293`."""
-    from pyfiji.ij1.image_plus import NO_THRESHOLD
-
-    t1 = int(round(getattr(plane, "min_threshold", NO_THRESHOLD)))
-    t2 = int(round(getattr(plane, "max_threshold", NO_THRESHOLD)))
+    if threshold is not None and threshold[0] != NO_THRESHOLD:
+        t1 = int(round(threshold[0]))
+        t2 = int(round(threshold[1]))
+    else:
+        t1 = int(round(getattr(plane, "min_threshold", NO_THRESHOLD)))
+        t2 = int(round(getattr(plane, "max_threshold", NO_THRESHOLD)))
     hist_arr = np.asarray(hist, dtype=np.int64)
     total = int(hist_arr.sum())
     if t1 == int(NO_THRESHOLD):
@@ -1090,13 +1130,17 @@ def _calculate_area_fraction(st: ImageStatistics, plane, hist) -> None:
     st.area_fraction = _div(nonzero * 100.0, float(total))
 
 
-def _calculate_float_area_fraction(st: ImageStatistics, plane, rect, mask) -> None:
+def _calculate_float_area_fraction(st: ImageStatistics, plane, rect, mask,
+                                   threshold=None) -> None:
     """`FloatStatistics.calculateAreaFraction`, `FloatStatistics.java:200-226`."""
     from pyfiji.ij1 import image_processor
-    from pyfiji.ij1.image_plus import NO_THRESHOLD
 
-    t1 = np.float32(getattr(plane, "min_threshold", NO_THRESHOLD))
-    t2 = np.float32(getattr(plane, "max_threshold", NO_THRESHOLD))
+    if threshold is not None and threshold[0] != NO_THRESHOLD:
+        t1 = np.float32(threshold[0])
+        t2 = np.float32(threshold[1])
+    else:
+        t1 = np.float32(getattr(plane, "min_threshold", NO_THRESHOLD))
+        t2 = np.float32(getattr(plane, "max_threshold", NO_THRESHOLD))
     no_thresh = bool(t1 == np.float32(NO_THRESHOLD))
     x, y, w, h = image_processor.set_roi(plane, rect)
     box = np.asarray(plane.pixels[y:y + h, x:x + w], dtype=np.float32)

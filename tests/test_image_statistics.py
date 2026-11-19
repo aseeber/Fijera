@@ -42,16 +42,19 @@ def _byte_ramp16() -> image_processor.Plane:
 
 
 def test_implemented_mask_and_retired_options_sentence():
-    """All seven shape and moment bits are implemented and `"options"` is retired."""
+    """All shape, moment, and LIMIT bits are implemented; `"options"` and `"limit"` are retired."""
     assert "options" not in is_.NOT_TRANSCRIBED
-    seven = (
+    assert "limit" not in is_.NOT_TRANSCRIBED
+    eight = (
         M.ELLIPSE | M.SHAPE_DESCRIPTORS | M.CENTER_OF_MASS
-        | M.SKEWNESS | M.KURTOSIS | M.MEDIAN | M.AREA_FRACTION
+        | M.SKEWNESS | M.KURTOSIS | M.MEDIAN | M.AREA_FRACTION | M.LIMIT
     )
-    assert (is_.IMPLEMENTED & seven) == seven
+    assert (is_.IMPLEMENTED & eight) == eight
     bp = image_processor.Plane(np.ones((8, 8), dtype=np.uint8), image_plus.GRAY8)
-    with pytest.raises(NotTranscribed):
-        is_.get_statistics(bp, M.MIN_MAX | M.LIMIT)
+    st = is_.get_statistics(bp, M.MIN_MAX | M.LIMIT)
+    assert st.pixel_count == 64
+    assert st.lower_threshold == 0.0
+    assert st.upper_threshold == 255.0
     ef = ellipse_fitter.EllipseFitter()
     with pytest.raises(NotTranscribed):
         ef.draw_ellipse()
