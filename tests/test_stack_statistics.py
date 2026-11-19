@@ -480,17 +480,20 @@ def test_a_thresholded_stack_measures_only_the_band():
 
 
 def test_the_plane_door_still_refuses_the_limit_bit():
-    """The seam, asserted: the stack path reads a threshold and the plane path cannot.
+    """The seam, asserted: the stack path reads a threshold and the plane path now takes one.
 
-    `get_statistics` takes a `Plane`, which carries none (ADR 0007), so its refusal is not
-    something #392 narrowed away — it is the half of the sentence that is still true.
+    Batch 7 (B7-2) wired `LIMIT` on `get_statistics` via the optional `threshold` argument
+    and retired `NOT_TRANSCRIBED["limit"]`. With `threshold=None` it matches unthresholded
+    stats; with `threshold=(lo, hi)` it restricts to `[lo, hi]`.
     """
     from pyfiji.ij1.measurements import MIN_MAX
-    from pyfiji.ij1.shortfall import NotTranscribed
 
     plane = sv._imp("g8", "none", False).processor()
-    with pytest.raises(NotTranscribed):
-        image_statistics.get_statistics(plane, MIN_MAX | LIMIT)
+    unthresholded = image_statistics.get_statistics(plane, MIN_MAX)
+    with_limit_none = image_statistics.get_statistics(plane, MIN_MAX | LIMIT)
+    assert with_limit_none.pixel_count == unthresholded.pixel_count
+    with_limit = image_statistics.get_statistics(plane, MIN_MAX | LIMIT, threshold=(100.0, 200.0))
+    assert 0 < with_limit.pixel_count < unthresholded.pixel_count
 
 
 def test_the_two_histogram_arrays_are_what_the_summers_leave_behind(reference):

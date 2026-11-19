@@ -456,9 +456,11 @@ def test_the_statistics_options_refuse_on_the_word_and_not_on_the_class():
     # both compute when no threshold narrows them.
     centred = image_statistics.get_statistics(plane, measurements.CENTROID)
     assert (centred.x_centroid, centred.y_centroid) == (16.0, 12.0)
-    with pytest.raises(NotTranscribed) as caught:
-        image_statistics.get_statistics(plane, measurements.MIN_MAX | measurements.LIMIT)
-    assert "a processor-level threshold" in str(caught.value)
+    # Batch 7 (B7-2) wired LIMIT via optional threshold and retired NOT_TRANSCRIBED["limit"].
+    assert "limit" not in image_statistics.NOT_TRANSCRIBED
+    assert image_statistics.IMPLEMENTED & measurements.LIMIT
+    assert image_statistics.get_statistics(
+        plane, measurements.MIN_MAX | measurements.LIMIT).pixel_count == 768
     assert "options" not in image_statistics.NOT_TRANSCRIBED
     for bit in (measurements.ELLIPSE, measurements.MEDIAN,
                 measurements.CENTER_OF_MASS, measurements.AREA_FRACTION):
