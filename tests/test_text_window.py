@@ -1879,7 +1879,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1334 -> 1340 (batch 2026-11-14, B4): +6 new refusing methods (`FFT.do_masking`, `LutApplier._apply_table_to_slice`, `LutApplier._reset_contrast_adjuster`, `ParticleAnalyzer.update_slice_summary`, `Roi.get_convex_hull`, `Roi.get_float_convex_hull`), 0 left, 0 flipped.
     # 1340 -> 1377 (batch 2026-11-15, B5): net +37 transcribed methods classified `refuses` across B5-1..B5-9 (`Selection`, `RoiManager`, `ImageInfo`, `AVI_Writer`, `StackWriter`, `GifWriter`, `FITS_Reader`, `Opener`).
     # 1377 -> 1435 (batch 2026-11-18, B6): net +58 transcribed methods classified `refuses` across B6-1..B6-8 (macro built-in namespaces, remaining Selection arms, Edit > Options dialogs).
-    assert census["refuses"] == 1435, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1435 -> 1437 (batch 2026-11-19, B7): +2 (`Roi.get_feret_values`, `Roi.get_ferets_diameter` via `get_float_convex_hull` -> `shape_roi.get_float_polygon`).
+    assert census["refuses"] == 1437, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2474,7 +2475,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 936 -> 940 (batch 2026-11-14, B4): +4 new built methods (`Analyzer._get_polygon_area`, `ParticleAnalyzer.add_mean`, `ParticleAnalyzer.add_means`, `ResultsTable.get_default_heading`), 0 left, 0 flipped.
     # 940 -> 949 (batch 2026-11-15, B5): net +9 transcribed methods classified `built` across B5-1..B5-9.
     # 949 -> 961 (batch 2026-11-18, B6): net +12 transcribed methods classified `built` across B6-1..B6-8.
-    assert census["built"] == 961, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 961 -> 962 (batch 2026-11-19, B7): +1 (`ImageStatistics._save_threshold` in B7-2).
+    assert census["built"] == 962, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
