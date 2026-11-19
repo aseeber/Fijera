@@ -1166,14 +1166,12 @@ class Analyzer:
         not a heading, which is why `reset()` has to put the thirty-eight names in first
         and why `results_table.py` had to stop being dense before any of this could run.
 
-        **WHAT THE OPTION WORD COSTS, AND WHERE THE REFUSAL GOES**
-        =========================================================
-        Two bits remain declined (`FERET` and `LIMIT`), and the guard is at the top rather
-        than inside each branch — `image_statistics.get_statistics`' shape one class down,
-        for its reason: the refusal is on the *word* and not on the method, so a caller
-        learns the price before any row is appended. `LIMIT` is refused by that function
-        already, so it cannot reach here through `measure`; `FERET` wants
-        `Roi.getFeretValues`, which is not yet transcribed.
+        **WHAT THE OPTION WORD COSTS**
+        ==============================
+        Every measurement bit in `LIST` is now served: `LIMIT` is forwarded to
+        `image_statistics.get_statistics` as `(imp.min_threshold, imp.max_threshold)`
+        when the image carries a threshold, and `FERET` delegates to
+        `Roi.get_feret_values`. `UNSERVED` is `0`.
 
         **THE `umeans` BLOCK IS A CALIBRATION CACHE AND IT IS NOT GUARDED BY ANY BIT**
         (`:550-553`). `stats.umean` is the **uncalibrated** mean, kept for the first twenty
