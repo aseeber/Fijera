@@ -1201,7 +1201,8 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # desktop decides* against *this project decides* — has a third value under it that it
     # could not see: *nobody decided anything, the code was simply absent*. `java.awt.Robot`
     # is still here and is still on the other side of all three.
-    assert len(cs.MECHANISM_NAMES) == 5
+    # **5 -> 4 with Batch 6 (B6-7)**: retired `ij.gui.RoiProperties` via `OverlayCommands.options`.
+    assert len(cs.MECHANISM_NAMES) == 4
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1352,7 +1353,8 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # still one line of the queue for all four, which is now less a gap in the column than
     # a statement about what a queue of names can be.
     # **10 -> 9 with Batch 5 (`B5-6`)**, `Show Info...` ran and left the queue.
-    assert len(cs.live_refusals()) == 9
+    # **9 -> 8 with Batch 6 (`B6-7`)**, `Overlay Options...` ran and left the queue.
+    assert len(cs.live_refusals()) == 8
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

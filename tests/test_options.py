@@ -111,7 +111,8 @@ def test_every_not_transcribed_entry_is_reachable_or_is_the_one_that_is_not_a_ro
     """
     arguments = set(options.LABELS.values())
     assert set(NOT_TRANSCRIBED) - arguments == {"weights"}
-    assert arguments - set(NOT_TRANSCRIBED) == {"conv"}
+    # Batch 6 (B6-7) built all remaining 6 Options arms (`dicom`, `fresh-start`, `io`, `line`, `misc`, `reset`).
+    assert arguments - set(NOT_TRANSCRIBED) == arguments
 
 
 # -- the four settings -----------------------------------------------------------------

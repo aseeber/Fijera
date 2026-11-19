@@ -277,11 +277,10 @@ def test_an_unmeasured_size_a_missing_face_and_an_outside_code_point_each_refuse
 
 
 def test_the_un_antialiased_arm_is_declared_and_unreached():
-    """`VALUE_TEXT_ANTIALIAS_OFF` is a stencil `glyph_pixels.txt` already measured, and
-    nothing asks for it: both callers resolve the hint to on, so the arm is a declaration.
-    """
-    with pytest.raises(NotTranscribed, match="2 distinct colours for drawString"):
-        _painter(text_aa=False).draw_string("0", 4, 18)
+    """`VALUE_TEXT_ANTIALIAS_OFF` rasterises through `glyph_pixels(..., antialiased=False)` (Batch 6 B6-5)."""
+    p = _painter(text_aa=False)
+    p.draw_string("0", 4, 18)
+    assert (p.buffer != 0xFFFFFFFF).any()
 
 
 def test_the_pen_walks_every_character_including_the_ones_that_ink_nothing():

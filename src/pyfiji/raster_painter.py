@@ -392,15 +392,18 @@ class RasterPainter(Painter):
 
         ~~**"The un-antialiased arm still refuses, and it is declared rather than built: no
         caller reaches it, because `flatten` and `LutViewer` both resolve the hint to on."**~~
-        — **a third caller arrived and it has a switch.**
+        — **a third caller arrived with a switch, and the un-antialiased arm is now built.**
         [#636](https://github.com/aseeber/PyFiji/issues/636) built `TextRoi.drawText`, whose
         `:276` is `Java2.setAntialiasedText(g, getAntiAlias())` and whose flag is
         `TextRoi.init:108`'s copy of the `antialiasedText` static — which
-        `Edit ▸ Options ▸ Fonts...`'s *Antialiased* checkbox writes. So unticking that box and
-        running `Analyze ▸ Tools ▸ Calibration Bar...` reaches the arm below from a click. It
-        still refuses, and what changed is only the claim about who asks: a sentence that
-        enumerated its callers went stale on the landing that added one, which is the same
-        failure mode as a count with no derivation under it.
+        `Edit ▸ Options ▸ Fonts...`'s *Antialiased* checkbox writes. Under
+        `VALUE_TEXT_ANTIALIAS_OFF` on `TYPE_INT_ARGB` (with `KEY_ANTIALIASING` either ON or
+        OFF), Java2D draws the same binary stencil `src/pyfiji/ij1/glyph_pixels.txt`'s
+        `aa=false` rows already measured (0 differing glyphs of 2,240), walks the pen by
+        `src/pyfiji/ij1/font_advances.txt` (0 differing advances of 2,240), decomposes whole
+        strings at integer advances (0 differing strings of 1,500), and overwrites inked
+        pixels with `OPAQUE | rgb` while leaving un-inked pixels untouched
+        (`docs/wayfinder/drawstring-unantialiased-env.tsv`).
 
         **Those two callers also set a third value between them.** `Java2.java:25` is
         `VALUE_TEXT_ANTIALIAS_**LCD_HRGB**`, not `_ON` — and #629 measured that the two are
@@ -409,14 +412,6 @@ class RasterPainter(Painter):
         `SurfaceData.canRenderLCDText` requires `Transparency.OPAQUE`. One table serves all
         three settings here for that measured reason and not by assumption.
         """
-        if not self.text_antialiased():
-            raise _not_transcribed(
-                "a glyph",
-                "2 distinct colours for drawString with the hint off -- a stencil "
-                "ij1/glyph_pixels.txt has measured at this size, and no advance table has "
-                "been measured under it, so the pen walk has nothing to step by either. "
-                "Reachable since #636 by unticking Edit > Options > Fonts...'s Antialiased "
-                "box, which TextRoi.init:108 copies into the label", self.hints)
         from pyfiji.ij1 import fonts
         from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -429,30 +424,65 @@ class RasterPainter(Painter):
                 "it inherits")
         size, bold = self._font
         style = "BOLD" if bold else "PLAIN"
-        grey = fonts.glyph_pixels_grey(size, style)
+        aa = self.text_antialiased()
         adv = fonts.advances(size, style)
-        if grey is None or adv is None:
+        if aa:
+            table = fonts.glyph_pixels_grey(size, style)
+            kind, asset_name, survey = (
+                "greyscale glyph coverage",
+                "src/pyfiji/ij1/glyph_pixels_grey.txt",
+                "tools/glyph_grey_survey.py --measure",
+            )
+        else:
+            table = fonts.glyph_pixels(size, style, antialiased=False)
+            kind, asset_name, survey = (
+                "un-antialiased glyph stencil",
+                "src/pyfiji/ij1/glyph_pixels.txt",
+                "tools/glyph_pixels_survey.py --measure",
+            )
+        if table is None or adv is None:
+            known = sorted(
+                {k[1] for k in (fonts._load_grey() if aa else fonts._load_pixels())
+                 if aa or not k[2]})
             raise NotTranscribed(
-                f"PyFiji has no greyscale glyph coverage for SansSerif {style} {size} yet: "
-                f"src/pyfiji/ij1/glyph_pixels_grey.txt carries "
-                f"{', '.join(str(n) for n in sorted({k[1] for k in fonts._load_grey()}))} "
+                f"PyFiji has no {kind} for SansSerif {style} {size} yet: "
+                f"{asset_name} carries {', '.join(str(n) for n in known)} "
                 f"and #18's rule is that a missing row is not the nearest one -- widening "
-                f"it means running tools/glyph_grey_survey.py --measure rather than "
-                f"interpolating")
-        first, glyphs = grey
+                f"it means running {survey} rather than interpolating")
+        first, glyphs = table
         adv_first, widths = adv
         pen = int(x)
+        render = self._composite_glyph if aa else self._stamp_glyph
         for ch in s:
             i, j = ord(ch) - first, ord(ch) - adv_first
             if not (0 <= i < len(glyphs) and 0 <= j < len(widths)):
                 raise NotTranscribed(
-                    f"PyFiji has no greyscale glyph coverage for {ch!r} yet: "
-                    f"src/pyfiji/ij1/glyph_pixels_grey.txt carries code points "
+                    f"PyFiji has no {kind} for {ch!r} yet: "
+                    f"{asset_name} carries code points "
                     f"{first} to {first + len(glyphs) - 1} and {s!r} reaches one outside "
                     f"it")
             if glyphs[i] is not None:
-                self._composite_glyph(glyphs[i], pen, int(y))
+                render(glyphs[i], pen, int(y))
             pen += widths[j]
+
+    def _stamp_glyph(self, glyph, pen: int, baseline: int) -> None:
+        """One un-antialiased glyph's binary stencil over the raster, clipped, in the pen colour.
+
+        Under `VALUE_TEXT_ANTIALIAS_OFF`, Java2D paints solid opaque ink (`OPAQUE | rgb`)
+        where the stencil is 1 and leaves the destination pixel untouched where it is 0
+        (`docs/wayfinder/drawstring-unantialiased-env.tsv`).
+        """
+        gx, gy, gw, gh, _greyscale, levels = glyph
+        x0, y0 = pen + gx, baseline + gy
+        sx0, sy0 = max(0, -x0), max(0, -y0)
+        dx0, dy0 = max(0, x0), max(0, y0)
+        dx1, dy1 = min(self.width, x0 + gw), min(self.height, y0 + gh)
+        if dx1 <= dx0 or dy1 <= dy0:
+            return
+        block = np.frombuffer(levels, dtype=np.uint8).reshape(gh, gw)
+        mask = block[sy0:sy0 + (dy1 - dy0), sx0:sx0 + (dx1 - dx0)] != 0
+        r, g, b = self._rgb
+        self.buffer[dy0:dy1, dx0:dx1][mask] = OPAQUE | (r << 16) | (g << 8) | b
 
     def _composite_glyph(self, glyph, pen: int, baseline: int) -> None:
         """One glyph's coverage over the raster, clipped, in the pen colour.

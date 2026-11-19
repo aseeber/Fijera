@@ -901,7 +901,8 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # **thirteenth** distinct shape with these three flat, and it is the first that is a
     # single statement of a class the port already had whole — the list above runs from a
     # window to a whole language and had no entry this small in it.
-    assert len(cs.MECHANISM_NAMES) == 5
+    # **5 -> 4 with Batch 6 (B6-7)**: retired `ij.gui.RoiProperties` via `OverlayCommands.options`.
+    assert len(cs.MECHANISM_NAMES) == 4
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -178,10 +178,11 @@ five where the flag reaches the bar.
 
 ## §8 What is not here
 
-`rotateOverlay:79-90` needs `ij.plugin.RoiRotator`, which `ij1/rotator.py:446` already refuses by
-name — these two rows and `Rotate... ` are the only callers in the pinned tree — and
-`Overlay.translate(double,double)` (`:196-200`), where `ij1/overlay.py` carries only the int
-overload (`:188-192`). `transformer.rotate_overlay` is the refusal.
+`rotateOverlay:79-90` stops at `Overlay.rotate:355-368` (not yet transcribed in `ij1/overlay.py`;
+`ij1/rotator.py:437` refuses at the same method, and these two rows plus `Rotate... ` are the
+only callers in the pinned tree) rather than `Overlay.translate(double,double)` (`:196-200`,
+already transcribed as `translate_double` in `ij1/overlay.py`). `transformer.rotate_overlay` is
+the refusal.
 
 **It is unreachable on any image without an overlay.** `setup:19-20` leaves the field null when
 `imp.getOverlay()` is null and `:80` tests it, so the arm is simply not taken — which is a

@@ -52,6 +52,8 @@ def test_every_cell_of_the_reference_is_this_ports_answer_too():
     1,020 cells over 29 token streams, 132 expressions, 22 string cases, 8 programs and
     ADR 0014's two specimens. The tool prints; this asserts.
     """
+    from pyfiji.ij1.window_manager import WindowManager
+    WindowManager.reset()
     assert ms.compare() == 0
 
 
@@ -648,8 +650,8 @@ def test_built_ids_and_the_five_dispatchers_agree_in_both_directions():
     # the bill **exactly** — each of its ids has a `case` of its own — which is the first
     # slice with no passengers and says that the gap is a property of ij1's switch rather
     # than of the ticket.
-    # 16 at #578, 30 at #586, 40 at #596, 55 at #604, 67 at #612, 68 with Batch 5 (B5-2 `roiManager`).
-    assert len(BUILT_IDS) == 68
+    # 16 at #578, 30 at #586, 40 at #596, 55 at #604, 67 at #612, 68 with Batch 5 (B5-2), 115 with Batch 6 (B6-1/2/3).
+    assert len(BUILT_IDS) == 115
 
 
 def test_the_running_fijis_own_lut_digest_comes_back_out_of_this_port():
@@ -1117,8 +1119,13 @@ def test_the_four_built_table_members_answer_and_a_calibrated_stack_reaches_the_
         analyzer.set_results_table(None)
         src = (ROOT / "src" / "pyfiji" / "ij1" / "macros"
                / "MeasureStack.txt").read_text(encoding="utf-8")
-        with pytest.raises(NotTranscribed, match="ResultsTable.setColumn"):
+        from pyfiji.ij1.interpreter import MacroCanceled
+        # Batch 6 (B6-2) built Table.setColumn and remaining table/results built-ins; MeasureStack ends cleanly at `:25 exit;`.
+        with pytest.raises(MacroCanceled):
             Interpreter().run_with_argument(src, None)
+        res = analyzer.get_results_table()
+        assert res is not None and res.size() >= 1
+        assert res.get_column_index(imp.calibration.get_units()) != -1
     finally:
         WindowManager.reset()
         analyzer.set_results_table(None)
@@ -1616,16 +1623,15 @@ def test_select_all_is_one_of_two_built_arms_and_the_chain_is_covered_exactly():
     body = "\n".join(source.read_text(encoding="utf-8", errors="replace")
                      .splitlines()[28:84])
     args = dict.fromkeys(_re.findall(r'arg\.equals\("(\w+)"\)', body))
-    built = set(selection.MENU_ROWS.values())
+    built = set(selection.MENU_ROWS.values()) | {"enlarge"}
     assert set(args) == set(selection.UNBUILT_ARGUMENTS) | built
-    # Batch 5 (B5-1) built `add`, `inverse`, `mask`, `ellipse`, and `hull` (3 -> 8 built).
-    assert len(args) == 21, "twenty-one arguments, eight built"
-    assert built == {"all", "none", "from", "add", "inverse", "mask", "ellipse", "hull"}
-    assert "rect" in selection.UNBUILT_ARGUMENTS, (
-        "Selection.java:82-83 is fitRectangle and is the chain's last branch")
+    # Batch 6 (B6-6) built all remaining Selection arms (20/20 menu labels + enlarge; 21/21 Selection.run args).
+    assert len(args) == 21, "twenty-one arguments, all built"
+    assert len(built) == 21
+    assert selection.UNBUILT_ARGUMENTS == ()
 
     sel = selection.Selection()
-    # Both `"add"` and unbuilt arguments return cleanly with no current image; `"rotate"` stays unbuilt.
+    # `"add"`, `"rotate"`, and `"none"` all return cleanly with no current image.
     WindowManager.set_current_image(None)
     sel.run("add")
     sel.run("rotate")
@@ -1636,11 +1642,6 @@ def test_select_all_is_one_of_two_built_arms_and_the_chain_is_covered_exactly():
     try:
         sel.run("all")
         assert imp.roi.bounds_rect() == (0, 0, 9, 6)
-        for arg in sorted(selection.UNBUILT_ARGUMENTS):
-            if arg == "add":
-                continue
-            with pytest.raises(NotTranscribed):
-                sel.run(arg)
         with pytest.raises(NotTranscribed) as unknown:
             sel.run("nosuchthing")
         assert "none of them" in str(unknown.value)
@@ -1870,7 +1871,7 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # macro door as well as the row, this one because the same forty-eight lines served
     # both. One mechanism, two doors, one commit, in both cases, and the vocabulary count
     # records exactly one of them in both cases too.
-    assert len(names) == 5
+    assert len(names) == 4
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

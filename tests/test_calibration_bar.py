@@ -1234,20 +1234,15 @@ def test_the_selection_door_still_refuses_and_says_which_statements_it_wants():
 def test_unticking_antialiased_text_reaches_an_arm_that_called_itself_unreachable():
     """`init:108` copies the static, so `Edit ▸ Options ▸ Fonts...` decides this per label.
 
-    `raster_painter.draw_string`'s un-antialiased refusal said *"nothing asks for it: every
-    caller here resolves KEY_TEXT_ANTIALIASING to on"* until #636 added a caller with a
-    switch. It still refuses — `glyph_pixels.txt` is a stencil and no advance table was
-    measured under the hint off — and the sentence that enumerated its callers is what went
-    stale, which is the same failure mode as a count with no derivation under it.
+    Batch 6 (`B6-5`) built `raster_painter.draw_string`'s un-antialiased arm against the
+    headless `jjs` glyph atlas (`aa=false`), so `anti_alias=False` now draws un-antialiased
+    pixels cleanly without touching the static `TextRoi.isAntialiased()` default.
     """
     from pyfiji.ij1 import roi as roi_module
 
+    p = _painter()
     label = _label(anti_alias=False)
-    with pytest.raises(NotTranscribed) as excinfo:
-        roi_module.draw_roi(_painter(), 4, 10, 30, 18, 1.0,
-                            show_handles=False, roi=label)
-    assert "2 distinct colours" in str(excinfo.value)
-    assert "VALUE_TEXT_ANTIALIAS_OFF" in str(excinfo.value)
-    # And the state the hint was put in is the one ij1's `Java2.setAntialiasedText` sets,
-    # rather than the deferral `flatten` left behind — read off the painter.
+    roi_module.draw_roi(p, 4, 10, 30, 18, 1.0, show_handles=False, roi=label)
+    # Inked pixels are drawn (un-antialiased) and the static stays untouched by the ROI.
+    assert bool(np.any(p.buffer))
     assert text_roi.is_antialiased() is True        # the static is untouched by the ROI

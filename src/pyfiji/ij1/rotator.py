@@ -449,16 +449,16 @@ class Rotator:
         `roiX + (roiWidth-1)/2.0`. The pixels and their overlay therefore rotate about two
         different points on every odd-sized image, by one statement's worth of `/2`.
 
-        `Overlay.rotate:356-368` itself needs `ij.plugin.RoiRotator`, and `Rotator.GRID` is
-        the one name it skips (`:362`) so a preview's grid does not spin with the picture.
+        `Overlay.rotate:356-368` is not yet transcribed in `ij1/overlay.py`; it iterates
+        over each ROI via `roi_rotator.rotate` (`RoiRotator.java`), skipping `Rotator.GRID`
+        (`:362`) so a preview's grid does not spin with the picture.
         """
         if self.overlay is not None and len(self.overlay) > 0:
             raise shortfall.NotTranscribed(
-                "Overlay.rotate:356-368 turns every ROI of an overlay through "
-                "ij.plugin.RoiRotator.rotate, skipping only the one named Rotator.GRID -- "
-                "a class PyFiji has no spelling for. An image with no overlay reaches this "
-                "call and leaves it unchanged, because Rotator.setup:49-50 supplies an "
-                "empty Overlay and run:79 tests its size")
+                "Overlay.rotate:356-368 is not yet transcribed in ij1/overlay.py (it turns "
+                "each ROI via RoiRotator.rotate, skipping only Rotator.GRID). An image with no "
+                "overlay reaches this call and leaves it unchanged, because Rotator.setup:49-50 "
+                "supplies an empty Overlay and run:79 tests its size")
 
     def enlarge_canvas(self):
         """`enlargeCanvas()`, Rotator.java:96-111 — **four `IJ.run` calls, two unbuilt rows.**

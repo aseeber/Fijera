@@ -1024,7 +1024,7 @@ DECLINES = (
 #: **1.17**, so all three were false, and the one that was furthest out is the one that
 #: avoided digits hardest. Removing the digits solved the staleness of the digits and not of
 #: the claim; the three now give both measured figures and no multiple at all.
-TRACKED_BYTES = 56_652_998
+TRACKED_BYTES = 59_600_673
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.
