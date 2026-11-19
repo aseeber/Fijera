@@ -2363,8 +2363,13 @@ class ImagePlus:
                 hist_min == 0.0 and hist_max == 0.0):
             hist_min = cal.get_raw_value(hist_min)
             hist_max = cal.get_raw_value(hist_max)
+        threshold = (
+            (self.min_threshold, self.max_threshold)
+            if self.is_threshold() else None
+        )
         return image_statistics.get_statistics(               # :1158
-            plane, m_options, cal, rect, mask, n_bins, hist_min, hist_max)
+            plane, m_options, cal, rect, mask, n_bins, hist_min, hist_max,
+            threshold=threshold)
 
     def get_raw_statistics(self):
         """`getRawStatistics()`, `:1111-1117` — **the same five statements as
