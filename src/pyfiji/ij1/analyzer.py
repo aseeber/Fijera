@@ -214,13 +214,9 @@ from .plugin_filter import DOES_ALL, DONE, NO_CHANGES
 from .results_table import COLUMN_NOT_FOUND, LAST_HEADING, ResultsTable
 from .shortfall import NotTranscribed
 
-#: The two measurement bits `Analyzer.save_results` still declines, as one word — the
-#: shape `image_statistics.IMPLEMENTED` has one class down, and for its reason: the cost
-#: of a measurement is decided by the option word and not by the method.
-#:
-#: `LIMIT` is refused by `image_statistics.get_statistics`; `FERET` is refused here
-#: because `Roi.getFeretValues` is not yet transcribed.
-UNSERVED = FERET | LIMIT
+#: All measurement bits in `Analyzer.save_results` are now served (`FERET` via
+#: `Roi.get_feret_values`, `LIMIT` via `image_statistics.get_statistics(..., threshold=...)`).
+UNSERVED = 0
 
 #: `:29-32`, `private static final int[] list` — ij1's own comment: *"Order must agree with
 #: order of checkboxes in Set Measurements dialog box"*. Eighteen bits for the first grid
@@ -336,10 +332,6 @@ _show_angle = True
 #: finding rather than an omission.** It is the second gate behind `Measure` and the first
 #: is two methods above it — the header has the reading.
 NOT_TRANSCRIBED = {
-    "options": ("Roi.getFeretValues and threshold-limited ImageStatistics, which "
-                "Analyzer.saveResults reaches behind the FERET and LIMIT measurement bits "
-                "(Analyzer.java:629-651) so a word carrying either stops before a row is "
-                "appended rather than halfway through one"),
     "point": ("ij.gui.PointRoi, which Analyzer.measurePoint and savePoints read six "
               "methods of (Analyzer.java:383-440, :747-800) -- getContainedFloatPoints, "
               "getCounter, getPointPosition and the rest. ij1/roi.py has the POINT type "
@@ -921,7 +913,13 @@ class Analyzer:
             | (MEDIAN if (self.measurements & MEDIAN) else 0)
             | limit
         )
-        stats = image_statistics.get_statistics(ip2, stats_word, imp2.calibration)
+        threshold = (
+            (imp2.min_threshold, imp2.max_threshold)
+            if (limit and imp2.is_threshold()) else None
+        )
+        stats = image_statistics.get_statistics(
+            ip2, stats_word, imp2.calibration, threshold=threshold,
+        )
         if roi.type == roi_mod.LINE:
             x1d, y1d, x2d, y2d = roi_mod.line_ends(roi)
             cal = imp2.calibration
@@ -1168,14 +1166,12 @@ class Analyzer:
         not a heading, which is why `reset()` has to put the thirty-eight names in first
         and why `results_table.py` had to stop being dense before any of this could run.
 
-        **WHAT THE OPTION WORD COSTS, AND WHERE THE REFUSAL GOES**
-        =========================================================
-        Two bits remain declined (`FERET` and `LIMIT`), and the guard is at the top rather
-        than inside each branch — `image_statistics.get_statistics`' shape one class down,
-        for its reason: the refusal is on the *word* and not on the method, so a caller
-        learns the price before any row is appended. `LIMIT` is refused by that function
-        already, so it cannot reach here through `measure`; `FERET` wants
-        `Roi.getFeretValues`, which is not yet transcribed.
+        **WHAT THE OPTION WORD COSTS**
+        ==============================
+        Every measurement bit in `LIST` is now served: `LIMIT` is forwarded to
+        `image_statistics.get_statistics` as `(imp.min_threshold, imp.max_threshold)`
+        when the image carries a threshold, and `FERET` delegates to
+        `Roi.get_feret_values`. `UNSERVED` is `0`.
 
         **THE `umeans` BLOCK IS A CALIBRATION CACHE AND IT IS NOT GUARDED BY ANY BIT**
         (`:550-553`). `stats.umean` is the **uncalibrated** mean, kept for the first twenty
@@ -1188,9 +1184,6 @@ class Analyzer:
         """
         global _umeans
 
-        unserved = self.measurements & UNSERVED
-        if unserved:
-            _refuse("options")
         if self.rt.get_column_heading(LAST_HEADING) is None:          # :545-546
             self.reset()
         self.clear_summary()                                 # :547
@@ -1285,6 +1278,28 @@ class Analyzer:
             self.rt.add_value(ResultsTable.MAJOR, stats.major)
             self.rt.add_value(ResultsTable.MINOR, stats.minor)
             self.rt.add_value(ResultsTable.ANGLE, stats.angle)
+        if self.measurements & FERET:                        # :629-651
+            feret_diameter = math.nan                        # :631
+            feret_angle = math.nan
+            min_feret = math.nan
+            feret_x = math.nan                               # :632
+            feret_y = math.nan
+            roi2 = roi                                       # :633
+            if roi2 is None and self.imp is not None:        # :634-635
+                roi2 = _roi_module().Roi(0, 0, self.imp.width, self.imp.height)
+            if roi2 is not None:                             # :636-645
+                a = roi2.get_feret_values(self.imp)          # :637
+                if a is not None:                            # :638-644
+                    feret_diameter = a[0]
+                    feret_angle = a[1]
+                    min_feret = a[2]
+                    feret_x = a[3]
+                    feret_y = a[4]
+            self.rt.add_value(ResultsTable.FERET, feret_diameter)         # :646
+            self.rt.add_value(ResultsTable.FERET_X, feret_x)              # :647
+            self.rt.add_value(ResultsTable.FERET_Y, feret_y)              # :648
+            self.rt.add_value(ResultsTable.FERET_ANGLE, feret_angle)      # :649
+            self.rt.add_value(ResultsTable.MIN_FERET, min_feret)          # :650
         if self.measurements & INTEGRATED_DENSITY:           # :651-654
             self.rt.add_value(ResultsTable.INTEGRATED_DENSITY,
                               stats.area * stats.mean)       # :652
@@ -1313,6 +1328,10 @@ class Analyzer:
             self.rt.add_value("Length", roi.get_length(cal))
             if roi.type == _roi_module().LINE and _show_angle:
                 self.rt.add_value("Angle", roi.get_angle(cal))
+        if ((self.measurements & LIMIT)                      # :701-704
+                and self.imp is not None and self.imp.bit_depth() != 24):
+            self.rt.add_value(ResultsTable.MIN_THRESHOLD, stats.lower_threshold)
+            self.rt.add_value(ResultsTable.MAX_THRESHOLD, stats.upper_threshold)
         # `:707-712` — `RotatedRectRoi`'s `RRLength`/`RRWidth` pair and `:713-719`'s
         # `Group`/`GroupName`. Named absences on the same footing: `ij1/roi.py` has no
         # `RotatedRectRoi` subclass and no `group` field at all (ADR 0007's ruling, in

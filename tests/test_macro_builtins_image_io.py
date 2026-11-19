@@ -229,13 +229,13 @@ def test_set_pixel_rgb_and_get_value_keys():
     assert out == "85|64|4|0|0"
 
 
-def test_get_value_mean_reaches_analyzer_feret_refusal():
-    with pytest.raises(NotTranscribed, match="Roi.getFeretValues"):
-        _run_macro_logs(
-            'setBatchMode(true);'
-            'newImage("t", "8-bit ramp", 8, 8, 1);'
-            'print(getValue("Mean"));'
-        )
+def test_get_value_mean_returns_ramp_mean():
+    out = _run_macro_last(
+        'setBatchMode(true);'
+        'newImage("t", "8-bit ramp", 8, 8, 1);'
+        'print(getValue("Mean"));'
+    )
+    assert out == "112"
 
 
 def test_get_value_invalid_key_errors():
