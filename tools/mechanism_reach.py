@@ -1531,8 +1531,8 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: The digest below was taken **after** the last source change of the landing, which is
 #: `1e06d2b`'s rule and the thing that commit got wrong: a digest taken mid-landing is not a
 #: reading of the landing.
-# Batch 2026-11-15 (B5): updated after ImageInfo (`Show Info...`), Selection, RoiManager, AVI_Writer, StackWriter, File Formats.
-DIGEST = "f6ea5bd32d22e625da36651fff5b755fd950e4c232ff2e1405d2a6f1c225c4c3"
+# Batch 2026-11-18 (B6): updated after OverlayCommands.options (`Overlay Options...`) retired `ij.gui.RoiProperties`.
+DIGEST = "7df3c1f3bfe10c50653aeb0a0f6cae8ab507c0b551442533d6159a63b64332c7"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -2334,9 +2334,8 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # write that is this row's measured cell are inside `showDialog` (`:64-411`). A class
     # whose constructor is free and whose method is the mechanism is the inverse of
     # `ij.io.SaveDialog` above, so the two entries have opposite shapes on purpose.
-    "ij.gui.RoiProperties": frozenset({
-        ("ij.gui.RoiProperties", "showDialog"),               # RoiProperties.java:64
-    }),
+    # Retired in Batch 6 (B6-7): OverlayCommands.options (`Overlay Options...`) built.
+    # "ij.gui.RoiProperties": ("ij.gui.RoiProperties", "showDialog") -> see command_survey history.
     # `Image ▸ Overlay ▸ Labels...`, [#318](https://github.com/aseeber/PyFiji/issues/318).
     # **Both directions, where `a processor-level threshold` above seeds only one** — and the
     # contrast is the reading rather than a difference in taste. That entry says *"the two

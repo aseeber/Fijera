@@ -151,8 +151,9 @@ def test_this_class_owns_fourteen_rows_over_thirteen_labels_and_none_answers_not
     # `ij.plugin.frame.RoiManager` and moved the pair that named it — the only pair in this
     # table whose mechanism was *another row's backing class*, and the only two to cross
     # together on one landing.
-    assert len(overlay_commands.MENU_ROWS) == 12
-    assert len(overlay_commands.MENU_GAPS) == 1
+    # All 13 OverlayCommands arms now run as of Batch 6 (B6-7 built Overlay Options...).
+    assert len(overlay_commands.MENU_ROWS) == 13
+    assert len(overlay_commands.MENU_GAPS) == 0
     for label in declared:
         factory, _entry = executer.COMMANDS[label]
         assert factory.__name__ != "NotBuilt", label
@@ -212,7 +213,8 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
         mechanism = cs.mechanism_named(sentence)
         assert mechanism is not None, label
         named[label] = mechanism
-    assert named == {"Overlay Options...": "ij.gui.RoiProperties"}
+    # Batch 6 (B6-7) built Overlay Options..., leaving MENU_GAPS empty.
+    assert named == {}
     # ~~Six distinct names over eight rows, and exactly two names serve two rows each~~ —
     # ~~four over five~~ — ~~three over four~~ — **two over three, and exactly one name
     # serves two rows** ([#526](https://github.com/aseeber/PyFiji/issues/526)). Asserted as
@@ -228,7 +230,7 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
     # built, the pair leaving together on one landing. So this class has now settled
     # **three** shared bets by paying them, two to one in favour of *the two rows really
     # were waiting on one thing*.
-    assert len(set(named.values())) == 1
+    assert len(set(named.values())) == 0
     assert not {name for name in named.values()
                 if list(named.values()).count(name) > 1}
     # **The class held two shared bets and both have now been settled by paying them, one
@@ -1202,9 +1204,10 @@ def test_the_run_ladder_has_no_else_in_ij1_and_names_that_where_pyfiji_raises():
     # day `options` lands there will be none, which is what the first `assert` below is
     # for: a ladder with every arm built can only be exercised by an argument ij1 has no
     # arm for either, and that is the reading this test was always making.
-    assert "options" not in overlay_commands.MENU_ROWS.values()
+    # All 13 arguments are now built as of Batch 6 (B6-7). Unknown arguments still hit the no-else refusal.
+    assert "options" in overlay_commands.MENU_ROWS.values()
     with pytest.raises(NotTranscribed) as raised:
-        overlay_commands.OverlayCommands().run("options")
+        overlay_commands.OverlayCommands().run("no-such-arg")
     assert "no built arm" in str(raised.value)
     assert "ladder has no else" in str(raised.value)
 

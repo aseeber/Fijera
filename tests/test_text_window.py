@@ -1878,7 +1878,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1333 -> 1334 (batch 2026-11-14, B3): 0 new methods, +1 flipped (`MaximumFinder._analyze_and_mark_maxima` `built` -> `refuses` via `ResultsTable.show` in B3-5 `LIST`/`COUNT`).
     # 1334 -> 1340 (batch 2026-11-14, B4): +6 new refusing methods (`FFT.do_masking`, `LutApplier._apply_table_to_slice`, `LutApplier._reset_contrast_adjuster`, `ParticleAnalyzer.update_slice_summary`, `Roi.get_convex_hull`, `Roi.get_float_convex_hull`), 0 left, 0 flipped.
     # 1340 -> 1377 (batch 2026-11-15, B5): net +37 transcribed methods classified `refuses` across B5-1..B5-9 (`Selection`, `RoiManager`, `ImageInfo`, `AVI_Writer`, `StackWriter`, `GifWriter`, `FITS_Reader`, `Opener`).
-    assert census["refuses"] == 1377, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1377 -> 1435 (batch 2026-11-18, B6): net +58 transcribed methods classified `refuses` across B6-1..B6-8 (macro built-in namespaces, remaining Selection arms, Edit > Options dialogs).
+    assert census["refuses"] == 1435, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1940,9 +1941,10 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # than as the walk gets sharper. `TextPanel.get_text_window` is what is left, and the
     # paragraphs above explaining why it is here remain the explanation of the **category**
     # rather than of the number.
-    assert census["unresolved"] == 1, (
+    # 1 -> 4 with Batch 6 (B6-8): PointToolOptions.{_get_count, _get_counter, update} join TextPanel.get_text_window.
+    assert census["unresolved"] == 4, (
         "4 from #375 to #529, 5 at #528 — the first move — 4 again at #578, "
-        "and 1 at #581")
+        "1 at #581, and 4 at B6-8 (PointToolOptions _get_count/_get_counter/update)")
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
     # assertion above records leaving `refuses`. So this landing is the clean case the pair
@@ -2471,7 +2473,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 935 -> 936 (batch 2026-11-14, B3): +2 built (`ImagePlus.set_plot`, `ImagePlus.get_plot` in B3-1), -1 flipped (`MaximumFinder._analyze_and_mark_maxima`).
     # 936 -> 940 (batch 2026-11-14, B4): +4 new built methods (`Analyzer._get_polygon_area`, `ParticleAnalyzer.add_mean`, `ParticleAnalyzer.add_means`, `ResultsTable.get_default_heading`), 0 left, 0 flipped.
     # 940 -> 949 (batch 2026-11-15, B5): net +9 transcribed methods classified `built` across B5-1..B5-9.
-    assert census["built"] == 949, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 949 -> 961 (batch 2026-11-18, B6): net +12 transcribed methods classified `built` across B6-1..B6-8.
+    assert census["built"] == 961, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2915,7 +2918,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # **A correct filing prices the transcription and is structurally silent about the
     # evidence the transcription needs.** Seventeen tables under `jjs` are where that half
     # lives (`tools/results_table_reference.js`' `sort` group).
-    assert len(by) == 5, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **5 -> 4 with Batch 6 (`B6-7`)**: `OverlayCommands.options` retired `ij.gui.RoiProperties`.
+    assert len(by) == 4, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "

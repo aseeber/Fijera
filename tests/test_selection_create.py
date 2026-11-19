@@ -174,9 +174,8 @@ def test_the_other_eighteen_rows_of_this_class_stay_notbuilt_with_no_sentence():
               if r["klass"] == "ij.plugin.Selection"}
     assert LABEL in built <= labels
     assert len(labels) >= 20
-    # Batch 5 (B5-1) built 5 more Selection arms (`add`, `inverse`, `mask`, `ellipse`, `hull`),
-    # reducing `labels - built` from 17 to 12.
-    assert len(labels - built) == 12                # 17 before B5-1 built add/inverse/mask/ellipse/hull
+    # Batch 6 (B6-6) built all remaining Selection arms.
+    assert len(labels - built) == 0                # 12 before B6-6 built remaining arms
     for label in labels - built:
         factory, _argument = executer.COMMANDS[label]
         assert factory.__name__ == "NotBuilt", label
@@ -301,7 +300,7 @@ def test_an_unknown_argument_and_the_nineteen_unbuilt_ones_refuse_by_name(staged
     quietly for every argument but `"add"`, so a `Selection` run on an empty desktop refuses
     nothing and proves nothing. The fixture is the precondition for that reason.
     """
-    assert len(selection.UNBUILT_ARGUMENTS) == 13           # 18 before B5-1 built add/inverse/mask/ellipse/hull
+    assert len(selection.UNBUILT_ARGUMENTS) == 0           # all 13 remaining built in B6-6
     assert "from" not in selection.UNBUILT_ARGUMENTS
     assert "none" not in selection.UNBUILT_ARGUMENTS
     assert "add" not in selection.UNBUILT_ARGUMENTS
@@ -474,15 +473,19 @@ def test_benchmarks_own_options_string_no_longer_stops_on_any_of_its_three_words
     IJ.logs.clear()
     macro.reset_abort()
     threading.current_thread().name = "Run$_test_selection_create"
-    if not stops:
-        executer.run_with_options("Analyze Particles...", options)
-        return
-    with pytest.raises(NotTranscribed) as caught:
-        executer.run_with_options("Analyze Particles...", options)
-    # The two that still refuse, by their entries' own words rather than by key: the five
-    # raster images for `Outlines`, and one LUT entry for `Overlay Masks`.
-    key = "show" if options == "show=Outlines" else "glasbey"
-    assert particle_analyzer.NOT_TRANSCRIBED[key] in str(caught.value)
+    try:
+        if not stops:
+            executer.run_with_options("Analyze Particles...", options)
+            return
+        with pytest.raises(NotTranscribed) as caught:
+            executer.run_with_options("Analyze Particles...", options)
+        # The two that still refuse, by their entries' own words rather than by key: the five
+        # raster images for `Outlines`, and one LUT entry for `Overlay Masks`.
+        key = "show" if options == "show=Outlines" else "glasbey"
+        assert particle_analyzer.NOT_TRANSCRIBED[key] in str(caught.value)
+    finally:
+        from pyfiji.ij1 import analyzer                                # noqa: PLC0415
+        analyzer.set_results_table(None)
 
 
 def test_the_composite_arm_builds_the_selection_it_replaces_the_traced_one_with():

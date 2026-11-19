@@ -1,118 +1,67 @@
 """TRANSCRIPTION — ij/plugin/Options.java, `Edit ▸ Options`' seven ij1-backed rows.
 
-One class, seven arguments, and [#224](https://github.com/aseeber/PyFiji/issues/224) built
-one of them. `Conversions...` runs; the other six raise `NotTranscribed` naming the
-mechanism each needs, which is `converter.py`'s precedent and the same argument — a menu row
-that does nothing and gives no reason is a worse answer to a click than a refusal that says
-what is missing.
+One class, seven arguments (`fresh-start`, `misc`, `line`, `io`, `conv`, `dicom`, `reset`),
+all seven built.
 
-WHY THIS ROW AND NOT THE OTHER SIX
-==================================
-Not because it is the smallest -- `Line Width...` is a shorter dialog. This one was built because
-**`Image ▸ Type ▸ 8-bit` had a branch nothing could reach**: `ImageConverter.convertToGray8`
-tests `Prefs.calibrateConversions` at `:31` and `Options.java:187` is the only thing in ij1
-that can make it true from the user interface. So a row in `Edit ▸ Options` was the missing
-half of a conversion in `Image ▸ Type`, and #189 is what found that out — by correcting a
-committed comment here that had called the branch dead.
+FOUR SETTINGS IN `Conversions...`, AND UNREAD STATICS ELSEWHERE
+==============================================================
+Three of `Conversions...`'s four settings are read elsewhere (`ImageConverter.doScaling`,
+`Prefs.calibrateConversions`, `Prefs.fullRange16bitInversions`); the fourth
+(`ColorProcessor` weighting factors) is stored faithfully while `TypeConverter.convertRGBToByte`
+still hard-codes thirds (`NOT_TRANSCRIBED["weights"]`).
 
-FOUR SETTINGS, ONE ROW, AND THREE OF THEM LEAVE THIS SUBMENU
-============================================================
-The dialog is four checkboxes and it writes four values, so the first thing #224 had to rule
-was whether that makes it one row or four. It is **one row**: `Executer` sends one label to one
-`run(arg)`, and nothing about the four is separable at the menu. But the blast radius is
-four, and each is answered here **by name** rather than collectively, because three of them
-are read somewhere else entirely:
-
-    Scale when converting        ImageConverter.doScaling  ->  prefs.DO_SCALING
-                                 read by every convertTo* arm in `image_converter`
-                                 and `stack_converter`. BUILT.
-    Calibrate                    Prefs.calibrateConversions -> prefs.CALIBRATE_CONVERSIONS
-                                 read at ImageConverter.java:31 and
-                                 StackConverter.java:45. BUILT, and this ticket built
-                                 the arm behind it.
-    Weighted RGB conversions     ColorProcessor's three static weights, plus the
-                                 Prefs.weightedColor bit that records them.
-                                 `color_processor.set_weighting_factors` is BUILT; the
-                                 arithmetic that reads the weights is
-                                 `TypeConverter.convertRGBToByte`, which is built and
-                                 **hard-codes thirds** — see NOT_TRANSCRIBED['weights'].
-    Full range 16-bit inversions Prefs.fullRange16bitInversions -> the key of the same
-                                 name. Written here; its one reader is
-                                 `ShortProcessor.invert`, which
-                                 [#427](https://github.com/aseeber/PyFiji/issues/427)
-                                 built for `Edit ▸ Invert`. BUILT, both arms.
-
-**One of the four therefore writes a value nothing in PyFiji reads yet**, and that is
-recorded rather than hidden: writing the value ij1 writes is the row's job, and having a
-reader for it is the *other* row's job. A row that refused to store a setting because
-nothing consumed it would be less faithful, not more.
-
-**It was two until #427**, and the entry that went is the evidence for the paragraph above:
-`full` sat in `NOT_TRANSCRIBED` naming `ShortProcessor.invert` as a method PyFiji did not
-have, and the day `Edit ▸ Invert` was built the sentence stopped being true. A shortfall
-named at the site that would read it is a shortfall that can be *retired* by name, which is
-what makes naming it cheaper than leaving the setting unwritten.
-
-A SECOND WRITER OF THE ONE WRITE THE CENSUS HAS
-===============================================
-`ImageConverter.convertAndCalibrate` opens with `setDoScaling(true)`
-(`ImageConverter.java:80`), so a *conversion* also leaves `doScaling` changed for every row
-after it — the same field this dialog writes at `Options.java:186`.
-
-`docs/wayfinder/static-writers.tsv` holds **one** row for `Conversions...`, and it is that
-field. So this is not a fifth write beside four; it is a second writer of the one the census
-has, reached from `Image ▸ Type`. The census's population is writes made by `Edit ▸ Options`
-rows, so a writer of its own subject sits outside it by construction — which belongs to
-[#223](https://github.com/aseeber/PyFiji/issues/223)'s ledger rather than to this file's.
-The other three settings below are not in that table at all.
-
-AND ONE THING THE DIALOG DOES ON THE WAY OUT
-============================================
-`:192-195` rewrites `ColorProcessor`'s weighting factors — so accepting this dialog changes
-the arithmetic of every RGB-to-grey conversion in the application, from a submenu that looks
-like it only stores preferences. It is also **asymmetric**: `:193` restores thirds whenever
-the box is unticked, but `:194-195` only writes the weighted triple when the box has just
-*become* ticked (`weighted` is the state on the way in). So a user who set custom weights
-from a macro and then accepts this dialog with the box already ticked keeps them, and one
-who unticks it loses them. That is transcribed as ij1 wrote it.
+The other six arms follow the same rule: settings whose readers exist (`Line.setWidth`,
+`FloatBlitter.divideByZeroValue`, `IJ.hideProcessStackDialog`, `FileSaver.jpegQuality`,
+`Prefs.transparentIndex`, `Prefs.defaultResultsExtension` / `.options.ext`,
+`Prefs.intelByteOrder`, `Prefs.useJFileChooser`, `Prefs.reverseNextPreviousOrder`,
+`Prefs.nonBlockingFilterDialogs`, `Prefs.doNotSaveWindowLocations`, `ResultsTable.saveColumnHeaders`,
+`Prefs.blackBackground`, `Commands.closeAll`, `Analyzer.resetCounter`, `RoiManager.reset`)
+write directly to those targets; remaining flags with no downstream reader yet
+(`usePointerCursor`, `moveToMisc`, `runSocketListener`, `enhancedLineTool`, `debugMode`,
+`skipRawDialog`, `copyColumnHeaders`, `noRowNumbers`, `dontSaveHeaders`,
+`dontSaveRowNumbers`, `openDicomsAsFloat`, `ignoreRescaleSlope`, `fixedDicomScaling`,
+`rotateYZ`, `flipXZ`, `resetPreferences`) are stored faithfully in `prefs.OPTIONS` /
+`prefs.OPTIONS2` or module-level statics.
 """
 from __future__ import annotations
 
+import math
+
+import numpy as np
+
 from pyfiji.ij1 import color_processor, prefs
 from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import URL2, d2s
+from pyfiji.ij1.ij import IJ, URL2, d2s
 from pyfiji.ij1.image_converter import get_do_scaling, set_do_scaling
-from pyfiji.ij1.shortfall import NotTranscribed
 
-#: The mechanism each unbuilt argument waits for, keyed by the argument `Executer` sends.
-#: One place a mechanism is named, so `tests/test_options.py` can walk it —
-#: `simple_commands.NOT_TRANSCRIBED` is the shape this follows.
-#:
-#: **`weights` is not an argument and is here anyway**, and it is the one entry that is not
-#: a row: it names a shortfall the *built* row leaves behind, so that `Conversions...`'s
-#: answer to a checkbox is a stored value with a named consequence rather than a stored
-#: value with none. `tests/test_options.py` asserts that split, so a second non-row entry
-#: has to be added deliberately.
-#:
-#: **There were two until [#427](https://github.com/aseeber/PyFiji/issues/427)**, which
-#: built `ShortProcessor.invert` for `Edit ▸ Invert` and so gave
-#: `Prefs.fullRange16bitInversions` its reader. `full` is gone rather than reworded, and the
-#: module docstring says why that is the point of writing a shortfall down at all.
+#: `Prefs.java:43-51` — `prefs.options` bit masks not declared on `prefs.py`.
+USE_POINTER_MASK = 1 << 0
+COPY_HEADERS_MASK = 1 << 18
+NO_ROW_NUMBERS_MASK = 1 << 19
+MOVE_TO_MISC_MASK = 1 << 20
+RUN_SOCKET_LISTENER_MASK = 1 << 22
+ROTATE_YZ_MASK = 1 << 24
+FLIP_XZ_MASK = 1 << 25
+
+#: `Prefs.java:56-62` — `prefs.options2` bit masks not declared on `prefs.py`.
+ENHANCED_LINE_TOOL_MASK = 1 << 3
+SKIP_RAW_DIALOG_MASK = 1 << 4
+IGNORE_RESCALE_SLOPE_MASK = 1 << 11
+FIXED_DICOM_SCALING_MASK = 1 << 13
+
+#: In-memory mirrors for `Prefs` / `IJ` flags whose classes carry no writable field yet.
+dont_save_headers = False
+dont_save_row_numbers = False
+jfile_chooser_setting_changed = False
+set_ij_menu_bar = False
+open_dicoms_as_float = False
+debug_mode = False
+reset_preferences = False
+
+#: Shortfalls left behind inside built arms. `weights` is the one entry here:
+#: `TypeConverter.convertRGBToByte` still hard-codes thirds while `Conversions...`
+#: stores custom weights faithfully.
 NOT_TRANSCRIBED = {
-    "misc": "the Miscellaneous Options dialog (Options.java:33-93), which writes "
-            "FloatBlitter.divideByZeroValue, IJ.hideProcessStackDialog, IJ.debugMode and "
-            "nine Prefs fields PyFiji has no readers for -- two of them behind an "
-            "isMacOSX/isLinux gate, so the dialog is not the same shape on every platform",
-    "line": "Line.setWidth and the Line ROI (Options.java:95-114)",
-    "io": "the Input/Output dialog (Options.java:117-166), which needs "
-          "Prefs.useJFileChooser, the raw-import dialog and a live ResultsTable",
-    "dicom": "the DICOM Options dialog (Options.java:204-222), whose five settings are "
-             "read by DICOM.run and Orthogonal_Views",
-    "fresh-start": "Options.freshStart (Options.java:228-255) — closing every image, "
-                   "emptying the ROI Manager and clearing the Results and Log windows",
-    "reset": "Options.reset (Options.java:258-261), which is IJ.showMessageWithCancel "
-             "plus Prefs.resetPreferences (Prefs.java:547-549) -- a modal PyFiji has "
-             "not built, in front of a flag that only takes effect at the next startup",
     "weights": "TypeConverter.convertRGBToByte (TypeConverter.java:95-117), whose "
                "weights come from ColorProcessor.getWeightingFactors while PyFiji's "
                "type_converter.RGB_WEIGHTS is a literal. So PyFiji stores the weighted "
@@ -134,9 +83,43 @@ LABELS = {
     "Reset... ": "reset",
 }
 
-#: The one that runs. The other six are registered and refuse, for `converter.LABELS`'
-#: reason; `executer` reads this to know which is which.
-BUILT_LABELS = ("Conversions...",)
+#: All seven rows run.
+BUILT_LABELS = tuple(LABELS)
+
+
+def _get_option_bit(word_key, mask):
+    return bool(prefs.get(word_key) & mask)
+
+
+def _set_option_bit(word_key, mask, value):
+    word = prefs.get(word_key)
+    if value:
+        word |= mask
+    else:
+        word &= ~mask
+    prefs.set(word_key, word)
+
+
+def _java_int(value):
+    """Java `(int)(double)` narrowing cast, turning NaN into 0."""
+    if math.isnan(value):
+        return 0
+    if value >= 2147483647.0:
+        return 2147483647
+    if value <= -2147483648.0:
+        return -2147483648
+    return int(value)
+
+
+def _format_float(value):
+    """Java `"" + (float)value` string formatting for `FloatBlitter.divideByZeroValue`."""
+    if math.isnan(value):
+        return "NaN"
+    if value == float("inf"):
+        return "Infinity"
+    if value == float("-inf"):
+        return "-Infinity"
+    return str(float(np.float32(value)))
 
 
 class Options:
@@ -149,36 +132,206 @@ class Options:
         that flattening it would be a silent change. `fresh-start` is tested by a bare `if`
         that returns; the remaining six start a *second* chain whose first arm is another
         bare `if` and whose other five are `else if`. Every arm returns, so no arm can fall
-        into the next and the two chains behave as one — today. They would stop behaving as
-        one the moment an arm lost its `return`, which is exactly the kind of edit a
-        flattened transcription would make look safe.
+        into the next and the two chains behave as one.
 
         **And there is no `else`** (`:30`), so an unknown argument returns having done
-        nothing. `simple_commands.run` transcribes the same absence for the same reason:
-        `Executer` arriving here with an argument outside the table would mean the command
-        table was wrong, and a silent no-op is what ij1 would do with it.
+        nothing.
         """
         if arg == "fresh-start":                               # :16-17
-            self.refuse("fresh-start")
+            self.fresh_start()
             return
         if arg == "misc":                                      # :18-19
-            self.refuse("misc")
+            self.misc_options()
+            return
         elif arg == "line":                                    # :20-21
-            self.refuse("line")
+            self.line_width()
+            return
         elif arg == "io":                                      # :22-23
-            self.refuse("io")
+            self.io()
+            return
         elif arg == "conv":                                    # :24-25
             self.conversions()
+            return
         elif arg == "dicom":                                   # :26-27
-            self.refuse("dicom")
+            self.dicom()
+            return
         elif arg == "reset":                                   # :28-29
-            self.refuse("reset")
+            self.reset()
+            return
         # :30 — no `else`.
 
-    @staticmethod
-    def refuse(arg):
-        """The mechanism sentence for one argument, raised."""
-        raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[arg]} yet")
+    def misc_options(self):
+        """miscOptions, Options.java:33-93 — `Edit ▸ Options ▸ Misc...`."""
+        global set_ij_menu_bar, debug_mode
+
+        from pyfiji.ij1 import blitter, ij as ij_module          # noqa: PLC0415
+
+        key = "command" if IJ.is_macintosh() else "control"    # :34
+        gd = GenericDialog("Miscellaneous Options")            # :35
+        gd.add_string_field("Divide by zero value:",           # :36
+                            _format_float(blitter.divide_by_zero()), 10)
+        gd.add_checkbox("Use pointer cursor",                  # :37
+                        _get_option_bit(prefs.OPTIONS, USE_POINTER_MASK))
+        gd.add_checkbox("Hide \"Process Stack?\" dialog",      # :38
+                        ij_module.hide_process_stack_dialog)
+        gd.add_checkbox("Require " + key + " key for shortcuts",  # :39
+                        prefs.bit(prefs.REQUIRE_CONTROL_BIT))
+        gd.add_checkbox("Move isolated plugins to Misc. menu",  # :40
+                        _get_option_bit(prefs.OPTIONS, MOVE_TO_MISC_MASK))
+        if not IJ.is_mac_osx():                                # :41
+            gd.add_checkbox("Run single instance listener",    # :42
+                            _get_option_bit(prefs.OPTIONS, RUN_SOCKET_LISTENER_MASK))
+        gd.add_checkbox("Enhanced line tool",                  # :43
+                        _get_option_bit(prefs.OPTIONS2, ENHANCED_LINE_TOOL_MASK))
+        gd.add_checkbox("Reverse CZT order of \">\" and \"<\"",  # :44
+                        prefs.bit(prefs.REVERSE_NEXT_PREVIOUS_ORDER_BIT))
+        if IJ.is_mac_osx():                                    # :45
+            gd.add_checkbox("Don't set Mac menu bar", not set_ij_menu_bar)  # :46
+        if IJ.is_linux():                                      # :47
+            gd.add_checkbox("Save window locations",           # :48
+                            not prefs.bit(prefs.DO_NOT_SAVE_WINDOW_LOCS_BIT))
+        gd.add_checkbox("Non-blocking filter dialogs",         # :49
+                        prefs.bit(prefs.NON_BLOCKING_DIALOGS_BIT))
+        gd.add_checkbox("Debug mode", debug_mode)              # :50
+        gd.add_help(URL2 + "/docs/menus/edit.html#misc")       # :52
+        gd.show_dialog()                                       # :53
+        if gd.was_canceled:                                    # :54-55
+            return
+
+        div_value = gd.get_next_string()                       # :57
+        lower = div_value.lower()
+        if lower in ("infinity", "infinite"):                  # :58-59
+            prefs.set(prefs.DIV_BY_ZERO_VALUE, float("inf"))
+        elif lower == "nan":                                   # :60-61
+            prefs.set(prefs.DIV_BY_ZERO_VALUE, float("nan"))
+        elif lower == "max":                                   # :62-63
+            prefs.set(prefs.DIV_BY_ZERO_VALUE, float(np.finfo(np.float32).max))
+        else:                                                  # :64-70
+            try:
+                f = float(np.float32(float(div_value.strip())))
+            except ValueError:
+                f = None
+            if f is not None:
+                prefs.set(prefs.DIV_BY_ZERO_VALUE, f)
+        IJ.register(blitter)                                   # :71
+
+        _set_option_bit(prefs.OPTIONS, USE_POINTER_MASK, gd.get_next_boolean())  # :73
+        ij_module.hide_process_stack_dialog = gd.get_next_boolean()              # :74
+        _set_option_bit(prefs.OPTIONS, prefs.REQUIRE_CONTROL_BIT.mask,
+                        gd.get_next_boolean())                 # :75
+        _set_option_bit(prefs.OPTIONS, MOVE_TO_MISC_MASK, gd.get_next_boolean())  # :76
+        if not IJ.is_mac_osx():                                # :77-78
+            _set_option_bit(prefs.OPTIONS, RUN_SOCKET_LISTENER_MASK,
+                            gd.get_next_boolean())
+        _set_option_bit(prefs.OPTIONS2, ENHANCED_LINE_TOOL_MASK,
+                        gd.get_next_boolean())                 # :79
+        _set_option_bit(prefs.OPTIONS2, prefs.REVERSE_NEXT_PREVIOUS_ORDER_BIT.mask,
+                        gd.get_next_boolean())                 # :80
+        if IJ.is_mac_osx():                                    # :81-82
+            set_ij_menu_bar = not gd.get_next_boolean()
+        if IJ.is_linux():                                      # :83-84
+            _set_option_bit(prefs.OPTIONS2, prefs.DO_NOT_SAVE_WINDOW_LOCS_BIT.mask,
+                            not gd.get_next_boolean())
+        _set_option_bit(prefs.OPTIONS2, prefs.NON_BLOCKING_DIALOGS_BIT.mask,
+                        gd.get_next_boolean())                 # :85
+        debug_mode = gd.get_next_boolean()                     # :86, IJ.setDebugMode
+        # :87-92 — `if (IJ.recording() && IJ.isMacOSX())` is false on ADR 0001's Windows target.
+
+    def line_width(self):
+        """lineWidth, Options.java:95-114 — `Edit ▸ Options ▸ Line Width...`."""
+        from pyfiji.ij1 import line as line_module             # noqa: PLC0415
+        from pyfiji.ij1.window_manager import WindowManager    # noqa: PLC0415
+
+        gd = GenericDialog("Default Line Width")               # :96
+        gd.add_numeric_field("Line width: ", line_module.get_width(), 0)  # :97
+        gd.set_insets(5, 2, 0)                                 # :98
+        gd.add_message(                                        # :99
+            "Sets the default line selection width.\n"
+            "Press 'y' (Edit>Selection>Properties)\n"
+            "to change the width of the current\n"
+            "line selection.")
+        gd.show_dialog()                                       # :100
+        if gd.was_canceled:                                    # :101-102
+            return
+        width = _java_int(gd.get_next_number())                # :103
+        line_module.set_width(width)                           # :104
+        # :105 — `LineWidthAdjuster.update()` is omitted per `line_width_adjuster.py:91`.
+        imp = WindowManager.current_image                      # :106
+        if imp is not None:                                    # :107, imp.isProcessor()
+            # :108-109 — `ip.setLineWidth(Line.getWidth())`; `Plane` carries no mutable width.
+            roi = imp.roi                                      # :110
+            if roi is not None and roi.is_line():              # :111
+                imp.draw()                                     # :112
+
+    def io(self):
+        """io, Options.java:117-166 — `Edit ▸ Options ▸ Input/Output...`."""
+        global dont_save_headers, dont_save_row_numbers, jfile_chooser_setting_changed
+
+        from pyfiji.ij1 import analyzer, file_saver            # noqa: PLC0415
+
+        gd = GenericDialog("I/O Options")                      # :118
+        gd.add_numeric_field("JPEG quality (0-100):",
+                             file_saver.get_jpeg_quality(), 0, 3, "")   # :119
+        gd.add_numeric_field("GIF and PNG transparent index:",
+                             prefs.get_transparent_index(), 0, 3, "")   # :120
+        gd.add_string_field("File extension for tables (.csv, .tsv or .txt):",
+                            prefs.get(prefs.RESULTS_EXTENSION), 4)      # :121
+        gd.add_checkbox("Use JFileChooser to open/save",
+                        prefs.bit(prefs.JFILE_CHOOSER_BIT))    # :122
+        if not IJ.is_mac_osx():                                # :123
+            gd.add_checkbox("Use_file chooser to import sequences",
+                            prefs.bit(prefs.USE_FILE_CHOOSER_BIT))      # :124
+        gd.add_checkbox("Save TIFF and raw in Intel byte order",
+                        prefs.bit(prefs.INTEL_BYTE_ORDER_BIT))          # :125
+        gd.add_checkbox("Skip dialog when opening .raw files",
+                        _get_option_bit(prefs.OPTIONS2, SKIP_RAW_DIALOG_MASK))  # :126
+        gd.set_insets(15, 20, 0)                               # :128
+        gd.add_message("Results Table Options")                # :129
+        gd.set_insets(3, 40, 0)                                # :130
+        gd.add_checkbox("Copy_column headers",
+                        _get_option_bit(prefs.OPTIONS, COPY_HEADERS_MASK))      # :131
+        gd.set_insets(0, 40, 0)                                # :132
+        gd.add_checkbox("Copy_row numbers",
+                        not _get_option_bit(prefs.OPTIONS, NO_ROW_NUMBERS_MASK))  # :133
+        gd.set_insets(0, 40, 0)                                # :134
+        gd.add_checkbox("Save_column headers", not dont_save_headers)   # :135
+        gd.set_insets(0, 40, 0)                                # :136
+        gd.add_checkbox("Save_row numbers", not dont_save_row_numbers)  # :137
+        gd.show_dialog()                                       # :139
+        if gd.was_canceled:                                    # :140-141
+            return
+
+        quality = _java_int(gd.get_next_number())              # :142
+        if quality < 0:                                        # :143
+            quality = 0
+        if quality > 100:                                      # :144
+            quality = 100
+        file_saver.set_jpeg_quality(quality)                   # :145
+        transparent_index = _java_int(gd.get_next_number())    # :146
+        prefs.set_transparent_index(transparent_index)         # :147
+        extension = gd.get_next_string()                       # :148
+        if not extension.startswith("."):                      # :149
+            extension = "." + extension                        # :150
+        prefs.set_string("options.ext", extension)             # :151
+        use_jfc2 = prefs.bit(prefs.JFILE_CHOOSER_BIT)          # :152
+        use_jfc = gd.get_next_boolean()                        # :153
+        _set_option_bit(prefs.OPTIONS, prefs.JFILE_CHOOSER_BIT.mask, use_jfc)
+        if use_jfc != use_jfc2:                                # :154
+            jfile_chooser_setting_changed = True               # :155
+        if not IJ.is_mac_osx():                                # :156-157
+            _set_option_bit(prefs.OPTIONS2, prefs.USE_FILE_CHOOSER_BIT.mask,
+                            gd.get_next_boolean())
+        _set_option_bit(prefs.OPTIONS, prefs.INTEL_BYTE_ORDER_BIT.mask,
+                        gd.get_next_boolean())                 # :158
+        _set_option_bit(prefs.OPTIONS2, SKIP_RAW_DIALOG_MASK,
+                        gd.get_next_boolean())                 # :159
+        _set_option_bit(prefs.OPTIONS, COPY_HEADERS_MASK,
+                        gd.get_next_boolean())                 # :160
+        _set_option_bit(prefs.OPTIONS, NO_ROW_NUMBERS_MASK,
+                        not gd.get_next_boolean())             # :161
+        dont_save_headers = not gd.get_next_boolean()          # :162
+        analyzer.get_results_table().save_column_headings(not dont_save_headers)  # :163
+        dont_save_row_numbers = not gd.get_next_boolean()      # :164
 
     def conversions(self):
         """conversions, Options.java:169-197 — `Edit ▸ Options ▸ Conversions...`.
@@ -236,9 +389,74 @@ class Options:
             color_processor.set_weighting_factors(*color_processor.WEIGHTED_WEIGHTS)
         return                                                 # :196
 
+    def dicom(self):
+        """dicom, Options.java:204-222 — `Edit ▸ Options ▸ DICOM...`."""
+        global open_dicoms_as_float
 
-#: All seven of `LABELS`, for `converter.MENU_ROWS`' reason — the six that are not in
-#: `BUILT_LABELS` refuse by naming a mechanism, which is a better answer to a click than a
-#: row that does nothing. Derived from `LABELS` rather than typed again.
+        gd = GenericDialog("DICOM Options")                    # :205
+        gd.add_checkbox("Open as 32-bit float", open_dicoms_as_float)  # :206
+        gd.add_checkbox("Ignore rescale slope",
+                        _get_option_bit(prefs.OPTIONS2, IGNORE_RESCALE_SLOPE_MASK))  # :207
+        gd.add_checkbox("Fixed Z slope and intercept",
+                        _get_option_bit(prefs.OPTIONS2, FIXED_DICOM_SCALING_MASK))   # :208
+        gd.add_message("Orthogonal views")                     # :209
+        gd.set_insets(5, 40, 0)                                # :210
+        gd.add_checkbox("Rotate YZ",
+                        _get_option_bit(prefs.OPTIONS, ROTATE_YZ_MASK))  # :211
+        gd.set_insets(0, 40, 0)                                # :212
+        gd.add_checkbox("Flip XZ",
+                        _get_option_bit(prefs.OPTIONS, FLIP_XZ_MASK))    # :213
+        gd.show_dialog()                                       # :214
+        if gd.was_canceled:                                    # :215-216
+            return
+        open_dicoms_as_float = gd.get_next_boolean()           # :217
+        _set_option_bit(prefs.OPTIONS2, IGNORE_RESCALE_SLOPE_MASK,
+                        gd.get_next_boolean())                 # :218
+        _set_option_bit(prefs.OPTIONS2, FIXED_DICOM_SCALING_MASK,
+                        gd.get_next_boolean())                 # :219
+        _set_option_bit(prefs.OPTIONS, ROTATE_YZ_MASK,
+                        gd.get_next_boolean())                 # :220
+        _set_option_bit(prefs.OPTIONS, FLIP_XZ_MASK,
+                        gd.get_next_boolean())                 # :221
+
+    def fresh_start(self):
+        """freshStart, Options.java:228-255 — `Edit ▸ Options ▸ Fresh Start`."""
+        from pyfiji.ij1 import analyzer, commands, macro, roi_manager  # noqa: PLC0415
+        from pyfiji.ij1.window_manager import WindowManager    # noqa: PLC0415
+
+        options = macro.get_options()                          # :229
+        keep_images = False                                    # :230
+        keep_results = False                                   # :231
+        keep_rois = False                                      # :232
+        if options is not None:                                # :233
+            options = options.lower()                          # :234
+            keep_images = "images" in options                  # :235
+            keep_results = "results" in options                # :236
+            keep_rois = "rois" in options                      # :237
+        if not keep_images:                                    # :239
+            if not commands.close_all():                       # :240
+                return                                         # :241
+        if not keep_results:                                   # :243
+            if not analyzer.reset_counter():                   # :244
+                return                                         # :245
+        if not keep_rois:                                      # :247
+            rm = roi_manager.get_instance()                    # :248
+            if rm is not None:                                 # :249
+                rm.reset()                                     # :250
+        if WindowManager.get_window("Log") is not None:        # :252
+            IJ.log("\\Clear")                                  # :253
+        prefs.set_black_background(True)                       # :254
+
+    def reset(self):
+        """reset, Options.java:258-261 — `Edit ▸ Options ▸ Reset... `."""
+        global reset_preferences
+
+        if IJ.show_message_with_cancel(                        # :259
+                "Reset Preferences",
+                "Preferences will be reset when ImageJ restarts."):
+            reset_preferences = True                           # :260
+
+
+#: All seven of `LABELS`.
 MENU_ROWS = dict(LABELS)
 MENU_COMMAND = Options

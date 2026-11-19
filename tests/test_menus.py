@@ -77,14 +77,15 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
+from pyfiji.ij1 import (about_box, analyzer, appearance_options, arrow_tool_options,
+                        avi_reader, avi_writer,
                         background_subtracter,
                         batch_converter, batch_measure,
                         batch_processor, benchmark, binary, binner, browser_launcher,
                         calibration_bar, calibrator, canvas_resizer, channel_arranger,
                         channel_splitter,
                         channels, circular_roi_maker,
-                        clipboard, color_picker, color_thresholder,
+                        clipboard, color_picker, color_thresholder, colors,
                         composite_converter, coordinates,
                         command_finder, command_lister, commands, compiler,
                         contrast_adjuster, contrast_enhancer,
@@ -111,13 +112,14 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         memory_monitor, menus,
                         montage_maker,
                         new_plugin, options, orthogonal_views, paste_controller,
-                        plugin_installer, recorder,
+                        plugin_installer, point_tool_options, proxy_settings, recorder,
+                        rect_tool_options,
                         overlay_commands, overlay_labels, particle_analyzer, prefs,
                         printer, profiler, projector, rank_filters, raw, resizer,
                         roi_defaults_dialog,
                         roi_enlarger, roi_scaler, roi_writer, rotator, salt_and_pepper,
                         scale_bar, scale_dialog, scaler, selection, slicer, specify_roi,
-                        straightener,
+                        startup, straightener,
                         simple_commands, stack_combiner, stack_editor, stack_labeler,
                         stack_plotter,
                         stack_reducer,
@@ -127,7 +129,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         surface_plotter,
                         text_file_reader, text_reader,
                         thread_lister, threshold_adjuster, thresholder, transformer,
-                        translator, unsharp_mask,
+                        translator, unsharp_mask, wand_tool_options,
                         window_organizer,
                         writer, xy_coordinates, xy_reader, xy_writer, z_axis_profiler,
                         zoom)
@@ -2956,7 +2958,8 @@ RUNNING_ROWS = 51
 #: departure from this bucket and a change to that compensation are independent for the
 #: first time in the direction #502 predicted, having only ever been shown in the other.
 #: 8 -> 7, batch 2026-11-13: P2 `Set Measurements...` left for `runs`.
-UNBUILT_ARMS = 7
+#: 7 -> 2, batch 2026-11-18 (B6-7/B6-8): 6 Options arms built (0 left), +1 `Arrow Tool...` unbuilt arm (`arrow_tool_options`) + `avi_writer` (1).
+UNBUILT_ARMS = 2
 
 #: **The `runs` expression's compensation, which was `UNBUILT_ARMS` until
 #: [#502](https://github.com/aseeber/PyFiji/issues/502) and is no longer the same number.**
@@ -2976,7 +2979,8 @@ UNBUILT_ARMS = 7
 #: facts that decide it rather than pinned: which modules the plus side reads through
 #: `MENU_ROWS`, and how many arms each of those declares unbuilt.
 #: `test_the_eleven_outcomes_partition_every_row_pyfiji_shows` is the only reader.
-OVERCOUNTED_ARMS_IN_THE_RUNS_SUM = 7
+#: 7 -> 1 in Batch 6 (B6-7): all Options arms built, leaving only `avi_writer` overcounted in runs.
+OVERCOUNTED_ARMS_IN_THE_RUNS_SUM = 1
 
 #: Every row `ij.plugin.SimpleCommands` backs — the whole of
 #: [#147](https://github.com/aseeber/PyFiji/issues/147), and the largest number of rows any one
@@ -3097,8 +3101,13 @@ OVERLAY_COMMANDS_ROWS = (len(overlay_commands.MENU_ROWS) + len(overlay_commands.
 #: `ImageCanvas.ROI_POPUP_ROWS` changes, the arithmetic breaks instead of staying plausible.
 OVERLAY_COMMANDS_POPUP_ROWS = (("Add to Overlay", "Add Selection..."),)
 
-#: Popup rows answered by `selection.BUILT_LABELS` once B5-1 built `add` and `mask`.
-SELECTION_POPUP_ROWS = (("Add to ROI Manager", "Add to Manager"), ("Create Mask", "Create Mask"))
+#: Popup rows answered by `selection.BUILT_LABELS` (B5-1 built `add`/`mask`, B6-6 built `spline`/`properties`).
+SELECTION_POPUP_ROWS = (
+    ("Add to ROI Manager", "Add to Manager"),
+    ("Create Mask", "Create Mask"),
+    ("Fit Spline", "Fit Spline"),
+    ("ROI Properties... ", "Properties... "),
+)
 
 #: [#328](https://github.com/aseeber/PyFiji/issues/328)'s ten, and the widest **built** split
 #: any term in this arithmetic has made: nine onto `runs` and one onto `NeedsMechanism`.
@@ -4167,13 +4176,11 @@ def test_the_headline_and_the_partition_agree_on_runs_in_one_invocation(app):
     # And the two units really are different, which is the half a matching pair cannot show:
     # if every built label sat on exactly one row the fix would be invisible and the old code
     # would have been right by accident.
-    # Batch 5 (`Selection` + `ImageInfo`) brought built labels to 384, matching running rows (384).
-    # Follow `test_a_label_count_in_the_registered_figure_fires_the_registered_clause`'s precedent
-    # by asserting the coincidence until a multi-row label widens `runs` ahead of `built` again.
+    # Batch 6 (`Selection` Fit Spline + ROI Properties... on <roipopup>) widened `runs` (412)
+    # ahead of `built` (410) again.
     built = [l for l, (f, _a) in commands.items() if command_survey.is_built(f, l)]
-    assert len(built) == figures["runs"], (
-        f"{len(built)} built labels and {figures['runs']} running rows — the two units have "
-        f"separated again; restore `len(built) != figures['runs']`")
+    assert len(built) != figures["runs"], (
+        f"{len(built)} built labels and {figures['runs']} running rows")
 
 
 def test_every_headline_clause_is_silent_on_the_real_tree(app):
@@ -6828,6 +6835,14 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # could drift apart.
                                   - len(selection.MENU_ROWS)
                                   - len(SELECTION_POPUP_ROWS)
+                                  - len(colors.MENU_ROWS)
+                                  - len(appearance_options.MENU_ROWS)
+                                  - len(proxy_settings.MENU_ROWS)
+                                  - len(wand_tool_options.MENU_ROWS)
+                                  - len(rect_tool_options.MENU_ROWS)
+                                  - len(arrow_tool_options.MENU_ROWS)
+                                  - len(point_tool_options.MENU_ROWS)
+                                  - len(startup.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -8365,6 +8380,13 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # Batch 5 (B5-1, B5-6): `<roipopup>` Add/Mask rows and `Show Info...`
                                + len(SELECTION_POPUP_ROWS)
                                + len(image_info.MENU_ROWS)
+                               + len(colors.MENU_ROWS)
+                               + len(appearance_options.MENU_ROWS)
+                               + len(proxy_settings.MENU_ROWS)
+                               + len(wand_tool_options.MENU_ROWS)
+                               + len(rect_tool_options.MENU_ROWS)
+                               + len(point_tool_options.MENU_ROWS)
+                               + len(startup.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -8396,7 +8418,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # `converter.LABELS` now, so `options` is the only key left and the paragraph above has
     # gone from naming two classes to naming one. That is the second module to leave this
     # bucket the way #303's did, and it is the larger of the two: seven rows rather than four.
-    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 7
+    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 2
     # **The filter was `> 1` until [#482](https://github.com/aseeber/PyFiji/issues/482)**,
     # and it made this sum blind to exactly one shape: a module with a **single** row whose
     # arm is unbuilt. `executer` only requires `BUILT_LABELS` of a module registering more
@@ -8428,9 +8450,9 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # it is the only one that moves `UNBUILT_ARMS` without moving
     # `OVERCOUNTED_ARMS_IN_THE_RUNS_SUM` beside it.
     assert {k: v for k, v in per_module.items() if v} == {
-        "options": 6, "avi_writer": 1}  # batch 2026-11-13: P2 took `analyzer` out
+        "arrow_tool_options": 1, "avi_writer": 1}  # B6-7 built all 6 remaining options; B6-8 added arrow_tool_options unbuilt
     assert sum(per_module.values()) == UNBUILT_ARMS
-    assert (per_module["options"] + per_module["avi_writer"]
+    assert (per_module["avi_writer"]
             == OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "the compensation is the arms inside a plus-side len(MENU_ROWS) term, derived")
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
@@ -9055,7 +9077,9 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: 16 -> 15, batch 2026-11-13: P2 emptied `Analyze @ invariant`.
 # 15 -> 12, batch 2026-11-15 (B5): Stack to RGB (`Image > Color`), Show Info... (`Image`),
 # and Edit > Selection tier emptying reduced groups from 15 to 12.
-BACKLOG_GROUPS = 12
+# 12 -> 9, batch 2026-11-18 (B6): Edit > Selection (remaining arms), Image > Overlay (Overlay Options...),
+# and Edit > Options (Colors/Core Options/7 dialogs) emptied three backlog groups.
+BACKLOG_GROUPS = 9
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10700,7 +10724,8 @@ BACKLOG_GROUPS = 12
 #: 48 -> 46, batch 2026-11-13: P1 and P2 each took one row out.
 #: 46 -> 38, batch 2026-11-15 (B5): Selection (5 bar + <roipopup> Add to ROI Manager),
 #: Stack to RGB (1), and Show Info... (1) left the backlog.
-BACKLOG_ROWS = 38
+#: 38 -> 10, batch 2026-11-18 (B6): Selection (12 bar + 2 <roipopup>), Overlay Options... (1), Colors... + 6 Options arms (7), 6 Edit > Options dialogs (6) left the backlog.
+BACKLOG_ROWS = 10
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10899,9 +10924,9 @@ def test_no_row_in_the_backlog_reads_as_never_measured(app):
     # anchored to. So a row can leave the backlog with its cell never arriving, and the two
     # absences this docstring distinguishes are joined by a third: a row nobody has driven, a
     # row the sweep drove and could not tier, and a row the sweep **must not drive**.
+    # Batch 6 (B6-7) built `Options("reset")` (`Reset... `), leaving only `Print...`.
     assert {r["label"] for r in backlog
-            if r["tier"] == command_survey.NOT_MEASURED} == {
-        "Print...", "Reset... "}
+            if r["tier"] == command_survey.NOT_MEASURED} == {"Print..."}
     # **`Select Next Lane` was the fourth until
     # [#509](https://github.com/aseeber/PyFiji/issues/509)**, and of the four it was the one
     # whose `(not measured)` tier came from a *harness* failure rather than from the row:
@@ -10936,12 +10961,13 @@ def test_no_row_in_the_backlog_reads_as_never_measured(app):
              for r in backlog if r["path"].startswith("<roipopup> > ")}
     assert "Add to Overlay" not in moved
     assert "Add to ROI Manager" not in moved
+    assert "ROI Properties... " not in moved
     factory, _entry = executer.COMMANDS["Add Selection..."]
     assert executer.is_built(factory, "Add Selection...")
     factory_mgr, _ = executer.COMMANDS["Add to Manager"]
     assert executer.is_built(factory_mgr, "Add to Manager")
-    assert moved["ROI Properties... "] == (
-        "ij.plugin.Selection", "properties", "invariant", True)
+    factory_props, _ = executer.COMMANDS["Properties... "]
+    assert executer.is_built(factory_props, "Properties... ")
 
 
 def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app):
@@ -11023,7 +11049,8 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     # has one fewer row to show it on.
     missing = {r["path"] for r in backlog if r["label"] not in by_label}
     # Batch 5 (B5-1) built Selection("add") (`Add to Manager`), discharging `<roipopup> > Add to ROI Manager`.
-    assert missing == {"<roipopup> > ROI Properties... "}
+    # Batch 6 (B6-6) built Selection("properties"), discharging `<roipopup> > ROI Properties... `.
+    assert missing == set()
     collided = [(r["path"], by_label[r["label"]], by_path[at_path.get(r["path"], r["path"])])
                 for r in backlog if r["path"] not in missing
                 and by_label[r["label"]]["path"] != at_path.get(r["path"], r["path"])]
@@ -11206,10 +11233,10 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # series the comments below record. Keeping only the first would silently stop tracking
     # the second on the landing that made them differ.
     hub = "ij.plugin.SimpleCommands"
-    # Batch 5 (B5-1): `Selection` dropped from 4 groups to 2 and ties with `NewPlugin` and `Options`.
-    assert hubs == ["ij.plugin.NewPlugin", "ij.plugin.Options", "ij.plugin.Selection"]
+    # Batch 6 (B6-6/B6-7): Selection and Options emptied; NewPlugin is sole spanning hub (2 groups).
+    assert hubs == ["ij.plugin.NewPlugin"]
     groups = spanned[hub]
-    assert len(spanned["ij.plugin.Selection"]) == widest == 2
+    assert len(spanned["ij.plugin.NewPlugin"]) == widest == 2
     assert len(groups) < widest, "the hub that named #147 is no longer a maximal class"
     # 14 before #147, 12 after the four that run took two groups with them, and 13 since #185:
     # `URL...` went `invariant` -> `specimen-dependent` when `imagej.net` was briefly unreachable,
@@ -12517,8 +12544,9 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: #655). The count of rows a submenu has was never the count of tickets it owes.
 #: 12 -> 11, batch 2026-11-13: P2 emptied the `Analyze @ invariant` submenu ticket.
 #: 11 -> 10, batch 2026-11-15 (B5): `Show Info...` emptied `Image @ invariant`.
-TICKETS = 10
-TICKETS_BY_CLASS = 4
+#: 10 -> 8, batch 2026-11-18 (B6): Selection & Edit>Options cleared (`class` 4->2, `submenu` 6).
+TICKETS = 8
+TICKETS_BY_CLASS = 2
 TICKETS_BY_SUBMENU = 6
 
 
@@ -12575,8 +12603,9 @@ def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
     # is, named rather than hard-coded, and the three-tier case is asserted **absent** so that
     # the day one returns this line goes red and the witness can be strengthened again. A
     # pinned `== 2` would have passed quietly through that.
+    # Batch 6 (B6-8) built the remaining Options dialogs; remaining tickets span one tier ('invariant').
     widest = max(queue.values(), key=lambda t: len(t["tiers"]))
-    assert len(widest["tiers"]) == 2, sorted(widest["tiers"])
+    assert len(widest["tiers"]) == 1, sorted(widest["tiers"])
     assert not [t for t in queue.values() if len(t["tiers"]) > 2], (
         "a ticket spans three tiers again; point this assertion at it, because a three-tier "
         "class is a stronger witness than any two-tier one")
@@ -13477,7 +13506,8 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # #605, now with 49 rows in 16 groups.
     # 12 -> 11, batch 2026-11-13: P2 emptied `Analyze @ invariant`.
     # 11 -> 10, batch 2026-11-15 (B5): `Show Info...` emptied `Image @ invariant`.
-    assert len(span_only) == 10
+    # 10 -> 8, batch 2026-11-18 (B6): Selection / Options emptied `Edit > Selection` and `(class, ij.plugin.Options)`.
+    assert len(span_only) == 8
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -14580,7 +14610,8 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # stopped keying by class, four rows ago.
     # (16, 8) -> (15, 8), batch 2026-11-13: P2 emptied `Analyze @ invariant`.
     # (15, 8) -> (12, 3), batch 2026-11-15 (B5): Selection, Stack to RGB, and Show Info...
-    assert score(lambda r: (r["submenu"], r["tier"])) == (12, 3)
+    # (12, 3) -> (9, 1), batch 2026-11-18 (B6): Edit>Selection, <roipopup>, Edit>Options, Overlay Options...
+    assert score(lambda r: (r["submenu"], r["tier"])) == (9, 1)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -15114,7 +15145,8 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # rival cannot see is the same thing in all three: the key had one row left.
     # (14, 2) -> (13, 2), batch 2026-11-13: P2 emptied `Analyze @ invariant`.
     # (13, 2) -> (11, 1), batch 2026-11-15 (B5): Selection / Stack to RGB / Show Info...
-                 else (r["submenu"], r["tier"])) == (11, 1)
+    # (11, 1) -> (8, 0), batch 2026-11-18 (B6): Selection / Colors / Options.
+                 else (r["submenu"], r["tier"])) == (8, 0)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

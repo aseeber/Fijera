@@ -209,7 +209,10 @@ class RoiProperties:
                 gd.set_insets(0, 30, 0)
                 gd.add_checkbox("Apply", False)                  # :166
                 gd.set_insets(0, 30, 0)
-                gd.add_checkbox("Show labels", bool(self.overlay.draw_labels))  # :168
+                gd.add_checkbox(                                   # :168
+                    "Show labels",
+                    bool(getattr(self.overlay, "draw_labels", False)),
+                )
                 gd.set_insets(0, 30, 0)
                 hide_val = self.imp.get_hide_overlay() if self.imp is not None else False
                 gd.add_checkbox("Hide", hide_val)                # :170

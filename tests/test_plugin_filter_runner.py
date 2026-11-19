@@ -1660,7 +1660,8 @@ def test_no_live_refusal_still_names_a_call_pyfiji_has_transcribed():
     # control named `IJ.showMessage`, which turned out to be built, so the control and the
     # thing it was controlling for were the same mistake. The *second* control,
     # `ij.gui.YesNoCancelDialog`, was built by #620 and this is its replacement.
-    absent = "ij.gui." + "RoiProperties"
+    # Batch 6 (`B6-7`) retired `ij.gui.RoiProperties`; re-pointed at `PluginInstaller.install`.
+    absent = "Plugin" + "Installer.install"
     assert any(absent in text for text in refusals.values()), (
         f"no refusal names `{absent}`, the class that really is missing — either it was "
         "paid, in which case `command_survey.MECHANISM_NAMES` should have gone red too, or "

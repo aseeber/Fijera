@@ -92,9 +92,21 @@ def test_a_refusal_naming_a_recognised_mechanism_is_discharged_and_counted_apart
     assert reading["in_place"] == 1 and reading["out"] == 0
 
 
-def test_a_row_nobody_has_read_is_not_discharged_and_the_verdict_names_it(tree):
+def test_a_row_nobody_has_read_is_not_discharged_and_the_verdict_names_it(tree, monkeypatch):
+    from pyfiji.ij1 import executer
+
     ours, commands, bucket = tree
-    path = first_in(bucket, "NotBuilt")
+    backlog_paths = {r["path"] for r in cs.backlog_rows(ours, commands)}
+    path = next((p for p in sorted(bucket)
+                 if bucket[p] == "NotBuilt" and p in backlog_paths), None)
+    if path is None:
+        # Batch 6 retired every non-floor NotBuilt row; plant one off the floor to exercise the gate.
+        row = next(r for r in ours
+                   if not r["path"].startswith("<") and bucket.get(r["path"]) == "runs"
+                   and r["label"] not in cs.scope_floor())
+        path = row["path"]
+        cmd = row.get("command") or row["label"]
+        monkeypatch.setitem(commands, cmd, (executer.NotBuilt, "ij.plugin.Example"))
     problems, _ = oracle.grade("(none)", [path], ours, commands, cs)
     assert len(problems) == 1
     assert "not discharged" in problems[0] and "NotBuilt" in problems[0] and path in problems[0]

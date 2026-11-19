@@ -493,8 +493,8 @@ def test_every_label_outside_built_labels_refuses_by_name():
 
     refusing = [(m.__name__, label) for m in _multi_label_modules()
                 for label in m.MENU_ROWS if label not in m.BUILT_LABELS]
-    # 7 -> 6, batch 2026-11-13: P2 built `Set Measurements...`.
-    assert len(refusing) == 6, f"the per-arm backlog moved: {sorted(refusing)}"
+    # 7 -> 6 (batch 2026-11-13: P2); 6 -> 0 (batch 2026-11-18: B6-7 built all Options arms).
+    assert len(refusing) == 0, f"the per-arm backlog moved: {sorted(refusing)}"
     for name, label in refusing:
         imp = ImagePlus.from_array("s", np.zeros((3, 8, 8), np.uint8))
         WindowManager.set_current_image(imp)
@@ -2609,7 +2609,8 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # indistinguishable here rather than merely unobserved apart. A control arriving fifth
     # is still a control, and this is the first entry in the list that is not a new shape.
     # **10 -> 9 with Batch 5 (`B5-6`)**: `Show Info...` ran (`ImageInfo`).
-    assert sum(counts) == len(live) == 9, (
+    # **9 -> 8 with Batch 6 (`B6-7`)**: `Overlay Options...` ran (`RoiProperties`).
+    assert sum(counts) == len(live) == 8, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -3109,8 +3110,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # one says it is not — the difference is whether the successor's
                        # sentence happens to cite the same file, which is an accident of
                        # which statement the row stops at and not a property of re-filing.
-                       "OverlayCommands.java",
-                       "RoiProperties.java", "Commands.java",
+                       "Commands.java",
                        # ~~`ResultsTable.java`~~ arrived at #642 from `Benchmark`'s new
                        # sentence citing `:1616-1663` and `:1665-1683`, as the **first file
                        # in this set the port transcribes 1,700 lines of** — which is why

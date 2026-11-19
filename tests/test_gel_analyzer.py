@@ -1337,7 +1337,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # about it is undecided; it is simply too expensive -- and the membership test cannot
     # tell that from the other four either.
     # **126 -> 128 with Batch 5**, two more built rows whose cells hold keys outside `PRODUCED`.
-    assert len(unanswerable) == 128, "built rows with an unanswerable key in their cell"
+    # **128 -> 135 with Batch 6**, seven more newly built rows whose cells hold keys outside `PRODUCED`.
+    assert len(unanswerable) == 135, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == [
                              # **`AVI...` arrives with
                              # [#637](https://github.com/aseeber/PyFiji/issues/637)** and
@@ -1353,7 +1354,9 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # `Interactive Interpreter...`' reason with one more thing
                              # behind it.
                              "AVI...",
-                             "Add Shortcut by Name... ", "Arrange Channels...",
+                             "Add Shortcut by Name... ",
+                             "Appearance...",
+                             "Arrange Channels...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
                              # serialiser to answer. They sort either side of `Clear Results`
@@ -1438,6 +1441,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Edit...",
                              "Erode", "Fill Holes",
                              "Find Commands...",
+                             "Fit Spline",
                              # **[#537](https://github.com/aseeber/PyFiji/issues/537)'s one of
                              # three**, and it is the only row of that landing that is blind.
                              # `Image ▸ Overlay ▸ From ROI Manager`'s cell is `wins=`, `log=`
@@ -1505,6 +1509,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # this is the entry whose answer the port may not *keep*.
                              "ImageJ Properties",
                              "Images to Stack",
+                             "Input/Output...",
                              # **#509's one, and it is the ticket's landing row for this
                              # list.** `Insert...`'s whole cell is `dlg=MessageDialog[Stack
                              # Inserter]`, so it is unanswerable *and* blind: one key, not in
@@ -1545,6 +1550,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "LUT... ",
                              # #406's one -- see the docstring's thirteenth reading.
                              "Line Width... ",
+                             "Line to Area",
                              # **#483's one, and it is `Line Width... `'s twin one mechanism
                              # later.** Both cells are `wins=` and nothing else, because both
                              # rows' whole observable is that a window appeared -- and `wins=`
@@ -1682,6 +1688,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # what the click does is open a window.
                              "Paste Control...",
                              "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
+                             "Point Tool...", "Proxy Settings...",
                              # **#597's one**, and it is the third row of
                              # `ij.plugin.frame.PlugInFrame` to join this list for the same
                              # reason the two above it did: the whole of its committed cell
@@ -1900,7 +1907,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # So the commonest shape on this list gains two at once for the first time, and the
     # numerator and denominator move together (36/114 -> 38/116) for the first time as
     # well — every earlier landing moved one or the other.
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 38, (
+    # **38 -> 40 with Batch 6**, two more `("log", "threw", "wins")` cells arrived (`Fit Spline`, `Line to Area` or newly unmasked rows).
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 40, (
         # **The denominator is seventy-six as of #535 and the numerator did not move**: both of
         # that ticket's arrivals are `("wins",)` or `("dlg", "wins")`, neither of which is this
         # shape. So the ratio falls 35/74 to 35/76 on a landing that added two rows to the
@@ -1955,7 +1963,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # them -- which is this list's own claim (*the cell decides and the transcription
     # does not*) extended one step: the cell decides, and what produced the cell's
     # contents does not either.
-    assert list(shapes.values()).count(("prefs",)) == 5
+    # **5 -> 9 with Batch 6 (`B6-7`, `B6-8`)**: `Appearance...`, `Input/Output...`, `Point Tool...`, `Proxy Settings...` carry `("prefs",)`.
+    assert list(shapes.values()).count(("prefs",)) == 9
     assert shapes["Compiler..."] == ("prefs",), "#507's, and the third of the three"
     assert shapes["Options..."] == ("prefs",), "a preference alone, as two other rows are"
     # #320's, and the shortest cell this list has ever held: a throw and nothing else, where
