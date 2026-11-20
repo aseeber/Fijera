@@ -24,15 +24,26 @@ SRC_ROOT = REPO_ROOT / "src"
 
 @pytest.fixture(autouse=True)
 def _clean_cli_state():
+    saved_log_listener = IJ.log_listener
+    saved_batch_mode = macro.batch_mode
+    saved_exit = imagej.exit_when_quitting
+    IJ.log_listener = None
+    macro.batch_mode = False
+    imagej.exit_when_quitting = False
     WindowManager.reset()
     IJ.logs.clear()
     IJ.get_error_message()
     macro.reset_abort()
-    yield
-    WindowManager.reset()
-    IJ.logs.clear()
-    IJ.get_error_message()
-    macro.reset_abort()
+    try:
+        yield
+    finally:
+        IJ.log_listener = saved_log_listener
+        macro.batch_mode = saved_batch_mode
+        imagej.exit_when_quitting = saved_exit
+        WindowManager.reset()
+        IJ.logs.clear()
+        IJ.get_error_message()
+        macro.reset_abort()
 
 
 def _worktree_env() -> dict[str, str]:

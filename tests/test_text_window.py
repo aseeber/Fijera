@@ -1880,7 +1880,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1340 -> 1377 (batch 2026-11-15, B5): net +37 transcribed methods classified `refuses` across B5-1..B5-9 (`Selection`, `RoiManager`, `ImageInfo`, `AVI_Writer`, `StackWriter`, `GifWriter`, `FITS_Reader`, `Opener`).
     # 1377 -> 1435 (batch 2026-11-18, B6): net +58 transcribed methods classified `refuses` across B6-1..B6-8 (macro built-in namespaces, remaining Selection arms, Edit > Options dialogs).
     # 1435 -> 1437 (batch 2026-11-19, B7): +2 (`Roi.get_feret_values`, `Roi.get_ferets_diameter` via `get_float_convex_hull` -> `shape_roi.get_float_polygon`).
-    assert census["refuses"] == 1437, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1437 -> 1438 (batch 2026-11-20, B8): +1 (`Macro_Runner.run_python` via `_abort_cleanup` -> `IJ` SCC).
+    assert census["refuses"] == 1438, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
