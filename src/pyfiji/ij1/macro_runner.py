@@ -68,11 +68,13 @@ reader finding them absent would not have to guess whether that was a reading or
 
 WHAT IS NOT TRANSCRIBED
 =======================
-* **The four other engines.** `runJavaScript` (`:245-265`), `runBeanShell` (`:293-306`) and
-  `runPython` (`:315-328`) each look for a plugin by name and, failing that, offer to
-  download a jar (`downloadJar`, `:330-343`). `runScript` (`:267-285`) dispatches through
-  `PlugInInterpreter` or, failing that, by reflection. ADR 0020 is where a Python plugin
-  contract lives; none of this is it. `run_macro_file` raises by suffix.
+* **The three other engines.** `runJavaScript` (`:245-265`) and `runBeanShell`
+  (`:293-306`) each look for a plugin by name and, failing that, offer to download a
+  jar (`downloadJar`, `:330-343`). `runScript` (`:267-285`) dispatches through
+  `PlugInInterpreter` or, failing that, by reflection. `run_macro_file` raises by
+  suffix on `.js` and `.bsh`, while ~~`runPython` (`:315-328`)~~ is transcribed as
+  `Macro_Runner.run_python` to execute native Python 3 in-process (ADR 0020's Jython
+  refusal still governs undeclared `.py` files discovered under `plugins/`).
 * **`runMacroFromJar` (`:186-210`)** — the *plugins folder* half of the pair below, which
   asks the plugin class loader for a resource inside somebody else's jar. PyFiji has no
   plugins folder; `runMacroFromIJJar` is built because its resources are this package's own.
@@ -126,13 +128,11 @@ SCRIPT_THREAD_SUFFIX = "_Script_Macro$"
 #: chooses a thread name and the second chooses an engine — and the set does not.
 SCRIPT_EXTENSIONS = (".js", ".bsh", ".py")
 
-#: `:145-149`, the same three extensions keyed to the method each one dispatches to. A
-#: second table rather than a parallel tuple because the two uses are genuinely different:
-#: `SCRIPT_EXTENSIONS` above is a *set membership test* that chooses a thread name, and this
-#: is a *mapping* that names the engine a refusal has to cite. ij1 spells the three
-#: `else if`s out; a port that reconstructed the method name from the suffix would be
-#: inventing the correspondence rather than transcribing it.
-SCRIPT_ENGINES = {".js": "runJavaScript", ".bsh": "runBeanShell", ".py": "runPython"}
+#: `:139-142`, the two remaining script extensions keyed to the method each refusal has
+#: to cite (`:143-144`'s `.py` dispatches directly to `run_python` ahead of the refusal
+#: loop). Kept as a mapping rather than reconstructing the method name from the suffix,
+#: matching ij1's explicit `else if`s.
+SCRIPT_ENGINES = {".js": "runJavaScript", ".bsh": "runBeanShell"}
 
 #: `:34`'s `new OpenDialog("Run Macro or Script...", path)` — the title, which is also the
 #: key `OpenDialog`'s two-argument constructor tries **before** `path=`
@@ -296,6 +296,19 @@ def resolve_path(name, macros_dir=None, working_dir=None):
     return path if exists else None                                  # :125-128
 
 
+def _abort_cleanup():
+    """Clear status/progress and unlock the current image after `MacroCanceled` (`:167-170`)."""
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
+
+    IJ.show_status("")                                           # :167
+    IJ.show_progress(1.0)                                        # :168
+    imp = WindowManager.current_image                            # :169
+    if imp is not None:
+        imp.unlock()                                             # :170
+    return "[aborted]"                                           # :173
+
+
 class Macro_Runner:
     """Macro_Runner, Macro_Runner.java:14-354 — *"runs macros and scripts installed in the
     Plugins menu as well as macros and scripts opened using the Plugins/Macros/Run command"*.
@@ -336,9 +349,7 @@ class Macro_Runner:
         undone — off `WindowManager.getCurrentImage()`, so a *temp* current image is not
         covered.
         """
-        from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.interpreter import Interpreter, MacroCanceled
-        from pyfiji.ij1.window_manager import WindowManager
 
         interp = Interpreter()                                   # :162
         try:
@@ -350,12 +361,42 @@ class Macro_Runner:
             # all land here. [#596](https://github.com/aseeber/PyFiji/issues/596) widened
             # it when `exit` arrived — before that the error was the only way to get here.
             interp.done = True                                   # :165, abortMacro
-            IJ.show_status("")
-            IJ.show_progress(1.0)
-            imp = WindowManager.current_image
-            if imp is not None:
-                imp.unlock()
-            return "[aborted]"                                   # :173
+            return _abort_cleanup()
+
+    @staticmethod
+    def run_python(script, arg=None):
+        """`runPython(String, String)`, `:308-328` — execute a Python 3 script in-process.
+
+        ij1 looks up a `Jython` plugin (`:318`) and offers to download `Jython.jar`
+        (`:319-323`); PyFiji runs Python 3 directly instead, compiling and executing
+        `script` with `getArgument()` returning `arg` (`:309`) and returning
+        `str(result)` when `result` is assigned a non-`None` value (`:309-311`), else
+        `None`.
+
+        `NotTranscribed` re-raises unconditionally so shortfalls are never swallowed;
+        `MacroCanceled` clears status/progress and unlocks the current image before
+        returning `"[aborted]"`, matching `run_macro`; ordinary Python exceptions
+        propagate out so `Executer.run` logs and unlocks on menu clicks.
+        """
+        from pyfiji.ij1.interpreter import MacroCanceled
+
+        if arg is None:                                           # :316-317
+            arg = ""
+        filename = Macro_Runner.file_path or "<pyfiji-script>"
+        ns = {
+            "__name__": "__main__",
+            "__file__": filename,
+            "getArgument": lambda: arg,                           # :309
+        }
+        try:
+            code = compile(script, filename, "exec")
+            exec(code, ns)
+        except NotTranscribed:
+            raise
+        except MacroCanceled:
+            return _abort_cleanup()
+        result = ns.get("result")                                 # :309-311
+        return str(result) if result is not None else None
 
     def run_macro_from_ij_jar(self, name, arg):
         """`runMacroFromIJJar(String, String)`, `:212-240`.
@@ -393,8 +434,8 @@ class Macro_Runner:
         is one it wrote. `ij1/macro_installer.open_file` carries the other half of that
         note, and the two doors still disagree in ij1 as they always did.
 
-        `Editor.doInclude` at `:150` and the three script engines at `:145-149` are named
-        absent in the module docstring.
+        `Editor.doInclude` at `:146` and the two remaining script engines at `:139-142`
+        are named absent in the module docstring.
         """
         from pyfiji.ij1 import open_dialog
 
@@ -413,7 +454,9 @@ class Macro_Runner:
             macro = fh.read()
         open_dialog.set_last_directory(os.path.dirname(path) + os.sep)  # :137
         open_dialog.set_last_name(os.path.basename(path))         # :138
-        for suffix, engine in SCRIPT_ENGINES.items():             # :139-149
+        if name.endswith(".py"):                                  # :143-144
+            return self.run_python(macro, arg)
+        for suffix, engine in SCRIPT_ENGINES.items():             # :139-142
             if name.endswith(suffix):
                 raise NotTranscribed(
                     f"a {suffix} file reaches Macro_Runner.{engine} "
