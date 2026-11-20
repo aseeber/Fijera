@@ -703,6 +703,14 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
                             awt_events.key_event(self.canvas.state, e))
         awt_events.dispatch(self, "key_pressed", awt_events.key_event(self, e))
 
+    def keyReleaseEvent(self, e):
+        """Clear Space-bar pan state and dispatch ``key_released`` to canvas and window."""
+        if e.key() == Qt.Key_Space and not e.isAutoRepeat():
+            self.canvas._space_down = False
+        awt_events.dispatch(self.canvas.state, "key_released",
+                            awt_events.key_event(self.canvas.state, e))
+        awt_events.dispatch(self, "key_released", awt_events.key_event(self, e))
+
     def changeEvent(self, event):
         """`windowActivated`/`windowDeactivated` and the two iconify callbacks.
 
@@ -746,6 +754,9 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         """ij1's own body. See `keyPressEvent`."""
         if e.key() == Qt.Key_Escape:
             IJ.set_escape_pressed()
+            return
+        if e.key() == Qt.Key_Space:
+            self.canvas._space_down = True
             return
         k = e.text()
         if k in "+=":

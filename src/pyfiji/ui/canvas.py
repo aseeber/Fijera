@@ -33,9 +33,12 @@ WHAT THAT LEAVES OPEN, deliberately and by name:
   raw sample, so a colour image reads `value=4283782485`. Wrong, visible, and a
   different transcription — `getValueAsString` carries the calibration function with it.
 """
+from dataclasses import replace
+import math
+
 import numpy as np
-from PySide6.QtCore import QRect, Qt, QTimer
-from PySide6.QtGui import QColor, QImage, QPainter, QPen
+from PySide6.QtCore import QPoint, QRect, Qt, QTimer
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygon
 from PySide6.QtWidgets import QWidget
 
 from pyfiji.ij1 import awt_listener, image_canvas, image_plus, roi
@@ -76,8 +79,10 @@ class Canvas(QWidget):
         #: it: five methods here and one in `ui/image_window.py` spell them, and
         #: renaming those would be churn against a rule that has not moved.
         self.state = image_canvas.ImageCanvas(imp, win, imp.width, imp.height)
-        self.roi = None                       # image coords (x, y, w, h)
         self._drag_from = None
+        self._drag_tool = None
+        self._scroll_start = None
+        self._space_down = False
         self._qimg = None
         #: `ImageCanvas.pressTimer` (`:89`) and the two values its `TimerTask` closes over
         #: at the press — `roi1` and `cursorLoc` (`:1240-1246`). A `QTimer` rather than
@@ -112,6 +117,26 @@ class Canvas(QWidget):
     @property
     def src(self):
         return self.state.src_rect
+
+    @property
+    def roi(self):
+        """Image coordinates ``(x, y, w, h)`` of ``self.imp.roi``, or ``None``."""
+        if self.imp.roi is None:
+            return None
+        return self.imp.roi.bounds_rect()
+
+    @roi.setter
+    def roi(self, value):
+        if value is None:
+            self.imp.set_roi(None, update_display=False)
+        elif isinstance(value, roi.Roi):
+            self.imp.set_roi(value, update_display=False)
+        else:
+            x, y, w, h = value
+            self.imp.set_roi(
+                roi.Roi(x=int(x), y=int(y), width=int(w), height=int(h)),
+                update_display=False,
+            )
 
     @property
     def _cursor(self):
@@ -170,18 +195,129 @@ class Canvas(QWidget):
         dw = int(sw * self.mag + 0.5)
         dh = int(sh * self.mag + 0.5)
         qp.drawImage(QRect(0, 0, dw, dh), self._qimg, QRect(sx, sy, sw, sh))
-        if self.roi:
+        if self.imp.roi is not None:
+            self._paint_roi(qp, self.imp.roi)
+        if sw < self.iw or sh < self.ih:
+            self._zoom_indicator(qp)
+
+    @staticmethod
+    def _draw_handle(qp, hx, hy, outer, inner):
+        x = int(hx) - outer // 2
+        y = int(hy) - outer // 2
+        qp.fillRect(x, y, outer, outer, QColor(*roi.HANDLE_OUTER))
+        off = (outer - inner) // 2
+        qp.fillRect(x + off, y + off, inner, inner, QColor(*roi.HANDLE_INNER))
+
+    @staticmethod
+    def _line_handle_size(length, mag):
+        """``Roi.drawHandle`` line branch (``Roi.java:1441-1444``)."""
+        size = length * mag
+        if size > 150:
+            return 7, 5
+        if size > 50:
+            return 5, 3
+        return 3, 1
+
+    def _paint_roi(self, qp, sel):
+        """Paint the active selection ``sel`` onto ``qp`` in screen coordinates."""
+        sx, sy = self.src[0], self.src[1]
+        mag = self.mag
+        if sel.type == roi.RECTANGLE:
             # Antialiasing MUST be off here. A 1 px axis-aligned line on integer
             # coordinates straddles two pixel rows at 50% each, and #FFFF00 at
             # 50% coverage renders as olive rather than yellow.
             qp.setRenderHint(QPainter.Antialiasing, False)
-            rx, ry, rw, rh = self.roi
+            rx, ry, rw, rh = sel.bounds_rect()
             roi.draw_roi(QtPainter(qp),
-                         image_canvas.screen_x(sx, rx, self.mag),
-                         image_canvas.screen_x(sy, ry, self.mag),
-                         int(rw * self.mag), int(rh * self.mag), self.mag)
-        if sw < self.iw or sh < self.ih:
-            self._zoom_indicator(qp)
+                         image_canvas.screen_x(sx, rx, mag),
+                         image_canvas.screen_x(sy, ry, mag),
+                         int(rw * mag), int(rh * mag), mag)
+            return
+
+        color = QColor(*(sel.stroke_color or roi.get_color()))
+        qp.setRenderHint(QPainter.Antialiasing, False)
+        qp.setPen(QPen(color, 1))
+        qp.setBrush(Qt.NoBrush)
+
+        if sel.type == roi.OVAL:
+            self._paint_oval_roi(qp, sel, sx, sy, mag)
+        elif sel.type == roi.LINE:
+            self._paint_line_roi(qp, sel, sx, sy, mag)
+        elif sel.type == roi.POINT:
+            self._paint_point_roi(qp, sel, sx, sy, mag, color)
+        elif sel.type in (roi.POLYGON, roi.FREEROI, roi.TRACED_ROI,
+                          roi.POLYLINE, roi.FREELINE, roi.ANGLE):
+            self._paint_polygon_roi(qp, sel, sx, sy, mag)
+        else:
+            rx, ry, rw, rh = sel.bounds_rect()
+            qp.drawRect(image_canvas.screen_x(sx, rx, mag),
+                        image_canvas.screen_x(sy, ry, mag),
+                        int(rw * mag), int(rh * mag))
+
+    def _paint_oval_roi(self, qp, sel, sx, sy, mag):
+        rx, ry, rw, rh = sel.bounds_rect()
+        sx1 = image_canvas.screen_x(sx, rx, mag)
+        sy1 = image_canvas.screen_x(sy, ry, mag)
+        sw = int(rw * mag)
+        sh = int(rh * mag)
+        qp.drawEllipse(sx1, sy1, sw, sh)
+        outer, inner = roi.handle_size_for(rw, rh, mag)
+        sw2 = int(0.14645 * rw * mag)
+        sh2 = int(0.14645 * rh * mag)
+        sx2 = sx1 + sw // 2
+        sy2 = sy1 + sh // 2
+        sx3 = sx1 + sw
+        sy3 = sy1 + sh
+        for hx, hy in ((sx1 + sw2, sy1 + sh2), (sx3 - sw2, sy1 + sh2),
+                       (sx3 - sw2, sy3 - sh2), (sx1 + sw2, sy3 - sh2),
+                       (sx2, sy1), (sx3, sy2), (sx2, sy3), (sx1, sy2)):
+            self._draw_handle(qp, hx, hy, outer, inner)
+
+    def _paint_line_roi(self, qp, sel, sx, sy, mag):
+        x1, y1, x2, y2 = roi.line_ends(sel)
+        sx1 = image_canvas.screen_x(sx, x1, mag)
+        sy1 = image_canvas.screen_x(sy, y1, mag)
+        sx2 = image_canvas.screen_x(sx, x2, mag)
+        sy2 = image_canvas.screen_x(sy, y2, mag)
+        qp.drawLine(sx1, sy1, sx2, sy2)
+        outer, inner = self._line_handle_size(math.hypot(x2 - x1, y2 - y1), mag)
+        sx3 = sx1 + (sx2 - sx1) // 2
+        sy3 = sy1 + (sy2 - sy1) // 2
+        for hx, hy in ((sx1, sy1), (sx2, sy2), (sx3, sy3)):
+            self._draw_handle(qp, hx, hy, outer, inner)
+
+    def _paint_point_roi(self, qp, sel, sx, sy, mag, color):
+        xs = sel.xs if sel.xs else (sel.x,)
+        ys = sel.ys if sel.ys else (sel.y,)
+        for px, py in zip(xs, ys):
+            cx = image_canvas.screen_x(sx, px, mag)
+            cy = image_canvas.screen_x(sy, py, mag)
+            qp.drawLine(cx - 4, cy, cx + 4, cy)
+            qp.drawLine(cx, cy - 4, cx, cy + 4)
+            qp.fillRect(cx - 1, cy - 1, 3, 3, color)
+
+    def _paint_polygon_roi(self, qp, sel, sx, sy, mag):
+        pts_x = sel.x_spline if sel.x_spline is not None else sel.xs
+        pts_y = sel.y_spline if sel.y_spline is not None else sel.ys
+        if not pts_x or not pts_y:
+            return
+        qpts = [QPoint(image_canvas.screen_x(sx, px, mag),
+                       image_canvas.screen_x(sy, py, mag))
+                for px, py in zip(pts_x, pts_y)]
+        poly = QPolygon(qpts)
+        closed = (sel.type in (roi.POLYGON, roi.FREEROI, roi.TRACED_ROI)
+                  and sel.state != roi.CONSTRUCTING)
+        if len(qpts) == 1:
+            qp.drawPoint(qpts[0])
+        elif closed:
+            qp.drawPolygon(poly)
+        else:
+            qp.drawPolyline(poly)
+        if sel.type in (roi.POLYGON, roi.POLYLINE, roi.ANGLE):
+            outer, inner = ((7, 5) if sel.state == roi.CONSTRUCTING
+                            else roi.handle_size_for(sel.width, sel.height, mag))
+            for pt in qpts:
+                self._draw_handle(qp, pt.x(), pt.y(), outer, inner)
 
     def _zoom_indicator(self, qp):
         """ImageCanvas.drawZoomIndicator — a 64 px box in the top-left showing
@@ -243,19 +379,8 @@ class Canvas(QWidget):
         dispatch(self.win, "mouse_wheel_moved", awt_events.wheel_event(self.win, e))
 
     def selection(self):
-        """`ImagePlus.getRoi()` — the selection as ij1's value object, or `None`.
-
-        This canvas holds a box, because a rectangle drag is the one selection it can make.
-        The `Roi` it hands out is therefore always `RECTANGLE` and always `NORMAL`, which is
-        why two of `image_canvas.popup_for`'s four arms and two clauses of
-        `long_click_outcome`'s `unchanged` are reachable through those functions' parameters
-        and not from anything a user can do here. Named rather than left implicit: the rules
-        are complete and the *tools* that would reach the rest are what is missing.
-        """
-        if self.roi is None:
-            return None
-        x, y, w, h = self.roi
-        return roi.Roi(x=x, y=y, width=w, height=h)
+        """`ImagePlus.getRoi()` — the active selection ``Roi``, or ``None``."""
+        return self.imp.roi
 
     @staticmethod
     def _click(e):
@@ -346,9 +471,50 @@ class Canvas(QWidget):
         # `Functions.java:4717`, the `setOption("DisablePopupMenu", …)` macro function. A
         # field PyFiji could never set would be a guard that cannot change an answer, which
         # is `CONTEXT.md`'s twelfth caution and the shape mutation testing kills.
+        sx, sy = e.position().x(), e.position().y()
+        if self._space_down or tool == image_canvas_toolbar.HAND:    # :1136-1140, :1190-1192
+            if e.button() == Qt.LeftButton or self._space_down:
+                self._scroll_start = (sx, sy, self.src[0], self.src[1])  # :1297-1302
+            self._drag_from = None
+            self._drag_tool = None
+            return
+        if tool == image_canvas_toolbar.MAGNIFIER:                   # :1177-1189
+            if (e.button() == Qt.RightButton
+                    or (e.modifiers() & (Qt.AltModifier | Qt.ControlModifier))):
+                self.zoom(False, sx, sy)
+            elif e.button() == Qt.LeftButton:
+                self.zoom(True, sx, sy)
+            self._drag_from = None
+            self._drag_tool = None
+            return
+        if e.button() != Qt.LeftButton:
+            return
+        if tool == image_canvas_toolbar.POINT:
+            ox = image_canvas.off_screen_x(self.src[0], sx, self.mag)
+            oy = image_canvas.off_screen_x(self.src[1], sy, self.mag)
+            self._drag_from = None
+            self._drag_tool = None
+            self.imp.set_roi(
+                roi.Roi(x=ox, y=oy, width=1, height=1,
+                        type=roi.POINT, xs=(ox,), ys=(oy,), state=roi.NORMAL),
+                update_display=False,
+            )
+            self._start_long_click(e)
+            self.update()
+            return
+        if tool == image_canvas_toolbar.LINE:
+            self._drag_from = (
+                image_canvas.off_screen_x(self.src[0], sx, self.mag),
+                image_canvas.off_screen_x(self.src[1], sy, self.mag),
+            )
+            self._drag_tool = tool
+            self._start_long_click(e)
+            return
         self._drag_from = (
-            image_canvas.off_screen_x2(self.src[0], e.position().x(), self.mag),
-            image_canvas.off_screen_x2(self.src[1], e.position().y(), self.mag))
+            image_canvas.off_screen_x2(self.src[0], sx, self.mag),
+            image_canvas.off_screen_x2(self.src[1], sy, self.mag),
+        )
+        self._drag_tool = tool
         self._start_long_click(e)
 
     def _start_long_click(self, e):
@@ -413,8 +579,9 @@ class Canvas(QWidget):
 
     def _moved(self, e):
         """The body of ij1's own `ImageCanvas.mouseMoved`. See `mouseMoveEvent`."""
-        ox = image_canvas.off_screen_x(self.src[0], e.position().x(), self.mag)
-        oy = image_canvas.off_screen_x(self.src[1], e.position().y(), self.mag)
+        sx, sy = e.position().x(), e.position().y()
+        ox = image_canvas.off_screen_x(self.src[0], sx, self.mag)
+        oy = image_canvas.off_screen_x(self.src[1], sy, self.mag)
         # `ImageCanvas.setCursor`'s first three lines, `:614-617`: written on every
         # move whether or not the pointer is over the image, because `getCursorLoc`
         # has no in-bounds test either. `mouseExited` goes false in the same three,
@@ -424,11 +591,42 @@ class Canvas(QWidget):
         if 0 <= ox < self.iw and 0 <= oy < self.ih:
             self.win.app.set_status(
                 f"x={ox}, y={oy}, value={self.imp.plane()[oy, ox]}")
-        if self._drag_from and (e.buttons() & Qt.LeftButton):
+        if not (e.buttons() & Qt.LeftButton):
+            return
+        if self._scroll_start is not None:                    # scroll, :1033-1048
+            sx0, sy0, src_x0, src_y0 = self._scroll_start
+            dx = int((sx0 - sx) / self.mag)
+            dy = int((sy0 - sy) / self.mag)
+            self.src[0] = max(0, min(src_x0 + dx, self.iw - self.src[2]))
+            self.src[1] = max(0, min(src_y0 + dy, self.ih - self.src[3]))
+            self.update()
+            return
+        if self._drag_from is None:
+            return
+        if self._drag_tool in (image_canvas_toolbar.RECTANGLE,
+                               image_canvas_toolbar.OVAL):
             x0, y0 = self._drag_from
-            x1 = image_canvas.off_screen_x2(self.src[0], e.position().x(), self.mag)
-            y1 = image_canvas.off_screen_x2(self.src[1], e.position().y(), self.mag)
-            self.roi = (min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0))
+            x1 = image_canvas.off_screen_x2(self.src[0], sx, self.mag)
+            y1 = image_canvas.off_screen_x2(self.src[1], sy, self.mag)
+            roi_type = (roi.OVAL if self._drag_tool == image_canvas_toolbar.OVAL
+                        else roi.RECTANGLE)
+            self.imp.roi = roi.Roi(
+                x=min(x0, x1), y=min(y0, y1),
+                width=abs(x1 - x0), height=abs(y1 - y0),
+                type=roi_type, state=roi.CONSTRUCTING,
+            )
+            self.update()
+        elif self._drag_tool == image_canvas_toolbar.LINE:
+            x0, y0 = self._drag_from
+            x1 = image_canvas.off_screen_x(self.src[0], sx, self.mag)
+            y1 = image_canvas.off_screen_x(self.src[1], sy, self.mag)
+            self.imp.roi = roi.Roi(
+                x=min(x0, x1), y=min(y0, y1),
+                width=abs(x1 - x0), height=abs(y1 - y0),
+                type=roi.LINE,
+                bounds=(float(x0), float(y0), float(x1), float(y1)),
+                state=roi.CONSTRUCTING,
+            )
             self.update()
 
     def enterEvent(self, e):
@@ -486,4 +684,20 @@ class Canvas(QWidget):
         # *long* click: without the cancel every press would raise a popup a second later.
         if self._press_timer is not None:
             self._press_timer.stop()
+        self._scroll_start = None
+        cur = self.imp.roi
+        if cur is not None and cur.state == roi.CONSTRUCTING:
+            if self._drag_tool in (image_canvas_toolbar.RECTANGLE,
+                                   image_canvas_toolbar.OVAL):
+                if cur.width == 0 or cur.height == 0:         # :1636-1641
+                    self.imp.delete_roi()
+                else:
+                    self.imp.set_roi(replace(cur, state=roi.NORMAL),
+                                     update_display=False)
+            elif (self._drag_tool == image_canvas_toolbar.LINE
+                  and cur.type == roi.LINE):
+                self.imp.set_roi(replace(cur, state=roi.NORMAL),
+                                 update_display=False)
         self._drag_from = None
+        self._drag_tool = None
+        self.update()
