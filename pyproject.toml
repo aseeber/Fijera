@@ -98,7 +98,7 @@ codecs = ["imagecodecs>=2024.12.30"]
 pyfiji = "pyfiji.__main__:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pyfiji"]
+packages = ["src/pyfiji", "src/ij"]
 # LGPLv3 s4(a)/(b) and OFL 1.1 both require their notices to travel with the
 # artifact, so licences/ is not optional packaging metadata — see ADR 0004.
 force-include = { "licenses" = "pyfiji/licenses" }
