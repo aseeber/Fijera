@@ -2370,6 +2370,110 @@ class Ij:
         else:
             toolbar.set_background_color(c)                  # :1682
 
+    def do_wand(self, *args, tolerance=None, mode=None):
+        """`IJ.doWand` overloads, `IJ.java:1704-1762`.
+
+        Supports all three Java signatures:
+        - `do_wand(x, y)` -> `doWand(getImage(), x, y, 0.0, None)` (`:1704-1706`)
+        - `do_wand(x, y, tolerance, mode)` -> `doWand(getImage(), x, y, tolerance, mode)`
+          (`:1715-1717`)
+        - `do_wand(imp, x, y, tolerance=0.0, mode=None)` (`:1720-1762`)
+        """
+        import numpy as np
+
+        def _is_int(v):
+            return isinstance(v, (int, np.integer)) and not isinstance(v, bool)
+
+        n = len(args)
+        if n == 2:                                           # :1704-1706
+            x, y = args
+            return self._do_wand(
+                self.get_image(), x, y,
+                0.0 if tolerance is None else tolerance, mode,
+            )
+        if n == 4 and _is_int(args[0]):                      # :1715-1717
+            x, y, tol, m = args
+            return self._do_wand(self.get_image(), x, y, tol, m)
+        if n == 3:                                           # :1720 (defaults)
+            imp, x, y = args
+            return self._do_wand(
+                imp, x, y,
+                0.0 if tolerance is None else tolerance, mode,
+            )
+        if n == 4:                                           # :1720 (imp, x, y, tol)
+            imp, x, y, tol = args
+            return self._do_wand(imp, x, y, tol, mode)
+        if n == 5:                                           # :1720-1762
+            imp, x, y, tol, m = args
+            return self._do_wand(imp, x, y, tol, m)
+        raise TypeError(
+            "IJ.do_wand takes (x, y), (x, y, tolerance, mode), or "
+            f"(imp, x, y[, tolerance[, mode]]); got {n} positional arguments"
+        )
+
+    def _do_wand(self, img, x, y, tolerance=0.0, mode=None):
+        """`IJ.doWand(ImagePlus, int, int, double, String)`, `IJ.java:1720-1762`."""
+        from pyfiji.ij1 import (
+            image_plus,
+            image_processor,
+            roi as roi_module,
+            wand as wand_module,
+        )
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        if img is None:
+            return 0
+        x = int(x)
+        y = int(y)
+        tolerance = float(tolerance)
+        ip = img.processor()                                 # :1721
+        if img.image_type == image_plus.GRAY32:              # :1722-1723
+            pixels = ip.pixels
+            h, w_img = pixels.shape[0], pixels.shape[1]
+            if (x < 0 or x >= w_img or y < 0 or y >= h
+                    or math.isnan(float(pixels[y, x]))):
+                return 0
+        imode = wand_module.LEGACY_MODE                      # :1724
+        smooth = False                                       # :1725
+        if mode is not None:                                 # :1726-1733
+            if mode.startswith("4"):                         # :1727-1728
+                imode = wand_module.FOUR_CONNECTED
+            elif mode.startswith("8"):                       # :1729-1730
+                imode = wand_module.EIGHT_CONNECTED
+            smooth = "smooth" in mode                        # :1731
+        w = wand_module.Wand(ip)                             # :1734
+        if (not img.is_threshold()
+                or (img.lut_update_mode == image_processor.NO_LUT_UPDATE
+                    and tolerance > 0.0)):                   # :1735
+            w.auto_outline_mode(x, y, tolerance, imode)      # :1736
+            smooth = False                                   # :1737
+        else:                                                # :1738-1740
+            w.auto_outline_thresholded(
+                x, y, img.min_threshold, img.max_threshold, imode,
+            )                                                # :1739
+        if w.npoints > 0:                                    # :1741
+            previous_roi = img.roi                           # :1742
+            traced = roi_module.polygon_roi_from_points(
+                w.xpoints[:w.npoints], w.ypoints[:w.npoints],
+                roi_module.TRACED_ROI,
+            )                                                # :1743
+            img.delete_roi()                                 # :1744
+            img.set_roi(traced)                              # :1745
+            if previous_roi is not None and (
+                    self.shift_key_down() or self.alt_key_down()):  # :1746-1747
+                raise NotTranscribed(
+                    "shift/alt ROI combine on wand trace (IJ.java:1746-1747)"
+                )
+            roi2 = img.roi                                   # :1748
+            if (smooth and roi2 is not None
+                    and roi2.type == roi_module.TRACED_ROI):  # :1749
+                bounds = roi2.bounds_rect()                  # :1750
+                if bounds[2] > 1 and bounds[3] > 1:          # :1751
+                    raise NotTranscribed(
+                        "smooth wand macro SmoothWandTool.txt (IJ.java:1749-1759)"
+                    )
+        return w.npoints                                     # :1761
+
     def alt_key_down(self):
         """IJ.altKeyDown, IJ.java:1078-1080 — `return altDown`.
 
