@@ -56,7 +56,9 @@ import pathlib
 
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QGuiApplication, QTextCursor
-from PySide6.QtWidgets import QPlainTextEdit, QVBoxLayout
+from PySide6.QtWidgets import (
+    QHBoxLayout, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
+)
 
 from pyfiji.ij1 import editor
 from pyfiji.ij1.window_manager import WindowManager
@@ -158,22 +160,37 @@ class Editor(PlugInFrame):
         #: test can assert `wants_macros_menu` and `wants_debug_menu` through the window
         #: rather than beside it. See `_add_menu_bar`.
         self.menus = []
+        #: `:327-333` — language selected in the run bar (`None` until `create` sets it).
+        self.language = None
+        #: `:354` — set by `create` and cleared on the first `run_macro_text`.
+        self.check_for_curly_quotes = False
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         self._add_menu_bar(options)                               # :136
         # `:137-159` the run bar — a Panel with a Run button, an optional Install button and
-        # the four-language `Choice`, added only when `options&RUN_BAR` is set. Three of its
-        # four controls are `actionPerformed` arms over `ij.macro.Interpreter` and the fourth
-        # is `itemStateChanged:1255-1268`, which renames the file. Declared in
-        # `MENU_CENSUS`-shaped terms by `self.run_bar` below rather than drawn, for the reason
-        # `_add_menu_bar` gives.
+        # the four-language `Choice`, added only when `options&RUN_BAR` is set.
         #: Whether `:137`'s `(options&RUN_BAR)!=0` took the arm, and whether `:147`'s
         #: `(options&INSTALL_BUTTON)!=0` took the one inside it. Read by tests and by
         #: `language_for`'s caller in `create`.
         self.run_bar = (options & editor.RUN_BAR) != 0            # :137
         self.install_button = self.run_bar and (                  # :147
             options & editor.INSTALL_BUTTON) != 0
+        #: `:142` — `QPushButton("Run")` when `self.run_bar` is set, else `None`.
+        self.run_button = None
+        if self.run_bar:                                          # :139
+            run_panel = QWidget(self)                             # :140
+            bar_layout = QHBoxLayout(run_panel)                   # :140
+            bar_layout.setContentsMargins(0, 0, 0, 0)             # :140, FlowLayout(LEFT, 0, 0)
+            bar_layout.setSpacing(0)                              # :140
+            self.run_button = QPushButton("Run", run_panel)       # :142
+            self.run_button.setFont(                              # :145
+                ij_font(editor.SIZES[self.font_size_index]))
+            self.run_button.clicked.connect(                      # :143, :847-848
+                lambda _checked=False: self.run_script())
+            bar_layout.addWidget(self.run_button)                 # :146
+            bar_layout.addStretch()
+            outer.addWidget(run_panel)                            # :159, add("North", panel)
         #: `:161`'s `new TextArea(rows, columns)`. `ta` is ij1's name for the field and is
         #: kept, because eleven methods of the Java class read it and a reader following one
         #: of them here needs the same name to land on.
@@ -457,6 +474,117 @@ class Editor(PlugInFrame):
         cursor.setPosition(start)
         cursor.insertText("  " + text + "\n")                     # :1249
         self.ta.setTextCursor(cursor)
+
+    # -- running macros and scripts, :483-556, :592-624, :843-900 -----------
+    def _selected_or_all_text(self):
+        """Return selected text in `ta` if non-empty, else full text (`:492-498`, `:604-610`).
+
+        Qt's `QTextCursor.selectedText()` encodes line breaks inside a `QPlainTextEdit` as
+        Unicode paragraph separator `\\u2029`; replacing it with `\\n` restores the exact
+        source text `java.awt.TextArea.getSelectedText()` returns.
+        """
+        if self.ta is None:
+            return ""
+        cursor = self.ta.textCursor()
+        if cursor.hasSelection():                                 # :495, :607
+            selected = cursor.selectedText().replace("\u2029", "\n")
+            if selected:
+                return selected
+        return self.get_text()                                    # :496, :608
+
+    def run_macro_text(self, debug=False):
+        """runMacro(boolean debug), Editor.java:483-535 — run selected or full buffer.
+
+        Named `run_macro_text` because `run_macro(self, e)` below already holds ij1's
+        `runMacro(KeyEvent)` overload (`:1139-1217`) for Interactive Mode.
+
+        Runs synchronously in-process via `Macro_Runner().run_macro(text, "")` rather than
+        spawning a background `MacroRunner` thread (`:516-519`), so callers and headless Qt
+        tests observe the macro's effects immediately without thread races.
+
+        `debug=True` (`:517-518`) calls `editor.refuse("interpreter")` because the `Debugger`
+        interface (`debug:1706-1776`) is unbuilt. `:515`'s `doInclude(text)` is not called
+        here, matching `Macro_Runner.run_macro_file`.
+        """
+        from pyfiji.ij1.macro_runner import Macro_Runner
+
+        if debug:                                                 # :517-518
+            editor.refuse("interpreter")
+        if self.path is not None:                                 # :484-485
+            Macro_Runner.file_path = self.path
+        title = self.get_title()
+        if title.endswith(".js"):                                 # :486-487
+            return self.evaluate_script(".js")
+        if title.endswith(".bsh"):                                # :488-489
+            return self.evaluate_script(".bsh")
+        if title.endswith(".py"):                                 # :490-491
+            return self.evaluate_script(".py")
+        has_selection = (self.ta is not None
+                         and self.ta.textCursor().hasSelection())
+        text = self._selected_or_all_text()                       # :492-498
+        if not text:
+            return None
+        if self.check_for_curly_quotes:                           # :500
+            if "\u201c" in text or "\u201d" in text:              # :502-503
+                text = text.replace("\u201c", '"').replace("\u201d", '"')
+                if not has_selection:                             # :504-505
+                    self.ta.setPlainText(text)
+                else:                                             # :506-511
+                    text2 = (self.get_text()
+                             .replace("\u201c", '"')
+                             .replace("\u201d", '"'))
+                    self.ta.setPlainText(text2)
+            self.check_for_curly_quotes = False                   # :512
+        return Macro_Runner().run_macro(text, "")                 # :516-519
+
+    def evaluate_macro(self):
+        """evaluateMacro(), Editor.java:551-556 — rename script suffix to `.ijm` and run."""
+        title = self.get_title()                                  # :552
+        if title.endswith((".js", ".bsh", ".py")):                # :553
+            self.set_window_title(title[:-3] + ".ijm")            # :554
+            if self.run_bar:
+                self.language = "Macro"
+        return self.run_macro_text(debug=False)                   # :555
+
+    def evaluate_script(self, ext):
+        """evaluateScript(String ext), Editor.java:592-624 — `.py` runs in-process; `.js`/`.bsh` refuse.
+
+        In ij1 `:598-600` routes `.js` to `evaluateJavaScript` and `:613-623` looks up a
+        `bsh` or `Jython` plugin and downloads a jar on miss. PyFiji executes `.py` scripts
+        directly through `Macro_Runner.run_python` while refusing `.js` and `.bsh` through
+        `editor.refuse("javascript")`.
+        """
+        if ext.endswith(".js") or ext == ".bsh":                  # :598-600, :613-615
+            editor.refuse("javascript")
+        if ext != ".py":
+            editor.refuse("javascript")
+        from pyfiji.ij1 import save_dialog
+        from pyfiji.ij1.macro_runner import Macro_Runner
+
+        title = self.get_title()                                  # :602
+        if not title.endswith(ext):                               # :602
+            self.set_window_title(save_dialog.set_extension(title, ext))   # :603
+        if self.run_bar:
+            self.language = "Python"
+        text = self._selected_or_all_text()                       # :604-610
+        if not text:                                              # :611
+            return None
+        Macro_Runner.file_path = self.path or self.get_title()    # :484-485
+        return Macro_Runner.run_python(text, "")                  # :618-621
+
+    def run_script(self):
+        """Run button handler (`Editor.java:142-143`, `:847-848`) — dispatch by language or title."""
+        lang = self.language
+        title = self.get_title()
+        if lang == "Python" or title.endswith(".py"):             # :490-491, :898-899
+            return self.evaluate_script(".py")
+        if lang == "JavaScript" or title.endswith(".js"):         # :486-487, :894-895
+            return self.evaluate_script(".js")
+        if lang == "BeanShell" or title.endswith(".bsh"):         # :488-489, :896-897
+            return self.evaluate_script(".bsh")
+        if lang == "Java" or title.endswith(".java"):             # :471-481, :860-861
+            editor.refuse("javascript")
+        return self.evaluate_macro()                              # :848, :892-893
 
     # -- interactive mode, :1126-1245 ---------------------------------------
     #
