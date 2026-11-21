@@ -2830,7 +2830,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **351 -> 352 with Batch 4 (2026-11-14, B4)**: +4 in `ij1/scale_bar.py` (`_draw_8bit_overlay`, `_draw_rgb_overlay`, `_text_roi_line_x`, `_validate_text_roi_for_atlas`), -3 retired in `ij1/image_converter.py` (`convert_to_hsb`, `convert_to_hsb32`, `convert_to_rgb_stack`).
     # **352 -> 355 with Batch 5 (2026-11-15, B5)**: net +3 refusing defs across B5 modules.
     # **355 -> 365 with Batch 6 (2026-11-18, B6)**: net +10 refusing defs across B6 modules.
-    assert port_barrier.REFUSING_DEFS == 365
+    # **365 -> 366 with Batch 9 (2026-11-21, B9)**: +1 refusing def (`Ij._do_wand` in B9-1).
+    assert port_barrier.REFUSING_DEFS == 366
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit

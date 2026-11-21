@@ -1,4 +1,4 @@
-"""Tests for `Wand` tolerance/mode tracing (`Wand.java:1-353`) and `IJ.do_wand` (`IJ.java:1704-1762`)."""
+"""Tests for `Wand` tolerance/mode tracing (`Wand.java:1-353`) and `IJ.doWand` (`IJ.java:1704-1762`)."""
 from __future__ import annotations
 
 import numpy as np
