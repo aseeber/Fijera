@@ -2477,7 +2477,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 940 -> 949 (batch 2026-11-15, B5): net +9 transcribed methods classified `built` across B5-1..B5-9.
     # 949 -> 961 (batch 2026-11-18, B6): net +12 transcribed methods classified `built` across B6-1..B6-8.
     # 961 -> 962 (batch 2026-11-19, B7): +1 (`ImageStatistics._save_threshold` in B7-2).
-    assert census["built"] == 962, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 962 -> 966 (batch 2026-11-21, B9): +4 built methods in `Wand` (`B9-1`).
+    assert census["built"] == 966, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
