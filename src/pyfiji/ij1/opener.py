@@ -1469,6 +1469,13 @@ def is_text(path: str) -> bool:
     return looks_extensionless(path)                      # :299-305
 
 
+#: `Opener.java:132` — `int maxSize = 250000`, the size ceiling below which
+#: `open(String)` sends a `JAVA_OR_TEXT` or `TEXT` file to `Editor` rather than
+#: `TextWindow` (the `:134-138` Windows 95/98/Me `60000` ceiling is omitted under
+#: ADR 0001).
+MAX_EDITOR_SIZE = 250000
+
+
 def open(path=None):                                      # noqa: A001 — ij1's own name
     """Opener.open — **both overloads**, and ij1's own File ▸ Open... entry point.
 
@@ -1507,8 +1514,12 @@ def open(path=None):                                      # noqa: A001 — ij1's
       flag and the menu together.
 
     `open(path)` — **Opener.open(String), Opener.java:86-173.** Five things before the
-    read and a nine-case switch after it. What PyFiji reaches is the read and the show;
-    the switch's cases are the formats it has no reader for, and each refuses by name.
+    read and a nine-case switch after it. For `.txt` (`Opener.java:101-102`) and files
+    whose `getFileType` is `JAVA_OR_TEXT` or `TEXT` (`Opener.java:103-106, 125-144`),
+    it opens `TextWindow` when Alt is held (`:126-130`) or file size reaches
+    `MAX_EDITOR_SIZE` (`:131-139, 142-143`), and otherwise opens `Editor`
+    (`:139-141`). For image types, `open_image` reads and `imp.show()` displays; the
+    switch's remaining cases are formats `open_image` refuses by name.
     """
     if path is None:
         # ---- Opener.open(), :67-77
@@ -1548,6 +1559,26 @@ def open(path=None):                                      # noqa: A001 — ij1's
     # `:97-98`, and the guard is ij1's own `silentMode` field. PyFiji has no Opener
     # instance to carry it, and every caller of this function is a click.
     IJ.show_status("Opening: " + path)                    # :98
+    file_type = (JAVA_OR_TEXT if path.endswith(".txt")    # :101-106
+                 else get_file_type(path))
+    if file_type in (JAVA_OR_TEXT, TEXT):                 # :125-144
+        from pyfiji.ij1 import editor, text_window        # noqa: PLC0415
+
+        if IJ.alt_key_down():                             # :126
+            text_window.open_file_window(path, 400, 450)  # :127
+            # `:128` — IJ.setKeyUp(KeyEvent.VK_ALT); PyFiji holds no modifier state.
+            return None                                   # :129
+        p = pathlib.Path(path)                            # :131
+        size = p.stat().st_size if p.exists() else 0      # :133
+        # `:134-138` — Windows 95/98/Me `60000` ceiling is omitted under ADR 0001.
+        if size < MAX_EDITOR_SIZE:                        # :139
+            ed = editor.open_editor(                      # :140, Editor(path)
+                options=editor.get_options(path))
+            if ed is not None:                            # :141
+                ed.open(get_dir(path), get_name(path))
+        else:                                             # :142
+            text_window.open_file_window(path, 400, 450)  # :143
+        return None                                       # :144
     imp = open_image(path)                                # :104-105
     # `:107-108` is unreachable from here: `open_image` raises where ij1's returns null
     # for a format it cannot read, so the `imp==null && isURL` early return has no live
