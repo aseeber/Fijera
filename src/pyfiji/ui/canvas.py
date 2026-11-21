@@ -41,7 +41,7 @@ from PySide6.QtCore import QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygon
 from PySide6.QtWidgets import QWidget
 
-from pyfiji.ij1 import awt_listener, image_canvas, image_plus, roi
+from pyfiji.ij1 import awt_listener, image_canvas, image_plus, roi, wand_tool_options
 from pyfiji.ij1 import toolbar as image_canvas_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ui import awt_events
@@ -81,6 +81,11 @@ class Canvas(QWidget):
         self.state = image_canvas.ImageCanvas(imp, win, imp.width, imp.height)
         self._drag_from = None
         self._drag_tool = None
+        self._drag_mode = None
+        self._active_handle = -1
+        self._move_base_roi = None
+        self._resize_base_roi = None
+        self._free_pts = None
         self._scroll_start = None
         self._space_down = False
         self._qimg = None
@@ -423,11 +428,42 @@ class Canvas(QWidget):
             # is on (measured; `docs/wayfinder/roi-popup-env.tsv`). PyFiji has no such
             # option, so this is the one input here that is a constant rather than a read.
             brush_size=0, alt=alt, shift=shift)
+        if verdict == image_canvas.FINALISE_POLYGON:
+            self._finalize_polygon()
+            return None
         if verdict == image_canvas.ROI_POPUP:
             return self.win.app.show_roi_popup(self, gx, gy)
         if verdict == image_canvas.IMAGE_POPUP:
             return self.win.app.show_image_popup(self, gx, gy)
-        return None                       # BRUSH_TOOL, FINALISE_POLYGON — see above
+        return None                       # BRUSH_TOOL — see above
+
+    def _finalize_polygon(self, *, drop_trailing_dup=False):
+        """Finalize an in-progress ``POLYGON`` selection (`PolygonRoi.finishPolygon`)."""
+        cur = self.imp.roi
+        if cur is None or cur.type != roi.POLYGON or cur.state != roi.CONSTRUCTING:
+            return
+        xs = tuple(cur.xs)
+        ys = tuple(cur.ys)
+        if drop_trailing_dup and len(xs) >= 2 and (xs[-1], ys[-1]) == (xs[-2], ys[-2]):
+            xs = xs[:-1]
+            ys = ys[:-1]
+        if len(xs) >= 3:
+            finalized = roi.polygon_roi_from_points(xs, ys, roi.POLYGON)
+            self.imp.set_roi(replace(finalized, state=roi.NORMAL),
+                             update_display=False)
+        else:
+            self.imp.delete_roi()
+        self.update()
+
+    def mouseDoubleClickEvent(self, e):
+        """Finalize an in-progress polygon on double-click (`PolygonRoi.java`)."""
+        cur = self.imp.roi
+        if (cur is not None
+                and cur.type == roi.POLYGON
+                and cur.state == roi.CONSTRUCTING):
+            self._finalize_polygon(drop_trailing_dup=True)
+            return
+        super().mouseDoubleClickEvent(e)
 
     def mousePressEvent(self, e):
         """`ImageCanvas.mousePressed`, and then `addMouseListener`'s chain.
@@ -463,6 +499,17 @@ class Canvas(QWidget):
         # the toolbar widget, which holds the strip *index* where ij1's `getToolId()` speaks
         # ids (`toolbar.tool_id`).
         tool = image_canvas_toolbar.tool_id(self.win.app.toolbar.current)
+        cur = self.imp.roi
+        constructing_polygon = (
+            cur is not None
+            and cur.type == roi.POLYGON
+            and cur.state == roi.CONSTRUCTING
+        )
+        # Finalize an in-progress polygon on right-click before the popup check
+        # (`ImageCanvas.java:1314-1319`).
+        if constructing_polygon and e.button() == Qt.RightButton:
+            self._finalize_polygon()
+            return
         if image_canvas.raises_popup_menu(tool, e.button() == Qt.RightButton):
             self.handle_popup_menu(self._click(e))
             return
@@ -477,6 +524,7 @@ class Canvas(QWidget):
                 self._scroll_start = (sx, sy, self.src[0], self.src[1])  # :1297-1302
             self._drag_from = None
             self._drag_tool = None
+            self._drag_mode = None
             return
         if tool == image_canvas_toolbar.MAGNIFIER:                   # :1177-1189
             if (e.button() == Qt.RightButton
@@ -486,30 +534,108 @@ class Canvas(QWidget):
                 self.zoom(True, sx, sy)
             self._drag_from = None
             self._drag_tool = None
+            self._drag_mode = None
             return
         if e.button() != Qt.LeftButton:
             return
-        if tool == image_canvas_toolbar.POINT:
-            ox = image_canvas.off_screen_x(self.src[0], sx, self.mag)
-            oy = image_canvas.off_screen_x(self.src[1], sy, self.mag)
+        ox_i = image_canvas.off_screen_x(self.src[0], sx, self.mag)
+        oy_i = image_canvas.off_screen_x(self.src[1], sy, self.mag)
+        # Priority 1: resize an existing NORMAL selection by dragging a handle
+        # (`ImageCanvas.java:1420-1424`).
+        if (tool not in (image_canvas_toolbar.WAND, image_canvas_toolbar.POINT)
+                and not constructing_polygon
+                and cur is not None
+                and cur.state == roi.NORMAL):
+            handle = roi.is_handle(cur, sx, sy, self.src[0], self.src[1], self.mag)
+            if handle >= 0:
+                if cur.type in (roi.RECTANGLE, roi.OVAL):
+                    hx = image_canvas.off_screen_x2(self.src[0], sx, self.mag)
+                    hy = image_canvas.off_screen_x2(self.src[1], sy, self.mag)
+                else:
+                    hx, hy = ox_i, oy_i
+                self._drag_mode = "resize"
+                self._active_handle = handle
+                self._resize_base_roi = cur
+                self._drag_from = (hx, hy)
+                self._drag_tool = tool
+                self._start_long_click(e)
+                return
+        # Priority 2: move an existing NORMAL selection when clicking inside it
+        # (`ImageCanvas.java:1432-1440`).
+        if (tool not in (image_canvas_toolbar.WAND, image_canvas_toolbar.POINT)
+                and not constructing_polygon
+                and cur is not None
+                and cur.state == roi.NORMAL
+                and cur.contains(ox_i, oy_i)):
+            self._drag_mode = "move"
+            self._move_base_roi = cur
+            self._drag_from = (ox_i, oy_i)
+            self._drag_tool = tool
+            self._start_long_click(e)
+            return
+        if tool == image_canvas_toolbar.WAND:                        # :1196-1232
             self._drag_from = None
             self._drag_tool = None
+            self._drag_mode = None
+            IJ.do_wand(
+                self.imp, ox_i, oy_i,
+                wand_tool_options.get_tolerance(),
+                wand_tool_options.get_mode(),
+            )
+            self._start_long_click(e)
+            self.update()
+            return
+        if tool == image_canvas_toolbar.POINT:
+            self._drag_from = None
+            self._drag_tool = None
+            self._drag_mode = None
             self.imp.set_roi(
-                roi.Roi(x=ox, y=oy, width=1, height=1,
-                        type=roi.POINT, xs=(ox,), ys=(oy,), state=roi.NORMAL),
+                roi.Roi(x=ox_i, y=oy_i, width=1, height=1,
+                        type=roi.POINT, xs=(ox_i,), ys=(oy_i,), state=roi.NORMAL),
                 update_display=False,
             )
             self._start_long_click(e)
             self.update()
             return
-        if tool == image_canvas_toolbar.LINE:
-            self._drag_from = (
-                image_canvas.off_screen_x(self.src[0], sx, self.mag),
-                image_canvas.off_screen_x(self.src[1], sy, self.mag),
+        if tool == image_canvas_toolbar.POLYGON:
+            self._drag_from = None
+            self._drag_tool = None
+            self._drag_mode = None
+            if constructing_polygon:
+                xs, ys = cur.xs, cur.ys
+                v0x = image_canvas.screen_x(self.src[0], xs[0], self.mag)
+                v0y = image_canvas.screen_x(self.src[1], ys[0], self.mag)
+                if len(xs) >= 3 and math.hypot(sx - v0x, sy - v0y) <= 6.0:
+                    self._finalize_polygon()
+                    return
+                self.imp.roi = replace(
+                    roi.polygon_roi_from_points(
+                        xs + (ox_i,), ys + (oy_i,), roi.POLYGON,
+                    ),
+                    state=roi.CONSTRUCTING,
+                )
+                self.update()
+                return
+            self.imp.roi = replace(
+                roi.polygon_roi_from_points((ox_i,), (oy_i,), roi.POLYGON),
+                state=roi.CONSTRUCTING,
             )
+            self.update()
+            return
+        if tool == image_canvas_toolbar.FREEROI:
+            self._drag_mode = "create"
+            self._drag_tool = tool
+            self._drag_from = (ox_i, oy_i)
+            self._free_pts = [(ox_i, oy_i)]
+            self._start_long_click(e)
+            return
+        if tool == image_canvas_toolbar.LINE:
+            self._drag_mode = "create"
+            self._drag_from = (ox_i, oy_i)
             self._drag_tool = tool
             self._start_long_click(e)
             return
+        self._drag_mode = "create"
         self._drag_from = (
             image_canvas.off_screen_x2(self.src[0], sx, self.mag),
             image_canvas.off_screen_x2(self.src[1], sy, self.mag),
@@ -601,6 +727,31 @@ class Canvas(QWidget):
             self.src[1] = max(0, min(src_y0 + dy, self.ih - self.src[3]))
             self.update()
             return
+        if self._drag_mode == "resize":                       # :1369-1371, Roi.moveHandle
+            if self._resize_base_roi is not None and self._active_handle >= 0:
+                if self._resize_base_roi.type in (roi.RECTANGLE, roi.OVAL):
+                    rx = image_canvas.off_screen_x2(self.src[0], sx, self.mag)
+                    ry = image_canvas.off_screen_x2(self.src[1], sy, self.mag)
+                else:
+                    rx, ry = ox, oy
+                self.imp.roi = replace(
+                    roi.resize_roi_by_handle(
+                        self._resize_base_roi, self._active_handle, rx, ry,
+                    ),
+                    state=roi.MOVING_HANDLE,
+                )
+                self.update()
+            return
+        if self._drag_mode == "move":                         # :1369-1371, Roi.move
+            if self._move_base_roi is not None and self._drag_from is not None:
+                dx = ox - self._drag_from[0]
+                dy = oy - self._drag_from[1]
+                self.imp.roi = replace(
+                    roi.move_roi(self._move_base_roi, dx, dy),
+                    state=roi.MOVING,
+                )
+                self.update()
+            return
         if self._drag_from is None:
             return
         if self._drag_tool in (image_canvas_toolbar.RECTANGLE,
@@ -625,6 +776,18 @@ class Canvas(QWidget):
                 width=abs(x1 - x0), height=abs(y1 - y0),
                 type=roi.LINE,
                 bounds=(float(x0), float(y0), float(x1), float(y1)),
+                state=roi.CONSTRUCTING,
+            )
+            self.update()
+        elif (self._drag_mode == "create"
+              and self._drag_tool == image_canvas_toolbar.FREEROI
+              and self._free_pts is not None):
+            if (ox, oy) != self._free_pts[-1]:
+                self._free_pts.append((ox, oy))
+            xs = [p[0] for p in self._free_pts]
+            ys = [p[1] for p in self._free_pts]
+            self.imp.roi = replace(
+                roi.polygon_roi_from_points(xs, ys, roi.FREEROI),
                 state=roi.CONSTRUCTING,
             )
             self.update()
@@ -684,9 +847,16 @@ class Canvas(QWidget):
         # *long* click: without the cancel every press would raise a popup a second later.
         if self._press_timer is not None:
             self._press_timer.stop()
-        self._scroll_start = None
         cur = self.imp.roi
-        if cur is not None and cur.state == roi.CONSTRUCTING:
+        if self._drag_mode == "resize":
+            if cur is not None and cur.state == roi.MOVING_HANDLE:
+                self.imp.set_roi(replace(cur, state=roi.NORMAL),
+                                 update_display=False)
+        elif self._drag_mode == "move":
+            if cur is not None and cur.state == roi.MOVING:
+                self.imp.set_roi(replace(cur, state=roi.NORMAL),
+                                 update_display=False)
+        elif cur is not None and cur.state == roi.CONSTRUCTING:
             if self._drag_tool in (image_canvas_toolbar.RECTANGLE,
                                    image_canvas_toolbar.OVAL):
                 if cur.width == 0 or cur.height == 0:         # :1636-1641
@@ -698,6 +868,21 @@ class Canvas(QWidget):
                   and cur.type == roi.LINE):
                 self.imp.set_roi(replace(cur, state=roi.NORMAL),
                                  update_display=False)
+            elif (self._drag_tool == image_canvas_toolbar.FREEROI
+                  and cur.type == roi.FREEROI):
+                if (self._free_pts is not None
+                        and len(self._free_pts) >= 3
+                        and (cur.width > 0 or cur.height > 0)):
+                    self.imp.set_roi(replace(cur, state=roi.NORMAL),
+                                     update_display=False)
+                else:
+                    self.imp.delete_roi()
+        self._drag_mode = None
+        self._active_handle = -1
+        self._move_base_roi = None
+        self._resize_base_roi = None
+        self._free_pts = None
         self._drag_from = None
         self._drag_tool = None
+        self._scroll_start = None
         self.update()
