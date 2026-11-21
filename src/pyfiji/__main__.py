@@ -5,6 +5,10 @@
     python -m pyfiji --demo           plus one window on a synthetic image
     python -m pyfiji --no-prefs       ignore IJ_Prefs.txt, run on ij1's defaults
     python -m pyfiji --ijpath DIR     say where the ImageJ directory is
+    python -m pyfiji --batch SCRIPT [ARG]   run a macro or script headless and exit
+    python -m pyfiji --macro SCRIPT [ARG]   run a macro or script after startup
+    python -m pyfiji --eval CODE      evaluate a macro string and print any return value
+    python -m pyfiji --run COMMAND    run a menu command
 
 The default is deliberately faithful: ij1 opens with no image, and a project whose
 premise is that visible deviation from Fiji is a bug should not open one either.
@@ -51,6 +55,48 @@ import argparse
 import sys
 
 
+def _run_macro_file(script_args):
+    """Run a macro or script file with optional argument (`ImageJ.java:772-777`)."""
+    from pyfiji.ij1.ij import IJ
+
+    arg = script_args[1] if len(script_args) > 1 else None       # :773
+    rtn = IJ.run_macro_file(script_args[0], arg)                 # :777
+    if rtn is not None:
+        print(rtn)
+
+
+def _eval_macro(code):
+    """Evaluate a macro string and print any return value (`ImageJ.java:779-783`)."""
+    from pyfiji.ij1.macro_runner import Macro_Runner
+
+    rtn = Macro_Runner().run_macro(code, "")                     # :780
+    if rtn is not None:                                          # :781
+        print(rtn)                                               # :782
+
+
+def _run_batch(script_args, eval_code=None, run_cmd=None):
+    """Run `--batch` headlessly without Qt (`ImageJ.java:734-736, 765-778, 798`)."""
+    from pyfiji.ij1 import executer, macro  # importing executer registers COMMANDS
+    from pyfiji.ij1.ij import IJ
+
+    prev_batch_mode = macro.batch_mode
+    prev_log_listener = IJ.log_listener
+    macro.batch_mode = True                                      # ImageJ.java:736
+    if IJ.log_listener is None:
+        IJ.log_listener = lambda s: print(s)
+    try:
+        if script_args:
+            _run_macro_file(script_args)
+        if eval_code is not None:
+            _eval_macro(eval_code)
+        if run_cmd is not None:
+            executer.run(run_cmd)                                # ImageJ.java:784-786
+    finally:
+        IJ.log_listener = prev_log_listener
+        macro.batch_mode = prev_batch_mode
+    return 0                                                     # ImageJ.java:798
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         prog="pyfiji",
@@ -63,7 +109,19 @@ def main(argv=None):
                     help="ignore IJ_Prefs.txt and run on ij1's own defaults")
     ap.add_argument("--ijpath", metavar="DIR",
                     help="the ImageJ directory to read plugins and macros from")
+    ap.add_argument("--batch", nargs="+", metavar="SCRIPT",
+                    help="run a macro or script headless in batch mode and exit (SCRIPT [ARG])")
+    ap.add_argument("--macro", nargs="+", metavar="SCRIPT",
+                    help="run a macro or script after startup (SCRIPT [ARG])")
+    ap.add_argument("--eval", metavar="CODE",
+                    help="evaluate a macro string and print any return value")
+    ap.add_argument("--run", metavar="COMMAND",
+                    help="run a menu command")
     args = ap.parse_args(argv if argv is not None else sys.argv[1:])
+    if args.batch is not None and len(args.batch) > 2:
+        ap.error("--batch takes SCRIPT [ARG] (at most 2 arguments)")
+    if args.macro is not None and len(args.macro) > 2:
+        ap.error("--macro takes SCRIPT [ARG] (at most 2 arguments)")
 
     # FIRST, before importing anything that reads a preference at import time —
     # `ij1/roi.py` and `ij1/toolbar.py` both do, which is the transcription of
@@ -96,6 +154,9 @@ def main(argv=None):
             print(f"prefs: {loaded}", file=sys.stderr)
         props_from = prefs.properties_path()
         print(f"props: {props_from or prefs.VENDORED_PROPS}", file=sys.stderr)
+
+    if args.batch:
+        return _run_batch(args.batch, eval_code=args.eval, run_cmd=args.run)
 
     from PySide6.QtWidgets import QApplication
 
@@ -136,6 +197,21 @@ def main(argv=None):
         iw.move(60 if not args.open else 700, below)
         iw.canvas.roi = (60, 40, 300, 190)
         iw.canvas.update()
+    if args.macro:
+        from pyfiji.ij1 import macro
+
+        prev_batch_mode = macro.batch_mode
+        macro.batch_mode = True                                  # ImageJ.java:737-738
+        try:
+            _run_macro_file(args.macro)
+        finally:
+            macro.batch_mode = prev_batch_mode
+    if args.eval is not None:
+        _eval_macro(args.eval)
+    if args.run is not None:
+        from pyfiji.ij1 import executer
+
+        executer.run(args.run)                                   # ImageJ.java:784-786
 
     return app.exec()
 
