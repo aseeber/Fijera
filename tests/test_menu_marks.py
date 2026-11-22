@@ -247,9 +247,13 @@ def test_the_delegated_labels_are_fiji_hooks_own_reading_and_not_a_copy(app):
         assert rows, f"{label!r} is delegated and is not a row, so the subtraction is inert"
         for row in rows:
             assert row["path"] not in drawn
-            assert executer.COMMANDS[label][0] is executer.NotBuilt, (
-                "the bare tree stopped calling this row NotBuilt, so the subtraction is "
-                "now doing something other than what its docstring says")
+            if label == "Memory & Threads...":
+                # Batch 11 (`B11-3`) built `ij.plugin.Memory`, so this row runs on the bare tree.
+                assert executer.is_built(executer.COMMANDS[label][0], label)
+            else:
+                assert executer.COMMANDS[label][0] is executer.NotBuilt, (
+                    "the bare tree stopped calling this row NotBuilt, so the subtraction is "
+                    "now doing something other than what its docstring says")
 
 
 def test_the_predicate_has_one_home_and_the_survey_reaches_it():
@@ -327,7 +331,8 @@ def test_every_marked_row_raises_when_it_is_clicked(app):
     # move in is still down.
     # **And at 38, on Batch 5 (2026-11-15)**, lowered to `> 35`.
     # **And at 10, on Batch 6 (2026-11-18)**, lowered to `>= 10`.
-    assert len(drawn) >= 10, f"only {len(drawn)} rows are marked, so this checks almost nothing"
+    # **And at 5, on Batch 11 (2026-11-22)**, lowered to `>= 5`.
+    assert len(drawn) >= 5, f"only {len(drawn)} rows are marked, so this checks almost nothing"
     ran = sorted(p for p in drawn if _click(by_path[p]["command"]) != "refused")
     # Batch 5 (B5-7) built `AVI_Writer.show_dialog`, so clicking with `show_listener=None`
     # hits GenericDialog's headless listener error rather than `NotTranscribed` while

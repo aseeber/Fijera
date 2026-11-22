@@ -554,7 +554,8 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # `ij.plugin.frame.PlugInFrame` group outright, which is the largest of the six
     # window classes under this name, and the eight above are still eight.
     # Batch 5 (`B5-6`): `Show Info...` left `on_the_window` by running (`ImageInfo`), 6 -> 5.
-    assert len(on_the_window) == 5
+    # Batch 11 (`B11-1`): `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran, 5 -> 1.
+    assert len(on_the_window) == 1
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.

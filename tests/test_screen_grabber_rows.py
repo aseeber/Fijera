@@ -1354,7 +1354,8 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # a statement about what a queue of names can be.
     # **10 -> 9 with Batch 5 (`B5-6`)**, `Show Info...` ran and left the queue.
     # **9 -> 8 with Batch 6 (`B6-7`)**, `Overlay Options...` ran and left the queue.
-    assert len(cs.live_refusals()) == 8
+    # **8 -> 4 with Batch 11 (`B11-1`)**, `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran and left the queue.
+    assert len(cs.live_refusals()) == 4
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

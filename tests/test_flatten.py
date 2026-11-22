@@ -1029,7 +1029,8 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # with a control in the same run of four** is what makes it a property of the count
     # rather than of the sample.
     # 9 -> 8 after Batch 6 (B6-7): `Overlay Options...` left (`ij.gui.RoiProperties` retired).
-    assert len(live) == 8, (
+    # 8 -> 4 after Batch 11 (B11-1): `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
+    assert len(live) == 4, (
         "8 after Batch 6 (`B6-7` Overlay Options...); "
         "10 after #647; 9 after Batch 5 (`B5-6` Show Info...); "
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "

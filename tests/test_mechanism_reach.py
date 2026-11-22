@@ -1205,10 +1205,11 @@ def _seal_the_witness_away(monkeypatch):
     `SEALED_KEEPS`' own note is where that is said rather than assumed.
     """
     real = mr.barrier
-    # Batch 5 (B5-6) built ImageInfo (`Show Info...`); seventh host is `Startup Macros...`
-    # whose witness passes through `Commands.openStartupMacros`.
-    hop = ("ij.plugin.Commands", "openStartupMacros")
-    monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))
+    # Batch 11 (`B11-1`) built `Commands.openStartupMacros` (`Startup Macros...`); eighth host is
+    # `Install... `, whose witness passes through `PluginInstaller.install` (with fallback through
+    # `OpenDialog.<init>`), so sealing both drops the witness cleanly for both readings.
+    hops = {("ij.plugin.PluginInstaller", "install"), ("ij.io.OpenDialog", "<init>")}
+    monkeypatch.setattr(mr, "barrier", lambda node: True if node in hops else real(node))
 
 
 def test_the_sealed_keeps_clause_fires_alone_when_the_witness_is_sealed_away(tree, monkeypatch):
@@ -1244,7 +1245,7 @@ def test_both_readings_catch_the_regression_independently(tree, monkeypatch):
     # not with the queue: #545 moved the plant and the old literal
     # (`Make Circular Selection... -> GenericDialog.addSlider`) named a row that now runs
     # and a mechanism that no longer exists, so it was asserting a fact about history.
-    assert any("Startup Macros... -> a non-image top-level window" in line
+    assert any("Install...  -> a plugins directory PyFiji may write into" in line
                for line in found), found
 
 

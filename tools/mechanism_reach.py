@@ -3638,7 +3638,11 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
 #: left the queue while `Startup Macros...`'s witness
 #: (`Commands.run > Commands.openStartupMacros:47 > IJ.open:167 > Opener.open:1959 > Editor.<init>:140`)
 #: satisfies all requirements and stops cleanly when `Commands.openStartupMacros` is sealed.
-SEALED_KEEPS = ("Startup Macros...", "a non-image top-level window")
+#: **`Install... ` on `a plugins directory PyFiji may write into` is the eighth**, moved by
+#: Batch 11 (`B11-1`), which built `Commands.openStartupMacros` so `Startup Macros...` left
+#: `live_refusals()` while `Install... `'s witness (`PluginInstaller.run > PluginInstaller.install > Menus.getPlugInsPath`)
+#: is the sole surviving live refusal with a middle hop.
+SEALED_KEEPS = ("Install... ", "a plugins directory PyFiji may write into")
 
 #: The size of ij1's giant strongly-connected component, and the class whose membership in it is
 #: why the class-level reading is a tautology. Pinned so that a tree which stops being a blob
