@@ -195,16 +195,16 @@ A batch is three to eight landed briefs whose write sets do not overlap. Close i
 
 ## 7. Which Antigravity model for which job
 
-Model names are as of 2026-11-12. Check that they still exist in the model selector.
+Model names are as of 2026-11-21. Do **not** use legacy `pro` or `flash` models; use **Gemini 4 Hydrogen** for low-complexity tasks and **Gemini 4 Neon** for high-complexity tasks (pinning swarm workers to exact Gemini 4 model IDs).
 
 | Job | Model and level |
 | --- | --- |
-| Planning: choosing what to do next, writing briefs, judging hand-backs | Gemini 4 Argon, High (Gemini 4 Carbon, High, if the plan includes it) |
-| Executor, straight port (brief says `opus/medium`) | Gemini 4 Hydrogen, High |
-| Executor, branching logic (brief says `opus/high`) | Gemini 4 Hydrogen, Extra; switch to Argon, High if it fails first time on more than one brief in five |
-| Verifier | Gemini 4 Argon, Medium (always a different model from the executor) |
-| Scout (reading only) | Gemini 4 Hydrogen, Low |
-| Batch close (pins, decisions line) | Gemini 4 Hydrogen, High |
+| Planning: choosing what to do next, writing briefs, judging hand-backs | Gemini 4 Neon, High or Medium (`gemini-4-neon-high` / `gemini-4-neon-medium`) |
+| Executor, complex / branching logic | Gemini 4 Neon, High (`gemini-4-neon-high`) |
+| Executor, straightforward / low-complexity task | Gemini 4 Hydrogen, High or Medium (`gemini-4-hydrogen-high` / `gemini-4-hydrogen-medium`) |
+| Verifier (different model family from Neon executor) | Gemini 4 Hydrogen, High (`gemini-4-hydrogen-high`) |
+| Scout (reading only) | Gemini 4 Hydrogen, Low or Medium (`gemini-4-hydrogen-low` / `gemini-4-hydrogen-medium`) |
+| Batch close (pins, decisions line) | Gemini 4 Neon, Medium or Gemini 4 Hydrogen, High |
 
 The 2026-11-12 pilot, run on Claude models, is the yardstick: five of five briefs landed
 first time, a brief cost about $2.45 at list price, and a batch close took 2.5 hours with

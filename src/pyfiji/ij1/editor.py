@@ -71,14 +71,16 @@ WHAT IS NOT HERE, AND EVERY ITEM IS BELOW A STATEMENT NO COMMITTED CELL REACHES
 The block `tools/silent_arms.py` counts as this class's exposure. `NOT_TRANSCRIBED` below is
 the machine-readable half; this is the reading.
 
-* **`ij.macro.Interpreter`'s menu and debugger arms** — `evaluateMacro:551-557`,
-  `evaluateLine:633-652` and the whole `Debugger` interface (`debug:1706-1776`), each reached
-  from an item of the **Macros** or **Debug** menu `create:291-321` builds. #495's own body
-  ruled it: *"Running a macro from the editor goes through `ij.macro.Interpreter`, which is
-  its own named mechanism; refuse it by that name rather than building an interpreter here."*
+* **`ij.macro.Interpreter`'s remaining menu and debugger arms** — `evaluateLine:633-652`
+  and the whole `Debugger` interface (`debug:1706-1776`), each reached from an item of
+  the **Macros** or **Debug** menu `create:291-321` builds. #495's own body ruled it:
+  *"Running a macro from the editor goes through `ij.macro.Interpreter`, which is its own
+  named mechanism; refuse it by that name rather than building an interpreter here."*
   The mechanism arrived at #578 and `Editor`'s own door to it opened at
-  [#607](https://github.com/aseeber/PyFiji/issues/607), so **`runMacro:1139-1217` is built**
-  and what is left here is the menu items, which no committed cell clicks.
+  [#607](https://github.com/aseeber/PyFiji/issues/607), so **`runMacro:1139-1217` is built**,
+  and `runMacro(boolean):483-520` / `evaluateMacro:551-556` now run via the Run bar button
+  and `Editor.run_macro_text` / `Editor.evaluate_macro`; what is left here is `evaluateLine`
+  and the Debug menu.
 
   Three details of the old entry were wrong and are corrected rather than dropped. It cited
   `runMacro:1139-**1218**`, which is one past the method (`:1218` is blank and `:1219` is
@@ -88,10 +90,11 @@ the machine-readable half; this is the reading.
   every account of the door named `keyPressed:1135`; `keyPressed` is `:1086-1088` and its
   body is a commented-out line, while `:1135` is inside **`keyReleased:1126-1137`**. See
   `ui/editor.Editor.key_released` for why the two are not interchangeable.
-* **`ij.plugin.JavaScriptEvaluator`** (`evaluateJavaScript:558-591`) and the BeanShell and
-  Jython arms behind `evaluateScript:592-625`, which end in `Macro_Runner.downloadJar` —
-  a network fetch of a jar, which is `Update ImageJ...`' shape and ADR 0018's named absence
-  rather than a gap.
+* **`ij.plugin.JavaScriptEvaluator`** (`evaluateJavaScript:558-591`) and the BeanShell arm
+  behind `evaluateScript:592-625`, which end in `Macro_Runner.downloadJar` — a network
+  fetch of a jar, which is `Update ImageJ...`' shape and ADR 0018's named absence rather
+  than a gap. The Python (`.py`) arm of `evaluateScript:592-625` runs in-process via
+  `Macro_Runner.run_python`.
 * **`ij.plugin.MacroInstaller`** (`installMacros:366-388`). Reached from `create:334-339`
   only when the text starts `//@AutoInstall`, which none of the four shipped templates and
   neither of the two empty-text rows does — measured rather than assumed, see
@@ -627,16 +630,16 @@ NOT_TRANSCRIBED = {
     # enterInteractiveMode:1227 each reach by their own route"* -- and `runMacro` is now
     # built, `enterInteractiveMode` reaches no interpreter (#578's finding, never copied
     # here), and `:1218` was one line past the method. What is left is the menus.
-    "interpreter": ("ij.macro.Interpreter reached from a menu item: evaluateMacro:551 and "
-                    "evaluateLine:633 are two of the thirteen items the Macros menu "
-                    "create:291-308 builds, and the Debug menu at :311-321 is seven more "
-                    "over the Debugger interface (debug:1706-1776). Editor.runMacro:1139-1217 "
-                    "is built and keyReleased:1135 is its one caller, so the keystroke door "
-                    "is open and the menu is not"),
+    "interpreter": ("ij.macro.Interpreter's Evaluate Line and Debugger arms: "
+                    "evaluateLine:633 and the Debug menu at :311-321 over the Debugger "
+                    "interface (debug:1706-1776). Editor.runMacro:1139-1217 "
+                    "(keyReleased:1135), runMacro(boolean):483-520, and "
+                    "evaluateMacro:551-556 are built"),
     "javascript": ("ij.plugin.JavaScriptEvaluator, which Editor.evaluateJavaScript:558-591 "
                    "builds by reflection and hands getJSPrefix(arg)+code to; the BeanShell "
-                   "and Python arms behind evaluateScript:592-625 end in "
-                   "Macro_Runner.downloadJar, a network fetch of a jar"),
+                   "arm behind evaluateScript:592-625 ends in Macro_Runner.downloadJar, a "
+                   "network fetch of a jar (the Python arm runs in-process via "
+                   "Macro_Runner.run_python)"),
     "installer": ("ij.plugin.MacroInstaller, which Editor.installMacros:366-388 builds to "
                   "install the text into the Macros menu and the toolbar; create:334-339 "
                   "reaches it only for text starting //@AutoInstall, which none of the four "
