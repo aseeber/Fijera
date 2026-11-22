@@ -82,9 +82,11 @@ Fiji boundaries:
   `src/pyfiji/ij1/opener.py` refuses TIFF compression code 7 (`workflow 9.35 compr/jpeg.tif`),
   matching ImageJ 1.x's `ImageReader`, which handles PackBits, LZW, and Deflate only.
 - **Fiji `Auto Threshold` plugin**:
-  `Image > Adjust > Auto Threshold` is a Fiji-only plugin (`fiji.threshold.Auto_Threshold`),
-  not an ImageJ 1.x `ij.*` command (`workflow 1.4` reports it absent). ImageJ 1.x's own
-  `Image > Adjust > Threshold...` and `IJ.setAutoThreshold` are implemented and pass.
+  `Image > Adjust > Auto Threshold` (`fiji.threshold.Auto_Threshold`) is not an ImageJ 1.x
+  `ij.*` command, and is now provided by the cleanroom Layer-B extension
+  `pyfiji.ext.auto_threshold` built on all 17 public-domain `ij1.auto_thresholder`
+  algorithms (passing `workflow 1.4` when `auto_threshold.install()` is active), alongside
+  ImageJ 1.x's own `Image > Adjust > Threshold...` and `IJ.setAutoThreshold`.
 - **Fiji plugin JARs & SciJava commands**:
   Commands supplied by external Fiji plugin JARs and SciJava services (`NotIj1` /
   uninstalled `fiji_bridge` entries) are outside ImageJ 1.x transcription scope.
@@ -106,9 +108,9 @@ python tools/port_barrier.py --method FileSaver.saveAsTiff   # refusal paths bel
 python tools/silent_arms.py              # live census of named absences in docstrings
 ```
 
-On the automated workflow suite (`workflows/run.py`), the only two remaining
-misses outside `needs-network` and `ungraded` window steps correspond directly to the two
-non-goals documented in Section 2 above:
+On the automated workflow suite (`workflows/run.py`) with Layer-B extensions installed
+(`pyfiji.ext.auto_threshold.install()`), the only remaining miss outside `needs-network`
+and `ungraded` window steps is the deliberate TIFF compression 7 non-goal documented in
+Section 2 above:
 
-1. **Workflow `1.4`**: `Image > Adjust > Auto Threshold` (Fiji plugin, not an `ij.*` command)
-2. **Workflow `9.35`**: `compr/jpeg.tif` (TIFF compression 7, refused by `opener.py` just like `ImageReader.java`)
+1. **Workflow `9.35`**: `compr/jpeg.tif` (TIFF compression 7, refused by `opener.py` just like `ImageReader.java`)
