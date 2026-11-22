@@ -1,0 +1,195 @@
+"""Build or validate the PyFiji PyInstaller one-folder distribution.
+
+    python packaging/build_onefolder.py --check   # validate spec and paths (no PyInstaller required)
+    python packaging/build_onefolder.py           # build dist/pyfiji/pyfiji.exe via PyInstaller
+
+One-folder (COLLECT) packaging keeps the Qt/PySide6 shared libraries as separate
+replaceable files as required by LGPLv3 section 4(d)(1) (see docs/adr/0004-lgpl-compliance.md).
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import importlib.util
+import pathlib
+import subprocess
+import sys
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+PACKAGING_DIR = REPO_ROOT / "packaging"
+SPEC_PATH = PACKAGING_DIR / "pyfiji.spec"
+PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
+LICENSE_PATH = REPO_ROOT / "LICENSE"
+LICENSES_DIR = REPO_ROOT / "licenses"
+REQUIRED_LICENSE_FILES = ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md")
+REQUIRED_SRC_PATHS = (
+    REPO_ROOT / "src" / "pyfiji" / "__main__.py",
+    REPO_ROOT / "src" / "pyfiji" / "__init__.py",
+    REPO_ROOT / "src" / "ij" / "__init__.py",
+)
+
+
+def _call_names(tree: ast.AST) -> set[str]:
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            names.add(node.func.id)
+    return names
+
+
+def _has_keyword_bool(tree: ast.AST, func_name: str, kw_name: str, expected: bool) -> bool:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id != func_name:
+                continue
+            for kw in node.keywords:
+                if kw.arg == kw_name and isinstance(kw.value, ast.Constant):
+                    if kw.value.value is expected:
+                        return True
+    return False
+
+
+def check_prerequisites(*, require_pyinstaller: bool) -> list[str]:
+    """Return a list of prerequisite problems (empty means valid)."""
+    errors: list[str] = []
+
+    if not PYPROJECT_PATH.is_file():
+        errors.append(f"missing {PYPROJECT_PATH.relative_to(REPO_ROOT).as_posix()}")
+
+    if not LICENSE_PATH.is_file():
+        errors.append(f"missing {LICENSE_PATH.relative_to(REPO_ROOT).as_posix()}")
+
+    if not LICENSES_DIR.is_dir():
+        errors.append("missing licenses/ directory")
+    else:
+        for fname in REQUIRED_LICENSE_FILES:
+            if not (LICENSES_DIR / fname).is_file():
+                errors.append(f"missing licenses/{fname}")
+
+    for path in REQUIRED_SRC_PATHS:
+        if not path.is_file():
+            errors.append(f"missing {path.relative_to(REPO_ROOT).as_posix()}")
+
+    if not SPEC_PATH.is_file():
+        errors.append(f"missing {SPEC_PATH.relative_to(REPO_ROOT).as_posix()}")
+    else:
+        try:
+            spec_text = SPEC_PATH.read_text(encoding="utf-8")
+            tree = ast.parse(spec_text, filename=str(SPEC_PATH))
+        except (OSError, SyntaxError) as exc:
+            errors.append(f"invalid spec syntax in {SPEC_PATH.name}: {exc}")
+        else:
+            calls = _call_names(tree)
+            for required_call in ("Analysis", "PYZ", "EXE", "COLLECT"):
+                if required_call not in calls:
+                    errors.append(f"{SPEC_PATH.name} does not call {required_call}(...)")
+            if not _has_keyword_bool(tree, "EXE", "exclude_binaries", True):
+                errors.append(f"{SPEC_PATH.name} EXE() must set exclude_binaries=True (one-folder)")
+            if not _has_keyword_bool(tree, "EXE", "console", True):
+                errors.append(f"{SPEC_PATH.name} EXE() must set console=True")
+
+    if require_pyinstaller and importlib.util.find_spec("PyInstaller") is None:
+        errors.append(
+            "PyInstaller is not installed; install with `pip install -e \".[packaging]\"`"
+        )
+
+    return errors
+
+
+def verify_bundle(dist_root: pathlib.Path) -> list[str]:
+    """Verify the produced one-folder bundle structure under ``dist_root/pyfiji``."""
+    errors: list[str] = []
+    bundle_dir = dist_root / "pyfiji"
+    if not bundle_dir.is_dir():
+        return [f"missing output folder: {bundle_dir}"]
+
+    exe_name = "pyfiji.exe" if sys.platform == "win32" else "pyfiji"
+    exe_path = bundle_dir / exe_name
+    if not exe_path.is_file():
+        errors.append(f"missing launcher executable: {exe_path}")
+
+    # PyInstaller 6 places bundled datas under _internal/; PyInstaller 5 places them at root.
+    license_candidates = (
+        bundle_dir / "_internal" / "pyfiji" / "licenses",
+        bundle_dir / "pyfiji" / "licenses",
+        bundle_dir / "licenses",
+    )
+    found_licenses = next((p for p in license_candidates if p.is_dir()), None)
+    if found_licenses is None:
+        errors.append(f"missing bundled licenses/ directory under {bundle_dir}")
+    else:
+        for fname in REQUIRED_LICENSE_FILES:
+            if not (found_licenses / fname).is_file():
+                errors.append(f"missing bundled notice: {found_licenses / fname}")
+
+    top_license_candidates = (
+        bundle_dir / "_internal" / "LICENSE",
+        bundle_dir / "LICENSE",
+    )
+    if not any(p.is_file() for p in top_license_candidates):
+        errors.append(f"missing bundled MIT LICENSE under {bundle_dir}")
+
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Validate or build the PyFiji PyInstaller one-folder bundle."
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="validate spec syntax and required paths without running PyInstaller",
+    )
+    parser.add_argument(
+        "--distpath",
+        type=pathlib.Path,
+        default=REPO_ROOT / "dist",
+        help="output directory for the one-folder bundle (default: dist/)",
+    )
+    parser.add_argument(
+        "--workpath",
+        type=pathlib.Path,
+        default=REPO_ROOT / "build" / "pyinstaller",
+        help="temporary build directory for PyInstaller (default: build/pyinstaller/)",
+    )
+    args = parser.parse_args(argv)
+
+    errors = check_prerequisites(require_pyinstaller=not args.check)
+    if errors:
+        for err in errors:
+            print(f"ERROR: {err}", file=sys.stderr)
+        return 1
+
+    if args.check:
+        print(f"OK: {SPEC_PATH.relative_to(REPO_ROOT).as_posix()} and packaging paths verified.")
+        return 0
+
+    cmd = [
+        sys.executable,
+        "-m",
+        "PyInstaller",
+        "--noconfirm",
+        "--clean",
+        "--distpath",
+        str(args.distpath),
+        "--workpath",
+        str(args.workpath),
+        str(SPEC_PATH),
+    ]
+    result = subprocess.run(cmd, cwd=str(REPO_ROOT))
+    if result.returncode != 0:
+        return result.returncode
+
+    bundle_errors = verify_bundle(args.distpath)
+    if bundle_errors:
+        for err in bundle_errors:
+            print(f"ERROR: {err}", file=sys.stderr)
+        return 1
+
+    print(f"OK: one-folder bundle built at {args.distpath / 'pyfiji'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

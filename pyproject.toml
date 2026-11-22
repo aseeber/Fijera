@@ -4,9 +4,10 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyfiji"
-version = "0.0.1"
+version = "0.1.0"
 description = "A pure-Python ImageJ/Fiji with an identical GUI"
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = [
     # Qt per docs/adr/0002-gui-toolkit.md, under LGPLv3 per ADR 0004.
@@ -93,6 +94,8 @@ tools = []
 # extra buys exactly LZW, for 68.1 MB, and without it `opener` refuses an LZW page
 # by name instead of guessing. ADR 0012.
 codecs = ["imagecodecs>=2024.12.30"]
+# One-folder standalone bundle (ADR 0004 forbids one-file bundles so Qt DLLs remain replaceable).
+packaging = ["pyinstaller>=6.0"]
 
 [project.scripts]
 pyfiji = "pyfiji.__main__:main"
