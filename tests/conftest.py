@@ -23,7 +23,9 @@ rather than in one test file because two now need it: the main window's 609 px a
 the menu bar's item widths against Fiji's native bar.
 """
 import contextlib
+import os
 import pathlib
+import re
 import threading
 
 import pytest
@@ -35,6 +37,47 @@ from PySide6.QtWidgets import QApplication                # noqa: E402
 
 from pyfiji.ij1 import binary, executer, fonts, menus, prefs   # noqa: E402
 from pyfiji.ui.fonts import ij_font                       # noqa: E402
+
+
+#: Tests in `tests/test_launch_provenance.py` that spawn `jjs` or `C:\Utility\Fiji.app`
+#: executables. Skipped by default so a bare `pytest` cannot stall on an external JVM/Fiji
+#: subprocess; opt in with `PYFIJI_LIVE_FIJI=1` or `-m fiji_live`.
+_FIJI_LIVE_LAUNCH_PROVENANCE_TESTS = frozenset({
+    "test_the_re_take_still_reproduces_every_technique_free_table",
+    "test_the_parse_arm_re_takes_clean",
+    "test_compare_names_a_row_the_committed_table_is_missing",
+})
+
+
+def pytest_configure(config):
+    """Register `slow` and `fiji_live` markers without modifying `pyproject.toml`."""
+    config.addinivalue_line(
+        "markers",
+        "slow: marks slow verification tests (deferred to Tier-2 batch-gate)",
+    )
+    config.addinivalue_line(
+        "markers",
+        "fiji_live: marks tests that invoke jjs or C:\\Utility\\Fiji.app "
+        "(skipped unless PYFIJI_LIVE_FIJI=1 or -m fiji_live)",
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    """Mark and skip live-Fiji retake tests unless PYFIJI_LIVE_FIJI=1 or -m fiji_live."""
+    markexpr = (config.getoption("-m", "") or "").strip()
+    explicit_fiji_live = bool(re.search(r"(?<!not\s)\bfiji_live\b", markexpr))
+    run_live_fiji = os.environ.get("PYFIJI_LIVE_FIJI") == "1" or explicit_fiji_live
+    skip_live = pytest.mark.skip(
+        reason="live Fiji / jjs test skipped by default; "
+        "set PYFIJI_LIVE_FIJI=1 or pass -m fiji_live to run"
+    )
+    for item in items:
+        item_path = str(getattr(item, "path", None) or getattr(item, "fspath", "")).replace("\\", "/")
+        orig_name = getattr(item, "originalname", item.name)
+        if item_path.endswith("tests/test_launch_provenance.py") and orig_name in _FIJI_LIVE_LAUNCH_PROVENANCE_TESTS:
+            item.add_marker(pytest.mark.fiji_live)
+        if not run_live_fiji and item.get_closest_marker("fiji_live") is not None:
+            item.add_marker(skip_live)
 
 
 @pytest.fixture(scope="session")
