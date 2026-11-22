@@ -302,10 +302,16 @@ class AutoThreshold:
 
 def install(menus=None) -> None:
     """Register `"Auto Threshold"` into `executer.COMMANDS` (overriding any `NotIj1` refusal
-    derived from Fiji's menu table)."""
-    executer.DERIVED_FROM.pop("Auto Threshold", None)
-    executer.register("Auto Threshold", AutoThreshold, "")
+    derived from Fiji's menu table).
+
+    When `menus` is supplied (`MainWindow` menu build), only register if `"Auto Threshold"` is
+    present on the menu bar (`menus.get_commands()`), so a bare IJ1 menu bar (without `--ijpath`)
+    gains neither an invented row nor an unshown registration. When `menus is None` (headless /
+    CLI / workflow installation), register unconditionally.
+    """
     if menus is not None and hasattr(menus, "get_commands"):
         cmds = menus.get_commands()
-        if isinstance(cmds, dict):
-            cmds.setdefault("Auto Threshold", "pyfiji.ext.auto_threshold.AutoThreshold")
+        if not isinstance(cmds, dict) or "Auto Threshold" not in cmds:
+            return
+    executer.DERIVED_FROM.pop("Auto Threshold", None)
+    executer.register("Auto Threshold", AutoThreshold, "")

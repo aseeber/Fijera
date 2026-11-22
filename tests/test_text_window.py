@@ -1882,7 +1882,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1435 -> 1437 (batch 2026-11-19, B7): +2 (`Roi.get_feret_values`, `Roi.get_ferets_diameter` via `get_float_convex_hull` -> `shape_roi.get_float_polygon`).
     # 1437 -> 1438 (batch 2026-11-20, B8): +1 (`Macro_Runner.run_python` via `_abort_cleanup` -> `IJ` SCC).
     # 1438 -> 1440 (batch 2026-11-22, B11): net +2 transcribed methods classified `refuses` across B11-1..B11-3.
-    assert census["refuses"] == 1440, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1440 -> 1444 (batch 2026-11-22, B12): +4 transcribed methods classified `refuses` across B12-1..B12-5 (`Opener` extra-file-types/OME-TIFF hooks and `ImageWindow` About footer).
+    assert census["refuses"] == 1444, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2480,7 +2481,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 961 -> 962 (batch 2026-11-19, B7): +1 (`ImageStatistics._save_threshold` in B7-2).
     # 962 -> 966 (batch 2026-11-21, B9): +4 built methods in `Wand` (`B9-1`).
     # 966 -> 969 (batch 2026-11-22, B11): net +3 transcribed methods classified `built` across B11-1..B11-3.
-    assert census["built"] == 969, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 969 -> 965 (batch 2026-11-22, B12): -4 transcribed methods flipped `built` -> `refuses` across B12-1..B12-5 (`Opener` extra-file-types/OME-TIFF hooks and `ImageWindow` About footer).
+    assert census["built"] == 965, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "

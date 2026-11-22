@@ -663,7 +663,8 @@ def test_a_def_that_only_raises_is_not_a_transcription():
     assert ca.transcribes("AutoThresholder", "getThreshold")
     assert ca.transcribes("AutoThresholder", "getMethods")
     assert ca.transcribes("AutoThresholder", "Otsu")
-    assert not ca.transcribes("AutoThresholder", "Huang")
+    # Batch 12 (`B12-3`): all 17 `AutoThresholder` methods including `Huang` are now transcribed.
+    assert ca.transcribes("AutoThresholder", "Huang")
 
 
 def test_the_module_labels_include_the_rows_that_refuse():
