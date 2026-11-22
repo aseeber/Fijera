@@ -1,4 +1,4 @@
-"""Tests for `Executer.openRecent` in `Executer.else_branch` (`Executer.java:161-162, 242-252`)."""
+"""Tests for `Executer.runCommand` / `Executer.openRecent` (`Executer.java:161-162, 242-252`)."""
 from __future__ import annotations
 
 import numpy as np

@@ -419,7 +419,7 @@ by three different amounts before:
 * **The fall of nine is what #483's corrected rule predicts, exactly.** That rule is *a
   group's size is an upper bound on the fall, and the fall is the number of its sentences that
   name the class and nothing else*, and the one that stays is the only one whose sentence names
-  a second **class** — `Text...`, which also names `ij.text.TextWindow` and needs
+  a second **class** — `Text...`, which also names `ij.text.TextWindow` and needed
   `TextPanel.saveAs` and `Editor.saveAs` behind both. This is the rule's first test on a group
   in double figures and it needed no amendment.
 * **Two of the nine did not run, and the second of the two is §1's own prediction firing.**

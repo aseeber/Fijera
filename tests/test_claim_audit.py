@@ -189,10 +189,14 @@ def test_the_corrected_text_passes_where_the_false_one_failed(tmp_path):
 #: Re-run it when this note appears a third time. Two of the ten are the two tickets the
 #: frontier offered that iteration, which is the queue being a queue: `Orthogonal_Views` will
 #: be spent by whoever takes #375.
+#: Batch 11 (`B11-3`) transcribed `Memory`, emptying the `NotBuilt` backlog; refilled from real
+#: `ij1` classes in `build/ij1src/ImageJ-1.54p/ij/` absent from `src/pyfiji/ij1/`.
 _ABSENT_CANDIDATES = ("Sel" + "ection", "App" + "earanceOptions", "Arr" + "owToolOptions",
                       "Col" + "ors", "Poi" + "ntToolOptions", "Pro" + "xySettings",
                       "Rec" + "tToolOptions", "Sta" + "rtup", "Wan" + "dToolOptions",
-                      "Ort" + "hogonal_Views", "Mem" + "ory")
+                      "Ort" + "hogonal_Views", "Mem" + "ory",
+                      "Class" + "Checker", "Color" + "SpaceConverter", "Dicom" + "Tools",
+                      "Function" + "Finder", "HTML" + "Dialog")
 
 
 def _an_absent_class():
@@ -681,10 +685,12 @@ def test_the_module_labels_include_the_rows_that_refuse():
     # Worth the line because it is the failure mode the test two below already names: a
     # specimen chosen from a shrinking set is a test that keeps needing this edit, and the
     # set that shrank here was not the specimen's — it was the whole class's.
-    rows = ca.module_rows()["new_plugin"]
+    # Batch 11 (`B11-1`) emptied `new_plugin.MENU_GAPS`; `printer` carries rows in both tables
+    # (`Page Setup...` in `MENU_ROWS`, `Print...` in `MENU_GAPS`).
+    rows = ca.module_rows()["printer"]
     assert rows & ca.gapped_rows()
-    assert "Text Window" in rows                       # a MENU_GAPS row, not a MENU_ROWS one
-    assert "Plugin" in rows                            # and the other table, in one module
+    assert "Print..." in rows                          # a MENU_GAPS row, not a MENU_ROWS one
+    assert "Page Setup..." in rows                     # and the other table, in one module
 
 
 @pytest.mark.parametrize("verb", ["needs", "refuses at"])
@@ -737,13 +743,14 @@ def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, v
     requires a row and `CLAIM` still judges the class alone, which is asserted either side of
     this by #96's two founding specimens and by the residue test at the end of the file.
     """
-    text = f'"""A note.\n\n`Startup Macros...` {verb} `{_GD}` before it can draw.\n"""\n'
+    # Batch 11 (`B11-1`) retired `Startup Macros...`; `Threads` is the live `MECHANISM_GAPS` specimen.
+    text = f'"""A note.\n\n`Threads` {verb} `{_GD}` before it can draw.\n"""\n'
     planted = _plant(tmp_path, "planted.py", text)
     assert not ca.audit([planted]).findings
-    # The specimen is a live gap **today**, asserted rather than assumed: the three before
-    # it each stopped being one and the test went red on the sentence rather than on the
+    # The specimen is a live gap **today**, asserted rather than assumed: the earlier ones
+    # each stopped being one and the test went red on the sentence rather than on the
     # table. This line is what makes the next failure say which.
-    assert "Startup Macros..." in ca._executer().MECHANISM_GAPS
+    assert "Threads" in ca._executer().MECHANISM_GAPS
 
 
 def test_the_module_that_owns_the_row_is_the_third_way_to_find_it(tmp_path):
@@ -975,8 +982,10 @@ def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(t
     `test_the_two_mechanism_claims_ninety_six_found_are_caught_by_the_rule` above, and this is
     the other end of the same clause.
     """
-    rt = "Edi" + "tor"
-    named = f'"""A note.\n\n`Startup Macros...` refuses at `{rt}`.\n"""\n'
+    # Batch 11 (`B11-1`) retired `Startup Macros...` and `Editor`; `Threads` and `TextWindow`
+    # remain in `gapped_rows()` and `owed_by_a_prose_ruling()` respectively.
+    rt = "Text" + "Window"
+    named = f'"""A note.\n\n`Threads` refuses at `{rt}`.\n"""\n'
     assert not ca.audit([_plant(tmp_path, "named.py", named)]).findings, (
         "the row is in gapped_rows(), so this is the half #171 closed — and it closed it with "
         "an oracle #153 already built, not with a rule that reads prose")
@@ -2520,7 +2529,7 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # never one fact: the dotted spelling belonged to the sentence that named a method
             # beside it and the bare one belongs to two other sentences entirely, and only a
             # landing that deleted the first sentence could separate them.
-            "Edi" + "tor",
+            # Batch 11 (`B11-1`) retired `Startup Macros...`, removing `"Edi" + "tor"` and `"Sta" + "rtup"`.
             # **#315's one, from a two-row ticket, and it is the shape #356 opened three
             # entries up: a class named in a refusal sentence because it WORKS.**
             # `Help ▸ About ImageJ...` names `Text` + `Roi` to say where it stops --
@@ -3345,8 +3354,7 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # `Options` dialogs, retiring their `MECHANISM_GAPS` sentences.
                 "Over" + "lay",
                 "Opt" + "ions",
-                "Analyzer." + "drawLabels"}) | {
-                "Sta" + "rtup"}
+                "Analyzer." + "drawLabels"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "
