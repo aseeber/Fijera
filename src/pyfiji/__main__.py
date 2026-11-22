@@ -76,9 +76,11 @@ def _eval_macro(code):
 
 def _run_batch(script_args, eval_code=None, run_cmd=None):
     """Run `--batch` headlessly without Qt (`ImageJ.java:734-736, 765-778, 798`)."""
+    from pyfiji import ext
     from pyfiji.ij1 import executer, macro  # importing executer registers COMMANDS
     from pyfiji.ij1.ij import IJ
 
+    ext.install(None)
     prev_batch_mode = macro.batch_mode
     prev_log_listener = IJ.log_listener
     macro.batch_mode = True                                      # ImageJ.java:736
@@ -160,11 +162,13 @@ def main(argv=None):
 
     from PySide6.QtWidgets import QApplication
 
+    from pyfiji import ext
     from pyfiji.ij1 import imagej
     from pyfiji.ui.main_window import MainWindow
 
     app = QApplication(sys.argv[:1])
     win = MainWindow()
+    ext.install(None)
     # `ImageJ.java:764` — `ij.exitWhenQuitting = true`, the statement immediately after
     # `main:763` builds the frame itself. Here and not in `MainWindow.__init__` because that
     # is where ij1 puts it: a JVM that was handed an existing instance, or that embedded one,

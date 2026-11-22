@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
-from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
+from pyfiji import ext, fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (channels, color_picker, command_finder, contrast_adjuster,
                         control_panel, editor,
                         executer, fitter, frame_commands, gui, histogram_window, image_canvas,
@@ -645,6 +645,7 @@ class MainWindow(QWidget):
         # registers after ij1 has finished building, which is why those rows sit at the tail
         # of their submenus too.
         plugins.install(menus)
+        ext.install(menus)
         # **`ij.setMenuBar(mbar)`, and the tree stops being a model nobody is watching.**
         # ij1 runs it inside `addMenuBar` itself (`Menus.java:271-273`), before
         # `installPopupMenu` and the bridge; PyFiji runs it here, after the eight mechanisms,
