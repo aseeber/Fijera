@@ -135,6 +135,7 @@ from __future__ import annotations
 import io
 import os
 import pathlib
+import threading
 import zipfile
 from dataclasses import dataclass, field
 
@@ -317,8 +318,9 @@ def refuse_compression(code: int, page: int) -> None:
     if code in COMPRESSION_NEEDS_CODECS:
         raise CompressionNotAvailable(
             f"page {page} is LZW-compressed (TIFF compression {code}). ij1 reads "
-            "it and tifffile cannot without `imagecodecs`: install "
-            "`pyfiji[codecs]`. ADR 0012")
+            "it and tifffile cannot without `imagecodecs`: run "
+            '`pip install "pyfiji[codecs]"` to install LZW codec support. '
+            "ADR 0012")
     raise NotTranscribed(
         f"page {page} uses TIFF compression {code}, which ij1 does not read "
         "either (ImageReader.java:946-952 handles PackBits, LZW and Deflate "
@@ -500,6 +502,8 @@ class TiffHeader:
     info: str | None = None
     roi: bytes | None = None
     overlay: tuple[bytes, ...] = ()
+    #: Raw OME-XML string when `tifffile.TiffFile.is_ome` is True, else `None`.
+    ome_xml: str | None = None
 
     def number(self, key: str) -> float | None:
         """FileOpener.getNumber, FileOpener.java:653-660 — this header's properties."""
@@ -735,6 +739,8 @@ def read_header(tf, page) -> TiffHeader:
     if overlays:
         # One ROI is handed back bare rather than in a list of one.
         h.overlay = tuple(overlays) if isinstance(overlays, list) else (overlays,)
+    if getattr(tf, "is_ome", False):
+        h.ome_xml = getattr(tf, "ome_metadata", None)
     return h
 
 
@@ -1028,7 +1034,15 @@ def read_tiff_planes(source, silent_mode=False):
             except ValueError:
                 if comp != TIFF_LZW:
                     raise
-                plane = _decode_lzw_page(source, i)               # ImageReader.java:948-949
+                try:
+                    plane = _decode_lzw_page(source, i)           # ImageReader.java:948-949
+                except Exception as exc:
+                    raise CompressionNotAvailable(
+                        f"page {i + 1} is LZW-compressed (TIFF compression {comp}) and "
+                        "could not be decoded without `imagecodecs`: run "
+                        '`pip install "pyfiji[codecs]"` to install LZW codec support. '
+                        f"ADR 0012 ({exc})"
+                    ) from exc
             out.append(plane)
             IJ.show_progress_index(i, n)                          # :889
     IJ.show_progress(1.0)                                         # :901
@@ -1178,6 +1192,96 @@ def get_file_type_bytes(buf: bytes, name: str = "") -> int:
     return UNKNOWN
 
 
+# --------------------------------------------------------------------------
+# HandleExtraFileTypes & TIFF postprocessor callback registries (Layer-A seam)
+# --------------------------------------------------------------------------
+# One-way import boundary: `opener` never imports `pyfiji.ext`. Layer B
+# registers callbacks here via `register_extra_reader` /
+# `register_tiff_postprocessor`, keeping `ij1/` free of extension imports.
+_REGISTRY_LOCK = threading.RLock()
+_EXTRA_READERS: list = []
+_TIFF_POSTPROCESSORS: list = []
+
+
+def register_extra_reader(fn):
+    """Register a `HandleExtraFileTypes` callback `(path: Path) -> ImagePlus | None`.
+
+    Idempotent: registering the same callable twice keeps a single entry.
+    Callbacks run in registration order; the first non-`None` return wins.
+    """
+    with _REGISTRY_LOCK:
+        if fn not in _EXTRA_READERS:
+            _EXTRA_READERS.append(fn)
+    return fn
+
+
+def unregister_extra_reader(fn) -> bool:
+    """Remove a previously registered extra reader; returns whether it was present."""
+    with _REGISTRY_LOCK:
+        try:
+            _EXTRA_READERS.remove(fn)
+            return True
+        except ValueError:
+            return False
+
+
+def clear_extra_readers() -> None:
+    """Remove all registered extra readers (primarily for test isolation)."""
+    with _REGISTRY_LOCK:
+        _EXTRA_READERS.clear()
+
+
+def register_tiff_postprocessor(fn):
+    """Register a post-TIFF callback `(imp, path, ome_xml) -> ImagePlus | None`.
+
+    Idempotent. Called after `_open_tiff` attaches `file_info`. Returning a
+    non-`None` value replaces `imp`; returning `None` keeps `imp` (in-place).
+    """
+    with _REGISTRY_LOCK:
+        if fn not in _TIFF_POSTPROCESSORS:
+            _TIFF_POSTPROCESSORS.append(fn)
+    return fn
+
+
+def unregister_tiff_postprocessor(fn) -> bool:
+    """Remove a previously registered TIFF postprocessor; returns whether present."""
+    with _REGISTRY_LOCK:
+        try:
+            _TIFF_POSTPROCESSORS.remove(fn)
+            return True
+        except ValueError:
+            return False
+
+
+def clear_tiff_postprocessors() -> None:
+    """Remove all registered TIFF postprocessors (primarily for test isolation)."""
+    with _REGISTRY_LOCK:
+        _TIFF_POSTPROCESSORS.clear()
+
+
+def _try_extra_readers(path: pathlib.Path):
+    with _REGISTRY_LOCK:
+        readers = tuple(_EXTRA_READERS)
+    for reader in readers:
+        imp = reader(path)
+        if imp is not None:
+            return imp
+    return None
+
+
+def _run_tiff_postprocessors(imp, source, ome_xml: str | None):
+    with _REGISTRY_LOCK:
+        postprocessors = tuple(_TIFF_POSTPROCESSORS)
+    if not postprocessors:
+        return imp
+    path = pathlib.Path(source) if isinstance(source, (str, os.PathLike)) else None
+    for fn in postprocessors:
+        updated = fn(imp, path, ome_xml)
+        if updated is not None:
+            imp = updated
+    return imp
+
+
 def open_image(path, silent_mode=False):
     """Opener.openImage, Opener.java:239 — an ImagePlus, not shown.
 
@@ -1234,10 +1338,17 @@ def open_image(path, silent_mode=False):
     if file_type == GIF:                         # Opener.java:355-356
         return _open_gif(path)
     if file_type == BMP:                         # Opener.java:361-363
+        imp = _try_extra_readers(path)
+        if imp is not None:
+            return imp
         return _open_bmp(path)
     if file_type == FITS:                        # Opener.java:364-365
         from pyfiji.ij1 import fits_reader
         return fits_reader.run(path)
+    # Opener.java:375-384 — HandleExtraFileTypes fallback seam.
+    imp = _try_extra_readers(path)
+    if imp is not None:
+        return imp
     # The list of what *is* built comes out of `TRANSCRIBED_TYPES` rather than being
     # written here, so a reader arriving updates one place. It was a sentence until #57
     # added two types and the sentence spelled one of them differently from
@@ -1561,6 +1672,14 @@ def open(path=None):                                      # noqa: A001 — ij1's
     IJ.show_status("Opening: " + path)                    # :98
     file_type = (JAVA_OR_TEXT if path.endswith(".txt")    # :101-106
                  else get_file_type(path))
+    if file_type == TEXT:
+        # Some binary scientific formats (e.g. Zeiss CZI starting with `ZISRAWFILE`)
+        # have 10 printable ASCII magic bytes and sniff as TEXT. Let registered
+        # HandleExtraFileTypes readers claim them before falling back to Editor.
+        imp = _try_extra_readers(pathlib.Path(path))
+        if imp is not None:
+            imp.show()
+            return imp
     if file_type in (JAVA_OR_TEXT, TEXT):                 # :125-144
         from pyfiji.ij1 import editor, text_window        # noqa: PLC0415
 
@@ -1955,6 +2074,9 @@ def open_temp_image(directory, name, silent_mode=True):
             "which ij1 opens (Opener.java:333-386) and PyFiji has no reader for. "
             "ADR 0012 names the two that are built. Returning None here would "
             "make this file indistinguishable from a sidecar the import skips")
+    imp = _try_extra_readers(path)
+    if imp is not None:
+        return imp
     return None                                            # `openImage` -> null
 
 
@@ -2144,6 +2266,7 @@ def _open_tiff(source, name, silent_mode, file_info):
     # function: `getOriginalFileInfo()` is what `File ▸ Revert` re-reads and what
     # #43's reference records as `img.fi`.
     imp.file_info = file_info
+    imp = _run_tiff_postprocessors(imp, source, header.ome_xml)
     return imp
 
 
