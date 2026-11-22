@@ -4067,3 +4067,314 @@ def convert_line_to_area(line_roi: Roi) -> Roi | None:
     roi2.stroke_color = line_roi.stroke_color                     # :2846, transferProperties
     roi2.set_stroke_width(0.0)                                    # :2847
     return roi2                                                   # :2851
+
+
+# ---------------------------------------------------------------------------
+# Handle hit-testing, move & resize geometry
+# (`Roi.java:255-291, 943-991, 1560-1585`, `OvalRoi.java:70-102, 377-401`,
+# `Line.java:161-235, 350-364, 585-599`, `PolygonRoi.java:609-644, 692-745, 1219-1234`)
+# ---------------------------------------------------------------------------
+
+#: `Roi.HANDLE_SIZE` (`Roi.java:53`) — legacy 5 px constant read by `Line.isHandle` (`Line.java:586`).
+HANDLE_SIZE = 5
+
+#: `Roi.getDefaultHandleSize()` (`Roi.java:1423`) — pinned to 7 px at `gui.scale == 1.0`.
+DEFAULT_HANDLE_SIZE = 7
+
+
+def handle_positions(r: Roi, src_x: int, src_y: int, mag: float) -> list[tuple[int, int]]:
+    """Screen-coordinate centres `(hx, hy)` of `r`'s resize handles in IJ1 handle order.
+
+    * `RECTANGLE` (`Roi.java:1566-1583`): 8 handles `0=NW, 1=N, 2=NE, 3=E, 4=SE, 5=S, 6=SW, 7=W`.
+    * `OVAL` (`OvalRoi.java:382-399`): same 8-handle order with corner handles inset by
+      `0.14645` onto the ellipse perimeter, matching `OvalRoi.draw` and `ui/canvas.py`.
+    * `LINE` (`Line.java:589-597`): 3 handles `(start, end, midpoint)` via `line_ends(r)`.
+    * `POLYGON`, `POLYLINE`, `ANGLE` (`PolygonRoi.java:1219-1234`): vertex screen coordinates.
+    * Other types (`POINT`, `FREEROI`, `TRACED_ROI`, `FREELINE`, `COMPOSITE`) or floating
+      paste (`r.clipboard is not None`): `[]`.
+    """
+    from pyfiji.ij1 import image_canvas                           # noqa: PLC0415
+
+    if r.clipboard is not None:                                   # Roi.java:1561
+        return []
+    if r.type == RECTANGLE:                                       # Roi.java:1566-1583
+        rx, ry, rw, rh = r.float_bounds()                         # Roi.java:1566-1569
+        sx1 = image_canvas.screen_x(src_x, rx, mag)               # Roi.java:1570
+        sy1 = image_canvas.screen_x(src_y, ry, mag)               # Roi.java:1571
+        sx3 = image_canvas.screen_x(src_x, rx + rw, mag)          # Roi.java:1572
+        sy3 = image_canvas.screen_x(src_y, ry + rh, mag)          # Roi.java:1573
+        sx2 = sx1 + int((sx3 - sx1) / 2)                          # Roi.java:1574
+        sy2 = sy1 + int((sy3 - sy1) / 2)                          # Roi.java:1575
+        return [
+            (sx1, sy1),                                           # 0: NW (:1576)
+            (sx2, sy1),                                           # 1: N  (:1577)
+            (sx3, sy1),                                           # 2: NE (:1578)
+            (sx3, sy2),                                           # 3: E  (:1579)
+            (sx3, sy3),                                           # 4: SE (:1580)
+            (sx2, sy3),                                           # 5: S  (:1581)
+            (sx1, sy3),                                           # 6: SW (:1582)
+            (sx1, sy2),                                           # 7: W  (:1583)
+        ]
+    if r.type == OVAL:                                            # OvalRoi.java:382-399
+        rx, ry, rw, rh = r.float_bounds()
+        sx1 = image_canvas.screen_x(src_x, rx, mag)               # OvalRoi.java:382
+        sy1 = image_canvas.screen_x(src_y, ry, mag)               # OvalRoi.java:383
+        sx3 = image_canvas.screen_x(src_x, rx + rw, mag)          # OvalRoi.java:384
+        sy3 = image_canvas.screen_x(src_y, ry + rh, mag)          # OvalRoi.java:385
+        sx2 = sx1 + int((sx3 - sx1) / 2)                          # OvalRoi.java:386
+        sy2 = sy1 + int((sy3 - sy1) / 2)                          # OvalRoi.java:387
+        sw2 = int(0.14645 * (sx3 - sx1))                          # OvalRoi.java:389
+        sh2 = int(0.14645 * (sy3 - sy1))                          # OvalRoi.java:390
+        return [
+            (sx1 + sw2, sy1 + sh2),                               # 0: NW (:392)
+            (sx2, sy1),                                           # 1: N  (:393)
+            (sx3 - sw2, sy1 + sh2),                               # 2: NE (:394)
+            (sx3, sy2),                                           # 3: E  (:395)
+            (sx3 - sw2, sy3 - sh2),                               # 4: SE (:396)
+            (sx2, sy3),                                           # 5: S  (:397)
+            (sx1 + sw2, sy3 - sh2),                               # 6: SW (:398)
+            (sx1, sy2),                                           # 7: W  (:399)
+        ]
+    if r.type == LINE:                                            # Line.java:589-597
+        x1, y1, x2, y2 = line_ends(r)
+        sx1 = image_canvas.screen_x(src_x, x1, mag)               # Line.java:589
+        sy1 = image_canvas.screen_x(src_y, y1, mag)               # Line.java:590
+        sx2 = image_canvas.screen_x(src_x, x2, mag)               # Line.java:591
+        sy2 = image_canvas.screen_x(src_y, y2, mag)               # Line.java:592
+        sx3 = sx1 + int((sx2 - sx1) / 2)                          # Line.java:593
+        sy3 = sy1 + int((sy2 - sy1) / 2)                          # Line.java:594
+        return [(sx1, sy1), (sx2, sy2), (sx3, sy3)]
+    if r.type in (POLYGON, POLYLINE, ANGLE):                      # PolygonRoi.java:1220-1232
+        if not r.xs or not r.ys:
+            return []
+        return [
+            (image_canvas.screen_x(src_x, px, mag),
+             image_canvas.screen_x(src_y, py, mag))
+            for px, py in zip(r.xs, r.ys)
+        ]
+    return []
+
+
+def is_handle(
+    r: Roi, sx: float, sy: float, src_x: int, src_y: int, mag: float
+) -> int:
+    """`Roi.isHandle` (`Roi.java:1560-1585`), `OvalRoi.isHandle` (`OvalRoi.java:377-401`),
+    `Line.isHandle` (`Line.java:585-599`), and `PolygonRoi.isHandle`
+    (`PolygonRoi.java:1219-1234`).
+
+    Returns the hit handle index (`0..len-1`), or `-1` when `(sx, sy)` misses every handle.
+    """
+    positions = handle_positions(r, src_x, src_y, mag)
+    if not positions:
+        return -1
+    if r.type == LINE:                                            # Line.java:586-598
+        size = HANDLE_SIZE + 5                                    # :586
+        if r.stroke_width > 1.0:                                  # :587
+            size += int(math.log(r.stroke_width))
+        half_size = size // 2                                     # :588
+        for idx, (hx, hy) in enumerate(positions):
+            if idx == 2:                                          # :593-597, midpoint +1 margin
+                x0 = hx - half_size - 1
+                y0 = hy - half_size - 1
+                span = size + 2
+            else:                                                 # :589-592, 595-596
+                x0 = hx - half_size
+                y0 = hy - half_size
+                span = size
+            if x0 <= sx <= x0 + span and y0 <= sy <= y0 + span:
+                return idx
+        return -1
+    if r.type in (POLYGON, POLYLINE, ANGLE):                      # PolygonRoi.java:1222-1233
+        size = DEFAULT_HANDLE_SIZE + 5                            # :1222
+    else:                                                         # Roi.java:1563-1565, OvalRoi.java:380-381
+        size = DEFAULT_HANDLE_SIZE + 3
+    half_size = size // 2
+    for idx, (hx, hy) in enumerate(positions):
+        x0 = hx - half_size
+        y0 = hy - half_size
+        if x0 <= sx <= x0 + size and y0 <= sy <= y0 + size:
+            return idx
+    return -1
+
+
+def move_roi(r: Roi, dx: int | float, dy: int | float) -> Roi:
+    """Pure translation of `r` by `(dx, dy)` in image pixels
+    (`Roi.setLocation`, `Roi.java:255-291`; `Line.setLocation`, `Line.java:659-666`;
+    `PolygonRoi.setLocation`, `PolygonRoi.java:1689-1693`).
+
+    Returns a new `Roi` preserving all non-geometric attributes; never mutates `r`.
+    For `COMPOSITE` (`ShapeRoi`), `r.shape` is stored relative to `(r.x, r.y)`
+    (`ShapeRoi.java:93-95`), so shifting `(x, y)` moves the composite without modifying `shape`.
+    """
+    idx = int(round(dx))
+    idy = int(round(dy))
+    new_x = r.x + idx                                             # Roi.java:256
+    new_y = r.y + idy                                             # Roi.java:257
+    if r.type == LINE:                                            # Line.java:664-666
+        x1, y1, x2, y2 = line_ends(r)
+        new_bounds: tuple[float, float, float, float] | None = (
+            float(x1 + dx), float(y1 + dy), float(x2 + dx), float(y2 + dy)
+        )
+    elif r.bounds is not None:                                    # Roi.java:266-267, 283-284
+        bx, by, bw, bh = r.bounds
+        new_bounds = (float(bx + dx), float(by + dy), float(bw), float(bh))
+    else:
+        new_bounds = None
+    if r.xs and r.ys:
+        new_xs = tuple(v + idx if isinstance(v, int) else float(v + dx) for v in r.xs)
+        new_ys = tuple(v + idy if isinstance(v, int) else float(v + dy) for v in r.ys)
+    else:
+        new_xs, new_ys = r.xs, r.ys
+    if r.x_spline is not None and r.y_spline is not None:
+        new_x_spline: tuple[float, ...] | None = tuple(float(v + dx) for v in r.x_spline)
+        new_y_spline: tuple[float, ...] | None = tuple(float(v + dy) for v in r.y_spline)
+    else:
+        new_x_spline, new_y_spline = r.x_spline, r.y_spline
+    new_xc = r.x_center if math.isnan(r.x_center) else r.x_center + float(dx)
+    new_yc = r.y_center if math.isnan(r.x_center) else r.y_center + float(dy)
+    return replace(
+        r,
+        x=new_x,
+        y=new_y,
+        bounds=new_bounds,
+        xs=new_xs,
+        ys=new_ys,
+        x_spline=new_x_spline,
+        y_spline=new_y_spline,
+        x_center=new_xc,
+        y_center=new_yc,
+    )
+
+
+def resize_roi_by_handle(r: Roi, handle: int, ox: float, oy: float) -> Roi:
+    """Pure resize of `r` by dragging `handle` to image coordinates `(ox, oy)`.
+
+    * `RECTANGLE` / `OVAL` (`Roi.java:943-991`, `OvalRoi.java:70-102`): updates the dragged
+      edge or corner for handles `0..7` (applying `OvalRoi`'s `0.14645` corner inset on
+      `OVAL` corners `0, 2, 4, 6`), normalizes flipped coordinates via `min`/`abs` so
+      dragging past the opposite edge flips cleanly, and clamps `width >= 1`, `height >= 1`.
+    * `LINE` (`Line.java:161-235, 350-364`): handle `0` moves `(x1, y1)`, handle `1` moves
+      `(x2, y2)`, handle `2` translates the whole line so its midpoint lands at `(ox, oy)`.
+    * `POLYGON`, `POLYLINE`, `ANGLE`, `FREEROI`, `TRACED_ROI`
+      (`PolygonRoi.java:609-641, 692-745`): moves vertex `handle`, recomputes bounding box
+      (adding `+1` for `POLYLINE`/`ANGLE` per `PolygonRoi.java:721-723`), and clears any
+      stale spline fit.
+    """
+    if r.type in (RECTANGLE, OVAL):                               # Roi.java:950-990, OvalRoi.java:76-102
+        if not (0 <= handle <= 7):
+            return replace(r)
+        iox = int(round(ox))
+        ioy = int(round(oy))
+        left, top = r.x, r.y                                      # Roi.java:950
+        right, bottom = r.x + r.width, r.y + r.height
+        if r.type == OVAL:                                        # OvalRoi.java:77-78
+            w2 = int(0.14645 * r.width)
+            h2 = int(0.14645 * r.height)
+        else:
+            w2 = 0
+            h2 = 0
+        if handle == 0:                                           # NW (Roi:958-960, OvalRoi:85)
+            left, top = iox - w2, ioy - h2
+        elif handle == 1:                                         # N  (Roi:961-963, OvalRoi:86)
+            top = ioy
+        elif handle == 2:                                         # NE (Roi:964-966, OvalRoi:87)
+            right, top = iox + w2, ioy - h2
+        elif handle == 3:                                         # E  (Roi:967-969, OvalRoi:88)
+            right = iox
+        elif handle == 4:                                         # SE (Roi:970-972, OvalRoi:89)
+            right, bottom = iox + w2, ioy + h2
+        elif handle == 5:                                         # S  (Roi:973-975, OvalRoi:90)
+            bottom = ioy
+        elif handle == 6:                                         # SW (Roi:976-978, OvalRoi:91)
+            left, bottom = iox - w2, ioy + h2
+        elif handle == 7:                                         # W  (Roi:979-981, OvalRoi:92)
+            left = iox
+        nx = min(left, right)
+        ny = min(top, bottom)
+        nw = max(1, abs(right - left))                            # Roi.java:983-986
+        nh = max(1, abs(bottom - top))                            # Roi.java:987-990
+        return replace(
+            r,
+            x=nx,
+            y=ny,
+            width=nw,
+            height=nh,
+            bounds=None,
+            sub_pixel=False,
+        )
+
+    if r.type == LINE:                                            # Line.java:174-235, 350-364
+        x1, y1, x2, y2 = line_ends(r)
+        if handle == 0:                                           # Line.java:178-182
+            x1, y1 = float(ox), float(oy)
+        elif handle == 1:                                         # Line.java:204-208
+            x2, y2 = float(ox), float(oy)
+        elif handle == 2:                                         # Line.java:230-234
+            dx = float(ox) - (x1 + (x2 - x1) / 2.0)
+            dy = float(oy) - (y1 + (y2 - y1) / 2.0)
+            x1 += dx
+            y1 += dy
+            x2 += dx
+            y2 += dy
+        else:
+            return replace(r)
+        bx, by = min(x1, x2), min(y1, y2)                         # Line.java:355-356
+        bw, bh = abs(x2 - x1), abs(y2 - y1)                       # Line.java:357-358
+        ix, iy, iw, ih = int_bounds(bx, by, bw, bh, True)         # Line.java:359
+        return replace(
+            r,
+            x=ix,
+            y=iy,
+            width=iw,
+            height=ih,
+            bounds=(float(x1), float(y1), float(x2), float(y2)),
+        )
+
+    if r.type in (POLYGON, POLYLINE, ANGLE, FREEROI, TRACED_ROI):  # PolygonRoi.java:623-641
+        if not r.xs or not r.ys or not (0 <= handle < len(r.xs)):
+            return replace(r)
+        xs = list(r.xs)
+        ys = list(r.ys)
+        if r.sub_pixel:                                           # PolygonRoi.java:625-627, 727-745
+            xs[handle] = float(ox)
+            ys[handle] = float(oy)
+            fxs = tuple(float(v) for v in xs)
+            fys = tuple(float(v) for v in ys)
+            bx, by = min(fxs), min(fys)
+            bw, bh = max(fxs) - bx, max(fys) - by
+            ix, iy, iw, ih = int_bounds(bx, by, bw, bh, r.is_line_or_point())
+            return replace(
+                r,
+                x=ix,
+                y=iy,
+                width=iw,
+                height=ih,
+                xs=fxs,
+                ys=fys,
+                bounds=(float(bx), float(by), float(bw), float(bh)),
+                x_spline=None,
+                y_spline=None,
+            )
+        xs[handle] = int(round(ox))                               # PolygonRoi.java:629-630
+        ys[handle] = int(round(oy))
+        ixs = tuple(int(v) for v in xs)
+        iys = tuple(int(v) for v in ys)
+        ix, iy = min(ixs), min(iys)                               # PolygonRoi.java:700-720
+        iw, ih = max(ixs) - ix, max(iys) - iy
+        if r.is_line_or_point():                                  # PolygonRoi.java:721-723
+            iw += 1
+            ih += 1
+        return replace(
+            r,
+            x=ix,
+            y=iy,
+            width=iw,
+            height=ih,
+            xs=ixs,
+            ys=iys,
+            bounds=None,
+            x_spline=None,
+            y_spline=None,
+        )
+
+    return replace(r)
