@@ -262,29 +262,28 @@ def test_the_alt_key_arm_is_transcribed_and_unreachable():
     """`:29-32` picks `Untitled.ijm` over `Untitled.txt` when alt is down.
 
     `IJ.alt_key_down` is permanently false — `executer` builds no modifier state — so the arm
-    cannot be reached by a PyFiji gesture and is driven here by moving the predicate. Both names
-    are in `_ARGUMENT_BY_NAME` and both are diverted, so the alt key changes the Script Editor's
-    tab title and nothing else about the row's answer.
+    cannot be reached by a PyFiji gesture and is driven here by moving the predicate. Batch 11
+    (`B11-1`) opened both names in ij1's `Editor`, so the alt key changes the editor's title
+    between `Untitled.txt` and `Untitled.ijm`.
     """
     from pyfiji.ij1.ij import IJ
     assert IJ.alt_key_down() is False
     plugin = new_plugin.NewPlugin()
-    with pytest.raises(NotTranscribed) as raised:
-        plugin.run("text")
-    plain = str(raised.value)
+    plugin.run("text")
+    assert plugin.name == "Untitled.txt"
+    assert opened[-1].created == ("Untitled.txt", "")
 
     original = type(IJ).alt_key_down
     try:
         type(IJ).alt_key_down = lambda self: True
         pressed = new_plugin.NewPlugin()
-        with pytest.raises(NotTranscribed) as raised_alt:
-            pressed.run("text")
+        pressed.run("text")
     finally:
         type(IJ).alt_key_down = original
     assert pressed.name == "Untitled.ijm"
     assert pressed.name.endswith(DIVERTED_SUFFIXES) and plugin.name.endswith(
         DIVERTED_SUFFIXES)
-    assert str(raised_alt.value) == plain, "one sentence answers both names"
+    assert opened[-1].created == ("Untitled.ijm", "")
 
 
 def test_the_table_arm_is_not_this_class_s_row_and_needs_a_text_window():
@@ -517,33 +516,27 @@ def test_the_four_template_rows_carry_the_resource_into_create():
 
 
 def test_the_resource_macro_tool_needs_is_the_one_that_is_not_shipped():
-    """`Circle_Tool.txt` — the fifth name `:90` can be asked for, and the only one still absent.
+    """`Circle_Tool.txt` — the fifth name `:90` can be asked for, shipped as of Batch 11 (`B11-1`).
 
-    Its row is diverted by the patcher, so the resource sits below a window this port does not
-    owe; the refusal names both, which is what the split this file measures is for. The null is
-    also what keeps `:99`'s test a live test against a value rather than a dead branch.
+    `NewPlugin._template("Circle_Tool.txt")` now reads the vendored macro template and
+    `NewPlugin().run("macro-tool")` opens `Circle_Tool.txt` in `Editor`.
     """
-    assert new_plugin._template("Circle_Tool.txt") is None
+    text = new_plugin._template("Circle_Tool.txt")
+    assert text is not None and 'macro "Circle Tool' in text
     plugin = new_plugin.NewPlugin()
-    with pytest.raises(NotTranscribed) as raised:
-        plugin.run("macro-tool")
-    assert "openFromIJJarAsString" in str(raised.value)
-    assert "Script Editor" in str(raised.value)
+    plugin.run("macro-tool")
+    assert opened[-1].created == ("Circle_Tool.txt", text)
 
 
 def test_the_rows_that_need_no_resource_do_not_claim_one():
-    """The other side of the same split: a sentence naming a gap a row has not got is a lie
-    about the row, and `text`, `macro` and `text+dialog` are `TEXT_FILE` or `MACRO` rather than
-    TEMPLATE.
-
-    Only the two diverted ones still have a sentence to read; `text+dialog` runs, so what is
-    asserted for it is that `create_macro` never reached `_template` at all.
+    """The other side of the same split: `text`, `macro` and `text+dialog` are `TEXT_FILE` or
+    `MACRO` rather than `TEMPLATE`, so all three open an `Editor` with empty text `""`.
     """
-    for arg in ("text", "macro"):
+    for arg, expected_name in (("text", "Untitled.txt"), ("macro", "Macro.ijm")):
+        del opened[:]
         plugin = new_plugin.NewPlugin()
-        with pytest.raises(NotTranscribed) as raised:
-            plugin.run(arg)
-        assert "openFromIJJarAsString" not in str(raised.value)
+        plugin.run(arg)
+        assert opened[-1].created == (expected_name, ""), arg
     del opened[:]
     plugin = new_plugin.NewPlugin()
     macro.set_options("pyfiji-suppresses-the-dialog")
@@ -707,7 +700,8 @@ def test_the_nine_labels_are_three_gaps_and_six_rows_and_nothing_else():
     labels = {label for _arg, label in ROWS}
     assert set(new_plugin.MENU_GAPS) | set(new_plugin.MENU_ROWS) == labels
     assert not set(new_plugin.MENU_GAPS) & set(new_plugin.MENU_ROWS)
-    assert len(new_plugin.MENU_GAPS) == 3 and len(new_plugin.MENU_ROWS) == 6
+    # Batch 11 (`B11-1`): `Text Window`, `Macro`, and `Macro Tool` now run (0 gaps, 9 rows).
+    assert len(new_plugin.MENU_GAPS) == 0 and len(new_plugin.MENU_ROWS) == 9
     for label in new_plugin.MENU_GAPS:
         assert executer.MECHANISM_GAPS[label] == new_plugin.MENU_GAPS[label]
     for label in new_plugin.MENU_ROWS:
@@ -758,29 +752,21 @@ def test_the_three_sentences_left_all_name_the_window_that_is_not_ij1_s():
                         if "Script Editor" in s)
     ij1_editor = set(label for label, s in new_plugin.MENU_GAPS.items()
                      if "ij.plugin.frame.Editor" in s)
-    assert script_editor == {"Text Window", "Macro", "Macro Tool"}
-    assert ij1_editor == set(), "the six that named it are rows now"
+    # Batch 11 (`B11-1`): all nine `NewPlugin` rows now run in `Editor`, leaving `MENU_GAPS` empty.
+    assert script_editor == set()
+    assert ij1_editor == set(), "all nine rows run now"
     assert script_editor == set(new_plugin.MENU_GAPS)
 
 
 def test_the_name_table_covers_every_diverted_name_and_nothing_else():
-    """`_ARGUMENT_BY_NAME`, in both directions, over the four names that still reach it.
-
-    A name `create_macro` can route here and this table has not got is a `KeyError` at the
-    refusal — the row would crash instead of refusing. An entry no name reaches is a sentence
-    nothing says, which is `NO_FAITHFUL_FORM`'s rule applied to a smaller table.
-
-    **The table fell from ten entries to four with
-    [#495](https://github.com/aseeber/PyFiji/issues/495)**, because `_refuse` moved to `:88`,
-    above the rename, and the six names below it open a window instead. So the membership test
-    is now the patcher's own predicate, asserted as such: every key ends `.txt` or `.ijm`, and
-    every name the chain produces that does **not** end in one of those is a row that runs.
+    """`_ARGUMENT_BY_NAME` emptied in Batch 11 (`B11-1`) once all four `.txt`/`.ijm` names opened
+    in `Editor` instead of refusing.
     """
     produced = set(name_for(arg) for arg, _label in ROWS) | {"Untitled.ijm"}
     diverted = set(name for name in produced if name.endswith(DIVERTED_SUFFIXES))
-    assert diverted == set(new_plugin._ARGUMENT_BY_NAME)
-    assert len(new_plugin._ARGUMENT_BY_NAME) == 4
-    assert set(new_plugin._ARGUMENT_BY_NAME.values()) <= set(new_plugin.NOT_TRANSCRIBED)
+    assert diverted == {"Untitled.txt", "Untitled.ijm", "Macro.ijm", "Circle_Tool.txt"}
+    assert new_plugin._ARGUMENT_BY_NAME == {}
+    assert new_plugin.NOT_TRANSCRIBED == {}
     assert produced - diverted == {"Script.js", "My_Plugin.java", "Filter_Plugin.java",
                                    "Plugin_Frame.java", "Prototype_Tool.java", "Untitled"}
 

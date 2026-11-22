@@ -16,26 +16,25 @@ in this repository whenever you want exact current counts:
 
 ## 1. Menu Items Refusing by Name
 
-### `executer.MECHANISM_GAPS` (and `commands.MENU_GAPS`)
+### `executer.MECHANISM_GAPS`
 
 These registered ImageJ 1.x menu rows are transcribed up to a declared missing mechanism
-and raise `NeedsMechanism` naming what they lack:
+and raise `NeedsMechanism` naming what they lack (`File > New > Text Window`,
+`Plugins > New > Macro`, `Plugins > New > Macro Tool`, and
+`Plugins > Macros > Startup Macros...` now run in `Editor` as of Batch 11):
 
 | Menu path | Label | Class | Missing mechanism / ruling |
 | --- | --- | --- | --- |
 | `Plugins > Install... ` | `Install... ` | `PluginInstaller` | Writable plugins directory ruling (`docs/adr/0017-menu-row-sources.md`, `tools/write_census.py`) |
 | `Image > Overlay > Labels...` | `Labels...` | `OverlayLabels` | Overlay label properties (`drawLabels`, `drawNames`, `drawBackgrounds`, `labelColor`, `labelFont`), declined in ADR 0007 §6 |
-| `Plugins > New > Macro` | `Macro` | `NewPlugin` | Non-image top-level window (Fiji Script Editor for `Macro.ijm`) |
-| `Plugins > New > Macro Tool` | `Macro Tool` | `NewPlugin` | `Tools.openFromIJJarAsString` for `/macros/Circle_Tool.txt` and Fiji Script Editor |
-| `File > New > Text Window` | `Text Window` | `NewPlugin` | Non-image top-level window (Fiji Script Editor for `Untitled.txt`) |
 | `File > Print...` | `Print...` | `filter.Printer` | Platform print job (`java.awt.print.PrinterJob`) |
-| `Plugins > Macros > Startup Macros...` | `Startup Macros...` | `Commands` (`commands.MENU_GAPS`) | Non-image top-level window (Fiji Script Editor for `StartupMacros.fiji.ijm`) |
 | `Plugins > Utilities > Threads` | `Threads` | `ThreadLister` | `java.lang.ThreadGroup` tree (`getPriority` has no Python counterpart) |
 
 ### Registered `NotBuilt` rows
 
+(`Edit > Options > Memory & Threads...` (`ij.plugin.Memory`) now runs as of Batch 11.)
+
 - Shown on the menu bar:
-  - `Edit > Options > Memory & Threads...` (`ij.plugin.Memory`)
   - `Plugins > Compile and Run...` (`ij.plugin.Compiler`)
 - Registered in `executer.COMMANDS` with no menu row on the bar (networked sample images):
   - `Bridge (174K)` (`ij.plugin.URLOpener("bridge.gif")`)
@@ -43,9 +42,9 @@ and raise `NeedsMechanism` naming what they lack:
 
 ### Transcribed classes whose default click arm still refuses (`an unbuilt arm`)
 
-- `Edit > Options > Arrow Tool...` (`ArrowToolOptions`): dialog and preferences run once
-  the arrow tool is active, but the initial `Toolbar.setTool2` switch still refuses when
-  another tool is selected.
+(`Edit > Options > Arrow Tool...` (`ArrowToolOptions`) default click now runs via
+`Toolbar.setTool` / `setTool2` as of Batch 11.)
+
 - `File > Save As > AVI... ` (`filter.AVI_Writer`): `AVI_Writer.write_image` handles
   uncompressed AVI output, while compressed PNG/JPEG frame encoding and
   composite/hyperstack/overlay rendering refuse by name.
@@ -53,9 +52,9 @@ and raise `NeedsMechanism` naming what they lack:
 ### `Executer` ladder rungs (`executer.LADDER_GAPS`)
 
 Menu leaves without a command-table entry fall through `Executer.else_branch` and refuse
-via `NeedsMechanism`:
+via `NeedsMechanism` (`File > Open Recent > ...` now runs via `Executer.open_recent` /
+`IJ.open` as of Batch 11):
 
-- `File > Open Recent > ...` -> `IJ.open for an arbitrary path`
 - `Help > Examples > ...` -> `script editor`
 - Macro menu commands / LUT loader / macro-text repeat rung -> `macro interpreter`,
   `LUT loader`
@@ -107,7 +106,7 @@ python tools/port_barrier.py --method FileSaver.saveAsTiff   # refusal paths bel
 python tools/silent_arms.py              # live census of named absences in docstrings
 ```
 
-On the automated workflow suite (`.scratch/workflows/run.py`), the only two remaining
+On the automated workflow suite (`workflows/run.py`), the only two remaining
 misses outside `needs-network` and `ungraded` window steps correspond directly to the two
 non-goals documented in Section 2 above:
 

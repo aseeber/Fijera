@@ -152,7 +152,8 @@ def test_the_entry_it_leaves_is_the_widest_in_the_queue_and_keeps_its_name():
     """
     named = [cs.mechanism_named(s) for s in cs.live_refusals().values()]
     # **Five as of Batch 5 (`B5-6`)**: `Show Info...` ran and left the entry.
-    assert named.count("a non-image top-level window") == 5
+    # **One as of Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
+    assert named.count("a non-image top-level window") == 1
     assert "a non-image top-level window" in [n for n, _p in cs.MECHANISM_NAMES]
 
 

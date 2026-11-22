@@ -633,7 +633,8 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # entirely, which is the third entry that table has removed and the first where the
     # removed class is the one #406 named the whole entry after.
     # **6 -> 5 with Batch 5 (`B5-6`)**: `Image > Show Info...` ran.
-    assert per_name[MECHANISM] == 5
+    # **5 -> 1 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran, leaving `Threads` alone.
+    assert per_name[MECHANISM] == 1
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -675,7 +676,7 @@ WINDOW_CLASSES = (
     # second **class**, which is #483's corrected rule (*a group's size is an upper bound and
     # the fall is the number of sentences naming the class and nothing else*) applied without
     # amendment and tested for the first time on a group in double figures: `Text...` is
-    # `TWO_WINDOWS` and needs `TextPanel.saveAs` and `Editor.saveAs` behind both of its classes.
+    # `TWO_WINDOWS` and needed `TextPanel.saveAs` and `Editor.saveAs` behind both of its classes.
     #
     # And two of the nine left **without running**, by two different routes neither #483 nor
     # #406 described. `Startup Macros...` is re-filed onto the group below, because its cell
@@ -775,7 +776,8 @@ WINDOW_CLASSES = (
     # a different call site from the other three -- `IJ.open` (`Commands.java:167` ->
     # `Opener.java:139-141`) rather than `NewPlugin.createMacro` -- which is why it was filed
     # apart from them and why the misfiling survived #406, #356 and #483.
-    ("Fiji's Script " + "Editor", 4),
+    # **4 -> 0 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and
+    # `Startup Macros...` now run in `Editor`, removing this group from the live table.
     # 2 -> 5 with [#451](https://github.com/aseeber/PyFiji/issues/451), and it is the first
     # time a group has grown by more labels than it holds windows: `Brightness/Contrast...`,
     # `Window/Level...` and `Color Balance...` are three menu rows of **one**
@@ -1009,7 +1011,8 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # from the `Editor` group to the Script Editor group without leaving this list.
     assert not ({"JavaScript", "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
                  "Text Window...", "Edit..."} & set(still))
-    assert "Startup Macros..." in still
+    # Batch 11 (`B11-1`): `Startup Macros...`, `Text Window`, `Macro`, and `Macro Tool` now run.
+    assert "Startup Macros..." not in still
     # ~~`assert "Interactive Interpreter..." not in still`~~ — **true from #495 to
     # [#586](https://github.com/aseeber/PyFiji/issues/586) and false now.** That label's
     # sentence names *two* mechanisms, this entry's and the language's, so it sits under
@@ -1121,7 +1124,8 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # group is named for. The six that stay name five window classes, and the class that
     # gave this entry its name is no longer one of them.
     # **6 -> 5 with Batch 5 (`B5-6`)**: `Image > Show Info...` ran (`Text Window` remains with the other four).
-    assert len(still) == 5
+    # **5 -> 1 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran, leaving `Threads` alone.
+    assert len(still) == 1
     assert "Monitor Memory..." not in still, "#657, and the PlugInFrame group's last label"
     assert "Control Panel..." not in still, "#631, by running"
     assert "Open as Panel" not in still, "#631, by re-filing onto a preference write"
@@ -1225,12 +1229,12 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # and it is now the mechanism for none of the 6. The partition still holds, which is the
     # only thing this sum can say.
     # **6 -> 5 with Batch 5 (`B5-6`)**: `Show Info...` ran, leaving five classes over five labels.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 5
+    # **5 -> 1 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran, leaving `Threads` (`ij.text.TextWindow`) alone.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 1
     assert "ij.plugin.frame." + "PlugInFrame" not in dict(WINDOW_CLASSES), (
         "the frame this ticket built answered six of the entry until #537, #535, #547, "
         "#588, #597 and #657 built six of their contents -- #406's body said most, and the "
         "honest reading is that it was six of twenty-five and is now none of six")
-    assert max(n for _, n in WINDOW_CLASSES) == 4, (
-        "and the largest group is Fiji's Script Editor's alone, which has not moved since "
-        "#495 -- the three-way tie #554 recorded lasted one landing, because #555 took "
-        "`PlugInDialog`'s out of the table and `PlugInFrame`'s is 3")
+    # Batch 11 (`B11-1`): Fiji's Script Editor group (4) cleared, leaving `ij.text.TextWindow` (1) alone.
+    assert max(n for _, n in WINDOW_CLASSES) == 1, (
+        "only `Threads` (`ij.text.TextWindow`) remains after Batch 11 cleared Fiji's Script Editor")

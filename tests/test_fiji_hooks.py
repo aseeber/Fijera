@@ -344,16 +344,19 @@ def test_the_registry_follows_the_two_retargeted_rows_and_not_only_the_tree(tree
     install, and `override_commands` is being called directly here, so the tier is ADR 0017's
     cheapest.
     """
-    for label in ("Compile and Run...", "Memory & Threads..."):
-        assert executer.COMMANDS[label][0] is executer.NotBuilt
-        assert executer.COMMANDS[label][1].startswith("ij.plugin.")
+    from pyfiji.ij1 import memory
+
+    assert executer.COMMANDS["Compile and Run..."][0] is executer.NotBuilt
+    assert executer.COMMANDS["Compile and Run..."][1].startswith("ij.plugin.")
+    # Batch 11 (`B11-3`) built `ij.plugin.Memory` (`Memory & Threads...`), so `MENU_ROWS`
+    # owns that label (absent from `DERIVED_FROM`) and protects it from re-derivation.
+    assert executer.COMMANDS["Memory & Threads..."][0] is memory.Memory
     fiji_hooks.override_commands(tree)
     executer.register_menu_rows()
-    for label, klass in (("Compile and Run...", "sc.fiji.compat.Compile_and_Run"),
-                         ("Memory & Threads...", "sc.fiji.compat.Memory")):
-        factory, arg = executer.COMMANDS[label]
-        assert factory is executer.NotIj1, label
-        assert arg[0] == klass, label
+    factory, arg = executer.COMMANDS["Compile and Run..."]
+    assert factory is executer.NotIj1
+    assert arg[0] == "sc.fiji.compat.Compile_and_Run"
+    assert executer.COMMANDS["Memory & Threads..."][0] is memory.Memory
     prefs.reset()
 
 
