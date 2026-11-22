@@ -479,16 +479,16 @@ class Executer:
             recorder.set_command(self.command)              # :66
 
         entry = COMMANDS.get(self.command)
-        if entry is None:
-            # The ladder is inside ij1's bracket too (`runCommand` is one call and handles
-            # the unknown-label rungs), so the closing half is here as well.
-            result = else_branch(self.command, self.repeating_command)
-            if recording:
-                recorder.save_command()                     # :68
-            return result
-        factory, arg = entry
         plugin = None
         try:
+            if entry is None:
+                # The ladder is inside ij1's bracket too (`runCommand` is one call and handles
+                # the unknown-label rungs), so the closing half is here as well.
+                result = else_branch(self.command, self.repeating_command)
+                if recording:
+                    recorder.save_command()                 # :68
+                return result
+            factory, arg = entry
             # **Inside the try, which is where ij1 has it** — `runCommand` does the lookup
             # *and* the instantiation inside `run`'s `catch (Throwable)` (`:74`), and until
             # #99 this line sat above it. Nothing built could tell the difference, because a
@@ -615,10 +615,6 @@ LADDER_GAPS = {
     #: `Executer.loadLut` (`Executer.java:211-237`) — five spellings of the label tried
     #: against `luts/`, then `IJ.open(path)`.
     "lut": "LUT loader",
-    #: `Executer.openRecent` (`:242-253`) — the label *is* the path, and `IJ.open` is the
-    #: whole body. PyFiji opens named formats through `opener`; what is missing is ij1's
-    #: dispatch-on-anything entry point.
-    "recent": "IJ.open for an arbitrary path",
     #: `Editor.openExample` (`Editor.java:959-994`) — it fetches the script from
     #: `wsr.imagej.net` and opens an `Editor` on it, running it when
     #: `Prefs.autoRunExamples`. Two gaps and the editor is the nearer one.
@@ -660,7 +656,8 @@ def else_branch(cmd, repeating=False):
     are tried here in ij1's order and each is a separate function, and
     `tests/test_menus.py` asserts a label two rungs could claim goes to the earlier.
 
-    PyFiji answers each rung with `NeedsMechanism` rather than doing the work —
+    PyFiji runs `open_recent` (`Executer.java:242-252`) through `opener.open` and answers
+    the remaining unbuilt rungs with `NeedsMechanism` —
     [ADR 0018](../../../docs/adr/0018-refusal-classes.md), and `LADDER_GAPS` above is what
     each names. That keeps the ratchet honest: `tools/command_survey.py --check` allows
     **one** silent row, and every row these four generators add would otherwise be a
@@ -701,8 +698,8 @@ def else_branch(cmd, repeating=False):
         return NeedsMechanism().run(LADDER_GAPS["macro"])
     if lut_exists(cmd):                                         # :159-160
         return NeedsMechanism().run(LADDER_GAPS["lut"])
-    if is_recent_path(cmd):                                     # :162-163
-        return NeedsMechanism().run(LADDER_GAPS["recent"])
+    if open_recent(cmd):                                        # :161-162
+        return None
     if is_example(cmd):                                         # :165-168
         return NeedsMechanism().run(LADDER_GAPS["example"])
     # `:169-176` — the three aliases. See above: nothing to redirect to yet.
@@ -809,6 +806,49 @@ def is_recent_path(cmd):
     if menu is None:
         return False                                            # :244
     return any(item.label == cmd for item in menu.items)        # :245-249
+
+
+def open_recent(cmd):
+    """`Executer.openRecent`, `Executer.java:242-252` — open a `File ▸ Open Recent` entry.
+
+        Menu menu = Menus.getOpenRecentMenu();
+        if (menu==null) return false;
+        for (int i=0; i<menu.getItemCount(); i++) {
+            if (menu.getItem(i).getLabel().equals(cmd)) {
+                IJ.open(cmd);
+                return true;
+            }
+        }
+        return false;
+
+    Uses `is_recent_path` (`:243-246`) to test membership in `Menus.getOpenRecentMenu()`,
+    expands a leading `~` or relative path via `opener.make_full_path` (`Opener.java:96`),
+    reports a missing local file through `IJ.error("Opener", ...)` (`Opener.java:155-169`)
+    instead of falling into `open_image`'s `UNKNOWN` refusal, and otherwise opens the path
+    through `opener.open` with `macroRunning` set as `IJ.open(String)` does
+    (`IJ.java:1957-1962`). Returns `True` when `cmd` matched a recent-menu entry.
+    """
+    if not is_recent_path(cmd):                                 # :243-246
+        return False                                            # :244, :251
+    from pyfiji.ij1 import opener
+
+    path = os.path.expanduser(cmd) if cmd.startswith("~") else cmd
+    is_url = "://" in path or "file:/" in path                  # Opener.java:87
+    full_path = path if is_url else opener.make_full_path(path) # Opener.java:96
+    if not is_url and not os.path.exists(full_path):            # Opener.java:155-169
+        display = os.path.basename(full_path) if len(full_path) > 64 else full_path
+        msg = "File not found:"
+        if len(display) <= 64:
+            msg += " \n" + display
+        IJ.error("Opener", msg)
+        return True                                             # :248
+    was_macro = IJ.macro_running()                              # IJ.java:1957
+    IJ.set_macro_running(True)
+    try:
+        opener.open(full_path)                                  # :247 -> IJ.java:1961
+    finally:
+        IJ.set_macro_running(was_macro)                         # IJ.java:1962
+    return True                                                 # :248
 
 
 def is_example(cmd):
