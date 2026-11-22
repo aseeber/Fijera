@@ -171,8 +171,11 @@ class _HeadlessEditor:
 
 def install_hooks():
     """Record every option key a dialog looks up, and every macro error message."""
+    from pyfiji import ext
     from pyfiji.ij1 import editor, macro, generic_dialog
     from pyfiji.ij1 import image_plus, interpreter, text_window
+
+    ext.install(None)
 
     text_window.show_listener = lambda title, headings, lines, width, height: (
         _HeadlessTextWindow(title, headings, lines, width, height)
