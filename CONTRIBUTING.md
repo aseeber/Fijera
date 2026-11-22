@@ -1,0 +1,129 @@
+# Contributing to PyFiji
+
+Thank you for contributing to PyFiji! PyFiji is an **independent open-source project** (MIT License) and is **not affiliated with, sponsored by, or endorsed by** the ImageJ project (US National Institutes of Health) or the Fiji project.
+
+Before writing code, please read the architecture, cleanroom licensing rules, and verification workflow below.
+
+---
+
+## 1. Development Setup
+
+Python **3.10 or newer** is required. Create a virtual environment and install PyFiji in editable mode with test dependencies:
+
+```bash
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -e ".[dev]"
+```
+
+Optional extras you can include during development:
+
+```bash
+.venv/Scripts/python.exe -m pip install -e ".[dev,codecs,formats,packaging]"
+```
+
+On Windows:
+
+- Use the venv interpreter (`.venv/Scripts/python.exe`) so `PySide6-Essentials` and all dependencies resolve cleanly.
+- If you are working inside a `git worktree`, run Python with `PYTHONPATH` pointed at **your worktree's `src/`** (or via Git Bash `bash .claude/exec/py <args>`), otherwise the shared editable `.venv` will import the main checkout's `src/` instead of yours:
+
+  ```powershell
+  $env:PYTHONPATH = "$(Get-Location)\src"
+  F:\PyFiji\.venv\Scripts\python.exe -m pytest -q tests/test_provenance.py
+  ```
+
+- Write **LF (`\n`)** line endings for all tracked source, test, and documentation files.
+
+### Test Safety Rules
+
+- **Never launch a visible Fiji/ImageJ window or call `.show()` on Qt widgets in tests.** Widgets are constructed and inspected without calling `.show()`.
+- **Never modify `C:\Utility\Fiji.app` or `~/.imagej/IJ_Prefs.txt`.** Tests that touch preferences must isolate `USERPROFILE` / `prefs` or use `tmp_path` / `prefs.reset()`.
+
+---
+
+## 2. Layer A vs Layer B & Cleanroom Licensing Policy
+
+PyFiji separates public-domain ImageJ 1.x transcription from cleanroom Python extensions:
+
+### Layer A (`src/pyfiji/ij1/`) — Public-Domain ImageJ 1.54p Transcription
+
+- Transcribes **ImageJ 1.54p** (public domain, US NIH, 17 U.S.C. §105) into pure Python with line-level Java citations (e.g., `# ImageProcessor.java:95`).
+- Where a method or branch is not yet transcribed, raise `NotTranscribed` naming the missing ImageJ method/mechanism rather than returning an approximation.
+- **Strict one-way import rule:** `pyfiji.ij1` must **never** import `pyfiji.ext` or `pyfiji.api`. Integration with Layer B happens exclusively through registration hooks (`opener.register_extra_reader`, `opener.register_tiff_postprocessor`, `executer.COMMANDS`, etc.).
+- **Menu bar invariant:** Never invent undocumented rows on the default Fiji menu bar (`tools/command_survey.py` enforces `invented == 0` on a bare install).
+
+### Layer B (`src/pyfiji/ext/` and `src/pyfiji/api.py`) — Cleanroom & Permissive Python
+
+- **NEVER copy, transcribe, or derive from GPL-licensed or academic-restricted Fiji Java plugin source code.**
+- Implement Layer-B algorithms cleanly from published mathematical descriptions, open format specifications, or permissive MIT/BSD/Apache Python libraries (such as `numpy`, `tifffile`, `Pillow`, `nd2`, `czifile`, `readlif`, `zarr`).
+- Every contribution to PyFiji core must be compatible with PyFiji's **MIT License** (while runtime Qt remains dynamically linked under LGPLv3 via `PySide6-Essentials` per [`docs/adr/0004-lgpl-compliance.md`](docs/adr/0004-lgpl-compliance.md)).
+
+---
+
+## 3. Provenance Docstring Rule (`tests/test_provenance.py`)
+
+Every `.py` module under `src/pyfiji/` must open its module docstring on **line 1** with a recognised provenance keyword followed by an em dash (` — `):
+
+- `TRANSCRIPTION — ...` — Layer-A module transcribing ImageJ 1.54p Java source.
+- `NOT A TRANSCRIPTION — ...` — Layer-B modules (`pyfiji.ext.*`, `pyfiji.api`), OS/JDK targets, or Python-native helpers not derived from ImageJ 1.x source.
+- `SCAFFOLDING — ...` / `MEASURED — ...` / `PORT — ...` (including compound forms like `SCAFFOLDING in structure, MEASURED in content — ...`) — UI/measured modules per `CONTEXT.md`.
+
+Verify that every module satisfies this rule before committing:
+
+```bash
+.venv/Scripts/python.exe -m pytest -q tests/test_provenance.py
+```
+
+---
+
+## 4. Two-Tier Verification Workflow
+
+### Fast Daily Verification (`.claude/exec/fast-gate`)
+
+For day-to-day development and pull requests, run the Tier-1 fast gate (`< 90s`):
+
+```bash
+bash .claude/exec/fast-gate
+# or pass extra focused test files:
+bash .claude/exec/fast-gate tests/test_ext_layer.py tests/test_api.py
+```
+
+On Windows PowerShell without Git Bash, run the same Tier-1 checks directly:
+
+```powershell
+$env:PYTHONPATH = "$(Get-Location)\src"
+.venv\Scripts\python.exe workflows/run.py
+.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests/test_provenance.py tests/test_plugins.py tests/test_fast_gate.py
+```
+
+Note: `tests/test_launch_provenance.py` automatically skips live Fiji retake tests unless `PYFIJI_LIVE_FIJI=1` is set in the environment.
+
+### Full Release Verification (`.claude/exec/batch-gate`)
+
+Before cutting a release or closing a milestone batch, run the full gate:
+
+```bash
+bash .claude/exec/batch-gate <worktree-path> <output-dir>
+```
+
+The full gate runs the complete pytest suite (`--ignore=tests/test_launch_provenance.py`), `workflows/run.py`, and the `--check` verification sweeps (`tools/check_sweep.py --check`, `tools/check_clauses.py --check`, `tools/port_barrier.py --check`, `tools/claim_audit.py --check`, etc.).
+
+---
+
+## 5. How to Contribute a Layer-B Plugin or Microscope Reader
+
+### Option A: External `pip`-Installable Plugin (`entry_points`)
+
+External plugins do not need to modify PyFiji's repository at all:
+
+1. Build a standard Python package using `pyfiji.api` (`to_numpy`, `from_numpy`, `roi_to_mask`, `mask_to_roi`, `results_to_dicts`) and/or `pyfiji.ij1.generic_dialog.GenericDialog`.
+2. Expose `[project.entry-points."pyfiji.plugins"]` in your package's `pyproject.toml` pointing to a `register_pyfiji_plugin` callable or descriptor list.
+3. Add headless unit tests verifying menu registration and command execution. See [`docs/plugins.md`](docs/plugins.md) for full examples and the `plugins/<Name>/pyfiji.config` directory format.
+
+### Option B: Built-in Layer-B Extension or Microscope Format Reader (`pyfiji.ext`)
+
+1. **Provenance & Cleanroom Check:** Start the new file under `src/pyfiji/ext/` with `"""NOT A TRANSCRIPTION — ...` and verify zero GPL source copying.
+2. **Permissive & Optional Dependencies:** Avoid adding heavy runtime dependencies to core `[project.dependencies]`. Lazy-import optional vendor readers inside the reader function and raise a clear `ImportError` / `RuntimeError` telling users to run `pip install "pyfiji[formats]"` when the backend is missing.
+3. **Wire via Registration Seams:**
+   - For file readers: register into `pyfiji.ij1.opener.register_extra_reader` (or `register_tiff_postprocessor`) inside `install()` and hook into `pyfiji.ext.readers` / `pyfiji.ext.__init__`.
+   - For GUI commands: register into `executer.COMMANDS` (and optional menu bar items only where appropriate) inside `install(menus=None)`, keeping `install()` idempotent and display-free when `menus is None`.
+4. **Tests:** Add focused tests under `tests/` covering synthetic round-trips, mocked optional dependencies, missing-dependency error messages, and `tests/test_provenance.py`. Never call `.show()` in tests.
