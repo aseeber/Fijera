@@ -20,9 +20,11 @@ has no sliders to grey out and no selector to move, so *doing nothing* is the
 correct behaviour rather than an unimplemented one — and it means the marshalled
 connection can stay in one place.
 """
+from pathlib import Path
+
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 from pyfiji.ij1 import awt_listener, fonts, image_plus, image_window
 from pyfiji.ij1.ij import IJ
@@ -30,6 +32,19 @@ from pyfiji.ui import awt_events
 from pyfiji.ui.canvas import Canvas
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
+
+_ABOUT_IMAGE_TITLE = "About ImageJ"
+
+
+def _licenses_dir() -> Path:
+    """Return the directory containing NOTICE.md, LGPL-3.0.txt, and GPL-3.0.txt."""
+    pkg_licenses = Path(__file__).resolve().parent.parent / "licenses"
+    if pkg_licenses.is_dir():
+        return pkg_licenses
+    repo_licenses = Path(__file__).resolve().parents[3] / "licenses"
+    if repo_licenses.is_dir():
+        return repo_licenses
+    return pkg_licenses
 
 
 class ImageWindow(QWidget, awt_listener.ListenerRegistries):
@@ -109,6 +124,14 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         #: evidence; see `ij1/image_window._CENTER_ON_SCREEN`.
         self.text_gap = (0 if image_window.take_center_on_screen()
                          else image_window.TEXT_GAP)
+        # ADR 0004 §4(c): when displaying Help > About ImageJ..., attach Qt's LGPLv3
+        # copyright notice, license file pointers, and non-affiliation notice below the
+        # canvas without altering imp's pixels or 7-member overlay.
+        self.about_notice = (
+            self._build_about_notice()
+            if imp.title == _ABOUT_IMAGE_TITLE
+            else None
+        )
         self.canvas.fit(int(iw * mag), int(ih * mag))
         self._place()
         self.setStyleSheet(
@@ -171,9 +194,14 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         if self._forced is not None:
             return self.frame_origin + self._forced
         c = self.canvas.state
+        footer_band = self._about_notice_band(c.dst_width)
+        text_gap = (self.text_gap if self.about_notice is not None
+                    else image_window.TEXT_GAP)
         return self.frame_origin + (
             c.dst_width + 2 * image_window.HGAP,
-            image_window.window_height(c.dst_height, self.get_slider_height()))
+            image_window.window_height(c.dst_height,
+                                       self.get_slider_height() + footer_band,
+                                       text_gap))
 
     def insets(self):
         """`ImageWindow.getInsets(true)` for a **frameless** window.
@@ -622,6 +650,46 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         self.canvas.refresh_pixels()
         self.refresh()
 
+    def _build_about_notice(self) -> QLabel:
+        """Build the LGPLv3 §4(c) Qt copyright and license notice footer."""
+        licenses_dir = _licenses_dir()
+        notice_text = (
+            "Qt / PySide6: Copyright © The Qt Company Ltd and other contributors (LGPLv3).\n"
+            f"License files: licenses/NOTICE.md, licenses/LGPL-3.0.txt, licenses/GPL-3.0.txt "
+            f"({licenses_dir})\n"
+            "PyFiji is an independent open-source project, not affiliated with or "
+            "endorsed by ImageJ or Fiji."
+        )
+        label = QLabel(notice_text, self)
+        label.setObjectName("aboutNoticeFooter")
+        label.setWordWrap(True)
+        label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        font = label.font()
+        font.setPointSize(8)
+        label.setFont(font)
+        label.setStyleSheet(
+            "background-color: #f4f4f4; color: #333333; "
+            "border-top: 1px solid #d0d0d0; padding: 4px 6px;"
+        )
+        return label
+
+    def _about_notice_height(self, canvas_w: int) -> int:
+        """Return the wrapped footer height in pixels, or 0 if not an About window."""
+        if self.about_notice is None:
+            return 0
+        width = max(canvas_w, image_window.SELECTOR_MIN_WIDTH)
+        self.about_notice.setFixedWidth(width)
+        height = self.about_notice.heightForWidth(width)
+        if height <= 0:
+            height = self.about_notice.sizeHint().height()
+        return height
+
+    def _about_notice_band(self, canvas_w: int) -> int:
+        """Return the total vertical band (footer + VGAP) reserved for the About notice."""
+        if self.about_notice is None:
+            return 0
+        return self._about_notice_height(canvas_w) + image_window.VGAP
+
     def _place(self):
         """`ImageLayout.preferredLayoutSize` and `moveComponents`, in client coords.
 
@@ -638,8 +706,18 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
                           image_window.selector_origins(ch, heights)):
             sel.setGeometry(image_window.HGAP, y,
                             image_window.selector_width(cw), sel.height())
+        footer_band = 0
+        if self.about_notice is not None:
+            footer_w = max(cw, image_window.SELECTOR_MIN_WIDTH)
+            footer_h = self._about_notice_height(cw)
+            footer_y = self.text_gap + image_window.VGAP + ch + image_window.VGAP
+            if self.selectors:
+                last = self.selectors[-1]
+                footer_y = last.y() + last.height() + image_window.VGAP
+            self.about_notice.setGeometry(image_window.HGAP, footer_y, footer_w, footer_h)
+            footer_band = footer_h + image_window.VGAP
         self.resize(cw + 2 * image_window.HGAP,
-                    image_window.window_height(ch, self.slider_height,
+                    image_window.window_height(ch, self.slider_height + footer_band,
                                                self.text_gap))
         # The mirror `bounds()` answers off the GUI thread (#295). Written here
         # because this method is the one place the frame's geometry is decided, and

@@ -1,56 +1,107 @@
 # PyFiji
 
-A pure-Python reimplementation of [ImageJ 1.x](https://imagej.net/ij/) / Fiji with a PySide6
-desktop GUI, macro engine, Python scripting, and Fiji-style `ij` compatibility package — built to
-be **pixel-identical** to a specific running Fiji rather than merely similar to it.
+An independent, pure-Python open-source desktop bioimaging application and Python platform designed as a wide replacement for [ImageJ 1.x](https://imagej.net/ij/) / Fiji — built with **PySide6-Essentials** and **NumPy**, with **no JVM**, no `pyimagej`, no `scyjava`, and no Bio-Formats.
 
-No JVM. PyFiji is Python and Qt: it does not embed, bridge to, or shell out to Java, and it does
-not use `pyimagej`, `scyjava`, or Bio-Formats. Where it reproduces ij1 behaviour it does so by
-transcription from ImageJ 1.54p source, and where it reproduces ij1 *pixels* it does so against
-measurements committed to this repository.
+PyFiji pairs a faithful, public-domain ImageJ 1.54p transcription core (**Layer A**) with cleanroom, permissive-Python extensions, microscope format readers, `pip`-installable plugins, and a zero-copy NumPy API (**Layer B**).
 
-## What it is for
+## Fidelity & Positioning
 
-The fidelity target is a **running** Fiji at `C:\Utility\Fiji.app` — Fiji 2.14.0 with ij1 1.54p, on
-Windows. "Identical" here means measured: menu geometry compared rect for rect, labels asserted
-byte for byte, and converted or filtered image planes compared by digest against the same operation
-performed in Fiji on the same input.
+PyFiji separates two kinds of parity deliberately:
 
-Where a command, option, or branch is not yet built, PyFiji refuses loudly with `NotTranscribed`
-rather than silently succeeding with an approximation. See
-[What is still unbuilt](#what-is-still-unbuilt) and [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md).
+- **Exact measured IJ1 image math & digests (Layer A):** Image processing, pixel types, calibrations, ROI geometry, measurements, macro evaluation, and supported I/O codecs are transcribed from public-domain ImageJ 1.54p source and verified bit-for-bit or by digest against reference Fiji measurements committed in [`docs/wayfinder/`](docs/wayfinder/).
+- **Perceptually matched Windows Qt GUI chrome (`pyfiji.ui`):** Menus, toolbars, dialogs, and image windows are built with `PySide6-Essentials` and matched to Fiji's Windows layout, fonts, and geometry ([ADR 0001](docs/adr/0001-fidelity-target.md), [ADR 0002](docs/adr/0002-gui-toolkit.md)) rather than claiming identical OS window-manager chrome across platforms and themes.
 
-## Installation & packaging
+Where an ImageJ 1.x command, option, or branch is not yet transcribed, PyFiji raises `NotTranscribed` naming the missing ImageJ method or mechanism rather than silently guessing. See [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md).
 
-Python 3.10 or newer is required. Install in editable mode (or as a regular wheel):
+## Two-Layer Architecture
+
+PyFiji keeps its public-domain transcription core strictly separated from permissive-Python extensions (one-way dependency: `pyfiji.ij1` never imports `pyfiji.ext` or `pyfiji.api`):
+
+- **Layer A (`pyfiji.ij1` + `ij` compatibility package):**
+  Public-domain ImageJ 1.54p transcription, macro interpreter, `ResultsTable`, `RoiManager`, and `from ij import IJ` compatibility facade. Every module cites the ImageJ source file and line numbers it transcribes.
+- **Layer B (`pyfiji.ext` + `pyfiji.api`):**
+  Cleanroom, MIT-compatible Python extensions usable directly from the GUI, macros, and Python scripts — implemented from published mathematics or permissive libraries without copying GPL-licensed Fiji Java source:
+  - **Cleanroom GUI algorithms:** e.g., `Image > Adjust > Auto Threshold` (`pyfiji.ext.auto_threshold`), built on all 17 public-domain `AutoThresholder` methods.
+  - **Microscope & scientific format readers (`pyfiji.ext.readers` + `[formats]`):** Wired into `Opener`'s `HandleExtraFileTypes` seam so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical calibration metadata enrichment, `.npy`/`.npz`, `.bmp`/`.webp`, and optional vendor formats via `pip install "pyfiji[formats]"` (`.nd2`, `.czi`, `.lif`, `.ome.zarr`/`.zarr`), alongside LZW-compressed TIFFs via `pip install "pyfiji[codecs]"`.
+  - **`pip`-installable plugins (`entry_points`):** Third-party packages declaring `[project.entry-points."pyfiji.plugins"]` register directly onto the GUI menu bar and `IJ.run` / `executer.COMMANDS` alongside `<imagej dir>/plugins/<Name>/pyfiji.config` directory plugins ([`docs/plugins.md`](docs/plugins.md)).
+  - **Zero-copy `ImagePlus ↔ numpy` & scripting API (`pyfiji.api`):** Direct `to_numpy` / `from_numpy`, `roi_to_mask` / `mask_to_roi`, `results_to_dicts` / `dicts_to_results`, `active_image`, `open_image`, and `run`.
+
+## Installation & Optional Extras
+
+Python 3.10 or newer is required. Install from source in editable mode or as a standard package:
 
 ```bash
 python -m venv .venv
 .venv/Scripts/python.exe -m pip install -e .
 ```
 
-Optional extras:
+Or install PyFiji with LZW TIFF codecs and microscope format readers:
 
-- **LZW-compressed TIFF support** (`imagecodecs`):
-  ```bash
-  .venv/Scripts/python.exe -m pip install -e ".[codecs]"
-  ```
-- **Development tests** (`pytest`): `pip install -e ".[dev]"`
-- **One-folder packaging** (`pyinstaller`): `pip install -e ".[packaging]"`
+```bash
+pip install "pyfiji[codecs,formats]"
+# or from a local checkout:
+.venv/Scripts/python.exe -m pip install -e ".[codecs,formats]"
+```
 
-Runtime dependencies are `PySide6-Essentials` (deliberately not the `PySide6` metapackage, which
-pulls in 437 MB of unused add-ons including Chromium — see
-[ADR 0004](docs/adr/0004-lgpl-compliance.md)), `numpy`, `tifffile`, `Pillow`, and `simplejpeg`.
+Available extras in [`pyproject.toml`](pyproject.toml):
 
-Most repository tooling needs the venv's interpreter specifically so Qt and PyFiji's dependencies
-resolve cleanly. For building wheels and standalone Windows one-folder distributions (`dist/pyfiji/`),
-see [`packaging/README.md`](packaging/README.md).
+- **`codecs`** (`imagecodecs`) — LZW-compressed TIFF support
+- **`formats`** (`nd2`, `czifile`, `readlif`, `zarr`) — Nikon `.nd2`, Zeiss `.czi`, Leica `.lif`, and OME-NGFF `.ome.zarr` / `.zarr` microscope readers
+- **`dev`** (`pytest`) — test runner
+- **`packaging`** (`pyinstaller`) — Windows one-folder standalone distribution (`dist/pyfiji/`, see [`packaging/README.md`](packaging/README.md))
 
-## Running PyFiji
+Core runtime dependencies are `PySide6-Essentials` (deliberately not the `PySide6` metapackage, which adds ~437 MB of unused add-ons including Chromium — see [ADR 0004](docs/adr/0004-lgpl-compliance.md)), `numpy`, `tifffile`, `Pillow`, and `simplejpeg`.
 
-### Desktop GUI
+## Quickstart for Python & Fiji Users
 
-Launch the main window with `python -m pyfiji` (or the installed `pyfiji` console script):
+### 1. Zero-copy NumPy & `ImagePlus` workflow (`pyfiji.api`)
+
+```python
+import numpy as np
+from pyfiji import api
+
+imp = api.open_image("sample.tif")       # supports TIFF, OME-TIFF, .npy/.npz, and [formats]
+arr = api.to_numpy(imp)                  # zero-copy NumPy view of ImagePlus pixel data
+scaled = np.clip(arr.astype(np.float32) * 1.5, 0, 65535).astype(arr.dtype)
+out = api.from_numpy(scaled, title="Scaled", show=True)
+```
+
+### 2. Write & install a `pip` plugin (`entry_points`)
+
+Publish any Python package declaring the `pyfiji.plugins` entry-point group in its `pyproject.toml`:
+
+```toml
+[project.entry-points."pyfiji.plugins"]
+my_filter = "my_pkg.plugin:register_pyfiji_plugin"
+```
+
+```python
+# my_pkg/plugin.py
+from pyfiji import api
+from pyfiji.ij1.ij import IJ
+
+
+class NormalizeContrast:
+    def run(self, arg=""):
+        imp = api.active_image()
+        if imp is None:
+            IJ.error("Normalize", "No active image.")
+            return
+        arr = api.to_numpy(imp)
+        # ... process arr in place or build a new ImagePlus with api.from_numpy(...) ...
+
+
+def register_pyfiji_plugin():
+    return [
+        {"menu": "Plugins>MyLab", "label": "Normalize Contrast", "command": NormalizeContrast}
+    ]
+```
+
+Once `pip install`ed into the same Python environment, `Plugins > MyLab > Normalize Contrast` appears in the PyFiji GUI menu bar and works from `IJ.run("Normalize Contrast")` and macros. See [`docs/plugins.md`](docs/plugins.md) for both `entry_points` and `plugins/*/pyfiji.config` contracts.
+
+### 3. Desktop GUI & Headless CLI
+
+Launch the desktop GUI with `python -m pyfiji` (or the installed `pyfiji` console script):
 
 ```bash
 .venv/Scripts/python.exe -m pyfiji
@@ -58,15 +109,12 @@ Launch the main window with `python -m pyfiji` (or the installed `pyfiji` consol
 
 Startup options:
 
-- `--open FILE` — open a TIFF or PGM image on startup
+- `--open FILE` — open an image on startup (TIFF, OME-TIFF, PNG/JPEG/GIF/PGM, `.npy`/`.npz`, or `[formats]` files)
 - `--demo` — open a synthetic 2048x2048 16-bit image with a sample ROI
 - `--no-prefs` — ignore `IJ_Prefs.txt` / `PyFiji_Prefs.txt` and run on ij1's defaults
-- `--ijpath DIR` — point PyFiji at an ImageJ directory for plugins, macros, preferences, and
-  `IJ.getDirectory("imagej")` (try `--ijpath docs/wayfinder/ij-fixture` with no Fiji installed)
+- `--ijpath DIR` — point PyFiji at an ImageJ directory for plugins, macros, preferences, and `IJ.getDirectory("imagej")` (try `--ijpath docs/wayfinder/ij-fixture` with no Fiji installed)
 
-### Headless CLI & scripts
-
-Run macros, Python scripts, or commands from the command line:
+Run ImageJ macros, Python scripts, or commands from the command line:
 
 ```bash
 .venv/Scripts/python.exe -m pyfiji --batch SCRIPT [ARG]   # run headless in batch mode and exit
@@ -75,126 +123,69 @@ Run macros, Python scripts, or commands from the command line:
 .venv/Scripts/python.exe -m pyfiji --run COMMAND          # run a menu command
 ```
 
-`--eval` and `--run` can also be combined with `--batch` to execute headlessly and exit without
-opening Qt windows.
+`--eval` and `--run` combine with `--batch` to execute headlessly without opening Qt windows.
 
-## Python scripting
+### 4. ImageJ-style Python scripting (`ij` & `pyfiji.ij1`)
 
-PyFiji supports two Python APIs for automating image processing and measurements:
+Existing Fiji/ImageJ Python scripts work via the `ij` compatibility facade or `pyfiji.ij1` directly:
 
-1. **Fiji-style (`ij` compatibility package)** — camelCase facades (`IJ`, `ImagePlus`, `Prefs`,
-   `WindowManager`, and submodules `ij.gui`, `ij.io`, `ij.measure`, `ij.plugin`) delegating directly
-   to `pyfiji.ij1`:
+```python
+from ij import IJ
 
-   ```python
-   from ij import IJ
+imp = IJ.getImage()
+IJ.run(imp, "Gaussian Blur...", "sigma=2")
+```
 
-   imp = IJ.getImage()
-   IJ.run(imp, "Gaussian Blur...", "sigma=2")
-   ```
+Run `.py` scripts from **`Plugins > Macros > Run...`**, the built-in **Editor** (`File > Open...` → `Run`), or `--batch script.py`.
 
-2. **Native `pyfiji.ij1` (`snake_case`)** — direct access to the transcribed modules:
+## Core IJ1 Workflow Suite & Verification
 
-   ```python
-   from pyfiji.ij1 import executer
-   from pyfiji.ij1.ij import IJ
-
-   imp = IJ.get_image()
-   executer.run_with_options("Gaussian Blur...", "sigma=2", imp=imp)
-   ```
-
-You can run `.py` scripts in three ways:
-
-- From the GUI menu: **`Plugins > Macros > Run...`**
-- From the built-in Editor: **`File > Open...`** on a `.py` file, then click the **`Run`** button
-- From the CLI: `python -m pyfiji --batch script.py [ARG]` (or `--macro script.py [ARG]` with the GUI)
-
-## Workflow acceptance suite
-
-End-to-end user tasks are graded by the 10-workflow acceptance suite in `workflows/`:
+End-to-end ImageJ 1.x tasks are graded by the 10-workflow **core IJ1 workflow acceptance suite** in `workflows/`:
 
 ```bash
 .venv/Scripts/python.exe workflows/run.py
+.venv/Scripts/python.exe workflows/run.py 8 10   # run specific workflows
 ```
 
-You can also run individual workflows by number (for example, `python workflows/run.py 8 10`).
+Query the live menu surface, remaining command backlog, and verification instruments directly from the repository (rather than relying on static numbers in prose):
 
-At this release, the suite passes **247/249 graded steps (99%)**, with **Workflows 2–8 and 10 at
-100%** (covering region measurements, stacks, colour and channels, calibration/annotation/export,
-types and maths, batch macros and 75 language probes, Python scripts, and interactive tools).
+```bash
+.venv/Scripts/python.exe tools/command_survey.py --pane pyfiji
+.venv/Scripts/python.exe tools/command_survey.py --pane backlog
+.venv/Scripts/python.exe tools/check_sweep.py
+```
 
-## What is still unbuilt
-
-PyFiji is honest about gaps: any unbuilt command, branch, or plugin raises `NotTranscribed` naming
-the missing ImageJ method or mechanism rather than silently succeeding or returning a guess.
-
-- See [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md) for the inventory of menu items and
-  methods still refusing by name, as well as deliberate non-goals (such as Fiji-specific Java/JS/BSH
-  script engines and undeclared Jython plugins).
-- Query the live menu surface and remaining command backlog directly from the tree:
-
-  ```bash
-  .venv/Scripts/python.exe tools/command_survey.py --pane pyfiji
-  .venv/Scripts/python.exe tools/command_survey.py --pane backlog
-  ```
-
-Read counts off the tools rather than prose whenever checking a live tree, as numbers in prose go
-stale when commands land.
-
-## How it is built
-
-Every claim about Fiji's behaviour in this repository is supposed to be a *reading* — something a
-command re-derives — rather than an unverified sentence:
-
-- **`docs/wayfinder/`** holds committed measurements: menu inventories, command effects, geometry,
-  and image digests. These are the references the tests assert against.
-- **`docs/adr/`** holds architecture decision records, including corrections recorded in place.
-- **`tools/`** holds the verification instruments. Most take `--check` and grade some property of
-  the tree. List them with:
-
-  ```bash
-  .venv/Scripts/python.exe tools/check_sweep.py
-  ```
-
-Two ratchets ask two different questions — `check_sweep.py --check` asks whether every tool's
-`--check` runs and reports what its tool declared, and `check_clauses.py --check` asks whether a
-test can tell each clause from being deleted.
-
-The test suite runs on the native Qt platform rather than offscreen, because the offscreen plugin
-ships no font database on Windows and font-dependent measurements would be meaningless without one.
-Nothing is shown on screen: widgets are constructed and never `.show()`n during tests.
+Run the fast verification tests with pytest:
 
 ```bash
 .venv/Scripts/python.exe -m pytest -q
 ```
 
-## Where to start reading
+(The Qt test suite runs on the native platform without calling `.show()` on widgets so font metrics remain accurate without opening windows on screen.)
 
-- **`CONTEXT.md`** — the working corpus, an index of cautions written after actual incidents and
-  referenced by ordinal across the tree (meant to be searched, not read end to end).
-- **`docs/adr/0001-fidelity-target.md`** — what "identical" is taken to mean here.
-- **`docs/adr/0008-command-layer.md`** — how a menu row is wired.
-- **`docs/agents/measuring.md`** — required reading before taking any new measurement against the
-  reference install.
+## Where to Start Reading
 
-## Licence
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — contributor setup, Layer A vs Layer B cleanroom policy, provenance docstrings, and verification gates
+- [`docs/plugins.md`](docs/plugins.md) — writing directory (`pyfiji.config`) and `pip` (`entry_points`) plugins
+- [`CONTEXT.md`](CONTEXT.md) — working corpus and indexed cautions (search rather than reading end to end)
+- [`docs/adr/`](docs/adr/) — architecture decision records ([ADR 0001](docs/adr/0001-fidelity-target.md) fidelity target, [ADR 0004](docs/adr/0004-lgpl-compliance.md) LGPLv3 compliance, [ADR 0008](docs/adr/0008-command-layer.md) command wiring, [ADR 0020](docs/adr/0020-python-plugin-contract.md) plugin contract)
+- [`docs/agents/measuring.md`](docs/agents/measuring.md) — required reading before taking new measurements against a reference Fiji install
+
+## Licence & Third-Party Notices
 
 PyFiji itself is licensed under the **MIT License** — see [`LICENSE`](LICENSE).
 
-Third-party notices and full texts ship in [`licenses/`](licenses/):
+Third-party notices and full licence texts ship in [`licenses/`](licenses/):
 
-- [`licenses/NOTICE.md`](licenses/NOTICE.md) — third-party copyright and compliance notices
-- [`licenses/LGPL-3.0.txt`](licenses/LGPL-3.0.txt) and [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt)
-  — PyFiji uses Qt via `PySide6-Essentials` under **LGPLv3** (see
-  [ADR 0004](docs/adr/0004-lgpl-compliance.md)). Qt's shared libraries must remain replaceable by the
-  user, which is why standalone distributions ship as a one-folder bundle rather than a single frozen
-  executable.
+- [`licenses/NOTICE.md`](licenses/NOTICE.md) — third-party copyright and LGPLv3 compliance notices
+- [`licenses/LGPL-3.0.txt`](licenses/LGPL-3.0.txt) and [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt) — PyFiji uses Qt via `PySide6-Essentials` under **LGPLv3** ([ADR 0004](docs/adr/0004-lgpl-compliance.md)). Qt shared libraries remain replaceable by the user, which is why standalone distributions ship as a one-folder bundle rather than a single frozen executable.
 
-ImageJ 1.x itself is in the public domain, which is what makes transcription from its source
-possible. Fiji's wider plugin set is not uniformly public domain, and PyFiji targets ij1's own
-classes rather than third-party Fiji plugins.
+ImageJ 1.x itself is in the public domain, which permits faithful Layer-A transcription from its source. Layer-B extensions (`pyfiji.ext`, `pyfiji.api`) follow a strict cleanroom / permissive-Python policy and never copy GPL-licensed Fiji Java plugin source.
+
+## Independence & Trademark Notice
+
+PyFiji is an **independent open-source project** and is **not affiliated with, sponsored by, or endorsed by** the ImageJ project (US National Institutes of Health) or the Fiji project. "ImageJ" and "Fiji" are names/trademarks of their respective upstream projects and are referenced solely to document compatibility and public-domain ImageJ 1.x transcription provenance.
 
 ## Contributing
 
-There is no formal external contribution process yet. The GitHub issue tracker is used as an
-internal working queue.
+Contributions are welcome! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request — especially the **Layer A vs Layer B cleanroom policy**, the module provenance docstring requirement (`tests/test_provenance.py`), and the fast/full verification gates.
