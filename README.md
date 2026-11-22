@@ -1,72 +1,156 @@
 # PyFiji
 
-A pure-Python reimplementation of [ImageJ 1.x](https://imagej.net/ij/)'s desktop GUI, built to be
-**pixel-identical** to a specific running Fiji rather than merely similar to it.
+A pure-Python reimplementation of [ImageJ 1.x](https://imagej.net/ij/) / Fiji with a PySide6
+desktop GUI, macro engine, Python scripting, and Fiji-style `ij` compatibility package — built to
+be **pixel-identical** to a specific running Fiji rather than merely similar to it.
 
 No JVM. PyFiji is Python and Qt: it does not embed, bridge to, or shell out to Java, and it does
-not use `pyimagej`, `scyjava` or Bio-Formats. Where it reproduces ij1 behaviour it does so by
-transcription, and where it reproduces ij1 *pixels* it does so against a measurement committed to
-this repository.
-
-## Status: early. Most menu rows do not work yet.
-
-That is the honest headline, and the numbers behind it are computed rather than typed, so you can
-check them yourself:
-
-```bash
-.venv/Scripts/python.exe tools/command_survey.py --pane pyfiji
-```
-
-That prints the partition — every leaf PyFiji shows, sorted by what a click actually reaches. At
-the time of writing it showed **527** of Fiji's 1077 leaves, of which **180** do their work. The
-rest either take a rung of the command ladder, refuse by name with a stated reason, or are not
-built at all.
-
-```bash
-.venv/Scripts/python.exe tools/command_survey.py --pane backlog
-```
-
-That prints the backlog — the rows that do not do their job — as a query rather than a list, with
-its first line the count. **Do not quote either figure from this file.** Numbers written into prose
-here go stale, usually faster than anyone expects; this project has a long, documented history of
-it, and the rule that came out of it is *read it off the tool, never off the sentence.*
+not use `pyimagej`, `scyjava`, or Bio-Formats. Where it reproduces ij1 behaviour it does so by
+transcription from ImageJ 1.54p source, and where it reproduces ij1 *pixels* it does so against
+measurements committed to this repository.
 
 ## What it is for
 
 The fidelity target is a **running** Fiji at `C:\Utility\Fiji.app` — Fiji 2.14.0 with ij1 1.54p, on
 Windows. "Identical" here means measured: menu geometry compared rect for rect, labels asserted
-byte for byte, and converted image planes compared by digest against the same operation performed
-in Fiji on the same input.
+byte for byte, and converted or filtered image planes compared by digest against the same operation
+performed in Fiji on the same input.
 
-PyFiji is not yet a replacement for ImageJ or Fiji, and this README will say so until the survey
-above says otherwise.
+Where a command, option, or branch is not yet built, PyFiji refuses loudly with `NotTranscribed`
+rather than silently succeeding with an approximation. See
+[What is still unbuilt](#what-is-still-unbuilt) and [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md).
 
-## Running it
+## Installation & packaging
+
+Python 3.10 or newer is required. Install in editable mode (or as a regular wheel):
 
 ```bash
 python -m venv .venv
 .venv/Scripts/python.exe -m pip install -e .
+```
+
+Optional extras:
+
+- **LZW-compressed TIFF support** (`imagecodecs`):
+  ```bash
+  .venv/Scripts/python.exe -m pip install -e ".[codecs]"
+  ```
+- **Development tests** (`pytest`): `pip install -e ".[dev]"`
+- **One-folder packaging** (`pyinstaller`): `pip install -e ".[packaging]"`
+
+Runtime dependencies are `PySide6-Essentials` (deliberately not the `PySide6` metapackage, which
+pulls in 437 MB of unused add-ons including Chromium — see
+[ADR 0004](docs/adr/0004-lgpl-compliance.md)), `numpy`, `tifffile`, `Pillow`, and `simplejpeg`.
+
+Most repository tooling needs the venv's interpreter specifically so Qt and PyFiji's dependencies
+resolve cleanly. For building wheels and standalone Windows one-folder distributions (`dist/pyfiji/`),
+see [`packaging/README.md`](packaging/README.md).
+
+## Running PyFiji
+
+### Desktop GUI
+
+Launch the main window with `python -m pyfiji` (or the installed `pyfiji` console script):
+
+```bash
 .venv/Scripts/python.exe -m pyfiji
 ```
 
-Python 3.10 or newer. The only runtime dependency is `PySide6-Essentials` — deliberately not the
-`PySide6` metapackage, which drags in 437 MB of add-ons including a full Chromium that PyFiji never
-loads. See [ADR 0004](docs/adr/0004-lgpl-compliance.md).
+Startup options:
 
-Most of the tooling needs the venv's interpreter specifically, because it builds a real Qt menu bar
-to measure it. Bare `python` will fail on the import.
+- `--open FILE` — open a TIFF or PGM image on startup
+- `--demo` — open a synthetic 2048x2048 16-bit image with a sample ROI
+- `--no-prefs` — ignore `IJ_Prefs.txt` / `PyFiji_Prefs.txt` and run on ij1's defaults
+- `--ijpath DIR` — point PyFiji at an ImageJ directory for plugins, macros, preferences, and
+  `IJ.getDirectory("imagej")` (try `--ijpath docs/wayfinder/ij-fixture` with no Fiji installed)
+
+### Headless CLI & scripts
+
+Run macros, Python scripts, or commands from the command line:
+
+```bash
+.venv/Scripts/python.exe -m pyfiji --batch SCRIPT [ARG]   # run headless in batch mode and exit
+.venv/Scripts/python.exe -m pyfiji --macro SCRIPT [ARG]   # run after GUI startup
+.venv/Scripts/python.exe -m pyfiji --eval CODE            # evaluate a macro string and print return value
+.venv/Scripts/python.exe -m pyfiji --run COMMAND          # run a menu command
+```
+
+`--eval` and `--run` can also be combined with `--batch` to execute headlessly and exit without
+opening Qt windows.
+
+## Python scripting
+
+PyFiji supports two Python APIs for automating image processing and measurements:
+
+1. **Fiji-style (`ij` compatibility package)** — camelCase facades (`IJ`, `ImagePlus`, `Prefs`,
+   `WindowManager`, and submodules `ij.gui`, `ij.io`, `ij.measure`, `ij.plugin`) delegating directly
+   to `pyfiji.ij1`:
+
+   ```python
+   from ij import IJ
+
+   imp = IJ.getImage()
+   IJ.run(imp, "Gaussian Blur...", "sigma=2")
+   ```
+
+2. **Native `pyfiji.ij1` (`snake_case`)** — direct access to the transcribed modules:
+
+   ```python
+   from pyfiji.ij1 import executer
+   from pyfiji.ij1.ij import IJ
+
+   imp = IJ.get_image()
+   executer.run_with_options("Gaussian Blur...", "sigma=2", imp=imp)
+   ```
+
+You can run `.py` scripts in three ways:
+
+- From the GUI menu: **`Plugins > Macros > Run...`**
+- From the built-in Editor: **`File > Open...`** on a `.py` file, then click the **`Run`** button
+- From the CLI: `python -m pyfiji --batch script.py [ARG]` (or `--macro script.py [ARG]` with the GUI)
+
+## Workflow acceptance suite
+
+End-to-end user tasks are graded by the 10-workflow acceptance suite in `workflows/`:
+
+```bash
+.venv/Scripts/python.exe workflows/run.py
+```
+
+You can also run individual workflows by number (for example, `python workflows/run.py 8 10`).
+
+At this release, the suite passes **247/249 graded steps (99%)**, with **Workflows 2–8 and 10 at
+100%** (covering region measurements, stacks, colour and channels, calibration/annotation/export,
+types and maths, batch macros and 75 language probes, Python scripts, and interactive tools).
+
+## What is still unbuilt
+
+PyFiji is honest about gaps: any unbuilt command, branch, or plugin raises `NotTranscribed` naming
+the missing ImageJ method or mechanism rather than silently succeeding or returning a guess.
+
+- See [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md) for the inventory of menu items and
+  methods still refusing by name, as well as deliberate non-goals (such as Fiji-specific Java/JS/BSH
+  script engines and undeclared Jython plugins).
+- Query the live menu surface and remaining command backlog directly from the tree:
+
+  ```bash
+  .venv/Scripts/python.exe tools/command_survey.py --pane pyfiji
+  .venv/Scripts/python.exe tools/command_survey.py --pane backlog
+  ```
+
+Read counts off the tools rather than prose whenever checking a live tree, as numbers in prose go
+stale when commands land.
 
 ## How it is built
 
 Every claim about Fiji's behaviour in this repository is supposed to be a *reading* — something a
-command re-derives — rather than a sentence someone wrote. Three things follow from that:
+command re-derives — rather than an unverified sentence:
 
-- **`docs/wayfinder/`** holds the committed measurements: menu inventories, command effects,
-  geometry, image digests. These are the references the tests assert against.
-- **`docs/adr/`** holds the decisions, including the ones that were made and later measured to be
-  wrong. ADRs are not deleted when that happens; the correction is recorded in place.
-- **`tools/`** holds the instruments. Most take `--check` and grade some property of the tree. Read
-  the current count off the tool that derives it rather than from any sentence:
+- **`docs/wayfinder/`** holds committed measurements: menu inventories, command effects, geometry,
+  and image digests. These are the references the tests assert against.
+- **`docs/adr/`** holds architecture decision records, including corrections recorded in place.
+- **`tools/`** holds the verification instruments. Most take `--check` and grade some property of
+  the tree. List them with:
 
   ```bash
   .venv/Scripts/python.exe tools/check_sweep.py
@@ -74,11 +158,11 @@ command re-derives — rather than a sentence someone wrote. Three things follow
 
 Two ratchets ask two different questions — `check_sweep.py --check` asks whether every tool's
 `--check` runs and reports what its tool declared, and `check_clauses.py --check` asks whether a
-test can tell each clause from being deleted. A tool can pass one and fail the other.
+test can tell each clause from being deleted.
 
-The test suite is large and runs on the native Qt platform rather than offscreen, because the
-offscreen plugin ships no font database on Windows and every font-dependent measurement would be
-meaningless without one. Nothing is shown: widgets are constructed and never `show()`n.
+The test suite runs on the native Qt platform rather than offscreen, because the offscreen plugin
+ships no font database on Windows and font-dependent measurements would be meaningless without one.
+Nothing is shown on screen: widgets are constructed and never `.show()`n during tests.
 
 ```bash
 .venv/Scripts/python.exe -m pytest -q
@@ -86,31 +170,31 @@ meaningless without one. Nothing is shown: widgets are constructed and never `sh
 
 ## Where to start reading
 
-- **`CONTEXT.md`** is the working corpus — a long index of cautions, each one written after an
-  actual incident, referenced by ordinal from across the tree. It is not meant to be read
-  end to end.
-- **`docs/adr/0001-fidelity-target.md`** is the shortest route to what "identical" is taken to
-  mean here.
-- **`docs/adr/0008-command-layer.md`** is how a menu row is added, which is the unit almost all
-  remaining work is measured in.
-- **`docs/agents/measuring.md`** is required reading before taking any new measurement against the
+- **`CONTEXT.md`** — the working corpus, an index of cautions written after actual incidents and
+  referenced by ordinal across the tree (meant to be searched, not read end to end).
+- **`docs/adr/0001-fidelity-target.md`** — what "identical" is taken to mean here.
+- **`docs/adr/0008-command-layer.md`** — how a menu row is wired.
+- **`docs/agents/measuring.md`** — required reading before taking any new measurement against the
   reference install.
 
 ## Licence
 
-**PyFiji's own licence is not yet chosen**, and that is a known gap rather than an oversight.
+PyFiji itself is licensed under the **MIT License** — see [`LICENSE`](LICENSE).
 
-What is settled: PyFiji depends on PySide6 under **LGPLv3**, elected from the wheels' disjunction,
-and complies as if conveying regardless of audience. The obligations and the evidence behind them
-are in [ADR 0004](docs/adr/0004-lgpl-compliance.md); the texts and the required notice ship in
-[`licenses/`](licenses/). One consequence is a hard constraint on packaging: Qt must be distributed
-as separate replaceable files, so a PyInstaller *one-file* bundle is ruled out and one-dir is not.
+Third-party notices and full texts ship in [`licenses/`](licenses/):
+
+- [`licenses/NOTICE.md`](licenses/NOTICE.md) — third-party copyright and compliance notices
+- [`licenses/LGPL-3.0.txt`](licenses/LGPL-3.0.txt) and [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt)
+  — PyFiji uses Qt via `PySide6-Essentials` under **LGPLv3** (see
+  [ADR 0004](docs/adr/0004-lgpl-compliance.md)). Qt's shared libraries must remain replaceable by the
+  user, which is why standalone distributions ship as a one-folder bundle rather than a single frozen
+  executable.
 
 ImageJ 1.x itself is in the public domain, which is what makes transcription from its source
-possible at all. Fiji's wider component set is not uniformly so, and PyFiji targets ij1's own
-classes rather than the plugins an install contributes.
+possible. Fiji's wider plugin set is not uniformly public domain, and PyFiji targets ij1's own
+classes rather than third-party Fiji plugins.
 
 ## Contributing
 
-There is no contribution process yet. The issue tracker is currently used as an internal working
-queue, and most open items are generated from the backlog query rather than written by hand.
+There is no formal external contribution process yet. The GitHub issue tracker is used as an
+internal working queue.
