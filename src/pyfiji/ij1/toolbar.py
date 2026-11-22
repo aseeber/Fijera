@@ -91,6 +91,10 @@ HAND, DROPPER, ANGLE, CUSTOM1 = 12, 13, 14, 15                  # :36-39
 CUSTOM2, CUSTOM3, CUSTOM4 = 16, 17, 18                          # :40-42
 CUSTOM5, CUSTOM6, CUSTOM7 = 19, 20, 21                          # :43-45
 
+#: Sub-mode constants for the Rectangle and Oval tool slots — `Toolbar.java:49-50`.
+RECT_ROI, ROUNDED_RECT_ROI, ROTATED_RECT_ROI = 0, 1, 2          # :49
+OVAL_ROI, ELLIPSE_ROI, BRUSH_ROI = 0, 1, 2                      # :50
+
 #: `Toolbar.java:57-59` — the slot arithmetic every custom-tool method indexes against.
 #: `NUM_TOOLS` is 23 where `NUM_BUTTONS` above is 21, and the difference is not an error:
 #: the button count is what is drawn (twelve built-ins, the gap, seven custom slots and
@@ -480,6 +484,13 @@ seeded_menus = set()
 #: `ui/toolbar.Toolbar.current` is a property over this, which is what makes ij1's static
 #: the one copy; `tool_id`/`tool_index` above are the translation.
 _current = RECTANGLE
+#: `Toolbar.previousTool` (`:73`), `disableRecording` (`:100`), and sub-mode fields (`:106-112`).
+_previous_tool = RECTANGLE                                      # :73
+_disable_recording = False                                      # :100
+oval_type = OVAL_ROI                                            # :106
+rect_type = RECT_ROI                                            # :107
+arrow_mode = False                                              # :109
+line_type = LINE                                                # :112
 
 
 def get_num_tools():
@@ -723,8 +734,220 @@ def is_valid_tool(tool):
     return True                                                 # :910
 
 
+def get_name(tool):
+    """`Toolbar.getName(int)`, `Toolbar.java:821-850` — lower-case built-in tool name."""
+    if tool == RECTANGLE:                                       # :823
+        if rect_type == RECT_ROI:                               # :825
+            return "rectangle"
+        if rect_type == ROUNDED_RECT_ROI:                       # :826
+            return "roundrect"
+        if rect_type == ROTATED_RECT_ROI:                       # :827
+            return "rotrect"
+    if tool == OVAL:                                            # :829
+        if oval_type == OVAL_ROI:                               # :831
+            return "oval"
+        if oval_type == ELLIPSE_ROI:                            # :832
+            return "ellipse"
+        if oval_type == BRUSH_ROI:                              # :833
+            return "brush"
+    if tool == POLYGON:                                         # :835
+        return "polygon"
+    if tool == FREEROI:                                         # :836
+        return "freehand"
+    if tool == LINE:                                            # :837
+        return "arrow" if arrow_mode else "line"
+    if tool == POLYLINE:                                        # :838
+        return "polyline"
+    if tool == FREELINE:                                        # :839
+        return "freeline"
+    if tool == ANGLE:                                           # :840
+        return "angle"
+    if tool == POINT:                                           # :841
+        return "multipoint" if prefs.bit(prefs.MULTI_POINT_MODE_BIT) else "point"
+    if tool == WAND:                                            # :842
+        return "wand"
+    if tool == TEXT:                                            # :843
+        return "text"
+    if tool == HAND:                                            # :844
+        return "hand"
+    if tool == MAGNIFIER:                                       # :845
+        return "zoom"
+    if tool == DROPPER:                                         # :846
+        return "dropper"
+    return None                                                 # :847
+
+
+def get_tool_name():
+    """`Toolbar.getToolName()`, `Toolbar.java:813-818` — name of the active tool."""
+    name = get_name(_current)                                   # :814
+    if UNUSED <= _current < get_num_tools() and names[_current] is not None:  # :815
+        name = names[_current]                                  # :816
+    return name if name is not None else ""                     # :817
+
+
+def _show_message(tool):
+    """`Toolbar.showMessage(int)`, `Toolbar.java:614-697` — status bar text for `tool`."""
+    from pyfiji.ij1.ij import IJ
+
+    if UNUSED <= tool < get_num_tools() and names[tool] is not None:  # :617
+        IJ.show_status(macro_tool_status(names[tool]))          # :618-627
+        return
+    hint = " (alt or long click to switch)"                     # :630
+    hint2 = " (alt or long click to switch; double click to configure)"  # :631
+    if tool == RECTANGLE:                                       # :633-640
+        if rect_type == ROUNDED_RECT_ROI:
+            IJ.show_status("Rectangle, *rounded rect* or rotated rect" + hint)
+        elif rect_type == ROTATED_RECT_ROI:
+            IJ.show_status("Rectangle, rounded rect or *rotated rect*" + hint)
+        else:
+            IJ.show_status("*Rectangle*, rounded rect or rotated rect" + hint)
+    elif tool == OVAL:                                          # :641-648
+        if oval_type == BRUSH_ROI:
+            IJ.show_status("Oval, elliptical or *brush* selections" + hint)
+        elif oval_type == ELLIPSE_ROI:
+            IJ.show_status("Oval, *elliptical* or brush selections" + hint)
+        else:
+            IJ.show_status("*Oval*, elliptical or brush selections" + hint)
+    elif tool == POLYGON:                                       # :649-651
+        IJ.show_status("Polygon selections")
+    elif tool == FREEROI:                                       # :652-654
+        IJ.show_status("Freehand selections")
+    elif tool == LINE:                                          # :655-660
+        if arrow_mode:
+            IJ.show_status("Straight, segmented or freehand lines, or *arrows*" + hint)
+        else:
+            IJ.show_status("*Straight*, segmented or freehand lines, or arrows" + hint)
+    elif tool == POLYLINE:                                      # :661-663
+        IJ.show_status("Straight, *segmented* or freehand lines, or arrows" + hint)
+    elif tool == FREELINE:                                      # :664-666
+        IJ.show_status("Straight, segmented or *freehand* lines, or arrows" + hint)
+    elif tool == POINT:                                         # :667-672
+        if prefs.bit(prefs.MULTI_POINT_MODE_BIT):
+            IJ.show_status("*Multi-point* or point" + hint2)
+        else:
+            IJ.show_status("*Point* or multi-point" + hint2)
+    elif tool == WAND:                                          # :673-675
+        IJ.show_status("Wand (tracing) tool")
+    elif tool == TEXT:                                          # :676-678
+        IJ.show_status("Text tool (double-click to configure)")
+    elif tool == MAGNIFIER:                                     # :679-681
+        IJ.show_status('Magnifying glass (or "+" and "-" keys; alt or long click for menu)')
+    elif tool == HAND:                                          # :682-684
+        IJ.show_status("Scrolling tool (or press space bar and drag)")
+    elif tool == DROPPER:                                       # :685-689
+        fg = f"{FOREGROUND_COLOR[0]},{FOREGROUND_COLOR[1]},{FOREGROUND_COLOR[2]}"
+        bg = f"{BACKGROUND_COLOR[0]},{BACKGROUND_COLOR[1]},{BACKGROUND_COLOR[2]}"
+        IJ.show_status(f"Color picker {fg}/{bg} (alt or long click for menu)")
+    elif tool == ANGLE:                                         # :690-692
+        IJ.show_status("Angle tool")
+
+
+def set_tool_by_name(name):
+    """`Toolbar.setTool(String)`, `Toolbar.java:743-810`."""
+    global rect_type, oval_type, arrow_mode
+
+    if name is None:                                            # :744
+        return False
+    if " Tool" in name:                                         # :745
+        for i in range(UNUSED, get_num_tools()):                # :746
+            if name == names[i]:                                # :747
+                set_tool(i)                                     # :748
+                return True                                     # :749
+    lower = name.lower()                                        # :753
+    ok = True                                                   # :754
+    if "round" in lower:                                        # :755
+        rect_type = ROUNDED_RECT_ROI                            # :756
+        set_tool(RECTANGLE)                                     # :757
+    elif "rot" in lower:                                        # :758
+        rect_type = ROTATED_RECT_ROI                            # :759
+        set_tool(RECTANGLE)                                     # :760
+    elif "rect" in lower:                                       # :761
+        rect_type = RECT_ROI                                    # :762
+        set_tool(RECTANGLE)                                     # :763
+    elif "oval" in lower:                                       # :764
+        oval_type = OVAL_ROI                                    # :765
+        set_tool(OVAL)                                          # :766
+    elif "ellip" in lower:                                      # :767
+        oval_type = ELLIPSE_ROI                                 # :768
+        set_tool(OVAL)                                          # :769
+    elif "brush" in lower:                                      # :770
+        oval_type = BRUSH_ROI                                   # :771
+        set_tool(OVAL)                                          # :772
+    elif "polygon" in lower:                                    # :773
+        set_tool(POLYGON)                                       # :774
+    elif "polyline" in lower:                                   # :775
+        set_tool(POLYLINE)                                      # :776
+    elif "freeline" in lower:                                   # :777
+        set_tool(FREELINE)                                      # :778
+    elif "line" in lower:                                       # :779
+        arrow_mode = False                                      # :780
+        set_tool(LINE)                                          # :781
+    elif "arrow" in lower:                                      # :782
+        arrow_mode = True                                       # :783
+        set_tool(LINE)                                          # :784
+    elif "free" in lower:                                       # :785
+        set_tool(FREEROI)                                       # :786
+    elif "multi" in lower:                                      # :787
+        word = prefs.get(prefs.OPTIONS) | prefs.MULTI_POINT_MODE_BIT.mask
+        prefs.set(prefs.OPTIONS, word)                          # :789
+        set_tool(POINT)                                         # :790
+    elif "point" in lower:                                      # :791
+        word = prefs.get(prefs.OPTIONS) & ~prefs.MULTI_POINT_MODE_BIT.mask
+        prefs.set(prefs.OPTIONS, word)                          # :793
+        set_tool(POINT)                                         # :794
+    elif "wand" in lower:                                       # :795
+        set_tool(WAND)                                          # :796
+    elif "text" in lower:                                       # :797
+        set_tool(TEXT)                                          # :798
+    elif "hand" in lower:                                       # :799
+        set_tool(HAND)                                          # :800
+    elif "zoom" in lower:                                       # :801
+        set_tool(MAGNIFIER)                                     # :802
+    elif "dropper" in lower or "color" in lower:                # :803
+        set_tool(DROPPER)                                       # :804
+    elif "angle" in lower:                                      # :805
+        set_tool(ANGLE)                                         # :806
+    else:
+        ok = False                                              # :808
+    return ok                                                   # :809
+
+
+def _set_tool2(tool):
+    """`Toolbar.setTool2(int)`, `Toolbar.java:870-904` — update active tool, repaint,
+    record `setTool`, and notify `IJEventListener.TOOL_CHANGED` when a widget is attached."""
+    global _previous_tool, _current, _disable_recording
+
+    if not is_valid_tool(tool):                                 # :871
+        return
+    previous_name = get_tool_name()                             # :872
+    _previous_tool = _current                                   # :873
+    _current = tool                                             # :874
+    if get_instance() is None:                                  # :875-877 (`g == null`)
+        return
+    repaint_tool(_previous_tool)                                # :884
+    repaint_tool(_current)                                      # :885
+    _show_message(_current)                                     # :888
+    from pyfiji.ij1 import recorder
+    from pyfiji.ij1.event_listener import TOOL_CHANGED
+    from pyfiji.ij1.ij import IJ
+
+    if recorder.recording:                                      # :889
+        name = get_name(_current)                               # :890
+        if name is not None and name == "dropper":              # :891
+            _disable_recording = True
+        if name is not None and not _disable_recording:         # :892
+            recorder.record("setTool", name)                    # :894
+        if name is not None and name != "dropper":              # :896
+            _disable_recording = False
+    if legacy_mode:                                             # :898
+        repaint_toolbar()                                       # :899
+    if previous_name != get_tool_name():                        # :900
+        IJ.notify_event_listeners(TOOL_CHANGED)                 # :901
+        repaint_toolbar()                                       # :902
+
+
 def set_tool(tool):
-    """`Toolbar.setTool(int)`, `Toolbar.java:852-868` — the guarded entry point.
+    """`Toolbar.setTool(int)` (`Toolbar.java:852-868`) and `setTool(String)` (`:743-810`).
 
         if (tool==UNUSED) tool = CUSTOM1;
         else if (legacyMode && tool>=CUSTOM1) tool++;
@@ -734,6 +957,8 @@ def set_tool(tool):
             if (names[tool]==null) names[tool] = "Spare tool"; // enable tool
             if (names[tool].indexOf("Action Tool")!=-1) return;
         }
+        if (isLine(tool)) lineType = tool;
+        setTool2(tool);
 
     **Three arms are worth naming.** `UNUSED` is the blank slot ij1 replaced with a gap in
     1.48h and it silently means `CUSTOM1`. Re-selecting the current tool is a no-op
@@ -744,13 +969,11 @@ def set_tool(tool):
     An `Action Tool` returns before anything is selected: it fires and the selection does
     not move, which is why `MagicMontageTools.txt`'s two action tools can sit in slots
     nothing can stay on.
-
-    `setTool2` (`:870-903`) is where the assignment happens and it is twenty statements of
-    `Graphics`, `Recorder.record("setTool", …)` and `IJ.notifyEventListeners` around it.
-    Not reached by any row this port runs — `install`'s `:180` guard tests
-    `getToolId()>=CUSTOM1`, and a freshly built strip is on `RECTANGLE` — so it is refused
-    by name rather than half-written.
     """
+    global line_type
+
+    if isinstance(tool, str):                                   # :743-810 overload
+        return set_tool_by_name(tool)
     if tool == UNUSED:                                          # :853-854
         tool = CUSTOM1
     elif legacy_mode and tool >= CUSTOM1:                       # :855-856
@@ -764,15 +987,8 @@ def set_tool(tool):
         if "Action Tool" in names[tool]:                        # :863-864
             return
     if tool in (LINE, POLYLINE, FREELINE):                      # :866, isLine
-        # `lineType = tool`. PyFiji has no line mode — see `_TOOL_IDS`' note — so there is
-        # no field to write and the statement is the one line of this method with nothing
-        # behind it here.
-        pass
-    raise NotTranscribed(
-        "Toolbar.setTool2 (Toolbar.java:870-903), which is where `current` is assigned: "
-        "a Graphics2D redraw of two buttons, Recorder.record(\"setTool\", name) and "
-        "IJ.notifyEventListeners(TOOL_CHANGED). `set_current` above is the assignment "
-        "alone, which is what a click on the strip uses")
+        line_type = tool
+    _set_tool2(tool)                                            # :867
 
 
 def macro_tool_icons():
@@ -863,15 +1079,22 @@ def seed_slots(toolset):
 
 
 def reset_slots():
-    """NOT ij1's — `reset_tools` plus the three scalars, for a test that must not decide
+    """NOT ij1's — `reset_tools` plus the scalars, for a test that must not decide
     the next one's outcome. `macro_installer.reset` carries the same note for the same
     reason: a JVM is one session and a pytest process is not.
     """
-    global n_extra_tools, legacy_mode, _current
+    global n_extra_tools, legacy_mode, _current, _previous_tool, _disable_recording
+    global oval_type, rect_type, arrow_mode, line_type
 
     n_extra_tools = 0
     legacy_mode = False
     _current = RECTANGLE
+    _previous_tool = RECTANGLE
+    _disable_recording = False
+    oval_type = OVAL_ROI
+    rect_type = RECT_ROI
+    arrow_mode = False
+    line_type = LINE
     seeded_menus.clear()
     for i in range(MAX_TOOLS):
         names[i] = None

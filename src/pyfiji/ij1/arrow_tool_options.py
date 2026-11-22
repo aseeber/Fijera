@@ -5,12 +5,6 @@ tool if not already selected (`IJ.setTool("arrow")`), opens a non-blocking dialo
 for `Width:`, `Size:`, `Color:`, `Style:`, `Outline`, `Double head`, and
 `Keep after adding to overlay`, updates `Arrow` default statics and `Prefs`, and
 saves `"arrows.loc"`.
-
-`Arrow Tool...` declares `BUILT_LABELS = ()` (like `avi_writer.py`) because its
-first statement (`:20-21`) switches to the arrow tool via `toolbar.set_tool`, which
-raises `Toolbar.setTool2`'s `NotTranscribed` refusal in `ij1/toolbar.py` when the
-toolbar is not already on the arrow tool. When `arrow_mode` is active (or in tests),
-the full dialog and listener run through to the five `.arrow.*` preference writes.
 """
 from __future__ import annotations
 
@@ -147,12 +141,14 @@ class ArrowToolOptions:
 
     def arrow_tool_options(self):
         """`ArrowToolOptions.arrowToolOptions()`, `ArrowToolOptions.java:19-43`."""
-        global _gd
+        global _gd, arrow_mode
 
         from pyfiji.ij1 import arrow as arrow_module, colors, gui, prefs, toolbar
 
-        if not (toolbar.get_tool_id() == toolbar.LINE and arrow_mode):             # :20
-            toolbar.set_tool(toolbar.LINE)                                         # :21
+        if not (toolbar.get_tool_id() == toolbar.LINE
+                and (arrow_mode or toolbar.arrow_mode)):                           # :20
+            arrow_mode = True                                                      # Toolbar.java:783
+            toolbar.set_tool("arrow")                                              # :21
         width = get_default_width()                                                # :22
         head_size = get_default_head_size()                                        # :23
         color = toolbar.get_foreground_color()                                     # :24
@@ -221,4 +217,3 @@ class ArrowToolOptions:
 
 MENU_ROWS = {"Arrow Tool...": ""}
 MENU_COMMAND = ArrowToolOptions
-BUILT_LABELS = ()
