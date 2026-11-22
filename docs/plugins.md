@@ -280,3 +280,74 @@ class CountBlobs:
 Three rows, one class, two modules, no registration and no build step. The `Requires:` line
 says `numpy` because `scoring` imports it; PyFiji does not read that line, and if `numpy`
 were absent the rows would still appear and the click would say so in `numpy`'s words.
+
+---
+
+## 6. `pip`-installable plugins (`entry_points`) and `pyfiji.api`
+
+Alongside `<imagej dir>/plugins/` directories, PyFiji discovers installed Python packages
+that declare entry points in the **`pyfiji.plugins`** group
+([ADR 0023](adr/0023-layer-b-extensions.md)). Users install your package with `pip install`
+and its menu rows appear on the bar and in `IJ.run` / macros automatically.
+
+### Declaring an entry point in `pyproject.toml`
+
+```toml
+[project.entry-points."pyfiji.plugins"]
+blobs = "my_blobs_pkg.plugin:get_plugins"
+```
+
+An entry point in `pyfiji.plugins` may supply any of three payload shapes:
+
+1. **Command descriptors** (a dict, a `(menu, label, command[, arg])` tuple, a list of
+   descriptors, or a zero-argument callable returning them):
+
+   ```python
+   # my_blobs_pkg/plugin.py
+   from pyfiji.api import active_image, to_numpy
+
+
+   class InvertCurrent:
+       def run(self, arg):
+           imp = active_image()
+           if imp is None:
+               return
+           arr = to_numpy(imp)           # zero-copy NumPy view
+           arr[...] = 255 - arr
+
+
+   def get_plugins():
+       return [
+           {
+               "menu": "Plugins>Blobs",
+               "label": "Invert Current[I]",
+               "command": InvertCurrent,
+               "arg": "",
+           },
+       ]
+   ```
+
+   `command` can be a `PlugIn` class (`run(self, arg)`), a `PlugInFilter` class
+   (`setup(self, arg, imp)` + `run(self, ip)`), an instance of either, a plain callable
+   (`fn(arg)` or `fn()`), or a dotted `"package.module.ClassName"` import string.
+2. **A `pyfiji.config` text string or plugin directory `Path`**, parsed with the exact same
+   rules as [§1](#1-the-declaration).
+3. **A `register_pyfiji_plugin(menus)` hook** (either an entry point named
+   `register_pyfiji_plugin` or a module exposing `def register_pyfiji_plugin(menus): ...`),
+   which receives `menus` when the GUI builds the menu bar and `None` in headless `--batch`
+   runs.
+
+### The public Python API (`pyfiji.api`)
+
+Plugins and scripts that want a stable, Pythonic interface over ImageJ objects can import
+`pyfiji.api` ([ADR 0023](adr/0023-layer-b-extensions.md),
+[#102](https://github.com/aseeber/PyFiji/issues/102)):
+
+| Function | Purpose |
+| --- | --- |
+| `to_numpy(imp, *, copy=False, hyperstack=False)` | Zero-copy NumPy view of `ImagePlus` pixels: `(H, W)` single slice, `(N, H, W)` stack, `(T, Z, C, H, W)` when `hyperstack=True`, `(..., 3)` `uint8` for RGB. |
+| `from_numpy(arr, title="Untitled", *, rgb=False, calibration=None, show=False)` | Wrap `uint8`, `uint16`, `float32` (and convert `float64`, `int32`, `bool`, or `rgb=True` `(..., 3)` arrays) into an `ImagePlus`. |
+| `roi_to_mask(roi, shape)` | Rasterise any `Roi` (`RECTANGLE`, `OVAL`, `POLYGON`, `COMPOSITE` / `ShapeRoi`, `POINT`, `LINE`) to a boolean `(H, W)` mask. |
+| `mask_to_roi(mask)` | Trace a 2D boolean mask into an `ij1` selection `Roi` (`None` if empty). |
+| `results_to_dicts(rt=None)` / `dicts_to_results(rows, title="Results", show=False)` | Convert between `ResultsTable` and `list[dict]`. |
+| `active_image()` / `open_image(path)` / `run(command, options="", imp=None)` | Session helpers for the current image, file opening, and synchronous command execution. |
