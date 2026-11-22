@@ -1338,7 +1338,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # tell that from the other four either.
     # **126 -> 128 with Batch 5**, two more built rows whose cells hold keys outside `PRODUCED`.
     # **128 -> 135 with Batch 6**, seven more newly built rows whose cells hold keys outside `PRODUCED`.
-    assert len(unanswerable) == 135, "built rows with an unanswerable key in their cell"
+    # **135 -> 136 with Batch 11 (`B11-3`)**, `Arrow Tool...` joined (`prefs`, `tool`).
+    assert len(unanswerable) == 136, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == [
                              # **`AVI...` arrives with
                              # [#637](https://github.com/aseeber/PyFiji/issues/637)** and
@@ -1357,6 +1358,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Add Shortcut by Name... ",
                              "Appearance...",
                              "Arrange Channels...",
+                             # Batch 11 (`B11-3`): `Arrow Tool...` carries `prefs` and `tool`.
+                             "Arrow Tool...",
                              # #535's two, and **both are blind**: each cell is a window, a
                              # `log=none` and nothing else, so there is no second key for the
                              # serialiser to answer. They sort either side of `Clear Results`

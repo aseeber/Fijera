@@ -426,7 +426,8 @@ RAISES = (
 #: the three sets and asserts this partition of the built labels.
 #: Batch 2026-11-13: one label the pilot briefs built now records and agrees, 56/78 -> 57/79.
 #: Batch 2026-11-18 (B6): Selection + Options/Colors/OverlayOptions brought agreeing/built 57/79 -> 65/87.
-AGREEING, BUILT = 65, 87
+#: Batch 2026-11-22 (B11): B11-1 (`NewPlugin` + `Startup Macros...`) & B11-3 (`Memory`/`Arrow Tool...`) brought agreeing/built 65/87 -> 69/91.
+AGREEING, BUILT = 69, 91
 
 
 def _work_dir(root, label):

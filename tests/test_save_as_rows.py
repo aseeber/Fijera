@@ -196,7 +196,9 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     # here: this one left by the first way, its row running.
     # **6 -> 5 with Batch 5 (`B5-6`)**, one label -- `Image > Show Info...` -- left the
     # `TextWindow` queue by running `ImageInfo` (headless `IJ.log`, GUI `TextWindow`).
-    assert len(still) == 5, (
+    # **5 -> 1 with Batch 11 (`B11-1`)**, four labels -- `Text Window`, `Macro`, `Macro Tool`,
+    # and `Startup Macros...` -- left the queue by running in `Editor`.
+    assert len(still) == 1, (
         "the entry keeps its name because six other rows still want it; 22 before "
         "#528, which took `Text File... ` and `Text...`, 20 before #537, which took "
         "`ROI Manager...`, 19 before #535, which took `Channels Tool...` and `Commands...`, "

@@ -4143,9 +4143,10 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-11-18 (B6): +11 modules (macros + RoiRotator + 7 Edit>Options dialogs); +10 refusing defs (355 -> 365); -3 whole-body (77 -> 74, Selection/Options/Overlay/Colors arms retired).
 # Batch 2026-11-21 (B9): +1 refusing def (365 -> 366, `Ij._do_wand` shift/alt combine & smooth wand macro branch refusals in B9-1).
 # Batch 2026-11-21 (B10): -1 refusing def (366 -> 365, retired `wand_tool_options.py` `IJ.doWand` refusal in B10-3).
-MODULES = 330               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 365         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 74    # of those, the ones `claim_audit.refusing_functions` also sees
+# Batch 2026-11-22 (B11): +1 module (`ij1/memory.py` in B11-3); -3 refusing defs (365 -> 362) and -2 whole-body refusals (74 -> 72) as `new_plugin._refuse`, `commands._refuse`, and `toolbar.set_tool2` retired.
+MODULES = 331               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 362         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 72    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

@@ -1881,7 +1881,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1377 -> 1435 (batch 2026-11-18, B6): net +58 transcribed methods classified `refuses` across B6-1..B6-8 (macro built-in namespaces, remaining Selection arms, Edit > Options dialogs).
     # 1435 -> 1437 (batch 2026-11-19, B7): +2 (`Roi.get_feret_values`, `Roi.get_ferets_diameter` via `get_float_convex_hull` -> `shape_roi.get_float_polygon`).
     # 1437 -> 1438 (batch 2026-11-20, B8): +1 (`Macro_Runner.run_python` via `_abort_cleanup` -> `IJ` SCC).
-    assert census["refuses"] == 1438, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1438 -> 1440 (batch 2026-11-22, B11): net +2 transcribed methods classified `refuses` across B11-1..B11-3.
+    assert census["refuses"] == 1440, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2478,7 +2479,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 949 -> 961 (batch 2026-11-18, B6): net +12 transcribed methods classified `built` across B6-1..B6-8.
     # 961 -> 962 (batch 2026-11-19, B7): +1 (`ImageStatistics._save_threshold` in B7-2).
     # 962 -> 966 (batch 2026-11-21, B9): +4 built methods in `Wand` (`B9-1`).
-    assert census["built"] == 966, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 966 -> 969 (batch 2026-11-22, B11): net +3 transcribed methods classified `built` across B11-1..B11-3.
+    assert census["built"] == 969, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
