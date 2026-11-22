@@ -52,3 +52,44 @@ Example headless invocation from the built folder:
 ```powershell
 dist\pyfiji\pyfiji.exe --no-prefs --batch path\to\script.ijm
 ```
+
+## Bundling LZW TIFF Support (`[codecs]`)
+
+By default, `tifffile` decodes uncompressed, PackBits, and Deflate TIFFs natively and falls
+back to Pillow's bundled `libtiff` for standard LZW pages. For full native LZW and
+predictor codec coverage via `imagecodecs`, install the `codecs` extra in the build
+environment before running PyInstaller:
+
+```bash
+pip install -e ".[packaging,codecs]"
+python packaging/build_onefolder.py
+```
+
+`packaging/pyfiji.spec` detects `imagecodecs` automatically (via `importlib.util.find_spec`)
+and collects its submodules, dynamic libraries, and data files into `dist/pyfiji/` so
+standalone Windows distributions decode LZW TIFFs out of the box. Validation via
+`python packaging/build_onefolder.py --check` continues to work even when neither
+`pyinstaller` nor `imagecodecs` is installed.
+
+## Microscope & Scientific Format Readers (`[formats]`)
+
+Layer-B format readers (`pyfiji.ext.readers.install()`) wire into `Opener`'s
+`HandleExtraFileTypes` seam and TIFF postprocessor registry:
+
+- **Built-in readers** (included with baseline dependencies `tifffile`, `numpy`, `Pillow`):
+  - **OME-TIFF** (`.ome.tif`, `.ome.tiff`) — enriches `Calibration` (`PhysicalSizeX/Y/Z`,
+    units, `TimeIncrement`), hyperstack dimensions (`SizeC/Z/T`, `DimensionOrder`), and
+    channel names from OME-XML whenever no overriding ImageJ header is present.
+  - **NumPy** (`.npy`, `.npz`) — 2D/3D/hyperstack arrays into `ImagePlus`.
+  - **Pillow formats** (`.bmp`, `.dib`, `.webp`).
+- **Optional vendor microscope readers** (lazy-imported on demand):
+  - Nikon **`.nd2`** (`nd2`)
+  - Zeiss **`.czi`** (`czifile` or `pylibCZIrw`)
+  - Leica **`.lif`** (`readlif`)
+  - OME-NGFF **`.ome.zarr` / `.zarr`** (`zarr`)
+
+Install the optional vendor format backends with:
+
+```bash
+pip install -e ".[formats]"
+```
