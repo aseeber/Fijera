@@ -96,6 +96,9 @@ tools = []
 codecs = ["imagecodecs>=2024.12.30"]
 # One-folder standalone bundle (ADR 0004 forbids one-file bundles so Qt DLLs remain replaceable).
 packaging = ["pyinstaller>=6.0"]
+# Optional vendor microscope format readers (Layer B: `pyfiji.ext.readers`):
+# Nikon (.nd2), Zeiss (.czi), Leica (.lif), and OME-NGFF (.ome.zarr / .zarr).
+formats = ["nd2>=0.10", "czifile>=2019.7", "readlif>=0.6.5", "zarr>=2.16"]
 
 [project.scripts]
 pyfiji = "pyfiji.__main__:main"
