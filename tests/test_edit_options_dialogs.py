@@ -249,17 +249,22 @@ def test_wand_tool_options_updates_mode_tolerance_and_smooth():
     assert wand_tool_options.smooth_wand is True
 
 
-def test_wand_tool_options_refuses_do_wand_when_start_point_set():
+def test_wand_tool_options_updates_traced_roi_when_start_point_set():
     from pyfiji.ij1.ij import IJ
 
     IJ.logs.clear()
-    imp = ImagePlus.from_array("w", np.zeros((16, 16), dtype=np.uint8))
+    arr = np.zeros((16, 16), dtype=np.uint8)
+    arr[3:11, 4:12] = 200
+    imp = ImagePlus.from_array("w", arr)
     imp.set_roi(roi_module.Roi(2, 2, 5, 5, type=roi_module.POLYGON,
                                xs=(2, 7, 7), ys=(2, 2, 7)))
     WindowManager.set_current_image(imp)
-    wand_tool_options.set_start(4, 4)
-    _run_macro("Wand Tool...", "tolerance=5 mode=Legacy ")
-    assert any("IJ.doWand" in entry for entry in IJ.logs)
+    wand_tool_options.set_start(6, 6)
+    _run_macro("Wand Tool...", "tolerance=5 mode=4-connected ")
+    assert not IJ.logs
+    assert imp.roi is not None
+    assert imp.roi.type == roi_module.TRACED_ROI
+    assert imp.roi.bounds_rect() == (4, 3, 8, 8)
 
 
 # -- RectToolOptions -----------------------------------------------------------
