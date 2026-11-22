@@ -6,12 +6,9 @@ exactly the shape ADR 0008 fixed — a class named after its ij1 source file, re
 by menu label, dispatching on the argument string. So `Edit ▸ Undo` needs no new
 kind of thing; it needs a row in `executer.COMMANDS`.
 
-**Five of the eleven arguments are built** — `undo`, `open`, `new`, and, since
-[#501](https://github.com/aseeber/PyFiji/issues/501), `close` and `close-all`. The other
-six are `save`, `revert`, `ij`, `tab`, `quit` and `startup`; five of those six are menu
-rows and every one of the five refuses by naming the mechanism it waits on rather than by
-naming this class ([#305](https://github.com/aseeber/PyFiji/issues/305)). The sixth, `ij`,
-has no row: it is reached from a macro.
+**All eleven arguments are built** — `undo`, `open`, `new`, `close`, `close-all`, `save`,
+`revert`, `ij`, `tab`, `quit`, and `startup`. Ten of the eleven are menu rows registered in
+`MENU_ROWS`; the eleventh, `ij`, has no row and is reached from a macro.
 
 **That list was wrong twice and the corrections are worth keeping (#15).** It used to
 name `about` and `search`, which are **not** `Commands`' arguments at all: both belong
@@ -95,119 +92,26 @@ FIVE THINGS ONLY READING THE SOURCE SAYS
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import imagej, new_image, open_dialog, opener, prefs
+import pathlib
+
+from pyfiji.ij1 import ij, imagej, new_image, open_dialog, opener, prefs
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.undo import Undo
 from pyfiji.ij1.window_manager import WindowManager
 
 
-#: What each unbuilt argument is waiting on, in `run`'s own order — the seven menu rows
-#: [#305](https://github.com/aseeber/PyFiji/issues/305) discharged. Read by `MENU_GAPS` for
-#: all seven and raised directly by `run` for a caller that arrives at the class rather than
-#: at the row, so a macro, a click and a Python call get the same words:
-#: `gel_analyzer.NOT_TRANSCRIBED`'s contract.
-#:
-#: **Phrased as the mechanism and never as this class**, for the reason `NeedsMechanism`'s
-#: docstring gives: three of `Commands`' eleven arguments are transcribed, so *"ij1 answers
-#: this row with ij.plugin.Commands"* would send a reader looking for a file that is already
-#: here. What is missing is underneath it, and the module docstring's finding is that for all
-#: seven it is underneath it in the same place.
-#:
-#: `ij` is not in this table and is not a gap: it is the one argument of the eleven with no
-#: menu row, reached only from a macro, and its two lines (`:39-40`) are `IJ.getInstance()`
-#: and `toFront()`. ~~*"the same absence `tab` names, with nothing to hang it on"*~~ — that
-#: clause named a mechanism `IJ.selectWindow` was filed under and #613 paid, and the two
-#: lines were already answerable when it was written: `imagej.to_front` is
-#: `IJ.getInstance().toFront()` collapsed into the one thing its callers do with it, built
-#: for `Window ▸ Main Window [enter]`. [#630](https://github.com/aseeber/PyFiji/issues/630)
-#: runs the arm, because a ladder that raised on two statements it holds would be naming an
-#: absence it has not got.
-NOT_TRANSCRIBED = {
-    # **`save` left this table with [#517](https://github.com/aseeber/PyFiji/issues/517)**,
-    # the fourth of the seven #305 filed to land, and the sentence it left on was #507's
-    # re-aim rather than the one #305 wrote: `IJ.saveAs`, *"the format dispatcher File > Save
-    # hands every stack to at FileSaver.java:63"*. #517 built all sixteen of its arms
-    # (`ij.py`'s `save_as`), the thirteen that re-enter the command table included, because
-    # the sentence's own warning — a transcription of one arm *"would be naming a dispatcher
-    # after a single outcome"* — was an argument against building only what the row needed.
-    # The row's own arm is the first, into `IJ.saveAsTiff`, and `command-effects.tsv:69` is
-    # reproduced byte for byte on both specimens.
-    #
-    # The overwrite prompt at `:53-59` the sentence before #507's had named is now
-    # transcribed with its `if (!IJ.isMacro())` guard, so the clicked arm still meets an
-    # `ij.gui.MultiLineLabel` and the measured arm never reaches it.
-    #
-    # **`revert` left this table with [#510](https://github.com/aseeber/PyFiji/issues/510)**,
-    # which is the third of the seven #305 filed to land. Its sentence named
-    # `ij.io.FileOpener` and, behind it, `ImagePlus.setImage(ImagePlus)` — *"the wholesale
-    # replacement of one image's stack, LUTs, calibration, overlay and properties by
-    # another's (ImagePlus.java:704-742)"* — and both are now built, the first in
-    # `ij1/file_opener.py` and the second in `image_plus.ImagePlus.set_image`. The sentence
-    # was right about the shape and understated the reach: `revertToSaved`'s **first** arm
-    # never reads a pixel through `FileOpener` at all (`:343-344`), so the measured cell is
-    # an `ij.io.Opener` re-open plus that one replacement, and `ImageReader` is only the
-    # `.raw` fallback underneath it.
-    # **`quit` left this table with [#630](https://github.com/aseeber/PyFiji/issues/630)**,
-    # the sixth of the seven #305 filed to land, and it is the first of the six whose
-    # sentence was falsified by the *reading* of a single expression rather than by a class
-    # being built. It said ~~*"ImageJ.quit, the application object's own ending
-    # (ImageJ.java:700-706): a named thread whose run() polls every image for unsaved
-    # changes, asks a GenericDialog, and calls closeAllWindows (:824-854). IJ.getInstance()
-    # is null here, so the literal transcription of this row's two lines (Commands.java:44-45)
-    # is a no-op and File > Quit would be a menu row that does nothing"*~~ — and every clause
-    # of the first half checked out statement for statement. The second half is the one that
-    # went: `IJ.getInstance() is null here` is #493's ruling quoted correctly and applied to
-    # a site #493 did not rule on, and `Ij.get_text_panel`'s docstring — the place that
-    # ruling lives — says in as many words that the expression *"means two different things
-    # in ij1's own source"* and is answered **per site**. `Commands.java:44` is a third site
-    # and its question is *is there an application to end*; `imagej.has_application` is the
-    # answer and `ij1/imagej.py`'s quit block is the argument.
-    #
-    # **One clause of the first half was true and wrongly aimed**, which is the finding worth
-    # keeping: the `GenericDialog` is real and the row cannot reach it. `windowClosed` is
-    # written at one statement in 1092 lines — `ImageJ.java:670`, inside `windowClosing` —
-    # and read at one, `:848`, so *Are you sure you want to quit ImageJ?* belongs to the
-    # title-bar X and not to this row. Three refusal sentences and one ticket body put that
-    # box in front of `File ▸ Quit`; `imagej.asks_before_quitting` is where the condition
-    # that rules it out is now written down.
-    # **`tab` left this table with [#613](https://github.com/aseeber/PyFiji/issues/613)**,
-    # the fifth of the seven #305 filed to land, and it is the first of the five to leave
-    # on a sentence that was **true in every clause** — which is worth separating from
-    # `revert`'s and `save`'s above, each of which named a mechanism and understated or
-    # re-aimed it. This one said `WindowManager.setCurrentWindow`, said what it does on the
-    # way (`trimProcessor`, `saveRoi`, the Window-menu checkmark), said how `putBehind`
-    # reaches it through `IJ.selectWindow:516`, and ended *"ij1/window_manager holds that
-    # list's image half and no windows"*. All of it checked out against ij1 and against
-    # this port, and the last clause was the one that priced the row wrong: the four
-    # members it was missing needed **no** second list, because `ImagePlus.win` is ij1's
-    # own bijection and `current_window` is that field read the other way round.
-    #
-    # So the row's bill was a derivation and two call sites, and the thing that had stood
-    # for it was a correct sentence read as an estimate. `window_manager`'s class docstring
-    # carries the finding where the next reader of a *"holds only the X half"* clause will
-    # meet it.
-    # **Re-filed by [#495](https://github.com/aseeber/PyFiji/issues/495), and it is the one
-    # label of that ticket's eight that moved rather than landed.** It named
-    # `ij.plugin.frame.Editor`; its own committed cell says the window it opens is not ij1's.
-    # `docs/wayfinder/command-effects.tsv:378` is `OK` in 115/116 ms with `after = -` — no
-    # `wins=` term at all — and `docs/wayfinder/empty-cells.tsv:64` discharges it with the
-    # measurement: `...DefaultLegacyEditor$1[New_.ijm]>...[StartupMacros.fiji.ijm]`, a *title
-    # change* on a window that was already open and that `WindowManager` never held. So the
-    # sentence that named ij1's `Editor` would have been falsified by building it: PyFiji
-    # would have gained a `wins=` term the reference does not have.
-    #
-    # The other three the patcher diverts are `new_plugin`'s `text`, `macro` and `macro-tool`,
-    # and this is a fourth by the same hook at a different call site — `IJ.open` rather than
-    # `NewPlugin.createMacro`, which is why it was filed apart from them in the first place.
-    "startup": ("a non-image top-level window — Fiji's Script Editor, which ij1-patcher's "
-                "openInEditor hook reaches for a .txt or a .ijm, inserted above "
-                "Opener.java:139-141's `new Editor(path); ed.open(...)`. That is the whole of "
-                "what Plugins > Macros > Startup Macros... does (Commands.java:167), and the "
-                "three names it probes in order — StartupMacros.txt, then .ijm, then "
-                ".fiji.ijm (:154-163) — resolve to the third on the target install, which is "
-                "the file docs/wayfinder/startup-macros.tsv reads"),
-}
+#: Empty — all eleven arguments of `Commands.run` (`Commands.java:17-48`) are now built,
+#: including `startup` (`openStartupMacros`, `Commands.java:149-169`).
+NOT_TRANSCRIBED = {}
+
+#: The three startup macro filenames `Commands.openStartupMacros` probes in order
+#: (`Commands.java:154-163`).
+STARTUP_MACRO_NAMES = (
+    "StartupMacros.txt",                                 # :154-155
+    "StartupMacros.ijm",                                 # :157-158
+    "StartupMacros.fiji.ijm",                            # :161-162
+)
 
 
 #: `Commands.java:84`'s string literal — the title of the **other** class called `Commands`,
@@ -280,53 +184,18 @@ def close_all():
     return True                                          # :130
 
 
-def _refuse(key):
-    """The mechanism sentence for one argument, raised.
-
-    A function rather than an inline `raise` at each site, so `NOT_TRANSCRIBED` is the one
-    place a mechanism is named and `tests/test_commands.py` can walk it —
-    `gel_analyzer._refuse`'s reason, and the same shape. The wording is
-    `executer.NeedsMechanism.run`'s, so the class door and the row door are one string
-    apart rather than two sentences apart.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
-
-
 class Commands:
-    """Commands, Commands.java:14-63. `run(arg)` dispatches on the argument."""
+    """Commands, Commands.java:14-171. `run(arg)` dispatches on the argument."""
 
     def run(self, arg):
         """Commands.run, Commands.java:17-48 — one `equals` chain on the argument.
 
-        **Eleven arms, ten built and one refusing by name**, as of
-        [#630](https://github.com/aseeber/PyFiji/issues/630) — nine and two before it, and
-        the two that moved are not alike. `quit` is a row and it ran; `ij` is the argument
-        with no row, and it ran because both of its statements were already here.
+        **All eleven arms are built** — ten menu rows in `MENU_ROWS` plus `ij`, the one
+        argument with no menu row (reached from a macro via `run("ij")`).
 
-        The one left reaches `_refuse` rather than the terminal raise, which is criterion 5:
-        an unbuilt arm says *which* arm it is. It is unreachable from a click — the row
-        refuses at `MENU_GAPS` before an `Executer` builds one of these — so what that arm
-        answers is the other two doors, `IJ.runPlugIn` and a Python caller.
-
-        **`tab` is the one built arm that is *only* reachable from a click**, which is the
-        inverse of everything above it. The other seven answer a label and a scripted
-        caller alike; this one's body is a `WindowManager` walk that needs two image windows
-        in front of it, and the only thing in this tree that arranges two is a user or
-        `command_survey.precondition`. So a reader checking the arm's coverage will find it
-        exercised through `executer.run("Put Behind [tab]")` and not through `Commands()`.
-
-        `ij` (`:38-40`) is the argument with no row at all, and it is the only built arm no
-        click can reach — `tab`'s inverse twice over, since that one is reachable *only*
-        from a click. It was ~~*"deliberate"*~~ that it fell to the terminal raise beside a
-        twelfth argument that does not exist; what made it deliberate was that there was
-        nothing to run, and `imagej.to_front` has been that something since
-        `Window ▸ Main Window [enter]`. The sentence that stood here argued against putting
-        an entry in `NOT_TRANSCRIBED` for it, and that argument is unchanged and is now
-        unnecessary.
-
-        The terminal raise is therefore reached by a twelfth argument and by nothing else,
-        which is a stronger statement than it used to be: ij1's chain has no `else` either,
-        so a caller who spells an argument wrong gets a name here where ij1 gets silence.
+        The terminal raise is reached only by an unrecognised twelfth argument: ij1's chain
+        has no `else` either, so a caller who spells an argument wrong gets a name here where
+        ij1 gets silence.
         """
         if arg == "undo":
             self.undo()                                  # :37
@@ -348,8 +217,8 @@ class Commands:
             WindowManager.put_behind()                   # :41-42
         elif arg == "quit":
             self.quit()                                  # :43-46
-        elif arg in NOT_TRANSCRIBED:                     # :46-47
-            _refuse(arg)
+        elif arg == "startup":
+            self.open_startup_macros()                   # :46-47
         else:
             raise NotTranscribed(
                 f"Commands.run's {arg!r} branch (Commands.java:17-48)")
@@ -650,80 +519,49 @@ class Commands:
         else:
             IJ.no_image()                                # :77
 
-#: All three labels this module registers run, and the declaration says so because
-#: [#141](https://github.com/aseeber/PyFiji/issues/141)'s contract requires it of every
-#: multi-label module rather than defaulting to *"all of `MENU_ROWS`"*. A default would have read
-#: the eleven arms that turned out unbuilt as built, silently; required, a label added tomorrow is
-#: outside this tuple until somebody says otherwise, and the registry's own test then clicks it.
-#:
-#: **And this module is where that instrument's limit shows.** `BUILT_LABELS` is keyed on the
-#: label, so it can say nothing about an arm a *gesture* selects: `Commands.new` takes
-#: `ij.plugin.HyperStackMaker` when Alt is held and `Commands.open` refuses `openMultiple` under
-#: `Prefs.useJFileChooser`, both under labels named here. Neither is reachable from a PyFiji click
-#: — `IJ.alt_key_down()` is false for every gesture there is and the preference reads false — so
-#: nothing is being hidden; what is true is that a per-label declaration is not a per-arm one, and
-#: a mechanism whose queue is arms of this shape would need a different instrument.
-#:
-#: **One of the two examples stopped being a refusal with
-#: [#370](https://github.com/aseeber/PyFiji/issues/370) and the limit is unchanged**, which is
-#: worth keeping because it is what the limit actually says: the Alt arm now *runs*
-#: `hyper_stack_maker`, and `BUILT_LABELS` could not have told you either way. #370's own
-#: module inherits the sentence for an arm a **checkbox** selects — and unlike either arm
-#: named above, that one is reached by pressing OK.
-BUILT_LABELS = ("Undo", "Open...", "Image...", "Close", "Close All", "Revert", "Save",
-                "Put Behind [tab]", "Quit")
+    def open_startup_macros(self):
+        """Commands.openStartupMacros, Commands.java:149-169 — `Plugins ▸ Macros ▸ Startup Macros...`.
 
-#: The eight of `Commands`' **eleven** arguments that have a branch, each under the label ij1's
-#: command table gives it. Registered under only those eight for `converter.MENU_ROWS`' reason
-#: inverted: an argument with no branch raises rather than pretending. (The count read 31 in
-#: `executer._register_builtins` until #15 counted the `cmd.equals` chain; this module's docstring
-#: holds that correction and the two beside it.)
-#:
-#: **~~*"The three"*~~ — stale, and not by one landing.** It was written when this dict held
-#: `undo`, `open` and `new`, and was not corrected by #501 (which added two), #510 or #517
-#: (one each) — the same four landings `MENU_GAPS` below counts going the other way, seven
-#: to five. So the dict said seven while the sentence said three, with
-#: `test_the_gap_labels_are_the_command_tables_own` green throughout because it reads the
-#: *labels* against `menus.get_commands()` and never the count beside them. That is #604's
-#: finding — *a prose number that cites its oracle is still not checked by it* — in the one
-#: shape that tool cannot catch either, because `tools/prose_pins.py` matches digits and
-#: this one was spelled in words. Corrected here and **declared**: the fix is a word, not a
-#: derivation, and it will go stale again the next time this dict grows unless the reader
-#: who grows it counts `len(MENU_ROWS)`.
-#:
-#: `Undo` is `ij.plugin.Commands("undo")` — `Menus.java:140` is where ij1 says so.
-#:
-#: `Open...` is `Menus.java:112`, and measured rather than assumed: Fiji's own command table maps
-#: the label to `ij.plugin.Commands("open")` and nothing of its own
-#: (`docs/wayfinder/open-dialog-env.tsv`), so the row needs no Fiji special case the way
-#: `File ▸ Import`'s forty-one do.
-#:
-#: `Image...` is `IJ_Props.txt`'s `new01` — `"Image...[n]"` — and #93's. The label reaches
-#: `new NewImage()`, which is `openImage()`: the dialog, then `open`, which refuses at the `show`.
-#: So a click gets as far as building the image and says which line remains. **One row, two
-#: commands**: `Commands.java:19-20` sends the same label to `ij.plugin.HyperStackMaker` when Alt
-#: is held and nothing on screen says so; `Commands.new` **runs** that arm as of
-#: [#370](https://github.com/aseeber/PyFiji/issues/370), and `IJ.alt_key_down()` is false for
-#: every PyFiji gesture, so the fork is unreachable from here today whichever way it answers.
-#:
-#: **`Put Behind [tab]` keeps its bracket where `Add Selection...[b]` loses one**, and the
-#: difference is that only one of them is an accelerator. `Menus.java:237` passes the whole
-#: string `"Put Behind [tab]"` to `addPlugInItem` with a key code of **0**: Tab is not a
-#: `MenuShortcut`, `ImageJ.keyPressed` handles it, and the bracket is a hint ij1 typed into
-#: the label. `overlay01`'s `[b]` is the other thing — a props-file shortcut `Menus` parses
-#: out and redraws from a code (`:1523`) — so that label's key has no bracket and this one's
-#: does. Measured off `menus.get_commands()` rather than assumed, in
-#: `test_the_gap_labels_are_the_command_tables_own`, which partitions every label whose
-#: command table entry is an `ij.plugin.Commands(...)` across this dict and `MENU_GAPS`
-#: below — so a row that ran cannot quietly leave both tables at once, and this paragraph
-#: moved here with the label it is about rather than staying beside the gaps.
-#:
-#: **`Quit` is `Menus.java:265-267` and is ij1's deliberate *last* row**, which is a fact
-#: about this table only because something else in the tree reads it as a signal:
-#: `net.imagej.legacy.DefaultLegacyHooks.addMenuItem` watches for `File>Quit` going past to
-#: know ij1 has finished building its menus (`ui/main_window.py:511`). So the one label this
-#: entry adds is the one whose *position* another component depends on, and nothing here
-#: decides that position — `Menus` does.
+            String path = IJ.getDirectory("macros")+"StartupMacros.txt";
+            File f = new File(path);
+            if (!f.exists()) { path = IJ.getDirectory("macros")+"StartupMacros.ijm"; ... }
+            if (!f.exists()) { path = IJ.getDirectory("macros")+"StartupMacros.fiji.ijm"; ... }
+            if (!f.exists())
+                IJ.error("\\"StartupMacros.txt\\" not found in ImageJ/macros/");
+            else
+                IJ.open(path);
+
+        Probes `StartupMacros.txt`, `StartupMacros.ijm`, and `StartupMacros.fiji.ijm` in
+        `ij.get_directory("macros")` in ij1's exact order (`:154-163`), and opens the first
+        existing file through `opener.open(path)` (`:167`, `IJ.open(path)`), which routes
+        `.txt`/`.ijm` files into `Editor`. Reports ij1's exact error message (`:165`) if none
+        exists or `macros` directory is unset. `:150-152`'s `IJ.getApplet()` arm is dead
+        because PyFiji never runs as a Java applet.
+        """
+        # `:150-152` — `Applet applet = IJ.getApplet()`. Always null in PyFiji.
+        macros_dir = ij.get_directory("macros")          # :154, :157, :161
+        path = None
+        if macros_dir is not None:
+            base = ij.add_separator(macros_dir)
+            for name in STARTUP_MACRO_NAMES:             # :154-163
+                candidate = base + name
+                if pathlib.Path(candidate).exists():
+                    path = candidate
+                    break
+        if path is None:                                 # :164
+            IJ.error('"StartupMacros.txt" not found in ImageJ/macros/')  # :165
+        else:                                            # :166
+            opener.open(path)                            # :167, IJ.open(path)
+
+
+#: All ten labels this module registers run, and the declaration says so because
+#: [#141](https://github.com/aseeber/PyFiji/issues/141)'s contract requires it of every
+#: multi-label module rather than defaulting to *"all of `MENU_ROWS`"*.
+BUILT_LABELS = ("Undo", "Open...", "Image...", "Close", "Close All", "Revert", "Save",
+                "Put Behind [tab]", "Quit", "Startup Macros...")
+
+#: All ten menu-row arguments of `Commands` (`Commands.java:17-48`), each under the label ij1's
+#: command table gives it. (`ij` is the eleventh argument and has no menu row.)
 MENU_ROWS = {
     "Undo": "undo",                                       # Menus.java:140
     "Open...": "open",                                    # Menus.java:112 · Ctrl+O
@@ -734,26 +572,10 @@ MENU_ROWS = {
     "Save": "save",                                       # Menus.java:132 · Ctrl+S
     "Put Behind [tab]": "tab",                            # Menus.java:237 · Tab, no shortcut
     "Quit": "quit",                                       # Menus.java:265-267 · Ctrl+Q
+    "Startup Macros...": "startup",                       # IJ_Props.txt macros04
 }
 MENU_COMMAND = Commands
 
-#: The **one** row that still refuses, `label -> mechanism` — seven at
-#: [#305](https://github.com/aseeber/PyFiji/issues/305), less the two
-#: [#501](https://github.com/aseeber/PyFiji/issues/501) landed, less `revert` (#510),
-#: `save` (#517), `tab` ([#613](https://github.com/aseeber/PyFiji/issues/613)) and `quit`
-#: ([#630](https://github.com/aseeber/PyFiji/issues/630)). Six of seven paid, and the last
-#: one is the only one of the seven whose mechanism is a **window** rather than a method —
-#: which is what the module docstring's *"all seven are lifecycle"* finding was always
-#: pointing at, read from the far end of it.
-#: Bare noun phrases, because
-#: `NeedsMechanism.run` says *"PyFiji has no {arg} yet"* around them; indirected through
-#: `NOT_TRANSCRIBED` so the click and the class door say the same words, which is
-#: `overlay_commands.MENU_GAPS`' arrangement.
-#:
-#: **`Startup Macros...` is two paths and one row here.** Its second path is
-#: `<popup> > Startup Macros...`, which `command_survey.classify_row` files under *the popup
-#: installer's* before it ever asks this table — the popup's items answer through
-#: `MacroInstaller` and not through `COMMANDS` — so one entry discharges both.
-MENU_GAPS = {
-    "Startup Macros...": NOT_TRANSCRIBED["startup"],
-}
+#: Empty — all ten menu rows of `ij.plugin.Commands` now run, including `Startup Macros...`
+#: (`Commands.openStartupMacros`, `Commands.java:149-169`).
+MENU_GAPS = {}
