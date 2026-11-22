@@ -5,8 +5,7 @@ tool's tolerance, connection mode (`Legacy`, `4-connected`, `8-connected`), opti
 thresholding launch, and `Prefs.smoothWand`.
 
 When `set_start(x, y)` has recorded a non-zero wand click, `dialog_item_changed`
-reaches `IJ.doWand(...)`, which is not yet on `ij1/ij.py` and raises
-`NotTranscribed`.
+re-traces the selection via `IJ.do_wand(...)` (`WandToolOptions.java:61-62`).
 """
 from __future__ import annotations
 
@@ -96,7 +95,7 @@ class WandToolOptions:
         global _tolerance, _mode, smooth_wand
 
         from pyfiji.ij1 import executer
-        from pyfiji.ij1.shortfall import NotTranscribed
+        from pyfiji.ij1.ij import IJ
 
         if gd.was_canceled:                                                        # :50
             return False                                                           # :51
@@ -108,9 +107,10 @@ class WandToolOptions:
                 executer.run("Threshold...")                                       # :57
         smooth_wand = gd.get_next_boolean()                                        # :60
         if _start_x > 0 or _start_y > 0:                                           # :61
-            raise NotTranscribed(                                                  # :62
-                "IJ.doWand(int, int, double, String) is not transcribed in "
-                "ij1/ij.py yet (WandToolOptions.java:62)")
+            IJ.do_wand(                                                            # :62
+                _start_x, _start_y, _tolerance,
+                _mode + (" smooth" if smooth_wand else ""),
+            )
         return True                                                                # :63
 
 
