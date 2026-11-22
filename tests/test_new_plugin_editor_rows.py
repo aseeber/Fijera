@@ -122,7 +122,7 @@ def test_new_text_window_opens_untitled_txt_with_menu_bar_only(editors):
 
 def test_new_text_window_with_alt_key_opens_untitled_ijm(editors, monkeypatch):
     """`NewPlugin.java:29-30` — Alt held picks `Untitled.ijm` with Run bar and Install button."""
-    monkeypatch.setattr(IJ, "alt_key_down", lambda: True)
+    monkeypatch.setattr(type(IJ), "alt_key_down", lambda self: True)
 
     executer.run("Text Window")
 
@@ -186,7 +186,7 @@ def test_new_plugin_get_editor_returns_created_editor(editors):
 
 
 # ---------------------------------------------------------------------------
-# 3. Commands.open_startup_macros (`Commands.java:149-169`)
+# 3. Commands.openStartupMacros (`Commands.java:149-169`)
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize(
@@ -259,7 +259,7 @@ def test_startup_macros_probes_in_ij1_order(tmp_path, editors, monkeypatch):
 
 
 def test_startup_macros_reports_ij1_error_when_absent(tmp_path, editors, monkeypatch):
-    """`Commands.java:164-165` — missing file calls `IJ.error` and opens no editor."""
+    """`Commands.java:164-165` — when absent, calls `IJ.error` without opening an editor."""
     macros_dir = tmp_path / "empty_macros"
     macros_dir.mkdir()
     monkeypatch.setattr(ij, "get_directory", lambda title: str(macros_dir) + "\\")

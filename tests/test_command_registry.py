@@ -2610,7 +2610,8 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # is still a control, and this is the first entry in the list that is not a new shape.
     # **10 -> 9 with Batch 5 (`B5-6`)**: `Show Info...` ran (`ImageInfo`).
     # **9 -> 8 with Batch 6 (`B6-7`)**: `Overlay Options...` ran (`RoiProperties`).
-    assert sum(counts) == len(live) == 8, (
+    # **8 -> 4 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
+    assert sum(counts) == len(live) == 4, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2997,7 +2998,8 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # recording is that nothing in this ledger predicted it — every entry
                        # above reasons about which *file* a sentence cites, and none about
                        # whether a class can run out of sentences.
-                       "NewPlugin.java", "Opener.java",
+                       # Batch 11 (`B11-1`): `NewPlugin.java` and `Opener.java` left when
+                       # `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
                        # ~~`Editor.java`~~ **left with
                        # [#607](https://github.com/aseeber/PyFiji/issues/607)**, and it took
                        # a sentence of this ledger with it. The #528 paragraph below says
@@ -3110,7 +3112,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # one says it is not — the difference is whether the successor's
                        # sentence happens to cite the same file, which is an accident of
                        # which statement the row stops at and not a property of re-filing.
-                       "Commands.java",
+                       # Batch 11 (`B11-1`): `Commands.java` left when `Startup Macros...` ran.
                        # ~~`ResultsTable.java`~~ arrived at #642 from `Benchmark`'s new
                        # sentence citing `:1616-1663` and `:1665-1683`, as the **first file
                        # in this set the port transcribes 1,700 lines of** — which is why

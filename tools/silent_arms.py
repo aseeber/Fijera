@@ -2640,7 +2640,8 @@ POPULATION_FLOOR = 482
 #: Batch 2026-11-13 (pilot brief P1): `Select None` now runs and joins the exposed rows, 226 -> 227.
 #: Batch 2026-11-15 (B5): `Selection` (+5), `ImageInfo` (+1), `RGBStackConverter` (-1) -> 227 -> 232.
 #: Batch 2026-11-18 (B6): `Selection` (+12 bar rows), `OverlayCommands` (+1 `Overlay Options...`) -> 232 -> 245.
-ROW_EXPOSURE = 245
+#: Batch 2026-11-22 (B11): `Startup Macros...` left `MECHANISM_GAPS` (`B11-1`) and joined exposed rows -> 245 -> 246.
+ROW_EXPOSURE = 246
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

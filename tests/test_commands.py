@@ -62,20 +62,21 @@ ROWS = {r["label"]: r for r in cs.effects()}
 #: The rows of #305's seven that still refuse, `label -> argument`. Not a hand-written
 #: subset: `test_the_gap_labels_are_the_command_tables_own` derives the same pairing out of
 #: `menus.get_commands()` and fails if this and the table come apart.
-GAPS = {
-    "Startup Macros...": "startup",
-}
+# Batch 11 (`B11-1`): `Startup Macros...` (`"startup"`) landed, emptying `GAPS`.
+GAPS = {}
 
-#: The six of #305's seven that have since landed — `label -> argument`, derived against
+#: The seven of #305's seven that have since landed — `label -> argument`, derived against
 #: the command table beside `GAPS` in §2 so that the partition of this class's rows is
 #: asserted rather than split by hand. `Close` and `Close All` are
 #: [#501](https://github.com/aseeber/PyFiji/issues/501)'s, `Revert` is
 #: [#510](https://github.com/aseeber/PyFiji/issues/510)'s, `Save` is
 #: [#517](https://github.com/aseeber/PyFiji/issues/517)'s, `Put Behind [tab]` is
-#: [#613](https://github.com/aseeber/PyFiji/issues/613)'s and `Quit` is
-#: [#630](https://github.com/aseeber/PyFiji/issues/630)'s.
+#: [#613](https://github.com/aseeber/PyFiji/issues/613)'s, `Quit` is
+#: [#630](https://github.com/aseeber/PyFiji/issues/630)'s, and `Startup Macros...` is
+#: Batch 11 (`B11-1`)'s.
 LANDED = {"Close": "close", "Close All": "close-all", "Revert": "revert",
-          "Save": "save", "Put Behind [tab]": "tab", "Quit": "quit"}
+          "Save": "save", "Put Behind [tab]": "tab", "Quit": "quit",
+          "Startup Macros...": "startup"}
 
 
 # ---------------------------------------------------------------------------
@@ -93,8 +94,9 @@ def test_the_dispatch_answers_every_argument_ij1s_own_chain_does():
     equals = set(re.findall(r'cmd\.equals\("([^"]+)"\)', RUN_BODY))
     assert len(equals) == 11, "ij1's own count of equality arms"
     built = set(commands.MENU_ROWS.values())
+    # Batch 11 (`B11-1`): `"startup"` now runs alongside the other nine menu rows.
     assert built == {"undo", "open", "new", "close", "close-all", "revert", "save", "tab",
-                     "quit"}
+                     "quit", "startup"}
     # `ij` is the one argument with no menu row, so it is in neither table and in the chain.
     # It **runs** as of [#630](https://github.com/aseeber/PyFiji/issues/630) all the same —
     # `imagej.to_front` had been both of its statements since `Window ▸ Main Window [enter]`
@@ -244,9 +246,8 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
                    if re.search(pattern, sentence)]
         assert len(matched) == 1, (label, matched)
         named[label] = matched[0]
-    assert named == {
-        "Startup Macros...": "a non-image top-level window",
-    }
+    # Batch 11 (`B11-1`): `Startup Macros...` landed, leaving `commands.MENU_GAPS` empty.
+    assert named == {}
     # **`IJ.selectWindow` left with [#613](https://github.com/aseeber/PyFiji/issues/613)**,
     # and it left `MECHANISM_NAMES` altogether rather than moving to another row: it was a
     # one-label entry and `Put Behind [tab]` was the label. So this assertion and the
@@ -294,8 +295,9 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
     # built and its sentence's own reason — `IJ.getInstance() is null here` — found to be a
     # ruling quoted correctly and applied to a site it was not made for. Both directions
     # still fail together, which is what the arrangement is for.
-    assert len(set(named.values())) == 1
-    assert set(named.values()) == {"a non-image top-level window"}
+    # Batch 11 (`B11-1`): `Startup Macros...` ran, leaving `commands.MENU_GAPS` empty (0 names).
+    assert len(set(named.values())) == 0
+    assert set(named.values()) == set()
     # And the two that landed are in neither table, which is the other direction of the same
     # partition: a row cannot both run and name a mechanism.
     for label in LANDED:
@@ -775,7 +777,7 @@ def test_quit_is_the_one_row_of_the_class_the_reference_could_not_run():
     assert "ends the JVM" in cell["note"]
     assert cell["obs_a"] == cell["obs_b"] == "-"
     # And it is the only one of the seven in that state: the other six all ran.
-    ran = {label: ROWS[label]["outcome"] for label in GAPS if label != "Quit"}
+    ran = {label: ROWS[label]["outcome"] for label in (set(GAPS) | set(LANDED)) if label != "Quit"}
     assert set(ran.values()) == {"OK"}
 
 

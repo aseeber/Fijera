@@ -759,12 +759,13 @@ def test_the_three_the_patcher_diverts_still_refuse_and_name_the_other_window():
     or `.ijm`, with `.txt` rewritten on the way in. `Untitled` has no extension at all, which
     is why `Text Window...` is on the ij1 side of a predicate about `.ijm`.
     """
-    assert set(new_plugin.MENU_GAPS) == {"Text Window", "Macro", "Macro Tool"}
-    for label, sentence in new_plugin.MENU_GAPS.items():
-        assert FIJIS_SCRIPT_EDITOR in sentence, label
-        assert KLASS not in sentence, label
-    assert set(new_plugin.MENU_ROWS) == set(LANDED)
-    assert new_plugin.BUILT_LABELS == tuple(sorted(LANDED))
+    # Batch 11 (`B11-1`): `Text Window`, `Macro`, and `Macro Tool` now open in `Editor` too,
+    # leaving `new_plugin.MENU_GAPS` empty and all nine rows in `new_plugin.MENU_ROWS`.
+    assert set(new_plugin.MENU_GAPS) == set()
+    all_nine = set(LANDED) | {"Text Window", "Macro", "Macro Tool"}
+    assert set(new_plugin.MENU_ROWS) == all_nine
+    assert set(new_plugin.BUILT_LABELS) == all_nine
+    assert len(new_plugin.BUILT_LABELS) == len(all_nine)
 
 
 def test_startup_macros_is_re_filed_because_its_own_cell_says_which_window_opened():
@@ -782,10 +783,10 @@ def test_startup_macros_is_re_filed_because_its_own_cell_says_which_window_opene
     row = EFFECTS["Startup Macros..."]
     assert row["outcome"] == "OK"
     assert row["after_a"] == row["after_b"] == "-", "no window in the registry moved"
-    sentence = commands.MENU_GAPS["Startup Macros..."]
-    assert FIJIS_SCRIPT_EDITOR in sentence
-    assert KLASS not in sentence
-    assert cs.mechanism_named(sentence) == MECHANISM, "the entry, not the class"
+    # Batch 11 (`B11-1`): `Startup Macros...` now runs via `Commands.open_startup_macros`
+    # into `Editor`, leaving `commands.MENU_GAPS` empty.
+    assert "Startup Macros..." not in commands.MENU_GAPS
+    assert commands.MENU_ROWS["Startup Macros..."] == "startup"
 
 
 def test_no_label_is_left_under_this_class_and_the_last_one_named_two():
@@ -987,7 +988,8 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # forward past a built window; this is a sentence standing still while the thing it
     # named arrived behind it and changed nothing.
     # **6 -> 5 with Batch 5 (`B5-6`)**, `Show Info...` left the queue by running (`ImageInfo`).
-    assert ranked[MECHANISM] == 5
+    # **5 -> 1 with Batch 11 (`B11-1`)**, `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` left by running in `Editor`.
+    assert ranked[MECHANISM] == 1
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
     # 19 -> 20 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
     # 20 -> 21 with [#607](https://github.com/aseeber/PyFiji/issues/607),
@@ -1014,7 +1016,8 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # that once matched the pattern, and a sentence can go on matching long after the
     # thing it names has arrived.
     # Batch 5 (B5-6): `Show Info...` left `ranked[MECHANISM]` (6 -> 5, 31 - 5 = 26).
-    assert 31 - ranked[MECHANISM] == 26, (
+    # Batch 11 (B11-1): `Text Window`, `Macro`, `Macro Tool`, `Startup Macros...` left (5 -> 1, 31 - 1 = 30).
+    assert 31 - ranked[MECHANISM] == 30, (
         "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one, "
         "#554's three, #555's one, #586's returning one, #588's one, #607's one, "
         "#623's one, #631's two and #657's one")
@@ -1119,7 +1122,8 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     for label in LANDED:
         assert label not in live, label
     assert "Edit..." not in live
-    assert "Startup Macros..." in live
+    # Batch 11 (`B11-1`): `Startup Macros...` left the queue by running.
+    assert "Startup Macros..." not in live
     # **And the second survival stopped surviving with
     # [#607](https://github.com/aseeber/PyFiji/issues/607).** The docstring above records
     # `Interactive Interpreter...` as the one of #495's ten that left the *entry* and stayed
@@ -1734,7 +1738,8 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # and the fifth shows the two kinds leaving by the same `-1` regardless.
     # **10 -> 9 with Batch 5 (`B5-6`)**: `Show Info...` ran (`ImageInfo`).
     # **9 -> 8 with Batch 6 (`B6-7`)**: `Overlay Options...` ran (`OverlayCommands.options`).
-    assert len(live) == 8
+    # **8 -> 4 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
+    assert len(live) == 4
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2419,7 +2424,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # module. A row can move this pin by one and add no new ij1 class at all.
     # **316 -> 317 with Batch 2 (2026-11-12, P6-P9)**: +1 module (`ij1/ellipse_fitter.py`).
     # **319 -> 330 with Batch 6 (2026-11-18, B6-6/B6-7/B6-8)**: +11 modules.
-    assert port_barrier.MODULES == 330
+    # **330 -> 331 with Batch 11 (2026-11-22, B11-3)**: +1 module (`ij1/memory.py`).
+    assert port_barrier.MODULES == 331
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2832,7 +2838,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **355 -> 365 with Batch 6 (2026-11-18, B6)**: net +10 refusing defs across B6 modules.
     # **365 -> 366 with Batch 9 (2026-11-21, B9)**: +1 refusing def (`Ij._do_wand` in B9-1).
     # **366 -> 365 with Batch 10 (2026-11-21, B10)**: -1 refusing def (`wand_tool_options.py` `IJ.doWand` refusal retired in B10-3).
-    assert port_barrier.REFUSING_DEFS == 365
+    # **365 -> 362 with Batch 11 (2026-11-22, B11)**: -3 refusing defs (`new_plugin._refuse`, `commands._refuse`, `toolbar.set_tool2`).
+    assert port_barrier.REFUSING_DEFS == 362
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3145,7 +3152,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **80 -> 79 with Batch 4 (2026-11-14, B4)**: -1 retired whole-body refusal (`ScaleBar.draw_overlay_on_processor` in B4-3).
     # **79 -> 77 with Batch 5 (2026-11-15, B5)**: net -2 whole-body refusals across B5 modules.
     # **77 -> 74 with Batch 6 (2026-11-18, B6)**: net -3 whole-body refusals (`B6-6`, `B6-7`, `B6-8`).
-    assert port_barrier.WHOLE_BODY_REFUSALS == 74
+    # **74 -> 72 with Batch 11 (2026-11-22, B11)**: -2 whole-body refusals (`new_plugin._refuse`, `commands._refuse`).
+    assert port_barrier.WHOLE_BODY_REFUSALS == 72
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3622,7 +3630,8 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # could not show on their own.
     # **226 -> 227 with Batch 1 (2026-11-13, P1 `Select None`)**: held at 227 across Batch 2 (`P6`-`P9`).
     # **232 -> 245 with Batch 6 (2026-11-18, B6)**: Selection/Overlay/Colors/Options rows moved under built modules.
-    assert silent_arms.ROW_EXPOSURE == 245
+    # **245 -> 246 with Batch 11 (2026-11-22, B11)**: `Startup Macros...` left `MECHANISM_GAPS` and joined exposed rows (`commands.py`).
+    assert silent_arms.ROW_EXPOSURE == 246
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

@@ -354,14 +354,14 @@ def test_the_two_refusals_say_different_things():
     has had to move, and the reason the surviving assertions name an `Edit > Selection` row.
     """
     # The argument is in the message, because `NotBuilt` names the **command-table entry**
-    # (in Fiji's bar, `sc.fiji.compat.Memory` overrides `ij.plugin.Memory`, after Batch 6
-    # retired every `Edit ▸ Selection` arm from `NotBuilt`).
-    assert refusal("Memory & Threads...") == 'PyFiji does not build sc.fiji.compat.Memory'
+    # (after Batch 11 (`B11-3`) transcribed `ij.plugin.Memory`, only the unshown sample
+    # orphans `Bridge (174K)` and `Lena (68K)` remain `NotBuilt` in Fiji's bar).
+    assert refusal("Bridge (174K)") == 'ij1 answers this row with ij.plugin.URLOpener("bridge.gif")'
     # The shape the two refusals differ by, asserted on the one still reachable: a
     # `NeedsMechanism` message says what PyFiji lacks and a `NotBuilt` one what Fiji/ij1 uses.
     # A substring test cannot tell them apart — see the mutation note below — so the
     # prefix is what carries the distinction.
-    assert not refusal("Memory & Threads...").startswith("PyFiji has no ")
+    assert not refusal("Bridge (174K)").startswith("PyFiji has no ")
     # ~~And the row this example replaced, from the other side: #331 moved it onto the arm
     # whose *prefix* is the one asserted absent above.~~
     #
