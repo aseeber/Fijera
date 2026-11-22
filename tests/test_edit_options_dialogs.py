@@ -64,6 +64,7 @@ def _isolated_state():
     prev_rect_arc = rect_tool_options._arc_size
     prev_arrow_gd = arrow_tool_options._gd
     prev_arrow_mode = arrow_tool_options.arrow_mode
+    prev_tb_arrow_mode = toolbar.arrow_mode
     prev_arrow_loaded = arrow_tool_options._defaults_loaded
     prev_arrow_vals = (
         arrow_tool_options._default_style,
@@ -110,6 +111,7 @@ def _isolated_state():
         rect_tool_options._arc_size = prev_rect_arc
         arrow_tool_options._gd = prev_arrow_gd
         arrow_tool_options.arrow_mode = prev_arrow_mode
+        toolbar.arrow_mode = prev_tb_arrow_mode
         arrow_tool_options._defaults_loaded = prev_arrow_loaded
         (arrow_tool_options._default_style,
          arrow_tool_options._default_width,
@@ -146,6 +148,7 @@ def test_all_seven_plugins_are_registered_in_executer():
         "Proxy Settings...": ProxySettings,
         "Wand Tool...": WandToolOptions,
         "Rounded Rect Tool...": RectToolOptions,
+        "Arrow Tool...": ArrowToolOptions,
         "Point Tool...": PointToolOptions,
         "Startup...": Startup,
     }
@@ -154,12 +157,6 @@ def test_all_seven_plugins_are_registered_in_executer():
         assert factory is cls
         assert arg == ""
         assert executer.is_built(factory, label) is True
-
-    factory, arg = executer.COMMANDS["Arrow Tool..."]
-    assert factory is ArrowToolOptions
-    assert arg == ""
-    assert arrow_tool_options.BUILT_LABELS == ()
-    assert executer.is_built(factory, "Arrow Tool...") is False
 
 
 # -- AppearanceOptions ---------------------------------------------------------
@@ -290,16 +287,24 @@ def test_rect_tool_options_positive_corner_sets_arc_pref_and_hits_set_tool():
     from pyfiji.ij1.ij import IJ
 
     IJ.logs.clear()
+    toolbar.set_current(toolbar.OVAL)
     _run_macro("Rounded Rect Tool...", "stroke=2 corner=25 color=yellow fill=none ")
     assert prefs.file_value(".toolbar.arc.size") == "25"
-    assert any("Toolbar.setTool2" in entry for entry in IJ.logs)
+    assert toolbar.get_tool_id() == toolbar.RECTANGLE
+    assert not IJ.logs
 
 
 # -- ArrowToolOptions ----------------------------------------------------------
 
-def test_arrow_tool_options_refuses_at_set_tool_from_fresh_toolbar():
-    with pytest.raises(NotTranscribed, match=r"Toolbar\.setTool2"):
-        _run_macro("Arrow Tool...", NO_BOXES)
+def test_arrow_tool_options_switches_to_arrow_tool_from_fresh_toolbar():
+    toolbar.set_current(toolbar.RECTANGLE)
+    arrow_tool_options.arrow_mode = False
+    toolbar.arrow_mode = False
+    _run_macro("Arrow Tool...", NO_BOXES)
+    assert toolbar.get_tool_id() == toolbar.LINE
+    assert toolbar.arrow_mode is True
+    assert toolbar.get_tool_name() == "arrow"
+    assert prefs.file_value(".arrows.loc") == "0,0"
 
 
 def test_arrow_tool_options_when_arrow_tool_active_writes_oracle_prefs():
