@@ -239,7 +239,9 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
         assert label not in live, label
     ranked = collections.Counter(cs.mechanism_named(s) for s in live.values())
     assert None not in ranked
-    assert ranked.most_common(1)[0][0] == MECHANISM
+    # Batch 11 (`B11-1`): `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran,
+    # reducing `a non-image top-level window` from 5 to 1 (`Threads`), tying all four surviving entries at 1.
+    assert ranked[MECHANISM] == ranked.most_common(1)[0][1] == 1
     # 21 before this ticket, and the wayfinder document says so — the largest single move
     # this entry has had. A pin rather than a floor, so the next ticket to join it corrects
     # the sentence in the same commit; `tests/test_command_registry.py` pins the total.
@@ -563,7 +565,8 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # outright. None of this submenu's rows is involved, which is this pin's standing
     # claim holding for the eighth time.
     # **6 -> 5 with Batch 5 (`B5-6`)**, `Image > Show Info...` ran.
-    assert ranked[MECHANISM] == 5
+    # **5 -> 1 with Batch 11 (`B11-1`)**, `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
+    assert ranked[MECHANISM] == 1
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which

@@ -388,7 +388,8 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # window classes came apart again and `WINDOW_CLASSES` lost a second whole key --
     # `ij.plugin.frame.PlugInFrame`, the class #406 named the entry after.
     # **6 -> 5 with Batch 5 (`B5-6`)**: `Show Info...` ran.
-    assert len(on_entry) == 5
+    # **5 -> 1 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
+    assert len(on_entry) == 1
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     # 4 -> 3 with [#555](https://github.com/aseeber/PyFiji/issues/555), the ninth departure
     # and the ninth from this half.
@@ -1630,7 +1631,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **316 -> 317 with Batch 2 (2026-11-12, P6-P9)**: +1 module (`ij1/ellipse_fitter.py`), 0 new `Recorder` mentions.
     # **317 -> 319 with Batch 5 (2026-11-15, B5-3/B5-9)**: +2 modules (`ij1/roi_properties.py`, `ij1/fits_reader.py`), 0 new `Recorder` mentions.
     # **319 -> 330 with Batch 6 (2026-11-18, B6-6/B6-7/B6-8)**: +11 modules (`ij1/roi_rotator.py`, `ij1/overlay_options.py`, `ij1/appearance_options.py`, `ij1/arrow_tool_options.py`, `ij1/line_width_adjuster.py`, `ij1/point_tool_options.py`, `ij1/proxy_settings.py`, `ij1/rect_tool_options.py`, `ij1/startup.py`, `ij1/wand_tool_options.py`, and ui counterparts), 0 new `Recorder` mentions.
-    assert (recorder_hits, total) == (81, 330)
+    # **330 -> 331 with Batch 11 (2026-11-22, B11-3)**: +1 module (`ij1/memory.py`), 0 new `Recorder` mentions.
+    assert (recorder_hits, total) == (81, 331)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

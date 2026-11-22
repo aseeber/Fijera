@@ -687,7 +687,8 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
     # and `imagej.to_front` has been both since `Window ▸ Main Window [enter]`. So the
     # terminal raise is now reached by an argument that does not exist and by nothing else,
     # which is the stronger assertion and is what is made here.
-    assert set(commands.NOT_TRANSCRIBED) == {"startup"}
+    # Batch 11 (`B11-1`) built `"startup"` (`Startup Macros...`), emptying `commands.NOT_TRANSCRIBED`.
+    assert set(commands.NOT_TRANSCRIBED) == set()
     for arg in commands.NOT_TRANSCRIBED:
         with pytest.raises(NotTranscribed, match="PyFiji has no ") as raised:
             Commands().run(arg)

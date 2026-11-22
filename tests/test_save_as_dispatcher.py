@@ -324,7 +324,8 @@ def test_the_options_door_clears_what_it_set_and_leaves_the_thread_renamed():
     try:
         macro.set_options("save=/nowhere/x.tif", thread)
         with pytest.raises(NotTranscribed):
-            executer.run_with_options("Startup Macros...", "save=/nowhere/y.tif")
+            # Batch 11 (`B11-1`) built `Startup Macros...`; drive a surviving refusing row instead.
+            executer.run_with_options("Threads", "save=/nowhere/y.tif")
         assert macro.get_options(thread) is None, "a clear, not a restore"
         assert thread.name.startswith("Run$_"), "and the thread is renamed once"
     finally:
