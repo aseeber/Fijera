@@ -873,7 +873,8 @@ def test_auto_thresholder_names_the_seventeen_methods_and_builds_two_of_them():
                if not _answers(auto_thresholder.get_threshold, name, flat)]
     assert refused == [name for name in methods
                        if name not in auto_thresholder.BUILT_METHODS]
-    assert len(refused) == 14
+    # Batch 12 (`B12-3`): all 17 `AutoThresholder` methods are now transcribed.
+    assert len(refused) == 0
     # And a name the enum has no constant for is a `ValueError`, not a refusal — `:92-96`'s
     # `Method.valueOf`, which is a different failure from an untranscribed algorithm.
     with pytest.raises(ValueError):
