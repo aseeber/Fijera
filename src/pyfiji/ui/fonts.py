@@ -7,12 +7,122 @@ docs/adr/0003-font-faces.md), so every font in PyFiji is built here.
 
 If you find yourself writing `QFont(...)` anywhere else, that is the bug.
 """
-from PySide6.QtGui import QFont
+from __future__ import annotations
+
+import pathlib
+from typing import Iterable, Sequence
+
+from PySide6.QtGui import QFont, QFontDatabase
+from PySide6.QtWidgets import QApplication
 
 from pyfiji.ij1 import fonts
 
+#: Cross-platform fallback order when resolving UI sans-serif families (ADR 0003).
+#: Arial is preferred when present (Windows / macOS); Liberation Sans is the
+#: SIL OFL 1.1 metric-compatible substitute on Linux or when bundled.
+CROSSPLAT_FALLBACK_FAMILIES: tuple[str, ...] = (
+    "Arial",
+    "Liberation Sans",
+    "DejaVu Sans",
+    "SansSerif",
+)
 
-def ij_font(pixel_size, families=None, bold=False):
+#: Default directory where optional bundled `LiberationSans-*.ttf` files live.
+BUNDLED_FONTS_DIR: pathlib.Path = pathlib.Path(__file__).resolve().parent.parent / "fonts"
+
+
+def fallback_families(requested: str = "Arial") -> tuple[str, ...]:
+    """Ordered cross-platform fallback chain starting from `requested`.
+
+    Ensures `"Arial"` -> `"Liberation Sans"` -> `"DejaVu Sans"` -> `"SansSerif"`
+    (plus any requested family ahead of the chain if not already in it).
+    """
+    chain: list[str] = []
+    if requested:
+        chain.append(requested)
+    for fam in CROSSPLAT_FALLBACK_FAMILIES:
+        if fam not in chain:
+            chain.append(fam)
+    return tuple(chain)
+
+
+def discover_bundled_font_files(
+    fonts_dir: pathlib.Path | str | None = None,
+) -> tuple[pathlib.Path, ...]:
+    """Return sorted `LiberationSans-*.ttf` font files found in `fonts_dir` (default: `pyfiji/fonts/`)."""
+    target_dir = pathlib.Path(fonts_dir) if fonts_dir is not None else BUNDLED_FONTS_DIR
+    if not target_dir.is_dir():
+        return ()
+    return tuple(sorted(p for p in target_dir.glob("LiberationSans-*.ttf") if p.is_file()))
+
+
+def register_bundled_fonts(
+    fonts_dir: pathlib.Path | str | None = None,
+) -> tuple[str, ...]:
+    """Discover and register any bundled `LiberationSans-*.ttf` files with Qt's font database.
+
+    Safe to call when `pyfiji/fonts/` does not exist or when no `QApplication` has been
+    constructed yet (returns `()` without touching `QFontDatabase`).
+    """
+    ttf_files = discover_bundled_font_files(fonts_dir)
+    if not ttf_files or QApplication.instance() is None:
+        return ()
+    loaded: list[str] = []
+    for ttf in ttf_files:
+        font_id = QFontDatabase.addApplicationFont(str(ttf))
+        if font_id >= 0:
+            for fam in QFontDatabase.applicationFontFamilies(font_id):
+                if fam not in loaded:
+                    loaded.append(fam)
+    return tuple(loaded)
+
+
+def resolve_ui_family(
+    requested: str = "Arial",
+    available_families: Iterable[str] | None = None,
+    *,
+    fonts_dir: pathlib.Path | str | None = None,
+) -> str:
+    """Resolve `requested` against `available_families` (or the OS/Qt font database).
+
+    Walks `fallback_families(requested)` (`"Arial"` -> `"Liberation Sans"` ->
+    `"DejaVu Sans"` -> `"SansSerif"`). When `available_families` is `None`, queries
+    `QFontDatabase.families()` (registering any bundled `LiberationSans-*.ttf` in
+    `fonts_dir` / `pyfiji/fonts/` first if `"Arial"` is absent). Matching is exact first,
+    then case-insensitive, falling back to `"SansSerif"` if no candidate is present.
+    """
+    chain = fallback_families(requested)
+    if available_families is None:
+        if QApplication.instance() is not None:
+            avail_list = list(QFontDatabase.families())
+            if "Arial" not in avail_list and "Liberation Sans" not in avail_list:
+                register_bundled_fonts(fonts_dir)
+                avail_list = list(QFontDatabase.families())
+        else:
+            avail_list = list(fonts.UI_FONT_FAMILIES)
+    else:
+        avail_list = list(available_families)
+
+    avail_set = set(avail_list)
+    if not avail_set and fonts_dir is not None:
+        if discover_bundled_font_files(fonts_dir):
+            avail_set.add("Liberation Sans")
+
+    lower_map = {f.lower(): f for f in avail_list}
+    if "Liberation Sans" in avail_set and "liberation sans" not in lower_map:
+        lower_map["liberation sans"] = "Liberation Sans"
+
+    for candidate in chain:
+        if candidate in avail_set:
+            return candidate
+        matched = lower_map.get(candidate.lower())
+        if matched is not None:
+            return matched
+
+    return chain[-1]
+
+
+def ij_font(pixel_size: int, families: Sequence[str] | None = None, bold: bool = False) -> QFont:
     """A QFont at `pixel_size` **pixels**, matching Java's size semantics.
 
     `families` is a preference list, defaulting to `fonts.UI_FONT_FAMILIES`
@@ -43,7 +153,7 @@ def ij_font(pixel_size, families=None, bold=False):
 EXACT_HINTING_MAX_PX = 16
 
 
-def hinting_for(pixel_size):
+def hinting_for(pixel_size: int) -> QFont.HintingPreference:
     """Which hinting preference reproduces Java2D's advance widths at this size.
 
     Java2D grid-fits its advances, and on Windows it grid-fits them to the same
@@ -84,6 +194,6 @@ def hinting_for(pixel_size):
             else QFont.PreferNoHinting)
 
 
-def mono_font(pixel_size, bold=False):
+def mono_font(pixel_size: int, bold: bool = False) -> QFont:
     """Courier New and its metric-compatible substitutes — ij1's `Monospaced`."""
     return ij_font(pixel_size, fonts.MONO_FONT_FAMILIES, bold)

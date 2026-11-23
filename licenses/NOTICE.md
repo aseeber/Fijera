@@ -53,10 +53,9 @@ License, version 1.1.**
   changing any layout dimension. See [ADR 0003](../docs/adr/0003-font-faces.md).
 - Upstream: <https://github.com/liberationfonts/liberation-fonts>
 
-The SIL OFL 1.1 requires its own licence text to accompany the font. It will be
-added here as `OFL-1.1.txt` when the font files are actually bundled — at the
-time of writing PyFiji resolves Arial from the system and has not yet needed to
-ship a fallback.
+The full SIL Open Font License v1.1 text accompanies this notice:
+
+- [OFL-1.1.txt](OFL-1.1.txt) — the SIL Open Font License, Version 1.1 (26 February 2007)
 
 ## ImageJ 1.x
 
