@@ -50,9 +50,12 @@ a reader comparing `Editor.java:161` with this file will look for the character 
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import locale
 import os
 import pathlib
+import traceback
 
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QGuiApplication, QTextCursor
@@ -559,7 +562,9 @@ class Editor(PlugInFrame):
         if ext != ".py":
             editor.refuse("javascript")
         from pyfiji.ij1 import save_dialog
+        from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.macro_runner import Macro_Runner
+        from pyfiji.ij1.shortfall import NotTranscribed
 
         title = self.get_title()                                  # :602
         if not title.endswith(ext):                               # :602
@@ -570,7 +575,23 @@ class Editor(PlugInFrame):
         if not text:                                              # :611
             return None
         Macro_Runner.file_path = self.path or self.get_title()    # :484-485
-        return Macro_Runner.run_python(text, "")                  # :618-621
+        stdout_buf = io.StringIO()
+        stderr_buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+                return Macro_Runner.run_python(text, "")          # :618-621
+        except NotTranscribed:
+            raise
+        except Exception:
+            IJ.log(traceback.format_exc().rstrip("\r\n"))
+            return None
+        finally:
+            out_text = stdout_buf.getvalue().rstrip("\r\n")
+            if out_text:
+                IJ.log(out_text)
+            err_text = stderr_buf.getvalue().rstrip("\r\n")
+            if err_text:
+                IJ.log(err_text)
 
     def run_script(self):
         """Run button handler (`Editor.java:142-143`, `:847-848`) — dispatch by language or title."""

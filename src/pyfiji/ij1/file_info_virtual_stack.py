@@ -105,6 +105,8 @@ from __future__ import annotations
 
 import copy
 import os
+import pathlib
+import threading
 
 import numpy as np
 
@@ -180,6 +182,68 @@ def get_boolean(props, key) -> bool:
     `opener.boolean` is the same three lines for `FileOpener.getBoolean`.
     """
     return opener_module.boolean(props, key)                  # :180-181
+
+
+# ---------------------------------------------------------------------------
+# Virtual TIFF postprocessor callback registry (Layer-A seam, same as opener)
+# ---------------------------------------------------------------------------
+_REGISTRY_LOCK = threading.RLock()
+_TIFF_POSTPROCESSORS: list = []
+
+
+def register_tiff_postprocessor(fn):
+    """Register a post-open callback `(imp, path, ome_xml) -> ImagePlus | None`."""
+    with _REGISTRY_LOCK:
+        if fn not in _TIFF_POSTPROCESSORS:
+            _TIFF_POSTPROCESSORS.append(fn)
+    return fn
+
+
+def unregister_tiff_postprocessor(fn) -> bool:
+    """Remove a previously registered virtual TIFF postprocessor; returns whether present."""
+    with _REGISTRY_LOCK:
+        try:
+            _TIFF_POSTPROCESSORS.remove(fn)
+            return True
+        except ValueError:
+            return False
+
+
+def clear_tiff_postprocessors() -> None:
+    """Remove all registered virtual TIFF postprocessors (primarily for test isolation)."""
+    with _REGISTRY_LOCK:
+        _TIFF_POSTPROCESSORS.clear()
+
+
+register_virtual_postprocessor = register_tiff_postprocessor
+unregister_virtual_postprocessor = unregister_tiff_postprocessor
+clear_virtual_postprocessors = clear_tiff_postprocessors
+
+
+def _run_tiff_postprocessors(imp, fi):
+    with _REGISTRY_LOCK:
+        local_cbs = list(_TIFF_POSTPROCESSORS)
+    with opener_module._REGISTRY_LOCK:
+        opener_cbs = list(opener_module._TIFF_POSTPROCESSORS)
+    callbacks = []
+    for cb in local_cbs + opener_cbs:
+        if cb not in callbacks:
+            callbacks.append(cb)
+    if not callbacks:
+        return imp
+    file_path = fi.file_path() if fi is not None else None
+    path = pathlib.Path(file_path) if file_path else None
+    desc = fi.description if fi is not None else None
+    ome_xml = (
+        desc
+        if isinstance(desc, str) and not desc.startswith("ImageJ") and "<" in desc
+        else None
+    )
+    for fn in callbacks:
+        updated = fn(imp, path, ome_xml)
+        if updated is not None:
+            imp = updated
+    return imp
 
 
 class FileInfoVirtualStack(VirtualStack):
@@ -357,6 +421,8 @@ class FileInfoVirtualStack(VirtualStack):
                     elif "mode=gray" in fi.description:       # :142
                         mode = composite_image.GRAYSCALE      # :143
                     imp2 = composite_image.new_composite(imp2, mode)   # :144
+        imp2 = _run_tiff_postprocessors(imp2, fi)
+        imp2.is_virtual = lambda: imp2.planes.is_virtual()
         return imp2                                           # :148
 
     def validate_n_images(self, fi, bytes_per_image):
