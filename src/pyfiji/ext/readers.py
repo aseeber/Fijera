@@ -26,7 +26,7 @@ from typing import Any
 
 import numpy as np
 
-from pyfiji.ij1 import opener
+from pyfiji.ij1 import file_info_virtual_stack, opener
 from pyfiji.ij1.calibration import sanitize_unit
 from pyfiji.ij1.color_processor import pack_rgb
 from pyfiji.ij1.file_info import FileInfo
@@ -344,22 +344,35 @@ def enrich_ome_tiff(
             outer_to_inner = list(reversed(dim_order[2:]))
             if outer_to_inner != ["T", "Z", "C"]:
                 size_map = {"T": size_t, "Z": size_z, "C": size_c}
-                flat = imp.planes.array.reshape(
-                    size_map[outer_to_inner[0]],
-                    size_map[outer_to_inner[1]],
-                    size_map[outer_to_inner[2]],
-                    imp.height,
-                    imp.width,
-                )
-                perm = [
-                    outer_to_inner.index("T"),
-                    outer_to_inner.index("Z"),
-                    outer_to_inner.index("C"),
-                    3,
-                    4,
-                ]
-                reordered = np.ascontiguousarray(np.transpose(flat, perm))
-                imp.planes = ArrayPlanes(reordered)
+                if imp.planes.is_virtual() and hasattr(imp.planes, "set_indexes"):
+                    indexes = [
+                        (
+                            ({"T": t, "Z": z, "C": c}[outer_to_inner[0]] * size_map[outer_to_inner[1]])
+                            + {"T": t, "Z": z, "C": c}[outer_to_inner[1]]
+                        ) * size_map[outer_to_inner[2]]
+                        + {"T": t, "Z": z, "C": c}[outer_to_inner[2]]
+                        for t in range(size_t)
+                        for z in range(size_z)
+                        for c in range(size_c)
+                    ]
+                    imp.planes.set_indexes(indexes)
+                else:
+                    flat = imp.planes.array.reshape(
+                        size_map[outer_to_inner[0]],
+                        size_map[outer_to_inner[1]],
+                        size_map[outer_to_inner[2]],
+                        imp.height,
+                        imp.width,
+                    )
+                    perm = [
+                        outer_to_inner.index("T"),
+                        outer_to_inner.index("Z"),
+                        outer_to_inner.index("C"),
+                        3,
+                        4,
+                    ]
+                    reordered = np.ascontiguousarray(np.transpose(flat, perm))
+                    imp.planes = ArrayPlanes(reordered)
         if (size_c, size_z, size_t) != (imp.n_channels, imp.n_slices, imp.n_frames):
             imp.set_dimensions(size_c, size_z, size_t)
         if size_c > 1 and imp.image_type != COLOR_RGB and (size_z > 1 or size_t > 1):
@@ -793,13 +806,22 @@ def open_extra(path: str | os.PathLike[str]) -> ImagePlus | None:
     return None
 
 
+def open_virtual_tiff(path: str | os.PathLike[str], *, cache_size: int = 4) -> ImagePlus:
+    """Open a TIFF or OME-TIFF lazily via `pyfiji.ext.virtual_stack.open_virtual_tiff`."""
+    from pyfiji.ext.virtual_stack import open_virtual_tiff as _open_virtual_tiff
+
+    return _open_virtual_tiff(path, cache_size=cache_size)
+
+
 def install() -> None:
     """Idempotently register all Layer-B readers and OME-TIFF enrichment into `opener`."""
     opener.register_extra_reader(open_extra)
     opener.register_tiff_postprocessor(enrich_ome_tiff)
+    file_info_virtual_stack.register_tiff_postprocessor(enrich_ome_tiff)
 
 
 def uninstall() -> None:
     """Unregister `pyfiji.ext.readers` callbacks from `opener`."""
     opener.unregister_extra_reader(open_extra)
     opener.unregister_tiff_postprocessor(enrich_ome_tiff)
+    file_info_virtual_stack.unregister_tiff_postprocessor(enrich_ome_tiff)

@@ -86,19 +86,35 @@ def _unpack_rgb_view(arr: np.ndarray) -> np.ndarray:
     return np.stack((r, g, b), axis=-1)
 
 
-def to_numpy(imp: ImagePlus, *, copy: bool = False, hyperstack: bool = False) -> np.ndarray:
+def to_numpy(
+    imp: ImagePlus,
+    *,
+    copy: bool = False,
+    hyperstack: bool = False,
+    slice_index: int | None = None,
+) -> np.ndarray:
     """Return a NumPy view (or copy) of `imp`'s pixel buffer.
 
     Shape conventions:
-      * Single grayscale plane -> `(H, W)`
+      * Single grayscale plane (or `slice_index` specified) -> `(H, W)`
       * Grayscale stack (`hyperstack=False`) -> `(N, H, W)` where `N = nT * nZ * nC`
       * Any image with `hyperstack=True` -> `(T, Z, C, H, W)`
       * `COLOR_RGB` image -> appends a trailing channel axis of size 3 (`uint8` RGB):
         `(H, W, 3)`, `(N, H, W, 3)`, or `(T, Z, C, H, W, 3)` when `hyperstack=True`.
 
     When `imp` is backed by `ArrayPlanes` and `copy=False`, the returned array shares
-    memory directly with `imp.planes.array` (zero-copy view).
+    memory directly with `imp.planes.array` (zero-copy view). When `slice_index` (1-based)
+    is given, only that single plane is read (preserving O(1) lazy reads on virtual stacks).
     """
+    if slice_index is not None:
+        c, z, t = imp.position_from_index(int(slice_index))
+        view = imp.planes.plane(t - 1, z - 1, c - 1)
+        if imp.image_type == COLOR_RGB:
+            view = _unpack_rgb_view(view)
+        if copy:
+            return np.array(view, copy=True)
+        return view
+
     arr5d = _planes_to_5d(imp)
     nT, nZ, nC, h, w = arr5d.shape
 
@@ -363,8 +379,16 @@ def active_image() -> ImagePlus | None:
     return WindowManager.current_image
 
 
-def open_image(path: str | os.PathLike) -> ImagePlus:
-    """Open an image file from disk and return its `ImagePlus`."""
+def open_image(path: str | os.PathLike, *, virtual: bool = False) -> ImagePlus:
+    """Open an image file from disk and return its `ImagePlus`.
+
+    When `virtual=True`, opens multi-page TIFF / OME-TIFF stacks lazily via
+    `pyfiji.ext.virtual_stack.open_virtual_tiff` without loading the full pixel cube.
+    """
+    if virtual:
+        from pyfiji.ext.virtual_stack import open_virtual_tiff
+
+        return open_virtual_tiff(path)
     return opener.open_image(os.fspath(path))
 
 
