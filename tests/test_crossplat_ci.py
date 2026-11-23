@@ -1,0 +1,222 @@
+"""Cross-platform GitHub Actions CI, SIL OFL-1.1 license, and Liberation Sans fallback tests (B13-4)."""
+from __future__ import annotations
+
+import pathlib
+import re
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+from PySide6.QtGui import QFontInfo                                # noqa: E402
+
+from pyfiji.ij1 import fonts as ij1_fonts                          # noqa: E402
+from pyfiji.ui import fonts as ui_fonts                            # noqa: E402
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+OFL_LICENSE = REPO_ROOT / "licenses" / "OFL-1.1.txt"
+NOTICE_MD = REPO_ROOT / "licenses" / "NOTICE.md"
+
+EXPECTED_TIER1_FAST_TESTS = (
+    "tests/test_provenance.py",
+    "tests/test_plugins.py",
+    "tests/test_ext_layer.py",
+    "tests/test_api.py",
+    "tests/test_ext_readers.py",
+    "tests/test_auto_thresholder_all.py",
+    "tests/test_auto_threshold_ext.py",
+    "tests/test_lgpl_about_notice.py",
+    "tests/test_fast_gate.py",
+    "tests/test_crossplat_ci.py",
+)
+
+
+def _validate_yaml_structure(text: str) -> None:
+    """Validate YAML structure with PyYAML if installed, plus deterministic stdlib checks."""
+    try:
+        import yaml  # type: ignore[import-not-found]
+    except ImportError:
+        yaml = None
+
+    if yaml is not None:
+        parsed = yaml.safe_load(text)
+        assert isinstance(parsed, dict)
+        assert "jobs" in parsed and isinstance(parsed["jobs"], dict)
+        assert "test" in parsed["jobs"]
+        assert "packaging" in parsed["jobs"]
+
+    lines = text.splitlines()
+    assert lines, "ci.yml is empty"
+    for idx, line in enumerate(lines, start=1):
+        assert "\t" not in line, f"tab indentation in ci.yml line {idx}: {line!r}"
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        assert indent % 2 == 0 or indent > 6, (
+            f"unexpected odd top-level indentation ({indent}) at line {idx}: {line!r}"
+        )
+
+    top_keys = {
+        line.split(":", 1)[0].strip()
+        for line in lines
+        if line and not line.startswith(" ") and not line.startswith("#") and ":" in line
+    }
+    assert {"name", "on", "jobs"}.issubset(top_keys), f"missing top-level YAML keys: {top_keys}"
+
+
+def test_ci_workflow_exists_uses_lf_and_parses_cleanly() -> None:
+    """`.github/workflows/ci.yml` exists, uses LF line endings, and covers the full cross-platform matrix."""
+    assert CI_WORKFLOW.is_file(), f"missing {CI_WORKFLOW}"
+    raw = CI_WORKFLOW.read_bytes()
+    assert b"\r\n" not in raw, ".github/workflows/ci.yml must use LF line endings"
+    text = raw.decode("utf-8")
+
+    _validate_yaml_structure(text)
+
+    # Triggers: push to main, pull_request, workflow_dispatch
+    assert "push:" in text and "main" in text
+    assert "pull_request:" in text
+    assert "workflow_dispatch:" in text
+
+    # Cross-platform OS matrix + Python 3.10 and 3.12 + fail-fast: false
+    for os_label in ("ubuntu-latest", "macos-latest", "windows-latest"):
+        assert os_label in text, f"ci.yml missing matrix OS {os_label}"
+    for py_ver in ("3.10", "3.12"):
+        assert re.search(rf'["\']?{re.escape(py_ver)}["\']?', text), (
+            f"ci.yml missing Python version {py_ver}"
+        )
+    assert "fail-fast: false" in text
+
+    # Ubuntu headless Qt + Liberation Sans packages & offscreen platform on non-Windows
+    for pkg in ("libegl1", "libxkbcommon0", "libdbus-1-3", "fonts-liberation"):
+        assert pkg in text, f"ci.yml missing Ubuntu dependency {pkg}"
+    assert "QT_QPA_PLATFORM=offscreen" in text
+
+    # Workflow scoreboard check (0 wrong, 0 error, 0 absent) + Tier-1 fast pytest suite
+    assert "workflows/run.py" in text
+    for outcome in ("wrong", "error", "absent"):
+        assert outcome in text
+    for test_path in EXPECTED_TIER1_FAST_TESTS:
+        assert test_path in text, f"ci.yml missing Tier-1 fast test {test_path}"
+
+    # Dedicated packaging job on windows-latest checking build_onefolder.py --check and wheel contents
+    assert "packaging:" in text
+    assert "packaging/build_onefolder.py --check" in text
+    assert "pip wheel --no-deps" in text
+    for wheel_entry in (
+        "pyfiji/licenses/NOTICE.md",
+        "pyfiji/licenses/LGPL-3.0.txt",
+        "pyfiji/licenses/GPL-3.0.txt",
+        "pyfiji/licenses/OFL-1.1.txt",
+        "pyfiji/__init__.py",
+        "ij/__init__.py",
+    ):
+        assert wheel_entry in text, f"ci.yml packaging verification missing {wheel_entry}"
+
+
+def test_ofl_1_1_license_file_and_notice_md_reference() -> None:
+    """`licenses/OFL-1.1.txt` ships with the verbatim SIL OFL 1.1 text and is linked from `licenses/NOTICE.md`."""
+    assert OFL_LICENSE.is_file(), f"missing {OFL_LICENSE}"
+    raw_ofl = OFL_LICENSE.read_bytes()
+    assert b"\r\n" not in raw_ofl, "licenses/OFL-1.1.txt must use LF line endings"
+    ofl_text = raw_ofl.decode("utf-8")
+
+    assert "SIL OPEN FONT LICENSE" in ofl_text
+    assert "Version 1.1 - 26 February 2007" in ofl_text
+    for section in (
+        "PREAMBLE",
+        "DEFINITIONS",
+        "PERMISSION & CONDITIONS",
+        "TERMINATION",
+        "DISCLAIMER",
+        "THE FONT SOFTWARE IS PROVIDED \"AS IS\"",
+    ):
+        assert section in ofl_text, f"OFL-1.1.txt missing required section {section!r}"
+
+    assert NOTICE_MD.is_file(), f"missing {NOTICE_MD}"
+    raw_notice = NOTICE_MD.read_bytes()
+    assert b"\r\n" not in raw_notice, "licenses/NOTICE.md must use LF line endings"
+    notice_text = raw_notice.decode("utf-8")
+
+    assert "## Liberation Sans" in notice_text
+    assert "[OFL-1.1.txt](OFL-1.1.txt)" in notice_text
+    assert "has not yet needed to" not in notice_text
+
+
+def test_ui_fonts_cross_platform_fallback_chain_and_resolution(tmp_path: pathlib.Path, app) -> None:
+    """`pyfiji.ui.fonts` resolves Arial when present and falls back to Liberation Sans -> DejaVu Sans -> SansSerif."""
+    assert ui_fonts.fallback_families() == (
+        "Arial",
+        "Liberation Sans",
+        "DejaVu Sans",
+        "SansSerif",
+    )
+    assert ui_fonts.fallback_families("Arial") == (
+        "Arial",
+        "Liberation Sans",
+        "DejaVu Sans",
+        "SansSerif",
+    )
+    assert ui_fonts.fallback_families("Helvetica")[0] == "Helvetica"
+    assert "Liberation Sans" in ui_fonts.fallback_families("Helvetica")
+
+    # 1. Windows / macOS where Arial is installed: resolves to Arial
+    assert ui_fonts.resolve_ui_family(
+        "Arial",
+        available_families=["DejaVu Sans", "Liberation Sans", "Arial"],
+    ) == "Arial"
+
+    # 2. Linux where Arial is absent and Liberation Sans is installed: resolves to Liberation Sans
+    assert ui_fonts.resolve_ui_family(
+        "Arial",
+        available_families=["Bitstream Vera Sans", "Liberation Sans", "DejaVu Sans"],
+    ) == "Liberation Sans"
+
+    # 3. Case-insensitive match
+    assert ui_fonts.resolve_ui_family(
+        "Arial",
+        available_families=["liberation sans"],
+    ) == "liberation sans"
+
+    # 4. Neither Arial nor Liberation Sans installed, but DejaVu Sans present
+    assert ui_fonts.resolve_ui_family(
+        "Arial",
+        available_families=["DejaVu Sans", "FreeSans"],
+    ) == "DejaVu Sans"
+
+    # 5. Last-resort fallback to SansSerif when none of the physical faces exist
+    assert ui_fonts.resolve_ui_family(
+        "Arial",
+        available_families=["UnrelatedFont"],
+    ) == "SansSerif"
+
+    # 6. Bundled LiberationSans-*.ttf discovery in a future pyfiji/fonts/ directory
+    fonts_dir = tmp_path / "fonts"
+    fonts_dir.mkdir()
+    reg_ttf = fonts_dir / "LiberationSans-Regular.ttf"
+    bold_ttf = fonts_dir / "LiberationSans-Bold.ttf"
+    other_file = fonts_dir / "README.txt"
+    reg_ttf.write_bytes(b"placeholder-ttf-regular")
+    bold_ttf.write_bytes(b"placeholder-ttf-bold")
+    other_file.write_bytes(b"notes")
+
+    discovered = ui_fonts.discover_bundled_font_files(fonts_dir)
+    assert discovered == (bold_ttf, reg_ttf)
+    assert ui_fonts.discover_bundled_font_files(tmp_path / "nonexistent") == ()
+
+    # When available_families is empty but bundled LiberationSans-*.ttf exists in fonts_dir,
+    # resolve_ui_family discovers Liberation Sans cleanly.
+    assert ui_fonts.resolve_ui_family(
+        "Arial",
+        available_families=(),
+        fonts_dir=fonts_dir,
+    ) == "Liberation Sans"
+
+    # 7. Default OS resolution on the live system preserves existing ij_font behavior
+    live_resolved = ui_fonts.resolve_ui_family()
+    assert live_resolved in ui_fonts.CROSSPLAT_FALLBACK_FAMILIES
+    f = ui_fonts.ij_font(15)
+    assert QFontInfo(f).pixelSize() == 15
+    assert list(f.families()) == list(ij1_fonts.UI_FONT_FAMILIES)
