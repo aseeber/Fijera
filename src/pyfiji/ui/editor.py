@@ -575,8 +575,14 @@ class Editor(PlugInFrame):
         if not text:                                              # :611
             return None
         Macro_Runner.file_path = self.path or self.get_title()    # :484-485
+        import sys
+
         stdout_buf = io.StringIO()
         stderr_buf = io.StringIO()
+        orig_stderr = sys.stderr
+        prev_log_listener = IJ.log_listener
+        if prev_log_listener is None:
+            IJ.log_listener = lambda msg: print(msg, file=orig_stderr)
         try:
             with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
                 return Macro_Runner.run_python(text, "")          # :618-621
@@ -586,6 +592,8 @@ class Editor(PlugInFrame):
             IJ.log(traceback.format_exc().rstrip("\r\n"))
             return None
         finally:
+            if prev_log_listener is None:
+                IJ.log_listener = None
             out_text = stdout_buf.getvalue().rstrip("\r\n")
             if out_text:
                 IJ.log(out_text)
