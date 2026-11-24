@@ -96,6 +96,8 @@ and nothing fits.
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from pyfiji.painter import Painter
@@ -183,6 +185,56 @@ def _bresenham(x1: int, y1: int, x2: int, y2: int):
         else:
             points.append((x1 + sx * step, y1 + sy * i))
     return points
+
+
+def _flatten_cubic(x0: float, y0: float, x1: float, y1: float,
+                   x2: float, y2: float, x3: float, y3: float,
+                   flat_sq: float, out: list[tuple[float, float]],
+                   depth: int = 0) -> None:
+    """De Casteljau subdivision of one cubic Bezier arc to `flat_sq` tolerance."""
+    dx, dy = x3 - x0, y3 - y0
+    d2 = dx * dx + dy * dy
+    if d2 == 0.0:
+        f2 = max((x1 - x0) ** 2 + (y1 - y0) ** 2,
+                 (x2 - x0) ** 2 + (y2 - y0) ** 2)
+    else:
+        c1 = (x1 - x0) * dy - (y1 - y0) * dx
+        c2 = (x2 - x0) * dy - (y2 - y0) * dx
+        f2 = max(c1 * c1, c2 * c2) / d2
+    if f2 <= flat_sq or depth >= 10:
+        out.append((x3, y3))
+        return
+    x01, y01 = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+    x12, y12 = (x1 + x2) * 0.5, (y1 + y2) * 0.5
+    x23, y23 = (x2 + x3) * 0.5, (y2 + y3) * 0.5
+    x012, y012 = (x01 + x12) * 0.5, (y01 + y12) * 0.5
+    x123, y123 = (x12 + x23) * 0.5, (y12 + y23) * 0.5
+    x0123, y0123 = (x012 + x123) * 0.5, (y012 + y123) * 0.5
+    _flatten_cubic(x0, y0, x01, y01, x012, y012, x0123, y0123, flat_sq, out, depth + 1)
+    _flatten_cubic(x0123, y0123, x123, y123, x23, y23, x3, y3, flat_sq, out, depth + 1)
+
+
+def _oval_polyline(x: int, y: int, w: int, h: int,
+                   flatness: float = 0.5) -> list[tuple[float, float]]:
+    """Java2D's 4-arc cubic Bezier approximation of `Ellipse2D(x, y, w, h)`, flattened."""
+    k = 0.5522847498307933  # 4 * (sqrt(2) - 1) / 3 (`java.awt.geom.EllipseIterator`)
+    pcv = 0.5 + k * 0.5
+    ncv = 0.5 - k * 0.5
+    ctrl = (
+        (1.0, pcv, pcv, 1.0, 0.5, 1.0),
+        (ncv, 1.0, 0.0, pcv, 0.0, 0.5),
+        (0.0, ncv, ncv, 0.0, 0.5, 0.0),
+        (pcv, 0.0, 1.0, ncv, 1.0, 0.5),
+    )
+    cx, cy = x + float(w), y + 0.5 * h
+    pts: list[tuple[float, float]] = [(cx, cy)]
+    flat_sq = flatness * flatness
+    for c1x, c1y, c2x, c2y, ex, ey in ctrl:
+        _flatten_cubic(cx, cy, x + c1x * w, y + c1y * h,
+                       x + c2x * w, y + c2y * h, x + ex * w, y + ey * h,
+                       flat_sq, pts)
+        cx, cy = x + ex * w, y + ey * h
+    return pts
 
 
 class RasterPainter(Painter):
@@ -351,12 +403,60 @@ class RasterPainter(Painter):
             for px, py in _bresenham(x1, y1, x2, y2):
                 self._fill(px, py, 1, 1)
 
-    # -- the primitives that do not ------------------------------------------
+    # -- the primitives that refuse when antialiased -------------------------
     def draw_oval(self, x: int, y: int, w: int, h: int) -> None:
-        raise _not_transcribed("an ellipse", "14 distinct colours for drawOval")
+        """`Graphics.drawOval` — crisp when `KEY_ANTIALIASING` is OFF, refused when ON.
+
+        With `KEY_ANTIALIASING` OFF (`VALUE_ANTIALIAS_OFF`), Java2D rasterises the
+        4-segment cubic Bezier of `Ellipse2D(x, y, w, h)` in two colours with no
+        blending (`java2d/off/drawOval` in `docs/wayfinder/flatten-reference.tsv`
+        records 24 pixels for `(4, 4, 8, 8)`, matched byte-for-byte here). With
+        `KEY_ANTIALIASING` ON it blends 14 colours and stays refused.
+        """
+        if self.antialias:
+            raise _not_transcribed("an ellipse", "14 distinct colours for drawOval",
+                                   self.hints)
+        x, y, w, h = int(x), int(y), int(w), int(h)
+        if w < 0 or h < 0:
+            return
+        k = self._stroke_width
+        half = (k - 1) // 2
+        if w == 0 and h == 0:
+            self._fill(x - half, y - half, k, k)
+            return
+        pts = _oval_polyline(x, y, w, h, flatness=0.5)
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            ix1, iy1 = int(math.floor(ax + 0.5)), int(math.floor(ay + 0.5))
+            ix2, iy2 = int(math.floor(bx + 0.5)), int(math.floor(by + 0.5))
+            if ix1 == ix2 and iy1 == iy2:
+                self._fill(ix1 - half, iy1 - half, k, k)
+            else:
+                for px, py in _bresenham(ix1, iy1, ix2, iy2):
+                    self._fill(px - half, py - half, k, k)
 
     def fill_oval(self, x: int, y: int, w: int, h: int) -> None:
-        raise _not_transcribed("an ellipse", "14 distinct colours for drawOval")
+        """`Graphics.fillOval` — crisp scanline fill when `KEY_ANTIALIASING` is OFF,
+        refused when ON."""
+        if self.antialias:
+            raise _not_transcribed("an ellipse", "14 distinct colours for drawOval",
+                                   self.hints)
+        x, y, w, h = int(x), int(y), int(w), int(h)
+        if w <= 0 or h <= 0:
+            return
+        pts = _oval_polyline(x, y, w, h, flatness=0.5)
+        edges = list(zip(pts, pts[1:]))
+        for py in range(y, y + h + 1):
+            xs: list[float] = []
+            for (x1, y1), (x2, y2) in edges:
+                if (y1 <= py < y2) or (y2 <= py < y1):
+                    t = (py - y1) / (y2 - y1)
+                    xs.append(x1 + t * (x2 - x1))
+            xs.sort()
+            for i in range(0, len(xs) - 1, 2):
+                xl = math.ceil(xs[i])
+                xr = math.ceil(xs[i + 1])
+                if xr > xl:
+                    self._fill(xl, py, xr - xl, 1)
 
     def draw_polyline(self, pts) -> None:
         raise _not_transcribed("a polyline", "44 distinct colours for drawPolygon")
