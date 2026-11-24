@@ -2426,7 +2426,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **319 -> 330 with Batch 6 (2026-11-18, B6-6/B6-7/B6-8)**: +11 modules.
     # **330 -> 331 with Batch 11 (2026-11-22, B11-3)**: +1 module (`ij1/memory.py`).
     # **331 -> 338 with Batches 12-17 (checked at Batch 18 close)**: +5 in B12 (`pyfiji.ext` / `pyfiji.api`), +1 in B14, +1 in B17 (`ext/writers.py`), +0 in B18.
-    assert port_barrier.MODULES == 338
+    # **338 -> 339 with Batch 19 (2026-11-24, B19)**: +1 module (`ext/batch.py` in B19-3).
+    assert port_barrier.MODULES == 339
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a

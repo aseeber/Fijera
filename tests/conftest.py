@@ -100,6 +100,12 @@ def pytest_sessionfinish(session, exitstatus):
     qapp = QApplication.instance()
     if qapp is None:
         return
+    try:
+        import shiboken6
+        _is_valid = shiboken6.isValid
+    except ImportError:  # pragma: no cover - defensive fallback
+        _is_valid = lambda _obj: True
+
     # Clear module-level Qt widget references held by ui.* installers so no stale
     # Shiboken wrappers outlive the widgets we are about to destroy.
     for mod_name in (
@@ -116,9 +122,12 @@ def pytest_sessionfinish(session, exitstatus):
         for attr in ("_parent", "_marshal"):
             if hasattr(mod, attr):
                 setattr(mod, attr, None)
+    # Only delete unparented top-level widgets that are still valid in C++; deleting a
+    # parented widget alongside its parent risks double-free during Qt teardown.
     for widget in list(qapp.topLevelWidgets()):
         try:
-            widget.deleteLater()
+            if _is_valid(widget) and widget.parent() is None:
+                widget.deleteLater()
         except RuntimeError:
             pass
     qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
@@ -126,6 +135,9 @@ def pytest_sessionfinish(session, exitstatus):
     gc.collect()
     qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qapp.processEvents()
+    if sys.platform.startswith("linux") and os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        qapp.quit()
+        qapp.processEvents()
 
 
 #: The one directory of the team's install this suite can write into, and the reason it can
