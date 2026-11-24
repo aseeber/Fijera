@@ -1883,7 +1883,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1437 -> 1438 (batch 2026-11-20, B8): +1 (`Macro_Runner.run_python` via `_abort_cleanup` -> `IJ` SCC).
     # 1438 -> 1440 (batch 2026-11-22, B11): net +2 transcribed methods classified `refuses` across B11-1..B11-3.
     # 1440 -> 1444 (batch 2026-11-22, B12): +4 transcribed methods classified `refuses` across B12-1..B12-5 (`Opener` extra-file-types/OME-TIFF hooks and `ImageWindow` About footer).
-    assert census["refuses"] == 1444, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1444 -> 1455 (batch 2026-11-24, B15): +3 arrived `refuses` (`Analyzer._get_redirect_image_or_stack`, `Analyzer.get_redirect_stats`, `Functions.last_index_of`), +9 flipped `built` -> `refuses` (`Calibration.set_image` via by-name `imp.bit_depth()` -> `macro_builtins_image_io.bit_depth`; `Memory.{current_memory, max_memory}` + 6 `Slicer.*` methods via `_read_proc_kb` `line.split()` -> `channel_splitter.split`), -1 flipped `refuses` -> `built` (`Analyzer.get_file_name` after fixing `.get_title()` -> `.title`).
+    assert census["refuses"] == 1455, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2482,7 +2483,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 962 -> 966 (batch 2026-11-21, B9): +4 built methods in `Wand` (`B9-1`).
     # 966 -> 969 (batch 2026-11-22, B11): net +3 transcribed methods classified `built` across B11-1..B11-3.
     # 969 -> 965 (batch 2026-11-22, B12): -4 transcribed methods flipped `built` -> `refuses` across B12-1..B12-5 (`Opener` extra-file-types/OME-TIFF hooks and `ImageWindow` About footer).
-    assert census["built"] == 965, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 965 -> 957 (batch 2026-11-24, B15): +1 flipped `refuses` -> `built` (`Analyzer.get_file_name` after fixing `.get_title()` -> `.title`), -9 flipped `built` -> `refuses` (`Calibration.set_image` via by-name `bit_depth`, plus `Memory.{current_memory, max_memory}` and 6 `Slicer.*` methods via `_read_proc_kb` `line.split()`).
+    assert census["built"] == 957, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "

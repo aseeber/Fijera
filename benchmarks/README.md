@@ -136,11 +136,11 @@ parity bugs in `src/pyfiji/ij1/macro_builtins_array_table.py`, both fixed with u
 ## Actionable Real-World Macro Gaps Discovered (For Future Briefs)
 
 During initial corpus authoring, realistic community `.ijm` macros surfaced these IJ1
-surfaces:
+surfaces (all 6 now resolved in Batch 15):
 
 - ~~`bitDepth()` (`Functions.java:217`, numeric built-in)~~ — **implemented in Batch 15 (`B15-3`)** (`BUILT_IDS` now 118 in `functions.py`)
 - ~~`getThreshold(lower, upper)` (`Functions.java:153, 2043-2060`, predefined built-in)~~ — **implemented in Batch 15 (`B15-3`)**
 - ~~`File.getName(path)` / `File.getNameWithoutExtension(path)` (`Functions.java:4407, 4410-4417`)~~ — **implemented in Batch 15 (`B15-3`)** (cross-platform `/` & `\` path handling)
 - ~~`lastIndexOf(string, substring[, fromIndex])` (`Functions.java:222`)~~ — **implemented in Batch 15 (`B15-3`)**
-- `Analyzer.getRedirectImage()` (`Analyzer.java:504-512`, used by `Set Measurements... redirect=<title>`)
-- `Roi.draw()` for `OVAL` selections during `Overlay` `Flatten` (`roi.py`)
+- ~~`Analyzer.getRedirectImage()` (`Analyzer.java:346-364`, used by `Set Measurements... redirect=<title>` and `Analyze Particles...`)~~ — **implemented in Batch 15 (`B15-4`)** (`analyzer.py` + `particle_analyzer.py`)
+- ~~`OvalRoi.draw()` (`OvalRoi.java:248-300`, `OVAL` selection drawing & `Overlay` `Flatten` via crisp `KEY_ANTIALIASING=OFF` `RasterPainter`)~~ — **implemented in Batch 15 (`B15-4`)** (`roi.py` + `raster_painter.py`)

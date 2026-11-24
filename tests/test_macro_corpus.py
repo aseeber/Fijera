@@ -10,6 +10,7 @@ import pathlib
 
 import pytest
 
+import benchmarks.macro_corpus as _mc
 from benchmarks.macro_corpus import (
     MACROS,
     _LOG_CAPTURE,
@@ -21,6 +22,27 @@ from benchmarks.macro_corpus import (
     reset_pyfiji_state,
     run_single_macro,
 )
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _isolate_macro_corpus_module():
+    """Restore global PyFiji hooks and analyzer state after the corpus module finishes."""
+    from pyfiji.ij1 import image_plus, interpreter, text_window
+    from pyfiji.ij1.ij import IJ
+
+    orig_log = IJ.log
+    orig_error = interpreter.Interpreter.error
+    orig_tw_show = text_window.show_listener
+    orig_tw_file = text_window.file_show_listener
+    orig_imp_show = image_plus.show_listener
+    yield
+    reset_pyfiji_state()
+    IJ.log = orig_log
+    interpreter.Interpreter.error = orig_error
+    text_window.show_listener = orig_tw_show
+    text_window.file_show_listener = orig_tw_file
+    image_plus.show_listener = orig_imp_show
+    _mc._RUNTIME_INSTALLED = False
 
 
 def test_corpus_has_25_unique_macros_across_all_8_categories():
