@@ -82,9 +82,14 @@ buildable today. `ij1/threshold_adjuster.py` is where the row is answered.
 is read; what has no expression here is `Thread.currentThread().isInterrupted()` (`:150`),
 for `edm._thread_interrupted`'s reason — PyFiji's threads are not interruptible.
 
-`ip.setSnapshotCopyMode` (`:122`, `:141`) is an allocation optimisation with no observable
-consequence on any path a runner can produce; `byte_processor.filter_` carries the argument
-and `tests/test_binary_rows.py` §2 asserts the premise it rests on.
+`ip.setSnapshotCopyMode` (`:122`, `:141`) is an allocation optimisation on `erode`/`dilate`
+where the snapshot still equals the pixels, **and is observable on `outline` under
+`Prefs.blackBackground=true`**: `PlugInFilterRunner` snapshots the un-inverted pixels before
+`Binary.run`, `Binary.outline` inverts `ip` at `:164`, and `BinaryProcessor.process:27`
+calls `parent.getPixelsCopy()`, which consumes the one-shot `snapshotCopyMode` flag
+(`ByteProcessor.java:402-404`) and reads the **un-inverted snapshot** rather than the
+inverted pixels — producing the 1-px outer halo after `:166`'s second invert. `outline()`
+below transcribes that exact `snapshot` read whenever the runner supplies one.
 """
 from __future__ import annotations
 
@@ -426,7 +431,7 @@ class Binary:
         if arg == "median":                                       # :123-124
             out = self.median(plane, roi=roi)
         elif arg == "outline":                                    # :125-126
-            out = self.outline(pixels, inverted, roi)
+            out = self.outline(pixels, inverted, roi, snap)
         elif arg.startswith("fill"):                              # :127-128
             out = self.fill(pixels, self.foreground, self.background)
         elif arg.startswith("skel"):                              # :129-131
@@ -487,7 +492,7 @@ class Binary:
                                             roi, prefs.pad_edges)
         return out
 
-    def outline(self, pixels, inverted_lut, roi=None):
+    def outline(self, pixels, inverted_lut, roi=None, snapshot=None):
         """`outline`, :163-167 — **an invert, the outline, and the invert back.**
 
             if (Prefs.blackBackground) ip.invert();
@@ -496,19 +501,35 @@ class Binary:
 
         `BinaryProcessor.process` hard-codes *white is background* — its `bgColor` is 255
         unless the LUT is inverted (`BinaryProcessor.java:23-25`) and it never asks
-        `Prefs.blackBackground` — so this method brings the preference in the only way it
-        can, by turning a black-background image into a white-background one for the
-        duration. Both inverts are conditional on the same read, so with the preference
-        clear neither happens.
+        `Prefs.blackBackground` — so this method brings the preference in by inverting
+        either side of `outline()`.
 
-        `ImageProcessor.invert()` is `process(INVERT, 0)`, a 256-entry LUT of `255-i`
-        applied through `applyTable` (`byte_processor.process`), which is roi- and
-        mask-aware where `outline` itself is roi-aware only.
+        **`snapshotCopyMode` (`Binary.java:122`, `ByteProcessor.java:401-410`) is load-bearing
+        here when `Prefs.blackBackground` is true and a runner supplied `snapshot`.**
+        `PlugInFilterRunner` captures `snapshot` before `Binary.run`; `:122` sets
+        `ip.setSnapshotCopyMode(true)`; `:164` calls `ip.invert()` (which mutates `pixels`
+        via `applyTable` without consuming `snapshotCopyMode`); then
+        `BinaryProcessor.process:27` calls `parent.getPixelsCopy()`, which sees
+        `snapshotPixels != null && snapshotCopyMode`, clears the flag, and returns the
+        **un-inverted `snapshot`** as `pixels2` while writing only the interior
+        `[yMin..yMax, xMin..xMax]` of `pixels`. The second `ip.invert()` at `:166` then
+        restores the untouched 1-px border (and outside-ROI pixels) and turns the interior
+        into the 1-px outer halo of white-on-black objects. When `snapshot is None` (e.g. a
+        direct `Binary.run(plane)` call with no snapshot buffer), `getPixelsCopy()` falls
+        back to copying the inverted `pixels`, producing the inner boundary.
         """
         black = prefs.black_background()
         if black:                                                 # :164
             pixels = byte_processor.process(pixels, image_processor.INVERT, 0.0)
-        pixels = byte_processor.outline(pixels, inverted_lut, roi)     # :165
+        if snapshot is not None:                                  # :122, ByteProcessor:402-404
+            outlined = byte_processor.outline(snapshot, inverted_lut, roi)  # :165
+            x_min, x_max, y_min, y_max = byte_processor._roi_bounds(pixels, roi)
+            if x_max >= x_min and y_max >= y_min:
+                pixels = np.array(pixels, dtype=np.uint8, copy=True)
+                pixels[y_min:y_max + 1, x_min:x_max + 1] = outlined[
+                    y_min:y_max + 1, x_min:x_max + 1]
+        else:
+            pixels = byte_processor.outline(pixels, inverted_lut, roi)      # :165
         if black:                                                 # :166
             pixels = byte_processor.process(pixels, image_processor.INVERT, 0.0)
         return pixels

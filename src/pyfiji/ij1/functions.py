@@ -243,7 +243,9 @@ BUILT_IDS = frozenset(
        mc.GET_WIDTH, mc.GET_HEIGHT, mc.NIMAGES, mc.IS_OPEN,
        mc.GET_SLICE_NUMBER, mc.GET_VALUE, mc.OVERLAY, mc.GET_TITLE,
        # Batch 15 (B15-3): Top real-world IJ1 macro built-ins from corpus
-       mc.BIT_DEPTH, mc.GET_THRESHOLD, mc.LAST_INDEX_OF))
+       mc.BIT_DEPTH, mc.GET_THRESHOLD, mc.LAST_INDEX_OF,
+       # Batch 17 (B17-1): getProfile() array built-in
+       mc.GET_PROFILE))
 
 
 class Functions:
@@ -317,6 +319,10 @@ class Functions:
         #: not a lookup. See `_drawing_color`.
         self.globalColor = None
         self.globalValue = float("nan")
+        #: Per-image latched fill state (`ImageProcessor.fillColorSet` + `setColor`/`setValue`,
+        #: `Functions.java:771-772, 789-790, 801-816`), cleared on the active image by
+        #: `setForegroundColor` (`Toolbar.java:954`). Keyed by `imp.id`.
+        self._image_fill_state: dict[int, tuple[str, object]] = {}
         #: Written by `setLineWidth` alone, which is **not built** — it is the one
         #: `PREDEFINED_FUNCTION` id [#612](https://github.com/aseeber/PyFiji/issues/612)
         #: named without building, because `:927-928`'s arm reads it and a reader of that
@@ -495,6 +501,10 @@ class Functions:
 
     def get_array_function(self, identifier: int):
         """`getArrayFunction` — the `ARRAY_FUNCTION` band."""
+        if identifier == mc.GET_PROFILE:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            return img_io.get_profile(self)                       # :296
         if identifier == mc.NEW_ARRAY:
             return self.new_array()
         if identifier == mc.SPLIT:
@@ -881,7 +891,7 @@ class Functions:
         """
         return self.get_image().processor()
 
-    def _drawing_color(self):
+    def _drawing_color(self, plane=None):
         """`getProcessor:929-934`'s three-way chain, as a value instead of a latch.
 
             if (globalColor!=null) defaultIP.setColor(globalColor);
@@ -896,23 +906,30 @@ class Functions:
         so the first two can never both be set.
 
         Returns an `(r, g, b)` triple, which is what `image_processor.draw_string` takes.
-
-        NOT TRANSCRIBED: the `globalValue` arm's `setValue`, which on a greyscale
-        processor sets a raw pixel value rather than a colour and has no `(r, g, b)` to
-        return. `macros/ShowAllLuts.txt:22` is `setColor(0, 0, 0)` and takes the first
-        arm; the value arm is reachable from `setColor(n)` with one argument, which
-        `set_color` below routes to its own refusal before this method is asked.
+        For `globalValue` on an 8-bit grayscale (no custom LUT) or 24-bit RGB plane, maps
+        directly to the equivalent `(r, g, b)` triple so `drawString` writes the exact
+        pixel value; on 16-/32-bit or LUT-indexed `drawString`, still refuses by name
+        because `image_processor.draw_string` maps colors through display range rather
+        than raw `setValue`.
         """
-        from pyfiji.ij1 import toolbar
+        from pyfiji.ij1 import image_processor, toolbar
 
         if self.globalColor is not None:                          # :929-930
             return self.globalColor
         if not math.isnan(self.globalValue):                      # :931
+            if plane is not None and plane.image_type == image_processor.GRAY8:
+                v = min(max(_jint(self.globalValue), 0), 255)
+                rgb = ((v, v, v) if plane.palette is None
+                       else tuple(int(c) for c in plane.palette[v]))
+                if image_processor.best_index(plane, rgb) == v:
+                    return rgb
+            if plane is not None and plane.image_type == image_processor.COLOR_RGB:
+                v = _jint(self.globalValue)
+                return ((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF)
             raise NotTranscribed(                                 # :932
-                "ImageProcessor.setValue (ImageProcessor.java:443-448), the middle arm "
-                "of Functions.getProcessor:929-934 — a macro that called setColor(value) "
-                "draws with a raw pixel value rather than a colour, and ADR 0007's frozen "
-                "Plane has nowhere to latch one")
+                "ImageProcessor.setValue (ImageProcessor.java:443-448) for drawString on "
+                "16-/32-bit or non-invertible-LUT planes — image_processor.draw_string "
+                "maps RGB tuples through display range rather than latching raw setValue")
         return toolbar.get_foreground_color()                     # :934
 
     def update_and_draw(self) -> None:
@@ -1126,12 +1143,15 @@ class Functions:
         from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.window_manager import WindowManager
 
-        is_image = WindowManager.current_image is not None        # :721
+        imp = WindowManager.current_image                         # :721
+        is_image = imp is not None                                # :721
         ln_width = 0                                              # :722
         if is_image:                                              # :723
             ln_width = self.globalLineWidth                       # :724, getLineWidth
         red, green, blue = self._color_args()                     # :725-736
         IJ.set_foreground_color(red, green, blue)                 # :737
+        if imp is not None:                                       # Toolbar.java:954
+            self._image_fill_state.pop(imp.id, None)
         self.reset_image()                                        # :738
         if is_image:                                              # :739
             # `:740`'s `setLineWidth(lnWidth)`. The built-in is not transcribed and the
@@ -1184,7 +1204,7 @@ class Functions:
                 _jint(self.get_last_arg()))                       # :735
 
     def set_color(self) -> None:
-        """`setColor()`, `:762-792` — **three argument shapes and this port has two.**
+        """`setColor()`, `:762-792` — all three argument shapes (string, 1-arg numeric, 3-arg RGB).
 
             interp.getLeftParen();
             if (isStringArg()) { globalColor = getColor(); globalValue = Double.NaN;
@@ -1202,32 +1222,31 @@ class Functions:
         third spelling of one rule in this tree, after `Colors.java:242-243` and the
         reading of it in `ij1/colors.py`. ij1 does not call its own helper on this path.
 
-        The one-argument arm (`:778-782`) is `setColor(double)` at `:794-875`, which sets
-        `globalValue` after range-checking against the image's bit depth; it is the arm
-        `_drawing_color` refuses, and it is refused **here** instead so that the error
-        names the built-in rather than a latch three calls away.
+        The one-argument numeric arm (`:778-782`) dispatches to `set_color_value`
+        (`Functions.setColor(double)`, `Functions.java:794-817`), which range-checks
+        8-bit/16-bit (including signed-16-bit `+32768` offset), stores `globalValue`,
+        clears `globalColor`, and latches per-image `fillColorSet(true)` for `run("Fill")`.
 
         `overlayPath`'s `addDrawingToOverlay` (`:769-770`) is the overlay-recording mode
         `Overlay.drawLine` and friends switch on; nothing in this port sets it and
         `setLineWidth` names the same field.
         """
+        from pyfiji.ij1.window_manager import WindowManager
+
         self.interp.get_left_paren()                              # :763
         if self.is_string_arg():                                  # :764
             self.globalColor = self.get_color()                   # :765
             self.globalValue = float("nan")                       # :766
-            # `:767-773` — `getProcessor().setColor` and `fillColorSet(true)` are the
-            # latch ADR 0007 has nowhere to put; `_drawing_color` reads `globalColor`
-            # at the point ij1 would have read the processor's.
+            imp = WindowManager.current_image                     # :767
+            if imp is not None:                                   # :768
+                self._image_fill_state[imp.id] = ("color", self.globalColor)  # :771-772
             self.interp.get_right_paren()                         # :774
             return                                                # :775
         arg1 = self.interp.get_expression()                       # :777
         if self.interp.next_token() == ord(')'):                  # :778
             self.interp.get_right_paren()                         # :779
-            raise NotTranscribed(                                 # :780
-                "Functions.setColor(double) (Functions.java:794-875), the one-argument "
-                "arm of setColor() — eighty lines of per-bit-depth range checking that "
-                "end in ImageProcessor.setValue, which ADR 0007's frozen Plane has "
-                "nowhere to latch. The three-argument arm is built")
+            self.set_color_value(arg1)                            # :780
+            return                                                # :781
         red, green, blue = (_jint(arg1), _jint(self.get_next_arg()),   # :783
                             _jint(self.get_last_arg()))
         red = 0 if red < 0 else (255 if red > 255 else red)       # :784-785
@@ -1235,7 +1254,45 @@ class Functions:
         blue = 0 if blue < 0 else (255 if blue > 255 else blue)
         self.globalColor = (red, green, blue)                     # :786
         self.globalValue = float("nan")                           # :787
-        # `:788-791` — the processor latch again; see above.
+        imp = WindowManager.current_image                         # :788
+        if imp is not None:                                       # :788
+            self._image_fill_state[imp.id] = ("color", self.globalColor)  # :789-790
+
+    def set_color_value(self, value: float) -> None:
+        """`setColor(double)`, `Functions.java:794-817`.
+
+            ImageProcessor ip = getProcessor();
+            ImagePlus imp = getImage();
+            switch (imp.getBitDepth()) {
+                case 8:
+                    if (value<0 || value>255)
+                        interp.error("Argument out of 8-bit range (0-255)");
+                    ip.setValue(value); break;
+                case 16:
+                    if (imp.getLocalCalibration().isSigned16Bit()) value += 32768;
+                    if (value<0 || value>65535)
+                        interp.error("Argument out of 16-bit range (0-65535)");
+                    ip.setValue(value); break;
+                default:
+                    ip.setValue(value); break;
+            }
+            globalValue = value;
+            globalColor = null;
+            ip.fillColorSet(true);
+        """
+        imp = self.get_image()                                    # :795-796
+        bit_depth = imp.bit_depth()                               # :797
+        if bit_depth == 8:                                        # :798
+            if value < 0 or value > 255:                          # :799
+                self.interp.error("Argument out of 8-bit range (0-255)")  # :800
+        elif bit_depth == 16:                                     # :803
+            if imp.calibration.is_signed_16bit():                 # :804
+                value += 32768                                    # :805
+            if value < 0 or value > 65535:                        # :806
+                self.interp.error("Argument out of 16-bit range (0-65535)")  # :807
+        self.globalValue = float(value)                           # :814
+        self.globalColor = None                                   # :815
+        self._image_fill_state[imp.id] = ("value", self.globalValue)  # :801/:808/:811, :816
 
     def make_rectangle(self) -> None:
         """`makeRectangle()`, `:877-902`.
@@ -1485,7 +1542,7 @@ class Functions:
             plane, text, x, y, size,
             style=_FONT_STYLES[style],
             antialiased=self.antialiasedText,                     # :1111
-            color=self._drawing_color(),
+            color=self._drawing_color(plane),
             justification=self.justification,                     # :1110
             family=family)
         imp.plane()[...] = out.pixels
@@ -2783,6 +2840,32 @@ class Functions:
         if self.interp.token == ord(','):                         # :698-701
             arg2 = self.get_string()
             self.interp.get_right_paren()
+        if arg1 == "Fill":
+            from pyfiji.ij1 import toolbar
+            from pyfiji.ij1.window_manager import WindowManager
+
+            imp = WindowManager.current_image
+            latched = self._image_fill_state.get(imp.id) if imp is not None else None
+            if latched is not None:
+                # `Filler.fill:98-99` skips `setGlobalForegroundColor()` when `IJ.isMacro()
+                # && ip.fillValueSet()`, filling with the value/color latched by `setColor`
+                # on that image (`Functions.java:771-772, 789-790, 801-816`). Since ADR 0007
+                # has no mutable `ImageProcessor` field, bind `toolbar.FOREGROUND_*` for the
+                # duration of `Fill` alone and restore immediately in `finally`.
+                saved_color = toolbar.FOREGROUND_COLOR
+                saved_value = toolbar.FOREGROUND_VALUE
+                kind, payload = latched
+                try:
+                    if kind == "value":
+                        toolbar.FOREGROUND_VALUE = payload
+                    else:
+                        toolbar.FOREGROUND_COLOR = payload
+                        toolbar.FOREGROUND_VALUE = float("nan")
+                    executer.run_with_options(arg1, arg2)         # :702
+                finally:
+                    toolbar.FOREGROUND_COLOR = saved_color
+                    toolbar.FOREGROUND_VALUE = saved_value
+                return
         executer.run_with_options(arg1, arg2)                     # :702
 
     def exit(self) -> None:

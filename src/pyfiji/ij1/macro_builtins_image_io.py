@@ -4,7 +4,7 @@ Batch 6 (`B6-3`) extraction from `Functions.java` (and its collaborators `IJ.jav
 `ImagePlus.java`, `ImageProcessor.java`, `Overlay.java`, `Line.java`, `WildcardMatch.java`)
 so `ij1/functions.py` stays small at the dispatchers.
 
-Covers 26 built-in IDs across three bands (Batch 6 `B6-3` + Batch 15 `B15-3`):
+Covers 27 built-in IDs across four bands (Batch 6 `B6-3` + Batch 15 `B15-3` + Batch 17 `B17-1`):
   * `PREDEFINED_FUNCTION`: `RESET_MIN_MAX`, `SET_MIN_MAX`, `SET_THRESHOLD`, `GET_THRESHOLD`,
     `MAKE_LINE`, `MAKE_OVAL`, `PUT_PIXEL`, `SET_PIXEL`, `SELECT_IMAGE`, `GET_STATISTICS`,
     `GET_PIXEL_SIZE`, `OPEN`, `CLOSE`, `SAVE_AS`, `SET_AUTO_THRESHOLD`,
@@ -12,6 +12,7 @@ Covers 26 built-in IDs across three bands (Batch 6 `B6-3` + Batch 15 `B15-3`):
   * `NUMERIC_FUNCTION`: `GET_WIDTH`, `GET_HEIGHT`, `NIMAGES`, `BIT_DEPTH`, `IS_OPEN`,
     `GET_SLICE_NUMBER`, `GET_VALUE`, `OVERLAY`
   * `STRING_FUNCTION`: `GET_TITLE`
+  * `ARRAY_FUNCTION`: `GET_PROFILE`
 """
 from __future__ import annotations
 
@@ -971,6 +972,99 @@ def get_statistics(func, calibrated: bool) -> None:
         hmax = _jint(stats.max) if is_16bit else 255              # :3901
         arr_vars = [Variable(0, float(histogram[i]), None) for i in range(hmax + 1)]  # :3900-3903
         hist_var.set_array(arr_vars)                              # :3904
+
+
+def _get_irregular_profile(roi, plane) -> list[float]:
+    """`ProfilePlot.getIrregularProfile(Roi, ImageProcessor, Calibration)`, `ProfilePlot.java:249-295`.
+
+    Walks a single-pixel-wide `POLYLINE` or `FREELINE` at 0.01-pixel increments and
+    emits a sample whenever Euclidean distance from `(lastx, lasty)` reaches
+    `1.0 - inc / 2.0` (`0.995`), using `PlotWindow.interpolate` to pick between
+    bilinear `_get_interpolated_value` and nearest-pixel `_get_pixel_value`.
+    """
+    from pyfiji.ij1 import plot_window
+
+    interpolate = plot_window.interpolate                         # :250
+    xpoints, ypoints = roi.float_polygon()                        # :252
+    n = len(xpoints)                                              # :253
+    if n == 0:
+        return []
+    values: list[float] = []                                      # :256
+    inc = 0.01                                                    # :258
+    lastx = 0.0                                                   # :260
+    lasty = 0.0                                                   # :260
+    x2 = float(xpoints[0])                                        # :260
+    y2 = float(ypoints[0])                                        # :260
+    for i in range(1, n):                                         # :262
+        x1 = x2                                                   # :263
+        y1 = y2                                                   # :263
+        x = x1                                                    # :264
+        y = y1                                                    # :264
+        x2 = float(xpoints[i])                                    # :265
+        y2 = float(ypoints[i])                                    # :265
+        dx = x2 - x1                                              # :266
+        dy = y2 - y1                                              # :267
+        distance = math.hypot(dx, dy)                             # :268
+        if distance != 0.0:
+            xinc = dx * inc / distance                            # :269
+            yinc = dy * inc / distance                            # :270
+        else:
+            xinc = float("nan")
+            yinc = float("nan")
+        n2 = _jint(distance / inc)                                # :272
+        if n == 2:                                                # :273
+            n2 += 1
+        while True:                                               # :274-289 do..while
+            dx2 = x - lastx                                       # :275
+            dy2 = y - lasty                                       # :276
+            distance2 = math.hypot(dx2, dy2)                      # :277
+            if distance2 >= 1.0 - inc / 2.0:                      # :279
+                if interpolate:                                   # :280
+                    value = _get_interpolated_value(plane, x, y)  # :281
+                else:
+                    value = _get_pixel_value(                     # :283
+                        plane, _jround(x), _jround(y)
+                    )
+                values.append(float(value))                       # :284
+                lastx = x                                         # :285
+                lasty = y                                         # :285
+            x += xinc                                             # :287
+            y += yinc                                             # :288
+            n2 -= 1                                               # :289
+            if n2 <= 0:
+                break
+    return values                                                 # :291-294
+
+
+def get_profile(func):
+    """`Functions.getProfile()`, `Functions.java:1505-1517`.
+
+    Returns the 1D numeric macro array (`list[Variable]`) of intensities along a
+    line ROI (`LINE`, `POLYLINE`, `FREELINE`) or averaged across a `RECTANGLE` ROI
+    via `ProfilePlot`. Errors with `"Selection required"` when no ROI is active, and
+    sets `interp.done = True` returning `None` when `ProfilePlot` produces no array.
+    """
+    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.profile_plot import ProfilePlot
+
+    func.interp.get_parens()                                      # :1506
+    imp = func.get_image()                                        # :1507
+    roi = imp.roi                                                 # :1508
+    if roi is None:                                               # :1508
+        func.interp.error("Selection required")                   # :1509
+    if (
+        roi.type in (roi_module.POLYLINE, roi_module.FREELINE)
+        and _jround(roi.stroke_width) <= 1
+    ):                                                            # ProfilePlot.java:74-77
+        array = _get_irregular_profile(roi, imp.processor())
+    else:
+        pp = ProfilePlot(imp, IJ.alt_key_down())                  # :1510
+        array = pp.get_profile()                                  # :1511
+    if array is None:                                             # :1512
+        func.interp.done = True                                   # :1513
+        return None                                               # :1514
+    return [Variable(0, float(v), None) for v in array]           # :1516
 
 
 # ---------------------------------------------------------------------------

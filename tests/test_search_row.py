@@ -728,4 +728,5 @@ def test_the_fifteen_ids_this_ticket_added_are_twelve_names_and_three_passengers
     # **67 -> 68 with Batch 5 (`B5-2`)**: built `roiManager` (`_ROI_MANAGER = 1048`).
     # **68 -> 115 with Batch 6 (`B6-1`/`B6-2`/`B6-3`)**.
     # **115 -> 118 with Batch 15 (`B15-3`)**: built `bitDepth`, `getThreshold`, `lastIndexOf`.
-    assert len(functions.BUILT_IDS) == 118
+    # **118 -> 119 with Batch 17 (`B17-1`)**: built `getProfile` (`mc.GET_PROFILE = 3000`).
+    assert len(functions.BUILT_IDS) == 119
