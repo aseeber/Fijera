@@ -38,7 +38,7 @@ import math
 
 import numpy as np
 from PySide6.QtCore import QPoint, QRect, Qt, QTimer
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygon
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap, QPolygon
 from PySide6.QtWidgets import QWidget
 
 from pyfiji.ij1 import awt_listener, image_canvas, image_plus, roi, wand_tool_options
@@ -64,6 +64,28 @@ QIMAGE_FORMAT = {
     image_plus.INDEX_COLOR_MODEL: QImage.Format_Grayscale8,
     image_plus.DIRECT_COLOR_MODEL: QImage.Format_RGB32,
 }
+
+
+def effective_dpr(widget) -> float:
+    """Return the widget or paint device's pixel ratio, clamped to ``>= 1.0``.
+
+    Safe on headless/offscreen Qt backends and test doubles where
+    ``devicePixelRatioF()`` may be absent, zero, negative, or non-finite.
+    """
+    if widget is None:
+        return 1.0
+    getter = getattr(widget, "devicePixelRatioF", None)
+    if getter is None:
+        getter = getattr(widget, "devicePixelRatio", None)
+    if getter is None:
+        return 1.0
+    try:
+        dpr = float(getter())
+    except (TypeError, ValueError):
+        return 1.0
+    if not math.isfinite(dpr) or dpr < 1.0:
+        return 1.0
+    return dpr
 
 
 class Canvas(QWidget):
@@ -191,19 +213,72 @@ class Canvas(QWidget):
         self.state.set_size(dst_w, dst_h)
         self.setFixedSize(dst_w, dst_h)
 
+    def render_to_image(
+        self,
+        dpr: float | None = None,
+        image_format: QImage.Format = QImage.Format_RGB32,
+    ) -> QImage:
+        """Render this canvas into a HiDPI-aware backing ``QImage`` snapshot.
+
+        Logical dimensions match the widget's ``(width, height)``; physical
+        pixel dimensions are ``round(width * dpr) x round(height * dpr)`` with
+        ``setDevicePixelRatio(dpr)`` applied whenever ``dpr > 1.0`` so Qt
+        rasterises vector ROIs and overlays crisply at native DPR.
+        """
+        target_dpr = effective_dpr(self) if dpr is None else float(dpr)
+        if not math.isfinite(target_dpr) or target_dpr < 1.0:
+            target_dpr = 1.0
+        lw = max(1, int(self.width()))
+        lh = max(1, int(self.height()))
+        pw = max(1, round(lw * target_dpr))
+        ph = max(1, round(lh * target_dpr))
+        img = QImage(pw, ph, image_format)
+        if target_dpr > 1.0:
+            img.setDevicePixelRatio(target_dpr)
+        img.fill(0)
+        self.render(img)
+        return img
+
+    def render_to_pixmap(self, dpr: float | None = None) -> QPixmap:
+        """Render this canvas into a HiDPI-aware ``QPixmap`` snapshot."""
+        img = self.render_to_image(dpr=dpr)
+        pix = QPixmap.fromImage(img)
+        if img.devicePixelRatio() > 1.0:
+            pix.setDevicePixelRatio(img.devicePixelRatio())
+        return pix
+
     def paintEvent(self, _):
         qp = QPainter(self)
-        # Smooth zooming OUT, nearest-neighbour zooming IN, nothing at 1.0.
-        if self.mag < 1.0 and image_canvas.SMOOTH_BELOW_1X:
-            qp.setRenderHint(QPainter.SmoothPixmapTransform, True)
+        # Smooth zooming OUT, nearest-neighbour zooming IN (and at 1.0) so
+        # microscopy pixels stay crisp across every display DPR (1.0-2.0).
+        smooth = bool(self.mag < 1.0 and image_canvas.SMOOTH_BELOW_1X)
+        qp.setRenderHint(QPainter.SmoothPixmapTransform, smooth)
         sx, sy, sw, sh = self.src
         dw = int(sw * self.mag + 0.5)
         dh = int(sh * self.mag + 0.5)
         qp.drawImage(QRect(0, 0, dw, dh), self._qimg, QRect(sx, sy, sw, sh))
+        overlay = getattr(self.imp, "overlay", None)
+        if overlay and not self.imp.get_hide_overlay():
+            self._paint_overlay(qp, overlay)
         if self.imp.roi is not None:
             self._paint_roi(qp, self.imp.roi)
         if sw < self.iw or sh < self.ih:
             self._zoom_indicator(qp)
+
+    def _paint_overlay(self, qp, overlay):
+        """Paint non-destructive overlay ROIs in logical canvas coordinates.
+
+        Follows ``ImageCanvas.drawOverlay`` (``ImageCanvas.java:294-373``):
+        overlay elements paint below the active selection and without resize
+        handles, rasterised crisply at the paint device's native DPR.
+        """
+        single = self.imp.stack_size() == 1
+        current = self.imp.position
+        for element in overlay:
+            if not single and not image_canvas.ImageCanvas._on_this_plane(
+                    element, current):
+                continue
+            self._paint_roi(qp, element, show_handles=False)
 
     @staticmethod
     def _draw_handle(qp, hx, hy, outer, inner):
@@ -223,49 +298,79 @@ class Canvas(QWidget):
             return 5, 3
         return 3, 1
 
-    def _paint_roi(self, qp, sel):
-        """Paint the active selection ``sel`` onto ``qp`` in screen coordinates."""
+    def _paint_roi(self, qp, sel, *, show_handles=True):
+        """Paint ``sel`` onto ``qp`` in logical screen coordinates."""
         sx, sy = self.src[0], self.src[1]
         mag = self.mag
+        if getattr(sel, "text", None):
+            color = QColor(*(sel.stroke_color or roi.get_color()))
+            qp.setPen(color)
+            rx, ry, rw, rh = sel.bounds_rect()
+            sx1 = image_canvas.screen_x(sx, rx, mag)
+            sy1 = image_canvas.screen_x(sy, ry, mag)
+            qp.drawText(
+                QRect(sx1, sy1, max(1, int(rw * mag)), max(1, int(rh * mag))),
+                Qt.AlignLeft | Qt.AlignTop,
+                sel.text,
+            )
+            return
         if sel.type == roi.RECTANGLE:
             # Antialiasing MUST be off here. A 1 px axis-aligned line on integer
             # coordinates straddles two pixel rows at 50% each, and #FFFF00 at
             # 50% coverage renders as olive rather than yellow.
             qp.setRenderHint(QPainter.Antialiasing, False)
             rx, ry, rw, rh = sel.bounds_rect()
-            roi.draw_roi(QtPainter(qp),
-                         image_canvas.screen_x(sx, rx, mag),
-                         image_canvas.screen_x(sy, ry, mag),
-                         int(rw * mag), int(rh * mag), mag)
+            sx1 = image_canvas.screen_x(sx, rx, mag)
+            sy1 = image_canvas.screen_x(sy, ry, mag)
+            sw = int(rw * mag)
+            sh = int(rh * mag)
+            if show_handles and sel.stroke_color is None and sel.fill_color is None:
+                roi.draw_roi(QtPainter(qp), sx1, sy1, sw, sh, mag)
+                return
+            if sel.fill_color is not None:
+                qp.fillRect(sx1, sy1, sw, sh, QColor(*sel.fill_color))
+            color = QColor(*(sel.stroke_color or roi.get_color()))
+            stroke_w = sel.stroke_width if sel.stroke_width > 0 else 1
+            qp.setPen(QPen(color, stroke_w))
+            qp.setBrush(Qt.NoBrush)
+            qp.drawRect(sx1, sy1, sw, sh)
+            if show_handles:
+                outer, inner = roi.handle_size_for(rw, rh, mag)
+                roi._rect_handles(QtPainter(qp), sx1, sy1, sw, sh, outer, inner)
             return
 
         color = QColor(*(sel.stroke_color or roi.get_color()))
+        stroke_w = sel.stroke_width if sel.stroke_width > 0 else 1
         qp.setRenderHint(QPainter.Antialiasing, False)
-        qp.setPen(QPen(color, 1))
+        qp.setPen(QPen(color, stroke_w))
         qp.setBrush(Qt.NoBrush)
 
         if sel.type == roi.OVAL:
-            self._paint_oval_roi(qp, sel, sx, sy, mag)
+            self._paint_oval_roi(qp, sel, sx, sy, mag, show_handles=show_handles)
         elif sel.type == roi.LINE:
-            self._paint_line_roi(qp, sel, sx, sy, mag)
+            self._paint_line_roi(qp, sel, sx, sy, mag, show_handles=show_handles)
         elif sel.type == roi.POINT:
             self._paint_point_roi(qp, sel, sx, sy, mag, color)
         elif sel.type in (roi.POLYGON, roi.FREEROI, roi.TRACED_ROI,
                           roi.POLYLINE, roi.FREELINE, roi.ANGLE):
-            self._paint_polygon_roi(qp, sel, sx, sy, mag)
+            self._paint_polygon_roi(qp, sel, sx, sy, mag, show_handles=show_handles)
         else:
             rx, ry, rw, rh = sel.bounds_rect()
             qp.drawRect(image_canvas.screen_x(sx, rx, mag),
                         image_canvas.screen_x(sy, ry, mag),
                         int(rw * mag), int(rh * mag))
 
-    def _paint_oval_roi(self, qp, sel, sx, sy, mag):
+    def _paint_oval_roi(self, qp, sel, sx, sy, mag, *, show_handles=True):
         rx, ry, rw, rh = sel.bounds_rect()
         sx1 = image_canvas.screen_x(sx, rx, mag)
         sy1 = image_canvas.screen_x(sy, ry, mag)
         sw = int(rw * mag)
         sh = int(rh * mag)
+        if sel.fill_color is not None:
+            qp.setBrush(QColor(*sel.fill_color))
         qp.drawEllipse(sx1, sy1, sw, sh)
+        if not show_handles:
+            return
         outer, inner = roi.handle_size_for(rw, rh, mag)
         sw2 = int(0.14645 * rw * mag)
         sh2 = int(0.14645 * rh * mag)
@@ -278,13 +383,15 @@ class Canvas(QWidget):
                        (sx2, sy1), (sx3, sy2), (sx2, sy3), (sx1, sy2)):
             self._draw_handle(qp, hx, hy, outer, inner)
 
-    def _paint_line_roi(self, qp, sel, sx, sy, mag):
+    def _paint_line_roi(self, qp, sel, sx, sy, mag, *, show_handles=True):
         x1, y1, x2, y2 = roi.line_ends(sel)
         sx1 = image_canvas.screen_x(sx, x1, mag)
         sy1 = image_canvas.screen_x(sy, y1, mag)
         sx2 = image_canvas.screen_x(sx, x2, mag)
         sy2 = image_canvas.screen_x(sy, y2, mag)
         qp.drawLine(sx1, sy1, sx2, sy2)
+        if not show_handles:
+            return
         outer, inner = self._line_handle_size(math.hypot(x2 - x1, y2 - y1), mag)
         sx3 = sx1 + (sx2 - sx1) // 2
         sy3 = sy1 + (sy2 - sy1) // 2
@@ -301,7 +408,7 @@ class Canvas(QWidget):
             qp.drawLine(cx, cy - 4, cx, cy + 4)
             qp.fillRect(cx - 1, cy - 1, 3, 3, color)
 
-    def _paint_polygon_roi(self, qp, sel, sx, sy, mag):
+    def _paint_polygon_roi(self, qp, sel, sx, sy, mag, *, show_handles=True):
         pts_x = sel.x_spline if sel.x_spline is not None else sel.xs
         pts_y = sel.y_spline if sel.y_spline is not None else sel.ys
         if not pts_x or not pts_y:
@@ -318,7 +425,7 @@ class Canvas(QWidget):
             qp.drawPolygon(poly)
         else:
             qp.drawPolyline(poly)
-        if sel.type in (roi.POLYGON, roi.POLYLINE, roi.ANGLE):
+        if show_handles and sel.type in (roi.POLYGON, roi.POLYLINE, roi.ANGLE):
             outer, inner = ((7, 5) if sel.state == roi.CONSTRUCTING
                             else roi.handle_size_for(sel.width, sel.height, mag))
             for pt in qpts:
@@ -337,6 +444,34 @@ class Canvas(QWidget):
         qp.setPen(QPen(QColor(*roi.ROI_COLOR), 1))
         qp.drawRect(10 + int(w * sx / self.iw), 10 + int(h * sy / self.ih),
                     max(1, int(w * sw / self.iw)), max(1, int(h * sh / self.ih)))
+
+    # -- coordinate conversion (Qt6 logical <-> ImageJ image pixels) ------
+    @staticmethod
+    def event_logical_pos(event) -> tuple[float, float]:
+        """Extract logical ``(sx, sy)`` coordinates from a Qt6 pointer event.
+
+        Qt6's ``QSinglePointEvent.position()`` returns device-independent
+        logical widget coordinates across every display DPR (1.0, 1.25, 1.5,
+        2.0). Keeping this single conversion point prevents double-scaling by
+        ``devicePixelRatioF()`` and avoids premature integer truncation before
+        ``ImageCanvas.off_screen_x`` / ``off_screen_x2``.
+        """
+        pos = event.position()
+        return float(pos.x()), float(pos.y())
+
+    def logical_to_image(self, sx: float, sy: float) -> tuple[int, int]:
+        """Convert logical canvas coordinates ``(sx, sy)`` to image ``(ox, oy)``."""
+        return (
+            image_canvas.off_screen_x(self.src[0], sx, self.mag),
+            image_canvas.off_screen_x(self.src[1], sy, self.mag),
+        )
+
+    def image_to_logical(self, ox: int, oy: int) -> tuple[int, int]:
+        """Convert image coordinates ``(ox, oy)`` to logical canvas ``(sx, sy)``."""
+        return (
+            image_canvas.screen_x(self.src[0], ox, self.mag),
+            image_canvas.screen_x(self.src[1], oy, self.mag),
+        )
 
     # -- interaction ------------------------------------------------------
     def zoom(self, factor_up, cx=None, cy=None):
@@ -370,7 +505,8 @@ class Canvas(QWidget):
         # ImageWindow.java:646-685 — ctrl or shift zooms, otherwise it pans.
         rot = -1 if e.angleDelta().y() > 0 else 1
         if e.modifiers() & (Qt.ControlModifier | Qt.ShiftModifier):
-            self.zoom(rot < 0, e.position().x(), e.position().y())
+            sx, sy = self.event_logical_pos(e)
+            self.zoom(rot < 0, sx, sy)
         else:
             self.pan(0, rot * max(self.ih // 200, 1))
         # **The wheel registry is the WINDOW's, and the event is retargeted to it.** AWT
@@ -401,7 +537,8 @@ class Canvas(QWidget):
         """
         at = e.globalPosition().toPoint()
         mods = e.modifiers()
-        return (e.position().x(), e.position().y(), at.x(), at.y(),
+        sx, sy = Canvas.event_logical_pos(e)
+        return (sx, sy, at.x(), at.y(),
                 bool(mods & Qt.AltModifier), bool(mods & Qt.ShiftModifier))
 
     def handle_popup_menu(self, click):
@@ -518,7 +655,7 @@ class Canvas(QWidget):
         # `Functions.java:4717`, the `setOption("DisablePopupMenu", …)` macro function. A
         # field PyFiji could never set would be a guard that cannot change an answer, which
         # is `CONTEXT.md`'s twelfth caution and the shape mutation testing kills.
-        sx, sy = e.position().x(), e.position().y()
+        sx, sy = self.event_logical_pos(e)
         if self._space_down or tool == image_canvas_toolbar.HAND:    # :1136-1140, :1190-1192
             if e.button() == Qt.LeftButton or self._space_down:
                 self._scroll_start = (sx, sy, self.src[0], self.src[1])  # :1297-1302
@@ -705,9 +842,8 @@ class Canvas(QWidget):
 
     def _moved(self, e):
         """The body of ij1's own `ImageCanvas.mouseMoved`. See `mouseMoveEvent`."""
-        sx, sy = e.position().x(), e.position().y()
-        ox = image_canvas.off_screen_x(self.src[0], sx, self.mag)
-        oy = image_canvas.off_screen_x(self.src[1], sy, self.mag)
+        sx, sy = self.event_logical_pos(e)
+        ox, oy = self.logical_to_image(sx, sy)
         # `ImageCanvas.setCursor`'s first three lines, `:614-617`: written on every
         # move whether or not the pointer is over the image, because `getCursorLoc`
         # has no in-bounds test either. `mouseExited` goes false in the same three,
