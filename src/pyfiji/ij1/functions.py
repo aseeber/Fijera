@@ -305,6 +305,10 @@ class Functions:
         #: every other `Dialog` member reads. An instance field, so two macros do not share
         #: a dialog; see `do_dialog`.
         self.gd = None
+        #: `GenericDialog.windowIDs` / `windowTitles` (`GenericDialog.java:415-432`) cached
+        #: per `Dialog.create` for `Dialog.addImageChoice` / `Dialog.getImageChoice`.
+        self._gd_window_ids: list[int] | None = None
+        self._gd_window_titles: list[str] | None = None
         #: `:2913` — `boolean saveSettingsCalled`, and `:2890-2912`'s thirty-four fields
         #: collapsed into one dict keyed by ij1's own field names. `_settings_pairs` is the
         #: declaration of which of the thirty-four this port has.
@@ -3399,23 +3403,19 @@ class Functions:
         else:                                                     # :4802-4803
             self.interp.error("Invalid option")
 
-    #: `doDialog`'s members this slice answers (`:4007`, `:4086`, `:4110`, `:4141`, `:4154`,
-    #: `:4157`), in ij1's own order — `macros/MeasureStack.txt:29-39`'s six and no more.
-    DIALOG_MEMBERS = ("create", "addString", "addCheckbox", "addChoice",
-                      "addRadioButtonGroup", "addMessage", "setInsets", "show",
-                      "getString", "getCheckbox", "getChoice", "getRadioButton")
+    #: `doDialog`'s members this slice answers (`:4007-4175`), in ij1's own order.
+    DIALOG_MEMBERS = (
+        "create", "addString", "addDirectory", "addImageChoice", "addFile",
+        "addNumber", "addSlider", "addCheckbox", "addCheckboxGroup",
+        "addRadioButtonGroup", "addMessage", "addHelp", "addChoice",
+        "setInsets", "addToSameRow", "enableYesNoCancel", "setLocation",
+        "getLocation", "show", "getString", "getNumber", "getCheckbox",
+        "getChoice", "getImageChoice", "getRadioButton", "getYesNoCancel",
+    )
 
-    #: The other sixteen, as data, for `STACK_MEMBERS_ABSENT`'s reason: a member ij1 has
-    #: and this port does not must not read as *there is no such thing*.
-    #: [#604](https://github.com/aseeber/PyFiji/issues/604) moved six of the twenty-two
-    #: across — `macros/Search.txt:23-37` is a dialog with a string field, a radio group, two
-    #: checkboxes, a message and two custom insets, and it reads three of them back.
-    DIALOG_MEMBERS_ABSENT = (
-        "createNonBlocking", "addDirectory", "addImageChoice", "addFile",
-        "addNumber", "addSlider", "addCheckboxGroup",
-        "addHelp", "addImage", "addToSameRow", "enableYesNoCancel",
-        "setLocation", "getLocation", "getNumber", "getImageChoice",
-        "getYesNoCancel")
+    #: The two remaining `doDialog` members whose backing classes (`NonBlockingGenericDialog`
+    #: modeless macro support and `ImagePanel`) are not built.
+    DIALOG_MEMBERS_ABSENT = ("createNonBlocking", "addImage")
 
     def do_dialog(self) -> str | None:
         """`doDialog`, `:3998-4181` — `Dialog.<member>`, over one `GenericDialog`.
@@ -3447,6 +3447,8 @@ class Functions:
         try:
             if name == "create":                                  # :4007-4009
                 self.gd = GenericDialog(self.get_string_arg())
+                self._gd_window_ids = None
+                self._gd_window_titles = None
                 return None
             if name == "createNonBlocking":                       # :4010-4012
                 raise NotTranscribed(
@@ -3464,8 +3466,87 @@ class Functions:
                     columns = java_math.cast_int(self.get_next_arg())
                 self.interp.get_right_paren()
                 self.gd.add_string_field(label, default_str, columns)
+            elif name == "addDirectory":                          # :4026-4036
+                columns = 0
+                label = self.get_first_string()
+                default_dir = self.get_next_string()
+                if self.interp.next_token() == ord(','):
+                    columns = java_math.cast_int(self.get_next_arg())
+                self.interp.get_right_paren()
+                if columns == 0:
+                    self.gd.add_directory_field(label, default_dir)
+                else:
+                    self.gd.add_directory_field(label, default_dir, columns)
+            elif name == "addImageChoice":                        # :4037-4046
+                from pyfiji.ij1.window_manager import WindowManager
+
+                label = self.get_first_string()
+                default_image = None
+                if self.interp.next_token() == ord(','):
+                    default_image = self.get_last_string()
+                else:
+                    self.interp.get_right_paren()
+                if WindowManager.get_image_count() == 0:
+                    self.interp.error("No images")
+                if self._gd_window_titles is None:
+                    ids = WindowManager.get_id_list()
+                    if ids is None:
+                        ids = []
+                    self._gd_window_ids = list(ids)
+                    titles = []
+                    for img_id in self._gd_window_ids:
+                        img = WindowManager.get_image(img_id)
+                        titles.append("" if img is None else img.title)
+                    self._gd_window_titles = titles
+                self.gd.add_choice(label, self._gd_window_titles, default_image)
+            elif name == "addFile":                               # :4047-4057
+                columns = 0
+                label = self.get_first_string()
+                default_path = self.get_next_string()
+                if self.interp.next_token() == ord(','):
+                    columns = java_math.cast_int(self.get_next_arg())
+                self.interp.get_right_paren()
+                if columns == 0:
+                    self.gd.add_file_field(label, default_path)
+                else:
+                    self.gd.add_file_field(label, default_path, columns)
+            elif name == "addNumber":                             # :4058-4070
+                columns = 6
+                units = None
+                prompt = self.get_first_string()
+                default_number = self.get_next_arg()
+                decimal_places = (
+                    0 if java_math.cast_int(default_number) == default_number else 3
+                )
+                if self.interp.next_token() == ord(','):
+                    decimal_places = java_math.cast_int(self.get_next_arg())
+                    columns = java_math.cast_int(self.get_next_arg())
+                    units = self.get_last_string()
+                else:
+                    self.interp.get_right_paren()
+                self.gd.add_numeric_field(
+                    prompt, default_number, decimal_places, columns, units
+                )
+            elif name == "addSlider":                             # :4071-4085
+                label = self.get_first_string()
+                min_value = self.get_next_arg()
+                max_value = self.get_next_arg()
+                default_value = self.get_next_arg()
+                step_size = 0.0
+                if self.interp.next_token() == ord(','):
+                    self.interp.get_comma()
+                    step_size = self.interp.get_expression()
+                self.interp.get_right_paren()
+                if step_size == 0.0:
+                    self.gd.add_slider(label, min_value, max_value, default_value)
+                else:
+                    self.gd.add_slider(
+                        label, min_value, max_value, default_value, step_size
+                    )
             elif name == "addCheckbox":                           # :4086-4087
                 self.gd.add_checkbox(self.get_first_string(), self.get_last_arg() == 1)
+            elif name == "addCheckboxGroup":                      # :4088-4089
+                self.add_checkbox_group(self.gd)
             elif name == "addRadioButtonGroup":                   # :4090-4091
                 self.add_radio_button_group(self.gd)
             elif name == "addMessage":                            # :4092-4107
@@ -3483,16 +3564,8 @@ class Functions:
                         "builds, and it is what macros/Search.txt:32 calls")
                 self.interp.get_right_paren()                     # :4106
                 self.gd.add_message(msg, font, color)             # :4107
-            elif name == "setInsets":                             # :4122-4123
-                self.gd.set_insets(java_math.cast_int(self.get_first_arg()),
-                                   java_math.cast_int(self.get_next_arg()),
-                                   java_math.cast_int(self.get_last_arg()))
-            elif name == "getString":                             # :4148-4150
-                self.interp.get_parens()
-                return self.gd.get_next_string()
-            elif name == "getRadioButton":                        # :4170-4172
-                self.interp.get_parens()
-                return self.gd.get_next_radio_button()
+            elif name == "addHelp":                               # :4108-4109
+                self.gd.add_help(self.get_string_arg())
             elif name == "addChoice":                             # :4110-4121
                 prompt = self.get_first_string()
                 self.interp.get_comma()
@@ -3504,6 +3577,29 @@ class Functions:
                     default_choice = choices[0]
                 self.interp.get_right_paren()
                 self.gd.add_choice(prompt, choices, default_choice)
+            elif name == "setInsets":                             # :4122-4123
+                self.gd.set_insets(java_math.cast_int(self.get_first_arg()),
+                                   java_math.cast_int(self.get_next_arg()),
+                                   java_math.cast_int(self.get_last_arg()))
+            elif name == "addToSameRow":                          # :4126-4128
+                self.interp.get_parens()
+                self.gd.add_to_same_row()
+            elif name == "enableYesNoCancel":                     # :4129-4130
+                self.gd.enable_yes_no_cancel(
+                    self.get_first_string(), self.get_last_string()
+                )
+            elif name == "setLocation":                           # :4131-4132
+                self.gd.set_location(
+                    java_math.cast_int(self.get_first_arg()),
+                    java_math.cast_int(self.get_last_arg()),
+                )
+            elif name == "getLocation":                           # :4133-4140
+                v1 = self.get_first_variable()
+                v2 = self.get_last_variable()
+                loc = self.gd.location
+                x, y = loc if loc is not None else (0, 0)
+                v1.set_value(float(x))
+                v2.set_value(float(y))
             elif name == "show":                                  # :4141-4147
                 from pyfiji.ij1.interpreter import MacroCanceled
 
@@ -3515,25 +3611,68 @@ class Functions:
                 if self.gd.was_canceled:
                     self.interp.finish_up()
                     raise MacroCanceled()
+            elif name == "getString":                             # :4148-4150
+                self.interp.get_parens()
+                return self.gd.get_next_string()
+            elif name == "getNumber":                             # :4151-4153
+                self.interp.get_parens()
+                return java_math.double_string(self.gd.get_next_number())
             elif name == "getCheckbox":                           # :4154-4156
                 self.interp.get_parens()
                 return "1" if self.gd.get_next_boolean() else "0"
             elif name == "getChoice":                             # :4157-4159
                 self.interp.get_parens()
                 return self.gd.get_next_choice()
+            elif name == "getImageChoice":                        # :4160-4163
+                from pyfiji.ij1.window_manager import WindowManager
+
+                self.interp.get_parens()
+                if not self._gd_window_ids:
+                    if self.gd.choice and self.gd.choice_index < len(self.gd.choice):
+                        self.gd.choice_index += 1
+                    return ""
+                idx = self.gd.get_next_choice_index()
+                if idx < 0 or idx >= len(self._gd_window_ids):
+                    return ""
+                imp = WindowManager.get_image(self._gd_window_ids[idx])
+                return imp.title if imp is not None else ""
+            elif name == "getRadioButton":                        # :4164-4166
+                self.interp.get_parens()
+                return self.gd.get_next_radio_button()
+            elif name == "getYesNoCancel":                        # :4167-4174
+                self.interp.get_parens()
+                result = "no"
+                if self.gd.was_canceled:
+                    result = "cancel"
+                elif self.gd.was_oked:
+                    result = "yes"
+                return result
             elif name in Functions.DIALOG_MEMBERS_ABSENT:         # :4010-4175
                 raise NotTranscribed(
                     f"Dialog.{name} is one of the "
                     f"{len(Functions.DIALOG_MEMBERS_ABSENT)} members of "
                     f"Functions.doDialog (Functions.java:4010-4175) this port does not "
-                    f"have -- the remaining field builders, the layout calls and the four "
-                    f"other getters. The {len(Functions.DIALOG_MEMBERS)} in "
+                    f"have (no ImagePanel backing class). The "
+                    f"{len(Functions.DIALOG_MEMBERS)} in "
                     f"Functions.DIALOG_MEMBERS are built")
             else:
                 self.interp.error(f"Unrecognized Dialog function {name}")   # :4176
         except IndexError:                                        # :4177-4178
             self.interp.error("Dialog error")
         return None
+
+    def add_checkbox_group(self, gd) -> None:
+        """`addCheckboxGroup(GenericDialog)`, `:4183-4196` — four arguments, in order."""
+        rows = java_math.cast_int(self.get_first_arg())            # :4184
+        columns = java_math.cast_int(self.get_next_arg())         # :4185
+        self.interp.get_comma()                                   # :4186
+        labels = self.get_string_array()                          # :4187
+        n = len(labels)                                           # :4188
+        dstates = self.get_last_array()                           # :4189
+        if n != len(dstates):                                     # :4190-4191
+            self.interp.error("labels.length!=states.length")
+        states = [v == 1.0 for v in dstates]                      # :4192-4194
+        gd.add_checkbox_group(rows, columns, labels, states)      # :4195
 
     def add_radio_button_group(self, gd) -> None:
         """`addRadioButtonGroup(GenericDialog)`, `:4198-4206` — six arguments, in order.
