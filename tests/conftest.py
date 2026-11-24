@@ -23,6 +23,7 @@ rather than in one test file because two now need it: the main window's 609 px a
 the menu bar's item widths against Fiji's native bar.
 """
 import contextlib
+import gc
 import os
 import pathlib
 import re
@@ -32,6 +33,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+from PySide6.QtCore import QEvent                         # noqa: E402
 from PySide6.QtGui import QFontInfo                       # noqa: E402
 from PySide6.QtWidgets import QApplication                # noqa: E402
 
@@ -83,6 +85,47 @@ def pytest_collection_modifyitems(config, items):
 @pytest.fixture(scope="session")
 def app():
     return QApplication.instance() or QApplication([])
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Close and flush all Qt top-level widgets before CPython tears down QApplication.
+
+    On Linux with ``QT_QPA_PLATFORM=offscreen`` (notably Python 3.10 CI), unclosed
+    ``QWidget`` wrappers finalized during late interpreter shutdown can race with
+    ``QApplication`` destruction and abort with ``munmap_chunk(): invalid pointer``
+    (exit 134) even after every test has passed.
+    """
+    import sys
+
+    qapp = QApplication.instance()
+    if qapp is None:
+        return
+    # Clear module-level Qt widget references held by ui.* installers so no stale
+    # Shiboken wrappers outlive the widgets we are about to destroy.
+    for mod_name in (
+        "pyfiji.ui.generic_dialog",
+        "pyfiji.ui.open_dialog",
+        "pyfiji.ui.save_dialog",
+        "pyfiji.ui.directory_chooser",
+        "pyfiji.ui.yes_no_cancel_dialog",
+        "pyfiji.ui.command_thread",
+    ):
+        mod = sys.modules.get(mod_name)
+        if mod is None:
+            continue
+        for attr in ("_parent", "_marshal"):
+            if hasattr(mod, attr):
+                setattr(mod, attr, None)
+    for widget in list(qapp.topLevelWidgets()):
+        try:
+            widget.deleteLater()
+        except RuntimeError:
+            pass
+    qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    qapp.processEvents()
+    gc.collect()
+    qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    qapp.processEvents()
 
 
 #: The one directory of the team's install this suite can write into, and the reason it can
