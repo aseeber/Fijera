@@ -120,7 +120,11 @@ jobs:
             tests/test_macro_gaps_b17.py \
             tests/test_ome_writer.py \
             tests/test_cli_diagnostics.py \
-            tests/test_hidpi_canvas.py
+            tests/test_hidpi_canvas.py \
+            tests/test_channels_active.py \
+            tests/test_stack_macro_b18.py \
+            tests/test_api_interop.py \
+            tests/test_ome_io_plugin.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})
