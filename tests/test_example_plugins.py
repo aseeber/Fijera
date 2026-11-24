@@ -88,7 +88,8 @@ def test_example_plugins_register_via_directory_config_and_entry_points(tmp_path
     shutil.copytree(SEG_DEMO_DIR, plugins_dir / "seg_demo")
     shutil.copytree(BATCH_QUANT_DIR, plugins_dir / "batch_quant")
 
-    monkeypatch.setattr(menus, "plugins_path", lambda: str(plugins_dir) + "\\")
+    import os
+    monkeypatch.setattr(menus, "plugins_path", lambda: str(plugins_dir) + os.sep)
     added = dir_plugins.install(menus)
     assert added == 2
 

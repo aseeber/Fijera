@@ -107,7 +107,8 @@ def test_bioimaging_plugins_register_via_directory_config_and_entry_points(
     shutil.copytree(COLOC_DIR, plugins_dir / "coloc_quant")
     shutil.copytree(TRACKER_DIR, plugins_dir / "particle_tracker")
 
-    monkeypatch.setattr(menus, "plugins_path", lambda: str(plugins_dir) + "\\")
+    import os
+    monkeypatch.setattr(menus, "plugins_path", lambda: str(plugins_dir) + os.sep)
     added = dir_plugins.install(menus)
     assert added == 2
 

@@ -45,3 +45,4 @@ src/pyfiji/fiji_bridge_rows.tsv -text
 .github/workflows/*.yml -text
 .claude/exec/* -text
 licenses/*.txt -text
+licenses/*.md -text

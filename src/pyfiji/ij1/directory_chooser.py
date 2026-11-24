@@ -243,19 +243,20 @@ class DirectoryChooser:
         """
         self.directory = None                                     # :13
         self.title = title                                        # :18
-        if IJ.is_mac_osx() and not prefs.bit(prefs.JFILE_CHOOSER_BIT):    # :19
-            self._get_directory_using_file_dialog(title)          # :20
-        else:                                                     # :21
-            macro_options = macro.get_options()                   # :22
-            if macro_options is not None:                         # :23
-                self.directory = macro.get_value(                 # :24
-                    macro_options, title, None)
-            if self.directory is None:                            # :25
-                IJ.show_status(title)                             # :26
-                # `:27-30`'s `EventQueue.isDispatchThread()` fork is one call here; the
-                # module docstring is the citation for both of ij1's bodies.
-                self._choose(title)                               # :28, :30
-                IJ.show_status("")                                # :31
+        # `:19-20` in Java routes macOS to AWT's `apple.awt.fileDialogForDirectories` hack
+        # (`_get_directory_using_file_dialog`, preserved below for provenance). In Qt,
+        # `QFileDialog.getExistingDirectory` is already the native folder picker on macOS,
+        # Linux, and Windows alike, so all platforms take the macro + `_choose` seam.
+        macro_options = macro.get_options()                       # :22
+        if macro_options is not None:                             # :23
+            self.directory = macro.get_value(                     # :24
+                macro_options, title, None)
+        if self.directory is None:                                # :25
+            IJ.show_status(title)                                 # :26
+            # `:27-30`'s `EventQueue.isDispatchThread()` fork is one call here; the
+            # module docstring is the citation for both of ij1's bodies.
+            self._choose(title)                                   # :28, :30
+            IJ.show_status("")                                    # :31
 
     def _get_directory_using_file_dialog(self, title):
         """getDirectoryUsingFileDialog, DirectoryChooser.java:97-115 — `MAC_FILE_DIALOG_ABSENT`.
