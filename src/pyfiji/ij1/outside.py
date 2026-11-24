@@ -95,9 +95,13 @@ WHAT THIS MODULE DOES NOT DECIDE
 """
 from __future__ import annotations
 
+import errno
 import os
+import shutil
 import subprocess
+import sys
 import typing
+import webbrowser
 
 
 class Handoff(typing.NamedTuple):
@@ -134,6 +138,11 @@ class Handoff(typing.NamedTuple):
 HANDOFFS: list[Handoff] = []
 
 
+def _is_url(target: str) -> bool:
+    """True when `target` is an HTTP(S) URL suitable for `webbrowser.open`."""
+    return target.startswith(("http://", "https://"))
+
+
 def _perform(handoff: Handoff):
     """Actually make the request. Replaced by the suite — see the module docstring.
 
@@ -142,12 +151,33 @@ def _perform(handoff: Handoff):
     holds a `Process` for anything but its status.
     """
     if handoff.door == "desktop":
-        # `Desktop.getDesktop().open(File)` on Windows is `ShellExecute` with the `open` verb,
-        # and `os.startfile` is `ShellExecuteW` with the same verb. Not an approximation of the
-        # JDK's peer: it is the call the peer makes.
-        os.startfile(handoff.argv[0])
-        return None
-    proc = subprocess.Popen(handoff.argv)
+        target = handoff.argv[0]
+        if sys.platform == "win32":
+            # `Desktop.getDesktop().open(File)` on Windows is `ShellExecute` with the `open` verb,
+            # and `os.startfile` is `ShellExecuteW` with the same verb. Not an approximation of the
+            # JDK's peer: it is the call the peer makes.
+            os.startfile(target)
+            return None
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", target])
+            return None
+        # Linux / POSIX: `xdg-open` if available; otherwise fall back to `webbrowser.open`
+        # for URLs, or raise a clear `FileNotFoundError` (`OSError`) when missing.
+        if shutil.which("xdg-open"):
+            subprocess.Popen(["xdg-open", target])
+            return None
+        if _is_url(target):
+            webbrowser.open(target)
+            return None
+        raise FileNotFoundError(errno.ENOENT, "xdg-open not found", "xdg-open")
+    try:
+        proc = subprocess.Popen(handoff.argv)
+    except FileNotFoundError:
+        if (sys.platform != "win32" and len(handoff.argv) >= 2
+                and handoff.argv[0] == "xdg-open" and _is_url(handoff.argv[1])):
+            webbrowser.open(handoff.argv[1])
+            return 0 if handoff.waits else None
+        raise
     return proc.wait() if handoff.waits else None
 
 
