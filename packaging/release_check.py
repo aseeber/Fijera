@@ -27,6 +27,16 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC_DIR = REPO_ROOT / "src"
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 BUILD_ONEFOLDER_PATH = REPO_ROOT / "packaging" / "build_onefolder.py"
+RELEASE_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "release.yml"
+
+REQUIRED_RELEASE_WORKFLOW_TOKENS = (
+    "windows-latest",
+    "ubuntu-latest",
+    "macos-latest",
+    "verify_wheel",
+    "build_onefolder.py",
+    "SHA256SUMS",
+)
 
 REQUIRED_GOVERNANCE_AND_LICENSE_FILES = (
     "LICENSE",
@@ -119,6 +129,36 @@ def check_governance_and_licenses() -> list[str]:
 def check_onefolder_prereqs(build_onefolder: Any) -> list[str]:
     """Verify packaging/build_onefolder.py prerequisites without requiring PyInstaller."""
     return list(build_onefolder.check_prerequisites(require_pyinstaller=False))
+
+
+def check_release_workflow(workflow_path: pathlib.Path | None = None) -> list[str]:
+    """Verify `.github/workflows/release.yml` exists, uses LF endings, and covers 3-OS release steps."""
+    path = RELEASE_WORKFLOW_PATH if workflow_path is None else pathlib.Path(workflow_path)
+    try:
+        rel = path.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        rel = str(path)
+
+    if not path.is_file():
+        return [f"missing release workflow: {rel}"]
+
+    raw = path.read_bytes()
+    if not raw:
+        return [f"release workflow is empty: {rel}"]
+
+    errors: list[str] = []
+    if b"\r\n" in raw:
+        errors.append(f"{rel} must use LF line endings")
+
+    text = raw.decode("utf-8", errors="replace")
+    if "\t" in text:
+        errors.append(f"{rel} contains tab indentation")
+
+    for token in REQUIRED_RELEASE_WORKFLOW_TOKENS:
+        if token not in text:
+            errors.append(f"{rel} missing required release pipeline token: {token}")
+
+    return errors
 
 
 def check_display_free_imports() -> list[str]:
@@ -236,6 +276,13 @@ def run_release_checks(
         "one-folder prerequisites",
         prereq_errs,
         "packaging/pyfiji.spec and packaging paths valid",
+    )
+
+    wf_errs = check_release_workflow()
+    _record(
+        "release workflow",
+        wf_errs,
+        ".github/workflows/release.yml verified (LF, 3-OS, wheel, one-folder, SHA256SUMS)",
     )
 
     import_errs = check_display_free_imports()

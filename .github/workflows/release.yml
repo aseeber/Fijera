@@ -1,0 +1,295 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run verification and artifact builds without publishing"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify Release Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install headless Qt and Liberation Sans packages (Ubuntu)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libglib2.0-0 fonts-liberation
+
+      - name: Install PyFiji and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Run pre-release verification gate
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python packaging/release_check.py
+
+      - name: Run 10-workflow acceptance suite
+        shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          wf_out="$(mktemp -d)"
+          python workflows/run.py --out-dir "${wf_out}"
+          python - "${wf_out}" <<'PY'
+          import collections
+          import json
+          import pathlib
+          import sys
+
+          sb = pathlib.Path(sys.argv[1]) / "scoreboard.json"
+          if not sb.is_file():
+              raise SystemExit(f"missing {sb}")
+          data = json.loads(sb.read_text(encoding="utf-8"))
+          steps = data.get("steps", [])
+          counts = collections.Counter(r.get("outcome") for r in steps)
+          wrong = counts.get("wrong", 0)
+          error = counts.get("error", 0)
+          absent = counts.get("absent", 0)
+          passed = counts.get("pass", 0)
+          print(
+              f"workflows: {passed} pass, {wrong} wrong, {error} error, "
+              f"{absent} absent, {counts.get('refused', 0)} refused ({len(steps)} total)"
+          )
+          if wrong != 0 or error != 0 or absent != 0:
+              raise SystemExit(
+                  f"workflow gate failed: {wrong} wrong, {error} error, {absent} absent"
+              )
+          PY
+
+      - name: Run macro corpus benchmark
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python benchmarks/macro_corpus.py
+
+  build-dist:
+    name: Build Wheel & Sdist
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build and twine tooling
+        run: |
+          python -m pip install --upgrade pip build twine
+
+      - name: Build wheel and source distribution
+        run: |
+          python -m build
+
+      - name: Verify wheel contents, licenses, and twine metadata
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          python - <<'PY'
+          import importlib.util
+          import pathlib
+
+          wheels = sorted(pathlib.Path("dist").glob("pyfiji-*.whl"))
+          sdists = sorted(pathlib.Path("dist").glob("pyfiji-*.tar.gz"))
+          if not wheels:
+              raise SystemExit("no .whl built under dist/")
+          if not sdists:
+              raise SystemExit("no .tar.gz sdist built under dist/")
+
+          spec = importlib.util.spec_from_file_location(
+              "build_onefolder", pathlib.Path("packaging/build_onefolder.py")
+          )
+          mod = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          for whl in wheels:
+              errors = mod.verify_wheel(whl)
+              if errors:
+                  raise SystemExit(f"verify_wheel failed for {whl.name}: {errors}")
+              print(f"Verified wheel: {whl.name}")
+          PY
+          twine check dist/*
+
+      - name: Upload wheel and sdist artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-packages
+          path: dist/
+
+  build-onefolder:
+    name: Build One-Folder Bundle (${{ matrix.os }})
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+          - ubuntu-latest
+          - macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install headless Qt and Liberation Sans packages (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libglib2.0-0 fonts-liberation
+
+      - name: Install PyFiji with codecs and PyInstaller packaging extras
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[codecs,packaging]"
+
+      - name: Validate spec and build one-folder bundle
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          python packaging/build_onefolder.py --check
+          python packaging/build_onefolder.py
+
+      - name: Smoke-test built one-folder binary
+        shell: bash
+        run: |
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            bin="dist/pyfiji/pyfiji.exe"
+          else
+            bin="dist/pyfiji/pyfiji"
+            export QT_QPA_PLATFORM=offscreen
+          fi
+          "${bin}" --version
+          eval_out="$("${bin}" --no-prefs --batch --eval "print(1+2);")"
+          echo "eval output: ${eval_out}"
+          python - "${eval_out}" <<'PY'
+          import sys
+          lines = [line.strip() for line in sys.argv[1].splitlines()]
+          if "3" not in lines:
+              raise SystemExit(f"expected '3' in --batch --eval output, got {sys.argv[1]!r}")
+          PY
+
+      - name: Package one-folder archive and SHA256SUMS.txt
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            tag="v$(python -c "import tomllib, pathlib; print(tomllib.loads(pathlib.Path('pyproject.toml').read_text('utf-8'))['project']['version'])")"
+          fi
+          mkdir -p release-artifacts
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            archive="pyfiji-${tag}-windows-x64.zip"
+            powershell -NoProfile -Command "Compress-Archive -Path 'dist/pyfiji' -DestinationPath 'release-artifacts/${archive}' -Force"
+          elif [ "${RUNNER_OS}" = "macOS" ]; then
+            archive="pyfiji-${tag}-macos.zip"
+            (cd dist && zip -ry "../release-artifacts/${archive}" pyfiji)
+          else
+            archive="pyfiji-${tag}-linux-x64.tar.gz"
+            tar -czf "release-artifacts/${archive}" -C dist pyfiji
+          fi
+          python - "release-artifacts" "${archive}" <<'PY'
+          import hashlib
+          import pathlib
+          import sys
+
+          out_dir = pathlib.Path(sys.argv[1])
+          archive_name = sys.argv[2]
+          archive_path = out_dir / archive_name
+          digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+          (out_dir / "SHA256SUMS.txt").write_text(
+              f"{digest}  {archive_name}\n", encoding="utf-8"
+          )
+          print(f"{digest}  {archive_name}")
+          PY
+
+      - name: Upload one-folder archive and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: onefolder-${{ matrix.os }}
+          path: release-artifacts/
+
+  github-release:
+    name: Create GitHub Release
+    needs:
+      - build-dist
+      - build-onefolder
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download built distributions and one-folder archives
+        uses: actions/download-artifact@v4
+        with:
+          path: downloaded-artifacts
+
+      - name: Assemble release assets and combined SHA256SUMS.txt
+        run: |
+          mkdir -p release-upload
+          cp downloaded-artifacts/dist-packages/*.whl release-upload/
+          cp downloaded-artifacts/dist-packages/*.tar.gz release-upload/
+          cp downloaded-artifacts/onefolder-windows-latest/*.zip release-upload/
+          cp downloaded-artifacts/onefolder-macos-latest/*.zip release-upload/
+          cp downloaded-artifacts/onefolder-ubuntu-latest/*.tar.gz release-upload/
+          (
+            cd release-upload
+            sha256sum -- * > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+          )
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-upload/*
+          generate_release_notes: true
+
+  publish-pypi:
+    name: Publish to PyPI (Trusted Publishing)
+    needs:
+      - github-release
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Download wheel and sdist artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-packages
+          path: dist
+
+      - name: Publish to PyPI via OIDC Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
