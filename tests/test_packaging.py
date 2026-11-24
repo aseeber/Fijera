@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import os
 import pathlib
 import subprocess
@@ -22,6 +23,46 @@ def _load_pyproject() -> dict:
     return tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
 
+def _load_build_onefolder():
+    script_path = REPO_ROOT / "packaging" / "build_onefolder.py"
+    spec = importlib.util.spec_from_file_location("_test_build_onefolder", script_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _worktree_env() -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
+    env["PYTHONPATH"] = str(REPO_ROOT / "src")
+    return env
+
+
+def _make_synthetic_wheel(
+    path: pathlib.Path,
+    *,
+    version: str = "0.2.0",
+    omit: set[str] | None = None,
+) -> pathlib.Path:
+    omit_set = omit or set()
+    entries = {
+        "pyfiji/__init__.py": f'__version__ = "{version}"\n',
+        "ij/__init__.py": "",
+        "pyfiji/licenses/NOTICE.md": "notices\n",
+        "pyfiji/licenses/LGPL-3.0.txt": "lgpl\n",
+        "pyfiji/licenses/GPL-3.0.txt": "gpl\n",
+        "pyfiji/licenses/OFL-1.1.txt": "ofl\n",
+        f"pyfiji-{version}.dist-info/METADATA": (
+            f"Metadata-Version: 2.3\nName: pyfiji\nVersion: {version}\n"
+        ),
+    }
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, content in entries.items():
+            if name not in omit_set:
+                zf.writestr(name, content)
+    return path
+
+
 def test_mit_license_file_and_third_party_notices() -> None:
     license_path = REPO_ROOT / "LICENSE"
     assert license_path.is_file(), "top-level LICENSE file is missing"
@@ -32,15 +73,18 @@ def test_mit_license_file_and_third_party_notices() -> None:
     assert "2026 PyFiji contributors" in text
 
     licenses_dir = REPO_ROOT / "licenses"
-    for name in ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md"):
+    for name in ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt"):
         assert (licenses_dir / name).is_file(), f"licenses/{name} must remain intact"
 
 
 def test_pyproject_packaging_metadata() -> None:
+    import pyfiji
+
     data = _load_pyproject()
     project = data["project"]
     assert project["name"] == "pyfiji"
-    assert project["version"] == "0.1.0"
+    assert project["version"] == "0.2.0"
+    assert project["version"] == pyfiji.__version__
     assert project["license"] == {"file": "LICENSE"}
     assert project["scripts"]["pyfiji"] == "pyfiji.__main__:main"
 
@@ -61,9 +105,12 @@ def test_version_bump_across_pyfiji_and_ij() -> None:
     from ij import IJ
     from pyfiji.ij1 import ij as ij1_ij
 
-    assert pyfiji.__version__ == "0.1.0"
-    assert ij1_ij.get_version() == "0.1.0/1.54p"
-    assert IJ.getVersion() == "0.1.0/1.54p"
+    pyproject_version = _load_pyproject()["project"]["version"]
+    assert pyproject_version == "0.2.0"
+    assert pyfiji.__version__ == "0.2.0"
+    assert pyfiji.__version__ == pyproject_version
+    assert ij1_ij.get_version() == "0.2.0/1.54p"
+    assert IJ.getVersion() == "0.2.0/1.54p"
 
 
 def test_pyinstaller_spec_and_build_script_check() -> None:
@@ -90,12 +137,14 @@ def test_pyinstaller_spec_and_build_script_check() -> None:
     assert "exclude_binaries=True" in spec_text
     assert "console=True" in spec_text
 
-    env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
-    env["PYTHONPATH"] = str(REPO_ROOT / "src")
+    build_onefolder = _load_build_onefolder()
+    assert "OFL-1.1.txt" in build_onefolder.REQUIRED_LICENSE_FILES
+    assert build_onefolder.check_prerequisites(require_pyinstaller=False) == []
+
     proc = subprocess.run(
         [sys.executable, str(script_path), "--check"],
         cwd=str(REPO_ROOT),
-        env=env,
+        env=_worktree_env(),
         capture_output=True,
         text=True,
         timeout=30,
@@ -103,8 +152,124 @@ def test_pyinstaller_spec_and_build_script_check() -> None:
     assert proc.returncode == 0, f"stdout={proc.stdout!r} stderr={proc.stderr!r}"
 
 
+def test_verify_wheel_synthetic_valid_and_invalid(tmp_path: pathlib.Path) -> None:
+    build_onefolder = _load_build_onefolder()
+
+    valid_whl = _make_synthetic_wheel(tmp_path / "pyfiji-0.2.0-py3-none-any.whl")
+    assert build_onefolder.verify_wheel(valid_whl) == []
+
+    missing_ofl = _make_synthetic_wheel(
+        tmp_path / "pyfiji-missing-ofl.whl",
+        omit={"pyfiji/licenses/OFL-1.1.txt"},
+    )
+    ofl_errors = build_onefolder.verify_wheel(missing_ofl)
+    assert any("OFL-1.1.txt" in err for err in ofl_errors), ofl_errors
+
+    bad_version = _make_synthetic_wheel(
+        tmp_path / "pyfiji-0.1.0-py3-none-any.whl",
+        version="0.1.0",
+    )
+    ver_errors = build_onefolder.verify_wheel(bad_version)
+    assert any("0.1.0" in err and "0.2.0" in err for err in ver_errors), ver_errors
+
+
+def test_cli_version_flag_and_batch_eval_headless() -> None:
+    env = _worktree_env()
+
+    for flag in ("--version", "-V"):
+        proc = subprocess.run(
+            [sys.executable, "-m", "pyfiji", flag],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert proc.returncode == 0, f"flag={flag} stderr={proc.stderr!r}"
+        assert proc.stdout.strip() == "PyFiji 0.2.0"
+
+    no_qt_probe = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys; from pyfiji.__main__ import main\n"
+                "try:\n"
+                "    main(['--version'])\n"
+                "except SystemExit as exc:\n"
+                "    assert exc.code == 0, exc.code\n"
+                "qt = [m for m in sys.modules if m.startswith('PySide6')]\n"
+                "assert qt == [], qt\n"
+            ),
+        ],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert no_qt_probe.returncode == 0, no_qt_probe.stderr
+    assert no_qt_probe.stdout.strip() == "PyFiji 0.2.0"
+
+    batch_eval = subprocess.run(
+        [sys.executable, "-m", "pyfiji", "--no-prefs", "--batch", "--eval", "print(1+2);"],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert batch_eval.returncode == 0, batch_eval.stderr
+    assert batch_eval.stdout.strip() == "3"
+
+
+def test_release_check_script(tmp_path: pathlib.Path) -> None:
+    release_check = REPO_ROOT / "packaging" / "release_check.py"
+    assert release_check.is_file()
+    env = _worktree_env()
+
+    proc = subprocess.run(
+        [sys.executable, str(release_check)],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc.returncode == 0, f"stdout={proc.stdout!r}\nstderr={proc.stderr!r}"
+    assert "Release check PASSED" in proc.stdout
+
+    valid_whl = _make_synthetic_wheel(tmp_path / "pyfiji-0.2.0-py3-none-any.whl")
+    proc_whl = subprocess.run(
+        [sys.executable, str(release_check), "--wheel", str(valid_whl)],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc_whl.returncode == 0, f"stdout={proc_whl.stdout!r}\nstderr={proc_whl.stderr!r}"
+    assert "[PASS] wheel:" in proc_whl.stdout
+
+    bad_whl = _make_synthetic_wheel(
+        tmp_path / "pyfiji-missing-ofl.whl",
+        omit={"pyfiji/licenses/OFL-1.1.txt"},
+    )
+    proc_bad = subprocess.run(
+        [sys.executable, str(release_check), "--wheel", str(bad_whl)],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc_bad.returncode != 0
+    assert "OFL-1.1.txt" in (proc_bad.stdout + proc_bad.stderr)
+
+
 def test_hatchling_wheel_contents(tmp_path: pathlib.Path) -> None:
     hatchling_build = pytest.importorskip("hatchling.build")
+    build_onefolder = _load_build_onefolder()
 
     old_cwd = os.getcwd()
     try:
@@ -115,6 +280,7 @@ def test_hatchling_wheel_contents(tmp_path: pathlib.Path) -> None:
 
     wheel_path = tmp_path / wheel_name
     assert wheel_path.is_file()
+    assert build_onefolder.verify_wheel(wheel_path) == []
 
     with zipfile.ZipFile(wheel_path) as zf:
         names = set(zf.namelist())
@@ -124,6 +290,7 @@ def test_hatchling_wheel_contents(tmp_path: pathlib.Path) -> None:
     assert "pyfiji/licenses/LGPL-3.0.txt" in names
     assert "pyfiji/licenses/GPL-3.0.txt" in names
     assert "pyfiji/licenses/NOTICE.md" in names
+    assert "pyfiji/licenses/OFL-1.1.txt" in names
     assert any(
         n.endswith(".dist-info/licenses/LICENSE") or n.endswith(".dist-info/LICENSE")
         for n in names

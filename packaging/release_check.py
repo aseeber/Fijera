@@ -1,0 +1,311 @@
+"""Pre-release verification gate for PyFiji.
+
+    python packaging/release_check.py
+    python packaging/release_check.py --wheel dist/pyfiji-0.2.0-py3-none-any.whl
+    python packaging/release_check.py --dist dist
+
+Verifies version consistency, required license and governance files, one-folder
+packaging prerequisites, display-free public imports, headless CLI smoke checks,
+and (when supplied) a built wheel and/or one-folder distribution bundle.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import os
+import pathlib
+import subprocess
+import sys
+from typing import Any
+
+try:
+    import tomllib
+except ImportError:  # Python 3.10
+    import tomli as tomllib
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+SRC_DIR = REPO_ROOT / "src"
+PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
+BUILD_ONEFOLDER_PATH = REPO_ROOT / "packaging" / "build_onefolder.py"
+
+REQUIRED_GOVERNANCE_AND_LICENSE_FILES = (
+    "LICENSE",
+    "licenses/NOTICE.md",
+    "licenses/LGPL-3.0.txt",
+    "licenses/GPL-3.0.txt",
+    "licenses/OFL-1.1.txt",
+    "CONTRIBUTING.md",
+)
+
+PUBLIC_DISPLAY_FREE_MODULES = (
+    "pyfiji",
+    "pyfiji.api",
+    "pyfiji.ext",
+    "pyfiji.ext.readers",
+    "pyfiji.ext.auto_threshold",
+    "pyfiji.ext.virtual_stack",
+    "ij",
+)
+
+
+def _ensure_src_on_path() -> None:
+    src_str = str(SRC_DIR)
+    if src_str not in sys.path:
+        sys.path.insert(0, src_str)
+
+
+def _subprocess_env() -> dict[str, str]:
+    env = os.environ.copy()
+    src_str = str(SRC_DIR)
+    existing = env.get("PYTHONPATH", "")
+    if existing:
+        parts = existing.split(os.pathsep)
+        if src_str not in parts:
+            env["PYTHONPATH"] = src_str + os.pathsep + existing
+    else:
+        env["PYTHONPATH"] = src_str
+    return env
+
+
+def _load_build_onefolder() -> Any:
+    spec = importlib.util.spec_from_file_location(
+        "_pyfiji_build_onefolder", BUILD_ONEFOLDER_PATH
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load {BUILD_ONEFOLDER_PATH}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def check_version_consistency() -> tuple[list[str], str]:
+    """Verify pyproject.toml version matches pyfiji.__version__."""
+    _ensure_src_on_path()
+    errors: list[str] = []
+    if not PYPROJECT_PATH.is_file():
+        return [f"missing {PYPROJECT_PATH.relative_to(REPO_ROOT).as_posix()}"], ""
+
+    data = tomllib.loads(PYPROJECT_PATH.read_text(encoding="utf-8"))
+    pyproject_version = data.get("project", {}).get("version")
+
+    import pyfiji
+
+    pkg_version = getattr(pyfiji, "__version__", None)
+    if not pyproject_version or not pkg_version:
+        errors.append(
+            f"missing version string: pyproject.toml={pyproject_version!r}, "
+            f"pyfiji.__version__={pkg_version!r}"
+        )
+    elif pyproject_version != pkg_version:
+        errors.append(
+            f"version mismatch: pyproject.toml={pyproject_version!r} != "
+            f"pyfiji.__version__={pkg_version!r}"
+        )
+    return errors, str(pkg_version or "")
+
+
+def check_governance_and_licenses() -> list[str]:
+    """Verify required top-level governance and license notice files exist."""
+    errors: list[str] = []
+    for rel in REQUIRED_GOVERNANCE_AND_LICENSE_FILES:
+        path = REPO_ROOT / rel
+        if not path.is_file():
+            errors.append(f"missing required file: {rel}")
+        elif path.stat().st_size == 0:
+            errors.append(f"required file is empty: {rel}")
+    return errors
+
+
+def check_onefolder_prereqs(build_onefolder: Any) -> list[str]:
+    """Verify packaging/build_onefolder.py prerequisites without requiring PyInstaller."""
+    return list(build_onefolder.check_prerequisites(require_pyinstaller=False))
+
+
+def check_display_free_imports() -> list[str]:
+    """Verify public modules import cleanly in a fresh subprocess without PySide6."""
+    probe = (
+        "import importlib, sys\n"
+        f"mods = {PUBLIC_DISPLAY_FREE_MODULES!r}\n"
+        "for m in mods:\n"
+        "    importlib.import_module(m)\n"
+        "qt = sorted(m for m in sys.modules if m.startswith('PySide6'))\n"
+        "if qt:\n"
+        "    print('unexpected PySide6 imports: ' + ', '.join(qt), file=sys.stderr)\n"
+        "    raise SystemExit(2)\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=str(REPO_ROOT),
+        env=_subprocess_env(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip() or f"exit code {proc.returncode}"
+        return [f"display-free import probe failed: {detail}"]
+    return []
+
+
+def check_cli_smoke(expected_version: str) -> list[str]:
+    """Run headless CLI smoke checks (`--version` and `--batch --eval`)."""
+    errors: list[str] = []
+    env = _subprocess_env()
+
+    ver_proc = subprocess.run(
+        [sys.executable, "-m", "pyfiji", "--version"],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    expected_banner = f"PyFiji {expected_version}"
+    if ver_proc.returncode != 0:
+        errors.append(
+            f"`python -m pyfiji --version` exited {ver_proc.returncode}: {ver_proc.stderr.strip()}"
+        )
+    elif ver_proc.stdout.strip() != expected_banner:
+        errors.append(
+            f"`python -m pyfiji --version` printed {ver_proc.stdout.strip()!r}, "
+            f"expected {expected_banner!r}"
+        )
+
+    batch_proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pyfiji",
+            "--no-prefs",
+            "--batch",
+            "--eval",
+            "print(1+2);",
+        ],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if batch_proc.returncode != 0:
+        errors.append(
+            f"`python -m pyfiji --no-prefs --batch --eval 'print(1+2);'` exited "
+            f"{batch_proc.returncode}: {batch_proc.stderr.strip()}"
+        )
+    elif "3" not in [line.strip() for line in batch_proc.stdout.splitlines()]:
+        errors.append(
+            f"`--batch --eval` output did not contain '3': stdout={batch_proc.stdout!r}"
+        )
+
+    return errors
+
+
+def run_release_checks(
+    *,
+    wheel_path: pathlib.Path | None = None,
+    dist_path: pathlib.Path | None = None,
+) -> tuple[list[tuple[str, bool, str]], list[str]]:
+    """Run all release checks and return ``(summary_rows, all_errors)``."""
+    build_onefolder = _load_build_onefolder()
+    summary: list[tuple[str, bool, str]] = []
+    all_errors: list[str] = []
+
+    def _record(label: str, errs: list[str], ok_detail: str) -> None:
+        if errs:
+            summary.append((label, False, "; ".join(errs)))
+            all_errors.extend(f"[{label}] {e}" for e in errs)
+        else:
+            summary.append((label, True, ok_detail))
+
+    ver_errs, version = check_version_consistency()
+    _record(
+        "version",
+        ver_errs,
+        f"{version} (pyproject.toml == pyfiji.__version__)",
+    )
+
+    gov_errs = check_governance_and_licenses()
+    _record(
+        "licenses & governance",
+        gov_errs,
+        f"{len(REQUIRED_GOVERNANCE_AND_LICENSE_FILES)} required files present",
+    )
+
+    prereq_errs = check_onefolder_prereqs(build_onefolder)
+    _record(
+        "one-folder prerequisites",
+        prereq_errs,
+        "packaging/pyfiji.spec and packaging paths valid",
+    )
+
+    import_errs = check_display_free_imports()
+    _record(
+        "display-free imports",
+        import_errs,
+        f"{len(PUBLIC_DISPLAY_FREE_MODULES)} public modules imported without PySide6",
+    )
+
+    cli_errs = check_cli_smoke(version)
+    _record(
+        "cli smoke",
+        cli_errs,
+        f"--version ('PyFiji {version}') and --batch --eval ('3')",
+    )
+
+    if wheel_path is not None:
+        wheel_errs = list(
+            build_onefolder.verify_wheel(wheel_path, expected_version=version or None)
+        )
+        _record("wheel", wheel_errs, f"{wheel_path} verified")
+
+    if dist_path is not None:
+        dist_errs = list(build_onefolder.verify_bundle(dist_path))
+        _record("one-folder dist", dist_errs, f"{dist_path} verified")
+
+    return summary, all_errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Run the PyFiji pre-release verification gate."
+    )
+    parser.add_argument(
+        "--wheel",
+        type=pathlib.Path,
+        default=None,
+        help="optional path to a built .whl file to verify",
+    )
+    parser.add_argument(
+        "--dist",
+        type=pathlib.Path,
+        default=None,
+        help="optional path to a PyInstaller dist root (containing pyfiji/) to verify",
+    )
+    args = parser.parse_args(argv)
+
+    summary, all_errors = run_release_checks(
+        wheel_path=args.wheel,
+        dist_path=args.dist,
+    )
+
+    passed = sum(1 for _, ok, _ in summary if ok)
+    total = len(summary)
+    for label, ok, detail in summary:
+        tag = "PASS" if ok else "FAIL"
+        print(f"[{tag}] {label}: {detail}")
+
+    if all_errors:
+        print(
+            f"\nRelease check FAILED ({passed}/{total} checks passed):",
+            file=sys.stderr,
+        )
+        for err in all_errors:
+            print(f"  - {err}", file=sys.stderr)
+        return 1
+
+    print(f"\nRelease check PASSED ({passed}/{total} checks).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

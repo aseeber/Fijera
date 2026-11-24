@@ -5,7 +5,8 @@
     python -m pyfiji --demo           plus one window on a synthetic image
     python -m pyfiji --no-prefs       ignore IJ_Prefs.txt, run on ij1's defaults
     python -m pyfiji --ijpath DIR     say where the ImageJ directory is
-    python -m pyfiji --batch SCRIPT [ARG]   run a macro or script headless and exit
+    python -m pyfiji --version        print PyFiji version and exit
+    python -m pyfiji --batch [SCRIPT [ARG]] run a macro, --eval, or --run headless and exit
     python -m pyfiji --macro SCRIPT [ARG]   run a macro or script after startup
     python -m pyfiji --eval CODE      evaluate a macro string and print any return value
     python -m pyfiji --run COMMAND    run a menu command
@@ -100,9 +101,13 @@ def _run_batch(script_args, eval_code=None, run_cmd=None):
 
 
 def main(argv=None):
+    from pyfiji import __version__
+
     ap = argparse.ArgumentParser(
         prog="pyfiji",
         description="PyFiji — a pure-Python ImageJ/Fiji with an identical GUI.")
+    ap.add_argument("-V", "--version", action="version",
+                    version=f"PyFiji {__version__}")
     ap.add_argument("--open", metavar="FILE",
                     help="open a TIFF or PGM (milestone 1's fixture, or any)")
     ap.add_argument("--demo", action="store_true",
@@ -111,8 +116,8 @@ def main(argv=None):
                     help="ignore IJ_Prefs.txt and run on ij1's own defaults")
     ap.add_argument("--ijpath", metavar="DIR",
                     help="the ImageJ directory to read plugins and macros from")
-    ap.add_argument("--batch", nargs="+", metavar="SCRIPT",
-                    help="run a macro or script headless in batch mode and exit (SCRIPT [ARG])")
+    ap.add_argument("--batch", nargs="*", metavar="SCRIPT",
+                    help="run a macro or script headless in batch mode and exit ([SCRIPT [ARG]])")
     ap.add_argument("--macro", nargs="+", metavar="SCRIPT",
                     help="run a macro or script after startup (SCRIPT [ARG])")
     ap.add_argument("--eval", metavar="CODE",
@@ -122,6 +127,8 @@ def main(argv=None):
     args = ap.parse_args(argv if argv is not None else sys.argv[1:])
     if args.batch is not None and len(args.batch) > 2:
         ap.error("--batch takes SCRIPT [ARG] (at most 2 arguments)")
+    if args.batch is not None and not args.batch and args.eval is None and args.run is None:
+        ap.error("--batch requires SCRIPT, --eval, or --run")
     if args.macro is not None and len(args.macro) > 2:
         ap.error("--macro takes SCRIPT [ARG] (at most 2 arguments)")
 
@@ -157,7 +164,7 @@ def main(argv=None):
         props_from = prefs.properties_path()
         print(f"props: {props_from or prefs.VENDORED_PROPS}", file=sys.stderr)
 
-    if args.batch:
+    if args.batch is not None:
         return _run_batch(args.batch, eval_code=args.eval, run_cmd=args.run)
 
     from PySide6.QtWidgets import QApplication
