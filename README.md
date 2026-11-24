@@ -24,7 +24,7 @@ PyFiji keeps its public-domain transcription core strictly separated from permis
   - **Cleanroom GUI algorithms:** e.g., `Image > Adjust > Auto Threshold` (`pyfiji.ext.auto_threshold`), built on all 17 public-domain `AutoThresholder` methods.
   - **Microscope & scientific format readers (`pyfiji.ext.readers` + `[formats]`):** Wired into `Opener`'s `HandleExtraFileTypes` seam so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical calibration metadata enrichment, `.npy`/`.npz`, `.bmp`/`.webp`, and optional vendor formats via `pip install "pyfiji[formats]"` (`.nd2`, `.czi`, `.lif`, `.ome.zarr`/`.zarr`), alongside LZW-compressed TIFFs via `pip install "pyfiji[codecs]"`.
   - **`pip`-installable plugins (`entry_points`):** Third-party packages declaring `[project.entry-points."pyfiji.plugins"]` register directly onto the GUI menu bar and `IJ.run` / `executer.COMMANDS` alongside `<imagej dir>/plugins/<Name>/pyfiji.config` directory plugins ([`docs/plugins.md`](docs/plugins.md)).
-  - **Zero-copy `ImagePlus ↔ numpy` & scripting API (`pyfiji.api`):** Direct `to_numpy` / `from_numpy`, `roi_to_mask` / `mask_to_roi`, `results_to_dicts` / `dicts_to_results`, `active_image`, `open_image` (including `virtual=True` lazy O(1)-RAM TIFF/OME-TIFF virtual stacks via `pyfiji.ext.virtual_stack`), and `run`.
+  - **Zero-copy `ImagePlus ↔ numpy` & scripting API (`pyfiji.api`):** Direct `to_numpy` / `from_numpy`, `roi_to_mask` / `mask_to_roi`, `results_to_dicts` / `dicts_to_results`, `active_image`, `open_image` (including `virtual=True` lazy O(1)-RAM TIFF/OME-TIFF virtual stacks via `pyfiji.ext.virtual_stack`), `save_ome_tiff` (calibrated 2D/3D/5D OME-TIFF export), and `run` ([`docs/python-api.md`](docs/python-api.md)).
 
 ## Installation & Optional Extras
 
@@ -65,10 +65,13 @@ arr = api.to_numpy(imp)                  # zero-copy NumPy view of ImagePlus pix
 scaled = np.clip(arr.astype(np.float32) * 1.5, 0, 65535).astype(arr.dtype)
 out = api.from_numpy(scaled, title="Scaled", show=True)
 
-# Or stream multi-GB TIFF / OME-TIFF stacks lazily in O(1) RAM:
+# Save as a calibrated OME-TIFF, then stream lazily in O(1) RAM:
+api.save_ome_tiff(out, "large_stack.ome.tif", compression="deflate")
 vstack = api.open_image("large_stack.ome.tif", virtual=True)
 slice1 = api.to_numpy(vstack, slice_index=1)
 ```
+
+See [`docs/python-api.md`](docs/python-api.md) for the full Python API, virtual-stack, headless CLI, and `scikit-image` / `scipy.ndimage` / `napari` interop guide.
 
 ### 2. Write & install a `pip` plugin (`entry_points`)
 
@@ -101,10 +104,13 @@ def register_pyfiji_plugin():
     ]
 ```
 
-Once `pip install`ed into the same Python environment, `Plugins > MyLab > Normalize Contrast` appears in the PyFiji GUI menu bar and works from `IJ.run("Normalize Contrast")` and macros. See [`docs/plugins.md`](docs/plugins.md) for both `entry_points` and `plugins/*/pyfiji.config` contracts, and browse the two cleanroom flagship reference plugins under [`examples/plugins/`](examples/plugins/):
+Once `pip install`ed into the same Python environment, `Plugins > MyLab > Normalize Contrast` appears in the PyFiji GUI menu bar and works from `IJ.run("Normalize Contrast")` and macros. See [`docs/plugins.md`](docs/plugins.md) for both `entry_points` and `plugins/*/pyfiji.config` contracts, and browse the cleanroom flagship reference plugins under [`examples/plugins/`](examples/plugins/):
 
 - [`examples/plugins/seg_demo/`](examples/plugins/seg_demo/README.md) — **Nuclei Segmentation Demo** (Otsu / optional Cellpose or scikit-image segmentation, ROI Manager & overlay output, `ResultsTable` measurements)
 - [`examples/plugins/batch_quant/`](examples/plugins/batch_quant/README.md) — **Batch Folder Quantifier** (multi-channel folder quantification across TIFF, OME-TIFF, `.npy`, and Pillow formats with CSV export)
+- [`examples/plugins/coloc_quant/`](examples/plugins/coloc_quant/README.md) — **Dual-Channel Colocalization Quantifier** (Pearson's *r*, Manders' M1/M2/tM1/tM2, Li's ICQ, and cytofluorogram)
+- [`examples/plugins/particle_tracker/`](examples/plugins/particle_tracker/README.md) — **Simple Particle Tracker** (subpixel Gaussian spot detection, frame-to-frame linking, MSD, and `POLYLINE` overlays)
+- [`examples/plugins/ome_io/`](examples/plugins/ome_io/README.md) — **Virtual TIFF / OME-TIFF I/O** (`Open Virtual TIFF / OME-TIFF...` and `Save as OME-TIFF...` GUI & macro commands)
 
 ### 3. Desktop GUI & Headless CLI
 
@@ -125,6 +131,8 @@ Run ImageJ macros, Python scripts, or commands from the command line:
 
 ```bash
 .venv/Scripts/python.exe -m pyfiji --version             # print PyFiji version and exit
+.venv/Scripts/python.exe -m pyfiji --info [--json]        # print display-free environment/codec/plugin diagnostics
+.venv/Scripts/python.exe -m pyfiji --list-plugins [--json] # list discovered directory and entry-point plugins
 .venv/Scripts/python.exe -m pyfiji --batch SCRIPT [ARG]   # run headless in batch mode and exit
 .venv/Scripts/python.exe -m pyfiji --macro SCRIPT [ARG]   # run after GUI startup
 .venv/Scripts/python.exe -m pyfiji --eval CODE            # evaluate a macro string and print return value
@@ -181,6 +189,7 @@ Run the fast verification tests with pytest:
 
 - [`CHANGELOG.md`](CHANGELOG.md) and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.2.0` highlights, and community launch notes
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — contributor setup, Layer A vs Layer B cleanroom policy, provenance docstrings, and verification gates
+- [`docs/python-api.md`](docs/python-api.md) — `pyfiji.api`, OME-TIFF / virtual stacks, headless CLI diagnostics, and `scikit-image` / `napari` ecosystem guide
 - [`docs/plugins.md`](docs/plugins.md) and [`examples/plugins/`](examples/plugins/) — writing directory (`pyfiji.config`) and `pip` (`entry_points`) plugins
 - [`benchmarks/README.md`](benchmarks/README.md) — 25-macro community `.ijm` benchmark corpus and headless ImageJ 1.54p parity results
 - [`CONTEXT.md`](CONTEXT.md) — working corpus and indexed cautions (search rather than reading end to end)
