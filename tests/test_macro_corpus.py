@@ -1,6 +1,6 @@
-"""CI test suite for the 25-macro real-world ImageJ (.ijm) corpus & IJ1 macro parity fixes.
+"""CI test suite for the 40-macro real-world ImageJ (.ijm) corpus & IJ1 macro parity fixes.
 
-Runs all 25 realistic bioimaging macros in PyFiji without invoking `jjs` (fast,
+Runs all 40 realistic bioimaging macros in PyFiji without invoking `jjs` (fast,
 deterministic, zero binary fixtures, isolated temp directories and prefs).
 """
 from __future__ import annotations
@@ -26,8 +26,8 @@ from benchmarks.macro_corpus import (
 
 @pytest.fixture(scope="module", autouse=True)
 def _isolate_macro_corpus_module():
-    """Restore global PyFiji hooks and analyzer state after the corpus module finishes."""
-    from pyfiji.ij1 import image_plus, interpreter, text_window
+    """Restore global PyFiji hooks, toolbar colors, and analyzer state after the corpus module finishes."""
+    from pyfiji.ij1 import image_plus, interpreter, text_window, toolbar
     from pyfiji.ij1.ij import IJ
 
     orig_log = IJ.log
@@ -35,8 +35,12 @@ def _isolate_macro_corpus_module():
     orig_tw_show = text_window.show_listener
     orig_tw_file = text_window.file_show_listener
     orig_imp_show = image_plus.show_listener
+    orig_fg = toolbar.get_foreground_color()
+    orig_bg = toolbar.get_background_color()
     yield
     reset_pyfiji_state()
+    toolbar.set_foreground_color(orig_fg)
+    toolbar.set_background_color(orig_bg)
     IJ.log = orig_log
     interpreter.Interpreter.error = orig_error
     text_window.show_listener = orig_tw_show
@@ -45,10 +49,11 @@ def _isolate_macro_corpus_module():
     _mc._RUNTIME_INSTALLED = False
 
 
-def test_corpus_has_25_unique_macros_across_all_8_categories():
-    assert len(MACROS) == 25
+def test_corpus_has_40_unique_macros_across_all_8_categories():
+    assert len(MACROS) == 40
     ids = [m.id for m in MACROS]
-    assert len(set(ids)) == 25
+    assert len(set(ids)) == 40
+    assert sum(1 for m in MACROS if m.fiji_compatible) == 13
     categories = {m.category for m in MACROS}
     assert categories == {
         "Nuclei & Cell Counting",
