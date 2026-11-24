@@ -23,7 +23,21 @@ Using `hatch`:
 hatch build
 ```
 
-## Windows One-Folder Bundle (PyInstaller)
+## Cross-Platform One-Folder Bundles (PyInstaller)
+
+`packaging/pyfiji.spec` and `packaging/build_onefolder.py` build a standalone **one-folder**
+(`COLLECT`) bundle on **Windows**, **Linux (Ubuntu)**, and **macOS** with `console=True`
+(so `--batch` and `--version` write cleanly to stdout), `argv_emulation=False`, dynamically
+linked replaceable Qt6 shared libraries (LGPLv3 §4(d)(1)), and the required license notices
+(`LICENSE` and `pyfiji/licenses/{NOTICE.md,LGPL-3.0.txt,GPL-3.0.txt,OFL-1.1.txt}`).
+
+| Platform | Launcher executable | Replaceable Qt6 shared libraries verified |
+| --- | --- | --- |
+| Windows | `dist\pyfiji\pyfiji.exe` | `Qt6Core.dll`, `Qt6Gui.dll`, `Qt6Widgets.dll` |
+| Linux (Ubuntu) | `dist/pyfiji/pyfiji` | `libQt6Core.so*`, `libQt6Gui.so*`, `libQt6Widgets.so*` |
+| macOS | `dist/pyfiji/pyfiji` | `QtCore`/`QtGui`/`QtWidgets` (`Qt*.framework` or `libQt6*.dylib`) |
+
+### Common Build Steps (All Platforms)
 
 1. Install the optional packaging dependency:
 
@@ -37,21 +51,58 @@ hatch build
    python packaging/build_onefolder.py --check
    ```
 
-3. Build the one-folder bundle:
+3. Build and automatically verify the one-folder bundle:
 
    ```bash
    python packaging/build_onefolder.py
    ```
 
-This invokes `PyInstaller --noconfirm --clean packaging/pyfiji.spec` and produces
-`dist/pyfiji/pyfiji.exe` with `console=True` (so `--batch` output writes cleanly to stdout),
-dynamically linked Qt libraries, and the required licence notices under `pyfiji/licenses/`.
+This invokes `PyInstaller --noconfirm --clean packaging/pyfiji.spec` and then runs
+`verify_bundle()` to verify the platform launcher executable, replaceable Qt6 shared
+libraries, and license files.
 
-Example headless invocation from the built folder:
+### Windows
 
 ```powershell
+pip install -e ".[packaging]"
+python packaging/build_onefolder.py --check
+python packaging/build_onefolder.py
+
+# Headless batch run from the built folder:
 dist\pyfiji\pyfiji.exe --no-prefs --batch path\to\script.ijm
 ```
+
+### Linux (Ubuntu)
+
+Install the Qt6 runtime libraries and metric-compatible `Liberation Sans` font package
+(`SIL OFL 1.1`, used automatically whenever Arial is absent):
+
+```bash
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends \
+  libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1 libglib2.0-0 fonts-liberation
+
+pip install -e ".[packaging]"
+python packaging/build_onefolder.py --check
+python packaging/build_onefolder.py
+
+# Headless batch run (use QT_QPA_PLATFORM=offscreen when no display server is present):
+QT_QPA_PLATFORM=offscreen dist/pyfiji/pyfiji --no-prefs --batch path/to/script.ijm
+```
+
+### macOS
+
+```bash
+pip install -e ".[packaging]"
+python packaging/build_onefolder.py --check
+python packaging/build_onefolder.py
+
+# Headless batch run from the built folder:
+dist/pyfiji/pyfiji --no-prefs --batch path/to/script.ijm
+```
+
+On macOS and Ubuntu global-menu desktops, `MainWindow` sets `setNativeMenuBar(False)` so
+ImageJ's compact in-window menu bar renders identically to Windows (ADR 0001).
 
 ## Bundling LZW TIFF Support (`[codecs]`)
 
