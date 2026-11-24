@@ -42,4 +42,12 @@ def install(menus=None, *, entry_points_provider=None) -> list[str]:
     except ImportError:
         pass
 
+    try:
+        from . import writers
+        res = writers.install(menus=menus)
+        if isinstance(res, (list, tuple)):
+            installed.extend(str(label) for label in res)
+    except ImportError:
+        pass
+
     return installed

@@ -7,12 +7,13 @@ plugins:
     16-bit, 32-bit float, RGB, stacks, and 5D `(T, Z, C, H, W)` hyperstacks.
   * `roi_to_mask` / `mask_to_roi`: 2D boolean mask <-> ImageJ `Roi` conversion.
   * `results_to_dicts` / `dicts_to_results`: `ResultsTable` <-> list of row dicts.
-  * `active_image`, `open_image`, `run`: high-level session helpers.
+  * `active_image`, `open_image`, `save_ome_tiff`, `run`: high-level session helpers.
 """
 from __future__ import annotations
 
 import math
 import os
+import pathlib
 import sys
 from collections.abc import Iterable, Mapping
 
@@ -52,6 +53,7 @@ __all__ = [
     "dicts_to_results",
     "active_image",
     "open_image",
+    "save_ome_tiff",
     "run",
 ]
 
@@ -389,7 +391,31 @@ def open_image(path: str | os.PathLike, *, virtual: bool = False) -> ImagePlus:
         from pyfiji.ext.virtual_stack import open_virtual_tiff
 
         return open_virtual_tiff(path)
+    from pyfiji.ext import readers
+
+    readers.install()
     return opener.open_image(os.fspath(path))
+
+
+def save_ome_tiff(
+    imp: ImagePlus,
+    path: str | os.PathLike[str],
+    *,
+    compression: str | None = None,
+    channel_names: Iterable[str | None] | None = None,
+) -> pathlib.Path:
+    """Save `imp` as an OME-TIFF (2D, 3D stack, or 5D hyperstack) preserving calibration.
+
+    Delegates to `pyfiji.ext.writers.save_ome_tiff`.
+    """
+    from pyfiji.ext.writers import save_ome_tiff as _save_ome_tiff
+
+    return _save_ome_tiff(
+        imp,
+        path,
+        compression=compression,
+        channel_names=channel_names,
+    )
 
 
 def run(command: str, options: str = "", imp: ImagePlus | None = None):
