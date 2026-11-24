@@ -883,8 +883,9 @@ def _check_28(r: MacroRunResult) -> tuple[bool, str]:
     hole_px = int(round(_f(r.metrics, "filled_gain_px")))
     edm_max = _f(r.metrics, "edm_max")
     skel_px = int(round(_f(r.metrics, "skel_px")))
-    ok = hole_px == 16 and 6.0 <= edm_max <= 12.0 and skel_px > 60
-    return ok, f"filled_gain={hole_px}px, edm_max={edm_max:.2f}, skel_px={skel_px}"
+    outline_px = int(round(_f(r.metrics, "outline_px")))
+    ok = hole_px == 16 and 6.0 <= edm_max <= 12.0 and skel_px > 60 and outline_px == 260
+    return ok, f"filled_gain={hole_px}px, edm_max={edm_max:.2f}, skel_px={skel_px}, outline_px={outline_px}"
 
 
 def _setup_29(d: pathlib.Path) -> None:
@@ -931,18 +932,23 @@ def _setup_30(d: pathlib.Path) -> None:
 
 def _check_30(r: MacroRunResult) -> tuple[bool, str]:
     line_len = _f(r.metrics, "line_len")
+    prof_len = int(round(_f(r.metrics, "prof_len")))
     prof_mean = _f(r.metrics, "prof_mean")
     peak_val = _f(r.metrics, "peak_val")
     peak_x = _f(r.metrics, "peak_x")
     fwhm = _f(r.metrics, "fwhm")
     ok = (
         abs(line_len - 72.0) < 1e-3
+        and prof_len == 73
         and 40.0 < prof_mean < 90.0
         and abs(peak_val - 240.0) <= 1.0
         and abs(peak_x - 48.0) <= 0.5
-        and 10.5 <= fwhm <= 13.0
+        and 10.0 <= fwhm <= 13.0
     )
-    return ok, f"len={line_len:.1f}, mean={prof_mean:.2f}, peak={peak_val:.1f}@{peak_x:.1f}, fwhm={fwhm:.2f}"
+    return ok, (
+        f"len={line_len:.1f}, n={prof_len}, mean={prof_mean:.2f}, "
+        f"peak={peak_val:.1f}@{peak_x:.1f}, fwhm={fwhm:.2f}"
+    )
 
 
 def _setup_31(d: pathlib.Path) -> None:
@@ -1173,6 +1179,8 @@ def _check_39(r: MacroRunResult) -> tuple[bool, str]:
 
 def _check_40(r: MacroRunResult) -> tuple[bool, str]:
     depths = r.metrics.get("depths", "")
+    fill16 = int(round(_f(r.metrics, "fill16")))
+    fill32 = _f(r.metrics, "fill32")
     n_peaks = int(round(_f(r.metrics, "n_peaks")))
     top_peak = int(round(_f(r.metrics, "top_peak_idx")))
     min_rank = int(round(_f(r.metrics, "min_rank_idx")))
@@ -1183,6 +1191,8 @@ def _check_40(r: MacroRunResult) -> tuple[bool, str]:
     log10_v = _f(r.metrics, "log10_val")
     ok = (
         depths == "8,16,24,32"
+        and fill16 == 1000
+        and abs(fill32 - 12.5) < 1e-5
         and n_peaks == 3
         and top_peak == 7
         and min_rank == 0
@@ -1193,8 +1203,8 @@ def _check_40(r: MacroRunResult) -> tuple[bool, str]:
         and abs(log10_v - 3.0) < 1e-6
     )
     return ok, (
-        f"depths={depths}, peaks={n_peaks} (top={top_peak}), filt={filt_n}, "
-        f"list={lsz}, map={mapped:g}"
+        f"depths={depths}, fill16={fill16}, fill32={fill32:g}, peaks={n_peaks} (top={top_peak}), "
+        f"filt={filt_n}, list={lsz}, map={mapped:g}"
     )
 
 
@@ -2103,7 +2113,7 @@ print("METRIC yen_fg_pct=" + d2s(fgs[3], 4));
     MacroSpec(
         id="28_binary_distance_skeleton_morph",
         category="Morphology & Filtering",
-        title="Binary vessel morphometry: Fill Holes, Euclidean Distance Map & Skeletonize",
+        title="Binary vessel morphometry: Fill Holes, Distance Map, Skeletonize & Outline",
         setup=_setup_28,
         ijm=r'''
 setBatchMode(true);
@@ -2123,13 +2133,20 @@ run("Skeletonize");
 getRawStatistics(n3, skelMean);
 skelPx = (skelMean / 255.0) * n3;
 close();
+open("{WORKDIR}/vessels.tif");
+run("Fill Holes");
+run("Outline");
+getRawStatistics(n4, outMean);
+outlinePx = (outMean / 255.0) * n4;
+close();
 print("METRIC filled_gain_px=" + d2s(filledGain, 1));
 print("METRIC edm_max=" + d2s(edmMax, 3));
 print("METRIC skel_px=" + d2s(skelPx, 1));
+print("METRIC outline_px=" + d2s(outlinePx, 1));
 ''',
         check=_check_28,
         fiji_compatible=True,
-        compare_keys=("filled_gain_px", "edm_max", "skel_px"),
+        compare_keys=("filled_gain_px", "edm_max", "skel_px", "outline_px"),
         compare_tol=1e-2,
     ),
     MacroSpec(
@@ -2180,41 +2197,36 @@ close("*");
     MacroSpec(
         id="30_line_intensity_profile_fwhm",
         category="Z-Stack & Profiling",
-        title="Line ROI intensity profiling (ProfilePlot getStatistics + subpixel getValue FWHM)",
+        title="Line ROI intensity profiling via native getProfile() + Array.getStatistics + FWHM",
         setup=_setup_30,
         ijm=r'''
 setBatchMode(true);
 open("{WORKDIR}/psf_line.tif");
 makeLine(12, 48, 84, 48);
-getStatistics(profN, profMean, profMin, profMax, profStd);
 lineLen = getValue("Length");
-run("Select None");
+prof = getProfile();
+Array.getStatistics(prof, profMin, profMax, profMean, profStd);
 peakVal = -1;
-peakX = 0;
-nSteps = 145;
-xs = newArray(nSteps);
-ys = newArray(nSteps);
-for (i = 0; i < nSteps; i++) {
-    x = 12.0 + i * 0.5;
-    v = getValue(x, 48.0);
-    xs[i] = x;
-    ys[i] = v;
-    if (v > peakVal) {
-        peakVal = v;
-        peakX = x;
+peakIdx = 0;
+for (i = 0; i < prof.length; i++) {
+    if (prof[i] > peakVal) {
+        peakVal = prof[i];
+        peakIdx = i;
     }
 }
+peakX = 12.0 + peakIdx;
 halfMax = profMin + (peakVal - profMin) * 0.5;
-leftX = -1;
-rightX = -1;
-for (i = 0; i < nSteps; i++) {
-    if (ys[i] >= halfMax) {
-        if (leftX < 0) leftX = xs[i];
-        rightX = xs[i];
+leftIdx = -1;
+rightIdx = -1;
+for (i = 0; i < prof.length; i++) {
+    if (prof[i] >= halfMax) {
+        if (leftIdx < 0) leftIdx = i;
+        rightIdx = i;
     }
 }
-fwhm = rightX - leftX;
+fwhm = rightIdx - leftIdx;
 print("METRIC line_len=" + d2s(lineLen, 3));
+print("METRIC prof_len=" + prof.length);
 print("METRIC prof_mean=" + d2s(profMean, 4));
 print("METRIC peak_val=" + d2s(peakVal, 3));
 print("METRIC peak_x=" + d2s(peakX, 2));
@@ -2223,7 +2235,7 @@ close();
 ''',
         check=_check_30,
         fiji_compatible=True,
-        compare_keys=("line_len", "prof_mean", "peak_val", "peak_x", "fwhm"),
+        compare_keys=("line_len", "prof_len", "prof_mean", "peak_val", "peak_x", "fwhm"),
         compare_tol=1e-3,
     ),
     MacroSpec(
@@ -2596,14 +2608,16 @@ print("METRIC prev_dot=" + prevDot);
     MacroSpec(
         id="40_bitdepth_array_peaks_list_math",
         category="Macro Language Idioms",
-        title="bitDepth() across all 4 types, Array.findMaxima/rankPositions/filter, List & Math.*",
+        title="bitDepth(), 1-arg setColor(value) Fill, Array.findMaxima/rankPositions/filter, List & Math.*",
         setup=_setup_noop,
         ijm=r'''
 setBatchMode(true);
 newImage("d8", "8-bit black", 8, 8, 1); bd8 = bitDepth();
 newImage("d16", "16-bit black", 8, 8, 1); bd16 = bitDepth();
+setColor(1000); makeRectangle(2, 2, 4, 4); run("Fill"); fill16 = getPixel(3, 3);
 newImage("d24", "RGB black", 8, 8, 1); bd24 = bitDepth();
 newImage("d32", "32-bit black", 8, 8, 1); bd32 = bitDepth();
+setColor(12.5); makeRectangle(2, 2, 4, 4); run("Fill"); fill32 = getPixel(3, 3);
 depths = "" + bd8 + "," + bd16 + "," + bd24 + "," + bd32;
 close("*");
 
@@ -2623,6 +2637,8 @@ List.clear();
 mapped = Math.map(Math.constrain(150, 0, 100), 0, 200, 0, 100);
 log10Val = Math.log10(1000);
 print("METRIC depths=" + depths);
+print("METRIC fill16=" + fill16);
+print("METRIC fill32=" + d2s(fill32, 4));
 print("METRIC n_peaks=" + peaks.length);
 print("METRIC top_peak_idx=" + peaks[0]);
 print("METRIC min_rank_idx=" + ranks[0]);
@@ -2635,7 +2651,7 @@ print("METRIC log10_val=" + d2s(log10Val, 4));
         check=_check_40,
         fiji_compatible=True,
         compare_keys=(
-            "depths", "n_peaks", "top_peak_idx", "min_rank_idx",
+            "depths", "fill16", "fill32", "n_peaks", "top_peak_idx", "min_rank_idx",
             "filtered_n", "list_size", "list_val", "mapped", "log10_val",
         ),
         compare_tol=1e-6,
