@@ -60,9 +60,9 @@ NOT TRANSCRIBED
 * **Twenty-seven of `setOption`'s forty-one arms** — `Functions.OPTIONS_ABSENT`, refused **in place**
   rather than through a table, because three of the arms are prefixes of each other and
   only ij1's order routes a string to the right one.
-* **`Stack`'s other twenty-four members and `Property`'s `setList`** — named in
+* **`Stack`'s other sixteen members and `Property`'s `setList`** — named in
   `Functions.STACK_MEMBERS_ABSENT` and refused one by one, so a macro reaching the ortho
-  views, the calibration block or the display mode says which member it wanted. A name
+  views or the calibration/units block says which member it wanted. A name
   ij1 does not have at all is `:5423`'s `Unrecognized Stack function` instead, which is
   the distinction a fall-through would have lost.
 * **`CompositeImage.getChannelLut` and `setChannelLut`** — the composite arms of `getLut`
@@ -1983,15 +1983,20 @@ class Functions:
         self.interp.error("Invalid argument")                     # :4904
         return 0.0
 
-    #: `:5328-5422`'s members this slice answers, in ij1's own order. Declared as data so a
+    #: `:5328-5425`'s members this slice answers, in ij1's own order. Declared as data so a
     #: reader finding a member absent below can tell a refusal from an oversight —
     #: `sync_windows.CONTROL_CHECKBOXES`' rule.
-    STACK_MEMBERS = ("size", "isHyperstack", "isHyperStack", "getDimensions",
-                     "setPosition", "setChannel", "setSlice", "setFrame", "getPosition")
+    STACK_MEMBERS = (
+        "size", "isHyperstack", "isHyperStack", "getDimensions",
+        "setPosition", "setChannel", "setSlice", "setFrame", "getPosition",
+        "setDimensions", "setDisplayMode", "getDisplayMode",
+        "setActiveChannels", "getActiveChannels", "toggleChannel",
+        "swap", "getStatistics",
+    )
 
-    #: The other twenty-four, **as a list and not as a fall-through**, because the two
+    #: The other sixteen, **as a list and not as a fall-through**, because the two
     #: failures are different and ij1 can tell them apart: a member ij1 has and this port
-    #: does not raises by name, and a member ij1 does not have at all is `:5420`'s
+    #: does not raises by name, and a member ij1 does not have at all is `:5423`'s
     #: `Unrecognized Stack function`. A port that answered the second for both would turn
     #: *this is not built here* into *there is no such thing*, which is the one sentence a
     #: refusal must never say by accident.
@@ -1999,12 +2004,11 @@ class Functions:
         "stopOrthoViews", "startOrthoViews", "getOrthoViewsID", "getOrthoViewsIDs",
         "setOrthoViews", "getOrthoViews", "getFrameRate", "setFrameRate",
         "getFrameInterval", "setFrameInterval", "setTUnit", "setXUnit", "setYUnit",
-        "setZUnit", "getUnits", "setUnits", "setDimensions", "setDisplayMode",
-        "getDisplayMode", "setActiveChannels", "getActiveChannels", "toggleChannel",
-        "swap", "getStatistics")
+        "setZUnit", "getUnits", "setUnits",
+    )
 
     def do_stack(self) -> float:
-        """`doStack`, `:5328-5422` — `Stack.<member>`, dispatched on the word after the dot.
+        """`doStack`, `:5328-5425` — `Stack.<member>`, dispatched on the word after the dot.
 
         **Every arm answers `Double.NaN` except the three that are questions**, and that is
         not decoration: `Stack` is a `NUMERIC_FUNCTION`, so `Stack.setChannel(1);` as a
@@ -2018,9 +2022,11 @@ class Functions:
         `Stack.size` on no open image errors from a different line than
         `Stack.setChannel(1)` does, which is ij1's arrangement and not a tidying.
 
-        **And `:5401-5404`'s `Stack required` is below all nine members here.** A
-        single-slice image can still ask any of them; only the display-mode and swap
-        members are gated. Transcribed in place so the gate's position is readable.
+        **And `:5402-5405`'s `Stack required` gates the eight hyperstack, display-mode,
+        active-channel, swap and statistics members below it.** A single-slice image can
+        still ask `size`, `isHyperstack`, `getDimensions`, `setPosition`/`getPosition` and
+        `setChannel`/`setSlice`/`setFrame`; the eight members at `:5406-5421` require a
+        multi-slice stack.
         """
         self.interp.get_token()
         if self.interp.token != ord('.'):
@@ -2030,18 +2036,18 @@ class Functions:
             self.interp.error("Function name expected: ")
         name = self.interp.tokenString
         nan = float("nan")
-        if name == "size":                                        # :5337-5338
+        if name == "size":                                        # :5336-5337
             return float(self.get_image().stack_size())
-        if name in ("isHyperstack", "isHyperStack"):              # :5339-5340
+        if name in ("isHyperstack", "isHyperStack"):              # :5338-5339
             return 1.0 if self.get_image().is_hyperstack() else 0.0
-        if name == "getDimensions":                               # :5341-5343
+        if name == "getDimensions":                               # :5340-5342
             self.get_dimensions()
             return nan
         if name in ("stopOrthoViews", "startOrthoViews", "getOrthoViewsID",
                     "getOrthoViewsIDs", "setOrthoViews", "getOrthoViews"):
             raise NotTranscribed(
                 f"Stack.{name} drives ij.plugin.Orthogonal_Views "
-                f"(Functions.java:5344-5359), a window class ADR 0002 keeps out of ij1/ "
+                f"(Functions.java:5343-5359), a window class ADR 0002 keeps out of ij1/ "
                 f"and that no menu row of this port reaches")
         imp = self.get_image()                                    # :5360
         if name == "setPosition":                                 # :5361-5364
@@ -2062,16 +2068,33 @@ class Functions:
         if name == "getPosition":                                 # :5377-5380
             self.get_position(imp)
             return nan
+        if name in Functions.STACK_MEMBERS_ABSENT:                # :5382-5401
+            raise NotTranscribed(
+                f"Stack.{name} is one of the sixteen members of Functions.doStack "
+                f"(Functions.java:5343-5401) this port does not have -- the ortho views, "
+                f"the calibration frame rate/interval and the stack units. The seventeen "
+                f"in Functions.STACK_MEMBERS are built")
         if imp.stack_size() == 1:                                 # :5402-5405
             self.interp.error("Stack required")
-        if name in Functions.STACK_MEMBERS_ABSENT:                # :5406-5422
-            raise NotTranscribed(
-                f"Stack.{name} is one of the twenty-four members of Functions.doStack "
-                f"(Functions.java:5344-5421) this port does not have -- the ortho views, "
-                f"the calibration block, the stack units, the display mode, the active "
-                f"channels, `swap` and `getStatistics`. The nine in "
-                f"Functions.STACK_MEMBERS are built")
-        self.interp.error("Unrecognized Stack function")          # :5423
+            return nan
+        if name == "setDimensions":                               # :5406-5407
+            self.set_dimensions(imp)
+        elif name == "setDisplayMode":                            # :5408-5409
+            self.set_display_mode(imp, self.get_string_arg())
+        elif name == "getDisplayMode":                            # :5410-5411
+            self.get_display_mode(imp)
+        elif name == "setActiveChannels":                         # :5412-5413
+            self.set_active_channels(imp, self.get_string_arg())
+        elif name == "getActiveChannels":                         # :5414-5415
+            self.get_active_channels(imp)
+        elif name == "toggleChannel":                             # :5416-5417
+            self.toggle_channel(imp, java_math.cast_int(self.get_arg()))
+        elif name == "swap":                                      # :5418-5419
+            self.swap_stack_images(imp)
+        elif name == "getStatistics":                             # :5420-5421
+            self.get_stack_statistics(imp, True)
+        else:                                                     # :5422-5423
+            self.interp.error("Unrecognized Stack function")
         return nan
 
     def set_position(self, imp) -> None:
@@ -2098,6 +2121,183 @@ class Functions:
         channel.set_value(float(c))
         slice_.set_value(float(z))
         frame.set_value(float(t))
+
+    def set_dimensions(self, imp) -> None:
+        """`setDimensions(ImagePlus)`, `:5624-5630`."""
+        c = java_math.cast_int(self.get_first_arg())              # :5625
+        z = java_math.cast_int(self.get_next_arg())               # :5626
+        t = java_math.cast_int(self.get_last_arg())               # :5627
+        stack_size = imp.stack_size()
+        if c < 1 or z < 1 or t < 1 or c * z * t != stack_size:
+            self.interp.error(
+                f"channels*slices*frames ({c}*{z}*{t}) != stack size ({stack_size})")
+        imp.set_dimensions(c, z, t)                               # :5628
+        if imp.win is None:                                       # :5629
+            imp.open_as_hyperstack = True
+
+    def set_display_mode(self, imp, mode: str) -> None:
+        """`setDisplayMode(ImagePlus, String)`, `:5551-5566`."""
+        from pyfiji.ij1 import composite_image
+        from pyfiji.ij1.interpreter import _to_lower_us
+
+        mode = _to_lower_us(mode)                                 # :5552
+        if not imp.composite:                                     # :5553-5554
+            self.interp.error("Composite image required")
+        m = -1                                                    # :5555
+        if mode == "composite":                                   # :5556-5557
+            m = composite_image.COMPOSITE
+        elif mode == "color":                                     # :5558-5559
+            m = composite_image.COLOR
+        elif mode.startswith("gray"):                             # :5560-5561
+            m = composite_image.GRAYSCALE
+        if m == -1:                                               # :5562-5563
+            self.interp.error("Invalid mode")
+        composite_image.set_mode(imp, m)                          # :5564
+        composite_image.update_image(imp)
+        imp.update_and_draw()                                     # :5565
+
+    def get_display_mode(self, imp) -> None:
+        """`getDisplayMode(ImagePlus)`, `:5595-5601`."""
+        from pyfiji.ij1 import composite_image
+
+        v = self.get_variable_arg()                               # :5596
+        mode = ""                                                 # :5597
+        if imp.composite:                                         # :5598-5599
+            mode = composite_image.mode_as_string(imp)
+        v.set_string(mode)                                        # :5600
+
+    def set_active_channels(self, imp, channels: str) -> None:
+        """`ImagePlus.setActiveChannels(String)`, `ImagePlus.java:368-380`, called at `:5413`."""
+        from pyfiji.ij1 import channels as channels_mod
+        from pyfiji.ij1 import composite_image
+
+        if not imp.composite:                                     # ImagePlus.java:369-370
+            return
+        active = composite_image.get_active_channels(imp)         # ImagePlus.java:371
+        for i in range(len(active)):                              # ImagePlus.java:372-377
+            active[i] = len(channels) > i and channels[i] == "1"
+        composite_image.update_image(imp)
+        imp.update_and_draw()                                     # ImagePlus.java:378
+        channels_mod.update_channels()                            # ImagePlus.java:379
+
+    def get_active_channels(self, imp) -> None:
+        """`getActiveChannels(ImagePlus)`, `:5521-5536`."""
+        from pyfiji.ij1 import composite_image
+
+        if not imp.composite:                                     # :5522-5523
+            self.interp.error("Composite image required")
+        active = composite_image.get_active_channels(imp)         # :5524
+        n_channels = imp.n_channels                               # :5527
+        chars = [
+            "1" if (i < n_channels and active[i]) else "0"        # :5528-5533
+            for i in range(len(active))
+        ]
+        channels = self.get_variable_arg()                        # :5534
+        channels.set_string("".join(chars))                       # :5535
+
+    def toggle_channel(self, imp, channel: int) -> None:
+        """`toggleChannel(ImagePlus, int)`, `:5538-5549`."""
+        from pyfiji.ij1 import channels as channels_mod
+        from pyfiji.ij1 import composite_image
+
+        if not imp.composite:                                     # :5539-5540
+            self.interp.error("Composite image required")
+        if channel < 1 or channel > imp.n_channels:               # :5541-5542
+            self.interp.error(f"Invalid channel: {channel}")
+        if imp.display_mode != composite_image.COMPOSITE:         # :5543-5544
+            composite_image.set_mode(imp, composite_image.COMPOSITE)
+        active = composite_image.get_active_channels(imp)         # :5545
+        if channel <= len(active):                                # :5546
+            active[channel - 1] = not active[channel - 1]
+        composite_image.update_image(imp)
+        imp.update_and_draw()                                     # :5547
+        channels_mod.update_channels()                            # :5548
+
+    def swap_stack_images(self, imp) -> None:
+        """`swapStackImages(ImagePlus)`, `:5568-5593`."""
+        from pyfiji.ij1 import composite_image, image_plus, image_stack
+
+        n1 = java_math.cast_int(self.get_first_arg())             # :5569
+        n2 = java_math.cast_int(self.get_last_arg())              # :5570
+        stack = image_stack.stack_of(imp)                         # :5571
+        size = stack.size()                                       # :5572
+        if n1 < 1 or n1 > size or n2 < 1 or n2 > size:            # :5573-5574
+            self.interp.error("Argument out of range")
+        pixels1 = stack.get_pixels(n1).copy()                     # :5575
+        pixels2 = stack.get_pixels(n2).copy()
+        label = stack.get_slice_label(n1)                         # :5576
+        if n1 != n2:
+            p1 = imp.plane(*imp.position_from_index(n1))
+            p2 = imp.plane(*imp.position_from_index(n2))
+            if p1.flags.writeable and p2.flags.writeable:
+                p1[...] = pixels2
+                p2[...] = pixels1
+                stack.set_pixels(p1, n1)                          # :5577
+                stack.set_pixels(p2, n2)                          # :5579
+            else:
+                stack.set_pixels(pixels2, n1)                     # :5577
+                stack.set_pixels(pixels1, n2)                     # :5579
+                imp.planes = image_plus.ArrayPlanes(
+                    stack.volume().reshape(
+                        imp.n_frames, imp.n_slices, imp.n_channels,
+                        imp.height, imp.width))
+        stack.set_slice_label(stack.get_slice_label(n2), n1)      # :5578
+        stack.set_slice_label(label, n2)                          # :5580
+        imp.slice_labels = (list(stack.labels)
+                            if any(lbl is not None for lbl in stack.labels) else None)
+        current = imp.current_slice                               # :5581
+        if imp.composite:                                         # :5582-5590
+            if imp.display_mode == composite_image.COMPOSITE:
+                composite_image.reset(imp)                        # :5585
+                composite_image.update_image(imp)
+                imp.update_and_draw()                             # :5586
+                imp.repaint_window()                              # :5587
+                return
+        if n1 == current or n2 == current:                        # :5591-5592
+            image_stack.set_stack(imp, stack)
+            if imp.composite:
+                composite_image.update_image(imp)
+
+    def get_stack_statistics(self, imp, calibrated: bool) -> None:
+        """`getStackStatistics(ImagePlus, boolean)`, `:5485-5519`."""
+        from pyfiji.ij1 import image_statistics
+
+        count = self.get_first_variable()                         # :5486
+        mean = min_ = max_ = std = hist = None                    # :5487
+        self.interp.get_token()                                   # :5489
+        arg = 1                                                   # :5490
+        while self.interp.token == ord(','):                      # :5491
+            arg += 1                                              # :5492
+            if arg == 2:                                          # :5494
+                mean = self.get_variable()
+            elif arg == 3:                                        # :5495
+                min_ = self.get_variable()
+            elif arg == 4:                                        # :5496
+                max_ = self.get_variable()
+            elif arg == 5:                                        # :5497
+                std = self.get_variable()
+            elif arg == 6:                                        # :5498
+                hist = self.get_array_variable()
+            else:                                                 # :5499
+                self.interp.error("')' expected")
+            self.interp.get_token()                               # :5501
+        if self.interp.token != ord(')'):                         # :5503
+            self.interp.error("')' expected")
+        stats = image_statistics.stack_statistics(imp)            # :5504
+        count.set_value(float(stats.pixel_count))                 # :5505
+        if mean is not None:                                      # :5506
+            mean.set_value(float(stats.mean))
+        if min_ is not None:                                      # :5507
+            min_.set_value(float(stats.min))
+        if max_ is not None:                                      # :5508
+            max_.set_value(float(stats.max))
+        if std is not None:                                       # :5509
+            std.set_value(float(stats.std_dev))
+        if hist is not None:                                      # :5510-5518
+            histogram = stats.histogram
+            array = [Variable(0, float(int(histogram[i])), None)
+                     for i in range(min(256, len(histogram)))]
+            hist.set_array(array)
 
     #: `:8220-8281`'s members, the same declaration-as-data as `STACK_MEMBERS`.
     PROPERTY_MEMBERS = ("set", "get", "getNumber", "getValue", "getInfo", "setInfo",
@@ -3521,6 +3721,13 @@ class Functions:
         arg = self.get_string()
         self.interp.get_right_paren()
         return arg
+
+    def get_variable_arg(self) -> Variable:
+        """`:513-518`."""
+        self.interp.get_left_paren()
+        v = self.get_variable()
+        self.interp.get_right_paren()
+        return v
 
     def get_first_variable(self) -> Variable:
         """`:520-523`."""
