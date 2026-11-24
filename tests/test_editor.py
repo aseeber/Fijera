@@ -2425,7 +2425,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **316 -> 317 with Batch 2 (2026-11-12, P6-P9)**: +1 module (`ij1/ellipse_fitter.py`).
     # **319 -> 330 with Batch 6 (2026-11-18, B6-6/B6-7/B6-8)**: +11 modules.
     # **330 -> 331 with Batch 11 (2026-11-22, B11-3)**: +1 module (`ij1/memory.py`).
-    assert port_barrier.MODULES == 331
+    # **331 -> 338 with Batches 12-17 (checked at Batch 18 close)**: +5 in B12 (`pyfiji.ext` / `pyfiji.api`), +1 in B14, +1 in B17 (`ext/writers.py`), +0 in B18.
+    assert port_barrier.MODULES == 338
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2839,7 +2840,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **365 -> 366 with Batch 9 (2026-11-21, B9)**: +1 refusing def (`Ij._do_wand` in B9-1).
     # **366 -> 365 with Batch 10 (2026-11-21, B10)**: -1 refusing def (`wand_tool_options.py` `IJ.doWand` refusal retired in B10-3).
     # **365 -> 362 with Batch 11 (2026-11-22, B11)**: -3 refusing defs (`new_plugin._refuse`, `commands._refuse`, `toolbar.set_tool2`).
-    assert port_barrier.REFUSING_DEFS == 362
+    # **362 -> 360 with Batches 12-17 (checked at Batch 18 close)**: -1 in B12, -1 in B17, +0 in B18.
+    assert port_barrier.REFUSING_DEFS == 360
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
