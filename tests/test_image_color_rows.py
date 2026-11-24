@@ -789,22 +789,20 @@ def test_the_two_window_rows_are_plug_in_dialogs_and_neither_says_so_any_more():
     than one nobody does. #499 made that probe apply to one of the two and #535 makes it
     apply to both, so the assertion is now symmetric and the method name says so.
 
-    What is left of `Channels Tool...`' refusal is `ACTIVE_CHANNELS_SENTENCE`, which is not
-    the same kind of thing and is asserted as such: it names a `CompositeImage` method, it
-    does **not** name a window, and it is not an `executer.MECHANISM_GAPS` entry because the
-    row runs. A sentence that moved from a row's door to one arm of one checkbox is the whole
-    of what this ticket found here.
+    `ACTIVE_CHANNELS_SENTENCE` is retired now that `CompositeImage.getActiveChannels` and
+    live multi-channel checkbox toggling are built; `channels._refuse` survives for
+    `HTML_DIALOG_SENTENCE` (`:284`) and `InvertAllLuts` (`:225`).
     """
     for module in (channels, color_picker):
         assert getattr(module, "NOT_TRANSCRIBED_SENTENCE", None) is None, (
             "the row runs, so the sentence is gone rather than left standing and unread")
     assert "Channels Tool..." not in executer.MECHANISM_GAPS
 
-    assert "CompositeImage.getActiveChannels" in channels.ACTIVE_CHANNELS_SENTENCE
-    assert "PlugInDialog" not in channels.ACTIVE_CHANNELS_SENTENCE, (
-        "the window is built; what is left is a render cache ADR 0007 declines")
-    with pytest.raises(NotTranscribed, match="getActiveChannels"):
-        channels._refuse(channels.ACTIVE_CHANNELS_SENTENCE)
+    assert getattr(channels, "ACTIVE_CHANNELS_SENTENCE", None) is None, (
+        "active-channel toggling is built, so the former refusal sentence is retired")
+    assert "HTMLDialog" in channels.HTML_DIALOG_SENTENCE
+    with pytest.raises(NotTranscribed, match="HTMLDialog"):
+        channels._refuse(channels.HTML_DIALOG_SENTENCE)
 
     assert channels.WINDOW_TITLE == "Channels"
     assert color_picker.WINDOW_TITLE == "CP"
@@ -829,9 +827,9 @@ def test_this_submenu_has_no_refusing_row_left_and_no_sentence_standing():
         assert label not in executer.MECHANISM_GAPS, label
         assert getattr(module, "NOT_TRANSCRIBED_SENTENCE", None) is None, label
     # `channels._refuse` survives its row running, and that is the one exception worth
-    # naming rather than excluding silently: `ACTIVE_CHANNELS_SENTENCE` is an arm of one
-    # checkbox and not a door, so the helper has a caller and no `MENU_GAPS` entry. The
-    # other five modules have no raiser at all.
+    # naming rather than excluding silently: `HTML_DIALOG_SENTENCE` (:284) and
+    # `InvertAllLuts` (:225) are arms inside the dialog and not the row's door, so the
+    # helper has callers and no `MENU_GAPS` entry. The other five modules have no raiser.
     assert hasattr(channels, "_refuse")
     for module in (channel_splitter, channel_arranger, rgb_stack_converter, lut_viewer,
                    color_picker):

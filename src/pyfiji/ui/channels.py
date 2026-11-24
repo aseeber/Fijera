@@ -35,14 +35,14 @@ pointer, and not under the button. A `Qt.CustomContextMenu` policy would put it 
 pointer and lose the second of those facts, so the menu is built once, held, and `popup()`ed
 at the button's position mapped to the screen.
 
-WHAT THE CHECKBOXES SHOW, AND THE ONE THING THEY CANNOT DO
-===========================================================
-Every box is constructed checked (`:88`) and `update` leaves them that way: `ij1/channels.py`'s
-module docstring is the argument, and it is that `CompositeImage`'s `active[]` is all-true in
-every state this port can reach, so the displayed state is ij1's value rather than a stand-in
-for it. Toggling one on a COMPOSITE image is the arm that refuses —
-`channels.ACTIVE_CHANNELS_SENTENCE` — and on a COLOR or GRAYSCALE composite it selects the
-channel, which works.
+WHAT THE CHECKBOXES SHOW, AND HOW THEY SYNC
+===========================================
+Every box is constructed checked (`:88`), and `update_from_image` immediately syncs each
+box to `channels.active_states(ci, len(self.checkbox))` (`:145-147`) with Qt's `toggled`
+signal blocked so programmatic sync never re-enters `_checkbox_toggled`. In `COMPOSITE`
+mode, each box reflects and toggles `CompositeImage.getActiveChannels()` (`:254-255`); in
+`COLOR` or `GRAYSCALE` mode, only the active channel's box is checked and clicking any box
+selects that channel (`:266`).
 """
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QMenu,
                                QPushButton, QWidget)
@@ -214,6 +214,20 @@ class ChannelsWindow(PlugInDialog):
         finally:
             self.choice.blockSignals(blocked)
 
+    def _sync_checkboxes(self, states):
+        """`:145-147`'s `checkbox[i].setState(active[i])`, with Qt's extra event suppressed.
+
+        AWT's `Checkbox.setState(boolean)` fires no `ItemEvent`, whereas Qt's `setChecked`
+        emits `toggled` whenever the state changes. Blocking signals per widget mirrors
+        `_select_mode` so programmatic syncs never re-enter `_checkbox_toggled`.
+        """
+        for box, state in zip(self.checkbox, states):
+            blocked = box.blockSignals(True)
+            try:
+                box.setChecked(bool(state))                   # :147
+            finally:
+                box.blockSignals(blocked)
+
     def update_from_image(self):
         """update, Channels.java:132-163 — the sync, and the rebuild it can turn into.
 
@@ -235,11 +249,8 @@ class ChannelsWindow(PlugInDialog):
             for (...) checkbox[i].setState(active[i]);
             ... choice.select(index);
 
-        **`:145-147` has no statement here and that is the transcription rather than a gap**:
-        `ij1/channels.py`'s module docstring is the argument, and it is that `active[]` is
-        all-true in every state this port can reach, so the boxes keep `:88`'s `true` and the
-        sync's source is a constant. The day `CompositeImage.getActiveChannels` lands, this is
-        where the loop goes.
+        `:145-147` syncs the checkbox column from `channels.active_states(ci, n)` through
+        `_sync_checkboxes` with signals blocked so syncing never re-enters `_checkbox_toggled`.
 
         The rebuild arm (`:139-143`) is live and is the reason this class holds its checkbox
         count: the column's length is fixed at construction, so a channel count that moved
@@ -257,6 +268,8 @@ class ChannelsWindow(PlugInDialog):
             if channels.show_listener is not None:
                 channels.instance = channels.show_listener()  # :142
             return                                            # :143
+        self._sync_checkboxes(
+            channels.active_states(ci, len(self.checkbox)))   # :145-147
         self._select_mode(channels.mode_index(ci))            # :148-162
 
     # -- the widgets -------------------------------------------------------
@@ -270,12 +283,16 @@ class ChannelsWindow(PlugInDialog):
         if not self._converted():
             return
         channels.checkbox_toggled(index, checked)
+        if channels.instance is not self:
+            self.update_from_image()
 
     def _choice_selected(self, index):
         """`:207-248`, through `channels.choice_selected`."""
         if not self._converted():
             return
         channels.choice_selected(index)
+        if channels.instance is not self:
+            self.update_from_image()
 
     def _converted(self):
         """`:185-203` — the non-composite preamble both widget arms share.
