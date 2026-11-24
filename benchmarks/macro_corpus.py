@@ -1,6 +1,6 @@
-"""Real-world 25-macro ImageJ (.ijm) community corpus & benchmark harness.
+"""Real-world 40-macro ImageJ (.ijm) community corpus & benchmark harness.
 
-Runs 25 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
+Runs 40 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
 against deterministically generated synthetic microscopy images in temporary
 directories (no binary fixtures committed to git; never touches user prefs or
 Fiji.app; never opens any GUI window).
@@ -277,6 +277,7 @@ def reset_pyfiji_state() -> None:
 
     interpreter.Interpreter.set_batch_mode(False)
     macro.set_options(None)
+    macro.reset_abort()
 
     for title in list(WindowManager.get_image_titles()):
         imp = WindowManager.get_image_by_title(title)
@@ -360,7 +361,7 @@ class MacroRunResult:
     workdir: pathlib.Path | None = None
 
 
-# ===================================================================== 25 realistic community macros
+# ===================================================================== 40 realistic community macros
 
 def _setup_01(d: pathlib.Path) -> None:
     arr = _synth_blobs(seed=101, n=18, size=160, rings=2, pairs=3, noise=4.0, gradient=22.0)
@@ -794,6 +795,407 @@ def _check_25(r: MacroRunResult) -> tuple[bool, str]:
     # diagonal x=y for i=0..9: pixel = (3*i + 5*i) = 8*i -> sum = 8 * 45 = 360
     ok = fact7 == 5040 and g == 6 and abs(diag_sum - 360.0) < 1e-6 and t_size == 10 and abs(t_last - 72.0) < 1e-6
     return ok, f"fact7={fact7}, gcd={g}, diag_sum={diag_sum:g}, table_size={t_size}"
+
+
+def _setup_26(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:128, 0:128]
+    mask = np.zeros((128, 128), dtype=np.uint8)
+    gfp = np.full((128, 128), 200, dtype=np.uint16)
+    cells = [
+        (24, 26, 10, 800),
+        (64, 28, 11, 1400),
+        (102, 30, 10, 2200),
+        (26, 86, 11, 3100),
+        (66, 88, 12, 4000),
+        (104, 92, 10, 5000),
+    ]
+    for cx, cy, rad, inten in cells:
+        m = (xx - cx) ** 2 + (yy - cy) ** 2 <= rad * rad
+        mask[m] = 255
+        gfp[m] = inten
+    _write_tif(d / "nuclei_mask.tif", mask)
+    _write_tif(d / "gfp_signal.tif", gfp)
+
+
+def _check_26(r: MacroRunResult) -> tuple[bool, str]:
+    mask_bd = int(round(_f(r.metrics, "mask_bd")))
+    sig_bd = int(round(_f(r.metrics, "sig_bd")))
+    count = int(round(_f(r.metrics, "count")))
+    bright = int(round(_f(r.metrics, "bright_cells")))
+    mean_fl = _f(r.metrics, "mean_fluor")
+    max_intden = _f(r.metrics, "max_intden")
+    direct_mean = _f(r.metrics, "direct_mean")
+    ok = (
+        mask_bd == 8
+        and sig_bd == 16
+        and count == 6
+        and bright == 4
+        and abs(mean_fl - 2750.0) < 15.0
+        and max_intden > 1_000_000.0
+        and abs(direct_mean - 800.0) < 50.0
+    )
+    return ok, (
+        f"bd={mask_bd}/{sig_bd}, count={count}, bright={bright}, "
+        f"mean_fluor={mean_fl:.1f}, direct={direct_mean:.1f}"
+    )
+
+
+def _setup_27(d: pathlib.Path) -> None:
+    arr = _synth_blobs(seed=2700, n=16, size=128, noise=6.0)
+    _write_tif(d / "thresh_suite.tif", _u8(arr))
+
+
+def _check_27(r: MacroRunResult) -> tuple[bool, str]:
+    bd = int(round(_f(r.metrics, "bit_depth")))
+    u_lo = _f(r.metrics, "unthresh_lo")
+    u_hi = _f(r.metrics, "unthresh_hi")
+    tri_lo = _f(r.metrics, "tri_lo")
+    li_lo = _f(r.metrics, "li_lo")
+    mom_lo = _f(r.metrics, "moments_lo")
+    yen_lo = _f(r.metrics, "yen_lo")
+    tri_fg = _f(r.metrics, "tri_fg_pct")
+    li_fg = _f(r.metrics, "li_fg_pct")
+    mom_fg = _f(r.metrics, "moments_fg_pct")
+    yen_fg = _f(r.metrics, "yen_fg_pct")
+    ok = (
+        bd == 8
+        and u_lo == -1.0
+        and u_hi == -1.0
+        and all(1.0 <= t <= 245.0 for t in (tri_lo, li_lo, mom_lo, yen_lo))
+        and all(0.5 < p < 90.0 for p in (tri_fg, li_fg, mom_fg, yen_fg))
+    )
+    return ok, (
+        f"bd={bd}, lo=[Tri={tri_lo:g},Li={li_lo:g},Mom={mom_lo:g},Yen={yen_lo:g}], "
+        f"fg%=[{tri_fg:.1f},{li_fg:.1f},{mom_fg:.1f},{yen_fg:.1f}]"
+    )
+
+
+def _setup_28(d: pathlib.Path) -> None:
+    arr = np.zeros((96, 96), dtype=np.uint8)
+    # Clean T-shaped synthetic binary vessel (14 px wide branches) with an interior pinhole
+    arr[16:30, 16:80] = 255
+    arr[24:80, 41:55] = 255
+    arr[21:25, 46:50] = 0
+    _write_tif(d / "vessels.tif", arr)
+
+
+def _check_28(r: MacroRunResult) -> tuple[bool, str]:
+    hole_px = int(round(_f(r.metrics, "filled_gain_px")))
+    edm_max = _f(r.metrics, "edm_max")
+    skel_px = int(round(_f(r.metrics, "skel_px")))
+    ok = hole_px == 16 and 6.0 <= edm_max <= 12.0 and skel_px > 60
+    return ok, f"filled_gain={hole_px}px, edm_max={edm_max:.2f}, skel_px={skel_px}"
+
+
+def _setup_29(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:128, 0:128]
+    # Smooth radial vignetting field: 1.0 at center, ~0.42 near corners
+    r2 = ((xx - 64.0) / 64.0) ** 2 + ((yy - 64.0) / 64.0) ** 2
+    vig = np.clip(1.0 - 0.30 * r2, 0.35, 1.0)
+    flat = np.round(vig * 10000.0).astype(np.uint16)
+
+    # True uniform-intensity scene: background=400, identical bright squares at center and corner=2000
+    true_scene = np.full((128, 128), 400.0, dtype=np.float64)
+    true_scene[54:74, 54:74] = 2000.0
+    true_scene[8:28, 8:28] = 2000.0
+    raw = np.round(true_scene * vig).astype(np.uint16)
+    _write_tif(d / "flatfield.tif", flat)
+    _write_tif(d / "raw_uneven.tif", raw)
+
+
+def _check_29(r: MacroRunResult) -> tuple[bool, str]:
+    raw_bd = int(round(_f(r.metrics, "raw_bd")))
+    corr_bd = int(round(_f(r.metrics, "corr_bd")))
+    raw_ratio = _f(r.metrics, "raw_ratio")
+    corr_ratio = _f(r.metrics, "corr_ratio")
+    scaled_center = _f(r.metrics, "scaled_center")
+    ok = (
+        raw_bd == 16
+        and corr_bd == 32
+        and raw_ratio > 1.4
+        and abs(corr_ratio - 1.0) < 0.03
+        and scaled_center > 2000.0
+    )
+    return ok, (
+        f"bd={raw_bd}->{corr_bd}, raw_ratio={raw_ratio:.3f}, "
+        f"corr_ratio={corr_ratio:.3f}, scaled_ctr={scaled_center:.1f}"
+    )
+
+
+def _setup_30(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:96, 0:96]
+    # Vertical Gaussian membrane stripe centered at x=48, sigma=5.0 -> theoretical FWHM = 11.774 px
+    profile = 20.0 + 220.0 * np.exp(-((xx - 48.0) ** 2) / (2.0 * 5.0 ** 2))
+    _write_tif(d / "psf_line.tif", _u8(profile))
+
+
+def _check_30(r: MacroRunResult) -> tuple[bool, str]:
+    line_len = _f(r.metrics, "line_len")
+    prof_mean = _f(r.metrics, "prof_mean")
+    peak_val = _f(r.metrics, "peak_val")
+    peak_x = _f(r.metrics, "peak_x")
+    fwhm = _f(r.metrics, "fwhm")
+    ok = (
+        abs(line_len - 72.0) < 1e-3
+        and 40.0 < prof_mean < 90.0
+        and abs(peak_val - 240.0) <= 1.0
+        and abs(peak_x - 48.0) <= 0.5
+        and 10.5 <= fwhm <= 13.0
+    )
+    return ok, f"len={line_len:.1f}, mean={prof_mean:.2f}, peak={peak_val:.1f}@{peak_x:.1f}, fwhm={fwhm:.2f}"
+
+
+def _setup_31(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:80, 0:80]
+    static_mask = (xx - 22) ** 2 + (yy - 24) ** 2 <= 6 ** 2
+    blink_mask = (xx - 58) ** 2 + (yy - 56) ** 2 <= 6 ** 2
+    slices = []
+    for t in range(10):
+        frame = np.full((80, 80), 200, dtype=np.uint16)
+        frame[static_mask] = 2200
+        if t in (2, 7):
+            frame[blink_mask] = 3200
+        slices.append(frame)
+    _write_tif(d / "blinking_stack.tif", np.stack(slices, axis=0))
+
+
+def _check_31(r: MacroRunResult) -> tuple[bool, str]:
+    sd_bd = int(round(_f(r.metrics, "sd_bd")))
+    sd_blink = _f(r.metrics, "sd_blink")
+    sd_static = _f(r.metrics, "sd_static")
+    med_static = _f(r.metrics, "med_static")
+    med_blink = _f(r.metrics, "med_blink")
+    ok = (
+        sd_bd == 32
+        and sd_blink > 1000.0
+        and sd_static < 1.0
+        and abs(med_static - 2200.0) < 5.0
+        and abs(med_blink - 200.0) < 5.0
+    )
+    return ok, (
+        f"sd_bd={sd_bd}, sd_blink={sd_blink:.1f}, sd_static={sd_static:.1f}, "
+        f"med_static={med_static:.0f}, med_blink={med_blink:.0f}"
+    )
+
+
+def _setup_32(d: pathlib.Path) -> None:
+    slices = []
+    for z in range(6):
+        arr = _synth_blobs(seed=3200 + z, n=8, size=64, noise=3.0)
+        slices.append(_u16(arr, scale=2.0, offset=40.0 + z * 12.0))
+    _write_tif(d / "hist_stack16.tif", np.stack(slices, axis=0))
+
+
+def _check_32(r: MacroRunResult) -> tuple[bool, str]:
+    bd = int(round(_f(r.metrics, "bit_depth")))
+    ns = int(round(_f(r.metrics, "n_slices")))
+    tot_px = int(round(_f(r.metrics, "total_px")))
+    p10 = int(round(_f(r.metrics, "p10")))
+    p50 = int(round(_f(r.metrics, "p50")))
+    p95 = int(round(_f(r.metrics, "p95")))
+    ok = (
+        bd == 16
+        and ns == 6
+        and tot_px == 6 * 64 * 64
+        and 30 <= p10 <= p50 < p95 <= 700
+    )
+    return ok, f"bd={bd}, slices={ns}, px={tot_px}, p10={p10}, p50={p50}, p95={p95}"
+
+
+def _setup_33(d: pathlib.Path) -> None:
+    slices = []
+    for t in range(12):
+        arr = _u8(_synth_blobs(seed=3300 + t, n=6, size=64, noise=2.0) * 0.5 + 15.0 + t * 8.0)
+        slices.append(arr)
+    _write_tif(d / "time_series12.tif", np.stack(slices, axis=0))
+
+
+def _check_33(r: MacroRunResult) -> tuple[bool, str]:
+    sub_z = int(round(_f(r.metrics, "sub_slices")))
+    mw = int(round(_f(r.metrics, "montage_w")))
+    mh = int(round(_f(r.metrics, "montage_h")))
+    bd = int(round(_f(r.metrics, "bit_depth")))
+    pw = _f(r.metrics, "pw")
+    saved = int(round(_f(r.metrics, "saved_exists")))
+    ok = sub_z == 6 and mw == 100 and mh == 66 and bd == 8 and abs(pw - 0.5) < 1e-4 and saved == 1
+    return ok, f"sub_z={sub_z}, montage={mw}x{mh}, bd={bd}, pw={pw}, saved={saved}"
+
+
+def _setup_34(d: pathlib.Path) -> None:
+    _write_tif(d / "oval_canvas.tif", np.zeros((80, 80), dtype=np.uint8))
+
+
+def _check_34(r: MacroRunResult) -> tuple[bool, str]:
+    drawn_px = int(round(_f(r.metrics, "drawn_px")))
+    ov_size = int(round(_f(r.metrics, "ov_size")))
+    ov_type = int(round(_f(r.metrics, "ov_type")))
+    ov_hit = int(round(_f(r.metrics, "ov_hit")))
+    bx = int(round(_f(r.metrics, "bx")))
+    bw = int(round(_f(r.metrics, "bw")))
+    flat_bd = int(round(_f(r.metrics, "flat_bd")))
+    png_ok = int(round(_f(r.metrics, "png_exists")))
+    ok = (
+        drawn_px == 100
+        and ov_size == 2
+        and ov_type == 1
+        and ov_hit == 0
+        and bx == 10
+        and bw == 30
+        and flat_bd == 24
+        and png_ok == 1
+    )
+    return ok, (
+        f"drawn_px={drawn_px}, ov_size={ov_size}, ov_type={ov_type}, "
+        f"hit={ov_hit}, flat_bd={flat_bd}, png={png_ok}"
+    )
+
+
+def _setup_35(d: pathlib.Path) -> None:
+    arr = _synth_blobs(seed=3500, n=14, size=96, noise=2.0).astype(np.float32)
+    _write_tif(d / "cells_f32.tif", arr)
+
+
+def _check_35(r: MacroRunResult) -> tuple[bool, str]:
+    bd = int(round(_f(r.metrics, "bit_depth")))
+    orig_mean = _f(r.metrics, "orig_mean")
+    orig_std = _f(r.metrics, "orig_std")
+    sharp_mean = _f(r.metrics, "sharp_mean")
+    sharp_std = _f(r.metrics, "sharp_std")
+    lap_min = _f(r.metrics, "lap_min")
+    lap_max = _f(r.metrics, "lap_max")
+    ok = (
+        bd == 32
+        and sharp_std > orig_std
+        and abs(sharp_mean - orig_mean) < 2.0
+        and lap_max > 15.0
+        and lap_min < -5.0
+    )
+    return ok, (
+        f"bd={bd}, std={orig_std:.2f}->{sharp_std:.2f}, "
+        f"lap=[{lap_min:.1f}..{lap_max:.1f}]"
+    )
+
+
+def _setup_36(d: pathlib.Path) -> None:
+    arr = _u8(_synth_blobs(seed=3600, n=16, size=96, noise=8.0))
+    _write_tif(d / "cells_tex.tif", arr)
+
+
+def _check_36(r: MacroRunResult) -> tuple[bool, str]:
+    mean_std = _f(r.metrics, "mean_std")
+    var_mean = _f(r.metrics, "var_mean")
+    grad_mean = _f(r.metrics, "grad_mean")
+    grad_max = _f(r.metrics, "grad_max")
+    ok = mean_std > 10.0 and var_mean > 40.0 and grad_mean > 15.0 and grad_max > 80.0
+    return ok, f"mean_std={mean_std:.2f}, var_mean={var_mean:.1f}, grad_mean={grad_mean:.2f}, grad_max={grad_max:.0f}"
+
+
+def _setup_37(d: pathlib.Path) -> None:
+    arr = np.full((128, 128), 25, dtype=np.uint8)
+    arr[14:46, 14:46] = 220
+    arr[14:46, 74:106] = 120
+    arr[74:106, 14:46] = 180
+    arr[74:106, 74:106] = 25
+    _write_tif(d / "compartments.tif", arr)
+
+
+def _check_37(r: MacroRunResult) -> tuple[bool, str]:
+    ov_rows = int(round(_f(r.metrics, "ov_rows")))
+    rm_rows = int(round(_f(r.metrics, "rm_rows")))
+    ov_avg = _f(r.metrics, "ov_mean_avg")
+    rm_avg = _f(r.metrics, "rm_mean_avg")
+    t_rows = int(round(_f(r.metrics, "table_rows")))
+    csv_ok = int(round(_f(r.metrics, "csv_exists")))
+    ok = (
+        ov_rows == 4
+        and rm_rows == 4
+        and abs(ov_avg - rm_avg) < 1e-2
+        and abs(ov_avg - 136.25) < 1.0
+        and t_rows == 4
+        and csv_ok == 1
+    )
+    return ok, f"ov={ov_rows}, rm={rm_rows}, avg={rm_avg:.2f}, table={t_rows}, csv={csv_ok}"
+
+
+def _check_38(r: MacroRunResult) -> tuple[bool, str]:
+    rows = int(round(_f(r.metrics, "rows")))
+    first_id = r.metrics.get("first_id", "")
+    last_id = r.metrics.get("last_id", "")
+    mn = _f(r.metrics, "min_val")
+    mx = _f(r.metrics, "max_val")
+    top3 = _f(r.metrics, "top3_mean")
+    has_ren = int(round(_f(r.metrics, "has_renamed")))
+    has_del = int(round(_f(r.metrics, "has_deleted")))
+    csv_ok = int(round(_f(r.metrics, "csv_exists")))
+    csv_len = int(round(_f(r.metrics, "csv_bytes")))
+    ok = (
+        rows == 6
+        and first_id == "C04"
+        and last_id == "C02"
+        and abs(mn - 42.5) < 1e-4
+        and abs(mx - 310.0) < 1e-4
+        and abs(top3 - 245.0) < 1e-4
+        and has_ren == 1
+        and has_del == 0
+        and csv_ok == 1
+        and csv_len > 40
+    )
+    return ok, f"rows={rows}, sorted={first_id}..{last_id}, top3={top3:.1f}, csv={csv_len}B"
+
+
+def _check_39(r: MacroRunResult) -> tuple[bool, str]:
+    p_name = r.metrics.get("posix_name", "")
+    p_stem = r.metrics.get("posix_stem", "")
+    p_ext = r.metrics.get("posix_ext", "")
+    w_name = r.metrics.get("win_name", "")
+    w_stem = r.metrics.get("win_stem", "")
+    t_name = r.metrics.get("trail_name", "")
+    p_parent = r.metrics.get("posix_parent_folder", "")
+    w_parent = r.metrics.get("win_parent_folder", "")
+    dot2 = int(round(_f(r.metrics, "last_dot")))
+    dot_prev = int(round(_f(r.metrics, "prev_dot")))
+    ok = (
+        p_name == "plate_A02.ome.tif"
+        and p_stem == "plate_A02.ome"
+        and p_ext == "tif"
+        and w_name == "ctrl_01.nd2"
+        and w_stem == "ctrl_01"
+        and t_name == "fov_03"
+        and p_parent == "exp01"
+        and w_parent == "Exp_02"
+        and dot2 == 13
+        and dot_prev == 9
+    )
+    return ok, (
+        f"posix={p_stem}.{p_ext}, win={w_stem}, parents={p_parent}/{w_parent}, dots={dot_prev},{dot2}"
+    )
+
+
+def _check_40(r: MacroRunResult) -> tuple[bool, str]:
+    depths = r.metrics.get("depths", "")
+    n_peaks = int(round(_f(r.metrics, "n_peaks")))
+    top_peak = int(round(_f(r.metrics, "top_peak_idx")))
+    min_rank = int(round(_f(r.metrics, "min_rank_idx")))
+    filt_n = int(round(_f(r.metrics, "filtered_n")))
+    lsz = int(round(_f(r.metrics, "list_size")))
+    lval = _f(r.metrics, "list_val")
+    mapped = _f(r.metrics, "mapped")
+    log10_v = _f(r.metrics, "log10_val")
+    ok = (
+        depths == "8,16,24,32"
+        and n_peaks == 3
+        and top_peak == 7
+        and min_rank == 0
+        and filt_n == 2
+        and lsz == 2
+        and abs(lval - 42.5) < 1e-6
+        and abs(mapped - 50.0) < 1e-6
+        and abs(log10_v - 3.0) < 1e-6
+    )
+    return ok, (
+        f"depths={depths}, peaks={n_peaks} (top={top_peak}), filt={filt_n}, "
+        f"list={lsz}, map={mapped:g}"
+    )
 
 
 MACROS: tuple[MacroSpec, ...] = (
@@ -1607,6 +2009,637 @@ close();
         fiji_compatible=False,
         fiji_skip_reason="Table.create constructs TextWindow (HeadlessException in vanilla ij-1.54p)",
     ),
+    # --- Batch 16 Corpus Expansion (Macros 26-40) ---
+    MacroSpec(
+        id="26_redirect_mask_to_fluor_quant",
+        category="Nuclei & Cell Counting",
+        title="Mask-to-16-bit fluorescence redirected Analyze Particles & Measure quantification",
+        setup=_setup_26,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/nuclei_mask.tif");
+maskBd = bitDepth();
+open("{WORKDIR}/gfp_signal.tif");
+sigBd = bitDepth();
+selectWindow("nuclei_mask.tif");
+setThreshold(128, 255);
+run("Set Measurements...", "area mean standard min integrated redirect=gfp_signal.tif decimal=3");
+run("Analyze Particles...", "size=20-Infinity display clear");
+n = nResults;
+sumMean = 0;
+maxIntDen = 0;
+bright = 0;
+for (i = 0; i < n; i++) {
+    m = getResult("Mean", i);
+    id = getResult("IntDen", i);
+    sumMean += m;
+    if (id > maxIntDen) maxIntDen = id;
+    if (m > 2000) bright++;
+}
+// Also verify direct Analyzer.measure() redirect on a single oval ROI over cell 0
+run("Clear Results");
+makeOval(16, 18, 16, 16);
+run("Measure");
+directMean = getResult("Mean", 0);
+run("Set Measurements...", "area mean min redirect=None decimal=3");
+print("METRIC mask_bd=" + maskBd);
+print("METRIC sig_bd=" + sigBd);
+print("METRIC count=" + n);
+print("METRIC bright_cells=" + bright);
+print("METRIC mean_fluor=" + d2s(sumMean / n, 3));
+print("METRIC max_intden=" + d2s(maxIntDen, 1));
+print("METRIC direct_mean=" + d2s(directMean, 3));
+close("*");
+''',
+        check=_check_26,
+        fiji_compatible=False,
+        fiji_skip_reason="uses GenericDialog (Set Measurements, Analyze Particles) and Results TextWindow",
+    ),
+    MacroSpec(
+        id="27_autothreshold_getthreshold_suite",
+        category="Nuclei & Cell Counting",
+        title="bitDepth(), getThreshold(low, high) & multi-method Auto Threshold (Triangle/Li/Moments/Yen)",
+        setup=_setup_27,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/thresh_suite.tif");
+bd = bitDepth();
+getThreshold(uLo, uHi);
+close();
+methods = newArray("Triangle", "Li", "Moments", "Yen");
+lows = newArray(4);
+fgs = newArray(4);
+for (m = 0; m < methods.length; m++) {
+    open("{WORKDIR}/thresh_suite.tif");
+    setAutoThreshold(methods[m] + " dark");
+    getThreshold(lo, hi);
+    lows[m] = lo;
+    run("Convert to Mask");
+    getStatistics(area, mean, min, max);
+    fgs[m] = (mean / 255.0) * 100.0;
+    close();
+}
+print("METRIC bit_depth=" + bd);
+print("METRIC unthresh_lo=" + uLo);
+print("METRIC unthresh_hi=" + uHi);
+print("METRIC tri_lo=" + lows[0]);
+print("METRIC li_lo=" + lows[1]);
+print("METRIC moments_lo=" + lows[2]);
+print("METRIC yen_lo=" + lows[3]);
+print("METRIC tri_fg_pct=" + d2s(fgs[0], 4));
+print("METRIC li_fg_pct=" + d2s(fgs[1], 4));
+print("METRIC moments_fg_pct=" + d2s(fgs[2], 4));
+print("METRIC yen_fg_pct=" + d2s(fgs[3], 4));
+''',
+        check=_check_27,
+        fiji_compatible=True,
+        compare_keys=(
+            "bit_depth", "unthresh_lo", "unthresh_hi",
+            "tri_lo", "li_lo", "moments_lo", "yen_lo",
+            "tri_fg_pct", "li_fg_pct", "moments_fg_pct", "yen_fg_pct",
+        ),
+        compare_tol=1e-2,
+    ),
+    MacroSpec(
+        id="28_binary_distance_skeleton_morph",
+        category="Morphology & Filtering",
+        title="Binary vessel morphometry: Fill Holes, Euclidean Distance Map & Skeletonize",
+        setup=_setup_28,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/vessels.tif");
+getRawStatistics(n0, m0);
+rawPx = (m0 / 255.0) * n0;
+run("Fill Holes");
+getRawStatistics(n1, m1);
+filledPx = (m1 / 255.0) * n1;
+filledGain = filledPx - rawPx;
+run("Distance Map");
+getRawStatistics(n2, m2, mn2, edmMax);
+close();
+open("{WORKDIR}/vessels.tif");
+run("Fill Holes");
+run("Skeletonize");
+getRawStatistics(n3, skelMean);
+skelPx = (skelMean / 255.0) * n3;
+close();
+print("METRIC filled_gain_px=" + d2s(filledGain, 1));
+print("METRIC edm_max=" + d2s(edmMax, 3));
+print("METRIC skel_px=" + d2s(skelPx, 1));
+''',
+        check=_check_28,
+        fiji_compatible=True,
+        compare_keys=("filled_gain_px", "edm_max", "skel_px"),
+        compare_tol=1e-2,
+    ),
+    MacroSpec(
+        id="29_flatfield_16bit_32bit_correction",
+        category="Multi-Channel & Ratio",
+        title="16-bit to 32-bit float illumination flat-field correction (Image Calculator Divide + Multiply)",
+        setup=_setup_29,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/raw_uneven.tif");
+rawBd = bitDepth();
+makeRectangle(56, 56, 16, 16);
+getStatistics(a1, rawCenter);
+makeRectangle(10, 10, 16, 16);
+getStatistics(a2, rawCorner);
+run("Select None");
+rawRatio = rawCenter / rawCorner;
+
+open("{WORKDIR}/flatfield.tif");
+run("32-bit");
+getStatistics(a3, ffMean);
+run("Divide...", "value=" + ffMean);
+
+run("Image Calculator...", "image1=raw_uneven.tif operation=Divide image2=flatfield.tif create 32-bit");
+corrBd = bitDepth();
+makeRectangle(56, 56, 16, 16);
+getStatistics(a4, corrCenter);
+makeRectangle(10, 10, 16, 16);
+getStatistics(a5, corrCorner);
+run("Select None");
+corrRatio = corrCenter / corrCorner;
+
+run("Multiply...", "value=2.0");
+makeRectangle(56, 56, 16, 16);
+getStatistics(a6, scaledCenter);
+
+print("METRIC raw_bd=" + rawBd);
+print("METRIC corr_bd=" + corrBd);
+print("METRIC raw_ratio=" + d2s(rawRatio, 4));
+print("METRIC corr_ratio=" + d2s(corrRatio, 4));
+print("METRIC scaled_center=" + d2s(scaledCenter, 2));
+close("*");
+''',
+        check=_check_29,
+        fiji_compatible=False,
+        fiji_skip_reason="uses GenericDialog (Divide..., Image Calculator..., Multiply...)",
+    ),
+    MacroSpec(
+        id="30_line_intensity_profile_fwhm",
+        category="Z-Stack & Profiling",
+        title="Line ROI intensity profiling (ProfilePlot getStatistics + subpixel getValue FWHM)",
+        setup=_setup_30,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/psf_line.tif");
+makeLine(12, 48, 84, 48);
+getStatistics(profN, profMean, profMin, profMax, profStd);
+lineLen = getValue("Length");
+run("Select None");
+peakVal = -1;
+peakX = 0;
+nSteps = 145;
+xs = newArray(nSteps);
+ys = newArray(nSteps);
+for (i = 0; i < nSteps; i++) {
+    x = 12.0 + i * 0.5;
+    v = getValue(x, 48.0);
+    xs[i] = x;
+    ys[i] = v;
+    if (v > peakVal) {
+        peakVal = v;
+        peakX = x;
+    }
+}
+halfMax = profMin + (peakVal - profMin) * 0.5;
+leftX = -1;
+rightX = -1;
+for (i = 0; i < nSteps; i++) {
+    if (ys[i] >= halfMax) {
+        if (leftX < 0) leftX = xs[i];
+        rightX = xs[i];
+    }
+}
+fwhm = rightX - leftX;
+print("METRIC line_len=" + d2s(lineLen, 3));
+print("METRIC prof_mean=" + d2s(profMean, 4));
+print("METRIC peak_val=" + d2s(peakVal, 3));
+print("METRIC peak_x=" + d2s(peakX, 2));
+print("METRIC fwhm=" + d2s(fwhm, 2));
+close();
+''',
+        check=_check_30,
+        fiji_compatible=True,
+        compare_keys=("line_len", "prof_mean", "peak_val", "peak_x", "fwhm"),
+        compare_tol=1e-3,
+    ),
+    MacroSpec(
+        id="31_zstack_stddev_median_project",
+        category="Z-Stack & Profiling",
+        title="Time-lapse Z Project Standard Deviation (blinking isolation) & Median (background rejection)",
+        setup=_setup_31,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/blinking_stack.tif");
+src = getTitle();
+run("Z Project...", "start=1 stop=10 projection=[Standard Deviation]");
+sdBd = bitDepth();
+makeOval(54, 52, 8, 8);
+getStatistics(a1, sdBlink);
+makeOval(18, 20, 8, 8);
+getStatistics(a2, sdStatic);
+close();
+selectWindow(src);
+run("Z Project...", "start=1 stop=10 projection=Median");
+makeOval(18, 20, 8, 8);
+getStatistics(a3, medStatic);
+makeOval(54, 52, 8, 8);
+getStatistics(a4, medBlink);
+close("*");
+print("METRIC sd_bd=" + sdBd);
+print("METRIC sd_blink=" + d2s(sdBlink, 3));
+print("METRIC sd_static=" + d2s(sdStatic, 3));
+print("METRIC med_static=" + d2s(medStatic, 3));
+print("METRIC med_blink=" + d2s(medBlink, 3));
+''',
+        check=_check_31,
+        fiji_compatible=False,
+        fiji_skip_reason="uses GenericDialog (Z Project...)",
+    ),
+    MacroSpec(
+        id="32_stack_raw_histogram_percentiles",
+        category="Z-Stack & Profiling",
+        title="16-bit Z-stack combined raw histogram & p10/p50/p95 percentile calculation",
+        setup=_setup_32,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/hist_stack16.tif");
+bd = bitDepth();
+ns = nSlices;
+maxBin = 700;
+acc = newArray(maxBin);
+totalPx = 0;
+for (s = 1; s <= ns; s++) {
+    setSlice(s);
+    getRawStatistics(nPix, mean, mn, mx, std, hist);
+    totalPx += nPix;
+    lim = hist.length;
+    if (lim > maxBin) lim = maxBin;
+    for (b = 0; b < lim; b++) {
+        acc[b] = acc[b] + hist[b];
+    }
+}
+cum = 0;
+p10 = -1;
+p50 = -1;
+p95 = -1;
+for (b = 0; b < maxBin; b++) {
+    cum += acc[b];
+    if (p10 < 0 && cum >= totalPx * 0.10) p10 = b;
+    if (p50 < 0 && cum >= totalPx * 0.50) p50 = b;
+    if (p95 < 0 && cum >= totalPx * 0.95) p95 = b;
+}
+print("METRIC bit_depth=" + bd);
+print("METRIC n_slices=" + ns);
+print("METRIC total_px=" + totalPx);
+print("METRIC p10=" + p10);
+print("METRIC p50=" + p50);
+print("METRIC p95=" + p95);
+close();
+''',
+        check=_check_32,
+        fiji_compatible=True,
+        compare_keys=("bit_depth", "n_slices", "total_px", "p10", "p50", "p95"),
+        compare_tol=1e-6,
+    ),
+    MacroSpec(
+        id="33_substack_montage_labeled_grid",
+        category="Z-Stack & Profiling",
+        title="Non-contiguous Make Substack (1,3,5,7,9,11) & scaled bordered 3x2 Make Montage",
+        setup=_setup_33,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/time_series12.tif");
+run("Properties...", "channels=1 slices=12 frames=1 pixel_width=0.5 pixel_height=0.5 voxel_depth=2.0 unit=um");
+run("Make Substack...", "slices=1,3,5,7,9,11");
+subSlices = nSlices;
+getPixelSize(unit, pw, ph);
+run("Make Montage...", "columns=3 rows=2 scale=0.5 border=2");
+mw = getWidth();
+mh = getHeight();
+bd = bitDepth();
+outPath = "{WORKDIR}/montage_grid.tif";
+saveAs("Tiff", outPath);
+print("METRIC sub_slices=" + subSlices);
+print("METRIC montage_w=" + mw);
+print("METRIC montage_h=" + mh);
+print("METRIC bit_depth=" + bd);
+print("METRIC pw=" + d2s(pw, 4));
+print("METRIC saved_exists=" + File.exists(outPath));
+close("*");
+''',
+        check=_check_33,
+        fiji_compatible=False,
+        fiji_skip_reason="uses GenericDialog (Properties, Make Substack, Make Montage)",
+    ),
+    MacroSpec(
+        id="34_oval_edit_draw_and_overlay_flatten",
+        category="Calibration & Figure Prep",
+        title="Crisp OvalRoi Edit > Draw (exact 100 px), Oval Overlay introspection & crisp Flatten",
+        setup=_setup_34,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/oval_canvas.tif");
+setForegroundColor(255, 255, 255);
+makeOval(10, 12, 30, 20);
+run("Draw");
+run("Select None");
+getRawStatistics(nPix, meanVal);
+drawnPx = (meanVal / 255.0) * nPix;
+
+// Oval overlay creation + geometry introspection
+makeOval(10, 12, 30, 20);
+Overlay.addSelection("yellow");
+makeOval(44, 42, 24, 24);
+Overlay.addSelection("cyan");
+ovSize = Overlay.size;
+ovType = Overlay.getType(0);
+ovHit = Overlay.indexAt(25, 22);
+Overlay.getBounds(0, bx, by, bw, bh);
+
+// Crisp AA=OFF Flatten of rectangular bounding annotation + PNG export
+Overlay.remove;
+makeRectangle(6, 6, 40, 32);
+Overlay.addSelection("green");
+run("Flatten");
+flatBd = bitDepth();
+pngPath = "{WORKDIR}/oval_drawn_flat.png";
+saveAs("PNG", pngPath);
+print("METRIC drawn_px=" + d2s(drawnPx, 1));
+print("METRIC ov_size=" + ovSize);
+print("METRIC ov_type=" + ovType);
+print("METRIC ov_hit=" + ovHit);
+print("METRIC bx=" + bx);
+print("METRIC bw=" + bw);
+print("METRIC flat_bd=" + flatBd);
+print("METRIC png_exists=" + File.exists(pngPath));
+close("*");
+''',
+        check=_check_34,
+        fiji_compatible=True,
+        compare_keys=("drawn_px", "ov_size", "ov_type", "ov_hit", "bx", "bw", "flat_bd", "png_exists"),
+        compare_tol=1e-6,
+    ),
+    MacroSpec(
+        id="35_convolve_custom_kernel_laplacian",
+        category="Morphology & Filtering",
+        title="32-bit custom Convolve kernels (normalized sharpening & zero-sum Laplacian)",
+        setup=_setup_35,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/cells_f32.tif");
+bd = bitDepth();
+getStatistics(a0, origMean, mn0, mx0, origStd);
+run("Duplicate...", "title=sharp");
+run("Convolve...", "text1=[0 -1 0\n-1 5 -1\n0 -1 0\n] normalize");
+getStatistics(a1, sharpMean, mn1, mx1, sharpStd);
+selectWindow("cells_f32.tif");
+run("Duplicate...", "title=lap");
+run("Convolve...", "text1=[0 -1 0\n-1 4 -1\n0 -1 0\n]");
+getStatistics(a2, lapMean, lapMin, lapMax, lapStd);
+print("METRIC bit_depth=" + bd);
+print("METRIC orig_mean=" + d2s(origMean, 4));
+print("METRIC orig_std=" + d2s(origStd, 4));
+print("METRIC sharp_mean=" + d2s(sharpMean, 4));
+print("METRIC sharp_std=" + d2s(sharpStd, 4));
+print("METRIC lap_min=" + d2s(lapMin, 4));
+print("METRIC lap_max=" + d2s(lapMax, 4));
+close("*");
+''',
+        check=_check_35,
+        fiji_compatible=False,
+        fiji_skip_reason="uses GenericDialog (Duplicate, Convolve...)",
+    ),
+    MacroSpec(
+        id="36_rank_filters_variance_minmax",
+        category="Morphology & Filtering",
+        title="Local texture & Beucher morphological gradient via RankFilters (Mean/Variance/Max-Min)",
+        setup=_setup_36,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/cells_tex.tif");
+run("Duplicate...", "title=f_mean");
+run("Mean...", "radius=2");
+getStatistics(a1, m1, mn1, mx1, meanStd);
+selectWindow("cells_tex.tif");
+run("Duplicate...", "title=f_var");
+run("Variance...", "radius=2");
+getStatistics(a2, varMean, mn2, mx2);
+selectWindow("cells_tex.tif");
+run("Duplicate...", "title=f_max");
+run("Maximum...", "radius=2");
+selectWindow("cells_tex.tif");
+run("Duplicate...", "title=f_min");
+run("Minimum...", "radius=2");
+run("Image Calculator...", "image1=f_max operation=Subtract image2=f_min create");
+getStatistics(a3, gradMean, mn3, gradMax);
+print("METRIC mean_std=" + d2s(meanStd, 4));
+print("METRIC var_mean=" + d2s(varMean, 4));
+print("METRIC grad_mean=" + d2s(gradMean, 4));
+print("METRIC grad_max=" + d2s(gradMax, 2));
+close("*");
+''',
+        check=_check_36,
+        fiji_compatible=False,
+        fiji_skip_reason="uses GenericDialog (Duplicate, Mean, Variance, Maximum, Minimum, Image Calculator)",
+    ),
+    MacroSpec(
+        id="37_multi_roi_overlay_and_manager_summary",
+        category="ROI Manager Batch",
+        title="Multi-shape ROI Overlay.measure & RoiManager summary table aggregation + CSV export",
+        setup=_setup_37,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/compartments.tif");
+roiManager("Reset");
+run("Clear Results");
+run("Set Measurements...", "area mean standard integrated centroid redirect=None decimal=3");
+
+// 4 mixed-shape ROIs across compartments: oval, rect, polygon, oval
+makeOval(18, 18, 24, 24);
+Overlay.addSelection("yellow");
+roiManager("Add");
+makeRectangle(78, 18, 24, 24);
+Overlay.addSelection("cyan");
+roiManager("Add");
+makePolygon(18, 78, 42, 78, 42, 102, 18, 102);
+Overlay.addSelection("magenta");
+roiManager("Add");
+makeOval(78, 78, 24, 24);
+Overlay.addSelection("green");
+roiManager("Add");
+
+Overlay.measure;
+ovRows = nResults;
+ovSum = 0;
+for (i = 0; i < ovRows; i++) {
+    ovSum += getResult("Mean", i);
+}
+
+run("Clear Results");
+roiManager("Measure");
+rmRows = nResults;
+names = newArray("Nucleus", "Cytoplasm", "Membrane", "Background");
+Table.create("CompartmentSummary");
+rmSum = 0;
+for (i = 0; i < rmRows; i++) {
+    m = getResult("Mean", i);
+    rmSum += m;
+    Table.set("Region", i, names[i]);
+    Table.set("Area", i, getResult("Area", i));
+    Table.set("Mean", i, m);
+    Table.set("IntDen", i, getResult("IntDen", i));
+}
+csvPath = "{WORKDIR}/compartment_summary.csv";
+Table.save(csvPath);
+roiManager("Reset");
+print("METRIC ov_rows=" + ovRows);
+print("METRIC rm_rows=" + rmRows);
+print("METRIC ov_mean_avg=" + d2s(ovSum / ovRows, 4));
+print("METRIC rm_mean_avg=" + d2s(rmSum / rmRows, 4));
+print("METRIC table_rows=" + Table.size("CompartmentSummary"));
+print("METRIC csv_exists=" + File.exists(csvPath));
+close();
+''',
+        check=_check_37,
+        fiji_compatible=False,
+        fiji_skip_reason="uses RoiManager, Set Measurements GenericDialog, and Table/Results TextWindow",
+    ),
+    MacroSpec(
+        id="38_table_sort_and_custom_csv_export",
+        category="Batch Folder Processing",
+        title="Table.sort, column rename/delete/getColumn analytics & custom CSV results export",
+        setup=_setup_noop,
+        ijm=r'''
+setBatchMode(true);
+Table.create("CellMetrics");
+ids = newArray("C01", "C02", "C03", "C04", "C05", "C06");
+areas = newArray(180, 260, 145, 95, 220, 190);
+intens = newArray(155.0, 310.0, 90.0, 42.5, 240.0, 185.0);
+for (i = 0; i < ids.length; i++) {
+    Table.set("CellID", i, ids[i]);
+    Table.set("Area", i, areas[i]);
+    Table.set("Intensity", i, intens[i]);
+    Table.set("TempFlag", i, 1);
+}
+Table.sort("Intensity");
+Table.renameColumn("Intensity", "MeanFluor");
+Table.deleteColumn("TempFlag");
+n = Table.size("CellMetrics");
+firstId = Table.getString("CellID", 0);
+lastId = Table.getString("CellID", n - 1);
+col = Table.getColumn("MeanFluor");
+top3Mean = (col[n - 1] + col[n - 2] + col[n - 3]) / 3.0;
+hasRen = Table.columnExists("MeanFluor");
+hasDel = Table.columnExists("TempFlag");
+csvPath = "{WORKDIR}/sorted_cells.csv";
+Table.save(csvPath);
+print("METRIC rows=" + n);
+print("METRIC first_id=" + firstId);
+print("METRIC last_id=" + lastId);
+print("METRIC min_val=" + d2s(col[0], 4));
+print("METRIC max_val=" + d2s(col[n - 1], 4));
+print("METRIC top3_mean=" + d2s(top3Mean, 4));
+print("METRIC has_renamed=" + hasRen);
+print("METRIC has_deleted=" + hasDel);
+print("METRIC csv_exists=" + File.exists(csvPath));
+print("METRIC csv_bytes=" + File.length(csvPath));
+''',
+        check=_check_38,
+        fiji_compatible=False,
+        fiji_skip_reason="Table.create constructs TextWindow (HeadlessException in vanilla ij-1.54p)",
+    ),
+    MacroSpec(
+        id="39_cross_platform_path_parsing_b15",
+        category="Macro Language Idioms",
+        title="Cross-platform File.getName/getNameWithoutExtension/getParent & lastIndexOf",
+        setup=_setup_noop,
+        ijm=r'''
+setBatchMode(true);
+pPosix = "/data/exp01/plate_A02.ome.tif";
+pWin = "C:\\Lab\\Exp_02\\ctrl_01.nd2";
+pTrail = "/archive/batch_07/fov_03/";
+posixName = File.getName(pPosix);
+posixStem = File.getNameWithoutExtension(pPosix);
+lastDot = lastIndexOf(posixName, ".");
+prevDot = lastIndexOf(posixStem, ".");
+posixExt = substring(posixName, lastDot + 1);
+winName = File.getName(pWin);
+winStem = File.getNameWithoutExtension(pWin);
+trailName = File.getName(pTrail);
+posixParentFolder = File.getName(File.getParent(pPosix));
+winParentFolder = File.getName(File.getParent(pWin));
+print("METRIC posix_name=" + posixName);
+print("METRIC posix_stem=" + posixStem);
+print("METRIC posix_ext=" + posixExt);
+print("METRIC win_name=" + winName);
+print("METRIC win_stem=" + winStem);
+print("METRIC trail_name=" + trailName);
+print("METRIC posix_parent_folder=" + posixParentFolder);
+print("METRIC win_parent_folder=" + winParentFolder);
+print("METRIC last_dot=" + lastDot);
+print("METRIC prev_dot=" + prevDot);
+''',
+        check=_check_39,
+        fiji_compatible=True,
+        compare_keys=(
+            "posix_name", "posix_stem", "posix_ext",
+            "win_name", "win_stem", "trail_name",
+            "posix_parent_folder", "win_parent_folder",
+            "last_dot", "prev_dot",
+        ),
+        compare_tol=1e-6,
+    ),
+    MacroSpec(
+        id="40_bitdepth_array_peaks_list_math",
+        category="Macro Language Idioms",
+        title="bitDepth() across all 4 types, Array.findMaxima/rankPositions/filter, List & Math.*",
+        setup=_setup_noop,
+        ijm=r'''
+setBatchMode(true);
+newImage("d8", "8-bit black", 8, 8, 1); bd8 = bitDepth();
+newImage("d16", "16-bit black", 8, 8, 1); bd16 = bitDepth();
+newImage("d24", "RGB black", 8, 8, 1); bd24 = bitDepth();
+newImage("d32", "32-bit black", 8, 8, 1); bd32 = bitDepth();
+depths = "" + bd8 + "," + bd16 + "," + bd24 + "," + bd32;
+close("*");
+
+sig = newArray(1, 3, 12, 4, 2, 1, 5, 20, 6, 2, 1, 15, 3, 1);
+peaks = Array.findMaxima(sig, 5);
+ranks = Array.rankPositions(sig);
+files = newArray("fov1_ch1.tif", "fov1_ch2.tif", "fov2_ch1.tif", "fov2_ch2.tif");
+ch2Files = Array.filter(files, "ch2");
+
+List.clear();
+List.set("gain", 42.5);
+List.set("exposure", 100);
+lVal = List.getValue("gain");
+lSz = List.size;
+List.clear();
+
+mapped = Math.map(Math.constrain(150, 0, 100), 0, 200, 0, 100);
+log10Val = Math.log10(1000);
+print("METRIC depths=" + depths);
+print("METRIC n_peaks=" + peaks.length);
+print("METRIC top_peak_idx=" + peaks[0]);
+print("METRIC min_rank_idx=" + ranks[0]);
+print("METRIC filtered_n=" + ch2Files.length);
+print("METRIC list_size=" + lSz);
+print("METRIC list_val=" + d2s(lVal, 4));
+print("METRIC mapped=" + d2s(mapped, 4));
+print("METRIC log10_val=" + d2s(log10Val, 4));
+''',
+        check=_check_40,
+        fiji_compatible=True,
+        compare_keys=(
+            "depths", "n_peaks", "top_peak_idx", "min_rank_idx",
+            "filtered_n", "list_size", "list_val", "mapped", "log10_val",
+        ),
+        compare_tol=1e-6,
+    ),
 )
 
 
@@ -1767,7 +2800,13 @@ function seedPluginsTable() {
         "Flatten": "ij.plugin.OverlayCommands(\"flatten\")",
         "8-bit": "ij.plugin.Converter(\"8-bit\")",
         "RGB Color": "ij.plugin.Converter(\"RGB Color\")",
-        "Fire": "ij.plugin.LutLoader(\"fire\")"
+        "Fire": "ij.plugin.LutLoader(\"fire\")",
+        "Draw": "ij.plugin.filter.Filler(\"draw\")",
+        "Fill": "ij.plugin.filter.Filler(\"fill\")",
+        "Select None": "ij.plugin.Selection(\"none\")",
+        "Distance Map": "ij.plugin.filter.EDM(\"edm\")",
+        "Outline": "ij.plugin.filter.Binary(\"outline\")",
+        "Skeletonize": "ij.plugin.filter.Binary(\"skel\")"
     };
     for (var k in builtins) {
         if (!table.containsKey(k)) table.put(k, builtins[k]);
@@ -2024,7 +3063,7 @@ def format_fiji_comparison(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the 25-macro PyFiji bioimaging corpus.")
+    parser = argparse.ArgumentParser(description="Run the 40-macro PyFiji bioimaging corpus.")
     parser.add_argument("--compare-fiji", action="store_true", help="Compare pure-IJ1 subset with headless ImageJ 1.54p via jjs.")
     parser.add_argument("--filter", default="", help="Only run macros whose id or category contains this substring.")
     parser.add_argument("--no-mem", action="store_true", help="Skip second-pass tracemalloc peak memory measurement.")
