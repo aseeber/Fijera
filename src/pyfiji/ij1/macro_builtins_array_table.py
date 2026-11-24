@@ -1332,12 +1332,33 @@ def do_file_pre_fold(func, name: str) -> tuple[bool, str | None]:
         payload = (text + "\n") if name == "append" else text
         mode = "a" if name == "append" else "w"
         try:
-            with open(path, mode, encoding=text_window.PLATFORM_CHARSET, errors="replace") as fh:
+            # `IJ.java:2210-2212`: `BufferedWriter(new FileWriter(path, append)).write(string)`
+            # writes `\n` verbatim without platform CRLF translation.
+            with open(
+                path, mode, encoding=text_window.PLATFORM_CHARSET,
+                errors="replace", newline="",
+            ) as fh:
                 fh.write(payload)
         except OSError as e:
             func.interp.error(str(e))
         return True, None
     return False, None
+
+
+def _java_file_parent(path: str) -> str | None:
+    """`new java.io.File(path).getParent()` (`Functions.java:4407, :4419, :4424`).
+
+    Java's `File` strips trailing separators and normalizes path separators before
+    computing `getParent()`, so `File.getParent("/a/b/")` returns the parent of `b`
+    rather than `/a/b`, and roots / bare filenames return `None`.
+    """
+    if not path:
+        return None
+    norm = os.path.normpath(path)
+    parent = os.path.dirname(norm)
+    if not parent or parent == norm:
+        return None
+    return parent
 
 
 def do_file_post_fold(func, name: str, path: str) -> tuple[bool, str | None]:
@@ -1354,13 +1375,12 @@ def do_file_post_fold(func, name: str, path: str) -> tuple[bool, str | None]:
             name2 = name2[:dot_idx]
         return True, name2
     if name == "getDirectory":                                    # :4418-4420
-        parent = os.path.dirname(path)
-        return True, (parent.replace("\\", "/") + "/") if parent else ""
+        parent = _java_file_parent(path)
+        return True, (parent.replace("\\", "/") + "/") if parent is not None else ""
     if name == "getAbsolutePath":                                 # :4421-4422
         return True, os.path.abspath(path)
     if name == "getParent":                                       # :4423-4424
-        parent = os.path.dirname(path)
-        return True, parent if parent else None
+        return True, _java_file_parent(path)
     if name == "exists":                                          # :4425-4426
         return True, "1" if os.path.exists(path) else "0"
     if name == "isDirectory":                                     # :4427-4428
