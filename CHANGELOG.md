@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to PyFiji are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - 2026-11-23
+
+### Added
+
+- **Two-layer architecture ([ADR 0023](docs/adr/0023-layer-b-extensions.md))**: strict one-way separation between Layer A (`pyfiji.ij1` public-domain ImageJ 1.54p transcription + `ij` compatibility facade, keeping `invented == 0` on bare installs) and Layer B (`pyfiji.ext` + `pyfiji.api` cleanroom, MIT-compatible Python extensions integrated into the GUI, macros, and Python scripts without copying GPL Fiji Java source).
+- **Stable public Python API (`pyfiji.api`)**:
+  - Zero-copy `to_numpy` / `from_numpy` (`ImagePlus` ↔ NumPy views for 8-bit, 16-bit, 32-bit float, RGB, multi-slice stacks, and 5D `(T, Z, C, H, W)` hyperstacks).
+  - `roi_to_mask` / `mask_to_roi` for boolean NumPy mask ↔ ImageJ `Roi` conversion.
+  - `results_to_dicts` / `dicts_to_results` for `ResultsTable` ↔ Python row dict conversion.
+  - Session helpers `active_image`, `run`, and `open_image(..., virtual=False)` (including `virtual=True` lazy streaming).
+- **`pip`-installable plugin discovery & flagship reference plugins**:
+  - Standard `importlib.metadata` discovery via `entry_points(group="pyfiji.plugins")` (`pyfiji.ext.entry_points`) alongside drop-in `<imagej>/plugins/<Name>/pyfiji.config` directory plugins ([`docs/plugins.md`](docs/plugins.md)).
+  - Two cleanroom reference plugins under [`examples/plugins/`](examples/plugins/):
+    - [`examples/plugins/seg_demo/`](examples/plugins/seg_demo/README.md) (`Plugins > PyFiji Examples > Nuclei Segmentation Demo...`) — NumPy Otsu / optional Cellpose or scikit-image segmentation, ROI Manager / overlay output, and `ResultsTable` measurements.
+    - [`examples/plugins/batch_quant/`](examples/plugins/batch_quant/README.md) (`Plugins > PyFiji Examples > Batch Folder Quantifier...`) — multi-channel folder quantification across TIFF, OME-TIFF, `.npy`, and Pillow formats with CSV export.
+  - Built-in **Editor** `.py` execution (`src/pyfiji/ui/editor.py`) now captures Python `stdout`, `stderr`, and formatted tracebacks and routes them cleanly to `IJ.log(...)`.
+- **Complete `AutoThresholder` & cleanroom `Image > Adjust > Auto Threshold`**:
+  - Transcribed all 17 public-domain `AutoThresholder` methods in `pyfiji.ij1.auto_thresholder`, verified 255/255 exact against headless ImageJ 1.54p.
+  - Added cleanroom Layer-B GUI command `Image > Adjust > Auto Threshold` (`pyfiji.ext.auto_threshold`), closing Workflow `1.4` and lifting the 10-workflow acceptance suite (`workflows/run.py`) to **248/249 graded steps passing (99.6%)** (Workflows 1–8 and 10 at 100%; only Workflow `9.35` TIFF compression 7 remains deliberately refused to match ImageJ 1.x).
+- **Microscope & scientific format intake (`pyfiji.ext.readers`)**:
+  - Wired `Opener`'s `HandleExtraFileTypes` and TIFF postprocessor seams so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical pixel calibration (`PhysicalSizeX/Y/Z`, units, channel names), `.npy`/`.npz`, and `.bmp`/`.webp`.
+  - Added optional `pip install "pyfiji[formats]"` extra for Nikon `.nd2`, Zeiss `.czi`, Leica `.lif`, and OME-NGFF `.ome.zarr` / `.zarr`.
+  - Updated [`packaging/pyfiji.spec`](packaging/pyfiji.spec) to automatically bundle `imagecodecs` for LZW-compressed TIFF support in standalone one-folder distributions when installed.
+- **Lazy O(1)-RAM `VirtualStack` (`pyfiji.ext.virtual_stack`)**:
+  - Added `TiffVirtualStack` and `open_virtual_tiff` / `pyfiji.api.open_image(path, virtual=True)` with bounded LRU slice caching (`cache_size=4`), OME-XML and ImageJ calibration support, and deterministic file-handle cleanup on Windows (measured 50 MB 100-slice × 512×512 uint16 stack in 2.60 MB peak Python RAM via `tracemalloc`).
+- **Cross-platform CI, governance, benchmarks, & release tooling**:
+  - Cross-platform GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) across `windows-latest`, `ubuntu-latest`, and `macos-latest` on Python 3.10 and 3.12, plus `Liberation Sans` cross-platform font fallback (`src/pyfiji/ui/fonts.py`) and [`licenses/OFL-1.1.txt`](licenses/OFL-1.1.txt).
+  - LGPLv3 §4(c) Qt notice footer on the `About ImageJ...` window, [`CONTRIBUTING.md`](CONTRIBUTING.md), and the Tier-1 fast verification gate (`.claude/exec/fast-gate`).
+  - `pyfiji --version` / `-V` CLI flag, [`packaging/release_check.py`](packaging/release_check.py) pre-release check, wheel `OFL-1.1.txt` validation in [`packaging/build_onefolder.py`](packaging/build_onefolder.py), and the 25-macro community benchmark corpus ([`benchmarks/macro_corpus.py`](benchmarks/macro_corpus.py), [`benchmarks/README.md`](benchmarks/README.md)).
+
+### Changed
+
+- Bumped package version from `0.1.0` to `0.2.0` (`pyproject.toml`, `src/pyfiji/__init__.py`).
+- Updated missing-`imagecodecs` LZW TIFF refusal messages in `pyfiji.ij1.opener` to include an actionable `pip install "pyfiji[codecs]"` hint.
+
+## [0.1.0] - 2026-11-22
+
+### Added
+
+- Initial pure-Python ImageJ 1.54p / Fiji desktop GUI (`PySide6-Essentials` + `NumPy`, no JVM), macro engine, and `ij` camelCase compatibility package.
+- Interactive `Canvas` selection tools, `Wand` tracing & `IJ.do_wand`, `Roi` handle move/resize geometry, and built-in `Editor` `Run` execution for `.ijm` macros and `.py` scripts.
+- CLI startup and headless script runner (`--open`, `--demo`, `--no-prefs`, `--ijpath`, `--batch`, `--macro`, `--eval`, `--run`).
+- Tracked 10-workflow IJ1 acceptance suite (`workflows/run.py`, **247/249 graded workflows passing**), derived refusal inventory ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)), MIT [`LICENSE`](LICENSE), LGPLv3 compliance notices ([`licenses/NOTICE.md`](licenses/NOTICE.md)), and Windows one-folder PyInstaller packaging spec ([`packaging/pyfiji.spec`](packaging/pyfiji.spec), [`packaging/build_onefolder.py`](packaging/build_onefolder.py)).
