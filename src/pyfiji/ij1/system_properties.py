@@ -134,6 +134,32 @@ import tempfile
 import warnings
 
 
+def _os_name():
+    """Java's `os.name` — `platform.system()` on the native OS, or POSIX name when mocked."""
+    if sys.platform.startswith("linux"):
+        name = platform.system()
+        return name if name.startswith("Linux") else "Linux"
+    if sys.platform == "darwin":
+        name = platform.system()
+        return name if name in ("Darwin", "Mac OS X") else "Darwin"
+    return platform.system()
+
+
+def _file_separator():
+    """Java's `file.separator` — `os.sep` on Windows, `'/'` on POSIX."""
+    return os.sep if sys.platform == "win32" else "/"
+
+
+def _path_separator():
+    """Java's `path.separator` — `os.pathsep` on Windows, `':'` on POSIX."""
+    return os.pathsep if sys.platform == "win32" else ":"
+
+
+def _line_separator():
+    """Java's `line.separator` — `os.linesep` on Windows, `'\\n'` on POSIX."""
+    return os.linesep if sys.platform == "win32" else "\n"
+
+
 def _user_country():
     """Java's `user.country` — the territory of the process's default locale, or `None`.
 
@@ -167,8 +193,8 @@ def _user_country():
 KEPT = {
     # #500's three. Each one's divergence is a paragraph in the module docstring.
     "user.home": lambda: os.path.expanduser("~"),       # IJ.java:1879, :1881
-    "java.io.tmpdir": tempfile.gettempdir,              # IJ.java:1891
-    "user.dir": os.getcwd,                              # IJ.java:1903
+    "java.io.tmpdir": lambda: tempfile.gettempdir(),    # IJ.java:1891
+    "user.dir": lambda: os.getcwd(),                    # IJ.java:1903
     # R1's eight. An operating system is an operating system on both runtimes, and so is
     # the user running the process; none of these names says *Java* about anything.
     #
@@ -178,7 +204,7 @@ KEPT = {
     # between the two lines the port prints everything ij1's two do and splits them one
     # word differently. Declared rather than concatenated: a `platform.system() + " " +
     # platform.release()` would be this port inventing Java's folding rule.
-    "os.name": platform.system,
+    "os.name": _os_name,
     # `platform.release()` is `"10"` on Windows 11 and `platform.version()` is
     # `"10.0.26300"`; Java's `os.version` is the latter shape, which is why this is
     # `version()` and not the name-shaped `release()`.
@@ -188,8 +214,8 @@ KEPT = {
     # (`IJ.java:1230-1234`), and `java_properties.is_64_bit` asks the same question of the
     # same string, so the two agree by construction rather than by coincidence.
     "os.arch": platform.machine,
-    "file.separator": lambda: os.sep,
-    "path.separator": lambda: os.pathsep,
+    "file.separator": _file_separator,
+    "path.separator": _path_separator,
     # `getpass.getuser()` is the one of these that can raise — it walks `LOGNAME`, `USER`,
     # `LNAME`, `USERNAME` and then `pwd`, and raises `OSError` when every rung is empty.
     # Answered as `None` there, which is `System.getProperty`'s null and drops the line.
@@ -226,7 +252,7 @@ RENAMED = {
     # process looks for modules. Joined with `os.pathsep`, which is how Java spells the
     # same list and is `path.separator` above — so the two lines agree on the separator
     # for the same reason ij1's do.
-    "java.class.path": ("python.path", lambda: os.pathsep.join(sys.path)),
+    "java.class.path": ("python.path", lambda: _path_separator().join(sys.path)),
 }
 
 #: R1's third class: a fact with **no analogue**, dropped from the output. `name -> why`.
@@ -272,6 +298,13 @@ def _user_name():
 _SOURCES = dict(KEPT)
 _SOURCES.update({python_name: thunk for python_name, thunk in RENAMED.values()})
 
+#: Direct `System.getProperty` lookups outside `JavaProperties.PROPERTY_KEYS` (such as
+#: `line.separator`, read directly at `JavaProperties.java:25` and `XYWriter.java:47`).
+#: Kept separate from `KEPT` so R1's 11/4/3 partition of `PROPERTY_KEYS` stays exact.
+_EXTRA_SOURCES = {
+    "line.separator": _line_separator,
+}
+
 
 def get_property(name):
     """`System.getProperty(String)` — the answer, or `None` for a name with no counterpart.
@@ -288,7 +321,7 @@ def get_property(name):
     `Hashtable`, and `IJ.getDirectory`'s `toLowerCase` at `:1867` is applied to its own
     *title* argument, never to the property name it then reads.
     """
-    source = _SOURCES.get(name)
+    source = _SOURCES.get(name) or _EXTRA_SOURCES.get(name)
     return None if source is None else source()
 
 
@@ -302,7 +335,7 @@ def answers(name):
     find out; being able to ask without calling is what keeps a census from depending on
     the machine it runs on.
     """
-    return name in _SOURCES
+    return name in _SOURCES or name in _EXTRA_SOURCES
 
 
 def property_names():
