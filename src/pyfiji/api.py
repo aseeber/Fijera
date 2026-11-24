@@ -5,17 +5,25 @@ plugins:
 
   * `to_numpy` / `from_numpy`: zero-copy `ImagePlus` <-> NumPy conversion for 8-bit,
     16-bit, 32-bit float, RGB, stacks, and 5D `(T, Z, C, H, W)` hyperstacks.
+  * `get_calibration` / `set_calibration`: physical pixel/time calibration and channel
+    metadata inspection and updates.
   * `roi_to_mask` / `mask_to_roi`: 2D boolean mask <-> ImageJ `Roi` conversion.
+  * `labels_to_rois` / `rois_to_labels`: integer segmentation label maps <-> `Roi` lists.
+  * `to_napari_layer` / `from_napari_layer`: zero-dependency Napari layer-data tuple bridge.
+  * `to_xarray` / `from_xarray`: lazy optional `xarray.DataArray` bridge with calibrated
+    coordinates.
   * `results_to_dicts` / `dicts_to_results`: `ResultsTable` <-> list of row dicts.
   * `active_image`, `open_image`, `save_ome_tiff`, `run`: high-level session helpers.
 """
 from __future__ import annotations
 
+import importlib
 import math
 import os
 import pathlib
 import sys
 from collections.abc import Iterable, Mapping
+from typing import Any
 
 import numpy as np
 
@@ -28,9 +36,11 @@ from pyfiji.ij1 import (
     macro,
     opener,
     roi as roi_module,
+    roi_manager,
     shortfall,
     threshold_to_selection,
 )
+from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import (
     COLOR_RGB,
@@ -47,8 +57,16 @@ from pyfiji.ij1.window_manager import WindowManager
 __all__ = [
     "to_numpy",
     "from_numpy",
+    "get_calibration",
+    "set_calibration",
     "roi_to_mask",
     "mask_to_roi",
+    "labels_to_rois",
+    "rois_to_labels",
+    "to_napari_layer",
+    "from_napari_layer",
+    "to_xarray",
+    "from_xarray",
     "results_to_dicts",
     "dicts_to_results",
     "active_image",
@@ -421,3 +439,579 @@ def save_ome_tiff(
 def run(command: str, options: str = "", imp: ImagePlus | None = None):
     """Run a registered PyFiji / ImageJ command synchronously with macro `options`."""
     return executer.run_with_options(command, options, imp=imp)
+
+
+def _require_image_plus(imp: object) -> ImagePlus:
+    if not isinstance(imp, ImagePlus):
+        raise TypeError(f"Expected an ImagePlus instance, got {type(imp).__name__}")
+    return imp
+
+
+def _resolve_channel_names(imp: ImagePlus) -> list[str]:
+    """Return per-channel display names from `OME.ChannelNames`, labels, or defaults."""
+    n_c = max(1, int(imp.n_channels))
+    prop = imp.get_prop("OME.ChannelNames")
+    if not prop:
+        prop = imp.get_property("OME.ChannelNames")
+    if isinstance(prop, str) and prop.strip():
+        parts = [p.strip() for p in prop.splitlines()]
+        valid_counts = (1, 3) if imp.image_type == COLOR_RGB else (n_c,)
+        if len(parts) in valid_counts and any(parts):
+            return [p if p else f"Channel {i + 1}" for i, p in enumerate(parts)]
+
+    labels = imp.slice_labels
+    if (
+        n_c > 1
+        and labels is not None
+        and len(labels) >= n_c
+        and all(isinstance(lbl, str) and lbl.strip() for lbl in labels[:n_c])
+    ):
+        first_cycle = [str(lbl).strip() for lbl in labels[:n_c]]
+        n_total = imp.stack_size()
+        if len(labels) == n_total and (
+            n_total == n_c
+            or all(
+                isinstance(labels[i], str) and labels[i].strip() == first_cycle[i % n_c]
+                for i in range(n_total)
+            )
+        ):
+            return first_cycle
+
+    return [f"Channel {i + 1}" for i in range(n_c)]
+
+
+def _axes_and_scale(
+    imp: ImagePlus,
+    pixel_width: float,
+    pixel_height: float,
+    pixel_depth: float,
+    frame_interval: float,
+) -> tuple[str, tuple[float, ...]]:
+    """Return `(axes, scale)` matching `imp`'s canonical axis layout."""
+    n_t = int(imp.n_frames)
+    n_z = int(imp.n_slices)
+    n_c = int(imp.n_channels)
+    t_scale = frame_interval if frame_interval > 0.0 else 1.0
+
+    if n_t == 1 and n_z == 1 and n_c == 1:
+        axes = "YX"
+        scale: tuple[float, ...] = (pixel_height, pixel_width)
+    elif n_t == 1 and n_c == 1:
+        axes = "ZYX"
+        scale = (pixel_depth, pixel_height, pixel_width)
+    elif n_z == 1 and n_c == 1:
+        axes = "TYX"
+        scale = (t_scale, pixel_height, pixel_width)
+    elif n_t == 1 and n_z == 1:
+        axes = "CYX"
+        scale = (1.0, pixel_height, pixel_width)
+    else:
+        axes = "TZCYX"
+        scale = (t_scale, pixel_depth, 1.0, pixel_height, pixel_width)
+
+    if imp.image_type == COLOR_RGB:
+        return axes + "S", scale + (1.0,)
+    return axes, scale
+
+
+def get_calibration(imp: ImagePlus) -> dict[str, Any]:
+    """Return physical calibration, axis labels, scale tuple, and channel names for `imp`."""
+    _require_image_plus(imp)
+    cal = imp.calibration
+    if cal is None:
+        pw, ph, pd, fi = 1.0, 1.0, 1.0, 0.0
+        unit, time_unit = "pixel", "sec"
+    else:
+        pw = float(cal.pixel_width)
+        ph = float(cal.pixel_height)
+        pd = float(cal.pixel_depth)
+        fi = float(cal.frame_interval)
+        unit = str(cal.unit or "pixel")
+        time_unit = str(cal.time_unit or "sec")
+
+    axes, scale = _axes_and_scale(imp, pw, ph, pd, fi)
+    return {
+        "pixel_width": pw,
+        "pixel_height": ph,
+        "pixel_depth": pd,
+        "frame_interval": fi,
+        "unit": unit,
+        "time_unit": time_unit,
+        "axes": axes,
+        "scale": scale,
+        "channel_names": _resolve_channel_names(imp),
+    }
+
+
+def set_calibration(
+    imp: ImagePlus,
+    *,
+    pixel_width: float | None = None,
+    pixel_height: float | None = None,
+    pixel_depth: float | None = None,
+    frame_interval: float | None = None,
+    unit: str | None = None,
+    time_unit: str | None = None,
+    channel_names: Iterable[str | None] | None = None,
+) -> ImagePlus:
+    """Update `imp`'s `Calibration` and optional channel names in place, preserving unset fields."""
+    _require_image_plus(imp)
+    if imp.calibration is None:
+        imp.set_calibration(Calibration())
+    cal = imp.calibration
+
+    if pixel_width is not None:
+        cal.pixel_width = float(pixel_width)
+    if pixel_height is not None:
+        cal.pixel_height = float(pixel_height)
+    if pixel_depth is not None:
+        cal.pixel_depth = float(pixel_depth)
+    if frame_interval is not None:
+        cal.frame_interval = float(frame_interval)
+    if unit is not None:
+        cal.set_unit(str(unit))
+    if time_unit is not None:
+        cal.set_time_unit(str(time_unit))
+
+    if channel_names is not None:
+        names = list(channel_names)
+        if not names:
+            imp.set_prop("OME.ChannelNames", None)
+        else:
+            valid_counts = (
+                (1, 3)
+                if imp.image_type == COLOR_RGB
+                else (max(1, int(imp.n_channels)),)
+            )
+            if len(names) not in valid_counts:
+                raise ValueError(
+                    f"channel_names has {len(names)} entries; expected "
+                    f"{'1 or 3' if imp.image_type == COLOR_RGB else valid_counts[0]}"
+                )
+            cleaned = [
+                str(name).strip() if name is not None and str(name).strip() else f"Channel {i + 1}"
+                for i, name in enumerate(names)
+            ]
+            imp.set_prop("OME.ChannelNames", "\n".join(cleaned))
+
+    return imp
+
+
+def labels_to_rois(labels: np.ndarray, *, add_to_manager: bool = False) -> list[Roi]:
+    """Convert a 2D integer label image (`0` = background, `>0` = objects) into ImageJ `Roi`s."""
+    arr = np.asarray(labels)
+    if arr.ndim != 2:
+        raise ValueError(f"labels must be a 2-D array; got shape {arr.shape}")
+    if not np.issubdtype(arr.dtype, np.integer):
+        raise ValueError(f"labels must have an integer dtype; got {arr.dtype}")
+
+    rois: list[Roi] = []
+    for raw_id in np.unique(arr):
+        label_id = int(raw_id)
+        if label_id <= 0:
+            continue
+        roi = mask_to_roi(arr == label_id)
+        if roi is None:
+            continue
+        roi.name = f"label-{label_id}"
+        rois.append(roi)
+
+    if add_to_manager:
+        rm = roi_manager.get_roi_manager()
+        for roi in rois:
+            rm.add_roi(roi)
+
+    return rois
+
+
+def rois_to_labels(rois: Iterable[Roi | None], shape: tuple[int, int]) -> np.ndarray:
+    """Rasterize an iterable of `Roi`s onto a `(H, W)` `np.int32` label map (`0` = background)."""
+    if len(shape) != 2:
+        raise ValueError(f"shape must be a 2-tuple (H, W); got {shape!r}")
+    height, width = int(shape[0]), int(shape[1])
+    if height < 0 or width < 0:
+        raise ValueError(f"shape dimensions must be non-negative; got {shape!r}")
+
+    out = np.zeros((height, width), dtype=np.int32)
+    for label_id, roi in enumerate(rois, start=1):
+        if roi is None:
+            continue
+        mask = roi_to_mask(roi, (height, width))
+        out[mask] = label_id
+    return out
+
+
+def to_napari_layer(
+    imp: ImagePlus,
+    *,
+    hyperstack: bool = False,
+) -> tuple[np.ndarray, dict[str, Any], str]:
+    """Return a Napari-compatible `(data, kwargs, "image")` layer-data tuple for `imp`."""
+    _require_image_plus(imp)
+    data = to_numpy(imp, hyperstack=hyperstack)
+    is_rgb = imp.image_type == COLOR_RGB
+    cal_info = get_calibration(imp)
+
+    pw = float(cal_info["pixel_width"])
+    ph = float(cal_info["pixel_height"])
+    pd = float(cal_info["pixel_depth"])
+    fi = float(cal_info["frame_interval"])
+    t_scale = fi if fi > 0.0 else 1.0
+
+    n_t = int(imp.n_frames)
+    n_z = int(imp.n_slices)
+    n_c = int(imp.n_channels)
+    channel_axis: int | None = None
+
+    if hyperstack:
+        scale: tuple[float, ...] = (t_scale, pd, 1.0, ph, pw)
+        if not is_rgb and n_c > 1:
+            channel_axis = 2
+    else:
+        spatial_ndim = data.ndim - 1 if is_rgb else data.ndim
+        if spatial_ndim == 2:
+            scale = (ph, pw)
+        elif n_t == 1 and n_c == 1:
+            scale = (pd, ph, pw)
+        elif n_z == 1 and n_c == 1:
+            scale = (t_scale, ph, pw)
+        elif n_t == 1 and n_z == 1:
+            scale = (1.0, ph, pw)
+            if not is_rgb and n_c > 1:
+                channel_axis = 0
+        else:
+            lead = pd if n_z > 1 else (t_scale if n_t > 1 else 1.0)
+            scale = (lead, ph, pw)
+
+    kwargs: dict[str, Any] = {
+        "name": imp.title or "Untitled",
+        "scale": scale,
+        "rgb": is_rgb,
+        "metadata": {
+            "unit": cal_info["unit"],
+            "time_unit": cal_info["time_unit"],
+            "channel_names": list(cal_info["channel_names"]),
+            "axes": cal_info["axes"],
+            "pixel_width": pw,
+            "pixel_height": ph,
+            "pixel_depth": pd,
+            "frame_interval": fi,
+        },
+    }
+
+    dmin, dmax = imp.display_range()
+    if math.isfinite(dmin) and math.isfinite(dmax) and dmin < dmax:
+        kwargs["contrast_limits"] = (float(dmin), float(dmax))
+
+    if channel_axis is not None:
+        kwargs["channel_axis"] = channel_axis
+
+    return (data, kwargs, "image")
+
+
+def from_napari_layer(
+    data: np.ndarray,
+    metadata: Mapping[str, Any] | None = None,
+    *,
+    title: str | None = None,
+) -> ImagePlus:
+    """Reconstruct a calibrated `ImagePlus` from Napari layer `data` and `metadata`/`kwargs`."""
+    meta = dict(metadata) if metadata is not None else {}
+    inner = meta.get("metadata")
+    inner_meta = dict(inner) if isinstance(inner, Mapping) else {}
+
+    resolved_title = (
+        str(title)
+        if title is not None
+        else str(
+            meta.get("name")
+            or meta.get("title")
+            or inner_meta.get("name")
+            or inner_meta.get("title")
+            or "Untitled"
+        )
+    )
+
+    is_rgb = bool(meta.get("rgb", False))
+    channel_axis = meta.get("channel_axis", None)
+    axes_hint = str(meta.get("axes") or inner_meta.get("axes") or "").upper()
+
+    arr = np.asarray(data)
+    if is_rgb:
+        if arr.ndim == 5 and arr.shape[-1] in (3, 4):
+            # (T, Z, H, W, C_rgb) -> (T, Z, 1, H, W, C_rgb)
+            arr = arr[:, :, None, :, :, :]
+    else:
+        if arr.ndim == 4:
+            if channel_axis == 0:
+                arr = np.moveaxis(arr, 0, 1)[None, ...]
+            elif channel_axis == 1:
+                arr = arr[None, ...]
+            else:
+                arr = arr[:, :, None, :, :]
+        elif arr.ndim == 5 and channel_axis is not None and channel_axis != 2:
+            if channel_axis in (0, 1):
+                arr = np.moveaxis(arr, int(channel_axis), 2)
+
+    imp = from_numpy(arr, title=resolved_title, rgb=is_rgb)
+
+    if not is_rgb and arr.ndim == 3:
+        if channel_axis == 0:
+            imp.set_dimensions(arr.shape[0], 1, 1)
+        elif axes_hint.startswith("T") and len(axes_hint) == 3:
+            imp.set_dimensions(1, 1, arr.shape[0])
+    elif is_rgb and arr.ndim == 4 and axes_hint.startswith("T") and len(axes_hint) == 4:
+        imp.set_dimensions(1, 1, arr.shape[0])
+
+    pixel_width = meta.get("pixel_width", inner_meta.get("pixel_width"))
+    pixel_height = meta.get("pixel_height", inner_meta.get("pixel_height"))
+    pixel_depth = meta.get("pixel_depth", inner_meta.get("pixel_depth"))
+    frame_interval = meta.get("frame_interval", inner_meta.get("frame_interval"))
+
+    raw_scale = meta.get("scale", inner_meta.get("scale"))
+    if raw_scale is not None:
+        scale_vals = [float(v) for v in raw_scale]
+        if is_rgb and len(scale_vals) == arr.ndim:
+            scale_vals = scale_vals[:-1]
+        if len(scale_vals) >= 2:
+            if pixel_height is None:
+                pixel_height = scale_vals[-2]
+            if pixel_width is None:
+                pixel_width = scale_vals[-1]
+        if len(scale_vals) == 3:
+            if imp.n_frames > 1 and imp.n_slices == 1 and imp.n_channels == 1:
+                if frame_interval is None:
+                    frame_interval = scale_vals[0]
+            elif imp.n_slices > 1 and pixel_depth is None:
+                pixel_depth = scale_vals[0]
+        elif len(scale_vals) == 4:
+            if channel_axis is not None:
+                depth_idx = 0 if int(channel_axis) == 1 else 1
+                if pixel_depth is None:
+                    pixel_depth = scale_vals[depth_idx]
+            else:
+                if frame_interval is None:
+                    frame_interval = scale_vals[0]
+                if pixel_depth is None:
+                    pixel_depth = scale_vals[1]
+        elif len(scale_vals) >= 5:
+            if frame_interval is None:
+                frame_interval = scale_vals[0]
+            if pixel_depth is None:
+                pixel_depth = scale_vals[1]
+
+    unit = meta.get("unit", inner_meta.get("unit"))
+    time_unit = meta.get("time_unit", inner_meta.get("time_unit"))
+    channel_names = meta.get("channel_names", inner_meta.get("channel_names"))
+
+    set_calibration(
+        imp,
+        pixel_width=pixel_width,
+        pixel_height=pixel_height,
+        pixel_depth=pixel_depth,
+        frame_interval=frame_interval,
+        unit=unit,
+        time_unit=time_unit,
+        channel_names=channel_names,
+    )
+
+    contrast_limits = meta.get("contrast_limits")
+    if contrast_limits is not None and len(contrast_limits) == 2:
+        lo, hi = float(contrast_limits[0]), float(contrast_limits[1])
+        if math.isfinite(lo) and math.isfinite(hi) and lo < hi:
+            imp.set_display_range(lo, hi)
+
+    return imp
+
+
+def _import_xarray():
+    try:
+        return importlib.import_module("xarray")
+    except ImportError as exc:
+        raise ImportError(
+            "xarray integration requires the optional `xarray` package, which is not "
+            "installed. Install it with:\n"
+            "    pip install xarray"
+        ) from exc
+
+
+def to_xarray(imp: ImagePlus, *, hyperstack: bool = True):
+    """Convert `imp` to an `xarray.DataArray` with calibrated coordinates and metadata."""
+    _require_image_plus(imp)
+    xr = _import_xarray()
+
+    cal_info = get_calibration(imp)
+    cal = imp.calibration
+    x_origin = float(cal.x_origin) if cal is not None else 0.0
+    y_origin = float(cal.y_origin) if cal is not None else 0.0
+    z_origin = float(cal.z_origin) if cal is not None else 0.0
+
+    pw = float(cal_info["pixel_width"])
+    ph = float(cal_info["pixel_height"])
+    pd = float(cal_info["pixel_depth"])
+    fi = float(cal_info["frame_interval"])
+    t_step = fi if fi > 0.0 else 1.0
+
+    is_rgb = imp.image_type == COLOR_RGB
+    data = to_numpy(imp, hyperstack=True)
+    n_t, n_z, n_c, height, width = imp.n_frames, imp.n_slices, imp.n_channels, imp.height, imp.width
+
+    all_dims = ("T", "Z", "C", "Y", "X", "S") if is_rgb else ("T", "Z", "C", "Y", "X")
+    all_coords: dict[str, Any] = {
+        "T": np.arange(n_t, dtype=np.float64) * t_step,
+        "Z": (np.arange(n_z, dtype=np.float64) - z_origin) * pd,
+        "C": list(cal_info["channel_names"]),
+        "Y": (np.arange(height, dtype=np.float64) - y_origin) * ph,
+        "X": (np.arange(width, dtype=np.float64) - x_origin) * pw,
+    }
+    if is_rgb:
+        all_coords["S"] = ["R", "G", "B"]
+
+    if hyperstack:
+        out_dims = all_dims
+        out_data = data
+    else:
+        keep_axes: list[int] = []
+        kept_dims: list[str] = []
+        for idx, dim_name in enumerate(all_dims):
+            if dim_name in ("T", "Z", "C") and data.shape[idx] == 1:
+                continue
+            keep_axes.append(idx)
+            kept_dims.append(dim_name)
+        if len(keep_axes) == len(all_dims):
+            out_data = data
+        else:
+            slicer = tuple(slice(None) if i in keep_axes else 0 for i in range(len(all_dims)))
+            out_data = data[slicer]
+        out_dims = tuple(kept_dims)
+
+    out_coords = {d: all_coords[d] for d in out_dims}
+    title_str = imp.title or "Untitled"
+    attrs = {
+        "unit": cal_info["unit"],
+        "time_unit": cal_info["time_unit"],
+        "title": title_str,
+        "rgb": is_rgb,
+        "pyfiji_calibration": {
+            "pixel_width": pw,
+            "pixel_height": ph,
+            "pixel_depth": pd,
+            "frame_interval": fi,
+            "unit": cal_info["unit"],
+            "time_unit": cal_info["time_unit"],
+            "channel_names": list(cal_info["channel_names"]),
+            "axes": cal_info["axes"],
+            "scale": cal_info["scale"],
+        },
+    }
+    return xr.DataArray(out_data, dims=out_dims, coords=out_coords, attrs=attrs, name=title_str)
+
+
+def _get_coord(coords: Any, key: str) -> Any:
+    if coords is None:
+        return None
+    if hasattr(coords, "get"):
+        return coords.get(key)
+    try:
+        return coords[key]
+    except (KeyError, TypeError):
+        return None
+
+
+def _infer_step_from_coord(coord_obj: Any) -> float | None:
+    if coord_obj is None:
+        return None
+    vals = np.asarray(getattr(coord_obj, "values", coord_obj))
+    if vals.ndim != 1 or vals.size < 2 or not np.issubdtype(vals.dtype, np.number):
+        return None
+    step = float(vals[1] - vals[0])
+    if math.isfinite(step) and step > 0.0:
+        return step
+    return None
+
+
+def from_xarray(da: Any, *, title: str | None = None) -> ImagePlus:
+    """Reconstruct a calibrated `ImagePlus` from an `xarray.DataArray`."""
+    _import_xarray()
+
+    data = np.asarray(getattr(da, "values", getattr(da, "data", da)))
+    raw_dims = tuple(str(d) for d in getattr(da, "dims", ()))
+    coords = getattr(da, "coords", {}) or {}
+    attrs = dict(getattr(da, "attrs", {}) or {})
+    pyfiji_cal = attrs.get("pyfiji_calibration")
+    cal_map = dict(pyfiji_cal) if isinstance(pyfiji_cal, Mapping) else {}
+
+    resolved_title = (
+        str(title)
+        if title is not None
+        else str(attrs.get("title") or getattr(da, "name", None) or "Untitled")
+    )
+
+    is_rgb = bool(attrs.get("rgb", False)) or (
+        "S" in raw_dims and data.shape[raw_dims.index("S")] in (3, 4)
+    )
+
+    if raw_dims:
+        canonical = ("T", "Z", "C", "Y", "X", "S") if is_rgb else ("T", "Z", "C", "Y", "X")
+        present = [d for d in canonical if d in raw_dims]
+        extra = [d for d in raw_dims if d not in canonical]
+        if extra:
+            raise ValueError(f"Unsupported xarray dimensions for ImagePlus: {extra!r}")
+        if "Y" not in present or "X" not in present:
+            raise ValueError(f"xarray DataArray must include 'Y' and 'X' dims; got {raw_dims!r}")
+
+        perm = [raw_dims.index(d) for d in present]
+        reordered = np.transpose(data, perm)
+        target_shape = [
+            reordered.shape[present.index(d)] if d in present else 1
+            for d in canonical
+        ]
+        arr_canonical = reordered.reshape(tuple(target_shape))
+        if (
+            arr_canonical.shape[0] == 1
+            and arr_canonical.shape[1] == 1
+            and arr_canonical.shape[2] == 1
+        ):
+            arr_for_imp = arr_canonical[0, 0, 0]
+        else:
+            arr_for_imp = arr_canonical
+    else:
+        arr_for_imp = data
+
+    imp = from_numpy(arr_for_imp, title=resolved_title, rgb=is_rgb)
+
+    pw = cal_map.get("pixel_width")
+    ph = cal_map.get("pixel_height")
+    pd = cal_map.get("pixel_depth")
+    fi = cal_map.get("frame_interval")
+
+    if pw is None:
+        pw = _infer_step_from_coord(_get_coord(coords, "X"))
+    if ph is None:
+        ph = _infer_step_from_coord(_get_coord(coords, "Y"))
+    if pd is None:
+        pd = _infer_step_from_coord(_get_coord(coords, "Z"))
+    if fi is None:
+        fi = _infer_step_from_coord(_get_coord(coords, "T"))
+
+    unit = attrs.get("unit", cal_map.get("unit"))
+    time_unit = attrs.get("time_unit", cal_map.get("time_unit"))
+
+    channel_names = cal_map.get("channel_names")
+    c_obj = _get_coord(coords, "C")
+    if channel_names is None and c_obj is not None:
+        c_vals = np.asarray(getattr(c_obj, "values", c_obj)).tolist()
+        if isinstance(c_vals, list) and c_vals and all(isinstance(v, str) for v in c_vals):
+            channel_names = c_vals
+
+    set_calibration(
+        imp,
+        pixel_width=pw,
+        pixel_height=ph,
+        pixel_depth=pd,
+        frame_interval=fi,
+        unit=unit,
+        time_unit=time_unit,
+        channel_names=channel_names,
+    )
+    return imp
