@@ -46,3 +46,5 @@ src/pyfiji/fiji_bridge_rows.tsv -text
 .claude/exec/* -text
 licenses/*.txt -text
 licenses/*.md -text
+docs/python-api.md -text
+benchmarks/README.md -text

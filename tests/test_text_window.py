@@ -1886,7 +1886,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1444 -> 1455 (batch 2026-11-24, B15): +3 arrived `refuses` (`Analyzer._get_redirect_image_or_stack`, `Analyzer.get_redirect_stats`, `Functions.last_index_of`), +9 flipped `built` -> `refuses` (`Calibration.set_image` via by-name `imp.bit_depth()` -> `macro_builtins_image_io.bit_depth`; `Memory.{current_memory, max_memory}` + 6 `Slicer.*` methods via `_read_proc_kb` `line.split()` -> `channel_splitter.split`), -1 flipped `refuses` -> `built` (`Analyzer.get_file_name` after fixing `.get_title()` -> `.title`).
     # 1455 -> 1456 (batch 2026-11-24, B17): +1 arrived `refuses` (`Functions.set_color_value` for 1-arg `setColor(double)` in B17-1), 0 flipped.
     # 1456 -> 1465 (batch 2026-11-24, B18): +9 arrived `refuses` (`Functions.{set_dimensions, set_display_mode, get_display_mode, set_active_channels, get_active_channels, toggle_channel, swap_stack_images, get_stack_statistics, get_variable_arg}` in B18-2), 0 flipped.
-    assert census["refuses"] == 1465, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1465 -> 1466 (batch 2026-11-24, B19): +1 arrived `refuses` (`Functions.add_checkbox_group` in B19-1), 0 flipped.
+    assert census["refuses"] == 1466, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "

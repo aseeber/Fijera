@@ -75,7 +75,10 @@ def _make_about_image(width: int = 600, height: int = 426) -> ImagePlus:
 def _buffer_rgb(img: QImage) -> np.ndarray:
     """Return a copy of a Format_RGB32 QImage's 24-bit RGB pixels as (H, W) uint32."""
     pw, ph = img.width(), img.height()
-    raw = np.frombuffer(img.constBits(), dtype=np.uint32, count=pw * ph).reshape(ph, pw)
+    bpl = img.bytesPerLine()
+    raw_bytes = bytes(img.constBits())[: img.sizeInBytes()]
+    rows = np.frombuffer(raw_bytes, dtype=np.uint8).reshape(ph, bpl)[:, : pw * 4]
+    raw = np.ascontiguousarray(rows).view(np.uint32).reshape(ph, pw)
     return (raw & 0xFFFFFF).copy()
 
 

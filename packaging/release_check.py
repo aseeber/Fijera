@@ -55,6 +55,7 @@ PUBLIC_DISPLAY_FREE_MODULES = (
     "pyfiji.ext.writers",
     "pyfiji.ext.auto_threshold",
     "pyfiji.ext.virtual_stack",
+    "pyfiji.ext.batch",
     "ij",
 )
 
