@@ -20,16 +20,17 @@ has no sliders to grey out and no selector to move, so *doing nothing* is the
 correct behaviour rather than an unimplemented one — and it means the marshalled
 connection can stay in one place.
 """
+import math
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import QEvent, QRect, Qt
+from PySide6.QtGui import QColor, QFontMetrics, QPainter
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 from pyfiji.ij1 import awt_listener, fonts, image_plus, image_window
 from pyfiji.ij1.ij import IJ
 from pyfiji.ui import awt_events
-from pyfiji.ui.canvas import Canvas
+from pyfiji.ui.canvas import Canvas, effective_dpr
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 
@@ -76,15 +77,19 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         self.canvas = Canvas(self, imp)
         self.canvas.setParent(self)
         iw, ih = imp.width, imp.height
-        scr = QApplication.primaryScreen().availableGeometry()
+        screen = QApplication.primaryScreen()
         #: `GUI.getMaxWindowBounds(this)` — read once, on the GUI thread, and kept.
         #: `ImageCanvas.canEnlarge` and `ImageWindow.getMaximumBounds` both ask for it
         #: and both are reached from a **command's** thread, where touching a
         #: `QScreen` is not safe. `ij1/gui.py` already says the two toolkits report
-        #: the same rectangle, so caching it costs nothing but a second monitor being
-        #: plugged in mid-session.
-        self.max_window = (scr.x(), scr.y(), scr.width(), scr.height())
-        mag = image_window.initial_mag(iw, ih, scr.width(), scr.height())
+        #: the same rectangle (in Qt6 logical/DIP coordinates across HiDPI scales),
+        #: so caching it costs nothing but a second monitor being plugged in mid-session.
+        if screen is not None:
+            scr = screen.availableGeometry()
+            self.max_window = (scr.x(), scr.y(), scr.width(), scr.height())
+        else:
+            self.max_window = (0, 0, 1920, 1080)
+        mag = image_window.initial_mag(iw, ih, self.max_window[2], self.max_window[3])
         self.canvas.mag = mag
         #: `ImageWindow.initialMagnification` (`ImageWindow.java:27`, set at `:231-232`
         #: and only when the fit stepped below 1). `Image ▸ Zoom ▸ Original Scale` and
@@ -122,8 +127,9 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         #: into and `_place` lifts the canvas by 11 px. `Help ▸ About ImageJ...` is the one
         #: menu row that reaches it, and `command-effects.tsv:425`'s 475-px window is the
         #: evidence; see `ij1/image_window._CENTER_ON_SCREEN`.
-        self.text_gap = (0 if image_window.take_center_on_screen()
-                         else image_window.TEXT_GAP)
+        self._raw_text_gap = (0 if image_window.take_center_on_screen()
+                              else image_window.TEXT_GAP)
+        self.text_gap, self._info_baseline = self._info_line_metrics()
         # ADR 0004 §4(c): when displaying Help > About ImageJ..., attach Qt's LGPLv3
         # copyright notice, license file pointers, and non-affiliation notice below the
         # canvas without altering imp's pixels or 7-member overlay.
@@ -195,13 +201,13 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
             return self.frame_origin + self._forced
         c = self.canvas.state
         footer_band = self._about_notice_band(c.dst_width)
-        text_gap = (self.text_gap if self.about_notice is not None
-                    else image_window.TEXT_GAP)
+        content_w = (max(c.dst_width, image_window.SELECTOR_MIN_WIDTH)
+                     if self.about_notice is not None else c.dst_width)
         return self.frame_origin + (
-            c.dst_width + 2 * image_window.HGAP,
+            content_w + 2 * image_window.HGAP,
             image_window.window_height(c.dst_height,
                                        self.get_slider_height() + footer_band,
-                                       text_gap))
+                                       self.text_gap))
 
     def insets(self):
         """`ImageWindow.getInsets(true)` for a **frameless** window.
@@ -650,6 +656,56 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         self.canvas.refresh_pixels()
         self.refresh()
 
+    #: Stylesheet padding + top border used by `_build_about_notice` (logical px).
+    _ABOUT_NOTICE_HPAD = 12   # 6 px left + 6 px right
+    _ABOUT_NOTICE_VPAD = 9    # 4 px top + 4 px bottom + 1 px top border
+    _ABOUT_NOTICE_FONT_PX = 11
+
+    def _info_line_metrics(self) -> tuple[int, int]:
+        """Return ``(text_gap, baseline_y)`` in logical pixels for the info line.
+
+        Preserves ``image_window.TEXT_GAP`` (11 px) whenever the resolved UI
+        font's ascent and descent fit cleanly above the 1 px canvas border
+        (Windows/macOS Arial 12 px: ascent 11, descent 3 -> ``(11, 11)``), and
+        expands only if a cross-platform fallback face (e.g. Linux Liberation
+        Sans / DejaVu Sans) needs more vertical room so neither ascenders nor
+        descenders clip.
+        """
+        if self._raw_text_gap <= 0:
+            return 0, 0
+        fm = QFontMetrics(ij_font(fonts.INFO_LINE_FONT_SIZE))
+        baseline = max(self._raw_text_gap, fm.ascent())
+        extra_below = max(0, fm.descent() - (image_window.VGAP - 1))
+        gap = baseline + extra_below
+        return gap, baseline
+
+    def hidpi_metrics(self, dpr: float | None = None) -> dict[str, object]:
+        """Diagnostic snapshot of logical/physical sizes and DPR for this window.
+
+        All Qt6 widget geometry is expressed in device-independent logical
+        pixels; ``physical_size`` and ``canvas_physical_size`` report the
+        corresponding backing-store pixel dimensions at ``dpr`` (defaulting to
+        ``effective_dpr(self)``).
+        """
+        eff_dpr = effective_dpr(self) if dpr is None else float(dpr)
+        if not math.isfinite(eff_dpr) or eff_dpr < 1.0:
+            eff_dpr = 1.0
+        lw, lh = int(self.width()), int(self.height())
+        cw, ch = int(self.canvas.width()), int(self.canvas.height())
+        return {
+            "dpr": eff_dpr,
+            "logical_size": (lw, lh),
+            "physical_size": (round(lw * eff_dpr), round(lh * eff_dpr)),
+            "canvas_size": (cw, ch),
+            "canvas_physical_size": (round(cw * eff_dpr), round(ch * eff_dpr)),
+            "info_line_height": int(self.text_gap),
+            "about_notice_height": (
+                int(self.about_notice.height())
+                if self.about_notice is not None
+                else 0
+            ),
+        }
+
     def _build_about_notice(self) -> QLabel:
         """Build the LGPLv3 §4(c) Qt copyright and license notice footer."""
         licenses_dir = _licenses_dir()
@@ -664,9 +720,7 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         label.setObjectName("aboutNoticeFooter")
         label.setWordWrap(True)
         label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        font = label.font()
-        font.setPointSize(8)
-        label.setFont(font)
+        label.setFont(ij_font(self._ABOUT_NOTICE_FONT_PX))
         label.setStyleSheet(
             "background-color: #f4f4f4; color: #333333; "
             "border-top: 1px solid #d0d0d0; padding: 4px 6px;"
@@ -674,15 +728,39 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         return label
 
     def _about_notice_height(self, canvas_w: int) -> int:
-        """Return the wrapped footer height in pixels, or 0 if not an About window."""
+        """Return the wrapped footer height in logical pixels, or 0 if absent.
+
+        Combines Qt's ``heightForWidth`` / ``sizeHint`` with an explicit
+        logical ``QFontMetrics.boundingRect(..., Qt.TextWordWrap, ...)`` floor
+        plus stylesheet padding so wrapped text never clips on 125%–200% HiDPI
+        scaling or Linux ``Liberation Sans`` metrics.
+        """
         if self.about_notice is None:
             return 0
         width = max(canvas_w, image_window.SELECTOR_MIN_WIDTH)
+        self.about_notice.ensurePolished()
         self.about_notice.setFixedWidth(width)
         height = self.about_notice.heightForWidth(width)
         if height <= 0:
             height = self.about_notice.sizeHint().height()
-        return height
+        fm = QFontMetrics(self.about_notice.font())
+        margins = self.about_notice.contentsMargins()
+        content_w = max(
+            1,
+            width - self._ABOUT_NOTICE_HPAD - margins.left() - margins.right(),
+        )
+        text_rect = fm.boundingRect(
+            QRect(0, 0, content_w, 100_000),
+            Qt.TextWordWrap,
+            self.about_notice.text(),
+        )
+        metrics_h = (
+            text_rect.height()
+            + self._ABOUT_NOTICE_VPAD
+            + margins.top()
+            + margins.bottom()
+        )
+        return max(height, metrics_h)
 
     def _about_notice_band(self, canvas_w: int) -> int:
         """Return the total vertical band (footer + VGAP) reserved for the About notice."""
@@ -707,6 +785,7 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
             sel.setGeometry(image_window.HGAP, y,
                             image_window.selector_width(cw), sel.height())
         footer_band = 0
+        win_w = cw + 2 * image_window.HGAP
         if self.about_notice is not None:
             footer_w = max(cw, image_window.SELECTOR_MIN_WIDTH)
             footer_h = self._about_notice_height(cw)
@@ -716,7 +795,8 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
                 footer_y = last.y() + last.height() + image_window.VGAP
             self.about_notice.setGeometry(image_window.HGAP, footer_y, footer_w, footer_h)
             footer_band = footer_h + image_window.VGAP
-        self.resize(cw + 2 * image_window.HGAP,
+            win_w = max(win_w, footer_w + 2 * image_window.HGAP)
+        self.resize(win_w,
                     image_window.window_height(ch, self.slider_height + footer_band,
                                                self.text_gap))
         # The mirror `bounds()` answers off the GUI thread (#295). Written here
@@ -740,18 +820,19 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         # Windows is subpixel, so this line is already what ij1 draws. An earlier
         # comment here cited MultiLineLabel.java:95, which is a different surface
         # (GenericDialog's message text) and is one of the five greyscale ones.
-        qp.setRenderHint(QPainter.TextAntialiasing, True)
-        # 12 px, and it is an absence rather than a literal: at gui.scale 1.0
-        # ImageWindow.drawInfo sets no font and inherits the Graphics default,
-        # which the JDK fixes at Dialog 12. An earlier version used 9.
-        qp.setFont(ij_font(fonts.INFO_LINE_FONT_SIZE))
-        qp.setPen(QColor(*image_window.IMAGE_WINDOW_FG))
-        imp = self.imp
-        qp.drawText(5, self.text_gap,
-                    image_window.subtitle(imp.width, imp.height, imp.bit_depth(),
-                                          imp.stack_size(), imp.current_slice,
-                                          imp.short_slice_label(),
-                                          imp.animating))
+        if self.text_gap > 0:
+            qp.setRenderHint(QPainter.TextAntialiasing, True)
+            # 12 px, and it is an absence rather than a literal: at gui.scale 1.0
+            # ImageWindow.drawInfo sets no font and inherits the Graphics default,
+            # which the JDK fixes at Dialog 12. An earlier version used 9.
+            qp.setFont(ij_font(fonts.INFO_LINE_FONT_SIZE))
+            qp.setPen(QColor(*image_window.IMAGE_WINDOW_FG))
+            imp = self.imp
+            qp.drawText(5, self._info_baseline,
+                        image_window.subtitle(imp.width, imp.height, imp.bit_depth(),
+                                              imp.stack_size(), imp.current_slice,
+                                              imp.short_slice_label(),
+                                              imp.animating))
         c = self.canvas
         if image_window.draws_border(c.width(), c.height()):
             qp.setPen(QColor(*image_window.IMAGE_WINDOW_FG))
