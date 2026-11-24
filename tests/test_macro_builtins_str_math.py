@@ -38,8 +38,8 @@ def test_b6_1_fifteen_ids_are_in_built_ids_and_named():
     }
     assert len(expected) == 15
     assert expected <= BUILT_IDS
-    # 83 in B6-1 -> 91 in B6-2 -> 115 in B6-3.
-    assert len(BUILT_IDS) == 115
+    # 83 in B6-1 -> 91 in B6-2 -> 115 in B6-3 -> 118 in Batch 15 (B15-3: bitDepth, getThreshold, lastIndexOf).
+    assert len(BUILT_IDS) == 118
     names = {mc.FUNCTION_NAMES[i] for i in expected}
     assert names == {
         "wait", "Math", "getTime", "lengthOf", "charCodeAt",
