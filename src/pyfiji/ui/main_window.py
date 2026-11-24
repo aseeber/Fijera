@@ -195,6 +195,9 @@ class MainWindow(QWidget):
         v.setSpacing(0)
 
         self.menubar = QMenuBar()
+        # Keep ImageJ's compact in-window menu bar inside MainWindow on macOS
+        # and Ubuntu Unity/global-menu desktops, matching Windows (ADR 0001).
+        self.menubar.setNativeMenuBar(False)
         self.menu_font = ij_font(menus.menu_font_size())
         self.menubar.setFont(self.menu_font)
         self.menubar.setStyleSheet(MENUBAR_STYLESHEET)
