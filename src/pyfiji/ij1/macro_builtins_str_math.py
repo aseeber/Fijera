@@ -1,10 +1,11 @@
 """TRANSCRIPTION — `ij/macro/Functions.java`'s string, math, list, wait, time, and IJ built-ins.
 
-Batch 6 (`B6-1`) extraction from `Functions.java` so `ij1/functions.py` stays small at the
-dispatchers. Covers the fifteen built-in ids (`WAIT`, `MATH`, `GET_TIME`, `LENGTH_OF`,
-`CHAR_CODE_AT`, `PARSE_FLOAT`, `MATCHES`, `TO_HEX`, `TO_BINARY`, `FROM_CHAR_CODE`,
-`TO_STRING`, `REPLACE`, `STRING`, `LIST`, `IJ_CALL`), delegating `matches` and `replace`
-back to `Functions.matches` / `Functions.replace` which already served string members.
+Batch 6 (`B6-1`) + Batch 15 (`B15-3`) extraction from `Functions.java` so `ij1/functions.py`
+stays small at the dispatchers. Covers the sixteen built-in ids (`WAIT`, `MATH`, `GET_TIME`,
+`LENGTH_OF`, `LAST_INDEX_OF`, `CHAR_CODE_AT`, `PARSE_FLOAT`, `MATCHES`, `TO_HEX`,
+`TO_BINARY`, `FROM_CHAR_CODE`, `TO_STRING`, `REPLACE`, `STRING`, `LIST`, `IJ_CALL`),
+delegating `matches` and `replace` back to `Functions.matches` / `Functions.replace` which
+already served string members.
 """
 from __future__ import annotations
 
@@ -163,6 +164,42 @@ def char_code_at(func) -> float:
     index = java_math.cast_int(func.get_last_arg())               # :6648
     func.check_index(index, 0, len(s) - 1)                        # :6649
     return float(ord(s[index]))                                   # :6650
+
+
+def _java_last_index_of(s: str, sub: str, from_index: int | None = None) -> int:
+    """`java.lang.String.lastIndexOf(String)` and `lastIndexOf(String, int)`."""
+    if from_index is None:
+        return s.rfind(sub)
+    if from_index < 0:
+        return -1
+    right_index = len(s) - len(sub)
+    if from_index > right_index:
+        from_index = right_index
+    if from_index < 0:
+        return -1
+    if not sub:
+        return from_index
+    return s.rfind(sub, 0, from_index + len(sub))
+
+
+def last_index_of(func, s1: str | None = None) -> float:
+    """`Functions.getFunctionValue` `LAST_INDEX_OF` arm (`Functions.java:222`).
+
+    ImageJ 1.54p's `Functions.java:222` parses two string arguments
+    (`getFirstString().lastIndexOf(getLastString())`). This transcription also
+    accepts an optional third numeric `fromIndex` argument matching exact
+    `java.lang.String.lastIndexOf(String, int)` semantics (including `-1` when
+    absent or `fromIndex < 0`, empty substring, and oversized `fromIndex`).
+    When called as a string member (`s.lastIndexOf(sub[, fromIndex])`,
+    `Interpreter.java:1755, 1985`), `s1` is passed in by the interpreter.
+    """
+    s1 = func._get_string_function_arg(s1)                        # :222 (mirrors indexOf:2789)
+    s2 = func.get_string()                                        # :222
+    if func.interp.next_token() == ord(','):
+        from_index = java_math.cast_int(func.get_last_arg())
+        return float(_java_last_index_of(s1, s2, from_index))
+    func.interp.get_right_paren()                                 # :222
+    return float(_java_last_index_of(s1, s2))                     # :222
 
 
 def to_base_string(func, base: int) -> str:
