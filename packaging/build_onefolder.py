@@ -14,6 +14,7 @@ import importlib.util
 import pathlib
 import subprocess
 import sys
+import zipfile
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 PACKAGING_DIR = REPO_ROOT / "packaging"
@@ -21,7 +22,12 @@ SPEC_PATH = PACKAGING_DIR / "pyfiji.spec"
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 LICENSE_PATH = REPO_ROOT / "LICENSE"
 LICENSES_DIR = REPO_ROOT / "licenses"
-REQUIRED_LICENSE_FILES = ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md")
+REQUIRED_LICENSE_FILES = ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt")
+REQUIRED_WHEEL_ENTRIES = (
+    "pyfiji/__init__.py",
+    "ij/__init__.py",
+    *(f"pyfiji/licenses/{fname}" for fname in REQUIRED_LICENSE_FILES),
+)
 REQUIRED_SRC_PATHS = (
     REPO_ROOT / "src" / "pyfiji" / "__main__.py",
     REPO_ROOT / "src" / "pyfiji" / "__init__.py",
@@ -128,6 +134,63 @@ def verify_bundle(dist_root: pathlib.Path) -> list[str]:
     )
     if not any(p.is_file() for p in top_license_candidates):
         errors.append(f"missing bundled MIT LICENSE under {bundle_dir}")
+
+    return errors
+
+
+def _current_package_version() -> str:
+    src_dir = str(REPO_ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    import pyfiji
+
+    return pyfiji.__version__
+
+
+def verify_wheel(
+    wheel_path: pathlib.Path,
+    *,
+    expected_version: str | None = None,
+) -> list[str]:
+    """Verify a built `.whl` archive contains required packages, notices, and version metadata."""
+    wheel = pathlib.Path(wheel_path)
+    if not wheel.is_file():
+        return [f"missing wheel file: {wheel}"]
+
+    version = expected_version if expected_version is not None else _current_package_version()
+    errors: list[str] = []
+
+    try:
+        with zipfile.ZipFile(wheel) as zf:
+            names = set(zf.namelist())
+            for entry in REQUIRED_WHEEL_ENTRIES:
+                if entry not in names:
+                    errors.append(f"wheel missing required entry: {entry}")
+
+            metadata_entries = sorted(
+                n for n in names if n.endswith(".dist-info/METADATA")
+            )
+            if not metadata_entries:
+                errors.append("wheel missing *.dist-info/METADATA")
+            else:
+                meta_name = metadata_entries[0]
+                meta_text = zf.read(meta_name).decode("utf-8", errors="replace")
+                found_version: str | None = None
+                for line in meta_text.splitlines():
+                    if not line.strip():
+                        break
+                    key, sep, val = line.partition(":")
+                    if sep and key.strip().lower() == "version":
+                        found_version = val.strip()
+                        break
+                if found_version is None:
+                    errors.append(f"{meta_name} missing Version header")
+                elif found_version != version:
+                    errors.append(
+                        f"{meta_name} Version={found_version!r} does not match expected {version!r}"
+                    )
+    except zipfile.BadZipFile as exc:
+        return [f"invalid wheel zip archive {wheel}: {exc}"]
 
     return errors
 
