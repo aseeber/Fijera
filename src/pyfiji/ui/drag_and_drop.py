@@ -49,10 +49,132 @@ frame — taken so the term's *value* is the one Fiji computes with. It is the s
 runtime source, so the answer is machine-independent. What would make reading PyFiji's
 own width correct is PyFiji growing AWT's invisible border, and nothing plans to.
 """
-from PySide6.QtCore import QEvent, QObject
+import pathlib
+import urllib.parse
+
+from PySide6.QtCore import QEvent, QObject, QUrl
 
 from pyfiji import fiji_menubar
 from pyfiji.ij1 import drag_and_drop as dnd
+
+
+def _normalize_uri_local_path(local_path: str) -> str:
+    """Normalize a local path decoded from a ``file://`` URI across platforms.
+
+    On POSIX/macOS, ``QUrl("file:///C:/data/stack%201.tif").toLocalFile()`` keeps a
+    leading slash before a Windows drive letter (``/C:/data/stack 1.tif``), and
+    ``file://localhost/C:/...`` yields the same after stripping the ``localhost`` host.
+    Strip that single leading slash when followed by ``<drive>:/`` or ``<drive>:\\``.
+    """
+    if (
+        len(local_path) >= 3
+        and local_path[0] == "/"
+        and local_path[1].isascii()
+        and local_path[1].isalpha()
+        and local_path[2] == ":"
+        and (len(local_path) == 3 or local_path[3] in ("/", "\\"))
+    ):
+        return local_path[1:]
+    return local_path
+
+
+def decode_qurl(url: QUrl) -> pathlib.Path | None:
+    """Decode a Qt ``QUrl`` into a local ``pathlib.Path`` across Windows/macOS/Linux.
+
+    Handles percent-encoded characters (``%20``), ``file://localhost/...`` local URIs,
+    Windows drive URIs (``file:///C:/...``), POSIX paths (``file:///Users/...``), and
+    Windows UNC shares (``file://server/share/...`` or ``file:////server/share/...``).
+    Returns ``None`` for empty or non-local URLs (e.g. ``http://`` / ``https://``).
+    """
+    if url is None or url.isEmpty() or not url.isLocalFile():
+        return None
+    if url.host().lower() == "localhost":
+        local = urllib.parse.unquote(url.path())
+    else:
+        local = url.toLocalFile()
+    if not local:
+        return None
+    return pathlib.Path(_normalize_uri_local_path(local))
+
+
+def decode_uri_list(raw: str) -> tuple[list[pathlib.Path], list[str]]:
+    """Parse a ``text/uri-list`` or ``text/plain`` payload into local paths and web URLs.
+
+    Follows RFC 2483 for ``text/uri-list``: splits ``\\r\\n`` or ``\\n`` lines, strips
+    whitespace, and ignores blank lines and ``#`` comment lines. Percent-encoded
+    ``file://`` URIs are decoded via :func:`decode_qurl`, ``http(s)`` entries are kept
+    as URL strings, and plain filesystem paths (including quoted paths or Windows UNC
+    paths) become ``pathlib.Path`` objects.
+    """
+    paths: list[pathlib.Path] = []
+    urls: list[str] = []
+    if not raw:
+        return paths, urls
+    for line in raw.splitlines():
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        lower = s.lower()
+        if lower.startswith(("http://", "https://", "http:/", "https:/")):
+            urls.append(s)
+            continue
+        if lower.startswith("file:"):
+            decoded = decode_qurl(QUrl(s))
+            if decoded is not None:
+                paths.append(decoded)
+                continue
+        if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
+            s = s[1:-1].strip()
+        if s:
+            paths.append(pathlib.Path(s))
+    return paths, urls
+
+
+def decode_mime_items(mime, handler: dnd.DragAndDrop) -> list:
+    """Extract drop items from a Qt ``QMimeData`` with cross-platform URI decoding."""
+    if mime is None:
+        return []
+
+    files: list[pathlib.Path] = []
+    non_local_urls: list[str] = []
+    if mime.hasUrls():
+        for u in mime.urls():
+            decoded = decode_qurl(u)
+            if decoded is not None:
+                files.append(decoded)
+            elif not u.isEmpty():
+                raw_url = u.toString().strip()
+                if raw_url and not raw_url.startswith("#"):
+                    non_local_urls.append(raw_url)
+        if files:
+            return handler.transfer_items(file_list=files, text=None)
+
+    if mime.hasFormat("text/uri-list"):
+        raw_uri_list = bytes(mime.data("text/uri-list")).decode("utf-8", errors="replace")
+        uri_paths, uri_urls = decode_uri_list(raw_uri_list)
+        if uri_paths and uri_urls:
+            return [*uri_paths, *uri_urls]
+        if uri_paths:
+            return handler.transfer_items(file_list=uri_paths, text=None)
+        if uri_urls:
+            return handler.transfer_items(file_list=[], text="\n".join(uri_urls))
+
+    if mime.hasText():
+        raw_text = mime.text()
+        if 'href="' in raw_text or 'src="' in raw_text:
+            return handler.transfer_items(file_list=[], text=raw_text)
+        text_paths, text_urls = decode_uri_list(raw_text)
+        if text_paths and text_urls:
+            return [*text_paths, *text_urls]
+        if text_paths:
+            return handler.transfer_items(file_list=text_paths, text=None)
+        if text_urls:
+            return handler.transfer_items(file_list=[], text="\n".join(text_urls))
+        return []
+
+    if non_local_urls:
+        return handler.transfer_items(file_list=[], text="\n".join(non_local_urls))
+    return []
 
 
 def frame_width():
@@ -93,17 +215,22 @@ class DropFilter(QObject):
         ignore the event, which would cancel the drag. `dropActionChanged`
         (`DragAndDrop.java:145`) is empty in ij1 and has no Qt event to map to at all.
         """
-        kind = event.type()
-        if kind == QEvent.DragEnter:
-            return self._enter(event)
-        if kind == QEvent.DragMove:
-            return self._move(watched, event)
-        if kind == QEvent.DragLeave:
-            self.handler.drag_exit()                      # :141-143
-            return True
-        if kind == QEvent.Drop:
-            return self._drop(event)
-        return False
+        try:
+            kind = event.type()
+            if kind == QEvent.DragEnter:
+                return self._enter(event)
+            if kind == QEvent.DragMove:
+                return self._move(watched, event)
+            if kind == QEvent.DragLeave:
+                self.handler.drag_exit()                  # :141-143
+                return True
+            if kind == QEvent.Drop:
+                return self._drop(event)
+            return False
+        except Exception as exc:
+            dnd.IJ.show_status(f"Drag and drop error: {exc}")
+            dnd.IJ.error("Drag and Drop", f"Drag and drop failed: {exc}")
+            return False
 
     def _enter(self, event):
         """dragEnter, `:122-127` — `e.acceptDrag(ACTION_COPY)` is the accept below.
@@ -151,35 +278,20 @@ class DropFilter(QObject):
         """
         items = self._items(event)
         if not items:
+            dnd.IJ.show_status("Drag and drop failed: no files or URLs found")
             return False
         event.acceptProposedAction()                     # :37, :88
         self.last_thread = self.handler.start(items)     # :80-82
         return True
 
     def _items(self, event):
-        """The transfer's items, through ij1's own flavour walk.
+        """Decode the transfer's items across Qt URLs, ``text/uri-list``, and text.
 
-        Two flavours are offered, in ij1's order: Qt's local-file URLs stand in for
-        `javaFileListFlavor` (`:46-49`), and the plain text for `isFlavorTextType`
-        (`:50-77`). **Which one wins is not decided here** — `transfer_items` is the
-        transcription and it breaks on the first usable flavour, so this only has to
-        hand over what the transfer offers.
-
-        Called from all four handlers rather than cached on the filter, because a drag
-        session's mime data can change between events (`dropActionChanged` exists for
-        that in AWT) and a stale list would open the previous drag's file.
+        Preserves ij1's flavour priority: local-file URLs (``QUrl.toLocalFile()``) win
+        over ``text/uri-list`` and ``text/plain`` fallbacks, while handling percent-encoding,
+        Windows drive/UNC paths, POSIX paths, ``\\r\\n`` line endings, and ``#`` comments.
         """
-        import pathlib
-
-        mime = event.mimeData()
-        files = [pathlib.Path(u.toLocalFile()) for u in mime.urls()
-                 if u.isLocalFile()] if mime.hasUrls() else []
-        text = mime.text() if mime.hasText() else None
-        # A non-local URL — an http:// drag out of a browser — yields no local file, so
-        # it falls through to the text arm, which is where ij1 handles it too.
-        if not files and mime.hasUrls() and not text:
-            text = "\n".join(u.toString() for u in mime.urls())
-        return self.handler.transfer_items(file_list=files, text=text)
+        return decode_mime_items(event.mimeData(), self.handler)
 
 
 def install(main_window):
