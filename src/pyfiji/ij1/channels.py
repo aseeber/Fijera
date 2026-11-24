@@ -32,38 +32,25 @@ readable.
 paragraph below standing: `getImage()` (`:176-182`) answers `null` for `s.tif`, so `update()`
 returns at `:135` and the window the reference recorded is the three-checkbox default.
 
-THE ABSENT ARRAY IS A CONSTANT IN EVERY STATE THIS PORT CAN REACH
-==================================================================
-`ij1/composite_image.py:845` says it plainly: **`active[]` has no counterpart here.** Which
-channels are *shown* in a composite blend is a render cache ADR 0007 declines with `img`,
-`cip`, `rgbPixels`, `awtImage` and `currentChannel`, and `getActiveChannels()`
-(`CompositeImage.java:513-515`) is the accessor this class reads it through — at `:145`, inside
-`update`, and at `:254`, inside the checkbox arm of `itemStateChanged`. The `:616-619` that
-module's sentence cites is `copyLuts`' read of the same array, not the accessor; the two are a
-hundred lines apart and only one of them is a method.
+ACTIVE CHANNELS ARE LIVE (`CompositeImage.getActiveChannels`)
+=============================================================
+`CompositeImage.getActiveChannels()` (`CompositeImage.java:513-515`) is live on
+`ij1/composite_image.py` (`get_active_channels`, `set_active_channels`, `update_image`), so
+both places this class reads and writes `active[]` are now transcribed:
 
-That looked like the window's problem and it is not, which is #535's finding on this row.
-**ij1 initialises every element of `active[]` to `true`** and this class constructs every
-checkbox `true` (`:88`), so the two agree on every image until something unchecks a box — and
-the only thing that can uncheck one is `:255`, which is the arm that refuses. So:
+* `active_states` (`:145-147`) reads `composite_image.get_active_channels(ci)` in
+  `COMPOSITE` mode, and reflects the active channel (`ci.position[0] - 1`) in `COLOR` and
+  `GRAYSCALE` modes — matching the post-`updateImage` state of `CompositeImage.java:237-239`,
+  where ij1 sets `active[i] = (i == currentChannel)` and calls `Channels.updateChannels()`.
+* `checkbox_toggled` (`:249-277`) writes `active[i] = checked` in-place in `COMPOSITE` mode
+  (`:254-255`) — matching ij1 1.54p, which has no guard preventing all channels from being
+  unchecked — or calls `ci.set_position(i + 1, ...)` (`:266`) and updates `active[]` in
+  `COLOR` / `GRAYSCALE` modes, then refreshes the composite RGB raster via
+  `composite_image.update_image(ci)`, calls `ci.update_and_draw()` (`:274`), and syncs any
+  open dialog via `update_channels()`.
 
-* `update`'s `:145-147` is a sync whose source is a constant, and the checkboxes keep `:88`'s
-  state. **That is ij1's value and not a stand-in for it**, in every state this port can
-  reach, which is why `update` is built whole rather than raising half way down and why the
-  constructor completes on a composite image as readily as on `s.tif`.
-* `:249-277`'s checkbox arm forks on the display mode, and **only the COMPOSITE half reads the
-  array**. The other half is `imp.setPosition(i+1, ...)` (`:266`), which this port has, so a
-  checkbox on a COLOR or GRAYSCALE composite moves the current channel and works.
-
-The refusal is therefore one arm of one widget rather than a window, and it is named
-`CompositeImage.getActiveChannels` — a new `MECHANISM_NAMES` entry, declared because the
-sentence that used to carry this row named the dialog and the dialog is now built. A
-mechanism queue that kept this row under `a non-image top-level window` after the window
-landed would be pointing readers at a thing PyFiji has.
-
-**The checkbox column's size is not the array.** `:83-85` reads `getNChannels()`, which this
-port has, so the column is as long as Fiji's; it was the refusal sentence's own example of
-what the window was hiding, and it turns out to have been hiding nothing.
+**The checkbox column's size is `getNChannels()`.** `:83-85` reads `getNChannels()`, which
+this port has, capped at `CompositeImage.MAX_CHANNELS` (8).
 
 WHAT IS BUILT, AND WHAT IS STILL NAMED
 =======================================
@@ -191,16 +178,7 @@ instance = None
 #: one.
 show_listener = None
 
-#: The one arm of this class that refuses, and the mechanism it names. See the module
-#: docstring on why this is a checkbox and not a window.
-ACTIVE_CHANNELS_SENTENCE = (
-    "CompositeImage.getActiveChannels, the boolean array of which channels are shown in a "
-    "composite blend (CompositeImage.java:513-515) — a render cache ADR 0007 declines with "
-    "img, cip, rgbPixels, awtImage and currentChannel — which Channels.itemStateChanged "
-    "writes through at Channels.java:254-255 to toggle one channel of a COMPOSITE image")
-
-
-#: The *Help* button's absence, `:284`. A second declared sentence rather than a `raise` in
+#: The *Help* button's absence, `:284`. A declared sentence rather than a `raise` in
 #: `ui/channels.py`, because `_refuse` below is this module's one raiser and a window that
 #: spelled its own `NotTranscribed` would give a reader two places to look for one class's
 #: absences — and would be the only `ui/` file in the tree that raised where its `ij1/`
@@ -218,8 +196,8 @@ def _refuse(sentence):
     """One raiser, so every absence this module names says it the same way.
 
     `roi_manager`'s contract rather than `thread_lister._refuse`'s, because this module no
-    longer has one absence to name: the class door runs and the sentences left are a widget
-    arm's, a macro's and a dialog class's.
+    longer has one absence to name: the class door runs and the sentences left are a macro's
+    and a dialog class's.
     """
     raise NotTranscribed(f"PyFiji has no {sentence} yet")
 
@@ -410,6 +388,37 @@ def needs_lut_inversion(cmode, cstr, inverted_lut):
         or (cstr in ("Max", "Sum") and inverted_lut))                  # :224
 
 
+def active_states(ci, count):
+    """`:145-147` — the `count` checkbox states `update()` installs for `ci`.
+
+        boolean[] active = ci.getActiveChannels();
+        for (int i=0; i<checkbox.length; i++)
+            checkbox[i].setState(active[i]);
+
+    In `COMPOSITE` mode, reads `composite_image.get_active_channels(ci)` directly (`:145-147`).
+    In `COLOR` and `GRAYSCALE` modes, ij1's `CompositeImage.updateImage()`
+    (`CompositeImage.java:237-239`) sets `active[i] = (i == currentChannel)` and calls
+    `Channels.updateChannels()`, so only the current channel's box (`ci.position[0] - 1`) is
+    checked.
+    """
+    from pyfiji.ij1 import composite_image
+
+    if ci.display_mode == composite_image.COMPOSITE:
+        active = composite_image.get_active_channels(ci)               # :145
+        return [bool(active[i]) for i in range(count)]                 # :146-147
+    current = ci.position[0] - 1
+    return [i == current for i in range(count)]
+
+
+def _refresh_composite(ci):
+    """Refresh `ci._composite_rgb` via `composite_image.update_image` when renderable."""
+    from pyfiji.ij1 import composite_image
+    from pyfiji.ij1.image_plus import COLOR_RGB
+
+    if ci.image_type == COLOR_RGB or (ci.luts and len(ci.luts) >= ci.n_channels):
+        composite_image.update_image(ci)
+
+
 def choice_selected(index):
     """The `Choice` half of `itemStateChanged`, Channels.java:207-248.
 
@@ -435,12 +444,13 @@ def choice_selected(index):
             "re-inverts every channel's LUT when a composite mode and the image's LUT "
             "disagree about which way round white is")
     composite_image.set_mode(ci, cmode)                                # :226
+    _refresh_composite(ci)
     ci.update_and_draw()                                               # :227
     return cmode
 
 
 def checkbox_toggled(index, checked):
-    """The checkbox half of `itemStateChanged`, Channels.java:249-277 — two arms, one built.
+    """The checkbox half of `itemStateChanged`, Channels.java:249-277 — both arms built.
 
         if (ci.getMode()==IJ.COMPOSITE) {
             boolean[] active = ci.getActiveChannels();
@@ -452,16 +462,16 @@ def checkbox_toggled(index, checked):
         }
         ci.updateAndDraw();
 
-    **The COMPOSITE arm is the one refusal this row has left** and it is
-    `ACTIVE_CHANNELS_SENTENCE`; the module docstring is the argument for why that is a
-    checkbox rather than a window, and for why the *displayed* state of the boxes is right
-    without it.
+    In `COMPOSITE` mode (`:253-255`), `active[index] = bool(checked)` mutates
+    `composite_image.get_active_channels(ci)` in-place. ImageJ 1.54p has **no** guard
+    preventing all channels from being turned off (`Channels.java:254-264` contains only the
+    assignment and `IJ.recording()`), so unchecking every channel leaves all entries `False`
+    and `update_image` renders black (`SUM`/`MAX`) or white (`MIN`/`INVERT`).
 
-    The other arm has nothing absent in it: a checkbox on a COLOR or GRAYSCALE composite is
-    a channel selector, and `ImagePlus.set_position` is the statement. `checked` is unread
-    there — ij1 moves to channel `i+1` whichever way the box went, so unticking box 3 selects
-    channel 3 exactly as ticking it does, which is a thing the widget makes look like a toggle
-    and is not one.
+    In `COLOR` or `GRAYSCALE` mode (`:266`), a checkbox is a channel selector: `checked` is
+    unread and ij1 moves to channel `index + 1` whichever way the box went, then
+    `CompositeImage.updateImage` (`CompositeImage.java:237-239`) sets
+    `active[j] = (j == currentChannel)` and calls `Channels.updateChannels()`.
 
     `:275`'s `return` is inside the loop, so `updateAndDraw` runs once for the box that
     matched and the loop stops; here the index is the match and there is no loop.
@@ -472,9 +482,18 @@ def checkbox_toggled(index, checked):
     if ci is None:                                                     # :204
         return
     if ci.display_mode == composite_image.COMPOSITE:                   # :253
-        _refuse(ACTIVE_CHANNELS_SENTENCE)                              # :254-255
-    ci.set_position(index + 1, ci.position[1], ci.position[2])         # :266
+        active = composite_image.get_active_channels(ci)               # :254
+        if 0 <= index < len(active):
+            active[index] = bool(checked)                              # :255
+    else:
+        ci.set_position(index + 1, ci.position[1], ci.position[2])     # :266
+        active = composite_image.get_active_channels(ci)
+        current = ci.position[0] - 1
+        for i in range(len(active)):
+            active[i] = (i == current)
+    _refresh_composite(ci)
     ci.update_and_draw()                                               # :274
+    update_channels()
 
 
 def convert_prompt():

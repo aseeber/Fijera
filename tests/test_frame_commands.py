@@ -593,24 +593,20 @@ def test_the_error_message_names_the_more_button_twice():
 # 5. The one arm that still refuses
 # ===========================================================================
 
-def test_the_checkbox_refuses_only_in_composite_mode_and_works_in_the_other_two():
-    """`:249-277` — two arms, and only the COMPOSITE half reads `getActiveChannels`.
+def test_the_checkbox_toggles_in_composite_mode_and_selects_channel_in_the_other_two():
+    """`:249-277` — both arms are built now that `CompositeImage.getActiveChannels` is live.
 
-    This is #535's whole finding on this row. The refusal that stood here from #335 to #535
-    named the dialog and offered *"the GridBagLayout that sizes a checkbox column from the
-    current image's channel count"* as what the dialog was hiding; `:83`'s `getNChannels()` has
-    been in this port since #71, so the column was never hidden. What is absent is the array
-    the boxes are **synced from**, and it gates one arm of one widget.
-
-    The other arm has nothing absent in it: a checkbox on a COLOR or GRAYSCALE composite is a
-    channel selector (`:266`), and `checked` is unread there — ij1 moves to channel `i+1`
-    whichever way the box went, so unticking box 3 selects channel 3 exactly as ticking it
-    does. A widget that looks like a toggle and is not one.
+    In `COMPOSITE` mode, `checkbox_toggled(i, state)` updates `active[i]` in-place without
+    moving `imp.position`. In `COLOR` or `GRAYSCALE` mode, a checkbox is a channel selector
+    (`:266`), and `checked` is unread — ij1 moves to channel `i+1` whichever way the box went,
+    so unticking box 3 selects channel 3 exactly as ticking it does.
     """
     imp = composite_image.wrap(stack(3, 3, 1, 1), composite_image.COMPOSITE)
     WindowManager.set_current_image(imp)
-    with pytest.raises(NotTranscribed, match="getActiveChannels"):
-        channels.checkbox_toggled(1, False)
+    channels.checkbox_toggled(1, False)
+    assert composite_image.get_active_channels(imp)[:3] == [True, False, True]
+    channels.checkbox_toggled(1, True)
+    assert composite_image.get_active_channels(imp)[:3] == [True, True, True]
 
     composite_image.set_mode(imp, composite_image.COLOR)
     channels.checkbox_toggled(2, False)
@@ -619,16 +615,13 @@ def test_the_checkbox_refuses_only_in_composite_mode_and_works_in_the_other_two(
     assert imp.position[0] == 2
 
 
-def test_the_surviving_absence_names_a_method_and_not_a_window():
-    """The sentence moved from a row's door to one arm of one checkbox, and says so.
+def test_the_active_channels_refusal_is_retired_and_neither_row_refuses():
+    """`ACTIVE_CHANNELS_SENTENCE` is retired now that `get_active_channels` is live.
 
-    **It is deliberately not a `MECHANISM_NAMES` entry.** That vocabulary is keyed on labels
-    that refuse and `Channels Tool...` runs, so the entry would have counted zero;
-    `tools/command_survey.py`'s retired-entry comment carries the rule — *a mechanism name is
-    bought by a label, and an arm of a built row has no label to pay with.*
+    Neither `Channels Tool...` nor `Commands...` is in `live_refusals()`, and
+    `CompositeImage.getActiveChannels` is not a `MECHANISM_NAMES` entry.
     """
-    assert "getActiveChannels" in channels.ACTIVE_CHANNELS_SENTENCE
-    assert "PlugInDialog" not in channels.ACTIVE_CHANNELS_SENTENCE
+    assert getattr(channels, "ACTIVE_CHANNELS_SENTENCE", None) is None
     assert "CompositeImage.getActiveChannels" not in dict(cs.MECHANISM_NAMES)
     assert CHANNELS not in cs.live_refusals()
     assert COMMANDS not in cs.live_refusals()
@@ -754,16 +747,15 @@ def test_every_citation_the_channels_module_makes_is_the_line_it_claims(pattern,
     assert line_of("Channels.java", pattern) == expected
 
 
-def test_the_declaration_the_surviving_absence_names_is_the_accessor_and_not_the_copy():
-    """`CompositeImage.getActiveChannels` is declared at `:513-515`.
+def test_the_accessor_is_declared_at_513_and_the_former_refusal_is_retired():
+    """`CompositeImage.getActiveChannels` is declared at `:513-515` and is now live.
 
-    `ij1/composite_image.py:845` cites `:616-619` for `active[]`, which is `copyLuts`' **read**
-    of the array and not the accessor — a hundred lines apart, and only one of them is a
-    method. The first draft of `ACTIVE_CHANNELS_SENTENCE` took the module's citation for the
-    declaration's, which is how a correct citation of one thing becomes a wrong citation of
-    another.
+    `copyLuts`' read of `active[]` sits a hundred lines further down at `:615-619`. With
+    `composite_image.get_active_channels` built and wired into `ij1/channels.py`,
+    `ACTIVE_CHANNELS_SENTENCE` is retired.
     """
     source = io.open(TREE / "CompositeImage.java", encoding="utf-8").read().splitlines()
     assert source[512].strip() == "public boolean[] getActiveChannels() {"
     assert "getActiveChannels()" in source[614], ":615 is copyLuts' call, inside :616-619"
-    assert "CompositeImage.java:513-515" in channels.ACTIVE_CHANNELS_SENTENCE
+    assert getattr(channels, "ACTIVE_CHANNELS_SENTENCE", None) is None
+    assert callable(composite_image.get_active_channels)
