@@ -114,7 +114,9 @@ jobs:
             tests/test_macro_corpus.py \
             tests/test_example_plugins.py \
             tests/test_virtual_stack_ext.py \
-            tests/test_release_docs.py
+            tests/test_release_docs.py \
+            tests/test_release_pipeline.py \
+            tests/test_bioimaging_plugins.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})
