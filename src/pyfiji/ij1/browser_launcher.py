@@ -67,6 +67,7 @@ it and a reader who cannot find the writer should find the answer here.
 from __future__ import annotations
 
 import platform
+import shutil
 
 from pyfiji.ij1 import outside
 from pyfiji.ij1.ij import IJ, URL2
@@ -119,10 +120,22 @@ def open_url(url):
     browser_name = None                                             # :110
     # `:112`'s loop stops on the first browser that answers — `count<browsers.length &&
     # browserName==null` — which a `break` says in one place instead of two.
+    which_missing = False
     for candidate in browsers:                                      # :112
         # `:113-115` — `new String[] {"which", browsers[count]}`, waited on for its status.
-        if outside.runtime_exec(("which", candidate),
-                                "BrowserLauncher.java:113-115", waits=True) == 0:
+        if not which_missing:
+            try:
+                found = outside.runtime_exec(("which", candidate),
+                                             "BrowserLauncher.java:113-115",
+                                             waits=True) == 0
+            except FileNotFoundError:
+                # Minimal Linux containers may omit `/usr/bin/which`; fall back to
+                # `shutil.which` so candidate resolution still works cleanly.
+                which_missing = True
+                found = shutil.which(candidate) is not None
+        else:
+            found = shutil.which(candidate) is not None
+        if found:
             browser_name = candidate                                # :115
             break
     if browser_name is None:                                        # :117
