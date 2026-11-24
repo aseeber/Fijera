@@ -9,6 +9,7 @@
     python -m pyfiji --info [--json]  print environment and extension diagnostics and exit
     python -m pyfiji --list-plugins [--json]  list discovered plugins and exit
     python -m pyfiji --batch [SCRIPT [ARG]] run a macro, --eval, or --run headless and exit
+    python -m pyfiji --batch-folder DIR   run a macro, --eval, or --run across a folder headless
     python -m pyfiji --macro SCRIPT [ARG]   run a macro or script after startup
     python -m pyfiji --eval CODE      evaluate a macro string and print any return value
     python -m pyfiji --run COMMAND    run a menu command
@@ -313,6 +314,37 @@ def _run_batch(script_args, eval_code=None, run_cmd=None):
     return 0                                                     # ImageJ.java:798
 
 
+def _run_batch_folder(args):
+    """Run `--batch-folder` headlessly across a directory without Qt."""
+    from pyfiji.ext.batch import format_batch_text, run_batch_folder
+
+    macro_path = None
+    macro_arg = None
+    if args.macro:
+        macro_path = args.macro[0]
+        macro_arg = args.macro[1] if len(args.macro) > 1 else None
+
+    try:
+        summary = run_batch_folder(
+            args.batch_folder,
+            macro_path=macro_path,
+            eval_code=args.eval,
+            run_command=args.run,
+            macro_arg=macro_arg,
+            pattern=args.pattern,
+            recursive=args.recursive,
+            out_dir=args.out_dir,
+            virtual=args.virtual,
+            continue_on_error=not args.fail_fast,
+        )
+    except (FileNotFoundError, NotADirectoryError, ValueError) as exc:
+        print(f"pyfiji: error: {exc}", file=sys.stderr)
+        return 1
+
+    print(json.dumps(summary, indent=2) if args.json else format_batch_text(summary))
+    return 0 if summary["failed"] == 0 else 1
+
+
 def main(argv=None):
     from pyfiji import __version__
 
@@ -327,7 +359,7 @@ def main(argv=None):
     diag_group.add_argument("--list-plugins", action="store_true",
                             help="list discovered directory and entry-point plugins and exit")
     ap.add_argument("--json", action="store_true",
-                    help="emit machine-readable JSON with --info or --list-plugins")
+                    help="emit machine-readable JSON with --info, --list-plugins, or --batch-folder")
     ap.add_argument("--open", metavar="FILE",
                     help="open a TIFF or PGM (milestone 1's fixture, or any)")
     ap.add_argument("--demo", action="store_true",
@@ -338,6 +370,18 @@ def main(argv=None):
                     help="the ImageJ directory to read plugins and macros from")
     ap.add_argument("--batch", nargs="*", metavar="SCRIPT",
                     help="run a macro or script headless in batch mode and exit ([SCRIPT [ARG]])")
+    ap.add_argument("--batch-folder", metavar="DIR",
+                    help="run --macro, --eval, or --run headless across matching files in DIR and exit")
+    ap.add_argument("--pattern", default="*.tif*", metavar="GLOB",
+                    help="comma-separated glob pattern(s) for --batch-folder (default: *.tif*)")
+    ap.add_argument("--recursive", action="store_true",
+                    help="recurse into subdirectories with --batch-folder")
+    ap.add_argument("--out-dir", metavar="DIR",
+                    help="output directory for --batch-folder (sets PYFIJI_OUTPUT_DIR)")
+    ap.add_argument("--virtual", action="store_true",
+                    help="open TIFF/OME-TIFF stacks lazily via VirtualStack in --batch-folder")
+    ap.add_argument("--fail-fast", action="store_true",
+                    help="stop --batch-folder on the first file error")
     ap.add_argument("--macro", nargs="+", metavar="SCRIPT",
                     help="run a macro or script after startup (SCRIPT [ARG])")
     ap.add_argument("--eval", metavar="CODE",
@@ -345,8 +389,8 @@ def main(argv=None):
     ap.add_argument("--run", metavar="COMMAND",
                     help="run a menu command")
     args = ap.parse_args(argv if argv is not None else sys.argv[1:])
-    if args.json and not (args.info or args.list_plugins):
-        ap.error("--json requires --info or --list-plugins")
+    if args.json and not (args.info or args.list_plugins or args.batch_folder is not None):
+        ap.error("--json requires --info or --list-plugins (or --batch-folder)")
     if args.info:
         info = collect_info(ijpath=args.ijpath)
         print(json.dumps(info, indent=2) if args.json else format_info_text(info))
@@ -355,10 +399,14 @@ def main(argv=None):
         plugins_info = collect_plugins(ijpath=args.ijpath)
         print(json.dumps(plugins_info, indent=2) if args.json else format_plugins_text(plugins_info))
         return 0
+    if args.batch is not None and args.batch_folder is not None:
+        ap.error("--batch-folder cannot be combined with --batch")
     if args.batch is not None and len(args.batch) > 2:
         ap.error("--batch takes SCRIPT [ARG] (at most 2 arguments)")
     if args.batch is not None and not args.batch and args.eval is None and args.run is None:
         ap.error("--batch requires SCRIPT, --eval, or --run")
+    if args.batch_folder is not None and args.macro is None and args.eval is None and args.run is None:
+        ap.error("--batch-folder requires --macro, --eval, or --run")
     if args.macro is not None and len(args.macro) > 2:
         ap.error("--macro takes SCRIPT [ARG] (at most 2 arguments)")
 
@@ -396,6 +444,8 @@ def main(argv=None):
 
     if args.batch is not None:
         return _run_batch(args.batch, eval_code=args.eval, run_cmd=args.run)
+    if args.batch_folder is not None:
+        return _run_batch_folder(args)
 
     from PySide6.QtWidgets import QApplication
 
