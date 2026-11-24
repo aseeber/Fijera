@@ -1989,7 +1989,7 @@ class Interpreter:
             if ftype == mc.INDEX_OF:
                 value = self.func.index_of(s)
             elif ftype == mc.LAST_INDEX_OF:
-                value = float(s.rfind(self.func.get_string_arg()))
+                value = self.func.last_index_of(s)
             elif ftype == mc.STARTS_WITH:
                 value = 1.0 if s.startswith(self.func.get_string_arg()) else 0.0
             elif ftype == mc.ENDS_WITH:
@@ -2206,7 +2206,7 @@ class Interpreter:
             if ftype == mc.INDEX_OF:
                 s = str(java_math.cast_int(self.func.index_of(s)))
             elif ftype == mc.LAST_INDEX_OF:
-                s = str(s.rfind(self.func.get_string_arg()))
+                s = str(java_math.cast_int(self.func.last_index_of(s)))
             elif ftype == mc.STARTS_WITH:
                 s = "true" if s.startswith(self.func.get_string_arg()) else "false"
             elif ftype == mc.ENDS_WITH:

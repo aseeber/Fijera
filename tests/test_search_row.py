@@ -649,15 +649,14 @@ def test_the_declared_dialog_and_file_members_split_the_two_namespaces_exactly()
     assert set(re.findall(r'name\.equals\("(\w+)"\)', body)) == declared
     assert (set(re.findall(r'name\.startsWith\("(\w+)"\)', body))
             == set(Functions.FILE_PREFIXES_ABSENT) | set(Functions.FILE_PREFIXES_ABSENT2))
-    # 30 -> 12 in Batch 6 (B6-2 built File.* filesystem/stream helpers).
-    assert Functions.FILE_ABSENT_COUNT == 12
+    # 30 -> 12 in Batch 6 (B6-2 built File.* filesystem/stream helpers) -> 11 in Batch 15 (B15-3 built File.getName).
+    assert Functions.FILE_ABSENT_COUNT == 11
 
 
 @pytest.mark.parametrize("src,name", [
     ('Dialog.create("t"); Dialog.addNumber("n", 1);', "Dialog.addNumber"),
     ('Dialog.create("t"); Dialog.addMessage("m", 14);', "Dialog.addMessage"),
     ('s=File.openDialog("t");', "File.openDialog"),
-    ('s=File.getName("/tmp/x");', "File.getName"),
     ('print("[Log]", "x");', 'print("[Title]"'),
     ('print("~0~", "x");', 'print("~0~"'),
     ('showStatus("!busy");', 'showStatus("!...")'),
@@ -728,4 +727,5 @@ def test_the_fifteen_ids_this_ticket_added_are_twelve_names_and_three_passengers
     # and of nothing about the ticket.
     # **67 -> 68 with Batch 5 (`B5-2`)**: built `roiManager` (`_ROI_MANAGER = 1048`).
     # **68 -> 115 with Batch 6 (`B6-1`/`B6-2`/`B6-3`)**.
-    assert len(functions.BUILT_IDS) == 115
+    # **115 -> 118 with Batch 15 (`B15-3`)**: built `bitDepth`, `getThreshold`, `lastIndexOf`.
+    assert len(functions.BUILT_IDS) == 118
