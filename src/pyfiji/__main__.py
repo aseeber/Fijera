@@ -6,6 +6,8 @@
     python -m pyfiji --no-prefs       ignore IJ_Prefs.txt, run on ij1's defaults
     python -m pyfiji --ijpath DIR     say where the ImageJ directory is
     python -m pyfiji --version        print PyFiji version and exit
+    python -m pyfiji --info [--json]  print environment and extension diagnostics and exit
+    python -m pyfiji --list-plugins [--json]  list discovered plugins and exit
     python -m pyfiji --batch [SCRIPT [ARG]] run a macro, --eval, or --run headless and exit
     python -m pyfiji --macro SCRIPT [ARG]   run a macro or script after startup
     python -m pyfiji --eval CODE      evaluate a macro string and print any return value
@@ -53,7 +55,218 @@ and blanks it (`:745`) so its own macro-file scan does not then try to open the 
 as a macro, which is a problem `argparse` does not have.
 """
 import argparse
+import importlib.metadata
+import importlib.util
+import json
+import pathlib
+import platform
 import sys
+from typing import Any
+
+_CODEC_PACKAGES: tuple[tuple[str, bool, str], ...] = (
+    ("numpy", False, "array storage and .npy/.npz"),
+    ("tifffile", False, "TIFF and OME-TIFF"),
+    ("Pillow", False, "PNG, GIF, JPEG, BMP, and WebP"),
+    ("simplejpeg", False, "4:4:0 JPEG chroma upsampling"),
+    ("imagecodecs", True, "LZW TIFF decoding"),
+)
+
+_OPTIONAL_FORMAT_PACKAGES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("nd2", (".nd2",)),
+    ("pylibczirw", (".czi",)),
+    ("czifile", (".czi",)),
+    ("readlif", (".lif",)),
+    ("zarr", (".ome.zarr", ".zarr")),
+)
+
+
+def _dist_version(name: str) -> str | None:
+    """Return installed distribution version via `importlib.metadata`, or `None`."""
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def _probe_qt() -> dict[str, Any]:
+    """Return PySide6 availability and version without importing Qt or touching display."""
+    for dist_name in ("PySide6-Essentials", "PySide6"):
+        ver = _dist_version(dist_name)
+        if ver is not None:
+            return {"package": dist_name, "installed": True, "version": ver}
+    if importlib.util.find_spec("PySide6") is not None:
+        return {"package": "PySide6", "installed": True, "version": None}
+    return {"package": None, "installed": False, "version": None}
+
+
+def _probe_codecs() -> dict[str, dict[str, Any]]:
+    """Return installed status and version for baseline and optional image codecs."""
+    result: dict[str, dict[str, Any]] = {}
+    for pkg, optional, purpose in _CODEC_PACKAGES:
+        ver = _dist_version(pkg)
+        result[pkg] = {
+            "installed": ver is not None,
+            "version": ver,
+            "optional": optional,
+            "purpose": purpose,
+        }
+    return result
+
+
+def _probe_optional_formats() -> dict[str, dict[str, Any]]:
+    """Return installed status and version for `pyfiji[formats]` microscope packages."""
+    result: dict[str, dict[str, Any]] = {}
+    for pkg, exts in _OPTIONAL_FORMAT_PACKAGES:
+        ver = _dist_version(pkg)
+        result[pkg] = {
+            "installed": ver is not None,
+            "version": ver,
+            "extensions": list(exts),
+        }
+    return result
+
+
+def _resolve_plugins_dir(ijpath: str | None = None) -> pathlib.Path | None:
+    """Resolve `<ijpath>/plugins` (or `<ijpath>` if named `plugins`) without mutating prefs."""
+    base = pathlib.Path(ijpath) if ijpath else pathlib.Path.cwd()
+    candidate = base if base.name == "plugins" else base / "plugins"
+    return candidate if candidate.is_dir() else None
+
+
+def _discover_directory_plugins(
+    ijpath: str | None = None,
+) -> tuple[pathlib.Path | None, list[dict[str, str]]]:
+    """Discover `<plugins_dir>/<dir>/pyfiji.config` plugins without executing plugin code."""
+    from pyfiji import plugins as dir_plugins
+
+    plugins_dir = _resolve_plugins_dir(ijpath)
+    if plugins_dir is None:
+        return None, []
+    try:
+        entries = sorted(plugins_dir.iterdir(), key=lambda p: p.name)
+    except OSError:
+        return plugins_dir, []
+    discovered: list[dict[str, str]] = []
+    for entry in entries:
+        name = entry.name
+        if name == dir_plugins.CONFIG_NAME or "." in name or not entry.is_dir():
+            continue
+        config_path = entry / dir_plugins.CONFIG_NAME
+        if config_path.is_file():
+            discovered.append({"name": name, "config": str(config_path)})
+    return plugins_dir, discovered
+
+
+def _discover_entry_point_plugins() -> list[dict[str, str]]:
+    """Discover `pyfiji.plugins` entry points without loading them."""
+    from pyfiji.ext import entry_points as ep_mod
+
+    return [
+        {
+            "name": str(getattr(ep, "name", "")),
+            "value": str(getattr(ep, "value", "")),
+        }
+        for ep in ep_mod.discover()
+    ]
+
+
+def collect_info(ijpath: str | None = None) -> dict[str, Any]:
+    """Collect display-free environment, codec, format, and plugin diagnostics."""
+    from pyfiji import __version__
+    from pyfiji.ext import readers
+
+    plugins_dir, dir_plugins = _discover_directory_plugins(ijpath)
+    ep_plugins = _discover_entry_point_plugins()
+    return {
+        "pyfiji_version": __version__,
+        "python_version": platform.python_version(),
+        "platform": f"{sys.platform} ({platform.platform()})",
+        "qt": _probe_qt(),
+        "codecs": _probe_codecs(),
+        "optional_formats": _probe_optional_formats(),
+        "supported_extensions": list(readers.supported_extensions()),
+        "entry_point_plugins": [item["name"] for item in ep_plugins],
+        "directory_plugins": [item["name"] for item in dir_plugins],
+        "plugins_dir": str(plugins_dir) if plugins_dir is not None else None,
+    }
+
+
+def collect_plugins(ijpath: str | None = None) -> dict[str, Any]:
+    """Collect discovered directory and entry-point plugins without importing Qt."""
+    plugins_dir, dir_plugins = _discover_directory_plugins(ijpath)
+    ep_plugins = _discover_entry_point_plugins()
+    return {
+        "ijpath": ijpath,
+        "plugins_dir": str(plugins_dir) if plugins_dir is not None else None,
+        "directory_plugins": dir_plugins,
+        "entry_point_plugins": ep_plugins,
+    }
+
+
+def format_info_text(info: dict[str, Any]) -> str:
+    """Format environment diagnostics as a crisp human-readable report."""
+    qt = info["qt"]
+    if qt["installed"]:
+        qt_str = (
+            f"{qt['package']} {qt['version']}"
+            if qt["version"]
+            else f"{qt['package']} (installed)"
+        )
+    else:
+        qt_str = "not installed"
+
+    lines = [
+        f"PyFiji {info['pyfiji_version']}",
+        f"Python: {info['python_version']}",
+        f"Platform: {info['platform']}",
+        f"Qt: {qt_str}",
+        "Codecs:",
+    ]
+    for name, details in info["codecs"].items():
+        status = details["version"] if details["installed"] else "not installed"
+        tag = "optional, " if details["optional"] else ""
+        lines.append(f"  {name} ({tag}{details['purpose']}): {status}")
+
+    lines.append("Optional formats (pyfiji[formats]):")
+    for name, details in info["optional_formats"].items():
+        status = details["version"] if details["installed"] else "not installed"
+        exts = ", ".join(details["extensions"])
+        lines.append(f"  {name} ({exts}): {status}")
+
+    lines.append(f"Supported extensions: {', '.join(info['supported_extensions'])}")
+    ep_names = ", ".join(info["entry_point_plugins"]) or "(none)"
+    dir_names = ", ".join(info["directory_plugins"]) or "(none)"
+    lines.append(f"Entry-point plugins (pyfiji.plugins): {ep_names}")
+    if info.get("plugins_dir"):
+        lines.append(f"Directory plugins ({info['plugins_dir']}): {dir_names}")
+    else:
+        lines.append(f"Directory plugins (pyfiji.config): {dir_names}")
+    return "\n".join(lines)
+
+
+def format_plugins_text(plugins_info: dict[str, Any]) -> str:
+    """Format discovered directory and entry-point plugins as human-readable text."""
+    plugins_dir = plugins_info["plugins_dir"]
+    lines = [
+        f"Plugins directory: {plugins_dir if plugins_dir is not None else '(none)'}",
+        "Directory plugins (pyfiji.config):",
+    ]
+    dir_plugins = plugins_info["directory_plugins"]
+    if dir_plugins:
+        for item in dir_plugins:
+            lines.append(f"  {item['name']} ({item['config']})")
+    else:
+        lines.append("  (none)")
+
+    lines.append("Entry-point plugins (pyfiji.plugins):")
+    ep_plugins = plugins_info["entry_point_plugins"]
+    if ep_plugins:
+        for item in ep_plugins:
+            val = f" = {item['value']}" if item.get("value") else ""
+            lines.append(f"  {item['name']}{val}")
+    else:
+        lines.append("  (none)")
+    return "\n".join(lines)
 
 
 def _run_macro_file(script_args):
@@ -108,6 +321,13 @@ def main(argv=None):
         description="PyFiji — a pure-Python ImageJ/Fiji with an identical GUI.")
     ap.add_argument("-V", "--version", action="version",
                     version=f"PyFiji {__version__}")
+    diag_group = ap.add_mutually_exclusive_group()
+    diag_group.add_argument("--info", action="store_true",
+                            help="print environment and extension diagnostics and exit")
+    diag_group.add_argument("--list-plugins", action="store_true",
+                            help="list discovered directory and entry-point plugins and exit")
+    ap.add_argument("--json", action="store_true",
+                    help="emit machine-readable JSON with --info or --list-plugins")
     ap.add_argument("--open", metavar="FILE",
                     help="open a TIFF or PGM (milestone 1's fixture, or any)")
     ap.add_argument("--demo", action="store_true",
@@ -125,6 +345,16 @@ def main(argv=None):
     ap.add_argument("--run", metavar="COMMAND",
                     help="run a menu command")
     args = ap.parse_args(argv if argv is not None else sys.argv[1:])
+    if args.json and not (args.info or args.list_plugins):
+        ap.error("--json requires --info or --list-plugins")
+    if args.info:
+        info = collect_info(ijpath=args.ijpath)
+        print(json.dumps(info, indent=2) if args.json else format_info_text(info))
+        return 0
+    if args.list_plugins:
+        plugins_info = collect_plugins(ijpath=args.ijpath)
+        print(json.dumps(plugins_info, indent=2) if args.json else format_plugins_text(plugins_info))
+        return 0
     if args.batch is not None and len(args.batch) > 2:
         ap.error("--batch takes SCRIPT [ARG] (at most 2 arguments)")
     if args.batch is not None and not args.batch and args.eval is None and args.run is None:
