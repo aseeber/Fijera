@@ -12,9 +12,10 @@ def test_changelog_has_v020_and_v010_sections():
     assert changelog_path.is_file()
     text = changelog_path.read_text(encoding="utf-8")
 
+    assert "## [0.2.1] - 2026-11-24" in text
     assert "## [0.2.0] - 2026-11-23" in text
     assert "## [0.1.0] - 2026-11-22" in text
-    assert text.index("## [0.2.0]") < text.index("## [0.1.0]")
+    assert text.index("## [0.2.1]") < text.index("## [0.2.0]") < text.index("## [0.1.0]")
 
     for expected in (
         "ADR 0023",

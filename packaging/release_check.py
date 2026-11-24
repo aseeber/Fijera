@@ -1,7 +1,7 @@
 """Pre-release verification gate for PyFiji.
 
     python packaging/release_check.py
-    python packaging/release_check.py --wheel dist/pyfiji-0.2.0-py3-none-any.whl
+    python packaging/release_check.py --wheel dist/pyfiji-0.2.1-py3-none-any.whl
     python packaging/release_check.py --dist dist
 
 Verifies version consistency, required license and governance files, one-folder
@@ -52,6 +52,7 @@ PUBLIC_DISPLAY_FREE_MODULES = (
     "pyfiji.api",
     "pyfiji.ext",
     "pyfiji.ext.readers",
+    "pyfiji.ext.writers",
     "pyfiji.ext.auto_threshold",
     "pyfiji.ext.virtual_stack",
     "ij",

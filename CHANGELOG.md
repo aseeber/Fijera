@@ -5,6 +5,35 @@ All notable changes to PyFiji are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-11-24
+
+### Added
+
+- **Layer-B OME-TIFF hyperstack writer (`pyfiji.ext.writers`, `pyfiji.api.save_ome_tiff`)**:
+  - Writes 2D, 3D, 5D (`TZCYX`), RGB, and `VirtualImagePlus` hyperstacks to standards-compliant OME-TIFF with physical pixel calibration (`PhysicalSizeX/Y/Z`, units, `TimeIncrement`), channel names, and optional Deflate/LZW compression, with bare-menu-safe `OmeTiffWriter` registration (`invented == 0`).
+- **Display-free CLI diagnostics (`pyfiji --info`, `--list-plugins`, `--json`)**:
+  - Inspect PyFiji version, Python/OS/Qt environment, optional format/codec extras, and discovered plugins without launching Qt or requiring a display server.
+- **Cross-platform HiDPI / DPR hardening (`pyfiji.ui.canvas`, `pyfiji.ui.image_window`)**:
+  - Hardened coordinate mapping, zoom, ROI hit-testing, and crisp offscreen painting across `1.0x`, `1.25x`, `1.5x`, and `2.0x` Retina/HiDPI display scaling on Windows, macOS, and Linux.
+- **Additional IJ1 macro & image-processing parity**:
+  - Transcribed `getProfile()`, 1-arg `setColor(double)` (with `fillColorSet` latching), `bitDepth()`, `getThreshold(lower, upper)`, `File.getName()`, `File.getNameWithoutExtension()`, `lastIndexOf()`, `Analyzer.getRedirectImage` / `ParticleAnalyzer` redirect measurements, and `OvalRoi.draw` with crisp AA=OFF rasterization.
+  - Expanded the community macro benchmark corpus ([`benchmarks/macro_corpus.py`](benchmarks/macro_corpus.py)) from 25 to **40 macros** (**40/40 passing**, **83/83** headless ImageJ 1.54p reference metrics exact).
+- **Two additional cleanroom reference plugins & automated 3-OS release pipeline**:
+  - Added [`examples/plugins/coloc_quant/`](examples/plugins/coloc_quant/README.md) (Pearson/Manders colocalization) and [`examples/plugins/particle_tracker/`](examples/plugins/particle_tracker/README.md) (nearest-neighbor 2D+T particle tracking).
+  - Added [`.github/workflows/release.yml`](.github/workflows/release.yml) for automated 3-OS (`windows-latest`, `ubuntu-latest`, `macos-latest`) wheel/sdist + PyInstaller one-folder release builds and `SHA256SUMS.txt`.
+
+### Fixed
+
+- **True 3-OS runtime & CI parity (Windows, Ubuntu Linux, macOS)**:
+  - Fixed POSIX memory detection (`/proc`/`resource` on Linux, `sysctl` on macOS), URL/external launcher (`open`/`xdg-open`), macOS `~/Library/Preferences/IJ_Prefs.txt` and read-only prefs resilience, non-native menu bar styling on macOS/Linux, and `Liberation Sans` fallback when `Arial` is absent.
+  - Fixed `menus.py` plugin discovery on POSIX path separators, Windows-style path handling in `File.getParent()`, `DirectoryChooser` macOS Qt routing, `tools/fiji_locks.py` non-Windows imports, and LF `.gitattributes` rules for Windows CI checkouts.
+  - Fixed `Binary.outline` `snapshotCopyMode` behavior under `blackBackground=true`.
+  - Gated optional PyPI Trusted Publishing in `.github/workflows/release.yml` behind `vars.ENABLE_PYPI_PUBLISH == 'true'`.
+
+### Changed
+
+- Bumped package version from `0.2.0` to `0.2.1` (`pyproject.toml`, `src/pyfiji/__init__.py`).
+
 ## [0.2.0] - 2026-11-23
 
 ### Added
