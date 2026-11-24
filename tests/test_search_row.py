@@ -654,7 +654,7 @@ def test_the_declared_dialog_and_file_members_split_the_two_namespaces_exactly()
 
 
 @pytest.mark.parametrize("src,name", [
-    ('Dialog.create("t"); Dialog.addNumber("n", 1);', "Dialog.addNumber"),
+    ('Dialog.create("t"); Dialog.addImage("x");', "Dialog.addImage"),
     ('Dialog.create("t"); Dialog.addMessage("m", 14);', "Dialog.addMessage"),
     ('s=File.openDialog("t");', "File.openDialog"),
     ('print("[Log]", "x");', 'print("[Title]"'),
