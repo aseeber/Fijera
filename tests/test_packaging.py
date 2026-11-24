@@ -41,7 +41,7 @@ def _worktree_env() -> dict[str, str]:
 def _make_synthetic_wheel(
     path: pathlib.Path,
     *,
-    version: str = "0.2.0",
+    version: str = "0.2.1",
     omit: set[str] | None = None,
 ) -> pathlib.Path:
     omit_set = omit or set()
@@ -83,7 +83,7 @@ def test_pyproject_packaging_metadata() -> None:
     data = _load_pyproject()
     project = data["project"]
     assert project["name"] == "pyfiji"
-    assert project["version"] == "0.2.0"
+    assert project["version"] == "0.2.1"
     assert project["version"] == pyfiji.__version__
     assert project["license"] == {"file": "LICENSE"}
     assert project["scripts"]["pyfiji"] == "pyfiji.__main__:main"
@@ -106,11 +106,11 @@ def test_version_bump_across_pyfiji_and_ij() -> None:
     from pyfiji.ij1 import ij as ij1_ij
 
     pyproject_version = _load_pyproject()["project"]["version"]
-    assert pyproject_version == "0.2.0"
-    assert pyfiji.__version__ == "0.2.0"
+    assert pyproject_version == "0.2.1"
+    assert pyfiji.__version__ == "0.2.1"
     assert pyfiji.__version__ == pyproject_version
-    assert ij1_ij.get_version() == "0.2.0/1.54p"
-    assert IJ.getVersion() == "0.2.0/1.54p"
+    assert ij1_ij.get_version() == "0.2.1/1.54p"
+    assert IJ.getVersion() == "0.2.1/1.54p"
 
 
 def test_pyinstaller_spec_and_build_script_check() -> None:
@@ -155,7 +155,7 @@ def test_pyinstaller_spec_and_build_script_check() -> None:
 def test_verify_wheel_synthetic_valid_and_invalid(tmp_path: pathlib.Path) -> None:
     build_onefolder = _load_build_onefolder()
 
-    valid_whl = _make_synthetic_wheel(tmp_path / "pyfiji-0.2.0-py3-none-any.whl")
+    valid_whl = _make_synthetic_wheel(tmp_path / "pyfiji-0.2.1-py3-none-any.whl")
     assert build_onefolder.verify_wheel(valid_whl) == []
 
     missing_ofl = _make_synthetic_wheel(
@@ -170,7 +170,7 @@ def test_verify_wheel_synthetic_valid_and_invalid(tmp_path: pathlib.Path) -> Non
         version="0.1.0",
     )
     ver_errors = build_onefolder.verify_wheel(bad_version)
-    assert any("0.1.0" in err and "0.2.0" in err for err in ver_errors), ver_errors
+    assert any("0.1.0" in err and "0.2.1" in err for err in ver_errors), ver_errors
 
 
 def test_cli_version_flag_and_batch_eval_headless() -> None:
@@ -186,7 +186,7 @@ def test_cli_version_flag_and_batch_eval_headless() -> None:
             timeout=30,
         )
         assert proc.returncode == 0, f"flag={flag} stderr={proc.stderr!r}"
-        assert proc.stdout.strip() == "PyFiji 0.2.0"
+        assert proc.stdout.strip() == "PyFiji 0.2.1"
 
     no_qt_probe = subprocess.run(
         [
@@ -209,7 +209,7 @@ def test_cli_version_flag_and_batch_eval_headless() -> None:
         timeout=30,
     )
     assert no_qt_probe.returncode == 0, no_qt_probe.stderr
-    assert no_qt_probe.stdout.strip() == "PyFiji 0.2.0"
+    assert no_qt_probe.stdout.strip() == "PyFiji 0.2.1"
 
     batch_eval = subprocess.run(
         [sys.executable, "-m", "pyfiji", "--no-prefs", "--batch", "--eval", "print(1+2);"],
@@ -239,7 +239,7 @@ def test_release_check_script(tmp_path: pathlib.Path) -> None:
     assert proc.returncode == 0, f"stdout={proc.stdout!r}\nstderr={proc.stderr!r}"
     assert "Release check PASSED" in proc.stdout
 
-    valid_whl = _make_synthetic_wheel(tmp_path / "pyfiji-0.2.0-py3-none-any.whl")
+    valid_whl = _make_synthetic_wheel(tmp_path / "pyfiji-0.2.1-py3-none-any.whl")
     proc_whl = subprocess.run(
         [sys.executable, str(release_check), "--wheel", str(valid_whl)],
         cwd=str(REPO_ROOT),
