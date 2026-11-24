@@ -50,6 +50,8 @@ from __future__ import annotations
 import decimal
 import math
 import ntpath
+import os
+import subprocess
 import sys
 import threading
 import time
@@ -359,15 +361,17 @@ def get_directory(title):
     elif title2 == "luts":                                          # :1872-1877
         from pyfiji.ij1 import prefs
         ijdir = prefs.imagej_dir()                                  # :1873
+        sep = FILE_SEPARATOR if IJ.is_windows() else "/"
         # `:1874` and `:1876-1877` — ij1 writes the null arm out as an `else`.
-        dir_ = None if ijdir is None else ijdir + "luts" + FILE_SEPARATOR   # :1875
+        dir_ = None if ijdir is None else ijdir + "luts" + sep      # :1875
     elif title2 == "home":                                          # :1878-1879
         from pyfiji.ij1 import system_properties
         dir_ = system_properties.get_property("user.home")
     elif title2 == "downloads":                                     # :1880-1881
         from pyfiji.ij1 import system_properties
+        sep = FILE_SEPARATOR if IJ.is_windows() else "/"
         dir_ = (system_properties.get_property("user.home")
-                + FILE_SEPARATOR + DOWNLOADS_FOLDER_NAME)
+                + sep + DOWNLOADS_FOLDER_NAME)
     elif title2 == "startup":                                       # :1882-1883
         from pyfiji.ij1 import prefs
         dir_ = prefs.imagej_dir()
@@ -587,60 +591,124 @@ _INT_MIN = -2147483648
 _INT_MAX = 2147483647
 
 
+_PROC_SELF_STATUS = "/proc/self/status"
+_PROC_MEMINFO = "/proc/meminfo"
+
+
+def _read_proc_kb(path: str, prefix: str) -> int:
+    """Read a `<prefix> <N> kB` entry from a Linux `/proc` pseudo-file in bytes, or 0."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith(prefix):
+                    parts = line.split()
+                    if len(parts) >= 2:
+                        val = int(parts[1])
+                        return val * 1024 if val > 0 else 0
+    except (OSError, ValueError):
+        pass
+    return 0
+
+
+def _sysconf_total_memory() -> int:
+    """Return physical RAM in bytes via POSIX `os.sysconf`, or 0 if unavailable."""
+    try:
+        pages = os.sysconf("SC_PHYS_PAGES")
+        page_size = os.sysconf("SC_PAGE_SIZE")
+        if pages > 0 and page_size > 0:
+            return int(pages) * int(page_size)
+    except (AttributeError, OSError, ValueError):
+        pass
+    return 0
+
+
 def current_memory():
     """IJ.currentMemory, IJ.java:942-946 — `totalMemory() - freeMemory()`.
 
     ij1 means *JVM heap in use*. There is no heap here, so this reports the
     process's resident set, which is the nearest thing that answers the same
     question a teammate asks by clicking the status bar: how much is this using.
-    Windows only, via `psapi`; anywhere else it returns 0 and the caller degrades
-    the same way ij1 does when it cannot tell (see `max_memory`).
+
+    * Windows (`win32`): `psapi.GetProcessMemoryInfo` (`WorkingSetSize`).
+    * Linux (`linux*`): `/proc/self/status` `VmRSS` in bytes, falling back to
+      `resource.getrusage(RUSAGE_SELF).ru_maxrss * 1024` (KiB -> bytes).
+    * macOS (`darwin`): `resource.getrusage(RUSAGE_SELF).ru_maxrss` (already bytes).
+    * Anywhere else or on error: returns 0 and the caller degrades the same way
+      ij1 does when it cannot tell (see `max_memory`).
 
     Deliberately not a new dependency. `psutil` would give this in one line and
     15 MB; ADR 0012's fourteenth caution is that a dependency's cost is measured
-    against the manifest, and `ctypes` is in the standard library.
+    against the manifest, and `ctypes` / `resource` / `/proc` are in the standard
+    library and OS.
     """
-    import ctypes
-    import ctypes.wintypes as wt
+    if sys.platform == "win32":
+        import ctypes
+        import ctypes.wintypes as wt
 
-    class _Counters(ctypes.Structure):
-        _fields_ = [("cb", wt.DWORD), ("PageFaultCount", wt.DWORD),
-                    ("PeakWorkingSetSize", ctypes.c_size_t),
-                    ("WorkingSetSize", ctypes.c_size_t),
-                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-                    ("PagefileUsage", ctypes.c_size_t),
-                    ("PeakPagefileUsage", ctypes.c_size_t)]
+        class _Counters(ctypes.Structure):
+            _fields_ = [("cb", wt.DWORD), ("PageFaultCount", wt.DWORD),
+                        ("PeakWorkingSetSize", ctypes.c_size_t),
+                        ("WorkingSetSize", ctypes.c_size_t),
+                        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                        ("PagefileUsage", ctypes.c_size_t),
+                        ("PeakPagefileUsage", ctypes.c_size_t)]
+
+        try:
+            counters = _Counters()
+            counters.cb = ctypes.sizeof(_Counters)
+            # **`argtypes` is what makes this work, and leaving it out is a silent wrong
+            # answer rather than an error.** Without it ctypes passes
+            # `GetCurrentProcess`'s -1 pseudo-handle as a 32-bit int, so a 64-bit HANDLE
+            # parameter receives `0x00000000FFFFFFFF` — invalid, the call fails, and the
+            # `return 0` below then reads as "this platform cannot tell" when in fact the
+            # call was malformed. With `argtypes` declared, ctypes converts the Python
+            # int to a pointer-sized handle and the call succeeds.
+            #
+            # A `restype = wt.HANDLE` on `GetCurrentProcess` was here too, credited with
+            # the fix; a mutation removed it and nothing failed, because the callee's
+            # `argtypes` already does the conversion. It was redundant, so it is gone —
+            # a line that documents a mechanism it does not implement is worse than no
+            # line (`CONTEXT.md`'s twelfth caution).
+            kernel32 = ctypes.windll.kernel32
+            psapi = ctypes.windll.psapi
+            psapi.GetProcessMemoryInfo.argtypes = [wt.HANDLE,
+                                                   ctypes.POINTER(_Counters),
+                                                   wt.DWORD]
+            psapi.GetProcessMemoryInfo.restype = wt.BOOL
+            if not psapi.GetProcessMemoryInfo(kernel32.GetCurrentProcess(),
+                                              ctypes.byref(counters), counters.cb):
+                return 0
+            return int(counters.WorkingSetSize)
+        except (AttributeError, OSError):
+            return 0
+
+    if sys.platform.startswith("linux"):
+        rss = _read_proc_kb(_PROC_SELF_STATUS, "VmRSS:")
+        if rss > 0:
+            return rss
+        try:
+            import resource
+            val = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+            return val * 1024 if val > 0 else 0
+        except (ImportError, AttributeError, OSError, ValueError):
+            return 0
+
+    if sys.platform == "darwin":
+        try:
+            import resource
+            val = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+            return val if val > 0 else 0
+        except (ImportError, AttributeError, OSError, ValueError):
+            return 0
 
     try:
-        counters = _Counters()
-        counters.cb = ctypes.sizeof(_Counters)
-        # **`argtypes` is what makes this work, and leaving it out is a silent wrong
-        # answer rather than an error.** Without it ctypes passes
-        # `GetCurrentProcess`'s -1 pseudo-handle as a 32-bit int, so a 64-bit HANDLE
-        # parameter receives `0x00000000FFFFFFFF` — invalid, the call fails, and the
-        # `return 0` below then reads as "this platform cannot tell" when in fact the
-        # call was malformed. With `argtypes` declared, ctypes converts the Python
-        # int to a pointer-sized handle and the call succeeds.
-        #
-        # A `restype = wt.HANDLE` on `GetCurrentProcess` was here too, credited with
-        # the fix; a mutation removed it and nothing failed, because the callee's
-        # `argtypes` already does the conversion. It was redundant, so it is gone —
-        # a line that documents a mechanism it does not implement is worse than no
-        # line (`CONTEXT.md`'s twelfth caution).
-        kernel32 = ctypes.windll.kernel32
-        psapi = ctypes.windll.psapi
-        psapi.GetProcessMemoryInfo.argtypes = [wt.HANDLE,
-                                               ctypes.POINTER(_Counters),
-                                               wt.DWORD]
-        psapi.GetProcessMemoryInfo.restype = wt.BOOL
-        if not psapi.GetProcessMemoryInfo(kernel32.GetCurrentProcess(),
-                                          ctypes.byref(counters), counters.cb):
-            return 0
-        return int(counters.WorkingSetSize)
-    except (AttributeError, OSError):
+        import resource
+        val = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+        return val * 1024 if val > 0 else 0
+    except (ImportError, AttributeError, OSError, ValueError):
         return 0
 
 
@@ -651,32 +719,60 @@ def max_memory():
     and falls back to `Runtime.maxMemory()`. Neither exists here: Python has no
     heap ceiling, so the honest ceiling is the machine's physical memory.
 
+    * Windows (`win32`): `kernel32.GlobalMemoryStatusEx` (`ullTotalPhys`).
+    * Linux (`linux*`): `/proc/meminfo` `MemTotal`, falling back to
+      `os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")`.
+    * macOS (`darwin`): `os.sysconf` if supported, falling back to
+      `sysctl -n hw.memsize`.
+
     **The zero return is the load-bearing part**, and it is ij1's own: `freeMemory`
     tests `max>0` before it appends *" of N MB (x%)"* (`IJ.java:933-937`), so a
     platform this cannot read degrades to the bare in-use figure rather than
     printing a fabricated percentage.
     """
-    import ctypes
+    if sys.platform == "win32":
+        import ctypes
 
-    class _Status(ctypes.Structure):
-        _fields_ = [("dwLength", ctypes.c_ulong),
-                    ("dwMemoryLoad", ctypes.c_ulong),
-                    ("ullTotalPhys", ctypes.c_ulonglong),
-                    ("ullAvailPhys", ctypes.c_ulonglong),
-                    ("ullTotalPageFile", ctypes.c_ulonglong),
-                    ("ullAvailPageFile", ctypes.c_ulonglong),
-                    ("ullTotalVirtual", ctypes.c_ulonglong),
-                    ("ullAvailVirtual", ctypes.c_ulonglong),
-                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+        class _Status(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong),
+                        ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong),
+                        ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong),
+                        ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong),
+                        ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
 
-    try:
-        status = _Status()
-        status.dwLength = ctypes.sizeof(_Status)
-        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        try:
+            status = _Status()
+            status.dwLength = ctypes.sizeof(_Status)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return 0
+            return int(status.ullTotalPhys)
+        except (AttributeError, OSError):
             return 0
-        return int(status.ullTotalPhys)
-    except (AttributeError, OSError):
-        return 0
+
+    if sys.platform.startswith("linux"):
+        total = _read_proc_kb(_PROC_MEMINFO, "MemTotal:")
+        if total > 0:
+            return total
+        return _sysconf_total_memory()
+
+    if sys.platform == "darwin":
+        total = _sysconf_total_memory()
+        if total > 0:
+            return total
+        try:
+            out = subprocess.check_output(
+                ["sysctl", "-n", "hw.memsize"], text=True, timeout=2
+            )
+            val = int(out.strip())
+            return val if val > 0 else 0
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return 0
+
+    return _sysconf_total_memory()
 
 
 def free_memory(in_use=None, max_bytes=None):

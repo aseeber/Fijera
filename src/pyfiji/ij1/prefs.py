@@ -370,6 +370,19 @@ def _unescape(s: str) -> str:
 _imagej_dir: str | None = None
 
 
+def _path_sep() -> str:
+    """Platform path separator: `ij.FILE_SEPARATOR` on Windows, `'/'` on POSIX."""
+    return ij.FILE_SEPARATOR if ij.IJ.is_windows() else "/"
+
+
+def _path_exists(p: Path) -> bool:
+    """`p.exists()`, treating `OSError` (including sandbox `PermissionError`) as absent."""
+    try:
+        return p.exists()
+    except OSError:
+        return False
+
+
 def imagej_dir() -> str:
     """`Prefs.getImageJDir`, `Prefs.java:380-392` — where am I installed, ending in
     a separator. Four rungs, of which **ij1 itself can only ever reach two**.
@@ -503,7 +516,7 @@ def imagej_dir() -> str:
     path = menus.imagej_path()                                     # :382, rung 1
     if path is not None:
         return path                                                # :391
-    return home_dir() + ij.FILE_SEPARATOR                          # :384-389
+    return home_dir() + _path_sep()                                # :384-389
 
 
 def home_dir() -> str:
@@ -617,16 +630,24 @@ def prefs_path() -> Path | None:
     """
     # look in current directory                                    :412-419
     here = Path(os.getcwd()) / PREFS_NAME
-    if here.exists():
+    if _path_exists(here):
         return here
     # look in ImageJ directory                                     :420-429
     ij_dir = imagej_dir()[:-1]                                     # :423
     there = Path(ij_dir) / PREFS_NAME
-    if there.exists():
+    if _path_exists(there):
         return there
     # use home directory                                           :430-438
-    home = Path.home() / ".imagej" / PREFS_NAME
-    return home if home.exists() else None
+    try:
+        home_root = Path.home()
+    except (RuntimeError, OSError):
+        return None
+    if ij.IJ.is_mac_osx():                                         # :433-434
+        mac_home = home_root / "Library" / "Preferences" / PREFS_NAME
+        if _path_exists(mac_home):
+            return mac_home
+    home = home_root / PREFS_FOLDER_NAME / PREFS_NAME
+    return home if _path_exists(home) else None
 
 
 #: `Prefs.java:436` — what the third rung of `getPrefsDir` appends to `user.home` off a
@@ -678,17 +699,17 @@ def prefs_dir() -> str:
 
     # look in current directory                                    :412-419
     cwd = system_properties.get_property("user.dir")               # :414
-    if (Path(cwd) / PREFS_NAME).exists():                          # :415-416
+    if _path_exists(Path(cwd) / PREFS_NAME):                       # :415-416
         return cwd                                                 # :417
     # look in ImageJ directory                                     :420-429
     ij_dir = imagej_dir()[:-1]                                     # :422-423
-    if (Path(ij_dir) / PREFS_NAME).exists():                       # :424-425
+    if _path_exists(Path(ij_dir) / PREFS_NAME):                    # :424-425
         return ij_dir                                              # :426
     # use home directory                                           :430-438
     home = system_properties.get_property("user.home")             # :432
     if ij.IJ.is_mac_osx():                                         # :433
         return home + "/Library/Preferences"                       # :434
-    return home + ij.FILE_SEPARATOR + PREFS_FOLDER_NAME            # :436
+    return home + _path_sep() + PREFS_FOLDER_NAME                  # :436
 
 
 # ---------------------------------------------------------------------------
@@ -747,7 +768,7 @@ def pyfiji_prefs_dir() -> str:
     if _pyfiji_prefs_dir_override is not None:
         return _pyfiji_prefs_dir_override
     home = system_properties.get_property("user.home")
-    return home + ij.FILE_SEPARATOR + PYFIJI_PREFS_FOLDER_NAME
+    return home + _path_sep() + PYFIJI_PREFS_FOLDER_NAME
 
 
 def pyfiji_prefs_path() -> Path:
@@ -891,10 +912,10 @@ def custom_prefs_path() -> Path | None:
     [#648](https://github.com/aseeber/PyFiji/issues/648).
     """
     here = Path(os.getcwd()) / PREFS_NAME                          # :414-416
-    if here.exists():
+    if _path_exists(here):
         return here                                                # :418
     there = Path(imagej_dir()[:-1]) / PREFS_NAME                   # :422-425
-    return there if there.exists() else None                       # :427
+    return there if _path_exists(there) else None                  # :427
 
 
 def get_string(key: str) -> str | None:
@@ -968,7 +989,7 @@ def load(path: Path | str | None = None, *, strict_gui_scale: bool = True) -> Pa
     # returns false and nothing complains); on a first launch there is never one.
     own = pyfiji_prefs_path()
     _own_loaded_path = None
-    if own.exists():
+    if _path_exists(own):
         _file.update(parse_properties(own.read_text(encoding="latin-1")))
         _own_loaded_path = own
     # The `gui.scale` guard runs whether or not ij1's file was found, because since ADR 0022
