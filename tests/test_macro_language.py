@@ -650,8 +650,8 @@ def test_built_ids_and_the_five_dispatchers_agree_in_both_directions():
     # the bill **exactly** — each of its ids has a `case` of its own — which is the first
     # slice with no passengers and says that the gap is a property of ij1's switch rather
     # than of the ticket.
-    # 16 at #578, 30 at #586, 40 at #596, 55 at #604, 67 at #612, 68 with Batch 5 (B5-2), 115 with Batch 6 (B6-1/2/3).
-    assert len(BUILT_IDS) == 115
+    # 16 at #578, 30 at #586, 40 at #596, 55 at #604, 67 at #612, 68 with Batch 5 (B5-2), 115 with Batch 6 (B6-1/2/3), 118 with Batch 15 (B15-3).
+    assert len(BUILT_IDS) == 118
 
 
 def test_the_running_fijis_own_lut_digest_comes_back_out_of_this_port():

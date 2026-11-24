@@ -4,12 +4,12 @@ Batch 6 (`B6-3`) extraction from `Functions.java` (and its collaborators `IJ.jav
 `ImagePlus.java`, `ImageProcessor.java`, `Overlay.java`, `Line.java`, `WildcardMatch.java`)
 so `ij1/functions.py` stays small at the dispatchers.
 
-Covers 24 built-in IDs across three bands:
-  * `PREDEFINED_FUNCTION`: `RESET_MIN_MAX`, `SET_MIN_MAX`, `SET_THRESHOLD`, `MAKE_LINE`,
-    `MAKE_OVAL`, `PUT_PIXEL`, `SET_PIXEL`, `SELECT_IMAGE`, `GET_STATISTICS`,
+Covers 26 built-in IDs across three bands (Batch 6 `B6-3` + Batch 15 `B15-3`):
+  * `PREDEFINED_FUNCTION`: `RESET_MIN_MAX`, `SET_MIN_MAX`, `SET_THRESHOLD`, `GET_THRESHOLD`,
+    `MAKE_LINE`, `MAKE_OVAL`, `PUT_PIXEL`, `SET_PIXEL`, `SELECT_IMAGE`, `GET_STATISTICS`,
     `GET_PIXEL_SIZE`, `OPEN`, `CLOSE`, `SAVE_AS`, `SET_AUTO_THRESHOLD`,
     `GET_RAW_STATISTICS`, `MAKE_POLYGON`
-  * `NUMERIC_FUNCTION`: `GET_WIDTH`, `GET_HEIGHT`, `NIMAGES`, `IS_OPEN`,
+  * `NUMERIC_FUNCTION`: `GET_WIDTH`, `GET_HEIGHT`, `NIMAGES`, `BIT_DEPTH`, `IS_OPEN`,
     `GET_SLICE_NUMBER`, `GET_VALUE`, `OVERLAY`
   * `STRING_FUNCTION`: `GET_TITLE`
 """
@@ -80,6 +80,32 @@ def get_slice_number(func) -> float:
     """`Functions.getFunctionValue` `GET_SLICE_NUMBER` arm (`Functions.java:231`)."""
     func.interp.get_parens()                                      # :231
     return float(func.get_image().current_slice)                  # :231
+
+
+def bit_depth(func) -> float:
+    """`Functions.getFunctionValue` `BIT_DEPTH` arm (`Functions.java:217`)."""
+    func.interp.get_parens()                                      # :217
+    return float(func.get_image().bit_depth())                    # :217
+
+
+def get_threshold(func) -> None:
+    """`Functions.getThreshold()`, `Functions.java:2043-2060`."""
+    from pyfiji.ij1.image_plus import NO_THRESHOLD
+
+    lower = func.get_first_variable()                             # :2044
+    upper = func.get_last_variable()                              # :2045
+    imp = func.get_image()                                        # :2046
+    t1 = float(imp.min_threshold)                                 # :2048
+    t2 = float(imp.max_threshold)                                 # :2049
+    if t1 == NO_THRESHOLD:                                        # :2050
+        t1 = -1.0                                                 # :2051
+        t2 = -1.0                                                 # :2052
+    else:                                                         # :2053
+        cal = imp.calibration                                     # :2054
+        t1 = float(cal.get_c_value(t1))                           # :2055
+        t2 = float(cal.get_c_value(t2))                           # :2056
+    lower.set_value(t1)                                           # :2058
+    upper.set_value(t2)                                           # :2059
 
 
 def get_pixel_size(func) -> None:

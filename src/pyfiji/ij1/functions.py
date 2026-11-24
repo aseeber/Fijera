@@ -241,7 +241,9 @@ BUILT_IDS = frozenset(
        mc.GET_STATISTICS, mc.GET_PIXEL_SIZE, mc.OPEN, mc.CLOSE, mc.SAVE_AS,
        mc.SET_AUTO_THRESHOLD, mc.GET_RAW_STATISTICS, mc.MAKE_POLYGON,
        mc.GET_WIDTH, mc.GET_HEIGHT, mc.NIMAGES, mc.IS_OPEN,
-       mc.GET_SLICE_NUMBER, mc.GET_VALUE, mc.OVERLAY, mc.GET_TITLE))
+       mc.GET_SLICE_NUMBER, mc.GET_VALUE, mc.OVERLAY, mc.GET_TITLE,
+       # Batch 15 (B15-3): Top real-world IJ1 macro built-ins from corpus
+       mc.BIT_DEPTH, mc.GET_THRESHOLD, mc.LAST_INDEX_OF))
 
 
 class Functions:
@@ -396,6 +398,8 @@ class Functions:
             return self.get_stack_size()                          # :214
         if identifier == mc.LENGTH_OF:
             return str_math.length_of(self)                       # :215
+        if identifier == mc.BIT_DEPTH:
+            return img_io.bit_depth(self)                         # :217
         if identifier == mc.IS_OPEN:
             return img_io.is_open(self)                           # :219
         if identifier == mc.INDEX_OF:
@@ -406,6 +410,8 @@ class Functions:
             # only the member one was reachable; this is the top-level spelling, which is
             # the one `macros/Search.txt:86` uses.
             return self.index_of(None)                            # :221
+        if identifier == mc.LAST_INDEX_OF:
+            return str_math.last_index_of(self, None)             # :222
         if identifier == mc.CHAR_CODE_AT:
             return str_math.char_code_at(self)                    # :223
         if identifier in (mc.STARTS_WITH, mc.ENDS_WITH):
@@ -650,6 +656,10 @@ class Functions:
             from pyfiji.ij1 import macro_builtins_image_io as img_io
 
             img_io.select_image(self)                             # :136
+        elif identifier == mc.GET_THRESHOLD:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.get_threshold(self)                            # :153
         elif identifier == mc.GET_PIXEL_SIZE:
             from pyfiji.ij1 import macro_builtins_image_io as img_io
 
@@ -2198,6 +2208,12 @@ class Functions:
             self.interp.get_right_paren()
         return float(s1.find(s2) if from_index == 0 else s1.find(s2, from_index))
 
+    def last_index_of(self, s1: str | None) -> float:
+        """`:222` (and `Interpreter.java:1755, 1985`) — delegates to `macro_builtins_str_math`."""
+        from pyfiji.ij1 import macro_builtins_str_math as str_math
+
+        return str_math.last_index_of(self, s1)
+
     def matches(self, s: str | None) -> float:
         """`:5660-5670` — `String.matches`, which anchors the whole string.
 
@@ -2453,7 +2469,7 @@ class Functions:
     #: to a reader: the first consumes its own parentheses and the second does not.
     FILE_MEMBERS = (
         "openAsString", "separator", "rename", "copy", "append", "saveString",
-        "getLength", "length", "getNameWithoutExtension", "getDirectory",
+        "getLength", "length", "getNameWithoutExtension", "getName", "getDirectory",
         "getAbsolutePath", "getParent", "exists", "isDirectory", "isFile",
         "makeDirectory", "mkdir", "lastModified", "dateLastModified", "delete",
     )
@@ -2471,9 +2487,9 @@ class Functions:
     #: that grades these against `Functions.java` greps for the literal ij1 writes.
     FILE_PREFIXES_ABSENT = ("setDefaultDir", "getDefaultDir")
 
-    #: The one arm **below** `:4406` still absent (`getName`), kept separate from the tuple
-    #: above because `:4406` (`new File(getStringArg())`) runs before it.
-    FILE_MEMBERS_ABSENT2 = ("getName",)
+    #: Empty as of Batch 15 (`B15-3`, which built `File.getName`): every arm **below**
+    #: `:4406` (`new File(getStringArg())`) is now transcribed.
+    FILE_MEMBERS_ABSENT2 = ()
 
     #: Empty, and declared rather than omitted: `:4407-4439` has **no** `startsWith` arm,
     #: and a reader comparing the two halves should find that stated. `str.startswith(())`

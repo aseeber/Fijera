@@ -1361,6 +1361,26 @@ def _java_file_parent(path: str) -> str | None:
     return parent
 
 
+def _java_file_name(path: str) -> str:
+    """`new java.io.File(path).getName()` (`Functions.java:4407, 4411, 4417`).
+
+    Cross-platform: normalizes both `/` and `\\` separators, strips trailing
+    separators, and strips a Windows drive prefix (`C:` / `C:\\`) so Windows
+    and POSIX paths behave identically on every OS.
+    """
+    if not path:
+        return ""
+    norm = path.replace("\\", "/").rstrip("/")
+    if not norm:
+        return ""
+    if len(norm) >= 2 and norm[1] == ":" and norm[0].isalpha():
+        norm = norm[2:]
+        if not norm:
+            return ""
+    idx = norm.rfind("/")
+    return norm[idx + 1:] if idx >= 0 else norm
+
+
 def do_file_post_fold(func, name: str, path: str) -> tuple[bool, str | None]:
     """`Functions.doFile` members below `:4406`'s `new File(getStringArg())` fold."""
     if name in ("getLength", "length"):                           # :4408-4409
@@ -1369,11 +1389,13 @@ def do_file_post_fold(func, name: str, path: str) -> tuple[bool, str | None]:
         except OSError:
             return True, "0"
     if name == "getNameWithoutExtension":                         # :4410-4415
-        name2 = pathlib.PurePath(path).name
-        dot_idx = name2.rfind(".")
-        if dot_idx >= 0:
-            name2 = name2[:dot_idx]
-        return True, name2
+        name2 = _java_file_name(path)                             # :4411
+        dot_idx = name2.rfind(".")                                # :4412
+        if dot_idx >= 0:                                          # :4413
+            name2 = name2[:dot_idx]                               # :4414
+        return True, name2                                        # :4415
+    if name == "getName":                                         # :4416-4417
+        return True, _java_file_name(path)                        # :4417
     if name == "getDirectory":                                    # :4418-4420
         parent = _java_file_parent(path)
         return True, (parent.replace("\\", "/") + "/") if parent is not None else ""
