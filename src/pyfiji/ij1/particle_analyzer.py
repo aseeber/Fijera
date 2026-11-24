@@ -382,11 +382,9 @@ NOT_TRANSCRIBED = {
         "perimeter, so serving the filter off it would reject particles by a wrong "
         "number where there is now a refusal. Only a Circularity field other than 0.0-1.0 "
         "reaches it"),
-    "redirect": (
-        "Analyzer.getRedirectImage (:504-512), which measures one image through another's "
-        "pixels: ij1/analyzer.py has the flag and not the image, and the slice-matching "
-        "arm at :508-510 picks a plane out of the redirect stack by the analysed image's "
-        "own index. Set Measurements...' Redirect to: choice is the only writer"),
+    # **`redirect` left with Batch 15 (`B15-4`)**: `analyzer.get_redirect_image`
+    # (`Analyzer.java:346-364`) and `ParticleAnalyzer.analyze`'s `:504-512` / `:561` /
+    # `:864-873` / `:878` now resolve the redirected image or matching stack slice.
     "rgb": (
         "ParticleAnalyzer's RGB arm — run:275-279 reads a thresholded ByteProcessor out "
         "of the image's \"Mask\" property and analyze:513-518 reads the unthresholded "
@@ -725,6 +723,8 @@ class ParticleAnalyzer:
         self.image_type2 = BYTE
         self.calibration = None                                   # :124
         self.roi_needs_image = False                              # :139
+        self.redirect_imp = None                                  # :141
+        self.redirect_ip = None                                   # :142
         self.total_area = 0.0                                     # :149
         #: `:147-148`, and they are **fields rather than locals**: `analyze:588` only
         #: computes them `if (r==null)`, so a second `analyze` on one instance reuses the
@@ -1082,8 +1082,19 @@ class ParticleAnalyzer:
         # `:503`'s `ip.setProgressBar(null)` silences the per-filter bar; PyFiji's progress
         # goes through `IJ.show_progress` alone (`progress_bar.show`), which has no
         # processor-side sink to null out.
-        if analyzer_module.is_redirect_image():                   # :504
-            _refuse("redirect")                                   # :505-512
+        self.redirect_imp = None                                  # :141
+        self.redirect_ip = None                                   # :142
+        if analyzer_module.is_redirect_image():                   # :504-512
+            self.redirect_imp = analyzer_module.get_redirect_image(imp)  # :505
+            if self.redirect_imp is None:                         # :506
+                return False
+            depth = self.redirect_imp.stack_size()                # :507
+            if depth > 1 and depth == imp.stack_size():           # :508-510
+                from pyfiji.ij1 import image_stack
+                self.redirect_ip = image_stack.stack_of(
+                    self.redirect_imp).get_processor(imp.current_slice)
+            else:                                                 # :511-512
+                self.redirect_ip = self.redirect_imp.processor()
         elif imp.image_type == COLOR_RGB:                         # :513
             _refuse("rgb")                                        # :514-518
         if not self.set_threshold_levels(imp, wip):               # :520
@@ -1094,10 +1105,10 @@ class ParticleAnalyzer:
             _refuse("insitu")                                     # :525
         if self.show_choice not in (NOTHING, OVERLAY_OUTLINES, OVERLAY_MASKS):   # :526
             _refuse("show")                                       # :527-559
-        # `:561` is `redirectImp!=null ? redirectImp.getCalibration() : imp.getCalibration()`
-        # and the redirect arm is refused at `:504`, so it is the image's own. A **field**
-        # rather than a local because ij1's is one and `analyzeParticle:892` reads it there.
-        self.calibration = imp.calibration                        # :561
+        self.calibration = (                                      # :561
+            self.redirect_imp.calibration
+            if self.redirect_imp is not None else imp.calibration
+        )
         if self.measurements == 0:                                # :563
             self.measurements = analyzer_module.get_measurements()            # :564
         self.measurements &= ~measurements_module.LIMIT           # :565
@@ -1286,11 +1297,17 @@ class ParticleAnalyzer:
                 self.fill_color = -3.4028234663852886e38          # -Float.MAX_VALUE
             else:                                                 # :860-861
                 return False
-        # `:863-873`. `imageType2` is `imageType` unless a redirect image is in play, and
-        # `:504` refuses that by name — so the two are equal on every path that reaches
-        # here, and `image_statistics.get_statistics`' own dispatch on the plane's dtype is
-        # the same four-way switch `getStatistics:948-960` makes.
         self.image_type2 = self.image_type                        # :863
+        if self.redirect_ip is not None:                          # :864-873
+            rt_type = self.redirect_ip.image_type
+            if rt_type == GRAY16:                                 # :865-866
+                self.image_type2 = SHORT
+            elif rt_type == GRAY32:                               # :867-868
+                self.image_type2 = FLOAT
+            elif rt_type == COLOR_RGB:                            # :869-870
+                self.image_type2 = RGB
+            else:                                                 # :871-872
+                self.image_type2 = BYTE
         return True                                               # :874
 
     def erase_outside_roi(self, work, wip, r, mask, exclude_edge_particles) -> bool:
@@ -1360,7 +1377,7 @@ class ParticleAnalyzer:
         what `showDialog:377-378`'s division by `unitSquared` is for, and why `Pixel units`
         changes no comparison here.
         """
-        ip2 = wip                                                 # :878, no redirect
+        ip2 = self.redirect_ip if self.redirect_ip is not None else wip  # :878
         wand.auto_outline(x, y, self.level1, self.level2)         # :879
         if wand.npoints == 0:                                     # :880
             IJ.log(f"wand error: {x} {y}")                        # :881

@@ -2761,6 +2761,10 @@ def draw_roi(p: Painter, sx, sy, sw, sh, mag, show_handles=True, roi=None,
     if roi.type == LINE:
         _draw_line_roi(p, roi, sx, sy, sw, sh, mag, show_handles)
         return
+    if roi.type == OVAL:                                      # OvalRoi.java:248-300
+        _draw_oval_roi(p, roi, sx, sy, sw, sh, mag, show_handles,
+                       default_color=default_color)
+        return
     from pyfiji.ij1 import roi_decoder                        # noqa: PLC0415
 
     if roi.subtype == roi_decoder.SUBTYPE_TEXT:
@@ -2820,7 +2824,7 @@ def draw_roi(p: Painter, sx, sy, sw, sh, mag, show_handles=True, roi=None,
     p.set_color(colour)
     if roi.stroke_width > 0:                                  # :1323-1324
         p.set_stroke_width(_scaled_stroke(roi, mag))
-    p.set_antialias(True)                                     # :1325, setRenderingHint
+    p.set_antialias(roi.anti_alias)                           # :1325, setRenderingHint
     if roi.corner_diameter > 0:                               # :1326
         raise NotTranscribed(                                 # :1327-1335
             "Roi.draw's rounded-corner arm (Roi.java:1326-1335) is drawRoundRect, which "
@@ -2858,6 +2862,52 @@ def _scaled_stroke(roi, mag):
     if not roi.scale_stroke_width or mag == 1.0:
         return roi.stroke_width
     return roi.stroke_width * mag
+
+
+def _draw_oval_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
+                   default_color=None):
+    """`OvalRoi.draw(Graphics)`, OvalRoi.java:248-300 — stroke/fill plus eight inset handles.
+
+    Sets `KEY_ANTIALIASING` from `roi.anti_alias` (`Roi.setRenderingHint`, `Roi.java:2014-2017`)
+    and delegates to `p.draw_oval` / `p.fill_oval`. `QtPainter` and `RecordingPainter` draw
+    both antialiased and crisp ellipses; `RasterPainter` draws crisp ellipses when
+    `anti_alias` is `False` and refuses antialiased coverage when `anti_alias` is `True` so
+    `flatten-reference.tsv`'s byte-exact Java2D contract is preserved.
+    """
+    colour = roi.stroke_color if roi.stroke_color is not None else (
+        ROI_COLOR if default_color is None else default_color)    # :249
+    if roi.fill_color is not None:                                # :250
+        colour = roi.fill_color
+    p.set_color(colour)                                           # :251
+    if roi.stroke_width > 0:                                      # :270-271
+        p.set_stroke_width(_scaled_stroke(roi, mag))
+    p.set_antialias(roi.anti_alias)                               # :272, setRenderingHint
+    if roi.fill_color is not None:                                # :273
+        p.fill_oval(sx, sy, sw, sh)                               # :278
+        if roi.stroke_color is not None:                          # :279-282
+            p.set_color(roi.stroke_color)
+            p.draw_oval(sx, sy, sw, sh)
+    else:                                                         # :284-285
+        p.draw_oval(sx, sy, sw, sh)
+    if show_handles:                                              # :286, clipboard==null && !overlay
+        outer, inner = handle_size_for(sw / mag, sh / mag, mag)
+        sw2 = int(0.14645 * roi.width * mag)                      # :263
+        sh2 = int(0.14645 * roi.height * mag)                     # :264
+        sx2 = sx + sw // 2                                        # :265
+        sy2 = sy + sh // 2                                        # :266
+        sx3 = sx + sw                                             # :267
+        sy3 = sy + sh                                             # :268
+        for hx, hy in (                                           # :287-294
+            (sx + sw2, sy + sh2),
+            (sx3 - sw2, sy + sh2),
+            (sx3 - sw2, sy3 - sh2),
+            (sx + sw2, sy3 - sh2),
+            (sx2, sy),
+            (sx3, sy2),
+            (sx2, sy3),
+            (sx, sy2),
+        ):
+            _handle(p, hx, hy, outer, inner)
 
 
 def _draw_line_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles):
