@@ -208,8 +208,9 @@ def ensure_headless_pyfiji() -> None:
     from pyfiji.ij1.window_manager import WindowManager
 
     if not _RUNTIME_INSTALLED:
-        _PREFS_TMPDIR = tempfile.TemporaryDirectory(prefix="pyfiji_macro_prefs_")
-        prefs.set_pyfiji_prefs_dir(pathlib.Path(_PREFS_TMPDIR.name))
+        if prefs._pyfiji_prefs_dir_override is None:
+            _PREFS_TMPDIR = tempfile.TemporaryDirectory(prefix="pyfiji_macro_prefs_")
+            prefs.set_pyfiji_prefs_dir(pathlib.Path(_PREFS_TMPDIR.name))
         ext.install(None)
 
         orig_log = IJ.log
@@ -299,6 +300,7 @@ def reset_pyfiji_state() -> None:
     if rt is not None:
         rt.reset()
     analyzer.set_measurements(M.AREA | M.MEAN | M.MIN_MAX)
+    analyzer.set_precision(3)
     analyzer.set_redirect_image(None)
     macro_builtins_array_table.clear_named_tables()
 

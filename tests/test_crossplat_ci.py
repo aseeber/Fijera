@@ -214,9 +214,17 @@ def test_ui_fonts_cross_platform_fallback_chain_and_resolution(tmp_path: pathlib
         fonts_dir=fonts_dir,
     ) == "Liberation Sans"
 
-    # 7. Default OS resolution on the live system preserves existing ij_font behavior
+    # 7. Default OS resolution on the live system preserves ij_font behavior on Windows/macOS
+    #    and falls back cleanly to Liberation Sans / DejaVu Sans / SansSerif on Linux without Arial.
     live_resolved = ui_fonts.resolve_ui_family()
     assert live_resolved in ui_fonts.CROSSPLAT_FALLBACK_FAMILIES
     f = ui_fonts.ij_font(15)
     assert QFontInfo(f).pixelSize() == 15
-    assert list(f.families()) == list(ij1_fonts.UI_FONT_FAMILIES)
+    if live_resolved == "Arial":
+        assert list(f.families()) == list(ij1_fonts.UI_FONT_FAMILIES)
+    else:
+        assert f.families()[0] == live_resolved
+        assert list(f.families()) == [
+            live_resolved,
+            *[fam for fam in ui_fonts.fallback_families() if fam != live_resolved],
+        ]
