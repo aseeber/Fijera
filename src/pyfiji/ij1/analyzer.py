@@ -146,10 +146,10 @@ NOT TRANSCRIBED, each named rather than dropped
     first exactly backwards — `ij1/overlay_labels.py` is the refusal and ADR 0007 §6 is why.)
   * **`IJ.register(Analyzer.class)`** (`:94`) — ij1's class-unloading guard. PyFiji's
     modules are imported once and never discarded, so there is nothing to register.
-  * **`getRedirectStats` and `getRedirectImageOrStack`** (`:332-378`) — the redirect
-    fields are here because `doSetDialog` writes them and `isRedirectImage` is public API
-    two other classes read, but the two methods that *use* a redirect are behind the same
-    `ImageStatistics` the measuring half is.
+  * ~~**`getRedirectStats` and `getRedirectImageOrStack`** (`:332-378`)~~ — transcribed,
+    together with `getRedirectImage` (`:346-364`), so `Measure`, `measureLength` and
+    `ParticleAnalyzer` all resolve redirected measurements against the target image or
+    matching stack slice.
   * **The save prompt inside `resetCounter`** (`:945-953`) — ~~*`ij.gui.YesNoCancelDialog`
     and*~~ `ij.plugin.MeasurementsWriter`, the box having been built by
     [#620](https://github.com/aseeber/PyFiji/issues/620). Unreachable here because two of
@@ -294,9 +294,9 @@ _umeans: list[float] | None = None
 #: `docs/wayfinder/filler-reference.tsv`.
 mark_width = 0
 
-#: `:45-47`, the "Redirect To:" trio. `doSetDialog` and `set_redirect_image` write them.
-#: Choosing an image under *Redirect to:* makes `is_redirect_image()` answer True, and
-#: `measure` then refuses on `NOT_TRANSCRIBED["redirect"]`.
+#: `:45-47`, the "Redirect To:" trio. `doSetDialog` and `set_redirect_image` write them,
+#: and `get_redirect_image` / `get_redirect_stats` read them during `measure`,
+#: `measure_length` and `ParticleAnalyzer.analyze`.
 _redirect_target = 0
 _redirect_title = ""
 _redirect_image = None
@@ -344,11 +344,6 @@ NOT_TRANSCRIBED = {
     "length": ("PolygonRoi.getLength, Roi.convertLineToArea and ij.plugin.Straightener "
                "which Analyzer.measureLength needs for irregular and wide lines "
                "(Analyzer.java:443-530)"),
-    "redirect": ("Analyzer.getRedirectStats and getRedirectImageOrStack "
-                 "(Analyzer.java:332-378), which re-measure a second image through the "
-                 "Redirect to: choice. The fields are here because doSetDialog writes "
-                 "them, and the two methods that use one are behind the same "
-                 "ij.process.ImageStatistics options saveResults declines"),
     "overlay": ("Analyzer.addRoiToOverlay (Analyzer.java:119-147), which ends in "
                 "Overlay.drawLabels, drawNames and drawBackgrounds -- three flags "
                 "ij1/overlay_labels.py declines and ui/canvas.py could not paint. "
@@ -590,11 +585,14 @@ def set_redirect_image(imp) -> None:
     """`setRedirectImage(ImagePlus)`, `:319-330`. `null` disables redirected sampling.
 
     Public API with callers outside this class — `ij.plugin.filter.ParticleAnalyzer` and
-    the macro function `setOption("redirect", ...)` — so it is built even though the two
-    methods that *read* a redirect are not. `imp.win` is held opaquely by
-    `ij1/window_manager.py`, so the *"non-displayed images"* arm at `:327-328` tests
-    `imp.win is None` the way ij1 tests `imp.getWindow()==null`.
+    the macro function `setOption("redirect", ...)` — and read by `get_redirect_image`.
+    In headless PyFiji, images opened in `WindowManager` have `imp.win is None` even though
+    they are tracked by `WindowManager.get_image`; `_redirect_image` is therefore kept only
+    for genuinely unregistered standalone `ImagePlus` objects (`WindowManager.get_image(id)`
+    is `None`), so closing a registered redirect image still reports it as not found.
     """
+    from .window_manager import WindowManager
+
     global _redirect_target, _redirect_title, _redirect_image
     if imp is None:                                          # :320-323
         _redirect_target = 0
@@ -602,9 +600,39 @@ def set_redirect_image(imp) -> None:
         _redirect_image = None
     else:                                                    # :324-329
         _redirect_target = imp.id
-        _redirect_title = imp.get_title()
-        if getattr(imp, "win", None) is None:                # :327-328
+        _redirect_title = imp.title
+        if (getattr(imp, "win", None) is None                # :327-328
+                and WindowManager.get_image(imp.id) is None):
             _redirect_image = imp
+        else:
+            _redirect_image = None
+
+
+def get_redirect_image(cimp):
+    """`getRedirectImage(ImagePlus)`, `:346-364` — ij1's own *"Returns the image selected
+    in the 'Redirect To:' popup menu of the Analyze/Set Measurements dialog, or null if
+    'None' is selected, the image was not found or the image is not the same size as
+    currentImage."*
+    """
+    from . import macro
+    from .window_manager import WindowManager
+
+    global _redirect_target
+    rimp = WindowManager.get_image(_redirect_target)         # :347
+    if rimp is None:                                         # :348-349
+        rimp = _redirect_image
+    if rimp is None:                                         # :350-356
+        IJ.error("Analyzer", f'Redirect image ("{_redirect_title}")\n'
+                 "not found.")
+        _redirect_target = 0
+        macro.abort()
+        return None
+    if rimp.width != cimp.width or rimp.height != cimp.height:   # :357-362
+        IJ.error("Analyzer", f'Redirect image ("{_redirect_title}") \n'
+                 "is not the same size as the current image.")
+        macro.abort()
+        return None
+    return rimp                                              # :363
 
 
 def reset_counter() -> bool:
@@ -701,6 +729,10 @@ class Analyzer:
     `DOES_ALL+NO_CHANGES` for the fourth, so only `Measure` ever reaches `run(ip)` — and
     `NO_CHANGES` is why a measurement leaves no undo behind.
     """
+
+    is_redirect_image = staticmethod(is_redirect_image)
+    set_redirect_image = staticmethod(set_redirect_image)
+    get_redirect_image = staticmethod(get_redirect_image)
 
     def __init__(self, imp=None, measurements=None, rt=None):
         """ij1's four constructors, `:58-89`, told apart by which arguments arrive.
@@ -853,19 +885,59 @@ class Analyzer:
             self.measure_length(roi)
             return
         if is_redirect_image():                              # :278-281
-            # `getRedirectStats` — named in the header, behind the same `ImageStatistics`
-            # options the redirect's own measurement would ask for.
-            _refuse("redirect")
-        stats = self.imp.get_statistics(self.measurements)   # :282
+            stats = self.get_redirect_stats(self.measurements, roi)
+            if stats is None:
+                return
+        else:
+            stats = self.imp.get_statistics(self.measurements)   # :282
         # `:283-284` — `if (!IJ.isResultsWindow() && IJ.getInstance()!=null) reset()`.
         # Unreachable; see the docstring.
         self.save_results(stats, roi)                        # :285
 
+    def _get_redirect_image_or_stack(self, cimp):
+        """`getRedirectImageOrStack(ImagePlus)`, `:332-340`."""
+        rimp = get_redirect_image(cimp)                      # :333
+        if rimp is not None:                                 # :334
+            depth = rimp.stack_size()                        # :335
+            if (depth > 1 and depth == cimp.stack_size()     # :336
+                    and rimp.current_slice != cimp.current_slice):
+                rimp.set_slice(cimp.current_slice)           # :337
+        return rimp                                          # :339
+
+    def get_redirect_stats(self, m_options: int, roi):
+        """`getRedirectStats(int, Roi)`, `:366-377`."""
+        from . import image_statistics
+
+        redirect_imp = self._get_redirect_image_or_stack(self.imp)   # :367
+        if redirect_imp is None:                                     # :368-369
+            return None
+        ip = redirect_imp.processor()                                # :370
+        if self.imp.title == "mask" and self.imp.bit_depth() == 8:  # :371-373
+            mask = self.imp.processor().pixels
+            rect = (0, 0, self.imp.width, self.imp.height)
+        else:                                                        # :374-375
+            if roi is not None and roi.is_area():
+                rect = roi.bounds_rect()
+                mask = _roi_module().get_mask(roi)
+            else:
+                rect = None
+                mask = None
+        threshold = (
+            (redirect_imp.min_threshold, redirect_imp.max_threshold)
+            if redirect_imp.is_threshold() else None
+        )
+        return image_statistics.get_statistics(                      # :376
+            ip, m_options, redirect_imp.calibration, rect, mask,
+            threshold=threshold,
+        )
+
     def measure_length(self, roi) -> None:
         """`measureLength(Roi)`, `Analyzer.java:443-530`."""
-        imp2 = self.imp
-        if is_redirect_image():
-            _refuse("redirect")
+        imp2 = self._get_redirect_image_or_stack(self.imp) if is_redirect_image() else None  # :444
+        if imp2 is not None:                                 # :445-446
+            imp2.set_roi(roi)
+        else:                                                # :447-448
+            imp2 = self.imp
         roi_mod = _roi_module()
         if roi.type in (roi_mod.POLYLINE, roi_mod.FREELINE):
             _refuse("length")
@@ -1030,8 +1102,10 @@ class Analyzer:
         _redirect_target = 0 if index == 0 else w_list[index - 1]       # :216
         _redirect_title = titles[index]                      # :217
         imp = WindowManager.get_image(_redirect_target)      # :218
-        _redirect_image = (imp if imp is not None                        # :219
-                           and getattr(imp, "win", None) is None else None)
+        # Images returned by `WindowManager.get_image` are already tracked by
+        # `WindowManager` (or `Interpreter` batch mode), so keeping `_redirect_image`
+        # None ensures closing them later is detected as not found in headless runs.
+        _redirect_image = None                               # :219
 
         prec = int(java_int(gd.get_next_number()))           # :221, `(int)` of a double
         if prec < 0:                                         # :222
@@ -1466,9 +1540,9 @@ class Analyzer:
             if r_imp is None:
                 r_imp = _redirect_image
             if r_imp is not None:
-                s = r_imp.get_title()
+                s = r_imp.title
         else:                                                # :818-819
-            s = self.imp.get_title()
+            s = self.imp.title
         # `:820-822` is commented out in ij1 and would strip a four-character extension
         # from the title. Left out, as ij1 leaves it out.
         roi = self.imp.roi                                   # :823

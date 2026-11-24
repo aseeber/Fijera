@@ -171,8 +171,10 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
     """
     # **`manager` left with Batch 5 (`B5-2`)**, built rather than reworded:
     # `add_to_roi_manager` now routes particles directly to `RoiManager` (`:1032`).
+    # **`redirect` left with Batch 15 (`B15-4`)**: `analyzer.get_redirect_image`
+    # and `ParticleAnalyzer.analyze:504-512` now resolve redirected measurements.
     assert set(pa.NOT_TRANSCRIBED) == {
-        "show", "glasbey", "circularity", "redirect", "rgb",
+        "show", "glasbey", "circularity", "rgb",
         "insitu", "four"}
     for arm, sentence in pa.NOT_TRANSCRIBED.items():
         with pytest.raises(NotTranscribed) as raised:
