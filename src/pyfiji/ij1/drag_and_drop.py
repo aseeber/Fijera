@@ -502,7 +502,11 @@ class DragAndDrop:
             # PyFiji not having built something is not an ij1 exception report, and the
             # worker above says so in words instead.
             raise
-        except Exception:                                         # :203 — catch(Throwable)
+        except ImportError as exc:
+            IJ.show_status(f"Optional reader missing: {_name_of(f)}")
+            IJ.error("Drag and Drop", str(exc))
+            return None
+        except Exception as exc:                                  # :203 — catch(Throwable)
             # ij1 calls `IJ.handleException(e)` (`:205`), which builds a stack trace and
             # opens an "Exception" TextWindow. PyFiji has no text window, so the trace
             # goes to `IJ.log`, which is where `Executer.run` sends its own.
@@ -517,6 +521,8 @@ class DragAndDrop:
             #
             # `Macro.MACRO_CANCELED` (`:204`) has no counterpart: PyFiji has no macro
             # interpreter, so no exception here can carry that message.
+            IJ.show_status(f"Cannot open {_name_of(f)}")
+            IJ.error("Drag and Drop", f"Failed to open {_name_of(f)}: {exc}")
             IJ.log("Exception\n \n" + traceback.format_exc())
             return None
 
@@ -534,9 +540,12 @@ class DragAndDrop:
         except OSError:
             resolved = str(path)
         if not path.exists():                                     # :177
+            IJ.show_status(f"File not found: {path.name}")
             IJ.log(f"File not found: {resolved}")                 # :201
             return None
-        if path.is_dir():                                         # :178
+        name = path.name
+        is_zarr_store = name.lower().endswith((".ome.zarr", ".zarr"))
+        if path.is_dir() and not is_zarr_store:                  # :178
             if self.open_as_virtual_stack:
                 raise NotTranscribed(                             # :180
                     'DragAndDrop.openFile\'s right-edge directory arm — '
@@ -548,7 +557,6 @@ class DragAndDrop:
                 "DragAndDrop.openDirectory (DragAndDrop.java:209-219) — "
                 "trimFileList then FolderOpener.run over the whole folder; #41 "
                 "built FolderOpener's dialog and import but not this entry")
-        name = path.name
         # :184-194 is one `if/else if/else if/else` chain and it is transcribed as one:
         # the final `else` catches both *not a right-edge drop* and *a right-edge drop whose
         # suffix matched none of the three*, which is why the flag is re-tested on each arm
@@ -611,12 +619,23 @@ class DragAndDrop:
         image and lets `image_plus.show` put it on screen through the seam ADR 0009
         built for it.
         """
-        from pyfiji.ij1 import opener
+        from pyfiji.ij1 import opener, roi_decoder, roi_manager
+        from pyfiji.ij1.window_manager import WindowManager
 
-        imp = opener.open_image(path)
-        if imp is not None:
-            imp.show()
-        return imp
+        p = pathlib.Path(path)
+        if not p.is_dir() and (
+            p.suffix.lower() == ".roi" or opener.get_file_type(p) == opener.ROI
+        ):
+            roi = roi_decoder.decode(p.read_bytes(), p.name)
+            imp = WindowManager.current_image
+            if imp is not None:
+                imp.set_roi(roi)
+                return imp
+            rm = roi_manager.get_roi_manager()
+            rm.open(str(p))
+            return None
+
+        return opener.open(path)
 
 
 def parse_html(s: str) -> str:
