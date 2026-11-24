@@ -1,9 +1,18 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller one-folder spec for PyFiji.
+"""Cross-platform PyInstaller one-folder spec for PyFiji (Windows, Linux, macOS).
 
 ADR 0004 requires a one-folder (COLLECT) distribution so the Qt/PySide6 shared
-libraries remain separate replaceable files under LGPLv3 section 4(d)(1).
-Never convert this spec to a one-file bundle.
+libraries (Qt6Core/Gui/Widgets as .dll on Windows, libQt6*.so* on Linux, and
+Qt*.framework or libQt6*.dylib on macOS) remain separate replaceable files under
+LGPLv3 section 4(d)(1). Never convert this spec to a one-file bundle.
+
+Cross-platform invariants enforced by ``packaging/build_onefolder.py --check``:
+- ``COLLECT`` one-folder output (``dist/pyfiji/pyfiji.exe`` on Windows,
+  ``dist/pyfiji/pyfiji`` on Linux and macOS)
+- ``exclude_binaries=True`` on ``EXE``
+- ``console=True`` so ``--batch`` and ``--version`` write cleanly to stdout on all OSes
+- ``argv_emulation=False`` so macOS builds do not inject Carbon/AppKit argv shims
+  that conflict with Qt6's event loop
 """
 import importlib.util
 import os
@@ -53,6 +62,7 @@ a = Analysis(
     excludes=[
         "PySide6.QtWebEngineCore",
         "PySide6.QtWebEngineWidgets",
+        "PySide6.QtWebEngineQuick",
     ],
     noarchive=False,
     optimize=0,

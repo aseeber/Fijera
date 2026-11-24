@@ -30,6 +30,23 @@ CROSSPLAT_FALLBACK_FAMILIES: tuple[str, ...] = (
 #: Default directory where optional bundled `LiberationSans-*.ttf` files live.
 BUNDLED_FONTS_DIR: pathlib.Path = pathlib.Path(__file__).resolve().parent.parent / "fonts"
 
+#: Bundled font directories already registered with Qt in this process.
+_REGISTERED_FONT_DIRS: set[pathlib.Path] = set()
+
+
+def _ensure_bundled_fonts_registered(
+    fonts_dir: pathlib.Path | str | None = None,
+) -> None:
+    """Lazily register bundled `LiberationSans-*.ttf` fonts once per directory."""
+    if QApplication.instance() is None:
+        return
+    target = pathlib.Path(fonts_dir) if fonts_dir is not None else BUNDLED_FONTS_DIR
+    if target in _REGISTERED_FONT_DIRS:
+        return
+    if target.is_dir():
+        register_bundled_fonts(target)
+        _REGISTERED_FONT_DIRS.add(target)
+
 
 def fallback_families(requested: str = "Arial") -> tuple[str, ...]:
     """Ordered cross-platform fallback chain starting from `requested`.
@@ -138,8 +155,20 @@ def ij_font(pixel_size: int, families: Sequence[str] | None = None, bold: bool =
     entirely: all eight of its labels are single words. `Show All` and `Close All`
     both carry a `" A"` pair, and Qt drew them 55 and 56 against GDI's 56 and 57.
     """
+    requested = list(families or fonts.UI_FONT_FAMILIES)
+    resolved_families = requested
+    if requested and QApplication.instance() is not None:
+        _ensure_bundled_fonts_registered()
+        if families is None or requested[0] in CROSSPLAT_FALLBACK_FAMILIES:
+            available = list(QFontDatabase.families())
+            if requested[0] not in available:
+                resolved = resolve_ui_family(requested[0], available_families=available)
+                resolved_families = [resolved] + [
+                    fam for fam in fallback_families(requested[0]) if fam != resolved
+                ]
+
     f = QFont()
-    f.setFamilies(list(families or fonts.UI_FONT_FAMILIES))
+    f.setFamilies(resolved_families)
     f.setPixelSize(pixel_size)
     f.setHintingPreference(hinting_for(pixel_size))
     f.setKerning(False)
