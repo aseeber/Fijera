@@ -42,13 +42,17 @@ from __future__ import annotations
 
 import argparse
 import ctypes as C
-import ctypes.wintypes as W
 import os
 import pathlib
 import re
 import subprocess
 import sys
 import time
+
+if sys.platform == "win32":
+    import ctypes.wintypes as W
+else:
+    W = None
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 TOOLS = REPO / "tools"
@@ -76,16 +80,27 @@ KINDS = ("fiji-session", "desktop")
 # The lock
 # ---------------------------------------------------------------------------------------
 
-k32 = C.WinDLL("kernel32", use_last_error=True)
+k32 = C.WinDLL("kernel32", use_last_error=True) if sys.platform == "win32" else None
 
 
 def alive(pid: int) -> bool:
-    """Whether `pid` is a running process -- `OpenProcess` with query-limited access.
+    """Whether `pid` is a running process -- `OpenProcess` with query-limited access on Windows,
+    `os.kill(pid, 0)` on POSIX.
 
-    `os.kill(pid, 0)` is the portable idiom and it is wrong here: on Windows Python maps signal
+    `os.kill(pid, 0)` is the portable idiom and it is wrong on Windows: Python maps signal
     0 onto `TerminateProcess`, so the "check" kills what it finds. This is the reading
     `tools/native_filedialog.py` was carrying alone; it imports it from here now.
     """
+    if k32 is None:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        except OSError:
+            return False
+        return True
     handle = k32.OpenProcess(0x1000, False, pid)     # PROCESS_QUERY_LIMITED_INFORMATION
     if not handle:
         return False

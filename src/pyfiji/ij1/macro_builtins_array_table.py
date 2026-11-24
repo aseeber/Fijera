@@ -1350,12 +1350,18 @@ def _java_file_parent(path: str) -> str | None:
 
     Java's `File` strips trailing separators and normalizes path separators before
     computing `getParent()`, so `File.getParent("/a/b/")` returns the parent of `b`
-    rather than `/a/b`, and roots / bare filenames return `None`.
+    rather than `/a/b`, and roots / bare filenames return `None`. Cross-platform:
+    uses `ntpath` when a Windows-style backslash path is passed on POSIX.
     """
     if not path:
         return None
-    norm = os.path.normpath(path)
-    parent = os.path.dirname(norm)
+    if "\\" in path and "/" not in path:
+        import ntpath
+        norm = ntpath.normpath(path)
+        parent = ntpath.dirname(norm)
+    else:
+        norm = os.path.normpath(path)
+        parent = os.path.dirname(norm)
     if not parent or parent == norm:
         return None
     return parent

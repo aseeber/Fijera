@@ -260,11 +260,11 @@ def setup_plugins_and_macros_paths() -> None:
     is not transcribed; `IJ.debugMode` is `-debug`'s flag (`ImageJ.java:739-740`) and
     PyFiji has no `-debug`.
     """
-    from pyfiji.ij1 import ij, prefs
+    from pyfiji.ij1 import prefs
 
     global _imagej_path, _plugins_path, _macros_path
     _imagej_path = _plugins_path = _macros_path = None             # :1002
-    sep = ij.FILE_SEPARATOR
+    sep = os.sep
     current_dir = prefs.home_dir()                                 # :1003
     # `:1004-1005`'s `if (currentDir==null) return;` is unreachable — `prefs.home_dir`
     # captures on first ask rather than relying on `Prefs.load` having run, which is
@@ -2682,7 +2682,7 @@ def check_subdirectory(path, dir_, v):
         elif has_underscore and (name.endswith(".jar") or name.endswith(".zip")):  # :1118
             if _jar_files is None:
                 _jar_files = []                                      # :1119
-            _jar_files.append(f + ij.FILE_SEPARATOR + name)           # :1120
+            _jar_files.append(f + os.sep + name)                      # :1120
         elif valid_macro_name(name, has_underscore):                 # :1122
             if _macro_files is None:
                 _macro_files = []                                    # :1123
@@ -3028,18 +3028,16 @@ def get_submenu_name(jar_path):
     four get `None` and land in `Plugins` — which is why `_add_sorted`'s only live arm is
     `addItemSorted` into the Plugins menu and not `addOrdered`.
     """
-    from pyfiji.ij1 import ij
-
     plugins = plugins_path()
     if plugins is None:                                              # :897-898
         return None
     if jar_path.startswith(plugins):                                 # :899
         jar_path = jar_path[len(plugins) - 1:]                       # :900
-    index = jar_path.rfind(ij.FILE_SEPARATOR)                        # :901
+    index = max(jar_path.rfind("/"), jar_path.rfind("\\"))           # :901
     if index < 0:
         return None                                                  # :902
     name = jar_path[:index]                                          # :903
-    index = name.rfind(ij.FILE_SEPARATOR)                            # :904
+    index = max(name.rfind("/"), name.rfind("\\"))                   # :904
     if index < 0:
         return None                                                  # :905
     name = name[index + 1:]                                          # :906
