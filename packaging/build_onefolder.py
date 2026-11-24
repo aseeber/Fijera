@@ -1,7 +1,7 @@
-"""Build or validate the PyFiji PyInstaller one-folder distribution.
+"""Build or validate the PyFiji PyInstaller one-folder distribution (Windows, Linux, macOS).
 
     python packaging/build_onefolder.py --check   # validate spec and paths (no PyInstaller required)
-    python packaging/build_onefolder.py           # build dist/pyfiji/pyfiji.exe via PyInstaller
+    python packaging/build_onefolder.py           # build dist/pyfiji/pyfiji(.exe) via PyInstaller
 
 One-folder (COLLECT) packaging keeps the Qt/PySide6 shared libraries as separate
 replaceable files as required by LGPLv3 section 4(d)(1) (see docs/adr/0004-lgpl-compliance.md).
@@ -23,6 +23,7 @@ PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 LICENSE_PATH = REPO_ROOT / "LICENSE"
 LICENSES_DIR = REPO_ROOT / "licenses"
 REQUIRED_LICENSE_FILES = ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt")
+REQUIRED_QT_MODULES = ("Core", "Gui", "Widgets")
 REQUIRED_WHEEL_ENTRIES = (
     "pyfiji/__init__.py",
     "ij/__init__.py",
@@ -93,6 +94,8 @@ def check_prerequisites(*, require_pyinstaller: bool) -> list[str]:
                 errors.append(f"{SPEC_PATH.name} EXE() must set exclude_binaries=True (one-folder)")
             if not _has_keyword_bool(tree, "EXE", "console", True):
                 errors.append(f"{SPEC_PATH.name} EXE() must set console=True")
+            if not _has_keyword_bool(tree, "EXE", "argv_emulation", False):
+                errors.append(f"{SPEC_PATH.name} EXE() must set argv_emulation=False")
 
     if require_pyinstaller and importlib.util.find_spec("PyInstaller") is None:
         errors.append(
@@ -102,17 +105,83 @@ def check_prerequisites(*, require_pyinstaller: bool) -> list[str]:
     return errors
 
 
-def verify_bundle(dist_root: pathlib.Path) -> list[str]:
+def _normalize_platform(platform: str | None = None) -> str:
+    """Normalize a ``sys.platform`` string to ``'win32'``, ``'linux'``, or ``'darwin'``."""
+    plat = (sys.platform if platform is None else platform).lower()
+    if plat.startswith("win") or plat in ("cygwin", "msys"):
+        return "win32"
+    if plat.startswith("darwin") or plat == "macos":
+        return "darwin"
+    if plat.startswith("linux"):
+        return "linux"
+    return plat
+
+
+def executable_name(platform: str | None = None) -> str:
+    """Return the platform-appropriate launcher filename (``'pyfiji.exe'`` or ``'pyfiji'``)."""
+    return "pyfiji.exe" if _normalize_platform(platform) == "win32" else "pyfiji"
+
+
+def _find_missing_qt_libraries(bundle_dir: pathlib.Path, norm_platform: str) -> list[str]:
+    """Validate that replaceable Qt6 shared libraries exist under ``bundle_dir`` (LGPLv3 §4(d)(1))."""
+    entries = list(bundle_dir.rglob("*"))
+    file_names = [p.name for p in entries if p.is_file()]
+    file_names_lower = {name.lower() for name in file_names}
+    dir_names = {p.name for p in entries if p.is_dir()}
+
+    errors: list[str] = []
+    if norm_platform == "win32":
+        for mod in REQUIRED_QT_MODULES:
+            expected = f"Qt6{mod}.dll"
+            if expected.lower() not in file_names_lower:
+                errors.append(
+                    f"missing replaceable Qt6 shared library ({expected}) for LGPLv3 §4(d)(1) "
+                    f"under {bundle_dir}"
+                )
+    elif norm_platform == "linux":
+        for mod in REQUIRED_QT_MODULES:
+            prefix = f"libQt6{mod}.so"
+            if not any(name == prefix or name.startswith(prefix + ".") for name in file_names):
+                errors.append(
+                    f"missing replaceable Qt6 shared library ({prefix}*) for LGPLv3 §4(d)(1) "
+                    f"under {bundle_dir}"
+                )
+    elif norm_platform == "darwin":
+        for mod in REQUIRED_QT_MODULES:
+            fw_dir = f"Qt{mod}.framework"
+            bin_name = f"Qt{mod}"
+            dylib_prefix = f"libQt6{mod}"
+            has_framework = fw_dir in dir_names
+            has_bin = bin_name in file_names
+            has_dylib = any(
+                name.startswith(dylib_prefix) and name.endswith(".dylib")
+                for name in file_names
+            )
+            if not (has_framework or has_bin or has_dylib):
+                errors.append(
+                    f"missing replaceable Qt6 shared library "
+                    f"({bin_name} / {dylib_prefix}*.dylib / {fw_dir}) for LGPLv3 §4(d)(1) "
+                    f"under {bundle_dir}"
+                )
+    else:
+        errors.append(f"unsupported platform for Qt6 shared-library verification: {norm_platform!r}")
+    return errors
+
+
+def verify_bundle(dist_root: pathlib.Path, platform: str | None = None) -> list[str]:
     """Verify the produced one-folder bundle structure under ``dist_root/pyfiji``."""
     errors: list[str] = []
-    bundle_dir = dist_root / "pyfiji"
+    bundle_dir = pathlib.Path(dist_root) / "pyfiji"
     if not bundle_dir.is_dir():
         return [f"missing output folder: {bundle_dir}"]
 
-    exe_name = "pyfiji.exe" if sys.platform == "win32" else "pyfiji"
+    norm_platform = _normalize_platform(platform)
+    exe_name = executable_name(norm_platform)
     exe_path = bundle_dir / exe_name
     if not exe_path.is_file():
         errors.append(f"missing launcher executable: {exe_path}")
+
+    errors.extend(_find_missing_qt_libraries(bundle_dir, norm_platform))
 
     # PyInstaller 6 places bundled datas under _internal/; PyInstaller 5 places them at root.
     license_candidates = (
