@@ -116,7 +116,11 @@ jobs:
             tests/test_virtual_stack_ext.py \
             tests/test_release_docs.py \
             tests/test_release_pipeline.py \
-            tests/test_bioimaging_plugins.py
+            tests/test_bioimaging_plugins.py \
+            tests/test_macro_gaps_b17.py \
+            tests/test_ome_writer.py \
+            tests/test_cli_diagnostics.py \
+            tests/test_hidpi_canvas.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

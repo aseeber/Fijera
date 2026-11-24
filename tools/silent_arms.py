@@ -2883,8 +2883,9 @@ ROW_EXPOSURE = 246
 #: saying the thing is *unbuilt* leaves by the front door. The three gates that did not
 #: move are `bounded` 9, `subject` 13 and `arity` 3.
 # Batch 2026-11-15 (B5): `subject` 13 -> 12 (`OverlayCommands.addSelection` / `RoiProperties` landed).
+# Batch 2026-11-24 (B17): `bounded` 9 -> 8 (`Functions._drawing_color` retired its absence bullet for `setColor(n)` when 1-arg `setColor(double)` landed in B17-1).
 GATED = {
-    "bounded": 9,
+    "bounded": 8,
     "subject": 12,
     "corrected": 9,
     "arity": 3,

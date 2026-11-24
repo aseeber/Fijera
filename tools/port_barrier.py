@@ -4146,8 +4146,9 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-11-22 (B11): +1 module (`ij1/memory.py` in B11-3); -3 refusing defs (365 -> 362) and -2 whole-body refusals (74 -> 72) as `new_plugin._refuse`, `commands._refuse`, and `toolbar.set_tool2` retired.
 # Batch 2026-11-22 (B12): +5 modules (`api.py`, `ext/__init__.py`, `ext/entry_points.py`, `ext/auto_threshold.py`, `ext/readers.py`); -1 refusing def (362 -> 361) as all 17 `AutoThresholder` methods are now transcribed in `ij1/auto_thresholder.py` (`get_threshold` no longer raises `NotTranscribed`).
 # Batch 2026-11-23 (B13): +1 module (`ext/virtual_stack.py`).
-MODULES = 337               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 361         # defs with a reachable-in-body `raise NotTranscribed`
+# Batch 2026-11-24 (B17): +1 module (`ext/writers.py` in B17-2); -1 refusing def (`Functions.set_color` 1-arg `setColor(double)` transcribed in B17-1).
+MODULES = 338               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 360         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 72    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
