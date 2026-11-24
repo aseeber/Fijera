@@ -17,8 +17,8 @@ in temporary directories (no binary fixtures committed, no GUI windows opened, i
    `Merge Channels...`, `Stack to RGB`.
 3. **Z-Stack & Profiling (08–10, 30–33):** `Z Project...` (`Max Intensity`, `Average Intensity`,
    `Sum Slices`, `Standard Deviation`, `Median`), `nSlices` / `setSlice` / `getStatistics`
-   focus-sweep profiling, line intensity profiling (`makeLine`, `ProfilePlot`-backed `getStatistics`,
-   subpixel `getValue(x, y)` FWHM, `getValue("Length")`), 16-bit stack combined histogram &
+   focus-sweep profiling, line intensity profiling (`makeLine`, native `getProfile()`,
+   `Array.getStatistics`, `getValue("Length")`), 16-bit stack combined histogram &
    percentiles via `getRawStatistics`, contiguous & non-contiguous `Make Substack...`, and
    `Make Montage...` (full-scale & scaled bordered grids).
 4. **ROI Manager Batch (11–13, 37):** `roiManager("Reset")`, `roiManager("Add")`,
@@ -35,7 +35,7 @@ in temporary directories (no binary fixtures committed, no GUI windows opened, i
    pixels), `Overlay.addSelection`, `Overlay.size`, `Overlay.getType`, `Overlay.indexAt`,
    `Overlay.getBounds`, `Overlay.remove`, `Flatten`, `saveAs("PNG", ...)`.
 7. **Morphology & Filtering (20–22, 28, 35–36):** `Open`, `Close-`, `Dilate`, `Erode`,
-   `Fill Holes`, `Distance Map` (EDM), `Skeletonize`, `Median...`, `Unsharp Mask...`,
+   `Fill Holes`, `Distance Map` (EDM), `Skeletonize`, `Outline`, `Median...`, `Unsharp Mask...`,
    `Find Edges`, 32-bit custom `Convolve...` kernels (normalized sharpening & zero-sum Laplacian),
    `RankFilters` (`Mean...`, `Variance...`, `Maximum...` − `Minimum...` Beucher gradient),
    `Duplicate...`, `Crop`, `Flip Vertically`, `Rotate 90 Degrees Left`, `Rotate... `, `Scale...`.
@@ -43,9 +43,9 @@ in temporary directories (no binary fixtures committed, no GUI windows opened, i
    `Array.concat`, `Array.reverse`, `Array.getSequence`, `Array.findMaxima`, `Array.rankPositions`,
    `Array.filter`, `split`, `replace`, `substring`, `lastIndexOf`, `String.pad`, `String.join`,
    `File.saveString`, `File.length`, `File.getDirectory`, `File.getParent`, `File.getName`,
-   `File.getNameWithoutExtension`, `bitDepth()`, `List.*`, `Math.constrain` / `Math.map` /
-   `Math.log10`, user-defined functions & recursion, `getPixel`, `Table.create` / `Table.set` /
-   `Table.get`.
+   `File.getNameWithoutExtension`, `bitDepth()`, 1-arg `setColor(value)` + `Fill`, `List.*`,
+   `Math.constrain` / `Math.map` / `Math.log10`, user-defined functions & recursion, `getPixel`,
+   `Table.create` / `Table.set` / `Table.get`.
 
 ## Reproducing
 
@@ -105,9 +105,9 @@ Wall-clock time is measured in pass 1 without `tracemalloc` overhead; peak Pytho
 | 25 | `25_recursion_functions_and_tables` | Macro Language Idioms | PASS | 9.1 | 79.8 | fact7=5040, gcd=6, diag_sum=360, table_size=10 |
 | 26 | `26_redirect_mask_to_fluor_quant` | Nuclei & Cell Counting | PASS | 45.7 | 247.8 | bd=8/16, count=6, bright=4, mean_fluor=2750.0, direct=800.0 |
 | 27 | `27_autothreshold_getthreshold_suite` | Nuclei & Cell Counting | PASS | 22.2 | 280.0 | bd=8, lo=[Tri=15,Li=32,Mom=83,Yen=53], fg%=[26.7,18.7,9.6,13.9] |
-| 28 | `28_binary_distance_skeleton_morph` | Morphology & Filtering | PASS | 85.5 | 431.2 | filled_gain=16px, edm_max=9.00, skel_px=104 |
-| 29 | `29_flatfield_16bit_32bit_correction` | Multi-Channel & Ratio | PASS | 25.7 | 983.7 | bd=16->32, raw_ratio=1.466, corr_ratio=1.000, scaled_ctr=3199.9 |
-| 30 | `30_line_intensity_profile_fwhm` | Z-Stack & Profiling | PASS | 47.9 | 82.3 | len=72.0, mean=58.28, peak=240.0@48.0, fwhm=11.00 |
+| 28 | `28_binary_distance_skeleton_morph` | Morphology & Filtering | PASS | 87.0 | 432.5 | filled_gain=16px, edm_max=9.00, skel_px=104, outline_px=260 |
+| 29 | `29_flatfield_16bit_32bit_correction` | Multi-Channel & Ratio | PASS | 24.8 | 985.6 | bd=16->32, raw_ratio=1.466, corr_ratio=1.000, scaled_ctr=3199.9 |
+| 30 | `30_line_intensity_profile_fwhm` | Z-Stack & Profiling | PASS | 21.3 | 68.3 | len=72.0, n=73, mean=57.75, peak=240.0@48.0, fwhm=10.00 |
 | 31 | `31_zstack_stddev_median_project` | Z-Stack & Profiling | PASS | 13.2 | 493.4 | sd_bd=32, sd_blink=1264.9, sd_static=0.0, med_static=2200, med_blink=200 |
 | 32 | `32_stack_raw_histogram_percentiles` | Z-Stack & Profiling | PASS | 361.1 | 287.6 | bd=16, slices=6, px=24576, p10=49, p50=97, p95=515 |
 | 33 | `33_substack_montage_labeled_grid` | Z-Stack & Profiling | PASS | 29.0 | 195.0 | sub_z=6, montage=100x66, bd=8, pw=0.5, saved=1 |
@@ -117,11 +117,11 @@ Wall-clock time is measured in pass 1 without `tracemalloc` overhead; peak Pytho
 | 37 | `37_multi_roi_overlay_and_manager_summary` | ROI Manager Batch | PASS | 21.8 | 110.0 | ov=4, rm=4, avg=136.25, table=4, csv=1 |
 | 38 | `38_table_sort_and_custom_csv_export` | Batch Folder Processing | PASS | 8.4 | 59.0 | rows=6, sorted=C04..C02, top3=245.0, csv=129B |
 | 39 | `39_cross_platform_path_parsing_b15` | Macro Language Idioms | PASS | 2.8 | 32.3 | posix=plate_A02.ome.tif, win=ctrl_01, parents=exp01/Exp_02, dots=9,13 |
-| 40 | `40_bitdepth_array_peaks_list_math` | Macro Language Idioms | PASS | 5.3 | 47.6 | depths=8,16,24,32, peaks=3 (top=7), filt=2, list=2, map=50 |
+| 40 | `40_bitdepth_array_peaks_list_math` | Macro Language Idioms | PASS | 6.3 | 54.7 | depths=8,16,24,32, fill16=1000, fill32=12.5, peaks=3 (top=7), filt=2, list=2, map=50 |
 
 - **Pass rate:** **40 / 40 (100%)**
-- **Cumulative PyFiji runtime (all 40 macros):** **2,991.9 ms** (~3.0 s total, median 22.85 ms/macro)
-- **Max per-macro peak `tracemalloc`:** **1,528.7 KB** (~1.5 MB)
+- **Cumulative PyFiji runtime (all 40 macros):** **2,807.3 ms** (~2.8 s total)
+- **Max per-macro peak `tracemalloc`:** **1,529.0 KB** (~1.5 MB)
 
 ## Headless ImageJ 1.54p (`ij-1.54p.jar`) Parity & Runtime Comparison
 
@@ -138,17 +138,17 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
 | `23_array_stats_sort_rank` | 3.0 | 0.8 | MATCH | exact parity (6/6 metrics) |
 | `24_string_parsing_filename_metadata` | 5.1 | 3.1 | MATCH | exact parity (6/6 metrics) |
 | `27_autothreshold_getthreshold_suite` | 22.2 | 16.6 | MATCH | exact parity (11/11 metrics) |
-| `28_binary_distance_skeleton_morph` | 85.5 | 22.0 | MATCH | exact parity (3/3 metrics) |
-| `30_line_intensity_profile_fwhm` | 47.9 | 16.5 | MATCH | exact parity (5/5 metrics) |
-| `32_stack_raw_histogram_percentiles` | 361.1 | 17.8 | MATCH | exact parity (6/6 metrics) |
-| `34_oval_edit_draw_and_overlay_flatten` | 13.0 | 11.5 | MATCH | exact parity (8/8 metrics) |
-| `39_cross_platform_path_parsing_b15` | 2.8 | 0.7 | MATCH | exact parity (10/10 metrics) |
-| `40_bitdepth_array_peaks_list_math` | 5.3 | 2.1 | MATCH | exact parity (9/9 metrics) |
+| `28_binary_distance_skeleton_morph` | 87.0 | 26.1 | MATCH | exact parity (4/4 metrics) |
+| `30_line_intensity_profile_fwhm` | 21.3 | 12.7 | MATCH | exact parity (6/6 metrics) |
+| `32_stack_raw_histogram_percentiles` | 342.9 | 20.3 | MATCH | exact parity (6/6 metrics) |
+| `34_oval_edit_draw_and_overlay_flatten` | 14.2 | 13.2 | MATCH | exact parity (8/8 metrics) |
+| `39_cross_platform_path_parsing_b15` | 2.8 | 0.6 | MATCH | exact parity (10/10 metrics) |
+| `40_bitdepth_array_peaks_list_math` | 6.3 | 2.4 | MATCH | exact parity (11/11 metrics) |
 
-- **Pure-IJ1 headless subset parity:** **13 / 13 macros matched (79 / 79 numeric & string metrics exact)**
-- **PyFiji subset runtime:** **689.0 ms**
-- **Headless IJ1 in-JVM runtime:** **290.0 ms** (dominated by Python interpreter loop in macro 32's 4,200-step histogram accumulation)
-- **Headless IJ1 wall-clock (including JVM cold startup):** **1,258.2 ms** (~1.8× slower end-to-end than PyFiji)
+- **Pure-IJ1 headless subset parity:** **13 / 13 macros matched (83 / 83 numeric & string metrics exact)**
+- **PyFiji subset runtime:** **641.1 ms**
+- **Headless IJ1 in-JVM runtime:** **292.6 ms** (dominated by Python interpreter loop in macro 32's 4,200-step histogram accumulation)
+- **Headless IJ1 wall-clock (including JVM cold startup):** **1,305.3 ms** (~2.0× slower end-to-end than PyFiji)
 - **Headless coverage advantage:** The remaining **27 / 40** macros run headless cleanly in PyFiji
   without any bytecode patcher, whereas vanilla `ij-1.54p.jar` under `-Djava.awt.headless=true`
   throws `java.awt.HeadlessException` when commands construct `GenericDialog`, `RoiManager`, or
@@ -182,9 +182,12 @@ parity bugs in `src/pyfiji/ij1/macro_builtins_array_table.py`, both fixed with u
 - ~~`Analyzer.getRedirectImage()` (`Analyzer.java:346-364`, used by `Set Measurements... redirect=<title>` and `Analyze Particles...`)~~ — **implemented in Batch 15 (`B15-4`)**; verified in macro 26.
 - ~~`OvalRoi.draw()` (`OvalRoi.java:248-300`, `Edit > Draw` & crisp `KEY_ANTIALIASING=OFF` `RasterPainter`)~~ — **implemented in Batch 15 (`B15-4`)**; verified in macro 34 (exact 100-pixel `OvalRoi` `Edit > Draw` parity against headless IJ1 1.54p).
 
-### New Gaps & IJ1 Quirks Surfaced While Authoring Macros 26–40 (For Future Briefs)
+### Resolved in Batch 17 (Now Exercised in Macros 28, 30, 40)
 
-1. **`getProfile()` array built-in (`Functions.java`, `mc.GET_PROFILE`):** Not yet in `BUILT_IDS` (118). `ProfilePlot(imp).get_profile()` is already transcribed and powers `makeLine` + `getStatistics` (macro 30), so wiring `getProfile()` into `macro_builtins_image_io.py` is a small, high-value follow-up brief.
-2. **Antialiased `OvalRoi` `Overlay` `Flatten` (`raster_painter.py`):** `makeOval` + `Edit > Draw` and crisp `KEY_ANTIALIASING=OFF` `RasterPainter.draw_oval`/`fill_oval` match IJ1 byte-for-byte, whereas `Overlay.addSelection` leaves `Roi.anti_alias=True` (IJ1 default), which `RasterPainter` intentionally refuses per `docs/wayfinder/flatten-reference.tsv` (14 blended edge colors under Java2D `KEY_ANTIALIASING=ON`).
-3. **`Binary.outline` + `setSnapshotCopyMode(true)` under `Prefs.blackBackground=true` (`Binary.java:122,163-167`, `BinaryProcessor.java:27`):** When invoked via `run("Outline")` with `Prefs.blackBackground=true`, vanilla IJ1 1.54p's `PlugInFilterRunner` captures an un-inverted snapshot before `Binary.outline` calls `ip.invert()`, and `BinaryProcessor.process` reads `parent.getPixelsCopy()` (which returns that un-inverted snapshot when `snapshotCopyMode` is set), producing the 1-px *outer* halo (260 px on macro 28's T-vessel) rather than `ByteProcessor.outline()`'s 1-px *inner* boundary (252 px, which PyFiji currently produces).
-4. **One-argument `setColor(value)` numeric overload (`Functions.java:794-875`):** Refused by name while 3-argument `setColor(r, g, b)` is built; needed for macros that draw synthetic 16-bit/32-bit calibrated intensities directly with `setColor(1000); run("Fill");`.
+- ~~`getProfile()` array built-in (`Functions.java:296, 1505-1517`, `mc.GET_PROFILE`)~~ — **implemented in Batch 17 (`B17-1`)** (`BUILT_IDS` = 119 in `functions.py`), supporting `LINE`, `POLYLINE`/`FREELINE` (`ProfilePlot.getIrregularProfile`, `ProfilePlot.java:249-295`), and `RECTANGLE` ROIs; verified in macro 30 (6/6 exact parity against headless IJ1 1.54p).
+- ~~`Binary.outline` + `setSnapshotCopyMode(true)` under `Prefs.blackBackground=true` (`Binary.java:122,163-167`, `ByteProcessor.java:401-410`, `BinaryProcessor.java:27`)~~ — **fixed in Batch 17 (`B17-1`)** in `src/pyfiji/ij1/binary.py`; verified in macro 28 (`outline_px=260`, 4/4 exact parity against headless IJ1 1.54p).
+- ~~One-argument `setColor(value)` numeric overload (`Functions.java:794-817`)~~ — **implemented in Batch 17 (`B17-1`)** in `src/pyfiji/ij1/functions.py` (with 8-/16-bit range checks, signed-16-bit `+32768` offset, 32-bit float / RGB values, and per-image `fillColorSet` latching for `run("Fill")`); verified in macro 40 (`fill16=1000`, `fill32=12.5`, 11/11 exact parity against headless IJ1 1.54p).
+
+### Remaining Gaps & IJ1 Quirks (For Future Briefs)
+
+1. **Antialiased `OvalRoi` `Overlay` `Flatten` (`raster_painter.py`):** `makeOval` + `Edit > Draw` and crisp `KEY_ANTIALIASING=OFF` `RasterPainter.draw_oval`/`fill_oval` match IJ1 byte-for-byte, whereas `Overlay.addSelection` leaves `Roi.anti_alias=True` (IJ1 default), which `RasterPainter` intentionally refuses per `docs/wayfinder/flatten-reference.tsv` (14 blended edge colors under Java2D `KEY_ANTIALIASING=ON`).
