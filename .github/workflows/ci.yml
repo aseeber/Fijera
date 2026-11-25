@@ -99,7 +99,7 @@ jobs:
           if [ "${RUNNER_OS}" != "Windows" ]; then
             export QT_QPA_PLATFORM=offscreen
           fi
-          python -m pytest -q -p no:cacheprovider \
+          python -X faulthandler -m pytest -q -p no:cacheprovider \
             tests/test_provenance.py \
             tests/test_plugins.py \
             tests/test_ext_layer.py \
