@@ -5,6 +5,36 @@ All notable changes to PyFiji are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-25
+
+### Added
+
+- **Live multi-channel `Channels Tool` (`pyfiji.ij1.channels`, `pyfiji.ui.channels`)**:
+  - Transcribed live checkbox toggling in `COMPOSITE` mode (`active_states`, `checkbox_toggled`), synchronized `COLOR` / `GRAYSCALE` channel selection, and signal-safe `ChannelsWindow` repaint updates, retiring `ACTIVE_CHANNELS_SENTENCE`.
+- **Expanded IJ1 macro parity (`Stack.*`, `Dialog.*`, `File.*`, `Table.*`) & `Executer` ladder wiring**:
+  - Transcribed 8 `Stack.*` hyperstack & display-mode built-ins (`Stack.setDimensions`, `Stack.setDisplayMode`, `Stack.getDisplayMode`, `Stack.setActiveChannels`, `Stack.getActiveChannels`, `Stack.toggleChannel`, `Stack.swap`, `Stack.getStatistics`) in `src/pyfiji/ij1/functions.py`.
+  - Transcribed 14 `Dialog.*` built-ins (`addDirectory`, `addImageChoice`, `addFile`, `addNumber`, `addSlider`, `addCheckboxGroup`, `addHelp`, `addToSameRow`, `enableYesNoCancel`, `setLocation`, `getLocation`, `getNumber`, `getImageChoice`, `getYesNoCancel`; `DIALOG_MEMBERS` 12 → 26).
+  - Transcribed high-traffic `File.*` (`File.open`, `File.close`, `File.openAsRawString`, `File.directory`, `File.name`, `File.nameWithoutExtension`, `File.setDefaultDir` / `getDefaultDir`, `File.openSequence`) and `Table.*` (`Table.saveColumnHeaders`, `Table.applyMacro`, `Table.showArrays`) macro built-ins.
+  - Wired `Executer` menu ladder fallback rungs (`lut`, `example`, `macro`, `repeat`) in `src/pyfiji/ij1/executer.py` over existing `ij1` modules while preserving ADR 0020 undeclared `plugins/*.py` and non-Python JVM script refusals.
+- **Python ecosystem interop & cloud-native OME-Zarr writer (`pyfiji.api`, `pyfiji.ext.zarr_writer`)**:
+  - Added `get_calibration` / `set_calibration`, `labels_to_rois` / `rois_to_labels`, zero-dependency `to_napari_layer` / `from_napari_layer`, and lazy `to_xarray` / `from_xarray` bridges in `pyfiji.api` (100% display-free).
+  - Added cleanroom Layer-B OME-NGFF v0.4 `.ome.zarr` writer (`pyfiji.ext.zarr_writer`, `api.save_ome_zarr`) supporting 2D/3D/5D/RGB and `VirtualImagePlus` inputs, multi-scale pyramids (`levels`), `omero` channel metadata, physical unit normalization, and `zarr` v2/v3 backends.
+- **Display-free headless folder batch runner (`pyfiji.ext.batch`, `pyfiji --batch-folder`)**:
+  - Added `discover_files` and `run_batch_folder` plus `--batch-folder`, `--pattern`, `--recursive`, `--out-dir`, `--virtual`, `--fail-fast`, and `--json` CLI reporting across `.ijm` macros, `--eval`, `.py` scripts, and `--run` commands without importing `PySide6`.
+- **Cleanroom `ome_io` GUI plugin & Python API / Ecosystem Guide**:
+  - Added [`examples/plugins/ome_io/`](examples/plugins/ome_io/README.md) (`Open Virtual TIFF / OME-TIFF...` and `Save as OME-TIFF...` via both `pyfiji.config` and `entry_points`), completing 5 cleanroom reference plugins, alongside [`docs/python-api.md`](docs/python-api.md).
+- **50-macro community benchmark corpus ([`benchmarks/macro_corpus.py`](benchmarks/macro_corpus.py), [`benchmarks/README.md`](benchmarks/README.md))**:
+  - Expanded from 40 to **50 realistic bioimaging `.ijm` macros** (**50/50 passing** in ~4.9 s total, max peak `tracemalloc` ~1.9 MB; **13/13** pure-IJ1 headless subset matching **83/83** ImageJ 1.54p metrics exact).
+- **Release documentation ([`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md))**:
+  - Added `v0.3.0` GitHub release notes and Image.sc community announcement draft.
+
+### Fixed
+
+- **Cross-platform Drag-and-Drop UX & Qt 6.12 compatibility (`pyfiji.ui.drag_and_drop`, `pyfiji.ij1.drag_and_drop`)**:
+  - Hardened `QUrl` / percent-encoded / `text/uri-list` decoding across Windows, macOS, and Linux, `.ome.zarr`/`.zarr` directory routing through `Opener`, `.ijm`/`.py`/`.roi`/Layer-B format drops, and Qt 6.12 `QPointF` drag event construction in `tests/test_drag_and_drop_b19.py` (0 `DeprecationWarning`s).
+- **3-OS CI stability & LF checkout guarantees**:
+  - Guarded PySide6 `QImage` buffer lifetimes (`tests/test_hidpi_canvas.py`), unparented Qt widget teardown and Linux `offscreen` `QApplication.shutdown` (`tests/conftest.py`), excluded `PySide6-Essentials 6.12.0` on Linux Python 3.10, and enforced LF `-text` rules in `.gitattributes`.
+
 ## [0.2.1] - 2026-11-24
 
 ### Added
