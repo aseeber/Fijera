@@ -1004,7 +1004,8 @@ def open_example(cmd):
     from pyfiji.ij1 import editor, prefs
 
     options = editor.MENU_BAR + editor.RUN_BAR                  # :970
-    if cmd.endswith(".ijm"):                                    # :971
+    is_macro = cmd.endswith(".ijm")                             # :964
+    if is_macro:                                                # :971
         options += editor.INSTALL_BUTTON                        # :972
     ed = editor.open_editor(24, 70, 0, options)                 # :968-974
     if ed is not None:
