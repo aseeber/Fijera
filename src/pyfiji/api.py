@@ -13,7 +13,7 @@ plugins:
   * `to_xarray` / `from_xarray`: lazy optional `xarray.DataArray` bridge with calibrated
     coordinates.
   * `results_to_dicts` / `dicts_to_results`: `ResultsTable` <-> list of row dicts.
-  * `active_image`, `open_image`, `save_ome_tiff`, `run`: high-level session helpers.
+  * `active_image`, `open_image`, `save_ome_tiff`, `save_ome_zarr`, `run`: high-level session helpers.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import math
 import os
 import pathlib
 import sys
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -72,6 +72,7 @@ __all__ = [
     "active_image",
     "open_image",
     "save_ome_tiff",
+    "save_ome_zarr",
     "run",
 ]
 
@@ -433,6 +434,32 @@ def save_ome_tiff(
         path,
         compression=compression,
         channel_names=channel_names,
+    )
+
+
+def save_ome_zarr(
+    imp: ImagePlus,
+    path: str | os.PathLike[str],
+    *,
+    levels: int = 1,
+    chunks: tuple[int, ...] | None = None,
+    channel_names: Sequence[str] | None = None,
+    overwrite: bool = True,
+) -> pathlib.Path:
+    """Save `imp` as an OME-NGFF v0.4 `.ome.zarr` store preserving calibration & channels.
+
+    Delegates to `pyfiji.ext.zarr_writer.save_ome_zarr` (requires optional `zarr` from
+    `pip install "pyfiji[formats]"`).
+    """
+    from pyfiji.ext.zarr_writer import save_ome_zarr as _save_ome_zarr
+
+    return _save_ome_zarr(
+        imp,
+        path,
+        levels=levels,
+        chunks=chunks,
+        channel_names=channel_names,
+        overwrite=overwrite,
     )
 
 
