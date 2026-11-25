@@ -1,0 +1,589 @@
+"""Tests for cleanroom Layer-B OME-NGFF / `.ome.zarr` writer (`pyfiji.ext.zarr_writer` & `pyfiji.api.save_ome_zarr`)."""
+from __future__ import annotations
+
+import builtins
+import importlib.util
+import json
+import pathlib
+import subprocess
+import sys
+import types
+from typing import Any
+
+import numpy as np
+import pytest
+
+from pyfiji import api
+from pyfiji.ext import readers, zarr_writer
+from pyfiji.ij1 import composite_image, opener
+from pyfiji.ij1.calibration import Calibration
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
+from pyfiji.ij1.lut import inverting
+
+
+# ---------------------------------------------------------------------------
+# Faithful filesystem Zarr v2 / v3 test backend (writes .zgroup/.zattrs + .npy)
+# ---------------------------------------------------------------------------
+class _FsAttrs(dict):
+    """Dict subclass persisting `.zattrs` JSON on every key assignment."""
+
+    def __init__(self, attrs_path: pathlib.Path) -> None:
+        super().__init__()
+        self._attrs_path = attrs_path
+        if attrs_path.is_file():
+            self.update(json.loads(attrs_path.read_text(encoding="utf-8")))
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        super().__setitem__(key, value)
+        self._flush()
+
+    def update(self, *args: Any, **kwargs: Any) -> None:
+        super().update(*args, **kwargs)
+        self._flush()
+
+    def _flush(self) -> None:
+        self._attrs_path.parent.mkdir(parents=True, exist_ok=True)
+        self._attrs_path.write_text(json.dumps(dict(self), indent=2), encoding="utf-8")
+
+
+class _FsZarrArray:
+    """NumPy `.npy`-backed Zarr array supporting slice assignment and array coercion."""
+
+    def __init__(self, npy_path: pathlib.Path, arr: np.ndarray, chunks: Any = None) -> None:
+        self._npy_path = npy_path
+        self._arr = arr
+        self.chunks = chunks
+        self._save()
+
+    @property
+    def shape(self) -> tuple[int, ...]:
+        return self._arr.shape
+
+    @property
+    def dtype(self) -> np.dtype:
+        return self._arr.dtype
+
+    def _save(self) -> None:
+        self._npy_path.parent.mkdir(parents=True, exist_ok=True)
+        np.save(str(self._npy_path), self._arr, allow_pickle=False)
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        self._arr[key] = value
+        self._save()
+
+    def __getitem__(self, key: Any) -> Any:
+        return self._arr[key]
+
+    def __array__(self, dtype: Any = None) -> np.ndarray:
+        loaded = np.load(str(self._npy_path), allow_pickle=False)
+        return loaded if dtype is None else loaded.astype(dtype)
+
+
+class _FsZarrGroup:
+    """Filesystem Zarr group supporting v2 (`create_dataset`) or v3 (`create_array`) APIs."""
+
+    def __init__(self, root: pathlib.Path, *, mode: str = "r", v3_api: bool = False) -> None:
+        self._root = root
+        self._v3_api = v3_api
+        if mode == "w-":
+            if root.exists():
+                raise FileExistsError(f"Store already exists: {root}")
+        if mode in ("w", "w-"):
+            root.mkdir(parents=True, exist_ok=True)
+            (root / ".zgroup").write_text(json.dumps({"zarr_format": 2}), encoding="utf-8")
+        elif not root.exists():
+            raise FileNotFoundError(f"Store not found: {root}")
+        self.attrs = _FsAttrs(root / ".zattrs")
+
+    def _make_array(
+        self,
+        name: str,
+        *,
+        data: np.ndarray | None = None,
+        shape: tuple[int, ...] | None = None,
+        dtype: Any = None,
+        chunks: Any = None,
+        overwrite: bool = False,
+    ) -> _FsZarrArray:
+        npy_path = self._root / f"{name}.npy"
+        if npy_path.exists() and not overwrite:
+            raise FileExistsError(f"Array {name!r} exists")
+        if data is not None:
+            arr = np.array(data, copy=True)
+        else:
+            assert shape is not None and dtype is not None
+            arr = np.zeros(shape, dtype=dtype)
+        return _FsZarrArray(npy_path, arr, chunks=chunks)
+
+    def __getitem__(self, key: str) -> _FsZarrArray:
+        npy_path = self._root / f"{key}.npy"
+        if not npy_path.is_file():
+            raise KeyError(key)
+        loaded = np.load(str(npy_path), allow_pickle=False)
+        return _FsZarrArray(npy_path, loaded)
+
+    def keys(self) -> list[str]:
+        return sorted(p.stem for p in self._root.glob("*.npy"))
+
+
+class _FsZarrV2Group(_FsZarrGroup):
+    def create_dataset(
+        self,
+        name: str,
+        data: np.ndarray | None = None,
+        shape: tuple[int, ...] | None = None,
+        dtype: Any = None,
+        chunks: Any = None,
+        overwrite: bool = False,
+    ) -> _FsZarrArray:
+        return self._make_array(
+            name, data=data, shape=shape, dtype=dtype, chunks=chunks, overwrite=overwrite
+        )
+
+
+class _FsZarrV3Group(_FsZarrGroup):
+    def create_array(
+        self,
+        name: str,
+        *,
+        data: np.ndarray | None = None,
+        shape: tuple[int, ...] | None = None,
+        dtype: Any = None,
+        chunks: Any = None,
+        overwrite: bool = False,
+    ) -> _FsZarrArray:
+        return self._make_array(
+            name, data=data, shape=shape, dtype=dtype, chunks=chunks, overwrite=overwrite
+        )
+
+
+def _install_fs_zarr_mock(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    v3_api: bool = False,
+) -> dict[str, Any]:
+    """Install a filesystem-backed mock `zarr` module (v2 or v3) into `sys.modules`."""
+    calls: dict[str, Any] = {"open_group_kwargs": []}
+    mod = types.ModuleType("zarr")
+
+    if v3_api:
+        def open_group(path: str, mode: str = "r", zarr_format: int | None = None) -> _FsZarrGroup:
+            calls["open_group_kwargs"].append({"mode": mode, "zarr_format": zarr_format})
+            return _FsZarrV3Group(pathlib.Path(path), mode=mode, v3_api=True)
+    else:
+        def open_group(path: str, mode: str = "r") -> _FsZarrGroup:
+            calls["open_group_kwargs"].append({"mode": mode})
+            return _FsZarrV2Group(pathlib.Path(path), mode=mode, v3_api=False)
+
+    def open_any(path: str, mode: str = "r") -> _FsZarrGroup:
+        return _FsZarrV2Group(pathlib.Path(path), mode=mode)
+
+    mod.open_group = open_group  # type: ignore[attr-defined]
+    mod.open = open_any  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "zarr", mod)
+    return calls
+
+
+# ---------------------------------------------------------------------------
+# 1. Pure-Python `build_ome_ngff_metadata` tests (zero zarr dependency)
+# ---------------------------------------------------------------------------
+def test_build_metadata_2d_and_unit_normalization() -> None:
+    arr = np.arange(16, dtype=np.uint16).reshape(4, 4)
+    cal = Calibration()
+    cal.pixel_width = 0.325
+    cal.pixel_height = 0.65
+    cal.set_unit("µm")
+    imp = api.from_numpy(arr, title="plane_um", calibration=cal)
+    imp.set_display_range(2.0, 14.0)
+
+    ms, omero = zarr_writer.build_ome_ngff_metadata(imp)
+    assert ms["version"] == "0.4"
+    assert ms["name"] == "plane_um"
+    assert ms["axes"] == [
+        {"name": "y", "type": "space", "unit": "micrometer"},
+        {"name": "x", "type": "space", "unit": "micrometer"},
+    ]
+    assert ms["datasets"] == [
+        {
+            "path": "0",
+            "coordinateTransformations": [{"type": "scale", "scale": [0.65, 0.325]}],
+        }
+    ]
+    assert omero["name"] == "plane_um"
+    assert omero["version"] == "0.4"
+    assert len(omero["channels"]) == 1
+    ch = omero["channels"][0]
+    assert ch["label"] == "Channel 1"
+    assert ch["color"] == "FFFFFF"
+    assert ch["active"] is True
+    assert ch["inverted"] is False
+    assert ch["window"] == {"min": 0.0, "max": 65535.0, "start": 2.0, "end": 14.0}
+
+    # Verify nm and sec -> nanometer and second, plus default pixel unit.
+    cal_nm = Calibration()
+    cal_nm.pixel_width = 50.0
+    cal_nm.pixel_height = 50.0
+    cal_nm.frame_interval = 10.0
+    cal_nm.set_unit("nm")
+    cal_nm.set_time_unit("sec")
+    imp_t = api.from_numpy(np.zeros((3, 8, 8), dtype=np.uint8), title="t_nm", calibration=cal_nm)
+    imp_t.set_dimensions(1, 1, 3)
+    ms_t, _ = zarr_writer.build_ome_ngff_metadata(imp_t)
+    assert ms_t["axes"] == [
+        {"name": "t", "type": "time", "unit": "second"},
+        {"name": "y", "type": "space", "unit": "nanometer"},
+        {"name": "x", "type": "space", "unit": "nanometer"},
+    ]
+    assert ms_t["datasets"][0]["coordinateTransformations"][0]["scale"] == [10.0, 50.0, 50.0]
+
+    imp_px = api.from_numpy(np.zeros((8, 8), dtype=np.uint8), title="uncal")
+    ms_px, _ = zarr_writer.build_ome_ngff_metadata(imp_px)
+    assert ms_px["axes"][0]["unit"] == "pixel"
+    assert ms_px["axes"][1]["unit"] == "pixel"
+
+
+def test_build_metadata_3d_z_stack_and_pyramid_scales() -> None:
+    vol = np.zeros((5, 16, 20), dtype=np.float32)
+    cal = Calibration()
+    cal.pixel_width = 0.25
+    cal.pixel_height = 0.5
+    cal.pixel_depth = 1.5
+    cal.set_unit("mm")
+    imp = api.from_numpy(vol, title="zstack", calibration=cal)
+
+    ms, omero = zarr_writer.build_ome_ngff_metadata(imp, levels=3)
+    assert ms["axes"] == [
+        {"name": "z", "type": "space", "unit": "millimeter"},
+        {"name": "y", "type": "space", "unit": "millimeter"},
+        {"name": "x", "type": "space", "unit": "millimeter"},
+    ]
+    assert len(ms["datasets"]) == 3
+    assert ms["datasets"][0] == {
+        "path": "0",
+        "coordinateTransformations": [{"type": "scale", "scale": [1.5, 0.5, 0.25]}],
+    }
+    assert ms["datasets"][1] == {
+        "path": "1",
+        "coordinateTransformations": [{"type": "scale", "scale": [1.5, 1.0, 0.5]}],
+    }
+    assert ms["datasets"][2] == {
+        "path": "2",
+        "coordinateTransformations": [{"type": "scale", "scale": [1.5, 2.0, 1.0]}],
+    }
+    assert len(omero["channels"]) == 1
+
+    # Graceful stop when Y or X < 2: 5x7 supports 5x7 -> 2x3 -> 1x1 (3 levels), not 4.
+    tiny = api.from_numpy(np.zeros((5, 7), dtype=np.uint8), title="tiny")
+    ms_tiny, _ = zarr_writer.build_ome_ngff_metadata(tiny, levels=6)
+    assert [d["path"] for d in ms_tiny["datasets"]] == ["0", "1", "2"]
+
+
+def test_build_metadata_5d_tczyx_composite_luts_active_and_windows() -> None:
+    cube = np.zeros((2, 4, 3, 12, 16), dtype=np.uint16)
+    cube[:, :, 0] = 100
+    cube[:, :, 1] = 500
+    cube[:, :, 2] = 900
+    cal = Calibration()
+    cal.pixel_width = 0.2
+    cal.pixel_height = 0.2
+    cal.pixel_depth = 1.0
+    cal.frame_interval = 2.5
+    cal.set_unit("µm")
+    cal.set_time_unit("min")
+
+    imp = api.from_numpy(cube, title="hyper5d", calibration=cal)
+    imp = composite_image.wrap(imp, composite_image.COMPOSITE)
+    imp.luts = [
+        composite_image.lut_from_color((255, 0, 0)),
+        composite_image.lut_from_color((0, 255, 0)),
+        composite_image.lut_from_color((0, 255, 255)),
+    ]
+    imp.luts[0].min, imp.luts[0].max = 10.0, 200.0
+    imp.luts[1].min, imp.luts[1].max = 50.0, 800.0
+    imp.luts[2].min, imp.luts[2].max = 100.0, 1200.0
+    imp.active_channels = [True, False, True, False, False, False, False, False]
+
+    ms, omero = zarr_writer.build_ome_ngff_metadata(
+        imp, levels=2, channel_names=["RFP", "GFP", "Cyan"]
+    )
+    assert [a["name"] for a in ms["axes"]] == ["t", "c", "z", "y", "x"]
+    assert ms["axes"][0] == {"name": "t", "type": "time", "unit": "minute"}
+    assert ms["axes"][1] == {"name": "c", "type": "channel"}
+    assert ms["datasets"][0]["coordinateTransformations"][0]["scale"] == [2.5, 1.0, 1.0, 0.2, 0.2]
+    assert ms["datasets"][1]["coordinateTransformations"][0]["scale"] == [2.5, 1.0, 1.0, 0.4, 0.4]
+
+    chs = omero["channels"]
+    assert [c["label"] for c in chs] == ["RFP", "GFP", "Cyan"]
+    assert [c["color"] for c in chs] == ["FF0000", "00FF00", "00FFFF"]
+    assert [c["active"] for c in chs] == [True, False, True]
+    assert chs[0]["window"] == {"min": 0.0, "max": 65535.0, "start": 10.0, "end": 200.0}
+    assert chs[1]["window"] == {"min": 0.0, "max": 65535.0, "start": 50.0, "end": 800.0}
+    assert chs[2]["window"] == {"min": 0.0, "max": 65535.0, "start": 100.0, "end": 1200.0}
+
+
+def test_build_metadata_rgb_and_inverted_lut_and_validation() -> None:
+    rgb = np.zeros((10, 12, 3), dtype=np.uint8)
+    imp_rgb = api.from_numpy(rgb, title="rgb_img", rgb=True)
+    ms_rgb, omero_rgb = zarr_writer.build_ome_ngff_metadata(imp_rgb)
+    assert [a["name"] for a in ms_rgb["axes"]] == ["c", "y", "x"]
+    assert [c["label"] for c in omero_rgb["channels"]] == ["Red", "Green", "Blue"]
+    assert [c["color"] for c in omero_rgb["channels"]] == ["FF0000", "00FF00", "0000FF"]
+    assert [c["active"] for c in omero_rgb["channels"]] == [True, True, True]
+
+    # Inverted LUT preserves inverted=True and white color rather than 000000.
+    imp_inv = ImagePlus.from_array("inv", np.zeros((4, 4), dtype=np.uint8), image_type=GRAY8, luts=[inverting()])
+    _, omero_inv = zarr_writer.build_ome_ngff_metadata(imp_inv)
+    assert omero_inv["channels"][0]["inverted"] is True
+    assert omero_inv["channels"][0]["color"] == "FFFFFF"
+
+    # Validation checks
+    with pytest.raises(TypeError, match="ImagePlus"):
+        zarr_writer.build_ome_ngff_metadata("not_an_imp")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="levels"):
+        zarr_writer.build_ome_ngff_metadata(imp_rgb, levels=0)
+    with pytest.raises(ValueError, match="channel_names"):
+        zarr_writer.build_ome_ngff_metadata(imp_rgb, channel_names=["A", "B"])
+
+
+# ---------------------------------------------------------------------------
+# 2. Missing-`zarr` ImportError test
+# ---------------------------------------------------------------------------
+def test_missing_zarr_raises_actionable_formats_error(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    imp = api.from_numpy(np.zeros((8, 8), dtype=np.uint8), title="no_zarr")
+    out = tmp_path / "missing.ome.zarr"
+
+    # Method 1: sys.modules["zarr"] = None
+    monkeypatch.setitem(sys.modules, "zarr", None)
+    with pytest.raises(ImportError) as exc_info:
+        api.save_ome_zarr(imp, out)
+    msg = str(exc_info.value)
+    assert 'pip install "pyfiji[formats]"' in msg
+    assert "zarr" in msg
+
+    # Method 2: blocked __import__
+    real_import = builtins.__import__
+
+    def _block_zarr(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name == "zarr" or name.startswith("zarr."):
+            raise ImportError("No module named 'zarr'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.delitem(sys.modules, "zarr", raising=False)
+    monkeypatch.setattr(builtins, "__import__", _block_zarr)
+    with pytest.raises(ImportError) as exc_info2:
+        zarr_writer.save_ome_zarr(imp, out)
+    assert 'pip install "pyfiji[formats]"' in str(exc_info2.value)
+
+
+# ---------------------------------------------------------------------------
+# 3. Full write & reload round-trips (filesystem mock & real zarr if installed)
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("v3_api", [False, True])
+@pytest.mark.parametrize(
+    "dtype,expected_type",
+    [
+        (np.uint8, GRAY8),
+        (np.uint16, GRAY16),
+        (np.float32, GRAY32),
+    ],
+)
+def test_save_and_reload_2d_grayscale_across_v2_and_v3(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    v3_api: bool,
+    dtype: Any,
+    expected_type: int,
+) -> None:
+    calls = _install_fs_zarr_mock(monkeypatch, v3_api=v3_api)
+
+    if dtype == np.float32:
+        arr = (np.arange(8 * 12, dtype=np.float32).reshape(8, 12) * 0.25) - 3.0
+    else:
+        arr = np.arange(8 * 12, dtype=dtype).reshape(8, 12)
+
+    cal = Calibration()
+    cal.pixel_width = 0.325
+    cal.pixel_height = 0.325
+    cal.set_unit("µm")
+    imp = api.from_numpy(arr, title="plane_2d", calibration=cal)
+
+    out = tmp_path / f"plane_{np.dtype(dtype).name}_v{'3' if v3_api else '2'}.ome.zarr"
+    written = api.save_ome_zarr(imp, out, levels=2, chunks=(4, 6))
+    assert written == out
+    assert (out / ".zattrs").is_file()
+    if v3_api:
+        assert calls["open_group_kwargs"][0]["zarr_format"] == 2
+
+    reopened = readers.open_zarr(out)
+    assert reopened.image_type == expected_type
+    assert (reopened.width, reopened.height) == (12, 8)
+    assert np.array_equal(api.to_numpy(reopened), arr)
+    assert reopened.calibration.pixel_width == pytest.approx(0.325)
+    assert reopened.calibration.unit == "µm"
+
+
+def test_save_and_reload_5d_hyperstack_pyramid_and_rgb(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install_fs_zarr_mock(monkeypatch, v3_api=False)
+
+    # 5D uint16 hyperstack: (T=2, Z=3, C=2, Y=16, X=24)
+    cube = np.arange(2 * 3 * 2 * 16 * 24, dtype=np.uint16).reshape(2, 3, 2, 16, 24)
+    cal = Calibration()
+    cal.pixel_width = 0.25
+    cal.pixel_height = 0.25
+    cal.pixel_depth = 1.5
+    cal.frame_interval = 2.0
+    cal.set_unit("µm")
+    cal.set_time_unit("sec")
+    imp = api.from_numpy(cube, title="hyper5d", calibration=cal)
+
+    out = tmp_path / "hyper5d.ome.zarr"
+    api.save_ome_zarr(
+        imp,
+        out,
+        levels=3,
+        chunks=(1, 1, 2, 8, 8),
+        channel_names=["DAPI", "GFP"],
+    )
+
+    attrs = json.loads((out / ".zattrs").read_text(encoding="utf-8"))
+    ms = attrs["multiscales"][0]
+    assert [a["name"] for a in ms["axes"]] == ["t", "c", "z", "y", "x"]
+    assert [d["path"] for d in ms["datasets"]] == ["0", "1", "2"]
+    assert ms["datasets"][0]["coordinateTransformations"][0]["scale"] == [2.0, 1.0, 1.5, 0.25, 0.25]
+    assert ms["datasets"][1]["coordinateTransformations"][0]["scale"] == [2.0, 1.0, 1.5, 0.5, 0.5]
+    assert ms["datasets"][2]["coordinateTransformations"][0]["scale"] == [2.0, 1.0, 1.5, 1.0, 1.0]
+    assert [c["label"] for c in attrs["omero"]["channels"]] == ["DAPI", "GFP"]
+
+    # Verify pyramid shapes and deterministic 2x2 block-averaged values on disk.
+    lvl0 = np.load(str(out / "0.npy"))
+    lvl1 = np.load(str(out / "1.npy"))
+    lvl2 = np.load(str(out / "2.npy"))
+    assert lvl0.shape == (2, 2, 3, 16, 24)
+    assert lvl1.shape == (2, 2, 3, 8, 12)
+    assert lvl2.shape == (2, 2, 3, 4, 6)
+    expected_000 = np.rint(lvl0[0, 0, 0, :2, :2].mean(dtype=np.float64)).astype(np.uint16)
+    assert lvl1[0, 0, 0, 0, 0] == expected_000
+
+    # Round-trip back via PyFiji's readers.open_zarr (and opener via readers.install).
+    readers.install()
+    reopened = opener.open_image(str(out))
+    assert reopened is not None
+    assert (reopened.n_frames, reopened.n_slices, reopened.n_channels) == (2, 3, 2)
+    assert np.array_equal(api.to_numpy(reopened, hyperstack=True), cube)
+    assert reopened.calibration.pixel_width == pytest.approx(0.25)
+    assert reopened.calibration.pixel_depth == pytest.approx(1.5)
+    assert reopened.calibration.unit == "µm"
+    assert reopened.get_prop("OME.ChannelNames") == "DAPI\nGFP"
+
+    # RGB round-trip as 3-channel CYX uint8
+    rgb = np.zeros((10, 14, 3), dtype=np.uint8)
+    rgb[..., 0] = 40
+    rgb[..., 1] = 120
+    rgb[..., 2] = 220
+    imp_rgb = api.from_numpy(rgb, title="rgb_cell", rgb=True)
+    rgb_out = tmp_path / "rgb_cell.ome.zarr"
+    api.save_ome_zarr(imp_rgb, rgb_out, levels=2)
+
+    rgb_attrs = json.loads((rgb_out / ".zattrs").read_text(encoding="utf-8"))
+    assert [a["name"] for a in rgb_attrs["multiscales"][0]["axes"]] == ["c", "y", "x"]
+    assert [c["color"] for c in rgb_attrs["omero"]["channels"]] == ["FF0000", "00FF00", "0000FF"]
+    rgb_lvl0 = np.load(str(rgb_out / "0.npy"))
+    rgb_lvl1 = np.load(str(rgb_out / "1.npy"))
+    assert rgb_lvl0.shape == (3, 10, 14) and rgb_lvl0.dtype == np.uint8
+    assert rgb_lvl1.shape == (3, 5, 7) and rgb_lvl1.dtype == np.uint8
+    reopened_rgb = readers.open_zarr(rgb_out)
+    assert (reopened_rgb.n_channels, reopened_rgb.height, reopened_rgb.width) == (3, 10, 14)
+    assert np.array_equal(api.to_numpy(reopened_rgb), np.moveaxis(rgb, -1, 0))
+
+
+def test_virtual_image_plus_streaming_and_overwrite_guard(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install_fs_zarr_mock(monkeypatch, v3_api=False)
+
+    # Create an OME-TIFF first, then open it lazily as a VirtualImagePlus and stream to .ome.zarr.
+    cube = np.arange(2 * 2 * 2 * 8 * 10, dtype=np.uint16).reshape(2, 2, 2, 8, 10)
+    cal = Calibration()
+    cal.pixel_width = 0.5
+    cal.pixel_height = 0.5
+    cal.pixel_depth = 2.0
+    cal.set_unit("µm")
+    imp = api.from_numpy(cube, title="virt_src", calibration=cal)
+    tiff_path = tmp_path / "virt_src.ome.tif"
+    api.save_ome_tiff(imp, tiff_path, channel_names=["Ch1", "Ch2"])
+
+    zarr_out = tmp_path / "from_virtual.ome.zarr"
+    with api.open_image(tiff_path, virtual=True) as virt:
+        assert virt.is_virtual() is True
+        api.save_ome_zarr(virt, zarr_out, levels=2, chunks=(1, 1, 1, 4, 4))
+
+    reopened = readers.open_zarr(zarr_out)
+    assert (reopened.n_frames, reopened.n_slices, reopened.n_channels) == (2, 2, 2)
+    assert np.array_equal(api.to_numpy(reopened, hyperstack=True), cube)
+    assert reopened.get_prop("OME.ChannelNames") == "Ch1\nCh2"
+    assert reopened.calibration.pixel_width == pytest.approx(0.5)
+    assert reopened.calibration.pixel_depth == pytest.approx(2.0)
+
+    lvl1 = np.load(str(zarr_out / "1.npy"))
+    assert lvl1.shape == (2, 2, 2, 4, 5)
+    expected = np.rint(cube[1, 1, 1, :2, :2].mean(dtype=np.float64)).astype(np.uint16)
+    assert lvl1[1, 1, 1, 0, 0] == expected
+
+    # overwrite=False raises FileExistsError when store already exists; overwrite=True succeeds.
+    with pytest.raises(FileExistsError, match="overwrite=False"):
+        api.save_ome_zarr(imp, zarr_out, overwrite=False)
+    api.save_ome_zarr(imp, zarr_out, overwrite=True)
+
+    # Mismatched chunks dimensionality raises ValueError.
+    with pytest.raises(ValueError, match="chunks has 2 dimensions"):
+        api.save_ome_zarr(imp, tmp_path / "bad_chunks.ome.zarr", chunks=(4, 4))
+
+
+def test_real_zarr_round_trip_when_installed(tmp_path: pathlib.Path) -> None:
+    if importlib.util.find_spec("zarr") is None:
+        pytest.skip("optional `zarr` package is not installed in this environment")
+
+    cube = np.arange(1 * 2 * 2 * 8 * 8, dtype=np.uint16).reshape(1, 2, 2, 8, 8)
+    cal = Calibration()
+    cal.pixel_width = 0.4
+    cal.pixel_height = 0.4
+    cal.pixel_depth = 1.2
+    cal.set_unit("µm")
+    imp = api.from_numpy(cube, title="real_zarr", calibration=cal)
+    out = tmp_path / "real_zarr.ome.zarr"
+
+    api.save_ome_zarr(imp, out, levels=2, channel_names=["C1", "C2"])
+    reopened = readers.open_zarr(out)
+    assert np.array_equal(api.to_numpy(reopened, hyperstack=True), cube)
+    assert reopened.calibration.pixel_width == pytest.approx(0.4)
+    assert reopened.calibration.pixel_depth == pytest.approx(1.2)
+    assert reopened.get_prop("OME.ChannelNames") == "C1\nC2"
+
+
+def test_api_facade_and_display_free_imports() -> None:
+    assert "save_ome_zarr" in api.__all__
+    assert callable(api.save_ome_zarr)
+
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import pyfiji.api, pyfiji.ext.zarr_writer, sys; "
+            "qt = [m for m in sys.modules if m.startswith('PySide6')]; "
+            "z = [m for m in sys.modules if m == 'zarr' or m.startswith('zarr.')]; "
+            "assert not qt, f'Unexpected PySide6: {qt}'; "
+            "assert not z, f'Unexpected top-level zarr import: {z}'",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout

@@ -1,0 +1,855 @@
+"""NOT A TRANSCRIPTION — cleanroom Layer-B OME-NGFF v0.4 (.ome.zarr) writer.
+
+Writes 2D planes, 3D stacks, and 5D hyperstacks across 8-bit (`uint8`), 16-bit (`uint16`),
+32-bit float (`float32`), and 24-bit RGB (`COLOR_RGB`, stored as 3-channel `CYX` / `TCZYX`
+`uint8`) `ImagePlus` instances — including lazy `VirtualImagePlus` stacks — to OME-NGFF v0.4
+`.ome.zarr` stores with optional 2x spatial pyramid levels, physical/temporal calibration
+(`axes` and `coordinateTransformations`), and `omero` channel display metadata.
+
+Pure-Python metadata construction (`build_ome_ngff_metadata`) requires zero `zarr`
+dependency; `save_ome_zarr` lazy-imports `zarr` (from optional `pyfiji[formats]`) and
+supports both Zarr v2 and Zarr v3 group/array creation APIs while remaining 100%
+display-free (`PySide6` is never imported).
+"""
+from __future__ import annotations
+
+import importlib
+import inspect
+import math
+import os
+import pathlib
+import sys
+from collections.abc import Iterable, Sequence
+from typing import Any
+
+import numpy as np
+
+from pyfiji.ij1 import float_processor
+from pyfiji.ij1.image_plus import (
+    COLOR_256,
+    COLOR_RGB,
+    GRAY8,
+    GRAY16,
+    GRAY32,
+    ArrayPlanes,
+    ImagePlus,
+)
+
+__all__ = [
+    "build_ome_ngff_metadata",
+    "save_ome_zarr",
+]
+
+_CANONICAL_AXIS_ORDER: tuple[str, ...] = ("t", "c", "z", "y", "x")
+
+_NGFF_SPACE_UNITS: dict[str, str] = {
+    "um": "micrometer",
+    "\u03bcm": "micrometer",
+    "\u00b5m": "micrometer",
+    "micron": "micrometer",
+    "microns": "micrometer",
+    "micrometer": "micrometer",
+    "micrometers": "micrometer",
+    "micrometre": "micrometer",
+    "micrometres": "micrometer",
+    "nm": "nanometer",
+    "nanometer": "nanometer",
+    "nanometers": "nanometer",
+    "nanometre": "nanometer",
+    "nanometres": "nanometer",
+    "mm": "millimeter",
+    "millimeter": "millimeter",
+    "millimeters": "millimeter",
+    "millimetre": "millimeter",
+    "millimetres": "millimeter",
+    "cm": "centimeter",
+    "centimeter": "centimeter",
+    "centimeters": "centimeter",
+    "centimetre": "centimeter",
+    "centimetres": "centimeter",
+    "m": "meter",
+    "meter": "meter",
+    "meters": "meter",
+    "metre": "meter",
+    "metres": "meter",
+    "pm": "picometer",
+    "picometer": "picometer",
+    "picometers": "picometer",
+    "picometre": "picometer",
+    "picometres": "picometer",
+    "km": "kilometer",
+    "kilometer": "kilometer",
+    "kilometers": "kilometer",
+    "kilometre": "kilometer",
+    "kilometres": "kilometer",
+    "\u00c5": "angstrom",
+    "\u212b": "angstrom",
+    "a": "angstrom",
+    "angstrom": "angstrom",
+    "angstroms": "angstrom",
+    "in": "inch",
+    "inch": "inch",
+    "inches": "inch",
+    "pixel": "pixel",
+    "pixels": "pixel",
+    "px": "pixel",
+}
+
+_NGFF_TIME_UNITS: dict[str, str] = {
+    "s": "second",
+    "sec": "second",
+    "secs": "second",
+    "second": "second",
+    "seconds": "second",
+    "ms": "millisecond",
+    "msec": "millisecond",
+    "msecs": "millisecond",
+    "millisecond": "millisecond",
+    "milliseconds": "millisecond",
+    "us": "microsecond",
+    "usec": "microsecond",
+    "usecs": "microsecond",
+    "\u00b5s": "microsecond",
+    "\u03bcs": "microsecond",
+    "microsecond": "microsecond",
+    "microseconds": "microsecond",
+    "ns": "nanosecond",
+    "nsec": "nanosecond",
+    "nsecs": "nanosecond",
+    "nanosecond": "nanosecond",
+    "nanoseconds": "nanosecond",
+    "min": "minute",
+    "mins": "minute",
+    "minute": "minute",
+    "minutes": "minute",
+    "h": "hour",
+    "hr": "hour",
+    "hrs": "hour",
+    "hour": "hour",
+    "hours": "hour",
+    "d": "day",
+    "day": "day",
+    "days": "day",
+}
+
+_DEFAULT_CHANNEL_HEX: tuple[str, ...] = (
+    "FF0000",
+    "00FF00",
+    "0000FF",
+    "FFFFFF",
+    "00FFFF",
+    "FF00FF",
+    "FFFF00",
+    "FFFFFF",
+)
+
+_RGB_CHANNEL_HEX: tuple[str, str, str] = ("FF0000", "00FF00", "0000FF")
+_RGB_CHANNEL_NAMES: tuple[str, str, str] = ("Red", "Green", "Blue")
+
+
+def _missing_zarr_error() -> ImportError:
+    return ImportError(
+        "Writing OME-NGFF (.ome.zarr / .zarr) stores requires the optional `zarr` "
+        "package, which is not installed. Install all optional microscope format "
+        "support with:\n"
+        '    pip install "pyfiji[formats]"\n'
+        "Or install just zarr with:\n"
+        "    pip install zarr"
+    )
+
+
+def _normalize_ngff_space_unit(unit: str | None) -> str:
+    if not unit or not isinstance(unit, str):
+        return "pixel"
+    trimmed = unit.strip()
+    if not trimmed:
+        return "pixel"
+    return _NGFF_SPACE_UNITS.get(trimmed.lower(), _NGFF_SPACE_UNITS.get(trimmed, trimmed))
+
+
+def _normalize_ngff_time_unit(unit: str | None) -> str:
+    if not unit or not isinstance(unit, str):
+        return "second"
+    trimmed = unit.strip()
+    if not trimmed:
+        return "second"
+    return _NGFF_TIME_UNITS.get(trimmed.lower(), _NGFF_TIME_UNITS.get(trimmed, trimmed))
+
+
+def _unpack_rgb(arr: np.ndarray) -> np.ndarray:
+    """Unpack `0xFFRRGGBB` `uint32` pixel buffer to `(..., 3)` `uint8` RGB."""
+    if arr.dtype == np.uint32 and arr.strides[-1] == arr.itemsize:
+        bytes_view = arr.view(np.uint8).reshape(*arr.shape, 4)
+        if sys.byteorder == "little":
+            return np.ascontiguousarray(bytes_view[..., 2::-1])
+        return np.ascontiguousarray(bytes_view[..., 1:4])
+    packed = np.asarray(arr, dtype=np.uint32)
+    r = ((packed >> 16) & 0xFF).astype(np.uint8)
+    g = ((packed >> 8) & 0xFF).astype(np.uint8)
+    b = (packed & 0xFF).astype(np.uint8)
+    return np.ascontiguousarray(np.stack((r, g, b), axis=-1))
+
+
+def _target_dtype_for_image_type(image_type: int, fallback_dtype: np.dtype) -> np.dtype:
+    if image_type in (GRAY8, COLOR_256, COLOR_RGB):
+        return np.dtype(np.uint8)
+    if image_type == GRAY16:
+        return np.dtype(np.uint16)
+    if image_type == GRAY32:
+        return np.dtype(np.float32)
+    return np.dtype(fallback_dtype)
+
+
+def _resolve_axes(imp: ImagePlus) -> tuple[list[str], tuple[int, ...]]:
+    """Return canonical OME-NGFF v0.4 axis names and output shape for `imp`."""
+    n_t = max(1, int(imp.n_frames))
+    n_z = max(1, int(imp.n_slices))
+    n_c_raw = max(1, int(imp.n_channels))
+    is_rgb = imp.image_type == COLOR_RGB
+    n_c = n_c_raw * 3 if is_rgb else n_c_raw
+    h = max(1, int(imp.height))
+    w = max(1, int(imp.width))
+
+    axis_sizes: dict[str, int] = {"t": n_t, "c": n_c, "z": n_z, "y": h, "x": w}
+    axes = [ax for ax in _CANONICAL_AXIS_ORDER if ax in ("y", "x") or axis_sizes[ax] > 1]
+    shape = tuple(axis_sizes[ax] for ax in axes)
+    return axes, shape
+
+
+def _resolve_channel_labels(
+    imp: ImagePlus,
+    channel_names: Iterable[str | None] | None,
+) -> list[str]:
+    """Resolve per-channel labels matching the OME-NGFF output channel count."""
+    n_c_raw = max(1, int(imp.n_channels))
+    is_rgb = imp.image_type == COLOR_RGB
+    out_count = n_c_raw * 3 if is_rgb else n_c_raw
+
+    def _expand_rgb(names: list[str]) -> list[str]:
+        if len(names) == out_count:
+            return names
+        if is_rgb and len(names) == n_c_raw:
+            if n_c_raw == 1 and names[0] in ("Channel 1", "C1"):
+                return list(_RGB_CHANNEL_NAMES)
+            expanded: list[str] = []
+            for base in names:
+                expanded.extend([f"{base} (R)", f"{base} (G)", f"{base} (B)"])
+            return expanded
+        return names
+
+    if channel_names is not None:
+        raw_list = list(channel_names)
+        if raw_list:
+            if is_rgb:
+                valid_counts = (out_count,) if n_c_raw > 1 else (1, 3)
+                if len(raw_list) not in valid_counts:
+                    raise ValueError(
+                        f"channel_names has {len(raw_list)} entries, expected "
+                        f"{' or '.join(str(v) for v in valid_counts)} to match RGB channels"
+                    )
+            elif len(raw_list) != out_count:
+                raise ValueError(
+                    f"channel_names has {len(raw_list)} entries, expected {out_count} "
+                    "to match image channels"
+                )
+            cleaned = [
+                name.strip() if isinstance(name, str) and name.strip() else f"Channel {i + 1}"
+                for i, name in enumerate(raw_list)
+            ]
+            return _expand_rgb(cleaned)
+
+    prop = imp.get_prop("OME.ChannelNames")
+    if not prop:
+        prop = imp.get_property("OME.ChannelNames")
+    if isinstance(prop, str) and prop.strip():
+        parts = [p.strip() for p in prop.splitlines()]
+        if (is_rgb and len(parts) in (n_c_raw, out_count)) or (not is_rgb and len(parts) == out_count):
+            if any(parts):
+                cleaned = [p if p else f"Channel {i + 1}" for i, p in enumerate(parts)]
+                return _expand_rgb(cleaned)
+
+    labels = imp.slice_labels
+    if (
+        n_c_raw > 1
+        and labels is not None
+        and len(labels) >= n_c_raw
+        and all(isinstance(lbl, str) and lbl.strip() for lbl in labels[:n_c_raw])
+    ):
+        first_cycle = [str(lbl).strip() for lbl in labels[:n_c_raw]]
+        n_total = imp.stack_size()
+        if len(labels) == n_total and (
+            n_total == n_c_raw
+            or all(
+                isinstance(labels[i], str) and labels[i].strip() == first_cycle[i % n_c_raw]
+                for i in range(n_total)
+            )
+        ):
+            return _expand_rgb(first_cycle)
+
+    if is_rgb:
+        if n_c_raw == 1:
+            return list(_RGB_CHANNEL_NAMES)
+        names: list[str] = []
+        for idx in range(n_c_raw):
+            names.extend([f"C{idx + 1} (R)", f"C{idx + 1} (G)", f"C{idx + 1} (B)"])
+        return names
+
+    return [f"Channel {i + 1}" for i in range(out_count)]
+
+
+def _lut_to_hex_color(lut: Any, channel_idx: int, n_channels: int) -> tuple[str, bool]:
+    """Extract `(hex_rrggbb, inverted)` from an ImageJ `Lut`, or fall back to defaults."""
+    if lut is None or not hasattr(lut, "palette"):
+        default_hex = "FFFFFF" if n_channels == 1 else _DEFAULT_CHANNEL_HEX[channel_idx % len(_DEFAULT_CHANNEL_HEX)]
+        return default_hex, False
+
+    pal = np.asarray(lut.palette, dtype=np.uint8)
+    inverted = bool(lut.is_inverted()) if hasattr(lut, "is_inverted") else False
+    if pal.ndim == 2 and pal.shape[0] >= 1 and pal.shape[1] >= 3:
+        top = pal[-1, :3]
+        bottom = pal[0, :3]
+        if int(top.sum()) > 0:
+            rgb = top
+        elif int(bottom.sum()) > 0:
+            rgb = bottom
+        else:
+            sums = pal[:, :3].astype(np.int32).sum(axis=1)
+            max_idx = int(np.argmax(sums))
+            rgb = pal[max_idx, :3] if int(sums[max_idx]) > 0 else np.array([255, 255, 255], dtype=np.uint8)
+        return f"{int(rgb[0]):02X}{int(rgb[1]):02X}{int(rgb[2]):02X}", inverted
+
+    default_hex = "FFFFFF" if n_channels == 1 else _DEFAULT_CHANNEL_HEX[channel_idx % len(_DEFAULT_CHANNEL_HEX)]
+    return default_hex, inverted
+
+
+def _finite_pair(lo: float, hi: float, fallback_lo: float = 0.0, fallback_hi: float = 1.0) -> tuple[float, float]:
+    if not (math.isfinite(lo) and math.isfinite(hi)):
+        return fallback_lo, fallback_hi
+    if lo > hi:
+        return hi, lo
+    return float(lo), float(hi)
+
+
+def _channel_window(imp: ImagePlus, raw_c: int, lut: Any) -> dict[str, float]:
+    """Build OME-NGFF `omero.channels[i].window` (`min`, `max`, `start`, `end`)."""
+    image_type = imp.image_type
+    if image_type == COLOR_RGB:
+        return {"min": 0.0, "max": 255.0, "start": 0.0, "end": 255.0}
+
+    has_explicit_lut_range = (
+        lut is not None
+        and getattr(lut, "is_set", False)
+        and not (
+            float(lut.min) == 0.0
+            and float(lut.max) == 0.0
+            and image_type in (GRAY16, GRAY32)
+        )
+    )
+
+    if has_explicit_lut_range:
+        start, end = float(lut.min), float(lut.max)
+    elif image_type in (GRAY8, COLOR_256):
+        start, end = 0.0, 255.0
+    elif raw_c == 0 or not getattr(imp, "composite", False):
+        lo, hi = imp.display_range()
+        start, end = float(lo), float(hi)
+    else:
+        plane = np.asarray(imp.planes.plane(0, 0, raw_c))
+        if image_type == GRAY32:
+            lo, hi = float_processor.find_min_and_max(plane)
+            start, end = float(lo), float(hi)
+        else:
+            start, end = float(plane.min()), float(plane.max())
+
+    if image_type in (GRAY8, COLOR_256):
+        start, end = _finite_pair(start, end, 0.0, 255.0)
+        w_min = min(0.0, start)
+        w_max = max(255.0, end)
+    elif image_type == GRAY16:
+        start, end = _finite_pair(start, end, 0.0, 65535.0)
+        w_min = min(0.0, start)
+        w_max = max(65535.0, end)
+    else:
+        start, end = _finite_pair(start, end, 0.0, 1.0)
+        w_min, w_max = start, end
+
+    return {
+        "min": float(w_min),
+        "max": float(w_max),
+        "start": float(start),
+        "end": float(end),
+    }
+
+
+def _channel_active_flag(imp: ImagePlus, raw_c: int) -> bool:
+    if imp.image_type == COLOR_RGB:
+        return True
+    if getattr(imp, "composite", False):
+        active = getattr(imp, "active_channels", None)
+        if active is not None and raw_c < len(active):
+            return bool(active[raw_c])
+        display_mode = getattr(imp, "display_mode", 1)
+        return True if (raw_c == 0 or display_mode == 1) else False
+    return True
+
+
+def _pyramid_level_shapes(height: int, width: int, levels: int) -> list[tuple[int, int, int]]:
+    """Return `[(level_index, h_k, w_k), ...]` stopping cleanly before spatial size < 1."""
+    out: list[tuple[int, int, int]] = []
+    cur_h = max(1, int(height))
+    cur_w = max(1, int(width))
+    for lvl in range(levels):
+        out.append((lvl, cur_h, cur_w))
+        if cur_h < 2 or cur_w < 2:
+            break
+        cur_h //= 2
+        cur_w //= 2
+    return out
+
+
+def build_ome_ngff_metadata(
+    imp: ImagePlus,
+    *,
+    levels: int = 1,
+    channel_names: Sequence[str] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Build pure-Python OME-NGFF v0.4 `(multiscale_dict, omero_dict)` metadata for `imp`.
+
+    Requires zero `zarr` dependency so callers and tests can inspect or validate OME-NGFF
+    `multiscales[0]` and `omero` metadata directly without installing `zarr`.
+    """
+    if not isinstance(imp, ImagePlus):
+        raise TypeError(f"Expected an ImagePlus instance, got {type(imp).__name__}")
+    levels_int = int(levels)
+    if levels_int < 1:
+        raise ValueError(f"levels must be >= 1; got {levels!r}")
+
+    title = (imp.title or "Untitled").strip() or "Untitled"
+    axes_names, _ = _resolve_axes(imp)
+
+    cal = imp.calibration
+    if cal is None:
+        pw, ph, pd, fi = 1.0, 1.0, 1.0, 1.0
+        x_unit = y_unit = z_unit = "pixel"
+        t_unit = "second"
+    else:
+        pw = float(cal.pixel_width) if float(cal.pixel_width) > 0.0 else 1.0
+        ph = float(cal.pixel_height) if float(cal.pixel_height) > 0.0 else 1.0
+        pd = float(cal.pixel_depth) if float(cal.pixel_depth) > 0.0 else 1.0
+        fi = float(cal.frame_interval) if float(cal.frame_interval) > 0.0 else 1.0
+        x_unit = _normalize_ngff_space_unit(cal.unit)
+        y_unit = _normalize_ngff_space_unit(cal.y_unit if cal.y_unit else cal.unit)
+        z_unit = _normalize_ngff_space_unit(cal.z_unit if cal.z_unit else cal.unit)
+        t_unit = _normalize_ngff_time_unit(cal.time_unit)
+
+    axis_entries: list[dict[str, str]] = []
+    for ax in axes_names:
+        if ax == "t":
+            axis_entries.append({"name": "t", "type": "time", "unit": t_unit})
+        elif ax == "c":
+            axis_entries.append({"name": "c", "type": "channel"})
+        elif ax == "z":
+            axis_entries.append({"name": "z", "type": "space", "unit": z_unit})
+        elif ax == "y":
+            axis_entries.append({"name": "y", "type": "space", "unit": y_unit})
+        elif ax == "x":
+            axis_entries.append({"name": "x", "type": "space", "unit": x_unit})
+
+    level_specs = _pyramid_level_shapes(imp.height, imp.width, levels_int)
+    datasets: list[dict[str, Any]] = []
+    for lvl, _, _ in level_specs:
+        factor = float(1 << lvl)
+        scale_by_axis = {
+            "t": fi,
+            "c": 1.0,
+            "z": pd,
+            "y": ph * factor,
+            "x": pw * factor,
+        }
+        datasets.append(
+            {
+                "path": str(lvl),
+                "coordinateTransformations": [
+                    {
+                        "type": "scale",
+                        "scale": [scale_by_axis[ax] for ax in axes_names],
+                    }
+                ],
+            }
+        )
+
+    multiscale_dict: dict[str, Any] = {
+        "version": "0.4",
+        "name": title,
+        "axes": axis_entries,
+        "datasets": datasets,
+    }
+
+    labels = _resolve_channel_labels(imp, channel_names)
+    is_rgb = imp.image_type == COLOR_RGB
+    n_c_raw = max(1, int(imp.n_channels))
+    luts = getattr(imp, "luts", None) or []
+
+    channels_meta: list[dict[str, Any]] = []
+    for out_c, label in enumerate(labels):
+        raw_c = out_c // 3 if is_rgb else out_c
+        lut = luts[raw_c] if raw_c < len(luts) else None
+        if is_rgb:
+            color_hex = _RGB_CHANNEL_HEX[out_c % 3]
+            inverted = False
+        else:
+            color_hex, inverted = _lut_to_hex_color(lut, raw_c, n_c_raw)
+
+        channels_meta.append(
+            {
+                "active": _channel_active_flag(imp, raw_c),
+                "coefficient": 1,
+                "color": color_hex,
+                "family": "linear",
+                "inverted": inverted,
+                "label": label,
+                "window": _channel_window(imp, raw_c, lut),
+            }
+        )
+
+    omero_dict: dict[str, Any] = {
+        "name": title,
+        "version": "0.4",
+        "channels": channels_meta,
+    }
+    return multiscale_dict, omero_dict
+
+
+def _downsample_2x_plane(plane: np.ndarray) -> np.ndarray:
+    """Deterministic 2x spatial (Y, X) block-average preserving `plane.dtype`."""
+    h, w = plane.shape
+    h2 = h // 2
+    w2 = w // 2
+    cropped = plane[: h2 * 2, : w2 * 2]
+    blocks = cropped.reshape(h2, 2, w2, 2)
+    mean = blocks.mean(axis=(1, 3), dtype=np.float64)
+    if np.issubdtype(plane.dtype, np.floating):
+        return np.ascontiguousarray(mean.astype(plane.dtype))
+    info = np.iinfo(plane.dtype)
+    rounded = np.rint(mean)
+    return np.ascontiguousarray(np.clip(rounded, info.min, info.max).astype(plane.dtype))
+
+
+def _downsample_2x_array(arr: np.ndarray) -> np.ndarray:
+    """Deterministic 2x spatial (Y, X) block-average over trailing `(..., H, W)` axes."""
+    h, w = arr.shape[-2], arr.shape[-1]
+    h2 = h // 2
+    w2 = w // 2
+    cropped = arr[..., : h2 * 2, : w2 * 2]
+    blocks = cropped.reshape(*cropped.shape[:-2], h2, 2, w2, 2)
+    mean = blocks.mean(axis=(-3, -1), dtype=np.float64)
+    if np.issubdtype(arr.dtype, np.floating):
+        return np.ascontiguousarray(mean.astype(arr.dtype))
+    info = np.iinfo(arr.dtype)
+    rounded = np.rint(mean)
+    return np.ascontiguousarray(np.clip(rounded, info.min, info.max).astype(arr.dtype))
+
+
+def _accepted_kwargs(fn: Any, candidates: dict[str, Any]) -> dict[str, Any]:
+    """Filter `candidates` to kwargs accepted by `fn` (handling Zarr v2/v3 & mocks)."""
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return dict(candidates)
+    params = sig.parameters
+    if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        return dict(candidates)
+    return {k: v for k, v in candidates.items() if k in params}
+
+
+def _open_zarr_group(zarr_mod: Any, out_path: pathlib.Path, *, overwrite: bool) -> Any:
+    """Open or create a Zarr group across Zarr v2 and Zarr v3 APIs."""
+    open_fn = getattr(zarr_mod, "open_group", None)
+    if open_fn is None:
+        open_fn = zarr_mod.open
+    mode = "w" if overwrite else "w-"
+    candidates: dict[str, Any] = {"mode": mode}
+
+    # Prefer Zarr format 2 on Zarr v3 for widest OME-NGFF v0.4 compatibility,
+    # falling back cleanly if the backend or mock does not accept `zarr_format`.
+    try:
+        sig = inspect.signature(open_fn)
+        has_zarr_format = "zarr_format" in sig.parameters
+    except (TypeError, ValueError):
+        has_zarr_format = False
+
+    if has_zarr_format:
+        try:
+            return open_fn(str(out_path), mode=mode, zarr_format=2)
+        except TypeError:
+            pass
+    kwargs = _accepted_kwargs(open_fn, candidates)
+    return open_fn(str(out_path), **kwargs)
+
+
+def _create_zarr_array(
+    group: Any,
+    name: str,
+    *,
+    data: np.ndarray | None = None,
+    shape: tuple[int, ...] | None = None,
+    dtype: np.dtype | None = None,
+    chunks: tuple[int, ...] | None = None,
+    overwrite: bool = True,
+) -> Any:
+    """Create a Zarr array using v3 `create_array` or v2 `create_dataset`."""
+    creator = getattr(group, "create_array", None)
+    if creator is None:
+        creator = getattr(group, "create_dataset", None)
+    if creator is None:
+        if data is not None:
+            group[name] = data
+            return group[name]
+        raise AttributeError("Zarr group exposes neither `create_array` nor `create_dataset`")
+
+    candidates: dict[str, Any] = {}
+    if data is not None:
+        candidates["data"] = data
+    else:
+        candidates["shape"] = shape
+        candidates["dtype"] = dtype
+    if chunks is not None:
+        candidates["chunks"] = chunks
+    if overwrite:
+        candidates["overwrite"] = True
+
+    kwargs = _accepted_kwargs(creator, candidates)
+    return creator(name, **kwargs)
+
+
+def _clamp_chunks(chunks: tuple[int, ...] | None, shape: tuple[int, ...]) -> tuple[int, ...] | None:
+    if chunks is None:
+        return None
+    if len(chunks) != len(shape):
+        raise ValueError(
+            f"chunks has {len(chunks)} dimensions, expected {len(shape)} to match axes shape {shape}"
+        )
+    clamped: list[int] = []
+    for c, s in zip(chunks, shape):
+        ci = int(c)
+        if ci < 1:
+            raise ValueError(f"chunk sizes must be >= 1; got {chunks!r}")
+        clamped.append(min(ci, int(s)))
+    return tuple(clamped)
+
+
+def _plane_slice_index(
+    axes_names: list[str],
+    t: int,
+    c: int,
+    z: int,
+) -> tuple[Any, ...]:
+    idx: list[Any] = []
+    for ax in axes_names:
+        if ax == "t":
+            idx.append(t)
+        elif ax == "c":
+            idx.append(c)
+        elif ax == "z":
+            idx.append(z)
+        else:
+            idx.append(slice(None))
+    return tuple(idx)
+
+
+def _prepare_eager_level0(imp: ImagePlus, axes_names: list[str]) -> np.ndarray:
+    """Prepare the level-0 array in canonical OME-NGFF `axes_names` order from `ArrayPlanes`."""
+    planes = imp.planes
+    assert isinstance(planes, ArrayPlanes)
+    arr5d = planes.array
+    expected = (imp.n_frames, imp.n_slices, imp.n_channels, imp.height, imp.width)
+    if arr5d.shape != expected:
+        arr5d = np.ascontiguousarray(arr5d.reshape(expected))
+
+    is_rgb = imp.image_type == COLOR_RGB
+    if is_rgb:
+        # (nT, nZ, nC, H, W) uint32 -> (nT, nZ, nC, H, W, 3) uint8
+        rgb6d = _unpack_rgb(arr5d)
+        # Reorder to (nT, nC, 3, nZ, H, W) then merge (nC, 3) -> (nT, nC*3, nZ, H, W)
+        n_t, n_z, n_c, h, w, _ = rgb6d.shape
+        tczyx = np.transpose(rgb6d, (0, 2, 5, 1, 3, 4)).reshape(n_t, n_c * 3, n_z, h, w)
+    else:
+        target_dtype = _target_dtype_for_image_type(imp.image_type, arr5d.dtype)
+        if arr5d.dtype != target_dtype:
+            arr5d = np.asarray(arr5d, dtype=target_dtype)
+        # (T, Z, C, Y, X) -> (T, C, Z, Y, X)
+        tczyx = np.transpose(arr5d, (0, 2, 1, 3, 4))
+
+    slicer = tuple(
+        slice(None) if ax in axes_names else 0
+        for ax in _CANONICAL_AXIS_ORDER
+    )
+    return np.ascontiguousarray(tczyx[slicer])
+
+
+def _write_virtual_levels(
+    root: Any,
+    imp: ImagePlus,
+    axes_names: list[str],
+    base_shape: tuple[int, ...],
+    level_specs: list[tuple[int, int, int]],
+    chunks: tuple[int, ...] | None,
+    overwrite: bool,
+) -> None:
+    """Stream `VirtualImagePlus` (or non-ArrayPlanes) plane-by-plane across all pyramid levels."""
+    planes = imp.planes
+    is_rgb = imp.image_type == COLOR_RGB
+    first_plane = np.asarray(planes.plane(0, 0, 0))
+    target_dtype = _target_dtype_for_image_type(imp.image_type, first_plane.dtype)
+
+    n_t = max(1, int(imp.n_frames))
+    n_z = max(1, int(imp.n_slices))
+    n_c_raw = max(1, int(imp.n_channels))
+
+    level_arrays: list[Any] = []
+    supports_streaming = True
+    try:
+        for lvl, h_k, w_k in level_specs:
+            lvl_shape = tuple(
+                h_k if ax == "y" else (w_k if ax == "x" else dim)
+                for ax, dim in zip(axes_names, base_shape)
+            )
+            lvl_chunks = _clamp_chunks(chunks, lvl_shape)
+            ds = _create_zarr_array(
+                root,
+                str(lvl),
+                shape=lvl_shape,
+                dtype=target_dtype,
+                chunks=lvl_chunks,
+                overwrite=overwrite,
+            )
+            level_arrays.append(ds)
+    except (AttributeError, TypeError, ValueError):
+        supports_streaming = False
+
+    if not supports_streaming:
+        # Fallback for minimal mock backends that only implement `create_dataset(name, data=arr)`.
+        full_lvl0 = np.empty(base_shape, dtype=target_dtype)
+        for t in range(n_t):
+            for z in range(n_z):
+                for c in range(n_c_raw):
+                    raw_plane = np.asarray(planes.plane(t, z, c))
+                    if is_rgb:
+                        unpacked = _unpack_rgb(raw_plane)
+                        for sub in range(3):
+                            full_lvl0[_plane_slice_index(axes_names, t, c * 3 + sub, z)] = unpacked[..., sub]
+                    else:
+                        coerced = np.asarray(raw_plane, dtype=target_dtype)
+                        full_lvl0[_plane_slice_index(axes_names, t, c, z)] = coerced
+        cur = full_lvl0
+        for lvl, _, _ in level_specs:
+            lvl_chunks = _clamp_chunks(chunks, cur.shape)
+            _create_zarr_array(root, str(lvl), data=cur, chunks=lvl_chunks, overwrite=overwrite)
+            if lvl + 1 < len(level_specs):
+                cur = _downsample_2x_array(cur)
+        return
+
+    for t in range(n_t):
+        for z in range(n_z):
+            for c in range(n_c_raw):
+                raw_plane = np.asarray(planes.plane(t, z, c))
+                if is_rgb:
+                    unpacked = _unpack_rgb(raw_plane)
+                    sub_planes = [(c * 3 + sub, np.ascontiguousarray(unpacked[..., sub])) for sub in range(3)]
+                else:
+                    sub_planes = [(c, np.ascontiguousarray(raw_plane, dtype=target_dtype))]
+
+                for out_c, plane_2d in sub_planes:
+                    cur_plane = plane_2d
+                    for idx_lvl, _ in enumerate(level_specs):
+                        level_arrays[idx_lvl][_plane_slice_index(axes_names, t, out_c, z)] = cur_plane
+                        if idx_lvl + 1 < len(level_specs):
+                            cur_plane = _downsample_2x_plane(cur_plane)
+
+
+def save_ome_zarr(
+    imp: ImagePlus,
+    path: str | os.PathLike[str],
+    *,
+    levels: int = 1,
+    chunks: tuple[int, ...] | None = None,
+    channel_names: Sequence[str] | None = None,
+    overwrite: bool = True,
+) -> pathlib.Path:
+    """Save an `ImagePlus` (or `VirtualImagePlus`) as an OME-NGFF v0.4 `.ome.zarr` store.
+
+    Parameters
+    ----------
+    imp:
+        Source `ImagePlus` or `VirtualImagePlus`.
+    path:
+        Destination `.ome.zarr` / `.zarr` directory store path.
+    levels:
+        Number of multi-scale resolution levels (`1` = full resolution only; `>= 2` adds
+        2x spatial `(Y, X)` block-averaged pyramid levels, stopping gracefully if `Y < 2`
+        or `X < 2`).
+    chunks:
+        Optional Zarr chunk shape matching the output OME-NGFF axis dimensionality.
+        Automatically clamped to each pyramid level's shape.
+    channel_names:
+        Optional per-channel labels. When omitted, inherited from
+        `imp.get_prop("OME.ChannelNames")`, repeating `slice_labels`, or defaults.
+    overwrite:
+        When `True` (default), replaces an existing store at `path`. When `False`, raises
+        `FileExistsError` if `path` already exists.
+
+    Returns
+    -------
+    pathlib.Path
+        The written `.ome.zarr` store path.
+    """
+    if not isinstance(imp, ImagePlus):
+        raise TypeError(f"Expected an ImagePlus instance, got {type(imp).__name__}")
+
+    levels_int = int(levels)
+    if levels_int < 1:
+        raise ValueError(f"levels must be >= 1; got {levels!r}")
+
+    axes_names, base_shape = _resolve_axes(imp)
+    if chunks is not None:
+        _clamp_chunks(chunks, base_shape)
+
+    multiscale_meta, omero_meta = build_ome_ngff_metadata(
+        imp,
+        levels=levels_int,
+        channel_names=channel_names,
+    )
+
+    try:
+        zarr_mod = importlib.import_module("zarr")
+    except ImportError as exc:
+        raise _missing_zarr_error() from exc
+
+    out_path = pathlib.Path(path)
+    if not overwrite and out_path.exists():
+        raise FileExistsError(f"Destination already exists and overwrite=False: {out_path}")
+
+    root = _open_zarr_group(zarr_mod, out_path, overwrite=overwrite)
+    level_specs = _pyramid_level_shapes(imp.height, imp.width, levels_int)
+
+    if isinstance(imp.planes, ArrayPlanes):
+        cur = _prepare_eager_level0(imp, axes_names)
+        for lvl, _, _ in level_specs:
+            lvl_chunks = _clamp_chunks(chunks, cur.shape)
+            _create_zarr_array(root, str(lvl), data=cur, chunks=lvl_chunks, overwrite=overwrite)
+            if lvl + 1 < len(level_specs):
+                cur = _downsample_2x_array(cur)
+    else:
+        _write_virtual_levels(
+            root,
+            imp,
+            axes_names,
+            base_shape,
+            level_specs,
+            chunks,
+            overwrite,
+        )
+
+    root.attrs["multiscales"] = [multiscale_meta]
+    root.attrs["omero"] = omero_meta
+    return out_path
