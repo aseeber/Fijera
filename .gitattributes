@@ -42,9 +42,11 @@ src/pyfiji/fiji_bridge_rows.tsv -text
 # Workflow files, bash scripts, and verbatim license texts must stay LF even on
 # Windows runners with `core.autocrlf=true` (checked by `packaging/release_check.py`,
 # `tests/test_crossplat_ci.py`, `tests/test_release_pipeline.py`, `tests/test_fast_gate.py`).
+LICENSE -text
 .github/workflows/*.yml -text
 .claude/exec/* -text
 licenses/*.txt -text
 licenses/*.md -text
 docs/python-api.md -text
 benchmarks/README.md -text
+examples/plugins/ome_io/** -text

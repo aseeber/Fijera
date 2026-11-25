@@ -87,13 +87,15 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
-def pytest_sessionfinish(session, exitstatus):
-    """Close and flush all Qt top-level widgets before CPython tears down QApplication.
+def pytest_unconfigure(config):
+    """Flush Qt widgets and shut down QApplication cleanly before Py_FinalizeEx.
 
-    On Linux with ``QT_QPA_PLATFORM=offscreen`` (notably Python 3.10 CI), unclosed
-    ``QWidget`` wrappers finalized during late interpreter shutdown can race with
-    ``QApplication`` destruction and abort with ``munmap_chunk(): invalid pointer``
-    (exit 134) even after every test has passed.
+    On Linux with ``QT_QPA_PLATFORM=offscreen`` (notably Python 3.10 CI), leaving
+    ``QApplication`` and unclosed ``QWidget`` wrappers to be destroyed during late
+    CPython interpreter finalization can race with ``libqoffscreen.so`` teardown
+    and abort with ``munmap_chunk(): invalid pointer`` (exit 134) after every test
+    has passed. Calling ``qapp.shutdown()`` in ``pytest_unconfigure`` destroys Qt
+    cleanly while CPython and Shiboken are still intact.
     """
     import sys
 
@@ -138,6 +140,8 @@ def pytest_sessionfinish(session, exitstatus):
     if sys.platform.startswith("linux") and os.environ.get("QT_QPA_PLATFORM") == "offscreen":
         qapp.quit()
         qapp.processEvents()
+        if hasattr(qapp, "shutdown"):
+            qapp.shutdown()
 
 
 #: The one directory of the team's install this suite can write into, and the reason it can
