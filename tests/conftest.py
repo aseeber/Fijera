@@ -199,6 +199,11 @@ def pytest_unconfigure(config):
     qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qapp.processEvents()
     gc.collect()
+    if sys.platform.startswith("linux") and os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        qapp.quit()
+        qapp.processEvents()
+        if hasattr(qapp, "shutdown"):
+            qapp.shutdown()
 
 
 #: The one directory of the team's install this suite can write into, and the reason it can
