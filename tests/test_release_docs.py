@@ -1,23 +1,44 @@
-"""Release documentation consistency checks for PyFiji v0.2.0."""
+"""Release documentation consistency checks for PyFiji v0.2.0 and v0.3.0."""
 from __future__ import annotations
 
 import pathlib
+import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def test_changelog_has_v020_and_v010_sections():
-    """CHANGELOG.md follows Keep a Changelog format with [0.2.0] and [0.1.0] entries."""
+def test_changelog_has_v030_v021_v020_and_v010_sections():
+    """CHANGELOG.md follows Keep a Changelog format with [0.3.0], [0.2.1], [0.2.0], and [0.1.0] entries."""
     changelog_path = ROOT / "CHANGELOG.md"
     assert changelog_path.is_file()
-    text = changelog_path.read_text(encoding="utf-8")
+    raw = changelog_path.read_bytes()
+    assert b"\r\n" not in raw, "CHANGELOG.md must use LF line endings"
+    text = raw.decode("utf-8")
 
+    assert "## [0.3.0] - 2026-11-25" in text
     assert "## [0.2.1] - 2026-11-24" in text
     assert "## [0.2.0] - 2026-11-23" in text
     assert "## [0.1.0] - 2026-11-22" in text
-    assert text.index("## [0.2.1]") < text.index("## [0.2.0]") < text.index("## [0.1.0]")
+    assert (
+        text.index("## [0.3.0]")
+        < text.index("## [0.2.1]")
+        < text.index("## [0.2.0]")
+        < text.index("## [0.1.0]")
+    )
 
     for expected in (
+        "Channels Tool",
+        "Stack.setDimensions",
+        "Dialog.",
+        "File.open",
+        "Table.applyMacro",
+        "Executer",
+        "save_ome_zarr",
+        "to_napari_layer",
+        "to_xarray",
+        "--batch-folder",
+        "50/50",
+        "docs/releases/v0.3.0.md",
         "ADR 0023",
         "pyfiji.api",
         "entry_points",
@@ -38,43 +59,69 @@ def test_changelog_has_v020_and_v010_sections():
 
 
 def test_release_notes_and_imagesc_announcement_draft():
-    """docs/releases/v0.2.0.md has GitHub release notes, Image.sc draft, and notices."""
-    notes_path = ROOT / "docs" / "releases" / "v0.2.0.md"
-    assert notes_path.is_file()
-    text = notes_path.read_text(encoding="utf-8")
-    lower = text.lower()
+    """docs/releases/v0.2.0.md and v0.3.0.md have GitHub release notes, Image.sc draft, and notices."""
+    for version in ("v0.2.0", "v0.3.0"):
+        notes_path = ROOT / "docs" / "releases" / f"{version}.md"
+        assert notes_path.is_file(), f"missing {notes_path}"
+        raw = notes_path.read_bytes()
+        assert b"\r\n" not in raw, f"{notes_path.name} must use LF line endings"
+        text = raw.decode("utf-8")
+        lower = text.lower()
 
-    assert "GitHub Release Notes (`v0.2.0`)" in text
-    assert "Image.sc Community Announcement Draft" in text
-    assert 'pip install pyfiji' in text
-    assert 'pip install "pyfiji[codecs,formats]"' in text
-    assert "api.open_image" in text
-    assert "virtual=True" in text
+        assert f"GitHub Release Notes (`{version}`)" in text
+        assert "Image.sc Community Announcement Draft" in text
+        assert 'pip install pyfiji' in text
+        assert 'pip install "pyfiji[codecs,formats]"' in text
+        assert "api.open_image" in text
+        assert "virtual=True" in text
 
-    # Honest scope & non-affiliation notice
-    assert "not affiliated" in lower
-    assert "imagej" in lower and "fiji" in lower
-    assert "cleanroom" in lower
-    assert "gpl" in lower
-    assert "NotTranscribed" in text
-    assert "compression code 7" in lower or "compression 7" in lower
+        # Honest scope & non-affiliation notice
+        assert "not affiliated" in lower
+        assert "imagej" in lower and "fiji" in lower
+        assert "cleanroom" in lower
+        assert "gpl" in lower
+        assert "NotTranscribed" in text
+        assert "compression code 7" in lower or "compression 7" in lower
 
-    # Required community links
-    for target in (
-        "benchmarks/README.md",
-        "examples/plugins/",
-        "CONTRIBUTING.md",
-        "CHANGELOG.md",
+        # Required community links
+        for target in (
+            "benchmarks/README.md",
+            "examples/plugins/",
+            "CONTRIBUTING.md",
+            "CHANGELOG.md",
+        ):
+            assert target in text, f"{notes_path.name} missing link to {target!r}"
+
+        # Every relative local markdown link resolves on disk
+        for match in re.finditer(r"\[[^\]]+\]\(([^)]+)\)", text):
+            target = match.group(1).split("#", 1)[0].strip()
+            if not target or "://" in target or target.startswith("mailto:"):
+                continue
+            resolved = (notes_path.parent / target).resolve()
+            assert resolved.exists(), f"{notes_path.name} broken link: {target!r} -> {resolved}"
+
+    v030_text = (ROOT / "docs" / "releases" / "v0.3.0.md").read_text(encoding="utf-8")
+    for expected in (
+        "docs/python-api.md",
+        "save_ome_zarr",
+        "--batch-folder",
+        "to_napari_layer",
+        "to_xarray",
+        "50/50",
     ):
-        assert target in text, f"docs/releases/v0.2.0.md missing link to {target!r}"
+        assert expected in v030_text, f"docs/releases/v0.3.0.md missing {expected!r}"
 
 
-def test_readme_links_and_v020_highlights():
+def test_readme_links_and_v030_highlights():
     """README.md links to CHANGELOG, CONTRIBUTING, examples/plugins, benchmarks, and release notes."""
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme_path = ROOT / "README.md"
+    raw = readme_path.read_bytes()
+    assert b"\r\n" not in raw, "README.md must use LF line endings"
+    readme = raw.decode("utf-8")
 
     for target in (
         "CHANGELOG.md",
+        "docs/releases/v0.3.0.md",
         "docs/releases/v0.2.0.md",
         "CONTRIBUTING.md",
         "examples/plugins/",
@@ -85,6 +132,11 @@ def test_readme_links_and_v020_highlights():
         assert target in readme, f"README.md missing reference to {target!r}"
 
     assert "--version" in readme
+    assert "--batch-folder" in readme
+    assert "save_ome_zarr" in readme
+    assert "to_napari_layer" in readme
+    assert "to_xarray" in readme
+    assert "50-macro" in readme
     assert "virtual=True" in readme
     assert "248/249" in readme
     assert "247/249" not in readme
@@ -92,6 +144,7 @@ def test_readme_links_and_v020_highlights():
     # Existing docs/example targets on disk resolve cleanly
     for rel in (
         "CHANGELOG.md",
+        "docs/releases/v0.3.0.md",
         "docs/releases/v0.2.0.md",
         "CONTRIBUTING.md",
         "examples/plugins/seg_demo/README.md",
