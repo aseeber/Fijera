@@ -19,7 +19,10 @@ dependencies = [
     #
     # The cost is the .pyi type stubs, which ship ONLY in the metapackage and
     # cannot be had without addons. Accepted; see ADR 0004.
-    "PySide6-Essentials>=6.5",
+    # Exclude 6.12.0 on Linux Python 3.10 where shiboken6 6.12.0 cp310-abi3 aborts with
+    # `munmap_chunk(): invalid pointer` during CPython 3.10 Py_FinalizeEx cyclic GC.
+    "PySide6-Essentials>=6.5,!=6.12.0; sys_platform == 'linux' and python_version < '3.11'",
+    "PySide6-Essentials>=6.5; sys_platform != 'linux' or python_version >= '3.11'",
     "numpy>=1.24",
     # TIFF per docs/adr/0012-reader-packages.md. 1.5 MB installed and its only
     # dependency is numpy, which is already here — so it is the *cheaper* of the
