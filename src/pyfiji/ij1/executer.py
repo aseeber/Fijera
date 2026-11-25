@@ -601,34 +601,15 @@ def report_shortfall(command, exc):
 #: about the label says so.
 LADDER_GAPS = {
     #: `MacroInstaller.runMacroCommand` (`MacroInstaller.java:466-479`) — the installer
-    #: keeps `pgm` and `macroStarts` and hands them to a `MacroRunner`. PyFiji keeps the
-    #: names and not the program, which is the same gap under a different name.
-    #:
-    #: The span read `:505-518` from #70 until
-    #: [#320](https://github.com/aseeber/PyFiji/issues/320), which is where
-    #: `range_citations.CITATION_DEBT`'s entry for it was paid: `:505-518` is `runMacro`'s
-    #: two overloads, and what `ij1/macro_installer.is_macro_command` transcribes is the
-    #: **other** method at the right address — `isMacroCommand`, `:482-492`, the same loop
-    #: without the `MacroRunner`. This rung is the one that wants the run, so it is the one
-    #: that keeps `runMacroCommand`.
+    #: keeps `pgm` and `macroStarts` and hands them to a `MacroRunner`. Installed `.ijm` /
+    #: `.txt` macro files under `macros/` or `plugins/` now run via `Macro_Runner.run_macro_file`,
+    #: while in-memory `MacroInstaller` entries (`menus.macro_names()`) without a file on disk
+    #: still keep only the names and not the program. Also read by `macro_installer.popup_action_performed`.
     "macro": "macro interpreter",
-    #: `Executer.loadLut` (`Executer.java:211-237`) — five spellings of the label tried
-    #: against `luts/`, then `IJ.open(path)`.
-    "lut": "LUT loader",
-    #: `Editor.openExample` (`Editor.java:959-994`) — it fetches the script from
-    #: `wsr.imagej.net` and opens an `Editor` on it, running it when
-    #: `Prefs.autoRunExamples`. Two gaps and the editor is the nearer one.
+    #: `Editor.openExample` (`Editor.java:959-994`) — local `.ijm` and `.py` examples under
+    #: `macros/Examples/` now open in `Editor`; non-Python JVM script examples (`.js`, `.bsh`,
+    #: `.java`) and examples absent locally (which ij1 fetches from `wsr.imagej.net`) still refuse.
     "example": "script editor",
-    #: `IJ.runMacro(previousCommand)` (`:176-177`) — the sixth rung, and the ONLY part
-    #: of `Process ▸ Repeat Command` that needs a mechanism. Reached when the repeat slot
-    #: holds something no table entry and no rung above can answer, which happens exactly
-    #: when the Script Editor's *Assign to Repeat Command* has stored macro **source**
-    #: there (`set_as_repeat_command`, and case `L_macro_text` of the reference). A click
-    #: on the row never gets here — it re-dispatches a *label* — so this rung is
-    #: unreachable from any gesture PyFiji offers, and [#113](
-    #: https://github.com/aseeber/PyFiji/issues/113) is where that stopped being the
-    #: reason the row was called silent.
-    "repeat": "macro interpreter",
 }
 
 
@@ -656,12 +637,15 @@ def else_branch(cmd, repeating=False):
     are tried here in ij1's order and each is a separate function, and
     `tests/test_menus.py` asserts a label two rungs could claim goes to the earlier.
 
-    PyFiji runs `open_recent` (`Executer.java:242-252`) through `opener.open` and answers
-    the remaining unbuilt rungs with `NeedsMechanism` —
+    PyFiji runs installed `.ijm`/`.txt` macro files via `Macro_Runner().run_macro_file`,
+    `load_lut` (`Executer.java:211-238`) via `LutLoader().run(path)`, `open_recent`
+    (`Executer.java:242-252`) via `opener.open`, local `.ijm`/`.py` examples via
+    `open_example` into `Editor`, and `repeating` (`Executer.java:176-177`) via
+    `Macro_Runner().run_macro(cmd, "")`. Remaining unbuilt arms (in-memory
+    `MacroInstaller` declarations without a file on disk, non-Python JVM script examples,
+    and remote examples absent under `macros/Examples/`) answer with `NeedsMechanism` —
     [ADR 0018](../../../docs/adr/0018-refusal-classes.md), and `LADDER_GAPS` above is what
-    each names. That keeps the ratchet honest: `tools/command_survey.py --check` allows
-    **one** silent row, and every row these four generators add would otherwise be a
-    second, third and four-hundredth.
+    each names.
 
     Rung 5 is ij1's and is *not* PyFiji's to refuse: `"Auto Threshold"`, `"Enhance Local
     Contrast (CLAHE)"` and `"Table..."` are three hard-coded aliases (`:169-176`) that
@@ -682,29 +666,27 @@ def else_branch(cmd, repeating=False):
     * `C_repeat` — the slot holds a **label**, and the resolved command is that label. The
       ladder is not involved.
     * `L_macro_text` — the slot holds **macro source**, put there by the Script Editor's
-      *Assign to Repeat Command*. Every rung above misses, and this one runs it as a macro.
-
-    So the gap named here is real and is the interpreter — but it is the gap of one arm of
-    one row, not the reason the row was silent. Unreachable from a PyFiji gesture, because
-    `set_as_repeat_command` is the only door to it; kept rather than skipped, because that
-    is the arm a Script Editor would light up.
+      *Assign to Repeat Command*. Every rung above misses, and this one runs it as a macro
+      via `Macro_Runner().run_macro(cmd, "")`.
 
     Returns whatever the rung's plugin returned, so the caller cannot tell a table hit
     from a ladder hit — which is `runCommand`'s own shape, since both arms just `return`.
     """
-    from pyfiji.ij1 import macro_installer
-
-    if macro_installer.is_macro_command(cmd):                   # :156-157
-        return NeedsMechanism().run(LADDER_GAPS["macro"])
-    if lut_exists(cmd):                                         # :159-160
-        return NeedsMechanism().run(LADDER_GAPS["lut"])
+    if run_macro_command(cmd):                                  # :155-156
+        return None
+    if load_lut(cmd):                                           # :158-159
+        return None
     if open_recent(cmd):                                        # :161-162
         return None
-    if is_example(cmd):                                         # :165-168
-        return NeedsMechanism().run(LADDER_GAPS["example"])
+    if open_example(cmd):                                       # :165-167
+        return None
+    if cmd and cmd.endswith((".rb", ".clj")):
+        return NeedsMechanism().run(script_gap(cmd))
     # `:169-176` — the three aliases. See above: nothing to redirect to yet.
     if repeating:                                               # :176-177
-        return NeedsMechanism().run(LADDER_GAPS["repeat"])
+        from pyfiji.ij1.macro_runner import Macro_Runner
+
+        return Macro_Runner().run_macro(cmd, "")
     # `:179-183` — `extraCommand` and then `IJ.error("Unrecognized command: …")`.
     return None
 
@@ -729,6 +711,65 @@ def is_repeat(cmd):
     return cmd is not None and cmd.startswith("Repeat")
 
 
+def _resolve_macro_file(cmd):
+    """Resolve an installed `.ijm` or `.txt` macro file under `macros/` or `plugins/`.
+
+    Returns an absolute path when a matching `.ijm` or `.txt` file exists, or `None`.
+    Never resolves `.py` or JVM script files (ADR 0020 reserves undeclared `plugins/*.py`
+    as refused Jython scripts).
+    """
+    if not cmd:
+        return None
+    lower = cmd.lower()
+    base_name = os.path.basename(cmd)
+    if "." in base_name and not lower.endswith((".ijm", ".txt")):
+        return None
+    from pyfiji.ij1 import menus
+
+    candidates = []
+    macros_dir = menus.macros_path()
+    plugins_dir = menus.plugins_path()
+    norm = cmd.replace("\\", "/")
+    in_examples = norm.startswith("Examples/")
+    for root, allow in ((macros_dir, not in_examples), (plugins_dir, True)):
+        if not root or not allow:
+            continue
+        if lower.endswith((".ijm", ".txt")):
+            candidates.append(os.path.join(root, cmd))
+        else:
+            candidates.append(os.path.join(root, cmd + ".ijm"))
+            candidates.append(os.path.join(root, cmd + ".txt"))
+            if " " in cmd:
+                underscored = cmd.replace(" ", "_")
+                candidates.append(os.path.join(root, underscored + ".ijm"))
+                candidates.append(os.path.join(root, underscored + ".txt"))
+    for path in candidates:
+        if os.path.isfile(path):
+            return os.path.abspath(path)
+    return None
+
+
+def run_macro_command(cmd):
+    """`Executer.runCommand` rung 1 (`Executer.java:155-156`, `MacroInstaller.java:466-479`).
+
+    Runs an installed `.ijm`/`.txt` macro file under `macros/` or `plugins/` via
+    `Macro_Runner().run_macro_file(path, "")`. When `MacroInstaller.is_macro_command(cmd)`
+    matched an in-memory `macro "..."` declaration with no file on disk, refuses with
+    `LADDER_GAPS["macro"]` because `MacroInstaller` keeps only the names and not `pgm`.
+    """
+    from pyfiji.ij1 import macro_installer
+    from pyfiji.ij1.macro_runner import Macro_Runner
+
+    in_installed_names = bool(cmd) and macro_installer.is_macro_command(cmd)
+    path = _resolve_macro_file(cmd)
+    if path is not None:
+        Macro_Runner().run_macro_file(path, "")
+        return True
+    if in_installed_names:
+        NeedsMechanism().run(LADDER_GAPS["macro"])
+    return False
+
+
 def answers(cmd):
     """Does a click on `cmd` produce *anything* — a command, or a rung of the ladder?
 
@@ -751,8 +792,34 @@ def answers(cmd):
     if cmd in COMMANDS:
         return True
     from pyfiji.ij1 import macro_installer
-    return (macro_installer.is_macro_command(cmd) or lut_exists(cmd)
-            or is_recent_path(cmd) or is_example(cmd))
+    return (macro_installer.is_macro_command(cmd)
+            or _resolve_macro_file(cmd) is not None
+            or lut_exists(cmd)
+            or is_recent_path(cmd)
+            or is_example(cmd))
+
+
+def _lut_path(name):
+    """`Executer.loadLut`'s **five spellings**, `Executer.java:211-230`, returning the path
+    of the first existing `.lut` file in `luts/`, or `None`."""
+    from pyfiji.ij1 import ij
+    if not name:
+        return None
+    luts = ij.get_directory("luts")                             # :212
+    if luts is None:
+        return None
+    candidates = [name.replace(" ", "_") + ".lut",              # :212
+                  name + ".lut",                                # :215
+                  name.lower().replace(" ", "_") + ".lut"]      # :219
+    if name[0].islower():                                       # :222
+        candidates.append(name[0].upper() + name[1:] + ".lut")  # :223-224
+    if name.lower() == "viridis":                               # :226
+        candidates.append("mpl-viridis.lut")                    # :227
+    for candidate in candidates:
+        path = luts + candidate
+        if os.path.exists(path):
+            return path
+    return None
 
 
 def lut_exists(name):
@@ -770,23 +837,33 @@ def lut_exists(name):
     candidates in order rather than by remembering. The last is a hard-coded special case
     for Fiji's `mpl-viridis.lut`, which is a Fiji filename inside ij1's own source and the
     only one of the five with a comment.
-
-    Split out from the `IJ.open` this returns `True` before, so the ladder can ask *"is
-    this a LUT?"* without a LUT loader existing. The refusal `else_branch` raises is what
-    the missing half is.
     """
-    from pyfiji.ij1 import ij
-    luts = ij.get_directory("luts")                             # :212
-    if luts is None:
+    return _lut_path(name) is not None
+
+
+def load_lut(name):
+    """`Executer.loadLut`, `Executer.java:211-238` — open a `.lut` file from `luts/` and
+    apply it via `LutLoader`.
+
+    Preserves `OpenDialog.getLastDirectory()` across the load (`:232-234`) and runs
+    `LutLoader().run(path)` (`Opener.java:117-118`) inside `IJ.macro_running` so the
+    palette applies to `WindowManager.current_image` (or builds a headless `loader.image`
+    when no image is open) without popping a window or moving the chooser directory.
+    """
+    path = _lut_path(name)
+    if path is None:
         return False
-    candidates = [name.replace(" ", "_") + ".lut",              # :212
-                  name + ".lut",                                # :215
-                  name.lower().replace(" ", "_") + ".lut"]      # :219
-    if name and name[0].islower():                              # :222
-        candidates.append(name[0].upper() + name[1:] + ".lut")  # :223-224
-    if name.lower() == "viridis":                               # :226
-        candidates.append("mpl-viridis.lut")                    # :227
-    return any(os.path.exists(luts + c) for c in candidates)
+    from pyfiji.ij1 import lut_loader, open_dialog
+
+    last_dir = open_dialog.get_last_directory()                 # :232
+    was_macro = IJ.macro_running()                              # IJ.java:1957
+    IJ.set_macro_running(True)
+    try:
+        lut_loader.LutLoader().run(path)                        # :233 -> Opener.java:117-118
+    finally:
+        IJ.set_macro_running(was_macro)
+        open_dialog.set_last_directory(last_dir)                # :234
+    return True                                                 # :235
 
 
 def is_recent_path(cmd):
@@ -874,7 +951,67 @@ def is_example(cmd):
     shape `CONTEXT.md`'s twelfth caution is about, and the mutant that deleted it survived,
     which is how it was found.
     """
-    return cmd.endswith((".ijm", ".java", ".js", ".bsh", ".py"))  # :960-966
+    return cmd is not None and cmd.endswith((".ijm", ".java", ".js", ".bsh", ".py"))  # :960-966
+
+
+def _resolve_example_file(cmd):
+    """Locate a local example script under `<imagej>/macros/Examples/` for `.ijm`/`.py`."""
+    from pyfiji.ij1 import ij, menus
+
+    norm = cmd.replace("\\", "/")
+    if norm.startswith(("plugins/", "/")) or ".." in norm.split("/"):
+        return None
+    macros_dir = menus.macros_path()
+    if macros_dir is None:
+        ij_dir = ij.get_directory("imagej")
+        if ij_dir:
+            macros_dir = os.path.join(ij_dir, "macros")
+    if not macros_dir:
+        return None
+    examples_dir = os.path.join(macros_dir, "Examples")
+    if not os.path.isdir(examples_dir):
+        return None
+    subdirs = ("Macro", "Plots", "Tools", "") if cmd.endswith(".ijm") else ("Python", "")
+    candidates = [os.path.join(examples_dir, cmd)] if "/" in norm else [
+        os.path.join(examples_dir, sub, cmd) if sub else os.path.join(examples_dir, cmd)
+        for sub in subdirs
+    ]
+    for path in candidates:
+        if os.path.isfile(path):
+            return os.path.abspath(path)
+    return None
+
+
+def open_example(cmd):
+    """`Editor.openExample(String)`, `Editor.java:959-994` — open a local example in `Editor`.
+
+    Non-Python JVM script examples (`.js`, `.bsh`, `.java`) refuse by name via
+    `NeedsMechanism`. `.ijm` and `.py` examples found under `<imagej>/macros/Examples/`
+    open into `Editor` via `editor.open_editor` + `ed.open` (running when
+    `prefs.auto_run_examples()` and `"_Tool"` is absent from `cmd`); examples absent locally
+    refuse via `NeedsMechanism` rather than fetching from `wsr.imagej.net`.
+    """
+    if not is_example(cmd):                                     # :965-966
+        return False
+    if cmd.endswith((".js", ".bsh", ".java")):                  # :960-962
+        ext = "." + cmd.rsplit(".", 1)[-1]
+        lang = SCRIPT_LANGUAGES.get(ext, "script interpreter")
+        return NeedsMechanism().run(f"{lang} ({LADDER_GAPS['example']}) for {cmd}")
+    path = _resolve_example_file(cmd)
+    if path is None:
+        return NeedsMechanism().run(
+            f"{LADDER_GAPS['example']} (remote example fetch for {cmd})")
+    from pyfiji.ij1 import editor, prefs
+
+    options = editor.MENU_BAR + editor.RUN_BAR                  # :970
+    if cmd.endswith(".ijm"):                                    # :971
+        options += editor.INSTALL_BUTTON                        # :972
+    ed = editor.open_editor(24, 70, 0, options)                 # :968-974
+    if ed is not None:
+        ed.open(os.path.dirname(path) + os.sep, os.path.basename(path))   # :990
+        if "_Tool" not in cmd and prefs.auto_run_examples():    # :967, :991
+            ed.run_script()                                     # :992
+    return True                                                 # :993
 
 
 class NotBuilt:
