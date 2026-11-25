@@ -88,14 +88,15 @@ def app():
 
 
 def pytest_unconfigure(config):
-    """Flush Qt widgets and shut down QApplication cleanly before Py_FinalizeEx.
+    """Clear leaked ij1/ui widget listeners and flush Qt widgets before Py_FinalizeEx.
 
-    On Linux with ``QT_QPA_PLATFORM=offscreen`` (notably Python 3.10 CI), leaving
-    ``QApplication`` and unclosed ``QWidget`` wrappers to be destroyed during late
-    CPython interpreter finalization can race with ``libqoffscreen.so`` teardown
-    and abort with ``munmap_chunk(): invalid pointer`` (exit 134) after every test
-    has passed. Calling ``qapp.shutdown()`` in ``pytest_unconfigure`` destroys Qt
-    cleanly while CPython and Shiboken are still intact.
+    ``MainWindow.__init__`` installs ~20 bound-method listeners onto ``pyfiji.ij1.*``
+    module globals (``menus.update_menus_listener``, ``image_plus.show_listener``,
+    ``channels.show_listener``, etc.) and holds cyclic ``MainWindow <-> ImageWindow``
+    references. If those bound methods survive until CPython 3.10's final
+    ``Py_FinalizeEx`` cyclic GC pass, dangling Shiboken ``QWidget`` wrappers can be
+    finalized during late interpreter shutdown and abort on Linux ``offscreen`` with
+    ``munmap_chunk(): invalid pointer`` (exit 134) after every test has passed.
     """
     import sys
 
@@ -108,40 +109,63 @@ def pytest_unconfigure(config):
     except ImportError:  # pragma: no cover - defensive fallback
         _is_valid = lambda _obj: True
 
-    # Clear module-level Qt widget references held by ui.* installers so no stale
-    # Shiboken wrappers outlive the widgets we are about to destroy.
-    for mod_name in (
-        "pyfiji.ui.generic_dialog",
-        "pyfiji.ui.open_dialog",
-        "pyfiji.ui.save_dialog",
-        "pyfiji.ui.directory_chooser",
-        "pyfiji.ui.yes_no_cancel_dialog",
-        "pyfiji.ui.command_thread",
-    ):
-        mod = sys.modules.get(mod_name)
+    # 1. Clear all module-level *_listener hooks in pyfiji.ij1.* and ui.* globals so
+    #    no bound MainWindow/ImageWindow methods survive into Py_FinalizeEx.
+    for mod_name, mod in list(sys.modules.items()):
         if mod is None:
             continue
-        for attr in ("_parent", "_marshal"):
-            if hasattr(mod, attr):
-                setattr(mod, attr, None)
-    # Only delete unparented top-level widgets that are still valid in C++; deleting a
-    # parented widget alongside its parent risks double-free during Qt teardown.
+        if mod_name.startswith("pyfiji.ij1."):
+            for attr in list(vars(mod)):
+                if attr.endswith("_listener"):
+                    try:
+                        setattr(mod, attr, None)
+                    except Exception:
+                        pass
+        elif mod_name.startswith("pyfiji.ui."):
+            for attr in ("_parent", "_marshal", "_connected_to"):
+                if hasattr(mod, attr):
+                    try:
+                        setattr(mod, attr, None)
+                    except Exception:
+                        pass
+
+    wm_mod = sys.modules.get("pyfiji.ij1.window_manager")
+    if wm_mod is not None and hasattr(wm_mod, "WindowManager"):
+        try:
+            wm_mod.WindowManager.reset()
+        except Exception:
+            pass
+
+    # 2. Break MainWindow <-> ImageWindow <-> Canvas reference cycles and schedule
+    #    clean Qt deletion on unparented valid top-level widgets.
     for widget in list(qapp.topLevelWidgets()):
         try:
-            if _is_valid(widget) and widget.parent() is None:
+            if not _is_valid(widget):
+                continue
+            if hasattr(widget, "image_windows") and isinstance(widget.image_windows, list):
+                widget.image_windows.clear()
+            if hasattr(widget, "app"):
+                widget.app = None
+            canvas = getattr(widget, "canvas", None)
+            if canvas is not None:
+                imp = getattr(canvas, "imp", None)
+                if imp is not None and hasattr(imp, "repaint_listener"):
+                    imp.repaint_listener = None
+                if hasattr(canvas, "_qimg"):
+                    canvas._qimg = None
+                if hasattr(canvas, "_disp"):
+                    canvas._disp = None
+            if widget.parent() is None:
                 widget.deleteLater()
         except RuntimeError:
             pass
+
     qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qapp.processEvents()
     gc.collect()
     qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qapp.processEvents()
-    if sys.platform.startswith("linux") and os.environ.get("QT_QPA_PLATFORM") == "offscreen":
-        qapp.quit()
-        qapp.processEvents()
-        if hasattr(qapp, "shutdown"):
-            qapp.shutdown()
+    gc.collect()
 
 
 #: The one directory of the team's install this suite can write into, and the reason it can
