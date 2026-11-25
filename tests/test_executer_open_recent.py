@@ -233,8 +233,8 @@ def test_non_recent_commands_fall_through_unchanged(tmp_path, headless):
     with pytest.raises(NotTranscribed, match=executer.LADDER_GAPS["example"]):
         executer.Executer("Sphere.js").run()
 
-    with pytest.raises(NotTranscribed, match=executer.LADDER_GAPS["repeat"]):
-        executer.else_branch("print(1);", repeating=True)
+    executer.else_branch("print(1);", repeating=True)
+    assert IJ.logs == ["1"]
 
 
 def test_open_recent_returns_false_when_menu_not_built():
@@ -243,5 +243,7 @@ def test_open_recent_returns_false_when_menu_not_built():
 
 
 def test_remaining_ladder_gaps_intact():
-    assert set(executer.LADDER_GAPS) == {"macro", "lut", "example", "repeat"}
+    assert set(executer.LADDER_GAPS) == {"macro", "example"}
     assert "recent" not in executer.LADDER_GAPS
+    assert "lut" not in executer.LADDER_GAPS
+    assert "repeat" not in executer.LADDER_GAPS

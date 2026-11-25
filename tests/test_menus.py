@@ -1749,7 +1749,10 @@ def test_the_ladder_answers_every_row_the_command_table_has_not(tmp_path):
         return str(e.value)
 
     assert executer.LADDER_GAPS["macro"] in gap("Fixture Macro")
-    assert executer.LADDER_GAPS["lut"] in gap("Fixture Ramp")
+    # Batch 20 (`B20-2`): `lut` rung now loads `.lut` files via `LutLoader` instead of
+    # refusing via `LADDER_GAPS["lut"]`.
+    assert "lut" not in executer.LADDER_GAPS
+    assert executer.Executer("Fixture Ramp").run() is None
     # Batch 11 (`B11-2`): `File > Open Recent` now runs via `Executer.open_recent` (`IJ.open`)
     # instead of refusing via `LADDER_GAPS["recent"]`.
     assert "recent" not in executer.LADDER_GAPS
@@ -1761,7 +1764,7 @@ def test_the_ladder_answers_every_row_the_command_table_has_not(tmp_path):
     prefs.reset()
 
 
-def test_the_ladders_order_is_load_bearing(tmp_path):
+def test_the_ladders_order_is_load_bearing(tmp_path, monkeypatch):
     """A label two rungs could claim goes to the **earlier** one, which is the one property
     of `Executer.runCommand`'s `else` a reader must not rearrange.
 
@@ -1778,11 +1781,15 @@ def test_the_ladders_order_is_load_bearing(tmp_path):
     prefs.set_home_dir(str(tmp_path))
     menus.menu_bar()
     assert executer.lut_exists("Collide"), "the LUT half of the collision exists"
+    lut_calls = []
+    real_load_lut = executer.load_lut
+    monkeypatch.setattr(executer, "load_lut",
+                        lambda name: lut_calls.append(name) or real_load_lut(name))
     mi.install('macro "Collide" {}')
     with pytest.raises(NotTranscribed) as e:
         executer.Executer("Collide").run()
     assert executer.LADDER_GAPS["macro"] in str(e.value)
-    assert executer.LADDER_GAPS["lut"] not in str(e.value)
+    assert lut_calls == [], "rung 1 answered, so rung 2 (load_lut) must not run"
     prefs.reset()
 
 

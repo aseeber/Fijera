@@ -212,23 +212,24 @@ def test_the_flag_travels_from_the_constructor_to_the_ladders_rung(monkeypatch):
     command itself (`:25`, `:40`, `:176`), and it is what makes the same unanswerable string
     a macro to run rather than an unrecognised command to complain about.
 
-    Driven through `start` and then `run` by hand, because the threaded path reports a
-    shortfall rather than raising it (`_run_reporting`) — so the exception a test can see is
-    only visible to a caller ij1 also has."""
-    from pyfiji.ij1.shortfall import NotTranscribed
+    Driven through `start` and then `run` by hand because `_resolved` stubs `_run_reporting`."""
+    from pyfiji.ij1.ij import IJ
 
+    IJ.logs.clear()
     executer.set_as_repeat_command(MACRO_TEXT)
     monkeypatch.setattr(executer.Executer, "_run_reporting", lambda self: None)
     ex = executer.Executer("Repeat Command")
     ex.start().join(5)
     assert (ex.command, ex.repeating_command) == (MACRO_TEXT, True)
-    with pytest.raises(NotTranscribed, match="macro interpreter"):
-        ex.run()
+    ex.run()
+    assert IJ.logs == ["PyFiji 113"]
 
+    IJ.logs.clear()
     plain = executer.Executer(MACRO_TEXT)
     plain.start().join(5)
     assert plain.repeating_command is False
     assert plain.run() is None
+    assert IJ.logs == []
 
 
 def test_repeating_does_not_move_the_slot_so_it_is_idempotent(monkeypatch):
@@ -245,17 +246,19 @@ def test_the_ladders_rung_is_the_editors_case_and_only_that():
 
     Reached when the slot holds something no table entry and no rung above can answer, and
     the only thing that puts such a value there is the Script Editor's *Assign to Repeat
-    Command* (`Editor.java:792`, `setAsRepeatCommand`'s one ij1 caller). So the rung's gap
-    is the macro interpreter, and it is the gap of **one arm of one row** rather than the
-    reason the row was silent for 46 tickets."""
-    from pyfiji.ij1.shortfall import NotTranscribed
+    Command* (`Editor.java:792`, `setAsRepeatCommand`'s one ij1 caller). Now wired via
+    `Macro_Runner().run_macro(cmd, "")`."""
+    from pyfiji.ij1.ij import IJ
 
-    assert executer.LADDER_GAPS["repeat"] == "macro interpreter"
+    assert "repeat" not in executer.LADDER_GAPS
+    IJ.logs.clear()
     # Without the flag the same text falls off the end of the ladder — ij1's
     # `IJ.error("Unrecognized command: …")`, which PyFiji has nothing to say for yet.
     assert executer.else_branch(MACRO_TEXT, repeating=False) is None
-    with pytest.raises(NotTranscribed, match="macro interpreter"):
-        executer.else_branch(MACRO_TEXT, repeating=True)
+    assert IJ.logs == []
+    executer.else_branch(MACRO_TEXT, repeating=True)
+    assert IJ.logs == ["PyFiji 113"]
+    IJ.logs.clear()
 
 
 def test_the_rung_is_below_all_four_of_70s_so_a_label_a_rung_claims_goes_there_first(
@@ -266,28 +269,21 @@ def test_the_rung_is_below_all_four_of_70s_so_a_label_a_rung_claims_goes_there_f
 
     Driven through the rung's own predicate rather than through a real macro name, because
     which names exist is a property of the install and the ordering is not.
-
-    **And the message cannot be the assertion here**, which is the one subtle thing in this
-    file: rung 1's gap and the repeat rung's gap are the *same sentence* — both want the
-    macro interpreter — so a repeat rung that ran first would refuse in identical words. What
-    separates them is whether the rungs *between* the two are consulted at all, so
-    `lut_exists` is made to record and rung 1 winning means it is never asked. A mutation
-    pass is what found that: `is_macro_command(cmd) and not repeating` survived a version of
-    this test that only matched on the message."""
+    """
     from pyfiji.ij1 import macro_installer
     from pyfiji.ij1.shortfall import NotTranscribed
 
     asked = []
     monkeypatch.setattr(macro_installer, "is_macro_command", lambda cmd: True)
-    monkeypatch.setattr(executer, "lut_exists", lambda name: asked.append(name) or False)
+    monkeypatch.setattr(executer, "load_lut", lambda name: asked.append(name) or False)
     with pytest.raises(NotTranscribed, match="macro interpreter"):
         executer.else_branch("Save As JPEG... [j]", repeating=True)
     assert asked == [], "rung 1 answered, so no rung below it should have been asked"
 
     monkeypatch.setattr(macro_installer, "is_macro_command", lambda cmd: False)
-    monkeypatch.setattr(executer, "lut_exists", lambda name: True)
-    with pytest.raises(NotTranscribed, match="LUT loader"):
-        executer.else_branch("Fire", repeating=True)
+    monkeypatch.setattr(executer, "load_lut", lambda name: asked.append(name) or True)
+    executer.else_branch("Fire", repeating=True)
+    assert asked == ["Fire"], "rung 2 (load_lut) answered before repeat rung"
 
 
 # ---------------------------------------------------------------------------
