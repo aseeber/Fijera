@@ -256,9 +256,12 @@ def test_mouse_to_image_coordinate_roundtrip_is_exact_across_dprs(
     canvas.src[2] = int(64 / mag)
     canvas.src[3] = int(64 / mag)
 
-    # Simulate the widget living on a HiDPI screen at `dpr`.
-    monkeypatch.setattr(canvas, "devicePixelRatioF", lambda: dpr)
-    assert effective_dpr(canvas) == pytest.approx(dpr)
+    # Simulate the widget living on a HiDPI screen at `dpr` via effective_dpr (without
+    # mutating C++ QWidget.devicePixelRatioF on the live Shiboken instance).
+    import pyfiji.ui.canvas as ui_canvas
+
+    monkeypatch.setattr(ui_canvas, "effective_dpr", lambda _w: dpr)
+    assert ui_canvas.effective_dpr(canvas) == pytest.approx(dpr)
 
     test_points = [
         (src_x, src_y),
@@ -293,7 +296,9 @@ def test_rectangle_drag_produces_identical_image_roi_at_every_dpr(
     arr = np.zeros((64, 64), dtype=np.uint8)
     _win, canvas, imp = open_arr(arr, title="drag_dpr.tif")
     canvas.fit(64, 64)
-    monkeypatch.setattr(canvas, "devicePixelRatioF", lambda: dpr)
+    import pyfiji.ui.canvas as ui_canvas
+
+    monkeypatch.setattr(ui_canvas, "effective_dpr", lambda _w: dpr)
 
     main_win.toolbar.current = ij1_toolbar.tool_index(ij1_toolbar.RECTANGLE)
     p0 = QPointF(10.0, 12.0)
@@ -332,9 +337,11 @@ def test_image_window_hidpi_metrics_and_info_line_fit_across_dprs(
     """ImageWindow layout and hidpi_metrics stay consistent and unclipped at all DPRs."""
     command_thread._marshal = None
     try:
+        import pyfiji.ui.image_window as ui_iw
+
         imp = ImagePlus("plain.tif", np.full((64, 80), 64, dtype=np.uint8))
         win = ImageWindow(app, imp)
-        monkeypatch.setattr(win, "devicePixelRatioF", lambda: dpr)
+        monkeypatch.setattr(ui_iw, "effective_dpr", lambda _w: dpr)
 
         metrics = win.hidpi_metrics()
         assert metrics["dpr"] == pytest.approx(dpr)
@@ -414,9 +421,11 @@ def test_about_imagej_lgpl_footer_never_clips_across_dprs_and_widths(
     command_thread._marshal = None
     ij_iw.center_next_image()
     try:
+        import pyfiji.ui.image_window as ui_iw
+
         imp = _make_about_image(width=canvas_w, height=200)
         win = ImageWindow(app, imp)
-        monkeypatch.setattr(win, "devicePixelRatioF", lambda: dpr)
+        monkeypatch.setattr(ui_iw, "effective_dpr", lambda _w: dpr)
 
         assert win.about_notice is not None
         # Pixel-sized cross-platform font via ij_font (never point-sized).
