@@ -96,12 +96,20 @@ def isolated_dnd(app, monkeypatch):
             opener._TIFF_POSTPROCESSORS[:] = saved_post
 
 
+def _make_drag_event(cls, x: int, tail: tuple):
+    """Construct a Qt drag/drop event preferring Qt 6.12's `QPointF` signature."""
+    try:
+        return cls(QPointF(x, 5), *tail)
+    except TypeError:
+        return cls(QPoint(x, 5), *tail)
+
+
 def _send(widget, kind: str, mime: QMimeData, x: int = 5):
     tail = (Qt.CopyAction, mime, Qt.NoButton, Qt.NoModifier)
     event = {
-        "enter": lambda: QDragEnterEvent(QPoint(x, 5), *tail),
-        "move": lambda: QDragMoveEvent(QPoint(x, 5), *tail),
-        "drop": lambda: QDropEvent(QPointF(x, 5), *tail),
+        "enter": lambda: _make_drag_event(QDragEnterEvent, x, tail),
+        "move": lambda: _make_drag_event(QDragMoveEvent, x, tail),
+        "drop": lambda: _make_drag_event(QDropEvent, x, tail),
     }[kind]()
     QApplication.sendEvent(widget, event)
     return event

@@ -24,7 +24,7 @@ PyFiji keeps its public-domain transcription core strictly separated from permis
   - **Cleanroom GUI algorithms:** e.g., `Image > Adjust > Auto Threshold` (`pyfiji.ext.auto_threshold`), built on all 17 public-domain `AutoThresholder` methods.
   - **Microscope & scientific format readers (`pyfiji.ext.readers` + `[formats]`):** Wired into `Opener`'s `HandleExtraFileTypes` seam so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical calibration metadata enrichment, `.npy`/`.npz`, `.bmp`/`.webp`, and optional vendor formats via `pip install "pyfiji[formats]"` (`.nd2`, `.czi`, `.lif`, `.ome.zarr`/`.zarr`), alongside LZW-compressed TIFFs via `pip install "pyfiji[codecs]"`.
   - **`pip`-installable plugins (`entry_points`):** Third-party packages declaring `[project.entry-points."pyfiji.plugins"]` register directly onto the GUI menu bar and `IJ.run` / `executer.COMMANDS` alongside `<imagej dir>/plugins/<Name>/pyfiji.config` directory plugins ([`docs/plugins.md`](docs/plugins.md)).
-  - **Zero-copy `ImagePlus ↔ numpy` & scripting API (`pyfiji.api`):** Direct `to_numpy` / `from_numpy`, `roi_to_mask` / `mask_to_roi`, `results_to_dicts` / `dicts_to_results`, `active_image`, `open_image` (including `virtual=True` lazy O(1)-RAM TIFF/OME-TIFF virtual stacks via `pyfiji.ext.virtual_stack`), `save_ome_tiff` (calibrated 2D/3D/5D OME-TIFF export), and `run` ([`docs/python-api.md`](docs/python-api.md)).
+  - **Zero-copy `ImagePlus ↔ numpy` & ecosystem API (`pyfiji.api`):** Direct `to_numpy` / `from_numpy`, `get_calibration` / `set_calibration`, `roi_to_mask` / `mask_to_roi`, `labels_to_rois` / `rois_to_labels`, `to_napari_layer` / `from_napari_layer`, lazy `to_xarray` / `from_xarray`, `results_to_dicts` / `dicts_to_results`, `active_image`, `open_image` (including `virtual=True` lazy O(1)-RAM TIFF/OME-TIFF virtual stacks via `pyfiji.ext.virtual_stack`), `save_ome_tiff` (calibrated 2D/3D/5D OME-TIFF export), `save_ome_zarr` (cloud-native OME-NGFF v0.4 pyramid export via `[formats]`), and `run` ([`docs/python-api.md`](docs/python-api.md)).
 
 ## Installation & Optional Extras
 
@@ -65,13 +65,14 @@ arr = api.to_numpy(imp)                  # zero-copy NumPy view of ImagePlus pix
 scaled = np.clip(arr.astype(np.float32) * 1.5, 0, 65535).astype(arr.dtype)
 out = api.from_numpy(scaled, title="Scaled", show=True)
 
-# Save as a calibrated OME-TIFF, then stream lazily in O(1) RAM:
+# Save as a calibrated OME-TIFF or OME-Zarr pyramid, then stream lazily in O(1) RAM:
 api.save_ome_tiff(out, "large_stack.ome.tif", compression="deflate")
+api.save_ome_zarr(out, "large_stack.ome.zarr", levels=3)   # requires pyfiji[formats]
 vstack = api.open_image("large_stack.ome.tif", virtual=True)
 slice1 = api.to_numpy(vstack, slice_index=1)
 ```
 
-See [`docs/python-api.md`](docs/python-api.md) for the full Python API, virtual-stack, headless CLI, and `scikit-image` / `scipy.ndimage` / `napari` interop guide.
+See [`docs/python-api.md`](docs/python-api.md) for the full Python API, virtual-stack, OME-Zarr, `--batch-folder` CLI, and `scikit-image` / `scipy.ndimage` / `napari` / `xarray` interop guide (`to_napari_layer`, `to_xarray`, `labels_to_rois`, `get_calibration`).
 
 ### 2. Write & install a `pip` plugin (`entry_points`)
 
@@ -134,6 +135,7 @@ Run ImageJ macros, Python scripts, or commands from the command line:
 .venv/Scripts/python.exe -m pyfiji --info [--json]        # print display-free environment/codec/plugin diagnostics
 .venv/Scripts/python.exe -m pyfiji --list-plugins [--json] # list discovered directory and entry-point plugins
 .venv/Scripts/python.exe -m pyfiji --batch SCRIPT [ARG]   # run headless in batch mode and exit
+.venv/Scripts/python.exe -m pyfiji --batch-folder DIR --macro seg.ijm --pattern "*.ome.tif,*.tif" --out-dir ./out --json
 .venv/Scripts/python.exe -m pyfiji --macro SCRIPT [ARG]   # run after GUI startup
 .venv/Scripts/python.exe -m pyfiji --eval CODE            # evaluate a macro string and print return value
 .venv/Scripts/python.exe -m pyfiji --run COMMAND          # run a menu command
@@ -163,7 +165,7 @@ End-to-end ImageJ 1.x tasks are graded by the 10-workflow **core IJ1 workflow ac
 .venv/Scripts/python.exe workflows/run.py 8 10   # run specific workflows
 ```
 
-For real-world `.ijm` macro coverage and PyFiji vs. headless ImageJ 1.54p timing/parity numbers, run the 25-macro community benchmark corpus (see [`benchmarks/README.md`](benchmarks/README.md)):
+For real-world `.ijm` macro coverage and PyFiji vs. headless ImageJ 1.54p timing/parity numbers, run the **50-macro** community benchmark corpus (see [`benchmarks/README.md`](benchmarks/README.md), **50/50 passing**):
 
 ```bash
 .venv/Scripts/python.exe benchmarks/macro_corpus.py
@@ -187,11 +189,11 @@ Run the fast verification tests with pytest:
 
 ## Where to Start Reading
 
-- [`CHANGELOG.md`](CHANGELOG.md) and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.2.0` highlights, and community launch notes
+- [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md), and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.3.0` / `v0.2.0` highlights, and community launch notes
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — contributor setup, Layer A vs Layer B cleanroom policy, provenance docstrings, and verification gates
-- [`docs/python-api.md`](docs/python-api.md) — `pyfiji.api`, OME-TIFF / virtual stacks, headless CLI diagnostics, and `scikit-image` / `napari` ecosystem guide
+- [`docs/python-api.md`](docs/python-api.md) — `pyfiji.api`, OME-TIFF / OME-Zarr / virtual stacks, `--batch-folder` & headless CLI diagnostics, and `scikit-image` / `napari` / `xarray` ecosystem guide
 - [`docs/plugins.md`](docs/plugins.md) and [`examples/plugins/`](examples/plugins/) — writing directory (`pyfiji.config`) and `pip` (`entry_points`) plugins
-- [`benchmarks/README.md`](benchmarks/README.md) — 25-macro community `.ijm` benchmark corpus and headless ImageJ 1.54p parity results
+- [`benchmarks/README.md`](benchmarks/README.md) — **50-macro** community `.ijm` benchmark corpus (**50/50 passing**) and headless ImageJ 1.54p parity results
 - [`CONTEXT.md`](CONTEXT.md) — working corpus and indexed cautions (search rather than reading end to end)
 - [`docs/adr/`](docs/adr/) — architecture decision records ([ADR 0001](docs/adr/0001-fidelity-target.md) fidelity target, [ADR 0004](docs/adr/0004-lgpl-compliance.md) LGPLv3 compliance, [ADR 0008](docs/adr/0008-command-layer.md) command wiring, [ADR 0020](docs/adr/0020-python-plugin-contract.md) plugin contract)
 - [`docs/agents/measuring.md`](docs/agents/measuring.md) — required reading before taking new measurements against a reference Fiji install
