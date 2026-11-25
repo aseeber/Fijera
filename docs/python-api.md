@@ -1,6 +1,6 @@
 # PyFiji Python API, Headless CLI & Ecosystem Guide
 
-`pyfiji.api` provides a zero-copy NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF export, ROI/mask conversion, `ResultsTable` helpers, and synchronous command execution without launching a JVM or requiring a display.
+`pyfiji.api` provides a zero-copy NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask conversion, Napari and `xarray` interop, `ResultsTable` helpers, and synchronous command execution without launching a JVM or requiring a display.
 
 ---
 
@@ -36,9 +36,30 @@ rgb_view = api.to_numpy(rgb_imp)               # zero-copy (64, 64, 3) uint8 vie
 
 Use `copy=True` in `api.to_numpy(imp, copy=True)` when you need an isolated array copy. Other numeric dtypes (`float64`, `int32`, `bool`) passed to `api.from_numpy` are converted cleanly (`float32` for numeric, `uint8` `0`/`255` for boolean masks).
 
-### Lazy Virtual Stacks & OME-TIFF I/O (`open_image`, `save_ome_tiff`)
+### Physical Calibration & Channel Metadata (`get_calibration` / `set_calibration`)
 
-Open large multi-page TIFF and OME-TIFF stacks in O(1) RAM with `virtual=True`, and write calibrated 2D/3D/5D OME-TIFF files with `save_ome_tiff`:
+Inspect or update spatial/temporal calibration and channel labels on any `ImagePlus` without constructing `Calibration` objects by hand:
+
+```python
+from pyfiji import api
+
+api.set_calibration(
+    imp,
+    pixel_width=0.325,
+    pixel_height=0.325,
+    pixel_depth=1.5,
+    frame_interval=2.5,
+    unit="µm",
+    time_unit="s",
+    channel_names=["DAPI", "GFP"],
+)
+cal_info = api.get_calibration(imp)
+print(cal_info["axes"], cal_info["scale"], cal_info["channel_names"])
+```
+
+### Lazy Virtual Stacks, OME-TIFF & Cloud-Native OME-Zarr I/O (`open_image`, `save_ome_tiff`, `save_ome_zarr`)
+
+Open large multi-page TIFF and OME-TIFF stacks in O(1) RAM with `virtual=True`, write calibrated 2D/3D/5D OME-TIFF files with `save_ome_tiff`, and export multi-scale OME-NGFF v0.4 `.ome.zarr` pyramids with `save_ome_zarr` (`pip install "pyfiji[formats]"`):
 
 ```python
 from pyfiji import api
@@ -52,6 +73,9 @@ api.save_ome_tiff(
     channel_names=["DAPI", "GFP"],
 )
 
+# Export as a cloud-native 3-level OME-NGFF v0.4 pyramid (requires pyfiji[formats])
+api.save_ome_zarr(imp, "out.ome.zarr", levels=3)
+
 # Open lazily via TiffVirtualStack without loading the full pixel cube
 with api.open_image("output.ome.tif", virtual=True) as vimp:
     print(vimp.n_channels, vimp.n_slices, vimp.n_frames, vimp.calibration.unit)
@@ -63,7 +87,7 @@ with api.open_image("output.ome.tif", virtual=True) as vimp:
 
 For eager loading across TIFF, OME-TIFF, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, or optional vendor formats (`pip install "pyfiji[formats]"` for `.nd2`, `.czi`, `.lif`, `.ome.zarr`), call `api.open_image(path)` with `virtual=False` (the default).
 
-### ROI ↔ Mask & `ResultsTable` ↔ Dicts + Running Commands
+### ROI ↔ Mask, Labels ↔ ROIs & `ResultsTable` ↔ Dicts + Running Commands
 
 ```python
 from pyfiji import api
@@ -81,6 +105,10 @@ roi = api.mask_to_roi(mask)
 imp.roi = roi
 recovered_mask = api.roi_to_mask(imp.roi, arr.shape)
 
+# Convert between 2D integer segmentation label maps (0 = background) and Roi lists
+rois = api.labels_to_rois(labels, add_to_manager=True)
+rasterized_labels = api.rois_to_labels(rois, arr.shape)
+
 # Convert between ResultsTable and list[dict]
 rows = [
     {"Label": imp.title, "Area": float(recovered_mask.sum()), "Mean": float(arr[recovered_mask].mean())}
@@ -91,7 +119,7 @@ parsed_rows = api.results_to_dicts(rt)
 
 ---
 
-## 2. Running Macros, Scripts & Diagnostics Headlessly
+## 2. Running Macros, Scripts, Batch Folders & Diagnostics Headlessly
 
 PyFiji provides display-free CLI flags that run without opening Qt windows:
 
@@ -108,6 +136,10 @@ python -m pyfiji --list-plugins --json
 python -m pyfiji --no-prefs --batch path/to/script.ijm "optional_arg"
 python -m pyfiji --no-prefs --batch path/to/analysis.py
 
+# Batch-process a folder of microscopy files headlessly without Qt
+pyfiji --batch-folder ./raw --macro seg.ijm --pattern "*.ome.tif,*.tif" --out-dir ./out --json
+pyfiji --no-prefs --batch-folder ./raw --eval 'run("Measure");' --recursive --virtual --fail-fast
+
 # Evaluate an inline macro expression or run a single menu command headlessly
 python -m pyfiji --no-prefs --batch --eval 'run("Blobs (25K)"); getStatistics(area, mean); print(mean);'
 python -m pyfiji --no-prefs --batch --run "Nuclei Segmentation Demo..."
@@ -116,13 +148,13 @@ python -m pyfiji --no-prefs --batch --run "Nuclei Segmentation Demo..."
 python -m pyfiji --open sample.tif --macro path/to/script.ijm
 ```
 
-`pyfiji --version` prints the installed package version and exits.
+`pyfiji --version` prints the installed package version and exits. You can also invoke the folder batch runner directly from Python via `pyfiji.ext.batch.run_batch_folder(...)`.
 
 ---
 
-## 3. Ecosystem Interop (`scikit-image`, `scipy.ndimage`, `napari`)
+## 3. Ecosystem Interop (`scikit-image`, `scipy.ndimage`, `napari`, `xarray`)
 
-Because `api.to_numpy` exposes standard NumPy arrays and `api.mask_to_roi` / `api.roi_to_mask` bridge selections, scientific Python libraries work directly on `ImagePlus` objects:
+Because `api.to_numpy` exposes standard NumPy arrays, `api.labels_to_rois` / `api.rois_to_labels` bridge segmentation label images, `api.to_napari_layer` / `api.from_napari_layer` emit zero-dependency Napari layer tuples, and `api.to_xarray` / `api.from_xarray` preserve calibrated axes, scientific Python libraries integrate cleanly with `ImagePlus` objects:
 
 ### `scikit-image` & `scipy.ndimage`
 
@@ -139,14 +171,8 @@ smoothed = ndimage.gaussian_filter(plane.astype(np.float32), sigma=1.2)
 binary = morphology.remove_small_objects(smoothed > filters.threshold_otsu(smoothed), min_size=25)
 labels = measure.label(binary)
 
-# Attach each segmented region back onto the ImagePlus as an ImageJ ROI / Overlay
-rois = []
-for region in measure.regionprops(labels, intensity_image=plane):
-    roi = api.mask_to_roi(labels == region.label)
-    if roi is not None:
-        roi.name = f"Obj_{region.label}"
-        rois.append(roi)
-
+# Convert integer labels directly into ImageJ ROIs and attach as an Overlay / RoiManager
+rois = api.labels_to_rois(labels, add_to_manager=True)
 imp.set_overlay(rois)
 api.dicts_to_results(
     [{"Label": r.name, "Area": float((labels == i).sum())} for i, r in enumerate(rois, 1)],
@@ -161,15 +187,27 @@ import napari
 from pyfiji import api
 
 imp = api.open_image("hyperstack.ome.tif")
-data = api.to_numpy(imp, hyperstack=True)  # (T, Z, C, H, W)
-scale = (imp.calibration.pixel_depth, imp.calibration.pixel_height, imp.calibration.pixel_width)
+data, layer_kwargs, layer_type = api.to_napari_layer(imp, hyperstack=True)
 
 viewer = napari.Viewer()
-viewer.add_image(data, channel_axis=2, name=imp.title, scale=scale)
+viewer.add_image(data, **layer_kwargs)
 if imp.roi is not None:
     mask = api.roi_to_mask(imp.roi, (imp.height, imp.width))
     viewer.add_labels(mask.astype("uint16"), name="PyFiji ROI")
+
+# Reconstruct a calibrated ImagePlus from Napari layer data and metadata
+roundtrip_imp = api.from_napari_layer(data, layer_kwargs)
 napari.run()
+```
+
+### `xarray` (optional)
+
+```python
+from pyfiji import api
+
+imp = api.open_image("hyperstack.ome.tif")
+da = api.to_xarray(imp)                  # DataArray with calibrated T/Z/C/Y/X coords & attrs
+restored_imp = api.from_xarray(da)       # reconstructs calibrated ImagePlus
 ```
 
 ---
