@@ -109,8 +109,25 @@ def pytest_unconfigure(config):
     except ImportError:  # pragma: no cover - defensive fallback
         _is_valid = lambda _obj: True
 
-    # 1. Clear all module-level *_listener hooks in pyfiji.ij1.* and ui.* globals so
-    #    no bound MainWindow/ImageWindow methods survive into Py_FinalizeEx.
+    # 1. Clear all module-level *_listener hooks in pyfiji.ij1.*, IJ class listeners
+    #    (status/log/progress/beep bound to Marshal SignalInstances), and ui.* globals.
+    marshals_to_delete = []
+    ct_mod = sys.modules.get("pyfiji.ui.command_thread")
+    if ct_mod is not None:
+        m = getattr(ct_mod, "_marshal", None)
+        if m is not None:
+            marshals_to_delete.append(m)
+
+    ij_mod = sys.modules.get("pyfiji.ij1.ij")
+    if ij_mod is not None and hasattr(ij_mod, "IJ"):
+        ij_cls = ij_mod.IJ
+        for attr in list(vars(ij_cls)):
+            if attr.endswith("_listener"):
+                try:
+                    setattr(ij_cls, attr, None)
+                except Exception:
+                    pass
+
     for mod_name, mod in list(sys.modules.items()):
         if mod is None:
             continue
@@ -136,12 +153,20 @@ def pytest_unconfigure(config):
         except Exception:
             pass
 
-    # 2. Break MainWindow <-> ImageWindow <-> Canvas reference cycles and schedule
+    # 2. Detach QProxyStyle from child QMenus before deleting widgets, break
+    #    MainWindow <-> ImageWindow <-> Canvas reference cycles, and schedule
     #    clean Qt deletion on unparented valid top-level widgets.
+    from PySide6.QtWidgets import QMenu
+
     for widget in list(qapp.topLevelWidgets()):
         try:
             if not _is_valid(widget):
                 continue
+            for menu in widget.findChildren(QMenu):
+                if _is_valid(menu):
+                    menu.setStyle(None)
+            if hasattr(widget, "_popup") and widget._popup is not None and _is_valid(widget._popup):
+                widget._popup.setStyle(None)
             if hasattr(widget, "image_windows") and isinstance(widget.image_windows, list):
                 widget.image_windows.clear()
             if hasattr(widget, "app"):
@@ -159,6 +184,14 @@ def pytest_unconfigure(config):
                 widget.deleteLater()
         except RuntimeError:
             pass
+
+    for m in marshals_to_delete:
+        try:
+            if _is_valid(m):
+                m.deleteLater()
+        except RuntimeError:
+            pass
+    marshals_to_delete.clear()
 
     qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     qapp.processEvents()
