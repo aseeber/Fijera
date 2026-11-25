@@ -51,13 +51,19 @@ and raise `NeedsMechanism` naming what they lack (`File > New > Text Window`,
 
 ### `Executer` ladder rungs (`executer.LADDER_GAPS`)
 
-Menu leaves without a command-table entry fall through `Executer.else_branch` and refuse
-via `NeedsMechanism` (`File > Open Recent > ...` now runs via `Executer.open_recent` /
-`IJ.open` as of Batch 11):
+Menu leaves without a command-table entry fall through `Executer.else_branch`:
 
-- `Help > Examples > ...` -> `script editor`
-- Macro menu commands / LUT loader / macro-text repeat rung -> `macro interpreter`,
-  `LUT loader`
+- `File > Open Recent > ...` runs via `Executer.open_recent` / `opener.open` (Batch 11).
+- `Image > Lookup Tables > <name>` (`lut` rung) runs via `Executer.load_lut` / `LutLoader`.
+- Installed `.ijm` / `.txt` macro files under `macros/` or `plugins/` (`macro` rung) run
+  via `Macro_Runner().run_macro_file`; in-memory `MacroInstaller` declarations without a
+  stored program body still refuse via `LADDER_GAPS["macro"]` (`macro interpreter`).
+- Local `.ijm` / `.py` examples under `<imagej>/macros/Examples/` (`example` rung) open
+  in `Editor` via `Executer.open_example`; non-Python JVM script examples (`.js`, `.bsh`,
+  `.java`) and examples absent locally still refuse via `LADDER_GAPS["example"]`
+  (`script editor`), while `.rb` / `.clj` examples refuse by language interpreter name.
+- Macro-text `Repeat Command` (`repeat` rung, `else_branch(..., repeating=True)`) runs via
+  `Macro_Runner().run_macro`.
 
 ---
 

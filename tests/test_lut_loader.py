@@ -207,7 +207,9 @@ def test_the_thirty_six_lut_files_are_still_the_ladders_and_not_this_modules():
               if line and not line.startswith("#") and not line.startswith("filename")]
     assert len(labels) == 36
     assert not set(labels) & set(lut_loader.MENU_ROWS)
-    assert executer.LADDER_GAPS["lut"] == "LUT loader"
+    # Batch 20 (`B20-2`): the `lut` ladder rung now runs via `Executer.load_lut` /
+    # `LutLoader` rather than refusing via `LADDER_GAPS["lut"]`.
+    assert "lut" not in executer.LADDER_GAPS
 
 
 # ===========================================================================
