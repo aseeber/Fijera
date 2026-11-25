@@ -127,7 +127,10 @@ jobs:
             tests/test_ome_io_plugin.py \
             tests/test_dialog_macro_b19.py \
             tests/test_batch_cli.py \
-            tests/test_drag_and_drop_b19.py
+            tests/test_drag_and_drop_b19.py \
+            tests/test_file_table_macro_b20.py \
+            tests/test_executer_ladder_b20.py \
+            tests/test_ome_zarr_writer.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

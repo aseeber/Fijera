@@ -45,6 +45,8 @@ def _clean_state(app):
     """Isolate headless listeners, WindowManager, menus, prefs, and IJ statics."""
     saved_editor_listener = editor.show_listener
     saved_image_listener = image_plus.show_listener
+    saved_log_listener = IJ.log_listener
+    IJ.log_listener = None
     WindowManager.reset()
     editor.reset()
     open_dialog.reset()
@@ -60,6 +62,7 @@ def _clean_state(app):
     finally:
         editor.show_listener = saved_editor_listener
         image_plus.show_listener = saved_image_listener
+        IJ.log_listener = saved_log_listener
         WindowManager.reset()
         editor.reset()
         open_dialog.reset()

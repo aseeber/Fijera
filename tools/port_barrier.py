@@ -4148,7 +4148,8 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-11-23 (B13): +1 module (`ext/virtual_stack.py`).
 # Batch 2026-11-24 (B17): +1 module (`ext/writers.py` in B17-2); -1 refusing def (`Functions.set_color` 1-arg `setColor(double)` transcribed in B17-1).
 # Batch 2026-11-24 (B19): +1 module (`ext/batch.py` in B19-3).
-MODULES = 339               # .py files under src/pyfiji that parse
+# Batch 2026-11-25 (B20): +1 module (`ext/zarr_writer.py` in B20-3); `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` flat.
+MODULES = 340               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 360         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 72    # of those, the ones `claim_audit.refusing_functions` also sees
 
