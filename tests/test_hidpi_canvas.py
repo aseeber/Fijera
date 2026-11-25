@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt     # noqa: E402
+from PySide6.QtCore import QBuffer, QEvent, QIODevice, QPoint, QPointF, QRect, Qt  # noqa: E402
 from PySide6.QtGui import (                                       # noqa: E402
     QColor,
     QFont,
@@ -73,13 +73,24 @@ def _make_about_image(width: int = 600, height: int = 426) -> ImagePlus:
 
 
 def _buffer_rgb(img: QImage) -> np.ndarray:
-    """Return a copy of a Format_RGB32 QImage's 24-bit RGB pixels as (H, W) uint32."""
-    pw, ph = img.width(), img.height()
-    bpl = img.bytesPerLine()
-    raw_bytes = bytes(img.constBits())[: img.sizeInBytes()]
-    rows = np.frombuffer(raw_bytes, dtype=np.uint8).reshape(ph, bpl)[:, : pw * 4]
-    raw = np.ascontiguousarray(rows).view(np.uint32).reshape(ph, pw)
-    return (raw & 0xFFFFFF).copy()
+    """Return a copy of a Format_RGB32 QImage's 24-bit RGB pixels as (H, W) uint32.
+
+    Reads via Qt's lossless BMP serialization into a ``QBuffer`` instead of
+    ``QImage.constBits()`` so no raw Shiboken memoryview pointer is ever created
+    over C++ image memory (avoids CPython 3.10 + PySide6 6.12 Linux offscreen
+    teardown corruption).
+    """
+    import io
+    from PIL import Image as PilImage
+
+    buf = QBuffer()
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    assert img.save(buf, "BMP"), "QImage.save(BMP) failed"
+    raw_bytes = bytes(buf.data())
+    buf.close()
+    with PilImage.open(io.BytesIO(raw_bytes)) as pil:
+        rgb = np.asarray(pil.convert("RGB"), dtype=np.uint32)
+    return (rgb[..., 0] << 16) | (rgb[..., 1] << 8) | rgb[..., 2]
 
 
 # ---------------------------------------------------------------------------
@@ -362,10 +373,24 @@ def test_image_window_info_line_expands_for_taller_crossplat_font_metrics(
     app, monkeypatch
 ):
     """If a Linux fallback face has taller ascent/descent, info-line band expands safely."""
+    import pyfiji.ui.image_window as ui_iw
+
+    class _TallFontMetrics:
+        def __init__(self, font):
+            self._real = QFontMetrics(font)
+
+        def ascent(self) -> int:
+            return 13
+
+        def descent(self) -> int:
+            return 5
+
+        def __getattr__(self, name):
+            return getattr(self._real, name)
+
     command_thread._marshal = None
     try:
-        monkeypatch.setattr(QFontMetrics, "ascent", lambda _self: 13)
-        monkeypatch.setattr(QFontMetrics, "descent", lambda _self: 5)
+        monkeypatch.setattr(ui_iw, "QFontMetrics", _TallFontMetrics)
 
         imp = ImagePlus("linux_font.tif", np.zeros((48, 64), dtype=np.uint8))
         win = ImageWindow(app, imp)
