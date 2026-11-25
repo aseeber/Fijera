@@ -648,9 +648,9 @@ def test_the_declared_dialog_and_file_members_split_the_two_namespaces_exactly()
                 | set(Functions.FILE_MEMBERS_ABSENT2))
     assert set(re.findall(r'name\.equals\("(\w+)"\)', body)) == declared
     assert (set(re.findall(r'name\.startsWith\("(\w+)"\)', body))
-            == set(Functions.FILE_PREFIXES_ABSENT) | set(Functions.FILE_PREFIXES_ABSENT2))
-    # 30 -> 12 in Batch 6 (B6-2 built File.* filesystem/stream helpers) -> 11 in Batch 15 (B15-3 built File.getName).
-    assert Functions.FILE_ABSENT_COUNT == 11
+            == set(Functions.FILE_PREFIXES) | set(Functions.FILE_PREFIXES_ABSENT) | set(Functions.FILE_PREFIXES_ABSENT2))
+    # 30 -> 12 in Batch 6 -> 11 in Batch 15 -> 2 in Batch 20 (B20-1 built File.open/close/openAsRawString/directory/name/nameWithoutExtension/setDefaultDir/getDefaultDir/openSequence).
+    assert Functions.FILE_ABSENT_COUNT == 2
 
 
 @pytest.mark.parametrize("src,name", [
@@ -658,7 +658,6 @@ def test_the_declared_dialog_and_file_members_split_the_two_namespaces_exactly()
     ('Dialog.create("t"); Dialog.addMessage("m", 14);', "Dialog.addMessage"),
     ('s=File.openDialog("t");', "File.openDialog"),
     ('print("[Log]", "x");', 'print("[Title]"'),
-    ('print("~0~", "x");', 'print("~0~"'),
     ('showStatus("!busy");', 'showStatus("!...")'),
 ])
 def test_every_unbuilt_arm_refuses_by_name_rather_than_doing_something_else(src, name):

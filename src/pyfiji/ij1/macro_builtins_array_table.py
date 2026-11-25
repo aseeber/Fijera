@@ -964,6 +964,8 @@ def do_table(func) -> Variable | None:
         return _set_table_column(func)
     if name == "update":                                          # :7248-7249
         return _update_table(func)
+    if name == "applyMacro":                                      # :7250-7251
+        return _apply_macro_to_table(func)
     if name == "deleteRows":                                      # :7252-7253
         return _delete_rows(func)
     if name == "deleteColumn":                                    # :7254-7255
@@ -986,6 +988,8 @@ def do_table(func) -> Variable | None:
         return _show_row_numbers(func, True)
     if name == "showRowIndexes":                                  # :7270-7271
         return _show_row_numbers(func, False)
+    if name.startswith("saveColumnHeader"):                       # :7272-7273
+        return _save_column_headers(func)
     if name == "sort":                                            # :7274-7275
         return _sort_table(func)
     if name == "hideRowNumbers":                                  # :7276-7278
@@ -994,13 +998,15 @@ def do_table(func) -> Variable | None:
     if name == "rename":                                          # :7279-7281
         _rename_results(func)
         return None
+    if name.startswith("showArray"):                              # :7282-7284
+        return _show_array(func)
     if (name in Functions.TABLE_MEMBERS_ABSENT                    # :7250-7294
             or name.startswith(Functions.TABLE_PREFIXES_ABSENT)):
         raise NotTranscribed(
             f"Table.{name} is one of the {len(Functions.TABLE_MEMBERS_ABSENT) + len(Functions.TABLE_PREFIXES_ABSENT)} "
             f"members of Functions.doTable (Functions.java:7250-7294) this port does not have "
-            f"-- window selection/geometry, HistogramWindow list, applyMacro, saveColumnHeader "
-            f"and showArray. The {len(Functions.TABLE_MEMBERS)} in Functions.TABLE_MEMBERS are built"
+            f"-- window selection/geometry and HistogramWindow list. "
+            f"The {len(Functions.TABLE_MEMBERS)} in Functions.TABLE_MEMBERS are built"
         )
     func.interp.error("Unrecognized function name")               # :7296
     return None
@@ -1195,6 +1201,186 @@ def _show_row_numbers(func, numbers: bool) -> None:
     return None
 
 
+def _save_column_headers(func) -> None:
+    """`Functions.saveColumnHeaders()`, `Functions.java:7543-7549`."""
+    save = _jint(func.get_first_arg()) != 0                       # :7544
+    rt = get_results_table(func, func.get_title())                # :7545
+    rt.save_column_headings(save)                                 # :7546
+    func.unUpdatedTable = rt                                      # :7547
+    return None                                                   # :7548
+
+
+def _headings_as_variable_names(names: list[str]) -> list[str]:
+    """`ResultsTable.getHeadingsAsVariableNames(String[])`, `ResultsTable.java:1553-1574`."""
+    out = list(names)                                             # :1554
+    for i in range(len(out)):                                     # :1555-1572
+        if out[i] and "0" <= out[i][0] <= "9":                    # :1556-1557
+            out[i] = "_" + out[i]
+        out[i] = re.sub(r"[^A-Za-z0-9_]", "_", out[i])            # :1558
+        postfix = 0
+        while True:                                               # :1559-1571
+            is_duplicate = any(out[i] == out[j] for j in range(i))  # :1560-1566
+            if not is_duplicate:                                  # :1567
+                break
+            if postfix > 0:                                       # :1568-1569
+                out[i] = out[i][:out[i].rfind("_")]
+            out[i] += f"_{postfix}"                               # :1570
+            postfix += 1
+    return out                                                    # :1573
+
+
+def _get_variable_as_string(interp, name: str) -> str | None:
+    """`Interpreter.getVariableAsString(String)`, `Interpreter.java:2411-2418`."""
+    s = interp.get_string_variable(name)                          # :2412
+    if s is None:                                                 # :2413-2416
+        value = interp.get_variable2(name)                        # :2414
+        if not math.isnan(value):                                 # :2415
+            s = java_math.double_string(value)
+    return s                                                      # :2417
+
+
+def _set_interp_variable_str(interp, name: str, value: str | None) -> None:
+    """`Interpreter.setVariable(String, String)`, `Interpreter.java:2370-2379` (allows `None`)."""
+    for i in range(interp.topOfStack + 1):
+        index = interp.stack[i].symTabIndex
+        if interp.pgm.table[index].str == name:
+            interp.stack[i].set_string(value)
+            break
+
+
+def _apply_macro_on_rt(rt, macro_code: str) -> bool:
+    """`ResultsTable.applyMacro(String)`, `ResultsTable.java:1453-1536`."""
+    from pyfiji.ij1 import macro as macro_module
+    from pyfiji.ij1.interpreter import Interpreter
+    from pyfiji.ij1.window_manager import WindowManager
+
+    column_headings = rt.get_headings()                           # :1454
+    column_names = _headings_as_variable_names(column_headings)   # :1455
+    column_indices = [rt.get_column_index(h) for h in column_headings]  # :1456-1458
+
+    parts = ["var "]                                              # :1461-1476
+    n_rows = rt.size()
+    for i, col_name in enumerate(column_names):                   # :1463-1471
+        parts.append(col_name)
+        parts.append("=")
+        if column_indices[i] < 0:
+            lbl0 = (
+                rt._row_labels[0]
+                if (n_rows > 0 and rt._row_labels is not None and len(rt._row_labels) > 0)
+                else None
+            )
+            parts.append('""' if lbl0 is None else '"' + lbl0.replace('"', "") + '"')
+        else:
+            val0 = abs(rt.get_value_as_double(column_indices[i], 0)) if n_rows > 0 else 0.0
+            parts.append(java_math.double_string(val0))
+        parts.append(",")
+    parts.append("row;\nfunction dummy() {}\n")                  # :1472-1473
+    parts.append(macro_code)                                      # :1474
+    parts.append(";\n")                                           # :1475
+    code = "".join(parts)                                         # :1476
+    pc_start = 9 + 4 * len(column_names)                          # :1477
+
+    interp = Interpreter()                                        # :1478
+    interp.applyMacroTable = rt                                   # :1479
+
+    saved_state = (
+        Interpreter.instance,
+        macro_module.batch_mode,
+        Interpreter.imageTable,
+        Interpreter.imageActivations,
+        WindowManager.temp_current_image,
+    )
+    from pyfiji.ij1.shortfall import NotTranscribed
+    try:                                                          # :1480-1482
+        interp.run_with_argument(code, None)
+    except NotTranscribed:
+        raise
+    except Exception:
+        pass
+    finally:
+        if interp.was_error():
+            (
+                Interpreter.instance,
+                macro_module.batch_mode,
+                Interpreter.imageTable,
+                Interpreter.imageActivations,
+                temp_imp,
+            ) = saved_state
+            WindowManager.set_temp_current_image(temp_imp)
+    if interp.was_error():                                        # :1483-1484
+        return False
+
+    column_in_use = [False] * len(column_names)                   # :1486
+    new_columns: list[str] = []                                   # :1487
+    variables = [
+        interp.pgm.table[interp.stack[i].symTabIndex].str
+        for i in range(interp.topOfStack + 1)
+    ]                                                             # :1488 (`Interpreter.getVariableNames`)
+    for variable in variables:                                    # :1489-1497
+        try:
+            col_num = column_names.index(variable)                # :1490
+        except ValueError:
+            col_num = -1
+        if col_num >= 0:                                          # :1491-1492
+            column_in_use[col_num] = variable in macro_code
+        elif variable and variable[0].isupper():                  # :1493-1496
+            if variable not in new_columns:
+                rt.get_free_column(variable)
+                new_columns.append(variable)
+    new_column_indices = [rt.get_column_index(c) for c in new_columns]  # :1498-1501
+
+    for row in range(rt.size()):                                  # :1503-1534
+        for col in range(len(column_headings)):                   # :1504-1514
+            if column_in_use[col]:
+                if column_indices[col] < 0:
+                    lbl = rt._row_labels[row] if rt._row_labels is not None else None
+                    _set_interp_variable_str(interp, column_names[col], lbl)
+                else:
+                    v = rt.get_value_as_double(column_indices[col], row)
+                    interp.set_variable(column_names[col], v)
+        interp.set_variable("row", float(row))                    # :1515
+        try:
+            interp.run(pc_start)                                  # :1516
+        except NotTranscribed:
+            raise
+        except Exception:
+            pass
+        finally:
+            if interp.was_error():
+                (
+                    Interpreter.instance,
+                    macro_module.batch_mode,
+                    Interpreter.imageTable,
+                    Interpreter.imageActivations,
+                    temp_imp,
+                ) = saved_state
+                WindowManager.set_temp_current_image(temp_imp)
+        if interp.was_error():                                    # :1517-1518
+            return False
+        for col in range(len(column_names)):                      # :1519-1529
+            if column_in_use[col]:
+                if column_indices[col] < 0:
+                    rt._row_labels[row] = _get_variable_as_string(interp, column_names[col])
+                else:
+                    rt.set_value(column_indices[col], row, interp.get_variable(column_names[col]))
+        for i, col_idx in enumerate(new_column_indices):          # :1530-1533
+            rt.set_value(col_idx, row, interp.get_variable(new_columns[i]))
+    return True                                                   # :1535
+
+
+def _apply_macro_to_table(func) -> None:
+    """`Functions.applyMacroToTable()`, `Functions.java:7460-7471`."""
+    macro_code = func.get_first_string()                          # :7461
+    title = func.get_title()                                      # :7462
+    if macro_code == "Results":                                   # :7463-7466
+        macro_code = title
+        title = "Results"
+    rt = get_results_table(func, title)                           # :7467
+    _apply_macro_on_rt(rt, macro_code)                            # :7468
+    _show_table(func, rt, rt.get_title())                         # :7469
+    return None                                                   # :7470
+
+
 def _sort_table(func) -> None:
     """`Functions.sortTable()`, `Functions.java:7551-7561`."""
     column = func.get_first_string()                              # :7552
@@ -1297,11 +1483,34 @@ def do_file_pre_fold(func, name: str) -> tuple[bool, str | None]:
 
     Returns `(handled, result)` so `Functions.do_file` keeps its exact pre/post-fold split.
     """
-    from pyfiji.ij1 import text_window
+    from pyfiji.ij1 import open_dialog, text_window
 
+    if name == "open":                                            # :4348-4349, openFile(:4502-4536)
+        return True, _open_file(func)
+    if name == "openAsRawString":                                 # :4352-4353, :4548-4587
+        return True, _open_as_raw_string(func)
+    if name == "close":                                           # :4358-4359, :4589-4598
+        return True, _close_file(func)
     if name == "separator":                                       # :4360-4362
         func.interp.get_parens()
         return True, os.sep
+    if name == "directory":                                       # :4363-4366
+        func.interp.get_parens()
+        last_dir = open_dialog.get_last_directory()
+        return True, last_dir if last_dir is not None else ""
+    if name == "name":                                            # :4367-4370
+        func.interp.get_parens()
+        last_name = open_dialog.get_last_name()
+        return True, last_name if last_name is not None else ""
+    if name == "nameWithoutExtension":                            # :4371-4373, :4455-4462
+        func.interp.get_parens()
+        last_name = open_dialog.get_last_name()
+        if last_name is None:
+            return True, ""
+        dot_idx = last_name.rfind(".")
+        if dot_idx >= 0 and (len(last_name) - dot_idx) <= 5:
+            last_name = last_name[:dot_idx]
+        return True, last_name
     if name == "rename":                                          # :4374-4380
         p1 = func.get_first_string()
         p2 = func.get_last_string()
@@ -1342,7 +1551,145 @@ def do_file_pre_fold(func, name: str) -> tuple[bool, str | None]:
         except OSError as e:
             func.interp.error(str(e))
         return True, None
+    if name.startswith("setDefaultDir"):                          # :4396-4398
+        open_dialog.set_default_directory(func.get_string_arg())
+        return True, None
+    if name.startswith("getDefaultDir"):                          # :4399-4401
+        func.interp.get_parens()                                  # consume optional `()`
+        default_dir = open_dialog.get_default_directory()
+        return True, default_dir if default_dir is not None else ""
+    if name == "openSequence":                                    # :4402-4405, :4444-4453
+        _open_sequence(func)
+        return True, None
     return False, None
+
+
+def _open_file(func) -> str:
+    """`Functions.openFile()`, `Functions.java:4502-4536` (`File.open`)."""
+    from pyfiji.ij1.save_dialog import SaveDialog
+
+    if func.writer is not None:                                   # :4503-4506
+        func.interp.error("Currently, only one file can be open at a time")
+        return ""
+    path = func.get_first_string()                                # :4507
+    default_name = None                                           # :4508
+    if func.interp.next_token() == ord(')'):                      # :4509-4510
+        func.interp.get_right_paren()
+    else:                                                         # :4511-4512
+        default_name = func.get_last_string()
+    if path == "" or default_name is not None:                    # :4513-4518
+        title = path if default_name is not None else "openFile"
+        default_name = default_name if default_name is not None else "log.txt"
+        sd = SaveDialog(title, default_name, ".txt")
+        if sd.get_file_name() is None:
+            return ""
+        path = sd.get_directory() + sd.get_file_name()
+    else:                                                         # :4519-4525
+        if os.path.exists(path) and not path.endswith(
+            (".txt", ".java", ".xls", ".csv", ".tsv", ".ijm", ".html", ".htm")
+        ):
+            func.interp.error("File exists and suffix is not '.txt', '.java', etc.")
+    try:                                                          # :4526-4530
+        func.writer = open(path, "w", encoding="utf-8", errors="replace")
+    except OSError as e:                                          # :4531-4534
+        func.interp.error(f'File open error \n"{e}"\n')
+        return ""
+    return "~0~"                                                  # :4535
+
+
+def _close_file(func) -> None:
+    """`Functions.closeFile()`, `Functions.java:4589-4598` (`File.close`)."""
+    f = func.get_string_arg()                                     # :4590
+    if f != "~0~":                                                # :4591-4592
+        func.interp.error("Invalid file variable")
+    if func.writer is not None:                                   # :4593-4596
+        try:
+            func.writer.flush()
+            func.writer.close()
+        finally:
+            func.writer = None
+    return None                                                   # :4597
+
+
+def _open_as_raw_string(func) -> str:
+    """`Functions.openAsRawString()`, `Functions.java:4548-4587`."""
+    from pyfiji.ij1.open_dialog import OpenDialog
+
+    max_bytes = 5000                                              # :4549
+    path = func.get_first_string()                                # :4550
+    specified_max = False                                         # :4551
+    if func.interp.next_token() == ord(','):                      # :4552-4555
+        max_bytes = _jint(func.get_next_arg())
+        specified_max = True
+    func.interp.get_right_paren()                                 # :4556
+    if path == "":                                                # :4557-4563
+        od = OpenDialog("Open As String", "")
+        directory = od.get_directory()
+        name = od.get_file_name()
+        if name is None:
+            return ""
+        path = directory + name
+    if not os.path.exists(path):                                  # :4565-4567
+        func.interp.error("File not found")
+    try:                                                          # :4568-4582
+        file_len = os.path.getsize(path)                          # :4570
+        if max_bytes > file_len or (path.endswith(".txt") and not specified_max):  # :4571-4572
+            max_bytes = file_len
+        if max_bytes < 0:
+            raise ValueError(str(max_bytes))
+        with open(path, "rb") as fh:                              # :4573-4577
+            raw = fh.read(max_bytes)
+        return raw.decode("latin-1")                              # :4578-4581
+    except (OSError, ValueError) as e:                            # :4583-4585
+        func.interp.error(f'File open error \n"{e}"\n')
+    return ""
+
+
+def _get_number_from_list(list_str: str | None, key: str, default_value: float) -> float:
+    """`Tools.getNumberFromList(String, String, double)`, `Tools.java:395-404`."""
+    from pyfiji.ij1.variable import _java_parse_double
+
+    if list_str is None:                                          # :396
+        return default_value
+    idx = list_str.find(key)                                      # :397
+    if idx < 0:                                                   # :398
+        return default_value
+    start = idx + len(key)                                        # :399
+    n = start                                                     # :400
+    while n < len(list_str) and list_str[n] not in " \t\n\r,;":   # :401
+        n += 1
+    value = _java_parse_double(list_str[start:n])                 # :402
+    return default_value if math.isnan(value) else value          # :403
+
+
+def _open_sequence(func) -> None:
+    """`Functions.openSequence()` + `FolderOpener.open()`, `:4444-4453`, `FolderOpener.java:65-71, 90-108`."""
+    from pyfiji.ij1 import macro as macro_module
+    from pyfiji.ij1.folder_opener import FolderOpener
+
+    path = func.get_first_string()                                # :4445
+    options = ""                                                  # :4446
+    if func.interp.next_token() == ord(','):                      # :4447-4448
+        options = func.get_next_string()
+    func.interp.get_right_paren()                                 # :4449
+
+    fo = FolderOpener()                                           # `FolderOpener.java:66`
+    if options:                                                   # `FolderOpener.setOptions`, `:90-108`
+        fo.open_as_virtual_stack = ("virtual" in options) or ("use" in options)
+        if "noMetaSort" in options:
+            fo.sort_by_meta_data = False
+        fo.bit_depth = _jint(_get_number_from_list(options, "bitdepth=", 0.0))
+        fo.filter = macro_module.get_value(options, "filter", "")
+        fo.start = _jint(_get_number_from_list(options, "start=", 1.0))
+        fo.step = _jint(_get_number_from_list(options, "step=", 1.0))
+        fo.scale = _get_number_from_list(options, "scale=", 100.0)
+        fo.n_files = _jint(_get_number_from_list(options, "count=", 0.0))
+        if " open" in options:
+            fo.open_as_separate_images = True
+            fo.open_as_virtual_stack = True
+    imp = fo.run(path)                                            # :69 -> :4450
+    if imp is not None and path != "":                            # :4451-4452
+        imp.show()
 
 
 def _java_file_parent(path: str) -> str | None:

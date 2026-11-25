@@ -82,10 +82,6 @@ def test_array_table_file_inventories_and_refusals():
 
     for src, expected_substr in (
         ("Table.setLocAndSize(0, 0, 100, 100);", "Table.setLocAndSize"),
-        ("Table.applyMacro(\"x=1;\");", "Table.applyMacro"),
-        ("Table.saveColumnHeaders(true);", "Table.saveColumnHeaders"),
-        ("Table.showArray();", "Table.showArray"),
-        ('s = File.openAsRawString("/tmp/x");', "File.openAsRawString"),
         ('s = File.openDialog("t");', "File.openDialog"),
     ):
         with pytest.raises(NotTranscribed, match=expected_substr):

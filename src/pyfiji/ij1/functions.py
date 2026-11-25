@@ -371,6 +371,8 @@ class Functions:
         #: `:64-65` — `offscreenOverlay` and `overlayClipboard` (`Overlay.*`).
         self.offscreenOverlay = None
         self.overlayClipboard = None
+        #: `:43` — `PrintWriter writer` (`File.open`, `print(f, s)`, `File.close`).
+        self.writer = None
 
     # -- the five dispatchers ------------------------------------------------------------
 
@@ -2725,28 +2727,26 @@ class Functions:
             out.append(name)
         return [Variable(0, 0.0, n) for n in out]                 # :1573-1575
 
-    #: `doFile`'s members this slice answers (`:4350-4351`, `:4425-4426`) — one from each
-    #: side of the `new File(getStringArg())` fold, which is why they are not interchangeable
-    #: to a reader: the first consumes its own parentheses and the second does not.
+    #: `doFile`'s members this slice answers (`:4348-4439`).
     FILE_MEMBERS = (
-        "openAsString", "separator", "rename", "copy", "append", "saveString",
+        "open", "openAsString", "openAsRawString", "close", "separator",
+        "directory", "name", "nameWithoutExtension", "rename", "copy", "append",
+        "saveString", "openSequence",
         "getLength", "length", "getNameWithoutExtension", "getName", "getDirectory",
         "getAbsolutePath", "getParent", "exists", "isDirectory", "isFile",
         "makeDirectory", "mkdir", "lastModified", "dateLastModified", "delete",
     )
 
-    #: The nine arms **above** `:4406` still absent, matched by `equals`. These
-    #: parse their own arguments, so an arm that refuses here has not yet read anything.
-    FILE_MEMBERS_ABSENT = (
-        "open", "openAsRawString", "openUrlAsString", "openDialog", "close",
-        "directory", "name", "nameWithoutExtension", "openSequence",
-    )
+    #: The two `startsWith` arms above `:4406` (`:4396`, `:4399`), both built as of B20-1
+    #: (`File.setDefaultDir*`, `File.getDefaultDir*`).
+    FILE_PREFIXES = ("setDefaultDir", "getDefaultDir")
 
-    #: The two arms above `:4406` that are `startsWith` and not `equals` (`:4395`, `:4398`),
-    #: so `File.setDefaultDirectory` and `File.setDefaultDir` are one member — the same
-    #: reason `TABLE_PREFIXES_ABSENT` is separate from `TABLE_MEMBERS_ABSENT`, and the test
-    #: that grades these against `Functions.java` greps for the literal ij1 writes.
-    FILE_PREFIXES_ABSENT = ("setDefaultDir", "getDefaultDir")
+    #: The two arms **above** `:4406` still absent, matched by `equals`. These
+    #: parse their own arguments, so an arm that refuses here has not yet read anything.
+    FILE_MEMBERS_ABSENT = ("openUrlAsString", "openDialog")
+
+    #: Empty as of Batch 20 (`B20-1`, which built `setDefaultDir` and `getDefaultDir`).
+    FILE_PREFIXES_ABSENT = ()
 
     #: Empty as of Batch 15 (`B15-3`, which built `File.getName`): every arm **below**
     #: `:4406` (`new File(getStringArg())`) is now transcribed.
@@ -2758,8 +2758,7 @@ class Functions:
     FILE_PREFIXES_ABSENT2 = ()
 
     #: Derived, so that building a member moves the number in both refusal sentences and a
-    #: reader cannot find a word that outlived its tuple. ij1 has 32 member names across the
-    #: two halves and this port answers two of them.
+    #: reader cannot find a word that outlived its tuple.
     FILE_ABSENT_COUNT = (len(FILE_MEMBERS_ABSENT) + len(FILE_PREFIXES_ABSENT)
                          + len(FILE_MEMBERS_ABSENT2) + len(FILE_PREFIXES_ABSENT2))
 
@@ -2813,11 +2812,12 @@ class Functions:
             raise NotTranscribed(
                 f"File.{name} is one of the {Functions.FILE_ABSENT_COUNT} members of "
                 f"Functions.doFile (Functions.java:4348-4440) this port does not have -- "
-                f"OpenDialog's statics, IJ.openUrlAsString, open/close and FolderOpener. "
+                f"IJ.openUrlAsString and OpenDialog file chooser. "
                 f"It is one of the "
                 f"{len(Functions.FILE_MEMBERS_ABSENT) + len(Functions.FILE_PREFIXES_ABSENT)}"
                 f" above :4406's `new File(getStringArg())`, so its argument is unread. "
-                f"The {len(Functions.FILE_MEMBERS)} in Functions.FILE_MEMBERS are built")
+                f"The {len(Functions.FILE_MEMBERS) + len(Functions.FILE_PREFIXES)} in "
+                f"Functions.FILE_MEMBERS/FILE_PREFIXES are built")
         # `:4406` — the fold. Every member below here shares this one argument read.
         path = self.get_string_arg()                              # :4406
         handled, post_result = arr_tbl.do_file_post_fold(self, name, path)
@@ -2890,10 +2890,15 @@ class Functions:
                     "text windows do not expose either, and the Log arm at :3689 is what "
                     "this port builds")
             if s == "~0~":                                        # :3670-3680
-                raise NotTranscribed(
-                    'print("~0~", s) writes to the PrintWriter File.open left in '
-                    "Functions.writer (Functions.java:3671-3679); File.open is one of "
-                    "Functions.FILE_MEMBERS_ABSENT, so there is never a writer here")
+                if self.writer is None:                           # :3671-3672
+                    self.interp.error("File not open")
+                s2 = self.get_last_string()                       # :3673
+                if s2.endswith("\n"):                             # :3674-3675
+                    self.writer.write(s2)
+                else:                                             # :3676-3677
+                    self.writer.write(s2 + "\n")
+                self.interp.inPrint = False                       # :3678
+                return                                            # :3679
             parts = [s]                                           # :3681
             while True:                                           # :3682
                 parts.append(self.get_next_string())              # :3684
@@ -3701,24 +3706,20 @@ class Functions:
     #: `getOrCreateResultsTable`, which `ij1/text_panel.py`'s header names absent.
     TABLE_MEMBERS = (
         "create", "size", "get", "getColumn", "columnExists", "getString",
-        "set", "setColumn", "reset", "update", "deleteRows", "deleteColumn",
-        "renameColumn", "save", "open", "title", "headings", "allHeadings",
-        "showRowNumbers", "showRowIndexes", "sort", "hideRowNumbers", "rename",
+        "set", "setColumn", "reset", "update", "applyMacro", "deleteRows",
+        "deleteColumn", "renameColumn", "save", "open", "title", "headings",
+        "allHeadings", "showRowNumbers", "showRowIndexes", "saveColumnHeader",
+        "sort", "hideRowNumbers", "rename", "showArray",
     )
 
-    #: The remaining eight exact-match members + two prefix members still deferred
-    #: (`applyMacro` and UI/window-only calls).
+    #: The remaining seven UI/window-only members still deferred.
     TABLE_MEMBERS_ABSENT = (
-        "applyMacro", "getSelectionStart", "getSelectionEnd", "setSelection",
+        "getSelectionStart", "getSelectionEnd", "setSelection",
         "setLocAndSize", "setLocationAndSize", "showHistogramTable", "list",
     )
 
-    #: The two arms of `doTable` that are `startsWith` and not `equals` (`:7272`, `:7282`),
-    #: so `Table.saveColumnHeaders` and `Table.saveColumnHeader` are the same member and both
-    #: have to refuse by name rather than fall to `Unrecognized function name`. Separate from
-    #: the tuple above because the *test* that grades these declarations against
-    #: `Functions.java` greps for the literal ij1 writes, and ij1 writes the prefix.
-    TABLE_PREFIXES_ABSENT = ("saveColumnHeader", "showArray")
+    #: Empty as of Batch 20 (`B20-1`, which built `saveColumnHeader*` and `showArray*`).
+    TABLE_PREFIXES_ABSENT = ()
 
     def do_table(self) -> Variable | None:
         """`doTable`, `:7222-7296` — `Table.<member>`, delegated to `macro_builtins_array_table`."""
