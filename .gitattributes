@@ -50,3 +50,6 @@ licenses/*.md -text
 docs/python-api.md -text
 benchmarks/README.md -text
 examples/plugins/ome_io/** -text
+docs/releases/v0.3.0.md -text
+CHANGELOG.md -text
+README.md -text
