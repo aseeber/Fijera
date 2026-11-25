@@ -963,15 +963,14 @@ def test_dialog_and_table_declare_their_absent_members_against_ij1s_own_chains()
         with pytest.raises(MacroError) as caught:
             interp.run_with_argument(f"{prefix}{family}.noSuchMember();", None)
         assert "Unrecognized" in caught.value.message, family
-    # **`Table`'s two `startsWith` arms are the reason that family needs two tuples**:
-    # `:7272` and `:7282` match a *prefix*, so `Table.saveColumnHeaders` and
-    # `Table.saveColumnHeader` are one member of ij1 and must both refuse by name rather
-    # than fall to `Unrecognized function name` — which is what an exact-membership test
-    # alone would have done to the plural, the spelling a macro is likelier to write.
-    for spelling in ("saveColumnHeader", "saveColumnHeaders", "showArray", "showArrays"):
+    # **`Table`'s two `startsWith` arms (`:7272`, `:7282`) are now built as of B20-1**,
+    # so both singular and plural spellings run rather than falling to `Unrecognized function name`.
+    for spelling in ("saveColumnHeader", "saveColumnHeaders"):
         interp = Interpreter()
-        with pytest.raises(NotTranscribed, match=f"Table.{spelling}"):
-            interp.run_with_argument(f"Table.{spelling}();", None)
+        interp.run_with_argument(f'Table.create("T"); Table.{spelling}(true, "T");', None)
+    for spelling in ("showArray", "showArrays"):
+        interp = Interpreter()
+        interp.run_with_argument(f'a = newArray(1, 2); Table.{spelling}("T", a);', None)
 
 
 def test_the_hyperstack_arm_no_committed_cell_reaches_runs_under_macro_options(app):
