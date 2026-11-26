@@ -43,11 +43,9 @@ and raise `NeedsMechanism` naming what they lack (`File > New > Text Window`,
 ### Transcribed classes whose default click arm still refuses (`an unbuilt arm`)
 
 (`Edit > Options > Arrow Tool...` (`ArrowToolOptions`) default click now runs via
-`Toolbar.setTool` / `setTool2` as of Batch 11.)
-
-- `File > Save As > AVI... ` (`filter.AVI_Writer`): `AVI_Writer.write_image` handles
-  uncompressed AVI output, while compressed PNG/JPEG frame encoding and
-  composite/hyperstack/overlay rendering refuse by name.
+`Toolbar.setTool` / `setTool2` as of Batch 11. `File > Save As > AVI... `
+(`filter.AVI_Writer`) now runs across uncompressed, PNG, and JPEG modes on grayscale, RGB,
+composite/hyperstack, and overlay stacks as of Batch 21 — no `an unbuilt arm` rows remain.)
 
 ### `Executer` ladder rungs (`executer.LADDER_GAPS`)
 

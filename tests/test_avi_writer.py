@@ -521,10 +521,11 @@ def test_an_image_with_no_colour_model_writes_the_grey_ramp(tmp_path):
     assert ROWS[("rgb", "none")]["lut"] == "-", "bytesPerPixel 3, so `:276` is false"
 
 
-def test_the_composite_and_overlay_arm_refuses_before_a_byte_is_written(tmp_path):
-    """`:337-351`, refused at the top of `write_image` for the reason the module gives."""
-    from pyfiji.ij1 import hyper_stack_converter
+def test_the_composite_and_overlay_arm_renders_and_respects_hide_overlay(tmp_path):
+    """`:337-351`, rendering hyperstack, composite, and visible overlay frames (and skipping hidden overlays)."""
+    from pyfiji.ij1 import composite_image, hyper_stack_converter
     from pyfiji.ij1.image_plus import GRAY8
+    from pyfiji.ij1.roi import Roi
 
     stack = image_stack.Stack(4, 3, None)
     for s in range(4):
@@ -533,24 +534,26 @@ def test_the_composite_and_overlay_arm_refuses_before_a_byte_is_written(tmp_path
     imp.set_dimensions(2, 2, 1)
     assert imp.is_hyperstack()
     path = tmp_path / "hyper.avi"
-    with pytest.raises(NotTranscribed) as caught:
-        aw.AVI_Writer().write_image(imp, str(path), aw.NO_COMPRESSION, 90)
-    assert aw.ARM_GAPS["flatten"] in str(caught.value)
-    assert not path.exists()
+    aw.AVI_Writer().write_image(imp, str(path), aw.NO_COMPRESSION, 90)
+    assert path.exists() and path.stat().st_size > aw.END_HEAD_POINTER
 
     composite = aws.image_of("g8")
-    composite.composite = True
+    composite = composite_image.wrap(composite, mode=composite_image.COMPOSITE, channels=1)
     assert hyper_stack_converter.is_composite(composite)
-    with pytest.raises(NotTranscribed):
-        aw.AVI_Writer().write_image(composite, str(path), aw.NO_COMPRESSION, 90)
+    comp_path = tmp_path / "composite.avi"
+    aw.AVI_Writer().write_image(composite, str(comp_path), aw.NO_COMPRESSION, 90)
+    assert comp_path.exists() and comp_path.stat().st_size > aw.END_HEAD_POINTER
 
     with_overlay = aws.image_of("g8")
-    with_overlay.overlay = object()
-    with pytest.raises(NotTranscribed):
-        aw.AVI_Writer().write_image(with_overlay, str(path), aw.NO_COMPRESSION, 90)
+    with_overlay.overlay = [Roi(1, 1, 2, 2)]
+    ovl_path = tmp_path / "ovl.avi"
+    aw.AVI_Writer().write_image(with_overlay, str(ovl_path), aw.NO_COMPRESSION, 90)
+    assert ovl_path.exists()
+    assert hashlib.md5(ovl_path.read_bytes()).hexdigest() != ROWS[("g8", "none")]["md5"]
     with_overlay.set_hide_overlay(True)
-    aw.AVI_Writer().write_image(with_overlay, str(path), aw.NO_COMPRESSION, 90)
-    assert hashlib.md5(path.read_bytes()).hexdigest() == ROWS[("g8", "none")]["md5"], (
+    hidden_path = tmp_path / "hidden.avi"
+    aw.AVI_Writer().write_image(with_overlay, str(hidden_path), aw.NO_COMPRESSION, 90)
+    assert hashlib.md5(hidden_path.read_bytes()).hexdigest() == ROWS[("g8", "none")]["md5"], (
         "`:155` is `getOverlay()!=null && !getHideOverlay()`, so a hidden overlay is no arm")
 
 
@@ -637,21 +640,15 @@ def test_the_three_compression_constants_are_the_four_character_codes_they_claim
 
 
 # ------------------------------------------------------------------------- 5. the registry
-def test_the_row_is_registered_at_save08_and_is_an_unbuilt_arm():
-    """One label, with its trailing space, and the bucket #482 left it in.
-
-    The sentence it used to carry claimed *"the chooser is the whole of what this row waits
-    on"*. The chooser landed, `run` runs whole, and the row stops inside `write_image` — so
-    it leaves the mechanism queue without turning green, because a statement-level refusal
-    inside a transcribed method is `executer`'s `UNBUILT_ARM` and not a mechanism.
-    """
+def test_the_row_is_registered_at_save08_and_is_built():
+    """One label, with its trailing space, now built across all compression and display arms."""
     assert set(aw.MENU_ROWS) == {"AVI... "}
     assert not hasattr(aw, "MENU_GAPS")
-    assert aw.BUILT_LABELS == (), "registered, reached, and refusing inside what it reached"
+    assert aw.BUILT_LABELS == ("AVI... ",)
     assert "AVI... " not in executer.MECHANISM_GAPS
     command, argument = executer.COMMANDS["AVI... "]
     assert command is aw.AVI_Writer and argument == ""
-    assert not cs.is_built(command, "AVI... ")
+    assert cs.is_built(command, "AVI... ")
 
 
 def test_the_props_entry_is_the_label_with_its_trailing_space():
@@ -680,27 +677,14 @@ def test_the_props_entry_is_the_label_with_its_trailing_space():
         "new refusal and wants its own sentence")
 
 
-def test_a_click_reaches_write_image_and_stops_at_the_arm_the_specimen_needs():
-    """The row door, driven the way the runner drives it, on the reference's own specimen.
-
-    Two things are asserted and the second is the finding. `run` reaches `write_image`, which
-    is what #482 bought; and it stops at `ARM_GAPS["flatten"]` rather than at the chooser,
-    because a **showing overlay** sends `writeImage:337-351` through
-    `setPositionWithoutUpdate` and `ColorProcessor(imp.getImage())` instead of through the
-    pixels. The sentence this row used to carry said the chooser was its only gap. It was
-    not, and only running the row could say so.
-    """
-    # The options string is the reference's own shape and it is load-bearing twice over:
-    # `show_dialog` reads its two fields off `Macro.getOptions` (`:116-117`) and returns
-    # false without one, and `isMacro` reads `path=` so the chooser answers without a
-    # toolkit. Both are what a driven row gets and neither is what a bare call gets.
-    macro.set_options("path=/nowhere/o.avi compression=None")
+def test_a_click_reaches_write_image_and_renders_the_overlaid_specimen(tmp_path):
+    """The row door, driven the way the runner drives it, on the reference's own overlaid specimen."""
+    out_path = tmp_path / "o.avi"
+    macro.set_options(f"save=[{out_path}] compression=None")
     writer = aw.AVI_Writer()
     writer.setup("", _overlaid_specimen())
-    with pytest.raises(NotTranscribed) as caught:
-        writer.run(None)
-    assert aw.ARM_GAPS["flatten"] in str(caught.value)
-    assert str(caught.value).startswith("PyFiji has no ")
+    writer.run(None)
+    assert out_path.exists() and out_path.stat().st_size > aw.END_HEAD_POINTER
 
 
 def test_the_submenu_now_has_thirteen_rows_waiting_on_one_chooser():
@@ -747,14 +731,11 @@ def test_the_setup_flags_are_the_pair_the_other_save_as_rows_use():
     assert java_line(90).startswith("return DOES_ALL+NO_CHANGES;")
 
 
-def test_the_module_leaves_one_place_a_refusal_is_authored():
-    """`port_barrier` counts where a refusal is *written*, and this module writes one.
-
-    One caller reaches `_refuse` — the composite and overlay guard.
-    """
+def test_the_module_leaves_no_refusal_authored():
+    """All arms of `avi_writer` are built, leaving zero `NotTranscribed` raises."""
     source = io.open(aw.__file__, encoding="utf-8", newline="").read()
-    assert source.count("raise NotTranscribed") == 1
-    assert source.count("_refuse(") == 2, "one definition and one call"
+    assert source.count("raise NotTranscribed") == 0
+    assert "_refuse(" not in source
 
 
 def test_plane_is_what_write_image_asks_the_stack_for(tmp_path):
