@@ -146,6 +146,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # CITATION.cff drives GitHub's "Cite this repository" button and Zenodo's DOI metadata.
+      # The official cffconvert action is a Docker container, so it runs on Linux only.
+      - name: Validate CITATION.cff
+        if: runner.os == 'Linux'
+        uses: citation-file-format/cffconvert-github-action@2.0.0
+        with:
+          args: "--validate"
+
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
