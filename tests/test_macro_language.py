@@ -840,9 +840,9 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
     """
     import numpy as np
 
-    from pyfiji.ij1 import (analyzer, calibration, image_converter,
-                            image_plus, image_processor, options,
-                            plot_window, prefs)
+    from pyfiji.ij1 import (analyzer, calibration, fits_reader,
+                            image_converter, image_plus, image_processor,
+                            options, plot_window, prefs, text_roi, wand)
     from pyfiji.ij1.functions import Functions
     from pyfiji.ij1.window_manager import WindowManager
 
@@ -854,16 +854,17 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
     for built in ("changes", "debugmode", "disableundo", "openashyper", "black",
                   "display lab", "limit to", "add to", "area", "mean", "perim",
                   "stack position", "std", "showrowindexes", "bicubic",
-                  "expandablearrays", "loop", "converttomicrons", "inverty",
+                  "wand", "points", "expandablearrays", "loop", "jfilechooser",
+                  "auto", "antialiasedtext", "converttomicrons", "inverty",
                   "scaleconversions", "copyhead", "waitforcompletion",
-                  "interpolatelines", "fullrange"):
+                  "interpolatelines", "flipfitsimages", "fullrange",
+                  "opengrayscale", "calibrate"):
         assert built not in Functions.OPTIONS_ABSENT, (built, "a built arm, declared absent")
         assert f'"{built}"' in chain, built
-    # **Forty-one arms, twenty-four built and seventeen declined**, counted off ij1's own
-    # chain rather than stated — `OPTIONS_ABSENT` carries eighteen *strings* because
-    # `:4758` is one arm a macro can reach by two words (`wand` and `points`).
-    assert len(re.findall(r"if \(arg1", chain)) == 41 == 24 + 17
-    assert len(Functions.OPTIONS_ABSENT) == 18
+    # **Forty-one arms, thirty-one built and ten declined**, counted off ij1's own
+    # chain rather than stated.
+    assert len(re.findall(r"if \(arg1", chain)) == 41 == 31 + 10
+    assert len(Functions.OPTIONS_ABSENT) == 10
 
     def arm_for(text):
         interp = Interpreter()
@@ -892,6 +893,11 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
         getattr(image_processor, "use_bicubic", False),
         analyzer.get_results_table()._show_row_numbers,
         analyzer.get_results_table().base_row_number,
+        wand.all_points(),
+        prefs.get(prefs.AUTO_CONTRAST),
+        text_roi.is_antialiased(),
+        fits_reader.FITS_Reader.flip_images,
+        prefs.get(prefs.OPEN_GRAYSCALE_JPEGS_AS_RGB),
     )
     try:
         _drive_every_set_option_arm(Functions, arm_for)
@@ -910,6 +916,11 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
         image_processor.use_bicubic = saved[11]
         analyzer.get_results_table()._show_row_numbers = saved[12]
         analyzer.get_results_table().base_row_number = saved[13]
+        wand.set_all_points(saved[14])
+        prefs.set(prefs.AUTO_CONTRAST, saved[15])
+        text_roi.set_antialiased_text(saved[16])
+        fits_reader.FITS_Reader.set_flip_images(saved[17])
+        prefs.set(prefs.OPEN_GRAYSCALE_JPEGS_AS_RGB, saved[18])
         WindowManager.reset()
 
 
@@ -920,9 +931,11 @@ def _drive_every_set_option_arm(Functions, arm_for):
     for built in ("changes", "debugmode", "disableundo", "openasHyperStack", "blackbackground",
                   "display labels", "limit to threshold", "add to overlay", "area", "mean",
                   "perimeter", "stack position", "std", "showrowindexes", "bicubic",
-                  "expandablearrays", "loop", "converttomicrons", "inverty",
+                  "wand", "select points", "expandablearrays", "loop", "jfilechooser",
+                  "autocontrast", "antialiasedtext", "converttomicrons", "inverty",
                   "scaleconversions", "CopyHeaders", "waitforcompletion",
-                  "interpolatelines", "FullRange16bit"):
+                  "interpolatelines", "flipfitsimages", "FullRange16bit",
+                  "opengrayscale", "calibrate"):
         Interpreter().run_with_argument(f'setOption("{built}", true);', None)
     for arm in Functions.OPTIONS_ABSENT:
         # `"show all"` and `"points"` reach their arms by prefix and by `indexOf`; every

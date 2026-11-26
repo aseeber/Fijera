@@ -68,10 +68,11 @@ def _run_macro(code: str, options: str = "") -> list[str]:
 def test_dialog_members_inventory_and_remaining_absences():
     built = set(Functions.DIALOG_MEMBERS)
     absent = set(Functions.DIALOG_MEMBERS_ABSENT)
-    assert len(Functions.DIALOG_MEMBERS) == 26
-    assert Functions.DIALOG_MEMBERS_ABSENT == ("createNonBlocking", "addImage")
+    assert len(Functions.DIALOG_MEMBERS) == 27
+    assert Functions.DIALOG_MEMBERS_ABSENT == ("addImage",)
     assert not (built & absent)
     expected_new = {
+        "createNonBlocking",
         "addNumber", "getNumber", "addSlider", "addDirectory", "addFile",
         "addImageChoice", "getImageChoice", "addCheckboxGroup",
         "addToSameRow", "addHelp", "setLocation", "getLocation",
@@ -79,8 +80,6 @@ def test_dialog_members_inventory_and_remaining_absences():
     }
     assert expected_new <= built
 
-    with pytest.raises(NotTranscribed, match="Dialog\\.createNonBlocking"):
-        Interpreter().run_with_argument('Dialog.createNonBlocking("t");', None)
     with pytest.raises(NotTranscribed, match="Dialog\\.addImage"):
         Interpreter().run_with_argument('Dialog.create("t"); Dialog.addImage("x.tif");', None)
 
