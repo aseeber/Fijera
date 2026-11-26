@@ -1,0 +1,23 @@
+name: Feature request
+description: Ask for an ImageJ command to be ported, or suggest a new capability.
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: The analysis or task, in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help?
+      description: If it's an ImageJ or Fiji command, give its menu path. If it's new, describe how you'd like it to work.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: For example in Fiji, with a script, or with another tool.
