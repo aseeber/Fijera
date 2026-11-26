@@ -30,6 +30,7 @@ from pyfiji.ui import directory_chooser as directory_chooser_ui
 from pyfiji.ui import drag_and_drop as drag_and_drop_ui
 from pyfiji.ui import generic_dialog as generic_dialog_ui
 from pyfiji.ui import open_dialog as open_dialog_ui
+from pyfiji.ui import printer_qt as printer_qt_ui
 from pyfiji.ui import save_dialog as save_dialog_ui
 from pyfiji.ui import screen_grabber as screen_grabber_ui
 from pyfiji.ui import yes_no_cancel_dialog as yes_no_cancel_ui
@@ -319,6 +320,9 @@ class MainWindow(QWidget):
         # that belongs to the GUI one. #599; the rectangle each row hands it is graded by
         # `docs/wayfinder/sampled-cells.tsv:18`'s rule rather than by its pixels.
         screen_grabber_ui.install()
+        # `File ▸ Print...` (`#651`, Ruling R5): `QPrinter` + `QPrintDialog` + `QPainter`,
+        # installed onto `ij1/printer.print_listener` so `ij1/` never imports `PySide6`.
+        printer_qt_ui.install(self)
         # The second backwards seam, and the first one a *command* needs to open a
         # window with: `ImagePlus.show`. Emit-and-wait like the dialog's, because
         # ij1's `show()` is synchronous and leaves the new image current on the next
