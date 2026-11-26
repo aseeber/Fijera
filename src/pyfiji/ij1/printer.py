@@ -1,13 +1,13 @@
-"""TRANSCRIPTION — ij/plugin/filter/Printer.java, the whole class and neither of its two rows.
+"""TRANSCRIPTION — ij/plugin/filter/Printer.java, both rows (`Page Setup...` and `Print...`).
 
-154 lines, two arguments, and **both rows stop at a mechanism PyFiji has not got** — so
-[#308](https://github.com/aseeber/PyFiji/issues/308) moves two rows out of `NotBuilt` and costs
-`command_survey.MECHANISM_NAMES` two names:
+154 lines, two arguments, and **both rows now live in `MENU_ROWS`** under `#502` and
+[#651](https://github.com/aseeber/PyFiji/issues/651) (Ruling R5):
 
-    arg     row                stops at                       mechanism
-    setup   File > Page Setup  :48 enableYesNoCancel           GenericDialog.enableYesNoCancel
-            (with an image open; :49 showDialog without one)
-    print   File > Print...    :70 PrinterJob.getPrinterJob    java.awt.print.PrinterJob
+    arg     row                status
+    setup   File > Page Setup  runs on macro arm (:49 returns before pack); click arm
+                               reaches generic_dialog.arrange_grid's column-growth pass
+    print   File > Print...    built under Ruling R5 (#651): `print_listener` delegates to
+                               `ui/printer_qt` (`QPrinter`, `QPrintDialog`, `QPainter`)
 
 THE FINDING: ONE ROW, TWO LIVE REFUSALS, ON TWO ARMS OF THE SAME CLICK
 ======================================================================
@@ -82,19 +82,14 @@ and Cancel (`:1535`). Measured at `Dialog 12` that is 37 + 39 + 53 px and two 5 
 two-button panel or ij1's three-button one, and paying the widget makes the overflow worse by
 38 px. `tests/test_printer.py` pins all four numbers.
 
-WHY `Print...` IS A MECHANISM AND NOT A RULING
-==============================================
-`docs/wayfinder/the-scope-floor.md` §2 already answered this and the answer is *buildable*:
+WHY `Print...` WAS A MECHANISM AND IS NOW BUILT (RULING R5, #651)
+=================================================================
+`docs/wayfinder/the-scope-floor.md` §2 already answered that `File ▸ Print...` is buildable:
 *"`filter/Printer` (`File ▸ Print...`) is buildable. `QPrinter` exists."* §5 separates it from
 the thing it is easily confused with — the row is one of ADR 0014's four the effect reference
-cannot **drive**, which is a property of the instrument and not of the row. So this row is not
-`NO_FAITHFUL_FORM`'s; it is `NeedsMechanism`'s, and the mechanism is the print subsystem
-`print` asks the platform for at `:70`.
-
-**It is the second mechanism in the vocabulary whose site is not an ij1 class**, after
-`GridBagLayout's column-growth pass`, and `tools/mechanism_reach.SITES` handles it the same
-way: the site is the ij1 method whose body *is* the subsystem. `java.awt` has no node in the
-pinned tree, which #290 measured as the failure mode of naming a mechanism a walk cannot find.
+cannot **drive**, which is a property of the instrument and not of the row. Ruling R5 (`#651`)
+builds it via `ui/printer_qt` (`QPrinter`, `QPrintDialog`, `QPainter`), keeping `ij1/` free of
+`PySide6` through `print_listener`.
 
 > **CORRECTION, [#378](https://github.com/aseeber/PyFiji/issues/378): the mechanism landed
 > and this row did not move.** `ij.plugin.ScaleBar`'s own dialog is a 3x2 checkbox grid and a
@@ -106,27 +101,22 @@ pinned tree, which #290 measured as the failure mode of naming a mechanism a wal
 > which goes from three live refusals to seven. The measurements in this header stand
 > unchanged; only the name at the top of the sentence moved.
 
-WHAT IS NOT TRANSCRIBED BELOW EACH REFUSAL
-==========================================
+WHAT IS NOT TRANSCRIBED BELOW `Page Setup...`
+=============================================
 `pageSetup:50-66` — `wasCanceled`, the seven `getNextNumber`/`getNextBoolean` reads that commit
 the statics, the `scaling<5.0` clamp at `:53`, and the `!gd.wasOKed() && imp!=null` guard at
-`:63` that sends the `Print` button into `print(imp)`. Unreachable: `:48` or `:49` raises above
-all of it. **`GenericDialog.wasOKed` is a named absence for the same reason** — ij1's is
-`return wasOKed || macro` (`GenericDialog.java:1183-1185`), so a macro can never take the
-`Print` half of this dialog, which is `tools/empty_cells.py`'s ruling for this row read from
-its own source.
+`:63` that sends the `Print` button into `print(imp)`. Unreachable on a click (`:49` raises in
+`arrange_grid`), and live on the macro arm. **`GenericDialog.wasOKed` is a named absence for
+the same reason** — ij1's is `return wasOKed || macro` (`GenericDialog.java:1183-1185`), so a
+macro can never take the `Print` half of this dialog, which is `tools/empty_cells.py`'s ruling
+for this row read from its own source.
 
-`print(Graphics, PageFormat, int)`, `:82-152` — the `Printable` callback, and the reason it is
+~~`print(Graphics, PageFormat, int)`, `:82-152` — the `Printable` callback, and the reason it is
 named rather than written is that it is *two* steps below the refusal: nothing calls it but a
-`PrinterJob`, and it wants ~~three~~ **two** more things PyFiji has not got.
-~~`imp2.flatten()` at `:89` is `ImagePlus.flatten`, already a declared mechanism
-([#288](https://github.com/aseeber/PyFiji/issues/288))~~ — that one is built by
-[#526](https://github.com/aseeber/PyFiji/issues/526) and the method is still not written,
-which is the point of naming a thing *two steps below the refusal*: paying it changed
-nothing here, because `java.awt.PrinterJob` is still what nobody can call this callback.
-`ImageProperties.getUnitIndex`/`getUnitsPerCm` at `:117-119` have no module here at all; and
-`java.awt.PageFormat` is the same AWT absence as the job. Writing it would be transcribing
-arithmetic against a page nothing can produce.
+`PrinterJob`, and it wants two more things PyFiji has not got.~~ Built under Ruling R5
+([#651](https://github.com/aseeber/PyFiji/issues/651)) in `ui/printer_qt.render_page` (`QPrinter`,
+`QPrintDialog`, `QPainter`), using `ImagePlus.flatten` (#526) and
+`ij1/image_properties.get_unit_index`/`get_units_per_cm` (#319).
 
 `:26` is `IJ.register(Printer.class)`, which `ij1/analyzer.py` names for its own class and
 PyFiji has no `IJ.register` to call.
@@ -171,8 +161,12 @@ from __future__ import annotations
 
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
+
+#: Installed by `ui/main_window` (`ui/printer_qt.install`) to run `QPrintDialog` (when not
+#: `IJ.macro_running()`) and paint the `Printable` callback (`Printer.java:82-152`) onto
+#: `QPrinter` / `QPainter`. `None` in headless runs so `ij1/` never imports `PySide6`.
+print_listener = None
 
 #: `IJ.degreeSymbol`, `IJ.java:59` — `public static final char degreeSymbol = '\\u00B0'`.
 #: Hosted here rather than on `IJ` for `generic_dialog.DARK_GRAY`'s reason: `Printer.java:45`
@@ -239,55 +233,10 @@ def reset():
     ACTUAL_SIZE = False
 
 
-#: The mechanism each of the two arguments waits on, keyed by the argument `Executer` sends —
-#: `profiler.NOT_TRANSCRIBED`'s shape, and `MENU_GAPS` below is derived from it so the class
-#: door and the row door cannot say different sentences.
-#:
-#: **Both sentences are new vocabulary**, which is this ticket's whole cost to
-#: `command_survey.MECHANISM_NAMES`: two names for two rows, where #328 paid one name for ten
-#: rows, #324 two for five, and #325 and #302 none for two apiece. The reason is not that the
-#: class is hard — it is 154 lines and every statement of `pageSetup` is below. Neither name
-#: had a row to be declared for before:
-#: `enableYesNoCancel(String,String)` has **seven call sites in five files** outside
-#: `GenericDialog` itself (`PlotDialog.java:288,290,292`, `Functions.java:4130`,
-#: `Printer.java:48`, `frame/Commands.java:106`, `ScaleBar.java:684`) and this is the first
-#: of them a backlog row reaches, and `java.awt.print` is named by exactly one ij1 class,
-#: which is this one (`the-scope-floor.md` §2's grep).
-#:
-#: **Neither sentence spells `GridBagLayout's column-growth pass`**, for the rule
-#: `profiler.NOT_TRANSCRIBED` states: `tests/test_command_registry.py`'s
-#: `test_the_patterns_are_disjoint_over_every_live_refusal` requires exactly one entry of
-#: `MECHANISM_NAMES` to match each live refusal. `setup`'s second clause points at the test
-#: that measures the layout without naming the pattern.
-NOT_TRANSCRIBED = {
-    # ~~`"setup"`~~ was an entry here until
-    # [#502](https://github.com/aseeber/PyFiji/issues/502), and the sentence it held had been
-    # re-aimed twice without its **call site** moving: `_refuse("setup")` sat on `:48`, the
-    # `enableYesNoCancel` #378 built, and the sentence was then rewritten to name the layout
-    # two lines below it. Both halves were readable and the pair was not: the refusal fired
-    # on a statement that works, for a reason the arm it fired on never reaches. The layout
-    # reading survives in `page_setup`'s docstring and in `tests/test_printer.py`; what is
-    # gone is the claim that it stood between this row and `command-effects.tsv:88`.
-    "print": "java.awt.print.PrinterJob, which Printer.print:70 asks the platform for before "
-             "this row does anything else — getPrinterJob(), then setPrintable(this) at :71 "
-             "and printDialog() at :73 — so a print job is the whole of the row and not a "
-             "step in it. docs/wayfinder/the-scope-floor.md §2 already ruled the row "
-             "buildable rather than impossible (QPrinter exists), and §5 separates that from "
-             "the effect reference declining to drive it. Printer.java:82-152's Printable "
-             "callback is two steps below this and wants two more absences of its own, which "
-             "ij1/printer.py's header names rather than this sentence — one mechanism per "
-             "refusal is command_survey.MECHANISM_NAMES' rule",
-}
-
-
-def _refuse(key: str):
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `profiler._refuse`'s contract, repeated for its reason: `MENU_GAPS` hands its value to
-    `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second spelling
-    inside the method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+#: Retired mechanism gaps for `Printer` — both rows (`Page Setup...` and `Print...`) now live in
+#: `MENU_ROWS` and `BUILT_LABELS` under `#502` and `#651` (Ruling R5). Kept empty so `MENU_GAPS`
+#: derives `{}`.
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 def page_setup_dialog(is_roi: bool) -> GenericDialog:
@@ -331,10 +280,11 @@ def page_setup_dialog(is_roi: bool) -> GenericDialog:
 
 
 class Printer:
-    """Printer, Printer.java:11-154. `PlugInFilter` **and `java.awt.print.Printable`**, and
-    the second interface is why the class has two `print` methods: `pj.setPrintable(this)` at
-    `:71` hands the job the object, and the job calls `print(Graphics, PageFormat, int)` back
-    once per page. Neither half can run here — the module docstring says what each waits on.
+    """Printer, Printer.java:11-154. `PlugInFilter` **and `java.awt.print.Printable`**.
+
+    `print(ImagePlus)` (`:69-79`) delegates to `print_listener` (installed by `ui/main_window`
+    onto `ui/printer_qt.install`), which drives `QPrintDialog` and renders the `Printable`
+    callback (`:82-152`) onto `QPrinter` / `QPainter`.
     """
 
     def __init__(self):
@@ -369,13 +319,14 @@ class Printer:
         # `:26` — IJ.register, above.
         return DOES_ALL + NO_CHANGES                                # :27
 
-    def run(self, ip):
+    def run(self, ip=None, *, roi=None, mask=None, snapshot=None):
         """run(ImageProcessor), Printer.java:30-32 — one statement, and it ignores `ip`.
 
         The processor the runner spent a `DOES_ALL` deciding is never read: `print(imp)` takes
         the `ImagePlus` off the field `setup` stored, and the callback at `:91` asks the image
         for its processor again. So `NO_CHANGES` is honest and `DOES_ALL` is doing nothing but
-        making the runner hand over any image type.
+        making the runner hand over any image type. Accepts `PlugInFilterRunner`'s
+        `(plane, *, roi, mask, snapshot)` keyword contract and ignores all four.
         """
         self.print_image(self.imp)                                  # :31
 
@@ -405,13 +356,12 @@ class Printer:
         this class is in the sweep's observable.
 
         **`:63-66` is where the `Print` button goes** — `if (!gd.wasOKed() && imp!=null)`,
-        which sets the field and calls `print(imp)`. So this row's *other* button is the other
-        row, and `java.awt.print.PrinterJob` is one call away on the arm nobody measured.
+        which sets the field and calls `print(imp)`.
         `outside-the-jvm.tsv:52` is the reading that says the measured arm never gets there,
-        and it is transcribed as the guard rather than as a refusal for exactly that reason:
-        the macro door makes `wasOKed()` true (`GenericDialog.java:1183-1185`), so the call
-        below is live only for a human who presses `Print`, and on that path
-        `print_image` refuses by name one statement later.
+        and it is transcribed as the guard: the macro door makes `wasOKed()` true
+        (`GenericDialog.java:1183-1185`), so the call below is live only for a human who
+        presses `Print`, and since `#651` (Ruling R5) `print_image` delegates through
+        `print_listener` to `ui/printer_qt`.
         """
         global SCALING, DRAW_BORDER, CENTER, PRINT_TITLE, PRINT_SELECTION, ROTATE
         global ACTUAL_SIZE
@@ -449,27 +399,32 @@ class Printer:
             self.print_image(imp)                                   # :65
 
     def print_image(self, imp):
-        """print(ImagePlus), Printer.java:69-80 — `File ▸ Print...`, and it refuses on its
-        first statement.
+        """print(ImagePlus), Printer.java:69-79 — `File ▸ Print...`, built under Ruling R5 (#651).
 
         Named `print_image` and not `print` because ij1's two `print` methods are an overload
         Python has no way to spell — `calibration.get_c_value_int` is the precedent for
         renaming one arm of an overload rather than dispatching on argument shapes — and
-        because the name is a builtin besides. The callback keeps the name a `PrinterJob`
-        would call it by and is not built at all.
+        because the name is a builtin besides.
 
-        `:72` is ij1's own commented-out `pj.pageDialog(pj.defaultPage())`, and it is worth a
-        line because it is the *page* dialog — the row above's job — disabled inside the row
-        below's. Somebody decided this class would have two menu entries rather than one
-        dialog with a Print button, and then left both routes in.
-
-        `:73`'s guard is the one the effect reference refused to drive:
-        `if (IJ.macroRunning() || pj.printDialog())`. `docs/wayfinder/command-effects.md:94`
-        is that reading — the door that suppresses dialogs *removes the confirmation a click
-        gets*, so a scripted run submits the job. It is `NOT RUN` in the reference and
-        `tools/empty_cells.py` carries the reason as data.
+        `:72` is ij1's own commented-out `pj.pageDialog(pj.defaultPage())` and is omitted.
+        `:73` checks `IJ.macroRunning() || pj.printDialog()`: when not running as a macro,
+        `print_listener` opens `QPrintDialog` and returns without printing on cancel; on
+        accept (or macro run), `:74` (`imp.startTiming()` — no `start_time` reader in PyFiji)
+        and `:75` paint the `Printable` callback (`:82-152`, `ui/printer_qt.render_page`) onto
+        `QPrinter`, logging any `OSError` (`PrinterException`, `:76-78`) via `IJ.log`.
         """
-        _refuse("print")                                            # :70
+        if print_listener is None:                                  # :70-71
+            raise RuntimeError(
+                "Printer.print has no print subsystem installed: "
+                "printer.print_listener is unset. Install ui/main_window "
+                "(the application does) or call ui/printer_qt.install (a test does).")
+        # :72 — commented-out pj.pageDialog(pj.defaultPage())
+        macro_running = IJ.macro_running()                          # :73
+        # :74 — imp.startTiming() (no start_time reader in PyFiji; PlugInFilterRunner times separately)
+        try:                                                        # :75
+            print_listener(imp, macro_running=macro_running)        # :73, :75 -> :82-152
+        except OSError as exc:                                      # :76-78
+            IJ.log(str(exc))                                        # :77
 
 
 # ---------------------------------------------------------------------------
@@ -479,26 +434,19 @@ class Printer:
 #: Every label this class answers, keyed to the argument the command table sends. Read off
 #: `docs/wayfinder/command-inventory.tsv:191` and `ij1/menus.py:3216-3218`, where the argument
 #: is the props value.
-#:
-#: ~~**Not `MENU_ROWS`**, and there is no `MENU_COMMAND` here either … the measured arm of
-#: `Page Setup...` is precisely the one that stops at `:48`.~~ That last clause was the
-#: mistake [#502](https://github.com/aseeber/PyFiji/issues/502) measured: `:48` is built, the
-#: macro arm never lays out, and the measured arm now runs to `:65`. The rule it cites is
-#: unchanged and is what puts the two rows in two different tables — *a label in `MENU_ROWS`
-#: with a reachable `NotTranscribed` is a row whose measured arm runs* — and `Print...`
-#: still has no measured arm at all.
 LABELS = {
     "Page Setup...": "setup",           # IJ_Props.txt, File
     "Print...": "print",                # IJ_Props.txt, File
 }
 
-#: The one row a click runs, and `MENU_COMMAND` arrives with it.
-MENU_ROWS = {"Page Setup...": LABELS["Page Setup..."]}
+#: Both rows now live in `MENU_ROWS`: `Page Setup...` (#502) and `Print...` (#651, Ruling R5).
+MENU_ROWS = {
+    "Page Setup...": LABELS["Page Setup..."],
+    "Print...": LABELS["Print..."],
+}
 MENU_COMMAND = Printer
+BUILT_LABELS = ("Page Setup...", "Print...")
 
-#: One row, one mechanism. Derived from `NOT_TRANSCRIBED` through `LABELS` rather than typed
-#: again, so a sentence edited in one place cannot be stale in the other — and the
-#: comprehension is over the labels this table still owns rather than over all of `LABELS`,
-#: which is what makes `Page Setup...`' departure one line rather than two.
+#: Empty now that both labels are in `MENU_ROWS`.
 MENU_GAPS = {label: NOT_TRANSCRIBED[arg] for label, arg in LABELS.items()
              if label not in MENU_ROWS}
