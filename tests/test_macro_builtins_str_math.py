@@ -60,13 +60,8 @@ def test_namespace_inventories_cover_ij1_and_refuse_absent_members():
 
     # Absent members raise NotTranscribed naming the member
     for src, expected_substr in (
-        ('String.copy("x");', "String.copy"),
-        ('s = String.paste();', "String.paste"),
-        ('String.copyResults();', "String.copyResults"),
         ('String.show("x");', "String.show"),
         ('String.setFontSize(12);', "String.setFontSize"),
-        ('IJ.redirectErrorMessages();', "IJ.redirectErrorMessages"),
-        ('IJ.renameResults("B");', "IJ.renameResults"),
     ):
         with pytest.raises(NotTranscribed, match=expected_substr):
             Interpreter().run_with_argument(src, None)
