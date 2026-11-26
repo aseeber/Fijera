@@ -346,9 +346,11 @@ function Reset-ToMain {
 function Invoke-Ratchets {
     # The merge gate, and it lives here rather than in the prompt on purpose.
     #
-    # This repo has no CI -- there is no .github/ at all -- so `gh pr merge --auto` gates on
-    # nothing and lands the branch the moment it is asked to. "Auto-merge when green" would
-    # therefore mean "merge when the agent says so", which is the agent grading its own work.
+    # CI exists (.github/workflows/ci.yml) but is not a required check: this private repo has no
+    # branch protection, so `gh pr merge --auto` still gates on nothing and lands the branch the
+    # moment it is asked to. "Auto-merge when green" would therefore mean "merge when the agent
+    # says so", which is the agent grading its own work. If branch protection with required
+    # checks is turned on, auto-merge will also wait for CI -- pause the loop before that change.
     # Re-running the four ratchets here is the only reading of "green" that is not the
     # agent's own opinion.
     #
@@ -738,7 +740,7 @@ for ($i = 1; $i -le $Iterations; $i++) {
             $pr = (Invoke-Gh pr list --repo $Repo --head $branch --json number --jq '.[0].number').Text
             if ($pr) {
                 $note = "Ralph did not merge this: $($failed -join ', ') red on this branch. " +
-                        "This repo has no CI, so the loop is the gate; see .claude/ralph/README.md."
+                        "CI is not a required check on this repo, so the loop is the gate; see .claude/ralph/README.md."
                 Invoke-Gh pr comment $pr --repo $Repo --body $note | Out-Null
                 Write-Host "Commented on PR #$pr; it stays open." -ForegroundColor Yellow
             }
