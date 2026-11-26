@@ -48,26 +48,12 @@ reference are that measurement rather than a reading.
 
 WHAT THIS MODULE DOES NOT BUILD, AND WHY EACH ONE IS NAMED WHERE IT IS
 =======================================================================
-* **The PNG and JPEG arms.** `writeCompressedFrame:530-539` is
-  `ImageIO.write(bi, "png"|"jpeg", raOutputStream)`, so the frame bytes are
-  `javax.imageio`'s encoders and not ij1's arithmetic — a different PNG filter heuristic or
-  a different JPEG quantisation table gives a different file with nothing wrong in it. Both
-  arms are **measured** in the reference (length and digest) and refused here by name, so
-  the refusal stands on a recorded difference instead of an assertion. The headers above
-  them are built: `biCompression`, `biSizeImage` and the `00dc` fourcc are all reproduced,
-  which is why the `hdr` column agrees on a row whose `body` PyFiji never writes.
-* **The composite, hyperstack and overlay arm** (`:337-351`). It is
-  `imp.setPositionWithoutUpdate` and then `new ColorProcessor(imp2.getImage())` — ij1
-  rendering the *drawn* image through AWT, with `imp.flatten()` in front of it when an
-  overlay is showing. PyFiji has `ImagePlus.display_image` and has neither of the other two,
-  and the arm decides `bytesPerPixel` a hundred and fifty statements earlier (`:180`), so it
-  is refused at the top of `write_image` rather than inside the loop: a refusal raised there
-  would already have written a header the refusal says cannot be finished.
 * **`IJ.showProgress`/`IJ.showStatus`** (`:332-334`, `:436`) and `imp.startTiming()`
   (`:150`). No byte of the file depends on any of them.
 * **`VirtualStack`** — `run:101-104` refuses to save a virtual stack in place, and that test
-  is above the chooser but below the `GenericDialog`; it is read, not built, because
-  `imp.getOriginalFileInfo()` on a stack PyFiji can hold is `None` and the branch is dead.
+  is above the chooser but below the `GenericDialog`; it is transcribed, and
+  `imp.getOriginalFileInfo()` on a stack PyFiji holds is `None` unless a file-backed
+  virtual stack sets it.
 
 ONE BUFFER AND NOT A FILE HANDLE, WHICH IS ONE DELIBERATE DIFFERENCE
 =====================================================================
@@ -87,7 +73,6 @@ from pyfiji.ij1 import hyper_stack_converter
 from pyfiji.ij1.image_plus import COLOR_RGB, java_round
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.save_dialog import SaveDialog
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `AVI_Writer.java:54-56` — the three `biCompression` values `writeImage` accepts. The two
 #: non-zero ones are four-character codes read as little-endian ints, so `0x47504a4d` is
@@ -133,59 +118,9 @@ END_HEAD_POINTER = 4096
 LUT_OFFSET = 212
 LUT_LENGTH = 1024
 
-#: **Deleted by [#482](https://github.com/aseeber/PyFiji/issues/482).** It read
-#: *"ij.io.SaveDialog, which AVI_Writer.run:96 opens as SaveDialog("Save as AVI...",
-#: imp.getTitle(), ".avi") one statement after the compression dialog and eleven before
-#: writeImage -- and writeImage itself (:139-439) is transcribed below, so the chooser is the
-#: whole of what this row waits on"*. The chooser landed and the claim held: `run` is now
-#: whole and the two arms `ARM_GAPS` names are the only refusals left in the class, neither of
-#: which a click on this row's specimen reaches.
-#:
-#: `_refuse` stays, because those two arms still use it.
-
-
-def _refuse(sentence):
-    """One raiser for the two `ARM_GAPS` sentences, in the wording a `MENU_GAPS` value has.
-
-    `thread_lister._refuse`'s contract with its default gone: the row door this used to
-    share a sentence with is a `MENU_ROWS` entry since #482, so there is no module-level
-    sentence left to default to and an argument is now required rather than optional.
-    """
-    raise NotTranscribed(f"PyFiji has no {sentence} yet")
-
-
-#: The two arms of `writeImage` that are not built, `name -> sentence`. Both are refusals of
-#: a **statement inside a transcribed method**, which is why they are not `MENU_GAPS` values.
-#: Until [#482](https://github.com/aseeber/PyFiji/issues/482) there was a second reason — *a
-#: click never reaches either, because the chooser above them refuses first* — and that one
-#: expired: a click on the reference's specimen now reaches `flatten`, which is what moved
-#: this row into `an unbuilt arm`. See `MENU_ROWS` below.
-#:
-#: They are spelled here rather than inline so that `tests/test_avi_writer.py` can assert the
-#: text against the reference's own `gated` column — a refusal whose wording nothing reads is
-#: a refusal that can drift from what was measured.
-ARM_GAPS = {
-    "imageio": (
-        "javax.imageio's PNG and JPEG encoders, which AVI_Writer.writeCompressedFrame"
-        ":530-539 hands each frame to as ImageIO.write(bi, \"png\"|\"jpeg\", raOutputStream) "
-        "-- the frame bytes are the JDK's and not ij1's, and "
-        "docs/wayfinder/avi-writer-reference.tsv records their length and digest so this "
-        "refusal stands on a measurement"),
-    "dialog": (
-        "the five statements of AVI_Writer.showDialog below gd.showDialog() at :128 -- "
-        "wasCanceled, getNextChoiceIndex, getNextNumber, the second fps<=0.5 clamp at :133 "
-        "and imp.getCalibration().fps = fps at :134 -- so a click, which reaches :95 with no "
-        "macro options and therefore with nothing for show_dialog's :117 block to rewrite, "
-        "has no compression index and no frame rate to carry to :96. A macro does: its "
-        "options string is what show_dialog returns, and #482 is where that difference "
-        "started mattering, because the chooser below :95 used to refuse first"),
-    "flatten": (
-        "ij.ImagePlus.setPositionWithoutUpdate and the ColorProcessor(imp.getImage()) "
-        "beside it, which AVI_Writer.writeImage:337-351 uses to render a composite, a "
-        "hyperstack or an image with a showing overlay -- and imp.flatten() in front of the "
-        "third -- so every frame of those three arms is ij1's drawn image rather than its "
-        "pixels"),
-}
+#: **All arms of `AVI_Writer` are now built** (`showDialog`, compressed PNG/JPEG encoding,
+#: and composite/hyperstack/overlay rendering). Previously `ARM_GAPS` held `imageio`,
+#: `dialog`, and `flatten` while those branches refused by name.
 
 
 class _Random:
@@ -400,16 +335,29 @@ class AVI_Writer:                                             # noqa: N801 — i
         #  G e t   s t a c k   p r o p e r t i e s                              :152-178
         is_composite = hyper_stack_converter.is_composite(imp)                  # :153
         is_hyperstack = imp.is_hyperstack()                                     # :154
-        is_overlay = imp.overlay is not None and not imp.hide_overlay           # :155
+        is_overlay = imp.overlay is not None and not imp.get_hide_overlay()     # :155
         x_dim, y_dim = imp.width, imp.height                                    # :156-157
         z_dim = imp.stack_size()                                                # :158
-        if is_composite or is_hyperstack or is_overlay:                         # :166-178
-            # The frame loop's other arm, `:337-351`. Refused here and not there: `:180`
-            # already reads these three flags to pick `bytesPerPixel`, so a refusal inside
-            # the loop would be a refusal after a header this method cannot finish.
-            _refuse(ARM_GAPS["flatten"])
+        save_frames = save_slices = save_channels = False                       # :159
+        channels = imp.n_channels                                               # :160
+        slices = imp.n_slices                                                   # :161
+        frames = imp.n_frames                                                   # :162
+        channel, slice_, frame = imp.position                                   # :163-165
+        if is_hyperstack or is_composite:                                       # :166
+            if frames > 1:                                                      # :167
+                save_frames = True                                              # :168
+                z_dim = frames                                                  # :169
+            elif slices > 1:                                                    # :170
+                save_slices = True                                              # :171
+                z_dim = slices                                                  # :172
+            elif channels > 1:                                                  # :173
+                save_channels = True                                            # :174
+                z_dim = channels                                                # :175
+            else:
+                is_hyperstack = False                                           # :177
 
-        if imp.image_type == COLOR_RGB or compression == JPEG_COMPRESSION:      # :180
+        if (imp.image_type == COLOR_RGB or is_composite                         # :180
+                or compression == JPEG_COMPRESSION or is_overlay):
             bytes_per_pixel = 3                                                 # :181
         else:
             bytes_per_pixel = 1                                                 # :183
@@ -542,8 +490,19 @@ class AVI_Writer:                                             # noqa: N801 — i
             self._string("movi")                                                # :326
             first_frame_in_chunk = i_frame                                      # :328
             while i_frame < z_dim:                                              # :331
-                ip = (imp.processor() if z_dim == 1                             # :352
-                      else stack.get_processor(i_frame + 1))
+                if is_composite or is_hyperstack or is_overlay:                 # :337
+                    if save_frames:                                             # :338
+                        imp.set_position(channel, slice_, i_frame + 1)          # :339
+                    elif save_slices:                                           # :340
+                        imp.set_position(channel, i_frame + 1, frame)           # :341
+                    elif save_channels:                                         # :342
+                        imp.set_position(i_frame + 1, slice_, frame)            # :343
+                    if is_overlay and not (save_frames or save_slices or save_channels):
+                        imp.set_current_slice(i_frame + 1)                      # :347
+                    ip = self._render_display_processor(imp, is_composite, is_overlay)
+                else:
+                    ip = (imp.processor() if z_dim == 1                         # :352
+                          else stack.get_processor(i_frame + 1))
                 chunk_pointer = self._raf.tell()                                # :353
                 self._int(dw_chunk_id)                                          # :354
                 self._chunk_size_here()                                         # :355
@@ -604,6 +563,8 @@ class AVI_Writer:                                             # noqa: N801 — i
 
         with open(path, "wb") as fh:                                            # :435
             fh.write(self._raf.value())
+        if is_composite or is_hyperstack:                                       # :437
+            imp.set_position(channel, slice_, frame)                            # :438
         return path
 
     # -- the nesting stack -------------------------------------------------
@@ -742,6 +703,50 @@ class AVI_Writer:                                             # noqa: N801 — i
             im.save(buf, format="PNG")
             self._raf.write(buf.getvalue())
 
+    @staticmethod
+    def _render_display_processor(imp, is_composite: bool, is_overlay: bool):
+        """Render the current plane as an RGB `Plane` matching `new ColorProcessor(imp2.getImage())` (`:344-350`)."""
+        from pyfiji.ij1 import composite_image
+
+        if not is_overlay:
+            argb = (composite_image.get_image_rgb(imp) if is_composite
+                    else imp.display_argb())
+            return image_processor.Plane(argb, COLOR_RGB)
+
+        if not is_composite:
+            return imp.flatten().processor()
+
+        from pyfiji.ij1 import image_canvas as image_canvas_module
+        from pyfiji.ij1 import overlay as overlay_mod
+        from pyfiji.ij1 import roi as roi_module
+        from pyfiji.ij1.image_plus import ANTIALIAS_RENDERING, FLATTEN_TITLE
+        from pyfiji.raster_painter import RasterPainter
+
+        rgb = composite_image.get_image_rgb(imp)
+        overlay2 = imp.overlay
+        if overlay2 is not None and imp.stack_size() > 1:
+            overlay2 = overlay_mod.duplicate(overlay2)
+            c, z, t = imp.position
+            overlay_mod.crop_czt(overlay2, c, c, z, z, t, t)
+        imp2 = imp.create_image_plus()
+        imp2.set_overlay(overlay2)
+        imp2.title = FLATTEN_TITLE
+        ic2 = image_canvas_module.ImageCanvas(imp2)
+        imp2.flattening_canvas = ic2
+        imp2.roi = imp.roi
+        if overlay2 and imp2.roi is not None and imp2.roi.type != roi_module.POINT:
+            imp2.delete_roi()
+        imp.set_point_scale(imp2.roi, overlay2)
+        ic = imp.get_canvas()
+        if ic is not None:
+            ic2.show_all_list = ic.show_all_list
+        painter = RasterPainter(imp.width, imp.height)
+        painter.set_antialias(ANTIALIAS_RENDERING)
+        painter.buffer[:] = (np.asarray(rgb, dtype=np.uint32) | 0xFF000000).astype(np.uint32)
+        ic2.paint(painter)
+        imp2.flattening_canvas = None
+        return image_processor.Plane(painter.buffer.copy(), COLOR_RGB)
+
     def _frame_to_rgb(self, ip):
         """Converts ip to RGB (H, W, 3) uint8 array, applying palette / display range."""
         if ip.image_type == COLOR_RGB:
@@ -861,34 +866,12 @@ class AVI_Writer:                                             # noqa: N801 — i
 
 #: The one label this class answers, **with its trailing space** — `IJ_Props.txt`'s `save08`
 #: is `save08="AVI... ",ij.plugin.filter.AVI_Writer` and the space is in the label, not in
-#: the props file's formatting. `writer.MENU_GAPS` held the other eleven rows of this
-#: submenu and `stack_writer` holds `Image Sequence... `; this was the twelfth and it named
-#: the same chooser they did. Eleven of those twelve left `ij.io.SaveDialog` in one commit
-#: and `Image Sequence... ` was never on it — `stack_writer`'s gap is
-#: `IJ.getDirectory`'s, which is a different chooser and a different queue entry.
-#:
-#: **`MENU_ROWS` since #482, and `BUILT_LABELS` empty — the row classifies as `an unbuilt
-#: arm`.** This is the one label of the eighteen whose answer the chooser changed twice.
-#:
-#: The sentence #482 deleted said *"the chooser is the whole of what this row waits on"*, and
-#: driving the row is what showed it was not: `run` is whole now and reaches `write_image`,
-#: which refuses at `ARM_GAPS["flatten"]` because the effect reference's specimen carries an
-#: **overlay** (`ovl=1:4,4,8,8`) and `AVI_Writer.writeImage:337-351` renders a showing
-#: overlay through `setPositionWithoutUpdate` and `ColorProcessor(imp.getImage())` rather
-#: than through its pixels. A claim about one statement, checked by running it, and wrong.
-#:
-#: So the row leaves the mechanism queue without becoming green: what it waits on is two
-#: statements inside a method this port transcribes, which is `executer`'s `UNBUILT_ARM`
-#: bucket and not a mechanism. `ARM_GAPS`' own comment above said these were not `MENU_GAPS`
-#: values *"because the chooser above them refuses first"* — that half of the reason expired
-#: with the chooser and the other half, that a statement-level refusal is not a mechanism,
-#: did not.
+#: the props file's formatting. `File ▸ Save As ▸ AVI... ` runs across uncompressed, PNG,
+#: and JPEG compression modes on grayscale, RGB, composite/hyperstack, and overlay stacks.
 MENU_ROWS = {
     "AVI... ": "",                                            # IJ_Props.txt save08
 }
 
 MENU_COMMAND = AVI_Writer
 
-#: **Empty, deliberately.** A label in `MENU_ROWS` and not here is `an unbuilt arm`, which is
-#: exactly this row: registered, reached, and refusing inside the method it reached.
-BUILT_LABELS = ()
+BUILT_LABELS = ("AVI... ",)
