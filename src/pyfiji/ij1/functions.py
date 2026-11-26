@@ -49,15 +49,13 @@ NOT TRANSCRIBED
 ---------------
 * **Every built-in outside the list above** — about 380 of them, refused through
   `_refuse(identifier)`, which names the function by the spelling a macro used.
-* **`Dialog`'s other twenty-two members and `Table`'s other twenty-nine** — named in
+* **`Dialog`'s remaining absent member and `Table`'s remaining two** — named in
   `Functions.DIALOG_MEMBERS_ABSENT` and `Functions.TABLE_MEMBERS_ABSENT` and refused one by
-  one, `STACK_MEMBERS_ABSENT`'s arrangement for the same reason. `Table.setColumn` is the
-  one of the fifty a row of this port can reach, and it wants `ResultsTable.setColumn`,
-  which `ij1/results_table.py`'s own docstring names absent.
+  one, `STACK_MEMBERS_ABSENT`'s arrangement for the same reason.
 * **Seventeen of `saveSettings`' thirty-four statics** — `Functions.SETTINGS_ABSENT`, and
   `_settings_pairs` is the other half of that declaration. A field this port cannot *read*
   is not restored either, so the pair stays symmetric.
-* **Seventeen of `setOption`'s forty-one arms** — `Functions.OPTIONS_ABSENT`, refused **in place**
+* **Ten of `setOption`'s forty-one arms** — `Functions.OPTIONS_ABSENT`, refused **in place**
   rather than through a table, because three of the arms are prefixes of each other and
   only ij1's order routes a string to the right one.
 * **`Stack`'s six ortho-view members and `Property`'s `setList`** — named in
@@ -3370,26 +3368,23 @@ class Functions:
     #: So the absent arms raise **in place** below, and this tuple is the declaration of
     #: which they are rather than the mechanism that refuses them.
     #:
-    #: **Eighteen strings for seventeen arms**, because `:4758` is
-    #: `startsWith("wand") || indexOf("points")!=-1` — one arm a macro can reach by two
-    #: different words. The chain has **forty-one** arms in all and this port takes twenty-four.
+    #: Ten strings for ten absent arms (the chain has **forty-one** arms in all and this
+    #: port takes thirty-one).
     OPTIONS_ABSENT = (
         "disablepopupmenu", "show all", "openusingplugins", "queuemacros",
-        "show", "wand", "points",
-        "jfilechooser", "auto", "antialiasedtext", "savebatchoutput",
-        "supportmacroundo",
-        "flipfitsimages", "monospaced", "opengrayscale",
-        "calibrate", "mousewheel", "setijmenubar")
+        "show",
+        "savebatchoutput", "supportmacroundo",
+        "monospaced", "mousewheel", "setijmenubar")
 
     def _refuse_option(self, arm: str, what: str):
         """One `setOption` arm this port cannot take, named by the string that reached it."""
         raise NotTranscribed(
             f"setOption(\"{arm}\") (Functions.java:4715-4803) sets {what}, which PyFiji "
-            f"does not have. Functions.OPTIONS_ABSENT is the whole list; twenty-four "
+            f"does not have. Functions.OPTIONS_ABSENT is the whole list; thirty-one "
             f"arms of Functions.setOption are built")
 
     def set_option(self) -> None:
-        """`setOption`, `:4704-4804` — **a `String` switch with twenty-four built arms here.**
+        """`setOption`, `:4704-4804` — **a `String` switch with thirty-one built arms here.**
 
         The second argument is optional and defaults to `true` (`:4706-4712`), and it is a
         *boolean* expression checked by `interp.checkBoolean`, so `setOption("x", 2)` is an
@@ -3458,17 +3453,26 @@ class Functions:
         elif arg1.startswith("bicubic"):                          # :4756-4757
             image_processor.use_bicubic = state
         elif arg1.startswith("wand") or "points" in arg1:         # :4758-4759
-            self._refuse_option(arg1, "Wand.setAllPoints")
+            from pyfiji.ij1 import wand
+
+            wand.set_all_points(state)
         elif arg1.startswith("expandablearrays"):                 # :4760-4761
             self.expandableArrays = state
         elif arg1.startswith("loop"):                             # :4762-4763
             calibration.set_loop_back_and_forth(state)
         elif arg1.startswith("jfilechooser"):                     # :4764-4765
-            self._refuse_option(arg1, "Prefs.useJFileChooser")
+            word = prefs.get(prefs.OPTIONS)
+            if state:
+                word |= prefs.JFILE_CHOOSER_BIT.mask
+            else:
+                word &= ~prefs.JFILE_CHOOSER_BIT.mask
+            prefs.set(prefs.OPTIONS, word)
         elif arg1.startswith("auto"):                             # :4766-4767
-            self._refuse_option(arg1, "Prefs.autoContrast")
+            prefs.set(prefs.AUTO_CONTRAST, state)
         elif arg1 == "antialiasedtext":                           # :4768-4769
-            self._refuse_option(arg1, "TextRoi.setAntialiasedText")
+            from pyfiji.ij1 import text_roi
+
+            text_roi.set_antialiased_text(state)
         elif arg1 == "savebatchoutput":                           # :4770-4771
             self._refuse_option(arg1, "BatchProcessor.saveOutput")
         elif arg1.startswith("converttomicrons"):                 # :4772-4773
@@ -3497,15 +3501,18 @@ class Functions:
         elif arg1 == "interpolatelines":                          # :4785-4786
             plot_window.interpolate = state
         elif arg1 == "flipfitsimages":                            # :4787-4788
-            self._refuse_option(arg1, "FITS_Reader.flipImages")
+            from pyfiji.ij1.fits_reader import FITS_Reader
+
+            FITS_Reader.set_flip_images(state)
         elif arg1.startswith("monospaced"):                       # :4789-4790
             self._refuse_option(arg1, "TextWindow.setMonospaced")
         elif arg1.startswith("fullrange"):                        # :4791-4792
             prefs.set(prefs.FULL_RANGE_16BIT_INVERSIONS, state)
         elif arg1.startswith("opengrayscale"):                    # :4793-4794
-            self._refuse_option(arg1, "Prefs.openGrayscaleJpegsAsRGB")
+            prefs.set(prefs.OPEN_GRAYSCALE_JPEGS_AS_RGB, state)
         elif arg1.startswith("calibrate"):                        # :4795-4797
-            self._refuse_option(arg1, "Prefs.calibrateConversions")
+            prefs.set(prefs.CALIBRATE_CONVERSIONS, state)
+            image_converter.set_do_scaling(True)
         elif arg1.startswith("mousewheel"):                       # :4798-4799
             self._refuse_option(arg1, "Prefs.mouseWheelStackScrolling")
         elif arg1.startswith("setijmenubar"):                     # :4800-4801
@@ -3515,7 +3522,7 @@ class Functions:
 
     #: `doDialog`'s members this slice answers (`:4007-4175`), in ij1's own order.
     DIALOG_MEMBERS = (
-        "create", "addString", "addDirectory", "addImageChoice", "addFile",
+        "create", "createNonBlocking", "addString", "addDirectory", "addImageChoice", "addFile",
         "addNumber", "addSlider", "addCheckbox", "addCheckboxGroup",
         "addRadioButtonGroup", "addMessage", "addHelp", "addChoice",
         "setInsets", "addToSameRow", "enableYesNoCancel", "setLocation",
@@ -3523,9 +3530,8 @@ class Functions:
         "getChoice", "getImageChoice", "getRadioButton", "getYesNoCancel",
     )
 
-    #: The two remaining `doDialog` members whose backing classes (`NonBlockingGenericDialog`
-    #: modeless macro support and `ImagePanel`) are not built.
-    DIALOG_MEMBERS_ABSENT = ("createNonBlocking", "addImage")
+    #: The one remaining `doDialog` member whose backing class (`ImagePanel`) is not built.
+    DIALOG_MEMBERS_ABSENT = ("addImage",)
 
     def do_dialog(self) -> str | None:
         """`doDialog`, `:3998-4181` — `Dialog.<member>`, over one `GenericDialog`.
@@ -3561,10 +3567,12 @@ class Functions:
                 self._gd_window_titles = None
                 return None
             if name == "createNonBlocking":                       # :4010-4012
-                raise NotTranscribed(
-                    "Dialog.createNonBlocking builds an ij.gui.NonBlockingGenericDialog "
-                    "(Functions.java:4011), a modeless dialog that runs the macro on "
-                    "while it is open; PyFiji has ij.gui.GenericDialog alone")
+                from pyfiji.ij1.non_blocking_generic_dialog import NonBlockingGenericDialog
+
+                self.gd = NonBlockingGenericDialog(self.get_string_arg())
+                self._gd_window_ids = None
+                self._gd_window_titles = None
+                return None
             if self.gd is None:                                   # :4014-4016
                 self.interp.error("No dialog created with Dialog.create()")
                 return None
@@ -3815,12 +3823,13 @@ class Functions:
         "deleteColumn", "renameColumn", "save", "open", "title", "headings",
         "allHeadings", "showRowNumbers", "showRowIndexes", "saveColumnHeader",
         "sort", "hideRowNumbers", "rename", "showArray",
+        "getSelectionStart", "getSelectionEnd", "setSelection",
+        "showHistogramTable", "list",
     )
 
-    #: The remaining seven UI/window-only members still deferred.
+    #: The remaining two UI/window-geometry members still deferred.
     TABLE_MEMBERS_ABSENT = (
-        "getSelectionStart", "getSelectionEnd", "setSelection",
-        "setLocAndSize", "setLocationAndSize", "showHistogramTable", "list",
+        "setLocAndSize", "setLocationAndSize",
     )
 
     #: Empty as of Batch 20 (`B20-1`, which built `saveColumnHeader*` and `showArray*`).

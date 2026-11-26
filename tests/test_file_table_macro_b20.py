@@ -96,8 +96,8 @@ def test_file_and_table_partitions_and_remaining_absences():
     for src, expected in (
         ('s = File.openUrlAsString("http://example.com");', "File.openUrlAsString"),
         ('s = File.openDialog("Pick");', "File.openDialog"),
-        ("s = Table.getSelectionStart();", "Table.getSelectionStart"),
         ("Table.setLocAndSize(0, 0, 100, 100);", "Table.setLocAndSize"),
+        ("Table.setLocationAndSize(0, 0, 100, 100);", "Table.setLocationAndSize"),
     ):
         with pytest.raises(NotTranscribed, match=expected):
             Interpreter().run_with_argument(src, None)

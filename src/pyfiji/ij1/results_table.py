@@ -685,6 +685,10 @@ class ResultsTable:
         #: `:70`, and `Prefs.dontSaveHeaders` is one of the eleven bits `loadOptions` no
         #: longer reads — so this is `True` at every process start however the file is set.
         self.save_column_headers = not prefs.bit(prefs.DONT_SAVE_HEADERS_BIT)
+        #: Headless row selection range (`Table.setSelection` / `Table.getSelection*`)
+        #: when no `TextPanel` window is attached.
+        self._sel_start: int = -1
+        self._sel_end: int = -1
         self._init()
         if n_rows is not None:                               # :83-85
             for _ in range(n_rows):
@@ -1596,6 +1600,37 @@ class ResultsTable:
         self._row_labels = None                              # :1029
         self._string_columns = None                          # :1030
         self._column_deleted = False                         # :1031
+        self._sel_start = -1
+        self._sel_end = -1
+
+    def reset_selection(self) -> None:
+        """Clear headless row selection (`sel_start = sel_end = -1`)."""
+        self._sel_start = -1
+        self._sel_end = -1
+
+    def set_selection(self, start_row: int, end_row: int) -> None:
+        """Set headless row selection range, clamped like `TextPanel.setSelection`."""
+        n = self.size()
+        if start_row > end_row:
+            end_row = start_row
+        if start_row < 0:
+            start_row = 0
+        if end_row < 0:
+            end_row = 0
+        if start_row >= n:
+            start_row = n - 1
+        if end_row >= n:
+            end_row = n - 1
+        self._sel_start = start_row
+        self._sel_end = end_row
+
+    def get_selection_start(self) -> int:
+        """Return start index of headless row selection, or -1 if none."""
+        return self._sel_start
+
+    def get_selection_end(self) -> int:
+        """Return end index of headless row selection, or -1 if none."""
+        return self._sel_end
 
     def delete_row(self, row_index: int):
         """`deleteRow(int)`, `:967-988` — shift every column up one and decrement.
