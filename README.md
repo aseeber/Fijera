@@ -180,6 +180,8 @@ PyFiji separates two kinds of parity deliberately:
 
 Where an ImageJ 1.x command, option, or branch is not yet transcribed, PyFiji raises `NotTranscribed` naming the missing ImageJ method or mechanism rather than silently guessing. See [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md).
 
+What has been verified against ImageJ, how, and where the evidence lives is summarised in [`docs/validation.md`](docs/validation.md).
+
 ### Two-layer architecture
 
 PyFiji keeps its public-domain transcription core strictly separated from permissive-Python extensions (one-way dependency: `pyfiji.ij1` never imports `pyfiji.ext` or `pyfiji.api`):
@@ -245,6 +247,7 @@ What keeps that honest is measurement rather than trust: every module opens with
 
 For users:
 
+- [`docs/validation.md`](docs/validation.md) — what has been checked against ImageJ 1.54p and Fiji, how, and the known differences
 - [`docs/python-api.md`](docs/python-api.md) — `pyfiji.api`, OME-TIFF / OME-Zarr / virtual stacks, `--batch-folder` & headless CLI diagnostics, and `scikit-image` / `napari` / `xarray` ecosystem guide
 - [`docs/plugins.md`](docs/plugins.md) and [`examples/plugins/`](examples/plugins/) — writing directory (`pyfiji.config`) and `pip` (`entry_points`) plugins
 - [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md), and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.3.0` / `v0.2.0` highlights, and community launch notes
