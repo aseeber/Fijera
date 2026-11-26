@@ -228,7 +228,7 @@ Check your setup quickly with two test files that CI runs on all three operating
 python -m pytest -q tests/test_api.py tests/test_provenance.py
 ```
 
-CI's full fast tier is the file list in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The complete suite (`python -m pytest -q`) runs every test file and takes over an hour; a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/PyFiji/issues/201).
+To run CI's whole fast tier, the test files listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), use `python -m pytest -q --tier1`. The complete suite (`python -m pytest -q`) runs every test file and takes over an hour; a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/PyFiji/issues/201).
 
 (The Qt test suite runs on the native platform without calling `.show()` on widgets so font metrics remain accurate without opening windows on screen.)
 

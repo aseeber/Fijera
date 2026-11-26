@@ -4,7 +4,7 @@
 
 ## Checklist
 
-- [ ] Tests are added or updated, and `python -m pytest -q tests/test_api.py tests/test_provenance.py` passes locally
+- [ ] Tests are added or updated, and `python -m pytest -q --tier1` (CI's fast tier) passes locally
 - [ ] Every new module opens with a provenance line (CONTRIBUTING.md §3)
 - [ ] Layer A (`pyfiji.ij1`): values are cited to the ImageJ 1.54p source they come from, and anything not yet ported raises `NotTranscribed` instead of guessing
 - [ ] Layer B (`pyfiji.ext`, `pyfiji.api`): nothing is copied or translated from GPL-licensed Fiji plugin code

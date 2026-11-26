@@ -23,6 +23,7 @@ rather than in one test file because two now need it: the main window's 609 px a
 the menu bar's item widths against Fiji's native bar.
 """
 import contextlib
+import functools
 import gc
 import os
 import pathlib
@@ -49,6 +50,45 @@ _FIJI_LIVE_LAUNCH_PROVENANCE_TESTS = frozenset({
     "test_the_parse_arm_re_takes_clean",
     "test_compare_names_a_row_the_committed_table_is_missing",
 })
+
+
+#: CI's fast tier is the explicit file list in this workflow step; `--tier1` reads it from
+#: there, so the option and CI cannot drift apart.
+_CI_WORKFLOW = pathlib.Path(__file__).resolve().parent.parent / ".github" / "workflows" / "ci.yml"
+_TIER1_STEP = "Run Tier-1 fast pytest suite"
+
+
+@functools.lru_cache(maxsize=1)
+def tier1_files() -> frozenset[str]:
+    """The test files CI's Tier-1 step runs, read from `.github/workflows/ci.yml` itself."""
+    text = _CI_WORKFLOW.read_text(encoding="utf-8")
+    _, found, rest = text.partition(_TIER1_STEP)
+    if not found:
+        raise RuntimeError(f"{_CI_WORKFLOW} has no {_TIER1_STEP!r} step for --tier1 to read")
+    step = rest.split("\n      - name:", 1)[0]
+    return frozenset(re.findall(r"tests/(test_\w+\.py)", step))
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--tier1",
+        action="store_true",
+        default=False,
+        help="run only CI's fast tier: the test files listed in .github/workflows/ci.yml",
+    )
+
+
+def pytest_ignore_collect(collection_path, config):
+    """With `--tier1`, skip every `test_*.py` file CI's fast tier does not list.
+
+    Returns None rather than False otherwise, so pytest's own ignore rules still apply.
+    """
+    if not config.getoption("--tier1", default=False):
+        return None
+    path = pathlib.Path(collection_path)
+    if path.suffix == ".py" and path.name.startswith("test_") and path.name not in tier1_files():
+        return True
+    return None
 
 
 def pytest_configure(config):
