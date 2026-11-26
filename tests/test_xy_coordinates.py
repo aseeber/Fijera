@@ -771,8 +771,8 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
         assert cs.is_built(entry[0], label), label
     assert set(writer.MENU_ROWS) | set(xy_writer.MENU_ROWS) | set(
         roi_writer.MENU_ROWS) | set(measurements_writer.MENU_ROWS) == runs
-    # `AVI... ` is the fifth module: registered, reached, and refusing inside `write_image`.
-    assert set(avi_writer.MENU_ROWS) == {"AVI... "} and avi_writer.BUILT_LABELS == ()
+    # `AVI... ` is the fifth module: registered, reached, and runs since Batch 21 (`B21-2`).
+    assert set(avi_writer.MENU_ROWS) == {"AVI... "} and avi_writer.BUILT_LABELS == ("AVI... ",)
     # The four encoder rows that are left, none of them this one — on **three** names since
     # [#517](https://github.com/aseeber/PyFiji/issues/517), which found that `png` and `jpeg`
     # stop at the same statement two calls above either encoder. So the many-to-one that left

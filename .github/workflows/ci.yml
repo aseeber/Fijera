@@ -130,7 +130,10 @@ jobs:
             tests/test_drag_and_drop_b19.py \
             tests/test_file_table_macro_b20.py \
             tests/test_executer_ladder_b20.py \
-            tests/test_ome_zarr_writer.py
+            tests/test_ome_zarr_writer.py \
+            tests/test_macro_options_stack_b21.py \
+            tests/test_avi_writer_b21.py \
+            tests/test_api_b21.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

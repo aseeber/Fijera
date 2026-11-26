@@ -469,9 +469,9 @@ def test_where_all_eighteen_went():
     forgot to is red here because the union is still asserted against that number.
     """
     runs = {"Tiff...", "Selection...", "XY Coordinates...", "Results...",
-            "Save XY Coordinates...", "Save"} | {
+            "Save XY Coordinates...", "Save", "AVI... "} | {
         writer.LABELS[arg] for arg in writer.BUILT_ARMS}
-    unbuilt_arm = {"AVI... "}
+    unbuilt_arm = set()
     encoders = set(writer.MENU_GAPS)
     # **`Save XY Coordinates...` moved from `already_declared` into `runs` with
     # [#516](https://github.com/aseeber/PyFiji/issues/516)**, so the eighteen now split
@@ -518,13 +518,15 @@ def test_where_all_eighteen_went():
     # measured. Lossy was the one property of #494's word that every re-reading left
     # standing, and it stood right up to the measurement: the loss is a quantisation table,
     # and the table IJG documents is not the table the JDK writes.
-    assert len(runs) == 16 and len(encoders) == 0
+    # **And `AVI... ` crossed at Batch 21 (`B21-2`)**, closing the last `"an unbuilt arm"` row
+    # so `unbuilt_arm` is empty and the eighteen settle as **seventeen, zero, zero, and one**.
+    assert len(runs) == 17 and len(encoders) == 0
     assert len(runs | unbuilt_arm | encoders | already_declared) == 18
 
     for label in runs:
         factory, _arg = executer.COMMANDS[label]
         assert cs.is_built(factory, label), label
-    assert avi_writer.BUILT_LABELS == () and set(avi_writer.MENU_ROWS) == unbuilt_arm
+    assert avi_writer.BUILT_LABELS == ("AVI... ",) and set(avi_writer.MENU_ROWS) == {"AVI... "}
     # Four labels on **three** names since #517, because `png` and `jpeg` stop at one
     # statement. The count is of the names and not of the labels, which is what makes the
     # line worth keeping where it is — and it is why #546 moved it by one where it moved
@@ -540,17 +542,11 @@ def test_where_all_eighteen_went():
 def test_the_four_modules_that_kept_a_refuse_helper_no_longer_need_one():
     """Five `_refuse` helpers existed only to spell one `MENU_GAPS` sentence twice.
 
-    Four are gone with their sentences. `avi_writer`'s stays, because its two `ARM_GAPS`
-    sentences still use it — and that is the distinction the deletions were made on: a
-    helper that joins a class door to a row door has nothing to join when the row door is a
-    `MENU_ROWS` entry.
+    Four were gone with their sentences; `avi_writer`'s stayed while `ARM_GAPS` held
+    composite/overlay arms, and retired at Batch 21 (`B21-2`) once `AVI_Writer.write_image`
+    completed those arms.
     """
-    for module in (roi_writer, xy_writer, measurements_writer):
+    for module in (roi_writer, xy_writer, measurements_writer, avi_writer):
         assert not hasattr(module, "_refuse"), module.__name__
         assert not hasattr(module, "NOT_TRANSCRIBED_SENTENCE"), module.__name__
-    assert hasattr(avi_writer, "_refuse")
-    # **A third `ARM_GAPS` entry arrived *with* the chooser rather than in spite of it.**
-    # `dialog` is `showDialog`'s untranscribed half — the five statements below
-    # `gd.showDialog()` — and it became reachable for the same reason `flatten` did: `run`
-    # used to stop at `:96`, above both of them.
-    assert set(avi_writer.ARM_GAPS) == {"imageio", "flatten", "dialog"}
+    assert not hasattr(avi_writer, "ARM_GAPS")

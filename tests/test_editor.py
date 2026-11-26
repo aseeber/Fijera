@@ -2843,6 +2843,7 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **366 -> 365 with Batch 10 (2026-11-21, B10)**: -1 refusing def (`wand_tool_options.py` `IJ.doWand` refusal retired in B10-3).
     # **365 -> 362 with Batch 11 (2026-11-22, B11)**: -3 refusing defs (`new_plugin._refuse`, `commands._refuse`, `toolbar.set_tool2`).
     # **362 -> 360 with Batches 12-17 (checked at Batch 18 close)**: -1 in B12, -1 in B17, +0 in B18.
+    # **360 flat across Batches 18-21**: in B21, -1 (`avi_writer._refuse` retired in B21-2) cancelled +1 (`Functions.do_string` in B21-1).
     assert port_barrier.REFUSING_DEFS == 360
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
@@ -3157,7 +3158,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **79 -> 77 with Batch 5 (2026-11-15, B5)**: net -2 whole-body refusals across B5 modules.
     # **77 -> 74 with Batch 6 (2026-11-18, B6)**: net -3 whole-body refusals (`B6-6`, `B6-7`, `B6-8`).
     # **74 -> 72 with Batch 11 (2026-11-22, B11)**: -2 whole-body refusals (`new_plugin._refuse`, `commands._refuse`).
-    assert port_barrier.WHOLE_BODY_REFUSALS == 72
+    # **72 -> 71 with Batch 21 (2026-11-26, B21)**: -1 whole-body refusal (`avi_writer._refuse` retired in B21-2).
+    assert port_barrier.WHOLE_BODY_REFUSALS == 71
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
