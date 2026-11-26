@@ -350,7 +350,7 @@ def main(argv=None):
 
     ap = argparse.ArgumentParser(
         prog="pyfiji",
-        description="PyFiji — a pure-Python ImageJ/Fiji with an identical GUI.")
+        description="PyFiji — a pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI.")
     ap.add_argument("-V", "--version", action="version",
                     version=f"PyFiji {__version__}")
     diag_group = ap.add_mutually_exclusive_group()

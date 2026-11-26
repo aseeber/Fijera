@@ -1,12 +1,33 @@
 # PyFiji
 
-**ImageJ, rewritten in Python.** PyFiji is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI matched to Fiji's pixel for pixel. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
+[![CI](https://github.com/aseeber/PyFiji/actions/workflows/ci.yml/badge.svg)](https://github.com/aseeber/PyFiji/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+
+**ImageJ, rewritten in Python.** PyFiji is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI that closely matches Fiji's as it looks on Windows. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
 
 ![Fiji's toolbar (top) and PyFiji's (bottom), captured and compared pixel by pixel](docs/images/toolbar-fiji-vs-pyfiji.png)
 
 <sub>Fiji 2.14.0's toolbar above PyFiji's. The black cell is a gap Fiji's renderer never paints; the full cell-by-cell comparison is in [`docs/wayfinder/toolbar-pyfiji-vs-fiji.png`](docs/wayfinder/toolbar-pyfiji-vs-fiji.png).</sub>
 
 > **Status: alpha (v0.3.0).** Much of everyday ImageJ 1.x works — opening and saving images, processing, ROIs, measurements and the macro language. Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; PyFiji runs on Windows, macOS and Linux.
+
+## Why PyFiji?
+
+ImageJ is one of the most widely used tools in bioimage analysis, but it runs on Java. PyFiji is for people who want ImageJ's behaviour — its menus, dialogs, macro language and image math, verified against measurements from a real Fiji — inside an ordinary Python environment: no JVM to install, and the same operations available on NumPy arrays.
+
+How it relates to tools you may already use:
+
+- **[Fiji](https://fiji.sc/)** is the reference PyFiji measures itself against. Use Fiji when you need its bundled plugins (TrackMate, Bio-Formats and the rest) or exact Java behaviour for every command — PyFiji does not reimplement those plugins.
+- **[pyimagej](https://github.com/imagej/pyimagej)** runs the real ImageJ2/Fiji in a JVM and drives it from Python. Use it when you need Fiji itself from Python and can run Java; PyFiji is a reimplementation with no Java at all.
+- **[napari](https://napari.org/)** is a Python n-dimensional viewer with its own plugin ecosystem. It does not run ImageJ macros or reproduce ImageJ's menus; PyFiji does, and can hand images to napari with `to_napari_layer`.
+
+## Known Limitations
+
+- **Alpha.** Interfaces may change between releases.
+- **Not every ImageJ 1.x command is ported yet.** Unported commands, options and branches raise `NotTranscribed` naming what is missing; [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md) lists them.
+- **Fiji's bundled plugins are not included.** PyFiji covers ImageJ 1.x itself plus its own Python extensions.
+- **The look is Fiji on Windows.** The GUI is matched by eye to Fiji 2.14.0 on Windows ([ADR 0001](docs/adr/0001-fidelity-target.md)); on macOS and Linux it draws the same Windows-style widgets inside the operating system's own window frames.
+- **No Bio-Formats.** Vendor formats come from optional pure-Python readers (`.nd2`, `.czi`, `.lif`, OME-Zarr) via the `formats` extra.
+- **Performance differs from Java ImageJ.** [`benchmarks/README.md`](benchmarks/README.md) has measured timings against headless ImageJ 1.54p.
 
 ## Install
 
@@ -199,19 +220,26 @@ python tools/command_survey.py --pane backlog
 python tools/check_sweep.py
 ```
 
-Run the fast verification tests with pytest:
+Check your setup quickly with two test files that CI runs on all three operating systems:
 
 ```bash
-python -m pytest -q
+python -m pytest -q tests/test_api.py tests/test_provenance.py
 ```
+
+CI's full fast tier is the file list in [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The complete suite (`python -m pytest -q`) runs every test file and takes over an hour; a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/PyFiji/issues/201).
 
 (The Qt test suite runs on the native platform without calling `.show()` on widgets so font metrics remain accurate without opening windows on screen.)
 
 ## How PyFiji Is Built
 
-PyFiji is written with AI coding agents, directed and reviewed by its author. Their standing instructions live in [`CLAUDE.md`](CLAUDE.md) (Claude Code), [`GEMINI.md`](GEMINI.md) (Gemini CLI) and [`.claude/`](.claude/), and the GitHub issues double as their work tickets.
+PyFiji is written almost entirely by AI coding agents, and says so:
 
-What keeps that honest is measurement rather than trust: Layer A code cites the ImageJ source lines it transcribes, behaviour is checked against values measured from a running Fiji and committed under [`docs/wayfinder/`](docs/wayfinder/), and the test suite enforces both.
+- **Tools and models.** [Claude Code](https://claude.com/claude-code) running Claude Opus 5 and 5.5, and Gemini 4 models through Gemini CLI. Commit trailers record which: of the 696 commits on `main` as of November 2026, 469 credit Claude, 121 credit Gemini (two credit both) and 108 credit neither.
+- **What the agents write.** Most of the code, the tests, the documentation and the GitHub issues, which double as their work tickets. Their standing instructions are [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md) and [`.claude/`](.claude/).
+- **How work flows.** The project follows Matt Pocock's open-source [agent skills](https://github.com/mattpocock/skills): a domain glossary ([`CONTEXT.md`](CONTEXT.md)), architecture decision records ([`docs/adr/`](docs/adr/)), a map of tickets, and triage labels. An unattended loop ([`.claude/ralph/`](.claude/ralph/)) picks up tickets labelled `ready-for-agent`, runs the repository's checks, and merges the pull request when they pass.
+- **What the author does.** Sets direction, makes the decisions recorded in the ADRs, and attends the sessions that need a live Fiji (tickets labelled `needs-desktop`).
+
+What keeps that honest is measurement rather than trust: every module opens with a provenance line, Layer A code cites the ImageJ source lines it transcribes, behaviour is checked against values measured from a running Fiji and committed under [`docs/wayfinder/`](docs/wayfinder/), and the test suite enforces all three.
 
 ## Documentation
 

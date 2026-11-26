@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "pyfiji"
 version = "0.3.0"
-description = "A pure-Python ImageJ/Fiji with an identical GUI"
+description = "A pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
