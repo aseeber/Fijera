@@ -4,7 +4,7 @@
 
 ### Issue tracker
 
-Issues and PRDs live as GitHub issues on [`aseeber/PyFiji`](https://github.com/aseeber/PyFiji), via the `gh` CLI. External PRs are not a triage surface. See `docs/agents/issue-tracker.md`.
+Issues and PRDs live as GitHub issues on [`aseeber/PyFiji`](https://github.com/aseeber/PyFiji), via the `gh` CLI. External PRs are not a triage surface: the maintainer reviews them by hand (see `CONTRIBUTING.md`). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

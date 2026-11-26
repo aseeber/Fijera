@@ -1,0 +1,57 @@
+name: Bug report
+description: PyFiji crashes, shows an error, or misbehaves.
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Usage questions are best asked on the [image.sc forum](https://forum.image.sc/).
+        If PyFiji runs but gives a different result from Fiji, please use the **Differs from Fiji** form instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Paste any error message or traceback.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: Steps, a macro, or a short Python script. Attach a small image if one is needed.
+      placeholder: |
+        1. pyfiji --open sample.tif
+        2. Process > Filters > Gaussian Blur... with sigma=2
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: info
+    attributes:
+      label: Output of `pyfiji --info --json`
+      description: It lists the PyFiji version, Python, Qt, codecs and plugins. Check it for anything private, such as folder paths, before pasting.
+      render: json
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install PyFiji?
+      options:
+        - Standalone app from a GitHub release
+        - pip, from GitHub or a release wheel
+        - From a source checkout
+        - Other
+    validations:
+      required: true
