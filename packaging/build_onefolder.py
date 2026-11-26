@@ -12,6 +12,7 @@ import argparse
 import ast
 import importlib.util
 import pathlib
+import re
 import subprocess
 import sys
 import zipfile
@@ -24,6 +25,14 @@ LICENSE_PATH = REPO_ROOT / "LICENSE"
 LICENSES_DIR = REPO_ROOT / "licenses"
 REQUIRED_LICENSE_FILES = ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt")
 REQUIRED_QT_MODULES = ("Core", "Gui", "Widgets")
+#: Third-party distributions frozen into the bundle whose licences — BSD-3-Clause,
+#: MIT-CMU, MIT, and the notices of native libraries vendored into their wheels —
+#: require the notice to travel with a binary redistribution. `pyfiji.spec` copies
+#: each one's ``.dist-info`` (which holds its licence files) with ``copy_metadata``,
+#: and `find_missing_dependency_licenses` checks that they arrived. Qt is covered
+#: separately by ``licenses/`` (ADR 0004).
+BUNDLED_DISTRIBUTIONS = ("numpy", "pillow", "tifffile", "simplejpeg")
+_LICENCE_FILE = re.compile(r"^(LICEN[CS]E|COPYING|NOTICE)", re.IGNORECASE)
 REQUIRED_WHEEL_ENTRIES = (
     "pyfiji/__init__.py",
     "ij/__init__.py",
@@ -207,6 +216,45 @@ def verify_bundle(dist_root: pathlib.Path, platform: str | None = None) -> list[
     return errors
 
 
+def _normalized_distribution(name: str) -> str:
+    return re.sub(r"[-_.]+", "_", name).lower()
+
+
+def dependency_licence_files(bundle_dir: pathlib.Path) -> dict[str, list[pathlib.Path] | None]:
+    """For each of ``BUNDLED_DISTRIBUTIONS``, the licence files its bundled ``.dist-info`` holds.
+
+    ``None`` means no ``.dist-info`` for that distribution is in the bundle at all; an empty
+    list means one is there but carries no licence file.
+    """
+    bundle_dir = pathlib.Path(bundle_dir)
+    infos: dict[str, list[pathlib.Path]] = {}
+    for root in (bundle_dir / "_internal", bundle_dir):
+        if not root.is_dir():
+            continue
+        for info in root.glob("*.dist-info"):
+            name = info.name[: -len(".dist-info")].rsplit("-", 1)[0]
+            infos.setdefault(_normalized_distribution(name), []).append(info)
+    found: dict[str, list[pathlib.Path] | None] = {}
+    for dist in BUNDLED_DISTRIBUTIONS:
+        dist_infos = infos.get(_normalized_distribution(dist))
+        found[dist] = None if not dist_infos else [
+            f for info in dist_infos for f in sorted(info.rglob("*"))
+            if f.is_file() and _LICENCE_FILE.match(f.name)
+        ]
+    return found
+
+
+def find_missing_dependency_licenses(bundle_dir: pathlib.Path) -> list[str]:
+    """Each of ``BUNDLED_DISTRIBUTIONS`` must arrive with its ``.dist-info`` and a licence file."""
+    errors: list[str] = []
+    for dist, files in dependency_licence_files(bundle_dir).items():
+        if files is None:
+            errors.append(f"missing {dist} licence notices: no {dist}-*.dist-info under {bundle_dir}")
+        elif not files:
+            errors.append(f"missing {dist} licence notices: its .dist-info under {bundle_dir} has no licence file")
+    return errors
+
+
 def _current_package_version() -> str:
     src_dir = str(REPO_ROOT / "src")
     if src_dir not in sys.path:
@@ -314,11 +362,14 @@ def main(argv: list[str] | None = None) -> int:
         return result.returncode
 
     bundle_errors = verify_bundle(args.distpath)
+    bundle_errors += find_missing_dependency_licenses(args.distpath / "pyfiji")
     if bundle_errors:
         for err in bundle_errors:
             print(f"ERROR: {err}", file=sys.stderr)
         return 1
 
+    for dist, files in dependency_licence_files(args.distpath / "pyfiji").items():
+        print(f"licence notices for {dist}: " + ", ".join(f.name for f in files or []))
     print(f"OK: one-folder bundle built at {args.distpath / 'pyfiji'}")
     return 0
 
