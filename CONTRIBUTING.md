@@ -9,6 +9,7 @@ Before writing code, please read the architecture, cleanroom licensing rules, an
 - **Open an issue first** for anything bigger than a small fix, so the approach is agreed before you spend time on it. Usage questions belong on the [image.sc forum](https://forum.image.sc/); see [`SUPPORT.md`](SUPPORT.md).
 - **Pull requests from outside are reviewed by the maintainer, by hand.** Most of PyFiji is written by AI agents working through `ready-for-agent` tickets (see the README's *How PyFiji Is Built*). That loop never picks up outside pull requests.
 - **Expect to rebase.** Agent work lands often, and some documents carry counts that each change updates, so your branch may need a rebase before it merges. The maintainer will help.
+- **Which issues are yours to pick up?** Look for `good first issue` and `help wanted`. Issues labelled `ready-for-agent`, `wayfinder:task` or `wayfinder:row` are worked by the agent loop, so ask before starting one. The pinned *Start here* issue explains every label.
 - Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## AI-Assisted Contributions

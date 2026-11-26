@@ -1,5 +1,7 @@
 # PyFiji handover: start here
 
+> **Maintainer's runbook.** This file steers the AI agents that work on PyFiji on the maintainer's own Windows workstation; its paths (`F:\PyFiji`, `C:\Utility\Fiji.app`) are that machine's. Contributors don't need it — start with [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
+
 **If you are an AI agent opening this project: read this whole file before you do anything
 else.** It is written for an agent working in Google Antigravity that takes over from the
 Claude Code sessions that built the project up to 2026-11-12. Follow it literally. Where it

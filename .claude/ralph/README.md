@@ -268,8 +268,10 @@ makes the whole iteration cheap, searches included.
 
 ## The merge gate, and why it is here rather than in CI
 
-**This repo has no CI.** There is no `.github/` directory at all, so `gh pr merge --auto`
-gates on nothing and lands a branch the moment it is asked to. "Auto-merge when green"
+**CI is not a merge gate here.** `.github/workflows/ci.yml` runs, but this private repo has
+no branch protection, so `gh pr merge --auto` gates on nothing and lands a branch the moment
+it is asked to. (Turning on branch protection with required checks would change that, so
+pause the loop before doing it.) "Auto-merge when green"
 would therefore have meant "merge when the agent says so" — the agent grading its own
 homework, on a repo whose entire method is that a green signal means something.
 

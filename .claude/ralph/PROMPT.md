@@ -227,8 +227,8 @@ Then open the PR — and **do not merge it**:
 
     gh pr create --fill
 
-**This repo has no CI.** There is no `.github/` directory, so `gh pr merge --auto` gates on
-nothing and lands the branch immediately; "auto-merge when green" would mean "merge on your
+**CI is not a merge gate here.** `.github/workflows/ci.yml` runs, but this private repo has no
+branch protection, so `gh pr merge --auto` gates on nothing and lands the branch immediately; "auto-merge when green" would mean "merge on your
 own say-so". The loop therefore re-runs all four ratchets itself against your pushed branch
 and merges only if it sees them pass. Your job is to open the PR and stop.
 
