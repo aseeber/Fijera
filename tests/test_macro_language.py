@@ -840,7 +840,9 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
     """
     import numpy as np
 
-    from pyfiji.ij1 import analyzer, calibration, image_plus, prefs
+    from pyfiji.ij1 import (analyzer, calibration, image_converter,
+                            image_plus, image_processor, options,
+                            plot_window, prefs)
     from pyfiji.ij1.functions import Functions
     from pyfiji.ij1.window_manager import WindowManager
 
@@ -849,16 +851,19 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
     chain = java.split("void setOption() {", 1)[1].split("\tvoid setMeasurementOption", 1)[0]
     for arm in Functions.OPTIONS_ABSENT:
         assert f'"{arm}"' in chain, arm
-    for built in ("changes", "disableundo", "openashyper", "black", "display lab",
-                  "limit to", "add to", "area", "mean", "perim", "stack position", "std",
-                  "loop", "expandablearrays"):
+    for built in ("changes", "debugmode", "disableundo", "openashyper", "black",
+                  "display lab", "limit to", "add to", "area", "mean", "perim",
+                  "stack position", "std", "showrowindexes", "bicubic",
+                  "expandablearrays", "loop", "converttomicrons", "inverty",
+                  "scaleconversions", "copyhead", "waitforcompletion",
+                  "interpolatelines", "fullrange"):
         assert built not in Functions.OPTIONS_ABSENT, (built, "a built arm, declared absent")
         assert f'"{built}"' in chain, built
-    # **Forty-one arms, fourteen built and twenty-seven declined**, counted off ij1's own
-    # chain rather than stated — `OPTIONS_ABSENT` carries twenty-eight *strings* because
+    # **Forty-one arms, twenty-four built and seventeen declined**, counted off ij1's own
+    # chain rather than stated — `OPTIONS_ABSENT` carries eighteen *strings* because
     # `:4758` is one arm a macro can reach by two words (`wand` and `points`).
-    assert len(re.findall(r"if \(arg1", chain)) == 41 == 14 + 27
-    assert len(Functions.OPTIONS_ABSENT) == 28
+    assert len(re.findall(r"if \(arg1", chain)) == 41 == 24 + 17
+    assert len(Functions.OPTIONS_ABSENT) == 18
 
     def arm_for(text):
         interp = Interpreter()
@@ -872,17 +877,22 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
         "s.tif", np.zeros((1, 2, 1, 4, 4), np.uint8), image_plus.GRAY8)
     WindowManager.reset()
     WindowManager.set_current_image(imp)
-    # **Restored in a `finally`, because ten of the built arms write process-wide state and
-    # it is not all one accumulator.** A first draft restored the measurement word alone,
-    # left `LIMIT` set and took down the hyperstack test two functions below — which is
-    # `ij1/analyzer.py`'s own warning about this accumulator arriving through a new door.
-    # A second draft restored the word and nothing else, and took down **thirteen tests in
-    # five files two hundred test-ids away**: `disableundo`, `blackbackground` and `loop`
-    # are a module `bool`, a `Prefs` key and a `Calibration` static respectively, and
-    # nothing about the names in ij1's chain says which of the four kinds an arm writes.
-    # So the save is per *field* and it is the whole set this loop can reach.
-    saved = (analyzer.get_measurements(), prefs.disable_undo, prefs.black_background(),
-             calibration.loop_back_and_forth())
+    saved = (
+        analyzer.get_measurements(),
+        prefs.disable_undo,
+        prefs.black_background(),
+        calibration.loop_back_and_forth(),
+        options.debug_mode,
+        image_converter.get_do_scaling(),
+        prefs.get(prefs.CALIBRATE_CONVERSIONS),
+        prefs.get(prefs.OPTIONS),
+        prefs.get(prefs.FULL_RANGE_16BIT_INVERSIONS),
+        plot_window.interpolate,
+        getattr(prefs, "convert_to_microns", True),
+        getattr(image_processor, "use_bicubic", False),
+        analyzer.get_results_table()._show_row_numbers,
+        analyzer.get_results_table().base_row_number,
+    )
     try:
         _drive_every_set_option_arm(Functions, arm_for)
     finally:
@@ -890,21 +900,29 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
         prefs.disable_undo = saved[1]
         prefs.set_black_background(saved[2])
         calibration.set_loop_back_and_forth(saved[3])
+        options.debug_mode = saved[4]
+        image_converter.set_do_scaling(saved[5])
+        prefs.set(prefs.CALIBRATE_CONVERSIONS, saved[6])
+        prefs.set(prefs.OPTIONS, saved[7])
+        prefs.set(prefs.FULL_RANGE_16BIT_INVERSIONS, saved[8])
+        plot_window.interpolate = saved[9]
+        prefs.convert_to_microns = saved[10]
+        image_processor.use_bicubic = saved[11]
+        analyzer.get_results_table()._show_row_numbers = saved[12]
+        analyzer.get_results_table().base_row_number = saved[13]
         WindowManager.reset()
 
 
 def _drive_every_set_option_arm(Functions, arm_for):
     """The body of the test above, split out so its `finally` cannot be skipped."""
+    from pyfiji.ij1 import analyzer
 
-    # **EVERY ARM IS DRIVEN, built and absent alike, because that is what found the
-    # defects.** §22 records two calls in this port that named methods it does not have and
-    # were invisible to every instrument; a third — `imp.set_open_as_hyperstack`, where the
-    # field is an attribute — was in the first draft of `setOption` itself and was found by
-    # exactly this loop and by nothing else. An arm nobody drives is a spelling nobody
-    # checked, and a `String` switch is forty-one of them side by side.
-    for built in ("changes", "disableundo", "openasHyperStack", "blackbackground",
+    for built in ("changes", "debugmode", "disableundo", "openasHyperStack", "blackbackground",
                   "display labels", "limit to threshold", "add to overlay", "area", "mean",
-                  "perimeter", "stack position", "std", "expandablearrays", "loop"):
+                  "perimeter", "stack position", "std", "showrowindexes", "bicubic",
+                  "expandablearrays", "loop", "converttomicrons", "inverty",
+                  "scaleconversions", "CopyHeaders", "waitforcompletion",
+                  "interpolatelines", "FullRange16bit"):
         Interpreter().run_with_argument(f'setOption("{built}", true);', None)
     for arm in Functions.OPTIONS_ABSENT:
         # `"show all"` and `"points"` reach their arms by prefix and by `indexOf`; every
@@ -919,11 +937,11 @@ def _drive_every_set_option_arm(Functions, arm_for):
     assert invalid.value.message == "Invalid option"
 
     assert "RoiManager" in arm_for('setOption("show all", true);')
-    assert "ResultsTable.showRowIndexes" in arm_for('setOption("showrowindexes", true);')
+    Interpreter().run_with_argument('setOption("showrowindexes", true);', None)
+    assert analyzer.get_results_table().base_row_number == 0
     assert "Analyzer.setOption" in arm_for('setOption("show", true);')
-    # The three answers are distinct, which an `in` test on each alone cannot say.
-    assert len({arm_for(f'setOption("{s}", true);')
-                for s in ("show all", "showrowindexes", "show")}) == 3
+    # The two absent prefix neighbours stay distinct from each other.
+    assert len({arm_for(f'setOption("{s}", true);') for s in ("show all", "show")}) == 2
 
 
 def test_dialog_and_table_declare_their_absent_members_against_ij1s_own_chains():
