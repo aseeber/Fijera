@@ -1,12 +1,15 @@
-"""NOT A TRANSCRIPTION — cleanroom Virtual TIFF / OME-TIFF I/O GUI plugin for PyFiji.
+"""NOT A TRANSCRIPTION — cleanroom Virtual TIFF / OME-TIFF / OME-Zarr I/O GUI plugin for PyFiji.
 
-Exposes two commands under `Plugins > PyFiji Examples`:
+Exposes three commands under `Plugins > PyFiji Examples`:
   * `Open Virtual TIFF / OME-TIFF...` — opens multi-page TIFF / OME-TIFF stacks lazily
     in O(1) RAM via `pyfiji.api.open_image(..., virtual=True)` with a configurable LRU
     `cache_size` (default 4) and logs dimensions + calibration to `IJ.log`.
   * `Save as OME-TIFF...` — writes the active 2D/3D/5D `ImagePlus` as a calibrated
     OME-TIFF via `pyfiji.api.save_ome_tiff(...)` with selectable compression (`None`,
     `deflate`, `lzw`) and logs the written file path and axes to `IJ.log`.
+  * `Save as OME-Zarr...` — writes the active 2D/3D/5D `ImagePlus` as an OME-NGFF v0.4
+    `.ome.zarr` store via `pyfiji.api.save_ome_zarr(...)` with configurable pyramid
+    `levels` (default 1) and logs the written store path and axes to `IJ.log`.
 
 Works identically from:
   * GUI menu click (`Plugins > PyFiji Examples > ...`)
@@ -30,8 +33,10 @@ __all__ = [
     "MENU_PATH",
     "OPEN_COMMAND_LABEL",
     "SAVE_COMMAND_LABEL",
+    "SAVE_ZARR_COMMAND_LABEL",
     "OpenVirtualOmeTiff",
     "SaveOmeTiff",
+    "SaveOmeZarr",
     "get_plugins",
     "register_pyfiji_plugin",
 ]
@@ -39,6 +44,7 @@ __all__ = [
 MENU_PATH = "Plugins>PyFiji Examples"
 OPEN_COMMAND_LABEL = "Open Virtual TIFF / OME-TIFF..."
 SAVE_COMMAND_LABEL = "Save as OME-TIFF..."
+SAVE_ZARR_COMMAND_LABEL = "Save as OME-Zarr..."
 
 COMPRESSION_CHOICES: tuple[str, ...] = ("None", "deflate", "lzw")
 
@@ -213,6 +219,84 @@ class SaveOmeTiff:
         IJ.show_status(f"Saved OME-TIFF: {written.name} ({axes})")
 
 
+def _default_zarr_output_name(imp: ImagePlus) -> str:
+    title = (imp.title or "Untitled").strip() or "Untitled"
+    lower = title.lower()
+    if lower.endswith(".ome.zarr"):
+        return title
+    for ext in (".zarr", ".ome.tiff", ".ome.tif", ".tiff", ".tif", ".png", ".jpg", ".jpeg", ".bmp", ".npy", ".npz"):
+        if lower.endswith(ext):
+            title = title[: -len(ext)]
+            break
+    return f"{title}.ome.zarr"
+
+
+def _infer_zarr_axes(imp: ImagePlus) -> str:
+    n_t = max(1, int(imp.n_frames))
+    n_z = max(1, int(imp.n_slices))
+    n_c_raw = max(1, int(imp.n_channels))
+    n_c = n_c_raw * 3 if imp.image_type == COLOR_RGB else n_c_raw
+    sizes = {
+        "T": n_t,
+        "C": n_c,
+        "Z": n_z,
+        "Y": max(1, int(imp.height)),
+        "X": max(1, int(imp.width)),
+    }
+    return "".join(ax for ax in ("T", "C", "Z", "Y", "X") if ax in ("Y", "X") or sizes[ax] > 1)
+
+
+class SaveOmeZarr:
+    """PyFiji PlugIn saving the active `ImagePlus` as an OME-NGFF v0.4 `.ome.zarr` store."""
+
+    def run(self, arg: str = "") -> None:
+        imp = api.active_image()
+        if imp is None:
+            IJ.error("Save as OME-Zarr", "No image open.")
+            return
+
+        injected_options = False
+        if arg and macro.get_options() is None:
+            stripped = arg.strip()
+            if "=" in stripped:
+                macro.set_options(stripped)
+            elif stripped:
+                macro.set_options(f"output_path=[{stripped}]")
+            injected_options = macro.get_options() is not None
+
+        try:
+            gd = GenericDialog("Save as OME-Zarr")
+            gd.add_file_field("Output_path:", _default_zarr_output_name(imp), 32)
+            gd.add_numeric_field("Levels:", 1, 0)
+            gd.show_dialog()
+            if gd.was_canceled:
+                return
+
+            output_path = (gd.get_next_string() or "").strip()
+            raw_levels = gd.get_next_number()
+            levels = max(1, int(round(raw_levels))) if not math.isnan(raw_levels) else 1
+        finally:
+            if injected_options:
+                macro.set_options(None)
+
+        if not output_path:
+            IJ.error("Save as OME-Zarr", "No output file path specified.")
+            return
+
+        try:
+            written = api.save_ome_zarr(imp, output_path, levels=levels)
+        except ImportError as exc:
+            IJ.error("Save as OME-Zarr", str(exc))
+            return
+        axes = _infer_zarr_axes(imp)
+        IJ.log(
+            f"Save as OME-Zarr: wrote {written} "
+            f"(axes={axes}, levels={levels}, C={imp.n_channels}, "
+            f"Z={imp.n_slices}, T={imp.n_frames})"
+        )
+        IJ.show_status(f"Saved OME-Zarr: {written.name} ({axes}, levels={levels})")
+
+
 def get_plugins() -> list[dict[str, object]]:
     """Return `pyfiji.plugins` entry-point descriptors for the `ome_io` commands."""
     return [
@@ -226,6 +310,12 @@ def get_plugins() -> list[dict[str, object]]:
             "menu": MENU_PATH,
             "label": SAVE_COMMAND_LABEL,
             "command": SaveOmeTiff,
+            "arg": "",
+        },
+        {
+            "menu": MENU_PATH,
+            "label": SAVE_ZARR_COMMAND_LABEL,
+            "command": SaveOmeZarr,
             "arg": "",
         },
     ]
