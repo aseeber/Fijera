@@ -1,6 +1,6 @@
 # PyFiji Python API, Headless CLI & Ecosystem Guide
 
-`pyfiji.api` provides a zero-copy NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask conversion, Napari and `xarray` interop, `ResultsTable` helpers, and synchronous command execution without launching a JVM or requiring a display.
+`pyfiji.api` provides a zero-copy NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask and non-destructive overlay helpers, Napari/`xarray`/`pandas` interop, headless folder batch processing, offline synthetic sample datasets, QUAREP-LiMi-aligned reproducibility reporting, and synchronous command execution without launching a JVM or requiring a display.
 
 ---
 
@@ -109,12 +109,53 @@ recovered_mask = api.roi_to_mask(imp.roi, arr.shape)
 rois = api.labels_to_rois(labels, add_to_manager=True)
 rasterized_labels = api.rois_to_labels(rois, arr.shape)
 
+# Apply ROIs or a 2D integer label map to imp.overlay non-destructively (no .show() call)
+api.show_overlay(imp, labels, color=(0, 255, 128), stroke_width=1.5, clear=True)
+
 # Convert between ResultsTable and list[dict]
 rows = [
     {"Label": imp.title, "Area": float(recovered_mask.sum()), "Mean": float(arr[recovered_mask].mean())}
 ]
 rt = api.dicts_to_results(rows, title="Results", show=True)
 parsed_rows = api.results_to_dicts(rt)
+```
+
+### Offline Sample Datasets (`list_samples` / `sample_image`)
+
+Load deterministic, zero-network synthetic bioimaging datasets alongside programmatic ground truth (`pyfiji.ext.samples.sample_ground_truth`) for tests, tutorials, and benchmarks:
+
+```python
+from pyfiji import api
+from pyfiji.ext.samples import sample_ground_truth
+
+print(api.list_samples())
+# ('blobs', 'nuclei', 'cells_2ch', 'zstack_beads', 'timelapse_spots')
+
+blobs = api.sample_image("blobs", show=True)          # 256x256 8-bit elliptical blobs
+nuclei = api.sample_image("nuclei")                   # 256x256 16-bit synthetic nuclei
+cells = api.sample_image("cells_2ch")                 # (1, 1, 2, 128, 128) 16-bit DAPI + GFP
+beads = api.sample_image("zstack_beads")              # (1, 9, 1, 96, 96) 16-bit PSF beads (peak Z=5)
+spots = api.sample_image("timelapse_spots")           # (8, 1, 1, 96, 96) 8-bit migrating/blinking spots
+
+truth = sample_ground_truth("blobs")
+print(truth["expected_count"], truth["calibration"])
+```
+
+### QUAREP-LiMi Reproducibility Reporting (`session_info` / `export_report`)
+
+Capture environment provenance, dependency versions, `CITATION.cff` metadata, and image calibration/channel/LUT metadata into a deterministic UTF-8 JSON report:
+
+```python
+from pyfiji import api
+from pyfiji.ext.reproducibility import image_metadata
+
+info = api.session_info()
+meta = image_metadata(cells)
+report_path = api.export_report(
+    "analysis_report.json",
+    images=[blobs, cells],
+    extra={"workflow": "nuclei_and_coloc", "threshold_method": "Otsu"},
+)
 ```
 
 ---
@@ -148,13 +189,26 @@ python -m pyfiji --no-prefs --batch --run "Nuclei Segmentation Demo..."
 python -m pyfiji --open sample.tif --macro path/to/script.ijm
 ```
 
-`pyfiji --version` prints the installed package version and exits. You can also invoke the folder batch runner directly from Python via `pyfiji.ext.batch.run_batch_folder(...)`.
+`pyfiji --version` prints the installed package version and exits. You can also invoke the folder batch runner directly from Python via `api.batch_process(...)` (thin facade over `pyfiji.ext.batch.run_batch_folder(...)`):
+
+```python
+from pyfiji import api
+
+summary = api.batch_process(
+    "./raw",
+    eval_code='run("Measure");',
+    pattern="*.tif*",
+    recursive=True,
+    out_dir="./out",
+)
+print(summary["succeeded"], summary["failed"])
+```
 
 ---
 
-## 3. Ecosystem Interop (`scikit-image`, `scipy.ndimage`, `napari`, `xarray`)
+## 3. Ecosystem Interop (`scikit-image`, `scipy.ndimage`, `napari`, `xarray`, `pandas`)
 
-Because `api.to_numpy` exposes standard NumPy arrays, `api.labels_to_rois` / `api.rois_to_labels` bridge segmentation label images, `api.to_napari_layer` / `api.from_napari_layer` emit zero-dependency Napari layer tuples, and `api.to_xarray` / `api.from_xarray` preserve calibrated axes, scientific Python libraries integrate cleanly with `ImagePlus` objects:
+Because `api.to_numpy` exposes standard NumPy arrays, `api.labels_to_rois` / `api.rois_to_labels` bridge segmentation label images, `api.to_napari_layer` / `api.from_napari_layer` emit zero-dependency Napari layer tuples, `api.to_xarray` / `api.from_xarray` preserve calibrated axes, and `api.to_dataframe` / `api.from_dataframe` convert `ResultsTable` objects to and from `pandas.DataFrame`, scientific Python libraries integrate cleanly with `ImagePlus` objects:
 
 ### `scikit-image` & `scipy.ndimage`
 
@@ -208,6 +262,15 @@ from pyfiji import api
 imp = api.open_image("hyperstack.ome.tif")
 da = api.to_xarray(imp)                  # DataArray with calibrated T/Z/C/Y/X coords & attrs
 restored_imp = api.from_xarray(da)       # reconstructs calibrated ImagePlus
+```
+
+### `pandas` (optional)
+
+```python
+from pyfiji import api
+
+df = api.to_dataframe()                  # converts active ResultsTable (or pass rt)
+rt_back = api.from_dataframe(df, title="Measurements")
 ```
 
 ---
@@ -296,7 +359,7 @@ Install locally during development with `pip install -e my_ome_plugin` and verif
 
 Browse the cleanroom MIT-licensed example plugins under [`examples/plugins/`](../examples/plugins/):
 
-- [`examples/plugins/ome_io/`](../examples/plugins/ome_io/README.md) — **Virtual TIFF / OME-TIFF I/O** (`Open Virtual TIFF / OME-TIFF...` and `Save as OME-TIFF...`)
+- [`examples/plugins/ome_io/`](../examples/plugins/ome_io/README.md) — **Virtual TIFF, OME-TIFF & OME-Zarr I/O** (`Open Virtual TIFF / OME-TIFF...`, `Save as OME-TIFF...`, and `Save as OME-Zarr...`)
 - [`examples/plugins/seg_demo/`](../examples/plugins/seg_demo/README.md) — **Nuclei Segmentation Demo** (Otsu / optional Cellpose or scikit-image segmentation, ROI Manager & `ResultsTable`)
 - [`examples/plugins/batch_quant/`](../examples/plugins/batch_quant/README.md) — **Batch Folder Quantifier** (multi-channel folder quantification & CSV export)
 - [`examples/plugins/coloc_quant/`](../examples/plugins/coloc_quant/README.md) — **Dual-Channel Colocalization Quantifier** (Pearson's *r*, Manders' M1/M2/tM1/tM2, Li's ICQ, cytofluorogram)
