@@ -1,12 +1,16 @@
 """Tests for the cleanroom `ome_io` GUI plugin and `docs/python-api.md` / `README.md` consistency."""
 from __future__ import annotations
 
+import builtins
 import importlib.util
+import json
 import os
 import pathlib
 import re
 import shutil
 import sys
+import types
+from typing import Any
 
 import numpy as np
 import pytest
@@ -109,15 +113,17 @@ def test_ome_io_discovery_via_pyfiji_config_and_entry_points(
 
     monkeypatch.setattr(menus, "plugins_path", lambda: str(plugins_dir) + os.sep)
     added = dir_plugins.install(menus)
-    assert added == 2
+    assert added == 3
 
     submenu = menus.find_menu("Plugins > PyFiji Examples")
     assert submenu is not None
     labels = [item.label for item in submenu.items]
     assert "Open Virtual TIFF / OME-TIFF..." in labels
     assert "Save as OME-TIFF..." in labels
+    assert "Save as OME-Zarr..." in labels
     assert "Open Virtual TIFF / OME-TIFF..." in executer.COMMANDS
     assert "Save as OME-TIFF..." in executer.COMMANDS
+    assert "Save as OME-Zarr..." in executer.COMMANDS
 
     # Exercise directory-registered Save + Open lazily through pyfiji.config
     arr3d = np.arange(3 * 8 * 10, dtype=np.uint16).reshape(3, 8, 10)
@@ -145,6 +151,7 @@ def test_ome_io_discovery_via_pyfiji_config_and_entry_points(
     menus.menu_bar()
     executer.COMMANDS.pop("Open Virtual TIFF / OME-TIFF...", None)
     executer.COMMANDS.pop("Save as OME-TIFF...", None)
+    executer.COMMANDS.pop("Save as OME-Zarr...", None)
     entry_points._REGISTERED_LABELS.clear()
 
     ome_mod = _load_ome_io_module("example_ome_io_ep")
@@ -155,12 +162,14 @@ def test_ome_io_discovery_via_pyfiji_config_and_entry_points(
     assert set(ep_added) == {
         "Open Virtual TIFF / OME-TIFF...",
         "Save as OME-TIFF...",
+        "Save as OME-Zarr...",
     }
     ep_submenu = menus.find_menu("Plugins > PyFiji Examples")
     assert ep_submenu is not None
     assert {item.label for item in ep_submenu.items} == {
         "Open Virtual TIFF / OME-TIFF...",
         "Save as OME-TIFF...",
+        "Save as OME-Zarr...",
     }
 
 
@@ -283,9 +292,163 @@ def test_ome_io_plugin_error_guards_without_active_image_or_missing_file(
     assert any("No image open" in msg for msg in IJ.logs)
 
     IJ.logs.clear()
+    api.run("Save as OME-Zarr...", f"output_path=[{tmp_path / 'unused.ome.zarr'}]")
+    assert any("No image open" in msg for msg in IJ.logs)
+
+    IJ.logs.clear()
     missing = tmp_path / "does_not_exist.ome.tif"
     api.run("Open Virtual TIFF / OME-TIFF...", f"file_path=[{missing}] cache_size=4")
     assert any("File not found" in msg for msg in IJ.logs)
+
+
+def _install_mock_zarr(monkeypatch: pytest.MonkeyPatch) -> types.ModuleType:
+    """Install a lightweight filesystem mock `zarr` backend when `zarr` is absent."""
+
+    class _MockAttrs(dict):
+        def __init__(self, attrs_path: pathlib.Path) -> None:
+            super().__init__()
+            self._attrs_path = attrs_path
+            if attrs_path.is_file():
+                self.update(json.loads(attrs_path.read_text(encoding="utf-8")))
+
+        def __setitem__(self, key: str, value: Any) -> None:
+            super().__setitem__(key, value)
+            self._attrs_path.parent.mkdir(parents=True, exist_ok=True)
+            self._attrs_path.write_text(json.dumps(dict(self), indent=2), encoding="utf-8")
+
+    class _MockZarrArray:
+        def __init__(self, npy_path: pathlib.Path, arr: np.ndarray) -> None:
+            self._npy_path = npy_path
+            self._arr = arr
+            npy_path.parent.mkdir(parents=True, exist_ok=True)
+            np.save(str(npy_path), arr, allow_pickle=False)
+
+        def __setitem__(self, key: Any, value: Any) -> None:
+            self._arr[key] = value
+            np.save(str(self._npy_path), self._arr, allow_pickle=False)
+
+    class _MockZarrGroup:
+        def __init__(self, root: pathlib.Path) -> None:
+            self._root = root
+            root.mkdir(parents=True, exist_ok=True)
+            (root / ".zgroup").write_text(json.dumps({"zarr_format": 2}), encoding="utf-8")
+            self.attrs = _MockAttrs(root / ".zattrs")
+
+        def create_dataset(
+            self,
+            name: str,
+            data: np.ndarray | None = None,
+            shape: tuple[int, ...] | None = None,
+            dtype: Any = None,
+            chunks: Any = None,
+            overwrite: bool = False,
+        ) -> _MockZarrArray:
+            arr = np.array(data, copy=True) if data is not None else np.zeros(shape, dtype=dtype)
+            return _MockZarrArray(self._root / f"{name}.npy", arr)
+
+    mod = types.ModuleType("zarr")
+    mod.open_group = lambda store, mode="w", **kwargs: _MockZarrGroup(pathlib.Path(store))  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "zarr", mod)
+    return mod
+
+
+def test_ome_io_save_ome_zarr_via_pyfiji_config_and_entry_points(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`Save as OME-Zarr...` works via `pyfiji.config` and `entry_points` with a mocked `zarr` backend."""
+    _install_mock_zarr(monkeypatch)
+
+    # 1. Drop-in pyfiji.config registration + calibrated 3D pyramid (levels=2)
+    plugins_dir = tmp_path / "plugins"
+    plugins_dir.mkdir()
+    shutil.copytree(OME_IO_DIR, plugins_dir / "ome_io")
+    monkeypatch.setattr(menus, "plugins_path", lambda: str(plugins_dir) + os.sep)
+    assert dir_plugins.install(menus) == 3
+
+    vol = np.arange(2 * 8 * 12, dtype=np.uint16).reshape(2, 8, 12)
+    cal = Calibration()
+    cal.pixel_width = 0.25
+    cal.pixel_height = 0.25
+    cal.pixel_depth = 1.0
+    cal.set_unit("µm")
+    api.from_numpy(vol, title="zarr_stack.tif", calibration=cal, show=True)
+
+    zarr_out1 = tmp_path / "dir_out.ome.zarr"
+    IJ.logs.clear()
+    api.run("Save as OME-Zarr...", f"output_path=[{zarr_out1}] levels=2")
+
+    assert (zarr_out1 / ".zattrs").is_file()
+    assert (zarr_out1 / "0.npy").is_file()
+    assert (zarr_out1 / "1.npy").is_file()
+    lvl0 = np.load(str(zarr_out1 / "0.npy"))
+    lvl1 = np.load(str(zarr_out1 / "1.npy"))
+    assert np.array_equal(lvl0, vol)
+    assert lvl1.shape == (2, 4, 6)
+
+    attrs = json.loads((zarr_out1 / ".zattrs").read_text(encoding="utf-8"))
+    assert len(attrs["multiscales"][0]["datasets"]) == 2
+    log_text = "\n".join(IJ.logs)
+    assert str(zarr_out1) in log_text
+    assert "ZYX" in log_text
+    assert "levels=2" in log_text
+
+    # 2. entry_points registration + default levels=1 on 2D image
+    WindowManager.reset()
+    menus.reset_menu_bar()
+    menus.menu_bar()
+    executer.COMMANDS.pop("Open Virtual TIFF / OME-TIFF...", None)
+    executer.COMMANDS.pop("Save as OME-TIFF...", None)
+    executer.COMMANDS.pop("Save as OME-Zarr...", None)
+    entry_points._REGISTERED_LABELS.clear()
+
+    ome_mod = _load_ome_io_module("example_ome_io_zarr_ep")
+    entry_points.install(
+        menus,
+        entry_points_provider=[_FakeEntryPoint("ome_io", ome_mod.get_plugins)],
+    )
+    plane = np.arange(6 * 8, dtype=np.uint8).reshape(6, 8)
+    api.from_numpy(plane, title="plane2d.tif", show=True)
+    zarr_out2 = tmp_path / "ep_out.ome.zarr"
+    IJ.logs.clear()
+    api.run("Save as OME-Zarr...", f"output_path=[{zarr_out2}] levels=1")
+
+    assert (zarr_out2 / "0.npy").is_file()
+    assert not (zarr_out2 / "1.npy").exists()
+    assert np.array_equal(np.load(str(zarr_out2 / "0.npy")), plane)
+    log_text2 = "\n".join(IJ.logs)
+    assert str(zarr_out2) in log_text2
+    assert "YX" in log_text2
+
+
+def test_ome_io_save_ome_zarr_missing_zarr_reports_actionable_error(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When `zarr` is absent, `Save as OME-Zarr...` reports the actionable `pip install` hint."""
+    real_import = builtins.__import__
+
+    def _block_zarr(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name == "zarr" or name.startswith("zarr."):
+            raise ImportError("No module named 'zarr'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.delitem(sys.modules, "zarr", raising=False)
+    monkeypatch.setattr(builtins, "__import__", _block_zarr)
+
+    ome_mod = _load_ome_io_module("example_ome_io_zarr_missing")
+    entry_points.install(
+        menus,
+        entry_points_provider=[_FakeEntryPoint("ome_io", ome_mod.get_plugins)],
+    )
+    imp = api.from_numpy(np.zeros((4, 4), dtype=np.uint8), title="no_zarr.tif", show=True)
+
+    with pytest.raises(ImportError, match="pip install"):
+        api.save_ome_zarr(imp, tmp_path / "direct_missing.ome.zarr", levels=1)
+
+    IJ.logs.clear()
+    api.run("Save as OME-Zarr...", f"output_path=[{tmp_path / 'missing.ome.zarr'}] levels=1")
+    assert any("pip install" in msg for msg in IJ.logs)
 
 
 def test_python_api_doc_and_readme_links_and_lf_endings() -> None:
