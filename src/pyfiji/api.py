@@ -13,7 +13,10 @@ plugins:
   * `to_xarray` / `from_xarray`: lazy optional `xarray.DataArray` bridge with calibrated
     coordinates.
   * `results_to_dicts` / `dicts_to_results`: `ResultsTable` <-> list of row dicts.
-  * `active_image`, `open_image`, `save_ome_tiff`, `save_ome_zarr`, `run`: high-level session helpers.
+  * `to_dataframe` / `from_dataframe`: lazy optional `pandas.DataFrame` bridge.
+  * `show_overlay`: non-destructive `Roi` / label-mask overlay styling & refresh.
+  * `active_image`, `open_image`, `save_ome_tiff`, `save_ome_zarr`, `batch_process`, `run`:
+    high-level session and batch helpers.
 """
 from __future__ import annotations
 
@@ -69,10 +72,14 @@ __all__ = [
     "from_xarray",
     "results_to_dicts",
     "dicts_to_results",
+    "to_dataframe",
+    "from_dataframe",
+    "show_overlay",
     "active_image",
     "open_image",
     "save_ome_tiff",
     "save_ome_zarr",
+    "batch_process",
     "run",
 ]
 
@@ -1041,4 +1048,201 @@ def from_xarray(da: Any, *, title: str | None = None) -> ImagePlus:
         time_unit=time_unit,
         channel_names=channel_names,
     )
+    return imp
+
+
+def _import_pandas():
+    try:
+        return importlib.import_module("pandas")
+    except ImportError as exc:
+        raise ImportError(
+            "pandas integration requires the optional `pandas` package, which is not "
+            "installed. Install it with:\n"
+            "    pip install pandas"
+        ) from exc
+
+
+def _is_missing_cell(val: Any, pd_mod: Any) -> bool:
+    if val is None:
+        return True
+    if isinstance(val, (str, bytes)):
+        return False
+    if isinstance(val, float):
+        return math.isnan(val)
+    isna = getattr(pd_mod, "isna", None)
+    if callable(isna):
+        try:
+            res = isna(val)
+            if isinstance(res, (bool, np.bool_)):
+                return bool(res)
+        except Exception:
+            pass
+    return False
+
+
+def to_dataframe(rt: ResultsTable | None = None):
+    """Convert a `ResultsTable` (or the active system ResultsTable) to a `pandas.DataFrame`.
+
+    Lazy-imports `pandas` inside the function so `pyfiji.api` remains zero-overhead when
+    `pandas` is not installed. Preserves numeric columns, string columns, and row labels.
+    """
+    pd_mod = _import_pandas()
+    if rt is not None and not isinstance(rt, ResultsTable):
+        raise TypeError(f"Expected a ResultsTable instance or None, got {type(rt).__name__}")
+
+    table = analyzer.get_results_table() if rt is None else rt
+    rows = results_to_dicts(table)
+    if rows:
+        return pd_mod.DataFrame(rows)
+
+    cols: list[str] = []
+    if table is not None:
+        if table._row_labels is not None or table.row_label_heading:
+            cols.append(table.row_label_heading or "Label")
+        for idx in range(table.get_last_column() + 1):
+            if table.column_exists(idx):
+                cols.append(table.get_column_heading(idx) or f"C{idx + 1}")
+    return pd_mod.DataFrame(columns=cols) if cols else pd_mod.DataFrame()
+
+
+def from_dataframe(df: Any, *, title: str = "Results") -> ResultsTable:
+    """Create a `ResultsTable` from a `pandas.DataFrame` (or DataFrame-like table).
+
+    Lazy-imports `pandas` inside the function. Numeric columns, string columns, and row
+    labels (from a `"Label"` column or a non-default string index) are preserved.
+    """
+    pd_mod = _import_pandas()
+
+    if hasattr(df, "to_dict"):
+        records = list(df.to_dict(orient="records"))
+    elif isinstance(df, Mapping):
+        cols = list(df.keys())
+        n_rows = len(next(iter(df.values()))) if cols else 0
+        records = [{col: df[col][i] for col in cols} for i in range(n_rows)]
+    else:
+        raise TypeError(f"Expected a pandas.DataFrame-like object, got {type(df).__name__}")
+
+    has_label_col = any("Label" in row for row in records)
+    index_labels: list[str] | None = None
+    if not has_label_col and records and hasattr(df, "index"):
+        idx_obj = df.index
+        range_idx_cls = getattr(pd_mod, "RangeIndex", None)
+        is_default_range = range_idx_cls is not None and isinstance(idx_obj, range_idx_cls)
+        if not is_default_range:
+            idx_vals = list(idx_obj)
+            if len(idx_vals) == len(records) and any(isinstance(v, str) for v in idx_vals):
+                index_labels = [str(v) for v in idx_vals]
+
+    rt = ResultsTable()
+    rt.title = str(title)
+    for row_idx, row in enumerate(records):
+        rt.increment_counter()
+        if index_labels is not None:
+            rt.add_label(index_labels[row_idx])
+        for key, val in row.items():
+            col_name = str(key)
+            if col_name == "Label":
+                if _is_missing_cell(val, pd_mod):
+                    rt.add_label(None)
+                else:
+                    rt.add_label(str(val))
+            elif _is_missing_cell(val, pd_mod):
+                rt.add_value(col_name, math.nan)
+            elif isinstance(val, str):
+                rt.add_value(col_name, val)
+            else:
+                rt.add_value(col_name, float(val))
+    return rt
+
+
+def batch_process(
+    input_dir: str | os.PathLike[str],
+    *,
+    macro_path: str | os.PathLike[str] | None = None,
+    eval_code: str | None = None,
+    script_path: str | os.PathLike[str] | None = None,
+    pattern: str = "*.tif*",
+    recursive: bool = False,
+    out_dir: str | os.PathLike[str] | None = None,
+    virtual: bool = False,
+    continue_on_error: bool = True,
+) -> dict[str, Any]:
+    """Run a macro, `--eval` snippet, or `.py` script headlessly across `input_dir`.
+
+    Thin public facade delegating to `pyfiji.ext.batch.run_batch_folder`.
+    """
+    from pyfiji.ext.batch import run_batch_folder
+
+    return run_batch_folder(
+        input_dir,
+        macro_path=macro_path,
+        eval_code=eval_code,
+        script_path=script_path,
+        pattern=pattern,
+        recursive=recursive,
+        out_dir=out_dir,
+        virtual=virtual,
+        continue_on_error=continue_on_error,
+    )
+
+
+def show_overlay(
+    imp: ImagePlus,
+    rois_or_labels: Any,
+    *,
+    color: tuple[int, int, int] | None = (255, 255, 0),
+    stroke_width: float | None = 1.0,
+    clear: bool = False,
+) -> ImagePlus:
+    """Apply `Roi`s or a 2D integer label mask onto `imp.overlay` non-destructively.
+
+    Clones input `Roi`s, applies stroke `color` and `stroke_width`, sets `imp.overlay`
+    (preserving existing entries unless `clear=True`), and calls `imp.update_and_draw()`
+    without invoking `.show()`.
+    """
+    _require_image_plus(imp)
+
+    resolved_color: tuple[int, int, int] | None = None
+    if color is not None:
+        if len(color) != 3:
+            raise ValueError(f"color must be a 3-tuple (R, G, B); got {color!r}")
+        resolved_color = (int(color[0]), int(color[1]), int(color[2]))
+
+    resolved_width: float | None = None
+    if stroke_width is not None:
+        resolved_width = float(stroke_width)
+        if not math.isfinite(resolved_width) or resolved_width < 0.0:
+            raise ValueError(f"stroke_width must be finite and >= 0; got {stroke_width!r}")
+
+    if isinstance(rois_or_labels, np.ndarray) or (
+        not isinstance(rois_or_labels, (Roi, list, tuple))
+        and hasattr(rois_or_labels, "ndim")
+        and hasattr(rois_or_labels, "dtype")
+    ):
+        source_rois: list[Roi | None] = list(labels_to_rois(np.asarray(rois_or_labels)))
+    elif isinstance(rois_or_labels, Roi):
+        source_rois = [rois_or_labels]
+    else:
+        source_rois = list(rois_or_labels)
+
+    styled_rois: list[Roi] = []
+    for item in source_rois:
+        if item is None:
+            continue
+        if not isinstance(item, Roi):
+            raise TypeError(f"Expected Roi instances or a 2D integer label array; got {type(item).__name__}")
+        cloned = item.clone()
+        if resolved_color is not None:
+            cloned.stroke_color = resolved_color
+        if resolved_width is not None:
+            cloned.set_stroke_width(resolved_width)
+        styled_rois.append(cloned)
+
+    if clear or imp.overlay is None:
+        new_overlay = styled_rois
+    else:
+        new_overlay = list(imp.overlay) + styled_rois
+
+    imp.set_overlay(new_overlay)
+    imp.update_and_draw()
     return imp
