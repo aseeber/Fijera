@@ -36,21 +36,29 @@ WHAT IS ASSERTED HERE THAT NO CELL COULD SAY
 from __future__ import annotations
 
 import pathlib
+import subprocess
 import sys
 import threading
 
+import numpy as np
 import pytest
+
+from PySide6.QtGui import QColor, QImage, QPageLayout, QPageSize, QPainter
+from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import (executer, fft, fonts, generic_dialog,      # noqa: E402
                         macro, overlay_commands, printer, profiler,
-                        roi_defaults_dialog)
+                        roi as roi_module, roi_defaults_dialog)
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
+from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY8, GRAY16,       # noqa: E402
+                                   GRAY32, ImagePlus)
 from pyfiji.ij1.generic_dialog import GenericDialog                # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ui import printer_qt                                   # noqa: E402
 
 IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
        / "ImageJ-1.54p" / "ij")
@@ -111,7 +119,11 @@ def _clean(sample_row_state):
     """
     yield
     IJ.logs.clear()
+    IJ.set_macro_running(False)
     printer.reset()
+    printer.FONT_SIZE = 12
+    printer.print_listener = None
+    printer_qt._parent = None
     generic_dialog.measurer = None
     generic_dialog.show_listener = None
 
@@ -139,22 +151,17 @@ def test_this_class_owns_both_rows_and_neither_answers_notbuilt():
     """**The ticket, at the level the survey can see it.**
 
     Counted off the inventory rather than off `MENU_GAPS`, so the class's own declaration
-    cannot be the thing that decides how many rows it has.
+    cannot be the thing that decides how many rows it has. Both rows now live in
+    `MENU_ROWS` and `BUILT_LABELS`: `Page Setup...` (#502) and `Print...` (#651, Ruling R5).
     """
     ours = {r["label"] for r in cs.leaves()
             if r["klass"] == "ij.plugin.filter.Printer"}
     assert len(ours) == 2, "the inventory's own count of this class's rows"
     assert ours == set(printer.MENU_GAPS) | set(printer.MENU_ROWS) == set(printer.LABELS)
-    # ~~neither row runs, so there is no MENU_ROWS and no MENU_COMMAND -- #141's split~~.
-    # [#502](https://github.com/aseeber/PyFiji/issues/502) split them the other way: one row
-    # each, because `Page Setup...`' measured arm never lays the dialog out and now runs to
-    # `pageSetup:65`, and `Print...` still has no measured arm at all. The split itself is
-    # #141's and is unchanged -- what moved is which side a row is on.
-    assert printer.MENU_ROWS == {"Page Setup...": "setup"}
+    assert printer.MENU_ROWS == {"Page Setup...": "setup", "Print...": "print"}
     assert printer.MENU_COMMAND is printer.Printer
-    assert set(printer.MENU_GAPS) == {"Print..."}
-    assert not hasattr(printer, "BUILT_LABELS"), (
-        "one label in MENU_ROWS and it is built, so executer.is_built needs no declaration")
+    assert printer.BUILT_LABELS == ("Page Setup...", "Print...")
+    assert printer.MENU_GAPS == {}
 
 
 def test_both_paths_are_still_on_fijis_menu_bar():
@@ -168,39 +175,24 @@ def test_both_paths_are_still_on_fijis_menu_bar():
     assert paths == set(OWNED_PATHS)
 
 
-@pytest.mark.parametrize("label,mechanism", [
-    ("Print...", "java.awt.print.PrinterJob"),
-])
-def test_each_row_names_a_mechanism_the_survey_recognises(label, mechanism):
-    """`command_survey.mechanism_named` on the sentence the row's door raises.
-
-    ~~`("Page Setup...", "GridBagLayout's column-growth pass")`~~ was the other case until
-    [#502](https://github.com/aseeber/PyFiji/issues/502), which measured that the layout is
-    never asked on the arm `command-effects.tsv:88` records and retired that name from
-    `command_survey.MECHANISM_NAMES` entirely. One row, one mechanism, here now.
-    """
-    assert cs.mechanism_named(printer.MENU_GAPS[label]) == mechanism
+def test_neither_row_leaves_a_mechanism_gap():
+    """Both `Page Setup...` (#502) and `Print...` (#651, Ruling R5) have left `MENU_GAPS`."""
+    assert printer.MENU_GAPS == {}
 
 
-def test_both_mechanisms_are_new_vocabulary_and_each_has_exactly_this_one_row():
-    """~~**The ticket's cost to `MECHANISM_NAMES`, which is two names for two rows.**~~
-    **One name for one row, and the class has paid both of the other two back.**
-
-    Read off `live_refusals` rather than off the module. #308 declared two names here;
-    [#378](https://github.com/aseeber/PyFiji/issues/378) retired
-    `GenericDialog.enableYesNoCancel` by building it, and
-    [#502](https://github.com/aseeber/PyFiji/issues/502) retired the name
-    `Page Setup...` fell through to by measuring that nothing on the row's arm reaches it.
-    So this class is the one place in the tree where both kinds of retirement can be read
-    off one pair of rows: a mechanism paid, and a mechanism that was never in the way.
+def test_all_three_printer_mechanisms_have_left_live_refusals():
+    """#308 declared two names here; #378 retired `GenericDialog.enableYesNoCancel`, #502
+    retired `GridBagLayout's column-growth pass` on `Page Setup...`, and #651 (Ruling R5)
+    retired `java.awt.print.PrinterJob` on `Print...`. Neither row is in `live_refusals()`.
     """
     by_mechanism = {}
     for row, sentence in cs.live_refusals().items():
         by_mechanism.setdefault(cs.mechanism_named(sentence), []).append(row)
     assert "GenericDialog.enableYesNoCancel" not in by_mechanism, "retired by #378"
     assert "GridBagLayout's column-growth pass" not in by_mechanism, "retired by #502"
+    assert "java.awt.print.PrinterJob" not in by_mechanism, "retired by #651"
     assert "Page Setup..." not in cs.live_refusals(), "the row runs"
-    assert by_mechanism["java.awt.print.PrinterJob"] == ["Print..."]
+    assert "Print..." not in cs.live_refusals(), "the row runs"
     assert None not in by_mechanism, "every live refusal names a declared mechanism"
 
 
@@ -597,68 +589,389 @@ def test_the_underscore_and_the_degree_symbol_are_both_ij1s():
 
 
 # ---------------------------------------------------------------------------
-# 4. `Print...`: the row that has no cell at all
+# 4. `Print...`: built under Ruling R5 (#651) via QPrinter, QPrintDialog & QPainter
 # ---------------------------------------------------------------------------
 
-def test_the_row_refuses_by_name_at_the_print_job():
-    """A click. `executer` raises the `MENU_GAPS` sentence and the class raises the same one.
+def _render_to_qimage(imp, *, page_x=10, page_y=10, page_width=400, page_height=500,
+                      canvas_size=(420, 520), page_index=0):
+    """Render `imp` onto a white offscreen `QImage` using `printer_qt.render_page`."""
+    img = QImage(canvas_size[0], canvas_size[1], QImage.Format.Format_RGB32)
+    img.fill(QColor(255, 255, 255))
+    qp = QPainter(img)
+    try:
+        status = printer_qt.render_page(
+            qp, imp,
+            page_x=page_x, page_y=page_y,
+            page_width=page_width, page_height=page_height,
+            page_index=page_index,
+        )
+    finally:
+        qp.end()
+    return status, img
 
-    Both doors, because `_refuse` exists to keep them from drifting.
-    """
-    with pytest.raises(NotTranscribed, match=r"java\.awt\.print\.PrinterJob"):
-        executer.run("Print...")
-    with pytest.raises(NotTranscribed, match=r"java\.awt\.print\.PrinterJob") as raised:
-        printer.Printer().print_image(None)
-    assert "Printer.print:70" in str(raised.value)
+
+def _qimage_rgb_array(qimg: QImage) -> np.ndarray:
+    """Return `(H, W, 3)` uint8 RGB array from a `QImage`."""
+    conv = qimg.convertToFormat(QImage.Format.Format_RGB32)
+    w, h = conv.width(), conv.height()
+    buf = np.frombuffer(bytes(conv.constBits()), dtype=np.uint32)
+    stride = conv.bytesPerLine() // 4
+    argb = buf.reshape(h, stride)[:, :w]
+    r = ((argb >> 16) & 0xFF).astype(np.uint8)
+    g = ((argb >> 8) & 0xFF).astype(np.uint8)
+    b = (argb & 0xFF).astype(np.uint8)
+    return np.stack([r, g, b], axis=-1)
 
 
-def test_run_ignores_the_processor_the_runner_computed():
-    """`:31` — `print(imp)` takes the field, and `ip` is never read.
+def test_importing_ij1_printer_does_not_import_pyside6():
+    """Layer-A boundary: importing `pyfiji.ij1.printer` in a clean subprocess never pulls `PySide6`."""
+    src_dir = str(pathlib.Path(__file__).resolve().parent.parent / "src")
+    code = (
+        "import sys, pyfiji.ij1.printer; "
+        "loaded = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]; "
+        "assert not loaded, f'PySide6 imported: {loaded}'"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        env={**dict(**__import__("os").environ), "PYTHONPATH": src_dir},
+        capture_output=True, text=True, check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
 
-    So `DOES_ALL` buys the runner nothing but permission for any image type, and the refusal
-    is reached with whatever `ip` is. Asserted with a sentinel rather than by reading the
-    source, because this is PyFiji's own method signature agreeing with ij1's body.
-    """
+
+def test_print_image_raises_runtime_error_when_listener_unset():
+    """Without `ui/printer_qt.install` (headless), `print_image` raises `RuntimeError`, not `NotTranscribed`."""
+    from pyfiji.ij1.plugin_filter_runner import PlugInFilterRunner
+
+    imp = ImagePlus.from_array("g8", np.zeros((8, 8), np.uint8), image_type=GRAY8)
+    WindowManager.set_current_image(imp)
+    with pytest.raises(RuntimeError, match="print_listener"):
+        PlugInFilterRunner(printer.Printer(), "Print...", "")
+    with pytest.raises(RuntimeError, match="print_listener"):
+        printer.Printer().print_image(imp)
+    IJ.logs.clear()
+    executer.Executer("Print...").run()
+    assert IJ.logs and "print_listener" in IJ.logs[-1]
+
+
+def test_run_ignores_the_processor_the_runner_computed(monkeypatch):
+    """`:31` — `print(imp)` takes the field, and `ip` is never read."""
+    seen = []
+    monkeypatch.setattr(printer, "print_listener", lambda imp, **kw: seen.append((imp, kw)))
     p = printer.Printer()
     p.imp = "the image"
-    with pytest.raises(NotTranscribed, match=r"java\.awt\.print\.PrinterJob"):
-        p.run(object())
+    p.run(object())
+    assert seen == [("the image", {"macro_running": False})]
     assert "ip" not in PRINT_BODY.replace("ImagePlus imp", "")
 
 
 def test_the_reference_never_ran_this_row_and_says_why_as_data():
-    """`command-effects.tsv` marks it `NOT RUN` with `excluded()`'s reason attached.
-
-    The row has no cell, so nothing here can be a comparison — and that is exactly why the
-    exclusion is asserted: a `NOT RUN` with no reason is indistinguishable from a measured
-    blank, which is `tools/empty_cells.py`'s whole subject.
-    """
+    """`command-effects.tsv` marks it `NOT RUN` with `excluded()`'s reason attached."""
     row = next(r for r in cs.effects() if r["label"] == "Print...")
     assert row["outcome_a"] == row["outcome_b"] == "NOT RUN"
     assert "excluded:" in row["note"] and "bypasses the print dialog" in row["note"]
     assert "if (IJ.macroRunning() || pj.printDialog()) {" in PRINT_BODY
 
 
-def test_the_callback_is_named_and_not_built():
-    """`:82-152` is `Printable.print`, and PyFiji has no method for it at all.
+def test_click_path_print_dialog_cancel_and_accept_via_pdf_printer(app, monkeypatch, tmp_path):
+    """Mock `QPrintDialog.exec` (Cancel vs Accept) across `Executer` and `Printer().run('')`."""
+    arr = np.full((12, 16), 90, dtype=np.uint8)
+    imp = ImagePlus.from_array("click-8bit.tif", arr, image_type=GRAY8)
+    WindowManager.set_current_image(imp)
+    executer.register_menu_rows()
+    printer_qt.install()
 
-    A named absence rather than a stub: nothing but a `PrinterJob` calls it, so a method here
-    would be `CONTEXT.md`'s twelfth caution — a line that does nothing while its name claims a
-    mechanism. The three things it would need are in the module docstring; asserted here is
-    only that the method is absent and that the docstring says so.
+    # 1. Cancel arm: QPrintDialog.exec returns Rejected -> no painting occurs.
+    painted = []
+    orig_paint = printer_qt.paint_to_printer
+    monkeypatch.setattr(printer_qt, "paint_to_printer",
+                        lambda prn, i: painted.append(i) or orig_paint(prn, i))
+    monkeypatch.setattr(QPrintDialog, "exec", lambda self: int(QPrintDialog.DialogCode.Rejected))
+    executer.Executer("Print...").run()
+    assert painted == []
+
+    p = printer.Printer()
+    p.setup("", imp)
+    p.run(None)
+    assert painted == []
+
+    # 2. Accept arm: QPrintDialog.exec returns Accepted -> paints to PdfFormat QPrinter.
+    pdf_paths = []
+
+    def _pdf_printer():
+        prn = QPrinter(QPrinter.PrinterMode.ScreenResolution)
+        prn.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        out = tmp_path / f"print_{len(pdf_paths)}.pdf"
+        pdf_paths.append(out)
+        prn.setOutputFileName(str(out))
+        return prn
+
+    monkeypatch.setattr(printer_qt, "QPrinter", _pdf_printer)
+    monkeypatch.setattr(QPrintDialog, "exec", lambda self: int(QPrintDialog.DialogCode.Accepted))
+
+    executer.Executer("Print...").run()
+    assert len(painted) == 1
+    assert pdf_paths[0].exists() and pdf_paths[0].read_bytes().startswith(b"%PDF-")
+
+    p2 = printer.Printer()
+    p2.setup("", imp)
+    p2.run(None)
+    assert len(painted) == 2
+    assert pdf_paths[1].exists() and pdf_paths[1].read_bytes().startswith(b"%PDF-")
+
+
+def test_macro_running_bypasses_print_dialog_and_oserror_logs(app, monkeypatch, tmp_path):
+    """`:73` (`IJ.macroRunning()` bypasses `QPrintDialog`) and `:76-78` (`IJ.log` on error)."""
+    imp = ImagePlus.from_array("macro.tif", np.full((8, 8), 200, np.uint8), image_type=GRAY8)
+    WindowManager.set_current_image(imp)
+    executer.register_menu_rows()
+    printer_qt.install()
+
+    dialog_calls = []
+    monkeypatch.setattr(QPrintDialog, "exec", lambda self: dialog_calls.append(1) or 0)
+    out = tmp_path / "macro.pdf"
+
+    def _pdf_printer():
+        prn = QPrinter(QPrinter.PrinterMode.ScreenResolution)
+        prn.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        prn.setOutputFileName(str(out))
+        return prn
+
+    monkeypatch.setattr(printer_qt, "QPrinter", _pdf_printer)
+    executer.run("Print...")
+    assert dialog_calls == []
+    assert out.exists() and out.read_bytes().startswith(b"%PDF-")
+
+    def _failing_printer(*_a, **_kw):
+        raise OSError("printer offline")
+
+    monkeypatch.setattr(printer, "print_listener", _failing_printer)
+    printer.Printer().print_image(imp)
+    assert IJ.logs[-1] == "printer offline"
+
+
+def test_main_window_installs_printer_hook(app):
+    """`MainWindow` wires `ij1/printer.print_listener` to `ui/printer_qt`."""
+    from pyfiji.ui.main_window import MainWindow
+
+    mw = MainWindow()
+    try:
+        assert printer.print_listener is printer_qt._show
+    finally:
+        mw.close()
+
+
+def test_render_page_8bit_and_rgb_and_16bit_and_32bit_to_pdf_and_qimage(app, tmp_path):
+    """Grade 8-bit, 16-bit, 32-bit, and RGB rendering via offscreen `QImage` and `PdfFormat` `QPrinter`."""
+    printer.CENTER = False
+
+    # 8-bit GRAY8
+    g8 = np.array([[0, 64], [128, 255]], dtype=np.uint8)
+    imp8 = ImagePlus.from_array("g8.tif", g8, image_type=GRAY8)
+    status, img8 = _render_to_qimage(imp8, page_x=0, page_y=0, page_width=100, page_height=100,
+                                     canvas_size=(20, 20))
+    assert status == printer_qt.PAGE_EXISTS
+    assert printer_qt.render_page(QPainter(), imp8, page_width=100, page_height=100, page_index=1) == printer_qt.NO_SUCH_PAGE
+    rgb8 = _qimage_rgb_array(img8)
+    assert tuple(rgb8[0, 0]) == (0, 0, 0)
+    assert tuple(rgb8[0, 1]) == (64, 64, 64)
+    assert tuple(rgb8[1, 0]) == (128, 128, 128)
+    assert tuple(rgb8[1, 1]) == (255, 255, 255)
+    assert tuple(rgb8[5, 5]) == (255, 255, 255)  # page background outside 2x2 image
+
+    # 16-bit GRAY16 with explicit display range
+    g16 = np.array([[0, 1000], [500, 1000]], dtype=np.uint16)
+    imp16 = ImagePlus.from_array("g16.tif", g16, image_type=GRAY16)
+    imp16.set_display_range(0.0, 1000.0)
+    _, img16 = _render_to_qimage(imp16, page_x=0, page_y=0, page_width=100, page_height=100,
+                                 canvas_size=(10, 10))
+    rgb16 = _qimage_rgb_array(img16)
+    assert tuple(rgb16[0, 0]) == (0, 0, 0)
+    assert tuple(rgb16[0, 1]) == (255, 255, 255)
+    assert 120 <= int(rgb16[1, 0, 0]) <= 135
+
+    # 32-bit GRAY32
+    g32 = np.array([[0.0, 1.0], [0.5, 1.0]], dtype=np.float32)
+    imp32 = ImagePlus.from_array("g32.tif", g32, image_type=GRAY32)
+    _, img32 = _render_to_qimage(imp32, page_x=0, page_y=0, page_width=100, page_height=100,
+                                 canvas_size=(10, 10))
+    rgb32 = _qimage_rgb_array(img32)
+    assert tuple(rgb32[0, 0]) == (0, 0, 0)
+    assert tuple(rgb32[0, 1]) == (255, 255, 255)
+    assert 120 <= int(rgb32[1, 0, 0]) <= 135
+
+    # RGB COLOR_RGB
+    packed = np.array([
+        [0xFFCC2211, 0xFF11AA33],
+        [0xFF2244DD, 0xFF808080],
+    ], dtype=np.uint32)
+    imp_rgb = ImagePlus.from_array("rgb.tif", packed, image_type=COLOR_RGB)
+    _, img_rgb = _render_to_qimage(imp_rgb, page_x=0, page_y=0, page_width=100, page_height=100,
+                                   canvas_size=(10, 10))
+    arr_rgb = _qimage_rgb_array(img_rgb)
+    assert tuple(arr_rgb[0, 0]) == (0xCC, 0x22, 0x11)
+    assert tuple(arr_rgb[0, 1]) == (0x11, 0xAA, 0x33)
+    assert tuple(arr_rgb[1, 0]) == (0x22, 0x44, 0xDD)
+    assert tuple(arr_rgb[1, 1]) == (0x80, 0x80, 0x80)
+
+    # PdfFormat QPrinter output for BOTH 8-bit and RGB specimens (plus QPageLayout/QPageSize)
+    for tag, imp_spec, orient in (
+        ("8bit", imp8, QPageLayout.Orientation.Portrait),
+        ("rgb", imp_rgb, QPageLayout.Orientation.Landscape),
+    ):
+        prn = QPrinter(QPrinter.PrinterMode.ScreenResolution)
+        prn.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        prn.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+        prn.setPageOrientation(orient)
+        pdf_file = tmp_path / f"specimen_{tag}.pdf"
+        prn.setOutputFileName(str(pdf_file))
+        assert printer_qt.paint_to_printer(prn, imp_spec) == printer_qt.PAGE_EXISTS
+        data = pdf_file.read_bytes()
+        assert data.startswith(b"%PDF-") and b"%%EOF" in data[-64:] and len(data) > 500
+
+
+def test_page_setup_options_geometry_and_pixels(app):
+    """Verify every `Page Setup` option arm (`scaling`, `actual_size`, `center`, `draw_border`,
+    `label` + `font_size`, `rotate`, `print_selection`, and overlay flattening) on rendered pixels.
     """
-    assert not hasattr(printer.Printer, "print")
-    doc = " ".join(printer.__doc__.split())
-    assert "Printable" in doc and "ImageProperties" in doc
-    assert "PageFormat pf, int pageIndex" in JAVA
+    # RGB 4x2 specimen with distinct corner colors
+    base = np.array([
+        [0xFFFF0000, 0xFFFF0000, 0xFF00FF00, 0xFF00FF00],
+        [0xFF0000FF, 0xFF0000FF, 0xFF102030, 0xFF102030],
+    ], dtype=np.uint32)
+    imp = ImagePlus.from_array("SpecimenTitle", base, image_type=COLOR_RGB)
+
+    # 1. `SCALING` (200% -> 8x4) and `CENTER=False`
+    printer.SCALING = 200.0
+    printer.CENTER = False
+    _, img = _render_to_qimage(imp, page_x=10, page_y=20, page_width=200, page_height=200,
+                               canvas_size=(220, 220))
+    px = _qimage_rgb_array(img)
+    assert tuple(px[20, 10]) == (255, 0, 0)
+    assert tuple(px[20, 17]) == (0, 255, 0)
+    assert tuple(px[23, 10]) == (0, 0, 255)
+    assert tuple(px[23, 17]) == (0x10, 0x20, 0x30)
+    assert tuple(px[20, 18]) == (255, 255, 255)
+    assert tuple(px[24, 10]) == (255, 255, 255)
+
+    # 2. Scale-to-fit (`dstWidth > pageWidth`) overrides `CENTER`
+    printer.SCALING = 10000.0  # 400x200 > 100x100 -> scale2 = 0.25 -> 100x50 at (10, 20)
+    printer.CENTER = True
+    _, img_fit = _render_to_qimage(imp, page_x=10, page_y=20, page_width=100, page_height=100,
+                                   canvas_size=(120, 130))
+    px_fit = _qimage_rgb_array(img_fit)
+    assert tuple(px_fit[20, 10]) == (255, 0, 0)
+    assert tuple(px_fit[20, 109]) == (0, 255, 0)
+    assert tuple(px_fit[69, 109]) == (0x10, 0x20, 0x30)
+    assert tuple(px_fit[70, 10]) == (255, 255, 255)
+
+    # 3. `CENTER=True` when smaller than page (`SCALING=200%` -> 8x4 inside 100x100 at (10, 20))
+    # dst_x = 10 + int((100 - 8)/2) = 56, dst_y = 20 + int((100 - 4)/2) = 68
+    printer.SCALING = 200.0
+    printer.CENTER = True
+    _, img_c = _render_to_qimage(imp, page_x=10, page_y=20, page_width=100, page_height=100,
+                                 canvas_size=(120, 130))
+    px_c = _qimage_rgb_array(img_c)
+    assert tuple(px_c[68, 56]) == (255, 0, 0)
+    assert tuple(px_c[71, 63]) == (0x10, 0x20, 0x30)
+    assert tuple(px_c[68, 55]) == (255, 255, 255)
+    assert tuple(px_c[67, 56]) == (255, 255, 255)
+
+    # 4. `DRAW_BORDER=True` (`margin=1` shifts image to (11, 21), black 1px border around 8x4)
+    printer.CENTER = False
+    printer.DRAW_BORDER = True
+    _, img_b = _render_to_qimage(imp, page_x=10, page_y=20, page_width=100, page_height=100,
+                                 canvas_size=(120, 130))
+    px_b = _qimage_rgb_array(img_b)
+    # Image interior at (11..18, 21..24)
+    assert tuple(px_b[21, 11]) == (255, 0, 0)
+    assert tuple(px_b[24, 18]) == (0x10, 0x20, 0x30)
+    # 1px black border at x=10, x=19, y=20, y=25
+    assert tuple(px_b[20, 10]) == (0, 0, 0)
+    assert tuple(px_b[20, 19]) == (0, 0, 0)
+    assert tuple(px_b[25, 10]) == (0, 0, 0)
+    assert tuple(px_b[25, 19]) == (0, 0, 0)
+    assert tuple(px_b[22, 10]) == (0, 0, 0)
+    assert tuple(px_b[22, 19]) == (0, 0, 0)
+
+    # 5. `ACTUAL_SIZE=True` with calibrated cm units (`4px * 1cm * 72*0.3937 = 113`, `2px * 1cm -> 56`)
+    printer.reset()
+    printer.CENTER = False
+    printer.ACTUAL_SIZE = True
+    imp.calibration.set_unit("cm")
+    imp.calibration.pixel_width = 1.0
+    imp.calibration.pixel_height = 1.0
+    _, img_as = _render_to_qimage(imp, page_x=0, page_y=0, page_width=200, page_height=200,
+                                  canvas_size=(200, 200))
+    px_as = _qimage_rgb_array(img_as)
+    want_w = int(4 * (72 * 0.3937))
+    want_h = int(2 * (72 * 0.3937))
+    assert tuple(px_as[0, 0]) == (255, 0, 0)
+    assert tuple(px_as[want_h - 1, want_w - 1]) == (0x10, 0x20, 0x30)
+    assert tuple(px_as[0, want_w]) == (255, 255, 255)
+    assert tuple(px_as[want_h, 0]) == (255, 255, 255)
+
+    # 6. `PRINT_TITLE=True` (`label`) + `FONT_SIZE` header and `:111-113` title-shift branch
+    printer.reset()
+    printer.CENTER = False
+    printer.PRINT_TITLE = True
+    printer.FONT_SIZE = 12
+    # Narrow page (page_width=12, dst_width=4 -> 12 - 4 = 8 < 17) triggers `dst_y += font_size + 5`
+    _, img_lbl = _render_to_qimage(imp, page_x=0, page_y=0, page_width=12, page_height=80,
+                                   canvas_size=(140, 80))
+    px_lbl = _qimage_rgb_array(img_lbl)
+    # Image shifted down to y = 17
+    assert tuple(px_lbl[17, 0]) == (255, 0, 0)
+    # Title text ink drawn in header strip y in 0..16, x >= 5
+    header = px_lbl[0:16, 5:130]
+    assert np.any(header < 255)
+
+    # 7. `ROTATE=True` (`rotate_left` turns 4x2 into 2x4, top-right green moves to top-left)
+    printer.reset()
+    printer.CENTER = False
+    printer.ROTATE = True
+    _, img_rot = _render_to_qimage(imp, page_x=0, page_y=0, page_width=50, page_height=50,
+                                   canvas_size=(20, 20))
+    px_rot = _qimage_rgb_array(img_rot)
+    assert tuple(px_rot[0, 0]) == (0, 255, 0)
+    assert tuple(px_rot[3, 0]) == (255, 0, 0)
+    assert tuple(px_rot[0, 1]) == (0x10, 0x20, 0x30)
+    assert tuple(px_rot[3, 1]) == (0, 0, 255)
+    assert tuple(px_rot[0, 2]) == (255, 255, 255)
+    assert tuple(px_rot[4, 0]) == (255, 255, 255)
+
+    # 8. `PRINT_SELECTION` + ROI + `:92-94` unconditional crop + overlay flattening (`:87-89`)
+    printer.reset()
+    printer.CENTER = False
+    printer.PRINT_SELECTION = True
+    imp.set_roi(roi_module.Roi(2, 0, 2, 2))
+    _, img_sel = _render_to_qimage(imp, page_x=0, page_y=0, page_width=50, page_height=50,
+                                   canvas_size=(20, 20))
+    px_sel = _qimage_rgb_array(img_sel)
+    assert tuple(px_sel[0, 0]) == (0, 255, 0)
+    assert tuple(px_sel[1, 0]) == (0x10, 0x20, 0x30)
+    assert tuple(px_sel[0, 2]) == (255, 255, 255)
+
+    # Overlay flattening (`:87-89`) deletes ROI and flattens overlay before printing
+    imp_ovl = ImagePlus.from_array("ovl.tif", np.zeros((16, 16), np.uint8), image_type=GRAY8)
+    imp_ovl.set_roi(roi_module.Roi(4, 4, 4, 4))
+    ov_rect = roi_module.Roi(1, 1, 6, 6)
+    ov_rect.stroke_color = (255, 0, 0)
+    imp_ovl.set_overlay([ov_rect])
+    printer.reset()
+    printer.CENTER = False
+    _, img_ovl = _render_to_qimage(imp_ovl, page_x=0, page_y=0, page_width=50, page_height=50,
+                                   canvas_size=(20, 20))
+    assert imp_ovl.roi is None  # `:88` imp2.deleteRoi()
+    px_ovl = _qimage_rgb_array(img_ovl)
+    assert tuple(px_ovl[1, 1]) == (255, 0, 0)  # flattened red overlay stroke
 
 
 def test_the_indentation_bug_is_ij1s_and_is_written_down():
     """`:92-94` — `ip = ip.crop()` is not inside the `if` it is indented under.
 
-    Read out of ij1's source so that whoever builds the callback copies the behaviour rather
-    than the indentation. It is below the refusal, so nothing here executes it; what this test
-    protects is the paragraph in `ij1/printer.py` that says it exists.
+    Read out of ij1's source and verified in `ui/printer_qt.render_page` as well as in
+    `ij1/printer.py`'s docstring.
     """
     body = JAVA.split("public int print(Graphics g, PageFormat pf, int pageIndex) {")[1]
     guard = body.split("if (printSelection && roi!=null && roi.isArea() )")[1]
@@ -666,3 +979,5 @@ def test_the_indentation_bug_is_ij1s_and_is_written_down():
     assert first.strip() == "ip.setRoi(roi);"
     assert second.strip() == "ip = ip.crop();", "the statement outside the if"
     assert "crop" in " ".join(printer.__doc__.split())
+    qt_src = (pathlib.Path(printer_qt.__file__)).read_text(encoding="utf-8")
+    assert "ip = image_processor.crop(ip, rect)" in qt_src
