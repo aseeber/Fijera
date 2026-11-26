@@ -57,12 +57,12 @@ NOT TRANSCRIBED
 * **Seventeen of `saveSettings`' thirty-four statics** — `Functions.SETTINGS_ABSENT`, and
   `_settings_pairs` is the other half of that declaration. A field this port cannot *read*
   is not restored either, so the pair stays symmetric.
-* **Twenty-seven of `setOption`'s forty-one arms** — `Functions.OPTIONS_ABSENT`, refused **in place**
+* **Seventeen of `setOption`'s forty-one arms** — `Functions.OPTIONS_ABSENT`, refused **in place**
   rather than through a table, because three of the arms are prefixes of each other and
   only ij1's order routes a string to the right one.
-* **`Stack`'s other sixteen members and `Property`'s `setList`** — named in
+* **`Stack`'s six ortho-view members and `Property`'s `setList`** — named in
   `Functions.STACK_MEMBERS_ABSENT` and refused one by one, so a macro reaching the ortho
-  views or the calibration/units block says which member it wanted. A name
+  views says which member it wanted. A name
   ij1 does not have at all is `:5423`'s `Unrecognized Stack function` instead, which is
   the distinction a fall-through would have lost.
 * **`CompositeImage.getChannelLut` and `setChannelLut`** — the composite arms of `getLut`
@@ -189,6 +189,37 @@ _FONT_STYLES = ("PLAIN", "BOLD", "ITALIC", "BOLDITALIC")
 #: `macro_constants.NUMERIC_FUNCTIONS` ("roiManager", 1048).
 _ROI_MANAGER = 1048
 
+#: Headless-safe in-process string clipboard backing `String.copy` / `String.copyResults` /
+#: `String.paste` when no Qt `clipboard.system_clipboard` text writer is installed.
+_STRING_CLIPBOARD: str = ""
+_STRING_CLIPBOARD_LOCAL: bool = False
+
+
+def _copy_string_to_clipboard(text: str) -> None:
+    """Store `text` in the macro string clipboard without requiring Qt."""
+    global _STRING_CLIPBOARD, _STRING_CLIPBOARD_LOCAL
+    from pyfiji.ij1 import clipboard
+
+    _STRING_CLIPBOARD = str(text)
+    board = clipboard.system_clipboard
+    if board is not None and hasattr(board, "set_text"):
+        board.set_text(_STRING_CLIPBOARD)
+        _STRING_CLIPBOARD_LOCAL = False
+    else:
+        _STRING_CLIPBOARD_LOCAL = board is not None
+
+
+def _paste_string_from_clipboard() -> str:
+    """Return text from `clipboard.system_clipboard` if installed, else `_STRING_CLIPBOARD`."""
+    from pyfiji.ij1 import clipboard
+
+    board = clipboard.system_clipboard
+    if board is not None and not _STRING_CLIPBOARD_LOCAL:
+        contents = board.contents()
+        if contents is not None and contents[0] == "text" and contents[1] is not None:
+            return str(contents[1])
+    return _STRING_CLIPBOARD
+
 #: Every built-in id the five dispatchers below answer, as **data**.
 #:
 #: Written out because a dispatcher is an `if` chain and an `if` chain cannot be asked a
@@ -261,10 +292,10 @@ class Functions:
     )
     MATH_MEMBERS_ABSENT = ()
     STRING_MEMBERS = (
-        "append", "getResultsHeadings", "resetBuffer", "buffer",
-        "join", "trim", "pad", "format",
+        "append", "copy", "copyResults", "getResultsHeadings", "paste",
+        "resetBuffer", "buffer", "join", "trim", "pad", "format",
     )
-    STRING_MEMBERS_ABSENT = ("copy", "copyResults", "paste", "show", "setFontSize")
+    STRING_MEMBERS_ABSENT = ("show", "setFontSize")
     LIST_MEMBERS = (
         "get", "getValue", "set", "add", "put", "clear", "reset",
         "setList", "getList", "size", "getSize", "setMeasurements",
@@ -273,9 +304,10 @@ class Functions:
     LIST_MEMBERS_ABSENT = ()
     IJ_MEMBERS = (
         "pad", "deleteRows", "log", "freeMemory", "currentMemory",
-        "maxMemory", "getToolName", "getFullVersion", "checksum",
+        "maxMemory", "getToolName", "redirectErrorMessages", "renameResults",
+        "getFullVersion", "checksum",
     )
-    IJ_MEMBERS_ABSENT = ("redirectErrorMessages", "renameResults")
+    IJ_MEMBERS_ABSENT = ()
     ARRAY_MEMBERS = (
         "copy", "trim", "sort", "rankPositions", "getStatistics",
         "sequence", "getSequence", "fill", "reverse", "invert",
@@ -373,6 +405,8 @@ class Functions:
         self.overlayClipboard = None
         #: `:43` — `PrintWriter writer` (`File.open`, `print(f, s)`, `File.close`).
         self.writer = None
+        #: `:89` — `boolean waitForCompletion = true`, toggled by `setOption("waitForCompletion", b)`.
+        self.waitForCompletion = True
 
     # -- the five dispatchers ------------------------------------------------------------
 
@@ -495,11 +529,11 @@ class Functions:
         if identifier == mc.GET_RESULT_LABEL:
             return arr_tbl.get_result_label(self)                 # :276
         if identifier == mc.STRING:
-            return str_math.do_string(self)                       # :278
+            return self.do_string()                               # :278
         if identifier == mc.LIST:
             return str_math.do_list(self)                         # :281
         if identifier == mc.IJ_CALL:
-            return str_math.do_ij(self)                           # :283
+            return self.do_ij()                                   # :283
         if identifier == mc.GET_RESULT_STRING:
             return arr_tbl.get_result_string(self)                # :284
         self._refuse(identifier, "a string built-in")
@@ -1995,22 +2029,22 @@ class Functions:
     STACK_MEMBERS = (
         "size", "isHyperstack", "isHyperStack", "getDimensions",
         "setPosition", "setChannel", "setSlice", "setFrame", "getPosition",
+        "getFrameRate", "setFrameRate", "getFrameInterval", "setFrameInterval",
+        "setTUnit", "setXUnit", "setYUnit", "setZUnit", "getUnits", "setUnits",
         "setDimensions", "setDisplayMode", "getDisplayMode",
         "setActiveChannels", "getActiveChannels", "toggleChannel",
         "swap", "getStatistics",
     )
 
-    #: The other sixteen, **as a list and not as a fall-through**, because the two
-    #: failures are different and ij1 can tell them apart: a member ij1 has and this port
+    #: The six orthogonal-views members, **as a list and not as a fall-through**, because the
+    #: two failures are different and ij1 can tell them apart: a member ij1 has and this port
     #: does not raises by name, and a member ij1 does not have at all is `:5423`'s
     #: `Unrecognized Stack function`. A port that answered the second for both would turn
     #: *this is not built here* into *there is no such thing*, which is the one sentence a
     #: refusal must never say by accident.
     STACK_MEMBERS_ABSENT = (
         "stopOrthoViews", "startOrthoViews", "getOrthoViewsID", "getOrthoViewsIDs",
-        "setOrthoViews", "getOrthoViews", "getFrameRate", "setFrameRate",
-        "getFrameInterval", "setFrameInterval", "setTUnit", "setXUnit", "setYUnit",
-        "setZUnit", "getUnits", "setUnits",
+        "setOrthoViews", "getOrthoViews",
     )
 
     def do_stack(self) -> float:
@@ -2074,12 +2108,43 @@ class Functions:
         if name == "getPosition":                                 # :5377-5380
             self.get_position(imp)
             return nan
-        if name in Functions.STACK_MEMBERS_ABSENT:                # :5382-5401
-            raise NotTranscribed(
-                f"Stack.{name} is one of the sixteen members of Functions.doStack "
-                f"(Functions.java:5343-5401) this port does not have -- the ortho views, "
-                f"the calibration frame rate/interval and the stack units. The seventeen "
-                f"in Functions.STACK_MEMBERS are built")
+        cal = imp.calibration                                     # :5381
+        if cal is None:
+            from pyfiji.ij1 import image_plus
+            from pyfiji.ij1.calibration import Calibration
+
+            cal = Calibration(bit_depth=image_plus.BIT_DEPTH[imp.image_type])
+            imp.calibration = cal
+        if name == "getFrameRate":                                # :5382-5383
+            self.interp.get_parens()
+            return float(cal.fps)
+        if name == "setFrameRate":                                # :5384-5385
+            cal.fps = self.get_arg()
+            return nan
+        if name == "getFrameInterval":                            # :5386-5387
+            self.interp.get_parens()
+            return float(cal.frame_interval)
+        if name == "setFrameInterval":                            # :5388-5389
+            cal.frame_interval = self.get_arg()
+            return nan
+        if name == "setTUnit":                                    # :5390-5391
+            cal.set_time_unit(self.get_string_arg())
+            return nan
+        if name == "setXUnit":                                    # :5392-5393
+            cal.set_x_unit(self.get_string_arg())
+            return nan
+        if name == "setYUnit":                                    # :5394-5395
+            cal.set_y_unit(self.get_string_arg())
+            return nan
+        if name == "setZUnit":                                    # :5396-5397
+            cal.set_z_unit(self.get_string_arg())
+            return nan
+        if name == "getUnits":                                    # :5398-5399
+            self.get_stack_units(cal)
+            return nan
+        if name == "setUnits":                                    # :5400-5401
+            self.set_stack_units(imp)
+            return nan
         if imp.stack_size() == 1:                                 # :5402-5405
             self.interp.error("Stack required")
             return nan
@@ -2127,6 +2192,35 @@ class Functions:
         channel.set_value(float(c))
         slice_.set_value(float(z))
         frame.set_value(float(t))
+
+    def get_stack_units(self, cal) -> None:
+        """`getStackUnits(Calibration)`, `:5462-5473`."""
+        x = self.get_first_variable()                             # :5463
+        y = self.get_next_variable()                              # :5464
+        z = self.get_next_variable()                              # :5465
+        t = self.get_next_variable()                              # :5466
+        v = self.get_last_variable()                              # :5467
+        x.set_string(cal.get_x_unit())                            # :5468
+        y.set_string(cal.get_y_unit())                            # :5469
+        z.set_string(cal.get_z_unit())                            # :5470
+        t.set_string(cal.get_time_unit())                         # :5471
+        v.set_string(cal.value_unit)                              # :5472
+
+    def set_stack_units(self, imp) -> None:
+        """`setStackUnits(ImagePlus)`, `:5475-5483`."""
+        cal = imp.calibration                                     # :5476
+        if cal is None:
+            from pyfiji.ij1 import image_plus
+            from pyfiji.ij1.calibration import Calibration
+
+            cal = Calibration(bit_depth=image_plus.BIT_DEPTH[imp.image_type])
+            imp.calibration = cal
+        cal.set_x_unit(self.get_first_string())                   # :5477
+        cal.set_y_unit(self.get_next_string())                    # :5478
+        cal.set_z_unit(self.get_next_string())                    # :5479
+        cal.set_time_unit(self.get_next_string())                 # :5480
+        cal.set_value_unit(self.get_last_string())                # :5481
+        imp.repaint_window()                                      # :5482
 
     def set_dimensions(self, imp) -> None:
         """`setDimensions(ImagePlus)`, `:5624-5630`."""
@@ -3276,39 +3370,39 @@ class Functions:
     #: So the absent arms raise **in place** below, and this tuple is the declaration of
     #: which they are rather than the mechanism that refuses them.
     #:
-    #: **Twenty-eight strings for twenty-seven arms**, because `:4758` is
+    #: **Eighteen strings for seventeen arms**, because `:4758` is
     #: `startsWith("wand") || indexOf("points")!=-1` — one arm a macro can reach by two
-    #: different words. The chain has **forty-one** arms in all and this port takes fourteen.
+    #: different words. The chain has **forty-one** arms in all and this port takes twenty-four.
     OPTIONS_ABSENT = (
-        "disablepopupmenu", "show all", "debugmode", "openusingplugins", "queuemacros",
-        "showrowindexes", "show", "bicubic", "wand", "points",
-        "jfilechooser", "auto", "antialiasedtext", "savebatchoutput", "converttomicrons",
-        "supportmacroundo", "inverty", "scaleconversions", "copyhead", "waitforcompletion",
-        "interpolatelines", "flipfitsimages", "monospaced", "fullrange", "opengrayscale",
+        "disablepopupmenu", "show all", "openusingplugins", "queuemacros",
+        "show", "wand", "points",
+        "jfilechooser", "auto", "antialiasedtext", "savebatchoutput",
+        "supportmacroundo",
+        "flipfitsimages", "monospaced", "opengrayscale",
         "calibrate", "mousewheel", "setijmenubar")
 
     def _refuse_option(self, arm: str, what: str):
         """One `setOption` arm this port cannot take, named by the string that reached it."""
         raise NotTranscribed(
             f"setOption(\"{arm}\") (Functions.java:4715-4803) sets {what}, which PyFiji "
-            f"does not have. Functions.OPTIONS_ABSENT is the whole list; the arms this "
-            f"port takes are 'changes', 'disableundo', 'black', 'display lab', 'limit to', "
-            f"'add to', 'area', 'mean', 'perim', 'stack position', 'std', 'loop' and "
-            f"'expandablearrays'")
+            f"does not have. Functions.OPTIONS_ABSENT is the whole list; twenty-four "
+            f"arms of Functions.setOption are built")
 
     def set_option(self) -> None:
-        """`setOption`, `:4704-4804` — **a `String` switch with fourteen built arms here.**
+        """`setOption`, `:4704-4804` — **a `String` switch with twenty-four built arms here.**
 
         The second argument is optional and defaults to `true` (`:4706-4712`), and it is a
         *boolean* expression checked by `interp.checkBoolean`, so `setOption("x", 2)` is an
         error rather than a truthy value. `:4714` lowercases with `Locale.US`, which is why
         `macros/MeasureStack.txt:10`'s `"Stack position"` reaches the `"stack position"`
-        arm at `:4747`.
+        arm at `:4748`.
 
         See `OPTIONS_ABSENT` for why the unbuilt arms raise in place instead of being
         looked up in a table.
         """
-        from pyfiji.ij1 import analyzer, calibration, measurements, prefs
+        from pyfiji.ij1 import (analyzer, calibration, image_converter,
+                                image_processor, measurements, options,
+                                plot_window, prefs)
         from pyfiji.ij1.interpreter import _to_lower_us
 
         arg1 = self.get_first_string()                            # :4705
@@ -3327,7 +3421,7 @@ class Functions:
         elif arg1 == "changes":                                   # :4722-4723
             self.get_image().changes = state
         elif arg1 == "debugmode":                                 # :4724-4725
-            self._refuse_option(arg1, "IJ.setDebugMode")
+            options.debug_mode = state
         elif arg1 == "openusingplugins":                          # :4726-4727
             self._refuse_option(arg1, "Opener.setOpenUsingPlugins")
         elif arg1 == "queuemacros":                               # :4728-4729
@@ -3357,12 +3451,12 @@ class Functions:
         elif arg1.startswith("std"):                              # :4750-4751
             analyzer.set_measurement(measurements.STD_DEV, state)
         elif arg1 == "showrowindexes":                            # :4752-4753
-            self._refuse_option(arg1, "ResultsTable.showRowIndexes")
+            analyzer.get_results_table().show_row_indexes(state)
         elif arg1.startswith("show"):                             # :4754-4755
             # Below `showrowindexes` and `show all`, which are prefixes of each other.
             self._refuse_option(arg1, "Analyzer.setOption's own string switch")
         elif arg1.startswith("bicubic"):                          # :4756-4757
-            self._refuse_option(arg1, "ImageProcessor.setUseBicubic")
+            image_processor.use_bicubic = state
         elif arg1.startswith("wand") or "points" in arg1:         # :4758-4759
             self._refuse_option(arg1, "Wand.setAllPoints")
         elif arg1.startswith("expandablearrays"):                 # :4760-4761
@@ -3378,25 +3472,36 @@ class Functions:
         elif arg1 == "savebatchoutput":                           # :4770-4771
             self._refuse_option(arg1, "BatchProcessor.saveOutput")
         elif arg1.startswith("converttomicrons"):                 # :4772-4773
-            self._refuse_option(arg1, "Prefs.convertToMicrons")
+            prefs.convert_to_microns = state
         elif arg1.startswith("supportmacroundo"):                 # :4774-4775
             self._refuse_option(arg1, "Prefs.supportMacroUndo")
         elif arg1 == "inverty":                                   # :4776-4777
-            self._refuse_option(arg1, "Calibration.setInvertY")
+            imp = self.get_image()
+            if imp.calibration is None:
+                from pyfiji.ij1 import image_plus
+                imp.calibration = calibration.Calibration(
+                    bit_depth=image_plus.BIT_DEPTH[imp.image_type])
+            imp.calibration.set_invert_y(state)
         elif arg1 == "scaleconversions":                          # :4778-4780
-            self._refuse_option(arg1, "Prefs.calibrateConversions")
+            image_converter.set_do_scaling(state)
+            prefs.set(prefs.CALIBRATE_CONVERSIONS, False)
         elif arg1.startswith("copyhead"):                         # :4781-4782
-            self._refuse_option(arg1, "Prefs.copyColumnHeaders")
+            word = prefs.get(prefs.OPTIONS)
+            if state:
+                word |= options.COPY_HEADERS_MASK
+            else:
+                word &= ~options.COPY_HEADERS_MASK
+            prefs.set(prefs.OPTIONS, word)
         elif arg1 == "waitforcompletion":                         # :4783-4784
-            self._refuse_option(arg1, "Functions.waitForCompletion")
+            self.waitForCompletion = state
         elif arg1 == "interpolatelines":                          # :4785-4786
-            self._refuse_option(arg1, "PlotWindow.interpolate")
+            plot_window.interpolate = state
         elif arg1 == "flipfitsimages":                            # :4787-4788
             self._refuse_option(arg1, "FITS_Reader.flipImages")
         elif arg1.startswith("monospaced"):                       # :4789-4790
             self._refuse_option(arg1, "TextWindow.setMonospaced")
         elif arg1.startswith("fullrange"):                        # :4791-4792
-            self._refuse_option(arg1, "Prefs.fullRange16bitInversions")
+            prefs.set(prefs.FULL_RANGE_16BIT_INVERSIONS, state)
         elif arg1.startswith("opengrayscale"):                    # :4793-4794
             self._refuse_option(arg1, "Prefs.openGrayscaleJpegsAsRGB")
         elif arg1.startswith("calibrate"):                        # :4795-4797
@@ -4159,6 +4264,180 @@ class Functions:
             if not rm.run_command(cmd):                           # :3147
                 self.interp.error("Invalid ROI Manager command")  # :3148
         return count_or_index                                     # :3150
+
+    def do_string(self) -> str | None:
+        """`Functions.doString()`, `:4957-5098`."""
+        from pyfiji.ij1 import analyzer
+        from pyfiji.ij1 import macro_builtins_str_math as str_math
+        from pyfiji.ij1.interpreter import _java_trim
+
+        self.interp.get_token()                                   # :4958
+        if self.interp.token != ord('.'):                         # :4959
+            self.interp.error("'.' expected")                     # :4960
+        self.interp.get_token()                                   # :4961
+        if self.interp.token not in (mc.WORD, mc.STRING_FUNCTION):  # :4962
+            self.interp.error("Function name expected: ")         # :4963
+        name = self.interp.tokenString                            # :4964
+        if name == "append":                                      # :4965-4966, :5051-5057
+            text = self.get_string_arg()
+            if self.buffer is None:
+                self.buffer = []
+            self.buffer.append(text)
+            return None
+        if name == "copy":                                        # :4967-4968, :5059-5065
+            _copy_string_to_clipboard(self.get_string_arg())
+            return None
+        if name == "copyResults":                                 # :4969-4970, :5077-5085
+            self._copy_results()
+            return None
+        if name == "getResultsHeadings":                          # :4971-4972, :5045-5049
+            self.interp.get_parens()
+            return analyzer.get_results_table().get_column_headings()
+        if name == "paste":                                       # :4973-4974, :5067-5075
+            self.interp.get_parens()
+            return _paste_string_from_clipboard()
+        if name == "resetBuffer":                                 # :4975-4976, :5087-5091
+            self.interp.get_parens()
+            self.buffer = []
+            return None
+        if name == "buffer":                                      # :4977-4978, :5093-5098
+            self.interp.get_parens()
+            if self.buffer is None:
+                self.buffer = []
+            return "".join(self.buffer)
+        if name == "show":                                        # :4979-4980
+            raise NotTranscribed(
+                "String.show calls Functions.showText (Functions.java:4809-4835), "
+                "which builds a TextWindow and is not transcribed"
+            )
+        if name == "join":                                        # :4981-4982
+            return str_math._string_join(self)
+        if name == "trim":                                        # :4983-4984
+            return _java_trim(self.get_string_arg())
+        if name == "pad":                                         # :4985-4986
+            return str_math._pad(self)
+        if name == "format":                                      # :4987-4988, :4997-5009
+            command = self.get_first_string()
+            params = []
+            while self.interp.next_token() == ord(','):
+                params.append(self.get_next_arg())
+            self.interp.get_right_paren()
+            try:
+                return str_math._java_format(command, params)
+            except ValueError as e:
+                self.interp.error(str(e))
+                return None
+        if name == "setFontSize":                                 # :4989-4991
+            raise NotTranscribed(
+                "String.setFontSize calls ImageProcessor.setFontSize "
+                "(Functions.java:4989-4991); ADR 0007's frozen Plane has nowhere to latch a "
+                "font size"
+            )
+        self.interp.error("Unrecognized String function")         # :4993
+        return None
+
+    def _copy_results(self) -> None:
+        """`Functions.copyResults()`, `:5077-5085`, `TextPanel.copySelection`, `TextPanel.java:768-821`."""
+        from pyfiji.ij1 import analyzer, options, prefs
+        from pyfiji.ij1.ij import IJ
+
+        self.interp.get_parens()                                  # :5078
+        opt_word = prefs.get(prefs.OPTIONS)
+        copy_headers = bool(opt_word & options.COPY_HEADERS_MASK)
+        no_row_numbers = bool(opt_word & options.NO_ROW_NUMBERS_MASK)
+
+        if IJ.is_results_window():                                # :5079-5083
+            tp = IJ.get_text_panel()
+            if tp is None or not tp.rows or tp.row_count == 0:
+                return
+            if tp.sel_start != -1 and tp.sel_end != -1:
+                sel_start, sel_end = tp.sel_start, tp.sel_end
+            else:
+                sel_start, sel_end = 0, tp.row_count - 1
+            rt2 = tp.rt
+            has_row_numbers = rt2 is not None and rt2.show_row_numbers()
+            headings = tp.labels or ""
+            rows = tp.rows[sel_start:sel_end + 1]
+            include_headers = (copy_headers and headings != ""
+                               and sel_start == 0 and sel_end == tp.row_count - 1)
+        else:
+            rt = analyzer.get_results_table()
+            if rt is None or rt.size() == 0 or self.resultsPending:  # :5079-5080
+                self.interp.error("No results")
+                return
+            has_row_numbers = rt.show_row_numbers()
+            headings = rt.get_column_headings()
+            rows = [rt.get_row_as_string(i) for i in range(rt.size())]
+            sel_start, sel_end = 0, len(rows) - 1
+            include_headers = copy_headers and headings != ""
+
+        def _strip_row_num(line: str) -> str:
+            idx = line.find("\t")
+            return line[idx + 1:] if idx != -1 else line
+
+        parts: list[str] = []
+        if include_headers:                                       # TextPanel.java:776-786
+            hdr = _strip_row_num(headings) if (has_row_numbers and no_row_numbers) else headings
+            parts.append(hdr + "\n")
+        for offset, row_str in enumerate(rows):                   # TextPanel.java:787-800
+            if row_str.endswith("\t"):
+                row_str = row_str[:-1]
+            if has_row_numbers and no_row_numbers and headings != "":
+                row_str = _strip_row_num(row_str)
+            parts.append(row_str)
+            if (sel_start + offset) < sel_end or sel_end > sel_start:
+                parts.append("\n")
+        _copy_string_to_clipboard("".join(parts))
+
+    def do_ij(self) -> str | None:
+        """`Functions.doIJ()`, `:6667-6700`."""
+        from pyfiji.ij1 import ij as ij_module
+        from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
+        from pyfiji.ij1 import macro_builtins_str_math as str_math
+        from pyfiji.ij1.ij import IJ
+
+        self.interp.get_token()                                   # :6668
+        if self.interp.token != ord('.'):                         # :6669
+            self.interp.error("'.' expected")                     # :6670
+        self.interp.get_token()                                   # :6671
+        if self.interp.token not in (mc.WORD, mc.NUMERIC_FUNCTION):  # :6672
+            self.interp.error("Function name expected: ")         # :6673
+        name = self.interp.tokenString                            # :6674
+        if name == "pad":                                         # :6675-6676
+            return str_math._pad(self)
+        if name == "deleteRows":                                  # :6677-6678
+            str_math._ij_delete_rows(self)
+            return None
+        if name == "log":                                         # :6679-6680
+            IJ.log(self.get_string_arg())
+            return None
+        if name == "freeMemory":                                  # :6681-6682
+            self.interp.get_parens()
+            return ij_module.free_memory()
+        if name == "currentMemory":                               # :6683-6684
+            self.interp.get_parens()
+            return str(ij_module.current_memory())
+        if name == "maxMemory":                                   # :6685-6686
+            self.interp.get_parens()
+            return str(ij_module.max_memory())
+        if name == "getToolName":                                 # :6687-6688
+            self.interp.get_parens()
+            return str_math._get_tool_name()
+        if name == "redirectErrorMessages":                       # :6689-6690
+            self.interp.get_parens()
+            IJ.redirect_error_messages = True                     # IJ.java:2401
+            IJ.last_error_message = None                          # IJ.java:2402
+            return None
+        if name == "renameResults":                               # :6691-6692
+            arr_tbl._rename_results(self)
+            return None
+        if name == "getFullVersion":                              # :6693-6694
+            self.interp.get_parens()
+            return str(ij_module.get_full_version())
+        if name == "checksum":                                    # :6695-6696
+            return str_math._checksum(self)
+        self.interp.error("Unrecognized IJ function name")        # :6698
+        return None
 
     def check_index(self, index: int, lower: int, upper: int) -> None:
         """`:687-690`."""
