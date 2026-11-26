@@ -56,26 +56,27 @@ in temporary directories (no binary fixtures committed, no GUI windows opened, i
 
 ## Reproducing
 
-Run the full 50-macro PyFiji benchmark (PowerShell, from the repo/worktree root):
+Run these from the repository root with the virtual environment active. (Inside a
+`git worktree`, also point `PYTHONPATH` at the worktree's `src/` — see
+[`CONTRIBUTING.md`](../CONTRIBUTING.md).)
 
-```powershell
-$env:PYTHONPATH = "$(Get-Location)\src"
-& F:\PyFiji\.venv\Scripts\python.exe benchmarks/macro_corpus.py
+Run the full 50-macro PyFiji benchmark:
+
+```bash
+python benchmarks/macro_corpus.py
 ```
 
 Run with matched headless ImageJ 1.54p (`jjs -J-Djava.awt.headless=true` against
 `C:\Utility\Fiji.app\jars\ij-1.54p.jar`) numeric parity & timing comparison:
 
-```powershell
-$env:PYTHONPATH = "$(Get-Location)\src"
-& F:\PyFiji\.venv\Scripts\python.exe benchmarks/macro_corpus.py --compare-fiji
+```bash
+python benchmarks/macro_corpus.py --compare-fiji
 ```
 
 Run the fast CI pytest suite (no `jjs`, no tracemalloc second pass, completes in ~3–4 s):
 
-```powershell
-$env:PYTHONPATH = "$(Get-Location)\src"
-& F:\PyFiji\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests/test_macro_corpus.py
+```bash
+python -m pytest -q -p no:cacheprovider tests/test_macro_corpus.py
 ```
 
 ## Measured Results (2026-11-24, Windows 11, Python 3.10 + NumPy/Pillow/tifffile)

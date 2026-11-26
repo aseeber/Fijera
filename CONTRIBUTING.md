@@ -12,23 +12,24 @@ Python **3.10 or newer** is required. Create a virtual environment and install P
 
 ```bash
 python -m venv .venv
-.venv/Scripts/python.exe -m pip install -e ".[dev]"
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install -e ".[dev]"
 ```
 
 Optional extras you can include during development:
 
 ```bash
-.venv/Scripts/python.exe -m pip install -e ".[dev,codecs,formats,packaging]"
+python -m pip install -e ".[dev,codecs,formats,packaging]"
 ```
 
 On Windows:
 
-- Use the venv interpreter (`.venv/Scripts/python.exe`) so `PySide6-Essentials` and all dependencies resolve cleanly.
+- Use the venv interpreter (`.venv\Scripts\python.exe`, or activate the venv first) so `PySide6-Essentials` and all dependencies resolve cleanly.
 - If you are working inside a `git worktree`, run Python with `PYTHONPATH` pointed at **your worktree's `src/`** (or via Git Bash `bash .claude/exec/py <args>`), otherwise the shared editable `.venv` will import the main checkout's `src/` instead of yours:
 
   ```powershell
   $env:PYTHONPATH = "$(Get-Location)\src"
-  F:\PyFiji\.venv\Scripts\python.exe -m pytest -q tests/test_provenance.py
+  & <main checkout>\.venv\Scripts\python.exe -m pytest -q tests/test_provenance.py
   ```
 
 - Write **LF (`\n`)** line endings for all tracked source, test, and documentation files.

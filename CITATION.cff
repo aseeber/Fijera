@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use PyFiji in your research, please cite it as below."
+title: "PyFiji"
+type: software
+abstract: >-
+  An independent, pure-Python reimplementation of ImageJ 1.x with a Fiji-style
+  desktop GUI and a zero-copy NumPy API, built on PySide6 and NumPy with no JVM.
+authors:
+  - family-names: "Seeber"
+    given-names: "Andrew"
+repository-code: "https://github.com/aseeber/PyFiji"
+license: MIT
+keywords:
+  - ImageJ
+  - Fiji
+  - bioimage analysis
+  - microscopy
+  - image processing
+  - Python
