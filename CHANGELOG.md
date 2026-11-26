@@ -5,6 +5,24 @@ All notable changes to PyFiji are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-11-26
+
+Preparation for making the repository public. No change to image processing.
+
+### Fixed
+
+- **Standalone bundles now carry their dependencies' licence notices.** The one-folder builds freeze numpy, Pillow, tifffile and simplejpeg, plus the libraries vendored into their wheels, and now ship each one's licence files. `packaging/build_onefolder.py` fails a bundle that lacks them, and `licenses/NOTICE.md` lists them (#668). Bundles from earlier releases lacked these notices and have been withdrawn; use this release's.
+
+### Changed
+
+- **README rewritten for a public audience**: what PyFiji is for and how it compares with Fiji, pyimagej and napari; known limitations; install from GitHub, since `pyfiji` on PyPI is an unrelated package; a disclosure of how PyFiji is built with AI agents; and a quick cross-platform test check. Overclaims such as "pixel for pixel" and "identical GUI" are gone, matching ADR 0001's judged-by-eye fidelity target (#664, #666).
+
+### Added
+
+- `docs/validation.md`: what has been checked against ImageJ 1.54p, how, and the known differences (#669).
+- A code of conduct, security policy, support guide, issue forms (bug report, "Differs from Fiji", feature request), a pull request template, and contribution and AI-assistance policies in `CONTRIBUTING.md` (#667).
+- `CITATION.cff` and a README for `docs/wayfinder/` (#664).
+
 ## [0.3.0] - 2026-11-25
 
 ### Added
