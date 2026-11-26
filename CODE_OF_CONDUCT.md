@@ -8,7 +8,7 @@ Everywhere the project lives: this repository's issues, pull requests and discus
 
 ## Reporting
 
-If someone's behaviour worries you, report it privately to the maintainer at **[contact address — add before merging]**. You don't need to be sure it breaks the code to report it. Reports are kept confidential, and you will get a reply.
+If someone's behaviour worries you, report it privately to the maintainer, using the contact details on the maintainer's [GitHub profile](https://github.com/aseeber). You don't need to be sure it breaks the code to report it. Reports are kept confidential, and you will get a reply.
 
 ## Enforcement
 
