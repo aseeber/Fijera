@@ -1,6 +1,6 @@
 # PyFiji
 
-**ImageJ, rewritten in Python.** PyFiji is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI matched to Fiji's pixel for pixel. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
+**ImageJ, rewritten in Python.** PyFiji is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI that closely matches Fiji's as it looks on Windows. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
 
 ![Fiji's toolbar (top) and PyFiji's (bottom), captured and compared pixel by pixel](docs/images/toolbar-fiji-vs-pyfiji.png)
 
@@ -209,7 +209,7 @@ python -m pytest -q
 
 ## How PyFiji Is Built
 
-PyFiji is written with AI coding agents, directed and reviewed by its author. Their standing instructions live in [`CLAUDE.md`](CLAUDE.md) (Claude Code), [`GEMINI.md`](GEMINI.md) (Gemini CLI) and [`.claude/`](.claude/), and the GitHub issues double as their work tickets.
+PyFiji is written with AI coding agents. Its author sets the direction, makes the design decisions recorded in the ADRs, and takes the reference measurements; agent changes land through automated gates, and an unattended loop merges agent pull requests once the repository's own checks pass. The agents' standing instructions live in [`CLAUDE.md`](CLAUDE.md) (Claude Code), [`GEMINI.md`](GEMINI.md) (Gemini CLI) and [`.claude/`](.claude/), and the GitHub issues double as their work tickets.
 
 What keeps that honest is measurement rather than trust: Layer A code cites the ImageJ source lines it transcribes, behaviour is checked against values measured from a running Fiji and committed under [`docs/wayfinder/`](docs/wayfinder/), and the test suite enforces both.
 
