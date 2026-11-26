@@ -8,8 +8,8 @@ Everywhere the project lives: this repository's issues, pull requests and discus
 
 ## Reporting
 
-If someone's behaviour worries you, report it privately to the maintainer, using the contact details on the maintainer's [GitHub profile](https://github.com/aseeber). You don't need to be sure it breaks the code to report it. Reports are kept confidential, and you will get a reply.
+If someone's behaviour worries you, report it with GitHub's **Report content** option in the **…** menu of the comment, issue or pull request, or report the account from its profile page — see GitHub's guide to [reporting abuse or spam](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam). You don't need to be sure it breaks the code to report it.
 
 ## Enforcement
 
-The maintainer reviews every report and responds in proportion — from a private word, through a warning, to a temporary or permanent ban from the project's spaces — following the Contributor Covenant's guidance.
+The maintainer acts on reports and on behaviour seen in the project's spaces, in proportion — from a private word, through a warning, to a temporary or permanent ban from the project's spaces — following the Contributor Covenant's guidance.
