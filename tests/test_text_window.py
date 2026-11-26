@@ -1887,7 +1887,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1455 -> 1456 (batch 2026-11-24, B17): +1 arrived `refuses` (`Functions.set_color_value` for 1-arg `setColor(double)` in B17-1), 0 flipped.
     # 1456 -> 1465 (batch 2026-11-24, B18): +9 arrived `refuses` (`Functions.{set_dimensions, set_display_mode, get_display_mode, set_active_channels, get_active_channels, toggle_channel, swap_stack_images, get_stack_statistics, get_variable_arg}` in B18-2), 0 flipped.
     # 1465 -> 1466 (batch 2026-11-24, B19): +1 arrived `refuses` (`Functions.add_checkbox_group` in B19-1), 0 flipped.
-    assert census["refuses"] == 1466, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1466 -> 1472 (batch 2026-11-26, B21): +6 arrived `refuses` (`Functions.{get_stack_units, set_stack_units, do_string, _copy_results, do_ij}` in B21-1 and `AVI_Writer._render_display_processor` in B21-2), 0 flipped.
+    assert census["refuses"] == 1472, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "

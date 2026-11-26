@@ -332,12 +332,12 @@ def test_every_marked_row_raises_when_it_is_clicked(app):
     # **And at 38, on Batch 5 (2026-11-15)**, lowered to `> 35`.
     # **And at 10, on Batch 6 (2026-11-18)**, lowered to `>= 10`.
     # **And at 5, on Batch 11 (2026-11-22)**, lowered to `>= 5`.
-    assert len(drawn) >= 5, f"only {len(drawn)} rows are marked, so this checks almost nothing"
+    # **And at 4, on Batch 21 (2026-11-26, B21-2)** (`AVI... ` closed), lowered to `>= 4`.
+    assert len(drawn) >= 4, f"only {len(drawn)} rows are marked, so this checks almost nothing"
     ran = sorted(p for p in drawn if _click(by_path[p]["command"]) != "refused")
-    # Batch 5 (B5-7) built `AVI_Writer.show_dialog`, so clicking with `show_listener=None`
-    # hits GenericDialog's headless listener error rather than `NotTranscribed` while
-    # `AVI... ` stays in `UNBUILT_ARM` on `ARM_GAPS["flatten"]`.
-    assert ran == ["File > Save As > AVI... "], (
+    # Batch 21 (B21-2) built `AVI_Writer`'s composite/overlay arms and retired `ARM_GAPS`,
+    # so `AVI... ` is no longer marked and no marked row fails to refuse when clicked.
+    assert ran == [], (
         f"unexpected marked rows do not refuse when clicked: {ran}")
     del win
 
