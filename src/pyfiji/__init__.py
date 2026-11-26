@@ -1,4 +1,4 @@
-"""PyFiji — a pure-Python ImageJ/Fiji with an identical GUI.
+"""PyFiji — a pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI.
 
 Two layers, and the split is load-bearing:
 
