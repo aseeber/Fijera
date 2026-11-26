@@ -1000,12 +1000,20 @@ def do_table(func) -> Variable | None:
         return None
     if name.startswith("showArray"):                              # :7282-7284
         return _show_array(func)
-    if (name in Functions.TABLE_MEMBERS_ABSENT                    # :7250-7294
+    if name == "getSelectionStart":                               # :7285-7286
+        return _get_selection_start(func)
+    if name == "getSelectionEnd":                                 # :7287-7288
+        return _get_selection_end(func)
+    if name == "setSelection":                                    # :7289-7290
+        return _set_selection(func)
+    if name in ("showHistogramTable", "list"):                    # :7293-7294
+        return _table_list(func)
+    if (name in Functions.TABLE_MEMBERS_ABSENT                    # :7291-7292
             or name.startswith(Functions.TABLE_PREFIXES_ABSENT)):
         raise NotTranscribed(
             f"Table.{name} is one of the {len(Functions.TABLE_MEMBERS_ABSENT) + len(Functions.TABLE_PREFIXES_ABSENT)} "
-            f"members of Functions.doTable (Functions.java:7250-7294) this port does not have "
-            f"-- window selection/geometry and HistogramWindow list. "
+            f"members of Functions.doTable (Functions.java:7291-7292) this port does not have "
+            f"-- window geometry (setLocAndSize / setLocationAndSize). "
             f"The {len(Functions.TABLE_MEMBERS)} in Functions.TABLE_MEMBERS are built"
         )
     func.interp.error("Unrecognized function name")               # :7296
@@ -1472,6 +1480,99 @@ def _rename_results(func) -> None:
     else:
         _NAMED_TABLES.pop(old_title, None)
     _show_table(func, rt, new_title)
+
+
+def _resolve_table_panel(func, rt):
+    """Return `(title, target, is_text_panel)` for table selection built-ins.
+
+    Uses the displayed `TextPanel` when a `TextWindow` frame (or `IJ.get_text_panel()` for
+    `"Results"`) is attached, and falls back to `rt` for headless tables created without a
+    `text_window.show_listener`.
+    """
+    from pyfiji.ij1 import text_window
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
+
+    title = rt.get_title()
+    if title is None:
+        title = "Results"
+    frame = WindowManager.get_frame(title)                        # :7342, :7359, :7372
+    if frame is not None and text_window.is_text_window(frame):   # :7343, :7360, :7373
+        return title, frame.get_text_panel(), True
+    if title == "Results" and IJ._text_panel is not None:
+        return title, IJ._text_panel, True
+    if text_window.show_listener is None and (
+        title in _NAMED_TABLES or func.currentTable is rt or rt.size() > 0
+    ):
+        return title, rt, False
+    return title, None, False
+
+
+def _set_selection(func) -> None:
+    """`Functions.setSelection()`, `Functions.java:7335-7353`."""
+    func.interp.get_left_paren()                                  # :7336
+    from_val = func.interp.get_expression()                       # :7337
+    func.interp.get_comma()                                       # :7338
+    to_val = func.interp.get_expression()                         # :7339
+    rt = get_results_table(func, func.get_title())                # :7340
+    title, target, is_tp = _resolve_table_panel(func, rt)         # :7341-7343
+    if target is not None:                                        # :7343-7350
+        if from_val == -1 and to_val == -1:                       # :7345-7346
+            target.reset_selection()
+            if is_tp:
+                rt.reset_selection()
+        else:                                                     # :7347-7348
+            first, last = _jint(from_val), _jint(to_val)
+            target.set_selection(first, last)
+            if is_tp:
+                rt.set_selection(first, last)
+        return None                                               # :7349
+    func.interp.error(f'"{title}" table not found')               # :7351
+    return None                                                   # :7352
+
+
+def _get_selection_start(func) -> Variable:
+    """`Functions.getSelectionStart()`, `Functions.java:7355-7366`."""
+    sel_start = -1                                                # :7356
+    rt = get_results_table(func, func.get_title_arg())            # :7357
+    _title, target, _is_tp = _resolve_table_panel(func, rt)       # :7358-7360
+    if target is not None:                                        # :7360-7364
+        sel_start = target.get_selection_start()                  # :7362
+        return Variable(0, float(sel_start), None)                # :7363
+    return Variable(0, float(sel_start), None)                    # :7365
+
+
+def _get_selection_end(func) -> Variable:
+    """`Functions.getSelectionEnd()`, `Functions.java:7368-7380`."""
+    sel_end = -1                                                  # :7369
+    rt = get_results_table(func, func.get_title_arg())            # :7370
+    title, target, _is_tp = _resolve_table_panel(func, rt)        # :7371-7373
+    if target is not None:                                        # :7373-7377
+        sel_end = target.get_selection_end()                      # :7375
+        return Variable(0, float(sel_end), None)                  # :7376
+    func.interp.error(f'"{title}" table not found')               # :7378
+    return Variable(0, float(sel_end), None)                      # :7379
+
+
+def _table_list(func) -> None:
+    """`Functions.tableList()`, `Functions.java:7300-7313` (`showHistogramTable` / `list`)."""
+    from pyfiji.ij1.histogram_window import HistogramWindow
+    from pyfiji.ij1.window_manager import WindowManager
+
+    func.interp.get_parens()
+    img = WindowManager.current_image                             # :7301
+    is_histogram = False                                          # :7302
+    if img is not None:                                           # :7303
+        win = img.win                                             # :7304
+        if isinstance(win, HistogramWindow):                      # :7305-7308
+            win.show_list()
+            is_histogram = True
+        elif win is not None and isinstance(getattr(win, "window", None), HistogramWindow):
+            win.window.show_list()
+            is_histogram = True
+    if not is_histogram:                                          # :7310-7311
+        func.interp.error("No histogram window")
+    return None                                                   # :7312
 
 
 # ---------------------------------------------------------------------------

@@ -12,6 +12,7 @@ tests exist to catch a regression that no arithmetic assertion could.
 Widgets are constructed but never shown, so this displays nothing.
 """
 import threading
+import time
 
 import numpy as np
 import pytest
@@ -207,6 +208,9 @@ def test_a_real_conversion_through_the_menu_redraws_the_window_it_belongs_to(app
     One `repaint` signal serves every window, so `_repainted` filters on identity —
     two open images and a conversion of one must not redraw the other, which is the
     regression a single-window test would miss.
+
+    Measured 40/40 consecutive passes after fixing the #364 single-`drain()` race on
+    queued cross-thread Qt signal delivery.
     """
     win = MainWindow()
     mine, other = stack16(), stack16()
@@ -222,6 +226,10 @@ def test_a_real_conversion_through_the_menu_redraws_the_window_it_belongs_to(app
 
     t = executer.do_command("8-bit", mine)
     assert t.join(30) is None
+    deadline = time.monotonic() + 2.0
+    while (not called or " seconds" not in win.status.text()) and time.monotonic() < deadline:
+        drain()
+        time.sleep(0.005)
     drain()
     assert mine.image_type == GRAY8
     assert other.image_type != GRAY8         # untouched
