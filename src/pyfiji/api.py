@@ -15,6 +15,8 @@ plugins:
   * `results_to_dicts` / `dicts_to_results`: `ResultsTable` <-> list of row dicts.
   * `to_dataframe` / `from_dataframe`: lazy optional `pandas.DataFrame` bridge.
   * `show_overlay`: non-destructive `Roi` / label-mask overlay styling & refresh.
+  * `sample_image` / `list_samples`: deterministic offline synthetic bioimaging datasets.
+  * `session_info` / `export_report`: QUAREP-LiMi-aligned reproducibility reporting.
   * `active_image`, `open_image`, `save_ome_tiff`, `save_ome_zarr`, `batch_process`, `run`:
     high-level session and batch helpers.
 """
@@ -80,6 +82,10 @@ __all__ = [
     "save_ome_tiff",
     "save_ome_zarr",
     "batch_process",
+    "sample_image",
+    "list_samples",
+    "session_info",
+    "export_report",
     "run",
 ]
 
@@ -1246,3 +1252,42 @@ def show_overlay(
     imp.set_overlay(new_overlay)
     imp.update_and_draw()
     return imp
+
+
+def list_samples() -> tuple[str, ...]:
+    """Return canonical names of all built-in offline synthetic sample datasets."""
+    from pyfiji.ext.samples import list_samples as _list_samples
+
+    return _list_samples()
+
+
+def sample_image(name: str, *, show: bool = False) -> ImagePlus:
+    """Load a deterministic offline synthetic `ImagePlus` sample dataset by `name`."""
+    from pyfiji.ext.samples import load_sample as _load_sample
+
+    imp = _load_sample(name)
+    if show:
+        if image_plus.show_listener is not None or macro.is_batch_mode() or IJ.is_macro():
+            imp.show()
+        else:
+            WindowManager.set_current_image(imp)
+    return imp
+
+
+def session_info() -> dict[str, Any]:
+    """Return QUAREP-LiMi-aligned PyFiji session, package, and citation metadata."""
+    from pyfiji.ext.reproducibility import session_info as _session_info
+
+    return _session_info()
+
+
+def export_report(
+    path: str | os.PathLike[str],
+    *,
+    images: Iterable[ImagePlus] | ImagePlus | None = None,
+    extra: Mapping[str, Any] | None = None,
+) -> pathlib.Path:
+    """Write a deterministic UTF-8 JSON QUAREP-LiMi reproducibility report to `path`."""
+    from pyfiji.ext.reproducibility import export_report as _export_report
+
+    return _export_report(path, images=images, extra=extra)

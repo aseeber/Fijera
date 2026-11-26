@@ -345,9 +345,20 @@ Plugins and scripts that want a stable, Pythonic interface over ImageJ objects c
 
 | Function | Purpose |
 | --- | --- |
-| `to_numpy(imp, *, copy=False, hyperstack=False)` | Zero-copy NumPy view of `ImagePlus` pixels: `(H, W)` single slice, `(N, H, W)` stack, `(T, Z, C, H, W)` when `hyperstack=True`, `(..., 3)` `uint8` for RGB. |
+| `to_numpy(imp, *, copy=False, hyperstack=False, slice_index=None)` | Zero-copy NumPy view of `ImagePlus` pixels: `(H, W)` single slice, `(N, H, W)` stack, `(T, Z, C, H, W)` when `hyperstack=True`, `(..., 3)` `uint8` for RGB. |
 | `from_numpy(arr, title="Untitled", *, rgb=False, calibration=None, show=False)` | Wrap `uint8`, `uint16`, `float32` (and convert `float64`, `int32`, `bool`, or `rgb=True` `(..., 3)` arrays) into an `ImagePlus`. |
-| `roi_to_mask(roi, shape)` | Rasterise any `Roi` (`RECTANGLE`, `OVAL`, `POLYGON`, `COMPOSITE` / `ShapeRoi`, `POINT`, `LINE`) to a boolean `(H, W)` mask. |
-| `mask_to_roi(mask)` | Trace a 2D boolean mask into an `ij1` selection `Roi` (`None` if empty). |
+| `get_calibration(imp)` / `set_calibration(imp, ...)` | Inspect or update physical pixel/time calibration (`pixel_width`, `pixel_height`, `pixel_depth`, `frame_interval`, `unit`, `time_unit`) and `channel_names`. |
+| `roi_to_mask(roi, shape)` / `mask_to_roi(mask)` | Convert between ImageJ `Roi` objects (`RECTANGLE`, `OVAL`, `POLYGON`, `COMPOSITE` / `ShapeRoi`, `POINT`, `LINE`) and 2D boolean `(H, W)` masks. |
+| `labels_to_rois(labels, *, add_to_manager=False)` / `rois_to_labels(rois, shape)` | Convert between 2D integer segmentation label maps (`0` = background) and lists of `Roi` objects. |
+| `show_overlay(imp, rois_or_labels, *, color=(255, 255, 0), stroke_width=1.0, clear=False)` | Non-destructively style and attach `Roi`s or a 2D integer label array onto `imp.overlay` and refresh the view without calling `.show()`. |
 | `results_to_dicts(rt=None)` / `dicts_to_results(rows, title="Results", show=False)` | Convert between `ResultsTable` and `list[dict]`. |
-| `active_image()` / `open_image(path)` / `run(command, options="", imp=None)` | Session helpers for the current image, file opening, and synchronous command execution. |
+| `to_dataframe(rt=None)` / `from_dataframe(df, *, title="Results")` | Lazy optional `pandas.DataFrame` <-> `ResultsTable` bridge. |
+| `to_napari_layer(imp, *, hyperstack=False)` / `from_napari_layer(data, metadata=None, *, title=None)` | Zero-dependency Napari `(data, kwargs, "image")` layer-data tuple bridge preserving scale, channels, and contrast limits. |
+| `to_xarray(imp, *, hyperstack=True)` / `from_xarray(da, *, title=None)` | Lazy optional `xarray.DataArray` bridge with calibrated `T/Z/C/Y/X` coordinates. |
+| `active_image()` / `open_image(path, *, virtual=False)` / `run(command, options="", imp=None)` | Session helpers for the current image, eager or O(1)-RAM virtual file opening, and synchronous command execution. |
+| `save_ome_tiff(imp, path, ...)` / `save_ome_zarr(imp, path, ...)` | Calibrated 2D/3D/5D OME-TIFF and OME-NGFF v0.4 `.ome.zarr` export. |
+| `batch_process(input_dir, *, macro_path=None, eval_code=None, script_path=None, ...)` | Headless folder batch execution for `.ijm` macros, `--eval` snippets, and `.py` scripts. |
+| `list_samples()` / `sample_image(name, *, show=False)` | Deterministic, zero-network synthetic bioimaging datasets (`blobs`, `nuclei`, `cells_2ch`, `zstack_beads`, `timelapse_spots`). |
+| `session_info()` / `export_report(path, *, images=None, extra=None)` | QUAREP-LiMi-aligned session, dependency, citation, and image metadata JSON reporting. |
+
+For full examples and CLI usage, see [the Python API guide](python-api.md). Reference `entry_points` + `pyfiji.config` plugins live under [`examples/plugins/`](../examples/plugins/), including `ome_io` (`Open Virtual TIFF / OME-TIFF...`, `Save as OME-TIFF...`, and `Save as OME-Zarr...`).
