@@ -1,12 +1,15 @@
-"""CI test suite for the 50-macro real-world ImageJ (.ijm) corpus & IJ1 macro parity fixes.
+"""CI test suite for the 60-macro real-world ImageJ (.ijm) corpus, API benchmarks & IJ1 parity.
 
-Runs all 50 realistic bioimaging macros in PyFiji without invoking `jjs` (fast,
+Runs all 60 realistic bioimaging macros in PyFiji without invoking `jjs` (fast,
 deterministic, zero binary fixtures, isolated temp directories and prefs).
 """
 from __future__ import annotations
 
+import json
 import os
 import pathlib
+import subprocess
+import sys
 
 import pytest
 
@@ -49,10 +52,10 @@ def _isolate_macro_corpus_module():
     _mc._RUNTIME_INSTALLED = False
 
 
-def test_corpus_has_50_unique_macros_across_all_8_categories():
-    assert len(MACROS) == 50
+def test_corpus_has_60_unique_macros_across_all_8_categories():
+    assert len(MACROS) == 60
     ids = [m.id for m in MACROS]
-    assert len(set(ids)) == 50
+    assert len(set(ids)) == 60
     assert sum(1 for m in MACROS if m.fiji_compatible) == 13
     categories = {m.category for m in MACROS}
     assert categories == {
@@ -137,3 +140,32 @@ def test_file_get_parent_and_get_directory_strip_trailing_separators():
     assert _MACRO_ERRORS == []
     sep = os.sep
     assert _LOG_CAPTURE == [f"{sep}a{sep}b|{sep}a|/a/b/|/a/|"]
+
+
+def test_api_bench_cli_json_display_free():
+    """`benchmarks/api_bench.py --json` runs display-free (zero PySide6) and emits all 5 benchmarks."""
+    repo_root = pathlib.Path(__file__).resolve().parents[1]
+    script = repo_root / "benchmarks" / "api_bench.py"
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(repo_root / "src")
+    proc = subprocess.run(
+        [sys.executable, str(script), "--json"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+    )
+    assert proc.returncode == 0, f"api_bench.py failed: {proc.stderr or proc.stdout}"
+    payload = json.loads(proc.stdout)
+    assert payload["display_free"] is True
+    names = {row["name"] for row in payload["benchmarks"]}
+    assert names == {
+        "to_numpy_zero_copy",
+        "tiff_virtual_stack_o1",
+        "labels_rois_roundtrip",
+        "save_ome_tiff",
+        "run_batch_folder",
+    }
+    for row in payload["benchmarks"]:
+        assert row["wall_ms"] >= 0.0
+        assert row["peak_kb"] >= 0.0
