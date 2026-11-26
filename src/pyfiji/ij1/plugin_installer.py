@@ -7,55 +7,43 @@ static method the rest of ij1 borrows as a general-purpose fetch.
 [#48](https://github.com/aseeber/PyFiji/issues/48) brought the static
 `download(String, String)` here alone, because `cacheSampleImages` calls it for each of the
 36 samples (`URLOpener.java:169`);
-[#339](https://github.com/aseeber/PyFiji/issues/339) is the **row**, and it brings `run`,
-`install`, `download(File)`, `savePlugin`, `validExtension` and `errorMessage` down with it.
+[#339](https://github.com/aseeber/PyFiji/issues/339) brought `run`, `install`,
+`download(File)`, `savePlugin`, `validExtension` and `errorMessage` down with it;
+[#656](https://github.com/aseeber/PyFiji/issues/656) ([ADR 0022](../../../docs/adr/0022-what-pyfiji-writes.md)
+section 5, Ruling R4) retires the `a plugins directory PyFiji may write into` refusal and
+completes `install` (`:61-97`) and `getToolName` (`:110-138`).
 
-THE ROW STOPS AT `ij.io.SaveDialog`, ELEVEN LINES ABOVE THE GAP IT WAS PREDICTED TO STOP AT
-===========================================================================================
-[#315](https://github.com/aseeber/PyFiji/issues/315) left this row pre-answered in writing:
-`PluginInstaller.java:97` is the third caller of `Menus.updateImageJMenus`, `tools/mechanism
-_reach.py` declares that door, and `docs/wayfinder/help-rows.md:218` says so — *"already
-sited and will land on `a menu bar that gains a row after the build`"*. **The siting is
-right and the landing is wrong**, and the distance is eleven lines.
+HOW `install`'S DESTINATION FORK AND STANDALONE FALLBACK WORK
+=============================================================
+`install`'s destination fork (`:61-91`) is three-armed:
 
-`install`'s destination fork (`:61-91`) is three-armed and its **fall-through is a second
-chooser**. `:63` sends a `.jar` with no underscore to `plugins/jars`; `:72` sends a name
-ending `tool.ijm`/`tool.txt`/`tool.class`/`tool.jar` to `plugins/Tools`; and `:85`'s
-`if (dir==null)` catches everything else with `new SaveDialog("Save Plugin, Macro or
-Script...", …)` at `:86`. Both of the arms that skip it are selected by the **file's own
-name** — so the arm a click takes is decided by what the user picked out of the *first*
-dialog, and for every name that is neither a library jar nor a tool, `:86` is where the
-click stops. `DESTINATION_SHAPES` below spells one name per shape the fork distinguishes and
-`tests/test_plugin_installer.py` drives `install` on each.
+* **`:63` (`is_library`)** — a `.jar` with no underscore goes to `<plugins_dir>/jars`
+  (`:64`), creating `jars/` if needed (`:67`) and falling back to `plugins_dir` if `mkdir`
+  fails (`:69`).
+* **`:72` (`is_tool`)** — a lower-cased path ending `tool.ijm`/`tool.txt`/`tool.class`/
+  `tool.jar` goes to `<plugins_dir>/Tools/` (`:73`), creating `Tools/` if needed (`:76`)
+  and falling back to `dir_ = None` if `mkdir` fails (`:77`). For macro tools (`:79`),
+  `get_tool_name` (`:80`, `:110-138`) reads the `macro "...Tool..."` string constant via
+  `ij1/tokenizer.py` and normalises spaces to underscores with `.ijm`. `:72` runs after
+  `:63` without `else`, so a name that is both (`Arrowtool.jar`) lands in `Tools`.
+* **`:85-91` (`dir_ is None`)** — everything else opens
+  `SaveDialog.with_default_dir("Save Plugin, Macro or Script...", plugins_dir, name, None)`
+  (`:86`), returning `False` on cancel (`:88-89`).
 
-So the row was `NeedsMechanism` on `ij.io.SaveDialog` — the mechanism
-[#449](https://github.com/aseeber/PyFiji/issues/449) put `File ▸ Save As`' eleven
-`ij.plugin.filter.Writer` rows under — and `Menus.updateImageJMenus()` at `:97` was its
-**second** gap rather than its
-first. That is ADR 0018 §3's rule doing its work from a new direction: the wrong gap here
-would not have named a wrong *class*, it would have named the right class eleven lines too
-deep, and sent a reader to a mechanism whose arrival would not move the row.
+**The directory is `menus.plugins_path()`, `Menus.getPlugInsPath`'s counterpart** — the
+plugins directory PyFiji already scans (ADR 0020, ADR 0022 §5), and nowhere else. When
+running standalone with no Fiji install present (`menus.plugins_path() is None`), PyFiji
+does not invent an unscanned directory: `is_library` and `is_tool` cannot form
+`<plugins_dir>/jars` or `<plugins_dir>/Tools`, so `dir_` remains `None` and the install
+falls through cleanly to `:86`'s `SaveDialog` with `default_dir=None` so the user chooses
+where to write (or cancels cleanly).
 
-AND BOTH OF THOSE HAVE NOW BEEN BUILT, WHICH IS WHAT LEFT A RULING UNDERNEATH
-=============================================================================
-[#482](https://github.com/aseeber/PyFiji/issues/482) built the chooser and the row did not
-move; [#529](https://github.com/aseeber/PyFiji/issues/529) built the rebuild at `:97` and the
-row did not move again. **Every statement of `install` now has a counterpart in this
-package** — `ij1/save_dialog.py` is `:86`'s subject, `menus.plugins_path` is the read it
-takes as an argument, `save_plugin` below is `:93`, and `menus.update_imagej_menus` is `:97`.
-What is in front of all three arms of the fork is therefore no longer an absence at all: it
-is the question of whether PyFiji may write a file into the *measured install's* `plugins/`
-folder, which ADR 0017 does not answer because ADR 0017 is about reading one.
+After `save_plugin` writes the bytes (`:93-94`), a `.java` file reaches
+`Compiler().run(...)` (`:95-96`, which refuses on `javac` in `ij1/compiler.py`), and
+`menus.update_imagej_menus()` (`:97`) rescans `plugins_path()` and rebuilds the menu bar.
 
-`NOT_TRANSCRIBED_SENTENCE` below is where that is published, `DIRECTORY_ARM_SENTENCE` is the
-two arms' half of it, and #529's issue is where the question is asked. **The refusal
-statement is `:86` and has been since #339**, through four accounts of what is in front of it
-— `ij.io.SaveDialog`, then two spellings of the menu rebuild, now a ruling — which is the
-clearest specimen this tree has of ADR 0018 §3's rule that a refusal names the *first*
-absence on a path and not the deepest thing on it.
-
-WHAT THE COMMITTED CELL GRADES, AND IT IS THE ONE ARM THAT NEEDS NOTHING
-=======================================================================
+WHAT THE COMMITTED CELL GRADES
+==============================
 `docs/wayfinder/command-effects.tsv:410` records this row as `THREW` on both specimens with
 
     log=Plugin Installer: File name must end in ".txt", ".ijm", ".js", ".bsh", ".class",
@@ -66,13 +54,6 @@ every row as `IJ.run(label, "path=<tmp>/o.tif")` (`docs/wayfinder/the-macro-fork
 `OpenDialog`'s macro arm decoded `o.tif` (`OpenDialog.java:37-45`), `.tif` is not in
 `VALID_EXTENSIONS`, and `IJ.error` logged `errorMessage()` and aborted.
 
-**Every one of those three statements is in this port already**, which makes the one arm the
-reference measured the one arm that was never missing: `ij1/open_dialog.py`'s macro arm is
-`#43`'s, `error_message` below reproduces the recorded string byte for byte, and `IJ.error`
-records-and-aborts (`ij/ij.py`). The cell is therefore *reproducible* and says nothing at all
-about the gap — the mirror of [#318](https://github.com/aseeber/PyFiji/issues/318), where the
-only arm the reference measured was the arm an absence decided.
-
 Two halves of that cell are ij1's and not PyFiji's, and both are recorded rather than
 chased. `wins=Results|Log` is the `Log` window `IJ.log` opens, which no PyFiji command draws.
 And `threw=...Macro canceled` is `Macro.abort()` **unwinding**, which it does only on a
@@ -80,29 +61,14 @@ thread whose name ends `Macro$` (`Macro.java:71-78`); PyFiji names a command thr
 command, so `ij1/macro.abort` sets the flag and nothing raises — its own docstring is where
 that divergence is argued and this module does not restate it.
 
-WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
-================================================
-* **`:86`, the `SaveDialog`.** The row's answer, and `MENU_GAPS` at the bottom of this file
-  is where it is published.
-* **`:64` and `:73`, the two directory arms — refused *above* their `mkdir` and not below
-  it.** `tools/write_census.py:281` records both as `mkdir` under `Menus.getPlugInsPath()`.
-  The reason used to be that neither arm could reach the `savePlugin` at `:93` the directory
-  exists for, because `:97` stopped them, so a transcription that created `plugins/jars` and
-  then refused would leave a write with no read. **#529 built `:97` and the reason changed
-  without the line moving**: the `mkdir` is itself a write into the measured install, so it is
-  on the far side of exactly the ruling the file below it waits on, and refusing above it is
-  the only place that does not pre-empt the answer. **Declared divergence**: ij1 writes then
-  stops, this stops then would have written.
-* **`:80`, `getToolName`.** `ij.macro.Tokenizer`, `Program`, `Symbol` and `MacroConstants` —
-  four classes of a package whose only module here is `ij1/macro.py`, which holds two static
-  fields and no parser. Named rather than stubbed (`CONTEXT.md`'s twelfth caution) and
-  **unreachable from `install`**, because the arm that would call it refuses at `:73` above
-  it; `get_tool_name` below says so in its own docstring rather than carrying a comment that
-  claims otherwise.
-* **`:95-96`, the `.java` arm's `IJ.runPlugIn("ij.plugin.Compiler", …)`**, and `:98-106`, the
-  tool autorun's `Macro_Runner` and `IJ.run(name)`. All three are below `savePlugin` and so
-  below every refusal here. `ij1/compiler.py` is the first's target and
-  `docs/adr/0018-refusal-classes.md`'s #151 addendum is where its three arms are ruled.
+WHAT IS NOT TRANSCRIBED BELOW `updateImageJMenus`
+=================================================
+* **`:98-106`, tool autorun after `Menus.updateImageJMenus()`.** `Macro_Runner.run`
+  (`:100`, `"Tools/" + name`) passes a `"Tools/..."` relative name in `macro_runner.py`
+  without `menus.plugins_path()` and `Toolbar.add_macro_tool` stops at `Toolbar.setPrefs`,
+  while `.class` tools (`:101-105`) have no JVM classloader to run via `IJ.run(name)`.
+  Both sit after `:97`, so omitting them leaves plugin/macro/tool installation and menu
+  refresh intact without failing on an uninstalled tool path or missing classloader.
 
 WHY `download` AND `url_file` STAY MODULE-LEVEL AND THE REST IS A CLASS
 ======================================================================
@@ -122,7 +88,6 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `:153` — 50 MB, and it is a *fallback length* rather than a cap on the transfer.
 #: It is only ever used when the server sends no `Content-Length`, in which case ij1
@@ -158,21 +123,18 @@ TOOLS_SUBDIRECTORY = "Tools"
 #: the arm it lands in. **Spelled and not generated**: a generator over `VALID_EXTENSIONS`
 #: would reproduce whatever rule its author believed, and the rule is the thing under test.
 #:
-#: `tests/test_plugin_installer.py` drives `install` on every one of these and asserts the arm
-#: from the refusal it gets, so the table is graded from both ends — `imagej_updater.UPDATE
-#: _IMAGEJ_MENUS`' arrangement, and for the reason #319 gave: a sentence that carried the
-#: census as a number would have nothing grading the number.
+#: `tests/test_plugin_installer.py` drives `install` on every one of these and asserts the
+#: destination directory / outcome, so the table is graded from both ends.
 #:
 #: Five arms, because `isMacro` splits the tool arm in two:
 #:
-#: * `"chooser"` — `:85`'s fall-through, and `NOT_TRANSCRIBED_SENTENCE` at `:86`;
-#: * `"jars"` — `:63`'s library arm, and `DIRECTORY_ARM_SENTENCE` at `:64`;
-#: * `"tools"` — `:72`'s, and the same sentence at `:73`;
-#: * `"toolname"` — `:72`'s *and* `:79`'s, where `getToolName` at `:80` is met one statement
-#:   before `:73`'s directory would be, so `TOOL_NAME_SENTENCE` is what that shape reports;
+#: * `"chooser"` — `:85`'s fall-through to `SaveDialog.with_default_dir` at `:86`;
+#: * `"jars"` — `:63`'s library arm (`<plugins_dir>/jars`);
+#: * `"tools"` — `:72`'s tool arm (`<plugins_dir>/Tools`);
+#: * `"toolname"` — `:72`'s *and* `:79`'s, where `getToolName` at `:80` resolves the
+#:   macro's `macro "...Tool..."` name before saving into `<plugins_dir>/Tools`;
 #: * `"underscore"` — the one shape that never reaches the fork at all. `:55`'s rejection of
-#:   a `.zip` with no underscore answers with `IJ.error` and `false`, so it is **complete**
-#:   here and the only shape in this table that does not refuse.
+#:   a `.zip` with no underscore answers with `IJ.error` and `False`.
 DESTINATION_SHAPES = (
     ("My_Plugin.class", "chooser"),
     ("My_Plugin.jar", "chooser"),           # `_`, so :62's isLibrary is false
@@ -193,84 +155,12 @@ DESTINATION_SHAPES = (
     ("Plugin.zip", "underscore"),           # :55-57, and it never reaches the fork
 )
 
-#: Derived, so the claim this module's docstring and `NOT_TRANSCRIBED_SENTENCE` both make
-#: about the fork cannot drift from the table above them: the chooser is the fall-through, so
-#: it holds more shapes than the four named arms put together. `tests/test_plugin_installer.py`
-#: asserts that as a strict inequality rather than quoting either count.
+#: Derived, so the claim about the fork cannot drift from the table above: the chooser is
+#: the fall-through, so it holds more shapes than the four named arms put together.
+#: `tests/test_plugin_installer.py` asserts that as a strict inequality rather than quoting
+#: either count.
 CHOOSER_SHAPES = tuple(name for name, arm in DESTINATION_SHAPES if arm == "chooser")
 NAMED_ARM_SHAPES = tuple(name for name, arm in DESTINATION_SHAPES if arm != "chooser")
-
-#: The mechanism this row waits on. One sentence naming one mechanism,
-#: `thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule (it was
-#: `java_properties`' until [#648](https://github.com/aseeber/PyFiji/issues/648) ran that
-#: row and deleted the sentence; the rule is unchanged and the sibling states it):
-#: `tests/test_command_registry.py`
-#: requires exactly one `command_survey.MECHANISM_NAMES` pattern to match a live refusal, so
-#: a sentence that reached for a second name would file this row under somebody else's.
-#:
-#: **The name it files under has changed twice and the refusal statement has not moved
-#: once.** It read `ij.io.SaveDialog` until [#482](https://github.com/aseeber/PyFiji/issues/482),
-#: `a menu bar that gains a row after the build` until
-#: [#515](https://github.com/aseeber/PyFiji/issues/515), `a menu bar rebuilt and replaced
-#: after the build` until [#529](https://github.com/aseeber/PyFiji/issues/529), and `:86` the
-#: whole time. Four tickets have now re-read this row and each has found something different
-#: in front of it; that is what a row looks like when the thing it waits on is the *last*
-#: absence on a path and the path keeps getting shorter.
-#:
-#: **#529 took the last transcription away and what is underneath is a ruling.** That ticket
-#: built `Menus.updateImageJMenus`, which `:97` calls, and the old sentence's argument —
-#: *"these arms refuse above their `mkdir` because nothing here can reach the `savePlugin` at
-#: `:93` the directory is for"* — was true only while `:97` was missing. It is not any more:
-#: every statement of this fork now has a counterpart, `save_plugin` below included, and a
-#: faithful `Install... ` would write a file into the *measured install's* `plugins/` folder
-#: and then rebuild the bar over it.
-#:
-#: That is the one thing in this class nobody has ruled. [ADR 0017](../../../docs/adr/0017-install-tiers.md)
-#: is **read**-the-install, [ADR 0020](../../../docs/adr/0020-python-plugin-contract.md) says
-#: where PyFiji's *own* plugin rows come from and not where an installed file goes, and
-#: `tools/write_census.py` is the instrument that exists because a write PyFiji makes is a
-#: thing somebody has to have decided. So the row stops where it stopped, at the statement
-#: that asks for the destination, and the question is on
-#: [#529](https://github.com/aseeber/PyFiji/issues/529) rather than answered here.
-#:
-#: The census is referred to and not stated, which is #319's lesson at one remove: the name is
-#: what `--check` grades, and a number beside it would be graded by nothing.
-NOT_TRANSCRIBED_SENTENCE = (
-    "a plugins directory PyFiji may write into, which PluginInstaller.install reads three "
-    "times — PluginInstaller.java:64, :73 and :86 — and writes a file under at :93. This row "
-    "refuses at :86, the chooser statement, because that read is its second argument and is "
-    "the same read the other two arms stop at; #482 built the chooser itself and #529 built "
-    "the menu-bar rebuild at :97, so every statement of the destination fork at :61-91 now "
-    "has a counterpart here and what is left in front of all three arms is a ruling rather "
-    "than a transcription — docs/adr/0017-install-tiers.md reads the measured install and no "
-    "decision says this project may write into it, which is the question tools/write_census.py "
-    "exists to keep visible (plugin_installer.DESTINATION_SHAPES spells one name per shape "
-    "the fork distinguishes)")
-
-#: `:64` and `:73`, the two arms that never reach `:86`. Not a `MENU_GAPS` value and so not
-#: matched against `MECHANISM_NAMES`: `install` raises it, a click cannot select it, and
-#: `writer.py`'s split is the precedent — the row door says one sentence and the class door
-#: says what the caller's argument actually reached.
-#:
-#: **The two arms still refuse *above* their `mkdir` and the reason is now the simpler one.**
-#: It used to be that neither could reach the `savePlugin` at `:93` the directory is for, so
-#: creating it would leave a write with no read — the one shape `tools/write_census.py`
-#: exists to make visible. #529 removed that argument by building `:97`, and what replaces it
-#: is the ruling itself: the `mkdir` is already a write under the measured install's
-#: `plugins/`, so it is on the far side of the same undecided question as the file below it,
-#: and refusing above it is the only place that does not pre-empt the answer.
-DIRECTORY_ARM_SENTENCE = (
-    "a plugins directory PyFiji may write into — this arm refuses at the statement that asks "
-    "Menus for one (PluginInstaller.java:64, :73) rather than below the mkdir under it (:67, "
-    ":76), because that mkdir is itself a write into the measured install and is on the far "
-    "side of the ruling the row door's sentence states")
-
-#: `:80`. Four classes of `ij.macro`, whose only module here holds two static fields.
-TOOL_NAME_SENTENCE = (
-    "ij.macro.Tokenizer, and with it ij.macro.Program, ij.macro.Symbol and "
-    "ij.macro.MacroConstants — PluginInstaller.getToolName (PluginInstaller.java:110-138) "
-    "tokenizes a macro's source to find the string constant after its macro keyword, and "
-    "ij1/macro.py is this package's whole of ij.macro: two static fields and no parser")
 
 
 def url_file(url_string):
@@ -413,9 +303,6 @@ class PluginInstaller:
     arrangement: ij1's `run`, `install`, `savePlugin`, `download(File)` and `getToolName`
     are instance members, and `Opener.open` and `Macro_Runner.downloadJar` both reach
     `install` by constructing one (`(new PluginInstaller()).install(path)`).
-
-    No `MENU_COMMAND` and no `MENU_ROWS` at the bottom of this file: the row does not run,
-    so there is nothing for `BUILT_LABELS` to be a subset of. `writer.py`'s rule.
     """
 
     def run(self, arg=""):
@@ -428,15 +315,10 @@ class PluginInstaller:
             if (!validExtension(name)) { IJ.error("Plugin Installer", errorMessage()); return; }
             install(directory + name);
 
-        Three of its five statements complete in this port and two of them are the whole of
-        `command-effects.tsv:410`: the cancel at `:20-21` and the extension rejection at
-        `:22-24`. The row still refuses because `install` does, one statement later, and
-        because the argument this class is registered at is `""` — so a click reaches the
-        chooser at `:17` and hands whatever the user picked to `:27`.
-
-        **The two-argument `OpenDialog` is what makes `arg` load-bearing.** `arg` is the
-        constructor's `path`, so `IJ.run("Install... ", "path=…")` never shows a dialog
-        (`OpenDialog.java:37-45`) and a click shows one. `ij1/open_dialog.py` has both arms.
+        `arg` is registered as `""`, so a menu click shows the chooser at `:17` and hands
+        whatever the user picked to `:27`. Under `IJ.run("Install... ", "path=…")`,
+        `OpenDialog`'s macro arm decodes `path` without showing a dialog (`OpenDialog.java:37-45`),
+        which is how `command-effects.tsv:410` reaches `:22-24` (`validExtension` rejection).
         """
         from pyfiji.ij1.open_dialog import OpenDialog        # noqa: PLC0415
 
@@ -449,41 +331,40 @@ class PluginInstaller:
             IJ.error("Plugin Installer", error_message())    # :23
             return                                          # :24
         path = directory + name                             # :26
-        self.install(path)                                   # :27
+        self.install(path)                                  # :27
 
     def install(self, path):
-        """`PluginInstaller.install`, `:30-108` — transcribed down to its destination fork.
+        """`PluginInstaller.install`, `:30-108` — completed through `:97` (`updateImageJMenus`).
 
-        `public boolean` in ij1 and it **never throws**: every failure is a dialog and a
-        `False`. Two of those failures are here — a `download` that returned nothing
-        (`:50-51`) and a `.zip` with no underscore (`:54-58`) — and both are complete,
-        because both are above the fork.
+        `public boolean` in ij1 and it **never throws** on extension/file/cancel errors: a
+        missing file (`:50-51`), a `.zip` with no underscore (`:54-58`), a cancelled `SaveDialog`
+        (`:88-89`), or a failed `save_plugin` (`:93-94`) returns `False`.
 
-        The fork itself (`:61-91`) is where the row stops, and which statement it stops at
-        depends on the name — `DESTINATION_SHAPES` is the census and these are its arms:
+        The fork (`:61-91`) reads `menus.plugins_path()` (`Menus.getPlugInsPath()`):
 
-        * a name ending one of `TOOL_SUFFIXES` whose extension is also in
-          `MACRO_EXTENSIONS` meets `getToolName` at `:80`, one statement above the `:73`
-          that would have chosen its directory, and reports `TOOL_NAME_SENTENCE`;
-        * a `.jar` with no underscore (`:63`) or any other tool (`:72`) refuses at the
-          statement that reads `Menus.getPlugInsPath()`, and reports
-          `DIRECTORY_ARM_SENTENCE`;
-        * everything else falls through to `:85` and refuses at `:86`, which is
-          `NOT_TRANSCRIBED_SENTENCE` and the sentence `MENU_GAPS` publishes.
+        * `:63` (`is_library`) — `.jar` with no underscore -> `<plugins_dir>/jars`, falling back
+          to `plugins_dir` if `mkdir` fails (`:68-69`).
+        * `:72` (`is_tool`) — lower-cased path ending one of `TOOL_SUFFIXES` ->
+          `<plugins_dir>/Tools/`, falling back to `dir_ = None` if `mkdir` fails (`:77`).
+          Runs after `:63` without `else`, so `Arrowtool.jar` lands in `Tools`. For macro tools
+          (`:79`), `get_tool_name` (`:80`) resolves the `macro "...Tool..."` name if present.
+        * `:85` (`dir_ is None`) — `SaveDialog.with_default_dir("Save Plugin, Macro or Script...",
+          plugins_dir, name, None)` (`:86`).
 
-        `:72` is tested after `:63` and **overwrites** it, so a name that is both a library
-        jar and a tool — `Arrowtool.jar` — goes to `plugins/Tools`. The two arms share one
-        raise here because they share ij1's statement; the overwrite is recorded in the
-        census and in the comment at the raise rather than in a `dir` nothing reads.
+        When running standalone with no Fiji install (`menus.plugins_path() is None`),
+        `plugins_dir` is `None`: the `jars`/`Tools` arms leave `dir_ = None` rather than
+        inventing an unscanned directory (ADR 0020, ADR 0022 §5), so every install falls
+        through to `:86` with `default_dir=None`.
         """
-        from pyfiji.ij1 import opener                         # noqa: PLC0415
+        from pyfiji.ij1 import menus, opener                # noqa: PLC0415
+        from pyfiji.ij1.save_dialog import SaveDialog       # noqa: PLC0415
 
         is_url = "://" in path                              # :31
         lc_path = path.lower()                              # :32
         if is_url:                                          # :33
-            path = opener.update_url(path)                   # :34
-        is_tool = lc_path.endswith(TOOL_SUFFIXES)            # :35-36
-        is_macro = lc_path.endswith(MACRO_EXTENSIONS)        # :37
+            path = opener.update_url(path)                  # :34
+        is_tool = lc_path.endswith(TOOL_SUFFIXES)           # :35-36
+        is_macro = lc_path.endswith(MACRO_EXTENSIONS)       # :37
         data = None                                         # :38
         name = path                                         # :39
         if is_url:                                          # :40
@@ -491,44 +372,64 @@ class PluginInstaller:
             # `:42`'s second conjunct, `index<=path.length()-1`, is true for every index
             # `lastIndexOf` can return, so the `!=-1` test is the whole of the guard.
             # Transcribed rather than simplified: the citation has to resolve.
-            if index != -1 and index <= len(path) - 1:       # :42
-                name = path[index + 1:]                      # :43
-            data = download(path, name)                      # :44
+            if index != -1 and index <= len(path) - 1:      # :42
+                name = path[index + 1:]                     # :43
+            data = download(path, name)                     # :44
         else:
-            name = os.path.basename(path)                    # :46-47
-            data = self.download_file(path)                  # :48
-        if data is None:                                     # :50
-            return False                                     # :51
-        if name.endswith(".txt") and "_" not in name:         # :52
-            name = name[:-4] + ".ijm"                        # :53
-        if name.endswith(".zip"):                            # :54
-            if "_" not in name:                              # :55
+            name = os.path.basename(path)                   # :46-47
+            data = self.download_file(path)                 # :48
+        if data is None:                                    # :50
+            return False                                    # :51
+        if name.endswith(".txt") and "_" not in name:       # :52
+            name = name[:-4] + ".ijm"                       # :53
+        if name.endswith(".zip"):                           # :54
+            if "_" not in name:                             # :55
                 IJ.error("Plugin Installer",
                          "No underscore in file name:\n \n  " + name)   # :56
-                return False                                 # :57
-            name = name[:-4] + ".jar"                        # :59
-        # `:61`'s `String dir = null` has no counterpart: the three arms below each refuse at
-        # their own first statement, so nothing here ever holds a directory to test at `:85`.
-        # The citation is kept in the comments rather than in a variable no branch reads.
-        is_library = name.endswith(".jar") and "_" not in name   # :62
-        if is_tool and is_macro:                             # :72 then :79
-            # `:80` is one statement above the `:73` that would have chosen the directory,
-            # so this shape meets `getToolName` first and must not report the arm behind it.
-            self.get_tool_name(data)                         # :80
-        if is_library or is_tool:                            # :63, :72
-            # `:64` and `:73`, and the refusal is above each arm's `mkdir` (`:67`, `:76`)
-            # rather than below it — see this module's docstring, `DIRECTORY_ARM_SENTENCE`
-            # and `write_census.py:281`. One raise for two arms because they refuse at the
-            # same statement of ij1's, the read of `Menus.getPlugInsPath()`, and `:72`
-            # overwrites `:63` when both hold.
-            raise NotTranscribed(f"PyFiji has no {DIRECTORY_ARM_SENTENCE} yet")
-        # `:85-91` — `dir` is still null, so ij1 opens its second chooser. #482 built that
-        # chooser; what this arm stops on is the **argument** to it, `Menus.getPlugInsPath()`,
-        # which is the identical read `:67` and `:76` refuse at one arm over. #529 then built
-        # `:97`, so the raise stays at `:86` for the third ticket running and the sentence
-        # under it has changed again — this time from an absence to a ruling, which is the
-        # narrowest kind of progress a mechanism ticket can leave.
-        raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")     # :86
+                return False                                # :57
+            name = name[:-4] + ".jar"                       # :59
+        dir_ = None                                         # :61
+        plugins_dir = menus.plugins_path()                  # :64, :73, :86
+        is_library = name.endswith(".jar") and "_" not in name  # :62
+        if is_library:                                      # :63
+            if plugins_dir is not None:                     # standalone: no plugins/ -> chooser
+                dir_ = os.path.join(plugins_dir, JARS_SUBDIRECTORY)   # :64
+                if not os.path.exists(dir_):                # :66
+                    try:
+                        os.mkdir(dir_)                      # :67
+                    except OSError:
+                        dir_ = plugins_dir                  # :69
+        if is_tool:                                         # :72
+            if plugins_dir is not None:                     # standalone: no plugins/ -> chooser
+                dir_ = os.path.join(plugins_dir, TOOLS_SUBDIRECTORY) + os.sep  # :73
+                if not os.path.exists(dir_):                # :75
+                    try:
+                        os.mkdir(dir_)                      # :76
+                    except OSError:
+                        dir_ = None                         # :77
+            if dir_ is not None and is_macro:               # :79
+                name2 = self.get_tool_name(data)            # :80
+                if name2 is not None:                       # :81
+                    name = name2                            # :82
+        if dir_ is None:                                    # :85
+            sd = SaveDialog.with_default_dir(
+                "Save Plugin, Macro or Script...",
+                plugins_dir, name, None)                    # :86
+            name2 = sd.get_file_name()                      # :87
+            if name2 is None:                               # :88
+                return False                                # :89
+            dir_ = sd.get_directory()                       # :90
+        dest = os.path.join(dir_ or "", name)               # :93
+        if not self.save_plugin(dest, data):                # :93
+            return False                                    # :94
+        if name.endswith(".java"):                          # :95
+            from pyfiji.ij1.compiler import Compiler        # noqa: PLC0415
+
+            Compiler().run(dest)                            # :96
+        menus.update_imagej_menus()                         # :97
+        # `:98-106` — tool autorun (`Macro_Runner` for macro tools and `IJ.run` for `.class`
+        # tools) is omitted after `:97`; see the module docstring.
+        return True                                         # :107
 
     def download_file(self, path):
         """`PluginInstaller.download(File f)`, `:201-220` — the local-file overload.
@@ -548,8 +449,7 @@ class PluginInstaller:
         makes them agree in the direction ij1's static one already chose.
 
         Package-private in ij1 and a method here for the same reason `install` is: the class
-        is the caller. **The only statement of `install` above the fork that touches a
-        disk**, and the reason the fork's refusals are not reached on a missing file.
+        is the caller.
         """
         if not os.path.exists(path):                        # :202
             IJ.error("Plugin Installer", f"File not found: {path}")   # :203
@@ -572,13 +472,6 @@ class PluginInstaller:
             out.close();
             catch (IOException e) { IJ.error("Plugin Installer", ""+e); return false; }
 
-        **Transcribed although every arm of `install` refuses above it**, which is
-        `java_properties.show`'s reason: the assertable part of a class that stops early is
-        its shape, and this is the one piece of `install`'s tail a test can grade without a
-        plugins directory. Nothing in this package calls it, and that is now the *whole* of
-        what separates this row from running — see this module's docstring on what
-        [#529](https://github.com/aseeber/PyFiji/issues/529) left underneath.
-
         The `catch` is `IOException` and not `Exception` (`:145`), so a `SecurityException`
         from the open propagates out of `install` in ij1 — the one way that `public boolean`
         does throw. Reproduced by catching `OSError` alone.
@@ -586,31 +479,56 @@ class PluginInstaller:
         try:
             with open(path, "wb") as handle:                # :142
                 handle.write(data)                          # :143
-        except OSError as e:                                 # :145
+        except OSError as e:                                # :145
             IJ.error("Plugin Installer", f"{type(e).__name__}: {e}")   # :146
             return False                                    # :147
         return True                                         # :149
 
     def get_tool_name(self, data):
-        """`PluginInstaller.getToolName`, `:110-138` — refused, and unreachable from here.
+        """`PluginInstaller.getToolName`, `:110-138`.
 
-        It tokenizes the macro source, walks the code array for a `MACRO` token followed by
-        a `STRING_CONSTANT`, reads that constant out of the symbol table, truncates it at
-        `"Tool"` and spells the result with underscores. Four `ij.macro` classes, and
-        `ij1/macro.py` is this package's whole of that package.
-
-        **Unreachable from `install`**, because the arm that would call it refuses at `:73`
-        one statement earlier; `install` calls it anyway on that shape so the refusal a
-        caller sees names the gap it would have met first rather than the one behind it.
-        Named rather than stubbed, `macro_installer.install_library`'s reason and
-        `CONTEXT.md`'s twelfth caution.
+        Tokenizes the macro source, walks the code array for a `MACRO` token followed by a
+        `STRING_CONSTANT`, reads that constant out of the symbol table, truncates it at
+        `"Tool"` and replaces spaces with underscores before appending `".ijm"`.
         """
-        raise NotTranscribed(f"PyFiji has no {TOOL_NAME_SENTENCE} yet")   # :113
+        from pyfiji.ij1 import macro_constants as mc        # noqa: PLC0415
+        from pyfiji.ij1.tokenizer import Tokenizer          # noqa: PLC0415
+
+        text = data.decode("utf-8", errors="replace")       # :111
+        name = None                                         # :112
+        tok = Tokenizer()                                   # :113
+        pgm = tok.tokenize(text)                            # :114
+        code = pgm.get_code()                               # :115
+        symbol_table = pgm.get_symbol_table()               # :116
+        for i in range(len(code)):                          # :117
+            token = code[i] & mc.TOK_MASK                   # :118
+            if token == mc.MACRO and i + 1 < len(code):     # :119
+                next_token = code[i + 1] & mc.TOK_MASK      # :120
+                if next_token == mc.STRING_CONSTANT:        # :121
+                    address = code[i + 1] >> mc.TOK_SHIFT   # :122
+                    symbol = symbol_table[address]          # :123
+                    name = symbol.str                       # :124
+                    break                                   # :125
+        if name is None:                                    # :129
+            return None                                     # :130
+        index = name.find("Tool")                           # :131
+        if index == -1:                                     # :132
+            return None                                     # :133
+        name = name[:index + 4]                             # :134
+        name = name.replace(" ", "_")                       # :135
+        name = name + ".ijm"                                # :136
+        return name                                         # :137
 
 
 # ---------------------------------------------------------------------------
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
+
+#: Empty since [#656](https://github.com/aseeber/PyFiji/issues/656) (ADR 0022 Ruling R4).
+#: Kept as an empty dict for `compiler.py:717`'s reason: a module that spells it empty
+#: says *this class owes the queue nothing* where a missing name cannot be told from an
+#: oversight.
+MENU_GAPS: dict[str, str] = {}
 
 #: The one label this class answers — `IJ_Props.txt`'s `plug-in06`, whose value is
 #: `"Install... [M]",ij.plugin.PluginInstaller`, so the argument is `""` and `run` takes its
@@ -620,6 +538,9 @@ class PluginInstaller:
 #: by `ij.plugin.MacroInstaller` — `macro_installer.MENU_ROWS` is the other one, and its own
 #: comment is where the pair is argued. `executer._claim` is what keeps two modules from
 #: claiming one label; these two strings are not equal.
-MENU_GAPS = {
-    "Install... ": NOT_TRANSCRIBED_SENTENCE,     # IJ_Props.txt plug-in06
+MENU_ROWS = {
+    "Install... ": "",                                      # IJ_Props.txt plug-in06
 }
+
+#: The factory `executer.register` stores beside each label of `MENU_ROWS`.
+MENU_COMMAND = PluginInstaller
