@@ -4,6 +4,21 @@ Thank you for contributing to PyFiji! PyFiji is an **independent open-source pro
 
 Before writing code, please read the architecture, cleanroom licensing rules, and verification workflow below.
 
+## How Contributions Land
+
+- **Open an issue first** for anything bigger than a small fix, so the approach is agreed before you spend time on it. Usage questions belong on the [image.sc forum](https://forum.image.sc/); see [`SUPPORT.md`](SUPPORT.md).
+- **Pull requests from outside are reviewed by the maintainer, by hand.** Most of PyFiji is written by AI agents working through `ready-for-agent` tickets (see the README's *How PyFiji Is Built*). That loop never picks up outside pull requests.
+- **Expect to rebase.** Agent work lands often, and some documents carry counts that each change updates, so your branch may need a rebase before it merges. The maintainer will help.
+- Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## AI-Assisted Contributions
+
+You may use AI tools. The same rules apply to every line however it was written: the provenance line, the Layer A citations, the Layer B cleanroom rule, and the tests. Please:
+
+- say in the pull request which tools you used and for what, and add an `Assisted-by:` or `Co-Authored-By:` trailer to the commits;
+- understand the change well enough to explain it and answer review questions yourself;
+- don't submit pull requests that an agent opened on its own without your review.
+
 ---
 
 ## 1. Development Setup
