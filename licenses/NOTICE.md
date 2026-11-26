@@ -66,3 +66,21 @@ Institutes of Health by a federal employee, and so not subject to copyright unde
 attribution only.
 
 - Upstream: <https://github.com/imagej/ImageJ>
+
+## Libraries frozen into the standalone app
+
+The standalone one-folder builds attached to each GitHub release also contain
+these Python libraries, together with the native code their wheels vendor. Each
+library's own licence files ship inside the bundle, in its `*.dist-info` folder,
+and `packaging/build_onefolder.py` refuses to finish a bundle without them.
+
+| Library | Licence |
+| --- | --- |
+| [NumPy](https://numpy.org/) | BSD-3-Clause, with 0BSD, MIT, Zlib and CC0-1.0 for code it vendors |
+| [Pillow](https://python-pillow.github.io/) | MIT-CMU, with the licences of the image libraries its wheels bundle |
+| [tifffile](https://github.com/cgohlke/tifffile) | BSD-3-Clause |
+| [simplejpeg](https://gitlab.com/jfolz/simplejpeg) | MIT |
+| [imagecodecs](https://github.com/cgohlke/imagecodecs), when built with the `codecs` extra | BSD-3-Clause |
+
+Installing PyFiji with `pip` installs these libraries separately instead, each
+carrying its own licence.

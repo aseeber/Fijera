@@ -264,3 +264,42 @@ def test_ci_workflow_runs_release_check_macro_corpus_and_3os_packaging() -> None
         assert os_label in pkg_section, f"packaging job missing {os_label}"
     assert "verify_wheel" in pkg_section
     assert "packaging/build_onefolder.py --check" in pkg_section
+
+
+# ---------------------------------------------------------------------------
+# 4. Third-party licence notices inside the one-folder bundle
+# ---------------------------------------------------------------------------
+
+def _write_dist_info(root: pathlib.Path, name: str, version: str, licence: str | None) -> None:
+    info = root / f"{name}-{version}.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text(f"Name: {name}\n", encoding="utf-8")
+    if licence:
+        (info / "licenses").mkdir()
+        (info / "licenses" / licence).write_text("licence text\n", encoding="utf-8")
+
+
+def test_dependency_licences_found_in_bundle(tmp_path: pathlib.Path) -> None:
+    mod = _load_build_onefolder()
+    internal = tmp_path / "pyfiji" / "_internal"
+    for name in mod.BUNDLED_DISTRIBUTIONS:
+        _write_dist_info(internal, name, "1.0", licence="LICENSE")
+    assert mod.find_missing_dependency_licenses(tmp_path / "pyfiji") == []
+    found = mod.dependency_licence_files(tmp_path / "pyfiji")
+    assert {name: [f.name for f in files] for name, files in found.items()} == {
+        name: ["LICENSE"] for name in mod.BUNDLED_DISTRIBUTIONS
+    }
+
+
+def test_dependency_licences_name_what_is_missing(tmp_path: pathlib.Path) -> None:
+    mod = _load_build_onefolder()
+    internal = tmp_path / "pyfiji" / "_internal"
+    absent, unlicensed, *rest = mod.BUNDLED_DISTRIBUTIONS
+    # Present but carrying no licence file, and spelled the way a wheel may spell it.
+    _write_dist_info(internal, unlicensed.capitalize(), "2.0", licence=None)
+    for name in rest:
+        _write_dist_info(internal, name, "1.0", licence="COPYING.txt")
+    errors = mod.find_missing_dependency_licenses(tmp_path / "pyfiji")
+    assert len(errors) == 2
+    assert f"no {absent}-*.dist-info" in errors[0]
+    assert errors[1].startswith(f"missing {unlicensed} licence notices") and "no licence file" in errors[1]
