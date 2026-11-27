@@ -87,13 +87,22 @@ every image whose calibration has one unit — the overwhelming majority — whi
 `pixelWidth`/`pixelHeight` swap unconditionally two lines above. A reader who expected the
 four statements to travel together would be wrong about three quarters of them.
 
-WHAT IS NOT HERE, AND IT IS ONE CALL ON ONE ARM
-================================================
+WHAT IS NOT HERE, AND WHAT `rotateOverlay` NOW REACHES
+======================================================
 
-**`Overlay.rotate` (`Overlay.java:355-368`)**, reached from `rotateOverlay:85` — `ij1/overlay.py`
-does not yet transcribe `Overlay.rotate` (which delegates each ROI to `roi_rotator.rotate`),
-the same missing method `ij1/rotator.py:437` refuses at, and the only two rows in the tree that
-reach it. `rotate_overlay` below is the refusal, and **it is unreachable on any image without an overlay**: `setup:19-20` leaves the field `null` when `imp.getOverlay()` is null, and `:80` tests it. Where `Rotator` had to reason about an *empty* overlay because its own `setup` manufactures one, this class has the plain null and the arm is simply not taken.
+**`Overlay.rotate` (`Overlay.java:355-368`) is now transcribed in `ij1/overlay.py` and
+wired into `rotate_overlay:85`**, followed by `Overlay.translate` (`Overlay.java:196-199`,
+called via `translate_double`) at `:86`. **It is unreachable on any image without an overlay**: `setup:19-20` leaves the
+field `null` when `imp.getOverlay()` is null, and `:80` tests it. Where `Rotator` had to
+reason about an *empty* overlay because its own `setup` manufactures one, this class has
+the plain null and the arm is simply not taken.
+
+For an image *with* an overlay, `RoiRotator.rotate` (`RoiRotator.java`) produces
+`sub_pixel=True` polygon ROIs for area selections (`RECTANGLE`, `POLYGON`, `OVAL`, `POINT`),
+so `:86`'s `Overlay.translate_double` reaches `Roi.translate` (`ij1/roi.py`), which still
+refuses (`NotTranscribed`) on `sub_pixel=True` or fractional half-size shifts (`(w-h)/2.0`).
+Non-subpixel `LINE` overlays on images where `(w-h)/2.0` is an integer rotate and translate
+end to end.
 
 `firstSlice` (`:14`, `:80`, `:89`) is a **dead guard**, and this is the second thing the
 flag word decides. It exists so that a stack rotation turns the overlay once rather than
@@ -112,8 +121,8 @@ with no Fiji running, built by `tools/transformer_reference.js` and diffed cell 
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (image_processor, image_stack, plugin_filter, shortfall,
-                        stack_processor)
+from pyfiji.ij1 import (image_processor, image_stack, overlay as overlay_module,
+                        plugin_filter, stack_processor)
 
 #: `:22` — the flip arms' flag word, before `IJ.setupDialog` has had its say. `NO_UNDO`
 #: rather than nothing, so the *"There is no Undo"* note `setupDialog:1270` appends to its
@@ -267,8 +276,8 @@ class Transformer:
         origin off the image. The order is the finding, and it is one statement apart.
 
         **The overlay is turned before the stack is replaced too** (`:49`/`:58` against
-        `:66`), so `rotateOverlay` sees the old width and height at `:81-82`. It refuses
-        here for `ij.plugin.RoiRotator`, and only on an image that has an overlay.
+        `:66`), so `rotateOverlay` sees the old width and height at `:81-82` and delegates
+        to `Overlay.rotate` (`Overlay.java:355-368`) and `Overlay.translate` (`:196-199`).
 
         `imp.setStack(null, s2)` is `image_stack.set_stack`, which reshapes the flat slice
         list back onto the image's channel/slice/frame split and carries the labels — the
@@ -331,17 +340,22 @@ class Transformer:
         `firstSlice` is cleared on every call including the ones that do nothing, and read
         by nothing that can see `false` — see the module docstring.
         """
+        was_first = self.first_slice
         self.first_slice = False                             # :89
-        if self.overlay is None or len(self.overlay) == 0:   # :80
+        if self.overlay is None or len(self.overlay) == 0 or not was_first:  # :80
             return
-        raise shortfall.NotTranscribed(
-            "Overlay.rotate:355-368 is not yet transcribed in ij1/overlay.py (it turns every "
-            "ROI via RoiRotator.rotate) -- the same refusal ij1/rotator.py:437 carries, and "
-            "these two rows are the only callers in the pinned tree. Transformer.setup:19-20 "
-            "leaves the field null when the image has no overlay and :80 tests it, so no "
-            "specimen without one reaches this. Overlay.translate(double,double):196-199 is "
-            "the second half and ij1/overlay.py has it as translate_double since #447, so "
-            "Overlay.rotate is now the whole of what this arm still owes")
+        xcenter = self.imp.width / 2.0                       # :81
+        ycenter = self.imp.height / 2.0                      # :82
+        diff1 = xcenter - ycenter                            # :83
+        diff2 = ycenter - xcenter                            # :84
+        if isinstance(self.overlay, overlay_module.Overlay):
+            overlay2 = self.overlay.rotate(                  # :85
+                angle, xcenter, ycenter)
+        else:
+            overlay2 = overlay_module.rotate(                # :85
+                self.overlay, angle, xcenter, ycenter)
+        overlay2.translate_double(diff2, diff1)              # :86
+        self.imp.set_overlay(overlay2)                       # :87
 
 
 #: The four rows, from `IJ_Props.txt:192-196`'s `transform01`, `02`, `04` and `05`.
@@ -366,7 +380,8 @@ MENU_COMMAND = Transformer
 #: the backlog (`command_survey.classify_row`), which is what this tuple is for, and
 #: `executer.ROW_DECLARATIONS` requires it of any module declaring more than one label.
 #:
-#: The one refusal in the file — `rotate_overlay` — is on an arm no image without an
-#: overlay reaches, which is the same bargain `ij1/rotator.py` and `ij1/filler.py` already
-#: strike, and the two flips do not go near it.
+#: `rotate_overlay` now delegates to `Overlay.rotate` (`Overlay.java:355-368`) and
+#: `Overlay.translate` (`Overlay.java:196-199`, via `translate_double`); images without
+#: an overlay skip the arm at `:80`, and sub-pixel or fractional shifts still meet
+#: `Roi.translate:295-298`.
 BUILT_LABELS = tuple(MENU_ROWS)
