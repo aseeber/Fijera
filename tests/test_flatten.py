@@ -1030,7 +1030,9 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # rather than of the sample.
     # 9 -> 8 after Batch 6 (B6-7): `Overlay Options...` left (`ij.gui.RoiProperties` retired).
     # 8 -> 4 after Batch 11 (B11-1): `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
-    assert len(live) == 4, (
+    # 4 -> 2 after Batch 22 (B22-1/B22-2): `Install... ` and `Print...` ran.
+    # 2 -> 1 after Batch 23 (B23-1 / #650): `Labels...` ran, leaving `Threads`.
+    assert len(live) == 1, (
         "8 after Batch 6 (`B6-7` Overlay Options...); "
         "10 after #647; 9 after Batch 5 (`B5-6` Show Info...); "
         "76 across #536, which freed no label; 73 after #537's three; 71 after #535's two; "
@@ -1218,7 +1220,9 @@ def test_the_queue_fell_by_one_label_where_the_name_gated_four():
     # this vocabulary because somebody decided something; this one left because somebody
     # wrote sixty-seven lines. The axis is real and it is not the only axis.
     # **5 -> 4 with Batch 6 (`B6-7`)**, `ij.gui.RoiProperties` retired (`Overlay Options...` runs).
-    assert len(cs.MECHANISM_NAMES) == 4, (
+    # **4 -> 2 with Batch 22 (`B22-1`/`B22-2`)**, `a plugins directory PyFiji may write into` and `java.awt.print.PrinterJob` retired.
+    # **2 -> 1 with Batch 23 (`B23-1` / #650)**, `an overlay's label properties` retired.
+    assert len(cs.MECHANISM_NAMES) == 1, (
         # The chain below runs to #649 and is not exhaustive after it: #648, #655 and #647
         # each took one more and are recorded in the comment block above rather than here,
         # because what this string collects is the *firsts* and those three repeat shapes

@@ -1202,7 +1202,9 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # could not see: *nobody decided anything, the code was simply absent*. `java.awt.Robot`
     # is still here and is still on the other side of all three.
     # **5 -> 4 with Batch 6 (B6-7)**: retired `ij.gui.RoiProperties` via `OverlayCommands.options`.
-    assert len(cs.MECHANISM_NAMES) == 4
+    # **4 -> 2 with Batch 22 (B22-1/B22-2)**: retired `a plugins directory PyFiji may write into` and `java.awt.print.PrinterJob`.
+    # **2 -> 1 with Batch 23 (B23-1 / #650)**: retired `an overlay's label properties`.
+    assert len(cs.MECHANISM_NAMES) == 1
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1355,7 +1357,9 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # **10 -> 9 with Batch 5 (`B5-6`)**, `Show Info...` ran and left the queue.
     # **9 -> 8 with Batch 6 (`B6-7`)**, `Overlay Options...` ran and left the queue.
     # **8 -> 4 with Batch 11 (`B11-1`)**, `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran and left the queue.
-    assert len(cs.live_refusals()) == 4
+    # **4 -> 2 with Batch 22 (`B22-1`/`B22-2`)**, `Install... ` and `Print...` ran and left the queue.
+    # **2 -> 1 with Batch 23 (`B23-1` / #650)**, `Labels...` ran and left the queue (`Threads` remains).
+    assert len(cs.live_refusals()) == 1
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():
@@ -1375,7 +1379,8 @@ def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():
     reaches = {name: len([label for label, sentence in cs.live_refusals().items()
                           if cs.mechanism_named(sentence) == name])
                for name in mechanism_reach.NARROW}
-    assert max(reaches.values()) <= mechanism_reach.NARROW_REACH
+    # Batch 22 (`B22-2`) retired `java.awt.print.PrinterJob`, leaving `NARROW` empty `()`.
+    assert max(reaches.values(), default=0) <= mechanism_reach.NARROW_REACH
     assert 3 not in set(reaches.values()), (
         "no surviving NARROW member reaches three rows, which is what makes the constant's "
         "value a choice rather than a derivation")

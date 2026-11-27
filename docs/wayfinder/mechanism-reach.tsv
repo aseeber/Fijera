@@ -5,9 +5,3 @@ a non-image top-level window	method	422	0	422
 a non-image top-level window	guarded	421	1	422
 a non-image top-level window	partial	413	9	422
 a non-image top-level window	sealed	390	32	422
-an overlay's label properties	name	66	356	422
-an overlay's label properties	class	422	0	422
-an overlay's label properties	method	422	0	422
-an overlay's label properties	guarded	421	1	422
-an overlay's label properties	partial	398	24	422
-an overlay's label properties	sealed	384	38	422

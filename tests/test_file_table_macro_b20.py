@@ -93,11 +93,11 @@ def test_file_and_table_partitions_and_remaining_absences():
         for m in Functions.TABLE_MEMBERS + Functions.TABLE_MEMBERS_ABSENT:
             assert f'"{m}"' in table_chain, m
 
+    # Batch 23 (`B23-2`): `Table.setLocAndSize` and `Table.setLocationAndSize` landed.
+    assert Functions.TABLE_MEMBERS_ABSENT == ()
     for src, expected in (
         ('s = File.openUrlAsString("http://example.com");', "File.openUrlAsString"),
         ('s = File.openDialog("Pick");', "File.openDialog"),
-        ("Table.setLocAndSize(0, 0, 100, 100);", "Table.setLocAndSize"),
-        ("Table.setLocationAndSize(0, 0, 100, 100);", "Table.setLocationAndSize"),
     ):
         with pytest.raises(NotTranscribed, match=expected):
             Interpreter().run_with_argument(src, None)

@@ -1114,7 +1114,8 @@ def test_create_overlay_went_home_to_its_own_class_and_this_one_still_reaches_it
     assert overlay_labels.create_overlay() == []
     assert not hasattr(overlay_commands, "create_overlay")
     factory, _entry = executer.COMMANDS["Labels..."]
-    assert factory.__name__ == "NeedsMechanism"
+    # Batch 23 (`B23-1` / #650): `Labels...` moved from `overlay_labels.MENU_GAPS` to `MENU_ROWS`.
+    assert factory.__name__ == "OverlayLabels"
     assert "Labels..." not in overlay_commands.MENU_ROWS
     assert "Labels..." not in overlay_commands.MENU_GAPS
 

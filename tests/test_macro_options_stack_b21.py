@@ -199,8 +199,9 @@ def test_ij_rename_results_one_and_two_arg_and_redirect_error_messages():
 
 
 def test_string_copy_paste_and_copy_results_headless_without_qt():
-    assert {"copy", "copyResults", "paste"} <= set(Functions.STRING_MEMBERS)
-    assert Functions.STRING_MEMBERS_ABSENT == ("show", "setFontSize")
+    # Batch 23 (`B23-2`): `String.show` and `String.setFontSize` landed, emptying `STRING_MEMBERS_ABSENT`.
+    assert {"copy", "copyResults", "paste", "show", "setFontSize"} <= set(Functions.STRING_MEMBERS)
+    assert Functions.STRING_MEMBERS_ABSENT == ()
 
     out = _run_macro_last(
         'String.copy("alpha\\tbeta\\n1\\t2");'
@@ -264,13 +265,12 @@ def test_ten_new_set_option_arms_and_prefix_ordering():
     imp = _make_stack(slices=1, title="opt.tif")
     WindowManager.set_current_image(imp)
 
-    # First ensure boolean validation and prefix order hold.
+    # First ensure boolean validation and still-absent option refusal hold.
+    # Batch 23 (`B23-2`): `setOption("show all", ...)` and `setOption("show", ...)` now run.
     with pytest.raises(MacroError):
         Interpreter().run_with_argument('setOption("waitForCompletion", 2);', None)
-    with pytest.raises(NotTranscribed, match="RoiManager"):
-        Interpreter().run_with_argument('setOption("show all", true);', None)
-    with pytest.raises(NotTranscribed, match="Analyzer\\.setOption"):
-        Interpreter().run_with_argument('setOption("show", true);', None)
+    with pytest.raises(NotTranscribed, match="disablePopupMenu"):
+        Interpreter().run_with_argument('setOption("disablePopupMenu", true);', None)
 
     prefs.set(prefs.CALIBRATE_CONVERSIONS, True)
     _run_macro(

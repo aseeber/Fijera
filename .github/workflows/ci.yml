@@ -137,7 +137,10 @@ jobs:
             tests/test_samples_repro_b22.py \
             tests/test_macro_table_dialog_b22.py \
             tests/test_plugin_installer.py \
-            tests/test_printer.py
+            tests/test_printer.py \
+            tests/test_overlay_r2.py \
+            tests/test_macro_string_table_dialog.py \
+            tests/test_repo_hygiene.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

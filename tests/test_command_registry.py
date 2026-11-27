@@ -662,7 +662,7 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
     assert ambiguous, "the loop above is vacuous on an empty queue"
 
 
-def test_first_match_wins_when_two_patterns_do_compete():
+def test_first_match_wins_when_two_patterns_do_compete(monkeypatch):
     """The tie-break, exercised by a synthetic sentence because no real one reaches it.
 
     #148's precedent for an inert branch: plant the case rather than leave the branch
@@ -683,10 +683,17 @@ def test_first_match_wins_when_two_patterns_do_compete():
     runs. So the one assertion here that can never go stale is the two `order.index` reads,
     because they name no member — `PARTNER` below is derived from the tuple's own order so the
     next retirement re-points it rather than reddening this file.
+    # Batch 23 (`B23-1` / #650): `MECHANISM_NAMES` now holds only `"a non-image top-level window"`,
+    # so plant a synthetic second partner to exercise the first-match-wins loop tie-break.
     """
+    partner = "synthetic.partner.mechanism"
+    monkeypatch.setattr(
+        cs, "MECHANISM_NAMES",
+        cs.MECHANISM_NAMES + ((partner, r"synthetic\.partner\.mechanism"),),
+    )
     order = [name for name, _pattern in cs.MECHANISM_NAMES]
     window = order.index("a non-image top-level window")
-    partner = order[window + 1]
+    assert order[window + 1] == partner
     both = f"{partner} running inside a non-image top-level window"
     assert cs.mechanism_named(both) == "a non-image top-level window"
     assert order.index("a non-image top-level window") < order.index(partner)
@@ -2611,7 +2618,9 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # **10 -> 9 with Batch 5 (`B5-6`)**: `Show Info...` ran (`ImageInfo`).
     # **9 -> 8 with Batch 6 (`B6-7`)**: `Overlay Options...` ran (`RoiProperties`).
     # **8 -> 4 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
-    assert sum(counts) == len(live) == 4, (
+    # **4 -> 2 with Batch 22 (`B22-1`/`B22-2`)**: `Install... ` and `Print...` ran.
+    # **2 -> 1 with Batch 23 (`B23-1` / #650)**: `Labels...` ran, leaving `Threads`.
+    assert sum(counts) == len(live) == 1, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2981,7 +2990,10 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # of this file's movements were caused by the same reading being got right twice**, once
     # about where the arm stops and once about what it stops on, and that is the only member
     # of this set whose arrival and departure share a cause.
-    assert sources == {
+    # Batch 22/23: `PluginInstaller.java`, `Printer.java`, `OverlayLabels.java`, and `Overlay.java`
+    # left as `Install... `, `Print...`, and `Labels...` ran; `Threads` cites no `.java:line` in
+    # its refusal sentence, so `sources` is now empty `set()`.
+    assert sources == set([
                        # ~~`SimpleCommands.java`~~ **left with
                        # [#649](https://github.com/aseeber/PyFiji/issues/649)**, and it is
                        # the **first file to leave this set because its class has no live
@@ -3279,7 +3291,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # statement an arm stops at or a call it stops on, and the reason is
                        # that the mechanism itself is a field: a sentence about five absent
                        # properties has nowhere else to point.
-                       "OverlayLabels.java", "Overlay.java",
+                       # Batch 23 (`B23-1` / #650): `OverlayLabels.java` and `Overlay.java` left when `Labels...` ran.
                        # **`FFT.java` LEFT THIS SET with
                        # [#352](https://github.com/aseeber/PyFiji/issues/352), and it is the
                        # first departure since #158's** -- the paragraph above is written
@@ -3313,7 +3325,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # where the paid mechanism landed and `Toolbar.java` was **never** in
                        # this set — the sentence named `RoiDefaultsDialog.java:50-51`, the
                        # call site, not `Toolbar.java:1069`, the body.
-                       "Printer.java",
+                       # Batch 22 (`B22-2`): `Printer.java` left when `Print...` ran.
                        # ~~`MemoryMonitor.java`~~ **left with
                        # [#657](https://github.com/aseeber/PyFiji/issues/657)**, by
                        # this set's first reason -- its one citing row runs -- and it
@@ -3698,7 +3710,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # The second is `writer.py`'s twelve rows' shape — `ij.io.SaveDialog`
                        # is named as a class with no line, because there is no line of it in
                        # this port to send a reader to.
-                       "PluginInstaller.java",
+                       # Batch 22 (`B22-1`): `PluginInstaller.java` left when `Install... ` ran.
                        # **[#409](https://github.com/aseeber/PyFiji/issues/409) adds one file
                        # and re-cites another.** `Image > Stacks > Plot Z-axis Profile`'s
                        # sentence names `ZAxisProfiler.java:252` *and* `Analyzer.java:545-546`,
@@ -3946,7 +3958,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # sentence pointing at a **call**, and a refusal that pointed at a
                        # command string would be the first that no walk of ij1's call
                        # graph could have found.
-                       }, sources
+                       ]), sources
 
 
 # ---------------------------------------------------------------------------

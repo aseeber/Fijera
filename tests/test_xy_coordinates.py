@@ -998,7 +998,10 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # few landings is a countdown and `tests/test_menu_marks.py`'s floor is the precedent
     # for saying so out loud instead of quietly lowering it again.
     # Batch 11 (`B11-1`): all four surviving entries tie at 1 label each.
-    assert by_mechanism[ranked[1]] <= by_mechanism["a non-image top-level window"]
+    # Batch 23 (`B23-1` / #650): `"a non-image top-level window"` is the sole surviving entry.
+    assert ranked[0] == "a non-image top-level window"
+    if len(ranked) > 1:
+        assert by_mechanism[ranked[1]] <= by_mechanism["a non-image top-level window"]
     # **AND THE RUNNER-UP MOVED AT [#562](https://github.com/aseeber/PyFiji/issues/562),
     # FOR THE FIRST TIME SINCE THIS LINE WAS WRITTEN.** 12 against
     # `ij.macro.Interpreter`'s **9**, because `Process ▸ Batch`'s `Macro... ` and
@@ -1097,7 +1100,9 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # holds on the second consecutive landing to change the leader's size.
     # **(6, 1) -> (5, 1) with Batch 5 (`B5-6`)**: `Image > Show Info...` ran.
     # **(5, 1) -> (1, 1) with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
-    assert (by_mechanism["a non-image top-level window"], by_mechanism[ranked[1]]) == (1, 1)
+    # **Batch 23 (`B23-1` / #650)**: `"a non-image top-level window"` (`Threads`) is the sole surviving entry.
+    assert ranked == ["a non-image top-level window"]
+    assert by_mechanism["a non-image top-level window"] == 1
 
 
 def test_the_row_leaves_the_queue_and_the_backlog_together():

@@ -68,20 +68,18 @@ def _run_macro(code: str, options: str = "") -> list[str]:
 def test_dialog_members_inventory_and_remaining_absences():
     built = set(Functions.DIALOG_MEMBERS)
     absent = set(Functions.DIALOG_MEMBERS_ABSENT)
-    assert len(Functions.DIALOG_MEMBERS) == 27
-    assert Functions.DIALOG_MEMBERS_ABSENT == ("addImage",)
+    # Batch 23 (`B23-2`): `Dialog.addImage` landed (`DIALOG_MEMBERS` 27 -> 28, `DIALOG_MEMBERS_ABSENT` empty).
+    assert len(Functions.DIALOG_MEMBERS) == 28
+    assert Functions.DIALOG_MEMBERS_ABSENT == ()
     assert not (built & absent)
     expected_new = {
-        "createNonBlocking",
+        "createNonBlocking", "addImage",
         "addNumber", "getNumber", "addSlider", "addDirectory", "addFile",
         "addImageChoice", "getImageChoice", "addCheckboxGroup",
         "addToSameRow", "addHelp", "setLocation", "getLocation",
         "enableYesNoCancel", "getYesNoCancel",
     }
     assert expected_new <= built
-
-    with pytest.raises(NotTranscribed, match="Dialog\\.addImage"):
-        Interpreter().run_with_argument('Dialog.create("t"); Dialog.addImage("x.tif");', None)
 
     with pytest.raises(MacroError) as caught:
         Interpreter().run_with_argument('Dialog.create("t"); Dialog.noSuchMember();', None)

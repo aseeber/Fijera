@@ -99,32 +99,30 @@ def _clean_b22_state():
 
 
 def test_b22_inventories_and_remaining_absences():
-    assert Functions.TABLE_MEMBERS_ABSENT == ("setLocAndSize", "setLocationAndSize")
+    # Batch 23 (`B23-2`): `Table.setLocAndSize`, `Table.setLocationAndSize`, `Dialog.addImage`,
+    # and `setOption("show all"/"show")` landed, emptying `TABLE_MEMBERS_ABSENT` and
+    # `DIALOG_MEMBERS_ABSENT` and reducing `OPTIONS_ABSENT` from 10 to 8.
+    assert Functions.TABLE_MEMBERS_ABSENT == ()
     assert Functions.TABLE_PREFIXES_ABSENT == ()
     assert {
         "getSelectionStart", "getSelectionEnd", "setSelection",
-        "showHistogramTable", "list",
+        "showHistogramTable", "list", "setLocAndSize", "setLocationAndSize",
     } <= set(Functions.TABLE_MEMBERS)
     assert not (set(Functions.TABLE_MEMBERS) & set(Functions.TABLE_MEMBERS_ABSENT))
 
-    assert Functions.DIALOG_MEMBERS_ABSENT == ("addImage",)
-    assert "createNonBlocking" in Functions.DIALOG_MEMBERS
+    assert Functions.DIALOG_MEMBERS_ABSENT == ()
+    assert {"createNonBlocking", "addImage"} <= set(Functions.DIALOG_MEMBERS)
     assert not (set(Functions.DIALOG_MEMBERS) & set(Functions.DIALOG_MEMBERS_ABSENT))
 
-    assert len(Functions.OPTIONS_ABSENT) == 10
+    assert len(Functions.OPTIONS_ABSENT) == 8
     for newly_built in (
         "wand", "points", "jfilechooser", "auto", "antialiasedtext",
-        "flipfitsimages", "opengrayscale", "calibrate",
+        "flipfitsimages", "opengrayscale", "calibrate", "show all", "show",
     ):
         assert newly_built not in Functions.OPTIONS_ABSENT
 
-    for src, expected in (
-        ("Table.setLocAndSize(0, 0, 100, 100);", "Table.setLocAndSize"),
-        ("Table.setLocationAndSize(0, 0, 100, 100);", "Table.setLocationAndSize"),
-        ('Dialog.create("t"); Dialog.addImage("x.tif");', "Dialog.addImage"),
-    ):
-        with pytest.raises(NotTranscribed, match=expected):
-            Interpreter().run_with_argument(src, None)
+    with pytest.raises(NotTranscribed, match="disablePopupMenu"):
+        Interpreter().run_with_argument('setOption("disablePopupMenu", true);', None)
 
 
 # -- 2. Table.getSelectionStart / Table.getSelectionEnd / Table.setSelection --------------
