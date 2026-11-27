@@ -120,16 +120,11 @@ THE *Overlay* ARM, AND THE ADR QUESTION IT WAS PRICED ON
 them draws: the particle's own traced `Roi` is cloned, stroked cyan and appended to a list,
 and the list is handed to the image at the end of the scan.
 
-The ticket that raised it asked whether that needs ADR 0007 §6 moved, because
-`drawOutline:1032-1034` is `overlay.drawLabels(true)`, `overlay.setLabelFont(...)` and
-`overlay.setDraggable(false)` — three properties an overlay-as-`list[Roi]` has nowhere to
-put. **It does not, and the tree had already ruled it**: `ij1/gel_analyzer.py`'s
-`updateRoiList:253-255` decorates its lane list with the same kind of trio and names them in
-a comment, `ij1/calibration_bar.py:120` does the same for `setIsCalibrationBar(false)`, and
-`overlay.py`'s *"WHAT IS NOT HERE"* already declines two of these three by name. The third,
-`setDraggable`, is added to that reading here: its only reader in ij1 is
-`ImageCanvas.java:660`, where it sits in a four-way `||` beside `getDrawLabels()` and the
-label-rectangle cache that only `drawLabels` fills.
+The ticket that raised it originally ran under ADR 0007 §6's plain-list overlay ruling.
+Under ADR 0007's #650 addendum (Ruling R2, #646), `imp.overlay` is now an
+`ij1.overlay.Overlay` carrying all label and interaction properties, so
+`drawOutline:1031-1034` constructs `Overlay()`, calls `draw_labels(True)`,
+`set_label_font(("SansSerif", "PLAIN", DEFAULT_FONT_SIZE))`, and `set_draggable(False)`.
 
 What *is* still refused is one colour. `Show: Overlay Masks` fills each outline from
 `Glasbey.lut` (`getMaskColor:1080-1096`), and `NOT_TRANSCRIBED["glasbey"]` declines it for
@@ -151,6 +146,7 @@ from pyfiji.ij1.ij import IJ, URL2, d2s
 from pyfiji.ij1 import shape_roi, threshold_to_selection
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, NO_THRESHOLD
 from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.polygon_filler import traced_polygon_mask
 from pyfiji.ij1.results_table import ResultsTable, d2s as rt_d2s
 from pyfiji.ij1.roi import TRACED_ROI, Roi
@@ -235,13 +231,10 @@ CHECKBOX_BITS = (SHOW_RESULTS, EXCLUDE_EDGE_PARTICLES, CLEAR_WORKSHEET,
 #: write: a writer with no reader is state PyFiji and ij1 would not share.
 #:
 #: **The *Overlay* arm built under [#638](https://github.com/aseeber/PyFiji/issues/638) reads
-#: both of them and neither read survives the reading**, which is why they are still
-#: constants. `drawOutline:1033` passes `fontSize` to `Overlay.setLabelFont`, a property
-#: ADR 0007 §6 declines (`overlay.py`'s *"WHAT IS NOT HERE"* names it); and `:1038-1039` is
-#: `if (lineWidth!=1) roi2.setStrokeWidth(lineWidth)`, whose guard is false for the only
-#: value this port can hold. So the sentence this comment used to carry —
-#: *"Only the Show: arms read them, which is `NOT_TRANSCRIBED["show"]`"* — is now false of
-#: the first half and true of the second: the five raster *Show:* choices still refuse.
+#: `DEFAULT_FONT_SIZE` and passes it to `Overlay.set_label_font` (`:1033`)** under Ruling R2
+#: (#650). `:1038-1039` is `if (lineWidth!=1) roi2.setStrokeWidth(lineWidth)`, whose guard is
+#: false for the only value `DEFAULT_LINE_WIDTH` can hold here, and the five raster *Show:*
+#: choices still refuse via `NOT_TRANSCRIBED["show"]`.
 DEFAULT_FONT_SIZE = 9                                             # :161
 DEFAULT_LINE_WIDTH = 1                                            # :165
 
@@ -708,9 +701,9 @@ class ParticleAnalyzer:
         self.in_situ_show = False                                 # :114
         self.no_threshold = False                                 # :169
         self.hyperstack = False                                   # :171
-        #: `:159`, `private Overlay overlay` — **a plain list of `Roi` per ADR 0007 §6**,
-        #: `gel_analyzer.overlay`'s shape and for its reason. `None` until `draw_outline`
-        #: builds one, which is ij1's own `overlay==null` test at `:1030`.
+        #: `:159`, `private Overlay overlay` — an `ij1.overlay.Overlay` (Ruling R2, #650),
+        #: `None` until `draw_outline` builds one, which is ij1's own `overlay==null` test at
+        #: `:1030`.
         self.overlay = None                                       # :159
         self.max_particle_count = 0                               # :134
         self.total_count = 0                                      # :135
@@ -1689,44 +1682,16 @@ class ParticleAnalyzer:
         """drawOutline's overlay arm, ParticleAnalyzer.java:1028-1055.
 
         Nine statements, and what they build is **not a drawing**: no pixel moves, the
-        particle's own traced selection is cloned, coloured and parked on a list, and
-        `showResults:1113-1125` hands the list to the image at the end of the scan. The
+        particle's own traced selection is cloned, coloured and parked on an `Overlay`, and
+        `showResults:1113-1125` hands the overlay to the image at the end of the scan. The
         method's name is ij1's and is about the other arm.
 
-        **ADR 0007 §6 IS FOLLOWED AND NOT AMENDED, AND THE TREE ALREADY RULED IT**
-        =========================================================================
-        `:1030-1034` is four statements and only the first has anywhere to go here:
+        `:1030-1034` constructs `Overlay()` and sets `draw_labels(True)`,
+        `set_label_font(("SansSerif", "PLAIN", DEFAULT_FONT_SIZE))`, and
+        `set_draggable(False)` under ADR 0007's #650 addendum (Ruling R2).
 
-            overlay = new Overlay();
-            overlay.drawLabels(true);
-            overlay.setLabelFont(new Font("SansSerif", Font.PLAIN, fontSize));
-            overlay.setDraggable(false);
-
-        An overlay is a plain `list[Roi]` in this port (ADR 0007 §6), so the other three are
-        properties with no field to land in. That is the precedent `gel_analyzer` set at
-        [#390](https://github.com/aseeber/PyFiji/issues/390) for the identical trio one
-        class over — `updateRoiList:253-255` decorates its lane list with `drawLabels(true)`,
-        `setLabelColor(white)` and `drawBackgrounds(true)`, and `gel_analyzer.overlay`'s own
-        comment names all three and goes on — and `calibration_bar:120`'s
-        `setIsCalibrationBar(false)` is a second worked example of the same shape.
-        `overlay.py`'s *"WHAT IS NOT HERE"* already names `drawLabels` and `setLabelFont`.
-
-        **`setDraggable` was not on that list and belongs on it**, which is this landing's
-        one addition to the reading rather than a repetition of it: its sole reader in ij1's
-        tree is `ImageCanvas.java:660`, and the test there is
-        `!o.isSelectable() || !o.isDraggable() || !o.getDrawLabels() || labelRects==null` —
-        two of whose other three conjuncts are already-declined properties and the fourth is
-        the label-rectangle cache that only `drawLabels` fills. So the flag is unreadable
-        here for the same reason the font is, and not for a new one.
-
-        The evidence that the trio is unobservable is the reference's, not the port's:
-        `command_survey`'s `img.ovl` records the overlay's **count, index and bounds** and
-        nothing about a label, a font or a drag — `gel_analyzer.overlay` says so from the
-        other side, and `command-effects.tsv:400`'s cell for `Benchmark` reads the overlay's
-        `size()` and each element's statistics for the same reason.
-
-        WHAT THE LIST HOLDS
-        ===================
+        WHAT THE OVERLAY HOLDS
+        ======================
         A **clone** (`:1036`), because the original is still the object `analyzeParticle`
         goes on to fill out of the work image and `Roi.clone` is a field copy. Stroked
         `Color.cyan` and nothing else: `:1038-1039`'s `setStrokeWidth` is behind
@@ -1734,7 +1699,7 @@ class ParticleAnalyzer:
         `:1040-1041`'s `setFillColor(getMaskColor(count-1))` is the *Overlay Masks* arm and
         refuses by `NOT_TRANSCRIBED["glasbey"]`.
 
-        `:1049`'s `setName(""+count)` is behind `showResults`, which is the *Display
+        `:1052-1053`'s `setName(""+count)` is behind `showResults`, which is the *Display
         results* checkbox — so **an overlay built by a click with that box ticked would have
         named elements and one built without it would not**, and the row that ticks it
         refuses one method earlier at `saveResults:976`. Transcribed anyway, because the
@@ -1742,9 +1707,11 @@ class ParticleAnalyzer:
         row reads a name.
         """
         if self.overlay is None:                                  # :1030
-            self.overlay = []                                     # :1031, `new Overlay()`
-            # `:1032-1034` — drawLabels(true), setLabelFont(SansSerif PLAIN fontSize) and
-            # setDraggable(false). Three declined properties; see the docstring.
+            self.overlay = Overlay()                              # :1031
+            self.overlay.draw_labels(True)                        # :1032
+            self.overlay.set_label_font(                          # :1033
+                ("SansSerif", "PLAIN", DEFAULT_FONT_SIZE))
+            self.overlay.set_draggable(False)                     # :1034
         roi2 = roi.clone()                                        # :1036
         roi2.stroke_color = CYAN                                  # :1037
         if DEFAULT_LINE_WIDTH != 1:                               # :1038
@@ -1772,7 +1739,7 @@ class ParticleAnalyzer:
                 roi2.set_position(current_slice)
         if show_results:                                          # :1052
             roi2.name = str(count)                                # :1053
-        self.overlay.append(roi2)                                 # :1054
+        self.overlay.add(roi2)                                    # :1054
 
     def show_results(self, show_results, show_overlay) -> None:
         """showResults, ParticleAnalyzer.java:1109-1170 — what is left on screen.

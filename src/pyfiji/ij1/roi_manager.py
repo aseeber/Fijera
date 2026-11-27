@@ -104,16 +104,15 @@ Refused by name, each at the statement that is missing rather than at the button
 `BUTTON_REFUSALS` below is that table, and it is what `action_performed` raises out of, so a
 reader counting what this row cannot do counts a dict rather than greps a ladder.
 
-WHAT ADR 0007 §6 COLLAPSES, AND WHY TWO METHODS LOOK SHORTER THAN ij1'S
-=======================================================================
-An overlay here is a **plain list of `Roi`** (ADR 0007 §6, `ij1/overlay.py`), so the five
-label properties `newOverlay:2774-2789` sets — `drawLabels`, `setLabelColor`,
-`drawBackgrounds`, `drawNames`, `setLabelFont` — have nowhere to live. `new_overlay()` is
-therefore `[]`, and `overlay_template` (`:55`) is a field this file **writes and never
-reads**, because its two readers (`:782-786` and `moveRoisToOverlay:2698-2699`) are those same
-properties. Both are named rather than dropped: the day ADR 0007 §6 moves, the two sites are
-here waiting, and `Image ▸ Overlay ▸ Labels...`' own refusal is the ruling that would move
-them.
+WHAT RULING R2 WIRED IN `new_overlay`, `set_overlay`, AND `move_rois_to_overlay`
+================================================================================
+Under ADR 0007's #650 addendum (Ruling R2, #646), `ij1.overlay.Overlay` carries all
+five label properties (`draw_labels`, `set_label_color`, `draw_backgrounds`,
+`draw_names`, `set_label_font`). `new_overlay()` now delegates to
+`overlay_labels.create_overlay()` and applies `labels_state`, default white/background
+styling, `Prefs.useNamesAsLabels`, and `overlay_template` (`:2774-2789`);
+`set_overlay` copies `overlay.create()` into `self.overlay_template` (`:2908`); and
+`move_rois_to_overlay` forwards `self.overlay_template.get_draw_labels()` (`:2698-2699`).
 
 **This is why `To ROI Manager` can be graded at all.** Its cell moves `img.ovl` and
 `img.roi` and says nothing about labels; every label statement on its path is one of the
@@ -188,6 +187,7 @@ import zipfile
 from pyfiji.ij1 import macro, window_manager, yes_no_cancel_dialog
 from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -702,9 +702,9 @@ class RoiManager:
         self.show_all_state = False                               # :53
         #: `:54`, `new Checkbox("Labels", false)`.
         self.labels_state = False                                 # :54
-        #: `:55`, `private Overlay overlayTemplate` — **written here and read nowhere**,
-        #: because its two readers are the five label properties ADR 0007 §6 declines. See
-        #: the module docstring.
+        #: `:55`, `private Overlay overlayTemplate` — set by `set_overlay` via
+        #: `overlay.create()` and read by `new_overlay` (`:2782-2787`) and
+        #: `move_rois_to_overlay` (`:2698-2699`).
         self.overlay_template = None                              # :55
         #: `:60`, `private int prevID` — the image the last `addRoi` was made against, read
         #: by the duplicate test at `:402`.
@@ -1666,14 +1666,28 @@ class RoiManager:
 
     # -- the overlay, :1993-2032 and :2686-2805 ----------------------------
     def new_overlay(self):
-        """newOverlay(), RoiManager.java:2774-2789 — **and it is one statement here.**
+        """newOverlay(), RoiManager.java:2774-2789."""
+        from pyfiji.ij1 import colors, overlay_labels, prefs    # noqa: PLC0415
 
-        `OverlayLabels.createOverlay()` and the seven property writes under it are the five
-        fields ADR 0007 §6 declines, so an overlay is `[]` and `overlay_template`'s two reads
-        (`:782-786`) have nothing to copy. See the module docstring; `overlay_labels.py` is
-        where the ruling that would change this lives.
-        """
-        return []                                                 # :2775
+        overlay = overlay_labels.create_overlay()                 # :2775
+        overlay.draw_labels(self.labels_state)                    # :2776
+        if (overlay.get_label_font() is None
+                and overlay.get_label_color() is None):           # :2777
+            overlay.set_label_color(colors.WHITE)                 # :2778
+            overlay.draw_backgrounds(True)                        # :2779
+        overlay.draw_names(
+            getattr(prefs, "use_names_as_labels", False))         # :2781
+        if self.overlay_template is not None:                    # :2782
+            overlay.draw_names(
+                self.overlay_template.get_draw_names())           # :2783
+            overlay.draw_backgrounds(
+                self.overlay_template.get_draw_backgrounds())     # :2784
+            overlay.set_label_color(
+                self.overlay_template.get_label_color())          # :2785
+            overlay.set_label_font(
+                self.overlay_template.get_label_font(),
+                self.overlay_template.scalable_labels())          # :2786
+        return overlay                                            # :2788
 
     def _remove_overlay(self, imp):
         """removeOverlay(ImagePlus), RoiManager.java:2791-2794.
@@ -1810,15 +1824,15 @@ class RoiManager:
         * `setEditMode(null, true)` reaches `showAll(LABELS)` reaches `imp.deleteRoi()`,
           which is why `img.roi` goes to `none`.
 
-        `overlay.create()` (`:2908`) copies the five label properties and no ROIs; with ADR
-        0007 §6 there is nothing to copy, so `overlay_template` is given the empty list the
-        copy would have been. The field is read nowhere — see the module docstring.
+        `overlay.create()` (`:2908`) copies the overlay's label and interaction properties
+        with no ROIs into `self.overlay_template`.
         """
         if overlay is None:                                       # :2903
             self.overlay_template = None                          # :2904
             return
         self.reset()                                              # :2907, :2397
-        self.overlay_template = []                                # :2908, overlay.create()
+        overlay_obj = overlay if isinstance(overlay, Overlay) else Overlay(overlay)
+        self.overlay_template = overlay_obj.create()              # :2908
         self.set_edit_mode(None, False)                           # :2909
         for i, roi in enumerate(overlay):                         # :2910
             self.add_at(None, roi, i + 1)                         # :2911
@@ -1841,8 +1855,8 @@ class RoiManager:
         into the image's own overlay and the canvas's *Show All* list is cleared, so they stop
         being the manager's copy and start being the image's.
 
-        `overlay.drawLabels(overlayTemplate.getDrawLabels())` (`:2698-2699`) is one of the two
-        reads of `overlay_template` and is ADR 0007 §6's declined property.
+        `overlay.draw_labels(self.overlay_template.get_draw_labels())` (`:2698-2699`) forwards
+        the template's label visibility onto the destination overlay.
         """
         if imp is None:                                           # :2687
             return                                                # :2688
@@ -1851,7 +1865,10 @@ class RoiManager:
         if overlay is None:                                       # :2692
             overlay = self.new_overlay()                          # :2693
         for roi in rois:                                          # :2694-2697
-            overlay.append(roi.clone())
+            overlay.add(roi.clone())
+        if self.overlay_template is not None:                     # :2698
+            overlay.draw_labels(                                  # :2699
+                self.overlay_template.get_draw_labels())
         imp.set_overlay(overlay)                                  # :2700
         if imp.get_canvas() is not None:                          # :2701
             self._set_overlay(imp, None)                          # :2702
