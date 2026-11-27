@@ -11,6 +11,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
 import command_survey as cs  # noqa: E402
+import image_census as ic  # noqa: E402
 from pyfiji.ij1 import (  # noqa: E402
     analyzer,
     blitter,
@@ -27,9 +28,11 @@ from pyfiji.ij1 import (  # noqa: E402
     roi as roi_module,
     roi_manager,
     toolbar,
+    undo,
 )
 from pyfiji.ij1.ij import IJ  # noqa: E402
 from pyfiji.ij1.image_plus import ImagePlus  # noqa: E402
+from pyfiji.ij1.overlay import Overlay  # noqa: E402
 from pyfiji.ij1.roi import Roi  # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
@@ -38,6 +41,7 @@ from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
 @pytest.fixture(autouse=True)
 def _isolated_state():
     saved_default_roi = overlay_commands.default_roi.clone()
+    saved_draw_labels = analyzer._draw_labels  # noqa: SLF001
     saved_line_width = line_module.get_width()
     saved_line_changed = line_module.width_changed
     saved_fg = toolbar.get_foreground_color()
@@ -63,6 +67,7 @@ def _isolated_state():
     )
     yield
     overlay_commands.default_roi = saved_default_roi
+    analyzer.draw_labels(saved_draw_labels)
     line_module.set_width(saved_line_width)
     line_module.width_changed = saved_line_changed
     toolbar.set_foreground_color(saved_fg)
@@ -86,14 +91,16 @@ def _isolated_state():
         options.debug_mode,
         options.reset_preferences,
     ) = saved_flags
+    undo.Undo.setup(undo.NOTHING, None)
     macro.set_options(None)
     macro.reset_abort()
     WindowManager.reset()
 
 
-def _shown_image(w=32, h=32):
+def _shown_image(w=32, h=32, slices=1):
     WindowManager.reset()
-    imp = ImagePlus.from_array("test.tif", np.zeros((h, w), dtype=np.uint8))
+    arr = np.zeros((slices, h, w), dtype=np.uint8) if slices > 1 else np.zeros((h, w), dtype=np.uint8)
+    imp = ImagePlus.from_array("test.tif", arr)
     WindowManager.set_temp_current_image(imp)
     return imp
 
@@ -183,6 +190,241 @@ def test_overlay_options_marks_multipoint_roi_red_before_dialog():
 
     assert seen == [("Overlay Options", (255, 0, 0))]
     assert "PointRoi" in str(exc.value)
+
+
+def _ovllab(ovl: Overlay) -> str:
+    flags = (
+        ("L" if ovl.get_draw_labels() else "l")
+        + ("N" if ovl.get_draw_names() else "n")
+        + ("B" if ovl.get_draw_backgrounds() else "b")
+    )
+    color = colors.color_to_string(ovl.get_label_color()) if ovl.get_label_color() is not None else "null"
+    font = ovl.get_label_font()
+    font_str = "null" if font is None else f"{font[0]}-{font[1]}-{font[2]}"
+    return f"{flags}/{color}/{font_str}"
+
+
+@pytest.mark.parametrize("spec", ["a", "b"])
+def test_overlay_options_with_overlay_reproduces_census_cell_654(tmp_path, spec):
+    """GitHub #654: `Overlay Options...` on an overlay moves `drawlabels 1>0` & `ovllab lnb/null/null>lnB/null/null`."""
+    tables = ic.tables()
+    pristine = next(r for r in tables[f"pristine.{spec}"] if r["label"] == "Overlay Options...")
+    armed = next(r for r in tables[f"armed.{spec}"] if r["label"] == "Overlay Options...")
+    assert pristine["drawlabels"] == "1>0"
+    assert pristine["ovllab"] == "lnb/null/null>lnB/null/null"
+    assert armed["drawlabels"] == "0>0"
+    assert armed["ovllab"] == "lnB/null/null>lnB/null/null"
+
+    cs.precondition(spec, tmp_path)
+    imp = WindowManager.current_image
+    assert isinstance(imp.overlay, Overlay)
+    analyzer.draw_labels(True)
+    draws = []
+    imp.repaint_listener = draws.append
+
+    before_draw = "1" if analyzer._draw_labels else "0"  # noqa: SLF001
+    before_ovllab = _ovllab(imp.overlay)
+    executer.run_with_options("Overlay Options...", "stroke=none width=0 fill=none")
+    after_draw = "1" if analyzer._draw_labels else "0"  # noqa: SLF001
+    after_ovllab = _ovllab(imp.overlay)
+
+    assert f"{before_draw}>{after_draw}" == pristine["drawlabels"]
+    assert f"{before_ovllab}>{after_ovllab}" == pristine["ovllab"]
+    assert imp.get_hide_overlay() is False
+    assert draws == [imp]
+
+    # Armed arm: both writes already applied -> nothing moves.
+    draws.clear()
+    before_draw = "1" if analyzer._draw_labels else "0"  # noqa: SLF001
+    before_ovllab = _ovllab(imp.overlay)
+    executer.run_with_options("Overlay Options...", "stroke=none width=0 fill=none")
+    after_draw = "1" if analyzer._draw_labels else "0"  # noqa: SLF001
+    after_ovllab = _ovllab(imp.overlay)
+    assert f"{before_draw}>{after_draw}" == armed["drawlabels"]
+    assert f"{before_ovllab}>{after_ovllab}" == armed["ovllab"]
+
+
+def test_overlay_options_click_path_checkbox_defaults_labels_and_unhide():
+    """Interactive `Executer("Overlay Options...")`: no-overlay click layout, layout guard, and widget state."""
+    # With no overlay, the dialog lays out and runs cleanly via Executer click path.
+    imp_no_ovl = _shown_image()
+    saved_listener = generic_dialog.show_listener
+    saved_measurer = generic_dialog.measurer
+    try:
+        generic_dialog.measurer = lambda: (lambda s: len(s) * 8)
+
+        def _set_stroke_no_ovl(gd):
+            gd.string_field[0].text = "cyan"
+
+        generic_dialog.show_listener = _set_stroke_no_ovl
+        executer.Executer("Overlay Options...").run()
+    finally:
+        generic_dialog.show_listener = saved_listener
+        generic_dialog.measurer = saved_measurer
+    assert imp_no_ovl.overlay is None
+    assert overlay_commands.default_roi.stroke_color == (0, 255, 255)
+
+    # With an overlay, "Current overlay has 1 element" / indented checkboxes exceed the
+    # 2-column width, so arrange_grid refuses on GridBagLayout's column-growth pass.
+    imp = _shown_image()
+    ovl = Overlay([Roi(4, 4, 8, 8)])
+    imp.set_overlay(ovl)
+    analyzer.draw_labels(False)
+    draws = []
+    imp.repaint_listener = draws.append
+
+    try:
+        generic_dialog.measurer = lambda: (lambda s: len(s) * 8)
+        generic_dialog.show_listener = lambda gd: None
+        with pytest.raises(NotTranscribed, match="column-growth pass"):
+            executer.Executer("Overlay Options...").run()
+    finally:
+        generic_dialog.show_listener = saved_listener
+        generic_dialog.measurer = saved_measurer
+
+    # Bypassing arrange_grid() exercises the live widget defaults and Show labels / Hide wiring.
+    seen = []
+    saved_arrange = generic_dialog.arrange_grid
+    try:
+        generic_dialog.measurer = lambda: (lambda s: len(s) * 8)
+        generic_dialog.arrange_grid = lambda cells, measure: (260, 240)
+
+        def _tick_show_labels(gd):
+            cbs = {cb.text: cb for cb in gd.checkbox}
+            seen.append((
+                gd.title,
+                cbs["Set stack positions"].state,
+                cbs["Apply"].state,
+                cbs["Show labels"].state,
+                cbs["Hide"].state,
+            ))
+            cbs["Show labels"].state = True
+
+        generic_dialog.show_listener = _tick_show_labels
+        executer.Executer("Overlay Options...").run()
+    finally:
+        generic_dialog.arrange_grid = saved_arrange
+        generic_dialog.measurer = saved_measurer
+        generic_dialog.show_listener = saved_listener
+
+    assert seen == [("Overlay Options", True, False, False, False)]
+    assert ovl.get_draw_labels() is True
+    assert ovl.get_draw_backgrounds() is True
+    assert analyzer._draw_labels is True  # noqa: SLF001
+    assert imp.get_hide_overlay() is False
+    assert draws == [imp]
+
+    # Now hide overlay, then interactively uncheck Hide and Show labels.
+    imp.set_hide_overlay(True)
+    draws.clear()
+    seen_hidden = []
+    try:
+        generic_dialog.measurer = lambda: (lambda s: len(s) * 8)
+        generic_dialog.arrange_grid = lambda cells, measure: (260, 240)
+
+        def _unhide_and_hide_labels(gd):
+            cbs = {cb.text: cb for cb in gd.checkbox}
+            msgs = [c.text for c in gd.cells if c.kind == "Label"]
+            seen_hidden.append((cbs["Show labels"].state, cbs["Hide"].state, msgs))
+            cbs["Show labels"].state = False
+            cbs["Hide"].state = False
+
+        generic_dialog.show_listener = _unhide_and_hide_labels
+        executer.Executer("Overlay Options...").run()
+    finally:
+        generic_dialog.arrange_grid = saved_arrange
+        generic_dialog.measurer = saved_measurer
+        generic_dialog.show_listener = saved_listener
+
+    assert seen_hidden[0][:2] == (True, True)
+    assert "Current overlay is hidden" in seen_hidden[0][2]
+    assert imp.get_hide_overlay() is False
+    assert ovl.get_draw_labels() is False
+    assert analyzer._draw_labels is False  # noqa: SLF001
+    assert ovl.get_draw_backgrounds() is True
+    assert draws == [imp]
+
+
+def test_overlay_options_hide_and_show_macro_arms():
+    """Checking `hide` sets `imp.set_hide_overlay(True)` and skips label/background updates; unchecking restores."""
+    imp = _shown_image()
+    ovl = Overlay([Roi(4, 4, 8, 8)])
+    imp.set_overlay(ovl)
+    analyzer.draw_labels(True)
+    draws = []
+    imp.repaint_listener = draws.append
+
+    executer.run_with_options("Overlay Options...", "stroke=none width=0 fill=none hide")
+    assert imp.get_hide_overlay() is True
+    assert ovl.get_draw_labels() is False
+    assert ovl.get_draw_backgrounds() is False
+    assert analyzer._draw_labels is True  # noqa: SLF001
+    assert draws == []
+
+    executer.run_with_options("Overlay Options...", "stroke=none width=0 fill=none show")
+    assert imp.get_hide_overlay() is False
+    assert ovl.get_draw_labels() is True
+    assert ovl.get_draw_backgrounds() is True
+    assert analyzer._draw_labels is True  # noqa: SLF001
+    assert draws == [imp]
+
+
+def test_overlay_options_apply_to_overlay_styles_and_positions():
+    """`apply` updates every ROI in `imp.overlay`, records `Undo.OVERLAY`, and honors `set`."""
+    imp = _shown_image(slices=3)
+    imp.set_slice(2)
+    r1 = Roi(1, 1, 4, 4)
+    r2 = Roi(6, 6, 4, 4)
+    ovl = Overlay([r1, r2])
+    imp.set_overlay(ovl)
+    draws = []
+    imp.repaint_listener = draws.append
+
+    executer.run_with_options("Overlay Options...", "stroke=magenta width=3 fill=none set apply show")
+    assert undo.Undo.what == undo.OVERLAY
+    for r in ovl:
+        assert r.stroke_color == (255, 0, 255)
+        assert r.stroke_width == 3.0
+        assert r.fill_color is None
+        assert r.position == 2
+    assert ovl.get_draw_labels() is True
+    assert ovl.get_draw_backgrounds() is True
+    assert analyzer._draw_labels is True  # noqa: SLF001
+    assert draws == [imp]
+
+    # Without `set`, positions are cleared to 0 and fill color is applied to existing ROIs.
+    executer.run_with_options("Overlay Options...", "stroke=none width=3 fill=yellow apply")
+    for r in ovl:
+        assert r.fill_color == (255, 255, 0)
+        assert r.position == 0
+
+
+def test_other_roi_properties_callers_selection_properties_and_add_to_overlay():
+    """`Edit > Selection > Properties...` and `Add Selection...` (`Add to Overlay`) remain unaffected."""
+    imp = _shown_image(slices=3)
+    imp.set_slice(2)
+    sel = Roi(2, 2, 6, 6)
+    imp.set_roi(sel)
+
+    executer.run_with_options(
+        "Properties... ",
+        "name=cell-a position=2 group=3 stroke=red width=2 fill=none",
+    )
+    assert sel.name == "cell-a"
+    assert sel.position == 2
+    assert sel.group == 3
+    assert sel.stroke_color == (255, 0, 0)
+    assert sel.stroke_width == 2.0
+    assert imp.overlay is None
+    assert analyzer._draw_labels is True  # noqa: SLF001
+
+    executer.run_with_options("Add Selection...", "stroke=blue width=2 fill=none")
+    assert isinstance(imp.overlay, Overlay)
+    assert len(imp.overlay) == 1
+    assert imp.overlay[0].stroke_color == (0, 0, 255)
+    assert imp.overlay[0].stroke_width == 2.0
+    assert overlay_commands.default_roi.stroke_color == (0, 0, 255)
+    assert analyzer._draw_labels is True  # noqa: SLF001
 
 
 # ---------------------------------------------------------------------------
