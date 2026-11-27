@@ -152,10 +152,11 @@ body asked for a subclass and cited that section as planning one; it does not.
   reproducing it needed no window at all; the window is what the *other* two rows needed.
   See `ij1/roi_manager.py`, which is the model and nine methods rather than 2,987 lines.
 * ~~**`ij.gui.RoiProperties`** (`Overlay Options...`)~~ — **wired now** via
-  `ij1/roi_properties.py`. When an overlay is present and *Hide* is unchecked,
-  `RoiProperties.show_dialog` reaches `overlay.drawBackgrounds(true)` (`RoiProperties.java:246`),
-  which remains refused inside `RoiProperties` under ADR 0007 §6 (`Image > Overlay > Labels...`);
-  with no overlay (or with *Hide* ticked), the row completes and updates `default_roi`.
+  `ij1/roi_properties.py`. With or without an overlay (and whether *Hide* is checked or
+  not), `RoiProperties.show_dialog` runs cleanly under ADR 0007 #650 Ruling R2 (`Overlay`):
+  the un-hidden branch writes `overlay.draw_labels(labels)`, `analyzer.draw_labels(labels)`,
+  `overlay.draw_backgrounds(True)`, and `imp.set_hide_overlay(False)` (`RoiProperties.java:244-250`),
+  and OK updates `default_roi`.
 * ~~**`OverlayCommands.listRois`** (`List Elements`)~~ — **runs as of #519** — and
   ~~**`ImageStatistics.getCentroid`** (`Measure Overlay`)~~ — **runs as of #518**. These were
   one mechanism -- `a displayed ResultsTable` -- until
@@ -244,10 +245,10 @@ from pyfiji.ij1.shortfall import NotTranscribed
 #: below asks `defaultRoi.getPosition()!=0` and nothing else, so a 1x1 rectangle nobody ever
 #: sees is what decides whether an added selection is pinned to the current slice.
 #:
-#: Two writers, both refused here and both named where they are: `options()` replaces the
-#: whole object (`:415`), and `add_selection`'s alt arm writes three of its fields
-#: (`:141-145`). So this holds ij1's initialised value for the life of a PyFiji session,
-#: which is what ij1 holds for the life of a session where neither door was opened.
+#: Two writers, both wired via `ij1/roi_properties.py`: `options()` replaces the
+#: whole object (`:415`), and `add_selection`'s alt/macro arm writes three of its fields
+#: (`:141-145`). When neither door is opened, this holds ij1's initialised value for the life
+#: of a PyFiji session.
 #:
 #: A module-level object rather than a class attribute because ij1's is `private static` and
 #: a class attribute on `OverlayCommands` would be reachable as `self.default_roi`, which is
@@ -348,8 +349,7 @@ def _apply_default_stroke(roi):
         }
 
     One function for two identical blocks in ij1: `addSelection` and `options` each write it
-    out, and the second is inside a refused row, so the sharing costs nothing today and is
-    what stops the two drifting when it does not.
+    out, and both are wired via `ij1/roi_properties.py`, so sharing it keeps the two in sync.
 
     `!roi.isDrawingTool()` is `Roi.java:2323-2326`'s `return false;` -- the module docstring
     has it -- so the block is unconditional. The three inner tests are not: with
@@ -1339,10 +1339,9 @@ def options():
     selections red, syncs `default_roi.position`, and shows `RoiProperties("Overlay Options",
     imp, roi)`. On OK, stores `roi` back into `default_roi`.
 
-    Note that when `imp` has an overlay and the user leaves *Hide* unchecked, `RoiProperties`
-    reaches `overlay.drawBackgrounds(true)` (`RoiProperties.java:246`), which refuses under
-    ADR 0007 §6 (`ij1/overlay_labels.py`); with no overlay or with *Hide* ticked, this row
-    completes and updates `default_roi`.
+    When `imp` has an overlay, *Hide* calls `imp.set_hide_overlay(True)`, while leaving
+    *Hide* unchecked updates `overlay.draw_labels(labels)`, `analyzer.draw_labels(labels)`,
+    `overlay.draw_backgrounds(True)`, and un-hides/redraws `imp` (`RoiProperties.java:240-251`).
     """
     from pyfiji.ij1.window_manager import WindowManager         # noqa: PLC0415
 
