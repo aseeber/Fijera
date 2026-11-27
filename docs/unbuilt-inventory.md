@@ -21,13 +21,12 @@ in this repository whenever you want exact current counts:
 These registered ImageJ 1.x menu rows are transcribed up to a declared missing mechanism
 and raise `NeedsMechanism` naming what they lack (`File > New > Text Window`,
 `Plugins > New > Macro`, `Plugins > New > Macro Tool`, and
-`Plugins > Macros > Startup Macros...` now run in `Editor` as of Batch 11):
+`Plugins > Macros > Startup Macros...` now run in `Editor` as of Batch 11;
+`Plugins > Install... ` and `File > Print...` now run as of Batch 22):
 
 | Menu path | Label | Class | Missing mechanism / ruling |
 | --- | --- | --- | --- |
-| `Plugins > Install... ` | `Install... ` | `PluginInstaller` | Writable plugins directory ruling (`docs/adr/0017-menu-row-sources.md`, `tools/write_census.py`) |
 | `Image > Overlay > Labels...` | `Labels...` | `OverlayLabels` | Overlay label properties (`drawLabels`, `drawNames`, `drawBackgrounds`, `labelColor`, `labelFont`), declined in ADR 0007 §6 |
-| `File > Print...` | `Print...` | `filter.Printer` | Platform print job (`java.awt.print.PrinterJob`) |
 | `Plugins > Utilities > Threads` | `Threads` | `ThreadLister` | `java.lang.ThreadGroup` tree (`getPriority` has no Python counterpart) |
 
 ### Registered `NotBuilt` rows

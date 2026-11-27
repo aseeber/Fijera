@@ -4150,9 +4150,10 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-11-24 (B19): +1 module (`ext/batch.py` in B19-3).
 # Batch 2026-11-25 (B20): +1 module (`ext/zarr_writer.py` in B20-3); `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` flat.
 # Batch 2026-11-26 (B21): `MODULES` flat at 340; `REFUSING_DEFS` flat at 360 (-1 `avi_writer._refuse` in B21-2, +1 `Functions.do_string` in B21-1); `WHOLE_BODY_REFUSALS` 72 -> 71 (-1 `avi_writer._refuse` in B21-2).
-MODULES = 340               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 360         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 71    # of those, the ones `claim_audit.refusing_functions` also sees
+# Batch 2026-11-27 (B22): `MODULES` 340 -> 343 (+3 `ui/printer_qt.py`, `ext/samples.py`, `ext/reproducibility.py`); `REFUSING_DEFS` 360 -> 357 (-3); `WHOLE_BODY_REFUSALS` 71 -> 69 (-2 `plugin_installer._refuse`, `printer._refuse`); barrier census 957/1472/4 (2433) -> 963/1470/4 (2437).
+MODULES = 343               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 357         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 69    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

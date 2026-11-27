@@ -1532,7 +1532,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: `1e06d2b`'s rule and the thing that commit got wrong: a digest taken mid-landing is not a
 #: reading of the landing.
 # Batch 2026-11-18 (B6): updated after OverlayCommands.options (`Overlay Options...`) retired `ij.gui.RoiProperties`.
-DIGEST = "7df3c1f3bfe10c50653aeb0a0f6cae8ab507c0b551442533d6159a63b64332c7"
+DIGEST = "0154fec0fe3ecaedf320ac2fdf72aef5db693d773a50a6bb29dbbe9e59804037"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -2631,9 +2631,8 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # `the JVM's own property table`, and the first whose absence is a decision nobody has
     # taken. The walk can still answer the only question it is asked -- does a row reach this
     # statement -- because the statement is ij1's and is right there in `install`.
-    "a plugins directory PyFiji may write into": frozenset({
-        ("ij.Menus", "getPlugInsPath"),                       # Menus.java:1329
-    }),
+    # Retired in Batch 22 (`B22-1`): `"a plugins directory PyFiji may write into"` (`Install... `,
+    # `ij.Menus.getPlugInsPath`, `Menus.java:1329`) now runs via `PluginInstaller.install`.
     # `Help > Examples > Open as Panel`, [#631](https://github.com/aseeber/PyFiji/issues/631),
     # and it is the **widest** site set this table has — the exact opposite of the entry below
     # it, which `NARROW` is for. `Prefs.set(String,String)` is ij1's one door into the dotted
@@ -2825,9 +2824,8 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # callback `print(Graphics,PageFormat,int)` at `:83` are one site. That is correct here
     # for once rather than a concession: the callback is what the job calls back, so a row
     # that reaches either has reached the print subsystem.
-    "java.awt.print.PrinterJob": frozenset({
-        ("ij.plugin.filter.Printer", "print"),                # Printer.java:69,83
-    }),
+    # Retired in Batch 22 (`B22-2`): `"java.awt.print.PrinterJob"` (`Print...`,
+    # `ij.plugin.filter.Printer.print`, `Printer.java:69,83`) now runs via `ui/printer_qt.py`.
     # ~~`GenericDialog.addToSameRow`~~ stood here from
     # [#314](https://github.com/aseeber/PyFiji/issues/314) to
     # [#525](https://github.com/aseeber/PyFiji/issues/525), a one-member node on
@@ -3159,7 +3157,10 @@ NARROW = (
           # wrong about the consequence, and the distinction it was drawing — `NARROW_REACH`
           # bounds arms and not rows — is what kept the member in place through the event it
           # named.
-          "java.awt.print.PrinterJob",
+          # Retired in Batch 22 (`B22-2`): `"java.awt.print.PrinterJob"` was the last member of
+          # `NARROW`, leaving `NARROW` empty `()`. Neither remaining `MECHANISM_NAMES` entry
+          # (`"an overlay's label properties"` and `"java.lang.ThreadGroup"`) has a small `of_rows`
+          # bounded arm here.
           #
           # **`"java.awt.Robot"` was the seventh member, from
           # [#380](https://github.com/aseeber/PyFiji/issues/380) to
@@ -3642,7 +3643,10 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
 #: Batch 11 (`B11-1`), which built `Commands.openStartupMacros` so `Startup Macros...` left
 #: `live_refusals()` while `Install... `'s witness (`PluginInstaller.run > PluginInstaller.install > Menus.getPlugInsPath`)
 #: is the sole surviving live refusal with a middle hop.
-SEALED_KEEPS = ("Install... ", "a plugins directory PyFiji may write into")
+# Retired in Batch 22 (`B22-1`): `"Install... "` ran, and neither remaining live refusal
+# (`Labels...` -> `OverlayLabels.run > Overlay.drawBackgrounds:40`, `Threads` -> `ThreadLister.run > TextWindow.<init>:22`)
+# reaches its own mechanism by two hops or more under the seal, so `SEALED_KEEPS` is `None`.
+SEALED_KEEPS = None
 
 #: The size of ij1's giant strongly-connected component, and the class whose membership in it is
 #: why the class-level reading is a tautology. Pinned so that a tree which stops being a blob
@@ -4662,32 +4666,33 @@ def findings(tree: Tree | None = None) -> tuple[list[str], bool]:
                             f"before repinning: it is either a real advance or a lost edge")
 
     # ---- the sealed reading keeps the witness this map leads with (#193, retiring SEALED_LOSES)
-    label, mechanism = SEALED_KEEPS
-    row = by_label.get(label)
-    if row is None:
-        findings.append(f"sealed-keeps: SEALED_KEEPS names {label!r}, which the effect reference "
-                     f"no longer holds")
-    else:
-        open_path = tree.witness(row["klass"], row["arg"], mechanism)
-        shut = tree.witness(row["klass"], row["arg"], mechanism, sealed=True)
-        if open_path is None:
-            findings.append(f"sealed-keeps: {label!r} no longer reaches {mechanism!r} even "
-                         f"unsealed, so the witness this pin is about has gone for another "
-                         f"reason -- read `--witness {label!r}` before touching the boundary")
-        elif shut is None:
-            findings.append(f"sealed-keeps: the `sealed` reading has gone back to losing {label!r}'"
-                         f"s {mechanism!r} witness. #193's boundary seals over PyFiji's own "
-                         f"call graph so that it does not; either `port_barrier` now calls a "
-                         f"node on that witness a barrier -- the hop before the site is the "
-                         f"one to read, `--witness {label!r}` spells the whole path -- or the "
-                         f"port has built {mechanism!r} and this pin moves to another host, "
-                         f"as it did at #545 and #655. The two names this sentence carried "
-                         f"until #655 were `FileSaver.saveAsTiff` and `ij.io.SaveDialog`, "
-                         f"which were the first host's and had been wrong for four moves")
-        elif _spell(shut) != _spell(open_path):
-            findings.append(f"sealed-keeps: {label!r}'s sealed witness is {_spell(shut)} and its "
-                         f"unsealed one is {_spell(open_path)}. #193 measured them identical -- "
-                         f"a boundary that reroutes the citation is not the same claim")
+    if SEALED_KEEPS is not None:
+        label, mechanism = SEALED_KEEPS
+        row = by_label.get(label)
+        if row is None:
+            findings.append(f"sealed-keeps: SEALED_KEEPS names {label!r}, which the effect reference "
+                         f"no longer holds")
+        else:
+            open_path = tree.witness(row["klass"], row["arg"], mechanism)
+            shut = tree.witness(row["klass"], row["arg"], mechanism, sealed=True)
+            if open_path is None:
+                findings.append(f"sealed-keeps: {label!r} no longer reaches {mechanism!r} even "
+                             f"unsealed, so the witness this pin is about has gone for another "
+                             f"reason -- read `--witness {label!r}` before touching the boundary")
+            elif shut is None:
+                findings.append(f"sealed-keeps: the `sealed` reading has gone back to losing {label!r}'"
+                             f"s {mechanism!r} witness. #193's boundary seals over PyFiji's own "
+                             f"call graph so that it does not; either `port_barrier` now calls a "
+                             f"node on that witness a barrier -- the hop before the site is the "
+                             f"one to read, `--witness {label!r}` spells the whole path -- or the "
+                             f"port has built {mechanism!r} and this pin moves to another host, "
+                             f"as it did at #545 and #655. The two names this sentence carried "
+                             f"until #655 were `FileSaver.saveAsTiff` and `ij.io.SaveDialog`, "
+                             f"which were the first host's and had been wrong for four moves")
+            elif _spell(shut) != _spell(open_path):
+                findings.append(f"sealed-keeps: {label!r}'s sealed witness is {_spell(shut)} and its "
+                             f"unsealed one is {_spell(open_path)}. #193 measured them identical -- "
+                             f"a boundary that reroutes the citation is not the same claim")
 
     # ---- #193's second, independent reading: PyFiji's own refusals against this walk
     #

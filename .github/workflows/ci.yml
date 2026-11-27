@@ -133,7 +133,11 @@ jobs:
             tests/test_ome_zarr_writer.py \
             tests/test_macro_options_stack_b21.py \
             tests/test_avi_writer_b21.py \
-            tests/test_api_b21.py
+            tests/test_api_b21.py \
+            tests/test_samples_repro_b22.py \
+            tests/test_macro_table_dialog_b22.py \
+            tests/test_plugin_installer.py \
+            tests/test_printer.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

@@ -2970,7 +2970,8 @@ RUNNING_ROWS = 51
 #: 8 -> 7, batch 2026-11-13: P2 `Set Measurements...` left for `runs`.
 #: 7 -> 2, batch 2026-11-18 (B6-7/B6-8): 6 Options arms built (0 left), +1 `Arrow Tool...` unbuilt arm (`arrow_tool_options`) + `avi_writer` (1).
 #: 2 -> 1, batch 2026-11-22 (B11-3): `Arrow Tool...` default click now runs via `Toolbar.set_tool2`, leaving `avi_writer` alone.
-UNBUILT_ARMS = 1
+#: 1 -> 0, batch 2026-11-26 (B21-2): `AVI_Writer` (`AVI... `) built, leaving zero unbuilt arms.
+UNBUILT_ARMS = 0
 
 #: **The `runs` expression's compensation, which was `UNBUILT_ARMS` until
 #: [#502](https://github.com/aseeber/PyFiji/issues/502) and is no longer the same number.**
@@ -2991,7 +2992,8 @@ UNBUILT_ARMS = 1
 #: `MENU_ROWS`, and how many arms each of those declares unbuilt.
 #: `test_the_eleven_outcomes_partition_every_row_pyfiji_shows` is the only reader.
 #: 7 -> 1 in Batch 6 (B6-7): all Options arms built, leaving only `avi_writer` overcounted in runs.
-OVERCOUNTED_ARMS_IN_THE_RUNS_SUM = 1
+#: 1 -> 0 in Batch 21 (B21-2): `AVI_Writer` built `AVI... `, leaving zero overcounted arms in runs.
+OVERCOUNTED_ARMS_IN_THE_RUNS_SUM = 0
 
 #: Every row `ij.plugin.SimpleCommands` backs — the whole of
 #: [#147](https://github.com/aseeber/PyFiji/issues/147), and the largest number of rows any one
@@ -6029,7 +6031,8 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `BACKLOG_GROUPS`, for #318's reasons: no `MENU_ROWS`, so
                                   # no built class for an arm to be unbuilt against, and
                                   # `NeedsMechanism` is inside `command_survey.BACKLOG`.
-                                  - len(plugin_installer.MENU_GAPS)
+                                  # Batch 22 (`B22-1`): `Install... ` now runs (`plugin_installer.MENU_ROWS`), emptying `MENU_GAPS`.
+                                  - (len(plugin_installer.MENU_GAPS) + len(plugin_installer.MENU_ROWS))
                                   # **`- len(fractal_box_counter.MENU_ROWS)` as of
                                   # [#428](https://github.com/aseeber/PyFiji/issues/428)**,
                                   # one row off `NotBuilt` and onto `runs` — and the **first
@@ -8402,6 +8405,8 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                + len(point_tool_options.MENU_ROWS)
                                + len(startup.MENU_ROWS)
                                + len(memory.MENU_ROWS)
+                               # Batch 22 (`B22-1`): `Install... ` moved from `MENU_GAPS` to `MENU_ROWS`.
+                               + len(plugin_installer.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -8434,7 +8439,8 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # gone from naming two classes to naming one. That is the second module to leave this
     # bucket the way #303's did, and it is the larger of the two: seven rows rather than four.
     # Batch 11 (`B11-3`): `Arrow Tool...` left `UNBUILT_ARM` for `runs`, leaving `avi_writer` (1).
-    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 1
+    # Batch 21 (`B21-2`): `AVI_Writer` (`AVI... `) built, retiring the last `UNBUILT_ARM` row.
+    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 0
     # **The filter was `> 1` until [#482](https://github.com/aseeber/PyFiji/issues/482)**,
     # and it made this sum blind to exactly one shape: a module with a **single** row whose
     # arm is unbuilt. `executer` only requires `BUILT_LABELS` of a module registering more
@@ -8465,12 +8471,10 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # argument gaining a branch, which is the third distinct way out this dict has had, and
     # it is the only one that moves `UNBUILT_ARMS` without moving
     # `OVERCOUNTED_ARMS_IN_THE_RUNS_SUM` beside it.
-    assert {k: v for k, v in per_module.items() if v} == {
-        "avi_writer": 1}  # B11-3 retired `arrow_tool_options`; only `avi_writer` remains unbuilt
-    assert sum(per_module.values()) == UNBUILT_ARMS
-    assert (per_module["avi_writer"]
-            == OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
-        "the compensation is the arms inside a plus-side len(MENU_ROWS) term, derived")
+    # Batch 21 (`B21-2`): `avi_writer.BUILT_LABELS = ("AVI... ",)` emptied the last unbuilt arm.
+    assert {k: v for k, v in per_module.items() if v} == {}
+    assert sum(per_module.values()) == UNBUILT_ARMS == OVERCOUNTED_ARMS_IN_THE_RUNS_SUM, (
+        "no module declares an unbuilt arm anymore")
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
     # borrows its direction from whichever side is the reference, and a bucket with no
@@ -9096,7 +9100,8 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 # 12 -> 9, batch 2026-11-18 (B6): Edit > Selection (remaining arms), Image > Overlay (Overlay Options...),
 # and Edit > Options (Colors/Core Options/7 dialogs) emptied three backlog groups.
 # 9 -> 5, batch 2026-11-22 (B11): B11-1 (`NewPlugin` + `Startup Macros...`) & B11-3 (`Arrow Tool...`) emptied four backlog groups.
-BACKLOG_GROUPS = 5
+# 5 -> 2, batch 2026-11-27 (B21/B22): B21-2 (`AVI... `), B22-1 (`Install... `), and B22-2 (`Print...`) emptied three backlog groups, leaving `Image > Overlay @ invariant` (`Labels...`) and `Plugins > Utilities @ invariant` (`Threads`).
+BACKLOG_GROUPS = 2
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10743,7 +10748,8 @@ BACKLOG_GROUPS = 5
 #: Stack to RGB (1), and Show Info... (1) left the backlog.
 #: 38 -> 10, batch 2026-11-18 (B6): Selection (12 bar + 2 <roipopup>), Overlay Options... (1), Colors... + 6 Options arms (7), 6 Edit > Options dialogs (6) left the backlog.
 #: 10 -> 5, batch 2026-11-22 (B11): `Text Window`, `Macro`, `Macro Tool`, `Startup Macros...` (`B11-1`), and `Arrow Tool...` (`B11-3`) left the backlog.
-BACKLOG_ROWS = 5
+#: 5 -> 2, batch 2026-11-27 (B21/B22): `AVI... ` (`B21-2`), `Install... ` (`B22-1`), and `Print...` (`B22-2`) left the backlog, leaving `Labels...` and `Threads`.
+BACKLOG_ROWS = 2
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -10943,8 +10949,9 @@ def test_no_row_in_the_backlog_reads_as_never_measured(app):
     # absences this docstring distinguishes are joined by a third: a row nobody has driven, a
     # row the sweep drove and could not tier, and a row the sweep **must not drive**.
     # Batch 6 (B6-7) built `Options("reset")` (`Reset... `), leaving only `Print...`.
+    # Batch 22 (B22-2) built `Print...`, emptying `NOT_MEASURED` in the backlog.
     assert {r["label"] for r in backlog
-            if r["tier"] == command_survey.NOT_MEASURED} == {"Print..."}
+            if r["tier"] == command_survey.NOT_MEASURED} == set()
     # **`Select Next Lane` was the fourth until
     # [#509](https://github.com/aseeber/PyFiji/issues/509)**, and of the four it was the one
     # whose `(not measured)` tier came from a *harness* failure rather than from the row:
@@ -11254,12 +11261,10 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # the second on the landing that made them differ.
     hub = "ij.plugin.SimpleCommands"
     # Batch 11 (`B11-1`): `NewPlugin` cleared; all five remaining backlog classes sit in one group each.
+    # Batch 21/22 (`B21-2`, `B22-1`, `B22-2`): `AVI_Writer`, `PluginInstaller`, and `Printer` cleared, leaving two.
     assert hubs == [
         "ij.plugin.OverlayLabels",
-        "ij.plugin.PluginInstaller",
         "ij.plugin.ThreadLister",
-        "ij.plugin.filter.AVI_Writer",
-        "ij.plugin.filter.Printer",
     ]
     groups = spanned[hub]
     assert widest == 1
@@ -11449,27 +11454,12 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # with every other — and symmetry survives it untouched, because "all pairs" is symmetric.
     # So the discriminating claims are one group that shares with **nothing** and one whose
     # partner is exactly one named group.
-    assert computed[("File > Save As", "specimen-dependent")]["shares_with"] == [], (
-        "the eleven `Writer` rows and four others are that submenu's alone at that tier")
-    # ~~`("Process > Math", "specimen-dependent")` -> `[("Process > Math", "invariant")]`,
-    # because `ImageMath` backed both tiers.~~ **Spent by
-    # [#518](https://github.com/aseeber/PyFiji/issues/518)**, which built `NaN Background`
-    # and emptied `Process > Math @ invariant` outright — so that group no longer exists and
-    # the specimen's class now backs one group alone. This is #426's lesson on a second
-    # instrument: *a reader's aid pinned to one site dies the first time somebody improves
-    # that site*, and the replacement is chosen to be harder to spend **and** strictly
-    # stronger.
-    #
-    # `File > New @ invariant` pairs with `Plugins > New  @ invariant` — a **cross-submenu**
-    # partner, where the retired specimen's was the same submenu at the other tier. That
-    # matters for what the assertion discriminates: a same-submenu pair survives a mutation
-    # that computed sharing from the submenu name alone, and this one does not. The class
-    # behind it is `ij.plugin.NewPlugin`, whose rows sit under two different top-level menus
-    # by `IJ_Props.txt`'s own arrangement, so emptying it needs a landing in both places.
     # Batch 11 (`B11-1`): `NewPlugin` cleared (`File > New` and `Plugins > New ` left the
-    # backlog), so none of the five remaining backlog groups shares a class with any other.
+    # backlog), and Batch 21/22 (`B21-2`, `B22-1`, `B22-2`) cleared `AVI_Writer`,
+    # `PluginInstaller`, and `Printer`, leaving two singletons that share with nothing.
+    assert computed[("Image > Overlay", "invariant")]["shares_with"] == []
     assert all(g["shares_with"] == [] for g in computed.values()), (
-        "every remaining backlog class sits in a single group after B11-1 cleared NewPlugin")
+        "every remaining backlog class sits in a single group")
 
 
 #: The queue under the unit #142 measured and chose, and the split between its two kinds.
@@ -12573,9 +12563,10 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: 11 -> 10, batch 2026-11-15 (B5): `Show Info...` emptied `Image @ invariant`.
 #: 10 -> 8, batch 2026-11-18 (B6): Selection & Edit>Options cleared (`class` 4->2, `submenu` 6).
 #: 8 -> 5, batch 2026-11-22 (B11): `NewPlugin` (`class` 2->1), `Startup Macros...`, and `Arrow Tool...` (`submenu` 6->4) cleared.
-TICKETS = 5
-TICKETS_BY_CLASS = 1
-TICKETS_BY_SUBMENU = 4
+#: 5 -> 2, batch 2026-11-27 (B21/B22): `AVI_Writer` (`class` 1->0, `B21-2`), `PluginInstaller`, and `Printer` (`submenu` 4->2, `B22-1`/`B22-2`) cleared.
+TICKETS = 2
+TICKETS_BY_CLASS = 0
+TICKETS_BY_SUBMENU = 2
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -12672,7 +12663,8 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     backlog = command_survey.backlog_rows(rows, executer.COMMANDS)
     spanning, measuring = command_survey.ticket_rule(backlog)
     # Batch 11 (`B11-1`): `ij.plugin.NewPlugin` (the last spanning class) cleared; `measuring` still holds `AVI_Writer`.
-    assert not spanning and measuring
+    # Batch 21 (`B21-2`): `AVI_Writer` cleared, leaving neither `spanning` nor `measuring` non-empty.
+    assert not spanning and not measuring
 
     def count(span, meas):
         keys = {command_survey.ticket_key(r, span, meas) for r in backlog}
@@ -13537,7 +13529,8 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # 11 -> 10, batch 2026-11-15 (B5): `Show Info...` emptied `Image @ invariant`.
     # 10 -> 8, batch 2026-11-18 (B6): Selection / Options emptied `Edit > Selection` and `(class, ij.plugin.Options)`.
     # 8 -> 5, batch 2026-11-22 (B11): `NewPlugin`, `Startup Macros...`, and `Arrow Tool...` cleared.
-    assert len(span_only) == 5
+    # 5 -> 2, batch 2026-11-27 (B21/B22): `AVI_Writer` (`B21-2`), `PluginInstaller` (`B22-1`), and `Printer` (`B22-2`) cleared.
+    assert len(span_only) == 2
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -13756,9 +13749,10 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # its `klass` — is still red here. That is a weaker claim than the one this line was
     # raised for and it is the strongest one left; the `measures` clause's own work is
     # asserted two entries up by the symmetric difference, which does still discriminate.
-    assert max(len(v) for v in owed.values()) == 1, (
-        "every specimen-dependent key now owes exactly one reference — File > Save As held "
-        "five until #482 discharged three, two until #628 discharged the last Writer row")
+    # **Batch 21 (`B21-2`) emptied `owed` outright**: `AVI_Writer` (`AVI... `) was the last
+    # `specimen-dependent` backlog row, leaving `Labels...` and `Threads` both `invariant`.
+    assert owed == {}, (
+        "every surviving backlog row is `invariant` after AVI_Writer cleared in Batch 21 (B21-2)")
     # Drop `spans`: `NewPlugin` and `Compiler` lose the only clause that gave them a ticket,
     # because neither has a specimen-dependent row — 9 and 2 invariant rows across two
     # submenus each. Named, so a rule change that quietly re-covered them is still visible.
@@ -14623,7 +14617,8 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # (15, 8) -> (12, 3), batch 2026-11-15 (B5): Selection, Stack to RGB, and Show Info...
     # (12, 3) -> (9, 1), batch 2026-11-18 (B6): Edit>Selection, <roipopup>, Edit>Options, Overlay Options...
     # (9, 1) -> (5, 0), batch 2026-11-22 (B11): NewPlugin, Startup Macros..., Arrow Tool...
-    assert score(lambda r: (r["submenu"], r["tier"])) == (5, 0)
+    # (5, 0) -> (2, 0), batch 2026-11-27 (B21/B22): AVI_Writer (`B21-2`), PluginInstaller (`B22-1`), Printer (`B22-2`).
+    assert score(lambda r: (r["submenu"], r["tier"])) == (2, 0)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -15159,7 +15154,8 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # (13, 2) -> (11, 1), batch 2026-11-15 (B5): Selection / Stack to RGB / Show Info...
     # (11, 1) -> (8, 0), batch 2026-11-18 (B6): Selection / Colors / Options.
     # (8, 0) -> (5, 0), batch 2026-11-22 (B11): NewPlugin / Startup Macros... / Arrow Tool...
-                 else (r["submenu"], r["tier"])) == (5, 0)
+    # (5, 0) -> (2, 0), batch 2026-11-27 (B21/B22): AVI_Writer / PluginInstaller / Printer.
+                 else (r["submenu"], r["tier"])) == (2, 0)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

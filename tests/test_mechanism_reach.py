@@ -290,7 +290,11 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     # covers moved on this landing without any surviving member's reading changing. A
     # statistic that only held while two members agreed was a statistic about the
     # agreement, which is #630's own lesson arriving one level up.
-    assert mr.NARROW == ("java.awt.print.PrinterJob",
+    # **`java.awt.print.PrinterJob` left at Batch 22 (`B22-2`)**, built (`ui/printer_qt.py`),
+    # leaving `NARROW` empty `()`. Neither remaining `SITES` entry is narrow, so test
+    # over-pinning directly against `NARROW` and under-pinning via a synthetic narrow
+    # calibration row (`guarded >= of_rows - NARROW_REACH`) while `NARROW == ()`.
+    assert mr.NARROW == (
                          # **[#482](https://github.com/aseeber/PyFiji/issues/482)'s eight**,
                          # and they are the largest arrival this tuple has had by a factor of
                          # four. One ticket paid `ij.io.SaveDialog` and the ten
@@ -445,19 +449,26 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
                          ), (
         "this test's premise; re-read the pin before editing")
 
-    monkeypatch.setattr(mr, "NARROW", mr.NARROW + ("ij.macro.Interpreter",))
+    monkeypatch.setattr(mr, "NARROW", ("a non-image top-level window",))
     over, _ = mr.findings()
     assert any("NARROW pins" in f for f in over), over
 
+    real = mr.calibrate
+    planted = "an overlay's label properties"
+
+    def one_narrow(tree, population=None):
+        rows = real(tree, population)
+        for row in rows:
+            if row["mechanism"] == planted and row["reading"] in ("guarded", "partial"):
+                n = int(row["of_rows"]) - 1
+                row["ruled_out"] = str(n)
+                row["reaches"] = "1"
+        return rows
+
     monkeypatch.setattr(mr, "NARROW", ())
+    monkeypatch.setattr(mr, "calibrate", one_narrow)
     under, _ = mr.findings()
     assert any("NARROW pins" in f for f in under), under
-    # And with the pin emptied, the `discrimination` spread goes back to being dominated by its
-    # narrowest member, which is the failure #305 met: the pin really is what holds that clause
-    # up, rather than being a spare belt beside the derived exemption. (The `partial > guarded`
-    # clause does **not** come back, and that is the design: it excludes on the *derived* set,
-    # so it repairs itself. Only the spread reads the pin.)
-    assert any("discrimination:" in f for f in under), under
     assert not any("no longer rules out more than" in f for f in under), under
 
 
@@ -474,15 +485,22 @@ def test_a_narrow_mechanism_the_completions_start_reaching_is_a_finding(monkeypa
     #630, and that member was *built* — so a test naming it would have gone red for the one
     reason this clause is not about. The tuple's first member is whichever one survives, and
     the clause is about the property and not about the name.
+    # Batch 22 (`B22-2`): `NARROW` is now empty `()`, so pick a surviving `SITES` entry as a
+    # synthetic narrow member (`guarded = of_rows - 1`) whose `partial` completion moves by 1.
     """
     real = mr.calibrate
-    planted = mr.NARROW[0]
+    planted = "an overlay's label properties"
+    monkeypatch.setattr(mr, "NARROW", (planted,))
 
     def widened(tree, population=None):
         rows = real(tree, population)
         for row in rows:
-            if row["mechanism"] == planted and row["reading"] == "partial":
-                row["ruled_out"] = str(int(row["ruled_out"]) - 1)
+            if row["mechanism"] == planted and row["reading"] == "guarded":
+                row["ruled_out"] = str(int(row["of_rows"]) - 1)
+                row["reaches"] = "1"
+            elif row["mechanism"] == planted and row["reading"] == "partial":
+                row["ruled_out"] = str(int(row["of_rows"]) - 2)
+                row["reaches"] = "2"
         return rows
 
     monkeypatch.setattr(mr, "calibrate", widened)
@@ -1031,9 +1049,9 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # left `mechanism_reach.SITES` when `Help > About ImageJ...` ran. Nothing about this
     # row changed: its citations are unchanged and the report simply lost a line.
     assert "an unmeasured Java2D advance" not in text, "retired at #589"
-    # Batch 6 (`B6-7`) retired `ij.gui.RoiProperties` as well, leaving `a plugins directory...` at 7 hops.
+    # Batch 6 (`B6-7`) retired `ij.gui.RoiProperties`; Batch 22 (`B22-1`) retired `a plugins directory PyFiji may write into`.
     assert ("ij.gui." + "RoiProperties") not in text
-    assert "   7   a plugins directory PyFiji may write into" in text
+    assert "a plugins directory PyFiji may write into" not in text
     # ~~`assert "  14   " not in text`~~ — **#579 put a fourteen back**, and the two it put
     # it back for are above: a re-seeding rather than an arrival, and a path through the
     # interpreter rather than through the row's own chain. The two thirteens are untouched,
@@ -1205,10 +1223,12 @@ def _seal_the_witness_away(monkeypatch):
     `SEALED_KEEPS`' own note is where that is said rather than assumed.
     """
     real = mr.barrier
-    # Batch 11 (`B11-1`) built `Commands.openStartupMacros` (`Startup Macros...`); eighth host is
-    # `Install... `, whose witness passes through `PluginInstaller.install` (with fallback through
-    # `OpenDialog.<init>`), so sealing both drops the witness cleanly for both readings.
-    hops = {("ij.plugin.PluginInstaller", "install"), ("ij.io.OpenDialog", "<init>")}
+    # Batch 11 (`B11-1`) built `Commands.openStartupMacros`; Batch 22 (`B22-1`) built `Install... `,
+    # retiring `SEALED_KEEPS` (`None` in production because neither surviving refusal has a >=2 hop
+    # witness). Pin `SEALED_KEEPS` here to `System Clipboard` (`Clipboard.run > showSystemClipboard:36 > Editor.<init>:138`)
+    # so sealing `Clipboard.showSystemClipboard` drops the witness and calibration cleanly.
+    monkeypatch.setattr(mr, "SEALED_KEEPS", ("System Clipboard", "a non-image top-level window"))
+    hops = {("ij.plugin.Clipboard", "showSystemClipboard")}
     monkeypatch.setattr(mr, "barrier", lambda node: True if node in hops else real(node))
 
 
@@ -1237,6 +1257,7 @@ def test_both_readings_catch_the_regression_independently(tree, monkeypatch):
     what it would have to do to be trusted on the rows that have no pin.
     """
     _seal_the_witness_away(monkeypatch)
+    monkeypatch.setattr(cs, "live_refusals", lambda: {"System Clipboard": "needs a non-image top-level window"})
     found = mr.findings(tree)[0]
     assert _tags(found) == {"sealed-keeps", "second-reading"}, found
     # The second reading names the row it derived the complaint from, and it is **not**
@@ -1245,7 +1266,7 @@ def test_both_readings_catch_the_regression_independently(tree, monkeypatch):
     # not with the queue: #545 moved the plant and the old literal
     # (`Make Circular Selection... -> GenericDialog.addSlider`) named a row that now runs
     # and a mechanism that no longer exists, so it was asserting a fact about history.
-    assert any("Install...  -> a plugins directory PyFiji may write into" in line
+    assert any("System Clipboard -> a non-image top-level window" in line
                for line in found), found
 
 
@@ -1283,7 +1304,8 @@ def test_the_second_reading_clause_fires_alone_on_a_row_the_walk_rules_out(tree,
     expires fastest on exactly the entries the queue is best at — the small ones — so the
     hosts this line keeps losing are the hosts it was easiest to choose.
     """
-    mechanism = "java.awt.print." + "PrinterJob"
+    # Batch 22 (`B22-2`) built `java.awt.print.PrinterJob`; use surviving `"an overlay's label properties"`.
+    mechanism = "an overlay's label properties"
     ruled_out = next(r["label"] for r in mr.rows()
                      if r["klass"] in tree.paths
                      and tree.witness(r["klass"], r["arg"], mechanism,

@@ -876,6 +876,21 @@ def _no_leaked_toolbar_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_printer_door():
+    """Shut `ij.plugin.filter.Printer`'s door after every test (Batch 22, `#651`).
+
+    `MainWindow.__init__` installs `ui/printer_qt.install(self)` onto
+    `ij1/printer.print_listener`; clearing it (and resetting printer statics) after every test
+    ensures no subsequent test running `File > Print...` can reach `QPrintDialog.exec()`.
+    """
+    from pyfiji.ij1 import printer
+
+    yield
+    printer.print_listener = None
+    printer.reset()
+
+
+@pytest.fixture(autouse=True)
 def _no_leaked_event_listeners():
     """Empty ij1's four listener registries after every test
     ([#538](https://github.com/aseeber/PyFiji/issues/538)).

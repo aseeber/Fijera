@@ -469,7 +469,7 @@ def test_where_all_eighteen_went():
     forgot to is red here because the union is still asserted against that number.
     """
     runs = {"Tiff...", "Selection...", "XY Coordinates...", "Results...",
-            "Save XY Coordinates...", "Save", "AVI... "} | {
+            "Save XY Coordinates...", "Save", "AVI... ", "Install... "} | {
         writer.LABELS[arg] for arg in writer.BUILT_ARMS}
     unbuilt_arm = set()
     encoders = set(writer.MENU_GAPS)
@@ -509,7 +509,9 @@ def test_where_all_eighteen_went():
     # the eighteen settle as **fifteen, one, one and one**, and `encoders` is down to
     # `Jpeg...` alone: the only one of the four whose codec is lossy, which is the one
     # property of #494's word that every re-reading has left standing.
-    already_declared = {"Install... "}
+    # **And `Install... ` crossed at Batch 22 (`B22-1`)**, installing into `~/.pyfiji/plugins/`
+    # under ADR 0022, so `already_declared` is empty and all eighteen run.
+    already_declared = set()
     # **And `Jpeg...` crossed at [#628](https://github.com/aseeber/PyFiji/issues/628)**, so
     # `encoders` is **empty** and the eighteen settle as **sixteen, one, one and nothing**.
     # A fourth kind of payment, and the one the trio above had no slot for: `ZIP...`'s
@@ -520,7 +522,7 @@ def test_where_all_eighteen_went():
     # and the table IJG documents is not the table the JDK writes.
     # **And `AVI... ` crossed at Batch 21 (`B21-2`)**, closing the last `"an unbuilt arm"` row
     # so `unbuilt_arm` is empty and the eighteen settle as **seventeen, zero, zero, and one**.
-    assert len(runs) == 17 and len(encoders) == 0
+    assert len(runs) == 18 and len(encoders) == 0
     assert len(runs | unbuilt_arm | encoders | already_declared) == 18
 
     for label in runs:
