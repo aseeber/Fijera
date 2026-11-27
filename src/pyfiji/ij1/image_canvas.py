@@ -144,6 +144,27 @@ MAX_MOUSEMOVE_ZOOM = 10
 #: press within 10 px of the canvas origin.
 NO_LAST_ZOOM = -9999999
 
+#: `ImageCanvas.LIST_OFFSET`, `ImageCanvas.java:49` — offset added to overlay ROI indices
+#: when dispatching `drawRoi(g, roi, i + LIST_OFFSET)` (`:349`, `:368`).
+LIST_OFFSET = 100000                                           # :49
+
+#: `ImageCanvas.smallFont` / `largeFont`, `ImageCanvas.java:382-383`.
+SMALL_FONT = ("SansSerif", "PLAIN", 9)                         # :382
+LARGE_FONT = ("SansSerif", "PLAIN", 12)                        # :383
+
+
+def _unpack_font(font):
+    """Extract `(family, style, size)` from a 3-tuple, 2-tuple, or font-like object."""
+    if isinstance(font, tuple):
+        if len(font) == 3:
+            return font[0], font[1], font[2]
+        if len(font) == 2:
+            return font[0], "PLAIN", font[1]
+    size = font.get_size() if hasattr(font, "get_size") else getattr(font, "size", 12)
+    style = font.get_style() if hasattr(font, "get_style") else getattr(font, "style", "PLAIN")
+    family = getattr(font, "family", "SansSerif")
+    return family, style, size
+
 
 class ImageCanvas(awt_listener.ListenerRegistries):
     """TRANSCRIPTION — ij/gui/ImageCanvas.java's zoom state and the methods over it.
@@ -248,6 +269,16 @@ class ImageCanvas(awt_listener.ListenerRegistries):
         #: `hideZoomIndicator` above, ij1's field and its setter have different names
         #: (`customRoi` against `setCustomRoi`), so there is nothing to shadow.
         self.custom_roi = False
+        #: Label-drawing state initialized by `init_graphics` / `_draw_overlay`
+        #: (`ImageCanvas.java:45-46, :51-54, :83, :88`).
+        self.font = None                                          # :45
+        self.label_rects = None                                   # :46
+        self.default_color = roi.ROI_COLOR                        # :51
+        self.label_color = None                                   # :52
+        self.bg_color = None                                      # :52
+        self.current_roi = None                                   # :54
+        self.draw_names = False                                   # :83
+        self.flattening = False                                   # :88
 
     # -- the plain accessors ----------------------------------------------
     def set_custom_roi(self, custom_roi):
@@ -484,35 +515,85 @@ class ImageCanvas(awt_listener.ListenerRegistries):
             self._draw_roi(p, self.imp.roi)                    # :241
 
     def _draw_overlay(self, p, overlay):
-        """`ImageCanvas.drawOverlay(Overlay, Graphics)`, ImageCanvas.java:294-373.
+        """`ImageCanvas.drawOverlay(Overlay, Graphics)`, `ImageCanvas.java:294-374`.
 
-        `:295-296`'s hidden-overlay early return is `imp.getHideOverlay()`; `:299-300`'s
-        `drawLabels(false)` needs a second overlay to compare against and
-        `show_all_list` is the only one PyFiji can supply. `:306-328` is the hyperstack
-        and slice-position fork, which is `overlay.crop_czt`'s question asked at paint
-        time and which PyFiji answers the same way: a Roi whose `channel`/`slice`/`frame`
-        name a plane other than the current one is skipped.
+        `:295-296`'s hidden-overlay early return is `imp.getHideOverlay()`; `:298-299`'s
+        `drawLabels(false)` suppresses labels on the image overlay when `showAllOverlay` is
+        also present; `:300-302` resolves `labelColor` (defaulting to white) and calls
+        `init_graphics`; `:318-329` sets up `draw_names`, `label_rects`, and the optional
+        scaled label font; `:332-370` walks every element on the current plane and dispatches
+        `drawRoi(g, roi, drawLabels ? i + LIST_OFFSET : -1)`.
 
-        **The labels are not drawn and that is ij1's default rather than a gap**:
-        `:319`'s `drawLabels` reads `Overlay.getDrawLabels()`, which ADR 0007 §6 declines
-        along with the rest of `Overlay`'s properties -- and false is the value an overlay
-        made by `Image > Overlay > Add Selection...` carries, which is why
-        `docs/wayfinder/flatten-reference.tsv` records no label ink on any of its
-        eighty drives.
+        When `overlay.get_draw_labels()` is false (the default for `Add Selection...`),
+        `label_rects` stays `None` and no label is drawn, preserving every existing
+        `docs/wayfinder/flatten-reference.tsv` digest byte for byte.
         """
-        if self.imp.get_hide_overlay() and overlay is not self.show_all_list:
-            return                                            # :295-296
-        # `:304`'s `initGraphics(overlay, g, labelColor, Roi.getColor())` sets the
-        # canvas's `defaultColor` to `Roi.getColor()` -- NOT to `showAllColor`, which is
-        # only the field's initial value. An overlay element with no colour of its own is
-        # therefore painted yellow, which is what the `rect` drives measure.
-        default_color = roi.ROI_COLOR
+        from pyfiji.ij1.image_plus import FLATTEN_TITLE           # noqa: PLC0415
+        from pyfiji.ij1.overlay import Overlay                    # noqa: PLC0415
+
+        if self.imp is not None and self.imp.get_hide_overlay() and overlay is not self.show_all_list:
+            return                                                # :295-296
+        ovl = overlay if isinstance(overlay, Overlay) else Overlay(overlay)
+        self.flattening = self.imp is not None and self.imp.title == FLATTEN_TITLE  # :297
+        if self.imp is not None and self.show_all_list is not None and overlay is not self.show_all_list:
+            ovl.draw_labels(False)                                # :298-299
+        label_color = ovl.get_label_color()                       # :300
+        if label_color is None:                                   # :301
+            label_color = (255, 255, 255)
+        self.init_graphics(ovl, p, label_color, roi.get_color())  # :302
+        n = len(overlay)                                          # :303
+        stack_size = (self.imp.stack_size() if callable(self.imp.stack_size)
+                      else self.imp.stack_size)                   # :306
+        single = stack_size == 1                                  # :307
         current = self.imp.position
-        single = self.imp.stack_size == 1
-        for element in overlay:
+        self.draw_names = ovl.get_draw_names() and ovl.get_draw_labels()  # :318
+        draw_labels = self.draw_names or ovl.get_draw_labels()    # :319
+        if draw_labels:                                           # :320
+            self.label_rects = [None] * n                         # :321
+        else:                                                     # :322
+            self.label_rects = None                               # :323
+        self.font = ovl.get_label_font()                          # :324
+        if ovl.scalable_labels() and self.font is not None:       # :325
+            mag = self.get_magnification()                        # :326
+            if mag != 1.0:                                        # :327
+                fam, style, fsize = _unpack_font(self.font)
+                self.font = (fam, style, float(fsize) * mag)      # :328
+        for i, element in enumerate(overlay):                     # :332-335
+            if element is None:
+                break
             if not single and not self._on_this_plane(element, current):
                 continue
-            self._draw_roi(p, element, overlay=True, default_color=default_color)
+            idx = i + LIST_OFFSET if draw_labels else -1          # :349, :368
+            self._draw_roi(p, element, overlay=True,
+                           default_color=self.default_color, index=idx)
+        self.draw_names = False                                   # :372
+        self.font = None                                          # :373
+
+    def init_graphics(self, overlay, p, text_color, default_color):
+        """`ImageCanvas.initGraphics(Overlay, Graphics, Color, Color)`, `ImageCanvas.java:380-408`."""
+        if text_color is not None:                                # :385
+            self.label_color = text_color                         # :386
+            if overlay is not None and overlay.get_draw_backgrounds():  # :387
+                brightness = (
+                    text_color[0] + text_color[1] + text_color[2]) / 3.0  # :388
+                if tuple(text_color[:3]) == (0, 255, 0):          # :389
+                    brightness = 255.0
+                self.bg_color = (255, 255, 255) if brightness <= 85 else (0, 0, 0)  # :390
+            else:
+                self.bg_color = None                              # :392
+        else:                                                     # :393
+            red, green, blue = default_color[0], default_color[1], default_color[2]  # :394-396
+            if (red + green + blue) / 3 < 128:                    # :397
+                self.label_color = (255, 255, 255)                # :398
+            else:                                                 # :399
+                self.label_color = (0, 0, 0)                      # :400
+            self.bg_color = default_color                         # :401
+        self.default_color = default_color                        # :403
+        ovl_font = overlay.get_label_font() if overlay is not None else None  # :404
+        if ovl_font is not None and _unpack_font(ovl_font)[2] > 12:  # :405
+            if hasattr(p, "set_text_antialias"):
+                p.set_text_antialias(True)                        # :406
+        p.set_color(default_color)                                # :407
 
     @staticmethod
     def _on_this_plane(element, position):
@@ -526,34 +607,111 @@ class ImageCanvas(awt_listener.ListenerRegistries):
                 and (element.slice in (0, z))
                 and (element.frame in (0, t)))
 
-    def _draw_roi(self, p, element, overlay=False, default_color=None):
-        """`ImageCanvas.drawRoi(Graphics, Roi, int)` (`:410-433`) and the private
-        `drawRoi(Roi, Graphics)` (`:262-284`), which are two methods with one body here.
+    def _draw_roi(self, p, element, overlay=False, default_color=None, index=-1):
+        """`ImageCanvas.drawRoi(Graphics, Roi, int)` (`:410-434`) and the private
+        `drawRoi(Roi, Graphics)` (`:262-284`).
 
         The public one is the overlay's: `:411-412` re-homes the Roi on this image, `:414-415`
         substitutes the canvas's default colour when the element carries neither,
-        `:416-417` resets the stroke, and `:421` is `roi.drawOverlay(g)` -- `Roi.draw` with the
-        `overlay` flag set, which is the flag that suppresses the eight handles
-        (`Roi.java:1371-1375`). The private one is the selection's and is
-        `roi.draw(g)` with the flag clear, so the handles are drawn.
-
-        `:411-412`'s `setImage` pair and `:429-432`'s restore are ij1 lending the Roi an
-        image for the duration; PyFiji's `Roi` is a value object that never holds one.
-        `:418-419`'s `TextRoi` fork and `:424-427`'s label are refused one level down.
-
-        **That sentence was a prediction read as a statement for 103 tickets**, and
-        [#629](https://github.com/aseeber/PyFiji/issues/629) made it true. One level down is
-        `roi.draw_roi`, which had no test for the subtype at all: ADR 0007 §6 makes a `Roi`
-        one class carrying a subtype, so a `TextRoi` arrives there as a `RECTANGLE` and went
-        down the rectangle arm and drew the label's **box**. Measured on a
-        `Calibration Bar...` overlay — 5 of its 136 elements are `TextRoi`s and
-        `ImagePlus.flatten` returned a digest rather than raising.
+        `:416-417` resets the stroke, `:418-421` dispatches `TextRoi` vs `drawOverlay`, and
+        `:423-429` draws the overlay label when `index >= 0`.
         """
         x, y, w, h = element.bounds_rect()
         roi.draw_roi(p, self.screen_x(x), self.screen_y(y),
                      int(w * self.magnification), int(h * self.magnification),
                      self.magnification, show_handles=not overlay, roi=element,
                      default_color=default_color)
+        if index >= 0:                                            # :423
+            if element is self.current_roi:                       # :424
+                p.set_color(roi.get_color())                      # :425
+            else:                                                 # :426
+                p.set_color(self.default_color if default_color is None
+                            else default_color)                   # :427
+            self._draw_roi_label(p, index, element)               # :428
+
+    def _draw_roi_label(self, p, index, element):
+        """`ImageCanvas.drawRoiLabel(Graphics, int, Roi)`, `ImageCanvas.java:436-502`."""
+        from pyfiji.ij1 import fonts                              # noqa: PLC0415
+
+        if getattr(element, "is_cursor", False):                  # :437-438
+            return
+        point_roi = element.type == roi.POINT                     # :439
+        rx, ry, rw, rh = element.bounds_rect()                    # :440
+        x = self.screen_x(rx)                                     # :441
+        y = self.screen_y(ry)                                     # :442
+        mag = self.get_magnification()                            # :443
+        width = int(rw * mag)                                     # :444
+        height = int(rh * mag)                                    # :445
+        size = 12 if (width > 40 or height > 40) else 9           # :446
+        point_size = 0                                            # :447
+        cross_size = 0                                            # :448
+        if point_roi:                                             # :449
+            point_size = int(getattr(element, "point_size", 1))   # :450
+            if point_size in (0, 1):                              # :452
+                size = 9
+            elif point_size in (2, 3):                            # :453
+                size = 10
+            elif point_size == 4:                                 # :454
+                size = 12
+            cross_size = point_size + 10 + 2 * point_size         # :456
+        if self.font is not None:                                 # :458
+            fam, style, fsize = _unpack_font(self.font)
+            bold = style in ("BOLD", 1)
+            size = int(fsize)                                     # :460
+            p.set_font(size, bold)                                # :459
+        elif size == 12:                                          # :461
+            fam, style, size = LARGE_FONT
+            bold = False
+            p.set_font(12, False)                                 # :462
+        else:                                                     # :463
+            fam, style, size = SMALL_FONT
+            bold = False
+            p.set_font(9, False)                                  # :464
+        drawing_list = index >= LIST_OFFSET                       # :465
+        if drawing_list:                                          # :466
+            index -= LIST_OFFSET
+        label = str(index + 1)                                    # :467
+        if self.draw_names:                                       # :468
+            label = element.name                                  # :469
+        if label is None:                                         # :470
+            return                                                # :471
+        style_name = "BOLD" if bold else "PLAIN"
+        ascent, descent, _, _ = fonts.java_font_metrics(size, fam)  # :472
+        w = fonts.font_metrics_string_width(label, size, style_name, fam)  # :473
+        if w is None:
+            w = max(1, int(len(label) * size * 0.6))
+        x = x + int(width / 2) - int(w / 2)                       # :474
+        y = y + int(height / 2) + max(int(size / 2), 6)           # :475
+        h = ascent + descent                                      # :476
+        xoffset = 0                                               # :477
+        yoffset = 0
+        if point_roi:                                             # :478
+            xoffset = 6 + point_size                              # :479
+            yoffset = h - 6 + point_size                          # :480
+        if self.bg_color is not None:                             # :482
+            h2 = h                                                # :483
+            if self.font is not None and _unpack_font(self.font)[2] > 14:  # :484
+                h2 = int(h2 * 0.8)                                # :485
+            p.set_color(self.bg_color)                            # :486
+            if hasattr(p, "fill_round_rect"):
+                p.fill_round_rect(x - 1 + xoffset, y - h2 + 2 + yoffset,
+                                  w + 1, h2 - 2, 5, 5)            # :487
+            else:
+                p.fill_rect(x - 1 + xoffset, y - h2 + 2 + yoffset,
+                            w + 1, h2 - 2)                        # :487
+        if self.label_rects is not None and index < len(self.label_rects):  # :489
+            if point_roi:                                         # :490
+                x2 = self.screen_x(rx)                            # :491
+                y2 = self.screen_y(ry)                            # :492
+                cross_size2 = cross_size // 2                     # :493
+                self.label_rects[index] = (
+                    x2 - cross_size2, y2 - cross_size2,
+                    cross_size, cross_size)                       # :494
+            else:                                                 # :495
+                self.label_rects[index] = (x - 3, y - h + 1, w + 4, h)  # :496
+        p.set_color(self.label_color)                             # :499
+        p.draw_string(label, x + xoffset, y - 2 + yoffset)        # :500
+        p.set_color(self.default_color)                           # :501
 
     # -- the coordinate transforms, bound to this canvas -------------------
     def screen_x(self, ox):
