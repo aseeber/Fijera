@@ -121,14 +121,11 @@ specimens it is not even empty, since both carry `ovl=1:4,4,8,8` of their own. S
 flag set and no calibration bar in it, and from then on Brightness/Contrast beeps at that
 image with nothing on screen to say why.
 
-**The flag has no reader in this port**, which is why nothing below writes it:
+Under ADR 0007's #650 addendum (Ruling R2, #646), `ij1.overlay.Overlay` carries
+`_is_calibration_bar` and all three writers (`:120`, `:139`, `:260`) now set or clear it on
+the overlay. Its reader (`ContrastAdjuster.java:1123`) remains unbuilt because
 `ij1/contrast_adjuster.py` refuses above `run` under `a non-image top-level window`
-([#451](https://github.com/aseeber/PyFiji/issues/451)), so its `:1123` is not transcribed and
-could not read a flag if one existed. Writing it into `ImagePlus` would be a bit nothing can
-observe — ADR 0007 §6's ruling that an overlay here is a plain list of `Roi` is what leaves
-it nowhere to live, and `ij1/overlay.py`'s header is where that ruling is argued. If
-`ContrastAdjuster` is ever built, this is the field it needs and this paragraph is where the
-reason it was left out is written down.
+([#451](https://github.com/aseeber/PyFiji/issues/451)), so no UI path observes the flag yet.
 
 THE SIX PLACEMENTS DO NOT AGREE ABOUT WHAT `insetPad` IS
 =========================================================
@@ -226,8 +223,8 @@ became the filing.
   `ImagePlus.flatten` is a declared mechanism of its own
   ([#288](https://github.com/aseeber/PyFiji/issues/288)), `:132` calls it on the user's image
   and `:149` calls it again on the RGB scratch image the `Separate Image` arm builds out of
-  the bar's own ROIs. `:139`'s `overlay.setIsCalibrationBar(false)` is the flag with nowhere
-  to live here, above.
+  the bar's own ROIs. `:139`'s `overlay.setIsCalibrationBar(false)` clears the flag on the
+  original image's `Overlay`.
 * **The gate above them is `:127`, and the shipped click falls past it.** `sFlatten` is
   `false` (`:45`), so `Overlay` arrives ticked and `flatten` stays false; `Upper Right` is not
   `Separate Image`. What makes `ImagePlus.flatten` the honest filing anyway is that the row's
@@ -570,8 +567,7 @@ class CalibrationBar:
             overlay = self.imp.overlay                          # :117
             if overlay is not None:                             # :118
                 remove_named(overlay, CALIBRATION_BAR)          # :119
-                # `:120` is `overlay.setIsCalibrationBar(false)`, which has nowhere to live
-                # here and no reader in this port. Named in the module docstring.
+                overlay.set_is_calibration_bar(False)           # :120
                 self.imp.draw()                                 # :121
             return                                              # :123
         # `:125`. The **second** `updateColorBar()`, and the first thing below the dialog.
@@ -604,10 +600,10 @@ class CalibrationBar:
             if overlay is not None:                             # :136
                 if separate:                                    # :137
                     # `:138-151`. The bar's own ROIs, lifted off the image and flattened
-                    # onto a fresh RGB canvas of their own. `:139`'s
-                    # `overlay.setIsCalibrationBar(false)` is on the **original's** overlay
-                    # and not the copy's, which is the same no-op this port names at `:120`.
+                    # onto a fresh RGB canvas of their own. `:139` clears
+                    # `is_calibration_bar` on the **original's** overlay and not the copy's.
                     overlay_sep = overlay_module.duplicate(overlay)      # :138
+                    overlay.set_is_calibration_bar(False)                # :139
                     # `:140-144` walks the copy backwards and drops everything the bar did
                     # not put there. Backwards because it removes as it goes, which is the
                     # same reason `remove_named` below is a comprehension rather than a
@@ -771,9 +767,9 @@ class CalibrationBar:
         width-only call is not free: it empties the live overlay of any bar already in it
         and churns the selection. The module docstring prices that.
 
-        `overlay` is the image's own list, mutated in place at `:240` and re-installed at
-        `:265`; an image with no overlay gets a new list at `:238` which the width-only call
-        then throws away.
+        `overlay` is the image's own `Overlay`, mutated in place at `:240` and re-installed
+        at `:265`; an image with no overlay gets a new `Overlay()` at `:238` which the
+        width-only call then throws away.
         """
         roi = imp.roi                                           # :228
         if roi is not None:                                     # :229
@@ -787,7 +783,7 @@ class CalibrationBar:
         self.cal = imp.calibration                              # :235
         overlay = imp.overlay                                   # :236
         if overlay is None:                                     # :237
-            overlay = []                                        # :238
+            overlay = overlay_module.Overlay()                  # :238
         else:
             remove_named(overlay, CALIBRATION_BAR)              # :240
         max_text_width_px = self.add_text(None, 0, 0)           # :241
@@ -828,8 +824,7 @@ class CalibrationBar:
         # read again, over a field (`:80`) that is always `"None"`. Dead twice over, and
         # transcribed as the read it is so the tree and this file agree on it.
         get_color(self.box_outline_color)                       # :259
-        # `:260` is `overlay.setIsCalibrationBar(true)`. See the module docstring: three
-        # writers in ij1, one reader, and the reader is in a window this port refuses at.
+        overlay.set_is_calibration_bar(True)                    # :260
         # `:261-264`'s composite arm is unreachable — `run:90` returns on a composite.
         imp.set_overlay(overlay)                                # :265
         return overlay
@@ -1091,11 +1086,10 @@ def live_dialog_refresh(field, text):
 def add_named(overlay, roi, name):
     """`Overlay.add(Roi, String)`, `Overlay.java:43-46` — `roi.setName(name); add(roi)`.
 
-    A function over a list because ADR 0007 §6 makes an overlay one; `ij1/overlay.py`'s
-    header is where that is argued. The `null` guard is `Overlay.add(Roi)`'s (`:37-39`) and
-    not this overload's, so a `None` is dropped here after `setName` would have thrown in
-    ij1 — a difference that no caller in this file can reach, since every ROI it adds is one
-    it has just constructed.
+    Works over both `ij1.overlay.Overlay` and plain `list` objects passed by unit tests.
+    The `null` guard is `Overlay.add(Roi)`'s (`:37-39`) and not this overload's, so a `None`
+    is dropped here after `setName` would have thrown in ij1 — a difference that no caller
+    in this file can reach, since every ROI it adds is one it has just constructed.
     """
     roi.name = name                                             # :44
     if roi is not None:                                         # :38
