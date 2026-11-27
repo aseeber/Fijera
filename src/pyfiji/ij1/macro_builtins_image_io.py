@@ -1072,19 +1072,19 @@ def get_profile(func):
 # ---------------------------------------------------------------------------
 
 OVERLAY_MEMBERS = (
-    "show", "hide", "remove", "clear", "size", "getSize", "hidden",
-    "addSelection", "addRoi", "setPosition", "setFillColor", "indexAt",
-    "getType", "copy", "paste", "pasteAndMerge", "update",
+    "show", "hide", "selectable", "remove", "clear", "size", "getSize", "hidden",
+    "drawLabels", "useNamesAsLabels", "addSelection", "addRoi", "setPosition",
+    "setFillColor", "indexAt", "getType", "copy", "paste", "pasteAndMerge", "update",
     "removeSelection", "removeRoi", "removeRois",
     "activateSelection", "activateSelectionAndWait", "activateRoi",
-    "moveSelection", "measure", "flatten", "setStrokeColor", "setStrokeWidth",
+    "moveSelection", "measure", "fill", "flatten",
+    "setLabelFontSize", "setLabelColor", "setStrokeColor", "setStrokeWidth",
     "getBounds",
 )
 
 OVERLAY_MEMBERS_ABSENT = (
     "lineTo", "moveTo", "drawLine", "drawRect", "drawEllipse", "drawString",
-    "add", "selectable", "drawLabels", "useNamesAsLabels", "fill",
-    "setLabelFontSize", "setLabelColor", "cropAndSave", "xor",
+    "add", "cropAndSave", "xor",
 )
 
 
@@ -1122,7 +1122,7 @@ def _overlay_add_selection(func, imp, overlay) -> float:
         roi.set_stroke_width(stroke_width)                        # :7024
     if fill_color is not None and fill_color != "":               # :7025
         roi.set_fill_color(colors.decode(fill_color, (0, 0, 0)))  # :7026
-    overlay.append(roi)                                           # :7027
+    overlay.add(roi)                                              # :7027
     imp.set_overlay(overlay)                                      # :7028
     return float("nan")                                           # :7029
 
@@ -1210,10 +1210,11 @@ def do_overlay(func) -> float:
         imp.set_hide_overlay(True)                                # :7194
         return float("nan")
     if name == "selectable":                                      # :6780
-        raise NotTranscribed(
-            "Overlay.selectable (Functions.java:6781, Overlay.java) — "
-            "ADR 0007 §6 represents overlays as list[Roi] without Overlay flags"
-        )
+        selectable = _boolean_arg(func)                           # :7199
+        overlay = imp.overlay                                     # :7200
+        if overlay is not None:                                   # :7201
+            overlay.selectable(selectable)                        # :7202
+        return float("nan")                                       # :7203
     if name == "remove":                                          # :6782
         func.interp.get_parens()                                  # :7207
         imp.set_overlay(None)                                     # :7208
@@ -1233,11 +1234,21 @@ def do_overlay(func) -> float:
         return float("nan")
     if name == "pasteAndMerge":                                   # :6792
         return float("nan")                                       # :6793
-    if name in ("drawLabels", "useNamesAsLabels"):                # :6794-6810
-        raise NotTranscribed(
-            f"Overlay.{name} (Functions.java:6794-6810, Overlay.java) — "
-            f"ADR 0007 §6 declines Overlay label properties"
-        )
+    if name == "drawLabels":                                      # :6794
+        draw_labels = _boolean_arg(func)                          # :6795
+        func.overlayDrawLabels = draw_labels                      # :6795
+        overlay = imp.overlay                                     # :6796
+        if overlay is not None:                                   # :6797
+            overlay.draw_labels(draw_labels)                      # :6798
+            imp.draw()                                            # :6799
+        return float("nan")                                       # :6801
+    if name == "useNamesAsLabels":                                # :6802
+        use_names = _boolean_arg(func)                            # :6803
+        overlay = imp.overlay                                     # :6804
+        if overlay is not None:                                   # :6805
+            overlay.draw_names(use_names)                         # :6806
+            imp.draw()                                            # :6807
+        return float("nan")                                       # :6809
 
     overlay = imp.overlay                                         # :6811
     size = len(overlay) if overlay is not None else 0             # :6812
@@ -1289,7 +1300,7 @@ def do_overlay(func) -> float:
     if name == "update":                                          # :6844
         index = _jint(func.get_arg())                             # :6845
         func.check_index(index, 0, size - 1)                      # :6846
-        overlay[index] = imp.roi                                  # :6847
+        overlay.set(imp.roi, index)                               # :6847
         return float("nan")
     if name in ("removeSelection", "removeRoi"):                  # :6849
         index = _jint(func.get_arg())                             # :6850
@@ -1317,9 +1328,39 @@ def do_overlay(func) -> float:
         imp.delete_roi()                                          # Overlay.java:213
         analyzer_module.set_results_table(rt)                     # :6870
         return float("nan")
+    if name == "fill":                                            # :6873
+        func.interp.get_left_paren()                              # :6874
+        foreground = func.get_color()                             # :6875
+        background = None                                         # :6876
+        if func.interp.next_token() != ord(')'):                  # :6877
+            func.interp.get_comma()                               # :6878
+            background = func.get_color()                         # :6879
+        func.interp.get_right_paren()                             # :6881
+        overlay.fill(imp, foreground, background)                 # :6882
+        return float("nan")                                       # :6883
     if name == "flatten":                                         # :6884
         overlay_commands.flatten()                                # :6885
         return float("nan")
+    if name == "setLabelFontSize":                                # :6887
+        font_size = _jint(func.get_first_arg())                   # :6888
+        options = None                                            # :6889
+        if func.interp.next_token() != ord(')'):                  # :6890
+            options = func.get_last_string()                      # :6891
+        else:
+            func.interp.get_right_paren()                         # :6893
+        overlay.set_label_font_size(font_size, options)           # :6894
+        return float("nan")                                       # :6895
+    if name == "setLabelColor":                                   # :6896
+        func.interp.get_left_paren()                              # :6897
+        color = func.get_color()                                  # :6898
+        if func.interp.next_token() == ord(','):                  # :6899
+            func.interp.get_comma()                               # :6900
+            func.get_color()                                      # :6901
+            overlay.draw_backgrounds(True)                        # :6902
+        func.interp.get_right_paren()                             # :6904
+        overlay.set_label_color(color)                            # :6905
+        overlay.draw_labels(True)                                 # :6906
+        return float("nan")                                       # :6907
     if name == "setStrokeColor":                                  # :6908
         func.interp.get_left_paren()                              # :6909
         color = func.get_color()                                  # :6910
@@ -1350,9 +1391,16 @@ def do_overlay(func) -> float:
             w_var.set_value(float(bw))                            # :6985
             h_var.set_value(float(bh))                            # :6986
         return float("nan")
-    if name in ("fill", "setLabelFontSize", "setLabelColor", "cropAndSave", "xor"):
+    if name == "cropAndSave":                                     # :6922
         raise NotTranscribed(
-            f"Overlay.{name} (Functions.java:6873-6933) is not transcribed"
+            "Overlay.cropAndSave (Functions.java:6922-6925, ImagePlus.java:2628-2645) "
+            "— ImagePlus.crop(Roi[]) and ImagePlus.cropAndSave are not transcribed"
         )
+    if name == "xor":                                             # :6926
+        arg = func.get_first_array()                              # :6927
+        func.interp.get_right_paren()                             # :6928
+        indexes = [_jint(v) for v in arg]                         # :6929-6931
+        imp.set_roi(overlay.xor(indexes))                         # :6932
+        return float("nan")                                       # :6933
     func.interp.error("Unrecognized function name")               # :6935
     return float("nan")
