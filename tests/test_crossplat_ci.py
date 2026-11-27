@@ -116,6 +116,36 @@ def test_ci_workflow_exists_uses_lf_and_parses_cleanly() -> None:
         assert wheel_entry in text, f"ci.yml packaging verification missing {wheel_entry}"
 
 
+def test_tier1_option_runs_exactly_ci_fast_tier(pytestconfig) -> None:
+    """`pytest --tier1` (tests/conftest.py) keeps CI's Tier-1 files and skips every other test file."""
+    conftest_path = (REPO_ROOT / "tests" / "conftest.py").resolve()
+    conftest = next(
+        plugin for plugin in pytestconfig.pluginmanager.get_plugins()
+        if getattr(plugin, "__file__", None) and pathlib.Path(plugin.__file__).resolve() == conftest_path
+    )
+    files = conftest.tier1_files()
+    ci_text = CI_WORKFLOW.read_text(encoding="utf-8")
+    assert {"test_provenance.py", "test_api.py", "test_crossplat_ci.py"} <= files
+    for name in files:
+        assert (REPO_ROOT / "tests" / name).is_file(), f"ci.yml lists a missing test file: {name}"
+        assert f"tests/{name}" in ci_text
+
+    class _Config:
+        def __init__(self, tier1: bool) -> None:
+            self.tier1 = tier1
+
+        def getoption(self, name, default=None):
+            assert name == "--tier1"
+            return self.tier1
+
+    listed = REPO_ROOT / "tests" / "test_provenance.py"
+    unlisted = next(p for p in sorted((REPO_ROOT / "tests").glob("test_*.py")) if p.name not in files)
+    assert conftest.pytest_ignore_collect(listed, _Config(True)) is None
+    assert conftest.pytest_ignore_collect(unlisted, _Config(True)) is True
+    assert conftest.pytest_ignore_collect(unlisted, _Config(False)) is None
+    assert conftest.pytest_ignore_collect(REPO_ROOT / "tests" / "conftest.py", _Config(True)) is None
+
+
 def test_ofl_1_1_license_file_and_notice_md_reference() -> None:
     """`licenses/OFL-1.1.txt` ships with the verbatim SIL OFL 1.1 text and is linked from `licenses/NOTICE.md`."""
     assert OFL_LICENSE.is_file(), f"missing {OFL_LICENSE}"

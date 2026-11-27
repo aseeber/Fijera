@@ -44,6 +44,7 @@ src/pyfiji/fiji_bridge_rows.tsv -text
 # `tests/test_crossplat_ci.py`, `tests/test_release_pipeline.py`, `tests/test_fast_gate.py`).
 LICENSE -text
 .github/workflows/*.yml -text
+.github/dependabot.yml -text
 .claude/exec/* -text
 licenses/*.txt -text
 licenses/*.md -text
