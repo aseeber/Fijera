@@ -48,6 +48,7 @@ LICENSE -text
 licenses/*.txt -text
 licenses/*.md -text
 docs/python-api.md -text
+docs/plugins.md -text
 benchmarks/README.md -text
 examples/plugins/ome_io/** -text
 docs/releases/*.md -text

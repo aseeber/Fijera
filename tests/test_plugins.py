@@ -740,8 +740,11 @@ def test_a_refusal_row_still_says_not_built_yet_and_names_itself():
     taught that immunity is not a property anybody here can establish in advance; what this
     one has instead is that its ruling is already taken (#646's R5) and still unbuilt, so
     when it goes it will go by the ordinary route and this paragraph will say so.
+
+    **And `Print...` went by that ordinary route at Batch 22 (`B22-2`)**: `Printer` +
+    `ui/printer_qt.py` built it. The sixth substitute is `Threads`, on `a non-image top-level window`.
     """
-    label = "Print..."
+    label = "Threads"
     assert not executer.is_built(executer.COMMANDS[label][0], label), (
         f"{label} is built now; point this test at another NotBuilt row and say which ticket "
         f"moved it")

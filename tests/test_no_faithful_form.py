@@ -134,18 +134,22 @@ def test_a_row_that_waits_for_a_ticket_still_gets_the_other_sentence():
     derived from `cs.live_refusals()` rather than named, and the reason it is named today
     is the sentence two paragraphs down about `entry is None`.
 
+    **`File ▸ Print...` crossed at Batch 22 (`B22-2`), which is the lesson above firing.**
+    The successor is `Plugins ▸ Utilities ▸ Threads` (`ThreadLister`, refusing on
+    `a non-image top-level window`).
+
     Deliberately a *refusing* row and not a label with no entry at all. Both take the same
     arm, but a label `COMMANDS` has never held takes it through `entry is None`, so a control
     written that way would pass on a registry that had lost every row it describes.
     """
     from pyfiji.ij1.ij import IJ
 
-    assert executer.COMMANDS["Print..."][0] in executer.REFUSALS
+    assert executer.COMMANDS["Threads"][0] in executer.REFUSALS
     IJ.logs.clear()
     IJ.statuses.clear()
-    executer.report_shortfall("Print...",
+    executer.report_shortfall("Threads",
                               NotTranscribed("ij1 answers this row with x"))
-    assert IJ.statuses[-1] == "Not built yet: Print..."
+    assert IJ.statuses[-1] == "Not built yet: Threads"
     assert "is not transcribed" in IJ.logs[-1]
 
 

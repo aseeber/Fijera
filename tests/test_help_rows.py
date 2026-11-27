@@ -209,15 +209,18 @@ def test_the_menu_bar_mechanism_is_retired_and_the_one_row_it_leaves_behind_re_f
     opposite direction and the reason it is a list and not a count.
     """
     assert "a menu bar rebuilt and replaced after the build" not in dict(cs.MECHANISM_NAMES)
+    assert "a plugins directory PyFiji may write into" not in dict(cs.MECHANISM_NAMES)
     live = cs.live_refusals()
     on_it = sorted(label for label, sentence in live.items()
                    if cs.mechanism_named(sentence)
                    == "a menu bar rebuilt and replaced after the build")
     assert on_it == []
+    # Batch 22 (`B22-1`): `Install... ` now runs into `~/.pyfiji/plugins/`, retiring
+    # `"a plugins directory PyFiji may write into"` from `cs.MECHANISM_NAMES` as well.
     successor = sorted(label for label, sentence in live.items()
                        if cs.mechanism_named(sentence)
                        == "a plugins directory PyFiji may write into")
-    assert successor == ["Install... "]
+    assert successor == []
 
 
 # ------------------------------------------- 2. one class, two rows, two vocabularies

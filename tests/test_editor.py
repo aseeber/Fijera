@@ -1739,7 +1739,8 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # **10 -> 9 with Batch 5 (`B5-6`)**: `Show Info...` ran (`ImageInfo`).
     # **9 -> 8 with Batch 6 (`B6-7`)**: `Overlay Options...` ran (`OverlayCommands.options`).
     # **8 -> 4 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
-    assert len(live) == 4
+    # **4 -> 2 with Batch 22 (`B22-1`, `B22-2`)**: `Install... ` and `Print...` ran, leaving `Labels...` and `Threads`.
+    assert len(live) == 2
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2134,7 +2135,8 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # that there is one point off it, the vocabulary can be seen reading both the same way
     # rather than only suspected of it.
     # **5 -> 4 with Batch 6 (B6-7)**: `ij.gui.RoiProperties` retired (`Overlay Options...`).
-    assert len(declared) == 4
+    # **4 -> 2 with Batch 22 (B22-1/B22-2)**: `a plugins directory PyFiji may write into` and `java.awt.print.PrinterJob` retired.
+    assert len(declared) == 2
 
 
 # ===========================================================================
@@ -2428,7 +2430,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **331 -> 338 with Batches 12-17 (checked at Batch 18 close)**: +5 in B12 (`pyfiji.ext` / `pyfiji.api`), +1 in B14, +1 in B17 (`ext/writers.py`), +0 in B18.
     # **338 -> 339 with Batch 19 (2026-11-24, B19)**: +1 module (`ext/batch.py` in B19-3).
     # **339 -> 340 with Batch 20 (2026-11-25, B20)**: +1 module (`ext/zarr_writer.py` in B20-3).
-    assert port_barrier.MODULES == 340
+    # **340 -> 343 with Batch 22 (2026-11-27, B22)**: +3 modules (`ui/printer_qt.py`, `ext/samples.py`, `ext/reproducibility.py`).
+    assert port_barrier.MODULES == 343
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2844,7 +2847,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **365 -> 362 with Batch 11 (2026-11-22, B11)**: -3 refusing defs (`new_plugin._refuse`, `commands._refuse`, `toolbar.set_tool2`).
     # **362 -> 360 with Batches 12-17 (checked at Batch 18 close)**: -1 in B12, -1 in B17, +0 in B18.
     # **360 flat across Batches 18-21**: in B21, -1 (`avi_writer._refuse` retired in B21-2) cancelled +1 (`Functions.do_string` in B21-1).
-    assert port_barrier.REFUSING_DEFS == 360
+    # **360 -> 357 with Batch 22 (2026-11-27, B22)**: net -3 refusing defs (`plugin_installer._refuse`, `printer._refuse`, and `PluginInstaller.install`).
+    assert port_barrier.REFUSING_DEFS == 357
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3159,7 +3163,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **77 -> 74 with Batch 6 (2026-11-18, B6)**: net -3 whole-body refusals (`B6-6`, `B6-7`, `B6-8`).
     # **74 -> 72 with Batch 11 (2026-11-22, B11)**: -2 whole-body refusals (`new_plugin._refuse`, `commands._refuse`).
     # **72 -> 71 with Batch 21 (2026-11-26, B21)**: -1 whole-body refusal (`avi_writer._refuse` retired in B21-2).
-    assert port_barrier.WHOLE_BODY_REFUSALS == 71
+    # **71 -> 69 with Batch 22 (2026-11-27, B22)**: -2 whole-body refusals (`plugin_installer._refuse`, `printer._refuse`).
+    assert port_barrier.WHOLE_BODY_REFUSALS == 69
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3637,7 +3642,8 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # **226 -> 227 with Batch 1 (2026-11-13, P1 `Select None`)**: held at 227 across Batch 2 (`P6`-`P9`).
     # **232 -> 245 with Batch 6 (2026-11-18, B6)**: Selection/Overlay/Colors/Options rows moved under built modules.
     # **245 -> 246 with Batch 11 (2026-11-22, B11)**: `Startup Macros...` left `MECHANISM_GAPS` and joined exposed rows (`commands.py`).
-    assert silent_arms.ROW_EXPOSURE == 246
+    # **246 -> 248 with Batch 22 (2026-11-27, B22)**: `Install... ` (`B22-1`) and `Print...` (`B22-2`) left `MECHANISM_GAPS` and joined exposed rows.
+    assert silent_arms.ROW_EXPOSURE == 248
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

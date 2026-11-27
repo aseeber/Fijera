@@ -1888,7 +1888,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1456 -> 1465 (batch 2026-11-24, B18): +9 arrived `refuses` (`Functions.{set_dimensions, set_display_mode, get_display_mode, set_active_channels, get_active_channels, toggle_channel, swap_stack_images, get_stack_statistics, get_variable_arg}` in B18-2), 0 flipped.
     # 1465 -> 1466 (batch 2026-11-24, B19): +1 arrived `refuses` (`Functions.add_checkbox_group` in B19-1), 0 flipped.
     # 1466 -> 1472 (batch 2026-11-26, B21): +6 arrived `refuses` (`Functions.{get_stack_units, set_stack_units, do_string, _copy_results, do_ij}` in B21-1 and `AVI_Writer._render_display_processor` in B21-2), 0 flipped.
-    assert census["refuses"] == 1472, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1472 -> 1470 (batch 2026-11-27, B22): -2 retired (`plugin_installer._refuse`, `printer._refuse`, `PluginInstaller.install` and `Functions.do_dialog` `Table.*` shifts).
+    assert census["refuses"] == 1470, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2488,7 +2489,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 966 -> 969 (batch 2026-11-22, B11): net +3 transcribed methods classified `built` across B11-1..B11-3.
     # 969 -> 965 (batch 2026-11-22, B12): -4 transcribed methods flipped `built` -> `refuses` across B12-1..B12-5 (`Opener` extra-file-types/OME-TIFF hooks and `ImageWindow` About footer).
     # 965 -> 957 (batch 2026-11-24, B15): +1 flipped `refuses` -> `built` (`Analyzer.get_file_name` after fixing `.get_title()` -> `.title`), -9 flipped `built` -> `refuses` (`Calibration.set_image` via by-name `bit_depth`, plus `Memory.{current_memory, max_memory}` and 6 `Slicer.*` methods via `_read_proc_kb` `line.split()`).
-    assert census["built"] == 957, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 957 -> 963 (batch 2026-11-27, B22): +6 built (`PluginInstaller.install`, `Printer.print`, `Printer.setup`, etc.).
+    assert census["built"] == 963, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "
@@ -2933,7 +2935,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # evidence the transcription needs.** Seventeen tables under `jjs` are where that half
     # lives (`tools/results_table_reference.js`' `sort` group).
     # **5 -> 4 with Batch 6 (`B6-7`)**: `OverlayCommands.options` retired `ij.gui.RoiProperties`.
-    assert len(by) == 4, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **4 -> 2 with Batch 22 (`B22-1`, `B22-2`)**: `Install... ` (`a plugins directory PyFiji may write into`) and `Print...` (`java.awt.print.PrinterJob`) retired.
+    assert len(by) == 2, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -3210,7 +3213,9 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
         # does not move when it goes, because `Menus.uninstallPlugin` ties it at 1 of 422"*
         # was true of #630 and is what #655 removes. The tie was the evidence, so the
         # evidence leaves with the member.
-    assert len(flat) == 1, "sealed still discriminates on the rest"
+        # **1 -> 0 with Batch 22 (`B22-2`)**: `java.awt.print.PrinterJob` retired (`ui/printer_qt.py`),
+        # so `sealed` now discriminates on every surviving mechanism (`flat` is empty).
+    assert len(flat) == 0, "sealed now discriminates on every surviving mechanism"
     # **`sealed` moves (362, 60) -> (356, 66) with
     # [#517](https://github.com/aseeber/PyFiji/issues/517)**, and this entry's mechanism was
     # not touched by the ticket -- which is the reading the pair exists to make possible. Six
@@ -3390,12 +3395,10 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # asks (*which mechanisms does the boundary seal nothing of*) and it answers it the
     # same way when the member is zero: an empty list here would mean `sealed` has started
     # discriminating everywhere, which is a finding and not a reason to delete the line.
-    assert sorted(flat) == ["java.awt.print.PrinterJob"], flat
-    # `>= 2` until #655, when the set fell to one. The guard's job is to stop the loop below
-    # being vacuous, and `>= 1` is the whole of that; the `2` was the count on the day it
-    # was written doing duty as a floor, which is the shape this file's own ledgers warn
-    # about. Read the count off the literal above, not from here.
-    assert len(flat) >= 1, "a derived witness list needs something in it"
+    # **AND Batch 22 (`B22-2`) TOOK THE LAST MEMBER (`java.awt.print.PrinterJob`)**, so `flat`
+    # is empty and `sealed` now discriminates on every surviving mechanism in `mechanism-reach.tsv`.
+    assert sorted(flat) == [], flat
+    assert len(flat) == 0, "PrinterJob retired at Batch 22 (B22-2); sealed discriminates everywhere"
     for name in flat:
         assert by[name]["sealed"] == by[name]["guarded"], name
 

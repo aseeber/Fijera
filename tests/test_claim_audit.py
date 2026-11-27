@@ -686,12 +686,15 @@ def test_the_module_labels_include_the_rows_that_refuse():
     # Worth the line because it is the failure mode the test two below already names: a
     # specimen chosen from a shrinking set is a test that keeps needing this edit, and the
     # set that shrank here was not the specimen's — it was the whole class's.
-    # Batch 11 (`B11-1`) emptied `new_plugin.MENU_GAPS`; `printer` carries rows in both tables
-    # (`Page Setup...` in `MENU_ROWS`, `Print...` in `MENU_GAPS`).
-    rows = ca.module_rows()["printer"]
-    assert rows & ca.gapped_rows()
-    assert "Print..." in rows                          # a MENU_GAPS row, not a MENU_ROWS one
-    assert "Page Setup..." in rows                     # and the other table, in one module
+    # Batch 11 (`B11-1`) emptied `new_plugin.MENU_GAPS`; `printer` carried rows in both tables
+    # (`Page Setup...` in `MENU_ROWS`, `Print...` in `MENU_GAPS`) until Batch 22 (`B22-2`),
+    # which emptied `printer.MENU_GAPS` and left no module carrying both tables. `overlay_labels`
+    # puts its refusing row in `MENU_GAPS` with an empty `MENU_ROWS`, so `module_rows` still
+    # unions `MENU_GAPS` and `printer` keeps both built rows in `MENU_ROWS`.
+    rows = ca.module_rows()["overlay_labels"]
+    assert rows and rows <= ca.gapped_rows()
+    assert "Labels..." in rows
+    assert {"Page Setup...", "Print..."} <= ca.module_rows()["printer"]
 
 
 @pytest.mark.parametrize("verb", ["needs", "refuses at"])
@@ -2806,7 +2809,9 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # which of the three a click meets is decided by the file name it was handed. So
             # the residue gains one member for a row with three gaps, which is the inverse of
             # #449's ten members for ten rows with one gap each.
-            "Plugin" + "Installer.install",
+            # ~~`"Plugin" + "Installer.install"`~~ **LEFT with Batch 22 (`B22-1`)**:
+            # `PluginInstaller.install` now installs into `~/.pyfiji/plugins/` and leaves
+            # `MECHANISM_GAPS`, taking this prose-ruling entry with it.
             # **#354's one, and it is `Profiler.doOptions`' shape with the widget in common
             # as well as the shape**: `Analyze ▸ Tools ▸ Calibration Bar...` stops at
             # **#354's one was `Calibration` + `Bar.showDialog` and

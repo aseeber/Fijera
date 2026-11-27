@@ -841,10 +841,11 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # `a plugins directory PyFiji may write into`, `:86` is the refusal statement for the
     # fourth ticket running, and **the thing a re-filing can leave behind is not always an
     # absence** — which is the sharper version of this comment's own lesson.
+    # **Retired in Batch 22 (`B22-1`)**: `PluginInstaller.install` installs into `~/.pyfiji/plugins/`
+    # under ADR 0022, so `Install... ` now runs and leaves `MECHANISM_GAPS`.
     assert "Save XY Coordinates..." not in executer.MECHANISM_GAPS
     assert "Save" not in executer.MECHANISM_GAPS
-    assert cs.mechanism_named(executer.MECHANISM_GAPS["Install... "]) == (
-        "a plugins directory PyFiji may write into")
+    assert "Install... " not in executer.MECHANISM_GAPS
     # And where it sits in the ranking, measured rather than repeated. #410's paragraph calls
     # this entry *"the largest in the queue by five"*, which is true of the twelve rows that
     # ticket was counting and not of `MECHANISM_GAPS` as a whole: `a non-image top-level

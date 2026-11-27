@@ -333,7 +333,8 @@ def test_every_marked_row_raises_when_it_is_clicked(app):
     # **And at 10, on Batch 6 (2026-11-18)**, lowered to `>= 10`.
     # **And at 5, on Batch 11 (2026-11-22)**, lowered to `>= 5`.
     # **And at 4, on Batch 21 (2026-11-26, B21-2)** (`AVI... ` closed), lowered to `>= 4`.
-    assert len(drawn) >= 4, f"only {len(drawn)} rows are marked, so this checks almost nothing"
+    # **And at 2, on Batch 22 (2026-11-27, B22-1/B22-2)** (`Install... ` and `Print...` closed), lowered to `>= 2`.
+    assert len(drawn) >= 2, f"only {len(drawn)} rows are marked, so this checks almost nothing"
     ran = sorted(p for p in drawn if _click(by_path[p]["command"]) != "refused")
     # Batch 21 (B21-2) built `AVI_Writer`'s composite/overlay arms and retired `ARM_GAPS`,
     # so `AVI... ` is no longer marked and no marked row fails to refuse when clicked.

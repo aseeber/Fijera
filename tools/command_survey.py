@@ -2027,8 +2027,14 @@ MECHANISM_NAMES = (
     # because what is outside the graph is a ruling. `mechanism_reach.SITES` sites it on the
     # read itself -- `(ij.Menus, getPlugInsPath)` -- which is the statement the walk has to
     # reach for the row to be waiting on this at all.
-    ("a plugins directory PyFiji may write into",
-     r"plugins directory PyFiji may write into"),
+    # ~~`("a plugins directory PyFiji may write into", r"plugins directory PyFiji may write into")`~~
+    # IS RETIRED BY Batch 22 (`B22-1` / [#656](https://github.com/aseeber/PyFiji/issues/656)),
+    # which completed `PluginInstaller.install` (`PluginInstaller.java:61-97`) and `getToolName`
+    # (`:110-138`) under ADR 0022 Ruling R4: `Menus.getPlugInsPath()` resolves via
+    # `menus.plugins_path()` (falling through to `SaveDialog` in standalone mode), `.jar` /
+    # `*tool.*` / chooser / `Compiler` / `menus.update_imagej_menus()` arms run, and
+    # `Install... ` moves from `MENU_GAPS` to `MENU_ROWS`.
+    # `mechanism_reach.SITES`' node goes with it in the same commit.
     # **The second entry here whose subject is a decision rather than a thing**, arriving with
     # [#631](https://github.com/aseeber/PyFiji/issues/631) and filed next to the first on
     # purpose: both are rows that stop at a *write* PyFiji has ruled out, and the entry above
@@ -2334,7 +2340,13 @@ MECHANISM_NAMES = (
     # method whose body *is* the subsystem, `ij.plugin.filter.Printer.print`. Naming
     # `java.awt.print.PrinterJob` there would have no node in the class graph, which #290
     # measured as a reading that goes red rather than quiet.
-    ("java.awt.print.PrinterJob", r"java\.awt\.print\.PrinterJob"),
+    # ~~`("java.awt.print.PrinterJob", r"java\.awt\.print\.PrinterJob")`~~ IS RETIRED BY
+    # Batch 22 (`B22-2` / [#651](https://github.com/aseeber/PyFiji/issues/651)), which
+    # implemented Ruling R5 via `src/pyfiji/ui/printer_qt.py` (`QPrinter`, `QPrintDialog`,
+    # `QPainter`) and `ij1/printer.print_listener`, transcribing `Printer.print`
+    # (`Printer.java:69-152`) while keeping `ij1/` free of `PySide6` and leaving
+    # `Page Setup...` intact on `GenericDialog.enableYesNoCancel`.
+    # `mechanism_reach.SITES`' node and `NARROW`'s last member go in the same commit.
     # ~~`a listener registry`~~ IS RETIRED BY
     # [#614](https://github.com/aseeber/PyFiji/issues/614), **by being built**, and it is the
     # entry that spent longest being right about the wrong directory.
