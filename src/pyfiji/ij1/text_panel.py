@@ -401,14 +401,14 @@ class TextPanel:
           `"a\\n".split("\\n")` is `["a"]` in Java and `["a", ""]` in Python.
         * **`appendWithoutUpdate` and not `appendLine`** (`:206`), so the `vData==null`
           repair happens once at `:200-201` rather than once per line.
+
+        `:199`, `:202-203` and `:204` are `append_rows` below, because
+        `ij1/text_window.open_string_window` needs the same three statements and a panel it
+        has not got — see that function. The two that stay here are the two about `vData`.
         """
-        if text is None:                                         # :199
-            text = "null"
         if self.rows is None:                                    # :200
             self.set_column_headings("")                         # :201
-        if len(text) == 1 and text == "\n":                      # :202
-            text = ""                                            # :203
-        for line in _split_lines(text):                          # :204-206
+        for line in append_rows(text):                           # :199, :202-206
             self.append_without_update(line)
         self.unsaved_lines = True                                # :209
         # `:207-208` — updateDisplay(), the widget's.
@@ -1014,3 +1014,30 @@ def _java_split(text, sep):
 def _split_lines(text):
     """`text.split("\\n")`, TextPanel.java:204. See `_java_split` for both halves of why."""
     return _java_split(text, "\n")
+
+
+def append_rows(text):
+    """The rows `append(String)` adds, TextPanel.java:199-206 — three statements, no panel.
+
+        if (text==null) text="null";                              :199
+        if (text.length()==1 && text.equals("\\n")) text = "";     :202-203
+        String[] lines = text.split("\\n");                        :204
+
+    Public and module-level because **two callers need the same three statements and only
+    one of them has a panel**: `TextPanel.append` above, and
+    `ij1/text_window.open_string_window`, which is `TextWindow(String,String,String,int,int)`
+    (`TextWindow.java:56-63`) and has to decide what the window's rows will be *before* the
+    listener builds the widget that holds them. Splitting in two places is how the two
+    overloads drift, which is the whole subject of `append_list`'s last paragraph above —
+    [#652](https://github.com/aseeber/PyFiji/issues/652) is the ticket that gained the second
+    caller and moved the statements here rather than copying them.
+
+    The `vData==null` repair (`:200-201`) is **not** here: it is about the panel's own field
+    and both callers do it their own way — `append` by calling `set_column_headings`, the
+    window by `:59`'s `textPanel.setColumnHeadings(headings)` one statement earlier.
+    """
+    if text is None:                                             # :199
+        text = "null"
+    if len(text) == 1 and text == "\n":                          # :202
+        text = ""                                                # :203
+    return _split_lines(text)                                    # :204

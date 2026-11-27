@@ -197,6 +197,8 @@ from __future__ import annotations
 import locale
 import pathlib
 
+from pyfiji.ij1 import text_panel
+
 #: `:19-25` — the six preference keys `create` and `close` read and write, plus `:25`'s
 #: debug location. Spelled as ij1 spells them, which is the form
 #: `docs/wayfinder/ij-prefs-fixture.txt` records with a leading dot.
@@ -346,7 +348,7 @@ def load(panel, lines):
 
     Takes the lines rather than a reader, because `read_lines` above is where the
     `BufferedReader` contract is transcribed and a second spelling of it inside this loop is
-    how the two would drift — `thread_lister._refuse`'s rule applied to a split.
+    how the two would drift — `profiler._refuse`'s rule applied to a split.
 
     ij1's method is `public` and declared `throws IOException`; its one caller is `openFile`
     at `:241`, inside that method's `try`.
@@ -574,3 +576,73 @@ def open_window(title, headings, lines, width, height):
             "(the application does) or build a TextWindow directly "
             "(a test does).")
     return show_listener(title, headings, lines, width, height)  # :73-80
+
+
+def open_string_window(title, headings, text, width, height):
+    """`new TextWindow(title, headings, String, width, height)`, TextWindow.java:56-63.
+
+        super(title);                                             :57
+        textPanel = new TextPanel(title);                         :58
+        textPanel.setColumnHeadings(headings);                    :59
+        if (text!=null && !text.equals(""))                       :60
+            textPanel.append(text);                               :61
+        create(title, textPanel, width, height);                  :62
+
+    **The second of ij1's four constructors, and the one with the most callers.**
+    `grep -rn "new TextWindow(" ij/` finds **20** sites and **15** of them reach here — 12
+    through `:44-46`'s four-argument form (`open_text_window` below) and 3 directly
+    (`RoiProperties.java:419`, `Interpreter.java:1440` and `:2441`). The other five are the
+    `ArrayList` overload `open_window` above is — `CommandLister.java:83` and
+    `JavaProperties.java:48`/`:135`, which [#483](https://github.com/aseeber/PyFiji/issues/483)
+    and [#648](https://github.com/aseeber/PyFiji/issues/648) built — and `Opener.java:127`
+    and `:143`, which are the path constructor `file_show_listener` carries.
+
+    So the four overloads split **15 / 3 / 2** across three seams, and the one this function
+    is was the largest of the three and the last to land.
+
+    **`:60-61` IS THE WHOLE OF THE DIFFERENCE AND IT IS A SPLIT**
+    The two constructors are otherwise the same six statements, so what distinguishes them is
+    which `TextPanel.append` runs: `:61`'s splits its argument on newlines and `:78`'s does
+    not. `ij1/text_panel.append_rows` is those three statements, and it is called here rather
+    than copied — `open_window`'s own docstring says a caller writing
+    `open_window(title, headings, text.split("\\n"), ...)` would be **wrong**, and it is right:
+    Java's `split` drops trailing empty fields where Python's does not, so a text ending in
+    `"\\n"` differs by a row between the two spellings. `append_rows` is the one that drops
+    them.
+
+    What that leaves is a panel identical to the one `:61` builds, because
+    `TextPanel.append(String)` and `append(ArrayList)` end in the same `appendWithoutUpdate`
+    loop and set `unsavedLines` the same way (`TextPanel.java:204-210` against `:217-222`).
+    The split happens one layer up from ij1's — here rather than inside the widget — and that
+    is the seam `show_listener` is, not a divergence in the result.
+
+    **`:60`'s guard is two tests and the second one matters**: `text.equals("")` means an
+    empty text appends *nothing*, so the panel keeps the one empty row `setColumnHeadings("")`
+    gives it and does not gain a second. `IJ.java:549`'s `new TextWindow("Results","",400,250)`
+    is the shape that depends on it. `None` is passed on to `open_window` rather than `[]` so
+    that the arm `:77`'s `text!=null` takes is the arm taken here.
+    """
+    lines = None                                                 # :60, both tests false
+    if text is not None and text != "":                          # :60
+        lines = list(text_panel.append_rows(text))               # :61
+    return open_window(title, headings, lines, width, height)    # :57-59, :62
+
+
+def open_text_window(title, text, width, height):
+    """`new TextWindow(title, text, width, height)`, TextWindow.java:44-46.
+
+        public TextWindow(String title, String text, int width, int height) {
+            this(title, "", text, width, height);
+        }
+
+    One statement, and the `""` it passes is what makes this a **single-column window with no
+    headings** — `text_panel.NO_HEADINGS_COLUMNS`, which `ij1/text_panel.py` already records
+    as the one *"every single-column window — `Threads`, `Info for ...`, a text file — runs
+    on"*.
+
+    Declared as its own function rather than left to callers passing `""`, for the reason
+    `open_window` exists at all: the overload a row takes is a fact about the row, and a
+    caller spelling `open_string_window(title, "", text, w, h)` would be taking this
+    constructor while reading as if it took the five-argument one.
+    """
+    return open_string_window(title, "", text, width, height)    # :45

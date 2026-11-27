@@ -163,7 +163,8 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     measuring.
     """
     names = {name for name, _ in cs.MECHANISM_NAMES}
-    assert "a non-image top-level window" in names
+    # PR #660 (#652): `Threads` ran, retiring `a non-image top-level window` (`names == set()`).
+    assert "a non-image top-level window" not in names
     live = cs.live_refusals()
     assert "Text..." not in live and "Image Sequence... " not in live
     still = [label for label, sentence in live.items()
@@ -198,7 +199,8 @@ def test_neither_row_ever_cost_a_new_mechanism_name():
     # `TextWindow` queue by running `ImageInfo` (headless `IJ.log`, GUI `TextWindow`).
     # **5 -> 1 with Batch 11 (`B11-1`)**, four labels -- `Text Window`, `Macro`, `Macro Tool`,
     # and `Startup Macros...` -- left the queue by running in `Editor`.
-    assert len(still) == 1, (
+    # **1 -> 0 with PR #660 (#652)**, `Threads` ran, leaving 0 labels.
+    assert len(still) == 0, (
         "the entry keeps its name because six other rows still want it; 22 before "
         "#528, which took `Text File... ` and `Text...`, 20 before #537, which took "
         "`ROI Manager...`, 19 before #535, which took `Channels Tool...` and `Commands...`, "

@@ -642,14 +642,63 @@ one of `run`'s eighteen keys is in exactly one of `system_properties.KEPT`, `REN
 refusal population, and for its reason — an authored set grows by accident, and a ruling about
 nothing is as bad as a row ruled by code.
 
+### What #652 measured, which is R1's *drop* clause rather than its rename clause
+
+**`ThreadLister` is the row the drop clause was written against, and applying it found an empty
+middle class.** The classification is **3 kept / 0 renamed / 4 dropped**
+(`ij1/thread_lister.py`'s `KEPT`, `RENAMED_IS_EMPTY` and `DROPPED`), graded from both ends by
+`tests/test_utilities_rows.py` in the same shape as #648's. The empty set is declared rather than
+omitted, and it is a **structural** reading rather than an accident: R1's rename clause exists for
+facts the runtime states about *itself*, and nothing `ThreadLister` prints is one — a thread's
+name, daemon flag and liveness are the same fact in CPython and in the JVM, under the same name.
+So a row can apply R1 and populate only two of its three classes, and the one it leaves empty is
+decided by whether the row prints anything about the runtime at all.
+
+**The drop costs more than fields: it costs the output's structure.** Dropping
+`java.lang.ThreadGroup` drops the group header lines, the four-space-per-level indentation that
+counted enclosing groups, and ij1's group-major ordering — so a PyFiji `Threads` window is a flat
+list where ij1's is a tree. That is visible to a user and is the furthest R1's drop clause has had
+to reach; the alternative readings (invent a single root group, or indent everything by four
+spaces to look like ij1) are both the fabrication the clause exists to forbid, because neither
+corresponds to anything this runtime has.
+
+**And the enumeration is not the structure renamed.** `threading.enumerate()` replaces
+`ThreadGroup.enumerate` as the source of threads, and the two answer different questions in
+opposite directions: ij1 climbs to the root group and reports every thread the JVM has, where
+`threading.enumerate()` reports only threads `threading` knows about — a thread started by a C
+extension through `PyThread_start_new_thread` is absent until it acquires a dummy. R1's `DROPPED`
+entry says so, because a reader who takes the enumeration for a rename would take the window for
+a complete list and it is not.
+
+**The row's mechanism had been built for it and had not freed it**, which is the finding #652
+carries into the queue rather than into this ADR: #483 built `ij.text.TextWindow` — the class
+`Threads`' refusal named, at the line it named — and the row went on refusing on the second
+absence the same sentence named. A refusal naming two absences is right to and cannot be graded
+on the second, which is `tools/command_survey.py`'s own standing reading; what R1 adds is that
+the second absence was never payable, so the row was waiting on a decision from the day it was
+filed. See `docs/wayfinder/utilities-rows.md` §9.
+
 ### What is now committed to R1
 
 `ij1/system_properties.py` is the table; `ij1/java_properties.py` is the first row to apply it;
-`ij1/thread_lister.py` states the half that came first. The figures that move if R1 is overturned
+`ij1/thread_lister.py` **is the second and the one the drop clause names** — it stated the half
+that came first (`priority` dropped since #321) and now carries the whole classification. The
+figures that move if R1 is overturned
 are `UTILITIES_ROWS_321`'s split in `tests/test_menus.py`, the mechanism queue and vocabulary in
 `tools/command_survey.py`, and `mechanism_reach.SITES`' `the JVM's own property table` entry,
 which leaves with the row. **R1 is reversible by a comment on #646**, and what would overturn it
 is a reading that `All Python Properties` is itself a fabrication — that a user reading this
 window wants the JVM's table or nothing. #648 rules that it is not: the heading names the runtime
 the table came from, which is the whole of what the old refusal said was missing.
+
+**#652 adds a second set of figures and a second thing that would overturn the ruling.** They are
+`thread_lister.KEPT`/`DROPPED` and the test that grades them, the mechanism queue's 13 -> 12, and
+`UTILITIES_ROWS_321`'s split again. What would overturn R1's **drop** clause specifically is a
+reading that a flat thread list is a different *command* rather than the same command with a
+structure dropped — that a user clicking `Threads` is asking for a tree and a list is not an
+answer. #652 rules that it is not: the per-thread lines are the whole of what `ThreadLister`
+prints that a reader uses, the tree exists to organise them, and ij1's own output has exactly one
+group a reader cares about on a desktop JVM. That ruling is the one to revisit if anyone ever
+builds a PyFiji thread-grouping concept, because it would then have an analogue and the drop
+clause would stop applying.
 

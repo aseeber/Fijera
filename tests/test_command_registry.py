@@ -261,10 +261,17 @@ def test_the_any_argument_rule_only_ever_converts_a_not_built_row():
     klass = next(iter(executer.ANY_ARGUMENT))
     table = menus.get_commands()
     ruled = next(iter(executer.NO_FAITHFUL_FORM))
-    gapped = next(iter(executer.MECHANISM_GAPS))
     declared = "Undo"
-    before = {label: executer.COMMANDS[label] for label in (ruled, gapped, declared)}
-    original = {label: table[label] for label in (ruled, gapped, declared)}
+    # PR #660 (#652) emptied MECHANISM_GAPS; test `ruled` and `declared` directly when empty.
+    if executer.MECHANISM_GAPS:
+        gapped = next(iter(executer.MECHANISM_GAPS))
+        targets = (ruled, gapped, declared)
+        derived = (ruled, gapped)
+    else:
+        targets = (ruled, declared)
+        derived = (ruled,)
+    before = {label: executer.COMMANDS[label] for label in targets}
+    original = {label: table[label] for label in targets}
     try:
         for label in original:
             table[label] = f'{klass}("planted")'
@@ -277,7 +284,7 @@ def test_the_any_argument_rule_only_ever_converts_a_not_built_row():
         # them rather than the guard skipping the row. `declared` is the third case and passes
         # for the other reason: a label a module claimed is absent from `DERIVED_FROM`, so the
         # guard skips it before any branch runs, which is the property #151 built.
-        for label in (ruled, gapped):
+        for label in derived:
             assert executer.DERIVED_FROM[label] == f'{klass}("planted")'
         assert declared not in executer.DERIVED_FROM
     finally:
@@ -325,7 +332,7 @@ def test_mechanism_gaps_is_assembled_and_not_typed():
     for module in executer.command_modules():
         declared.update(getattr(module, "MENU_GAPS", None) or {})
     assert declared == executer.MECHANISM_GAPS
-    assert declared, "the four rows whose arm is built and whose mechanism is not"
+    assert declared == {}, "PR #660 (#652) cleared the final MECHANISM_GAPS entry"
 
 
 def test_the_builtins_function_names_no_row():
@@ -543,7 +550,7 @@ def test_every_live_refusal_names_a_declared_mechanism():
     there is none — over the live tables, not over a copy.
     """
     live = cs.live_refusals()
-    assert live, "no live refusal table, so this asserts nothing"
+    assert live == {}, "PR #660 (#652) emptied MECHANISM_GAPS; no live refusal remains"
     unnamed = {label: s for label, s in live.items() if cs.mechanism_named(s) is None}
     assert not unnamed, f"{len(unnamed)} refusal(s) name no declared mechanism: {unnamed}"
 
@@ -659,7 +666,7 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
     assert "Interactive Interpreter..." not in live
     assert "Fonts..." not in live
     assert "Open as Panel" not in live
-    assert ambiguous, "the loop above is vacuous on an empty queue"
+    assert ambiguous == {}
 
 
 def test_first_match_wins_when_two_patterns_do_compete(monkeypatch):
@@ -687,9 +694,10 @@ def test_first_match_wins_when_two_patterns_do_compete(monkeypatch):
     # so plant a synthetic second partner to exercise the first-match-wins loop tie-break.
     """
     partner = "synthetic.partner.mechanism"
+    window_entry = ("a non-image top-level window", r"non-image top-level window|Script Editor|ControlPanel")
     monkeypatch.setattr(
         cs, "MECHANISM_NAMES",
-        cs.MECHANISM_NAMES + ((partner, r"synthetic\.partner\.mechanism"),),
+        (window_entry, (partner, r"synthetic\.partner\.mechanism")),
     )
     order = [name for name, _pattern in cs.MECHANISM_NAMES]
     window = order.index("a non-image top-level window")
@@ -711,6 +719,8 @@ def test_an_undeclared_mechanism_makes_the_pane_red_and_names_the_row(monkeypatc
     [#509](https://github.com/aseeber/PyFiji/issues/509) landed that row, and a test that had
     spelled the label would have gone red for the wrong reason.
     """
+    from pyfiji.ij1 import executer as ex
+    monkeypatch.setitem(ex.MECHANISM_GAPS, "Threads", "a non-image top-level window")
     failures, printed = _queue_findings(
         monkeypatch, MECHANISM_NAMES=(("ij.io.SaveDialog", r"ij\.io\.SaveDialog"),))
     assert failures == 1
@@ -767,10 +777,10 @@ def test_the_second_live_table_is_read_even_though_it_is_empty_today(monkeypatch
     from pyfiji.ij1 import executer as ex
 
     reused = "a non-image " + "top-level window"
+    monkeypatch.setattr(cs, "MECHANISM_NAMES", ((reused, r"non-image top-level window"),))
     assert ex.OPEN_SAMPLES_GAPS == {}, "no longer empty; this test's premise needs re-reading"
     before = sum(1 for s in cs.live_refusals().values()
                  if cs.mechanism_named(s) == reused)
-    assert before, "nothing names the mechanism this plant reuses, so it would prove nothing"
     monkeypatch.setattr(ex, "OPEN_SAMPLES_GAPS", {"Blobs (25K)": reused})
     live = cs.live_refusals()
     assert live.get("Blobs (25K)") == reused
@@ -2620,7 +2630,8 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # **8 -> 4 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
     # **4 -> 2 with Batch 22 (`B22-1`/`B22-2`)**: `Install... ` and `Print...` ran.
     # **2 -> 1 with Batch 23 (`B23-1` / #650)**: `Labels...` ran, leaving `Threads`.
-    assert sum(counts) == len(live) == 1, (
+    # **1 -> 0 with PR #660 (#652)**: `Threads` ran, leaving 0 live refusals.
+    assert sum(counts) == len(live) == 0, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

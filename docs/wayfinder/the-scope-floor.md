@@ -104,6 +104,25 @@ The six candidates that are **not** ruled, and why — this is the part a future
   > **A fidelity question named and left open for 327 tickets was, in the end, the only thing
   > holding the row** — which is the opposite of what measuring it twice had suggested.
 
+  > **And `ThreadLister` ran at [#652](https://github.com/aseeber/PyFiji/issues/652) under the
+  > same ruling, which closes this bullet.** Both rows this bullet named are built, both under
+  > R1, and the second one is the ruling's **drop** clause rather than its rename clause —
+  > ADR 0018's #648 addendum names `Thread.getPriority` and the `ThreadGroup` tree in as many
+  > words, which are the two absences the #321 note above says this bullet failed to describe.
+  > So the harder half the note identified is the half R1 was written against, and it is
+  > dropped from the output rather than refused: `thread_lister.KEPT` and `DROPPED` are the
+  > table, **3 kept / 0 renamed / 4 dropped**, graded from both ends.
+  > `docs/wayfinder/utilities-rows.md` §9.
+  >
+  > **The empty middle class is the reading this bullet could not have had.** R1's rename
+  > clause exists for facts the runtime states about *itself*, and `ThreadLister` states none
+  > — a thread's name, daemon flag and liveness are the same fact in both runtimes. So *"an
+  > analogue with different values"*, which the #321 note calls an inadequate description of
+  > this row, turns out to be an inadequate description in the other direction too: three of
+  > the four fields have an analogue with the **same** value, and only the fourth has none.
+  > What the bullet called a fidelity question was two questions, and the two rows it named
+  > answer one each.
+
 ## 3. Why the class needed a name and could not have a derived one
 
 The three existing refusals are decided by a property something can be asked at run time, which

@@ -883,7 +883,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #:
 #: `WHOLE_BODY_REFUSALS` moves by two, `image_info._refuse` and
 #: `ImageProperties.text_value_changed`, and the pair is worth reading together: a `_refuse`
-#: helper is a whole-body raise **on purpose** (`thread_lister._refuse`'s contract — one raiser
+#: helper is a whole-body raise **on purpose** (`profiler._refuse`'s contract — one raiser
 #: so the class door and the row door cannot drift), and `text_value_changed` is one because
 #: there is genuinely nothing above the raise, its arithmetic having been lifted out into two
 #: module-level functions a test can grade. Both are the shape `ij1/scale_dialog.py` warns
@@ -926,7 +926,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: `fft_math.py` transcribes its class whole, and `fft_filter.py`'s one method needs nothing
 #: PyFiji lacks. The single new refusal is `fft_custom_filter._refuse`, the one-raiser helper
 #: for an RGB image's brightness plane — a whole-body raise on purpose
-#: (`thread_lister._refuse`'s contract), which is why both counts move by one together.
+#: (`profiler._refuse`'s contract), which is why both counts move by one together.
 #:
 #: **And `fft.py`'s own refusals net to zero across the same commit**, which is worth naming
 #: because it would otherwise look like an omission: that module lost `NOT_TRANSCRIBED
@@ -938,7 +938,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: **[#333](https://github.com/aseeber/PyFiji/issues/333) moves all three by two, which is the
 #: first entry in this ledger where they move in lockstep.** `ij1/stack_writer.py` and
 #: `ij1/text_writer.py` are `File ▸ Save As`'s two invariant rows, and each is a module whose
-#: only raising `def` is the `_refuse` one-raiser `thread_lister._refuse`'s contract asks for —
+#: only raising `def` is the `_refuse` one-raiser `profiler._refuse`'s contract asks for —
 #: so two modules bring exactly two refusing defs and both of those are whole-body.
 #:
 #: Four entries above say *neither count is a count of refused rows*, and this one says the
@@ -1031,7 +1031,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: Both names in the pair above moved at
 #: [#529](https://github.com/aseeber/PyFiji/issues/529) and they moved differently, which is
 #: worth a strike rather than a deletion. ~~`imagej_updater._refuse`~~ is **gone**: the row was
-#: paid, and because the module used `thread_lister._refuse`'s one-raiser idiom the whole
+#: paid, and because the module used `profiler._refuse`'s one-raiser idiom the whole
 #: helper went with it (see this file's foot). ~~`imagej_updater.run`~~ is **renamed, not
 #: gone**: it is `ImageJ_Updater.run` now, a method of a class, because `executer.register`
 #: wants a factory it can call -- and the raise it carries is still the one this paragraph
@@ -1188,7 +1188,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #:
 #: The one raise is the module's `_refuse` helper, which is a whole-body refusal by
 #: construction: it is one `raise` and nothing else, and every `MENU_GAPS` module has one for
-#: the reason `thread_lister._refuse` states — `MENU_GAPS` hands its value to
+#: the reason `profiler._refuse` states — `MENU_GAPS` hands its value to
 #: `NeedsMechanism`, so a second spelling inside a method body is how the two drift.
 #:
 #: **And all three counts miss the method that actually refuses.** A click on `List Shortcuts`
@@ -2335,7 +2335,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #:     -1 def, -1 whole body   imagej_updater._refuse   `Help ▸ Refresh Menus` runs
 #:
 #: One `def` and one whole body are **the same `def`**, which is what a landing looks like
-#: when the module's refusal was written as `thread_lister._refuse`'s one-raiser idiom: the
+#: when the module's refusal was written as `profiler._refuse`'s one-raiser idiom: the
 #: class door and the row door said one sentence through one function, so paying the row
 #: deletes the function rather than narrowing it. Compare the entry above, where a landing
 #: *added* a refusal because `clipboard`'s was inside a method that stayed.
@@ -2360,7 +2360,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #:     -2 defs, -2 whole bodies   two `_refuse`s   `Text File... ` and `Text...` run
 #:
 #: The entry directly above was `0, -1, -1` on **one** `def` for the same reason, and this is
-#: that shape doubled: both modules wrote their refusal as `thread_lister._refuse`'s
+#: that shape doubled: both modules wrote their refusal as `profiler._refuse`'s
 #: one-raiser idiom, so the class door and the row door said one sentence through one
 #: function and paying the row deletes the function rather than narrowing it. Two tickets in
 #: a row have now fallen here, where `WHOLE_BODY_REFUSALS` had fallen **twice in its whole
@@ -2505,7 +2505,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: landing is that sentence's positive control: **one absence was paid and the pin moved by
 #: exactly one**, because that absence happened to have been spelled as its own `raise`
 #: rather than routed through a module-level `_refuse`. Had `roi_defaults_dialog` followed
-#: `thread_lister._refuse`'s one-raiser contract the way `channels` does, paying the same
+#: `profiler._refuse`'s one-raiser contract the way `channels` does, paying the same
 #: mechanism would have moved this pin by **zero**. The pin is a census of spellings; the
 #: queue is the census of absences.
 #:
@@ -4153,9 +4153,10 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-11-27 (B22): `MODULES` 340 -> 343 (+3 `ui/printer_qt.py`, `ext/samples.py`, `ext/reproducibility.py`); `REFUSING_DEFS` 360 -> 357 (-3); `WHOLE_BODY_REFUSALS` 71 -> 69 (-2 `plugin_installer._refuse`, `printer._refuse`); barrier census 957/1472/4 (2433) -> 963/1470/4 (2437).
 # Batch 2026-11-27 (B23): `MODULES` flat at 343; `REFUSING_DEFS` 357 -> 356 (-1 `Functions.do_string` in B23-2, -1 `overlay_labels._refuse` / +1 `Overlay.xor` in B23-1); `WHOLE_BODY_REFUSALS` flat at 69 (-1 `overlay_labels._refuse`, +1 `Overlay.xor`); barrier census 963/1470/4 (2437) -> 996/1491/6 (2493).
 # Batch 2026-11-27 (B24): `MODULES` flat at 343; `REFUSING_DEFS` 356 -> 354 (-2: `Rotator.rotate_overlay` and `Transformer.rotate_overlay` retired in B24-3); `WHOLE_BODY_REFUSALS` flat at 69; barrier census 996/1491/6 (2493) -> 995/1493/6 (2494).
+# PR #660 (#652): `MODULES` flat at 343; `REFUSING_DEFS` 354 -> 353 and `WHOLE_BODY_REFUSALS` 69 -> 68 (-1 `thread_lister._refuse` retired as `Threads` runs under ADR 0018 R1); barrier census 995/1493/6 -> 995/1492/7 over 2494 (`ThreadLister.run` flipped `refuses` -> `unresolved`).
 MODULES = 343               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 354         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 69    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 353         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 68    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

@@ -989,8 +989,9 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # named arrived behind it and changed nothing.
     # **6 -> 5 with Batch 5 (`B5-6`)**, `Show Info...` left the queue by running (`ImageInfo`).
     # **5 -> 1 with Batch 11 (`B11-1`)**, `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` left by running in `Editor`.
-    assert ranked[MECHANISM] == 1
-    assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
+    # **1 -> 0 with PR #660 (#652)**, `Threads` ran, retiring `a non-image top-level window`.
+    assert MECHANISM not in ranked
+    assert ranked == {}
     # 19 -> 20 with [#597](https://github.com/aseeber/PyFiji/issues/597), `Record...`.
     # 20 -> 21 with [#607](https://github.com/aseeber/PyFiji/issues/607),
     # `Interactive Interpreter...` — which is #586's returning one leaving again, so the
@@ -1017,7 +1018,8 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # thing it names has arrived.
     # Batch 5 (B5-6): `Show Info...` left `ranked[MECHANISM]` (6 -> 5, 31 - 5 = 26).
     # Batch 11 (B11-1): `Text Window`, `Macro`, `Macro Tool`, `Startup Macros...` left (5 -> 1, 31 - 1 = 30).
-    assert 31 - ranked[MECHANISM] == 30, (
+    # PR #660 (#652): `Threads` left (1 -> 0, 31 - 0 = 31).
+    assert 31 - ranked.get(MECHANISM, 0) == 31, (
         "the entry, plus #499's one, #528's two, #537's one, #535's two, #547's one, "
         "#554's three, #555's one, #586's returning one, #588's one, #607's one, "
         "#623's one, #631's two and #657's one")
@@ -1741,7 +1743,8 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # **8 -> 4 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
     # **4 -> 2 with Batch 22 (`B22-1`, `B22-2`)**: `Install... ` and `Print...` ran, leaving `Labels...` and `Threads`.
     # **2 -> 1 with Batch 23 (`B23-1` / #650)**: `Labels...` ran, leaving `Threads`.
-    assert len(live) == 1
+    # **1 -> 0 with PR #660 (#652)**: `Threads` ran, emptying `live`.
+    assert len(live) == 0
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2138,7 +2141,8 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # **5 -> 4 with Batch 6 (B6-7)**: `ij.gui.RoiProperties` retired (`Overlay Options...`).
     # **4 -> 2 with Batch 22 (B22-1/B22-2)**: `a plugins directory PyFiji may write into` and `java.awt.print.PrinterJob` retired.
     # **2 -> 1 with Batch 23 (B23-1 / #650)**: `an overlay's label properties` retired.
-    assert len(declared) == 1
+    # **1 -> 0 with PR #660 (#652)**: `a non-image top-level window` retired (`Threads`).
+    assert len(declared) == 0
 
 
 # ===========================================================================
@@ -2504,7 +2508,7 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # across five new absences because every one routed through a module-level `_refuse`;
     # this one pays a single absence that happened to be spelled as its own inline `raise`,
     # and the pin moves by exactly one. So the pin is a census of **spellings** — had
-    # `roi_defaults_dialog` followed `thread_lister._refuse`'s one-raiser contract, paying
+    # `roi_defaults_dialog` followed `profiler._refuse`'s one-raiser contract, paying
     # the identical mechanism would have moved it by zero.
     # **305 holds with [#538](https://github.com/aseeber/PyFiji/issues/538)**, one def out
     # and one in, **in the same file on the same commit**: `event_listener._refuse` goes
@@ -2851,7 +2855,9 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **360 flat across Batches 18-21**: in B21, -1 (`avi_writer._refuse` retired in B21-2) cancelled +1 (`Functions.do_string` in B21-1).
     # **360 -> 357 with Batch 22 (2026-11-27, B22)**: net -3 refusing defs (`plugin_installer._refuse`, `printer._refuse`, and `PluginInstaller.install`).
     # **357 -> 356 with Batch 23 (2026-11-27, B23)**: net -1 refusing def (`Functions.do_string` in B23-2, -1 `overlay_labels._refuse` / +1 `Overlay.xor` in B23-1).
-    assert port_barrier.REFUSING_DEFS == 356
+    # **356 -> 354 with Batch 24 (2026-11-27, B24)**: -2 (`Rotator.rotate_overlay`, `Transformer.rotate_overlay`).
+    # **354 -> 353 with PR #660 (#652)**: -1 (`thread_lister._refuse` retired as `Threads` runs).
+    assert port_barrier.REFUSING_DEFS == 353
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3167,7 +3173,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **74 -> 72 with Batch 11 (2026-11-22, B11)**: -2 whole-body refusals (`new_plugin._refuse`, `commands._refuse`).
     # **72 -> 71 with Batch 21 (2026-11-26, B21)**: -1 whole-body refusal (`avi_writer._refuse` retired in B21-2).
     # **71 -> 69 with Batch 22 (2026-11-27, B22)**: -2 whole-body refusals (`plugin_installer._refuse`, `printer._refuse`).
-    assert port_barrier.WHOLE_BODY_REFUSALS == 69
+    # **69 -> 68 with PR #660 (#652)**: -1 whole-body refusal (`thread_lister._refuse`).
+    assert port_barrier.WHOLE_BODY_REFUSALS == 68
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3646,7 +3653,8 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # **232 -> 245 with Batch 6 (2026-11-18, B6)**: Selection/Overlay/Colors/Options rows moved under built modules.
     # **245 -> 246 with Batch 11 (2026-11-22, B11)**: `Startup Macros...` left `MECHANISM_GAPS` and joined exposed rows (`commands.py`).
     # **246 -> 248 with Batch 22 (2026-11-27, B22)**: `Install... ` (`B22-1`) and `Print...` (`B22-2`) left `MECHANISM_GAPS` and joined exposed rows.
-    assert silent_arms.ROW_EXPOSURE == 248
+    # **248 -> 249 with PR #660 (#652)**: `Threads` left `MECHANISM_GAPS` and joined exposed rows.
+    assert silent_arms.ROW_EXPOSURE == 249
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

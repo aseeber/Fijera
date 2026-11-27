@@ -915,7 +915,13 @@ MECHANISM_NAMES = (
     # set is authored; three landings in a row (#613, #614, #615) have now found a way to
     # inflate one, and this is the fourth and the only one where the wrong site was already
     # contradicted in writing elsewhere in the tree.
-    ("a non-image top-level window", r"non-image top-level window|Script Editor|ControlPanel"),
+    # ~~`("a non-image top-level window", r"non-image top-level window|Script Editor|ControlPanel")`~~
+    # IS RETIRED BY PR #660 ([#652](https://github.com/aseeber/PyFiji/issues/652)), which
+    # landed `Plugins > Utilities > Threads` (`ThreadLister`) under ADR 0018 R1 (`3 kept /
+    # 0 renamed / 4 dropped`), retiring the final `NeedsMechanism` entry in the queue
+    # (`1 -> 0` mechanisms remaining, `419 -> 420` running menu rows).
+    # What remained of the eight-entry submenu in #321 left with this row; see
+    # `docs/wayfinder/utilities-rows.md` §9.
     # ~~`("ij.macro.Interpreter", r"ij\.macro\.Interpreter")`~~ — **retired by
     # [#612](https://github.com/aseeber/PyFiji/issues/612)**, and it is the entry this
     # table watched shrink from the inside: four labels at #586, three at #596, two at
@@ -5183,8 +5189,11 @@ def report_tickets(report, ours, commands):
     sizes = sorted((len(t["rows"]) for t in queue.values()), reverse=True)
     print(f"  {len(rows)} rows in {len(queue)} tickets "
           f"({kinds[TICKET_CLASS]} class, {kinds[TICKET_SUBMENU]} submenu x tier)")
-    report.note(f"largest {sizes[0]} rows, median {sizes[len(sizes) // 2]}, "
-                f"{sum(1 for s in sizes if s == 1)} of one row")
+    if sizes:
+        report.note(f"largest {sizes[0]} rows, median {sizes[len(sizes) // 2]}, "
+                    f"{sum(1 for s in sizes if s == 1)} of one row")
+    else:
+        report.note("empty queue: 0 backlog rows remain")
 
     # The partition assertion, the same shape as `report_backlog`'s (`:1663`) and for the same
     # reason: the two sides are built by different walks, so a label the reference spells

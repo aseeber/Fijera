@@ -691,8 +691,9 @@ def test_the_class_frees_one_of_the_five_labels_that_name_it():
                    if KLASS in sentence and cs.mechanism_named(sentence) == MECHANISM)
     assert LABEL not in named, "the row this ticket freed"
     # Batch 5 (B5-6) built ImageInfo (`Show Info...`), leaving only `Threads` here.
-    assert named == ["Threads"]
-    assert len(named) == 1
+    # PR #660 (#652) ran `Threads`, leaving 0 `TextWindow`-named live refusals.
+    assert named == []
+    assert len(named) == 0
     # The two #528 freed, which this file's §6 used to count among the four.
     assert "Text File... " not in live
     assert "Text..." not in live
@@ -714,15 +715,13 @@ def test_the_class_frees_one_of_the_five_labels_that_name_it():
     by_class = {label for label, sentence in live.items() if KLASS in sentence}
     assert by_class == set(named)
 
-    # Each remaining label says in its sentence what it waits on **besides** the class.
-    # Batch 5 (B5-6) retired `Show Info...`, leaving `Threads`.
-    assert "java.lang.ThreadGroup" in live["Threads"]
+    # Batch 5 (B5-6) retired `Show Info...`; PR #660 (#652) ran `Threads`, retiring the last live refusal.
+    assert "Threads" not in live
 
-    # And all four still name the entry, so the vocabulary is unmoved — the name dies only
-    # when its last live refusal leaves.
+    # The name dies when its last live refusal leaves.
     for label in named:
         assert cs.mechanism_named(live[label]) == MECHANISM
-    assert MECHANISM in {name for name, _ in cs.MECHANISM_NAMES}
+    assert MECHANISM not in {name for name, _ in cs.MECHANISM_NAMES}
 
 
 def test_the_freed_row_is_the_only_one_of_the_five_whose_content_had_a_reference():
@@ -1891,7 +1890,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1472 -> 1470 (batch 2026-11-27, B22): -2 retired (`plugin_installer._refuse`, `printer._refuse`, `PluginInstaller.install` and `Functions.do_dialog` `Table.*` shifts).
     # 1470 -> 1491 (batch 2026-11-27, B23): +21 refusing methods (`Overlay` R2 / `OverlayLabels` / `ImageCanvas` in B23-1 and macro built-ins in B23-2).
     # 1491 -> 1493 (batch 2026-11-27, B24): +2 refusing methods (`Analyzer.add_roi_to_overlay` added in B24-2 + 1 flipped `built` -> `refuses`).
-    assert census["refuses"] == 1493, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1493 -> 1492 (PR #660 / #652): `ThreadLister.run` flipped `refuses` -> `unresolved`.
+    assert census["refuses"] == 1492, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1955,7 +1955,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # rather than of the number.
     # 1 -> 4 with Batch 6 (B6-8): PointToolOptions.{_get_count, _get_counter, update} join TextPanel.get_text_window.
     # 4 -> 6 with Batch 23 (B23-1/B23-2): `GenericDialog.add_image` and `Overlay.draw_names` join unresolved.
-    assert census["unresolved"] == 6, (
+    # 6 -> 7 with PR #660 (#652): `ThreadLister.run` joins unresolved (ends in rebound `open_window`).
+    assert census["unresolved"] == 7, (
         "4 from #375 to #529, 5 at #528 — the first move — 4 again at #578, "
         "1 at #581, and 4 at B6-8 (PointToolOptions _get_count/_get_counter/update)")
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
@@ -2942,7 +2943,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # **5 -> 4 with Batch 6 (`B6-7`)**: `OverlayCommands.options` retired `ij.gui.RoiProperties`.
     # **4 -> 2 with Batch 22 (`B22-1`, `B22-2`)**: `Install... ` (`a plugins directory PyFiji may write into`) and `Print...` (`java.awt.print.PrinterJob`) retired.
     # **2 -> 1 with Batch 23 (`B23-1` / #650)**: `Labels...` (`an overlay's label properties`) retired, leaving `a non-image top-level window`.
-    assert len(by) == 1, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **1 -> 0 with PR #660 (#652)**: `Threads` (`a non-image top-level window`) retired, leaving 0 entries.
+    assert len(by) == 0, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
                            "46 at #507 (one retired, three declared, nothing built), "
@@ -3350,11 +3352,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # that disproved it. #642's instance was a claim read off one row; this one was a claim
     # read off the right row at the wrong *time*, which is a failure mode a per-entry pin
     # catches and no reading of the asset can.
-    # **(391, 31) -> (390, 32) with Batch 5 (2026-11-15, B5)**: one fewer row seals before
-    # `a non-image top-level window` as Batch 5 retired four mechanisms (`a file-open dialog`
-    # / `a directory-chooser dialog` / `ij.text.TextWindow` wait arms etc.) and rebuilt callers.
-    assert by[MECHANISM]["sealed"] == (390, 32)
-    assert by[MECHANISM]["guarded"] == (421, 1)
+    # PR #660 (#652) retired `a non-image top-level window` from `mechanism-reach.tsv` (`by == {}`).
+    assert MECHANISM not in by
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
     # The three witnesses are gone with their mechanisms, so the remaining flat entries are
     # named instead -- the `flat` figure above needs a witness whichever way the set moves.
