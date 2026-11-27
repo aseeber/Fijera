@@ -1,0 +1,78 @@
+# Ruff configuration for PyFiji (compatible with Scientific Python sp-repo-review).
+
+target-version = "py310"
+line-length = 100
+extend-exclude = [
+    ".claude",
+    ".scratch",
+    ".venv",
+    "build",
+    "dist",
+    "docs/wayfinder",
+]
+
+[lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "I",    # isort
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "RUF",  # Ruff-specific rules
+]
+ignore = [
+    # Prose docstrings, `# :NNN` Java line citations, and reference tables
+    # frequently exceed 100 columns.
+    "E501",
+    # ImageJ UI labels, provenance docstrings, and unit symbols intentionally use
+    # Unicode characters such as em dashes (`—`), triangles (`▸`), `×`, and `µ`.
+    "RUF001",
+    "RUF002",
+    "RUF003",
+]
+
+[lint.per-file-ignores]
+# Layer A (`ij1/`) mirrors ImageJ 1.x Java classes, field/variable names, and
+# circular-import-breaking late imports inside functions.
+"src/pyfiji/ij1/**/*.py" = [
+    "E402",
+    "E741",
+    "RUF012",
+    "N801",
+    "N802",
+    "N803",
+    "N806",
+    "N815",
+    "N816",
+]
+# `src/ij/` mirrors ImageJ 1.x camelCase API names and re-exports Layer A symbols.
+"src/ij/**/*.py" = [
+    "E402",
+    "E741",
+    "F401",
+    "RUF012",
+    "N801",
+    "N802",
+    "N803",
+    "N806",
+    "N815",
+    "N816",
+]
+# Package front matter intentionally exposes version and layer metadata.
+"src/pyfiji/__init__.py" = ["F401"]
+# Tests, tools, benchmarks, workflows, and examples often adjust sys.path or
+# call pytest.importorskip() before importing project modules.
+"tests/**/*.py" = ["E402", "E741", "RUF012"]
+"tools/**/*.py" = ["E402", "E741", "RUF012"]
+"benchmarks/**/*.py" = ["E402"]
+"workflows/**/*.py" = ["E402"]
+"examples/**/*.py" = ["E402"]
+
+[lint.isort]
+known-first-party = ["pyfiji", "ij"]
+combine-as-imports = true
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
