@@ -140,7 +140,10 @@ jobs:
             tests/test_printer.py \
             tests/test_overlay_r2.py \
             tests/test_macro_string_table_dialog.py \
-            tests/test_repo_hygiene.py
+            tests/test_repo_hygiene.py \
+            tests/test_overlay_r2_callers.py \
+            tests/test_overlay_rotate.py \
+            tests/test_overlay_macro_r2.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

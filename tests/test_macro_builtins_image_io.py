@@ -353,11 +353,27 @@ def test_overlay_core_operations_match_jjs_oracle():
 
 
 def test_overlay_deferred_members_and_unrecognized_error():
+    # Batch 24 (`B24-4`): `drawLabels`, `useNamesAsLabels`, `selectable`, `fill`,
+    # `setLabelFontSize`, and `setLabelColor` now run on Ruling R2 `Overlay`;
+    # `lineTo`/`drawRect`/`cropAndSave`/`xor` remain deferred.
+    _run_macro_logs(
+        'setBatchMode(true);'
+        'newImage("t", "8-bit black", 8, 8, 1);'
+        'makeRectangle(1, 1, 3, 3);'
+        'Overlay.addSelection;'
+        'Overlay.drawLabels(true);'
+        'Overlay.useNamesAsLabels(true);'
+        'Overlay.selectable(true);'
+        'Overlay.setLabelFontSize(12);'
+        'Overlay.setLabelColor("yellow");'
+        'Overlay.fill("red");'
+    )
+
     for call in (
-        "Overlay.drawLabels(true);",
         "Overlay.lineTo(1, 2);",
-        "Overlay.selectable(true);",
-        'Overlay.fill("red");',
+        "Overlay.drawRect(0, 0, 2, 2);",
+        "Overlay.cropAndSave();",
+        "Overlay.xor(newArray(0));",
     ):
         with pytest.raises(NotTranscribed):
             _run_macro_logs(
