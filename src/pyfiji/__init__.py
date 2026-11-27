@@ -20,4 +20,4 @@ This file and `__main__.py` are the two cited exemptions: the package's front
 matter, reproducing nothing, with the reason recorded beside their names there.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

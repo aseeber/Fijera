@@ -2,7 +2,7 @@
 
 PyFiji's claims rest on measurement rather than on trust, which matters doubly for software written largely by AI agents. This page says what has been verified against ImageJ 1.54p and Fiji 2.14.0, how it was verified, and where the evidence lives, so you can judge it, and re-run it, yourself.
 
-The figures below are a **snapshot at v0.3.0 (November 2026)**. The commands next to them produce the current numbers.
+The figures below are a **snapshot at v0.4.0 (November 2026)**. The commands next to them produce the current numbers.
 
 ## How verification works
 
@@ -12,17 +12,18 @@ The figures below are a **snapshot at v0.3.0 (November 2026)**. The commands nex
 4. **The GUI is compared by eye.** Menus, toolbars and dialogs are matched to Fiji on Windows, side by side, and the captures are kept in `docs/wayfinder/*.png`. Pixel-exact chrome is deliberately not the target ([ADR 0001](adr/0001-fidelity-target.md)).
 5. **Refusing instead of guessing.** Anything not yet ported raises `NotTranscribed`, naming the ImageJ method or mechanism that is missing, rather than returning a plausible but unverified result. [`unbuilt-inventory.md`](unbuilt-inventory.md) explains how to list what is still unbuilt.
 
-## Results at v0.3.0
+## Results at v0.4.0
 
 | Check | Result | Re-run with |
 | --- | --- | --- |
+| Live ImageJ 1.x menu surface (`command_survey`) | 420 of 424 rows run; 0 remaining `MECHANISM_GAPS` | `python tools/command_survey.py --pane pyfiji` |
 | Ten end-to-end user workflows ([`workflows/`](../workflows/README.md)) | 248 of 249 graded steps pass | `python workflows/run.py` |
-| 50 community ImageJ macros ([`benchmarks/`](../benchmarks/README.md)) | All 50 pass the corpus's own checks: expected counts and values, within stated tolerances | `python benchmarks/macro_corpus.py` |
-| The same macros against headless ImageJ 1.54p | 13 of the 50 also run headless in unmodified ImageJ. On those 13, all 83 numeric and string results match exactly | `python benchmarks/macro_corpus.py --compare-fiji` (needs a local Fiji install) |
+| 70 community ImageJ macros ([`benchmarks/`](../benchmarks/README.md)) | All 70 pass the corpus's own checks: expected counts and values, within stated tolerances | `python benchmarks/macro_corpus.py` |
+| The same macros against headless ImageJ 1.54p | 13 of the 70 also run headless in unmodified ImageJ. On those 13, all 83 numeric and string results match exactly | `python benchmarks/macro_corpus.py --compare-fiji` (needs a local Fiji install) |
 | JPEG, GIF and PNG decoding against the JDK | All 16 specimens match | `python -m pytest -q tests/test_jdk_decoders.py` |
-| Continuous integration | The fast test tier runs on Windows, macOS and Linux, with Python 3.10 and 3.12 | [GitHub Actions](../.github/workflows/ci.yml) |
+| Continuous integration | The fast test tier runs on Windows, macOS and Linux, with Python 3.10 and 3.12 | `python -m pytest -q --tier1` ([GitHub Actions](../.github/workflows/ci.yml)) |
 
-Read the macro rows carefully. "All 50 pass" means each macro reproduces the values its check expects. Exact agreement with ImageJ itself is established for the 13 that unmodified ImageJ can also run headless.
+Read the macro rows carefully. "All 70 pass" means each macro reproduces the values its check expects. Exact agreement with ImageJ itself is established for the 13 that unmodified ImageJ can also run headless.
 
 ## Known differences
 

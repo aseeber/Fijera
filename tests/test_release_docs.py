@@ -1,4 +1,4 @@
-"""Release documentation consistency checks for PyFiji v0.2.0 and v0.3.0."""
+"""Release documentation consistency checks for PyFiji v0.2.0 through v0.4.0."""
 from __future__ import annotations
 
 import pathlib
@@ -7,26 +7,33 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def test_changelog_has_v030_v021_v020_and_v010_sections():
-    """CHANGELOG.md follows Keep a Changelog format with [0.3.0], [0.2.1], [0.2.0], and [0.1.0] entries."""
+def test_changelog_has_v040_v030_v021_v020_and_v010_sections():
+    """CHANGELOG.md follows Keep a Changelog format with [0.4.0] through [0.1.0] entries."""
     changelog_path = ROOT / "CHANGELOG.md"
     assert changelog_path.is_file()
     raw = changelog_path.read_bytes()
     assert b"\r\n" not in raw, "CHANGELOG.md must use LF line endings"
     text = raw.decode("utf-8")
 
+    assert "## [0.4.0] - 2026-11-27" in text
     assert "## [0.3.0] - 2026-11-25" in text
     assert "## [0.2.1] - 2026-11-24" in text
     assert "## [0.2.0] - 2026-11-23" in text
     assert "## [0.1.0] - 2026-11-22" in text
     assert (
-        text.index("## [0.3.0]")
+        text.index("## [0.4.0]")
+        < text.index("## [0.3.0]")
         < text.index("## [0.2.1]")
         < text.index("## [0.2.0]")
         < text.index("## [0.1.0]")
     )
 
     for expected in (
+        "420",
+        "70/70",
+        "Overlay.is_selectable",
+        "ThreadLister",
+        "--tier1",
         "Channels Tool",
         "Stack.setDimensions",
         "Dialog.",
@@ -136,7 +143,8 @@ def test_readme_links_and_v030_highlights():
     assert "save_ome_zarr" in readme
     assert "to_napari_layer" in readme
     assert "to_xarray" in readme
-    assert "50-macro" in readme
+    assert "70-macro" in readme
+    assert "70/70 passing" in readme
     assert "virtual=True" in readme
     assert "248/249" in readme
     assert "247/249" not in readme

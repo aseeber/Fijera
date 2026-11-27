@@ -13,7 +13,7 @@
 
 <sub>Fiji 2.14.0's toolbar above PyFiji's. The black cell is a gap Fiji's renderer never paints; the full cell-by-cell comparison is in [`docs/wayfinder/toolbar-pyfiji-vs-fiji.png`](docs/wayfinder/toolbar-pyfiji-vs-fiji.png).</sub>
 
-> **Status: alpha (v0.3.0).** Much of everyday ImageJ 1.x works — opening and saving images, processing, ROIs, measurements and the macro language. Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; PyFiji runs on Windows, macOS and Linux.
+> **Status: alpha (v0.4.0).** Much of everyday ImageJ 1.x works — opening and saving images, processing, ROIs, measurements and the macro language. Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; PyFiji runs on Windows, macOS and Linux.
 
 ## Why PyFiji?
 
@@ -213,7 +213,7 @@ python workflows/run.py
 python workflows/run.py 8 10   # run specific workflows
 ```
 
-For real-world `.ijm` macro coverage and PyFiji vs. headless ImageJ 1.54p timing/parity numbers, run the **50-macro** community benchmark corpus (see [`benchmarks/README.md`](benchmarks/README.md), **50/50 passing**):
+For real-world `.ijm` macro coverage and PyFiji vs. headless ImageJ 1.54p timing/parity numbers, run the **70-macro** community benchmark corpus (see [`benchmarks/README.md`](benchmarks/README.md), **70/70 passing**):
 
 ```bash
 python benchmarks/macro_corpus.py
@@ -256,7 +256,7 @@ For users:
 - [`docs/python-api.md`](docs/python-api.md) — `pyfiji.api`, OME-TIFF / OME-Zarr / virtual stacks, `--batch-folder` & headless CLI diagnostics, and `scikit-image` / `napari` / `xarray` ecosystem guide
 - [`docs/plugins.md`](docs/plugins.md) and [`examples/plugins/`](examples/plugins/) — writing directory (`pyfiji.config`) and `pip` (`entry_points`) plugins
 - [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md), and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.3.0` / `v0.2.0` highlights, and community launch notes
-- [`benchmarks/README.md`](benchmarks/README.md) — **50-macro** community `.ijm` benchmark corpus (**50/50 passing**) and headless ImageJ 1.54p parity results
+- [`benchmarks/README.md`](benchmarks/README.md) — **70-macro** community `.ijm` benchmark corpus (**70/70 passing**) and headless ImageJ 1.54p parity results
 
 For contributors:
 
