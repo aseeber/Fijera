@@ -373,6 +373,27 @@ def test_get_image_info_canvas_fileinfo_window_props_overlay_macro(monkeypatch):
     assert "URL: https://example.org/img.tif\n" in info_h
 
 
+def test_get_image_info_overlay_selectable_and_non_selectable():
+    from pyfiji.ij1 import overlay as overlay_mod
+
+    imp = ImagePlus.from_array("ov.tif", np.zeros((10, 10), dtype=np.uint8))
+    ov = overlay_mod.Overlay([roi.Roi(1, 2, 3, 4), roi.Roi(2, 3, 4, 5)])
+    imp.set_overlay(ov)
+    info = image_info.ImageInfo().get_image_info(imp)
+    assert "Overlay: 2 selectable  elements\n" in info
+
+    ov.selectable(False)
+    info_non_sel = image_info.ImageInfo().get_image_info(imp)
+    assert "Overlay: 2 non-selectable  elements\n" in info_non_sel
+
+    ov_single = overlay_mod.Overlay([roi.Roi(1, 2, 3, 4)])
+    ov_single.selectable(False)
+    imp.set_overlay(ov_single)
+    imp.set_hide_overlay(True)
+    info2 = image_info.ImageInfo().get_image_info(imp)
+    assert "Overlay: 1 non-selectable  element (hidden)\n" in info2
+
+
 def test_get_image_info_rois():
     imp = ImagePlus.from_array("roi.tif", np.zeros((20, 20), dtype=np.uint8))
 
