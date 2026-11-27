@@ -1,0 +1,17 @@
+# Keeps the GitHub Actions used in .github/workflows up to date (#674).
+# Python dependencies are left out on purpose: pyproject.toml uses version floors
+# without ceilings (ADR 0015), so there is nothing for Dependabot to bump there.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      # Monthly, and grouped into one pull request, because every pull request runs the
+      # full CI matrix and this repository's Actions minutes are limited while it is private.
+      interval: "monthly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "ci"
