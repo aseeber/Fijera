@@ -1006,16 +1006,10 @@ def do_table(func) -> Variable | None:
         return _get_selection_end(func)
     if name == "setSelection":                                    # :7289-7290
         return _set_selection(func)
+    if name in ("setLocAndSize", "setLocationAndSize"):           # :7291-7292
+        return _set_table_loc_and_size(func)
     if name in ("showHistogramTable", "list"):                    # :7293-7294
         return _table_list(func)
-    if (name in Functions.TABLE_MEMBERS_ABSENT                    # :7291-7292
-            or name.startswith(Functions.TABLE_PREFIXES_ABSENT)):
-        raise NotTranscribed(
-            f"Table.{name} is one of the {len(Functions.TABLE_MEMBERS_ABSENT) + len(Functions.TABLE_PREFIXES_ABSENT)} "
-            f"members of Functions.doTable (Functions.java:7291-7292) this port does not have "
-            f"-- window geometry (setLocAndSize / setLocationAndSize). "
-            f"The {len(Functions.TABLE_MEMBERS)} in Functions.TABLE_MEMBERS are built"
-        )
     func.interp.error("Unrecognized function name")               # :7296
     return None
 
@@ -1552,6 +1546,55 @@ def _get_selection_end(func) -> Variable:
         return Variable(0, float(sel_end), None)                  # :7376
     func.interp.error(f'"{title}" table not found')               # :7378
     return Variable(0, float(sel_end), None)                      # :7379
+
+
+def _frame_loc_and_size(frame) -> tuple[int, int, int, int]:
+    """Read `(x, y, width, height)` from a `TextWindow` (`QWidget`) or frame test double."""
+    if hasattr(frame, "get_location"):
+        loc_x, loc_y = frame.get_location()
+    elif hasattr(frame, "pos"):
+        pos = frame.pos()
+        loc_x, loc_y = pos.x(), pos.y()
+    else:
+        loc_x, loc_y = frame.x(), frame.y()
+    if hasattr(frame, "get_size"):
+        cur_w, cur_h = frame.get_size()
+    elif hasattr(frame, "size"):
+        sz = frame.size()
+        cur_w, cur_h = sz.width(), sz.height()
+    else:
+        cur_w, cur_h = frame.width(), frame.height()
+    return int(loc_x), int(loc_y), int(cur_w), int(cur_h)
+
+
+def _set_table_loc_and_size(func) -> None:
+    """`Functions.setTableLocAndSize()`, `Functions.java:7315-7333`."""
+    from pyfiji.ij1.window_manager import WindowManager
+
+    x = func.get_first_arg()                                      # :7316
+    y = func.get_next_arg()                                       # :7317
+    width = func.get_next_arg()                                   # :7318
+    height = func.get_next_arg()                                  # :7319
+    title = func.get_title()                                      # :7320
+    if title is None:                                             # :7321
+        rt = get_results_table(func, title)                       # :7322
+        title = rt.get_title()                                    # :7323
+    frame = WindowManager.get_frame(title) if title is not None else None  # :7325
+    if frame is not None:                                         # :7326
+        loc_x, loc_y, cur_w, cur_h = _frame_loc_and_size(frame)   # :7327-7328
+        new_x = loc_x if math.isnan(x) else _jint(x)              # :7329
+        new_y = loc_y if math.isnan(y) else _jint(y)
+        new_w = cur_w if math.isnan(width) else _jint(width)      # :7330
+        new_h = cur_h if math.isnan(height) else _jint(height)
+        if hasattr(frame, "set_location"):
+            frame.set_location(new_x, new_y)
+        else:
+            frame.move(new_x, new_y)
+        if hasattr(frame, "set_size"):
+            frame.set_size(new_w, new_h)
+        else:
+            frame.resize(new_w, new_h)
+    return None                                                   # :7332
 
 
 def _table_list(func) -> None:
