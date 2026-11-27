@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyfiji"
-version = "0.3.0"
+version = "0.4.0"
 description = "A pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -78,18 +78,6 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
-# tools/ only — the capture and comparison harness, not the application.
-#
-# **Pillow left both extras at #57 and is a baseline dependency now**, which is the reverse
-# of what stood here through #31, #53 and #58: *"Pillow is NOT a baseline dependency … so
-# choosing it for a format costs its full 15.1 MB rather than nothing"*. It still costs that
-# — 15,393,549 bytes, re-measured — and #57 is the ticket that decided the sixteen
-# `File ▸ Open Samples` rows the JDK decodes are worth it. See ADR 0012's Consequences.
-#
-# The extra is empty rather than deleted: `tools/jdk_decoders.py` and
-# `tools/tiff_compressed.py` are still the only things that would need one, and a name that
-# has appeared in three documents is better left saying where it went than removed silently.
-tools = []
 # The one codec inside ij1's own set that tifffile cannot decode alone is LZW.
 # `ImageReader.uncompress` handles PackBits, LZW and Deflate and nothing else
 # (`ImageReader.java:946-952`), and of those tifffile does Deflate through stdlib

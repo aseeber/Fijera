@@ -5,6 +5,30 @@ All notable changes to PyFiji are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-11-27
+
+### Added
+
+- **`Plugins > Utilities > Threads` (`ThreadLister`, `#652`, PR `#660`)**:
+  - Transcribed `ij.plugin.ThreadLister` under ADR 0018 R1 (`3 kept / 0 renamed / 4 dropped`) alongside `text_panel.append_rows` and `text_window.open_string_window` / `open_text_window`, reaching **420** running menu rows and retiring the final `NeedsMechanism` backlog entry (**0** remaining backlog mechanisms).
+- **Full `ij.gui.Overlay` & overlay commands (`#650`, `#654`, `#653`)**:
+  - Transcribed `ij.gui.Overlay` (Ruling R2), `Image > Overlay > Labels...`, `Overlay Options...` in `RoiProperties`, `Overlay.rotate` wiring in `Rotator` and `Transformer`, `Overlay.*` macro built-ins, and `Overlay.is_selectable()` in `Image > Show Info...` (`#653`).
+- **`File > Print...` (`#651`, R5), `Plugins > Install...` (`#656`, ADR 0022 R4), and `AVI_Writer` composite/hyperstack/overlay export**:
+  - Added QPrinter / QPrintDialog printing (`pyfiji.ij1.printer`), plugin installation (`#656`), and composite/hyperstack/overlay AVI export.
+- **Additional IJ1 macro & Python API parity**:
+  - Added `Stack.*` calibration/units, `IJ.*`, `String.*`, `Table.*` selection/list, `Dialog.createNonBlocking`, and backed `setOption` arms, plus `pyfiji.api` `batch_process`, `DataFrame` bridge, `show_overlay`, `Save as OME-Zarr...`, offline sample datasets, and QUAREP-LiMi helpers.
+  - Expanded [`benchmarks/macro_corpus.py`](benchmarks/macro_corpus.py) to **70/70** passing bioimaging macros and added [`benchmarks/api_bench.py`](benchmarks/api_bench.py).
+- **Repository, documentation, and CI tooling (`#665`, `#667`, `#668`, `#669`, `#675`, `#676`, `#677`, `#678`, `#679`)**:
+  - Added PyFiji wordmark logo (`#679`), [`docs/validation.md`](docs/validation.md) (`#669`), community health files (`#667`), bundled third-party license notices (`#668`), `ruff.toml`, `.pre-commit-config.yaml`, SPEC 0 `docs/python-support.md` (`#665`), `pytest --tier1` (`#676`), `CITATION.cff` CI validation (`#677`), and Dependabot (`#678`).
+
+### Changed
+
+- Removed the empty `tools = []` optional extra from `pyproject.toml`.
+
+### Fixed
+
+- Fixed Qt repaint race in `#364`.
+
 ## [0.3.0] - 2026-11-25
 
 ### Added
