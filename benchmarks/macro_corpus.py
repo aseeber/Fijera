@@ -1,6 +1,6 @@
-"""Real-world 60-macro ImageJ (.ijm) community corpus & benchmark harness.
+"""Real-world 70-macro ImageJ (.ijm) community corpus & benchmark harness.
 
-Runs 60 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
+Runs 70 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
 against deterministically generated synthetic microscopy images in temporary
 directories (no binary fixtures committed to git; never touches user prefs or
 Fiji.app; never opens any GUI window).
@@ -94,7 +94,10 @@ def _u16(arr: np.ndarray, scale: float = 120.0, offset: float = 400.0) -> np.nda
 
 def _write_tif(path: pathlib.Path, arr: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tifffile.imwrite(str(path), arr)
+    if arr.ndim == 3 and arr.shape[-1] not in (3, 4):
+        tifffile.imwrite(str(path), arr, photometric="minisblack")
+    else:
+        tifffile.imwrite(str(path), arr)
 
 
 def _synth_disc_grid(size: int = 128, centers: list[tuple[int, int, int, int]] | None = None) -> np.ndarray:
@@ -202,7 +205,7 @@ def ensure_headless_pyfiji() -> None:
     global _RUNTIME_INSTALLED, _PREFS_TMPDIR
 
     from pyfiji import ext
-    from pyfiji.ij1 import executer, image_plus, interpreter, prefs, text_window
+    from pyfiji.ij1 import executer, histogram_window, image_plus, interpreter, prefs, text_window
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.image_canvas import ImageCanvas
     from pyfiji.ij1.image_window import ImageWindow
@@ -260,15 +263,36 @@ def ensure_headless_pyfiji() -> None:
 
         image_plus.show_listener = _show_image
 
+    if histogram_window.show_listener is None:
+        class _HeadlessHistogramFrame(ImageWindow):
+            def __init__(self, hw):
+                super().__init__(hw.imp)
+                self.window = hw
+                self.canvas = ImageCanvas(hw.imp, self)
+
+        def _show_histogram(hw):
+            frame = _HeadlessHistogramFrame(hw)
+            hw.imp.win = frame
+            WindowManager.set_current_image(hw.imp)
+            return frame
+
+        histogram_window.show_listener = _show_histogram
+
 
 def reset_pyfiji_state() -> None:
     """Clean all per-macro ImageJ state between runs for strict isolation."""
     from pyfiji.ij1 import (
         analyzer,
+        functions as functions_mod,
+        image_converter,
+        image_processor,
         interpreter,
         macro,
         macro_builtins_array_table,
         measurements as M,
+        open_dialog,
+        options,
+        prefs,
         roi_manager as rm_mod,
     )
     from pyfiji.ij1.ij import IJ
@@ -277,10 +301,19 @@ def reset_pyfiji_state() -> None:
     _LOG_CAPTURE.clear()
     _MACRO_ERRORS.clear()
     IJ.set_text_panel(None)
+    IJ.redirect_error_messages = False
+    IJ.last_error_message = None
 
     interpreter.Interpreter.set_batch_mode(False)
     macro.set_options(None)
     macro.reset_abort()
+    image_converter.set_do_scaling(True)
+    image_processor.use_bicubic = False
+    prefs.set_black_background(True)
+    prefs.set(prefs.OPTIONS, prefs.get(prefs.OPTIONS) & ~options.COPY_HEADERS_MASK)
+    open_dialog.reset()
+    functions_mod._STRING_CLIPBOARD = ""
+    functions_mod._STRING_CLIPBOARD_LOCAL = False
 
     for title in list(WindowManager.get_image_titles()):
         imp = WindowManager.get_image_by_title(title)
@@ -1788,6 +1821,317 @@ def _check_60(r: MacroRunResult) -> tuple[bool, str]:
         and tsv_lines == 5
     )
     return ok, f"plate={plate}, fovs={n_fovs}, nuclei={tot_nuc}, rows={t_rows}, tsv_lines={tsv_lines}"
+
+
+# --- Batch 23 Corpus Expansion (Macros 61-70) ---
+
+def _setup_61(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:128, 0:128]
+    img = np.full((128, 128), 15, dtype=np.uint8)
+    # 3 dim nuclei (~95) and 2 bright mitotic nuclei (~210)
+    for cx, cy in ((26, 30), (70, 30), (100, 76)):
+        img[(xx - cx) ** 2 + (yy - cy) ** 2 <= 9 ** 2] = 95
+    for cx, cy in ((34, 90), (88, 92)):
+        img[(xx - cx) ** 2 + (yy - cy) ** 2 <= 10 ** 2] = 210
+    _write_tif(d / "nuclei_hist_61.tif", img)
+
+
+def _check_61(r: MacroRunResult) -> tuple[bool, str]:
+    tbl_rows = int(round(_f(r.metrics, "tbl_rows")))
+    sel_s1 = int(round(_f(r.metrics, "sel_s1")))
+    sel_e1 = int(round(_f(r.metrics, "sel_e1")))
+    sel_s2 = int(round(_f(r.metrics, "sel_s2")))
+    sel_e2 = int(round(_f(r.metrics, "sel_e2")))
+    dim_px = int(round(_f(r.metrics, "dim_px")))
+    bright_px = int(round(_f(r.metrics, "bright_px")))
+    ok = (
+        tbl_rows == 256
+        and sel_s1 == 180 and sel_e1 == 230
+        and sel_s2 == -1 and sel_e2 == -1
+        and dim_px > 600
+        and bright_px > 500
+    )
+    return ok, f"rows={tbl_rows}, sel=({sel_s1},{sel_e1})->({sel_s2},{sel_e2}), dim={dim_px}px, bright={bright_px}px"
+
+
+def _setup_62(d: pathlib.Path) -> None:
+    _write_tif(d / "cells_62.tif", _synth_disc_grid(size=128))
+
+
+def _check_62(r: MacroRunResult) -> tuple[bool, str]:
+    gate_tag = r.metrics.get("gate_tag", "")
+    min_mean = _f(r.metrics, "min_mean")
+    method = r.metrics.get("method", "")
+    include_edges = int(round(_f(r.metrics, "include_edges")))
+    total_cells = int(round(_f(r.metrics, "total_cells")))
+    gated_rows = int(round(_f(r.metrics, "gated_rows")))
+    sel_s = int(round(_f(r.metrics, "sel_start")))
+    sel_e = int(round(_f(r.metrics, "sel_end")))
+    ok = (
+        gate_tag == "CD45_High"
+        and abs(min_mean - 195.0) < 1e-6
+        and method == "Otsu"
+        and include_edges == 1
+        and total_cells == 5
+        and gated_rows == 4
+        and sel_s == 0 and sel_e == 2
+    )
+    return ok, f"tag={gate_tag}, cells={total_cells}, gated={gated_rows}, sel=({sel_s}..{sel_e})"
+
+
+def _setup_63(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:48, 0:48]
+    spot = (xx - 24) ** 2 + (yy - 24) ** 2 <= 8 ** 2
+    stack = np.full((4, 48, 48), 120, dtype=np.uint16)
+    for z in range(4):
+        stack[z, spot] = 800 + z * 400
+    _write_tif(d / "zstack_63.tif", stack)
+
+
+def _check_63(r: MacroRunResult) -> tuple[bool, str]:
+    vw = _f(r.metrics, "vw")
+    vd = _f(r.metrics, "vd")
+    fps = _f(r.metrics, "fps")
+    fint = _f(r.metrics, "fint")
+    u1 = r.metrics.get("units1", "")
+    u2 = r.metrics.get("units2", "")
+    vunit2 = r.metrics.get("vunit2", "")
+    ok = (
+        abs(vw - 0.325) < 1e-4
+        and abs(vd - 1.5) < 1e-4
+        and abs(fps - 12.5) < 1e-4
+        and abs(fint - 0.08) < 1e-4
+        and u1 == "\u00b5m|\u00b5m|mm|ms|Gray Value"
+        and u2 == "nm|nm|\u00b5m|s|Intensity"
+        and vunit2 == "nm"
+    )
+    return ok, f"vw={vw:.3f}, vd={vd:.2f}, fps={fps:.1f}, u2={u2}"
+
+
+def _setup_64(d: pathlib.Path) -> None:
+    # 2 channels x 4 frames (TCYX order in numpy, saved as 8-plane TZ/CZT stack)
+    yy, xx = np.mgrid[0:48, 0:48]
+    planes = []
+    for t in range(4):
+        c1 = np.full((48, 48), 20, dtype=np.uint8)
+        cx = 12 + t * 8
+        c1[(xx - cx) ** 2 + (yy - 24) ** 2 <= 5 ** 2] = 220
+        c2 = np.full((48, 48), 10, dtype=np.uint8)
+        c2[yy >= 28] = 160
+        planes.extend([c1, c2])
+    _write_tif(d / "comp_movie_64.tif", np.stack(planes, axis=0))
+
+
+def _check_64(r: MacroRunResult) -> tuple[bool, str]:
+    import io
+    import struct
+    from PIL import Image
+
+    re_slices = int(round(_f(r.metrics, "re_slices")))
+    re_bd = int(round(_f(r.metrics, "re_bd")))
+    re_w = int(round(_f(r.metrics, "re_w")))
+    re_h = int(round(_f(r.metrics, "re_h")))
+    ov_r = int(round(_f(r.metrics, "ov_r")))
+    ov_g = int(round(_f(r.metrics, "ov_g")))
+    ov_b = int(round(_f(r.metrics, "ov_b")))
+    blend_r = int(round(_f(r.metrics, "blend_r")))
+    blend_g = int(round(_f(r.metrics, "blend_g")))
+    png_bytes = int(round(_f(r.metrics, "png_bytes")))
+    jpg_bytes = int(round(_f(r.metrics, "jpg_bytes")))
+    raw_bytes = int(round(_f(r.metrics, "raw_bytes")))
+
+    png_frames = 0
+    jpg_frames = 0
+    if r.workdir is not None:
+        for fname, expect_fcc in (("comp_png.avi", b"png "), ("comp_jpg.avi", b"MJPG")):
+            raw = (r.workdir / fname).read_bytes()
+            if raw[:4] != b"RIFF" or raw[8:12] != b"AVI ":
+                return False, f"{fname} missing RIFF/AVI header"
+            fourcc = raw[188:192]
+            if fourcc != expect_fcc:
+                return False, f"{fname} fourcc={fourcc!r}, expected {expect_fcc!r}"
+            movi_pos = raw.index(b"movi")
+            movi_size = struct.unpack_from("<I", raw, movi_pos - 4)[0]
+            pos = movi_pos + 4
+            cnt = 0
+            while pos < movi_pos + movi_size:
+                clen = struct.unpack_from("<I", raw, pos + 4)[0]
+                payload = raw[pos + 8:pos + 8 + clen]
+                im = Image.open(io.BytesIO(payload))
+                arr = np.asarray(im)
+                if arr.shape != (48, 48, 3):
+                    return False, f"{fname} frame {cnt} bad shape {arr.shape}"
+                if cnt == 0 and fname == "comp_png.avi":
+                    # Overlay rectangle at (6, 6) must be yellow (255, 255, 0)
+                    if tuple(arr[6, 6]) != (255, 255, 0):
+                        return False, f"PNG overlay pixel={tuple(arr[6, 6])}"
+                cnt += 1
+                pos += 8 + ((clen + 1) // 2) * 2
+            if fname == "comp_png.avi":
+                png_frames = cnt
+            else:
+                jpg_frames = cnt
+
+    ok = (
+        re_slices == 4
+        and re_bd == 24
+        and re_w == 48 and re_h == 48
+        and ov_r == 255 and ov_g == 255 and ov_b == 0
+        and blend_r > 150 and blend_g > 100
+        and png_bytes > 5000 and jpg_bytes > 5000 and raw_bytes > 20000
+        and (r.workdir is None or (png_frames == 4 and jpg_frames == 4))
+    )
+    return ok, f"re={re_w}x{re_h}x{re_slices}@{re_bd}bit, ov=({ov_r},{ov_g},{ov_b}), png={png_bytes}B, jpg={jpg_bytes}B"
+
+
+def _setup_65(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:112, 0:112]
+    mask = np.zeros((112, 112), dtype=np.uint8)
+    sig = np.full((112, 112), 18, dtype=np.uint8)
+    for idx, (cx, cy, val) in enumerate(((26, 28, 120), (80, 28, 160), (28, 82, 200), (82, 84, 240))):
+        m = (xx - cx) ** 2 + (yy - cy) ** 2 <= 9 ** 2
+        mask[m] = 255
+        sig[m] = val
+    _write_tif(d / "mask_65.tif", mask)
+    _write_tif(d / "fluor_65.tif", sig)
+
+
+def _check_65(r: MacroRunResult) -> tuple[bool, str]:
+    n_after_rename = int(round(_f(r.metrics, "n_after_rename")))
+    final_rows = int(round(_f(r.metrics, "final_rows")))
+    clip_lines = int(round(_f(r.metrics, "clip_lines")))
+    has_hdr = int(round(_f(r.metrics, "has_hdr")))
+    note_ok = int(round(_f(r.metrics, "note_ok")))
+    mean0 = _f(r.metrics, "mean0")
+    ok = (
+        n_after_rename == 0
+        and final_rows == 4
+        and clip_lines == 5
+        and has_hdr == 1
+        and note_ok == 1
+        and abs(mean0 - 120.0) < 1.0
+    )
+    return ok, f"after_rename={n_after_rename}, final_rows={final_rows}, clip_lines={clip_lines}, mean0={mean0:.1f}"
+
+
+def _setup_66(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:64, 0:64]
+    img = np.full((64, 64), 1000, dtype=np.uint16)
+    img[(xx - 32) ** 2 + (yy - 32) ** 2 <= 12 ** 2] = 2000
+    _write_tif(d / "narrow16_66.tif", img)
+
+
+def _check_66(r: MacroRunResult) -> tuple[bool, str]:
+    s_min = _f(r.metrics, "scaled_min")
+    s_max = _f(r.metrics, "scaled_max")
+    c_min = _f(r.metrics, "clamped_min")
+    c_max = _f(r.metrics, "clamped_max")
+    s_bg = int(round(_f(r.metrics, "scaled_bg")))
+    c_bg = int(round(_f(r.metrics, "clamped_bg")))
+    ok = (
+        abs(s_min - 0.0) < 1e-3
+        and abs(s_max - 255.0) < 1e-3
+        and s_bg == 0
+        and abs(c_min - 255.0) < 1e-3
+        and abs(c_max - 255.0) < 1e-3
+        and c_bg == 255
+    )
+    return ok, f"scaled=[{s_min:.0f}..{s_max:.0f}], clamped=[{c_min:.0f}..{c_max:.0f}]"
+
+
+def _setup_67(d: pathlib.Path) -> None:
+    arr = np.zeros((80, 80), dtype=np.uint8)
+    arr[20:60, 20:60] = 255
+    _write_tif(d / "square_bin_67.tif", arr)
+
+
+def _check_67(r: MacroRunResult) -> tuple[bool, str]:
+    bb_on_255 = int(round(_f(r.metrics, "bb_on_255")))
+    bb_off_0 = int(round(_f(r.metrics, "bb_off_0")))
+    bb_off_255 = int(round(_f(r.metrics, "bb_off_255")))
+    ok = (
+        bb_on_255 == 164
+        and bb_off_0 == 480
+        and bb_off_255 == 6400 - 480
+        and bb_on_255 != bb_off_0
+    )
+    return ok, f"bb_true_fg={bb_on_255}px, bb_false_fg={bb_off_0}px"
+
+
+def _setup_68(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:96, 0:96]
+    arr = 20.0 + 180.0 * np.exp(-((xx - 48.0) ** 2 + (yy - 48.0) ** 2) / (2.0 * 10.0 ** 2))
+    stack = np.stack([_u8(arr), _u8(arr * 0.8), _u8(arr * 0.6)], axis=0)
+    _write_tif(d / "grad_stack_68.tif", stack)
+
+
+def _check_68(r: MacroRunResult) -> tuple[bool, str]:
+    ds_w = int(round(_f(r.metrics, "ds_w")))
+    ds_h = int(round(_f(r.metrics, "ds_h")))
+    ds_mean = _f(r.metrics, "ds_mean")
+    rot_bic_std = _f(r.metrics, "rot_bic_std")
+    rot_bil_std = _f(r.metrics, "rot_bil_std")
+    stk_bic_mean = _f(r.metrics, "stk_bic_mean")
+    stk_bil_mean = _f(r.metrics, "stk_bil_mean")
+    ok = (
+        ds_w == 48 and ds_h == 48
+        and 25.0 < ds_mean < 60.0
+        and rot_bic_std > 10.0 and rot_bil_std > 10.0
+        and abs(rot_bic_std - rot_bil_std) > 1e-4
+        and stk_bic_mean > 40.0 and stk_bil_mean > 40.0
+    )
+    return ok, f"down={ds_w}x{ds_h}, rot_std=(bic={rot_bic_std:.3f},bil={rot_bil_std:.3f})"
+
+
+def _setup_69(d: pathlib.Path) -> None:
+    in_dir = d / "plate_default"
+    in_dir.mkdir(parents=True, exist_ok=True)
+    for k in range(3):
+        arr = _u8(_synth_blobs(seed=6900 + k, n=10 + k * 3, size=96, noise=3.0))
+        _write_tif(in_dir / f"fov_{k + 1:02d}.tif", arr)
+
+
+def _check_69(r: MacroRunResult) -> tuple[bool, str]:
+    processed = int(round(_f(r.metrics, "processed")))
+    tot_obj = int(round(_f(r.metrics, "total_objects")))
+    dir_ok = int(round(_f(r.metrics, "dir_ok")))
+    restored = int(round(_f(r.metrics, "restored")))
+    csv_ok = int(round(_f(r.metrics, "csv_exists")))
+    ok = (
+        processed == 3
+        and tot_obj >= 15
+        and dir_ok == 1
+        and restored == 1
+        and csv_ok == 1
+    )
+    return ok, f"processed={processed}, objects={tot_obj}, dir_ok={dir_ok}, csv={csv_ok}"
+
+
+def _setup_70(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:64, 0:64]
+    bead = np.exp(-((xx - 32.0) ** 2 + (yy - 32.0) ** 2) / (2.0 * 6.0 ** 2))
+    planes = []
+    for z in range(6):
+        gain = 1800.0 * math.exp(-((z - 3) ** 2) / 1.5)
+        planes.append(np.clip(np.round(150.0 + gain * bead), 0, 65535).astype(np.uint16))
+    _write_tif(d / "bead_z6_70.tif", np.stack(planes, axis=0))
+
+
+def _check_70(r: MacroRunResult) -> tuple[bool, str]:
+    rows = int(round(_f(r.metrics, "rows")))
+    peak_z = int(round(_f(r.metrics, "peak_z")))
+    sel_s = int(round(_f(r.metrics, "sel_s")))
+    sel_e = int(round(_f(r.metrics, "sel_e")))
+    clip_ok = int(round(_f(r.metrics, "clip_ok")))
+    units = r.metrics.get("units", "")
+    ok = (
+        rows == 6
+        and peak_z == 4
+        and sel_s == 2 and sel_e == 4
+        and clip_ok == 1
+        and units == "\u00b5m|\u00b5m|\u00b5m|s|Gray Value"
+    )
+    return ok, f"rows={rows}, peak_z={peak_z}, sel=({sel_s},{sel_e}), clip={clip_ok}"
 
 
 MACROS: tuple[MacroSpec, ...] = (
@@ -4199,6 +4543,485 @@ run("Run...", "path=[" + workerPath + "] plate=PLT01 min_size=15 method=Otsu sav
         fiji_compatible=False,
         fiji_skip_reason="uses Dialog.show(), File.openSequence, Auto Threshold, Analyze Particles, and Table.create",
     ),
+    # --- Batch 23 Corpus Expansion (Macros 61-70) ---
+    MacroSpec(
+        id="61_histogram_table_selection_qc",
+        category="Nuclei & Cell Counting",
+        title="Analyze > Histogram + Table.showHistogramTable / Table.list + Table.setSelection/getSelectionStart/End",
+        setup=_setup_61,
+        ijm=r'''
+setBatchMode(false);
+open("{WORKDIR}/nuclei_hist_61.tif");
+run("Histogram");
+Table.showHistogramTable;
+Table.list();
+tblName = "Histogram of nuclei_hist_61";
+tblRows = Table.size(tblName);
+
+Table.setSelection(180, 230, tblName);
+s1 = Table.getSelectionStart(tblName);
+e1 = Table.getSelectionEnd(tblName);
+
+dimPx = 0;
+brightPx = 0;
+for (i = 0; i < tblRows; i++) {
+    v = Table.get("value", i, tblName);
+    c = Table.get("count", i, tblName);
+    if (v >= 80 && v <= 120) dimPx += c;
+    if (v >= s1 && v <= e1) brightPx += c;
+}
+
+Table.setSelection(-1, -1, tblName);
+s2 = Table.getSelectionStart(tblName);
+e2 = Table.getSelectionEnd(tblName);
+close("*");
+
+print("METRIC tbl_rows=" + tblRows);
+print("METRIC sel_s1=" + s1);
+print("METRIC sel_e1=" + e1);
+print("METRIC sel_s2=" + s2);
+print("METRIC sel_e2=" + e2);
+print("METRIC dim_px=" + dimPx);
+print("METRIC bright_px=" + brightPx);
+''',
+        check=_check_61,
+        fiji_compatible=False,
+        fiji_skip_reason="Table.showHistogramTable / Table.list constructs TextWindow",
+    ),
+    MacroSpec(
+        id="62_nonblocking_dialog_cell_gating",
+        category="Macro Language Idioms",
+        title="Dialog.createNonBlocking modeless gating parameters + Table.setSelection / getSelectionStart / End",
+        setup=_setup_62,
+        ijm=r'''
+setBatchMode(true);
+workerPath = "{WORKDIR}/nb_gate_worker.ijm";
+code = "Dialog.createNonBlocking(\"Cell Gating\");\n"
+     + "Dialog.addString(\"Gate_Tag:\", \"DefaultGate\", 14);\n"
+     + "Dialog.addNumber(\"Min_Mean:\", 150.0);\n"
+     + "methods = newArray(\"Default\", \"Otsu\", \"Triangle\");\n"
+     + "Dialog.addChoice(\"Method:\", methods, \"Default\");\n"
+     + "Dialog.addCheckbox(\"Include_Edges\", false);\n"
+     + "Dialog.show();\n"
+     + "gateTag = Dialog.getString();\n"
+     + "minMean = Dialog.getNumber();\n"
+     + "method = Dialog.getChoice();\n"
+     + "incEdges = Dialog.getCheckbox();\n"
+     + "open(\"{WORKDIR}/cells_62.tif\");\n"
+     + "run(\"Duplicate...\", \"title=cells_mask\");\n"
+     + "setAutoThreshold(method + \" dark\");\n"
+     + "run(\"Convert to Mask\");\n"
+     + "run(\"Set Measurements...\", \"area mean redirect=cells_62.tif decimal=3\");\n"
+     + "apOpts = \"size=20-Infinity display clear\";\n"
+     + "if (!incEdges) apOpts = \"size=20-Infinity exclude display clear\";\n"
+     + "run(\"Analyze Particles...\", apOpts);\n"
+     + "totalCells = nResults;\n"
+     + "Table.create(\"GatedCells\");\n"
+     + "gRow = 0;\n"
+     + "for (i = 0; i < totalCells; i++) {\n"
+     + "    mn = getResult(\"Mean\", i);\n"
+     + "    if (mn >= minMean) {\n"
+     + "        Table.set(\"Cell\", gRow, \"C\" + (i + 1));\n"
+     + "        Table.set(\"Area\", gRow, getResult(\"Area\", i));\n"
+     + "        Table.set(\"Mean\", gRow, mn);\n"
+     + "        gRow++;\n"
+     + "    }\n"
+     + "}\n"
+     + "Table.update(\"GatedCells\");\n"
+     + "Table.setSelection(0, 2, \"GatedCells\");\n"
+     + "selS = Table.getSelectionStart(\"GatedCells\");\n"
+     + "selE = Table.getSelectionEnd(\"GatedCells\");\n"
+     + "run(\"Set Measurements...\", \"area mean redirect=None decimal=3\");\n"
+     + "close(\"*\");\n"
+     + "print(\"METRIC gate_tag=\" + gateTag);\n"
+     + "print(\"METRIC min_mean=\" + d2s(minMean, 1));\n"
+     + "print(\"METRIC method=\" + method);\n"
+     + "print(\"METRIC include_edges=\" + incEdges);\n"
+     + "print(\"METRIC total_cells=\" + totalCells);\n"
+     + "print(\"METRIC gated_rows=\" + Table.size(\"GatedCells\"));\n"
+     + "print(\"METRIC sel_start=\" + selS);\n"
+     + "print(\"METRIC sel_end=\" + selE);\n";
+File.saveString(code, workerPath);
+run("Run...", "path=[" + workerPath + "] gate_tag=CD45_High min_mean=195.0 method=Otsu include_edges");
+''',
+        check=_check_62,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Dialog.createNonBlocking, Analyze Particles, and Table.create",
+    ),
+    MacroSpec(
+        id="63_stack_units_voxel_calibration",
+        category="Calibration & Figure Prep",
+        title="Stack.setXUnit / YUnit / ZUnit / TUnit / setUnits / getUnits + Properties voxel calibration",
+        setup=_setup_63,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/zstack_63.tif");
+run("Properties...", "channels=1 slices=4 frames=1 unit=um pixel_width=0.325 pixel_height=0.325 voxel_depth=1.500 frame=[2.5 sec]");
+getVoxelSize(vw, vh, vd, vunit);
+
+Stack.setXUnit("um");
+Stack.setYUnit("um");
+Stack.setZUnit("mm");
+Stack.setTUnit("ms");
+Stack.setFrameRate(12.5);
+Stack.setFrameInterval(0.08);
+fps = Stack.getFrameRate();
+fint = Stack.getFrameInterval();
+Stack.getUnits(ux1, uy1, uz1, ut1, uv1);
+
+Stack.setUnits("nm", "nm", "um", "s", "Intensity");
+Stack.getUnits(ux2, uy2, uz2, ut2, uv2);
+getVoxelSize(vw2, vh2, vd2, vunit2);
+close();
+
+print("METRIC vw=" + d2s(vw, 3));
+print("METRIC vd=" + d2s(vd, 3));
+print("METRIC fps=" + d2s(fps, 2));
+print("METRIC fint=" + d2s(fint, 3));
+print("METRIC units1=" + ux1 + "|" + uy1 + "|" + uz1 + "|" + ut1 + "|" + uv1);
+print("METRIC units2=" + ux2 + "|" + uy2 + "|" + uz2 + "|" + ut2 + "|" + uv2);
+print("METRIC vunit2=" + vunit2);
+''',
+        check=_check_63,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Properties... GenericDialog and Stack.setUnits/getUnits",
+    ),
+    MacroSpec(
+        id="64_composite_avi_writer_roundtrip",
+        category="Multi-Channel & Ratio",
+        title="2-channel composite + overlay AVI_Writer (PNG, JPEG, Uncompressed) save & AVI re-open round-trip",
+        setup=_setup_64,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/comp_movie_64.tif");
+Stack.setDimensions(2, 1, 4);
+run("Make Composite", "display=Composite");
+makeRectangle(6, 6, 12, 12);
+run("Add Selection...");
+run("Select None");
+
+pngAvi = "{WORKDIR}/comp_png.avi";
+jpgAvi = "{WORKDIR}/comp_jpg.avi";
+rawAvi = "{WORKDIR}/comp_raw.avi";
+run("AVI... ", "compression=PNG frame=10 save=[" + pngAvi + "]");
+run("AVI... ", "compression=JPEG frame=10 save=[" + jpgAvi + "]");
+run("AVI... ", "compression=None frame=10 save=[" + rawAvi + "]");
+close();
+
+open(rawAvi);
+reSlices = nSlices;
+reBd = bitDepth();
+reW = getWidth();
+reH = getHeight();
+setSlice(1);
+ovPx = getPixel(6, 6);
+ovR = (ovPx >> 16) & 255;
+ovG = (ovPx >> 8) & 255;
+ovB = ovPx & 255;
+blendPx = getPixel(12, 28);
+blendR = (blendPx >> 16) & 255;
+blendG = (blendPx >> 8) & 255;
+close();
+
+print("METRIC re_slices=" + reSlices);
+print("METRIC re_bd=" + reBd);
+print("METRIC re_w=" + reW);
+print("METRIC re_h=" + reH);
+print("METRIC ov_r=" + ovR);
+print("METRIC ov_g=" + ovG);
+print("METRIC ov_b=" + ovB);
+print("METRIC blend_r=" + blendR);
+print("METRIC blend_g=" + blendG);
+print("METRIC png_bytes=" + File.length(pngAvi));
+print("METRIC jpg_bytes=" + File.length(jpgAvi));
+print("METRIC raw_bytes=" + File.length(rawAvi));
+''',
+        check=_check_64,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Make Composite, AVI_Writer, and AVI_Reader",
+    ),
+    MacroSpec(
+        id="65_ij_rename_results_string_clipboard",
+        category="ROI Manager Batch",
+        title="ROI Manager measure + String.copyResults / String.copy / String.paste + IJ.renameResults (1- & 2-arg)",
+        setup=_setup_65,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/mask_65.tif");
+open("{WORKDIR}/fluor_65.tif");
+selectWindow("mask_65.tif");
+setThreshold(128, 255);
+roiManager("Reset");
+run("Analyze Particles...", "size=20-Infinity clear add");
+
+selectWindow("fluor_65.tif");
+run("Set Measurements...", "area mean redirect=None decimal=3");
+run("Clear Results");
+roiManager("Measure");
+setOption("CopyHeaders", true);
+String.copyResults();
+clipRes = String.paste();
+clipLines = split(clipRes, "\n");
+hasHdr = 0;
+if (indexOf(clipLines[0], "Area") >= 0 && indexOf(clipLines[0], "Mean") >= 0) hasHdr = 1;
+
+IJ.renameResults("Cell_Meas_Raw");
+nAfterRename = nResults;
+
+IJ.renameResults("Cell_Meas_Raw", "Cell_Meas_Final");
+finalRows = Table.size("Cell_Meas_Final");
+mean0 = Table.get("Mean", 0, "Cell_Meas_Final");
+
+String.copy("QC_PASS|rows=" + finalRows);
+pastedNote = String.paste();
+noteOk = 0;
+if (pastedNote == "QC_PASS|rows=4") noteOk = 1;
+close("*");
+
+print("METRIC n_after_rename=" + nAfterRename);
+print("METRIC final_rows=" + finalRows);
+print("METRIC clip_lines=" + clipLines.length);
+print("METRIC has_hdr=" + hasHdr);
+print("METRIC note_ok=" + noteOk);
+print("METRIC mean0=" + d2s(mean0, 2));
+''',
+        check=_check_65,
+        fiji_compatible=False,
+        fiji_skip_reason="uses RoiManager, IJ.renameResults, and String.copyResults",
+    ),
+    MacroSpec(
+        id="66_scale_conversions_16to8_pipeline",
+        category="Multi-Channel & Ratio",
+        title="setOption(\"ScaleConversions\", true/false) 16-bit to 8-bit dynamic-range scaling vs clamping",
+        setup=_setup_66,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/narrow16_66.tif");
+run("Duplicate...", "title=scaled_copy");
+setOption("ScaleConversions", true);
+run("8-bit");
+getStatistics(a1, m1, sMin, sMax);
+sBg = getPixel(0, 0);
+close();
+
+selectWindow("narrow16_66.tif");
+run("Duplicate...", "title=clamped_copy");
+setOption("ScaleConversions", false);
+run("8-bit");
+getStatistics(a2, m2, cMin, cMax);
+cBg = getPixel(0, 0);
+close("*");
+setOption("ScaleConversions", true);
+
+print("METRIC scaled_min=" + sMin);
+print("METRIC scaled_max=" + sMax);
+print("METRIC scaled_bg=" + sBg);
+print("METRIC clamped_min=" + cMin);
+print("METRIC clamped_max=" + cMax);
+print("METRIC clamped_bg=" + cBg);
+''',
+        check=_check_66,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Duplicate... GenericDialog",
+    ),
+    MacroSpec(
+        id="67_black_background_binary_morph",
+        category="Morphology & Filtering",
+        title="setOption(\"BlackBackground\", true/false) binary Outline polarity comparison",
+        setup=_setup_67,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/square_bin_67.tif");
+run("Duplicate...", "title=bb_on");
+setOption("BlackBackground", true);
+run("Outline");
+getRawStatistics(n1, m1, mn1, mx1, sd1, hist1);
+bbOn255 = hist1[255];
+close();
+
+selectWindow("square_bin_67.tif");
+run("Duplicate...", "title=bb_off");
+setOption("BlackBackground", false);
+run("Outline");
+getRawStatistics(n2, m2, mn2, mx2, sd2, hist2);
+bbOff0 = hist2[0];
+bbOff255 = hist2[255];
+close("*");
+setOption("BlackBackground", true);
+
+print("METRIC bb_on_255=" + bbOn255);
+print("METRIC bb_off_0=" + bbOff0);
+print("METRIC bb_off_255=" + bbOff255);
+''',
+        check=_check_67,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Duplicate... GenericDialog",
+    ),
+    MacroSpec(
+        id="68_bicubic_resize_rotate_workflow",
+        category="Morphology & Filtering",
+        title="setOption(\"Bicubic\", true/false) with Bicubic Size... downsize, Rotate..., and stack Scale...",
+        setup=_setup_68,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/grad_stack_68.tif");
+setOption("Bicubic", true);
+
+selectWindow("grad_stack_68.tif");
+run("Duplicate...", "title=down_bic");
+run("Size...", "width=48 height=48 depth=1 average interpolation=Bicubic");
+dsW = getWidth();
+dsH = getHeight();
+getStatistics(aDs, dsMean);
+close();
+
+selectWindow("grad_stack_68.tif");
+run("Duplicate...", "title=rot_bic");
+run("Rotate... ", "angle=25 grid=1 interpolation=Bicubic");
+getStatistics(aRb, mRb, mnRb, mxRb, rotBicStd);
+close();
+
+selectWindow("grad_stack_68.tif");
+run("Duplicate...", "title=rot_bil");
+run("Rotate... ", "angle=25 grid=1 interpolation=Bilinear");
+getStatistics(aRl, mRl, mnRl, mxRl, rotBilStd);
+close();
+
+selectWindow("grad_stack_68.tif");
+run("Duplicate...", "title=stk_bic duplicate");
+makeRectangle(20, 20, 48, 48);
+setOption("Bicubic", true);
+run("Scale...", "x=1.5 y=1.5 z=1.0 process");
+getStatistics(aSb, stkBicMean);
+close();
+
+selectWindow("grad_stack_68.tif");
+run("Duplicate...", "title=stk_bil duplicate");
+makeRectangle(20, 20, 48, 48);
+setOption("Bicubic", false);
+run("Scale...", "x=1.5 y=1.5 z=1.0 process");
+getStatistics(aSl, stkBilMean);
+close("*");
+
+print("METRIC ds_w=" + dsW);
+print("METRIC ds_h=" + dsH);
+print("METRIC ds_mean=" + d2s(dsMean, 4));
+print("METRIC rot_bic_std=" + d2s(rotBicStd, 5));
+print("METRIC rot_bil_std=" + d2s(rotBilStd, 5));
+print("METRIC stk_bic_mean=" + d2s(stkBicMean, 4));
+print("METRIC stk_bil_mean=" + d2s(stkBilMean, 4));
+''',
+        check=_check_68,
+        fiji_compatible=False,
+        fiji_skip_reason="uses GenericDialog (Size..., Rotate..., Scale...)",
+    ),
+    MacroSpec(
+        id="69_file_default_dir_error_redirect_batch",
+        category="Batch Folder Processing",
+        title="File.setDefaultDir / File.getDefaultDir + IJ.redirectErrorMessages batch plate quantification",
+        setup=_setup_69,
+        ijm=r'''
+setBatchMode(true);
+origDir = File.getDefaultDir();
+batchDir = "{WORKDIR}/plate_default/";
+File.setDefaultDir(batchDir);
+activeDir = File.getDefaultDir();
+IJ.redirectErrorMessages();
+
+files = getFileList(activeDir);
+Array.sort(files);
+Table.create("PlateDefaultQC");
+row = 0;
+totObj = 0;
+for (i = 0; i < files.length; i++) {
+    if (endsWith(files[i], ".tif")) {
+        open(activeDir + files[i]);
+        setAutoThreshold("Otsu dark");
+        run("Convert to Mask");
+        run("Set Measurements...", "area mean redirect=None decimal=3");
+        run("Analyze Particles...", "size=12-Infinity display clear");
+        cnt = nResults;
+        totObj += cnt;
+        Table.set("File", row, files[i]);
+        Table.set("Objects", row, cnt);
+        row++;
+        close();
+    }
+}
+csvPath = "{WORKDIR}/plate_default_qc.csv";
+Table.save(csvPath);
+File.setDefaultDir(origDir);
+restoredDir = File.getDefaultDir();
+
+normCur = replace(activeDir, "\\", "/");
+dirOk = 0;
+if (indexOf(normCur, "plate_default") >= 0) dirOk = 1;
+restoredOk = 0;
+if (restoredDir == origDir) restoredOk = 1;
+
+print("METRIC processed=" + row);
+print("METRIC total_objects=" + totObj);
+print("METRIC dir_ok=" + dirOk);
+print("METRIC restored=" + restoredOk);
+print("METRIC csv_exists=" + File.exists(csvPath));
+''',
+        check=_check_69,
+        fiji_compatible=False,
+        fiji_skip_reason="uses IJ.redirectErrorMessages, Analyze Particles..., and Table.create",
+    ),
+    MacroSpec(
+        id="70_zstack_units_profile_table_clip",
+        category="Z-Stack & Profiling",
+        title="Z-stack focus profile with Stack.setXUnit/getUnits, IJ.renameResults, Table.setSelection & String.copyResults",
+        setup=_setup_70,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/bead_z6_70.tif");
+Stack.setXUnit("um");
+Stack.setYUnit("um");
+Stack.setZUnit("um");
+Stack.setTUnit("s");
+Stack.getUnits(ux, uy, uz, ut, uv);
+
+run("Clear Results");
+bestZ = 1;
+bestMax = -1;
+for (z = 1; z <= nSlices; z++) {
+    setSlice(z);
+    getStatistics(area, mn, lo, hi);
+    setResult("Slice", z - 1, z);
+    setResult("Mean", z - 1, mn);
+    setResult("Max", z - 1, hi);
+    if (hi > bestMax) {
+        bestMax = hi;
+        bestZ = z;
+    }
+}
+updateResults();
+setOption("CopyHeaders", true);
+String.copyResults();
+pasted = String.paste();
+clipOk = 0;
+if (indexOf(pasted, "Slice") >= 0 && indexOf(pasted, "Max") >= 0) clipOk = 1;
+
+IJ.renameResults("ZFocusProfile");
+Table.setSelection(2, 4, "ZFocusProfile");
+selS = Table.getSelectionStart("ZFocusProfile");
+selE = Table.getSelectionEnd("ZFocusProfile");
+rows = Table.size("ZFocusProfile");
+close();
+
+print("METRIC rows=" + rows);
+print("METRIC peak_z=" + bestZ);
+print("METRIC sel_s=" + selS);
+print("METRIC sel_e=" + selE);
+print("METRIC clip_ok=" + clipOk);
+print("METRIC units=" + ux + "|" + uy + "|" + uz + "|" + ut + "|" + uv);
+''',
+        check=_check_70,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Stack.setXUnit/getUnits, IJ.renameResults, String.copyResults, and Table.setSelection",
+    ),
 )
 
 
@@ -4622,7 +5445,7 @@ def format_fiji_comparison(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the 60-macro PyFiji bioimaging corpus.")
+    parser = argparse.ArgumentParser(description="Run the 70-macro PyFiji bioimaging corpus.")
     parser.add_argument("--compare-fiji", action="store_true", help="Compare pure-IJ1 subset with headless ImageJ 1.54p via jjs.")
     parser.add_argument("--filter", default="", help="Only run macros whose id or category contains this substring.")
     parser.add_argument("--no-mem", action="store_true", help="Skip second-pass tracemalloc peak memory measurement.")

@@ -1,64 +1,73 @@
 # PyFiji Real-World ImageJ (`.ijm`) Macro Corpus & Benchmarks
 
-`benchmarks/macro_corpus.py` exercises **60 realistic community bioimaging macros** written in
+`benchmarks/macro_corpus.py` exercises **70 realistic community bioimaging macros** written in
 ImageJ's macro language (`.ijm`) against deterministically generated synthetic microscopy images
-in temporary directories (no binary fixtures committed, no GUI windows opened, isolated prefs).
+in temporary directories (no binary fixtures committed to git, no GUI windows opened, isolated prefs).
 `benchmarks/api_bench.py` complements the macro corpus with a pure display-free (zero `PySide6`)
 Python API & I/O benchmark suite covering `to_numpy`, `TiffVirtualStack`, `labels_to_rois` /
 `rois_to_labels`, `save_ome_tiff`, and `run_batch_folder`.
 
-## Coverage (8 Bioimaging Categories, 60 Macros)
+## Coverage (8 Bioimaging Categories, 70 Macros)
 
-1. **Nuclei & Cell Counting (01–04, 26–27, 48, 55):** `Subtract Background...`, `Gaussian Blur...`,
+1. **Nuclei & Cell Counting (01–04, 26–27, 48, 55, 61):** `Subtract Background...`, `Gaussian Blur...`,
    `setAutoThreshold` (`Otsu`, `Triangle`, `Huang`, `Li`, `Moments`, `Yen`), `Auto Threshold`
    (`Default`, `Otsu`, `Moments`, `Yen`, `Triangle`, `MinError`), `getThreshold`,
    `bitDepth`, `Convert to Mask`, `Fill Holes`, `Watershed`, `Set Measurements...` (including
    `redirect=<image>` mask-to-fluorescence quantification), `Analyze Particles...`, `Measure`,
-   `Find Maxima...`, `nResults` & `getResult`, `Table.applyMacro` derived circularity/SNR, and
-   `Table.saveColumnHeaders`.
-2. **Multi-Channel & Ratio (05–07, 29, 41–42, 46, 52, 58):** `Split Channels`, `Measure`, 32-bit
+   `Find Maxima...`, `nResults` & `getResult`, `Table.applyMacro` derived circularity/SNR,
+   `Table.saveColumnHeaders`, `Histogram`, `Table.showHistogramTable`, `Table.list`, and
+   `Table.setSelection` / `getSelectionStart` / `getSelectionEnd`.
+2. **Multi-Channel & Ratio (05–07, 29, 41–42, 46, 52, 58, 64, 66):** `Split Channels`, `Measure`, 32-bit
    `Image Calculator...` FRET acceptor/donor division & binary `AND` colocalization (Manders M1/M2
    & Jaccard), `Dialog.addImageChoice` / `getImageChoice` ratiometric selection, 16-bit to 32-bit
    illumination flat-field correction (`Divide...`, `Multiply...`, `Image Calculator... Divide create 32-bit`),
+   `setOption("ScaleConversions", true/false)` 16-to-8-bit dynamic-range scaling vs clamping,
    LUTs (`Green`, `Magenta`), `Merge Channels...`, `Make Composite`, `Stack.setDimensions`,
    `Stack.setDisplayMode` / `Stack.getDisplayMode`, `Stack.setActiveChannels` / `Stack.getActiveChannels` /
-   `Stack.toggleChannel`, per-channel `Duplicate...` + `Z Project...` + `OME-TIFF...` round-trip, and `Stack to RGB`.
-3. **Z-Stack & Profiling (08–10, 30–33, 43, 47, 54, 56):** `Z Project...` (`Max Intensity`, `Average Intensity`,
+   `Stack.toggleChannel`, per-channel `Duplicate...` + `Z Project...` + `OME-TIFF...` round-trip,
+   `AVI_Writer` (`AVI... ` PNG, JPEG, and Uncompressed save + `open()` re-open round-trip on composite
+   + overlay stacks), and `Stack to RGB`.
+3. **Z-Stack & Profiling (08–10, 30–33, 43, 47, 54, 56, 70):** `Z Project...` (`Max Intensity`, `Average Intensity`,
    `Sum Slices`, `Standard Deviation`, `Median`), `nSlices` / `setSlice` / `getStatistics`
    focus-sweep profiling, `File.setDefaultDir` / `File.getDefaultDir` / `File.openSequence` multi-TIFF
-   sequence loading, `Stack.swap`, `Stack.getStatistics`, line intensity profiling (`makeLine`,
-   native `getProfile()`, `Table.showArrays` multi-channel profile publishing, kymograph matrix
-   assembly, `Array.getStatistics`, `getValue("Length")`),
+   sequence loading, `Stack.swap`, `Stack.getStatistics`, `Stack.setXUnit` / `getUnits`, `IJ.renameResults`,
+   `String.copyResults` / `String.paste`, `Table.setSelection` / `getSelectionStart` / `getSelectionEnd`,
+   line intensity profiling (`makeLine`, native `getProfile()`, `Table.showArrays` multi-channel profile
+   publishing, kymograph matrix assembly, `Array.getStatistics`, `getValue("Length")`),
    16-bit stack combined histogram & percentiles via `getRawStatistics`, contiguous & non-contiguous
    `Make Substack...`, and `Make Montage...` (full-scale & scaled bordered grids).
-4. **ROI Manager Batch (11–13, 37, 59):** `roiManager("Reset")`, `roiManager("Add")`,
+4. **ROI Manager Batch (11–13, 37, 59, 65):** `roiManager("Reset")`, `roiManager("Add")`,
    `roiManager("Count")`, `roiManager("Select", i)`, `roiManager("Measure")`,
    `roiManager("Save", ...)` zip export, particle-to-channel ROI transfer
-   (`Analyze Particles... add`), `Table.applyMacro` outlier flagging + `File.open` QC summary, and
+   (`Analyze Particles... add`), `Table.applyMacro` outlier flagging + `File.open` QC summary,
+   `String.copy` / `String.copyResults` / `String.paste`, `IJ.renameResults` (1- & 2-arg), and
    combined `Overlay.measure` + `RoiManager` multi-compartment summary aggregation.
-5. **Batch Folder Processing (14–16, 38, 45, 50, 60):** `setBatchMode(true)`, `getFileList`, `endsWith`,
-   `open`, `File.openSequence`, `File.makeDirectory`, `File.exists`, `saveAs("Tiff", ...)`,
-   `saveAs("Results", ...)`, `saveAs("PNG", ...)`, `Images to Stack`, `Dialog.create` / `addString` /
-   `addChoice` / `addCheckbox` / `addRadioButtonGroup` / `show` parameterized sub-macro execution (`Run...`),
-   `Table.create` / `Table.set` / `Table.sort` / `Table.renameColumn` / `Table.deleteColumn` /
-   `Table.getColumn` / `Table.columnExists` / `Table.save`, `File.open`/`File.close` TSV reporting,
-   and `File.saveString` JSON QC reports.
-6. **Calibration & Figure Prep (17–19, 34, 44, 57):** `Properties...`, `Set Scale...`, `getPixelSize`,
-   `getVoxelSize`, calibrated 4D `OME-TIFF...` (`Deflate`) export & `open()` round-trip,
+5. **Batch Folder Processing (14–16, 38, 45, 50, 60, 69):** `setBatchMode(true)`, `getFileList`, `endsWith`,
+   `open`, `File.setDefaultDir` / `File.getDefaultDir`, `IJ.redirectErrorMessages`, `File.openSequence`,
+   `File.makeDirectory`, `File.exists`, `saveAs("Tiff", ...)`, `saveAs("Results", ...)`, `saveAs("PNG", ...)`,
+   `Images to Stack`, `Dialog.create` / `addString` / `addChoice` / `addCheckbox` / `addRadioButtonGroup` /
+   `show` parameterized sub-macro execution (`Run...`), `Table.create` / `Table.set` / `Table.sort` /
+   `Table.renameColumn` / `Table.deleteColumn` / `Table.getColumn` / `Table.columnExists` / `Table.save`,
+   `File.open`/`File.close` TSV reporting, and `File.saveString` JSON QC reports.
+6. **Calibration & Figure Prep (17–19, 34, 44, 57, 63):** `Properties...`, `Set Scale...`, `getPixelSize`,
+   `getVoxelSize`, `Stack.setXUnit` / `YUnit` / `ZUnit` / `TUnit` / `setUnits` / `getUnits` /
+   `setFrameRate` / `setFrameInterval`, calibrated 4D `OME-TIFF...` (`Deflate`) export & `open()` round-trip,
    `Fire` LUT, custom `.lut` loading via `Executer` / `LutLoader` (`run("LUT... ", "path=...")`,
    `getLut`, `saveAs("LUT", ...)`), `RGB Color`, `Scale Bar...`, `makeOval` crisp `Edit > Draw` (exact IJ1 perimeter
    pixels), `Overlay.addSelection`, `Overlay.size`, `Overlay.getType`, `Overlay.indexAt`,
    `Overlay.getBounds`, `Overlay.remove`, `Flatten`, `saveAs("PNG", ...)`.
-7. **Morphology & Filtering (20–22, 28, 35–36, 49):** `Open`, `Close-`, `Dilate`, `Erode`,
+7. **Morphology & Filtering (20–22, 28, 35–36, 49, 67–68):** `Open`, `Close-`, `Dilate`, `Erode`,
    `Fill Holes`, `Distance Map` (EDM), `Ultimate Points`, `Watershed`, `Voronoi`, `Skeletonize`,
-   `Outline`, `Median...`, `Unsharp Mask...`, `Find Edges`, 32-bit custom `Convolve...` kernels
-   (normalized sharpening & zero-sum Laplacian), `RankFilters` (`Mean...`, `Variance...`,
-   `Maximum...` − `Minimum...` Beucher gradient), `Duplicate...`, `Crop`, `Flip Vertically`,
-   `Rotate 90 Degrees Left`, `Rotate... `, `Scale...`.
-8. **Macro Language Idioms (23–25, 39–40, 51, 53):** `Array.sort`, `Array.getStatistics`, `Array.slice`,
+   `Outline` (including `setOption("BlackBackground", true/false)` polarity workflows), `Median...`,
+   `Unsharp Mask...`, `Find Edges`, 32-bit custom `Convolve...` kernels (normalized sharpening &
+   zero-sum Laplacian), `RankFilters` (`Mean...`, `Variance...`, `Maximum...` − `Minimum...` Beucher
+   gradient), `Duplicate...`, `Crop`, `Flip Vertically`, `Rotate 90 Degrees Left`, `Rotate... `,
+   `Size...` bicubic downsize, `Scale...`, and `setOption("Bicubic", true/false)`.
+8. **Macro Language Idioms (23–25, 39–40, 51, 53, 62):** `Array.sort`, `Array.getStatistics`, `Array.slice`,
    `Array.concat`, `Array.reverse`, `Array.getSequence`, `Array.findMaxima`, `Array.rankPositions`,
    `Array.filter`, `split`, `replace`, `substring`, `lastIndexOf`, `String.pad`, `String.join`,
-   `Dialog.addNumber` (2-arg & 5-arg) / `addSlider` / `addCheckboxGroup` / `addToSameRow`,
+   `Dialog.createNonBlocking`, `Dialog.addNumber` (2-arg & 5-arg) / `addSlider` / `addCheckboxGroup` /
+   `addToSameRow`, `Table.setSelection` / `getSelectionStart` / `getSelectionEnd`,
    `File.open` / `print(f, ...)` / `File.close` / `File.openAsRawString`, `File.saveString`,
    `File.length`, `File.getDirectory`, `File.getParent`, `File.getName`,
    `File.getNameWithoutExtension`, `bitDepth()`, 1-arg `setColor(value)` + `Fill`, `List.*`,
@@ -71,7 +80,7 @@ Run these from the repository root with the virtual environment active. (Inside 
 `git worktree`, also point `PYTHONPATH` at the worktree's `src/` — see
 [`CONTRIBUTING.md`](../CONTRIBUTING.md).)
 
-Run the full 60-macro PyFiji benchmark:
+Run the full 70-macro PyFiji benchmark:
 
 ```bash
 python benchmarks/macro_corpus.py
@@ -97,77 +106,87 @@ Run the fast CI pytest suite (no `jjs`, no tracemalloc second pass, completes in
 python -m pytest -q -p no:cacheprovider tests/test_macro_corpus.py
 ```
 
-## Measured Results (2026-11-26, Windows 11, Python 3.10 + NumPy/Pillow/tifffile)
+## Measured Results (2026-11-27, Windows 11, Python 3.10 + NumPy/Pillow/tifffile)
 
 Wall-clock time is measured in pass 1 without `tracemalloc` overhead; peak Python heap memory
 (`tracemalloc.get_traced_memory()[1]`) is measured in an isolated second pass.
 
 | # | Macro | Category | Status | Wall (ms) | Peak RAM (KB) | Summary |
 | --- | --- | --- | --- | ---: | ---: | --- |
-| 01 | `01_nuclei_watershed_count` | Nuclei & Cell Counting | PASS | 417.3 | 1366.4 | count=15, mean_area=240.1, mean_circ=0.896 |
-| 02 | `02_spot_counting_find_maxima` | Nuclei & Cell Counting | PASS | 168.5 | 817.2 | spots=12, sbr=8.37 |
-| 03 | `03_cell_morphometry_filter` | Nuclei & Cell Counting | PASS | 51.4 | 381.9 | count=5, round=5, feret=23.20, perim=72.67 |
-| 04 | `04_threshold_methods_compare` | Nuclei & Cell Counting | PASS | 78.2 | 266.8 | methods=3, otsu=11.3%, tri=30.4%, huang=21.3% |
-| 05 | `05_rgb_split_channel_means` | Multi-Channel & Ratio | PASS | 12.3 | 260.9 | R=37.62, G=41.82, B=14.95, R/G=0.900 |
-| 06 | `06_fret_ratiometric_calc` | Multi-Channel & Ratio | PASS | 17.4 | 235.8 | center=1.7000, ratio_mean=1.610, ratio_max=1.700 |
-| 07 | `07_multichannel_merge_composite` | Multi-Channel & Ratio | PASS | 154.4 | 589.2 | channels=2, composite=1, rgb_ch=1, saved=1 |
-| 08 | `08_zstack_projections` | Z-Stack & Profiling | PASS | 140.7 | 685.2 | max=2723.8, avg=835.6, sum/avg=7.999 |
-| 09 | `09_zstack_focus_profile` | Z-Stack & Profiling | PASS | 14.7 | 159.8 | best_slice=6/10, best_std=16.67, z_mean=22.05 |
-| 10 | `10_substack_montage_summary` | Z-Stack & Profiling | PASS | 13.2 | 232.0 | sub_z=6, montage=192x128, saved=1 |
-| 11 | `11_roimanager_grid_measure` | ROI Manager Batch | PASS | 17.5 | 80.2 | rois=9, rows=9, tile_mean=[46.2..196.2], after_reset=0 |
-| 12 | `12_roimanager_particle_extract` | ROI Manager Batch | PASS | 28.7 | 151.7 | total=4, positive=2 |
-| 13 | `13_roimanager_bg_subtract_roi` | ROI Manager Batch | PASS | 14.8 | 376.5 | bg=30.0, corr_avg=143.3, zip=1 |
-| 14 | `14_batch_folder_segment_export` | Batch Folder Processing | PASS | 185.2 | 592.0 | processed=3, particles=25, masks=3, csvs=3 |
-| 15 | `15_batch_qc_summary_table` | Batch Folder Processing | PASS | 25.6 | 105.8 | rows=4, avg_mean=64.72, csv=1 |
-| 16 | `16_batch_crop_normalize_convert` | Batch Folder Processing | PASS | 486.2 | 377.8 | exported=3, all_exist=1, size=64x64 |
-| 17 | `17_calibration_scalebar_figure` | Calibration & Figure Prep | PASS | 121.3 | 1209.6 | pw=0.25 µm, png=1, bar_changed=1 |
-| 18 | `18_calibrated_particle_sizing` | Calibration & Figure Prep | PASS | 22.4 | 200.4 | count=2, area=49.81 um^2 (expected ~50.27) |
-| 19 | `19_overlay_annotations_flatten` | Calibration & Figure Prep | PASS | 22.0 | 499.3 | overlay_size=3, flat=120x120, png=1 |
-| 20 | `20_morphology_open_close_clean` | Morphology & Filtering | PASS | 26.8 | 501.0 | fg_raw=1919, fg_clean=1897, fg_final=1897 |
-| 21 | `21_edge_enhance_unsharp_pipeline` | Morphology & Filtering | PASS | 80.4 | 1530.6 | med_std=51.61, usm_std=54.74, edge_mean=51.92 |
-| 22 | `22_geometric_crop_rotate_flip` | Morphology & Filtering | PASS | 8.2 | 478.0 | crop=64x48, scaled=24x32, rot_mean=58.71 |
-| 23 | `23_array_stats_sort_rank` | Macro Language Idioms | PASS | 2.5 | 33.5 | min=10, max=500, mean=101.25, trimmed=50.00 |
-| 24 | `24_string_parsing_filename_metadata` | Macro Language Idioms | PASS | 4.7 | 80.1 | canonical='EXP04-B03-C02-Z007-T012', bytes=24, dir_parent='/exp/' |
-| 25 | `25_recursion_functions_and_tables` | Macro Language Idioms | PASS | 8.8 | 99.0 | fact7=5040, gcd=6, diag_sum=360, table_size=10 |
-| 26 | `26_redirect_mask_to_fluor_quant` | Nuclei & Cell Counting | PASS | 43.5 | 245.3 | bd=8/16, count=6, bright=4, mean_fluor=2750.0, direct=800.0 |
-| 27 | `27_autothreshold_getthreshold_suite` | Nuclei & Cell Counting | PASS | 23.3 | 283.5 | bd=8, lo=[Tri=15,Li=32,Mom=83,Yen=53], fg%=[26.7,18.7,9.6,13.9] |
-| 28 | `28_binary_distance_skeleton_morph` | Morphology & Filtering | PASS | 87.7 | 430.9 | filled_gain=16px, edm_max=9.00, skel_px=104, outline_px=260 |
-| 29 | `29_flatfield_16bit_32bit_correction` | Multi-Channel & Ratio | PASS | 27.1 | 987.3 | bd=16->32, raw_ratio=1.466, corr_ratio=1.000, scaled_ctr=3199.9 |
-| 30 | `30_line_intensity_profile_fwhm` | Z-Stack & Profiling | PASS | 22.2 | 68.2 | len=72.0, n=73, mean=57.75, peak=240.0@48.0, fwhm=10.00 |
-| 31 | `31_zstack_stddev_median_project` | Z-Stack & Profiling | PASS | 15.0 | 497.5 | sd_bd=32, sd_blink=1264.9, sd_static=0.0, med_static=2200, med_blink=200 |
-| 32 | `32_stack_raw_histogram_percentiles` | Z-Stack & Profiling | PASS | 353.2 | 287.0 | bd=16, slices=6, px=24576, p10=49, p50=97, p95=515 |
-| 33 | `33_substack_montage_labeled_grid` | Z-Stack & Profiling | PASS | 24.8 | 195.3 | sub_z=6, montage=100x66, bd=8, pw=0.5, saved=1 |
-| 34 | `34_oval_edit_draw_and_overlay_flatten` | Calibration & Figure Prep | PASS | 10.6 | 423.0 | drawn_px=100, ov_size=2, ov_type=1, hit=0, flat_bd=24, png=1 |
-| 35 | `35_convolve_custom_kernel_laplacian` | Morphology & Filtering | PASS | 14.8 | 691.1 | bd=32, std=54.95->58.89, lap=[-34.3..87.5] |
-| 36 | `36_rank_filters_variance_minmax` | Morphology & Filtering | PASS | 99.2 | 453.0 | mean_std=59.98, var_mean=104.5, grad_mean=43.08, grad_max=214 |
-| 37 | `37_multi_roi_overlay_and_manager_summary` | ROI Manager Batch | PASS | 22.2 | 110.6 | ov=4, rm=4, avg=136.25, table=4, csv=1 |
-| 38 | `38_table_sort_and_custom_csv_export` | Batch Folder Processing | PASS | 8.0 | 59.7 | rows=6, sorted=C04..C02, top3=245.0, csv=129B |
-| 39 | `39_cross_platform_path_parsing_b15` | Macro Language Idioms | PASS | 2.8 | 32.3 | posix=plate_A02.ome.tif, win=ctrl_01, parents=exp01/Exp_02, dots=9,13 |
-| 40 | `40_bitdepth_array_peaks_list_math` | Macro Language Idioms | PASS | 6.3 | 54.7 | depths=8,16,24,32, fill16=1000, fill32=12.5, peaks=3 (top=7), filt=2, list=2, map=50 |
-| 41 | `41_hyperstack_dimensions_display_mode` | Multi-Channel & Ratio | PASS | 263.3 | 125.9 | dims=3x2x2, hyper=1, modes=composite->color->grayscale->composite |
-| 42 | `42_hyperstack_active_channels_toggle` | Multi-Channel & Ratio | PASS | 18.8 | 201.3 | act=11100000->10100000->11100000, rgb_off=(200,0,100), rgb_on=(200,150,100) |
-| 43 | `43_stack_swap_and_statistics` | Z-Stack & Profiling | PASS | 422.8 | 1658.3 | vox=18432, s1:234.2->1812.2, s5:1812.2->234.2, stack_mean=496.6 |
-| 44 | `44_ome_tiff_hyperstack_roundtrip` | Calibration & Figure Prep | PASS | 56.2 | 1615.3 | dims=2x3x2, vox=(0.325,1.25 µm), mean=733.00, px=1332 |
-| 45 | `45_dialog_parameterized_workflow` | Batch Folder Processing | PASS | 49.9 | 371.0 | sample=HeLa_DAPI, method=Otsu, fill=1, pol=Dark_BG, count=8 |
-| 46 | `46_multichannel_colocalization_macro` | Multi-Channel & Ratio | PASS | 15.5 | 647.0 | c1=1268, c2=1268, ov=634, M1=0.500, M2=0.500, J=0.333 |
-| 47 | `47_kymograph_reslice_profile` | Z-Stack & Profiling | PASS | 125.7 | 129.7 | frames=12, kymo=80x12, x=14->58, v=4.00 px/fr |
-| 48 | `48_auto_threshold_batch_comparison` | Nuclei & Cell Counting | PASS | 32.2 | 511.0 | methods=6, lo=[520..11200], fg%=[11.3..65.1], otsu=13.3% |
-| 49 | `49_watershed_distance_voronoi_analysis` | Morphology & Filtering | PASS | 673.3 | 1070.1 | edm=10.0, ult=8, ws=8, round=7, fluor=2104.4 |
-| 50 | `50_end_to_end_assay_report` | Batch Folder Processing | PASS | 442.8 | 1700.1 | wells=3, nuclei=18, vox=27648, csv=1, json=141B |
-| 51 | `51_dialog_numeric_slider_workflow` | Macro Language Idioms | PASS | 58.1 | 608.2 | sigma=2.5, min_area=18, gain=3.75, flags=1010, count=6 |
-| 52 | `52_dialog_image_choice_ratio` | Multi-Channel & Ratio | PASS | 21.7 | 319.4 | num=acceptor_52.tif, den=donor_52.tif, center=1.9000, mean=0.929 |
-| 53 | `53_file_stream_writer_tsv_export` | Macro Language Idioms | PASS | 29.0 | 247.9 | rows=5, lines=6, bytes=119, first=Cell_1 |
-| 54 | `54_file_default_dir_and_sequence` | Z-Stack & Profiling | PASS | 36.9 | 1635.3 | slices=5, vox=11520, mean=397.7, dir_match=1 |
-| 55 | `55_table_apply_macro_derived_metrics` | Nuclei & Cell Counting | PASS | 15.3 | 85.9 | rows=5, circ0=1.0000, snr0=11.0, circ4=0.5027, hdr=1 |
-| 56 | `56_table_show_arrays_profiles` | Z-Stack & Profiling | PASS | 33.5 | 104.9 | rows=96, peakA=222.0@30, peakB=182.0@64 |
-| 57 | `57_custom_lut_executer_calibration` | Calibration & Figure Prep | PASS | 6.9 | 304.6 | lut[0]=(0,0,255), lut[200]=(200,100,55), rgb[200]=(200,100,55) |
-| 58 | `58_hyperstack_multichannel_zproj_ome` | Multi-Channel & Ratio | PASS | 373.4 | 441.4 | act=11000000, zproj_max=(2400,3000,3600), ome_dims=3x4x1 |
-| 59 | `59_multiroi_mask_intensity_qc` | ROI Manager Batch | PASS | 53.7 | 168.0 | rois=6, outliers=1, qc_lines=7, bytes=129 |
-| 60 | `60_full_headless_screening_pipeline` | Batch Folder Processing | PASS | 101.0 | 376.4 | plate=PLT01, fovs=4, nuclei=20, rows=4, tsv_lines=5 |
+| 01 | `01_nuclei_watershed_count` | Nuclei & Cell Counting | PASS | 374.2 | 1366.2 | count=15, mean_area=240.1, mean_circ=0.896 |
+| 02 | `02_spot_counting_find_maxima` | Nuclei & Cell Counting | PASS | 167.6 | 817.2 | spots=12, sbr=8.37 |
+| 03 | `03_cell_morphometry_filter` | Nuclei & Cell Counting | PASS | 50.1 | 381.9 | count=5, round=5, feret=23.20, perim=72.67 |
+| 04 | `04_threshold_methods_compare` | Nuclei & Cell Counting | PASS | 72.7 | 266.8 | methods=3, otsu=11.3%, tri=30.4%, huang=21.3% |
+| 05 | `05_rgb_split_channel_means` | Multi-Channel & Ratio | PASS | 10.9 | 260.9 | R=37.62, G=41.82, B=14.95, R/G=0.900 |
+| 06 | `06_fret_ratiometric_calc` | Multi-Channel & Ratio | PASS | 16.2 | 235.8 | center=1.7000, ratio_mean=1.610, ratio_max=1.700 |
+| 07 | `07_multichannel_merge_composite` | Multi-Channel & Ratio | PASS | 148.2 | 589.2 | channels=2, composite=1, rgb_ch=1, saved=1 |
+| 08 | `08_zstack_projections` | Z-Stack & Profiling | PASS | 135.1 | 684.1 | max=2723.8, avg=835.6, sum/avg=7.999 |
+| 09 | `09_zstack_focus_profile` | Z-Stack & Profiling | PASS | 13.4 | 159.8 | best_slice=6/10, best_std=16.67, z_mean=22.05 |
+| 10 | `10_substack_montage_summary` | Z-Stack & Profiling | PASS | 13.0 | 232.0 | sub_z=6, montage=192x128, saved=1 |
+| 11 | `11_roimanager_grid_measure` | ROI Manager Batch | PASS | 17.0 | 81.5 | rois=9, rows=9, tile_mean=[46.2..196.2], after_reset=0 |
+| 12 | `12_roimanager_particle_extract` | ROI Manager Batch | PASS | 27.1 | 151.7 | total=4, positive=2 |
+| 13 | `13_roimanager_bg_subtract_roi` | ROI Manager Batch | PASS | 14.4 | 376.1 | bg=30.0, corr_avg=143.3, zip=1 |
+| 14 | `14_batch_folder_segment_export` | Batch Folder Processing | PASS | 181.2 | 593.5 | processed=3, particles=25, masks=3, csvs=3 |
+| 15 | `15_batch_qc_summary_table` | Batch Folder Processing | PASS | 18.0 | 105.7 | rows=4, avg_mean=64.72, csv=1 |
+| 16 | `16_batch_crop_normalize_convert` | Batch Folder Processing | PASS | 471.7 | 381.4 | exported=3, all_exist=1, size=64x64 |
+| 17 | `17_calibration_scalebar_figure` | Calibration & Figure Prep | PASS | 119.1 | 1209.6 | pw=0.25 µm, png=1, bar_changed=1 |
+| 18 | `18_calibrated_particle_sizing` | Calibration & Figure Prep | PASS | 20.7 | 200.4 | count=2, area=49.81 um^2 (expected ~50.27) |
+| 19 | `19_overlay_annotations_flatten` | Calibration & Figure Prep | PASS | 21.7 | 499.2 | overlay_size=3, flat=120x120, png=1 |
+| 20 | `20_morphology_open_close_clean` | Morphology & Filtering | PASS | 24.5 | 499.9 | fg_raw=1919, fg_clean=1897, fg_final=1897 |
+| 21 | `21_edge_enhance_unsharp_pipeline` | Morphology & Filtering | PASS | 79.2 | 1530.6 | med_std=51.61, usm_std=54.74, edge_mean=51.92 |
+| 22 | `22_geometric_crop_rotate_flip` | Morphology & Filtering | PASS | 7.5 | 478.2 | crop=64x48, scaled=24x32, rot_mean=58.71 |
+| 23 | `23_array_stats_sort_rank` | Macro Language Idioms | PASS | 2.4 | 33.5 | min=10, max=500, mean=101.25, trimmed=50.00 |
+| 24 | `24_string_parsing_filename_metadata` | Macro Language Idioms | PASS | 4.8 | 72.6 | canonical='EXP04-B03-C02-Z007-T012', bytes=24, dir_parent='/exp/' |
+| 25 | `25_recursion_functions_and_tables` | Macro Language Idioms | PASS | 8.5 | 98.2 | fact7=5040, gcd=6, diag_sum=360, table_size=10 |
+| 26 | `26_redirect_mask_to_fluor_quant` | Nuclei & Cell Counting | PASS | 40.7 | 247.4 | bd=8/16, count=6, bright=4, mean_fluor=2750.0, direct=800.0 |
+| 27 | `27_autothreshold_getthreshold_suite` | Nuclei & Cell Counting | PASS | 19.3 | 284.1 | bd=8, lo=[Tri=15,Li=32,Mom=83,Yen=53], fg%=[26.7,18.7,9.6,13.9] |
+| 28 | `28_binary_distance_skeleton_morph` | Morphology & Filtering | PASS | 87.2 | 431.4 | filled_gain=16px, edm_max=9.00, skel_px=104, outline_px=260 |
+| 29 | `29_flatfield_16bit_32bit_correction` | Multi-Channel & Ratio | PASS | 23.9 | 988.1 | bd=16->32, raw_ratio=1.466, corr_ratio=1.000, scaled_ctr=3199.9 |
+| 30 | `30_line_intensity_profile_fwhm` | Z-Stack & Profiling | PASS | 21.2 | 67.0 | len=72.0, n=73, mean=57.75, peak=240.0@48.0, fwhm=10.00 |
+| 31 | `31_zstack_stddev_median_project` | Z-Stack & Profiling | PASS | 12.0 | 497.5 | sd_bd=32, sd_blink=1264.9, sd_static=0.0, med_static=2200, med_blink=200 |
+| 32 | `32_stack_raw_histogram_percentiles` | Z-Stack & Profiling | PASS | 332.7 | 287.4 | bd=16, slices=6, px=24576, p10=49, p50=97, p95=515 |
+| 33 | `33_substack_montage_labeled_grid` | Z-Stack & Profiling | PASS | 22.7 | 195.3 | sub_z=6, montage=100x66, bd=8, pw=0.5, saved=1 |
+| 34 | `34_oval_edit_draw_and_overlay_flatten` | Calibration & Figure Prep | PASS | 8.9 | 421.7 | drawn_px=100, ov_size=2, ov_type=1, hit=0, flat_bd=24, png=1 |
+| 35 | `35_convolve_custom_kernel_laplacian` | Morphology & Filtering | PASS | 11.4 | 691.1 | bd=32, std=54.95->58.89, lap=[-34.3..87.5] |
+| 36 | `36_rank_filters_variance_minmax` | Morphology & Filtering | PASS | 94.5 | 453.0 | mean_std=59.98, var_mean=104.5, grad_mean=43.08, grad_max=214 |
+| 37 | `37_multi_roi_overlay_and_manager_summary` | ROI Manager Batch | PASS | 20.2 | 110.7 | ov=4, rm=4, avg=136.25, table=4, csv=1 |
+| 38 | `38_table_sort_and_custom_csv_export` | Batch Folder Processing | PASS | 7.9 | 60.0 | rows=6, sorted=C04..C02, top3=245.0, csv=129B |
+| 39 | `39_cross_platform_path_parsing_b15` | Macro Language Idioms | PASS | 2.7 | 32.3 | posix=plate_A02.ome.tif, win=ctrl_01, parents=exp01/Exp_02, dots=9,13 |
+| 40 | `40_bitdepth_array_peaks_list_math` | Macro Language Idioms | PASS | 6.1 | 54.3 | depths=8,16,24,32, fill16=1000, fill32=12.5, peaks=3 (top=7), filt=2, list=2, map=50 |
+| 41 | `41_hyperstack_dimensions_display_mode` | Multi-Channel & Ratio | PASS | 274.8 | 125.9 | dims=3x2x2, hyper=1, modes=composite->color->grayscale->composite |
+| 42 | `42_hyperstack_active_channels_toggle` | Multi-Channel & Ratio | PASS | 13.2 | 201.3 | act=11100000->10100000->11100000, rgb_off=(200,0,100), rgb_on=(200,150,100) |
+| 43 | `43_stack_swap_and_statistics` | Z-Stack & Profiling | PASS | 407.5 | 1658.9 | vox=18432, s1:234.2->1812.2, s5:1812.2->234.2, stack_mean=496.6 |
+| 44 | `44_ome_tiff_hyperstack_roundtrip` | Calibration & Figure Prep | PASS | 51.4 | 1615.9 | dims=2x3x2, vox=(0.325,1.25 µm), mean=733.00, px=1332 |
+| 45 | `45_dialog_parameterized_workflow` | Batch Folder Processing | PASS | 48.8 | 371.1 | sample=HeLa_DAPI, method=Otsu, fill=1, pol=Dark_BG, count=8 |
+| 46 | `46_multichannel_colocalization_macro` | Multi-Channel & Ratio | PASS | 13.5 | 647.0 | c1=1268, c2=1268, ov=634, M1=0.500, M2=0.500, J=0.333 |
+| 47 | `47_kymograph_reslice_profile` | Z-Stack & Profiling | PASS | 120.5 | 129.4 | frames=12, kymo=80x12, x=14->58, v=4.00 px/fr |
+| 48 | `48_auto_threshold_batch_comparison` | Nuclei & Cell Counting | PASS | 29.4 | 511.2 | methods=6, lo=[520..11200], fg%=[11.3..65.1], otsu=13.3% |
+| 49 | `49_watershed_distance_voronoi_analysis` | Morphology & Filtering | PASS | 665.5 | 1070.8 | edm=10.0, ult=8, ws=8, round=7, fluor=2104.4 |
+| 50 | `50_end_to_end_assay_report` | Batch Folder Processing | PASS | 432.2 | 1894.4 | wells=3, nuclei=18, vox=27648, csv=1, json=141B |
+| 51 | `51_dialog_numeric_slider_workflow` | Macro Language Idioms | PASS | 57.2 | 607.9 | sigma=2.5, min_area=18, gain=3.75, flags=1010, count=6 |
+| 52 | `52_dialog_image_choice_ratio` | Multi-Channel & Ratio | PASS | 19.0 | 319.4 | num=acceptor_52.tif, den=donor_52.tif, center=1.9000, mean=0.929 |
+| 53 | `53_file_stream_writer_tsv_export` | Macro Language Idioms | PASS | 27.2 | 247.9 | rows=5, lines=6, bytes=119, first=Cell_1 |
+| 54 | `54_file_default_dir_and_sequence` | Z-Stack & Profiling | PASS | 28.8 | 1635.3 | slices=5, vox=11520, mean=397.7, dir_match=1 |
+| 55 | `55_table_apply_macro_derived_metrics` | Nuclei & Cell Counting | PASS | 9.9 | 84.9 | rows=5, circ0=1.0000, snr0=11.0, circ4=0.5027, hdr=1 |
+| 56 | `56_table_show_arrays_profiles` | Z-Stack & Profiling | PASS | 31.7 | 104.3 | rows=96, peakA=222.0@30, peakB=182.0@64 |
+| 57 | `57_custom_lut_executer_calibration` | Calibration & Figure Prep | PASS | 6.1 | 305.7 | lut[0]=(0,0,255), lut[200]=(200,100,55), rgb[200]=(200,100,55) |
+| 58 | `58_hyperstack_multichannel_zproj_ome` | Multi-Channel & Ratio | PASS | 364.3 | 441.6 | act=11000000, zproj_max=(2400,3000,3600), ome_dims=3x4x1 |
+| 59 | `59_multiroi_mask_intensity_qc` | ROI Manager Batch | PASS | 43.8 | 168.6 | rois=6, outliers=1, qc_lines=7, bytes=129 |
+| 60 | `60_full_headless_screening_pipeline` | Batch Folder Processing | PASS | 94.4 | 373.1 | plate=PLT01, fovs=4, nuclei=20, rows=4, tsv_lines=5 |
+| 61 | `61_histogram_table_selection_qc` | Nuclei & Cell Counting | PASS | 83.6 | 1235.2 | rows=256, sel=(180,230)->(-1,-1), dim=759px, bright=634px |
+| 62 | `62_nonblocking_dialog_cell_gating` | Macro Language Idioms | PASS | 37.7 | 325.1 | tag=CD45_High, cells=5, gated=4, sel=(0..2) |
+| 63 | `63_stack_units_voxel_calibration` | Calibration & Figure Prep | PASS | 11.1 | 76.9 | vw=0.325, vd=1.50, fps=12.5, u2=nm|nm|µm|s|Intensity |
+| 64 | `64_composite_avi_writer_roundtrip` | Multi-Channel & Ratio | PASS | 339.5 | 255.4 | re=48x48x4@24bit, ov=(255,255,0), png=5078B, jpg=8206B |
+| 65 | `65_ij_rename_results_string_clipboard` | ROI Manager Batch | PASS | 29.4 | 133.4 | after_rename=0, final_rows=4, clip_lines=5, mean0=120.0 |
+| 66 | `66_scale_conversions_16to8_pipeline` | Multi-Channel & Ratio | PASS | 10.1 | 178.9 | scaled=[0..255], clamped=[255..255] |
+| 67 | `67_black_background_binary_morph` | Morphology & Filtering | PASS | 5.6 | 176.8 | bb_true_fg=164px, bb_false_fg=480px |
+| 68 | `68_bicubic_resize_rotate_workflow` | Morphology & Filtering | PASS | 23.6 | 2018.3 | down=48x48, rot_std=(bic=32.648,bil=32.717) |
+| 69 | `69_file_default_dir_error_redirect_batch` | Batch Folder Processing | PASS | 60.3 | 238.6 | processed=3, objects=18, dir_ok=1, csv=1 |
+| 70 | `70_zstack_units_profile_table_clip` | Z-Stack & Profiling | PASS | 53.6 | 164.3 | rows=6, peak_z=4, sel=(2,4), clip=1 |
 
-- **Pass rate:** **60 / 60 (100%)**
-- **Cumulative PyFiji runtime (all 60 macros):** **5,713.8 ms** (~5.7 s total)
-- **Max per-macro peak `tracemalloc`:** **1,700.1 KB** (~1.7 MB)
+- **Pass rate:** **70 / 70 (100%)**
+- **Cumulative PyFiji runtime (all 70 macros):** **6,124.3 ms** (~6.1 s total)
+- **Max per-macro peak `tracemalloc`:** **2,018.3 KB** (~2.0 MB)
 
 ## Python API & I/O Benchmarks (`benchmarks/api_bench.py`)
 
@@ -209,7 +228,7 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
 - **PyFiji subset runtime:** **641.1 ms**
 - **Headless IJ1 in-JVM runtime:** **292.6 ms** (dominated by Python interpreter loop in macro 32's 4,200-step histogram accumulation)
 - **Headless IJ1 wall-clock (including JVM cold startup):** **1,305.3 ms** (~2.0× slower end-to-end than PyFiji)
-- **Headless coverage advantage:** The remaining **47 / 60** macros run headless cleanly in PyFiji
+- **Headless coverage advantage:** The remaining **57 / 70** macros run headless cleanly in PyFiji
   without any bytecode patcher, whereas vanilla `ij-1.54p.jar` under `-Djava.awt.headless=true`
   throws `java.awt.HeadlessException` when commands construct `GenericDialog`, `RoiManager`, or
   `TextWindow` (`Results` / `Table.create`), or use Fiji Layer-B extensions (`Auto Threshold`,
