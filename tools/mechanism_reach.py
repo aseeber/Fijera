@@ -4811,7 +4811,7 @@ def findings(tree: Tree | None = None) -> tuple[list[str], bool]:
     by_reading: dict[str, dict[str, int]] = collections.defaultdict(dict)
     for row in calibration:
         by_reading[row["reading"]][row["mechanism"]] = int(row["ruled_out"])
-    if by_reading.get("class") and set(by_reading["class"].values()) != {0}:
+    if set(by_reading.get("class", {}).values()) - {0}:
         findings.append(f"the `class` reading now rules something out: "
                         f"{ {m: n for m, n in by_reading['class'].items() if n} } -- the ruling "
                         f"that there is no transitive half rests on it ruling out nothing")
