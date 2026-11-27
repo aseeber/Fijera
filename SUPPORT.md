@@ -5,3 +5,9 @@
 - **PyFiji gives a different result from Fiji** — use the **Differs from Fiji** form, with Fiji's result to compare against. These reports are the most useful ones this project gets.
 - **Ideas and feature requests** — open an issue with the **Feature request** form.
 - **Security problems** — follow [SECURITY.md](SECURITY.md); please don't open a public issue.
+
+## Supported Versions & Validation
+
+- **Supported Python & dependencies** — see [docs/python-support.md](docs/python-support.md) for PyFiji's SPEC 0 support policy (`Python >=3.10`, `NumPy >=1.24`).
+- **Validation against Fiji / ImageJ** — see [docs/validation.md](docs/validation.md) for what has been verified against ImageJ 1.54p and Fiji 2.14.0, how checks are run, and known differences.
+
