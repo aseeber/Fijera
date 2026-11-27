@@ -162,8 +162,9 @@ which is not obvious from the row's name and is asserted directly.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import generic_dialog, ij, prefs, roi as roi_module
+from pyfiji.ij1 import colors, generic_dialog, ij, prefs, roi as roi_module
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -281,13 +282,9 @@ def reset_statics() -> None:
     global _statics_loaded
     _statics_loaded = False
 
-#: `overlay`, `:37` — the lane boxes, **a plain list of `Roi` per ADR 0007 §6**. ij1's
-#: `updateRoiList` decorates it with `drawLabels(true)`, `setLabelColor(Color.white)` and
-#: `drawBackgrounds(true)` (`:253-255`); those are three of the properties that ADR
-#: declined, `overlay.py`'s *"WHAT IS NOT HERE"* names all three, and `overlay.duplicate`
-#: already drops the same trio from the other direction. So they are absent here for a
-#: recorded reason rather than forgotten, and the reference agrees they are unobservable:
-#: `img.ovl` records count, index and bounds and nothing about a label.
+#: `overlay`, `:37` — the lane boxes, an `ij1.overlay.Overlay` (Ruling R2, #650).
+#: `update_roi_list` decorates a fresh one with `draw_labels(True)`,
+#: `set_label_color(colors.WHITE)` and `draw_backgrounds(True)` (`:253-255`).
 overlay = None
 
 #: `isVertical`, `:43` — which way the lanes run, decided once by `selectFirstLane` from
@@ -701,11 +698,10 @@ class GelAnalyzer:
     def update_roi_list(rect):
         """updateRoiList, GelAnalyzer.java:248-259 — one lane box appended to the overlay.
 
-        The three decoration calls at `:253-255` are ADR 0007 §6's declined properties; see
-        the `overlay` global above. What is left is ij1's exactly: a new list when there is
-        none, a `Roi` of the rectangle appended, and `setOverlay` on every call — including
-        the calls where the list is the one already installed, which is ij1's own
-        redundancy and is kept.
+        Constructs an `Overlay` with `draw_labels(True)`, `set_label_color(colors.WHITE)`,
+        and `draw_backgrounds(True)` (`:251-255`) when `overlay` is `None`, appends a `Roi`
+        of the rectangle, and calls `setOverlay` on every call — including the calls where
+        the overlay is already installed, which is ij1's own redundancy and is kept.
 
         `new Roi(x, y, width, height, null)` (`:257`) is the four-argument constructor plus
         an explicit null `ImagePlus`; `Roi` here takes no image at all, so the null is the
@@ -716,10 +712,12 @@ class GelAnalyzer:
         if gel is None:                                                # :249-250
             return
         if overlay is None:                                            # :251
-            overlay = []                                               # :252, `new Overlay()`
-            # `:253-255` — drawLabels(true), setLabelColor(white), drawBackgrounds(true).
+            overlay = Overlay()                                        # :252
+            overlay.draw_labels(True)                                  # :253
+            overlay.set_label_color(colors.WHITE)                      # :254
+            overlay.draw_backgrounds(True)                             # :255
         rx, ry, rw, rh = rect
-        overlay.append(roi_module.Roi(rx, ry, rw, rh))                 # :257
+        overlay.add(roi_module.Roi(rx, ry, rw, rh))                    # :257
         gel.set_overlay(overlay)                                       # :258
 
     # -- the four that refuse, plus the notice all four of them reach --------

@@ -137,13 +137,11 @@ NOT TRANSCRIBED, each named rather than dropped
     have. **`IJ.write` is the one call in this class that *creates* the Results window
     rather than refreshing it** (`IJ.java:539-546`), which is exactly why `Measure` could
     not have shipped as a row that quietly fills a table nobody can see.
-  * **`addRoiToOverlay`** (`:119-147`) — reached only when the `ADD_TO_OVERLAY` bit is set,
-    which `doSetDialog` and `setMeasurement` set, and it ends in `Overlay.drawLabels`/`drawNames`/
-    `drawBackgrounds`, three flags `ij1/overlay.py` **declines** under its own *WHAT IS NOT
-    HERE* and `ui/canvas.py` could not paint if it had them. (*Carries* until
-    [#318](https://github.com/aseeber/PyFiji/issues/318), which read the sentence while
-    refusing the one row that writes the three, and found the second clause right and the
-    first exactly backwards — `ij1/overlay_labels.py` is the refusal and ADR 0007 §6 is why.)
+  * ~~**`addRoiToOverlay`** (`:119-147`)~~ — transcribed (`Analyzer.add_roi_to_overlay`),
+    using `ij1.overlay.Overlay`'s Ruling R2 (#650) label properties (`draw_labels`,
+    `draw_names`, `set_label_color`, `draw_backgrounds`). `Roi.setIgnoreClipRect` (`:133`)
+    and `Toolbar.getBrushSize` (`:145`) are guarded via `getattr` until `ij1/roi.py` and
+    `ij1/toolbar.py` add them.
   * **`IJ.register(Analyzer.class)`** (`:94`) — ij1's class-unloading guard. PyFiji's
     modules are imported once and never discarded, so there is nothing to register.
   * ~~**`getRedirectStats` and `getRedirectImageOrStack`** (`:332-378`)~~ — transcribed,
@@ -264,14 +262,14 @@ def _load_statics() -> None:
 
 _load_statics()
 
-#: `:19`, `private static boolean drawLabels = true` — read by `addRoiToOverlay` and
-#: written by `Image > Overlay > Labels...`. `tools/image_census.py` names this field as the
-#: one `Overlay Options...` leaks across a census walk.
+#: `:19`, `private static boolean drawLabels = true` — read by `add_roi_to_overlay` and
+#: written by `Image > Overlay > Labels...` (`ij1/overlay_labels.py`).
+#: `tools/image_census.py` names this field as the one `Overlay Options...` leaks across a
+#: census walk.
 #:
 #: **`true` here and `false` on a fresh `Overlay`** (`Overlay.java:15`), and
-#: `OverlayLabels.java:93-94` is the only place in ij1 that makes the two agree — inside a
-#: guard a dialog dismissed unchanged does not pass. `ij1/overlay_labels.py` refuses that
-#: row, so in PyFiji the two never meet.
+#: `OverlayLabels.java:93-94` syncs both via `analyzer.draw_labels(...)` when the dialog
+#: changes.
 _draw_labels = True
 
 #: `:38`, `private static boolean unsavedMeasurements`. Set by `incrementCounter` and by
@@ -344,11 +342,9 @@ NOT_TRANSCRIBED = {
     "length": ("PolygonRoi.getLength, Roi.convertLineToArea and ij.plugin.Straightener "
                "which Analyzer.measureLength needs for irregular and wide lines "
                "(Analyzer.java:443-530)"),
-    "overlay": ("Analyzer.addRoiToOverlay (Analyzer.java:119-147), which ends in "
-                "Overlay.drawLabels, drawNames and drawBackgrounds -- three flags "
-                "ij1/overlay_labels.py declines and ui/canvas.py could not paint. "
-                "Reached from Measure once the ADD_TO_OVERLAY bit is set, by "
-                "Set Measurements... or by setMeasurement"),
+    # `"overlay"` was here until Ruling R2 (#650) added label properties to
+    # `ij1.overlay.Overlay`: `add_roi_to_overlay` now transcribes `Analyzer.java:119-147`
+    # directly, so the sentence is deleted per #573's rule.
     # `"update"` was here until [#596](https://github.com/aseeber/PyFiji/issues/596), which
     # built `ResultsTable.update` because `macros/MeasureStack.txt` is the first row that
     # reaches it. The sentence is deleted rather than struck through (#573's rule) and it
@@ -559,13 +555,9 @@ def add_to_overlay() -> bool:
 def draw_labels(b: bool) -> None:
     """`drawLabels(boolean)`, `:1060-1062`.
 
-    `Image > Overlay > Labels...` is the caller ij1 has and `ij1/overlay_labels.py` is where
-    PyFiji refuses it: a private static that row sets and no `reset()` restores, which is why
-    `tools/image_census.py` carries it as the census walk's one leaking field.
-
-    **So this setter has no live caller here and is not dead vocabulary either.**
-    `set_measurement` above writes the same global on the `ADD_TO_OVERLAY` arm, which is what
-    keeps the field itself reachable; what refuses is the one door that would set it *false*.
+    `Image > Overlay > Labels...` (`ij1/overlay_labels.py`) calls this when its dialog
+    changes, and `add_roi_to_overlay` reads `_draw_labels` (`:137`). `set_measurement`
+    above also sets `_draw_labels = True` on the `ADD_TO_OVERLAY` arm (`:980-981`).
     """
     global _draw_labels
     _draw_labels = b
@@ -802,10 +794,8 @@ class Analyzer:
         """`run(ImageProcessor)`, `:110-117` — the `Measure` arm and nothing else.
 
         Its three statements are `measure()`, then `displayResults()` unless the selection
-        is a point, then `addRoiToOverlay()` if the bit is set.
-        [#508](https://github.com/aseeber/PyFiji/issues/508) built the first two;
-        `addRoiToOverlay` is still named in the header, and its guard is a bit
-        `doSetDialog` and `setMeasurement` set.
+        is a point, then `addRoiToOverlay()` if the bit is set. All three are now
+        transcribed (`add_roi_to_overlay` arrived under Ruling R2, #650).
 
         **`roi.getType()!=Roi.POINT` is what keeps `displayResults` off the point arm**
         (`:113-114`), because `measurePoint` has already written one row per point and
@@ -839,9 +829,51 @@ class Analyzer:
         if roi is None or roi.type != _roi_module().POINT:      # :113-114
             self.display_results()
         if self.measurements & ADD_TO_OVERLAY:               # :115-116
-            # `addRoiToOverlay` — named in the header. Reached once `Set Measurements...`
-            # ticks *Add to overlay*.
-            _refuse("overlay")
+            self.add_roi_to_overlay()                        # :116
+
+    def add_roi_to_overlay(self) -> None:
+        """`addRoiToOverlay()`, `Analyzer.java:119-147`.
+
+        Clones the active selection onto `self.imp`'s `Overlay` (`draw_labels`,
+        `draw_names`, `set_label_color(WHITE)`, `draw_backgrounds`). `Roi.setIgnoreClipRect`
+        (`:133`) and `Toolbar.getBrushSize` (`:145`) are guarded via `getattr` until
+        `ij1/roi.py` and `ij1/toolbar.py` add them.
+        """
+        from pyfiji.ij1 import colors, toolbar             # noqa: PLC0415
+        from pyfiji.ij1.overlay import Overlay               # noqa: PLC0415
+
+        if self.imp is None:
+            return
+        roi = self.imp.roi                                   # :120
+        if roi is None:                                      # :121
+            return                                           # :122
+        roi = roi.clone()                                    # :123
+        if self.imp.stack_size() > 1:                        # :124
+            if self.imp.is_hyperstack() or self.imp.composite:  # :125
+                pos = self.imp.position
+                roi.set_position(0, pos[1], pos[2])          # :126
+            else:
+                roi.set_position(self.imp.current_slice)     # :128
+        if roi.name is None:                                 # :130
+            roi.name = str(self.rt.size())                   # :131
+        setter = getattr(roi, "set_ignore_clip_rect", None)
+        if setter is not None:
+            setter(True)                                     # :133
+        overlay = self.imp.overlay                           # :134
+        if overlay is None:                                  # :135
+            overlay = Overlay()                              # :136
+        if _draw_labels:                                     # :137
+            overlay.draw_labels(True)                        # :138
+        if not overlay.get_draw_names():                     # :139
+            overlay.draw_names(True)                         # :140
+        overlay.set_label_color(colors.WHITE)                # :141
+        overlay.draw_backgrounds(True)                       # :142
+        overlay.add(roi)                                     # :143
+        self.imp.set_overlay(overlay)                        # :144
+        if (roi.type == _roi_module().COMPOSITE
+                and toolbar.get_tool_id() == toolbar.OVAL
+                and getattr(toolbar, "get_brush_size", lambda: 0)() > 0):  # :145
+            self.imp.delete_roi()                            # :146
 
     def measure(self) -> None:
         """`measure()`, `:258-286` — ij1's own *"Measures the image or selection and adds
