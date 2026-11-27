@@ -121,7 +121,7 @@ text is stored, and the refusal falls where the height is wanted, so a dialog th
 and disposed without ever being measured is not refused for a geometry nobody asks for
 (#167, which gave the case three call sites through `IJ.showMessageWithCancel`);
 sliders, radio buttons, text areas,
-image panels, `addButton` and `addImageChoice` (~~*"checkbox groups"*~~ and
+`addButton` and `addImageChoice` (~~*"checkbox groups"*~~ and
 ~~*"`enableYesNoCancel`'s `No` button (`:1522-1525`)"*~~ were in this list until #378 built
 both, and the strike is #525's: a list of absences nobody re-reads becomes a list of
 lies); `setEchoChar`; `Prefs.getGuiScale()`'s font derivation
@@ -1118,6 +1118,8 @@ class Cell:
             if self.grid is not None:
                 return grid_panel_size(sizes, *self.grid)
             return panel_size(sizes, self.hgap, self.vgap)
+        if self.kind == "ImagePanel":                            # ImagePanel.java:13-15
+            return (self.columns or 0, self.rows or 0)
         raise NotTranscribed(f"no peer metric for a {self.kind}")
 
     def __repr__(self):
@@ -1662,6 +1664,7 @@ class GenericDialog:
         #: `getSelectedCheckbox` that an AWT group answers for itself.
         #: [#604](https://github.com/aseeber/PyFiji/issues/604).
         self.radio_button_groups = []                                # :51
+        self.image_panels = []                                       # :81
         self.labels = {}                # :62, keyed by component
         self.cells = []
 
@@ -2671,9 +2674,8 @@ class GenericDialog:
         reader who transcribed only the live arm would have had to re-derive that the
         inheritance and the row are one decision.
 
-        `addImage` (`:1056-1065`) is this method's one caller inside `GenericDialog` and is
-        not transcribed: its argument is an `ij.gui.ImagePanel`, a `Canvas` subclass with
-        a `paint` of its own, and no row in this tree calls it.
+        `addImage` (`:1056-1065`) is this method's one caller inside `GenericDialog` and
+        records an `ImagePanel` cell without requiring AWT.
         """
         if constraints is None and panel_insets is None:         # :1036-1038
             constraints = WEST
@@ -2696,6 +2698,22 @@ class GenericDialog:
         panel.insets = panel_insets                              # :1052
         self._insets_now = panel_insets
         self.cells.append(panel)                                 # :1053
+        return panel
+
+    def add_image(self, image):
+        """`addImage(ImagePlus)`, `GenericDialog.java:1057-1065`."""
+        if image is None:                                        # :1058
+            return None                                          # :1059
+        title = getattr(image, "title", None)
+        if title is None:
+            title = str(image)
+        width = getattr(image, "width", 0)
+        height = getattr(image, "height", 0)
+        panel = Cell("ImagePanel", gridx=0, gridy=0, gridwidth=2,
+                     anchor=WEST, insets=(0, 0, 0, 0),
+                     text=title, columns=width, rows=height)     # :1060
+        self.add_panel(panel)                                    # :1061
+        self.image_panels.append(panel)                          # :1062-1064
         return panel
 
     def add_to_same_row(self):
