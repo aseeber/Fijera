@@ -620,6 +620,12 @@ def do_string(func) -> str | None:
         except ValueError as e:                                   # :5005
             func.interp.error(str(e))                             # :5006
             return None
+    if name == "show":                                            # :4979-4980
+        show_string(func)
+        return None
+    if name == "setFontSize":                                     # :4989-4991
+        set_font_size(func)
+        return None
     if name in ("copy", "paste"):                                 # :4967-4968, :4973-4974
         raise NotTranscribed(
             f"String.{name} uses java.awt.datatransfer.Clipboard "
@@ -630,19 +636,56 @@ def do_string(func) -> str | None:
             "String.copyResults calls TextPanel.copySelection "
             "(Functions.java:5077-5085), which ij1/text_panel.py does not transcribe"
         )
-    if name == "show":                                            # :4979-4980
-        raise NotTranscribed(
-            "String.show calls Functions.showText (Functions.java:4809-4835), "
-            "which builds a TextWindow and is not transcribed"
-        )
-    if name == "setFontSize":                                     # :4989-4991
-        raise NotTranscribed(
-            "String.setFontSize calls ImageProcessor.setFontSize "
-            "(Functions.java:4989-4991); ADR 0007's frozen Plane has nowhere to latch a "
-            "font size"
-        )
     func.interp.error("Unrecognized String function")             # :4993
     return None
+
+
+def show_text(func) -> None:
+    """`Functions.showText()`, `Functions.java:4809-4835`."""
+    from pyfiji.ij1 import editor
+    from pyfiji.ij1.window_manager import WindowManager
+
+    title = func.get_first_string()                               # :4810
+    text = None                                                   # :4811
+    if func.interp.next_token() == ord(','):                      # :4812
+        text = func.get_last_string()                             # :4813
+    else:
+        func.interp.get_right_paren()                             # :4815
+    if text is None:                                              # :4816
+        text = title                                              # :4817
+        title = "Untitled"                                        # :4818
+    frame = WindowManager.get_frame(title)                        # :4820
+    use_existing = (                                              # :4822
+        frame is not None and callable(getattr(frame, "get_text_area", None))
+    )
+    if use_existing:                                              # :4823
+        ta = frame.get_text_area()                                # :4825
+        if hasattr(ta, "setPlainText"):                           # :4826-4827
+            ta.setPlainText(text)
+        elif hasattr(ta, "replaceRange"):
+            ta.selectAll()
+            ta.replaceRange(text, ta.getSelectionStart(), ta.getSelectionEnd())
+    else:                                                         # :4828
+        ed = editor.open_editor()                                 # :4829
+        ed.set_size(350, 300)                                     # :4830
+        ed.create(title, text)                                    # :4831
+    if title == "Untitled" and "Test Action Tool" in text:        # :4833
+        raise NotTranscribed(                                     # :4834
+            "MacroInstaller.installSingleTool (Functions.java:4833-4834)"
+        )
+
+
+def show_string(func) -> None:
+    """`Functions.showString()`, `Functions.java:5040-5043`."""
+    show_text(func)                                               # :5041
+
+
+def set_font_size(func) -> None:
+    """`Functions.doString` `setFontSize` + `ImageProcessor.setFontSize`, `Functions.java:4989-4991`, `ImageProcessor.java:1581-1583`."""
+    func.get_image()                                              # :4990, getProcessor() -> getImage()
+    size = java_math.cast_int(func.get_arg())                     # :4990
+    family, style, _ = func.font if func.font is not None else ("SansSerif", 0, 12)
+    func.font = (family, style, size)                             # ImageProcessor.java:1582
 
 
 # -- `List.*`, `Functions.java:5710-5847` ------------------------------------------------
