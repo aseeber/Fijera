@@ -1,7 +1,8 @@
 """TRANSCRIPTION — ij/gui/RoiProperties.java, the ROI and overlay properties dialog.
 
 Constructed by `OverlayCommands.add_selection` (`Add Selection...` with alt held or
-under a macro option string, with title `"Add to Overlay"`) and also backing the
+under a macro option string, with title `"Add to Overlay"`), `OverlayCommands.options`
+(`Overlay Options...`, with title `"Overlay Options"`), and also backing the
 `"Properties..."` and `"Image ROI Properties"` dialog forms (`RoiProperties.java:37-61`,
 `:64-378`).
 
@@ -18,9 +19,6 @@ Refuses by name on arms whose underlying PyFiji ROI model has no backing field:
 * **`PointRoi` type and size** (`PointRoi.java:44-45`, `RoiProperties.java:142-145`,
   `:218-221`) — `roi.Roi` holds the `POINT` type constant and no point-marker style or
   size fields.
-* **`Overlay.drawBackgrounds`** (`RoiProperties.java:246`) inside `"Overlay Options"` —
-  declined by ADR 0007 section 6 (`overlay_commands.py` keeps `Overlay Options...` in
-  `MENU_GAPS` at the menu gate as well).
 * **`listCoordinates` and `listProperties`** (`RoiProperties.java:305-312`, `:380-420`)
   — the coordinate/property listing tables requested by `"Prop... "` (trailing space).
 
@@ -36,6 +34,7 @@ import math
 import re
 
 from pyfiji.ij1 import (
+    analyzer,
     color_picker,
     image_roi,
     images_to_stack,
@@ -211,7 +210,7 @@ class RoiProperties:
                 gd.set_insets(0, 30, 0)
                 gd.add_checkbox(                                   # :168
                     "Show labels",
-                    bool(getattr(self.overlay, "draw_labels", False)),
+                    self.overlay.get_draw_labels(),
                 )
                 gd.set_insets(0, 30, 0)
                 hide_val = self.imp.get_hide_overlay() if self.imp is not None else False
@@ -286,11 +285,13 @@ class RoiProperties:
                     if not self.imp.get_hide_overlay():
                         self.imp.set_hide_overlay(True)
                 else:                                            # :243-251
-                    raise NotTranscribed(
-                        "OverlayOptions needs overlay.drawBackgrounds(true) at "
-                        "RoiProperties.java:246; ADR 0007 section 6 declines overlay "
-                        "label backgrounds"
-                    )
+                    self.overlay.draw_labels(labels)             # :244
+                    analyzer.draw_labels(labels)                 # :245
+                    self.overlay.draw_backgrounds(True)          # :246
+                    if self.imp is not None and self.imp.get_hide_overlay():  # :247-248
+                        self.imp.set_hide_overlay(False)
+                    if not apply_to_overlay and self.imp is not None:  # :249-250
+                        self.imp.draw()
             roi.set_position(1 if self.set_positions else 0)     # :253
 
         if is_text:                                              # :255-256
