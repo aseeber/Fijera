@@ -88,8 +88,9 @@ WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS NAMED
 * **`straightenRotatedRect` (`:152-225`) and the whole `RotatedRectRoi` fork.** PyFiji has no
   `RotatedRectRoi` — ADR 0007 §6 draws the rectangle and nothing else — so `isRotatedRect` at
   `:43` can never be true and the three places that read it are unreachable. It also needs
-  `Overlay.clear` and `ImageStack.crop`. One arm no PyFiji gesture can reach, and the flag
-  is transcribed as a constant `False` so the arms are visible.
+  `ImageStack.crop` (`Overlay.clear` landed in `ij1/overlay.py` in Batch 23 / #650). One arm
+  no PyFiji gesture can reach, and the flag is transcribed as a constant `False` so the arms
+  are visible.
 
   **The background setters left this list at
   [#612](https://github.com/aseeber/PyFiji/issues/612)**, which built

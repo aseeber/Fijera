@@ -5914,7 +5914,8 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # It does not move `- UNBUILT_ARMS`: the module declares no
                                   # `MENU_ROWS`, so it has no built class for an arm to be
                                   # unbuilt against.
-                                  - len(overlay_labels.MENU_GAPS)
+                                  # Batch 23 (`B23-1` / #650): `Labels...` moved from `MENU_GAPS` to `MENU_ROWS`.
+                                  - (len(overlay_labels.MENU_GAPS) + len(overlay_labels.MENU_ROWS))
                                   # **`- len(contrast_adjuster.MENU_GAPS)` as of
                                   # [#451](https://github.com/aseeber/PyFiji/issues/451)**,
                                   # three rows, and it is the first `MENU_GAPS` term here
@@ -8407,6 +8408,8 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                + len(memory.MENU_ROWS)
                                # Batch 22 (`B22-1`): `Install... ` moved from `MENU_GAPS` to `MENU_ROWS`.
                                + len(plugin_installer.MENU_ROWS)
+                               # Batch 23 (`B23-1` / #650): `Labels...` moved from `MENU_GAPS` to `MENU_ROWS`.
+                               + len(overlay_labels.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -9101,7 +9104,8 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 # and Edit > Options (Colors/Core Options/7 dialogs) emptied three backlog groups.
 # 9 -> 5, batch 2026-11-22 (B11): B11-1 (`NewPlugin` + `Startup Macros...`) & B11-3 (`Arrow Tool...`) emptied four backlog groups.
 # 5 -> 2, batch 2026-11-27 (B21/B22): B21-2 (`AVI... `), B22-1 (`Install... `), and B22-2 (`Print...`) emptied three backlog groups, leaving `Image > Overlay @ invariant` (`Labels...`) and `Plugins > Utilities @ invariant` (`Threads`).
-BACKLOG_GROUPS = 2
+# 2 -> 1, batch 2026-11-27 (B23): B23-1 (`Labels...`, #650) emptied `Image > Overlay @ invariant`, leaving `Plugins > Utilities @ invariant` (`Threads`).
+BACKLOG_GROUPS = 1
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10749,7 +10753,8 @@ BACKLOG_GROUPS = 2
 #: 38 -> 10, batch 2026-11-18 (B6): Selection (12 bar + 2 <roipopup>), Overlay Options... (1), Colors... + 6 Options arms (7), 6 Edit > Options dialogs (6) left the backlog.
 #: 10 -> 5, batch 2026-11-22 (B11): `Text Window`, `Macro`, `Macro Tool`, `Startup Macros...` (`B11-1`), and `Arrow Tool...` (`B11-3`) left the backlog.
 #: 5 -> 2, batch 2026-11-27 (B21/B22): `AVI... ` (`B21-2`), `Install... ` (`B22-1`), and `Print...` (`B22-2`) left the backlog, leaving `Labels...` and `Threads`.
-BACKLOG_ROWS = 2
+#: 2 -> 1, batch 2026-11-27 (B23): `Labels...` (`B23-1` / #650) left the backlog, leaving `Threads`.
+BACKLOG_ROWS = 1
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -11262,8 +11267,8 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     hub = "ij.plugin.SimpleCommands"
     # Batch 11 (`B11-1`): `NewPlugin` cleared; all five remaining backlog classes sit in one group each.
     # Batch 21/22 (`B21-2`, `B22-1`, `B22-2`): `AVI_Writer`, `PluginInstaller`, and `Printer` cleared, leaving two.
+    # Batch 23 (`B23-1` / #650): `OverlayLabels` cleared, leaving `ThreadLister`.
     assert hubs == [
-        "ij.plugin.OverlayLabels",
         "ij.plugin.ThreadLister",
     ]
     groups = spanned[hub]
@@ -11455,9 +11460,10 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # So the discriminating claims are one group that shares with **nothing** and one whose
     # partner is exactly one named group.
     # Batch 11 (`B11-1`): `NewPlugin` cleared (`File > New` and `Plugins > New ` left the
-    # backlog), and Batch 21/22 (`B21-2`, `B22-1`, `B22-2`) cleared `AVI_Writer`,
-    # `PluginInstaller`, and `Printer`, leaving two singletons that share with nothing.
-    assert computed[("Image > Overlay", "invariant")]["shares_with"] == []
+    # backlog), Batch 21/22 (`B21-2`, `B22-1`, `B22-2`) cleared `AVI_Writer`,
+    # `PluginInstaller`, and `Printer`, and Batch 23 (`B23-1` / #650) cleared `OverlayLabels`,
+    # leaving `Plugins > Utilities @ invariant` (`Threads`) as the sole remaining singleton.
+    assert computed[("Plugins > Utilities", "invariant")]["shares_with"] == []
     assert all(g["shares_with"] == [] for g in computed.values()), (
         "every remaining backlog class sits in a single group")
 
@@ -12564,9 +12570,10 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: 10 -> 8, batch 2026-11-18 (B6): Selection & Edit>Options cleared (`class` 4->2, `submenu` 6).
 #: 8 -> 5, batch 2026-11-22 (B11): `NewPlugin` (`class` 2->1), `Startup Macros...`, and `Arrow Tool...` (`submenu` 6->4) cleared.
 #: 5 -> 2, batch 2026-11-27 (B21/B22): `AVI_Writer` (`class` 1->0, `B21-2`), `PluginInstaller`, and `Printer` (`submenu` 4->2, `B22-1`/`B22-2`) cleared.
-TICKETS = 2
+#: 2 -> 1, batch 2026-11-27 (B23): `OverlayLabels` (`submenu` 2->1, `B23-1` / #650) cleared.
+TICKETS = 1
 TICKETS_BY_CLASS = 0
-TICKETS_BY_SUBMENU = 2
+TICKETS_BY_SUBMENU = 1
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -13530,7 +13537,8 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # 10 -> 8, batch 2026-11-18 (B6): Selection / Options emptied `Edit > Selection` and `(class, ij.plugin.Options)`.
     # 8 -> 5, batch 2026-11-22 (B11): `NewPlugin`, `Startup Macros...`, and `Arrow Tool...` cleared.
     # 5 -> 2, batch 2026-11-27 (B21/B22): `AVI_Writer` (`B21-2`), `PluginInstaller` (`B22-1`), and `Printer` (`B22-2`) cleared.
-    assert len(span_only) == 2
+    # 2 -> 1, batch 2026-11-27 (B23): `OverlayLabels` (`B23-1` / #650) cleared.
+    assert len(span_only) == 1
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -14618,7 +14626,8 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # (12, 3) -> (9, 1), batch 2026-11-18 (B6): Edit>Selection, <roipopup>, Edit>Options, Overlay Options...
     # (9, 1) -> (5, 0), batch 2026-11-22 (B11): NewPlugin, Startup Macros..., Arrow Tool...
     # (5, 0) -> (2, 0), batch 2026-11-27 (B21/B22): AVI_Writer (`B21-2`), PluginInstaller (`B22-1`), Printer (`B22-2`).
-    assert score(lambda r: (r["submenu"], r["tier"])) == (2, 0)
+    # (2, 0) -> (1, 0), batch 2026-11-27 (B23): OverlayLabels (`B23-1` / #650).
+    assert score(lambda r: (r["submenu"], r["tier"])) == (1, 0)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -15155,7 +15164,8 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # (11, 1) -> (8, 0), batch 2026-11-18 (B6): Selection / Colors / Options.
     # (8, 0) -> (5, 0), batch 2026-11-22 (B11): NewPlugin / Startup Macros... / Arrow Tool...
     # (5, 0) -> (2, 0), batch 2026-11-27 (B21/B22): AVI_Writer / PluginInstaller / Printer.
-                 else (r["submenu"], r["tier"])) == (2, 0)
+    # (2, 0) -> (1, 0), batch 2026-11-27 (B23): OverlayLabels (`B23-1` / #650).
+                 else (r["submenu"], r["tier"])) == (1, 0)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

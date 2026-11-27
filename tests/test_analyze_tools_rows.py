@@ -906,7 +906,8 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # window to a whole language and had no entry this small in it.
     # **5 -> 4 with Batch 6 (B6-7)**: retired `ij.gui.RoiProperties` via `OverlayCommands.options`.
     # **4 -> 2 with Batch 22 (B22-1/B22-2)**: retired `a plugins directory PyFiji may write into` (`Install... `) and `java.awt.print.PrinterJob` (`Print...`).
-    assert len(cs.MECHANISM_NAMES) == 2
+    # **2 -> 1 with Batch 23 (B23-1 / #650)**: retired `an overlay's label properties` (`Labels...`).
+    assert len(cs.MECHANISM_NAMES) == 1
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

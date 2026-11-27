@@ -54,3 +54,9 @@ examples/plugins/ome_io/** -text
 docs/releases/*.md -text
 CHANGELOG.md -text
 README.md -text
+ruff.toml -text
+.pre-commit-config.yaml -text
+docs/python-support.md -text
+SUPPORT.md -text
+CITATION.cff -text
+pyproject.toml -text

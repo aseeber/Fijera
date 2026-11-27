@@ -1740,7 +1740,8 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # **9 -> 8 with Batch 6 (`B6-7`)**: `Overlay Options...` ran (`OverlayCommands.options`).
     # **8 -> 4 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
     # **4 -> 2 with Batch 22 (`B22-1`, `B22-2`)**: `Install... ` and `Print...` ran, leaving `Labels...` and `Threads`.
-    assert len(live) == 2
+    # **2 -> 1 with Batch 23 (`B23-1` / #650)**: `Labels...` ran, leaving `Threads`.
+    assert len(live) == 1
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -2136,7 +2137,8 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # rather than only suspected of it.
     # **5 -> 4 with Batch 6 (B6-7)**: `ij.gui.RoiProperties` retired (`Overlay Options...`).
     # **4 -> 2 with Batch 22 (B22-1/B22-2)**: `a plugins directory PyFiji may write into` and `java.awt.print.PrinterJob` retired.
-    assert len(declared) == 2
+    # **2 -> 1 with Batch 23 (B23-1 / #650)**: `an overlay's label properties` retired.
+    assert len(declared) == 1
 
 
 # ===========================================================================
@@ -2848,7 +2850,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **362 -> 360 with Batches 12-17 (checked at Batch 18 close)**: -1 in B12, -1 in B17, +0 in B18.
     # **360 flat across Batches 18-21**: in B21, -1 (`avi_writer._refuse` retired in B21-2) cancelled +1 (`Functions.do_string` in B21-1).
     # **360 -> 357 with Batch 22 (2026-11-27, B22)**: net -3 refusing defs (`plugin_installer._refuse`, `printer._refuse`, and `PluginInstaller.install`).
-    assert port_barrier.REFUSING_DEFS == 357
+    # **357 -> 356 with Batch 23 (2026-11-27, B23)**: net -1 refusing def (`Functions.do_string` in B23-2, -1 `overlay_labels._refuse` / +1 `Overlay.xor` in B23-1).
+    assert port_barrier.REFUSING_DEFS == 356
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit

@@ -1608,7 +1608,13 @@ MECHANISM_NAMES = (
     # PyFiji has not got and `Labels...` stops at the values a dialog it *can* draw would put
     # in six widgets. Both end up writing the same `Analyzer.drawLabels` static, one field
     # further down.
-    ("an overlay's label properties", r"overlay's label properties"),
+    # ~~`("an overlay's label properties", r"overlay's label properties")`~~ IS RETIRED BY
+    # Batch 23 (`B23-1` / [#650](https://github.com/aseeber/PyFiji/issues/650)), which
+    # transcribed `ij.gui.Overlay` under ADR 0007 §6 addendum (Ruling R2), rendered overlay
+    # labels in `ImageCanvas` / `ui/canvas.py`, and landed `Image > Overlay > Labels...`
+    # (`OverlayLabels`), moving `Labels...` from `MENU_GAPS` to `MENU_ROWS`.
+    # `mechanism_reach.SITES`' node goes with it in the same commit; only
+    # `"a non-image top-level window"` (`Plugins > Utilities > Threads`) remains.
     # [#305](https://github.com/aseeber/PyFiji/issues/305)'s four, over six of
     # `ij.plugin.Commands`' seven unbuilt rows — the seventh, `Startup Macros...`, ends in an
     # `Editor` and so needed no name at all, which is #288's *"eight refusals cost four

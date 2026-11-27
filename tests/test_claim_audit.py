@@ -691,9 +691,13 @@ def test_the_module_labels_include_the_rows_that_refuse():
     # which emptied `printer.MENU_GAPS` and left no module carrying both tables. `overlay_labels`
     # puts its refusing row in `MENU_GAPS` with an empty `MENU_ROWS`, so `module_rows` still
     # unions `MENU_GAPS` and `printer` keeps both built rows in `MENU_ROWS`.
-    rows = ca.module_rows()["overlay_labels"]
+    # Batch 23 (`B23-1` / #650) emptied `overlay_labels.MENU_GAPS` as well; `thread_lister`
+    # puts its refusing row (`Threads`) in `MENU_GAPS` with an empty `MENU_ROWS`, so
+    # `module_rows` still unions `MENU_GAPS` while `overlay_labels` and `printer` keep built rows.
+    rows = ca.module_rows()["thread_lister"]
     assert rows and rows <= ca.gapped_rows()
-    assert "Labels..." in rows
+    assert "Threads" in rows
+    assert {"Labels..."} <= ca.module_rows()["overlay_labels"]
     assert {"Page Setup...", "Print..."} <= ca.module_rows()["printer"]
 
 

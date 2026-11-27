@@ -454,7 +454,9 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     assert any("NARROW pins" in f for f in over), over
 
     real = mr.calibrate
-    planted = "an overlay's label properties"
+    # Batch 23 (`B23-1` / #650): `"an overlay's label properties"` retired, leaving
+    # `"a non-image top-level window"` as the sole surviving `SITES` entry.
+    planted = "a non-image top-level window"
 
     def one_narrow(tree, population=None):
         rows = real(tree, population)
@@ -489,7 +491,9 @@ def test_a_narrow_mechanism_the_completions_start_reaching_is_a_finding(monkeypa
     # synthetic narrow member (`guarded = of_rows - 1`) whose `partial` completion moves by 1.
     """
     real = mr.calibrate
-    planted = "an overlay's label properties"
+    # Batch 23 (`B23-1` / #650): `"an overlay's label properties"` retired, leaving
+    # `"a non-image top-level window"` as the sole surviving `SITES` entry.
+    planted = "a non-image top-level window"
     monkeypatch.setattr(mr, "NARROW", (planted,))
 
     def widened(tree, population=None):
@@ -593,13 +597,16 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     assert qualify == [], qualify
     # ...and the runner-up, so the emptiness is pinned from the other side: this is the one
     # that would qualify first, and the figure says how far it has to travel.
+    # Batch 23 (`B23-1` / #650) retired `"an overlay's label properties"`; only
+    # `"a non-image top-level window"` remains (`118` by name, `421` guarded, 3.6x).
     widest = max(mechanisms, key=lambda m: reaches[(m, "guarded")] / reaches[(m, "name")])
-    assert widest == "an overlay's" + " label properties", widest
-    assert (reaches[(widest, "name")], reaches[(widest, "guarded")]) == (66, 421)
-    # The two retired subjects are gone from the asset, which is the half of #507 and of
-    # #637 that this file sees.
+    assert widest == "a non-image top-level window", widest
+    assert (reaches[(widest, "name")], reaches[(widest, "guarded")]) == (118, 421)
+    # The retired subjects are gone from the asset, which is the half of #507, #637, and #650
+    # that this file sees.
     assert ("ij.gui." + "MultiLineLabel") not in mechanisms
     assert ("AVI_Reader's" + " RIFF demuxer") not in mechanisms
+    assert ("an overlay's" + " label properties") not in mechanisms
     # The scan over-reporting: a class named in hundreds of files that the walk reaches
     # from nearly every row anyway, so the two agree to within a factor of ten and neither
     # is wrong.
@@ -611,9 +618,10 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     # on a class in another submenu. `ij.gui.RoiProperties` replaces it at `327` against
     # `421`, which is the same shape with more room: a class a third of the tree's files
     # mention and the walk reaches from nearly all 422 rows.
-    # Batch 6 (`B6-7`) retired `ij.gui.RoiProperties` (`Overlay Options...`); check a surviving wide entry.
-    assert reaches[("an overlay's label properties", "guarded")] < reaches[
-        ("an overlay's label properties", "name")] * SKETCH_GAP
+    # Batch 6 (`B6-7`) retired `ij.gui.RoiProperties` (`Overlay Options...`); Batch 23 (`B23-1` / #650)
+    # retired `an overlay's label properties`; check the surviving wide entry.
+    assert reaches[("a non-image top-level window", "guarded")] < reaches[
+        ("a non-image top-level window", "name")] * SKETCH_GAP
     # And the inequality the other way round, which until
     # [#606](https://github.com/aseeber/PyFiji/issues/606) was `ij.plugin.GifWriter` at
     # `name 30` against `guarded 1` — the walk reaching a string-dispatch substitute from
@@ -1304,8 +1312,9 @@ def test_the_second_reading_clause_fires_alone_on_a_row_the_walk_rules_out(tree,
     expires fastest on exactly the entries the queue is best at — the small ones — so the
     hosts this line keeps losing are the hosts it was easiest to choose.
     """
-    # Batch 22 (`B22-2`) built `java.awt.print.PrinterJob`; use surviving `"an overlay's label properties"`.
-    mechanism = "an overlay's label properties"
+    # Batch 22 (`B22-2`) built `java.awt.print.PrinterJob`; Batch 23 (`B23-1` / #650) built
+    # `an overlay's label properties`; use the surviving `"a non-image top-level window"`.
+    mechanism = "a non-image top-level window"
     ruled_out = next(r["label"] for r in mr.rows()
                      if r["klass"] in tree.paths
                      and tree.witness(r["klass"], r["arg"], mechanism,
@@ -1337,6 +1346,26 @@ def test_the_discrimination_clause_fires_alone_when_the_boundary_stops_flattenin
     inequality fails. That is the shape of a future change that sharpened `sealed` again — and
     sharpening is evidence about the walk, not about ij1.
     """
+    # Batch 23 (`B23-1` / #650): only one broad mechanism survives in `SITES`, so plant a
+    # synthetic second broad mechanism (the retired overlay label sites) to exercise the
+    # `discrimination:` spread inequality when `transcribed` equals `barrier`.
+    second = "an overlay's" + " label properties"
+    monkeypatch.setattr(cs, "MECHANISM_NAMES",
+                        cs.MECHANISM_NAMES + ((second, r"overlay's label properties"),))
+    monkeypatch.setattr(mr, "SITES", dict(mr.SITES) | {
+        second: frozenset({
+            ("ij.gui.Overlay", "getDrawLabels"),
+            ("ij.gui.Overlay", "getDrawNames"),
+            ("ij.gui.Overlay", "getDrawBackgrounds"),
+            ("ij.gui.Overlay", "getLabelColor"),
+            ("ij.gui.Overlay", "getLabelFont"),
+            ("ij.gui.Overlay", "drawLabels"),
+            ("ij.gui.Overlay", "drawNames"),
+            ("ij.gui.Overlay", "drawBackgrounds"),
+            ("ij.gui.Overlay", "setLabelColor"),
+            ("ij.gui.Overlay", "setLabelFont"),
+        }),
+    })
     monkeypatch.setattr(mr, "transcribed", mr.barrier)
     found = mr.findings(tree)[0]
     assert _tags(found) == {"discrimination"}, found
@@ -1434,8 +1463,27 @@ def test_the_sealed_keeps_clause_fires_when_the_boundary_reroutes_the_citation(t
     [#650](https://github.com/aseeber/PyFiji/issues/650) will transcribe. No claim is made
     here about its horizon.
     """
-    monkeypatch.setattr(mr, "SEALED_KEEPS",
-                        ("Raw Data...", "an overlay's label properties"))
+    # Batch 23 (`B23-1` / #650) retired `"an overlay's label properties"`; plant its retired
+    # site set here so `Raw Data...` still exercises the `write8BitVirtualStack` ->
+    # `write16BitVirtualStack` reroute branch of `sealed-keeps`.
+    second = "an overlay's" + " label properties"
+    monkeypatch.setattr(cs, "MECHANISM_NAMES",
+                        cs.MECHANISM_NAMES + ((second, r"overlay's label properties"),))
+    monkeypatch.setattr(mr, "SITES", dict(mr.SITES) | {
+        second: frozenset({
+            ("ij.gui.Overlay", "getDrawLabels"),
+            ("ij.gui.Overlay", "getDrawNames"),
+            ("ij.gui.Overlay", "getDrawBackgrounds"),
+            ("ij.gui.Overlay", "getLabelColor"),
+            ("ij.gui.Overlay", "getLabelFont"),
+            ("ij.gui.Overlay", "drawLabels"),
+            ("ij.gui.Overlay", "drawNames"),
+            ("ij.gui.Overlay", "drawBackgrounds"),
+            ("ij.gui.Overlay", "setLabelColor"),
+            ("ij.gui.Overlay", "setLabelFont"),
+        }),
+    })
+    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Raw Data...", second))
     real = mr.barrier
     hop = ("ij.io.ImageWriter", "write8BitVirtualStack")
     monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))

@@ -1532,7 +1532,9 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: `1e06d2b`'s rule and the thing that commit got wrong: a digest taken mid-landing is not a
 #: reading of the landing.
 # Batch 2026-11-18 (B6): updated after OverlayCommands.options (`Overlay Options...`) retired `ij.gui.RoiProperties`.
-DIGEST = "0154fec0fe3ecaedf320ac2fdf72aef5db693d773a50a6bb29dbbe9e59804037"
+# Batch 2026-11-27 (B22): updated after `Install... ` and `Print...` retired `a plugins directory PyFiji may write into` and `java.awt.print.PrinterJob`.
+# Batch 2026-11-27 (B23): updated after `Labels...` (`B23-1` / #650) retired `an overlay's label properties`, leaving 1 mechanism (`a non-image top-level window`).
+DIGEST = "e3bc95fb2bd5a797a47a55184f26f3baebf4edcf059b8a74cf1a099c43627824"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -2352,18 +2354,13 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # widget of this dialog can move it — `:100` calls the one-argument `setLabelFont`, which
     # leaves `scalableLabels` alone (`:405-407`). A site nothing in the row can reach would
     # make a class that touches only *that* field read as waiting on this row's mechanism.
-    "an overlay's label properties": frozenset({
-        ("ij.gui.Overlay", "getDrawLabels"),                  # Overlay.java:374
-        ("ij.gui.Overlay", "getDrawNames"),                   # Overlay.java:385
-        ("ij.gui.Overlay", "getDrawBackgrounds"),             # Overlay.java:393
-        ("ij.gui.Overlay", "getLabelColor"),                  # Overlay.java:401
-        ("ij.gui.Overlay", "getLabelFont"),                   # Overlay.java:431
-        ("ij.gui.Overlay", "drawLabels"),                     # Overlay.java:370
-        ("ij.gui.Overlay", "drawNames"),                      # Overlay.java:378
-        ("ij.gui.Overlay", "drawBackgrounds"),                # Overlay.java:389
-        ("ij.gui.Overlay", "setLabelColor"),                  # Overlay.java:397
-        ("ij.gui.Overlay", "setLabelFont"),                   # Overlay.java:405,409
-    }),
+    # ~~`"an overlay's label properties"`~~ IS RETIRED BY Batch 23 (`B23-1` /
+    # [#650](https://github.com/aseeber/PyFiji/issues/650)), which transcribed
+    # `ij.gui.Overlay` label properties (`getDrawLabels`, `getDrawNames`,
+    # `getDrawBackgrounds`, `getLabelColor`, `getLabelFont`, `drawLabels`, `drawNames`,
+    # `drawBackgrounds`, `setLabelColor`, `setLabelFont`) under ADR 0007 §6 addendum
+    # (Ruling R2) and landed `Image > Overlay > Labels...`. Only
+    # `"a non-image top-level window"` remains in `SITES`.
     # ~~`ij.gui.ImageWindow.close`~~ was here from
     # [#305](https://github.com/aseeber/PyFiji/issues/305) until
     # [#501](https://github.com/aseeber/PyFiji/issues/501) built it. Its note said *"the site
@@ -4755,21 +4752,25 @@ def findings(tree: Tree | None = None) -> tuple[list[str], bool]:
     # a weakening: `NARROW` is pinned by name and re-derived from the calibration below, so a
     # second narrow mechanism is a finding rather than a silent exemption.
     broad = sorted(set(SITES) - set(NARROW))
-    reach = {}
-    for boundary in (transcribed, barrier):
-        per = []
-        for mechanism in broad:
-            per.append(sum(1 for r in population if r["klass"] in tree.paths
-                           and tree.witness(r["klass"], r["arg"], mechanism, sealed=True,
-                                            boundary=boundary) is not None))
-        reach[boundary] = max(per) - min(per)
-    if reach[barrier] >= reach[transcribed]:
-        findings.append(f"discrimination: sealing at the barrier spreads the {len(broad)} "
-                     f"broad mechanisms by "
-                     f"{reach[barrier]} rows and sealing at `transcribed` by "
-                     f"{reach[transcribed]}. #193's whole result is that the discrimination was "
-                     f"the incompleteness: fixing the boundary should *flatten* the reading, "
-                     f"not sharpen it. Read which boundary moved")
+    # Batch 23 (`B23-1` / #650): a spread across broad mechanisms (`max - min`) is identically
+    # 0 for every boundary once fewer than two broad mechanisms remain (`len(broad) < 2`), so
+    # gate the spread inequality on having at least two broad mechanisms to compare.
+    if len(broad) >= 2:
+        reach = {}
+        for boundary in (transcribed, barrier):
+            per = []
+            for mechanism in broad:
+                per.append(sum(1 for r in population if r["klass"] in tree.paths
+                               and tree.witness(r["klass"], r["arg"], mechanism, sealed=True,
+                                                boundary=boundary) is not None))
+            reach[boundary] = max(per) - min(per)
+        if reach[barrier] >= reach[transcribed]:
+            findings.append(f"discrimination: sealing at the barrier spreads the {len(broad)} "
+                         f"broad mechanisms by "
+                         f"{reach[barrier]} rows and sealing at `transcribed` by "
+                         f"{reach[transcribed]}. #193's whole result is that the discrimination was "
+                         f"the incompleteness: fixing the boundary should *flatten* the reading, "
+                         f"not sharpen it. Read which boundary moved")
 
 
     # ---- the three completions, so `partial` has a documented cause

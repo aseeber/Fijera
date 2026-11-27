@@ -80,8 +80,9 @@ def test_array_table_file_inventories_and_refusals():
     ):
         assert not set(built) & set(absent)
 
+    # Batch 23 (`B23-2`): `Table.setLocAndSize` and `Table.setLocationAndSize` landed.
+    assert Functions.TABLE_MEMBERS_ABSENT == ()
     for src, expected_substr in (
-        ("Table.setLocAndSize(0, 0, 100, 100);", "Table.setLocAndSize"),
         ('s = File.openDialog("t");', "File.openDialog"),
     ):
         with pytest.raises(NotTranscribed, match=expected_substr):

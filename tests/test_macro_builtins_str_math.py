@@ -58,13 +58,10 @@ def test_namespace_inventories_cover_ij1_and_refuse_absent_members():
     ):
         assert not set(built) & set(absent)
 
-    # Absent members raise NotTranscribed naming the member
-    for src, expected_substr in (
-        ('String.show("x");', "String.show"),
-        ('String.setFontSize(12);', "String.setFontSize"),
-    ):
-        with pytest.raises(NotTranscribed, match=expected_substr):
-            Interpreter().run_with_argument(src, None)
+    # Batch 23 (`B23-2`): `String.show` and `String.setFontSize` landed, leaving all four
+    # namespaces (`Math`, `String`, `List`, `IJ`) with zero absent members.
+    assert Functions.STRING_MEMBERS_ABSENT == ()
+    assert {"show", "setFontSize"} <= set(Functions.STRING_MEMBERS)
 
     # Unrecognized members reach IJ1's MacroError ("Unrecognized ..."), not NotTranscribed
     for src in (
