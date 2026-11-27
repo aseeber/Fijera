@@ -202,3 +202,25 @@ subclasses *and* eleven type constants (`Roi.java:51-52`), and they are unrelate
 agree by accident — the ADR's §5 value object carries the constant, not the class. `roi.py`'s
 docstring spells the distinction out at the one place both are in view, and cites this file's own
 note that `COMPOSITE` was added after `ShapeRoi` as the proof they move independently.
+
+## Addendum, #650 (Ruling R2, #646): an image's overlay is ij1's Overlay, not a bare list
+
+[Ruling R2](https://github.com/aseeber/PyFiji/issues/646) amends §6's last sentence: an image's
+`overlay` is no longer a bare `list` of `Roi` with no properties. It is `ij1/overlay.Overlay` —
+a `list` subclass transcribing `ij/gui/Overlay.java:1-572` whole, carrying all nine backing
+fields (`label`, `drawNames`, `drawBackgrounds`, `labelColor`, `labelFont`, `scalableLabels`,
+`isCalibrationBar`, `selectable`, `draggable`) and their methods (`create`, `duplicate`, `crop`,
+`scale`, `rotate`, `measure`, `fill`, `draw_labels`, `draw_names`, `draw_backgrounds`,
+`set_label_color`, `set_label_font`, `set_label_font_size`, `selectable`, `set_draggable`,
+`scalable_labels`, `to_string`, `update_table_overlay`, `create_stack_overlay`).
+
+**What changes for callers.** `ImagePlus.overlay` is now a property that preserves `None`, keeps
+an `Overlay` instance verbatim (`is` identity intact), and wraps any bare `list` assigned to it
+in `Overlay(val)`. Because `Overlay` subclasses `list`, existing callers that iterate, index,
+slice, check truthiness, or compare `imp.overlay == [Roi(...)]` continue to work unchanged,
+while callers that read or write overlay properties (`OverlayLabels`, `ImageCanvas`,
+`ui/canvas.py`, and downstream sites migrating to `Overlay` methods) hold the real object.
+
+**What does not change.** Everything else in §6 stands: `Roi` remains a single value-object
+class in integer pixel space carrying a `type` and `subtype` (no back-pointers, no `Roi`
+subclass tree), and the eleven `Roi` subclasses named in the #152 addendum remain declined.

@@ -38,7 +38,7 @@ import math
 
 import numpy as np
 from PySide6.QtCore import QPoint, QRect, Qt, QTimer
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap, QPolygon
+from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPen, QPixmap, QPolygon
 from PySide6.QtWidgets import QWidget
 
 from pyfiji.ij1 import awt_listener, image_canvas, image_plus, roi, wand_tool_options
@@ -46,6 +46,7 @@ from pyfiji.ij1 import toolbar as image_canvas_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ui import awt_events
 from pyfiji.ui.awt_events import dispatch
+from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.painter import QtPainter
 
 #: Which Qt buffer format each of ij1's two drawn colour models is.
@@ -266,19 +267,124 @@ class Canvas(QWidget):
             self._zoom_indicator(qp)
 
     def _paint_overlay(self, qp, overlay):
-        """Paint non-destructive overlay ROIs in logical canvas coordinates.
+        """Paint non-destructive overlay ROIs and optional labels in logical canvas coordinates.
 
-        Follows ``ImageCanvas.drawOverlay`` (``ImageCanvas.java:294-373``):
-        overlay elements paint below the active selection and without resize
-        handles, rasterised crisply at the paint device's native DPR.
+        Follows ``ImageCanvas.drawOverlay`` (``ImageCanvas.java:294-374``), ``initGraphics``
+        (``:380-408``), and ``drawRoiLabel`` (``:436-502``): overlay elements paint below the
+        active selection and without resize handles, rasterised crisply at the paint device's
+        native DPR, and draw index/name labels when ``overlay.get_draw_labels()`` is true.
         """
         single = self.imp.stack_size() == 1
         current = self.imp.position
-        for element in overlay:
+        draw_labels = bool(
+            overlay.get_draw_labels() if hasattr(overlay, "get_draw_labels") else False
+        )
+        draw_names = draw_labels and bool(
+            overlay.get_draw_names() if hasattr(overlay, "get_draw_names") else False
+        )
+        draw_backgrounds = bool(
+            overlay.get_draw_backgrounds() if hasattr(overlay, "get_draw_backgrounds") else False
+        )
+        label_color = (
+            overlay.get_label_color() if hasattr(overlay, "get_label_color") else None
+        )
+        if label_color is None:
+            label_color = (255, 255, 255)
+        if draw_backgrounds:
+            brightness = (label_color[0] + label_color[1] + label_color[2]) / 3.0
+            if tuple(label_color[:3]) == (0, 255, 0):
+                brightness = 255.0
+            bg_color = (255, 255, 255) if brightness <= 85 else (0, 0, 0)
+        else:
+            bg_color = None
+        ovl_font = (
+            overlay.get_label_font() if hasattr(overlay, "get_label_font") else None
+        )
+        scalable = bool(
+            overlay.scalable_labels() if hasattr(overlay, "scalable_labels") else False
+        )
+        self.state.label_rects = [None] * len(overlay) if draw_labels else None
+        for i, element in enumerate(overlay):
             if not single and not image_canvas.ImageCanvas._on_this_plane(
                     element, current):
                 continue
             self._paint_roi(qp, element, show_handles=False)
+            if draw_labels:
+                self._paint_overlay_label(
+                    qp, i, element, draw_names=draw_names,
+                    label_color=label_color, bg_color=bg_color,
+                    ovl_font=ovl_font, scalable=scalable,
+                )
+
+    def _paint_overlay_label(
+        self, qp, index, element, *, draw_names, label_color, bg_color, ovl_font, scalable,
+    ):
+        """Paint one overlay ROI label onto ``qp`` (`ImageCanvas.drawRoiLabel`, `:436-502`)."""
+        if getattr(element, "is_cursor", False):
+            return
+        label = element.name if draw_names else str(index + 1)
+        if label is None:
+            return
+        point_roi = element.type == roi.POINT
+        rx, ry, rw, rh = element.bounds_rect()
+        mag = self.mag
+        x = image_canvas.screen_x(self.src[0], rx, mag)
+        y = image_canvas.screen_x(self.src[1], ry, mag)
+        width = int(rw * mag)
+        height = int(rh * mag)
+        size = 12 if (width > 40 or height > 40) else 9
+        point_size = 0
+        cross_size = 0
+        if point_roi:
+            point_size = int(getattr(element, "point_size", 1))
+            if point_size in (0, 1):
+                size = 9
+            elif point_size in (2, 3):
+                size = 10
+            elif point_size == 4:
+                size = 12
+            cross_size = point_size + 10 + 2 * point_size
+        bold = False
+        scaled_font_size = None
+        if ovl_font is not None:
+            _, style, fsize = image_canvas._unpack_font(ovl_font)
+            bold = style in ("BOLD", 1)
+            eff = float(fsize) * mag if (scalable and mag != 1.0) else float(fsize)
+            size = max(1, int(eff))
+            scaled_font_size = eff
+        qfont = ij_font(size, bold=bold)
+        fm = QFontMetrics(qfont)
+        w = fm.horizontalAdvance(label)
+        h = fm.ascent() + fm.descent()
+        x = x + int(width / 2) - int(w / 2)
+        y = y + int(height / 2) + max(int(size / 2), 6)
+        xoffset = (6 + point_size) if point_roi else 0
+        yoffset = (h - 6 + point_size) if point_roi else 0
+        qp.save()
+        try:
+            qp.setFont(qfont)
+            if scaled_font_size is not None and scaled_font_size > 12:
+                qp.setRenderHint(QPainter.TextAntialiasing, True)
+            if bg_color is not None:
+                h2 = int(h * 0.8) if (scaled_font_size is not None and scaled_font_size > 14) else h
+                qp.setPen(Qt.NoPen)
+                qp.setBrush(QColor(*bg_color))
+                qp.drawRoundedRect(
+                    x - 1 + xoffset, y - h2 + 2 + yoffset,
+                    w + 1, max(1, h2 - 2), 2.5, 2.5,
+                )
+            if self.state.label_rects is not None and index < len(self.state.label_rects):
+                if point_roi:
+                    x2 = image_canvas.screen_x(self.src[0], rx, mag)
+                    y2 = image_canvas.screen_x(self.src[1], ry, mag)
+                    cs2 = cross_size // 2
+                    self.state.label_rects[index] = (x2 - cs2, y2 - cs2, cross_size, cross_size)
+                else:
+                    self.state.label_rects[index] = (x - 3, y - h + 1, w + 4, h)
+            qp.setPen(QColor(*label_color))
+            qp.drawText(x + xoffset, y - 2 + yoffset, label)
+        finally:
+            qp.restore()
 
     @staticmethod
     def _draw_handle(qp, hx, hy, outer, inner):
