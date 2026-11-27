@@ -1023,12 +1023,11 @@ class ImagePlus:
         #: are routes ij1 repairs through.
         self._stale_dimensions = None
         self.roi = None
-        # ij1's Overlay (ij/gui/Overlay.java) adds label, font and background
-        # properties this does not have; a list of Roi is what both milestones
-        # need, and inventing half an Overlay would be worse than saying so.
-        # `ij1/overlay.py` holds the three `crop` overloads, which is all of the
-        # class `Duplicator` reaches (#94).
-        self.overlay = None
+        #: `ImagePlus.java:95`'s `private Overlay overlay`, backed by `self._overlay`
+        #: through the `overlay` property below (ADR 0007 #650 addendum, Ruling R2):
+        #: `None` stays `None`, an `ij1.overlay.Overlay` is kept verbatim (`is` identity
+        #: preserved), and any bare `list` assigned is wrapped in `Overlay(val)`.
+        self._overlay = None
         #: `ImagePlus.java:96`'s `private boolean hideOverlay`, written by
         #: `Image ▸ Overlay ▸ Hide Overlay` and read by `get_hide_overlay` below.
         #: Here because `Duplicator` guards all four of its overlay copies on it (#94).
@@ -3179,6 +3178,24 @@ class ImagePlus:
             # `:2252`'s debug log — see the docstring.
         # `:2254-2257`'s PointRoi arm — see the docstring.
 
+    @property
+    def overlay(self):
+        """`ImagePlus.getOverlay()`, `ImagePlus.java:3413-3415` — `ij1.overlay.Overlay` or `None`."""
+        return self._overlay
+
+    @overlay.setter
+    def overlay(self, value):
+        if value is None:
+            self._overlay = None
+            return
+        from pyfiji.ij1.overlay import Overlay                    # noqa: PLC0415
+
+        self._overlay = value if isinstance(value, Overlay) else Overlay(value)
+
+    def get_overlay(self):
+        """`ImagePlus.getOverlay()`, `ImagePlus.java:3413-3415`."""
+        return self._overlay                                     # :3414
+
     def set_overlay(self, overlay):
         """setOverlay(Overlay), ImagePlus.java:3379-3385 — **and it un-hides.**
 
@@ -3204,11 +3221,9 @@ class ImagePlus:
         cannot reach it: its gate 3 wants a string literal in the statement and a docstring's
         header range carries none.
 
-        `repaintOverlay` is not transcribed — `ui/canvas.py` paints `self.roi` and no overlay
-        at all, which is the display half of ADR 0007 §6 and is
-        [#288](https://github.com/aseeber/PyFiji/issues/288)'s left-behind.
-
-        A list of `Roi`, per ADR 0007 §6, so there is no `Overlay` object to hand a canvas.
+        Under ADR 0007's #650 addendum (Ruling R2), `self.overlay` stores `ij1.overlay.Overlay`
+        (wrapping any bare list assigned to it while keeping an `Overlay` instance verbatim),
+        and `ui/canvas.py` paints both overlay ROIs and their labels.
         """
         self.overlay = overlay                                 # :3380
         self.set_hide_overlay(False)                           # :3381
