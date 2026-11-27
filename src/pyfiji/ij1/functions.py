@@ -49,13 +49,13 @@ NOT TRANSCRIBED
 ---------------
 * **Every built-in outside the list above** — about 380 of them, refused through
   `_refuse(identifier)`, which names the function by the spelling a macro used.
-* **`Dialog`'s remaining absent member and `Table`'s remaining two** — named in
-  `Functions.DIALOG_MEMBERS_ABSENT` and `Functions.TABLE_MEMBERS_ABSENT` and refused one by
-  one, `STACK_MEMBERS_ABSENT`'s arrangement for the same reason.
+* **`Dialog` and `Table` member inventories** — `Functions.DIALOG_MEMBERS_ABSENT` and
+  `Functions.TABLE_MEMBERS_ABSENT` are empty (`()`); all members of `doDialog` and
+  `doTable` are wired.
 * **Seventeen of `saveSettings`' thirty-four statics** — `Functions.SETTINGS_ABSENT`, and
   `_settings_pairs` is the other half of that declaration. A field this port cannot *read*
   is not restored either, so the pair stays symmetric.
-* **Ten of `setOption`'s forty-one arms** — `Functions.OPTIONS_ABSENT`, refused **in place**
+* **Eight of `setOption`'s forty-one arms** — `Functions.OPTIONS_ABSENT`, refused **in place**
   rather than through a table, because three of the arms are prefixes of each other and
   only ij1's order routes a string to the right one.
 * **`Stack`'s six ortho-view members and `Property`'s `setList`** — named in
@@ -291,9 +291,10 @@ class Functions:
     MATH_MEMBERS_ABSENT = ()
     STRING_MEMBERS = (
         "append", "copy", "copyResults", "getResultsHeadings", "paste",
-        "resetBuffer", "buffer", "join", "trim", "pad", "format",
+        "resetBuffer", "buffer", "show", "join", "trim", "pad", "format",
+        "setFontSize",
     )
-    STRING_MEMBERS_ABSENT = ("show", "setFontSize")
+    STRING_MEMBERS_ABSENT = ()
     LIST_MEMBERS = (
         "get", "getValue", "set", "add", "put", "clear", "reset",
         "setList", "getList", "size", "getSize", "setMeasurements",
@@ -3368,11 +3369,10 @@ class Functions:
     #: So the absent arms raise **in place** below, and this tuple is the declaration of
     #: which they are rather than the mechanism that refuses them.
     #:
-    #: Ten strings for ten absent arms (the chain has **forty-one** arms in all and this
-    #: port takes thirty-one).
+    #: Eight strings for eight absent arms (the chain has **forty-one** arms in all and this
+    #: port takes thirty-three).
     OPTIONS_ABSENT = (
-        "disablepopupmenu", "show all", "openusingplugins", "queuemacros",
-        "show",
+        "disablepopupmenu", "openusingplugins", "queuemacros",
         "savebatchoutput", "supportmacroundo",
         "monospaced", "mousewheel", "setijmenubar")
 
@@ -3380,11 +3380,11 @@ class Functions:
         """One `setOption` arm this port cannot take, named by the string that reached it."""
         raise NotTranscribed(
             f"setOption(\"{arm}\") (Functions.java:4715-4803) sets {what}, which PyFiji "
-            f"does not have. Functions.OPTIONS_ABSENT is the whole list; thirty-one "
+            f"does not have. Functions.OPTIONS_ABSENT is the whole list; thirty-three "
             f"arms of Functions.setOption are built")
 
     def set_option(self) -> None:
-        """`setOption`, `:4704-4804` — **a `String` switch with thirty-one built arms here.**
+        """`setOption`, `:4704-4804` — **a `String` switch with thirty-three built arms here.**
 
         The second argument is optional and defaults to `true` (`:4706-4712`), and it is a
         *boolean* expression checked by `interp.checkBoolean`, so `setOption("x", 2)` is an
@@ -3412,7 +3412,12 @@ class Functions:
         if arg1 == "disablepopupmenu":                            # :4715-4717
             self._refuse_option(arg1, "ImageCanvas.disablePopupMenu")
         elif arg1.startswith("show all"):                         # :4718-4721
-            self._refuse_option(arg1, "RoiManager.runCommand('show all')")
+            from pyfiji.ij1 import roi_manager as rm_module
+
+            rm = (self.roiManager if self.roiManager is not None  # :4719
+                  else rm_module.get_instance())
+            if rm is not None:                                    # :4720
+                rm.run_command("show all" if state else "show none")  # :4721
         elif arg1 == "changes":                                   # :4722-4723
             self.get_image().changes = state
         elif arg1 == "debugmode":                                 # :4724-4725
@@ -3449,7 +3454,7 @@ class Functions:
             analyzer.get_results_table().show_row_indexes(state)
         elif arg1.startswith("show"):                             # :4754-4755
             # Below `showrowindexes` and `show all`, which are prefixes of each other.
-            self._refuse_option(arg1, "Analyzer.setOption's own string switch")
+            analyzer.set_option(arg1, state)                      # :4755
         elif arg1.startswith("bicubic"):                          # :4756-4757
             image_processor.use_bicubic = state
         elif arg1.startswith("wand") or "points" in arg1:         # :4758-4759
@@ -3525,13 +3530,12 @@ class Functions:
         "create", "createNonBlocking", "addString", "addDirectory", "addImageChoice", "addFile",
         "addNumber", "addSlider", "addCheckbox", "addCheckboxGroup",
         "addRadioButtonGroup", "addMessage", "addHelp", "addChoice",
-        "setInsets", "addToSameRow", "enableYesNoCancel", "setLocation",
+        "setInsets", "addImage", "addToSameRow", "enableYesNoCancel", "setLocation",
         "getLocation", "show", "getString", "getNumber", "getCheckbox",
         "getChoice", "getImageChoice", "getRadioButton", "getYesNoCancel",
     )
 
-    #: The one remaining `doDialog` member whose backing class (`ImagePanel`) is not built.
-    DIALOG_MEMBERS_ABSENT = ("addImage",)
+    DIALOG_MEMBERS_ABSENT = ()
 
     def do_dialog(self) -> str | None:
         """`doDialog`, `:3998-4181` — `Dialog.<member>`, over one `GenericDialog`.
@@ -3699,6 +3703,10 @@ class Functions:
                 self.gd.set_insets(java_math.cast_int(self.get_first_arg()),
                                    java_math.cast_int(self.get_next_arg()),
                                    java_math.cast_int(self.get_last_arg()))
+            elif name == "addImage":                              # :4124-4125
+                from pyfiji.ij1.ij import IJ
+
+                self.gd.add_image(IJ.open_image(self.get_string_arg()))
             elif name == "addToSameRow":                          # :4126-4128
                 self.interp.get_parens()
                 self.gd.add_to_same_row()
@@ -3765,14 +3773,6 @@ class Functions:
                 elif self.gd.was_oked:
                     result = "yes"
                 return result
-            elif name in Functions.DIALOG_MEMBERS_ABSENT:         # :4010-4175
-                raise NotTranscribed(
-                    f"Dialog.{name} is one of the "
-                    f"{len(Functions.DIALOG_MEMBERS_ABSENT)} members of "
-                    f"Functions.doDialog (Functions.java:4010-4175) this port does not "
-                    f"have (no ImagePanel backing class). The "
-                    f"{len(Functions.DIALOG_MEMBERS)} in "
-                    f"Functions.DIALOG_MEMBERS are built")
             else:
                 self.interp.error(f"Unrecognized Dialog function {name}")   # :4176
         except IndexError:                                        # :4177-4178
@@ -3824,13 +3824,11 @@ class Functions:
         "allHeadings", "showRowNumbers", "showRowIndexes", "saveColumnHeader",
         "sort", "hideRowNumbers", "rename", "showArray",
         "getSelectionStart", "getSelectionEnd", "setSelection",
+        "setLocAndSize", "setLocationAndSize",
         "showHistogramTable", "list",
     )
 
-    #: The remaining two UI/window-geometry members still deferred.
-    TABLE_MEMBERS_ABSENT = (
-        "setLocAndSize", "setLocationAndSize",
-    )
+    TABLE_MEMBERS_ABSENT = ()
 
     #: Empty as of Batch 20 (`B20-1`, which built `saveColumnHeader*` and `showArray*`).
     TABLE_PREFIXES_ABSENT = ()
@@ -4315,10 +4313,8 @@ class Functions:
                 self.buffer = []
             return "".join(self.buffer)
         if name == "show":                                        # :4979-4980
-            raise NotTranscribed(
-                "String.show calls Functions.showText (Functions.java:4809-4835), "
-                "which builds a TextWindow and is not transcribed"
-            )
+            str_math.show_string(self)
+            return None
         if name == "join":                                        # :4981-4982
             return str_math._string_join(self)
         if name == "trim":                                        # :4983-4984
@@ -4337,11 +4333,8 @@ class Functions:
                 self.interp.error(str(e))
                 return None
         if name == "setFontSize":                                 # :4989-4991
-            raise NotTranscribed(
-                "String.setFontSize calls ImageProcessor.setFontSize "
-                "(Functions.java:4989-4991); ADR 0007's frozen Plane has nowhere to latch a "
-                "font size"
-            )
+            str_math.set_font_size(self)
+            return None
         self.interp.error("Unrecognized String function")         # :4993
         return None
 
