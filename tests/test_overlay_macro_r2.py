@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import analyzer, macro, overlay_labels
+from pyfiji.ij1 import analyzer, image_plus, macro, overlay_labels
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroError
@@ -20,6 +20,8 @@ def _run(code: str) -> None:
 
 @pytest.fixture(autouse=True)
 def _clean_state():
+    saved_show_listener = image_plus.show_listener
+    image_plus.show_listener = None
     macro.batch_mode = False
     Interpreter.imageTable = None
     WindowManager.reset()
@@ -29,6 +31,7 @@ def _clean_state():
     Interpreter.imageTable = None
     WindowManager.reset()
     analyzer.set_results_table(None)
+    image_plus.show_listener = saved_show_listener
 
 
 def _new_image(title: str = "t.tif", h: int = 32, w: int = 32, mode: str = "8-bit black") -> ImagePlus:

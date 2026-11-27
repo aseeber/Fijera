@@ -1890,7 +1890,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1466 -> 1472 (batch 2026-11-26, B21): +6 arrived `refuses` (`Functions.{get_stack_units, set_stack_units, do_string, _copy_results, do_ij}` in B21-1 and `AVI_Writer._render_display_processor` in B21-2), 0 flipped.
     # 1472 -> 1470 (batch 2026-11-27, B22): -2 retired (`plugin_installer._refuse`, `printer._refuse`, `PluginInstaller.install` and `Functions.do_dialog` `Table.*` shifts).
     # 1470 -> 1491 (batch 2026-11-27, B23): +21 refusing methods (`Overlay` R2 / `OverlayLabels` / `ImageCanvas` in B23-1 and macro built-ins in B23-2).
-    assert census["refuses"] == 1491, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1491 -> 1493 (batch 2026-11-27, B24): +2 refusing methods (`Analyzer.add_roi_to_overlay` added in B24-2 + 1 flipped `built` -> `refuses`).
+    assert census["refuses"] == 1493, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2493,7 +2494,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 965 -> 957 (batch 2026-11-24, B15): +1 flipped `refuses` -> `built` (`Analyzer.get_file_name` after fixing `.get_title()` -> `.title`), -9 flipped `built` -> `refuses` (`Calibration.set_image` via by-name `bit_depth`, plus `Memory.{current_memory, max_memory}` and 6 `Slicer.*` methods via `_read_proc_kb` `line.split()`).
     # 957 -> 963 (batch 2026-11-27, B22): +6 built (`PluginInstaller.install`, `Printer.print`, `Printer.setup`, etc.).
     # 963 -> 996 (batch 2026-11-27, B23): +33 built (`Overlay` R2 / `OverlayLabels` / `ImageCanvas` in B23-1 and macro built-ins in B23-2).
-    assert census["built"] == 996, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 996 -> 995 (batch 2026-11-27, B24): -1 built (flipped `built` -> `refuses` in B24-2 R2 overlay callers).
+    assert census["built"] == 995, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "

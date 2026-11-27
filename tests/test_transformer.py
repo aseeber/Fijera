@@ -405,24 +405,37 @@ def test_rotating_does_not_write_through_to_the_plane_it_was_given():
 
 
 def test_the_overlay_arm_refuses_by_name_and_nothing_without_an_overlay_reaches_it():
-    """`rotateOverlay:79-90`, the one refusal in the module.
+    """`rotateOverlay:79-90` — Batch 24 (`B24-3`) retired the `NotTranscribed` refusal.
 
     `setup:19-20` leaves the field null when `imp.getOverlay()` is null and `:80` tests it,
-    so a specimen without an overlay walks through the call. With one, the refusal names
-    `ij.plugin.RoiRotator` — the same class `ij1/rotator.py:446` already refuses — and the
-    `Overlay.translate(double,double)` overload `ij1/overlay.py` does not carry.
+    so a specimen without an overlay walks through the call. With a live `Overlay`,
+    `rotate_overlay` now delegates to `Overlay.rotate` (`Overlay.java:355-368`) and
+    `Overlay.translate` (`Overlay.java:196-199`, via `translate_double`) and installs
+    the rotated overlay on `imp`.
     """
+    from pyfiji.ij1 import overlay as overlay_module
+    from pyfiji.ij1 import roi as roi_module
+
     plugin = transformer.Transformer()
     plugin.overlay = None
     plugin.rotate_overlay(90)                       # the taken arm: nothing happens
     assert plugin.first_slice is False              # `:89`, cleared on every call
+    plugin.first_slice = True
     plugin.overlay = []                             # an overlay with no ROIs is the same
     plugin.rotate_overlay(90)
-    plugin.overlay = [object()]
-    with pytest.raises(shortfall.NotTranscribed) as caught:
-        plugin.rotate_overlay(90)
-    assert "RoiRotator" in str(caught.value)
-    assert "translate" in str(caught.value)
+    assert plugin.first_slice is False
+
+    # Batch 24 (`B24-3`): with a populated Overlay on a square image, rotate_overlay runs cleanly.
+    imp = ImagePlus.from_array("sq.tif", np.zeros((20, 20), dtype=np.uint8))
+    line = roi_module.Roi(4, 6, 12, 0, type=roi_module.LINE, bounds=(4.0, 6.0, 16.0, 6.0))
+    ovl = overlay_module.Overlay(line)
+    imp.set_overlay(ovl)
+    plugin = transformer.Transformer()
+    plugin.setup("right", imp)
+    plugin.rotate_overlay(90)
+    assert plugin.first_slice is False
+    assert imp.overlay is not None and len(imp.overlay) == 1
+    assert roi_module.line_ends(imp.overlay[0]) == pytest.approx((14.0, 4.0, 14.0, 16.0), abs=1e-4)
 
 
 def test_first_slice_is_dead_because_the_rotating_arms_never_get_does_stacks():

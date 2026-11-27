@@ -398,7 +398,8 @@ def test_the_mechanism_name_is_retired_and_the_window_name_keeps_nineteen():
     # event this vocabulary has, decisions and transcriptions alike, which is a stronger
     # statement than three more of the same kind would have been.
     # **5 -> 4 with Batch 6 (`B6-7`)**: `OverlayCommands.options` retired `ij.gui.RoiProperties`.
-    assert len(names) == 4
+    # **4 -> 1 with Batches 22–23**: `B22-1` (`Install... `), `B22-2` (`Print...`), and `B23-1` (`Labels...`) retired their mechanisms, leaving `a non-image top-level window` (`Threads`) alone.
+    assert len(names) == 1
     refusals = cs.live_refusals()
     assert not any(RETIRED_NAME in sentence for sentence in refusals.values())
     for label in (MANAGER_ROW, FROM_ROW, TO_ROW):

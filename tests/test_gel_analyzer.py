@@ -1339,7 +1339,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # **126 -> 128 with Batch 5**, two more built rows whose cells hold keys outside `PRODUCED`.
     # **128 -> 135 with Batch 6**, seven more newly built rows whose cells hold keys outside `PRODUCED`.
     # **135 -> 136 with Batch 11 (`B11-3`)**, `Arrow Tool...` joined (`prefs`, `tool`).
-    assert len(unanswerable) == 136, "built rows with an unanswerable key in their cell"
+    # **136 -> 138 with Batches 22–23**, `Install... ` (`B22-1`) and `Labels...` (`B23-1`) joined.
+    assert len(unanswerable) == 138, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == [
                              # **`AVI...` arrives with
                              # [#637](https://github.com/aseeber/PyFiji/issues/637)** and
@@ -1523,6 +1524,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # window ij1 would not have opened either.
                              "Insert...",
                              "Install...",
+                             # Batch 22 (`B22-1`): `Plugins > Install... ` joined.
+                             "Install... ",
                              # **[#607](https://github.com/aseeber/PyFiji/issues/607)'s one, and the purest instance of
                              # `Line Width... `'s reason this list holds**: the cell
                              # for this row is a single `wins=` term, so there is no
@@ -1911,7 +1914,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # numerator and denominator move together (36/114 -> 38/116) for the first time as
     # well — every earlier landing moved one or the other.
     # **38 -> 40 with Batch 6**, two more `("log", "threw", "wins")` cells arrived (`Fit Spline`, `Line to Area` or newly unmasked rows).
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 40, (
+    # **40 -> 41 with Batch 22 (`B22-1`)**, `Install... ` joined with `("log", "threw", "wins")`.
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 41, (
         # **The denominator is seventy-six as of #535 and the numerator did not move**: both of
         # that ticket's arrivals are `("wins",)` or `("dlg", "wins")`, neither of which is this
         # shape. So the ratio falls 35/74 to 35/76 on a landing that added two rows to the

@@ -4152,8 +4152,9 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-11-26 (B21): `MODULES` flat at 340; `REFUSING_DEFS` flat at 360 (-1 `avi_writer._refuse` in B21-2, +1 `Functions.do_string` in B21-1); `WHOLE_BODY_REFUSALS` 72 -> 71 (-1 `avi_writer._refuse` in B21-2).
 # Batch 2026-11-27 (B22): `MODULES` 340 -> 343 (+3 `ui/printer_qt.py`, `ext/samples.py`, `ext/reproducibility.py`); `REFUSING_DEFS` 360 -> 357 (-3); `WHOLE_BODY_REFUSALS` 71 -> 69 (-2 `plugin_installer._refuse`, `printer._refuse`); barrier census 957/1472/4 (2433) -> 963/1470/4 (2437).
 # Batch 2026-11-27 (B23): `MODULES` flat at 343; `REFUSING_DEFS` 357 -> 356 (-1 `Functions.do_string` in B23-2, -1 `overlay_labels._refuse` / +1 `Overlay.xor` in B23-1); `WHOLE_BODY_REFUSALS` flat at 69 (-1 `overlay_labels._refuse`, +1 `Overlay.xor`); barrier census 963/1470/4 (2437) -> 996/1491/6 (2493).
+# Batch 2026-11-27 (B24): `MODULES` flat at 343; `REFUSING_DEFS` 356 -> 354 (-2: `Rotator.rotate_overlay` and `Transformer.rotate_overlay` retired in B24-3); `WHOLE_BODY_REFUSALS` flat at 69; barrier census 996/1491/6 (2493) -> 995/1493/6 (2494).
 MODULES = 343               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 356         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 354         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 69    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
