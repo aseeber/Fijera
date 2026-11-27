@@ -35,8 +35,6 @@ NOT TRANSCRIBED, each named where it is
   `get_exif_data` returns `None`.
 * `ImageWindow.setMenuBarTime` and `Menus.setMenuBarCount` (`:381-384`) — Mac-only AWT
   menubar timing counters.
-* `Overlay.isSelectable` (`:403`) — ADR 0007 §6 keeps `imp.overlay` as a plain list of `Roi`,
-  so overlays report `" selectable "`.
 * `RotatedRectRoi.getParams` and `EllipseRoi.getParams` (`:418-443`) — ADR 0007 §6 has no
   subclass `getParams()` accessor for those two shapes; both fall through the `Roi` branch,
   where `roi.type_as_string()` already recognizes their subtypes.
@@ -647,7 +645,9 @@ class ImageInfo:
         if overlay is not None:                                       # :400
             n = len(overlay)                                          # :401
             elements = " element" if n == 1 else " elements"          # :402
-            selectable = " selectable "                               # :403, ADR 0007 §6
+            selectable = (                                            # :403
+                " selectable " if overlay.is_selectable() else " non-selectable "
+            )
             hidden = " (hidden)" if imp.hide_overlay else ""          # :404
             s += f"Overlay: {n}{selectable}{elements}{hidden}\n"      # :405
         else:                                                         # :406
