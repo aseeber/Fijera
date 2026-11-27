@@ -742,9 +742,13 @@ def test_a_refusal_row_still_says_not_built_yet_and_names_itself():
     when it goes it will go by the ordinary route and this paragraph will say so.
 
     **And `Print...` went by that ordinary route at Batch 22 (`B22-2`)**: `Printer` +
-    `ui/printer_qt.py` built it. The sixth substitute is `Threads`, on `a non-image top-level window`.
+    `ui/printer_qt.py` built it. The sixth substitute was `Threads`, on `a non-image top-level window`.
+
+    **And `Threads` ran at [#652](https://github.com/aseeber/PyFiji/issues/652) (PR #660)**:
+    `ThreadLister` built it under ADR 0018 R1. The seventh substitute is `Compile and Run...`,
+    the sole remaining `NotBuilt` menu row in `command_survey`.
     """
-    label = "Threads"
+    label = "Compile and Run..."
     assert not executer.is_built(executer.COMMANDS[label][0], label), (
         f"{label} is built now; point this test at another NotBuilt row and say which ticket "
         f"moved it")
