@@ -3304,8 +3304,11 @@ FFT_ROWS = (len(fft.MENU_ROWS) + len(getattr(fft, "MENU_GAPS", {})))
 #: line because the paragraph above lists the causes six payouts had seen and *a statement*
 #: was not among them: a window body, a mechanism, a registration, two rulings. #647's cause
 #: is one statement of one method, and the term did not move for that either.
+#: **Eighth and final payout, PR #660 ([#652](https://github.com/aseeber/PyFiji/issues/652))**:
+#: `thread_lister`'s `MENU_GAPS` became `MENU_ROWS` under ADR 0018 R1, moving `Threads` to
+#: running and emptying `MECHANISM_GAPS`. All eight modules read `MENU_ROWS`.
 UTILITIES_ROWS_321 = (len(java_properties.MENU_ROWS)
-                      + len(thread_lister.MENU_GAPS)
+                      + len(thread_lister.MENU_ROWS)
                       + len(event_listener.MENU_ROWS)
                       + len(benchmark.MENU_ROWS)
                       + len(control_panel.MENU_ROWS)
@@ -8410,6 +8413,8 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                + len(plugin_installer.MENU_ROWS)
                                # Batch 23 (`B23-1` / #650): `Labels...` moved from `MENU_GAPS` to `MENU_ROWS`.
                                + len(overlay_labels.MENU_ROWS)
+                               # PR #660 (#652): `Threads` moved from `MENU_GAPS` to `MENU_ROWS`.
+                               + len(thread_lister.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -8566,11 +8571,8 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # re-forms behind the next one"* measured inside a single class instead of across a map,
     # and it is why the assertion below is still a floor rather than a roster: the count is
     # `len()`'s to answer, and the day `Tiff...` was the only entry is over.
-    assert len(executer.MECHANISM_GAPS) >= 1, (
-        "#106's finding was that paying PlugInFilterRunner off left a queue behind it; "
-        "#145's is that three of those four rows were waiting on a mechanism that already "
-        "existed as GUI.newNonBlockingDialog's else-arm; #147's twenty are the other "
-        "direction again, on eight mechanisms at once")
+    # PR #660 (#652): `Threads` ran under ADR 0018 R1, emptying `MECHANISM_GAPS` (`len == 0`).
+    assert len(executer.MECHANISM_GAPS) == 0
     assert all(gap and not gap.endswith(".") for gap in executer.MECHANISM_GAPS.values()), (
         "NeedsMechanism.run reads *PyFiji has no {gap} yet*, so every value is a bare noun "
         "phrase")
@@ -9105,7 +9107,8 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 # 9 -> 5, batch 2026-11-22 (B11): B11-1 (`NewPlugin` + `Startup Macros...`) & B11-3 (`Arrow Tool...`) emptied four backlog groups.
 # 5 -> 2, batch 2026-11-27 (B21/B22): B21-2 (`AVI... `), B22-1 (`Install... `), and B22-2 (`Print...`) emptied three backlog groups, leaving `Image > Overlay @ invariant` (`Labels...`) and `Plugins > Utilities @ invariant` (`Threads`).
 # 2 -> 1, batch 2026-11-27 (B23): B23-1 (`Labels...`, #650) emptied `Image > Overlay @ invariant`, leaving `Plugins > Utilities @ invariant` (`Threads`).
-BACKLOG_GROUPS = 1
+# 1 -> 0, PR #660 (#652): `Threads` ran, emptying `Plugins > Utilities @ invariant` and leaving 0 backlog groups.
+BACKLOG_GROUPS = 0
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -10754,7 +10757,8 @@ BACKLOG_GROUPS = 1
 #: 10 -> 5, batch 2026-11-22 (B11): `Text Window`, `Macro`, `Macro Tool`, `Startup Macros...` (`B11-1`), and `Arrow Tool...` (`B11-3`) left the backlog.
 #: 5 -> 2, batch 2026-11-27 (B21/B22): `AVI... ` (`B21-2`), `Install... ` (`B22-1`), and `Print...` (`B22-2`) left the backlog, leaving `Labels...` and `Threads`.
 #: 2 -> 1, batch 2026-11-27 (B23): `Labels...` (`B23-1` / #650) left the backlog, leaving `Threads`.
-BACKLOG_ROWS = 1
+#: 1 -> 0, PR #660 (#652): `Threads` left the backlog; 0 backlog rows remain.
+BACKLOG_ROWS = 0
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -11225,55 +11229,10 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     spanned = collections.defaultdict(set)
     for row in backlog:
         spanned[row["klass"]].add((row["submenu"], row["tier"]))
-    widest = max(len(v) for v in spanned.values())
-    hubs = sorted(k for k, v in spanned.items() if len(v) == widest)
-    # **THE HUB IS NO LONGER ALONE, AS OF
-    # [#607](https://github.com/aseeber/PyFiji/issues/607)**, and this test's own docstring
-    # says what that is: *"a class overtaking it is a finding about the backlog rather than
-    # a break here."* `Interactive Interpreter...` was `SimpleCommands`' only
-    # `Plugins > Macros @ invariant` row, so the hub falls to four groups and **ties** with
-    # `ij.plugin.Selection`, which has sat at four since #147 and has not moved at all.
-    #
-    # The assertion is rewritten rather than re-pointed, and that is the repair rather than
-    # the breakage: `max` over a tie answers whichever key the dict happened to insert
-    # first, so the line above was going to flip to `Selection` on a landing that moved
-    # nothing about `Selection`. A pin that reads an arbitrary tie-break is a pin that
-    # reports insertion order. The **set** of maximal classes is what the question was
-    # always about.
-    #
-    # And the tie is the shape of the queue rather than an accident of one row. The hub was
-    # at fourteen groups when #147 measured it and it got here by having its mechanisms paid
-    # one at a time; `Selection` got here by standing still. Two classes meet in the middle
-    # because one of them is being drained and the other is not, which is the clearest
-    # statement this test can make that *hub* was never a property of `SimpleCommands` — it
-    # was a property of how much of `SimpleCommands` was unbuilt.
-    #
-    # **AND THE HUB IS NO LONGER A HUB AT ALL, AS OF
-    # [#615](https://github.com/aseeber/PyFiji/issues/615)** — one landing after the tie,
-    # which is as long as a tie between a class being drained and a class standing still
-    # was ever going to last. `Magic Montage Tools` was `SimpleCommands`' only
-    # `Image > Stacks > Tools  @ invariant` row, the key leaves the hub, and the hub falls
-    # to three groups against `Selection`'s four.
-    #
-    # The paragraph above is now measured rather than predicted: it said *hub* was a
-    # property of how much of `SimpleCommands` was unbuilt, and the class that named #147 —
-    # 14 groups, 24 rows, 91 of the graph's 147 shared-class group pairs — is out of the
-    # maximal set with three rows left in it. `ij.plugin.Selection` has not moved since
-    # #147 and is the widest class in the backlog because nobody has paid any of it.
-    # **The subject of this test is now two different things** and both are asserted: the
-    # maximal *set*, which is the question, and `SimpleCommands`' own span, which is the
-    # series the comments below record. Keeping only the first would silently stop tracking
-    # the second on the landing that made them differ.
-    hub = "ij.plugin.SimpleCommands"
-    # Batch 11 (`B11-1`): `NewPlugin` cleared; all five remaining backlog classes sit in one group each.
-    # Batch 21/22 (`B21-2`, `B22-1`, `B22-2`): `AVI_Writer`, `PluginInstaller`, and `Printer` cleared, leaving two.
-    # Batch 23 (`B23-1` / #650): `OverlayLabels` cleared, leaving `ThreadLister`.
-    assert hubs == [
-        "ij.plugin.ThreadLister",
-    ]
-    groups = spanned[hub]
-    assert widest == 1
-    assert len(groups) < widest, "the hub that named #147 is no longer a maximal class"
+    # PR #660 (#652): `ThreadLister` (`Threads`) left the backlog, leaving 0 backlog classes.
+    assert backlog == []
+    assert spanned == {}
+    assert "ij.plugin.SimpleCommands" not in spanned
     # 14 before #147, 12 after the four that run took two groups with them, and 13 since #185:
     # `URL...` went `invariant` -> `specimen-dependent` when `imagej.net` was briefly unreachable,
     # which gave `File > Import` a second tier and this hub a thirteenth group. A group earned by a
@@ -11364,7 +11323,8 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # the other one — the submenu's other 85 rows are the examples, which carry a filename
     # as their action command and are not in the command table at all, so nothing else held
     # the group open. **The class that named #147 has no backlog row left.**
-    assert len(groups) == 0, "14 before #147; #185 put one back via URLOpener"
+    # **The class that named #147 has no backlog row left.**
+    assert "ij.plugin.SimpleCommands" not in spanned
     # **16 -> 13 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, moving with
     # `MENU_GAPS` as the identity on the right says it must: the three
     # `File > Show Folder` rows left the gap table by running. The hub is still the
@@ -11461,9 +11421,9 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # partner is exactly one named group.
     # Batch 11 (`B11-1`): `NewPlugin` cleared (`File > New` and `Plugins > New ` left the
     # backlog), Batch 21/22 (`B21-2`, `B22-1`, `B22-2`) cleared `AVI_Writer`,
-    # `PluginInstaller`, and `Printer`, and Batch 23 (`B23-1` / #650) cleared `OverlayLabels`,
-    # leaving `Plugins > Utilities @ invariant` (`Threads`) as the sole remaining singleton.
-    assert computed[("Plugins > Utilities", "invariant")]["shares_with"] == []
+    # `PluginInstaller`, and `Printer`, Batch 23 (`B23-1` / #650) cleared `OverlayLabels`,
+    # and PR #660 (#652) cleared `ThreadLister`, leaving `computed == {}`.
+    assert computed == {}
     assert all(g["shares_with"] == [] for g in computed.values()), (
         "every remaining backlog class sits in a single group")
 
@@ -12571,9 +12531,10 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: 8 -> 5, batch 2026-11-22 (B11): `NewPlugin` (`class` 2->1), `Startup Macros...`, and `Arrow Tool...` (`submenu` 6->4) cleared.
 #: 5 -> 2, batch 2026-11-27 (B21/B22): `AVI_Writer` (`class` 1->0, `B21-2`), `PluginInstaller`, and `Printer` (`submenu` 4->2, `B22-1`/`B22-2`) cleared.
 #: 2 -> 1, batch 2026-11-27 (B23): `OverlayLabels` (`submenu` 2->1, `B23-1` / #650) cleared.
-TICKETS = 1
+#: 1 -> 0, PR #660 (#652): `ThreadLister` (`submenu` 1->0) cleared; 0 tickets remain.
+TICKETS = 0
 TICKETS_BY_CLASS = 0
-TICKETS_BY_SUBMENU = 1
+TICKETS_BY_SUBMENU = 0
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -12630,8 +12591,12 @@ def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
     # the day one returns this line goes red and the witness can be strengthened again. A
     # pinned `== 2` would have passed quietly through that.
     # Batch 6 (B6-8) built the remaining Options dialogs; remaining tickets span one tier ('invariant').
-    widest = max(queue.values(), key=lambda t: len(t["tiers"]))
-    assert len(widest["tiers"]) == 1, sorted(widest["tiers"])
+    # PR #660 (#652): backlog is empty (`queue == {}`).
+    if queue:
+        widest = max(queue.values(), key=lambda t: len(t["tiers"]))
+        assert len(widest["tiers"]) == 1, sorted(widest["tiers"])
+    else:
+        assert queue == {}
     assert not [t for t in queue.values() if len(t["tiers"]) > 2], (
         "a ticket spans three tiers again; point this assertion at it, because a three-tier "
         "class is a stronger witness than any two-tier one")
@@ -13538,7 +13503,8 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # 8 -> 5, batch 2026-11-22 (B11): `NewPlugin`, `Startup Macros...`, and `Arrow Tool...` cleared.
     # 5 -> 2, batch 2026-11-27 (B21/B22): `AVI_Writer` (`B21-2`), `PluginInstaller` (`B22-1`), and `Printer` (`B22-2`) cleared.
     # 2 -> 1, batch 2026-11-27 (B23): `OverlayLabels` (`B23-1` / #650) cleared.
-    assert len(span_only) == 1
+    # 1 -> 0, PR #660 (#652): `ThreadLister` (`Threads`) cleared.
+    assert len(span_only) == 0
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -14627,7 +14593,8 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # (9, 1) -> (5, 0), batch 2026-11-22 (B11): NewPlugin, Startup Macros..., Arrow Tool...
     # (5, 0) -> (2, 0), batch 2026-11-27 (B21/B22): AVI_Writer (`B21-2`), PluginInstaller (`B22-1`), Printer (`B22-2`).
     # (2, 0) -> (1, 0), batch 2026-11-27 (B23): OverlayLabels (`B23-1` / #650).
-    assert score(lambda r: (r["submenu"], r["tier"])) == (1, 0)
+    # (1, 0) -> (0, 0), PR #660 (#652): ThreadLister (`Threads`).
+    assert score(lambda r: (r["submenu"], r["tier"])) == (0, 0)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -15165,7 +15132,8 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # (8, 0) -> (5, 0), batch 2026-11-22 (B11): NewPlugin / Startup Macros... / Arrow Tool...
     # (5, 0) -> (2, 0), batch 2026-11-27 (B21/B22): AVI_Writer / PluginInstaller / Printer.
     # (2, 0) -> (1, 0), batch 2026-11-27 (B23): OverlayLabels (`B23-1` / #650).
-                 else (r["submenu"], r["tier"])) == (1, 0)
+    # (1, 0) -> (0, 0), PR #660 (#652): ThreadLister (`Threads`).
+                 else (r["submenu"], r["tier"])) == (0, 0)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

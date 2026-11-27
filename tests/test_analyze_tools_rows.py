@@ -241,7 +241,8 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     assert None not in ranked
     # Batch 11 (`B11-1`): `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran,
     # reducing `a non-image top-level window` from 5 to 1 (`Threads`), tying all four surviving entries at 1.
-    assert ranked[MECHANISM] == ranked.most_common(1)[0][1] == 1
+    # PR #660 (#652): `Threads` ran, emptying `MECHANISM_GAPS` (`ranked == {}`).
+    assert ranked == {}
     # 21 before this ticket, and the wayfinder document says so — the largest single move
     # this entry has had. A pin rather than a floor, so the next ticket to join it corrects
     # the sentence in the same commit; `tests/test_command_registry.py` pins the total.
@@ -566,7 +567,8 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # claim holding for the eighth time.
     # **6 -> 5 with Batch 5 (`B5-6`)**, `Image > Show Info...` ran.
     # **5 -> 1 with Batch 11 (`B11-1`)**, `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
-    assert ranked[MECHANISM] == 1
+    # **1 -> 0 with PR #660 (#652)**, `Threads` ran, retiring `MECHANISM`.
+    assert ranked[MECHANISM] == 0
     # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
     # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
     # `the JVM's own property table`. None of this submenu's three is involved, which
@@ -907,7 +909,8 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # **5 -> 4 with Batch 6 (B6-7)**: retired `ij.gui.RoiProperties` via `OverlayCommands.options`.
     # **4 -> 2 with Batch 22 (B22-1/B22-2)**: retired `a plugins directory PyFiji may write into` (`Install... `) and `java.awt.print.PrinterJob` (`Print...`).
     # **2 -> 1 with Batch 23 (B23-1 / #650)**: retired `an overlay's label properties` (`Labels...`).
-    assert len(cs.MECHANISM_NAMES) == 1
+    # **1 -> 0 with PR #660 (#652)**: retired `a non-image top-level window` (`Threads`).
+    assert len(cs.MECHANISM_NAMES) == 0
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

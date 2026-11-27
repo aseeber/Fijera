@@ -1340,7 +1340,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # **128 -> 135 with Batch 6**, seven more newly built rows whose cells hold keys outside `PRODUCED`.
     # **135 -> 136 with Batch 11 (`B11-3`)**, `Arrow Tool...` joined (`prefs`, `tool`).
     # **136 -> 138 with Batches 22–23**, `Install... ` (`B22-1`) and `Labels...` (`B23-1`) joined.
-    assert len(unanswerable) == 138, "built rows with an unanswerable key in their cell"
+    # **138 -> 139 with PR #660 (#652)**, `Threads` joined (`wins=Results|Threads` only).
+    assert len(unanswerable) == 139, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == [
                              # **`AVI...` arrives with
                              # [#637](https://github.com/aseeber/PyFiji/issues/637)** and
@@ -1765,6 +1766,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Text File... ",
                              "Text Image...",
                              "Text Image... ", "Text Window...", "Text...",
+                             # PR #660 (#652): `Threads` joined (`wins=Results|Threads`).
+                             "Threads",
                              "Ultimate Points",
                              # #605's second, and the other half of `ij.plugin.BatchProcessor`
                              # — see the note beside `Macro... ` sixty rows up. One class,
@@ -2120,7 +2123,9 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # is the `Edit...` reading two paragraphs up a second time — a row can be blind for two
         # reasons and only one of them is a window.
         "Text File... ",
-        "Text Window..."]
+        "Text Window...",
+        # PR #660 (#652): `Threads` (`wins=Results|Threads`, four-arg String TextWindow).
+        "Threads"]
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
     # macro and `Text Reader`'s does not, on cells recorded in the same sweep.

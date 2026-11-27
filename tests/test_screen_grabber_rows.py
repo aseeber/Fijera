@@ -1204,7 +1204,8 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # **5 -> 4 with Batch 6 (B6-7)**: retired `ij.gui.RoiProperties` via `OverlayCommands.options`.
     # **4 -> 2 with Batch 22 (B22-1/B22-2)**: retired `a plugins directory PyFiji may write into` and `java.awt.print.PrinterJob`.
     # **2 -> 1 with Batch 23 (B23-1 / #650)**: retired `an overlay's label properties`.
-    assert len(cs.MECHANISM_NAMES) == 1
+    # **1 -> 0 with PR #660 (#652)**: retired `a non-image top-level window` (`Threads`).
+    assert len(cs.MECHANISM_NAMES) == 0
     # 32 -> 31 with [#604](https://github.com/aseeber/PyFiji/issues/604), which is a
     # bystander move for this file: `Search...` left `ij.macro.Interpreter` and nothing
     # about `ij.plugin.ScreenGrabber`'s three rows changed.
@@ -1359,7 +1360,8 @@ def test_the_vocabulary_and_the_queue_both_fell_by_this_landing():
     # **8 -> 4 with Batch 11 (`B11-1`)**, `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran and left the queue.
     # **4 -> 2 with Batch 22 (`B22-1`/`B22-2`)**, `Install... ` and `Print...` ran and left the queue.
     # **2 -> 1 with Batch 23 (`B23-1` / #650)**, `Labels...` ran and left the queue (`Threads` remains).
-    assert len(cs.live_refusals()) == 1
+    # **1 -> 0 with PR #660 (#652)**, `Threads` ran, leaving 0 live refusals.
+    assert len(cs.live_refusals()) == 0
 
 
 def test_the_narrow_threshold_is_left_where_the_retired_member_put_it():

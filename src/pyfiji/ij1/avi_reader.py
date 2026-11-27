@@ -474,7 +474,7 @@ ARM_GAPS = {
 def _refuse(sentence):
     """One raiser, so every door says a sentence somebody wrote down.
 
-    `thread_lister._refuse`'s contract: `MENU_GAPS` hands its value to `NeedsMechanism`,
+    `profiler._refuse`'s contract: `MENU_GAPS` hands its value to `NeedsMechanism`,
     which wraps it in *"PyFiji has no ... yet"*, and a second spelling inside the method
     body is how the two drift.
     """

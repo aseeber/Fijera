@@ -195,7 +195,7 @@ HTML_DIALOG_SENTENCE = (
 def _refuse(sentence):
     """One raiser, so every absence this module names says it the same way.
 
-    `roi_manager`'s contract rather than `thread_lister._refuse`'s, because this module no
+    `roi_manager`'s contract rather than `profiler._refuse`'s, because this module no
     longer has one absence to name: the class door runs and the sentences left are a macro's
     and a dialog class's.
     """

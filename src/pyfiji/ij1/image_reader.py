@@ -105,7 +105,7 @@ MIN_BUFFER_SIZE = 8192
 PROGRESS_DELAY_MS = 500
 
 #: The one sentence every strip-walking arm raises. One raiser for the same reason
-#: `thread_lister._refuse` gives: a second spelling is how two drift.
+#: `profiler._refuse` gives: a second spelling is how two drift.
 #:
 #: **Not phrased as a menu-row mechanism**, because no row reaches it: `ImportDialog`
 #: never sets `fi.compression` (`ImportDialog.getFileInfo:236-289` leaves the

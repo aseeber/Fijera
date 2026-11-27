@@ -1534,7 +1534,8 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 # Batch 2026-11-18 (B6): updated after OverlayCommands.options (`Overlay Options...`) retired `ij.gui.RoiProperties`.
 # Batch 2026-11-27 (B22): updated after `Install... ` and `Print...` retired `a plugins directory PyFiji may write into` and `java.awt.print.PrinterJob`.
 # Batch 2026-11-27 (B23): updated after `Labels...` (`B23-1` / #650) retired `an overlay's label properties`, leaving 1 mechanism (`a non-image top-level window`).
-DIGEST = "e3bc95fb2bd5a797a47a55184f26f3baebf4edcf059b8a74cf1a099c43627824"
+# PR #660 (#652): updated after `Threads` (`ThreadLister`) retired `a non-image top-level window`, leaving 0 mechanisms.
+DIGEST = "2d54c964d710cc3999f39cec5095881acd63bccec7f47e5b2e6081cf3a43f9ab"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1800,12 +1801,11 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # mechanism while this site set could not see the class it opens. `check`'s
     # `second-reading:` clause is what found that — the port said the row was waiting and the
     # `sealed` walk ruled it out — which is the clause working as #193 built it.
-    "a non-image top-level window": frozenset({
-        ("ij.plugin.frame.PlugInFrame", "<init>"),            # PlugInFrame.java:12
-        ("ij.plugin.frame.PlugInDialog", "<init>"),           # PlugInDialog.java:11
-        ("ij.plugin.frame.Editor", "<init>"),                 # Editor.java:125,129
-        ("ij.text.TextWindow", "<init>"),                     # TextWindow.java:44,56
-    }),
+    # ~~`"a non-image top-level window"`~~ IS RETIRED BY PR #660
+    # ([#652](https://github.com/aseeber/PyFiji/issues/652)), which landed
+    # `Plugins > Utilities > Threads` (`ThreadLister`) under ADR 0018 R1 after
+    # Batches 15-24 cleared the remaining sharers. `SITES` is now empty (`0`
+    # mechanisms remaining in the backlog).
     # ~~`a listener registry`~~ LEFT WITH ITS MECHANISM AT
     # [#614](https://github.com/aseeber/PyFiji/issues/614), and it was **the only entry here
     # whose site set had been replaced outright while the name stayed** — #321 pointed it at
@@ -3457,7 +3457,9 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
     # `Hotkeys.removeHotkey` or `StackEditor.convertStackToImages`. Pinning a hop BFS does
     # not take would be pinning a tie-break, which is the thing this dict's own docstring
     # says it must not do.
-    "Reset... ": ("a non-image top-level window", ("ij.plugin.Options", "reset")),
+    # ~~`"Reset... "`~~ LEFT WITH `"a non-image top-level window"` WHEN PR #660
+    # ([#652](https://github.com/aseeber/PyFiji/issues/652)) RETIRED THE FINAL
+    # MECHANISM FROM `SITES`, leaving `DERIVES` empty as well.
 }
 
 #: The row whose witness the `sealed` reading **keeps**, and the mechanism it keeps it for. Named
@@ -4468,7 +4470,7 @@ def report_delta(tree: Tree, population: list[dict[str, str]] | None = None) -> 
            "  `transcribed` sealed at any ij1 method PyFiji has a `def` for. `barrier` seals only",
            "  where nothing behind that `def` refuses. So rows are **gained**: a boundary that was",
            "  not closed stops closing the walk early.", ""]
-    width = max(len(str(m["mechanism"])) for m in moved)
+    width = max((len(str(m["mechanism"])) for m in moved), default=0)
     for row in moved:
         gained, lost = row["gained"], row["lost"]                # type: ignore[index]
         out.append(f"  {str(row['mechanism']):<{width}}  +{len(gained):<4} "
@@ -4809,7 +4811,7 @@ def findings(tree: Tree | None = None) -> tuple[list[str], bool]:
     by_reading: dict[str, dict[str, int]] = collections.defaultdict(dict)
     for row in calibration:
         by_reading[row["reading"]][row["mechanism"]] = int(row["ruled_out"])
-    if set(by_reading.get("class", {}).values()) != {0}:
+    if by_reading.get("class") and set(by_reading["class"].values()) != {0}:
         findings.append(f"the `class` reading now rules something out: "
                         f"{ {m: n for m, n in by_reading['class'].items() if n} } -- the ruling "
                         f"that there is no transitive half rests on it ruling out nothing")

@@ -23,11 +23,11 @@ and raise `NeedsMechanism` naming what they lack (`File > New > Text Window`,
 `Plugins > New > Macro`, `Plugins > New > Macro Tool`, and
 `Plugins > Macros > Startup Macros...` now run in `Editor` as of Batch 11;
 `Plugins > Install... ` and `File > Print...` now run as of Batch 22;
-`Image > Overlay > Labels...` and `ij.gui.Overlay` label properties now run as of Batch 23 / #650):
+`Image > Overlay > Labels...` and `ij.gui.Overlay` label properties now run as of Batch 23 / #650;
+`Plugins > Utilities > Threads` (`ThreadLister`) now runs under ADR 0018 R1 as of PR #660 / #652
+— `0` `MECHANISM_GAPS` rows remain):
 
-| Menu path | Label | Class | Missing mechanism / ruling |
-| --- | --- | --- | --- |
-| `Plugins > Utilities > Threads` | `Threads` | `ThreadLister` | `java.lang.ThreadGroup` tree (`getPriority` has no Python counterpart) |
+_None — every `executer.MECHANISM_GAPS` row now runs._
 
 ### Registered `NotBuilt` rows
 

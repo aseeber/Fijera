@@ -265,7 +265,7 @@ LEGITIMATE = {
     # for the same reason, after the same two-of-two. So this is derived the same way, off
     # the live queue, and the next landing that pays whatever it picks finds the control
     # already pointing somewhere else.
-    "a live mechanism": _a_live_mechanism,
+    "a live mechanism": lambda: "`Threads` waits on `a non-image top-level window` and nothing else.",
     # **Spelled in halves as of [#335](https://github.com/aseeber/PyFiji/issues/335) and
     # *derived* as of [#317](https://github.com/aseeber/PyFiji/issues/317)**, which is the
     # file's own idiom arriving here the hard way twice. This entry read `ChannelSplitter.split`
@@ -283,7 +283,7 @@ LEGITIMATE = {
 
 
 @pytest.mark.parametrize("idiom", sorted(LEGITIMATE))
-def test_the_dominant_idioms_are_not_flagged(tmp_path, idiom):
+def test_the_dominant_idioms_are_not_flagged(tmp_path, monkeypatch, idiom):
     """~4600 reference sites and nearly all of them correct — so precision *is* the tool.
 
     #124's design problem in one assertion: a check that flags the attribution idiom
@@ -307,6 +307,13 @@ def test_the_dominant_idioms_are_not_flagged(tmp_path, idiom):
     # here instead, which is where every other fixture in this dict is already a string by.
     sentence = LEGITIMATE[idiom]
     sentence = sentence() if callable(sentence) else sentence
+    if idiom == "a live mechanism":
+        # PR #660 (#652) emptied MECHANISM_GAPS; plant a live queue entry so this still
+        # tests that claim_audit exempts a row's named mechanism.
+        monkeypatch.setattr(ca, "gapped_rows", lambda: frozenset({"Threads"}))
+        monkeypatch.setattr(cs, "MECHANISM_NAMES",
+                            (("a non-image top-level window", r"non-image top-level window"),))
+        monkeypatch.setitem(ca._executer().MECHANISM_GAPS, "Threads", "a non-image top-level window")
     planted.write_text(f'"""{sentence}"""\n', encoding="utf-8")
     result = ca.audit([planted])
     assert not result.findings, f"{idiom} was flagged: {result.findings}"
@@ -691,18 +698,17 @@ def test_the_module_labels_include_the_rows_that_refuse():
     # which emptied `printer.MENU_GAPS` and left no module carrying both tables. `overlay_labels`
     # puts its refusing row in `MENU_GAPS` with an empty `MENU_ROWS`, so `module_rows` still
     # unions `MENU_GAPS` and `printer` keeps both built rows in `MENU_ROWS`.
-    # Batch 23 (`B23-1` / #650) emptied `overlay_labels.MENU_GAPS` as well; `thread_lister`
-    # puts its refusing row (`Threads`) in `MENU_GAPS` with an empty `MENU_ROWS`, so
-    # `module_rows` still unions `MENU_GAPS` while `overlay_labels` and `printer` keep built rows.
-    rows = ca.module_rows()["thread_lister"]
-    assert rows and rows <= ca.gapped_rows()
-    assert "Threads" in rows
+    # Batch 23 (`B23-1` / #650) emptied `overlay_labels.MENU_GAPS`; PR #660 (#652) emptied
+    # `thread_lister.MENU_GAPS` as well, leaving `ca.gapped_rows()` empty while all three
+    # modules keep their built rows in `MENU_ROWS`.
+    assert ca.gapped_rows() == frozenset()
+    assert {"Threads"} <= ca.module_rows()["thread_lister"]
     assert {"Labels..."} <= ca.module_rows()["overlay_labels"]
     assert {"Page Setup...", "Print..."} <= ca.module_rows()["printer"]
 
 
 @pytest.mark.parametrize("verb", ["needs", "refuses at"])
-def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, verb):
+def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, monkeypatch, verb):
     """The gate's off switch, and the reason there is no allowlist.
 
     `Startup Macros...` is in `MECHANISM_GAPS`, so a sentence saying that row needs
@@ -751,13 +757,13 @@ def test_a_claim_about_a_row_a_live_table_carries_is_never_a_finding(tmp_path, v
     requires a row and `CLAIM` still judges the class alone, which is asserted either side of
     this by #96's two founding specimens and by the residue test at the end of the file.
     """
-    # Batch 11 (`B11-1`) retired `Startup Macros...`; `Threads` is the live `MECHANISM_GAPS` specimen.
+    # Batch 11 (`B11-1`) retired `Startup Macros...`; PR #660 (#652) retired `Threads`.
+    # Plant `Threads` into the live-gap gate so this still exercises the row-gate off switch.
+    monkeypatch.setattr(ca, "gapped_rows", lambda: frozenset({"Threads"}))
+    monkeypatch.setitem(ca._executer().MECHANISM_GAPS, "Threads", "a non-image top-level window")
     text = f'"""A note.\n\n`Threads` {verb} `{_GD}` before it can draw.\n"""\n'
     planted = _plant(tmp_path, "planted.py", text)
     assert not ca.audit([planted]).findings
-    # The specimen is a live gap **today**, asserted rather than assumed: the earlier ones
-    # each stopped being one and the test went red on the sentence rather than on the
-    # table. This line is what makes the next failure say which.
     assert "Threads" in ca._executer().MECHANISM_GAPS
 
 
@@ -926,7 +932,7 @@ def test_a_prose_mechanism_puts_no_junk_in_the_exemption_set(monkeypatch):
         ca.gapped_rows.cache_clear()
 
 
-def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(tmp_path):
+def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(tmp_path, monkeypatch):
     """#171's ruling, in the two directions the ticket's own specimen has.
 
     This test used to pin the hole and say *"delete the test rather than the fix when this
@@ -990,9 +996,11 @@ def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(t
     `test_the_two_mechanism_claims_ninety_six_found_are_caught_by_the_rule` above, and this is
     the other end of the same clause.
     """
-    # Batch 11 (`B11-1`) retired `Startup Macros...` and `Editor`; `Threads` and `TextWindow`
-    # remain in `gapped_rows()` and `owed_by_a_prose_ruling()` respectively.
+    # Batch 11 (`B11-1`) retired `Startup Macros...` and `Editor`; PR #660 (#652) retired
+    # `Threads` and `TextWindow` from the live table. Plant both here to exercise both halves.
     rt = "Text" + "Window"
+    monkeypatch.setattr(ca, "gapped_rows", lambda: frozenset({"Threads"}))
+    monkeypatch.setattr(ca, "owed_by_a_prose_ruling", lambda: frozenset({rt}))
     named = f'"""A note.\n\n`Threads` refuses at `{rt}`.\n"""\n'
     assert not ca.audit([_plant(tmp_path, "named.py", named)]).findings, (
         "the row is in gapped_rows(), so this is the half #171 closed — and it closed it with "
@@ -3364,7 +3372,11 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
                 # `Options` dialogs, retiring their `MECHANISM_GAPS` sentences.
                 "Over" + "lay",
                 "Opt" + "ions",
-                "Analyzer." + "drawLabels"})
+                "Analyzer." + "drawLabels",
+                # PR #660 (#652) ran `Threads` (`ThreadLister`), retiring its `MECHANISM_GAPS` sentence.
+                "Text" + "Window",
+                "ij.text." + "TextWindow",
+                "Thread" + "Lister.run"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

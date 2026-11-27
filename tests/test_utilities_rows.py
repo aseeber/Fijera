@@ -64,7 +64,14 @@ ROWS = {
     # submenu's **fifth** running row; #321's eight-`len()` term in `tests/test_menus.py`
     # holds across the move for #535's reason.
     "ImageJ Properties": (java_properties, "runs"),      # utilities12
-    "Threads": (thread_lister, "refuses"),               # utilities13
+    # **`refuses` -> `runs` with [#652](https://github.com/aseeber/PyFiji/issues/652)**, the
+    # **second** row in this submenu to run on a ruling and the one R1's drop clause was
+    # written against: ADR 0018's #648 addendum names `Thread.getPriority` and the
+    # `ThreadGroup` tree in the ruling itself. So this row did not need a line of ij1 it had
+    # not read — the `priority` drop had been built since #321 and the tree is the same
+    # sentence one structure up. The submenu's **sixth** running row; #321's eight-`len()`
+    # term in `tests/test_menus.py` holds across the move for #535's reason.
+    "Threads": (thread_lister, "runs"),                  # utilities13
     # **`refuses` -> `runs` with [#647](https://github.com/aseeber/PyFiji/issues/647)**, the
     # submenu's **seventh** running row and the only one of the seven whose mechanism was a
     # single statement: `rt.sort("Time")` at `Benchmark.java:90`. It is also the first row in
@@ -108,20 +115,22 @@ def test_all_eight_rows_are_discharged_and_each_is_owned_by_one_module():
                    for label in ROWS)
 
 
-def test_the_last_refusal_names_one_mechanism_and_nothing_shares_it():
-    """#321's headline, derived — **and it is one row smaller as of
-    [#538](https://github.com/aseeber/PyFiji/issues/538)**, which is why the name changed,
-    and one row smaller again at [#647](https://github.com/aseeber/PyFiji/issues/647),
-    which is why it changed a second time. Seven of the eight rows run and `Threads` is
-    the last.
+def test_no_row_refuses_and_no_two_rows_share_a_mechanism():
+    """#321's headline, derived — **and every row in this submenu now runs as of
+    [#652](https://github.com/aseeber/PyFiji/issues/652)**, which retired the eighth
+    and last refusal (`Threads`).
 
-    The tally is the finding. Four of the seven rows stopped at **the same** absence — a
-    window that is not an image — which is why a submenu of eight unrelated classes costs the
-    mechanism vocabulary a single name. **Two of the four are left** as of
-    [#631](https://github.com/aseeber/PyFiji/issues/631), and the two that went were paid by
-    two different window classes (#535's `PlugInFrame` subclass, #631's `javax.swing.JFrame`)
-    — which is `docs/wayfinder/non-image-windows.md` §1's reading arriving twice: the name is
-    one absence to the queue and seven window classes to a ticket.
+    The tally was the finding: four of the eight rows stopped at **the same** absence — a
+    window that is not an image — which is why a submenu of eight unrelated classes cost the
+    mechanism vocabulary a single name. One by one (`Commands...` at #535, `Control Panel...`
+    at #631, `Monitor Memory...` at #657, and `Threads` here under R1) they crossed out of
+    the refusal queue into `runs`. What paid this one was **not** a window class, and the
+    name it left under is the one it arrived under: #483 built the `TextWindow` this row's
+    sentence named and the row went on refusing on the text *above* it, so the thing that
+    retired this label is R1 and not `ij.text.TextWindow`. A mechanism name can be paid for a
+    row and not pay it, which this submenu has now recorded twice in two directions —
+    `a listener registry` outlived all four of its sites (below) and this one outlived the
+    build that was supposed to answer it.
 
     **~~*And the one that is new here is the one nothing else in the tree names*~~** until
     [#375](https://github.com/aseeber/PyFiji/issues/375), which put
@@ -184,7 +193,18 @@ def test_the_last_refusal_names_one_mechanism_and_nothing_shares_it():
         # What paid this one was not a window at all: `ui/plug_in_frame.PlugInFrame` had
         # been there since #406 and the row's three remaining obstacles were a rasteriser
         # (`raster_painter`), a thread (#646's timer ruling) and a file ADR 0011 forbade.
-        "Threads": "a non-image top-level window",
+        #: ~~**`Threads`**, which named this entry from #321 and left it with
+        #: [#652](https://github.com/aseeber/PyFiji/issues/652).~~ **AND IT IS THE FIRST ROW
+        #: IN THIS DICT TO LEAVE AFTER ITS OWN MECHANISM WAS BUILT FOR IT AND DID NOT FREE
+        #: IT.** #483 built `ij.text.TextWindow` — the class this row's sentence named, at the
+        #: `:22` it named — and the row refused for the whole of the interval afterwards,
+        #: because the sentence's *second* clause (*"paying it will not make this row
+        #: faithful"*) was the operative one. What freed it is #646's **R1** as ADR 0018's
+        #: #648 addendum writes it down, and R1's drop clause names
+        #: `Thread.getPriority` and the `ThreadGroup` tree in the ruling itself, so this row
+        #: is the worked example the ruling was written against. This also retires
+        #: `a non-image top-level window` from `MECHANISM_NAMES` after Batches 15-24 cleared
+        #: the five other labels that shared it.
         #: ~~**`IJ.getDirectory's unbuilt arms` until [#500](https://github.com/aseeber/PyFiji/issues/500)**, which
         #: built all ten and so falsified this sentence's load-bearing clause (*the row
         #: goes on to call `IJ.getDir` on eleven titles, seven of which are unbuilt*). The
@@ -309,29 +329,127 @@ def test_a_pyfiji_group_header_is_the_name_alone_and_the_threads_carry_no_priori
     assert "Max Priority:" not in text
 
 
-def test_the_threads_row_refuses_above_its_window_and_names_no_second_mechanism():
-    """**The window landed and this row did not**, which is what its sentence predicted.
+def test_r1s_classification_of_this_row_is_graded_from_both_ends():
+    """R1's table for `ThreadLister`, **3 / 0 / 4**, forward and backward.
 
-    Before [#483](https://github.com/aseeber/PyFiji/issues/483) the refusal read *"PyFiji has
-    no a non-image top-level window for ij.text.TextWindow ... and paying it will not make
-    this row faithful"*. #483 paid it. The sentence still names `ij.text.TextWindow` — so
-    `command_survey` still counts this label under the same entry and
-    `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` still groups it under the same class —
-    and what it now says PyFiji has not got is the **`java.lang.ThreadGroup` tree above** the
-    window, which is the half the old sentence's second clause was already about.
+    `tests/test_utilities_rows.py::test_r1_is_graded_from_both_ends` is the same shape one
+    row up and this is deliberately its twin: #648 established that *"every row that applies
+    R1 carries a table of what was renamed and what was dropped, graded by a test from both
+    ends, so the divergence is countable"* (ADR 0018's #648 addendum), and a second row
+    applying the ruling is the first chance to show the shape transfers.
 
-    Both substrings are asserted rather than the whole sentence: the class name is what the
-    grouping derives from and the mechanism phrase is what `MECHANISM_NAMES` matches, and a
-    rewrite that dropped either would move a count in another file with nothing here to say
-    so.
+    **The forward direction is a partition of the four fields `:44-47` prints**, and the
+    backward one is that no class holds a name the row does not print. The middle class is
+    **empty**, which is this row's own finding rather than an omission — see
+    `ij1/thread_lister.py` §WHAT R1 CLASSIFIES HERE — so `RENAMED_IS_EMPTY` is asserted empty
+    rather than left undeclared, so the line can only be removed by a ticket that finds a
+    rename here and says why.
     """
-    executer._register_command_modules()
-    with pytest.raises(NotTranscribed) as excinfo:
-        thread_lister.ThreadLister().run("")
-    message = str(excinfo.value)
-    assert "non-image top-level window ij.text.TextWindow" in message
-    assert "java.lang.ThreadGroup" in message
-    assert message == f"PyFiji has no {executer.MECHANISM_GAPS['Threads']} yet"
+    kept, dropped = thread_lister.KEPT, thread_lister.DROPPED
+    assert (len(kept), len(thread_lister.RENAMED_IS_EMPTY), len(dropped)) == (3, 0, 4)
+
+    # Forward: the four fields of `print_thread_info:44-47`, each in exactly one class.
+    printed = ("Thread.getName", "Thread.getPriority", "Thread.isDaemon", "Thread.isAlive")
+    for field in printed:
+        assert sum(field in table for table in (kept, dropped)) == 1, field
+    # Backward: no class holds a name this class does not print. `list_group`'s two are
+    # `:62-63`'s and are in `DROPPED` with the structure that carries them.
+    assert set(kept) | set(dropped) == set(printed) | {
+        "ThreadGroup.getName", "ThreadGroup.getMaxPriority", "ThreadGroup.enumerate"}
+
+    # Every kept accessor answers the value the formatter is handed, read off a real thread.
+    here = threading.current_thread()
+    assert kept["Thread.getName"](here) == here.name
+    assert kept["Thread.isDaemon"](here) is here.daemon
+    assert kept["Thread.isAlive"](here) is True
+    # And `running_threads` is built out of that table, so the two cannot drift.
+    mine = [t for t in thread_lister.running_threads() if t[0] == here.name]
+    assert mine == [(here.name, None, here.daemon, True)]
+
+    # Dropped names answer nowhere and each carries a reason.
+    for name, reason in dropped.items():
+        assert name not in kept, name
+        assert len(reason) > 40, name
+    # The one that is a field rather than a structure is the one R1's clause names first.
+    assert "Thread.getPriority" in dropped
+    assert all(name.startswith("ThreadGroup.") for name in dropped
+               if name != "Thread.getPriority")
+
+
+def test_the_threads_row_runs_and_leaves_the_window_the_reference_recorded(app):
+    """**#150's landing rule**: a row that refused before this ticket now runs, cell asserted.
+
+    `docs/wayfinder/command-effects.tsv:399` is read rather than retyped, and both specimens
+    are read because the two agreeing is what makes this an invariant-tier cell. The
+    `Results` half of `wins=` is another window this row does not open, so the **delta** is
+    derived off the reference's own `obs` term — `tests/test_text_window.py`'s arrangement for
+    the same reason, and `test_the_properties_row_runs_...` above is its twin one row up.
+
+    **The text is asserted by its shape and by the two things R1 removed**, not line by line:
+    a thread list is this process's and no two runs of the suite agree on it. What *is*
+    pinned is that every line is a `print_thread_info` line at indent `""`, that no line
+    carries `Priority:` or `Thread Group:`, and that the main thread is in it — which is R1's
+    drop made visible from the window rather than from the table.
+
+    **The row takes the four-argument `String` constructor** (`TextWindow.java:44-46`), and
+    that is asserted too, because it is the thing that decides the last row: `list_all_threads`
+    ends every line in `"\\n"` and Java's `split` drops the trailing empty field, so the
+    window has exactly as many rows as this process has threads.
+    """
+    import tools.command_survey as survey
+
+    row = {r["label"]: r for r in survey.effects()}["Threads"]
+    assert row["klass"] == "ij.plugin.ThreadLister"
+    assert row["outcome"] == "OK"
+    assert row["after_a"] == row["after_b"] == "wins=Results|Threads"
+    assert row["obs_a"] == row["obs_b"] == "wins=Results>Results|Threads"
+    before, after = row["obs_a"][len("wins="):].split(">")
+    gained = [t for t in after.split("|") if t not in before.split("|")]
+    assert gained == [thread_lister.WINDOW_TITLE]
+
+    from pyfiji.ij1 import text_window
+    from pyfiji.ui.text_window import TextWindow
+
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        win = TextWindow(title, headings, lines, width, height)
+        built.append((win, headings, list(lines)))
+        return win
+
+    saved = text_window.show_listener
+    text_window.show_listener = listener
+    try:
+        executer._register_command_modules()
+        assert executer.COMMANDS["Threads"][0] is thread_lister.MENU_COMMAND
+        returned = thread_lister.ThreadLister().run("")
+        assert built and returned is built[0][0]
+        assert (returned.windowTitle(), returned.width(), returned.height()) == (
+            thread_lister.WINDOW_TITLE, thread_lister.WINDOW_WIDTH,
+            thread_lister.WINDOW_HEIGHT)
+
+        # `:45`'s `""` headings — the single-column, no-headings window `:44-46` builds.
+        _win, headings, lines = built[0]
+        assert headings == ""
+        assert returned.text_panel.get_column_headings() == ""
+
+        # One row per thread, and no trailing blank: Java's `split` drops the empty field
+        # that `list_all_threads`' final `"\n"` would otherwise leave.
+        assert lines and all(line.startswith("Thread: ") for line in lines), lines
+        assert "" not in lines
+        assert len(lines) == len(thread_lister.running_threads())
+        assert returned.text_panel.get_line_count() == len(lines)
+        assert f"Thread: {threading.main_thread().name}" in lines
+
+        # R1's drop, read off the window: neither the field nor the structure appears.
+        text = "\n".join(lines)
+        assert "Priority:" not in text
+        assert "Thread Group:" not in text
+        assert not [line for line in lines if line.startswith(" ")]
+    finally:
+        for win, _headings, _lines in built:
+            win.close()
+        text_window.show_listener = saved
 
 
 # ---------------------------------------------------------------------------

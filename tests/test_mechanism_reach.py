@@ -48,6 +48,31 @@ SKETCH_GAP = 10
 #: has been re-pointed three times by three landings and now derives its mechanism too.
 _QUIT = {r["label"]: r for r in cs.effects()}["Quit"]
 
+# PR #660 (#652) emptied live SITES and MECHANISM_NAMES. Keep retired mechanism definitions here
+# so clause-firing and witness-report unit tests can still exercise the walk via monkeypatch.
+_RETIRED_WINDOW_NAME = "a non-image top-level window"
+_RETIRED_WINDOW_ENTRY = (_RETIRED_WINDOW_NAME, r"non-image top-level window|Script Editor|ControlPanel")
+_RETIRED_WINDOW_SITES = frozenset({
+    ("ij.plugin.frame.PlugInFrame", "<init>"),
+    ("ij.plugin.frame.PlugInDialog", "<init>"),
+    ("ij.plugin.frame.Editor", "<init>"),
+    ("ij.text.TextWindow", "<init>"),
+})
+_RETIRED_OVERLAY_NAME = "an overlay's" + " label properties"
+_RETIRED_OVERLAY_ENTRY = (_RETIRED_OVERLAY_NAME, r"overlay's label properties")
+_RETIRED_OVERLAY_SITES = frozenset({
+    ("ij.gui.Overlay", "getDrawLabels"),
+    ("ij.gui.Overlay", "getDrawNames"),
+    ("ij.gui.Overlay", "getDrawBackgrounds"),
+    ("ij.gui.Overlay", "getLabelColor"),
+    ("ij.gui.Overlay", "getLabelFont"),
+    ("ij.gui.Overlay", "drawLabels"),
+    ("ij.gui.Overlay", "drawNames"),
+    ("ij.gui.Overlay", "drawBackgrounds"),
+    ("ij.gui.Overlay", "setLabelColor"),
+    ("ij.gui.Overlay", "setLabelFont"),
+})
+
 
 #: The mechanism every **planted** tree below is about, and it is a retired name on purpose.
 #:
@@ -132,8 +157,9 @@ def test_the_class_level_reading_rules_out_nothing_at_all():
     calibration = mr.load()
     classwise = [row for row in calibration if row["reading"] == "class"]
     assert len(classwise) == len(mr.SITES)
-    assert {row["ruled_out"] for row in classwise} == {"0"}
-    assert {row["reaches"] for row in classwise} == {row["of_rows"] for row in classwise}
+    if classwise:
+        assert {row["ruled_out"] for row in classwise} == {"0"}
+        assert {row["reaches"] for row in classwise} == {row["of_rows"] for row in classwise}
 
 
 def test_an_incomplete_walk_looks_more_discriminating_than_a_complete_one():
@@ -153,8 +179,13 @@ def test_an_incomplete_walk_looks_more_discriminating_than_a_complete_one():
     skipped. Both halves are checked over the derived set as well as the pinned one, so a
     mechanism drifting between them fails here.
     """
-    per = {(row["reading"], row["mechanism"]): int(row["ruled_out"]) for row in mr.load()}
-    sizes = {int(row["of_rows"]) for row in mr.load()}
+    loaded = mr.load()
+    if not loaded:
+        assert mr.SITES == {}
+        assert mr.NARROW == ()
+        return
+    per = {(row["reading"], row["mechanism"]): int(row["ruled_out"]) for row in loaded}
+    sizes = {int(row["of_rows"]) for row in loaded}
     assert len(sizes) == 1, "one population, so `narrow` is one comparison"
     of_rows = sizes.pop()
     narrow = {m for m in mr.SITES if per[("guarded", m)] >= of_rows - mr.NARROW_REACH}
@@ -454,9 +485,11 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     assert any("NARROW pins" in f for f in over), over
 
     real = mr.calibrate
-    # Batch 23 (`B23-1` / #650): `"an overlay's label properties"` retired, leaving
-    # `"a non-image top-level window"` as the sole surviving `SITES` entry.
-    planted = "a non-image top-level window"
+    # PR #660 (#652) emptied live SITES; plant the retired window mechanism so `real(tree, population)`
+    # produces calibration rows and exercises both `NARROW pins` branches.
+    planted = _RETIRED_WINDOW_NAME
+    monkeypatch.setattr(cs, "MECHANISM_NAMES", (_RETIRED_WINDOW_ENTRY,))
+    monkeypatch.setattr(mr, "SITES", {planted: _RETIRED_WINDOW_SITES})
 
     def one_narrow(tree, population=None):
         rows = real(tree, population)
@@ -491,9 +524,10 @@ def test_a_narrow_mechanism_the_completions_start_reaching_is_a_finding(monkeypa
     # synthetic narrow member (`guarded = of_rows - 1`) whose `partial` completion moves by 1.
     """
     real = mr.calibrate
-    # Batch 23 (`B23-1` / #650): `"an overlay's label properties"` retired, leaving
-    # `"a non-image top-level window"` as the sole surviving `SITES` entry.
-    planted = "a non-image top-level window"
+    # PR #660 (#652) emptied live SITES; plant the retired window mechanism to exercise `is NARROW`.
+    planted = _RETIRED_WINDOW_NAME
+    monkeypatch.setattr(cs, "MECHANISM_NAMES", (_RETIRED_WINDOW_ENTRY,))
+    monkeypatch.setattr(mr, "SITES", {planted: _RETIRED_WINDOW_SITES})
     monkeypatch.setattr(mr, "NARROW", (planted,))
 
     def widened(tree, population=None):
@@ -595,33 +629,14 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     qualify = sorted(m for m in mechanisms
                      if reaches[(m, "guarded")] > reaches[(m, "name")] * SKETCH_GAP)
     assert qualify == [], qualify
-    # ...and the runner-up, so the emptiness is pinned from the other side: this is the one
-    # that would qualify first, and the figure says how far it has to travel.
-    # Batch 23 (`B23-1` / #650) retired `"an overlay's label properties"`; only
-    # `"a non-image top-level window"` remains (`118` by name, `421` guarded, 3.6x).
-    widest = max(mechanisms, key=lambda m: reaches[(m, "guarded")] / reaches[(m, "name")])
-    assert widest == "a non-image top-level window", widest
-    assert (reaches[(widest, "name")], reaches[(widest, "guarded")]) == (118, 421)
-    # The retired subjects are gone from the asset, which is the half of #507, #637, and #650
-    # that this file sees.
+    # PR #660 (#652) retired `"a non-image top-level window"`; 0 mechanisms remain in `SITES`.
+    assert mechanisms == set()
+    # The retired subjects are gone from the asset, which is the half of #507, #637, #650,
+    # and #652 that this file sees.
     assert ("ij.gui." + "MultiLineLabel") not in mechanisms
     assert ("AVI_Reader's" + " RIFF demuxer") not in mechanisms
     assert ("an overlay's" + " label properties") not in mechanisms
-    # The scan over-reporting: a class named in hundreds of files that the walk reaches
-    # from nearly every row anyway, so the two agree to within a factor of ten and neither
-    # is wrong.
-    #
-    # **The specimen was `ij.macro.Interpreter` until
-    # [#612](https://github.com/aseeber/PyFiji/issues/612) retired it** at `name 416`
-    # against `guarded 374` — the closest this half has had, and it went not because
-    # anybody built the interpreter but because its last label turned out to be stopping
-    # on a class in another submenu. `ij.gui.RoiProperties` replaces it at `327` against
-    # `421`, which is the same shape with more room: a class a third of the tree's files
-    # mention and the walk reaches from nearly all 422 rows.
-    # Batch 6 (`B6-7`) retired `ij.gui.RoiProperties` (`Overlay Options...`); Batch 23 (`B23-1` / #650)
-    # retired `an overlay's label properties`; check the surviving wide entry.
-    assert reaches[("a non-image top-level window", "guarded")] < reaches[
-        ("a non-image top-level window", "name")] * SKETCH_GAP
+    assert _RETIRED_WINDOW_NAME not in mechanisms
     # And the inequality the other way round, which until
     # [#606](https://github.com/aseeber/PyFiji/issues/606) was `ij.plugin.GifWriter` at
     # `name 30` against `guarded 1` — the walk reaching a string-dispatch substitute from
@@ -896,8 +911,9 @@ def test_the_verdict_contrastadjuster_was_authored_still_cannot_be_derived(tree)
     assert len(reaching) == backs, reaching
 
 
-def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tree):
+def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tree, monkeypatch):
     """The one place a reader meets a path, so it is the one place the refusal has to be."""
+    monkeypatch.setattr(mr, "SITES", {_RETIRED_WINDOW_NAME: _RETIRED_WINDOW_SITES})
     text = mr.report_witness(tree, "Tiff...")
     assert "CANDIDATE CITATIONS, not verdicts" in text
     # **The citation this row leads with moved at
@@ -1235,7 +1251,9 @@ def _seal_the_witness_away(monkeypatch):
     # retiring `SEALED_KEEPS` (`None` in production because neither surviving refusal has a >=2 hop
     # witness). Pin `SEALED_KEEPS` here to `System Clipboard` (`Clipboard.run > showSystemClipboard:36 > Editor.<init>:138`)
     # so sealing `Clipboard.showSystemClipboard` drops the witness and calibration cleanly.
-    monkeypatch.setattr(mr, "SEALED_KEEPS", ("System Clipboard", "a non-image top-level window"))
+    monkeypatch.setattr(cs, "MECHANISM_NAMES", (_RETIRED_WINDOW_ENTRY,))
+    monkeypatch.setattr(mr, "SITES", {_RETIRED_WINDOW_NAME: _RETIRED_WINDOW_SITES})
+    monkeypatch.setattr(mr, "SEALED_KEEPS", ("System Clipboard", _RETIRED_WINDOW_NAME))
     hops = {("ij.plugin.Clipboard", "showSystemClipboard")}
     monkeypatch.setattr(mr, "barrier", lambda node: True if node in hops else real(node))
 
@@ -1312,9 +1330,9 @@ def test_the_second_reading_clause_fires_alone_on_a_row_the_walk_rules_out(tree,
     expires fastest on exactly the entries the queue is best at — the small ones — so the
     hosts this line keeps losing are the hosts it was easiest to choose.
     """
-    # Batch 22 (`B22-2`) built `java.awt.print.PrinterJob`; Batch 23 (`B23-1` / #650) built
-    # `an overlay's label properties`; use the surviving `"a non-image top-level window"`.
-    mechanism = "a non-image top-level window"
+    monkeypatch.setattr(cs, "MECHANISM_NAMES", (_RETIRED_WINDOW_ENTRY,))
+    monkeypatch.setattr(mr, "SITES", {_RETIRED_WINDOW_NAME: _RETIRED_WINDOW_SITES})
+    mechanism = _RETIRED_WINDOW_NAME
     ruled_out = next(r["label"] for r in mr.rows()
                      if r["klass"] in tree.paths
                      and tree.witness(r["klass"], r["arg"], mechanism,
@@ -1346,25 +1364,12 @@ def test_the_discrimination_clause_fires_alone_when_the_boundary_stops_flattenin
     inequality fails. That is the shape of a future change that sharpened `sealed` again — and
     sharpening is evidence about the walk, not about ij1.
     """
-    # Batch 23 (`B23-1` / #650): only one broad mechanism survives in `SITES`, so plant a
-    # synthetic second broad mechanism (the retired overlay label sites) to exercise the
-    # `discrimination:` spread inequality when `transcribed` equals `barrier`.
-    second = "an overlay's" + " label properties"
-    monkeypatch.setattr(cs, "MECHANISM_NAMES",
-                        cs.MECHANISM_NAMES + ((second, r"overlay's label properties"),))
-    monkeypatch.setattr(mr, "SITES", dict(mr.SITES) | {
-        second: frozenset({
-            ("ij.gui.Overlay", "getDrawLabels"),
-            ("ij.gui.Overlay", "getDrawNames"),
-            ("ij.gui.Overlay", "getDrawBackgrounds"),
-            ("ij.gui.Overlay", "getLabelColor"),
-            ("ij.gui.Overlay", "getLabelFont"),
-            ("ij.gui.Overlay", "drawLabels"),
-            ("ij.gui.Overlay", "drawNames"),
-            ("ij.gui.Overlay", "drawBackgrounds"),
-            ("ij.gui.Overlay", "setLabelColor"),
-            ("ij.gui.Overlay", "setLabelFont"),
-        }),
+    # PR #660 (#652) emptied `SITES` and `MECHANISM_NAMES`; plant both retired broad
+    # mechanisms so `len(broad) == 2` exercises the `discrimination:` spread inequality.
+    monkeypatch.setattr(cs, "MECHANISM_NAMES", (_RETIRED_WINDOW_ENTRY, _RETIRED_OVERLAY_ENTRY))
+    monkeypatch.setattr(mr, "SITES", {
+        _RETIRED_WINDOW_NAME: _RETIRED_WINDOW_SITES,
+        _RETIRED_OVERLAY_NAME: _RETIRED_OVERLAY_SITES,
     })
     monkeypatch.setattr(mr, "transcribed", mr.barrier)
     found = mr.findings(tree)[0]
@@ -1414,6 +1419,8 @@ def test_the_sealed_keeps_clause_fires_when_the_row_reaches_the_mechanism_on_no_
     cannot be spent again by a landing. Three re-points on three landings is what it takes
     for a fixture to stop naming the thing it needs and start asking for it.
     """
+    monkeypatch.setattr(cs, "MECHANISM_NAMES", (_RETIRED_OVERLAY_ENTRY,))
+    monkeypatch.setattr(mr, "SITES", {_RETIRED_OVERLAY_NAME: _RETIRED_OVERLAY_SITES})
     unreachable = sorted(
         name for name in mr.SITES
         if tree.witness(_QUIT["klass"], _QUIT["arg"], name) is None)
@@ -1466,24 +1473,9 @@ def test_the_sealed_keeps_clause_fires_when_the_boundary_reroutes_the_citation(t
     # Batch 23 (`B23-1` / #650) retired `"an overlay's label properties"`; plant its retired
     # site set here so `Raw Data...` still exercises the `write8BitVirtualStack` ->
     # `write16BitVirtualStack` reroute branch of `sealed-keeps`.
-    second = "an overlay's" + " label properties"
-    monkeypatch.setattr(cs, "MECHANISM_NAMES",
-                        cs.MECHANISM_NAMES + ((second, r"overlay's label properties"),))
-    monkeypatch.setattr(mr, "SITES", dict(mr.SITES) | {
-        second: frozenset({
-            ("ij.gui.Overlay", "getDrawLabels"),
-            ("ij.gui.Overlay", "getDrawNames"),
-            ("ij.gui.Overlay", "getDrawBackgrounds"),
-            ("ij.gui.Overlay", "getLabelColor"),
-            ("ij.gui.Overlay", "getLabelFont"),
-            ("ij.gui.Overlay", "drawLabels"),
-            ("ij.gui.Overlay", "drawNames"),
-            ("ij.gui.Overlay", "drawBackgrounds"),
-            ("ij.gui.Overlay", "setLabelColor"),
-            ("ij.gui.Overlay", "setLabelFont"),
-        }),
-    })
-    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Raw Data...", second))
+    monkeypatch.setattr(cs, "MECHANISM_NAMES", (_RETIRED_OVERLAY_ENTRY,))
+    monkeypatch.setattr(mr, "SITES", {_RETIRED_OVERLAY_NAME: _RETIRED_OVERLAY_SITES})
+    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Raw Data...", _RETIRED_OVERLAY_NAME))
     real = mr.barrier
     hop = ("ij.io.ImageWriter", "write8BitVirtualStack")
     monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))

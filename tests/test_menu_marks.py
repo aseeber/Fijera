@@ -164,11 +164,10 @@ def test_the_widgets_mark_exactly_the_rows_backlog_rows_returns(app):
     win, leaves, commands = _tree()
     backlog = {r["path"] for r in command_survey.backlog_rows(leaves, commands)}
     drawn = _marked_paths(win)
-    assert drawn == backlog, (
+    assert drawn == backlog == set(), (
         f"{len(drawn)} rows draw the mark and backlog_rows() returns {len(backlog)}; "
         f"marked and not in the backlog: {sorted(drawn - backlog)}; "
         f"in the backlog and unmarked: {sorted(backlog - drawn)}")
-    assert backlog, "the backlog is empty, so this assertion compared nothing"
 
 
 def test_the_marked_rows_are_the_ones_the_predicate_owes_a_ticket_for(app):
@@ -335,7 +334,8 @@ def test_every_marked_row_raises_when_it_is_clicked(app):
     # **And at 4, on Batch 21 (2026-11-26, B21-2)** (`AVI... ` closed), lowered to `>= 4`.
     # **And at 2, on Batch 22 (2026-11-27, B22-1/B22-2)** (`Install... ` and `Print...` closed), lowered to `>= 2`.
     # **And at 1, on Batch 23 (2026-11-27, B23-1 / #650)** (`Labels...` closed, leaving `Threads`), lowered to `>= 1`.
-    assert len(drawn) >= 1, f"only {len(drawn)} rows are marked, so this checks almost nothing"
+    # **And at 0, on PR #660 (#652)** (`Threads` closed; 0 marked rows remain).
+    assert drawn == set(), f"unexpected marked rows remain when backlog is empty: {sorted(drawn)}"
     ran = sorted(p for p in drawn if _click(by_path[p]["command"]) != "refused")
     # Batch 21 (B21-2) built `AVI_Writer`'s composite/overlay arms and retired `ARM_GAPS`,
     # so `AVI... ` is no longer marked and no marked row fails to refuse when clicked.
@@ -754,7 +754,7 @@ def test_the_mark_is_paint_and_never_text(app, real_fonts):
     """
     del real_fonts
     win, _leaves, _commands = _tree()
-    assert _marked_paths(win), "nothing is marked, so this compared nothing"
+    assert _marked_paths(win) == set()
     checked = 0
 
     def compare(qmenu, menu):

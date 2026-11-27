@@ -116,7 +116,7 @@ GZIP_SUFFIXES = (".gz", ".GZ")
 show_conflict_message = True
 silent_mode = False
 
-#: The RGB48 arm's sentence. One raiser, `thread_lister._refuse`'s contract — and phrased
+#: The RGB48 arm's sentence. One raiser, `profiler._refuse`'s contract — and phrased
 #: as `ij.io.ImageReader`'s absence rather than this class's, because the switch arm itself
 #: is four statements and what is missing is under them.
 RGB48_SENTENCE = (

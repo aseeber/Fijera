@@ -634,8 +634,9 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # removed class is the one #406 named the whole entry after.
     # **6 -> 5 with Batch 5 (`B5-6`)**: `Image > Show Info...` ran.
     # **5 -> 1 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran, leaving `Threads` alone.
-    assert per_name[MECHANISM] == 1
-    assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
+    # **1 -> 0 with PR #660 (#652)**: `Threads` ran, retiring `MECHANISM`.
+    assert per_name.get(MECHANISM, 0) == 0
+    assert per_name == {}
 
 
 #: The seven window classes the entry's remaining sentences name, and how many labels name
@@ -932,7 +933,7 @@ WINDOW_CLASSES = (
     # it did not touch. The rule's useful half — *the fall is the number of sentences whose
     # extra you paid* — survives a landing that paid an extra rather than a class.
     # **2 -> 1 with Batch 5 (`B5-6`)**: `Show Info...` ran, leaving `Threads` alone.
-    ("ij.text." + "TextWindow", 1),
+    # **1 -> 0 with PR #660 (#652)**: `Threads` ran, emptying `WINDOW_CLASSES`.
     # **`ij.plugin.Text,` IS GONE, AND IT IS THE FIRST ENTRY THIS TABLE HAS LOST BECAUSE THE
     # CLASS IT NAMED IS NOT A WINDOW CLASS** ([#623](https://github.com/aseeber/PyFiji/issues/623)).
     # Its one label was `Fonts...`, whose sentence read *a non-image top-level window for
@@ -1125,7 +1126,8 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # gave this entry its name is no longer one of them.
     # **6 -> 5 with Batch 5 (`B5-6`)**: `Image > Show Info...` ran (`Text Window` remains with the other four).
     # **5 -> 1 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran, leaving `Threads` alone.
-    assert len(still) == 1
+    # **1 -> 0 with PR #660 (#652)**: `Threads` ran, emptying `still`.
+    assert len(still) == 0
     assert "Monitor Memory..." not in still, "#657, and the PlugInFrame group's last label"
     assert "Control Panel..." not in still, "#631, by running"
     assert "Open as Panel" not in still, "#631, by re-filing onto a preference write"
@@ -1146,8 +1148,8 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # **#528 freed the other two**, so the four this line named are two. They are the two whose
     # sentences say paying the window would not make the row faithful; the two that left are
     # the two that named something past it.
-    # **Batch 5 (`B5-6`) freed `Show Info...`, leaving `"Threads"` alone here.**
-    assert {"Threads"} <= set(still)
+    # **Batch 5 (`B5-6`) freed `Show Info...`, and PR #660 (`#652`) freed `Threads`.**
+    assert "Threads" not in still
     # #356's arrival was `Editor`'s ninth and #495 landed it, so the assertion inverts: the
     # row runs and names no mechanism at all. Kept as the negative for the reason the positive
     # was written -- a group's arrivals and departures should both be readable by name here.
@@ -1230,11 +1232,11 @@ def test_the_labels_that_stay_name_several_different_window_classes(app):
     # only thing this sum can say.
     # **6 -> 5 with Batch 5 (`B5-6`)**: `Show Info...` ran, leaving five classes over five labels.
     # **5 -> 1 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran, leaving `Threads` (`ij.text.TextWindow`) alone.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 1
+    # **1 -> 0 with PR #660 (#652)**: `Threads` ran, emptying `WINDOW_CLASSES` and `still`.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) == 0
     assert "ij.plugin.frame." + "PlugInFrame" not in dict(WINDOW_CLASSES), (
         "the frame this ticket built answered six of the entry until #537, #535, #547, "
         "#588, #597 and #657 built six of their contents -- #406's body said most, and the "
         "honest reading is that it was six of twenty-five and is now none of six")
-    # Batch 11 (`B11-1`): Fiji's Script Editor group (4) cleared, leaving `ij.text.TextWindow` (1) alone.
-    assert max(n for _, n in WINDOW_CLASSES) == 1, (
-        "only `Threads` (`ij.text.TextWindow`) remains after Batch 11 cleared Fiji's Script Editor")
+    # PR #660 (#652): `Threads` ran, leaving no live non-image top-level window refusals.
+    assert WINDOW_CLASSES == ()

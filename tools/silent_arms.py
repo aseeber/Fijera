@@ -2642,7 +2642,8 @@ POPULATION_FLOOR = 482
 #: Batch 2026-11-18 (B6): `Selection` (+12 bar rows), `OverlayCommands` (+1 `Overlay Options...`) -> 232 -> 245.
 #: Batch 2026-11-22 (B11): `Startup Macros...` left `MECHANISM_GAPS` (`B11-1`) and joined exposed rows -> 245 -> 246.
 #: Batch 2026-11-27 (B22): `Install... ` (`B22-1`) and `Print...` (`B22-2`) left `MECHANISM_GAPS` and joined exposed rows -> 246 -> 248.
-ROW_EXPOSURE = 248
+#: PR #660 (#652): `Threads` left `MECHANISM_GAPS` under ADR 0018 R1 and joined exposed rows (`DROPPED` / not-transcribed docstring section) -> 248 -> 249.
+ROW_EXPOSURE = 249
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

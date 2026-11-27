@@ -656,5 +656,5 @@ VIRTUAL_SENTENCE = (
 
 
 def _refuse_virtual():
-    """One raiser for the two `Use virtual stack` arms, `thread_lister._refuse`'s contract."""
+    """One raiser for the two `Use virtual stack` arms, `profiler._refuse`'s contract."""
     raise NotTranscribed(f"PyFiji has no {VIRTUAL_SENTENCE} yet")

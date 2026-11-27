@@ -460,9 +460,8 @@ def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusa
     # **TWO -> ONE WITH Batch 5 (2026-11-15, B5-2/B5-3).** `ij.gui.RoiProperties` leaves
     # because `RoiManager.set_properties` and `ij1/roi_properties.py` are transcribed and the
     # refusal naming `ij.gui.RoiProperties` on `saveAsRaw`'s path is gone.
-    assert behind == {
-        "a non-image top-level window",
-    }, ("the set of mechanisms this reading can see behind the witness has moved — read "
+    # **ONE -> ZERO WITH PR #660 (#652).** `a non-image top-level window` leaves when `Threads` runs.
+    assert behind == set(), ("the set of mechanisms this reading can see behind the witness has moved — read "
         "the docstring before repinning, and check whether a NAME collision moved it "
         "rather than a refusal")
 
