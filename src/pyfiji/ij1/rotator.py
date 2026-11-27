@@ -77,11 +77,16 @@ rotator, `ij.plugin.Selection("rotate")`, and not this class — and `Canvas Siz
 *Enlarge image* ticked, whose static default is `false` (`:15`), and that checkbox is only
 offered when `canEnlarge` (`:43`) — no selection, or one covering the whole image.
 
-**`Overlay.rotate` (`Overlay.java:356-368`) is named too.** `run:78` calls it on every pass,
+~~**`Overlay.rotate` (`Overlay.java:356-368`) is named too.** `run:78` calls it on every pass,
 but `setup:49-50` gives `overlay` a fresh empty `Overlay` when the image has none, and
 `:79`'s `overlay2.size()>0` makes an empty one a no-op — so the call is reached and does
 nothing on any specimen without an overlay. What it would need is `ij.plugin.RoiRotator`,
-and the one row that has ever wanted it is this one.
+and the one row that has ever wanted it is this one.~~ **Wired via `ij1/overlay.py`
+(`Overlay.rotate:356-368`)** into `rotate_overlay` below, so only `enlargeCanvas`
+(`:96-111`) remains unbuilt in this class: `setup:49-50` supplies an empty `Overlay()` when
+the image has none, `run:78` turns any non-empty overlay about `(ip.getWidth()/2,
+ip.getHeight()/2)`, and `:79`'s `overlay2.size()>0` leaves specimens without an overlay
+untouched.
 
 WHAT THE REFERENCE MEASURED
 ===========================
@@ -261,10 +266,7 @@ class Rotator:
                 self.flags = self.flags | plugin_filter.NO_UNDO_RESET     # :46
             undo.Undo.save_overlay(imp)                      # :48
             if self.overlay is None:                         # :49
-                # `new Overlay()`. `ij1/overlay.py`'s whole module is free functions over a
-                # **list** of ROIs (ADR 0007 again), so an empty overlay is `[]` and `:79`'s
-                # `overlay2.size()>0` is `len(...) > 0`.
-                self.overlay = []                            # :50
+                self.overlay = overlay_module.Overlay()      # :50
         return self.flags                                    # :52
 
     def show_dialog(self, imp, command: str, pfr):
@@ -441,24 +443,27 @@ class Rotator:
             if (overlay2!=null && overlay2.size()>0) imp.setOverlay(overlay2);
 
         **Reached on every pass and a no-op on every specimen without an overlay**, because
-        `setup:49-50` supplies an empty `Overlay` and `:79` tests its size. That is why this
-        is a separate method here and a refusal rather than a hole: the row runs through it.
+        `setup:49-50` supplies an empty `Overlay` and `:79` tests its size.
 
         `ip.getWidth()/2` is **integer** division on an `int`, so a 65-wide image turns about
         column 32 and not 32.5 — half a pixel away from `rotate`'s own centre, which is
         `roiX + (roiWidth-1)/2.0`. The pixels and their overlay therefore rotate about two
         different points on every odd-sized image, by one statement's worth of `/2`.
 
-        `Overlay.rotate:356-368` is not yet transcribed in `ij1/overlay.py`; it iterates
+        `Overlay.rotate` (`Overlay.java:356-368`, transcribed in `ij1/overlay.py`) iterates
         over each ROI via `roi_rotator.rotate` (`RoiRotator.java`), skipping `Rotator.GRID`
         (`:362`) so a preview's grid does not spin with the picture.
         """
-        if self.overlay is not None and len(self.overlay) > 0:
-            raise shortfall.NotTranscribed(
-                "Overlay.rotate:356-368 is not yet transcribed in ij1/overlay.py (it turns "
-                "each ROI via RoiRotator.rotate, skipping only Rotator.GRID). An image with no "
-                "overlay reaches this call and leaves it unchanged, because Rotator.setup:49-50 "
-                "supplies an empty Overlay and run:79 tests its size")
+        if self.overlay is None:
+            return
+        if isinstance(self.overlay, overlay_module.Overlay):
+            overlay2 = self.overlay.rotate(                  # :78
+                ANGLE, plane.width // 2, plane.height // 2)
+        else:
+            overlay2 = overlay_module.rotate(                # :78
+                self.overlay, ANGLE, plane.width // 2, plane.height // 2)
+        if overlay2 is not None and overlay2.size() > 0:     # :79
+            self.imp.set_overlay(overlay2)                   # :80
 
     def enlarge_canvas(self):
         """`enlargeCanvas()`, Rotator.java:96-111 — **four `IJ.run` calls, two unbuilt rows.**
