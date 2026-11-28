@@ -238,12 +238,15 @@ def open_(func) -> None:
                 n = func.interp.get_expression()                  # :3047
         func.interp.get_right_paren()                             # :3049
         if not math.isnan(n):                                     # :3050
-            raise NotTranscribed(
-                f"IJ.open(String, int) / Opener.openImage(String, int) "
-                f"(IJ.java:1966-1971, Opener.java:388-406) — opening single slice "
-                f"n={_jint(n)} from a TIFF stack is not transcribed"
-            )
-        if path and os.path.isdir(path):                          # :3059
+            try:                                                  # :3051
+                IJ.open(path, _jint(n))                           # :3052
+            except NotTranscribed:
+                raise
+            except Exception as e:                                # :3053
+                msg = str(e)                                      # :3054
+                if msg and "canceled" not in msg:                 # :3055
+                    func.interp.error(msg)                        # :3056
+        elif path and os.path.isdir(path):                        # :3059
             from pyfiji.ij1.folder_opener import FolderOpener
 
             fo = FolderOpener()                                   # :3060
