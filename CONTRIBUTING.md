@@ -74,6 +74,14 @@ PyFiji separates public-domain ImageJ 1.x transcription from cleanroom Python ex
 - Implement Layer-B algorithms cleanly from published mathematical descriptions, open format specifications, or permissive MIT/BSD/Apache Python libraries (such as `numpy`, `tifffile`, `Pillow`, `nd2`, `czifile`, `readlif`, `zarr`).
 - Every contribution to PyFiji core must be compatible with PyFiji's **MIT License** (while runtime Qt remains dynamically linked under LGPLv3 via `PySide6-Essentials` per [`docs/adr/0004-lgpl-compliance.md`](docs/adr/0004-lgpl-compliance.md)).
 
+### Layer B Clean-Room Policy Under LLM-Assisted Development
+
+Because much of PyFiji is authored with AI coding assistants, Layer B (`pyfiji.ext.*`, `pyfiji.api`, and bundled/example plugins) enforces strict clean-room boundaries so copyleft code never enters the MIT-licensed codebase:
+
+- **No GPL/LGPL source in prompts or context:** Never paste, read for translation, or ask an LLM to port GPL- or LGPL-licensed Fiji/ImageJ2 Java plugin source code (for example, Bio-Formats or GPL Fiji plugins) into `src/pyfiji/ext/`, `src/pyfiji/api.py`, or `examples/plugins/`.
+- **Specification- and library-driven synthesis:** Prompt and implement Layer-B features exclusively from peer-reviewed mathematical formulas, public format specifications (such as OME-NGFF or OME-XML), Layer A's public-domain primitives (`pyfiji.ij1`), and permissive Python libraries.
+- **Automated and human provenance checks:** Every Layer-B file must open line 1 with `NOT A TRANSCRIPTION — ...` (`tests/test_provenance.py`), preserve the one-way import barrier (`pyfiji.ij1` never imports `pyfiji.ext` or `pyfiji.api`), and receive human review for licence provenance before merge.
+
 ---
 
 ## 3. Provenance Docstring Rule (`tests/test_provenance.py`)

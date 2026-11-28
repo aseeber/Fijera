@@ -1,23 +1,23 @@
 # PyFiji Real-World ImageJ (`.ijm`) Macro Corpus & Benchmarks
 
-`benchmarks/macro_corpus.py` exercises **70 realistic community bioimaging macros** written in
+`benchmarks/macro_corpus.py` exercises **80 realistic community bioimaging macros** written in
 ImageJ's macro language (`.ijm`) against deterministically generated synthetic microscopy images
 in temporary directories (no binary fixtures committed to git, no GUI windows opened, isolated prefs).
 `benchmarks/api_bench.py` complements the macro corpus with a pure display-free (zero `PySide6`)
 Python API & I/O benchmark suite covering `to_numpy`, `TiffVirtualStack`, `labels_to_rois` /
 `rois_to_labels`, `save_ome_tiff`, and `run_batch_folder`.
 
-## Coverage (8 Bioimaging Categories, 70 Macros)
+## Coverage (8 Bioimaging Categories, 80 Macros)
 
-1. **Nuclei & Cell Counting (01–04, 26–27, 48, 55, 61):** `Subtract Background...`, `Gaussian Blur...`,
+1. **Nuclei & Cell Counting (01–04, 26–27, 48, 55, 61, 75, 77):** `Subtract Background...`, `Gaussian Blur...`,
    `setAutoThreshold` (`Otsu`, `Triangle`, `Huang`, `Li`, `Moments`, `Yen`), `Auto Threshold`
    (`Default`, `Otsu`, `Moments`, `Yen`, `Triangle`, `MinError`), `getThreshold`,
    `bitDepth`, `Convert to Mask`, `Fill Holes`, `Watershed`, `Set Measurements...` (including
-   `redirect=<image>` mask-to-fluorescence quantification), `Analyze Particles...`, `Measure`,
-   `Find Maxima...`, `nResults` & `getResult`, `Table.applyMacro` derived circularity/SNR,
-   `Table.saveColumnHeaders`, `Histogram`, `Table.showHistogramTable`, `Table.list`, and
-   `Table.setSelection` / `getSelectionStart` / `getSelectionEnd`.
-2. **Multi-Channel & Ratio (05–07, 29, 41–42, 46, 52, 58, 64, 66):** `Split Channels`, `Measure`, 32-bit
+   `redirect=<image>` mask-to-fluorescence quantification), `Analyze Particles...` (including
+   `show=Overlay` + `Overlay.measure`), `Find Maxima...`, `nResults` & `getResult`, `Table.applyMacro`
+   derived circularity/SNR, `Table.saveColumnHeaders`, `Histogram`, `Table.showHistogramTable`,
+   `Table.list`, `Table.setLocationAndSize`, and `Table.setSelection` / `getSelectionStart` / `getSelectionEnd`.
+2. **Multi-Channel & Ratio (05–07, 29, 41–42, 46, 52, 58, 64, 66, 76):** `Split Channels`, `Measure`, 32-bit
    `Image Calculator...` FRET acceptor/donor division & binary `AND` colocalization (Manders M1/M2
    & Jaccard), `Dialog.addImageChoice` / `getImageChoice` ratiometric selection, 16-bit to 32-bit
    illumination flat-field correction (`Divide...`, `Multiply...`, `Image Calculator... Divide create 32-bit`),
@@ -26,7 +26,7 @@ Python API & I/O benchmark suite covering `to_numpy`, `TiffVirtualStack`, `label
    `Stack.setDisplayMode` / `Stack.getDisplayMode`, `Stack.setActiveChannels` / `Stack.getActiveChannels` /
    `Stack.toggleChannel`, per-channel `Duplicate...` + `Z Project...` + `OME-TIFF...` round-trip,
    `AVI_Writer` (`AVI... ` PNG, JPEG, and Uncompressed save + `open()` re-open round-trip on composite
-   + overlay stacks), and `Stack to RGB`.
+   + labeled overlay hyperstacks), and `Stack to RGB`.
 3. **Z-Stack & Profiling (08–10, 30–33, 43, 47, 54, 56, 70):** `Z Project...` (`Max Intensity`, `Average Intensity`,
    `Sum Slices`, `Standard Deviation`, `Median`), `nSlices` / `setSlice` / `getStatistics`
    focus-sweep profiling, `File.setDefaultDir` / `File.getDefaultDir` / `File.openSequence` multi-TIFF
@@ -42,37 +42,42 @@ Python API & I/O benchmark suite covering `to_numpy`, `TiffVirtualStack`, `label
    (`Analyze Particles... add`), `Table.applyMacro` outlier flagging + `File.open` QC summary,
    `String.copy` / `String.copyResults` / `String.paste`, `IJ.renameResults` (1- & 2-arg), and
    combined `Overlay.measure` + `RoiManager` multi-compartment summary aggregation.
-5. **Batch Folder Processing (14–16, 38, 45, 50, 60, 69):** `setBatchMode(true)`, `getFileList`, `endsWith`,
+5. **Batch Folder Processing (14–16, 38, 45, 50, 60, 69, 80):** `setBatchMode(true)`, `getFileList`, `endsWith`,
    `open`, `File.setDefaultDir` / `File.getDefaultDir`, `IJ.redirectErrorMessages`, `File.openSequence`,
    `File.makeDirectory`, `File.exists`, `saveAs("Tiff", ...)`, `saveAs("Results", ...)`, `saveAs("PNG", ...)`,
    `Images to Stack`, `Dialog.create` / `addString` / `addChoice` / `addCheckbox` / `addRadioButtonGroup` /
-   `show` parameterized sub-macro execution (`Run...`), `Table.create` / `Table.set` / `Table.sort` /
+   `show` parameterized sub-macro execution (`Run...`), `Auto Threshold` + `Analyze Particles... show=Overlay`
+   + `Overlay.measure` screening, `Table.create` / `Table.set` / `Table.applyMacro` / `Table.sort` /
    `Table.renameColumn` / `Table.deleteColumn` / `Table.getColumn` / `Table.columnExists` / `Table.save`,
    `File.open`/`File.close` TSV reporting, and `File.saveString` JSON QC reports.
-6. **Calibration & Figure Prep (17–19, 34, 44, 57, 63):** `Properties...`, `Set Scale...`, `getPixelSize`,
+6. **Calibration & Figure Prep (17–19, 34, 44, 57, 63, 71–72, 78):** `Properties...`, `Set Scale...`, `getPixelSize`,
    `getVoxelSize`, `Stack.setXUnit` / `YUnit` / `ZUnit` / `TUnit` / `setUnits` / `getUnits` /
-   `setFrameRate` / `setFrameInterval`, calibrated 4D `OME-TIFF...` (`Deflate`) export & `open()` round-trip,
-   `Fire` LUT, custom `.lut` loading via `Executer` / `LutLoader` (`run("LUT... ", "path=...")`,
-   `getLut`, `saveAs("LUT", ...)`), `RGB Color`, `Scale Bar...`, `makeOval` crisp `Edit > Draw` (exact IJ1 perimeter
-   pixels), `Overlay.addSelection`, `Overlay.size`, `Overlay.getType`, `Overlay.indexAt`,
-   `Overlay.getBounds`, `Overlay.remove`, `Flatten`, `saveAs("PNG", ...)`.
-7. **Morphology & Filtering (20–22, 28, 35–36, 49, 67–68):** `Open`, `Close-`, `Dilate`, `Erode`,
+   `setFrameRate` / `setFrameInterval` / `setPosition` / `getStatistics`, calibrated 4D/5D `OME-TIFF...`
+   (`Deflate`) export & `open()` round-trip, `Fire` LUT, custom `.lut` loading via `Executer` / `LutLoader`
+   (`run("LUT... ", "path=...")`, `getLut`, `saveAs("LUT", ...)`), `RGB Color`, `Scale Bar...`, `makeOval`
+   crisp `Edit > Draw` (exact IJ1 perimeter pixels), Ruling R2 `Overlay.*` (`addSelection`, `drawLabels`,
+   `useNamesAsLabels`, `setLabelFontSize`, `setLabelColor`, `selectable`, `setStrokeColor`, `setStrokeWidth`,
+   `copy`/`paste`, `fill`, `measure`, `hidden`, `size`, `getType`, `indexAt`, `getBounds`, `remove`, `flatten`),
+   `Overlay Options...` (`hide`, `show`, `set`, `apply`), `Flatten`, and `saveAs("PNG", ...)`.
+7. **Morphology & Filtering (20–22, 28, 35–36, 49, 67–68, 73):** `Open`, `Close-`, `Dilate`, `Erode`,
    `Fill Holes`, `Distance Map` (EDM), `Ultimate Points`, `Watershed`, `Voronoi`, `Skeletonize`,
    `Outline` (including `setOption("BlackBackground", true/false)` polarity workflows), `Median...`,
    `Unsharp Mask...`, `Find Edges`, 32-bit custom `Convolve...` kernels (normalized sharpening &
    zero-sum Laplacian), `RankFilters` (`Mean...`, `Variance...`, `Maximum...` − `Minimum...` Beucher
-   gradient), `Duplicate...`, `Crop`, `Flip Vertically`, `Rotate 90 Degrees Left`, `Rotate... `,
-   `Size...` bicubic downsize, `Scale...`, and `setOption("Bicubic", true/false)`.
-8. **Macro Language Idioms (23–25, 39–40, 51, 53, 62):** `Array.sort`, `Array.getStatistics`, `Array.slice`,
+   gradient), `Duplicate...`, `Crop`, `Flip Vertically`, `Rotate 90 Degrees Left`, `Rotate 90 Degrees Right`
+   & `Rotate... ` (`Overlay.rotate` wiring in `Transformer` and `Rotator`), `Size...` bicubic downsize,
+   `Scale...`, and `setOption("Bicubic", true/false)`.
+8. **Macro Language Idioms (23–25, 39–40, 51, 53, 62, 74, 79):** `Array.sort`, `Array.getStatistics`, `Array.slice`,
    `Array.concat`, `Array.reverse`, `Array.getSequence`, `Array.findMaxima`, `Array.rankPositions`,
    `Array.filter`, `split`, `replace`, `substring`, `lastIndexOf`, `String.pad`, `String.join`,
-   `Dialog.createNonBlocking`, `Dialog.addNumber` (2-arg & 5-arg) / `addSlider` / `addCheckboxGroup` /
-   `addToSameRow`, `Table.setSelection` / `getSelectionStart` / `getSelectionEnd`,
-   `File.open` / `print(f, ...)` / `File.close` / `File.openAsRawString`, `File.saveString`,
-   `File.length`, `File.getDirectory`, `File.getParent`, `File.getName`,
-   `File.getNameWithoutExtension`, `bitDepth()`, 1-arg `setColor(value)` + `Fill`, `List.*`,
-   `Math.constrain` / `Math.map` / `Math.log10`, user-defined functions & recursion, `getPixel`,
-   `Table.create` / `Table.set` / `Table.get`.
+   `String.format`, `String.trim`, `Dialog.createNonBlocking`, `Dialog.addNumber` (2-arg & 5-arg) /
+   `addSlider` / `addCheckboxGroup` / `addToSameRow`, `Table.setSelection` / `getSelectionStart` /
+   `getSelectionEnd`, `Image > Show Info...` (`Overlay.is_selectable()`), `Plugins > Utilities > Threads`
+   (`ThreadLister`), `IJ.checksum` (MD5/SHA-256) / `IJ.getFullVersion` / `IJ.deleteRows`, `File.open` /
+   `print(f, ...)` / `File.close` / `File.openAsRawString`, `File.saveString`, `File.length`,
+   `File.getDirectory`, `File.getParent`, `File.getName`, `File.getNameWithoutExtension`, `bitDepth()`,
+   1-arg `setColor(value)` + `Fill`, `List.*`, `Math.constrain` / `Math.map` / `Math.log10`, user-defined
+   functions & recursion, `getPixel`, `Table.create` / `Table.set` / `Table.get`.
 
 ## Reproducing
 
@@ -80,7 +85,7 @@ Run these from the repository root with the virtual environment active. (Inside 
 `git worktree`, also point `PYTHONPATH` at the worktree's `src/` — see
 [`CONTRIBUTING.md`](../CONTRIBUTING.md).)
 
-Run the full 70-macro PyFiji benchmark:
+Run the full 80-macro PyFiji benchmark:
 
 ```bash
 python benchmarks/macro_corpus.py
@@ -183,10 +188,20 @@ Wall-clock time is measured in pass 1 without `tracemalloc` overhead; peak Pytho
 | 68 | `68_bicubic_resize_rotate_workflow` | Morphology & Filtering | PASS | 23.6 | 2018.3 | down=48x48, rot_std=(bic=32.648,bil=32.717) |
 | 69 | `69_file_default_dir_error_redirect_batch` | Batch Folder Processing | PASS | 60.3 | 238.6 | processed=3, objects=18, dir_ok=1, csv=1 |
 | 70 | `70_zstack_units_profile_table_clip` | Z-Stack & Profiling | PASS | 53.6 | 164.3 | rows=6, peak_z=4, sel=(2,4), clip=1 |
+| 71 | `71_overlay_r2_properties_labels_copy` | Calibration & Figure Prep | PASS | 10.3 | 246.9 | ov=2, bd=24, stroke_g=255 |
+| 72 | `72_overlay_options_hide_show_apply` | Calibration & Figure Prep | PASS | 12.2 | 133.5 | hide=0->1->0, nr=2, m=(172.7,210.9), fill=17.5 |
+| 73 | `73_overlay_rotate_and_transform` | Morphology & Filtering | PASS | 8.9 | 602.1 | rot30=(19x17,sz=2), tr90_line=(34,10,34,50,sz=1) |
+| 74 | `74_show_info_overlay_selectable_threads` | Macro Language Idioms | PASS | 31.3 | 74.8 | sel=1, non_sel_hid=1, threads=1, wins=3 |
+| 75 | `75_autothreshold_particles_overlay_measure` | Nuclei & Cell Counting | PASS | 42.8 | 330.0 | ap=5, ov=5, ov_meas=5, mean_fluor=3000.0 |
+| 76 | `76_avi_hyperstack_overlay_export` | Multi-Channel & Ratio | PASS | 296.2 | 261.8 | slices=5, bd=24, ov=(255,255,0), png=5636B, raw=38796B |
+| 77 | `77_table_selection_histogram_show` | Nuclei & Cell Counting | PASS | 35.7 | 1232.3 | rows=256, sel=(160,240)->(-1,-1), hi=441px |
+| 78 | `78_hyperstack_calibration_units_batch` | Calibration & Figure Prep | PASS | 41.7 | 1655.6 | pos=(2,2,3), ome=2x3x4, vw=0.25, vd=1.2 |
+| 79 | `79_string_format_checksum_ij_utils` | Macro Language Idioms | PASS | 13.4 | 62.7 | fmt=Well_07_SNR=12.35, md5=46ce81e9, sha=2c33f49c, rem=2, v1=40 |
+| 80 | `80_batch_folder_ome_tiff_overlay_qc` | Batch Folder Processing | PASS | 62.7 | 303.9 | fovs=3, cells=12, sorted=[3..5], csv=1 |
 
-- **Pass rate:** **70 / 70 (100%)**
-- **Cumulative PyFiji runtime (all 70 macros):** **6,124.3 ms** (~6.1 s total)
-- **Max per-macro peak `tracemalloc`:** **2,018.3 KB** (~2.0 MB)
+- **Pass rate:** **80 / 80 (100%)**
+- **Cumulative PyFiji runtime (all 80 macros):** **6,901.9 ms** (~6.9 s total)
+- **Max per-macro peak `tracemalloc`:** **2,018.6 KB** (~2.0 MB)
 
 ## Python API & I/O Benchmarks (`benchmarks/api_bench.py`)
 
@@ -228,7 +243,7 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
 - **PyFiji subset runtime:** **641.1 ms**
 - **Headless IJ1 in-JVM runtime:** **292.6 ms** (dominated by Python interpreter loop in macro 32's 4,200-step histogram accumulation)
 - **Headless IJ1 wall-clock (including JVM cold startup):** **1,305.3 ms** (~2.0× slower end-to-end than PyFiji)
-- **Headless coverage advantage:** The remaining **57 / 70** macros run headless cleanly in PyFiji
+- **Headless coverage advantage:** The remaining **67 / 80** macros run headless cleanly in PyFiji
   without any bytecode patcher, whereas vanilla `ij-1.54p.jar` under `-Djava.awt.headless=true`
   throws `java.awt.HeadlessException` when commands construct `GenericDialog`, `RoiManager`, or
   `TextWindow` (`Results` / `Table.create`), or use Fiji Layer-B extensions (`Auto Threshold`,
