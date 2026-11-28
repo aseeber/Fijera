@@ -63,10 +63,8 @@ NOT TRANSCRIBED
   views says which member it wanted. A name
   ij1 does not have at all is `:5423`'s `Unrecognized Stack function` instead, which is
   the distinction a fall-through would have lost.
-* **`CompositeImage.getChannelLut` and `setChannelLut`** — the composite arms of `getLut`
-  (`:1994-1995`) and `setLut` (`:2036-2037`). Both specimens of `command-effects.tsv:169`
-  are plain stacks, so this row takes neither; a composite image reaching `Invert LUTs`
-  raises by name here.
+* ~~**`CompositeImage.getChannelLut` and `setChannelLut`**~~ — built on `CompositeImage`
+  for `getLut` (`:1994-1995`) and `setLut` (`:2035-2036`).
 * **`getImage`'s window guard** (`:911-912`) — `imp.getWindow()==null && IJ.getInstance()
   !=null && !isBatchMode() && getTempCurrentImage()==null` throws `MACRO_CANCELED`. Three
   of the four conjuncts have no counterpart in this port and the fourth is always false
@@ -831,44 +829,58 @@ class Functions:
         return 0.0
 
     def get_pixel(self) -> float:
-        """`:968-1010` — the one image built-in the core carries.
+        """`:968-1004` — two-arg (`(x, y)`, integral or interpolated) and one-arg (`(index)`).
 
-        Two arms, chosen by whether both coordinates are **integral**: integral goes to
-        `ip.getPixel(x,y)` (or `getPixelValue` for a float image), fractional to
-        interpolation. `ImageMath.applyMacro` turns its `hasGetPixel` flag on when the
-        macro mentions this name, and that flag is what makes the filter read from an
-        untouched copy — so the function and the flag are one feature.
-
-        The one-argument form (`:996-…`) and the interpolated arms are refused by name:
-        this port's `ImageProcessor` has no `getPixelInterpolated`, and a `ColorProcessor`
-        reaching here would want the one-argument index form as well.
+        Two-argument integral coordinates read `ip.getPixel(x,y)` (or `getPixelValue` for
+        a float image); fractional coordinates call `ColorProcessor.getPixelInterpolated`
+        for RGB or `ImageProcessor.getInterpolatedValue` on an uncalibrated plane; the
+        one-argument form reads `ColorProcessor.get(index)` or `ip.getf(index)`.
         """
-        self.interp.get_left_paren()
-        a1 = self.interp.get_expression()
-        plane = self._get_plane()
-        value = 0.0
-        self.interp.get_token()
-        if self.interp.token == ord(','):
-            a2 = self.interp.get_expression()
-            self.interp.get_right_paren()
-            ia1 = java_math.cast_int(a1)
-            ia2 = java_math.cast_int(a2)
-            if a1 == ia1 and a2 == ia2:
-                value = self._pixel_at(plane, ia1, ia2)
+        self.interp.get_left_paren()                              # :969
+        a1 = self.interp.get_expression()                         # :970
+        plane = self._get_plane()                                 # :971
+        value = 0.0                                               # :972
+        self.interp.get_token()                                   # :973
+        if self.interp.token == ord(','):                          # :974
+            a2 = self.interp.get_expression()                     # :975
+            self.interp.get_right_paren()                         # :976
+            ia1 = java_math.cast_int(a1)                          # :977
+            ia2 = java_math.cast_int(a2)                          # :978
+            if a1 == ia1 and a2 == ia2:                           # :979
+                value = self._pixel_at(plane, ia1, ia2)           # :980-983
             else:
-                raise NotTranscribed(
-                    "getPixel(x,y) with a fractional coordinate takes "
-                    "Functions.java:985-994's interpolating arm, which wants "
-                    "ImageProcessor.getPixelInterpolated or getInterpolatedValue; "
-                    "neither is in PyFiji's image_processor")
+                from dataclasses import replace
+
+                from pyfiji.ij1 import image_plus, image_processor
+
+                if plane.image_type == image_plus.COLOR_RGB:      # :985
+                    res = image_processor.get_pixel_interpolated(
+                        plane, a1, a2, image_processor.BILINEAR, 0.0)
+                    value = float(java_math.int32(int(res.item())))   # :986
+                else:                                             # :987-994
+                    uncal = (replace(plane, c_table=None)
+                             if plane.c_table is not None else plane)
+                    value = float(image_processor.get_interpolated_value(
+                        uncal, a1, a2).item())                    # :992
         else:
-            if self.interp.token != ord(')'):
+            if self.interp.token != ord(')'):                      # :997
                 self.interp.error("')' expected")
-            raise NotTranscribed(
-                "getPixel(index), Functions.java:996-1008 — the one-argument form, which "
-                "reads a ColorProcessor's packed int or a one-dimensional index. "
-                "`getPixel(x,y)` is what this port builds")
-        return value
+            from pyfiji.ij1 import image_plus
+
+            idx = java_math.cast_int(a1)
+            pixels = plane.pixels
+            height, width = pixels.shape[0], pixels.shape[1]
+            if idx < 0 or idx >= width * height:
+                raise IndexError(
+                    f"Index {idx} out of bounds for length {width * height}")
+            y, x = divmod(idx, width)
+            if plane.image_type == image_plus.COLOR_RGB:          # :998
+                value = float(java_math.int32(int(pixels[y, x]))) # :999
+            else:                                                 # :1000
+                value = (float(pixels[y, x])
+                         if plane.image_type == image_plus.GRAY32
+                         else float(int(pixels[y, x])))           # :1001
+        return value                                              # :1003
 
     @staticmethod
     def _pixel_at(plane, x: int, y: int) -> float:
@@ -1108,10 +1120,10 @@ class Functions:
             return [Variable(0, 0.0, t)                           # :4935-4938
                     for t in WindowManager.get_non_image_titles()]
         if key == "threshold.methods":                            # :4939
-            raise NotTranscribed(
-                "ij.process.AutoThresholder.getMethods (AutoThresholder.java:31-39), the "
-                "seventeen method names getList(\"threshold.methods\") returns "
-                "(Functions.java:4940) — the same class IJ.setAutoThreshold waits on")
+            from pyfiji.ij1 import auto_thresholder
+
+            return [Variable(0, 0.0, name)                        # :4941-4944
+                    for name in auto_thresholder.get_methods()]   # :4940
         if key == "luts":                                         # :4945
             return [Variable(0, 0.0, name)                        # :4947-4950
                     for name in IJ.get_luts()]                    # :4946
@@ -1359,12 +1371,11 @@ class Functions:
         because `getImage()` can error: a macro with no image open fails on the ROI read
         rather than on the first argument.
 
-        NOT TRANSCRIBED, and none of the three is reachable from a macro this port runs:
+        NOT TRANSCRIBED, and neither is reachable from a macro this port runs:
         `:879`'s shift/alt `saveRoi`, since `Functions.shiftKeyDown` is set by
-        `IJ.setKeyDown` and nothing here presses a key; `:892-895`'s rounded-rectangle
-        arm, which wants `Roi(x,y,w,h,arcSize)`'s corner diameter and the
-        `ij1/roi.py` drawing that goes with it; and `:896-898`'s `updateRoi`, which
-        repaints a canvas. `:901`'s `IJ.setKeyUp(ALL_KEYS)` is the same absence as `:879`.
+        `IJ.setKeyDown` and nothing here presses a key; and `:896-898`'s `updateRoi`,
+        which repaints a canvas. `:901`'s `IJ.setKeyUp(ALL_KEYS)` is the same absence as
+        `:879`. `:892-895`'s rounded-rectangle arm delegates to `roi.of_doubles`.
         """
         from pyfiji.ij1.ij import IJ
 
@@ -1382,11 +1393,11 @@ class Functions:
         if arc_size < 1:                                          # :890
             IJ.make_rectangle(_jint(x), _jint(y), _jint(w), _jint(h))   # :891
         else:
-            raise NotTranscribed(                                 # :892-895
-                "Roi(x,y,width,height,cornerDiameter) (Roi.java:116-130), "
-                "makeRectangle's five-argument rounded-rectangle arm "
-                "(Functions.java:892-895) — ij1/roi.py carries corner_diameter and "
-                "nothing draws or masks with it")
+            from pyfiji.ij1 import roi as roi_module
+
+            imp = self.get_image()                                # :893
+            imp.set_roi(roi_module.of_doubles(                    # :894
+                x, y, w, h, corner_diameter=arc_size))
         # `:896-898`'s `updateRoi` — see the docstring.
         self.reset_image()                                        # :899
 
@@ -1859,11 +1870,10 @@ class Functions:
         make `255-reds[i]` — the first statement of the macro's inner loop — produce 256 for
         every entry above 127, and the LUT digest would be wrong for half the palette.
 
-        Three arms of the source are not here and the reason is one sentence each:
-        `imp.isComposite()` (`:1994-1995`) reads `CompositeImage.getChannelLut`, which
-        `ij1/composite_image.py` does not have; a `ColorProcessor` is ij1's own error at
-        `:1999`; and `cm.getMapSize()` is the palette's own length here, so a LUT shorter
-        than 256 comes back short exactly as it does there.
+        `imp.isComposite()` (`:1994-1995`) reads `CompositeImage.getChannelLut`; a
+        `ColorProcessor` is ij1's own error at `:1999`; and `cm.getMapSize()` is the
+        palette's own length here, so a LUT shorter than 256 comes back short exactly as
+        it does there.
         """
         reds = self.get_first_array_variable()
         greens = self.get_next_array_variable()
@@ -1872,13 +1882,13 @@ class Functions:
         from pyfiji.ij1 import image_plus
 
         if imp.composite:                                         # :1994-1995
-            raise NotTranscribed(
-                "getLut on a composite image reads CompositeImage.getChannelLut "
-                "(Functions.java:1995), which ij1/composite_image.py does not have; "
-                "PyFiji's getLut is the :1996-2001 arm, a plain image's colour model")
-        if imp.image_type == image_plus.COLOR_RGB:                # :1999-2000
-            self.interp.error("Non-RGB image expected")
-        palette = imp.color_model.palette
+            from pyfiji.ij1 import composite_image
+
+            palette = composite_image.get_channel_lut(imp).palette  # :1995
+        else:
+            if imp.image_type == image_plus.COLOR_RGB:            # :1999-2000
+                self.interp.error("Non-RGB image expected")
+            palette = imp.color_model.palette                     # :2001
         reds.set_array([Variable(0, float(int(palette[i, 0])), None)
                         for i in range(len(palette))])
         greens.set_array([Variable(0, float(int(palette[i, 1])), None)
@@ -1926,12 +1936,13 @@ class Functions:
             palette[i, 0] = _jbyte(reds[i])
             palette[i, 1] = _jbyte(greens[i])
             palette[i, 2] = _jbyte(blues[i])
-        if imp.composite:                                         # :2036-2037
-            raise NotTranscribed(
-                "setLut on a composite image calls CompositeImage.setChannelLut "
-                "(Functions.java:2037), which ij1/composite_image.py does not have; "
-                "PyFiji's setLut is the :2038 arm, ImageProcessor.setColorModel")
-        image_processor.set_color_model(imp, lut_module.Lut(palette))   # :2038
+        new_lut = lut_module.Lut(palette)                         # :2034
+        if imp.composite:                                         # :2035-2036
+            from pyfiji.ij1 import composite_image
+
+            composite_image.set_current_channel_lut(imp, new_lut) # :2036
+        else:
+            image_processor.set_color_model(imp, new_lut)         # :2038
         imp.update_and_draw()                                     # :2039
         self.updateNeeded = False                                 # :2040
 
@@ -2958,30 +2969,25 @@ class Functions:
           logged.
 
         So `print("[Log]", s)` and `print(s)` reach different code, and a port that only
-        joined-and-logged would silently redirect the first. Both special arms refuse by
-        name: the first wants `WindowManager.getFrame(title)` and an `Editor`/`TextPanel`
-        behind it, the second wants `File.open`'s writer, which `do_file` does not build.
-        `macros/Search.txt:90-91`, `:99` and `:136` take the plain arm every time — `:136`'s
-        `"\\\\Heading: …"` is a *Log* command and not a window one, and it reaches
-        `interp.log` like any other string.
+        joined-and-logged would silently redirect the first. `"[Title]"` routes through
+        `printToWindow` (`:3693-3764`) via `WindowManager.getFrame(title)` to an
+        `Editor` or `TextWindow`. `macros/Search.txt:90-91`, `:99` and `:136` take the
+        plain arm every time — `:136`'s `"\\\\Heading: …"` is a *Log* command and not a
+        window one, and it reaches `interp.log` like any other string.
 
         **`interp.inPrint` is set around the whole body** (`:3664`, `:3690`) and cleared on
         the `~0~` early return as well (`:3678`) — but **not** on the `printToWindow` one
-        (`:3668-3669`), which returns with the flag still set. ij1's own asymmetry, and the
-        arm it is on refuses here. It is read by `Interpreter.get_string_term`
-        to let a bare array name print as its elements, so a port that dropped it would
-        change what `print(array)` says rather than whether it says anything.
+        (`:3668-3669`), which returns with the flag still set. It is read by
+        `Interpreter.get_string_term` to let a bare array name print as its elements, so a
+        port that dropped it would change what `print(array)` says rather than whether it
+        says anything.
         """
         self.interp.inPrint = True                                # :3664
         s = self.get_first_string()                               # :3665
         if self.interp.next_token() == ord(','):                  # :3666
             if s.startswith("[") and s.endswith("]"):             # :3667-3669
-                raise NotTranscribed(
-                    "print(\"[Title]\", s) is Functions.printToWindow "
-                    "(Functions.java:3694-3730): it finds a Frame by title through "
-                    "WindowManager and writes into an Editor or a TextPanel. PyFiji's "
-                    "text windows do not expose either, and the Log arm at :3689 is what "
-                    "this port builds")
+                self._print_to_window(s)                          # :3668
+                return                                            # :3669
             if s == "~0~":                                        # :3670-3680
                 if self.writer is None:                           # :3671-3672
                     self.interp.error("File not open")
@@ -3001,6 +3007,105 @@ class Functions:
         self.interp.get_right_paren()                             # :3688
         self.interp.log(s)                                        # :3689
         self.interp.inPrint = False                               # :3690
+
+    def _print_to_window(self, s: str) -> None:
+        """`Functions.printToWindow`, `:3693-3720`."""
+        from pyfiji.ij1 import editor, text_window
+        from pyfiji.ij1.window_manager import WindowManager
+
+        title = s[1:-1]                                           # :3694
+        s2 = self.get_last_string()                               # :3695
+        is_command = s2.startswith("\\")                          # :3696
+        frame = WindowManager.get_frame(title)                    # :3697
+        if frame is None:                                         # :3698
+            self.interp.error("Window not found")                 # :3699
+        is_editor = editor.is_editor(frame)                       # :3700
+        if not (is_editor or text_window.is_text_window(frame)):  # :3701
+            self.interp.error("Window is not text window")        # :3702
+        if is_editor:                                             # :3703
+            frame.set_is_macro_window(True)                       # :3705
+            if is_command:                                        # :3706
+                self._handle_editor_command(frame, s2)            # :3707
+            else:                                                 # :3708
+                frame.append(s2)                                  # :3709
+        else:                                                     # :3710
+            if is_command:                                        # :3712
+                self._handle_text_window_command(frame, s2)       # :3713
+            else:                                                 # :3714
+                frame.append(s2)                                  # :3715
+                tp = frame.get_text_panel()                       # :3716
+                if tp is not None:                                # :3717
+                    tp.set_results_table(None)
+
+    @staticmethod
+    def _handle_editor_command(ed, s: str) -> None:
+        """`Functions.handleEditorCommand`, `:3722-3731`."""
+        if s.startswith("\\Update:"):                             # :3723
+            ta = ed.get_text_area()                               # :3724
+            text = s[8:]                                          # :3725
+            if hasattr(ta, "setPlainText"):
+                ta.setPlainText(text)                             # :3725
+            elif hasattr(ta, "set_text"):
+                ta.set_text(text)                                 # :3725
+            if hasattr(ta, "setReadOnly"):
+                ta.setReadOnly(True)                              # :3726
+            elif hasattr(ta, "set_editable"):
+                ta.set_editable(False)                            # :3726
+        elif s == "\\Close":                                      # :3727
+            ed.close()                                            # :3728
+        else:                                                     # :3729
+            ed.append(s)                                          # :3730
+
+    def _handle_text_window_command(self, tw, s: str) -> None:
+        """`Functions.handleTextWindowCommand`, `:3733-3764`."""
+        from pyfiji.ij1.histogram import parse_double as tools_parse_double
+
+        tp = tw.get_text_panel()                                  # :3734
+        if s.startswith("\\Update:"):                             # :3735
+            n = tp.get_line_count()                               # :3736
+            s2 = s[8:]                                            # :3737
+            if n == 0:                                            # :3738
+                tp.append(s2)                                     # :3739
+            else:                                                 # :3740
+                tp.set_line(n - 1, s2)                            # :3741
+            if hasattr(tw, "update_display"):
+                tw.update_display()
+        elif s.startswith("\\Update"):                            # :3742
+            cindex = s.find(":")                                  # :3743
+            if cindex == -1:                                      # :3744
+                tp.append(s)                                      # :3745
+                if hasattr(tw, "update_display"):
+                    tw.update_display()
+                return
+            nstr = s[7:cindex]                                    # :3746
+            parsed = tools_parse_double(nstr, -1.0)               # :3747
+            line = -1 if math.isnan(parsed) else _jint(parsed)    # :3747
+            if line < 0:                                          # :3748
+                self.interp.error("Row index<0 or NaN")
+            count = tp.get_line_count()                           # :3749
+            while line >= count:                                  # :3750
+                tp.append("")                                     # :3751
+                count += 1                                        # :3752
+            s2 = s[cindex + 1:]                                   # :3754
+            tp.set_line(line, s2)                                 # :3755
+            if hasattr(tw, "update_display"):
+                tw.update_display()
+        elif s == "\\Clear":                                      # :3756
+            tp.clear()                                            # :3757
+            if hasattr(tw, "update_display"):
+                tw.update_display()
+        elif s == "\\Close":                                      # :3758
+            tw.close()                                            # :3759
+        elif s.startswith("\\Headings:"):                         # :3760
+            headings = s[10:]                                     # :3761
+            if hasattr(tw, "set_column_headings"):
+                tw.set_column_headings(headings)                  # :3761
+            else:
+                tp.set_column_headings(headings)                  # :3761
+        else:                                                     # :3762
+            tp.append(s)                                          # :3763
+            if hasattr(tw, "update_display"):
+                tw.update_display()
 
     def show_status(self) -> None:
         """`showStatus`, `:2878-2897` — and the `!` prefix is a **mode**, not a decoration.
@@ -3672,18 +3777,19 @@ class Functions:
             elif name == "addRadioButtonGroup":                   # :4090-4091
                 self.add_radio_button_group(self.gd)
             elif name == "addMessage":                            # :4092-4107
-                msg = self.get_first_string()
+                msg = self.get_first_string()                     # :4093
                 font = None                                       # :4094
                 color = None                                      # :4095
-                if self.interp.next_token() == ord(','):          # :4096-4105
-                    raise NotTranscribed(
-                        "Dialog.addMessage(msg, size) and (msg, size, color) build a "
-                        "SansSerif PLAIN font at :4104 and decode a colour name through "
-                        "ij.plugin.Colors.decode at :4102; PyFiji has neither Colors nor "
-                        "a measured peer metric for a message in a size other than the "
-                        "dialog's own, and GenericDialog.add_message takes both as "
-                        "arguments. The one-argument form at :4107 is what this port "
-                        "builds, and it is what macros/Search.txt:32 calls")
+                if self.interp.next_token() == ord(','):          # :4096
+                    from pyfiji.ij1 import colors
+
+                    self.interp.get_comma()                       # :4097
+                    font_size = _jint(self.interp.get_expression())  # :4098
+                    if self.interp.next_token() == ord(','):      # :4099
+                        self.interp.get_comma()                   # :4100
+                        color_name = self.interp.get_string()     # :4101
+                        color = colors.decode(color_name, colors.BLACK)  # :4102
+                    font = ("SansSerif", font_size)               # :4104
                 self.interp.get_right_paren()                     # :4106
                 self.gd.add_message(msg, font, color)             # :4107
             elif name == "addHelp":                               # :4108-4109
@@ -4205,6 +4311,8 @@ class Functions:
         color = None                                              # :3080
         line_width = 1.0                                          # :3081
         index = 0                                                 # :3082
+        dx = 0.0                                                  # :3083
+        dy = 0.0                                                  # :3083
         count_or_index = float("nan")                             # :3084
         two_arg_command = cmd in (                                # :3085-3088
             "open", "save", "rename", "set color", "set fill color",
@@ -4231,8 +4339,8 @@ class Functions:
                 index = _jint(self.interp.get_expression())       # :3108
                 self.interp.get_right_paren()                     # :3109
         elif cmd == "translate":                                  # :3111
-            self.get_next_arg()                                   # :3112
-            self.get_last_arg()                                   # :3113
+            dx = self.get_next_arg()                              # :3112
+            dy = self.get_last_arg()                              # :3113
         else:
             self.interp.get_right_paren()                         # :3115
 
@@ -4266,6 +4374,9 @@ class Functions:
         elif cmd == "index":                                      # :3141
             count_or_index = float(rm.get_selected_index())       # :3142
         elif cmd == "translate":                                  # :3143
+            if hasattr(rm, "translate"):
+                rm.translate(dx, dy)                              # :3144
+                return float("nan")                               # :3145
             raise NotTranscribed("RoiManager.translate (RoiManager.java:2491-2507)")
         else:                                                     # :3146
             if not rm.run_command(cmd):                           # :3147
