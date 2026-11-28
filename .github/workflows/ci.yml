@@ -23,10 +23,10 @@ jobs:
           - "3.12"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -157,7 +157,7 @@ jobs:
           - windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # CITATION.cff drives GitHub's "Cite this repository" button and Zenodo's DOI metadata.
       # The official cffconvert action is a Docker container, so it runs on Linux only.
@@ -168,7 +168,7 @@ jobs:
           args: "--validate"
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
