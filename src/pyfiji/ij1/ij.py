@@ -1315,6 +1315,13 @@ class Ij:
                        f"Help>Update ImageJ to upgrade to the latest version.")
         return less_than                                         # :1242
 
+    # -- IJ.runMacro, IJ.java:153-166 --------------------------------------
+    def run_macro(self, macro, arg=""):
+        """`IJ.runMacro`, `IJ.java:153-166` — run a macro string on this thread."""
+        from pyfiji.ij1.macro_runner import Macro_Runner
+
+        return Macro_Runner().run_macro(macro, arg)          # :164-165
+
     # -- IJ.runMacroFile, IJ.java:175-182 ---------------------------------
     def run_macro_file(self, name, arg=None):
         """*"Runs the specified macro or script file in the current thread."*
@@ -3054,8 +3061,28 @@ class Ij:
         except Exception as e:                                      # :2248-2250
             return f"Error: {e}"
 
-    def open_image(self, path):
-        """`IJ.openImage(String)`, IJ.java:1982-1987 — `Opener.openImage` inside the bracket.
+    def open(self, path=None, n=None):
+        """`IJ.open`, `IJ.java:1944-1971` — all three overloads."""
+        from pyfiji.ij1 import opener
+
+        if path is not None:
+            path = os.fspath(path)
+        if n is not None:                                                  # :1966-1971
+            imp = self.open_image(path, n)                                 # :1969
+            if imp is not None:                                            # :1970
+                imp.show()
+            return
+        self._macro_running = True                                         # :1957
+        try:
+            if path is None or path == "":                                 # :1958
+                opener.open()                                              # :1959
+            else:
+                opener.open(path)                                          # :1961
+        finally:
+            self._macro_running = False                                    # :1962
+
+    def open_image(self, path, n=None):
+        """`IJ.openImage`, `IJ.java:1982-1994` — `Opener.openImage` inside the bracket.
 
             macroRunning = true;
             ImagePlus imp = (new Opener()).openImage(path);
@@ -3081,15 +3108,18 @@ class Ij:
         caller that reads the null, and it asks `WindowManager` whether the count moved rather
         than trusting it — see that module.
 
-        The `(String, int)` overload at `:1990-1994` is a different door: it calls
-        `doNotUseBioFormats()` first, so it is *not* what this one reduces to with `n=0`.
-        Not transcribed; no row reaches it.
+        The `(String, int)` overload at `:1990-1994` delegates to `opener.open_image(path, n)`
+        (`doNotUseBioFormats()` is omitted because Bio-Formats is out of scope per ADR 0012).
         """
         from pyfiji.ij1 import opener
 
+        if n is not None:                                                  # :1990-1994
+            return opener.open_image(path, n)                              # :1993
         self._macro_running = True                                         # :1983
-        imp = opener.open_image(path)                                      # :1984
-        self._macro_running = False                                        # :1985
+        try:
+            imp = opener.open_image(path)                                  # :1984
+        finally:
+            self._macro_running = False                                    # :1985
         return imp                                                         # :1986
 
     # -- the format dispatcher ---------------------------------------------

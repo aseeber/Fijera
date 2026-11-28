@@ -972,8 +972,8 @@ def get_tiff_info(directory, name):
 # --------------------------------------------------------------------------
 # Reading the pages
 # --------------------------------------------------------------------------
-def read_tiff_planes(source, silent_mode=False):
-    """Every page of a TIFF, in file order, with the header of the first.
+def read_tiff_planes(source, silent_mode=False, slice_index=None):
+    """Every page of a TIFF (or a single 1-based `slice_index`), with the header of the first.
 
     `source` is a path **or an open binary stream**, which is ij1's own split: it has
     `openTiff(String directory, String name)` and `openTiff(InputStream in, String
@@ -981,6 +981,10 @@ def read_tiff_planes(source, silent_mode=False):
     (`Opener.java:935`, `:1000`, meeting at `:1138`). The stream form is how a TIFF
     inside a zip is read (`openZip`, `:1049`), so it is not a convenience — it is the
     only door that path has.
+
+    When `slice_index` is given (`Opener.openTiff(String, int)`, `Opener.java:953-984`),
+    only that 1-based slice is decoded (raising `ValueError` if out of `1..N` range) and
+    `header` still comes from page 1 (`info[0]`).
 
     Returns `(pages, header)` where pages is a list of 2-D arrays rather than a
     stacked one, because pages of different shapes are a real TIFF and the caller
@@ -1007,15 +1011,61 @@ def read_tiff_planes(source, silent_mode=False):
     """
     import tifffile
 
-    IJ.reset_escape()                                             # :844
+    if slice_index is None:
+        IJ.reset_escape()                                         # :844
     out = []
     # `str()` on a path and the object itself on a stream. tifffile takes either, and
     # the `read` test is how a `pathlib.Path` is told from a `BytesIO` without
     # importing `io` to isinstance against.
-    with tifffile.TiffFile(source if hasattr(source, "read") else str(source)) as tf:
+    target = source if hasattr(source, "read") else str(source)
+    try:
+        tf_ctx = tifffile.TiffFile(target)
+    except OSError as e:
+        if slice_index is not None:
+            msg = str(e) or type(e).__name__
+            IJ.error("Open TIFF", msg)                            # :959-963
+            return None
+        raise
+    except tifffile.TiffFileError:
+        if slice_index is not None:
+            return None                                           # :965
+        raise
+    with tf_ctx as tf:
         pages = tf.pages
         n = len(pages)
         header = read_header(tf, pages[0]) if n else TiffHeader()
+        if slice_index is not None:
+            if n == 0:
+                return None                                       # :965
+            n_images = _n_images(header, _compression_of(pages[0])) if n == 1 else n
+            if (n == 1 and n_images > 1 and tf.series
+                    and tf.series[0].ndim >= 3 and tf.series[0].shape[0] == n_images):
+                if slice_index < 1 or slice_index > n_images:     # :968-969
+                    raise ValueError(f"N out of 1-{n_images} range")
+                comp = int(pages[0].compression)
+                refuse_compression(comp, slice_index)
+                return [tf.series[0].asarray()[slice_index - 1]], header
+            if slice_index < 1 or slice_index > n:                # :975-976
+                raise ValueError(f"N out of 1-{n} range")
+            idx = slice_index - 1
+            page = pages[idx]
+            comp = int(page.compression)
+            refuse_compression(comp, slice_index)
+            try:
+                plane = page.asarray()
+            except ValueError:
+                if comp != TIFF_LZW:
+                    raise
+                try:
+                    plane = _decode_lzw_page(source, idx)
+                except Exception as exc:
+                    raise CompressionNotAvailable(
+                        f"page {slice_index} is LZW-compressed (TIFF compression {comp}) and "
+                        "could not be decoded without `imagecodecs`: run "
+                        '`pip install "pyfiji[codecs]"` to install LZW codec support. '
+                        f"ADR 0012 ({exc})"
+                    ) from exc
+            return [plane], header
         # #52 removed a `refuse_file_type(header.file_type)` here, whose one arm was
         # RGB48. It is now read (`rgb48_channels`), and there is no second type ADR 0012's
         # reader has to stop on the header alone — `_image_type` refuses on the array's
@@ -1282,12 +1332,26 @@ def _run_tiff_postprocessors(imp, source, ome_xml: str | None):
     return imp
 
 
-def open_image(path, silent_mode=False):
-    """Opener.openImage, Opener.java:239 — an ImagePlus, not shown.
+def get_path():
+    """Opener.getPath, Opener.java:417-425 — file dialog returning full path or None."""
+    od = open_dialog.OpenDialog("Open", "")               # :418
+    directory = od.get_directory()                        # :419
+    name = od.get_file_name()                             # :420
+    if name is None:                                      # :421
+        return None                                       # :422
+    return directory + name                               # :424
+
+
+def open_image(path, n=None, silent_mode=False):
+    """Opener.openImage, Opener.java:234-258 — an ImagePlus, not shown.
 
     `Opener.openImage` returns without displaying anything, which is why a scripted
     measurement can drive it with no window (`tools/convert_reference.js` depends on
     that). Showing is the caller's job.
+
+    When `n` is given (`Opener.openImage(String, int)`, `Opener.java:250-258`), opens
+    only the 1-based `n`-th slice of a TIFF stack (raising `ValueError` if `path` is not
+    a TIFF or `n` is out of range).
 
     **Returns `None` if the read was cancelled**, which is not an error and is not
     raised: `openTiffStack` returns null and its caller reports the file as
@@ -1299,14 +1363,24 @@ def open_image(path, silent_mode=False):
     """
     from pyfiji.ij1 import avi_reader, pgm_reader
 
+    if n is not None:                                     # Opener.java:250-258
+        if path is None or path == "":                    # :251
+            path = get_path()                             # :252
+        if path is None:                                  # :253
+            return None
+        file_type = get_file_type(path)                   # :254
+        if file_type != TIFF:                             # :255
+            raise ValueError("Opener: TIFF file required")  # :256
+        return open_tiff(path, n=n, silent_mode=silent_mode)  # :257
+
     path = pathlib.Path(path)
     file_type = get_file_type(path)
     if file_type == TIFF:
-        return open_tiff(path, silent_mode)
+        return open_tiff(path, silent_mode=silent_mode)
     if file_type == PGM:
         return pgm_reader.run(path)
     if file_type == ZIP:                         # Opener.java:365-366
-        return open_zip(path)
+        return open_zip(path, silent_mode)
     if file_type == JPEG:                        # Opener.java:353-354
         return open_jpeg_or_gif(_with_separator(str(path.parent)), path.name)
     if file_type == PNG:                         # Opener.java:359-360
@@ -2067,7 +2141,7 @@ def open_temp_image(directory, name, silent_mode=True):
     path = pathlib.Path(directory) / name if directory else pathlib.Path(name)
     file_type = get_file_type(path)
     if file_type in TRANSCRIBED_TYPES:
-        return open_image(path, silent_mode)
+        return open_image(path, silent_mode=silent_mode)
     if file_type in READER_TYPES:
         raise NotTranscribed(
             f"{name}: getFileType returned {type_name(file_type)} ({file_type}), "
@@ -2080,8 +2154,8 @@ def open_temp_image(directory, name, silent_mode=True):
     return None                                            # `openImage` -> null
 
 
-def open_tiff(path, silent_mode=False):
-    """Opener.openTiff(String, String), Opener.java:935-950 — a TIFF by path.
+def open_tiff(path, n=None, silent_mode=False):
+    """Opener.openTiff(String, String) and openTiff(String, int), Opener.java:935-984.
 
     ij1 splits below this on whether the file says `images=N`: with it, one
     `FileInfo` with `nImages>1` goes to `FileOpener.openStack` and reads a
@@ -2090,15 +2164,21 @@ def open_tiff(path, silent_mode=False):
     end in `setCalibration` — and it is why an ij1-written stack and a foreign one
     open at different display ranges.
 
+    When `n` is given (`Opener.openTiff(String, int)`, `Opener.java:953-984`), only the
+    1-based `n`-th slice is decoded (using page 1's `FileInfo`/header), raising
+    `ValueError("N out of 1-N range")` when `n` is out of bounds.
+
     The `FileInfo` is `TiffDecoder`'s (`TiffDecoder.java:595-597`): the format, the
     directory with its separator, and the name. No `url`, which is what makes a
     local TIFF's `img.fi` end in `|-`.
     """
     path = pathlib.Path(path)
+    slice_index = None if n is None else int(n)
     return _open_tiff(
         path, path.name, silent_mode,
         FileInfo(directory=str(path.parent) + os.sep, file_name=path.name,
-                 file_format=FORMAT_TIFF))
+                 file_format=FORMAT_TIFF),
+        slice_index=slice_index)
 
 
 def open_tiff_stream(stream, name, silent_mode=False):
@@ -2120,14 +2200,14 @@ def open_tiff_stream(stream, name, silent_mode=False):
                                file_format=FORMAT_TIFF))
 
 
-def _open_tiff(source, name, silent_mode, file_info):
+def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     """The shared body — ij1's `openTiff2` plus `FileOpener`'s header work.
 
     Split out because ij1 splits: two `openTiff` overloads differ only in how the
     `TiffDecoder` is built and in what `FileInfo` comes out of it, and they meet at
     `openTiff2` (`Opener.java:1138`).
     """
-    result = read_tiff_planes(source, silent_mode)
+    result = read_tiff_planes(source, silent_mode, slice_index=slice_index)
     if result is None:
         return None                              # Escape; Opener.java:851-853
     pages, header = result
@@ -2270,7 +2350,7 @@ def _open_tiff(source, name, silent_mode, file_info):
     return imp
 
 
-def open_zip(path):
+def open_zip(path, silent_mode=False):
     """Opener.openZip, Opener.java:1028-1077 — the first entry, and only the first.
 
     **It reads `zis.getNextEntry()` once.** A zip holding ten TIFFs opens as one
@@ -2291,12 +2371,13 @@ def open_zip(path):
     Both are in the effect reference's cell for the row, one field apart, so this is
     measured rather than reasoned about.
 
-    THREE ARMS BESIDES `.tif`, none of them transcribed and each for its own reason:
+    THREE ARMS BESIDES `.tif`, all transcribed:
 
-    * **`.roi`** (`:1039-1047`) does not open an image at all — it hands the path to
-      `roiManager("Open", …)` through `IJ.runMacro`, so ij1's own route to it is the
-      macro interpreter. PyFiji has none (`ij1/macro.py` is deliberately the options
-      protocol and nothing else) and no `RoiManager`.
+    * **`.roi`** (`:1039-1047`) does not open an image at all — when not `silent_mode`,
+      if called inside a batch-mode macro with no `RoiManager` instance it logs ij1's
+      hint (`"Use roiManager(\"Open\", path) instead of open(path)\nto open ROI sets in "
+      "batch mode macros."`), otherwise it hands the path to `roiManager("Open", …)`
+      through `IJ.run_macro`, and returns `None`.
     * **`.dcm`** (`:1050-1053`) is **built as of #55** and reaches `dicom.open_dicom`.
       It used to be refused for needing *"ij.plugin.DICOM, 6,118 lines"*, and both
       numbers in that sentence were doing more work than they earned: 5140 of the 6118
@@ -2320,6 +2401,7 @@ def open_zip(path):
     from pyfiji.ij1 import dicom
 
     path = pathlib.Path(path)
+    roi_set = False
     try:
         with zipfile.ZipFile(path) as zf:
             entries = zf.infolist()                       # :1032-1033
@@ -2327,12 +2409,8 @@ def open_zip(path):
                 return None
             name = entries[0].filename                    # :1038
             if name.endswith(".roi"):                     # :1039
-                raise NotTranscribed(
-                    f"{path.name} holds {name}: a zipped ROI set, which ij1 opens by "
-                    "running `roiManager(\"Open\", getArgument())` through the macro "
-                    "interpreter (Opener.java:1039-1047). PyFiji has neither an "
-                    "interpreter nor a RoiManager")
-            if name.endswith(".tif"):                     # :1048-1049
+                roi_set = True
+            elif name.endswith(".tif"):                   # :1048-1049
                 imp = open_tiff_stream(io.BytesIO(zf.read(entries[0])), name)
             elif name.endswith(".dcm"):                   # :1050-1053
                 # #55. The name is the ZIP entry's and not the archive's, which is why
@@ -2340,8 +2418,12 @@ def open_zip(path):
                 # the four lines below overwrite the second and leave the first alone.
                 imp = dicom.open_dicom(zf.read(entries[0]), name)
             else:                                         # :1054-1061
-                IJ.error("Opener", "This ZIP archive does not contain a TIFF or "
-                                   f"DICOM file, or ROIs:\n   {path}")
+                msg = ("This ZIP archive does not contain a TIFF or "
+                       f"DICOM file, or ROIs:\n   {path}")
+                if silent_mode:                           # :1057-1058
+                    IJ.log(msg)
+                else:                                     # :1059-1060
+                    IJ.error("Opener", msg)
                 return None
     except (zipfile.BadZipFile, OSError) as e:             # :1064-1066
         # **Both classes, and `BadZipFile` is the one that matters.** ij1 catches
@@ -2355,6 +2437,17 @@ def open_zip(path):
         # narrowing is what keeps a PyFiji gap distinguishable from a broken file.
         IJ.error("Opener", f"{type(e).__name__}: {e}")
         return None
+    if roi_set:                                           # :1039-1047
+        if not silent_mode:                               # :1041
+            from pyfiji.ij1 import macro, roi_manager     # noqa: PLC0415
+
+            if (IJ.is_macro() and macro.is_batch_mode()
+                    and roi_manager.get_instance() is None):  # :1042
+                IJ.log('Use roiManager("Open", path) instead of open(path)\n'
+                       'to open ROI sets in batch mode macros.')  # :1043
+            else:                                         # :1044
+                IJ.run_macro('roiManager("Open", getArgument());', str(path))  # :1045
+        return None                                       # :1046
     if imp is None:
         return None                          # Escape, through `open_tiff_stream`
     fi = imp.original_file_info()                          # :1069
