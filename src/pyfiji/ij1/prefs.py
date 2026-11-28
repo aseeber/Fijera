@@ -1384,6 +1384,18 @@ point_auto_next_slice: bool = False
 #: having a reader for it is the other row's. [#325](https://github.com/aseeber/PyFiji/issues/325).
 auto_live_plots: bool = False
 
+#: `Prefs.showAllSliceOnly` (`Prefs.java:104`, `public static boolean showAllSliceOnly = true;`).
+#: `SHOW_ALL_SLICE_ONLY_BIT` below has `loaded=False` because its load line (`:570`) is
+#: commented out in ij1, so a session starts at `true` regardless of `IJ_Prefs.txt` and
+#: `RoiManager.runCommand("associate", ...)` (`RoiManager.java:2376-2379`) updates it in memory.
+show_all_slice_only: bool = True
+
+#: `Prefs.useNamesAsLabels` (`Prefs.java:146`, `public static boolean useNamesAsLabels;`).
+#: Plain `public static boolean` with no load line, no save line and no bit in either options
+#: word, written by `RoiManager.runCommand("usenames", ...)` (`RoiManager.java:2384-2391`) and
+#: read by `RoiManager.newOverlay` (`RoiManager.java:2781`).
+use_names_as_labels: bool = False
+
 #: `Prefs.blackBackground` (`Prefs.java:76`), **read through `bit()` and not as a field**,
 #: because it *is* a bit: `loadOptions` sets it from bit 4 at `:560` and `saveOptions`
 #: writes it back at `:606`.
@@ -1603,7 +1615,7 @@ def reset() -> None:
     _read.clear()
     global _loaded_path, _imagej_dir, _props_loaded, _properties_path, _images_url
     global _auto_run_examples, _black_background, pad_edges, _transparent_index
-    global _own_loaded_path
+    global _own_loaded_path, show_all_slice_only, use_names_as_labels
     _loaded_path = None
     # PyFiji's own file goes with ij1's, for the same reason: "a fresh launch" means
     # neither file has been read. **`_pyfiji_prefs_dir_override` deliberately does not**,
@@ -1625,6 +1637,8 @@ def reset() -> None:
     # declared value *is* its only value on a fresh JVM. See its declaration for the five
     # sites and for why `Process ▸ Binary ▸ Options...` can change it and never save it.
     pad_edges = False
+    show_all_slice_only = True
+    use_names_as_labels = False
     # `Prefs.transparentIndex` back to its declared `-1`, and here the hygiene is sharper
     # than `pad_edges`': this field selects a whole *arm* of `PNG_Writer.writeImage` rather
     # than a pixel at an edge, so a test that set it and did not clear it would make the next
