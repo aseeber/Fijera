@@ -2047,14 +2047,17 @@ class RoiManager:
                 WindowManager.set_temp_current_image(None)        # :2331
 
         if line_width is not _UNSET:                              # :2543-2551, (cmd, hex, lw)
+            from pyfiji.ij1 import colors                         # noqa: PLC0415
+
             hex_color = None if name is _UNSET else name
             if hex_color is None and line_width == 1.0 and (
                     IJ.alt_key_down() and not macro.is_batch_mode()):
                 self.add_roi_prompting(True)                      # :2545
             else:
-                if hex_color is not None:
-                    raise NotTranscribed("Colors.decode (Colors.java:139-160)")
-                self._add_roi(None, False, None, int(round(line_width)))  # :2548
+                color = (colors.decode(hex_color, colors.CYAN)
+                         if hex_color is not None else None)      # :2547
+                self._add_roi(None, False, color,
+                              int(round(line_width)))             # :2548
             return True                                           # :2550
 
         if name is not _UNSET:                                    # :2337-2394, (cmd, name)
@@ -2124,7 +2127,7 @@ class RoiManager:
 
     def _run_command_two(self, cmd, name):
         """`runCommand(String, String)`, `RoiManager.java:2337-2394`."""
-        from pyfiji.ij1 import opener, prefs
+        from pyfiji.ij1 import colors, opener, prefs
 
         cmd = cmd.lower()                                         # :2338
         self.macro = True                                         # :2339
@@ -2142,22 +2145,91 @@ class RoiManager:
             if cmd == "rename":                                   # :2356
                 self.rename(name)                                 # :2357
                 return True                                       # :2359
-            if cmd in ("set color", "set fill color"):            # :2360-2369
-                raise NotTranscribed("Colors.decode (Colors.java:139-160)")
+            if cmd == "set color":                                # :2360
+                color = colors.decode(name, colors.CYAN)          # :2361
+                self.set_properties(color, -1, None)              # :2362
+                return True                                       # :2364
+            if cmd == "set fill color":                           # :2365
+                fill_color = colors.decode(name, colors.CYAN)     # :2366
+                self.set_properties(None, -1, fill_color)         # :2367
+                return True                                       # :2369
             if cmd == "set line width":                           # :2370
-                raise NotTranscribed("RoiManager.setProperties (RoiManager.java:1509-1643)")
+                lw_val = _parse_double(name, 0)                   # :2371
+                line_width = 0 if lw_val != lw_val else int(lw_val)
+                if line_width >= 0:                               # :2372
+                    self.set_properties(None, line_width, None)   # :2373
+                return True                                       # :2375
             if cmd == "associate":                                # :2376
-                raise NotTranscribed(
-                    "RoiManager.options / Prefs.showAllSliceOnly (RoiManager.java:1918-1959)")
+                prefs.show_all_slice_only = (name == "true")      # :2377
+                return True                                       # :2379
             if cmd == "centered":                                 # :2380
                 self.restore_centered = (name == "true")          # :2381
                 return True                                       # :2383
             if cmd == "usenames":                                 # :2384
-                raise NotTranscribed(
-                    "RoiManager.options / Prefs.useNamesAsLabels (RoiManager.java:1918-1959)")
+                prefs.use_names_as_labels = (name == "true")      # :2385
+                if self.labels_state:                             # :2387
+                    imp = WindowManager.current_image             # :2388
+                    if imp is not None:                           # :2389
+                        imp.draw()                                # :2389
+                return True                                       # :2391
             return False                                          # :2393
         finally:
             self.macro = False
+
+    def set_properties(self, color=None, line_width=-1, fill_color=None):
+        """`setProperties(Color, int, Color)`, `RoiManager.java:1509-1643`."""
+        show_dialog = (color is None and line_width == -1
+                       and fill_color is None)                    # :1510
+        indexes = self.get_indexes()                              # :1511
+        n = len(indexes)                                          # :1512
+        if n == 0:                                                # :1513
+            return
+        if show_dialog:                                           # :1524
+            raise NotTranscribed(
+                f"PyFiji has no {BUTTON_REFUSALS['Properties...']} yet")
+        imp = WindowManager.current_image                         # :1560
+        if (n == self.get_count() and n > 1 and not IJ.is_macro()
+                and imp is not None and imp.get_window() is not None):  # :1561
+            from pyfiji.ij1.generic_dialog import GenericDialog   # noqa: PLC0415
+
+            gd = GenericDialog("ROI Manager")                     # :1562
+            gd.add_message(f"Apply changes to all {n} selections?")  # :1563
+            gd.show_dialog()                                      # :1564
+            if gd.was_canceled:                                   # :1565
+                return
+        for idx in indexes:                                       # :1567
+            entry = self.rois[idx]                                # :1568
+            if entry is None:                                     # :1569
+                continue
+            if color is not None:                                 # :1570
+                entry.stroke_color = color                        # :1571
+            if line_width >= 0:                                   # :1572
+                entry.set_stroke_width(line_width)                # :1573
+            entry.set_fill_color(fill_color)                      # :1574
+        ic = imp.get_canvas() if imp is not None else None        # :1601
+        roi = imp.roi if imp is not None else None                # :1602
+        showing_all = (ic is not None
+                       and ic.show_all_list is not None)          # :1603
+        if roi is not None and (n == 1 or not showing_all):       # :1604
+            if line_width >= 0:                                   # :1605
+                roi.set_stroke_width(line_width)
+            if color is not None:                                 # :1606
+                roi.stroke_color = color
+            if fill_color is not None:                            # :1608
+                roi.set_fill_color(fill_color)
+        if line_width > 1 and not showing_all and roi is None:    # :1617
+            self.show_all(SHOW_ALL)                               # :1618
+        if imp is not None:                                       # :1621
+            imp.draw()
+
+    def translate(self, dx, dy):
+        """`translate(double, double)`, `RoiManager.java:2509-2517`."""
+        rois = self.get_selected_rois_as_array()                  # :2511
+        for roi in rois:                                          # :2512
+            roi.translate(dx, dy)                                 # :2513
+        imp = WindowManager.current_image                         # :2514
+        if imp is not None:                                       # :2515
+            imp.draw()                                            # :2516
 
     @staticmethod
     def _refuse_verb(cmd):
