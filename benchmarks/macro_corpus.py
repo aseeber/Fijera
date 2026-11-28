@@ -1,6 +1,6 @@
-"""Real-world 70-macro ImageJ (.ijm) community corpus & benchmark harness.
+"""Real-world 80-macro ImageJ (.ijm) community corpus & benchmark harness.
 
-Runs 70 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
+Runs 80 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
 against deterministically generated synthetic microscopy images in temporary
 directories (no binary fixtures committed to git; never touches user prefs or
 Fiji.app; never opens any GUI window).
@@ -138,8 +138,22 @@ class _HeadlessTextWindow:
         if title2 != title:
             self.text_panel.set_title(title2)
         self.is_results_table = is_results_table
+        self._loc = (0, 0)
+        self._size = (int(width), int(height))
         WindowManager.add_window(self)
         WindowManager.set_window(self)
+
+    def get_location(self):
+        return self._loc
+
+    def set_location(self, x, y):
+        self._loc = (int(x), int(y))
+
+    def get_size(self):
+        return self._size
+
+    def set_size(self, w, h):
+        self._size = (int(w), int(h))
 
     def get_title(self):
         return self.title
@@ -2132,6 +2146,261 @@ def _check_70(r: MacroRunResult) -> tuple[bool, str]:
         and units == "\u00b5m|\u00b5m|\u00b5m|s|Gray Value"
     )
     return ok, f"rows={rows}, peak_z={peak_z}, sel=({sel_s},{sel_e}), clip={clip_ok}"
+
+
+# --- Batch 25 / v0.4.0 Corpus Expansion (Macros 71-80) ---
+
+def _setup_71(d: pathlib.Path) -> None:
+    arr = _synth_disc_grid(size=96, centers=[(24, 24, 10, 200), (68, 64, 10, 220)])
+    _write_tif(d / "ovl_r2_71.tif", arr)
+
+
+def _check_71(r: MacroRunResult) -> tuple[bool, str]:
+    sz = int(round(_f(r.metrics, "ov_size")))
+    bd = int(round(_f(r.metrics, "flat_bd")))
+    g_edge = int(round(_f(r.metrics, "g_edge")))
+    ok = sz == 2 and bd == 24 and g_edge == 255
+    return ok, f"ov={sz}, bd={bd}, stroke_g={g_edge}"
+
+
+def _setup_72(d: pathlib.Path) -> None:
+    arr = _synth_disc_grid(size=96, centers=[(24, 24, 10, 180), (68, 64, 10, 220)])
+    _write_tif(d / "ovl_opts_72.tif", arr)
+
+
+def _check_72(r: MacroRunResult) -> tuple[bool, str]:
+    h0 = int(round(_f(r.metrics, "h0")))
+    h1 = int(round(_f(r.metrics, "h1")))
+    h2 = int(round(_f(r.metrics, "h2")))
+    nr = int(round(_f(r.metrics, "nr")))
+    m0 = _f(r.metrics, "m0")
+    m1 = _f(r.metrics, "m1")
+    fill_mean = _f(r.metrics, "fill_mean")
+    ok = (
+        h0 == 0 and h1 == 1 and h2 == 0
+        and nr == 2 and 120.0 < m0 < 185.0 and m1 > m0
+        and 10.0 < fill_mean < 40.0
+    )
+    return ok, f"hide={h0}->{h1}->{h2}, nr={nr}, m=({m0:.1f},{m1:.1f}), fill={fill_mean:.1f}"
+
+
+def _setup_73(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:64, 0:64]
+    img = np.full((64, 64), 20, dtype=np.uint8)
+    img[(xx >= 10) & (xx < 26) & (yy >= 14) & (yy < 24)] = 210
+    _write_tif(d / "rot_ovl_73.tif", img)
+
+
+def _check_73(r: MacroRunResult) -> tuple[bool, str]:
+    sz_rot = int(round(_f(r.metrics, "sz_rot")))
+    aw = int(round(_f(r.metrics, "aw")))
+    ah = int(round(_f(r.metrics, "ah")))
+    lx = int(round(_f(r.metrics, "lx")))
+    ly = int(round(_f(r.metrics, "ly")))
+    lw = int(round(_f(r.metrics, "lw")))
+    lh = int(round(_f(r.metrics, "lh")))
+    sz_tr = int(round(_f(r.metrics, "sz_tr")))
+    ok = sz_rot == 2 and aw > 10 and ah > 10 and lx == 34 and ly == 10 and lw == 34 and lh == 50 and sz_tr == 1
+    return ok, f"rot30=({aw}x{ah},sz={sz_rot}), tr90_line=({lx},{ly},{lw},{lh},sz={sz_tr})"
+
+
+def _setup_74(d: pathlib.Path) -> None:
+    arr = np.full((32, 32), 250, dtype=np.uint16)
+    arr[8:24, 8:24] = 1500
+    _write_tif(d / "info_threads_74.tif", arr)
+
+
+def _check_74(r: MacroRunResult) -> tuple[bool, str]:
+    from pyfiji.ij1.window_manager import WindowManager
+
+    threads_open = int(round(_f(r.metrics, "threads_open")))
+    info1_open = int(round(_f(r.metrics, "info1_open")))
+    info2_open = int(round(_f(r.metrics, "info2_open")))
+    win_cnt = int(round(_f(r.metrics, "win_cnt")))
+    w1 = WindowManager.get_window("Info for info_sel_74.tif")
+    w2 = WindowManager.get_window("Info for info_nonsel_74.tif")
+    wt = WindowManager.get_window("Threads")
+    t1 = w1.get_text_panel().get_text() if w1 is not None else ""
+    t2 = w2.get_text_panel().get_text() if w2 is not None else ""
+    tt = wt.get_text_panel().get_text() if wt is not None else ""
+    has_sel = "Overlay: 2 selectable  elements" in t1
+    has_non_sel_hid = "Overlay: 2 non-selectable  elements (hidden)" in t2
+    has_threads_text = len(tt.strip()) > 0
+    ok = (
+        threads_open == 1 and info1_open == 1 and info2_open == 1
+        and win_cnt >= 3 and has_sel and has_non_sel_hid and has_threads_text
+    )
+    return ok, f"sel={int(has_sel)}, non_sel_hid={int(has_non_sel_hid)}, threads={threads_open}, wins={win_cnt}"
+
+
+def _setup_75(d: pathlib.Path) -> None:
+    centers = [
+        (24, 24, 9, 210),
+        (72, 26, 10, 220),
+        (104, 52, 8, 200),
+        (34, 88, 11, 230),
+        (86, 94, 10, 240),
+    ]
+    mask_src = _synth_disc_grid(size=128, centers=centers)
+    _write_tif(d / "mask_src_75.tif", mask_src)
+    yy, xx = np.mgrid[0:128, 0:128]
+    fluor = np.full((128, 128), 100, dtype=np.uint16)
+    for idx, (cx, cy, rad, _) in enumerate(centers, start=1):
+        fluor[(xx - cx) ** 2 + (yy - cy) ** 2 <= rad * rad] = 1000 * idx
+    _write_tif(d / "fluor_75.tif", fluor)
+
+
+def _check_75(r: MacroRunResult) -> tuple[bool, str]:
+    ap_cnt = int(round(_f(r.metrics, "ap_count")))
+    ov_sz = int(round(_f(r.metrics, "ov_size")))
+    ov_cnt = int(round(_f(r.metrics, "ov_count")))
+    mean_fluor = _f(r.metrics, "mean_fluor")
+    ok = ap_cnt == 5 and ov_sz == 5 and ov_cnt == 5 and 2500.0 < mean_fluor < 3500.0
+    return ok, f"ap={ap_cnt}, ov={ov_sz}, ov_meas={ov_cnt}, mean_fluor={mean_fluor:.1f}"
+
+
+def _setup_76(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:48, 0:48]
+    planes = []
+    for t in range(5):
+        c1 = np.full((48, 48), 15, dtype=np.uint8)
+        cx = 10 + t * 7
+        c1[(xx - cx) ** 2 + (yy - 24) ** 2 <= 5 ** 2] = 230
+        c2 = np.full((48, 48), 10, dtype=np.uint8)
+        c2[yy >= 30] = 150
+        planes.extend([c1, c2])
+    _write_tif(d / "movie_76.tif", np.stack(planes, axis=0))
+
+
+def _check_76(r: MacroRunResult) -> tuple[bool, str]:
+    re_slices = int(round(_f(r.metrics, "re_slices")))
+    re_bd = int(round(_f(r.metrics, "re_bd")))
+    ov_r = int(round(_f(r.metrics, "ov_r")))
+    ov_g = int(round(_f(r.metrics, "ov_g")))
+    ov_b = int(round(_f(r.metrics, "ov_b")))
+    png_bytes = int(round(_f(r.metrics, "png_bytes")))
+    raw_bytes = int(round(_f(r.metrics, "raw_bytes")))
+    ok = (
+        re_slices == 5
+        and re_bd == 24
+        and ov_r == 255 and ov_g == 255 and ov_b == 0
+        and png_bytes > 5000 and raw_bytes > 20000
+    )
+    return ok, f"slices={re_slices}, bd={re_bd}, ov=({ov_r},{ov_g},{ov_b}), png={png_bytes}B, raw={raw_bytes}B"
+
+
+def _setup_77(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:96, 0:96]
+    img = np.full((96, 96), 20, dtype=np.uint8)
+    img[(xx - 30) ** 2 + (yy - 30) ** 2 <= 10 ** 2] = 110
+    img[(xx - 64) ** 2 + (yy - 64) ** 2 <= 12 ** 2] = 200
+    _write_tif(d / "hist_77.tif", img)
+
+
+def _check_77(r: MacroRunResult) -> tuple[bool, str]:
+    rows = int(round(_f(r.metrics, "rows")))
+    s1 = int(round(_f(r.metrics, "s1")))
+    e1 = int(round(_f(r.metrics, "e1")))
+    s2 = int(round(_f(r.metrics, "s2")))
+    e2 = int(round(_f(r.metrics, "e2")))
+    hi_px = int(round(_f(r.metrics, "hi_px")))
+    ok = rows == 256 and s1 == 160 and e1 == 240 and s2 == -1 and e2 == -1 and hi_px > 400
+    return ok, f"rows={rows}, sel=({s1},{e1})->({s2},{e2}), hi={hi_px}px"
+
+
+def _setup_78(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:32, 0:32]
+    spot = (xx - 16) ** 2 + (yy - 16) ** 2 <= 6 ** 2
+    planes = []
+    for t in range(4):
+        for z in range(3):
+            for c in range(2):
+                p = np.full((32, 32), 80 + c * 20, dtype=np.uint16)
+                p[spot] = 1000 + c * 500 + z * 200 + t * 100
+                planes.append(p)
+    _write_tif(d / "hyper_cal_78.tif", np.stack(planes, axis=0))
+
+
+def _check_78(r: MacroRunResult) -> tuple[bool, str]:
+    pc = int(round(_f(r.metrics, "pc")))
+    pz = int(round(_f(r.metrics, "pz")))
+    pt = int(round(_f(r.metrics, "pt")))
+    rc = int(round(_f(r.metrics, "rc")))
+    rz = int(round(_f(r.metrics, "rz")))
+    rt = int(round(_f(r.metrics, "rt")))
+    fps = _f(r.metrics, "fps")
+    rvw = _f(r.metrics, "rvw")
+    rvd = _f(r.metrics, "rvd")
+    vox = int(round(_f(r.metrics, "vox")))
+    ok = (
+        (pc, pz, pt) == (2, 2, 3)
+        and (rc, rz, rt) == (2, 3, 4)
+        and abs(fps - 2.0) < 1e-4
+        and abs(rvw - 0.25) < 1e-4
+        and abs(rvd - 1.2) < 1e-4
+        and vox == 24 * 32 * 32
+    )
+    return ok, f"pos=({pc},{pz},{pt}), ome={rc}x{rz}x{rt}, vw={rvw:.2f}, vd={rvd:.1f}"
+
+
+def _setup_79(d: pathlib.Path) -> None:
+    (d / "payload_79.txt").write_bytes(b"PyFiji-v0.4.0\n")
+
+
+def _check_79(r: MacroRunResult) -> tuple[bool, str]:
+    import hashlib
+
+    formatted = r.metrics.get("formatted", "")
+    md5s = r.metrics.get("md5s", "")
+    sha_file = r.metrics.get("sha_file", "")
+    rem = int(round(_f(r.metrics, "rem")))
+    v1 = int(round(_f(r.metrics, "v1")))
+    ver_ok = int(round(_f(r.metrics, "ver_ok")))
+    nb_tag = r.metrics.get("nb_tag", "")
+
+    expected_md5 = hashlib.md5(b"PyFiji-v0.4.0").hexdigest()
+    expected_sha = hashlib.sha256(b"PyFiji-v0.4.0\n").hexdigest()
+    ok = (
+        formatted == "Well_07_SNR=12.35"
+        and md5s == expected_md5
+        and sha_file == expected_sha
+        and rem == 2 and v1 == 40 and ver_ok == 1
+        and nb_tag == "QC_OK"
+    )
+    return ok, f"fmt={formatted}, md5={md5s[:8]}, sha={sha_file[:8]}, rem={rem}, v1={v1}"
+
+
+def _setup_80(d: pathlib.Path) -> None:
+    sdir = d / "screen_80"
+    sdir.mkdir(parents=True, exist_ok=True)
+    for idx, centers in enumerate(
+        (
+            [(24, 24, 9, 210), (72, 28, 9, 220), (48, 72, 10, 230)],
+            [(22, 26, 9, 200), (68, 24, 9, 215), (30, 72, 9, 225), (74, 74, 10, 235)],
+            [(24, 24, 9, 210), (72, 24, 9, 220), (24, 72, 9, 230), (72, 72, 9, 240), (48, 48, 8, 205)],
+        ),
+        start=1,
+    ):
+        _write_tif(sdir / f"fov_{idx:02d}.tif", _synth_disc_grid(size=96, centers=centers))
+
+
+def _check_80(r: MacroRunResult) -> tuple[bool, str]:
+    fovs = int(round(_f(r.metrics, "fovs")))
+    tot_cells = int(round(_f(r.metrics, "tot_cells")))
+    rows = int(round(_f(r.metrics, "rows")))
+    has_density = int(round(_f(r.metrics, "has_density")))
+    min_cells = int(round(_f(r.metrics, "min_cells")))
+    max_cells = int(round(_f(r.metrics, "max_cells")))
+    csv_ok = int(round(_f(r.metrics, "csv_exists")))
+    ok = (
+        fovs == 3
+        and tot_cells == 12
+        and rows == 3
+        and has_density == 1
+        and min_cells == 3 and max_cells == 5
+        and csv_ok == 1
+    )
+    return ok, f"fovs={fovs}, cells={tot_cells}, sorted=[{min_cells}..{max_cells}], csv={csv_ok}"
 
 
 MACROS: tuple[MacroSpec, ...] = (
@@ -5022,6 +5291,422 @@ print("METRIC units=" + ux + "|" + uy + "|" + uz + "|" + ut + "|" + uv);
         fiji_compatible=False,
         fiji_skip_reason="uses Stack.setXUnit/getUnits, IJ.renameResults, String.copyResults, and Table.setSelection",
     ),
+    # --- Batch 25 / v0.4.0 Corpus Expansion (Macros 71-80) ---
+    MacroSpec(
+        id="71_overlay_r2_properties_labels_copy",
+        category="Calibration & Figure Prep",
+        title="Ruling R2 Overlay.* properties (drawLabels, useNamesAsLabels, setLabelFontSize/Color, selectable, copy/paste, flatten)",
+        setup=_setup_71,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/ovl_r2_71.tif");
+makeRectangle(12, 12, 24, 24);
+Overlay.addSelection("cyan", 1);
+makeRectangle(56, 52, 20, 20);
+Overlay.addSelection("magenta", 1);
+
+Overlay.drawLabels(true);
+Overlay.useNamesAsLabels(true);
+Overlay.setLabelFontSize(14, "scale bold background");
+Overlay.setLabelColor("yellow", "black");
+Overlay.selectable(false);
+Overlay.setStrokeColor("green");
+Overlay.setStrokeWidth(1);
+Overlay.copy;
+
+newImage("ovl_target_71.tif", "8-bit black", 96, 96, 1);
+Overlay.paste;
+sz = Overlay.size;
+Overlay.flatten;
+bd = bitDepth();
+px = getPixel(12, 12);
+gEdge = (px >> 8) & 255;
+close("*");
+
+print("METRIC ov_size=" + sz);
+print("METRIC flat_bd=" + bd);
+print("METRIC g_edge=" + gEdge);
+''',
+        check=_check_71,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Ruling R2 Overlay.* label/selectable properties",
+    ),
+    MacroSpec(
+        id="72_overlay_options_hide_show_apply",
+        category="Calibration & Figure Prep",
+        title="Overlay Options... (hide, show, set, apply) + Overlay.hidden, Overlay.measure, and Overlay.fill",
+        setup=_setup_72,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/ovl_opts_72.tif");
+makeOval(14, 14, 20, 20);
+Overlay.addSelection;
+makeOval(58, 54, 20, 20);
+Overlay.addSelection;
+
+h0 = Overlay.hidden;
+run("Overlay Options...", "stroke=magenta width=2 fill=none hide");
+h1 = Overlay.hidden;
+run("Overlay Options...", "stroke=magenta width=2 fill=none set show apply");
+h2 = Overlay.hidden;
+
+run("Set Measurements...", "area mean min redirect=None decimal=3");
+Overlay.measure;
+nr = nResults;
+m0 = getResult("Mean", 0);
+m1 = getResult("Mean", 1);
+
+Overlay.fill("white", "black");
+getStatistics(area, fillMean);
+close("*");
+
+print("METRIC h0=" + h0);
+print("METRIC h1=" + h1);
+print("METRIC h2=" + h2);
+print("METRIC nr=" + nr);
+print("METRIC m0=" + d2s(m0, 3));
+print("METRIC m1=" + d2s(m1, 3));
+print("METRIC fill_mean=" + d2s(fillMean, 3));
+''',
+        check=_check_72,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Overlay Options... GenericDialog and Overlay.measure Results",
+    ),
+    MacroSpec(
+        id="73_overlay_rotate_and_transform",
+        category="Morphology & Filtering",
+        title="Overlay.rotate wiring through arbitrary-angle Rotate... (Rotator) and Rotate 90 Degrees Right (Transformer)",
+        setup=_setup_73,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/rot_ovl_73.tif");
+makeRectangle(10, 14, 16, 10);
+Overlay.addSelection;
+makeLine(10, 30, 50, 30);
+Overlay.addSelection;
+run("Select None");
+
+run("Rotate... ", "angle=30 grid=1 interpolation=Bilinear");
+Overlay.getBounds(0, ax, ay, aw, ah);
+szRot = Overlay.size;
+close();
+
+open("{WORKDIR}/rot_ovl_73.tif");
+makeLine(10, 30, 50, 30);
+Overlay.addSelection;
+run("Select None");
+run("Rotate 90 Degrees Right");
+Overlay.getBounds(0, lx, ly, lw, lh);
+szTr = Overlay.size;
+close("*");
+
+print("METRIC sz_rot=" + szRot);
+print("METRIC aw=" + aw);
+print("METRIC ah=" + ah);
+print("METRIC lx=" + lx);
+print("METRIC ly=" + ly);
+print("METRIC lw=" + lw);
+print("METRIC lh=" + lh);
+print("METRIC sz_tr=" + szTr);
+''',
+        check=_check_73,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Rotate... GenericDialog",
+    ),
+    MacroSpec(
+        id="74_show_info_overlay_selectable_threads",
+        category="Macro Language Idioms",
+        title="Show Info... Overlay.is_selectable() output + Plugins > Utilities > Threads (ThreadLister)",
+        setup=_setup_74,
+        ijm=r'''
+setBatchMode(false);
+open("{WORKDIR}/info_threads_74.tif");
+rename("info_sel_74.tif");
+makeRectangle(4, 4, 8, 8);
+Overlay.addSelection;
+makeOval(16, 16, 8, 8);
+Overlay.addSelection;
+run("Show Info...");
+
+rename("info_nonsel_74.tif");
+Overlay.selectable(false);
+Overlay.hide();
+run("Show Info...");
+
+run("Threads");
+wins = getList("window.titles");
+threadsOpen = 0;
+info1Open = 0;
+info2Open = 0;
+for (i = 0; i < wins.length; i++) {
+    if (wins[i] == "Threads") threadsOpen = 1;
+    if (wins[i] == "Info for info_sel_74.tif") info1Open = 1;
+    if (wins[i] == "Info for info_nonsel_74.tif") info2Open = 1;
+}
+close("*");
+
+print("METRIC threads_open=" + threadsOpen);
+print("METRIC info1_open=" + info1Open);
+print("METRIC info2_open=" + info2Open);
+print("METRIC win_cnt=" + wins.length);
+''',
+        check=_check_74,
+        fiji_compatible=False,
+        fiji_skip_reason="uses ThreadLister TextWindow and Show Info... output",
+    ),
+    MacroSpec(
+        id="75_autothreshold_particles_overlay_measure",
+        category="Nuclei & Cell Counting",
+        title="Auto Threshold (Otsu) + Analyze Particles (show=Overlay) + Overlay label styling + Overlay.measure",
+        setup=_setup_75,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/mask_src_75.tif");
+run("Auto Threshold", "method=Otsu white");
+run("Set Measurements...", "area mean perimeter shape redirect=None decimal=3");
+run("Analyze Particles...", "size=20-Infinity show=Overlay display clear");
+apCount = nResults;
+ovSize = Overlay.size;
+
+Overlay.drawLabels(true);
+Overlay.setLabelColor("cyan");
+Overlay.setLabelFontSize(12, "bold");
+Overlay.copy;
+
+open("{WORKDIR}/fluor_75.tif");
+Overlay.paste;
+Overlay.measure;
+ovCount = nResults;
+sumMean = 0;
+for (i = 0; i < ovCount; i++) {
+    sumMean += getResult("Mean", i);
+}
+meanFluor = sumMean / ovCount;
+close("*");
+
+print("METRIC ap_count=" + apCount);
+print("METRIC ov_size=" + ovSize);
+print("METRIC ov_count=" + ovCount);
+print("METRIC mean_fluor=" + d2s(meanFluor, 2));
+''',
+        check=_check_75,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Layer-B Auto Threshold and Analyze Particles GenericDialog",
+    ),
+    MacroSpec(
+        id="76_avi_hyperstack_overlay_export",
+        category="Multi-Channel & Ratio",
+        title="2-channel 5-frame hyperstack with labeled Overlay -> AVI_Writer PNG export & re-open check",
+        setup=_setup_76,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/movie_76.tif");
+Stack.setDimensions(2, 1, 5);
+run("Make Composite", "display=Composite");
+makeRectangle(4, 4, 14, 14);
+Overlay.addSelection("yellow", 1);
+Overlay.drawLabels(true);
+Overlay.setLabelColor("yellow", "black");
+Overlay.setLabelFontSize(12, "bold");
+
+pngAvi = "{WORKDIR}/hyper_ovl_76_png.avi";
+rawAvi = "{WORKDIR}/hyper_ovl_76_raw.avi";
+run("AVI... ", "compression=PNG frame=8 save=[" + pngAvi + "]");
+run("AVI... ", "compression=None frame=8 save=[" + rawAvi + "]");
+close();
+
+open(rawAvi);
+reSlices = nSlices;
+reBd = bitDepth();
+setSlice(1);
+ovPx = getPixel(4, 4);
+ovR = (ovPx >> 16) & 255;
+ovG = (ovPx >> 8) & 255;
+ovB = ovPx & 255;
+close();
+
+print("METRIC re_slices=" + reSlices);
+print("METRIC re_bd=" + reBd);
+print("METRIC ov_r=" + ovR);
+print("METRIC ov_g=" + ovG);
+print("METRIC ov_b=" + ovB);
+print("METRIC png_bytes=" + File.length(pngAvi));
+print("METRIC raw_bytes=" + File.length(rawAvi));
+''',
+        check=_check_76,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Make Composite, AVI_Writer, and AVI_Reader",
+    ),
+    MacroSpec(
+        id="77_table_selection_histogram_show",
+        category="Nuclei & Cell Counting",
+        title="Histogram + Table.showHistogramTable + Table.setLocationAndSize + Table.setSelection range gating",
+        setup=_setup_77,
+        ijm=r'''
+setBatchMode(false);
+open("{WORKDIR}/hist_77.tif");
+run("Histogram");
+Table.showHistogramTable;
+tbl = "Histogram of hist_77";
+rows = Table.size(tbl);
+Table.setLocationAndSize(40, 50, 320, 260, tbl);
+Table.setSelection(160, 240, tbl);
+s1 = Table.getSelectionStart(tbl);
+e1 = Table.getSelectionEnd(tbl);
+hiPx = 0;
+for (i = s1; i <= e1; i++) {
+    hiPx += Table.get("count", i, tbl);
+}
+Table.setSelection(-1, -1, tbl);
+s2 = Table.getSelectionStart(tbl);
+e2 = Table.getSelectionEnd(tbl);
+close("*");
+
+print("METRIC rows=" + rows);
+print("METRIC s1=" + s1);
+print("METRIC e1=" + e1);
+print("METRIC s2=" + s2);
+print("METRIC e2=" + e2);
+print("METRIC hi_px=" + hiPx);
+''',
+        check=_check_77,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Table.showHistogramTable and Table.setLocationAndSize TextWindow",
+    ),
+    MacroSpec(
+        id="78_hyperstack_calibration_units_batch",
+        category="Calibration & Figure Prep",
+        title="5D hyperstack Stack.setUnits / setFrameRate / setPosition / getStatistics + calibrated OME-TIFF round-trip",
+        setup=_setup_78,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/hyper_cal_78.tif");
+Stack.setDimensions(2, 3, 4);
+run("Properties...", "channels=2 slices=3 frames=4 pixel_width=0.25 pixel_height=0.25 voxel_depth=1.2 frame=[0.5 sec] unit=um");
+Stack.setUnits("um", "um", "um", "s", "Counts");
+Stack.setFrameRate(2.0);
+fps = Stack.getFrameRate();
+Stack.setPosition(2, 2, 3);
+Stack.getPosition(pc, pz, pt);
+Stack.getStatistics(vox, smean, smin, smax, sstd);
+
+omePath = "{WORKDIR}/cal_hyper_78.ome.tif";
+run("OME-TIFF...", "save=[" + omePath + "] compression=Deflate");
+close();
+
+open(omePath);
+getVoxelSize(rvw, rvh, rvd, rvu);
+getDimensions(rw, rh, rc, rz, rt);
+close();
+
+print("METRIC pc=" + pc);
+print("METRIC pz=" + pz);
+print("METRIC pt=" + pt);
+print("METRIC rc=" + rc);
+print("METRIC rz=" + rz);
+print("METRIC rt=" + rt);
+print("METRIC fps=" + d2s(fps, 2));
+print("METRIC rvw=" + d2s(rvw, 4));
+print("METRIC rvd=" + d2s(rvd, 4));
+print("METRIC vox=" + vox);
+''',
+        check=_check_78,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Layer-B OME-TIFF... and Stack.setUnits/getStatistics",
+    ),
+    MacroSpec(
+        id="79_string_format_checksum_ij_utils",
+        category="Macro Language Idioms",
+        title="String.format / trim + IJ.checksum (MD5/SHA-256) / getFullVersion / deleteRows + Dialog.createNonBlocking",
+        setup=_setup_79,
+        ijm=r'''
+setBatchMode(true);
+formatted = String.trim("  " + String.format("Well_%02.0f_SNR=%.2f", 7, 12.345) + "  ");
+md5s = IJ.checksum("MD5 string", "PyFiji-v0.4.0");
+shaFile = IJ.checksum("SHA-256 file", "{WORKDIR}/payload_79.txt");
+ver = IJ.getFullVersion();
+verOk = 0;
+if (indexOf(ver, "0.4.0") >= 0) verOk = 1;
+
+run("Clear Results");
+for (i = 0; i < 4; i++) {
+    setResult("Idx", i, i + 1);
+    setResult("Val", i, (i + 1) * 10);
+}
+updateResults();
+IJ.deleteRows(1, 2);
+rem = nResults;
+v1 = getResult("Val", 1);
+
+workerPath = "{WORKDIR}/nb_fmt_worker.ijm";
+code = "Dialog.createNonBlocking(\"FormatCheck\");\n"
+     + "Dialog.addString(\"Tag:\", \"QC_NONE\", 12);\n"
+     + "Dialog.show();\n"
+     + "print(\"METRIC nb_tag=\" + Dialog.getString());\n";
+File.saveString(code, workerPath);
+run("Run...", "path=[" + workerPath + "] tag=QC_OK");
+
+print("METRIC formatted=" + formatted);
+print("METRIC md5s=" + md5s);
+print("METRIC sha_file=" + shaFile);
+print("METRIC rem=" + rem);
+print("METRIC v1=" + v1);
+print("METRIC ver_ok=" + verOk);
+''',
+        check=_check_79,
+        fiji_compatible=False,
+        fiji_skip_reason="uses IJ.checksum, IJ.deleteRows, and Dialog.createNonBlocking",
+    ),
+    MacroSpec(
+        id="80_batch_folder_ome_tiff_overlay_qc",
+        category="Batch Folder Processing",
+        title="Batch FOV screening: Auto Threshold + Analyze Particles (Overlay) + Overlay.measure + Table.applyMacro/sort/save",
+        setup=_setup_80,
+        ijm=r'''
+setBatchMode(true);
+inDir = "{WORKDIR}/screen_80/";
+files = getFileList(inDir);
+Array.sort(files);
+Table.create("BatchOvlQC");
+row = 0;
+totCells = 0;
+for (i = 0; i < files.length; i++) {
+    if (endsWith(files[i], ".tif")) {
+        open(inDir + files[i]);
+        run("Auto Threshold", "method=Triangle white");
+        run("Set Measurements...", "area mean redirect=None decimal=3");
+        run("Analyze Particles...", "size=15-Infinity show=Overlay clear");
+        nObj = Overlay.size;
+        Overlay.setStrokeColor("yellow");
+        Overlay.measure;
+        totCells += nObj;
+        Table.set("FOV", row, files[i], "BatchOvlQC");
+        Table.set("Cells", row, nObj, "BatchOvlQC");
+        Table.set("FirstArea", row, getResult("Area", 0), "BatchOvlQC");
+        row++;
+        close();
+    }
+}
+Table.applyMacro("Density=Cells/100.0", "BatchOvlQC");
+Table.sort("Cells", "BatchOvlQC");
+hasDensity = Table.columnExists("Density", "BatchOvlQC");
+minCells = Table.get("Cells", 0, "BatchOvlQC");
+maxCells = Table.get("Cells", row - 1, "BatchOvlQC");
+csvPath = "{WORKDIR}/batch_ovl_qc.csv";
+Table.save(csvPath, "BatchOvlQC");
+
+print("METRIC fovs=" + row);
+print("METRIC tot_cells=" + totCells);
+print("METRIC rows=" + Table.size("BatchOvlQC"));
+print("METRIC has_density=" + hasDensity);
+print("METRIC min_cells=" + minCells);
+print("METRIC max_cells=" + maxCells);
+print("METRIC csv_exists=" + File.exists(csvPath));
+''',
+        check=_check_80,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Layer-B Auto Threshold, Analyze Particles Overlay, and Table.applyMacro",
+    ),
 )
 
 
@@ -5445,7 +6130,7 @@ def format_fiji_comparison(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the 70-macro PyFiji bioimaging corpus.")
+    parser = argparse.ArgumentParser(description="Run the 80-macro PyFiji bioimaging corpus.")
     parser.add_argument("--compare-fiji", action="store_true", help="Compare pure-IJ1 subset with headless ImageJ 1.54p via jjs.")
     parser.add_argument("--filter", default="", help="Only run macros whose id or category contains this substring.")
     parser.add_argument("--no-mem", action="store_true", help="Skip second-pass tracemalloc peak memory measurement.")

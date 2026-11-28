@@ -1,6 +1,6 @@
-"""CI test suite for the 70-macro real-world ImageJ (.ijm) corpus, API benchmarks & IJ1 parity.
+"""CI test suite for the 80-macro real-world ImageJ (.ijm) corpus, API benchmarks & IJ1 parity.
 
-Runs all 70 realistic bioimaging macros in PyFiji without invoking `jjs` (fast,
+Runs all 80 realistic bioimaging macros in PyFiji without invoking `jjs` (fast,
 deterministic, zero binary fixtures, isolated temp directories and prefs).
 """
 from __future__ import annotations
@@ -54,10 +54,10 @@ def _isolate_macro_corpus_module():
     _mc._RUNTIME_INSTALLED = False
 
 
-def test_corpus_has_70_unique_macros_across_all_8_categories():
-    assert len(MACROS) == 70
+def test_corpus_has_80_unique_macros_across_all_8_categories():
+    assert len(MACROS) == 80
     ids = [m.id for m in MACROS]
-    assert len(set(ids)) == 70
+    assert len(set(ids)) == 80
     assert sum(1 for m in MACROS if m.fiji_compatible) == 13
     categories = {m.category for m in MACROS}
     assert categories == {
