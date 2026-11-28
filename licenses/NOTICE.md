@@ -57,30 +57,34 @@ The full SIL Open Font License v1.1 text accompanies this notice:
 
 - [OFL-1.1.txt](OFL-1.1.txt) — the SIL Open Font License, Version 1.1 (26 February 2007)
 
-## ImageJ 1.x
+## ImageJ 1.54p
 
-PyFiji reproduces ImageJ 1.x's appearance and behaviour, transcribed from its
-source. **ImageJ 1.x is in the public domain** — developed at the US National
+PyFiji reproduces ImageJ 1.x's appearance and behaviour, transcribed from **ImageJ
+1.54p**. **ImageJ 1.54p is in the public domain** — developed at the US National
 Institutes of Health by a federal employee, and so not subject to copyright under
 17 U.S.C. §105. No licence obligation attaches, and this entry is recorded for
 attribution only.
 
 - Upstream: <https://github.com/imagej/ImageJ>
 
-## Libraries frozen into the standalone app
+## Baseline runtime & bundled third-party Python dependencies
 
-The standalone one-folder builds attached to each GitHub release also contain
-these Python libraries, together with the native code their wheels vendor. Each
-library's own licence files ship inside the bundle, in its `*.dist-info` folder,
-and `packaging/build_onefolder.py` refuses to finish a bundle without them.
+Every PyFiji installation declares the core runtime dependencies in
+[`pyproject.toml`](../pyproject.toml) (`PySide6-Essentials` / `shiboken6`, `numpy`,
+`tifffile`, `Pillow`, and `simplejpeg`). When installed with `pip`, each distribution is
+installed separately with its own licence metadata. Standalone one-folder distributions
+built via [`packaging/pyfiji.spec`](../packaging/pyfiji.spec) and
+[`packaging/build_onefolder.py`](../packaging/build_onefolder.py) bundle these runtime
+libraries together with each wheel's `*.dist-info` licence files (and fail the build if
+any required notice or licence file is missing):
 
-| Library | Licence |
-| --- | --- |
-| [NumPy](https://numpy.org/) | BSD-3-Clause, with 0BSD, MIT, Zlib and CC0-1.0 for code it vendors |
-| [Pillow](https://python-pillow.github.io/) | MIT-CMU, with the licences of the image libraries its wheels bundle |
-| [tifffile](https://github.com/cgohlke/tifffile) | BSD-3-Clause |
-| [simplejpeg](https://gitlab.com/jfolz/simplejpeg) | MIT |
-| [imagecodecs](https://github.com/cgohlke/imagecodecs), when built with the `codecs` extra | BSD-3-Clause |
-
-Installing PyFiji with `pip` installs these libraries separately instead, each
-carrying its own licence.
+| Component | Role | Licence | Upstream |
+| --- | --- | --- | --- |
+| `PySide6-Essentials` / `shiboken6` | Qt 6 GUI bindings (`QtCore`, `QtGui`, `QtWidgets`, `qwindows`) | **LGPLv3** (elected from `LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only`) | <https://pyside.org/> |
+| Liberation Sans | Cross-platform Arial metric-compatible fallback font | **OFL-1.1** | <https://github.com/liberationfonts/liberation-fonts> |
+| `numpy` | Core array storage and image buffer operations | **BSD-3-Clause**, with 0BSD, MIT, Zlib and CC0-1.0 for vendored code | <https://numpy.org/> |
+| `tifffile` | TIFF / OME-TIFF decoding and encoding | **BSD-3-Clause** | <https://github.com/cgohlke/tifffile> |
+| `Pillow` | PNG, GIF, JPEG, BMP, and WebP decoding/encoding | **MIT-CMU**, with the licences of the image libraries its wheels bundle | <https://python-pillow.github.io/> |
+| `simplejpeg` | JPEG 4:4:0 non-fancy upsampling path (`libjpeg-turbo`) | **MIT** | <https://gitlab.com/jfolz/simplejpeg> |
+| `imagecodecs` *(optional `[codecs]` extra)* | LZW-compressed TIFF support (bundled when installed at build time) | **BSD-3-Clause** | <https://github.com/cgohlke/imagecodecs> |
+| ImageJ 1.54p | Reference source for Layer-A transcription | **Public Domain** (US NIH, 17 U.S.C. §105) | <https://github.com/imagej/ImageJ> |
