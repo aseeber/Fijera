@@ -413,11 +413,15 @@ def test_macro_roi_manager_select_array_delete_reset_open_and_show(tmp_path):
 
 
 def test_macro_roi_manager_unbuilt_color_and_unknown_cmd():
-    """Unbuilt Colors.decode raises NotTranscribed on non-None color."""
+    """B25-1 wired `Colors.decode`: `roiManager("Add", "red", 2)` now decodes color and stroke width."""
     imp = ImagePlus("err", np.zeros((8, 8), dtype=np.uint8)[None, :, :])
     WindowManager.add_image(imp)
     WindowManager.set_current_image(imp)
     imp.set_roi(Roi(1, 1, 2, 2))
 
-    with pytest.raises(NotTranscribed):
-        interpreter.Interpreter().run('setBatchMode(true); roiManager("Add", "red", 2);')
+    interpreter.Interpreter().run('setBatchMode(true); roiManager("Add", "red", 2);')
+    rm = rm_module.get_roi_manager()
+    assert rm.get_count() == 1
+    added = rm.get_roi(0)
+    assert added.stroke_color == (255, 0, 0)
+    assert added.stroke_width == 2.0

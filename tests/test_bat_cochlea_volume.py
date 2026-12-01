@@ -588,11 +588,16 @@ def test_open_zip_reads_only_the_first_entry(tmp_path):
 
 
 def test_a_zipped_roi_set_refuses_by_name(tmp_path):
-    """`:1039-1047` — ij1's route to a `.roi` zip is the macro interpreter."""
+    """`:1039-1047` — as of B25-3 `open_zip` routes `.roi` zips to `roiManager("Open", ...)`.
+
+    Like `test_a_zipped_dicom_reaches_the_dicom_reader` below, opening the archive now
+    reaches the decoder and rejects the 4-byte stub (`ValueError`) rather than raising
+    `NotTranscribed`.
+    """
     path = tmp_path / "rois.zip"
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("a.roi", b"Iout")
-    with pytest.raises(NotTranscribed, match="roiManager"):
+    with pytest.raises(ValueError, match="64 bytes"):
         opener.open_zip(path)
 
 

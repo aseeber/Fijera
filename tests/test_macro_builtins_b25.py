@@ -436,6 +436,14 @@ def test_roi_manager_translate_wires_when_present_and_refuses_if_absent():
     if not hasattr(rm_module.RoiManager, "translate"):
         with pytest.raises(NotTranscribed, match="RoiManager.translate"):
             _run('roiManager("Translate", 1, 2);')
+    else:
+        imp = ImagePlus.from_array("tr.tif", np.zeros((100, 100), dtype=np.uint8))
+        WindowManager.add_image(imp)
+        WindowManager.set_current_image(imp)
+        rm = rm_module.get_roi_manager()
+        rm.add_roi(roi.Roi(10, 20, 30, 40))
+        _run('roiManager("Translate", 5, -3);')
+        assert rm.get_roi(0).bounds_rect() == (15, 17, 30, 40)
 
 
 # ---------------------------------------------------------------------------

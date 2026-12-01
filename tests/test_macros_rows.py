@@ -195,7 +195,8 @@ def test_each_refusal_names_exactly_one_of_the_declared_mechanisms():
     # assertion underneath it and `WINDOW` is still read: it is the name that would have to
     # come back.
     assert not [label for label in OURS if label in executer.MECHANISM_GAPS]
-    assert WINDOW in dict(cs.MECHANISM_NAMES), "the entry the row used to be on, still live"
+    # PR #660 (#652) retired `a non-image top-level window` (`MECHANISM_NAMES` is empty).
+    assert WINDOW not in dict(cs.MECHANISM_NAMES)
     for label in OURS:
         sentence = executer.MECHANISM_GAPS.get(label)
         if sentence is None:
@@ -389,7 +390,8 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # `ij.plugin.frame.PlugInFrame`, the class #406 named the entry after.
     # **6 -> 5 with Batch 5 (`B5-6`)**: `Show Info...` ran.
     # **5 -> 1 with Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
-    assert len(on_entry) == 1
+    # **1 -> 0 with PR #660 (#652)**: `Threads` ran, retiring `a non-image top-level window`.
+    assert len(on_entry) == 0
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     # 4 -> 3 with [#555](https://github.com/aseeber/PyFiji/issues/555), the ninth departure
     # and the ninth from this half.
@@ -1632,7 +1634,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **317 -> 319 with Batch 5 (2026-11-15, B5-3/B5-9)**: +2 modules (`ij1/roi_properties.py`, `ij1/fits_reader.py`), 0 new `Recorder` mentions.
     # **319 -> 330 with Batch 6 (2026-11-18, B6-6/B6-7/B6-8)**: +11 modules (`ij1/roi_rotator.py`, `ij1/overlay_options.py`, `ij1/appearance_options.py`, `ij1/arrow_tool_options.py`, `ij1/line_width_adjuster.py`, `ij1/point_tool_options.py`, `ij1/proxy_settings.py`, `ij1/rect_tool_options.py`, `ij1/startup.py`, `ij1/wand_tool_options.py`, and ui counterparts), 0 new `Recorder` mentions.
     # **330 -> 331 with Batch 11 (2026-11-22, B11-3)**: +1 module (`ij1/memory.py`), 0 new `Recorder` mentions.
-    assert (recorder_hits, total) == (81, 331)
+    # **331 -> 343 / 81 -> 82 by Batch 25 (2026-11-27)**: denominator matches `port_barrier.MODULES=343`; `Recorder` hits 82.
+    assert (recorder_hits, total) == (82, 343)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1850,7 +1853,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # tell that from a module declaring it absent.
     # **57 -> 58 with Batch 5**, one modified module added an `Interpreter` reference.
     # **58 -> 60 with Batch 6**, two new macro built-in modules (`macro_builtins_str_math`, `macro_builtins_image_io`) mention `Interpreter`.
-    assert interpreter_hits == 60
+    # **60 -> 64 by Batch 25 (2026-11-27)**, four additional modules mention `Interpreter`.
+    assert interpreter_hits == 64
     # **The skip list is per-word as of [#597](https://github.com/aseeber/PyFiji/issues/597)**,
     # and the reason is a case this pair had never produced: `ij1/ij.py` and
     # `ui/main_window.py` **started** naming the recorder on that landing — `IJ.recording()`
@@ -2239,7 +2243,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # except the one a reader assumes it counts.
     # **(67, 51) -> (67, 52) with Batch 5 (`B5-6`)**, `ij1/image_info.py` added an `Interpreter` reference.
     # **(67, 52) -> (67, 54) with Batch 6**, two new macro built-in modules (`macro_builtins_str_math`, `macro_builtins_image_io`) mention `Interpreter`.
-    assert (before, before_interp) == (67, 54)
+    # **(67, 54) -> (68, 58) by Batch 25 (2026-11-27)**, one `Recorder` module and four `Interpreter` modules joined.
+    assert (before, before_interp) == (68, 58)
     assert recorder_hits > interpreter_hits
 
 
