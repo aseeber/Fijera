@@ -1607,10 +1607,23 @@ class Roi:
         return (180.0 / math.pi) * math.atan2(dy, dx)
 
     def get_angle(self, cal=None):
-        """`Line.getAngle()` / `Roi.getAngle()` (`Line.java:425-427`, `Roi.java:1921-1923`)."""
+        """`Line.getAngle()`, `PolygonRoi.getAngle()`, and `Roi.getAngle()`
+        (`Line.java:425-427`, `PolygonRoi.java:776-788, :1489-1491`, `Roi.java:1921-1923`).
+        """
         if self.type == LINE:
             x1d, y1d, x2d, y2d = line_ends(self)
             return self.get_float_angle(x1d, y1d, x2d, y2d, cal=cal)
+        if self.type == ANGLE:
+            xs = self.x_spline if self.x_spline is not None else self.xs
+            ys = self.y_spline if self.y_spline is not None else self.ys
+            if not xs or not ys or len(xs) < 3 or len(ys) < 3:
+                return float("nan")                               # PolygonRoi.java:25
+            angle1 = self.get_float_angle(xs[0], ys[0], xs[1], ys[1], cal=cal)  # PolygonRoi.java:780,783
+            angle2 = self.get_float_angle(xs[1], ys[1], xs[2], ys[2], cal=cal)  # PolygonRoi.java:781,784
+            degrees = abs(180.0 - abs(angle1 - angle2))           # PolygonRoi.java:786
+            if degrees > 180.0:                                   # PolygonRoi.java:787
+                degrees = 360.0 - degrees                         # PolygonRoi.java:788
+            return degrees
         x, y, width, height = self.bounds_rect()
         return self.get_float_angle(x, y, x + width, y + height, cal=cal)
 

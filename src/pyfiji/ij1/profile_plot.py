@@ -6,18 +6,19 @@ area-selection profile arms and `getPlot`, so the paragraphs below about *what i
 the pair of statics* are the module's own history and are kept struck through rather than
 deleted — they are the argument for where the statics live, and that argument is unchanged.
 
-    ProfilePlot(imp, vertical)      :45-87     the guard, the units and one of four arms
+    ProfilePlot(imp, vertical)      :45-87     the guard, the units and all four 1px arms
+    get_straight_line_profile       :184-200   a straight line at 1px stroke width
+    get_irregular_profile           :249-295   a polyline/freeline walked at 0.01-pixel steps
     get_column_average_profile      :223-240   a rectangle, averaged down its columns
     get_row_average_profile         :202-221   the same rectangle, averaged across its rows
     get_plot()                      :117-138   the labels, the x values and the Plot
     get_profile() / get_min/max     :149-165, :323-337
     get_plot_size()                 :93-108    refused: it needs GUI.getMaxWindowBounds
 
-**The line arms are not here.** `getStraightLineProfile:184-200` needs `Line.getPixels`,
-`getIrregularProfile:249-295` a polyline walk at 0.01-pixel steps, and
-`getWideLineProfile:297-321` the whole of `ij.plugin.Straightener`; all three are named in
-`NOT_TRANSCRIBED` and raise by name. Both specimens of `command-effects.tsv:357` carry a
-rectangular selection, so what the committed cell measures is the `else` at `:80-81`.
+**The wide-line arm is not here.** `getWideLineProfile:297-321` needs the whole of
+`ij.plugin.Straightener`; it is named in `NOT_TRANSCRIBED["line"]` and raises by name.
+Both specimens of `command-effects.tsv:357` carry a rectangular selection, so what the
+committed cell measures is the `else` at `:80-81`.
 
 ~~**This is not the class, and the class is a declared mechanism.**~~
 `command_survey.MECHANISM_NAMES` has carried `ij.gui.ProfilePlot` since
@@ -83,9 +84,8 @@ ASPECT_RATIO = 0.5
 
 NOT_TRANSCRIBED = {
     "line": (
-        "ij.plugin.Straightener and ProfilePlot's irregular/wide line arms -- "
-        "getIrregularProfile:249-295 for a polyline/freeline walked at 0.01-pixel steps, "
-        "and getWideLineProfile:297-321 for a line or polyline at stroke width above 1"),
+        "ij.plugin.Straightener and ProfilePlot.getWideLineProfile:297-321 "
+        "for a line or polyline at stroke width above 1"),
     "rotated": (
         "ij.gui.RotatedRectRoi, whose getParams:52-65 arm turns a rotated rectangle into a "
         "Line with a stroke width and then takes the line arm above. PyFiji has no such Roi "
@@ -239,6 +239,7 @@ class ProfilePlot:
         tests the same predicate first.
         """
         from pyfiji.ij1 import ij as ij_module
+        from pyfiji.ij1 import image_plus
         from pyfiji.ij1 import roi as roi_module
 
         self.imp = imp                                          # :46
@@ -272,8 +273,12 @@ class ProfilePlot:
             if roi.stroke_width > 1:
                 _refuse("line")
             self.profile = self._get_straight_line_profile(roi, cal, plane)
-        elif roi_type in (roi_module.POLYLINE, roi_module.FREELINE):  # :76-77
-            _refuse("line")
+        elif roi_type in (roi_module.POLYLINE, roi_module.FREELINE):  # :74-79
+            line_width = image_plus.java_round_to_int(roi.stroke_width)  # :75
+            if line_width <= 1:                                          # :76
+                self.profile = self.get_irregular_profile(cal, roi, plane)  # :77
+            else:
+                _refuse("line")                                          # :78-79
         elif average_horizontally:                              # :78-79
             self.profile, self.x_inc = get_row_average_profile(
                 roi.bounds_rect(), cal, plane)
@@ -293,6 +298,82 @@ class ProfilePlot:
         # `:82`'s `ip.setCalibrationTable(null)` clears a field a `Plane` does not carry
         # across calls; `:83-87` reads the canvas magnification, which only `get_plot_size`
         # uses and which is 1.0 for a window-less image either way.
+
+    def get_irregular_profile(self, cal, roi, plane) -> np.ndarray:
+        """`getIrregularProfile(Roi, ImageProcessor, Calibration)`, `ProfilePlot.java:249-295`.
+
+        Walks a single-pixel-wide `POLYLINE` or `FREELINE` at 0.01-pixel increments and
+        emits a sample whenever Euclidean distance from `(lastx, lasty)` reaches
+        `1.0 - inc / 2.0` (`0.995`).
+        """
+        import math
+        from pyfiji.ij1 import image_plus, plot_window
+
+        interpolate = plot_window.interpolate                   # :250
+        _ = cal is not None and cal.pixel_width != cal.pixel_height  # :251
+        xpoints, ypoints = roi.float_polygon()                  # :252
+        n = len(xpoints)                                        # :253
+        if n < 2:
+            return np.empty(0, dtype=np.float64)
+        inc = 0.01                                              # :258
+        lastx = 0.0                                             # :260
+        lasty = 0.0
+        x2 = float(xpoints[0])
+        y2 = float(ypoints[0])
+        sample_x: list[float] = []
+        sample_y: list[float] = []
+        for i in range(1, n):                                   # :262
+            x1 = x2                                             # :263
+            y1 = y2
+            x = x1                                              # :264
+            y = y1
+            x2 = float(xpoints[i])                              # :265
+            y2 = float(ypoints[i])
+            dx = x2 - x1                                        # :266
+            dy = y2 - y1                                        # :267
+            distance = math.sqrt(dx * dx + dy * dy)             # :268
+            if distance != 0.0:
+                xinc = dx * inc / distance                      # :269
+                yinc = dy * inc / distance                      # :270
+            else:
+                xinc = float("nan")
+                yinc = float("nan")
+            n2 = int(distance / inc)                            # :272
+            if n == 2:                                          # :273
+                n2 += 1
+            while True:                                         # :274-289
+                dx2 = x - lastx                                 # :275
+                dy2 = y - lasty                                 # :276
+                distance2 = math.sqrt(dx2 * dx2 + dy2 * dy2)    # :277
+                if distance2 >= 1.0 - inc / 2.0:                # :279
+                    sample_x.append(x)                          # :280-285
+                    sample_y.append(y)
+                    lastx = x
+                    lasty = y
+                x += xinc                                       # :287
+                y += yinc                                       # :288
+                n2 -= 1                                         # :289
+                if n2 <= 0:
+                    break
+        if not sample_x:
+            return np.empty(0, dtype=np.float64)
+        sx = np.asarray(sample_x, dtype=np.float64)
+        sy = np.asarray(sample_y, dtype=np.float64)
+        if interpolate:                                         # :280-281
+            return np.asarray(
+                image_processor.get_interpolated_value(plane, sx, sy),
+                dtype=np.float64,
+            )
+        ix = image_plus.java_round_to_int_array(sx).astype(np.int64)  # :283
+        iy = image_plus.java_round_to_int_array(sy).astype(np.int64)
+        inside = (ix >= 0) & (ix < plane.width) & (iy >= 0) & (iy < plane.height)
+        values = np.full(ix.shape, np.nan, dtype=np.float64)
+        if inside.any():
+            values[inside] = np.asarray(
+                image_processor._pixel_value(plane, ix[inside], iy[inside]),
+                dtype=np.float64,
+            )
+        return values
 
     def get_plot_size(self):                                    # :93-108
         _refuse("plot_size")

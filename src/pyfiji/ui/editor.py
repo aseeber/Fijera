@@ -579,10 +579,24 @@ class Editor(PlugInFrame):
 
         stdout_buf = io.StringIO()
         stderr_buf = io.StringIO()
+        orig_stdout = sys.stdout
         orig_stderr = sys.stderr
         prev_log_listener = IJ.log_listener
-        if prev_log_listener is None:
-            IJ.log_listener = lambda msg: print(msg, file=orig_stderr)
+
+        def _forward_log(msg):
+            saved_out, saved_err = sys.stdout, sys.stderr
+            sys.stdout = orig_stdout
+            sys.stderr = orig_stderr
+            try:
+                if prev_log_listener is not None:
+                    prev_log_listener(msg)
+                else:
+                    print(msg, file=orig_stderr)
+            finally:
+                sys.stdout = saved_out
+                sys.stderr = saved_err
+
+        IJ.log_listener = _forward_log
         try:
             with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
                 return Macro_Runner.run_python(text, "")          # :618-621
@@ -592,8 +606,7 @@ class Editor(PlugInFrame):
             IJ.log(traceback.format_exc().rstrip("\r\n"))
             return None
         finally:
-            if prev_log_listener is None:
-                IJ.log_listener = None
+            IJ.log_listener = prev_log_listener
             out_text = stdout_buf.getvalue().rstrip("\r\n")
             if out_text:
                 IJ.log(out_text)

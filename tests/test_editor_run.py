@@ -287,3 +287,33 @@ def test_opener_to_editor_edit_and_run_end_to_end(tmp_path, app):
     finally:
         for win in opened:
             win.close()
+
+
+def test_evaluate_script_py_does_not_double_log_with_stderr_listener(app, capsys):
+    """Regression: active `sys.stderr`-printing `IJ.log_listener` must not feed `stderr_buf`."""
+    import sys
+
+    def stderr_listener(msg):
+        print(f"[gui-log] {msg}", file=sys.stderr)
+
+    saved_log_listener = IJ.log_listener
+    IJ.log_listener = stderr_listener
+    ed = Editor(options=editor.MENU_BAR | editor.RUN_BAR)
+    try:
+        ed.create(
+            "nologdup.py",
+            "import sys\n"
+            "from ij import IJ\n"
+            'IJ.log("once")\n'
+            'print("stdout_line")\n'
+            'print("stderr_line", file=sys.stderr)\n',
+        )
+        ed.evaluate_script(".py")
+        assert IJ.logs == ["once", "stdout_line", "stderr_line"]
+        assert IJ.log_listener is stderr_listener
+        captured = capsys.readouterr()
+        assert "[gui-log] once" in captured.err
+        assert "[gui-log] [gui-log]" not in captured.err
+    finally:
+        ed.close()
+        IJ.log_listener = saved_log_listener
