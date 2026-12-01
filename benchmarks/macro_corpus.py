@@ -1,6 +1,6 @@
-"""Real-world 80-macro ImageJ (.ijm) community corpus & benchmark harness.
+"""Real-world 90-macro ImageJ (.ijm) community corpus & benchmark harness.
 
-Runs 80 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
+Runs 90 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
 against deterministically generated synthetic microscopy images in temporary
 directories (no binary fixtures committed to git; never touches user prefs or
 Fiji.app; never opens any GUI window).
@@ -355,9 +355,13 @@ def reset_pyfiji_state() -> None:
     analyzer.set_redirect_image(None)
     macro_builtins_array_table.clear_named_tables()
 
+    prefs.show_all_slice_only = True
+    prefs.use_names_as_labels = False
+
     rm = rm_mod.get_roi_manager()
     if rm is not None:
         rm.reset()
+    rm_mod.reset_statics()
 
 
 # ===================================================================== result types & metric parsing
@@ -2401,6 +2405,271 @@ def _check_80(r: MacroRunResult) -> tuple[bool, str]:
         and csv_ok == 1
     )
     return ok, f"fovs={fovs}, cells={tot_cells}, sorted=[{min_cells}..{max_cells}], csv={csv_ok}"
+
+
+# --- Batch 25 / B26-4 Corpus Expansion (Macros 81-90) ---
+
+def _setup_81(d: pathlib.Path) -> None:
+    arr = np.full((96, 96), 20, dtype=np.uint8)
+    arr[12:28, 12:28] = 180
+    arr[20:36, 32:48] = 240
+    arr[52:66, 52:66] = 200
+    _write_tif(d / "rm_style_81.tif", arr)
+
+
+def _check_81(r: MacroRunResult) -> tuple[bool, str]:
+    from pyfiji.ij1 import colors, prefs, roi_manager as rm_mod
+
+    n_reset = int(round(_f(r.metrics, "n_reset")))
+    n_reopen = int(round(_f(r.metrics, "n_reopen")))
+    rx = int(round(_f(r.metrics, "rx")))
+    ry = int(round(_f(r.metrics, "ry")))
+    rw = int(round(_f(r.metrics, "rw")))
+    rh = int(round(_f(r.metrics, "rh")))
+    m0 = _f(r.metrics, "m0")
+    rm = rm_mod.get_roi_manager()
+    got0 = rm.get_roi(0) if rm is not None and rm.get_count() >= 2 else None
+    got1 = rm.get_roi(1) if rm is not None and rm.get_count() >= 2 else None
+    styled_ok = (
+        got0 is not None
+        and got1 is not None
+        and got0.name == "Region_A"
+        and got0.stroke_color == colors.CYAN
+        and got0.stroke_width == 3.0
+        and got1.name == "Region_B"
+        and got1.fill_color is not None
+        and prefs.show_all_slice_only is False
+        and prefs.use_names_as_labels is True
+    )
+    ok = (
+        n_reset == 0
+        and n_reopen == 2
+        and (rx, ry, rw, rh) == (32, 20, 16, 16)
+        and abs(m0 - 240.0) < 1e-3
+        and styled_ok
+    )
+    return ok, f"reset={n_reset}, reopen={n_reopen}, box=({rx},{ry},{rw},{rh}), m0={m0:.1f}, styled={int(styled_ok)}"
+
+
+def _setup_82(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
+
+    slices = []
+    for k in range(1, 6):
+        p = np.full((32, 32), k * 200, dtype=np.uint16)
+        p[8:24, 8:24] = k * 1000
+        slices.append(p)
+    imp = ImagePlus("stack_82.tif", ArrayPlanes(np.stack(slices, axis=0)))
+    imp.calibration.pixel_width = 0.5
+    imp.calibration.pixel_height = 0.5
+    imp.calibration.pixel_depth = 1.5
+    imp.calibration.unit = "um"
+    FileSaver(imp).save_as_tiff_stack(str(d / "stack_82.tif"))
+
+
+def _check_82(r: MacroRunResult) -> tuple[bool, str]:
+    s2n = int(round(_f(r.metrics, "s2n")))
+    s4n = int(round(_f(r.metrics, "s4n")))
+    m2 = _f(r.metrics, "m2")
+    m4 = _f(r.metrics, "m4")
+    pw = _f(r.metrics, "pw")
+    ratio = _f(r.metrics, "ratio")
+    ok = s2n == 1 and s4n == 1 and abs(pw - 0.5) < 1e-4 and abs(ratio - 2.0) < 1e-3 and m4 > m2 > 0
+    return ok, f"slices=({s2n},{s4n}), m2={m2:.1f}, m4={m4:.1f}, ratio={ratio:.3f}, pw={pw:.2f}"
+
+
+def _setup_83(d: pathlib.Path) -> None:
+    arr = _u8(_synth_blobs(seed=83, n=18, size=96, noise=3.0))
+    _write_tif(d / "thresh_list_83.tif", arr)
+
+
+def _check_83(r: MacroRunResult) -> tuple[bool, str]:
+    n_methods = int(round(_f(r.metrics, "n_methods")))
+    has_otsu = int(round(_f(r.metrics, "has_otsu")))
+    otsu_lo = int(round(_f(r.metrics, "otsu_lo")))
+    tri_lo = int(round(_f(r.metrics, "tri_lo")))
+    yen_lo = int(round(_f(r.metrics, "yen_lo")))
+    ok = n_methods >= 16 and has_otsu == 1 and 5 < tri_lo < otsu_lo <= 200 and yen_lo > 0
+    return ok, f"methods={n_methods}, otsu={otsu_lo}, tri={tri_lo}, yen={yen_lo}"
+
+
+def _setup_84(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:32, 0:32]
+    c1 = np.full((32, 32), 20, dtype=np.uint8)
+    c1[(xx - 12) ** 2 + (yy - 16) ** 2 <= 6 ** 2] = 200
+    c2 = np.full((32, 32), 15, dtype=np.uint8)
+    c2[(xx - 20) ** 2 + (yy - 16) ** 2 <= 6 ** 2] = 180
+    _write_tif(d / "comp_lut_84.tif", np.stack([c1, c2], axis=0))
+
+
+def _check_84(r: MacroRunResult) -> tuple[bool, str]:
+    lut_len = int(round(_f(r.metrics, "lut_len")))
+    r200 = int(round(_f(r.metrics, "r200")))
+    g200 = int(round(_f(r.metrics, "g200")))
+    b200 = int(round(_f(r.metrics, "b200")))
+    c2_len = int(round(_f(r.metrics, "c2_len")))
+    rgb_bd = int(round(_f(r.metrics, "rgb_bd")))
+    ok = lut_len == 256 and (r200, g200, b200) == (0, 100, 200) and c2_len == 256 and rgb_bd == 24
+    return ok, f"lut={lut_len}, ch1[200]=({r200},{g200},{b200}), c2={c2_len}, rgb_bd={rgb_bd}"
+
+
+def _setup_85(d: pathlib.Path) -> None:
+    arr = np.full((80, 80), 100, dtype=np.uint8)
+    _write_tif(d / "round_rect_85.tif", arr)
+
+
+def _check_85(r: MacroRunResult) -> tuple[bool, str]:
+    from pyfiji.ij1 import roi_manager as rm_mod
+
+    bx = int(round(_f(r.metrics, "bx")))
+    by = int(round(_f(r.metrics, "by")))
+    bw = int(round(_f(r.metrics, "bw")))
+    bh = int(round(_f(r.metrics, "bh")))
+    ov_sz = int(round(_f(r.metrics, "ov_sz")))
+    n_rois = int(round(_f(r.metrics, "n_rois")))
+    rm = rm_mod.get_roi_manager()
+    r0 = rm.get_roi(0) if rm is not None and rm.get_count() >= 2 else None
+    r1 = rm.get_roi(1) if rm is not None and rm.get_count() >= 2 else None
+    sharp_perim = r0.get_length() if r0 is not None else 0.0
+    round_perim = r1.get_length() if r1 is not None else 0.0
+    cd = r1.corner_diameter if r1 is not None else -1
+    ok = (
+        (bx, by, bw, bh) == (10, 10, 40, 30)
+        and cd == 12
+        and abs(sharp_perim - 140.0) < 1e-3
+        and 120.0 < round_perim < sharp_perim
+        and ov_sz == 2
+        and n_rois == 2
+    )
+    return ok, f"box=({bx},{by},{bw},{bh}), arc={cd}, perim={sharp_perim:.1f}->{round_perim:.2f}, ov={ov_sz}"
+
+
+def _setup_86(d: pathlib.Path) -> None:
+    _write_tif(d / "dialog_msg_86.tif", _synth_disc_grid(size=96))
+
+
+def _check_86(r: MacroRunResult) -> tuple[bool, str]:
+    thr = int(round(_f(r.metrics, "thr")))
+    fg_px = int(round(_f(r.metrics, "fg_px")))
+    ok = thr == 120 and fg_px > 500
+    return ok, f"thr={thr}, fg_px={fg_px}"
+
+
+def _setup_87(d: pathlib.Path) -> None:
+    pass
+
+
+def _check_87(r: MacroRunResult) -> tuple[bool, str]:
+    p_int = _f(r.metrics, "p_int")
+    p_lin = _f(r.metrics, "p_lin")
+    p_frac = _f(r.metrics, "p_frac")
+    p32_lin = _f(r.metrics, "p32_lin")
+    p32_frac = _f(r.metrics, "p32_frac")
+    ok = (
+        abs(p_int - 38.0) < 1e-6
+        and abs(p_lin - 38.0) < 1e-6
+        and abs(p_frac - 45.0) < 1e-4
+        and abs(p32_lin - 12.75) < 1e-5
+        and abs(p32_frac - 6.375) < 1e-5
+    )
+    return ok, f"u8=({p_int:.0f},{p_lin:.0f},{p_frac:.2f}), f32=({p32_lin:.2f},{p32_frac:.3f})"
+
+
+def _setup_88(d: pathlib.Path) -> None:
+    pass
+
+
+def _check_88(r: MacroRunResult) -> tuple[bool, str]:
+    from pyfiji.ij1.window_manager import WindowManager
+
+    closed_ok = int(round(_f(r.metrics, "closed_ok")))
+    win = WindowManager.get_window("QCReport")
+    tp = win.get_text_panel() if win is not None else None
+    has_rep = (
+        tp is not None
+        and tp.get_column_headings() == "FOV\tStatus\tMean"
+        and tp.get_line_count() == 3
+        and tp.get_line(0) == "FOV_1\tOK\t145.5"
+        and tp.get_line(1) == ""
+        and tp.get_line(2) == "FOV_3\tOK\t192.0"
+    )
+    scratch_gone = WindowManager.get_window("QCScratch") is None
+    ok = closed_ok == 1 and has_rep and scratch_gone
+    return ok, f"report={int(has_rep)}, scratch_closed={closed_ok}, gone={int(scratch_gone)}"
+
+
+def _setup_89(d: pathlib.Path) -> None:
+    arr = np.full((48, 48), 20, dtype=np.uint8)
+    arr[12, 8:33] = 220
+    arr[12:37, 32] = 220
+    _write_tif(d / "track_89.tif", arr)
+
+
+def _check_89(r: MacroRunResult) -> tuple[bool, str]:
+    len_meas = _f(r.metrics, "len_meas")
+    mean_meas = _f(r.metrics, "mean_meas")
+    prof_n = int(round(_f(r.metrics, "prof_n")))
+    prof_mean = _f(r.metrics, "prof_mean")
+    prof_min = _f(r.metrics, "prof_min")
+    ok = (
+        abs(len_meas - 48.0) < 1e-4
+        and prof_n == 48
+        and prof_min >= 200.0
+        and abs(mean_meas - prof_mean) < 1e-2
+    )
+    return ok, f"len={len_meas:.1f}, n={prof_n}, mean={mean_meas:.1f}, prof_min={prof_min:.1f}"
+
+
+def _setup_90(d: pathlib.Path) -> None:
+    from pyfiji.ij1 import roi_manager as rm_mod
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
+    from pyfiji.ij1.roi import Roi
+    from pyfiji.ij1.window_manager import WindowManager
+
+    sdir = d / "batch_90"
+    sdir.mkdir(parents=True, exist_ok=True)
+    for idx in range(1, 4):
+        s1 = np.full((48, 48), 10, dtype=np.uint16)
+        s2 = np.full((48, 48), 30, dtype=np.uint16)
+        s2[12:24, 12:24] = 1000 * idx
+        s2[28:40, 28:40] = 500 * idx
+        s3 = np.full((48, 48), 15, dtype=np.uint16)
+        imp = ImagePlus(f"fov_{idx:02d}.tif", ArrayPlanes(np.stack([s1, s2, s3], axis=0)))
+        FileSaver(imp).save_as_tiff_stack(str(sdir / f"fov_{idx:02d}.tif"))
+
+    rm = rm_mod.get_roi_manager()
+    seed = ImagePlus("seed90", ArrayPlanes(np.zeros((48, 48), dtype=np.uint8)))
+    WindowManager.set_temp_current_image(seed)
+    try:
+        rm.add_roi(Roi(8, 8, 8, 8))
+        rm.rename_at(0, "roi_a")
+        rm.add_roi(Roi(28, 28, 8, 8))
+        rm.rename_at(1, "roi_b")
+        rm.run_command("save", str(d / "RoiSet_90.zip"))
+    finally:
+        rm.reset()
+        rm_mod.reset_statics()
+        WindowManager.set_temp_current_image(None)
+
+
+def _check_90(r: MacroRunResult) -> tuple[bool, str]:
+    fovs = int(round(_f(r.metrics, "fovs")))
+    n_rois = int(round(_f(r.metrics, "n_rois")))
+    n_methods = int(round(_f(r.metrics, "n_methods")))
+    m_fov1 = _f(r.metrics, "m_fov1")
+    m_fov3 = _f(r.metrics, "m_fov3")
+    csv_ok = int(round(_f(r.metrics, "csv_exists")))
+    ok = (
+        fovs == 3
+        and n_rois == 2
+        and n_methods >= 16
+        and abs(m_fov1 - 1000.0) < 1e-3
+        and abs(m_fov3 - 3000.0) < 1e-3
+        and csv_ok == 1
+    )
+    return ok, f"fovs={fovs}, rois={n_rois}, m1={m_fov1:.0f}, m3={m_fov3:.0f}, csv={csv_ok}"
 
 
 MACROS: tuple[MacroSpec, ...] = (
@@ -5707,6 +5976,361 @@ print("METRIC csv_exists=" + File.exists(csvPath));
         fiji_compatible=False,
         fiji_skip_reason="uses Layer-B Auto Threshold, Analyze Particles Overlay, and Table.applyMacro",
     ),
+    # --- Batch 25 / B26-4 Corpus Expansion (Macros 81-90) ---
+    MacroSpec(
+        id="81_roimanager_styling_translate_zip",
+        category="ROI Manager Batch",
+        title="RoiManager styling (Set Color/Fill/Line Width), Associate/UseNames, Translate & RoiSet.zip open()",
+        setup=_setup_81,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/rm_style_81.tif");
+makeRectangle(12, 12, 16, 16);
+roiManager("Add", "yellow", 2);
+makeRectangle(52, 52, 14, 14);
+roiManager("Add");
+
+roiManager("Select", 0);
+roiManager("Rename", "Region_A");
+roiManager("Set Color", "cyan");
+roiManager("Set Line Width", "3");
+roiManager("Translate", 20, 8);
+roiManager("Select", 1);
+roiManager("Rename", "Region_B");
+roiManager("Set Fill Color", "#33ff0088");
+roiManager("Associate", "false");
+roiManager("UseNames", "true");
+
+zipPath = "{WORKDIR}/RoiSet_81.zip";
+roiManager("Save", zipPath);
+roiManager("Reset");
+nReset = roiManager("Count");
+
+open(zipPath);
+nReopen = roiManager("Count");
+roiManager("Select", 0);
+run("Clear Results");
+run("Set Measurements...", "area mean bounding redirect=None decimal=3");
+run("Measure");
+rx = getResult("BX", 0);
+ry = getResult("BY", 0);
+rw = getResult("Width", 0);
+rh = getResult("Height", 0);
+m0 = getResult("Mean", 0);
+close();
+
+print("METRIC n_reset=" + nReset);
+print("METRIC n_reopen=" + nReopen);
+print("METRIC rx=" + rx);
+print("METRIC ry=" + ry);
+print("METRIC rw=" + rw);
+print("METRIC rh=" + rh);
+print("METRIC m0=" + d2s(m0, 3));
+''',
+        check=_check_81,
+        fiji_compatible=False,
+        fiji_skip_reason="uses RoiManager and Results TextWindow",
+    ),
+    MacroSpec(
+        id="82_tiff_single_slice_open_stack",
+        category="Z-Stack & Profiling",
+        title="2-arg single-slice TIFF open(path, n) selective slice loading & calibration check",
+        setup=_setup_82,
+        ijm=r'''
+setBatchMode(true);
+stackPath = "{WORKDIR}/stack_82.tif";
+open(stackPath, 2);
+s2n = nSlices;
+getStatistics(a2, m2, mn2, mx2);
+getPixelSize(u2, pw2, ph2);
+close();
+
+open(stackPath, 4);
+s4n = nSlices;
+getStatistics(a4, m4, mn4, mx4);
+close();
+
+print("METRIC s2n=" + s2n);
+print("METRIC s4n=" + s4n);
+print("METRIC m2=" + d2s(m2, 4));
+print("METRIC m4=" + d2s(m4, 4));
+print("METRIC pw=" + d2s(pw2, 4));
+print("METRIC ratio=" + d2s(m4 / m2, 6));
+''',
+        check=_check_82,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises PyFiji 2-arg open(path, n) single-slice TIFF decoder parity",
+    ),
+    MacroSpec(
+        id="83_threshold_methods_list_auto_compare",
+        category="Nuclei & Cell Counting",
+        title="getList('threshold.methods') enumeration and multi-method auto-threshold comparison",
+        setup=_setup_83,
+        ijm=r'''
+setBatchMode(true);
+methods = getList("threshold.methods");
+hasOtsu = 0;
+for (i = 0; i < methods.length; i++) {
+    if (methods[i] == "Otsu") hasOtsu = 1;
+}
+open("{WORKDIR}/thresh_list_83.tif");
+setAutoThreshold("Otsu dark");
+getThreshold(otsuLo, otsuHi);
+setAutoThreshold("Triangle dark");
+getThreshold(triLo, triHi);
+setAutoThreshold("Yen dark");
+getThreshold(yenLo, yenHi);
+close();
+
+print("METRIC n_methods=" + methods.length);
+print("METRIC has_otsu=" + hasOtsu);
+print("METRIC otsu_lo=" + otsuLo);
+print("METRIC tri_lo=" + triLo);
+print("METRIC yen_lo=" + yenLo);
+''',
+        check=_check_83,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises PyFiji getList(threshold.methods) registry coverage",
+    ),
+    MacroSpec(
+        id="84_composite_getlut_setlut_channel_ramps",
+        category="Multi-Channel & Ratio",
+        title="CompositeImage per-channel getLut / setLut custom palette assignment & Stack to RGB",
+        setup=_setup_84,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/comp_lut_84.tif");
+Stack.setDimensions(2, 1, 1);
+run("Make Composite", "display=Composite");
+Stack.setChannel(1);
+getLut(r1, g1, b1);
+
+nr = newArray(256);
+ng = newArray(256);
+nb = newArray(256);
+for (i = 0; i < 256; i++) {
+    nr[i] = 0;
+    ng[i] = floor(i / 2);
+    nb[i] = i;
+}
+setLut(nr, ng, nb);
+getLut(rr, gg, bb);
+
+Stack.setChannel(2);
+getLut(r2, g2, b2);
+run("Stack to RGB");
+rgbBd = bitDepth();
+close("*");
+
+print("METRIC lut_len=" + rr.length);
+print("METRIC r200=" + rr[200]);
+print("METRIC g200=" + gg[200]);
+print("METRIC b200=" + bb[200]);
+print("METRIC c2_len=" + r2.length);
+print("METRIC rgb_bd=" + rgbBd);
+''',
+        check=_check_84,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Make Composite and CompositeImage channel LUTs",
+    ),
+    MacroSpec(
+        id="85_rounded_make_rectangle_overlay_measure",
+        category="Calibration & Figure Prep",
+        title="Rounded makeRectangle(x, y, w, h, arcSize) corner diameter, Overlay & RoiSet.zip roundtrip",
+        setup=_setup_85,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/round_rect_85.tif");
+makeRectangle(10, 10, 40, 30, 0);
+roiManager("Add");
+Overlay.addSelection("yellow", 1);
+
+makeRectangle(10, 10, 40, 30, 12);
+roiManager("Add");
+Overlay.addSelection("cyan", 1);
+Overlay.getBounds(1, bx, by, bw, bh);
+ovSz = Overlay.size;
+
+zipPath = "{WORKDIR}/round_rect_85.zip";
+roiManager("Save", zipPath);
+roiManager("Reset");
+open(zipPath);
+nRois = roiManager("Count");
+close("*");
+
+print("METRIC bx=" + bx);
+print("METRIC by=" + by);
+print("METRIC bw=" + bw);
+print("METRIC bh=" + bh);
+print("METRIC ov_sz=" + ovSz);
+print("METRIC n_rois=" + nRois);
+''',
+        check=_check_85,
+        fiji_compatible=False,
+        fiji_skip_reason="uses RoiManager, RoiSet.zip open(), and Overlay",
+    ),
+    MacroSpec(
+        id="86_dialog_add_message_styled_workflow",
+        category="Macro Language Idioms",
+        title="Styled Dialog.addMessage(msg, size, color) parameterized sub-macro threshold gating",
+        setup=_setup_86,
+        ijm=r'''
+setBatchMode(true);
+worker = "{WORKDIR}/styled_msg_worker_86.ijm";
+code = "Dialog.create(\"StyledGate\");\n"
+     + "Dialog.addMessage(\"Segmentation Gate Parameters\", 14, \"#0055aa\");\n"
+     + "Dialog.addMessage(\"Intensity cutoff\", 11);\n"
+     + "Dialog.addNumber(\"Threshold:\", 100);\n"
+     + "Dialog.show();\n"
+     + "thr = Dialog.getNumber();\n"
+     + "open(\"{WORKDIR}/dialog_msg_86.tif\");\n"
+     + "setThreshold(thr, 255);\n"
+     + "run(\"Convert to Mask\");\n"
+     + "getRawStatistics(nPix, mean, mn, mx, std, hist);\n"
+     + "print(\"METRIC thr=\" + thr);\n"
+     + "print(\"METRIC fg_px=\" + hist[255]);\n"
+     + "close();\n";
+File.saveString(code, worker);
+run("Run...", "path=[" + worker + "] threshold=120");
+''',
+        check=_check_86,
+        fiji_compatible=False,
+        fiji_skip_reason="uses GenericDialog with styled addMessage and parameterized Run...",
+    ),
+    MacroSpec(
+        id="87_getpixel_fractional_and_1arg_linear",
+        category="Morphology & Filtering",
+        title="Fractional bilinear getPixel(x, y) and 1-arg linear-index getPixel(i) across 8-bit & 32-bit",
+        setup=_setup_87,
+        ijm=r'''
+setBatchMode(true);
+newImage("g8", "8-bit black", 16, 16, 1);
+for (y = 0; y < 16; y++) {
+    for (x = 0; x < 16; x++) {
+        setPixel(x, y, x * 10 + y * 4);
+    }
+}
+pInt = getPixel(3, 2);
+pLin = getPixel(2 * 16 + 3);
+pFrac = getPixel(3.5, 2.5);
+close();
+
+newImage("f32", "32-bit black", 8, 8, 1);
+setPixel(2, 1, 12.75);
+p32Lin = getPixel(1 * 8 + 2);
+p32Frac = getPixel(1.5, 1.0);
+close();
+
+print("METRIC p_int=" + d2s(pInt, 4));
+print("METRIC p_lin=" + d2s(pLin, 4));
+print("METRIC p_frac=" + d2s(pFrac, 4));
+print("METRIC p32_lin=" + d2s(p32Lin, 4));
+print("METRIC p32_frac=" + d2s(p32Frac, 4));
+''',
+        check=_check_87,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises IJ 1.54p 1-arg linear and fractional getPixel parity",
+    ),
+    MacroSpec(
+        id="88_print_to_window_commands_report",
+        category="Macro Language Idioms",
+        title="print('[Title]', ...) TextWindow control commands (\\Headings, \\Update, \\UpdateN, \\Clear, \\Close)",
+        setup=_setup_88,
+        ijm=r'''
+setBatchMode(false);
+Table.create("QCReport");
+print("[QCReport]", "\\Headings:FOV\tStatus\tMean");
+print("[QCReport]", "\\Update:FOV_1\tINIT\t0.0");
+print("[QCReport]", "\\Update:FOV_1\tOK\t145.5");
+print("[QCReport]", "\\Update2:FOV_3\tOK\t192.0");
+
+Table.create("QCScratch");
+print("[QCScratch]", "temp row");
+print("[QCScratch]", "\\Clear");
+print("[QCScratch]", "\\Close");
+
+print("METRIC closed_ok=1");
+''',
+        check=_check_88,
+        fiji_compatible=False,
+        fiji_skip_reason="uses TextWindow Table.create and print([Title], ...) window routing",
+    ),
+    MacroSpec(
+        id="89_polyline_profile_and_measure_length",
+        category="Z-Stack & Profiling",
+        title="Multi-segment POLYLINE makeLine Measure (Length/Mean) and irregular getProfile() walk",
+        setup=_setup_89,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/track_89.tif");
+makeLine(8, 12, 32, 12, 32, 36);
+run("Clear Results");
+run("Set Measurements...", "area mean min max redirect=None decimal=4");
+run("Measure");
+lenMeas = getResult("Length", 0);
+meanMeas = getResult("Mean", 0);
+
+prof = getProfile();
+Array.getStatistics(prof, profMin, profMax, profMean, profStd);
+close();
+
+print("METRIC len_meas=" + d2s(lenMeas, 4));
+print("METRIC mean_meas=" + d2s(meanMeas, 4));
+print("METRIC prof_n=" + prof.length);
+print("METRIC prof_mean=" + d2s(profMean, 4));
+print("METRIC prof_min=" + d2s(profMin, 4));
+''',
+        check=_check_89,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Set Measurements and Results window",
+    ),
+    MacroSpec(
+        id="90_batch_single_slice_roiset_qc_pipeline",
+        category="Batch Folder Processing",
+        title="Batch multi-slice FOV QC: open(path, 2) + RoiSet.zip open() + Translate + Set Color + Measure + Table",
+        setup=_setup_90,
+        ijm=r'''
+setBatchMode(false);
+methods = getList("threshold.methods");
+open("{WORKDIR}/RoiSet_90.zip");
+nRois = roiManager("Count");
+roiManager("Select", 0);
+roiManager("Set Color", "yellow");
+roiManager("Translate", 4, 4);
+
+inDir = "{WORKDIR}/batch_90/";
+files = getFileList(inDir);
+Array.sort(files);
+Table.create("SliceBatchQC");
+run("Set Measurements...", "area mean redirect=None decimal=3");
+row = 0;
+for (i = 0; i < files.length; i++) {
+    if (endsWith(files[i], ".tif")) {
+        open(inDir + files[i], 2);
+        run("Clear Results");
+        roiManager("Select", 0);
+        roiManager("Measure");
+        m0 = getResult("Mean", 0);
+        Table.set("FOV", row, files[i], "SliceBatchQC");
+        Table.set("MeanA", row, m0, "SliceBatchQC");
+        row++;
+        close();
+    }
+}
+csvPath = "{WORKDIR}/slice_batch_qc.csv";
+Table.save(csvPath, "SliceBatchQC");
+
+print("METRIC fovs=" + row);
+print("METRIC n_rois=" + nRois);
+print("METRIC n_methods=" + methods.length);
+print("METRIC m_fov1=" + d2s(Table.get("MeanA", 0, "SliceBatchQC"), 3));
+print("METRIC m_fov3=" + d2s(Table.get("MeanA", 2, "SliceBatchQC"), 3));
+print("METRIC csv_exists=" + File.exists(csvPath));
+''',
+        check=_check_90,
+        fiji_compatible=False,
+        fiji_skip_reason="uses 2-arg open(path, n), RoiSet.zip open(), RoiManager, and Table",
+    ),
 )
 
 
@@ -6130,7 +6754,7 @@ def format_fiji_comparison(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the 80-macro PyFiji bioimaging corpus.")
+    parser = argparse.ArgumentParser(description="Run the 90-macro PyFiji bioimaging corpus.")
     parser.add_argument("--compare-fiji", action="store_true", help="Compare pure-IJ1 subset with headless ImageJ 1.54p via jjs.")
     parser.add_argument("--filter", default="", help="Only run macros whose id or category contains this substring.")
     parser.add_argument("--no-mem", action="store_true", help="Skip second-pass tracemalloc peak memory measurement.")
