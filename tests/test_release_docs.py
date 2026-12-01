@@ -164,8 +164,9 @@ def test_readme_links_and_release_highlights():
     assert "save_ome_zarr" in readme
     assert "to_napari_layer" in readme
     assert "to_xarray" in readme
-    assert "80-macro" in readme
-    assert "80/80 passing" in readme
+    assert "80-macro" not in readme or "90-macro" in readme
+    assert "90-macro" in readme
+    assert "90/90 passing" in readme
     assert "virtual=True" in readme
     assert "248/249" in readme
     assert "247/249" not in readme
