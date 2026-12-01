@@ -1893,7 +1893,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1493 -> 1492 (PR #660 / #652): `ThreadLister.run` flipped `refuses` -> `unresolved`.
     # 1492 -> 1497 (batch 2026-11-27, B25): +5 newly transcribed helpers/methods classified `refuses` across B25-1..B25-3.
     # 1497 -> 1518 (batch 2026-12-01, B26): +21 newly transcribed methods classified `refuses` across B26-1..B26-4.
-    assert census["refuses"] == 1518, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1518 -> 1534 (batch 2026-12-01, B27): +16 newly transcribed methods classified `refuses` across B27-2..B27-4.
+    assert census["refuses"] == 1534, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2499,7 +2500,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 963 -> 996 (batch 2026-11-27, B23): +33 built (`Overlay` R2 / `OverlayLabels` / `ImageCanvas` in B23-1 and macro built-ins in B23-2).
     # 996 -> 995 (batch 2026-11-27, B24): -1 built (flipped `built` -> `refuses` in B24-2 R2 overlay callers).
     # 995 -> 992 (batch 2026-12-01, B26): net -3 built across B26-1..B26-4 (`port_barrier` census `992/1518/7` over `2517`).
-    assert census["built"] == 992, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 992 -> 995 (batch 2026-12-01, B27): +3 built (`port_barrier` census `995/1534/7` over `2536`).
+    assert census["built"] == 995, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "

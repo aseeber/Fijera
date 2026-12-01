@@ -424,17 +424,21 @@ def test_straighten_reproduces_its_log_line_and_its_abort(staged, request):
     assert logged.startswith("Straightener: Line, or rotated rectangle, selection required")
 
 
-def test_straighten_admits_a_line_and_the_arm_behind_the_guard_refuses_by_name(staged):
+def test_straighten_admits_a_line_and_the_arm_behind_the_guard_refuses_by_name(staged, monkeypatch):
     """`isLine()` is `type>=LINE && type<=ANGLE`, so a rectangle fails and a line passes.
 
-    Past the guard the first absence is `ij.gui.PolygonRoi` as a class — seven methods of a
-    subclass ADR 0007 replaced with a `type` field, the last of them a spline resample.
+    Batch 27 (`B27-4`) transcribed `Straightener` and `PolygonRoi.fitSplineForStraightening`,
+    so `Straightener().run("")` on a line selection now completes without `NotTranscribed`
+    or `macro.aborted()`.
     """
-    staged.roi = roi_module.Roi(10, 10, 20, 20, type=roi_module.LINE)
-    with pytest.raises(NotTranscribed) as caught:
-        straightener.Straightener().run("")
-    assert "ij.gui.PolygonRoi" in str(caught.value)
-    assert "fitSplineForStraightening" in str(caught.value)
+    from pyfiji.ij1 import generic_dialog
+
+    shown = []
+    monkeypatch.setattr(generic_dialog, "measurer", lambda: (lambda s: len(s) * 7))
+    monkeypatch.setattr(generic_dialog, "show_listener", shown.append)
+    staged.roi = roi_module.Roi(10, 10, 20, 20, type=roi_module.LINE, stroke_width=5.0)
+    straightener.Straightener().run("")
+    assert len(shown) == 1
     assert not macro.aborted()
 
 

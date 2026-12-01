@@ -1,7 +1,7 @@
 """TRANSCRIPTION — `ij/macro/Functions.java`, the `Roi.*`, `RoiManager.*`, `Image.*`, and `Color.*` namespaces.
 
 Batch 27 (`B27-3`) transcription of the four remaining `VARIABLE_FUNCTIONS`
-dispatchers (`Functions.java:7799-8480`) so every receiver in
+dispatchers (`Functions.java:7799-8472`) so every receiver in
 `MacroConstants.VARIABLE_FUNCTIONS` (`Table`, `Roi`, `RoiManager`, `Property`,
 `Image`, `Color`) is dispatched in `Functions.get_variable_function`.
 

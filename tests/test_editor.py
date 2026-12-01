@@ -2437,7 +2437,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **338 -> 339 with Batch 19 (2026-11-24, B19)**: +1 module (`ext/batch.py` in B19-3).
     # **339 -> 340 with Batch 20 (2026-11-25, B20)**: +1 module (`ext/zarr_writer.py` in B20-3).
     # **340 -> 343 with Batch 22 (2026-11-27, B22)**: +3 modules (`ui/printer_qt.py`, `ext/samples.py`, `ext/reproducibility.py`).
-    assert port_barrier.MODULES == 343
+    # **343 -> 346 with Batch 27 (2026-12-01, B27)**: +3 modules (`ij1/binary_interpolator.py`, `ij1/roi_interpolator.py`, `ij1/macro_builtins_roi_color.py`).
+    assert port_barrier.MODULES == 346
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2859,7 +2860,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **354 -> 353 with PR #660 (#652)**: -1 (`thread_lister._refuse` retired as `Threads` runs).
     # **353 -> 343 with Batch 25 (2026-11-27, B25)**: -10 refusing defs retired across B25-1..B25-3.
     # **343 -> 340 with Batch 26 (2026-12-01, B26)**: net -3 refusing defs retired across B26-1..B26-4.
-    assert port_barrier.REFUSING_DEFS == 340
+    # **340 -> 344 with Batch 27 (2026-12-01, B27)**: net +4 refusing defs (`macro_builtins_roi_color.py` subcommand helpers).
+    assert port_barrier.REFUSING_DEFS == 344
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3657,7 +3659,9 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # **245 -> 246 with Batch 11 (2026-11-22, B11)**: `Startup Macros...` left `MECHANISM_GAPS` and joined exposed rows (`commands.py`).
     # **246 -> 248 with Batch 22 (2026-11-27, B22)**: `Install... ` (`B22-1`) and `Print...` (`B22-2`) left `MECHANISM_GAPS` and joined exposed rows.
     # **248 -> 249 with PR #660 (#652)**: `Threads` left `MECHANISM_GAPS` and joined exposed rows.
-    assert silent_arms.ROW_EXPOSURE == 249
+    # **249 -> 248 with Batch 27 (`B27-3`, `B27-4`)**: wide-line `ProfilePlot` and `Straightener` built,
+    # while `runMacro` / `getInfo` / `makeSelection` / `RoiManager` updates shifted exposed rows net -1.
+    assert silent_arms.ROW_EXPOSURE == 248
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

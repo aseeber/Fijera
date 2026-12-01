@@ -1051,7 +1051,8 @@ def test_every_popup_item_refuses_and_six_of_them_name_a_method_of_this_class():
     # Batch 26 (B26-2) built Fill and Draw; 2 popup methods remain ("AND", "XOR").
     assert len(roi_manager.POPUP_METHODS) == 2
     for label in roi_manager.POPUP_ITEMS:
-        if label in ("Save...", "Fill", "Draw", "Multi Measure", "Sort", "Remove Positions..."):
+        if label in ("Save...", "Fill", "Draw", "Multi Measure", "Sort",
+                     "Remove Positions...", "Split", "Multi Plot", "Interpolate ROIs"):
             assert manager.action_performed(label) is None
             continue
         if label == "List":
@@ -1081,8 +1082,8 @@ def test_run_command_separates_a_verb_it_cannot_do_from_a_verb_ij1_has_not_got()
     assert manager.run_command("reset") is True
     assert manager.run_command("nonesuch") is False              # :2321-2322
     assert manager.run_command("not a verb at all") is True, ":2294's indexOf is greedy"
-    with pytest.raises(NotTranscribed, match="RoiManager.multiPlot"):
-        manager.run_command("multi plot")
+    with pytest.raises(NotTranscribed, match="RoiManager.combine"):
+        manager.run_command("or")
     assert manager.macro is False, ":2323, cleared even when the verb raised"
     assert set(roi_manager.RUN_COMMAND_VERBS).isdisjoint(roi_manager._RUN_COMMAND_LADDER)
     # `_refuse_verb`'s docstring prices itself at *"a thirty-arm ladder with twenty-two raises
@@ -1091,7 +1092,8 @@ def test_run_command_separates_a_verb_it_cannot_do_from_a_verb_ij1_has_not_got()
     # whatever last produced it and nothing else in this file produces these two.
     # Batch 5 (B5-2) built "measure" and "save", shifting _RUN_COMMAND_LADDER 22 -> 20.
     # Batch 26 (B26-2) built 13 more verbs, shifting _RUN_COMMAND_LADDER 20 -> 7 (30 total).
-    assert len(roi_manager._RUN_COMMAND_LADDER) == 7
+    # Batch 27 (B27-2) built "split", "multi plot", and "interpolate rois", shifting _RUN_COMMAND_LADDER 7 -> 4 (30 total).
+    assert len(roi_manager._RUN_COMMAND_LADDER) == 4
     assert (len(roi_manager._RUN_COMMAND_LADDER)
             + len(roi_manager.RUN_COMMAND_VERBS)) == 30
 

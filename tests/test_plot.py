@@ -483,13 +483,12 @@ def test_every_named_absence_raises_by_its_own_name():
         with pytest.raises(shortfall.NotTranscribed):
             profile_plot._refuse(key)
 
-    # The three with a live call site on a path a caller can take.
+    # Wide POLYLINE now builds cleanly via Straightener (`B27-4`); test live Plot refusal below.
     imp = specimen("a")
     imp.roi = roi_module.Roi(
         0, 0, 8, 8, type=roi_module.POLYLINE, xs=(0, 4, 8), ys=(0, 4, 8), stroke_width=3.0,
     )
-    with pytest.raises(shortfall.NotTranscribed, match=r"getWideLineProfile:297-321"):
-        profile_plot.ProfilePlot(imp)
+    assert profile_plot.ProfilePlot(imp).get_profile() is not None
     with pytest.raises(shortfall.NotTranscribed, match=r"GUI\.getMaxWindowBounds"):
         profile_plot.ProfilePlot(specimen("a")).get_plot_size()
     p = plot_module.Plot("t", "x^^2", "y", np.arange(4, dtype=np.float32),

@@ -172,13 +172,13 @@ def test_profile_plot_irregular_profile_interpolated_and_nearest():
     assert len(prof_nearest) == 7
     assert prof_nearest[0] == pytest.approx(10.0, abs=1e-5)
 
-    # Wide polyline (stroke_width > 1) still refuses via NOT_TRANSCRIBED["line"]
+    # Wide polyline (stroke_width > 1) now builds cleanly via Straightener (B27-4)
     imp.roi = roi_module.Roi(
         2, 2, 4, 3, type=roi_module.POLYLINE, stroke_width=3.0,
         xs=[2.0, 6.0, 6.0], ys=[2.0, 2.0, 5.0],
     )
-    with pytest.raises(NotTranscribed, match=r"getWideLineProfile:297-321"):
-        profile_plot.ProfilePlot(imp)
+    pp_wide = profile_plot.ProfilePlot(imp)
+    assert pp_wide.get_profile() is not None
 
 
 # ---------------------------------------------------------------------------
