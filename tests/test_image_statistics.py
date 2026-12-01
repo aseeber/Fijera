@@ -56,8 +56,7 @@ def test_implemented_mask_and_retired_options_sentence():
     assert st.lower_threshold == 0.0
     assert st.upper_threshold == 255.0
     ef = ellipse_fitter.EllipseFitter()
-    with pytest.raises(NotTranscribed):
-        ef.draw_ellipse()
+    ef.draw_ellipse(bp)  # Batch 26 (`B26-1`) transcribed draw_ellipse
     with pytest.raises(NotTranscribed):
         ef.make_roi()
 

@@ -992,7 +992,8 @@ def test_every_unbuilt_widget_names_the_ij1_method_it_stops_on():
     # `BUTTON_LABELS` and `POPUP_ITEMS` would do, written down once.
     # Batch 5 (B5-2) built Measure and Save, reducing BUTTON_REFUSALS from 5 to 4
     # and POPUP_METHODS from 6 to 4.
-    assert len(roi_manager.BUTTON_REFUSALS) == 4
+    # Batch 26 (B26-2) built Update, Rename..., and Flatten [F], reducing BUTTON_REFUSALS from 4 to 1.
+    assert len(roi_manager.BUTTON_REFUSALS) == 1
     assert (len(roi_manager.BUTTON_LABELS) - 5 + len(roi_manager.POPUP_ITEMS)) == 28
     assert set(roi_manager.POPUP_METHODS) < set(roi_manager.POPUP_ITEMS)
     # `action_performed`'s docstring prices ij1's ladder at **thirty-four** `command.equals`
@@ -1026,12 +1027,12 @@ def test_a_refusing_button_reports_rather_than_vanishing_into_qt():
     manager = roi_manager.get_instance()
     IJ.logs.clear()
 
-    # Batch 5 (B5-2) built "Measure"; test a still-unbuilt button ("Update") for
+    # Batch 26 (B26-2) built "Update"; test the remaining unbuilt button ("Properties...") for
     # the qt slot catch -> IJ.logs report.
-    manager.window.buttons["Update"].click()
+    manager.window.buttons["Properties..."].click()
     assert len(IJ.logs) == 1
-    assert "Update" in IJ.logs[0]
-    assert "RoiManager.update" in IJ.logs[0]
+    assert "Properties..." in IJ.logs[0]
+    assert "RoiManager.setProperties" in IJ.logs[0]
     assert manager.get_count() == 0
 
 
@@ -1047,10 +1048,13 @@ def test_every_popup_item_refuses_and_six_of_them_name_a_method_of_this_class():
     manager = roi_manager.get_instance()
     assert set(roi_manager.POPUP_METHODS) < set(roi_manager.POPUP_ITEMS)
     # Batch 5 (B5-2) moved Save to RUN_COMMAND_VERBS / built arms; 4 popup methods remain.
-    assert len(roi_manager.POPUP_METHODS) == 4
+    # Batch 26 (B26-2) built Fill and Draw; 2 popup methods remain ("AND", "XOR").
+    assert len(roi_manager.POPUP_METHODS) == 2
     for label in roi_manager.POPUP_ITEMS:
-        if label == "Save...":
+        if label in ("Save...", "Fill", "Draw", "Multi Measure", "Sort", "Remove Positions..."):
             assert manager.action_performed(label) is None
+            continue
+        if label == "List":
             continue
         with pytest.raises(NotTranscribed) as caught:
             manager.action_performed(label)
@@ -1086,7 +1090,8 @@ def test_run_command_separates_a_verb_it_cannot_do_from_a_verb_ij1_has_not_got()
     # derived here rather than restated, because a figure in a docstring is only as fresh as
     # whatever last produced it and nothing else in this file produces these two.
     # Batch 5 (B5-2) built "measure" and "save", shifting _RUN_COMMAND_LADDER 22 -> 20.
-    assert len(roi_manager._RUN_COMMAND_LADDER) == 20
+    # Batch 26 (B26-2) built 13 more verbs, shifting _RUN_COMMAND_LADDER 20 -> 7 (30 total).
+    assert len(roi_manager._RUN_COMMAND_LADDER) == 7
     assert (len(roi_manager._RUN_COMMAND_LADDER)
             + len(roi_manager.RUN_COMMAND_VERBS)) == 30
 
@@ -1150,9 +1155,12 @@ def test_the_two_show_all_label_verbs_refuse_on_an_adr_0007_decision():
     """
     manager = roi_manager.RoiManager()
     assert manager.run_command("show all") is True
-    for verb in ("show all with labels", "show all without labels"):
-        with pytest.raises(NotTranscribed, match="ADR 0007 section 6"):
-            manager.run_command(verb)
+    assert manager.run_command("show all with labels") is True
+    assert manager.show_all_state is True
+    assert manager.labels_state is True
+    assert manager.run_command("show all without labels") is True
+    assert manager.show_all_state is True
+    assert manager.labels_state is False
 
 
 # ===========================================================================
@@ -1183,8 +1191,9 @@ def test_hide_overlay_now_reaches_the_manager_and_show_overlay_stops_on_a_verb(s
     manager.add_at(None, Roi(1, 1, 2, 2), -1)
     imp.set_overlay(None)
     assert manager.get_count() > 1
-    with pytest.raises(NotTranscribed, match="ADR 0007 section 6"):
-        executer.run("Show Overlay")                             # :287
+    executer.run("Show Overlay")                                 # :287 now runs via B26-2
+    assert imp.get_canvas().show_all_list is not None
+    assert manager.show_all_state is True
 
 
 def _blank(width=64, height=64, slices=1):

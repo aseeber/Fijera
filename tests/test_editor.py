@@ -2858,7 +2858,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **356 -> 354 with Batch 24 (2026-11-27, B24)**: -2 (`Rotator.rotate_overlay`, `Transformer.rotate_overlay`).
     # **354 -> 353 with PR #660 (#652)**: -1 (`thread_lister._refuse` retired as `Threads` runs).
     # **353 -> 343 with Batch 25 (2026-11-27, B25)**: -10 refusing defs retired across B25-1..B25-3.
-    assert port_barrier.REFUSING_DEFS == 343
+    # **343 -> 340 with Batch 26 (2026-12-01, B26)**: net -3 refusing defs retired across B26-1..B26-4.
+    assert port_barrier.REFUSING_DEFS == 340
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3175,7 +3176,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **72 -> 71 with Batch 21 (2026-11-26, B21)**: -1 whole-body refusal (`avi_writer._refuse` retired in B21-2).
     # **71 -> 69 with Batch 22 (2026-11-27, B22)**: -2 whole-body refusals (`plugin_installer._refuse`, `printer._refuse`).
     # **69 -> 68 with PR #660 (#652)**: -1 whole-body refusal (`thread_lister._refuse`).
-    assert port_barrier.WHOLE_BODY_REFUSALS == 68
+    # **68 -> 67 with Batch 26 (2026-12-01, B26)**: -1 whole-body refusal (`EllipseFitter.draw_ellipse` retired in B26-1).
+    assert port_barrier.WHOLE_BODY_REFUSALS == 67
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():

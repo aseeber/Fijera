@@ -146,7 +146,12 @@ jobs:
             tests/test_overlay_macro_r2.py \
             tests/test_roi_manager_styling.py \
             tests/test_macro_builtins_b25.py \
-            tests/test_opener_zip_roi.py
+            tests/test_opener_zip_roi.py \
+            tests/test_particle_analyzer_outputs.py \
+            tests/test_roi_manager_commands_b26.py \
+            tests/test_macro_builtins_b26.py \
+            tests/test_analyzer_angle_polyline.py \
+            tests/test_editor_run.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})
