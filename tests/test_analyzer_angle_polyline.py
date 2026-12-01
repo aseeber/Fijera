@@ -86,7 +86,7 @@ def test_angle_roi_get_angle_geometry_and_calibration():
 
 
 # ---------------------------------------------------------------------------
-# Analyzer.measure_angle (Analyzer.java:428-441, :688-691)
+# Analyzer.measureAngle (Analyzer.java:428-441, :688-691)
 # ---------------------------------------------------------------------------
 
 def test_analyzer_measure_angle_and_reflex_preference():
@@ -139,7 +139,7 @@ def test_analyzer_measure_angle_updates_existing_table_columns():
 
 
 # ---------------------------------------------------------------------------
-# ProfilePlot.get_irregular_profile (ProfilePlot.java:249-295)
+# ProfilePlot.getIrregularProfile (ProfilePlot.java:249-295)
 # ---------------------------------------------------------------------------
 
 def test_profile_plot_irregular_profile_interpolated_and_nearest():

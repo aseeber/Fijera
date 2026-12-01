@@ -485,8 +485,10 @@ def test_every_named_absence_raises_by_its_own_name():
 
     # The three with a live call site on a path a caller can take.
     imp = specimen("a")
-    imp.roi = roi_module.Roi(0, 0, 8, 8, type=roi_module.POLYLINE)
-    with pytest.raises(shortfall.NotTranscribed, match=r"getIrregularProfile:249-295"):
+    imp.roi = roi_module.Roi(
+        0, 0, 8, 8, type=roi_module.POLYLINE, xs=(0, 4, 8), ys=(0, 4, 8), stroke_width=3.0,
+    )
+    with pytest.raises(shortfall.NotTranscribed, match=r"getWideLineProfile:297-321"):
         profile_plot.ProfilePlot(imp)
     with pytest.raises(shortfall.NotTranscribed, match=r"GUI\.getMaxWindowBounds"):
         profile_plot.ProfilePlot(specimen("a")).get_plot_size()

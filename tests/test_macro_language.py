@@ -371,11 +371,12 @@ def test_every_built_in_outside_the_slice_refuses_by_its_own_name():
     func = Functions(Interpreter(), program_module.Program())
     # Batch 17 (`B17-1`) built `getProfile`; `getFontList` (3004) takes its place as the
     # unbuilt array-band exemplar (requires java.awt.GraphicsEnvironment font enumeration).
+    # Batch 26 (`B26-3`) built `setLineWidth`; `beep` (304) takes its place as the unbuilt statement exemplar.
     for identifier, spelling in ((3004, "getFontList"),
                                  (4001, "Roi"),
-                                 (mc.SET_LINE_WIDTH, "setLineWidth")):
+                                 (304, "beep")):
         with pytest.raises(NotTranscribed) as caught:
-            if identifier == mc.SET_LINE_WIDTH:
+            if identifier == 304:
                 func.do_function(identifier)
             elif identifier == 4001:
                 func.get_variable_function(identifier)
@@ -652,8 +653,8 @@ def test_built_ids_and_the_five_dispatchers_agree_in_both_directions():
     # the bill **exactly** — each of its ids has a `case` of its own — which is the first
     # slice with no passengers and says that the gap is a property of ij1's switch rather
     # than of the ticket.
-    # 16 at #578, 30 at #586, 40 at #596, 55 at #604, 67 at #612, 68 with Batch 5 (B5-2), 115 with Batch 6 (B6-1/2/3), 118 with Batch 15 (B15-3), 119 with Batch 17 (B17-1).
-    assert len(BUILT_IDS) == 119
+    # 16 at #578, 30 at #586, 40 at #596, 55 at #604, 67 at #612, 68 with Batch 5 (B5-2), 115 with Batch 6 (B6-1/2/3), 118 with Batch 15 (B15-3), 119 with Batch 17 (B17-1), 163 with Batch 26 (B26-3).
+    assert len(BUILT_IDS) == 163
 
 
 def test_the_running_fijis_own_lut_digest_comes_back_out_of_this_port():

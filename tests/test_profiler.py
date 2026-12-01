@@ -614,13 +614,19 @@ def test_every_admitted_selection_reaches_the_constructor(roi_type):
     port whose guard admitted nothing at all, because every path raised the same sentence.
     """
     subject = profiler.Profiler()
-    subject.imp = _image_with(roi_module.Roi(0, 0, 8, 8, type=roi_type))
-    if roi_type in (roi_module.RECTANGLE, roi_module.LINE, roi_module.ANGLE):
+    if roi_type in (roi_module.POLYLINE, roi_module.FREELINE):
+        subject.imp = _image_with(
+            roi_module.Roi(0, 0, 8, 8, type=roi_type, xs=(0, 4, 8), ys=(0, 4, 8))
+        )
         assert subject.get_plot() is not None
+        subject.imp = _image_with(
+            roi_module.Roi(0, 0, 8, 8, type=roi_type, xs=(0, 4, 8), ys=(0, 4, 8), stroke_width=3.0)
+        )
+        with pytest.raises(NotTranscribed, match=r"getWideLineProfile:297-321"):
+            subject.get_plot()
         return
-    with pytest.raises(NotTranscribed, match=r"getIrregularProfile:249-295") as raised:
-        subject.get_plot()
-    assert "getWideLineProfile:297-321" in str(raised.value)
+    subject.imp = _image_with(roi_module.Roi(0, 0, 8, 8, type=roi_type))
+    assert subject.get_plot() is not None
 
 
 @pytest.mark.parametrize("roi_type", [roi_module.OVAL, roi_module.POLYGON,

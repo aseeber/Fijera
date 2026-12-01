@@ -4155,9 +4155,10 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-11-27 (B24): `MODULES` flat at 343; `REFUSING_DEFS` 356 -> 354 (-2: `Rotator.rotate_overlay` and `Transformer.rotate_overlay` retired in B24-3); `WHOLE_BODY_REFUSALS` flat at 69; barrier census 996/1491/6 (2493) -> 995/1493/6 (2494).
 # PR #660 (#652): `MODULES` flat at 343; `REFUSING_DEFS` 354 -> 353 and `WHOLE_BODY_REFUSALS` 69 -> 68 (-1 `thread_lister._refuse` retired as `Threads` runs under ADR 0018 R1); barrier census 995/1493/6 -> 995/1492/7 over 2494 (`ThreadLister.run` flipped `refuses` -> `unresolved`).
 # Batch 2026-11-27 (B25): `MODULES` flat at 343; `REFUSING_DEFS` 353 -> 343 (-10 retired across `RoiManager` B25-1, `Functions` B25-2, `Opener`/`IJ` B25-3); `WHOLE_BODY_REFUSALS` flat at 68; barrier census 995/1492/7 (2494) -> 995/1497/7 (2499).
+# Batch 2026-12-01 (B26): `MODULES` flat at 343; `REFUSING_DEFS` 343 -> 340 (-3: `EllipseFitter.draw_ellipse`, `RoiManager.update`/`rename`/`flatten` vs `MultiMeasure`/`Sort`/`Remove`, `Analyzer.measure_angle`/`measure_length`, `Functions` B26-3); `WHOLE_BODY_REFUSALS` 68 -> 67 (`EllipseFitter.draw_ellipse` retired); barrier census 995/1497/7 (2499) -> 992/1518/7 (2517).
 MODULES = 343               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 343         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 68    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 340         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 67    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

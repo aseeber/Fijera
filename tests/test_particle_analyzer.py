@@ -173,9 +173,8 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
     # `add_to_roi_manager` now routes particles directly to `RoiManager` (`:1032`).
     # **`redirect` left with Batch 15 (`B15-4`)**: `analyzer.get_redirect_image`
     # and `ParticleAnalyzer.analyze:504-512` now resolve redirected measurements.
-    assert set(pa.NOT_TRANSCRIBED) == {
-        "show", "glasbey", "circularity", "rgb",
-        "insitu", "four"}
+    # **`show`, `circularity`, `insitu`, and `four` left with Batch 26 (`B26-1`)**.
+    assert set(pa.NOT_TRANSCRIBED) == {"glasbey", "rgb"}
     for arm, sentence in pa.NOT_TRANSCRIBED.items():
         with pytest.raises(NotTranscribed) as raised:
             pa._refuse(arm)
@@ -209,8 +208,7 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
 #: **`summarize` left with B4-6**; its keyword now reaches the summary table §7 grades.
 #: **`manager` left with Batch 5 (`B5-2`)**; `"add"` now adds to `RoiManager`.
 ARMS_BY_KEYWORD = {
-    "show=Outlines": "show",
-    "four": "four",
+    "show=[Overlay Masks]": "glasbey",
 }
 
 
@@ -813,14 +811,26 @@ def test_the_two_overlay_show_values_run_and_the_five_raster_ones_still_refuse()
     assert pa.NOT_TRANSCRIBED["glasbey"] in str(raised.value)
     assert imp.overlay is None, "`showResults:1113` never ran, so nothing was installed"
 
-    for keyword in ("show=Outlines", "show=[Bare Outlines]", "show=Ellipses",
-                    "show=Masks", "show=[Count Masks]"):
-        imp = thresholded(board())
-        WindowManager.add_image(imp)
-        WindowManager.set_current_image(imp)
-        with pytest.raises(NotTranscribed) as raised:
+    from pyfiji.ij1 import image_plus as ip_mod
+
+    saved_show = ip_mod.show_listener
+    try:
+        for keyword, prefix in (
+            ("show=Outlines", "Drawing of "),
+            ("show=[Bare Outlines]", "Drawing of "),
+            ("show=Ellipses", "Drawing of "),
+            ("show=Masks", "Mask of "),
+            ("show=[Count Masks]", "Count Masks of "),
+        ):
+            shown = []
+            ip_mod.show_listener = shown.append
+            imp = thresholded(board())
+            WindowManager.add_image(imp)
+            WindowManager.set_current_image(imp)
             executer.run_with_options(LABEL, f"clear {keyword}", imp)
-        assert pa.NOT_TRANSCRIBED["show"] in str(raised.value), keyword
+            assert len(shown) == 1 and shown[0].title.startswith(prefix), keyword
+    finally:
+        ip_mod.show_listener = saved_show
 
 
 def test_the_checkbox_promotes_the_choice_for_one_particle_and_puts_it_back():
