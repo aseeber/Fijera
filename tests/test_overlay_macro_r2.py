@@ -48,11 +48,10 @@ def test_overlay_r2_inventories_reflect_transcribed_and_absent_arms():
     newly_transcribed = {
         "selectable", "drawLabels", "useNamesAsLabels",
         "fill", "setLabelFontSize", "setLabelColor",
-    }
-    still_absent = {
         "lineTo", "moveTo", "drawLine", "drawRect", "drawEllipse", "drawString",
-        "add", "cropAndSave", "xor",
+        "add", "cropAndSave",
     }
+    still_absent = {"xor"}
     assert newly_transcribed <= set(OVERLAY_MEMBERS)
     assert set(OVERLAY_MEMBERS_ABSENT) == still_absent
     assert not set(OVERLAY_MEMBERS) & set(OVERLAY_MEMBERS_ABSENT)
@@ -282,17 +281,9 @@ def test_overlay_paste_empty_clipboard_errors():
 def test_overlay_absent_arms_remain_not_transcribed():
     _add_window_image()
     _run("makeRectangle(1, 1, 4, 4); Overlay.addSelection;")
-    for call in (
-        "Overlay.lineTo(1, 2);",
-        "Overlay.moveTo(1, 2);",
-        "Overlay.drawLine(0, 0, 5, 5);",
-        "Overlay.drawRect(1, 1, 4, 4);",
-        "Overlay.drawEllipse(1, 1, 4, 4);",
-        'Overlay.drawString("hi", 2, 8);',
-        "Overlay.add;",
-        'Overlay.cropAndSave("/tmp/", "tif");',
-        "idx = newArray(0); Overlay.xor(idx);",
-    ):
+    # Batch 28 (`B28-3`) built `lineTo`/`moveTo`/`drawLine`/`drawRect`/`drawEllipse`/`drawString`/`add`/`cropAndSave`;
+    # `Overlay.xor` remains the one unbuilt arm.
+    for call in ("idx = newArray(0); Overlay.xor(idx);",):
         with pytest.raises(NotTranscribed):
             _run(call)
 

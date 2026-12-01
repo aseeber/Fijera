@@ -369,10 +369,9 @@ def test_overlay_deferred_members_and_unrecognized_error():
         'Overlay.fill("red");'
     )
 
+    # Batch 28 (`B28-3`): `moveTo`, `lineTo`, `drawLine`, `drawRect`, `drawEllipse`,
+    # `drawString`, `add`, and `cropAndSave` now run; only `xor` remains deferred.
     for call in (
-        "Overlay.lineTo(1, 2);",
-        "Overlay.drawRect(0, 0, 2, 2);",
-        "Overlay.cropAndSave();",
         "Overlay.xor(newArray(0));",
     ):
         with pytest.raises(NotTranscribed):

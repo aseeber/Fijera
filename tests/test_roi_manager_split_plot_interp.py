@@ -134,7 +134,7 @@ def test_run_command_verbs_and_ladder_partition():
     assert len(verbs) + len(ladder) == 30
     assert {"split", "multi plot", "interpolate rois"} <= verbs
     assert ladder == {"and", "or", "combine", "xor"}
-    assert set(roi_manager.BUTTON_REFUSALS) == {"Properties..."}
+    assert set(roi_manager.BUTTON_REFUSALS) == set()
     assert set(roi_manager.POPUP_METHODS) == {"AND", "XOR"}
 
 

@@ -993,7 +993,8 @@ def test_every_unbuilt_widget_names_the_ij1_method_it_stops_on():
     # Batch 5 (B5-2) built Measure and Save, reducing BUTTON_REFUSALS from 5 to 4
     # and POPUP_METHODS from 6 to 4.
     # Batch 26 (B26-2) built Update, Rename..., and Flatten [F], reducing BUTTON_REFUSALS from 4 to 1.
-    assert len(roi_manager.BUTTON_REFUSALS) == 1
+    # Batch 28 (B28-3) built Properties..., emptying BUTTON_REFUSALS (1 to 0).
+    assert len(roi_manager.BUTTON_REFUSALS) == 0
     assert (len(roi_manager.BUTTON_LABELS) - 5 + len(roi_manager.POPUP_ITEMS)) == 28
     assert set(roi_manager.POPUP_METHODS) < set(roi_manager.POPUP_ITEMS)
     # `action_performed`'s docstring prices ij1's ladder at **thirty-four** `command.equals`
@@ -1027,12 +1028,14 @@ def test_a_refusing_button_reports_rather_than_vanishing_into_qt():
     manager = roi_manager.get_instance()
     IJ.logs.clear()
 
-    # Batch 26 (B26-2) built "Update"; test the remaining unbuilt button ("Properties...") for
-    # the qt slot catch -> IJ.logs report.
-    manager.window.buttons["Properties..."].click()
+    # Batch 28 (B28-3) built "Properties..."; trigger the still-unbuilt popup action ("AND")
+    # through its Qt action slot to verify the slot catch -> IJ.logs report.
+    and_actions = [a for a in manager.window.popup.actions() if a.text() == "AND"]
+    assert len(and_actions) == 1
+    and_actions[0].trigger()
     assert len(IJ.logs) == 1
-    assert "Properties..." in IJ.logs[0]
-    assert "RoiManager.setProperties" in IJ.logs[0]
+    assert "AND" in IJ.logs[0]
+    assert "RoiManager.and" in IJ.logs[0]
     assert manager.get_count() == 0
 
 

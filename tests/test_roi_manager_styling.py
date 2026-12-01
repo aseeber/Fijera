@@ -99,14 +99,19 @@ def test_run_command_three_arg_add_decodes_color_and_line_width():
     assert r4.stroke_width == 3.0
 
 
-def test_set_properties_dialog_arm_refuses_and_empty_returns():
-    """`setProperties` raises NotTranscribed only on the showDialog arm when n > 0."""
+def test_set_properties_dialog_arm_refuses_and_empty_returns(monkeypatch):
+    """`setProperties` returns early when n == 0 and opens its GenericDialog when n > 0 (`B28-3`)."""
+    from pyfiji.ij1 import generic_dialog
+
     rm = roi_manager.RoiManager()
     assert rm.set_properties() is None  # :1513, n == 0 returns before showDialog
 
+    shown = []
+    monkeypatch.setattr(generic_dialog, "measurer", lambda: (lambda s: len(s) * 7))
+    monkeypatch.setattr(generic_dialog, "show_listener", shown.append)
     rm.add_roi(Roi(1, 1, 5, 5))
-    with pytest.raises(NotTranscribed, match="RoiManager.setProperties"):
-        rm.set_properties()
+    rm.set_properties()
+    assert len(shown) == 1
 
 
 def test_set_color_fill_color_and_line_width_selected_vs_all():

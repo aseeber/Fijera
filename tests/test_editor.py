@@ -2438,7 +2438,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **339 -> 340 with Batch 20 (2026-11-25, B20)**: +1 module (`ext/zarr_writer.py` in B20-3).
     # **340 -> 343 with Batch 22 (2026-11-27, B22)**: +3 modules (`ui/printer_qt.py`, `ext/samples.py`, `ext/reproducibility.py`).
     # **343 -> 346 with Batch 27 (2026-12-01, B27)**: +3 modules (`ij1/binary_interpolator.py`, `ij1/roi_interpolator.py`, `ij1/macro_builtins_roi_color.py`).
-    assert port_barrier.MODULES == 346
+    # **346 -> 347 with Batch 28 (2026-12-01, B28)**: +1 module (`ij1/macro_builtins_ui_misc.py`).
+    assert port_barrier.MODULES == 347
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2861,7 +2862,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **353 -> 343 with Batch 25 (2026-11-27, B25)**: -10 refusing defs retired across B25-1..B25-3.
     # **343 -> 340 with Batch 26 (2026-12-01, B26)**: net -3 refusing defs retired across B26-1..B26-4.
     # **340 -> 344 with Batch 27 (2026-12-01, B27)**: net +4 refusing defs (`macro_builtins_roi_color.py` subcommand helpers).
-    assert port_barrier.REFUSING_DEFS == 344
+    # **344 -> 341 with Batch 28 (2026-12-01, B28)**: net -3 refusing defs (`ZProjector`, `CurveFitter.get_plot`, `RoiManager.set_properties` vs `macro_builtins_ui_misc` / `macro_builtins_image_io`).
+    assert port_barrier.REFUSING_DEFS == 341
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit

@@ -227,7 +227,7 @@ def test_the_choices_first_item_and_the_fit_type_str_default_agree_only_by_coinc
 # 3. The fit
 # ---------------------------------------------------------------------------
 
-def test_the_fit_button_fits_the_demo_data_and_logs_what_ij1_logs(app, listening):
+def test_the_fit_button_fits_the_demo_data_and_logs_what_ij1_logs(app, listening, monkeypatch):
     """`doFit:84-123` on the six `(x, y)` pairs `:66-67` seeds the area with.
 
     Graded two ways. The **parameters** come out of `ij1/curve_fitter.py`'s regression, which
@@ -239,13 +239,21 @@ def test_the_fit_button_fits_the_demo_data_and_logs_what_ij1_logs(app, listening
 
     `IJ.logs` is the channel; `ij1/ij.py` keeps the list so that a dialog this port cannot
     draw does not become a silently swallowed message.
+
+    Batch 28 (`B28-1`) transcribed `CurveFitter.get_plot`, so `model.do_fit` completes
+    and displays the fit plot via `image_plus.show_listener`.
     """
+    from pyfiji.ij1 import image_plus
+
+    shown = []
+    monkeypatch.setattr(image_plus, "show_listener", shown.append)
     model = fitter.Fitter()
     model.run("")
     before = len(IJ.logs)
 
-    with pytest.raises(NotTranscribed):
-        model.do_fit(curve_fitter.STRAIGHT_LINE)
+    model.do_fit(curve_fitter.STRAIGHT_LINE)
+    assert len(shown) == 1
+    assert fitter.fit_type == curve_fitter.STRAIGHT_LINE
 
     # `:119` is above `:120`, so the Log entry is written and *then* the plot raises.
     assert len(IJ.logs) == before + 1
@@ -269,38 +277,36 @@ def test_the_fit_button_fits_the_demo_data_and_logs_what_ij1_logs(app, listening
     assert fitter.cf.get_params()[1] == pytest.approx(float(p[1]))
 
 
-def test_the_plot_refuses_by_name_and_the_name_is_the_method_not_the_class(app, listening):
-    """`Fitter.plot:139-142` is a transcription; `CurveFitter.getPlot` is the absence.
+def test_the_plot_refuses_by_name_and_the_name_is_the_method_not_the_class(app, listening, monkeypatch):
+    """`Fitter.plot:139-142` and `CurveFitter.getPlot` (`B28-1`) now run end-to-end.
 
-    Both of `plot`'s statements exist, so the `def` is not a refusing one — #301's finding,
-    which is why the raise is one level down. The sentence names the **method** and the four
-    `ij.gui.Plot` calls it wants, rather than the class: `ij1/curve_fitter.py` transcribes
-    `ij.measure.CurveFitter` and a bare class name in this sentence would read as a debt the
-    tree had already paid (#581's correction, one ticket over).
+    Batch 28 (`B28-1`) retired `curve_fitter.GET_PLOT_ABSENT` by implementing
+    `CurveFitter.get_plot` plus `Plot.set_frame_size`, `set_label`, `add_label`, and `PlotObject.LABEL`.
     """
+    from pyfiji.ij1 import image_plus
+
+    shown = []
+    monkeypatch.setattr(image_plus, "show_listener", shown.append)
     model = fitter.Fitter()
     model.run("")
-    with pytest.raises(NotTranscribed) as caught:
-        model.do_fit(curve_fitter.STRAIGHT_LINE)
-    message = str(caught.value)
-    assert "ij.measure.CurveFitter.getPlot" in message
-    assert "Plot.addLabel" in message
-    assert "PlotObject.LABEL" in message
-    assert curve_fitter.GET_PLOT_ABSENT in message
+    model.do_fit(curve_fitter.STRAIGHT_LINE)
+    assert len(shown) == 1
+    assert shown[0].title == "y = a+bx"
+    assert shown[0].bit_depth() == 24
 
 
-def test_the_fit_type_static_is_not_written_because_the_plot_is_above_it(app, listening):
+def test_the_fit_type_static_is_not_written_because_the_plot_is_above_it(app, listening, monkeypatch):
     """`:120` is `plot(cf)` and `:121` is `this.fitType = fitType`, in that order.
 
     So a fit whose plot throws leaves `cf` set and `fitType` at `-1` — in Fiji as well as
     here, since ij1 wraps neither statement. That makes `applyFunction`'s first guard
-    (`:175`, `cf==null || fitType<0`) reachable on this port after a *successful* regression,
-    which is the one place the absence changes which arm of a later method runs rather than
-    merely stopping one.
+    (`:175`, `cf==null || fitType<0`) reachable if plotting fails after regression,
+    verified here via a patched failing `model.plot`.
     """
     model = fitter.Fitter()
     model.run("")
-    with pytest.raises(NotTranscribed):
+    monkeypatch.setattr(model, "plot", lambda _cf: (_ for _ in ()).throw(RuntimeError("boom")))
+    with pytest.raises(RuntimeError, match="boom"):
         model.do_fit(curve_fitter.STRAIGHT_LINE)
     assert fitter.cf is not None                               # :89, above the plot
     assert fitter.fit_type == -1                               # :121, below it
@@ -488,25 +494,28 @@ def test_the_window_carries_every_widget_the_constructor_adds(app, listening):
     assert window.get_title() == fitter.WINDOW_TITLE
 
 
-def test_pressing_fit_runs_the_fit_on_a_thread_of_its_own(app, listening):
+def test_pressing_fit_runs_the_fit_on_a_thread_of_its_own(app, listening, monkeypatch):
     """`:249-257` — `new Thread(..., "CurveFitting").start()`.
 
     ij1's header says why in one line: *"2013-10-01: fit not in EventQueue"*. The thread's
     name is transcribed because `CurveFitter.setStatusAndEsc`'s javadoc is the reason it
     exists, and because a reader looking for it in a stack dump is looking for that string.
 
-    `fit_done` is the latch; the application never waits on it. The fit raises by name on the
-    plot, which is what `fit_error` carries — ij1's thread has no handler either, and a
-    console is not something a test can read.
+    `fit_done` is the latch; the application never waits on it. Batch 28 (`B28-1`) built
+    `CurveFitter.get_plot`, so the worker thread completes with `fit_error is None`.
     """
+    from pyfiji.ij1 import image_plus
+
+    shown = []
+    monkeypatch.setattr(image_plus, "show_listener", shown.append)
     model = fitter.Fitter()
     window = model.run("")
     thread = window.start_fit(curve_fitter.STRAIGHT_LINE)
     assert thread.name == "CurveFitting"
     window.fit_done.wait(timeout=30)
     assert window.fit_done.is_set()
-    assert isinstance(window.fit_error, NotTranscribed)
-    assert "getPlot" in str(window.fit_error)
+    assert window.fit_error is None
+    assert len(shown) == 1
 
 
 # ---------------------------------------------------------------------------

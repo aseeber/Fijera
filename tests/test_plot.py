@@ -510,18 +510,17 @@ def test_the_shape_dispatch_refuses_by_the_number_ij1_would_have_dispatched_on()
     `Image ▸ Stacks ▸ Plot Z-axis Profile` reaches and no more — `fill_shape`'s switch has
     the same five labels ij1's has and three of them are refused inside it.
     """
-    for shape in (plot_module.X_MARKER, plot_module.BOX,
-                  plot_module.TRIANGLE, plot_module.CROSS, plot_module.DOT,
-                  plot_module.BAR, plot_module.SEPARATED_BAR, plot_module.FILLED):
+    # Batch 28 (`B28-1`) built `X_MARKER`, `BOX`, `TRIANGLE`, `CROSS`, and `DOT`;
+    # `BAR`, `SEPARATED_BAR`, and `FILLED` still raise.
+    for shape in (plot_module.BAR, plot_module.SEPARATED_BAR, plot_module.FILLED):
         p = plot_module.Plot("t", "x", "y")
         p.add_points(np.arange(4, dtype=np.float32), np.arange(4, dtype=np.float32),
                      shape=shape)
         with pytest.raises(shortfall.NotTranscribed, match=r"ij\.gui\.Plot"):
             p.get_processor()
-    # And LINE, CIRCLE and CONNECTED_CIRCLES, which are the three that draw. The last two
-    # need a `color2` to reach `fill_shape` at all, which is `has_filled_marker`'s own
-    # finding; `set_color(c, c2)` is the two-argument overload that sets one.
-    for shape in (plot_module.LINE, plot_module.CIRCLE, plot_module.CONNECTED_CIRCLES):
+    for shape in (plot_module.LINE, plot_module.CIRCLE, plot_module.CONNECTED_CIRCLES,
+                  plot_module.X_MARKER, plot_module.BOX, plot_module.TRIANGLE,
+                  plot_module.CROSS, plot_module.DOT):
         p = plot_module.Plot("t", "x", "y")
         p.set_color((0, 0, 0), (128, 128, 128))
         p.add_points(np.arange(4, dtype=np.float32), np.arange(4, dtype=np.float32),

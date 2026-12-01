@@ -204,7 +204,7 @@ def test_run_command_verbs_and_ladder_invariants():
     assert ladder == {
         "and", "or", "combine", "xor",
     }
-    assert set(roi_manager.BUTTON_REFUSALS) == {"Properties..."}
+    assert set(roi_manager.BUTTON_REFUSALS) == set()
     assert set(roi_manager.POPUP_METHODS) == {"AND", "XOR"}
 
     rm = roi_manager.RoiManager()
