@@ -15,8 +15,9 @@ and tick arithmetic, the axes, the numbers, the two axis labels and one polyline
     draw_axes_ticks_grid_numbers(steps)          :2499-2797
     string_to_pixels(label)                      :2871-2973    an axis label, rasterised
     draw_contents(ip)                            :1915-1975    objects, then the frame
-    draw_plot_object(obj, ip)                    :3021-3211    the XY_DATA and LINE arms
-    draw_shape / fill_shape                      :3301, :3394  the circle, two ways
+    draw_plot_object(obj, ip)                    :3021-3246    XY_DATA, LINE, NORMALIZED_LINE,
+                                                               DOTTED_LINE, LABEL, NORMALIZED_LABEL
+    draw_shape / fill_shape                      :3301, :3394  all standard markers and big circles
     set_style(i, style) / set_plot_object_style  :1409-1437    and to_shape :790-823
     draw_float_polyline(ip, x, y, n)             :3482-3505
     adjust_calibration(cal)                      :1611-1626
@@ -38,12 +39,12 @@ every call.
 
 WHAT A DEFAULT PLOT DOES NOT DO, AND IT IS MOST OF THE CLASS
 ============================================================
-Legends, bar charts, ~~markers of all eleven shapes~~ **the other seven marker shapes**,
-error bars, arrows, boxplots, log axes, category axes, scientific notation, high-resolution
-scaling, freezing, plot stacks and the `PlotWindow` button row are all named in
-`NOT_TRANSCRIBED` and raise by name. Two of the four rows this class gates build a line and
-nothing else: `ProfilePlot.getPlot:132` is `new Plot(title, xLabel, yLabel, xValues,
-yValues)` with no call after it but a conditional `setLimits`.
+Legends, bar charts, filled and custom curves, error bars, arrows, boxplots, log axes,
+category axes, scientific notation, high-resolution scaling, freezing, plot stacks and the
+`PlotWindow` button row are all named in `NOT_TRANSCRIBED` and raise by name. Two of the
+four rows this class gates build a line and nothing else: `ProfilePlot.getPlot:132` is
+`new Plot(title, xLabel, yLabel, xValues, yValues)` with no call after it but a conditional
+`setLimits`.
 
 **The third is one word longer and that word is four more drawing passes.**
 `ZAxisProfiler:108` is `setStyle(0, "black, gray, 1, connected")`, whose fourth item turns
@@ -170,24 +171,10 @@ X_RANGE, Y_RANGE = 0x1, 0x2                                   # :114, :116
 
 NOT_TRANSCRIBED = {
     "shapes": (
-        "ij.gui.Plot's ~~ten~~ seven other marker shapes and its bar, filled and custom "
-        "curves -- drawShape:3316-3376's X, BOX, TRIANGLE, CROSS, DIAMOND, DOT and CUSTOM "
-        "arms, fillShape:3399-3422's BOX, TRIANGLE and DIAMOND, drawBarChart:3249-3300, "
-        "the error bars at drawPlotObject:3042-3045 and the ARROWS, SHAPES, LABEL, "
-        "NORMALIZED_LINE and DOTTED_LINE object types at :3078-3248. "
-        "~~about 230 statements reached from drawPlotObject:3047-3075 through "
-        "PlotObject.hasMarker and hasFilledMarker~~: #587 built the CIRCLE and "
-        "CONNECTED_CIRCLES arms of drawShape and fillShape plus the LINE object type, "
-        "which is what Image > Stacks > Plot Z-axis Profile's setStyle(0, \"black, gray, "
-        "1, connected\") reaches. Analyze > Plot Profile and Plot XY Profile build shape "
-        "LINE and reach none of what is left"),
-    "bigmarker": (
-        "ij.process.ImageProcessor.drawOval, which drawShape:3382-3383 draws a marker with "
-        "when sc(size) is 5.01 or more -- the arm PlotObject.getMarkerSize:4354-4361 picks "
-        "for a curve whose line width is above 1, where every plot the three profile rows "
-        "draw has width 1 and marker size 5. The four straight lines below 5.01 are the "
-        "whole of what this port draws a circle with, and they are ij1's own approximation "
-        "rather than a simplification of one"),
+        "ij.gui.Plot's bar, filled and custom curves, error bars, arrows and shapes -- "
+        "drawShape:3345-3376's CUSTOM arm, drawBarChart:3249-3298, filled curves at "
+        "drawPlotObject:3035-3038, error bars at drawPlotObject:3042-3045, and the "
+        "ARROWS and SHAPES object types at :3078-3205"),
     "legend": (
         "ij.gui.Plot's legend -- addLegend:944-1014, drawLegend:3581-3684, legendRect:3685 "
         "and autoLegendPosition:3702, which measure every curve's label and place a box "
@@ -488,6 +475,13 @@ def _get_digits2(n: float, resolution: float, max_digits: int,
                                                                     suggested_digits)
 
 
+def calculate_distance(x1: int, y1: int, x2: int, y2: int) -> float:
+    """`Plot.calculateDistance(int, int, int, int)`, `:877-879`."""
+    dx = x2 - x1
+    dy = y2 - y1
+    return math.sqrt(float(dx) * dx + float(dy) * dy)
+
+
 class PlotObject:
     """`Plot.java:4185-4438` — one curve, label, frame or legend.
 
@@ -498,7 +492,8 @@ class PlotObject:
 
     XY_DATA, ARROWS, LINE_OBJ = 1, 2, 4                       # :4189
     NORMALIZED_LINE, DOTTED_LINE = 8, 16                      # :4189
-    LABEL, LEGEND, AXIS_LABEL, FRAME, SHAPES = 32, 128, 256, 512, 1024
+    LABEL, NORMALIZED_LABEL, LEGEND, AXIS_LABEL, FRAME, SHAPES = (
+        32, 64, 128, 256, 512, 1024)                          # :4190
     CONSTRUCTOR_DATA = 0x1000                                 # :4194
     HIDDEN = 0x2000                                           # :4196
 
@@ -526,12 +521,23 @@ class PlotObject:
         self.x_end = 0.0
         self.y_end = 0.0
         self.step = 0
+        self.justification = 0                                # :4228
         #: `:4232` — `private transient Font font`, null until somebody sets one. The null
         #: is read at four sites (`:1698`, `:2021`, `:2031`, `:2778`, `:2787`) and at every
         #: one of them it means *use the plot's own default*, so it is not an empty font.
         self.font = None
         self.font_size = 0.0
         self.font_family = None
+
+    @classmethod
+    def label_obj(cls, label, x, y, justification, font, color, type_):
+        """`:4293-4301` — constructor for a `LABEL` or `NORMALIZED_LABEL`."""
+        obj = cls(type_, None, None, LINE, 0.0, color, None, label)
+        obj.x = float(x)                                      # :4296
+        obj.y = float(y)                                      # :4297
+        obj.justification = int(justification)                # :4298
+        obj.set_font(font)                                    # :4299
+        return obj
 
     @classmethod
     def line(cls, x, y, x_end, y_end, line_width, step, color, type_):
@@ -571,7 +577,7 @@ class PlotObject:
 
     def has_marker(self) -> bool:                             # :4341-4346
         return self.type == PlotObject.XY_DATA and self.shape in (
-            CIRCLE, X_MARKER, BOX, TRIANGLE, CROSS, DOT, CONNECTED_CIRCLES, CUSTOM)
+            CIRCLE, X_MARKER, BOX, TRIANGLE, CROSS, DIAMOND, DOT, CONNECTED_CIRCLES, CUSTOM)
 
     def has_filled_marker(self) -> bool:
         """`:4348-4351` — **the secondary colour is a term of the predicate, not a palette.**
@@ -742,9 +748,64 @@ class Plot:
                                  | Y_NUMBERS)
 
     # -- building ----------------------------------------------------------
+    def get_minimum_size(self) -> tuple[int, int]:            # :517-520
+        return (MIN_FRAMEWIDTH + self.left_margin + self.right_margin,
+                MIN_FRAMEHEIGHT + self.top_margin + self.bottom_margin)
+
+    def set_size(self, width: int, height: int) -> None:      # :445-454
+        if self.ip is not None and width == self.ip.width and height == self.ip.height:
+            return
+        min_w, min_h = self.get_minimum_size()                # :448
+        self.pp.width = max(int(width), min_w)                # :449
+        self.pp.height = max(int(height), min_h)              # :450
+        self.scale = 1.0                                      # :451
+        self.ip = None                                        # :452
+        if self.plot_drawn:                                   # :453
+            self.update_image()
+
+    def set_frame_size(self, width: int, height: int) -> None:  # :471-482
+        if self.pp.width <= 0:                                # :472-475
+            self.preferred_plot_width = int(width)
+            self.preferred_plot_height = int(height)
+            self.scale = 1.0
+        else:                                                 # :476-481
+            self.make_margin_values()
+            width += self.left_margin + self.right_margin
+            height += self.top_margin + self.bottom_margin
+            self.set_size(width, height)
+
     def set_xy_labels(self, x_label, y_label) -> None:        # :602-605
         self.pp.x_label.label = x_label if x_label is not None else ""
         self.pp.y_label.label = y_label if y_label is not None else ""
+
+    def set_label(self, index: int, label: str) -> None:      # :1015-1018
+        if index < 0:                                         # :1016
+            index = len(self.all_plot_objects) + index
+        self.all_plot_objects[index].label = label            # :1017
+
+    def add_label(self, x: float, y: float, label: str) -> None:  # :918-931
+        for i in range(len(self.all_plot_objects) - 1, -1, -1):   # :919
+            obj = self.all_plot_objects[i]                    # :920
+            if obj.type == PlotObject.NORMALIZED_LABEL:       # :921
+                if obj.x == x and obj.y == y:                 # :922
+                    self.all_plot_objects[i] = PlotObject.label_obj(
+                        label, x, y, self.current_justification,
+                        self.current_font, self.current_color,
+                        PlotObject.NORMALIZED_LABEL)          # :923-925
+                    return
+                break                                         # :927
+        self.all_plot_objects.append(PlotObject.label_obj(    # :930
+            label, x, y, self.current_justification,
+            self.current_font, self.current_color,
+            PlotObject.NORMALIZED_LABEL))
+
+    def add_text(self, label: str, x: float, y: float) -> None:  # :935-937
+        self.all_plot_objects.append(PlotObject.label_obj(
+            label, x, y, self.current_justification,
+            self.current_font, self.current_color, PlotObject.LABEL))
+
+    def set_justification(self, justification: int) -> None:  # :1052-1054
+        self.current_justification = int(justification)
 
     def add_points(self, x_values, y_values, y_error_bars=None, shape=LINE,
                    label=None) -> None:
@@ -816,6 +877,16 @@ class Plot:
         self.all_plot_objects.append(PlotObject.line(                        # :1110
             x1, y1, x2, y2, self.current_line_width, 0, self.current_color,
             PlotObject.LINE_OBJ))
+
+    def draw_normalized_line(self, x1, y1, x2, y2) -> None:   # :1117-1119
+        self.all_plot_objects.append(PlotObject.line(
+            x1, y1, x2, y2, self.current_line_width, 0, self.current_color,
+            PlotObject.NORMALIZED_LINE))
+
+    def draw_dotted_line(self, x1, y1, x2, y2, step: int) -> None:  # :1122-1124
+        self.all_plot_objects.append(PlotObject.line(
+            x1, y1, x2, y2, self.current_line_width, step, self.current_color,
+            PlotObject.DOTTED_LINE))
 
     def set_style(self, index: int, style: str) -> None:
         """`:1409-1413` — bounds-check, then `setPlotObjectStyle` on the object at `index`.
@@ -1406,12 +1477,13 @@ class Plot:
         self.plot_drawn = True                                # :1974
 
     def draw_plot_object(self, obj) -> None:
-        """`:3021-3248`, the `XY_DATA` and `LINE` arms.
+        """`:3021-3246` — `XY_DATA`, `LINE`, `NORMALIZED_LINE`, `DOTTED_LINE`, `LABEL` and
+        `NORMALIZED_LABEL`.
 
         `ip.setClipRect(frame)` at `:3029` and `setClipRect(null)` at `:3076` bracket the
         whole arm, so a point outside the current range is clipped away rather than drawn
         over the axis numbers. `image_processor.draw_line`'s `clip` argument is that
-        rectangle, and `draw_dot`'s is the same one for `fill_shape`'s reason.
+        rectangle, and `draw_dot`'s / `draw_oval`'s is the same one.
 
         **The fill, the curve and the outlines are three passes in one order**, `:3047`,
         `:3058` and `:3064`, and the order is why a filled marker does not cover its own
@@ -1421,19 +1493,60 @@ class Plot:
         """
         if obj.has_flag(PlotObject.HIDDEN):                   # :3023
             return
-        if obj.type == PlotObject.LINE_OBJ:                   # :3205-3211
-            # `:3206` — and it is the **x** that is tested, not both ends. A line with a
+        if obj.type == PlotObject.LINE_OBJ:                   # :3206-3211
+            # `:3207` — and it is the **x** that is tested, not both ends. A line with a
             # NaN start is not drawn and still counts as a PlotObject, which is the whole
             # of what `ZAxisProfiler:135-136` is for.
-            if math.isnan(obj.x) or math.isnan(obj.y):        # :3206
+            if math.isnan(obj.x) or math.isnan(obj.y):        # :3207
                 return
             value = image_processor.color_value(self.ip, obj.color)
-            self.ip = image_processor.draw_line(              # :3208
+            self.ip = image_processor.draw_line(              # :3209
                 self.ip, self.scale_x(obj.x), self.scale_y(obj.y),
                 self.scale_x(obj.x_end), self.scale_y(obj.y_end),
                 value, self.sc(obj.line_width), self.frame)
             return
-        if obj.type != PlotObject.XY_DATA:                    # :3078-3248
+        if obj.type == PlotObject.NORMALIZED_LINE:            # :3212-3220
+            value = image_processor.color_value(self.ip, obj.color)
+            ix1 = self.left_margin + _java_int(obj.x * self.frame_width)
+            iy1 = self.top_margin + _java_int(obj.y * self.frame_height)
+            ix2 = self.left_margin + _java_int(obj.x_end * self.frame_width)
+            iy2 = self.top_margin + _java_int(obj.y_end * self.frame_height)
+            self.ip = image_processor.draw_line(
+                self.ip, ix1, iy1, ix2, iy2, value, self.sc(obj.line_width), self.frame)
+            return
+        if obj.type == PlotObject.DOTTED_LINE:                # :3221-3232
+            value = image_processor.color_value(self.ip, obj.color)
+            width = self.sc(obj.line_width)
+            ix1 = self.scale_x(obj.x)
+            iy1 = self.scale_y(obj.y)
+            ix2 = self.scale_x(obj.x_end)
+            iy2 = self.scale_y(obj.y_end)
+            # `:3227` passes `(ix1, ix2, iy1, iy2)` to `calculateDistance(x1, y1, x2, y2)`.
+            length = calculate_distance(ix1, ix2, iy1, iy2) + 0.1
+            n = _java_cast_int(_java_div(length, obj.step))
+            for i in range(n + 1):
+                dx = int(_java_round_nan(_java_div((ix2 - ix1) * i, n)))
+                dy = int(_java_round_nan(_java_div((iy2 - iy1) * i, n)))
+                self.ip = image_processor.draw_dot(
+                    self.ip, ix1 + dx, iy1 + dy, value, width, self.frame)
+            return
+        if obj.type in (PlotObject.LABEL, PlotObject.NORMALIZED_LABEL):  # :3233-3241
+            font = (self.sc_font(obj.get_font()) if obj.get_font() is not None
+                    else self.sc_font(self.pp.frame.get_font() or self.current_font))
+            family, style, size = font
+            if obj.type == PlotObject.LABEL:                  # :3238-3239
+                xt = self.scale_x(obj.x)
+                yt = self.scale_y(obj.y)
+            else:
+                xt = self.left_margin + _java_int(obj.x * self.frame_width)
+                yt = self.top_margin + _java_int(obj.y * self.frame_height)
+            self.ip, _cy = image_processor.draw_string(       # :3240
+                self.ip, obj.label or "", xt, yt, int(size), style, True,
+                obj.color, obj.justification, family)
+            return
+        if obj.type != PlotObject.XY_DATA:                    # :3078-3205, :3242-3244
+            if obj.type == PlotObject.LEGEND:
+                _refuse("legend")
             _refuse("shapes")
         value = image_processor.color_value(self.ip, obj.color)             # :3024
         width = self.sc(obj.line_width)                       # :3025
@@ -1442,7 +1555,7 @@ class Plot:
             _refuse("shapes")
         if obj.y_e_values is not None or obj.x_e_values is not None:        # :3042-3045
             _refuse("shapes")
-        if obj.has_filled_marker():                           # :3047-3056
+        if obj.has_filled_marker():                           # :3047-3057
             mark_size = obj.get_marker_size()                 # :3048
             fill = image_processor.color_value(self.ip, obj.color2)         # :3049
             for i in range(n_points):                         # :3051-3054
@@ -1459,12 +1572,12 @@ class Plot:
                 curve = image_processor.color_value(
                     self.ip, BLACK if obj.color2 is None else obj.color2)
             self.draw_float_polyline(obj.x_values, obj.y_values, n_points, curve, width)
-        if obj.has_marker():                                  # :3064-3074
+        if obj.has_marker():                                  # :3064-3075
             mark_size = obj.get_marker_size()                 # :3065
-            # `:3067` is `Math.min(xValues.length, yValues.length)` **recomputed**, which is
+            # `:3068` is `Math.min(xValues.length, yValues.length)` **recomputed**, which is
             # `nPoints` again; transcribed as the same expression rather than reused,
             # because the two would part company if anything between them replaced an array.
-            for i in range(min(len(obj.x_values), len(obj.y_values))):      # :3067-3072
+            for i in range(min(len(obj.x_values), len(obj.y_values))):      # :3068-3072
                 if self._plottable(obj, i):
                     self.draw_shape(obj, self.scale_x(float(obj.x_values[i])),
                                     self.scale_y(float(obj.y_values[i])),
@@ -1489,72 +1602,102 @@ class Plot:
 
     def draw_shape(self, obj, x: int, y: int, shape: int, size: int, point_index: int,
                    value, line_width: int) -> None:
-        """`:3301-3393` — **the marker outline, and a circle here is four straight lines.**
+        """`:3301-3390` — the marker outline (`X`, `BOX`, `TRIANGLE`, `CROSS`, `DIAMOND`,
+        `DOT`, and `CIRCLE`/`CONNECTED_CIRCLES` at both small and `drawOval` sizes).
 
         ij1 reads the pen width off the processor and clamps it to 3 for the duration
-        (`:3311-3314`), then restores it (`:3391`); `value` and `line_width` are those two
+        (`:3311-3314`), then restores it (`:3389`); `value` and `line_width` are those two
         pieces of processor state passed in, because this port has no processor to read them
         off (ADR 0007).
-
-        The `default:` label covers `CIRCLE`, `CONNECTED_CIRCLES` **and every shape not
-        listed above it**, and its own comment is the specification: *"5x5 oval approximated
-        by 5x5 square without corners"*. The approximation is selected by `sc(size) < 5.01`,
-        so it is not a special case for small plots — it is the arm every marker of size 5
-        takes, which is every marker either profile row can draw (`get_marker_size`).
-
-        The four lines are not a rectangle: the top and bottom runs are three pixels wide at
-        y±2 and the sides are three pixels tall at x±2, so the corners are the four pixels
-        that are left out. Drawn through the frame's clip rectangle like everything else in
-        this arm.
         """
-        if shape == DIAMOND:                                  # :3304-3305
+        if shape == DIAMOND:                                  # :3305-3306
             size = _java_int(size * 1.21)
+        xbase = x - self.sc(size // 2)                        # :3307
+        ybase = y - self.sc(size // 2)                        # :3308
+        xend = x + self.sc(size // 2)                         # :3309
+        yend = y + self.sc(size // 2)                         # :3310
         if line_width > 3:                                    # :3311-3314
             line_width = 3
-        if shape in (X_MARKER, BOX, TRIANGLE, CROSS, DIAMOND, DOT):          # :3316-3344
-            _refuse("shapes")
         if shape == CUSTOM:                                   # :3345-3376
             _refuse("shapes")
-        if self.sc(size) >= 5.01:                             # :3379-3384
-            _refuse("bigmarker")
-        for x1, y1, x2, y2 in ((x - 1, y - 2, x + 1, y - 2),  # :3380-3383
-                               (x - 1, y + 2, x + 1, y + 2),
-                               (x + 2, y + 1, x + 2, y - 1),
-                               (x - 2, y + 1, x - 2, y - 1)):
-            self.ip = image_processor.draw_line(self.ip, x1, y1, x2, y2, value,
-                                                line_width, self.frame)
+        if shape == DOT:                                      # :3342-3344
+            self.ip = image_processor.draw_dot(self.ip, x, y, value, line_width, self.frame)
+            return
+        s1 = self.sc(1)
+        segments_by_shape = {
+            X_MARKER: ((xbase, ybase, xend, yend),            # :3317-3320
+                       (xend, ybase, xbase, yend)),
+            BOX: ((xbase, ybase, xend, ybase),                # :3321-3326
+                  (xend, ybase, xend, yend),
+                  (xend, yend, xbase, yend),
+                  (xbase, yend, xbase, ybase)),
+            TRIANGLE: ((x, ybase - s1, xend + s1, yend),      # :3327-3331
+                       (x, ybase - s1, xbase - s1, yend),
+                       (xend + s1, yend, xbase - s1, yend)),
+            CROSS: ((xbase, y, xend, y),                      # :3332-3335
+                    (x, ybase, x, yend)),
+            DIAMOND: ((xbase, y, x, ybase),                   # :3336-3341
+                      (x, ybase, xend, y),
+                      (xend, y, x, yend),
+                      (x, yend, xbase, y)),
+        }
+        segments = segments_by_shape.get(shape)
+        if segments is not None:
+            for x1, y1, x2, y2 in segments:
+                self.ip = image_processor.draw_line(
+                    self.ip, x1, y1, x2, y2, value, line_width, self.frame)
+            return
+        # `default:` — CIRCLE, CONNECTED_CIRCLES: 5x5 approximation or drawOval (`:3377-3387`).
+        if self.sc(size) < 5.01:                              # :3378-3383
+            for x1, y1, x2, y2 in ((x - 1, y - 2, x + 1, y - 2),
+                                   (x - 1, y + 2, x + 1, y + 2),
+                                   (x + 2, y + 1, x + 2, y - 1),
+                                   (x - 2, y + 1, x - 2, y - 1)):
+                self.ip = image_processor.draw_line(self.ip, x1, y1, x2, y2, value,
+                                                    line_width, self.frame)
+        else:                                                 # :3383-3386
+            r = self.sc(0.5 * size - 0.5)
+            self.ip = image_processor.draw_oval(
+                self.ip, x - r, y - r, 2 * r, 2 * r, value, line_width, clip=self.frame)
 
     def fill_shape(self, shape: int, x0: int, y0: int, size: int, value) -> None:
-        """`:3394-3437` — **a disc drawn one `drawDot` at a time, and the comment says why.**
-
-        ij1's own: *"Note that ip.fill, ip.fillOval etc. can't be used here: they do not
-        care about the clip rectangle"*. So the pixel-at-a-time loop is not a naive fill, it
-        is the only fill in `ImageProcessor` that respects `setClipRect` — which is why
-        `image_processor.draw_dot` grew a `clip` argument on this landing.
-
-        **`r` is `sc(size/2)-1` over an integer division**, so a marker of size 5 fills a
-        radius of 1 and the `rsquare` it is tested against is `(r+1)²` = 4 — a 3x3 block, not
-        a 9-pixel disc, because every offset in the box satisfies `dx²+dy² <= 4`. The circle
-        equation does no work at this size and is transcribed anyway: at size 7 (`line_width`
-        2 or 3) it starts cutting corners, and a port that had folded the test away would
-        agree on every plot these rows draw and on nothing wider.
-
-        The five `case` labels fall through in ij1's own order; `BOX`, `TRIANGLE` and
-        `DIAMOND` are refused by their numbers for `draw_shape`'s reason.
-        """
-        if shape == DIAMOND:                                  # :3396
+        """`:3394-3433` — fill `BOX`, `TRIANGLE`, `DIAMOND`, `CIRCLE` and `CONNECTED_CIRCLES`."""
+        if shape == DIAMOND:                                  # :3395
             size = _java_int(size * 1.21)
-        r = self.sc(size // 2) - 1                            # :3397
-        if shape in (BOX, TRIANGLE, DIAMOND):                 # :3399-3422
-            _refuse("shapes")
-        if shape not in (CIRCLE, CONNECTED_CIRCLES):          # the switch has no default
-            return
-        rsquare = (r + 1) * (r + 1)                           # :3424
-        for dy in range(-r, r + 1):                           # :3425-3429
-            for dx in range(-r, r + 1):
-                if dx * dx + dy * dy <= rsquare:
-                    self.ip = image_processor.draw_dot(self.ip, x0 + dx, y0 + dy,
-                                                       value, 1, self.frame)
+        r = self.sc(size // 2) - 1                            # :3396
+        if shape == BOX:                                      # :3398-3402
+            for dy in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    self.ip = image_processor.draw_dot(
+                        self.ip, x0 + dx, y0 + dy, value, 1, self.frame)
+        elif shape == TRIANGLE:                               # :3403-3413
+            ybase = y0 - r - self.sc(1)
+            yend = y0 + r
+            half_width = float(self.sc(size // 2) + self.sc(1) - 1)
+            hw_step = half_width / (yend - ybase + 1)
+            for y in range(yend, ybase - 1, -1):
+                dx = _java_round(half_width)
+                for x in range(x0 - dx, x0 + dx + 1):
+                    self.ip = image_processor.draw_dot(
+                        self.ip, x, y, value, 1, self.frame)
+                half_width -= hw_step
+        elif shape == DIAMOND:                                # :3414-3424
+            ybase = y0 - r - self.sc(1)
+            yend = y0 + r
+            half_width = float(self.sc(size // 2) + self.sc(1) - 1)
+            hw_step = half_width / (yend - ybase + 1)
+            for y in range(yend, ybase - 1, -1):
+                dx = _java_round(half_width - (hw_step + 1) * abs(y - y0))
+                for x in range(x0 - dx, x0 + dx + 1):
+                    self.ip = image_processor.draw_dot(
+                        self.ip, x, y, value, 1, self.frame)
+        elif shape in (CIRCLE, CONNECTED_CIRCLES):            # :3425-3431
+            rsquare = (r + 1) * (r + 1)
+            for dy in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    if dx * dx + dy * dy <= rsquare:
+                        self.ip = image_processor.draw_dot(
+                            self.ip, x0 + dx, y0 + dy, value, 1, self.frame)
 
     def draw_float_polyline(self, x, y, n, value, line_width) -> None:
         """`:3482-3505` — **a segment per pair, not one polyline**, and the NaN bookkeeping
