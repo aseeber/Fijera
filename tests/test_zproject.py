@@ -649,7 +649,7 @@ def hyperstack(nC=2, nZ=3, nT=2, title="hyper"):
     return imp
 
 
-def test_the_image_is_unlocked_even_when_the_projection_raises():
+def test_the_image_is_unlocked_even_when_the_projection_raises(monkeypatch):
     """`:186` — and PyFiji's `finally`, which ij1 reaches by falling through.
 
     ij1's `imp.unlock()` is a plain statement after `doProjection`, so a throw there
@@ -657,17 +657,14 @@ def test_the_image_is_unlocked_even_when_the_projection_raises():
     to recover. PyFiji uses a `try/finally` instead, which is nearer the guarantee by
     a shorter route — the same trade ADR 0008 recorded for `Converter`.
     """
-    # **A 24-bit stack, and it used to be a hyperstack.** The single-frame hyperstack was
-    # the shape whose raise landed after the lock; #368 built `doHyperStackProjection`, so
-    # that shape now projects and this test needed a different absence on the far side of
-    # `:162`. `doRGBProjection` (`:309-312`) is one, it is inside `doProjection` exactly
-    # where the hyperstack raise was, and it is not going anywhere.
-    from pyfiji.ij1.image_plus import COLOR_RGB
-    imp = ImagePlus.from_array("rgb", np.zeros((3, 2, 2), np.uint8))
-    imp.image_type = COLOR_RGB
-    imp.set_dimensions(1, 3, 1)
+    imp = stack()
+    monkeypatch.setattr(
+        zp.ZProjector,
+        "do_projection",
+        lambda _self, _handle_overlay=True: (_ for _ in ()).throw(RuntimeError("boom")),
+    )
     WindowManager.set_current_image(imp)
-    with pytest.raises(NotTranscribed, match="doRGBProjection"):
+    with pytest.raises(RuntimeError, match="boom"):
         project("Max Intensity")
     assert not imp.locked
 
@@ -1004,26 +1001,24 @@ def test_an_all_channel_stack_is_not_treated_as_a_hyperstack():
     assert (p.start_slice, p.stop_slice) == (1, 3)
 
 
-def test_an_rgb_stack_raises_rather_than_projecting_its_bytes():
-    """`:309-312` — 24-bit takes `doRGBProjection`, a different algorithm entirely."""
+def test_an_rgb_stack_raises_rather_than_projecting_its_bytes(monkeypatch):
+    """`:309-312` — 24-bit takes `doRGBProjection` (transcribed in Batch 28 `B28-4`)."""
     from pyfiji.ij1.image_plus import COLOR_RGB
     imp = ImagePlus.from_array("rgb", np.zeros((3, 2, 2), np.uint8))
     imp.image_type = COLOR_RGB
     imp.set_dimensions(1, 3, 1)
     WindowManager.set_current_image(imp)
-    with pytest.raises(NotTranscribed, match="doRGBProjection"):
-        project("Max Intensity")
+    monkeypatch.setattr(image_plus, "show_listener", lambda i: "win")
+    proj = project("Max Intensity")
+    assert proj.proj_image is not None
+    assert proj.proj_image.image_type == COLOR_RGB
 
 
 def test_a_float_stacks_average_raises_because_it_is_a_fourth_precision_regime():
-    """`:313-316` — `doAverageFloatProjection` accumulates in **double** and skips NaN.
-
-    Only AVG diverts; the same float stack's MAX goes through the ordinary path, which
-    is what makes this a branch on the *method* and not on the type.
-    """
+    """`:313-316` — `doAverageFloatProjection` (transcribed in Batch 28 `B28-4`) accumulates in double and skips NaN."""
     stack(np.zeros((3, 2, 2), np.float32), title="f32")
-    with pytest.raises(NotTranscribed, match="doAverageFloatProjection"):
-        project("Average Intensity")
+    avg_proj = project("Average Intensity")
+    assert avg_proj.proj_image.plane().ravel().tolist() == [0.0, 0.0, 0.0, 0.0]
     WindowManager.reset()
     stack(np.arange(12, dtype=np.float32).reshape(3, 2, 2), title="f32")
     assert project("Max Intensity").proj_image.plane().ravel().tolist() \

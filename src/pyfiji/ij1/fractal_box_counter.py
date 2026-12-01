@@ -706,10 +706,9 @@ class FractalBoxCounter:
         """`plot()`, FractalBoxCounter.java:189-222 — and it stops at `:216`.
 
         `fit_line` and `plot_curve` above are `:190-198` and `:199-215`, split out so that the
-        arithmetic below a refusal can be graded. What is left in this method is the four
-        statements below, of which the first two run as of
-        [#570](https://github.com/aseeber/PyFiji/issues/570) and the last three need
-        `ij.gui.Plot.addLabel` and the marker shapes `drawShape` draws:
+        arithmetic below a refusal can be graded. `Plot.add_label` and `Plot.draw_shape`
+        (`CIRCLE`) landed in Batch 28 (`B28-1`), while wiring the four statements below
+        inside this class (`FractalBoxCounter.java:216-221`) stays deferred (`PLOT_ABSENT`):
 
             Plot plot = new Plot("Plot", "log (box size)", "log (count)", px, py);   # :216
             plot.setLimits(xmin,xmax,ymin,ymax);                                     # :217
@@ -850,8 +849,8 @@ def _java_parse_int(token: str) -> int:
 #: `_multi_label_modules` is what enforces it.
 #:
 #: **And no `MENU_GAPS`**, which is the decision this file is about: the row runs, both of its
-#: measured cells are reproduced, and the arm that needs `ij.gui.Plot.addLabel` raises from
-#: inside `plot` with the citation `PLOT_ABSENT` carries. A `MENU_GAPS` entry would refuse the
+#: measured cells are reproduced, and `plot()` stops on its own deferred plotting arm
+#: (`PLOT_ABSENT`), while clicking from the command table never skips `do_box_counts`.
 #: click at the door and make `command-effects.tsv:367`'s two cells unreachable.
 MENU_ROWS = {
     "Fractal Box Count...": "",                        # IJ_Props.txt:359 tools02

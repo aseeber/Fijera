@@ -162,7 +162,9 @@ def test_the_whole_table_agrees_and_the_only_gate_is_a_named_absence():
         if row["outcome"] == "OK" and not gs.agrees(gs.unescape(row["value"]), got):
             disagree.append((row["group"], row["state"], row["field"]))
     assert disagree == []
-    assert gated == 68
+    # Batch 28 (`B28-4`) built `ZProjector.do_average_float_projection`, ungating all 68 `f32`
+    # `AVG_METHOD` cells cleanly against Fiji's reference table.
+    assert gated == 0
     assert len(REFERENCE) == 1857
     assert len(CASE_KEYS) == 121
 
