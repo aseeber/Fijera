@@ -202,7 +202,8 @@ def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     # / `add_means` and `ResultsTable.get_default_heading` and so paid `summary`.
     # **Eight -> seven with Batch 5 (`B5-2`)**, which built `add_to_roi_manager` (`:1032`)
     # and paid `manager`.
-    assert len(particle_analyzer.NOT_TRANSCRIBED) == 7
+    # **Seven -> six with Batch 24 (`B24-2`)**, which wired Ruling R2 `Overlay` and paid `overlay`.
+    assert len(particle_analyzer.NOT_TRANSCRIBED) == 6
 
 
 def test_a_refusal_sentence_never_quotes_another_refusals_name():

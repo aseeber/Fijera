@@ -861,10 +861,10 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
                   "opengrayscale", "calibrate"):
         assert built not in Functions.OPTIONS_ABSENT, (built, "a built arm, declared absent")
         assert f'"{built}"' in chain, built
-    # **Forty-one arms, thirty-one built and ten declined**, counted off ij1's own
-    # chain rather than stated.
-    assert len(re.findall(r"if \(arg1", chain)) == 41 == 31 + 10
-    assert len(Functions.OPTIONS_ABSENT) == 10
+    # **Forty-one arms, thirty-three built and eight declined** (Batch 23 built `show all` and `show`),
+    # counted off ij1's own chain rather than stated.
+    assert len(re.findall(r"if \(arg1", chain)) == 41 == 33 + 8
+    assert len(Functions.OPTIONS_ABSENT) == 8
 
     def arm_for(text):
         interp = Interpreter()
@@ -926,7 +926,7 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
 
 def _drive_every_set_option_arm(Functions, arm_for):
     """The body of the test above, split out so its `finally` cannot be skipped."""
-    from pyfiji.ij1 import analyzer
+    from pyfiji.ij1 import analyzer, roi_manager as rm_module
 
     for built in ("changes", "debugmode", "disableundo", "openasHyperStack", "blackbackground",
                   "display labels", "limit to threshold", "add to overlay", "area", "mean",
@@ -935,11 +935,10 @@ def _drive_every_set_option_arm(Functions, arm_for):
                   "autocontrast", "antialiasedtext", "converttomicrons", "inverty",
                   "scaleconversions", "CopyHeaders", "waitforcompletion",
                   "interpolatelines", "flipfitsimages", "FullRange16bit",
-                  "opengrayscale", "calibrate"):
+                  "opengrayscale", "calibrate", "show all", "show"):
         Interpreter().run_with_argument(f'setOption("{built}", true);', None)
     for arm in Functions.OPTIONS_ABSENT:
-        # `"show all"` and `"points"` reach their arms by prefix and by `indexOf`; every
-        # other entry is the literal a macro would write.
+        # `"points"` reaches its arm by `indexOf`; every other entry is the literal a macro writes.
         spelling = "select points" if arm == "points" else arm
         with pytest.raises(NotTranscribed):
             Interpreter().run_with_argument(f'setOption("{spelling}", true);', None)
@@ -949,12 +948,22 @@ def _drive_every_set_option_arm(Functions, arm_for):
         Interpreter().run_with_argument('setOption("nosuchoption", true);', None)
     assert invalid.value.message == "Invalid option"
 
-    assert "RoiManager" in arm_for('setOption("show all", true);')
+    # Prefix ordering (`"show all"`, `"showrowindexes"`, `"show"`), all three now built (Batch 23):
+    rm_module.reset_statics()
+    rm = rm_module.get_roi_manager()
+    rm.show_all_state = False
+    Interpreter().run_with_argument('setOption("show all", true);', None)
+    assert rm.show_all_state is True
+    rm_module.reset_statics()
     Interpreter().run_with_argument('setOption("showrowindexes", true);', None)
     assert analyzer.get_results_table().base_row_number == 0
-    assert "Analyzer.setOption" in arm_for('setOption("show", true);')
-    # The two absent prefix neighbours stay distinct from each other.
-    assert len({arm_for(f'setOption("{s}", true);') for s in ("show all", "show")}) == 2
+    saved_show_min = analyzer._show_min
+    try:
+        Interpreter().run_with_argument('setOption("showmin", true);', None)
+        assert analyzer._show_min is True
+    finally:
+        analyzer._show_min = saved_show_min
+    assert Functions.OPTIONS_ABSENT[0] in arm_for(f'setOption("{Functions.OPTIONS_ABSENT[0]}", true);')
 
 
 def test_dialog_and_table_declare_their_absent_members_against_ij1s_own_chains():
@@ -1744,8 +1753,9 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     #: `keyReleased`. So this label's whole three-ticket history is a sequence of correct
     #: findings about *which mechanism* paired with a wrong reading of *which method*, and
     #: the migration this docstring records is the one part of it that survives.
+    # PR #660 (#652) retired `a non-image top-level window` from the backlog when `Threads` ran.
     assert "Interactive Interpreter..." not in live
-    assert "Interactive Interpreter..." not in by_name["a non-image top-level window"]
+    assert "a non-image top-level window" not in by_name
     names = {n for n, _ in cs.MECHANISM_NAMES}
     assert "ij.macro.Interpreter" not in names, (
         "#612 retired it: no refusal stops on a built-in any more")
@@ -1903,7 +1913,8 @@ def test_the_queue_lost_two_labels_and_one_moved_within_it():
     # macro door as well as the row, this one because the same forty-eight lines served
     # both. One mechanism, two doors, one commit, in both cases, and the vocabulary count
     # records exactly one of them in both cases too.
-    assert len(names) == 4
+    # **4 -> 0 across Batches 22-23 and PR #660 (#652)**: all remaining `MECHANISM_NAMES` entries retired.
+    assert len(names) == 0
 
 
 def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longer_wait():

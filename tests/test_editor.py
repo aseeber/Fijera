@@ -2857,7 +2857,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **357 -> 356 with Batch 23 (2026-11-27, B23)**: net -1 refusing def (`Functions.do_string` in B23-2, -1 `overlay_labels._refuse` / +1 `Overlay.xor` in B23-1).
     # **356 -> 354 with Batch 24 (2026-11-27, B24)**: -2 (`Rotator.rotate_overlay`, `Transformer.rotate_overlay`).
     # **354 -> 353 with PR #660 (#652)**: -1 (`thread_lister._refuse` retired as `Threads` runs).
-    assert port_barrier.REFUSING_DEFS == 353
+    # **353 -> 343 with Batch 25 (2026-11-27, B25)**: -10 refusing defs retired across B25-1..B25-3.
+    assert port_barrier.REFUSING_DEFS == 343
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit

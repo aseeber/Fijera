@@ -1891,7 +1891,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1470 -> 1491 (batch 2026-11-27, B23): +21 refusing methods (`Overlay` R2 / `OverlayLabels` / `ImageCanvas` in B23-1 and macro built-ins in B23-2).
     # 1491 -> 1493 (batch 2026-11-27, B24): +2 refusing methods (`Analyzer.add_roi_to_overlay` added in B24-2 + 1 flipped `built` -> `refuses`).
     # 1493 -> 1492 (PR #660 / #652): `ThreadLister.run` flipped `refuses` -> `unresolved`.
-    assert census["refuses"] == 1492, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1492 -> 1497 (batch 2026-11-27, B25): +5 newly transcribed helpers/methods classified `refuses` across B25-1..B25-3.
+    assert census["refuses"] == 1497, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
