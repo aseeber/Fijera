@@ -15,7 +15,7 @@ HALFPI = 1.5707963267949  # EllipseFitter.java:69
 
 
 class EllipseFitter:
-    """`ij.process.EllipseFitter`, `EllipseFitter.java:67-241, 342-344`."""
+    """`ij.process.EllipseFitter`, `EllipseFitter.java:67-241, 267-328, 342-344`."""
 
     def __init__(self) -> None:
         self.x_center = 0.0
@@ -168,8 +168,53 @@ class EllipseFitter:
         self.u02 = y2 - (y1 * y1)
         self.u11 = xy - x1 * y1
 
-    def draw_ellipse(self, plane=None) -> None:
-        raise NotTranscribed("ij.process.EllipseFitter.drawEllipse (EllipseFitter.java:267-314)")
+    def draw_ellipse(self, plane=None, value: float = 0.0, line_width: int = 1):
+        """`EllipseFitter.drawEllipse(ImageProcessor)`, `EllipseFitter.java:267-328`."""
+        from pyfiji.ij1 import image_processor
+        from pyfiji.ij1.image_plus import java_round_to_int
+
+        if self.major == 0.0 and self.minor == 0.0:              # :268-269
+            return plane
+        xc = java_round_to_int(self.x_center)                     # :270
+        yc = java_round_to_int(self.y_center)                     # :271
+        max_y = plane.height                                      # :272
+        txmin = [0] * max_y                                       # :276
+        txmax = [0] * max_y                                       # :277
+
+        sint = math.sin(self.theta)                               # :280
+        cost = math.cos(self.theta)                               # :281
+        rmajor2 = 1.0 / self._sqr(self.major / 2.0)               # :282
+        rminor2 = 1.0 / self._sqr(self.minor / 2.0)               # :283
+        g11 = rmajor2 * self._sqr(cost) + rminor2 * self._sqr(sint)   # :284
+        g12 = (rmajor2 - rminor2) * sint * cost                   # :285
+        g22 = rmajor2 * self._sqr(sint) + rminor2 * self._sqr(cost)   # :286
+        k1 = -g12 / g11                                           # :287
+        k2 = (self._sqr(g12) - g11 * g22) / self._sqr(g11)        # :288
+        k3 = 1.0 / g11                                            # :289
+        ymax = int(math.floor(math.sqrt(abs(k3 / k2))))           # :290
+        if ymax > max_y:                                          # :291-292
+            ymax = max_y
+        if ymax < 1:                                              # :293-294
+            ymax = 1
+        ymin = -ymax                                              # :295
+        for y in range(ymax + 1):                                 # :297-303
+            rad = k2 * self._sqr(y) + k3
+            j2 = math.sqrt(rad) if rad >= 0.0 else math.nan       # :299
+            j1 = k1 * y                                           # :300
+            txmin[y] = java_round_to_int(j1 - j2)                 # :301
+            txmax[y] = java_round_to_int(j1 + j2)                 # :302
+
+        pen = image_processor._Pen(                               # :309-327
+            plane, image_processor.fill_value(plane, value), line_width
+        )
+        pen.move_to(xc + txmin[ymax - 1], yc + ymin)              # :309
+        for y in range(ymin, ymax):                               # :310-318
+            x = txmax[-y] if y < 0 else -txmin[y]                 # :311
+            pen.line_to(xc + x, yc + y)                           # :317
+        for y in range(ymax, ymin, -1):                           # :319-327
+            x = txmin[-y] if y < 0 else -txmax[y]                 # :320
+            pen.line_to(xc + x, yc + y)                           # :326
+        return plane.like(pen.pixels)
 
     def make_roi(self, plane=None) -> None:
         raise NotTranscribed("ij.process.EllipseFitter.makeRoi (EllipseFitter.java:328-340)")
