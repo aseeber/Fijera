@@ -70,11 +70,11 @@ NOT TRANSCRIBED
   of the four conjuncts have no counterpart in this port and the fourth is always false
   on the path `ImageMath.applyMacro` takes, which installs a temp current image at `:234`.
 * **`getProcessor`'s latch**, half paid by
-  [#612](https://github.com/aseeber/PyFiji/issues/612). `globalColor` and `globalValue`
-  are fields now and `_drawing_color` is `:929-934`'s chain read as a value; what is
-  still absent is the *latching* — ADR 0007's `Plane` is frozen, so a drawing colour is
-  computed per call rather than left on a processor — and `globalLineWidth`, whose only
-  writer is the `setLineWidth` built-in and which therefore cannot be non-zero.
+  [#612](https://github.com/aseeber/PyFiji/issues/612). `globalColor`, `globalValue` and
+  `globalLineWidth` are fields now (`setLineWidth` writes `globalLineWidth` as of B26-3),
+  and `_drawing_color` is `:929-934`'s chain read as a value; what is still absent is the
+  *latching* — ADR 0007's `Plane` is frozen, so drawing colour and line width are passed
+  per call rather than left on a processor.
 * **`defaultImp`/`defaultIP` caching, `writer`, `resultsPending`,
   `unUpdatedTable` and `plot`** — the state `Interpreter.finishUp` tears down, named
   absent there as well. `resetImage` and `fontSet` left this list at #612: the first is
@@ -185,6 +185,49 @@ _FONT_STYLES = ("PLAIN", "BOLD", "ITALIC", "BOLDITALIC")
 #: `macro_constants.NUMERIC_FUNCTIONS` ("roiManager", 1048).
 _ROI_MANAGER = 1048
 
+#: Batch 26 (`B26-3`) built-in IDs present in `macro_constants` tables without module constants.
+_INVERT = 301
+_RESET_THRESHOLD = 306
+_DO_WAND = 309
+_SET_TOOL = 312
+_MOVE_TO = 319
+_LINE_TO = 320
+_DRAW_LINE = 321
+_SNAPSHOT = 333
+_RESET = 334
+_FILL = 335
+_CHANGE_VALUES = 338
+_GET_HISTOGRAM = 345
+_GET_BOUNDING_RECT = 347
+_GET_COORDINATES = 350
+_SETUP_UNDO = 361
+_GET_MIN_AND_MAX = 367
+_SAVE = 372
+_GET_BOUNDS = 375
+_FILL_RECT = 376
+_SET_VOXEL_SIZE = 380
+_GET_DATE_AND_TIME = 382
+_SET_METADATA = 383
+_CALCULATOR = 384
+_SET_RGB_WEIGHTS = 385
+_SET_SELECTION_NAME = 387
+_DRAW_RECT = 388
+_DRAW_OVAL = 389
+_FILL_OVAL = 390
+_SET_SELECTION_LOC = 393
+_TO_SCALED = 400
+_TO_UNSCALED = 401
+_RANDOM = 1016
+_GET_ID = 1024
+_SELECTION_TYPE = 1026
+_IS_ACTIVE = 1029
+_IS_NAN = 1037
+_CALIBRATE = 1045
+_SELECTION_CONTAINS = 1057
+_GET_METADATA = 2018
+_SELECTION_NAME = 2020
+_GET_VERSION = 2021
+
 #: Headless-safe in-process string clipboard backing `String.copy` / `String.copyResults` /
 #: `String.paste` when no Qt `clipboard.system_clipboard` text writer is installed.
 _STRING_CLIPBOARD: str = ""
@@ -272,7 +315,18 @@ BUILT_IDS = frozenset(
        # Batch 15 (B15-3): Top real-world IJ1 macro built-ins from corpus
        mc.BIT_DEPTH, mc.GET_THRESHOLD, mc.LAST_INDEX_OF,
        # Batch 17 (B17-1): getProfile() array built-in
-       mc.GET_PROFILE))
+       mc.GET_PROFILE,
+       # Batch 26 (B26-3): high-frequency core macro built-ins
+       _GET_ID, _SELECTION_TYPE, _IS_ACTIVE, _IS_NAN, _RANDOM, _CALIBRATE,
+       _SELECTION_CONTAINS,
+       mc.TRIM, mc.CHARAT, _GET_VERSION, _SELECTION_NAME, _GET_METADATA,
+       _RESET_THRESHOLD, _INVERT, _FILL, _DO_WAND, mc.SET_LINE_WIDTH,
+       _SET_TOOL, _GET_MIN_AND_MAX, _GET_BOUNDS, _GET_BOUNDING_RECT,
+       _GET_COORDINATES, _SET_SELECTION_NAME, _SET_SELECTION_LOC,
+       _SET_VOXEL_SIZE, _TO_SCALED, _TO_UNSCALED, _SET_METADATA, _SAVE,
+       _CALCULATOR, _GET_HISTOGRAM, _GET_DATE_AND_TIME, _SET_RGB_WEIGHTS,
+       _SNAPSHOT, _RESET, _SETUP_UNDO, _CHANGE_VALUES, _DRAW_LINE, _MOVE_TO,
+       _LINE_TO, _DRAW_RECT, _FILL_RECT, _DRAW_OVAL, _FILL_OVAL))
 
 
 class Functions:
@@ -356,12 +410,17 @@ class Functions:
         #: `Functions.java:771-772, 789-790, 801-816`), cleared on the active image by
         #: `setForegroundColor` (`Toolbar.java:954`). Keyed by `imp.id`.
         self._image_fill_state: dict[int, tuple[str, object]] = {}
-        #: Written by `setLineWidth` alone, which is **not built** — it is the one
-        #: `PREDEFINED_FUNCTION` id [#612](https://github.com/aseeber/PyFiji/issues/612)
-        #: named without building, because `:927-928`'s arm reads it and a reader of that
-        #: arm needs to see that the field exists and is zero. ADR 0007 has no processor
-        #: to set a line width on either.
+        #: Written by `setLineWidth` (`:330-337`), and preserved across
+        #: `setForegroundColor` (`:722-724`, `:739-740`). Drawing built-ins pass
+        #: `max(globalLineWidth, 1)` to `image_processor` rather than latching onto a
+        #: processor (`Plane` is frozen under ADR 0007).
         self.globalLineWidth = 0
+        #: `:1186` — `Random ran` for `random()` / `random("gaussian")` / `random("seed", s)`.
+        self.ran = None
+        #: Per-(image id, slice) pixel snapshots for `snapshot()` / `reset()`.
+        self._snapshots = {}
+        #: Per-image pen cursor `(cx, cy)` for `moveTo()` / `lineTo()` / `drawLine()`.
+        self._pen_pos = {}
         #: `:70-73` — the text state `setFont`, `setJustification` and `drawString` share.
         #: `font` is `(family, style, size)` where ij1 has a `java.awt.Font`;
         #: `image_processor.draw_string` takes those three apart again, so the tuple is
@@ -473,6 +532,20 @@ class Functions:
             return self.matches(None)                             # :239
         if identifier == mc.OVERLAY:
             return img_io.do_overlay(self)                        # :242
+        if identifier == _RANDOM:
+            return str_math.random_(self)                         # :209
+        if identifier == _GET_ID:
+            return img_io.get_image_id(self)                      # :216
+        if identifier == _SELECTION_TYPE:
+            return img_io.selection_type(self)                    # :218
+        if identifier == _IS_ACTIVE:
+            return img_io.is_active(self)                         # :220
+        if identifier == _IS_NAN:
+            return 1.0 if math.isnan(self.get_arg()) else 0.0     # :226
+        if identifier == _CALIBRATE:
+            return float(self.get_image().calibration.get_c_value(self.get_arg()))  # :233
+        if identifier == _SELECTION_CONTAINS:
+            return img_io.selection_contains(self)                # :243
         self._refuse(identifier, "a numeric built-in")
         return 0.0
 
@@ -533,6 +606,16 @@ class Functions:
             return self.do_ij()                                   # :283
         if identifier == mc.GET_RESULT_STRING:
             return arr_tbl.get_result_string(self)                # :284
+        if identifier == _GET_METADATA:
+            return img_io.get_metadata(self)                      # :272
+        if identifier == _SELECTION_NAME:
+            return img_io.selection_name(self)                    # :274
+        if identifier == _GET_VERSION:
+            return str_math.get_version(self)                     # :275
+        if identifier == mc.TRIM:
+            return str_math.trim_(self)                           # :285
+        if identifier == mc.CHARAT:
+            return str_math.char_at(self)                         # Interpreter.java:2000
         self._refuse(identifier, "a string built-in")
         return ""
 
@@ -739,6 +822,107 @@ class Functions:
             from pyfiji.ij1 import macro_builtins_image_io as img_io
 
             img_io.make_polygon(self)                             # :179
+        elif identifier == _RESET_THRESHOLD:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.reset_threshold(self)                          # :104
+        elif identifier == _INVERT:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.invert_(self)
+        elif identifier == _DO_WAND:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.do_wand(self)                                  # :106
+        elif identifier == _SET_TOOL:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.set_tool(self)                                 # :109
+        elif identifier in (_MOVE_TO, _LINE_TO, _DRAW_LINE):
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            if identifier == _MOVE_TO:
+                img_io.move_to(self)                              # :120
+            elif identifier == _LINE_TO:
+                img_io.line_to(self)                              # :119
+            else:
+                img_io.draw_line(self)                            # :121
+        elif identifier in (_SNAPSHOT, _RESET, _FILL):
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.do_ip_method(self, identifier)                 # :133
+        elif identifier == mc.SET_LINE_WIDTH:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.set_line_width(self)                           # :134
+        elif identifier == _CHANGE_VALUES:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.change_values(self)                            # :135
+        elif identifier == _GET_HISTOGRAM:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.get_histogram(self)                            # :142
+        elif identifier in (_GET_BOUNDING_RECT, _GET_BOUNDS):
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.get_bounds(self, True)                         # :143
+        elif identifier == _GET_COORDINATES:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.get_selection_coordinates(self)                # :146
+        elif identifier == _SETUP_UNDO:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.setup_undo(self)                               # :155
+        elif identifier == _GET_MIN_AND_MAX:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.get_min_and_max(self)                          # :161
+        elif identifier == _SAVE:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.save_(self)                                    # :165
+        elif identifier == _SET_VOXEL_SIZE:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.set_voxel_size(self)                           # :173
+        elif identifier == _GET_DATE_AND_TIME:
+            from pyfiji.ij1 import macro_builtins_str_math as str_math
+
+            str_math.get_date_and_time(self)                      # :175
+        elif identifier == _SET_METADATA:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.set_metadata(self)                             # :176
+        elif identifier == _CALCULATOR:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.image_calculator(self)                         # :177
+        elif identifier == _SET_RGB_WEIGHTS:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.set_rgb_weights(self)                          # :178
+        elif identifier == _SET_SELECTION_NAME:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.set_selection_name(self)                       # :180
+        elif identifier in (_DRAW_RECT, _FILL_RECT, _DRAW_OVAL, _FILL_OVAL):
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.draw_or_fill(self, identifier)                 # :181
+        elif identifier == _SET_SELECTION_LOC:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.set_selection_location(self)                   # :184
+        elif identifier == _TO_SCALED:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.to_scaled(self)                                # :191
+        elif identifier == _TO_UNSCALED:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.to_unscaled(self)                              # :192
         else:
             self._refuse(identifier, "a built-in statement")
 
@@ -1182,9 +1366,8 @@ class Functions:
         reason the method does not say: `IJ.setForegroundColor` ends in
         `ip.setColor(c)`, and `ImageProcessor.setColor` **resets the line width to 1**
         (`ImageProcessor.java:417`), so without this round trip a macro that set a pen
-        width and then changed colour would silently get a one-pixel pen. In this port
-        both halves are inert — `globalLineWidth` has no writer and `setLineWidth` is not
-        built — so the pair is spelled as ij1 has it with the read answering 0.
+        width and then changed colour would silently get a one-pixel pen. `globalLineWidth`
+        is preserved across the call here just as in ij1.
 
         **The last two statements undo the colour this method just set** (`:741-742`), so
         `setForegroundColor` changes what the *toolbar* holds and clears what the *macro*
@@ -1205,9 +1388,7 @@ class Functions:
             self._image_fill_state.pop(imp.id, None)
         self.reset_image()                                        # :738
         if is_image:                                              # :739
-            # `:740`'s `setLineWidth(lnWidth)`. The built-in is not transcribed and the
-            # field it writes is this one; see `globalLineWidth`.
-            self.globalLineWidth = ln_width
+            self.globalLineWidth = ln_width                       # :740, setLineWidth
         self.globalColor = None                                   # :741
         self.globalValue = float("nan")                           # :742
 
