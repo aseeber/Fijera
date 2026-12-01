@@ -202,7 +202,7 @@ def test_run_command_verbs_and_ladder_invariants():
     assert verbs.isdisjoint(ladder)
     assert len(verbs) + len(ladder) == 30
     assert ladder == {
-        "and", "or", "combine", "xor", "split", "multi plot", "interpolate rois",
+        "and", "or", "combine", "xor",
     }
     assert set(roi_manager.BUTTON_REFUSALS) == {"Properties..."}
     assert set(roi_manager.POPUP_METHODS) == {"AND", "XOR"}

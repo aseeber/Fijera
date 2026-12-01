@@ -151,7 +151,10 @@ jobs:
             tests/test_roi_manager_commands_b26.py \
             tests/test_macro_builtins_b26.py \
             tests/test_analyzer_angle_polyline.py \
-            tests/test_editor_run.py
+            tests/test_editor_run.py \
+            tests/test_roi_manager_split_plot_interp.py \
+            tests/test_macro_namespaces_b27.py \
+            tests/test_straightener_wideline_b27.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

@@ -622,8 +622,7 @@ def test_every_admitted_selection_reaches_the_constructor(roi_type):
         subject.imp = _image_with(
             roi_module.Roi(0, 0, 8, 8, type=roi_type, xs=(0, 4, 8), ys=(0, 4, 8), stroke_width=3.0)
         )
-        with pytest.raises(NotTranscribed, match=r"getWideLineProfile:297-321"):
-            subject.get_plot()
+        assert subject.get_plot() is not None
         return
     subject.imp = _image_with(roi_module.Roi(0, 0, 8, 8, type=roi_type))
     assert subject.get_plot() is not None
@@ -994,11 +993,11 @@ def test_straight_line_profile_plot_and_roi_geometry():
 
 
 def test_wide_line_profile_refuses_straightener():
-    """A line selection wider than 1px refuses cleanly via `NOT_TRANSCRIBED`."""
+    """A line selection wider than 1px now builds cleanly via `Straightener` (Batch 27 `B27-4`)."""
     from pyfiji.ij1 import profile_plot
 
     imp = _image_with(
         roi_module.Roi(0, 0, 6, 6, type=roi_module.LINE, stroke_width=2.0)
     )
-    with pytest.raises(NotTranscribed, match=r"getWideLineProfile:297-321"):
-        profile_plot.ProfilePlot(imp)
+    pp = profile_plot.ProfilePlot(imp)
+    assert pp.get_profile() is not None
