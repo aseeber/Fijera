@@ -36,8 +36,11 @@ LABEL = "Analyze Particles..."
 def _clean():
     saved_name = threading.current_thread().name
     saved_options = pa._static_options
+    saved_show_listener = image_plus.show_listener
+    image_plus.show_listener = None
     prefs.reset()
     yield
+    image_plus.show_listener = saved_show_listener
     pa._static_options = saved_options
     pa._static_min_size, pa._static_max_size = pa.DEFAULT_MIN_SIZE, pa.DEFAULT_MAX_SIZE
     pa._static_min_circularity, pa._static_max_circularity = 0.0, 1.0
