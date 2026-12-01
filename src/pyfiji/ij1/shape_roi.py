@@ -93,9 +93,9 @@ NOT TRANSCRIBED, AND THE FIRST GROUP IS ONE ABSENCE WITH FOUR NAMES
   `shape.trySimplify()`, the last statement of the class behind `Create Selection`, and
   `command-effects.tsv:112` records its answer as `9:…` on one specimen and `4:…` on the
   other — a composite and a `TRACED_ROI`, which is both arms of `trySimplify` in one row.
-  `parse_path`, `guess_type`, `create_roi`, `shape_to_roi` and `try_simplify` are below.
-  Still absent, and named at the statements that reach them: **`getRois`** and
-  **`shapeToRois`** (`ALL_ROIS`, which no caller here takes), **`makeShapeFromArray`** and
+  `parse_path`, `guess_type`, `create_roi`, `shape_to_roi`, `try_simplify`, `get_rois`, and
+  `shape_to_rois` are below.
+  Still absent, and named at the statements that reach them: **`makeShapeFromArray`** and
   the curved-subpath arm at `:847-851`, **`getLength`** and `parsePath`'s `GET_LENGTH` task,
   and `createRoi`'s three float arms — `ij.gui.Line` and `ij.gui.PolygonRoi`'s float
   constructor.
@@ -438,8 +438,8 @@ def get_shape(roi):
 # that class with nothing here behind it. What follows is `shapeToRoi` → `parsePath(ONE_ROI)`
 # → `guessType` → `createRoi`, in ij1's own order, plus `getMask` and the `getFloatPolygon`
 # it runs on. The module docstring's NOT TRANSCRIBED list is amended rather than appended to:
-# `getRois`, `shapeToRois`, `makeShapeFromArray` and `getLength` are still absent and are
-# named at the statements that would reach them.
+# `makeShapeFromArray` and `getLength` are still absent and are named at the statements
+# that would reach them.
 # ---------------------------------------------------------------------------------------
 
 
@@ -777,6 +777,26 @@ def shape_to_roi(roi):
     rois: list = []                                                     # :504
     parse_path(roi, ONE_ROI, rois)                                      # :506
     return rois[0] if len(rois) == 1 else None                          # :507-510
+
+
+def get_rois(roi):
+    """`getRois`, ShapeRoi.java:468-495 — converts this `ShapeRoi` into a list of `Roi`s.
+
+    Parses each subpath of `roi.shape` via `parse_path(roi, ALL_ROIS, rois)`.
+    `savedRois` (`:421-425`, `:471-472`) is deprecated and has no caller in PyFiji,
+    and `roi.shape` is always a `Path` (`GeneralPath`) rather than `Rectangle2D.Double`,
+    `Ellipse2D.Double`, `Line2D.Double`, or `Polygon` (`:474-486`).
+    """
+    if roi.shape is None or not isinstance(roi.shape, Path):            # :469, :486
+        return []                                                       # :470
+    rois: list = []                                                     # :473
+    parse_path(roi, ALL_ROIS, rois)                                     # :492
+    return rois                                                         # :494
+
+
+def shape_to_rois(roi):
+    """Alias for `get_rois`, matching `ShapeRoi.java`'s `@see #shapeToRois()` javadoc."""
+    return get_rois(roi)
 
 
 def try_simplify(roi):
