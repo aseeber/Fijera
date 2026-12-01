@@ -287,6 +287,10 @@ DRAW, FILL, LABEL = 0, 1, 2
 #: `showAll(int)`'s four modes, every one of them reachable.
 SHOW_ALL, SHOW_NONE, LABELS, NO_LABELS = 0, 1, 2, 3
 
+#: `:37`, `private static final int CHANNEL=0, SLICE=1, FRAME=2, SHOW_DIALOG=3` —
+#: `removePositions(int)`'s four modes.
+CHANNEL, SLICE, FRAME, SHOW_DIALOG = 0, 1, 2, 3
+
 #: `:43`, `private static Frame instance` — **and it holds the model here, not the frame.**
 #: See the module docstring: ij1's one object is two here, `getInstance()` has to answer the
 #: half with the ROIs on it, and the one thing ij1 does to this static *as a window* is
@@ -302,6 +306,17 @@ instance = None
 #: (`:101`) and by `open`, `open_zip`, `save_one`, `save_multiple`, and `_save_zip`.
 error_message = None
 
+#: `:57-58`, `:66` — static `multiMeasure` state and cached result tables.
+_measure_all = True                                               # :57
+_one_per_slice = True                                             # :58
+_mm_results = None                                                # :66
+_mm_results2 = None                                               # :66
+
+#: `:1826` — remembered checkbox states for `removePositions(SHOW_DIALOG)`.
+_remove_channel = False                                           # :1826
+_remove_slice = True                                              # :1826
+_remove_frame = False                                             # :1826
+
 #: What `ui/` installs so that this class can open its window — the same seam as
 #: `line_width_adjuster.show_listener`, `editor.show_listener` and `image_plus.show_listener`,
 #: and installed by `ui/main_window.MainWindow.__init__`.
@@ -315,7 +330,7 @@ show_listener = None
 
 
 def reset_statics():
-    """Put the two module-level statics back where a fresh JVM would have them.
+    """Put the module-level statics back where a fresh JVM would have them.
 
     `binary.reset_statics`' shape and its reason: a Java static is per-JVM and a pytest
     process is not, so a test that opened a manager and did not close it would leave
@@ -323,10 +338,19 @@ def reset_statics():
     Manager`'s whole committed cell is the arm that fires when `getInstance2()` is null.
     `tests/conftest.py` calls this beside the door.
     """
-    global instance, error_message
+    global instance, error_message, _measure_all, _one_per_slice
+    global _mm_results, _mm_results2, _remove_channel, _remove_slice
+    global _remove_frame
 
     instance = None                                               # :43
     error_message = None                                          # :73
+    _measure_all = True                                           # :57
+    _one_per_slice = True                                         # :58
+    _mm_results = None                                            # :66
+    _mm_results2 = None                                           # :66
+    _remove_channel = False                                       # :1826
+    _remove_slice = True                                          # :1826
+    _remove_frame = False                                         # :1826
 
 
 def get_instance():
@@ -574,25 +598,13 @@ def _is_hyper_stack(imp):
 #: what this window cannot do should be able to count this table against `BUTTON_LABELS` and
 #: `POPUP_ITEMS`. `tests/test_roi_manager.py` derives both figures rather than restating them.
 BUTTON_REFUSALS = {
-    "Update": (
-        "RoiManager.update, which replaces the selected list entry with the image's current "
-        "selection and needs ImagePlus.getCanvas().getShowAllROIs() to decide whether an "
-        "empty selection is an error (RoiManager.java:622-651)"),
-    "Rename...": (
-        "RoiManager.rename and the GenericDialog behind it, a one-field Rename As: prompt "
-        "the manager puts over itself (RoiManager.java:653-680, promptForName:690-699)"),
     "Properties...": (
         "RoiManager.setProperties, the stroke, fill, group, name and position dialog this "
         "window opens over its selected ROIs (RoiManager.java:1509-1643)"),
-    "Flatten [F]": (
-        "RoiManager.flatten, which puts the manager's ROIs in the image's overlay and then "
-        "runs Image > Overlay > Flatten over the result (RoiManager.java:1645-1654)"),
 }
 
 #: The remaining popup verbs that are a **method of this class** and unbuilt.
 POPUP_METHODS = {
-    "Fill": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
-    "Draw": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
     "AND": "RoiManager.and (RoiManager.java:1736-1781)",
     "XOR": "RoiManager.xor (RoiManager.java:1783-1794)",
 }
@@ -600,8 +612,13 @@ POPUP_METHODS = {
 #: `runCommand(String)`'s verbs that this port executes, `:2223-2325`. Everything else in that
 #: ladder raises, and a verb ij1's ladder does not have at all answers `False` the way ij1
 #: does (`:2322`) — the two are different answers and `run_command` keeps them apart.
-RUN_COMMAND_VERBS = ("add", "add & draw", "delete", "measure", "deselect", "reset",
-                     "show all", "show none", "debug", "enable interrupts")
+RUN_COMMAND_VERBS = (
+    "add", "add & draw", "update", "update2", "delete", "measure", "draw",
+    "fill", "label", "sort", "multi measure", "deselect", "reset", "show all",
+    "show none", "show all with labels", "show all without labels", "debug",
+    "enable interrupts", "remove channel info", "remove slice info",
+    "remove frame info", "list",
+)
 
 # The one sentence `Analyze ▸ Tools ▸ ROI Manager...` used to refuse with is deleted rather
 # than kept, and `NOT_TRANSCRIBED_SENTENCE` with it. It read *"a non-image top-level window
@@ -1003,8 +1020,7 @@ class RoiManager:
                 "runs Edit > Draw over the image inside an Undo.COMPOUND_FILTER bracket "
                 "(RoiManager.java:537-549) yet")
         if alt_key_down:                                          # :351
-            raise NotTranscribed(                                 # :352
-                f"PyFiji has no {BUTTON_REFUSALS['Rename...']} yet")
+            return self.add_roi_prompting(True)                   # :352
         return self.add_roi_prompting(False)                      # :354
 
     def add_roi(self, roi):
@@ -1089,11 +1105,10 @@ class RoiManager:
         name = roi.name                                           # :404
         if is_standard_name(name):                                # :405
             name = None                                           # :406
-        label = name if name is not None else get_label(imp, roi, -1)    # :407
-        if prompt_for_name:                                       # :408
-            raise NotTranscribed(                                 # :409
-                f"PyFiji has no {BUTTON_REFUSALS['Rename...']} yet")
-        if label is None:                                         # :410
+        label = name if name is not None else get_label(imp, roi, -1)    # :408
+        if prompt_for_name:                                       # :409
+            label = self.prompt_for_name(label)                   # :410
+        if label is None:                                         # :411
             return False
         self.list_model.append(label)                             # :412
         roi.name = label                                          # :413
@@ -1171,15 +1186,48 @@ class RoiManager:
             executer.run_with_options("Draw", "slice", imp)       # :545
             undo.Undo.setup(undo.COMPOUND_FILTER_DONE, imp)       # :546
 
+    def update(self, clone):
+        """`update(boolean)`, `RoiManager.java:622-651`."""
+        imp = self.get_image()                                    # :623
+        if imp is None:                                           # :624
+            return False                                          # :625
+        ic = imp.get_canvas()                                     # :626
+        showing_all = (ic is not None
+                       and ic.show_all_list is not None)          # :627
+        roi = imp.roi                                             # :628
+        if roi is None:                                           # :629
+            self.error("The active image does not have a selection.")   # :630
+            return False                                          # :631
+        index = self.get_selected_index()                         # :633
+        if index < 0 and not showing_all:                         # :634
+            return self.error("Exactly one item in the list must be selected.")  # :635
+        if index >= 0:                                            # :636
+            if clone:                                             # :637
+                name = self.list_model[index]                     # :638
+                roi2 = roi.clone()                                # :639
+                # `:640` — `PointRoi.POINTWISE_POSITION` is ADR 0007 §6's declined subclass
+                roi2.set_position_from_image(imp)                 # :641
+                roi.name = name                                   # :642
+                roi2.name = name                                  # :643
+                self.rois[index] = roi2                           # :644
+            else:
+                self.rois[index] = roi                            # :646
+        self.update_show_all()                                    # :649
+        self._display()
+        return True                                               # :650
+
     def rename(self, name2):
         """`rename(String)`, `RoiManager.java:653-680`."""
+        from pyfiji.ij1 import prefs                              # noqa: PLC0415
+
         index = self.get_selected_index()                         # :654
         if index < 0:                                             # :655
             return self.error("Exactly one item in the list must be selected.")
         name = self.list_model[index]                             # :657
         if name2 is None:                                         # :658
-            raise NotTranscribed(
-                f"PyFiji has no {BUTTON_REFUSALS['Rename...']} yet")
+            name2 = self.prompt_for_name(name)                    # :659
+        if name2 is None:                                         # :660
+            return False                                          # :661
         if name2 == name:                                         # :662
             return False                                          # :663
         roi = self.rois[index]                                    # :664
@@ -1194,6 +1242,9 @@ class RoiManager:
         imp = WindowManager.current_image                         # :672
         if imp is not None and imp.roi is not None:               # :673
             imp.set_roi(roi)                                      # :674
+        if prefs.use_names_as_labels and self.labels_state:       # :675
+            if imp is not None:                                   # :676
+                imp.draw()                                        # :676
         return True                                               # :679
 
     def rename_at(self, index, new_name):
@@ -1204,6 +1255,17 @@ class RoiManager:
         roi.name = new_name                                       # :686
         self.list_model[index] = new_name                         # :687
         self._display()
+
+    def prompt_for_name(self, name):
+        """`promptForName(String)`, `RoiManager.java:690-699`."""
+        from pyfiji.ij1.generic_dialog import GenericDialog       # noqa: PLC0415
+
+        gd = GenericDialog("ROI Manager")                         # :691
+        gd.add_string_field("Rename As:", name, 20)               # :692
+        gd.show_dialog()                                          # :693
+        if gd.was_canceled:                                       # :694
+            return None                                           # :695
+        return gd.get_next_string()                               # :697
 
     def open(self, path):
         """`open(String)`, `RoiManager.java:800-842`."""
@@ -1427,6 +1489,349 @@ class RoiManager:
             if not all_slice_one:                                 # :1075
                 imp.unlock()                                      # :1076
         return True                                               # :1077
+
+    def list_rois(self):
+        """`listRois()`, `RoiManager.java:1034-1039`."""
+        from pyfiji.ij1 import overlay_commands                   # noqa: PLC0415
+
+        rois = self.get_rois_as_array()                           # :1035
+        overlay_commands.list_rois(rois)                          # :1036
+
+    def multi_measure(self, cmd_or_imp=""):
+        """`multiMeasure(ImagePlus)` (`:1085-1090`) and `multiMeasure(String)` (`:1100-1207`),
+        `RoiManager.java:1085-1207`.
+        """
+        global _measure_all, _one_per_slice, _mm_results, _mm_results2
+
+        if not isinstance(cmd_or_imp, str):                       # :1085-1090
+            imp = cmd_or_imp
+            rois = self.get_selected_rois_as_array()              # :1086
+            rt = multi_measure(imp, rois, False)                  # :1087
+            imp.delete_roi()                                      # :1088
+            return rt                                             # :1089
+
+        from pyfiji.ij1 import analyzer as analyzer_module        # noqa: PLC0415
+        from pyfiji.ij1 import executer                           # noqa: PLC0415
+        from pyfiji.ij1 import measurements as measurements_module  # noqa: PLC0415
+        from pyfiji.ij1 import results_table                      # noqa: PLC0415
+
+        cmd = cmd_or_imp
+        imp = self.get_image()                                    # :1101
+        if imp is None:                                           # :1102
+            return False
+        indexes = self.get_indexes()                              # :1103
+        if len(indexes) == 0:                                     # :1104
+            self.error("Multi-measure: no selection")             # :1105
+            return False                                          # :1106
+        if not imp.lock():                                        # :1108
+            return False                                          # :1109
+        try:
+            measurements = analyzer_module.get_measurements()     # :1110
+            n_slices = imp.stack_size()                           # :1112
+            if cmd is not None:                                   # :1113
+                self.append_results = "append" in cmd             # :1114
+            if IJ.is_macro():                                     # :1115
+                if cmd.startswith("multi-measure"):               # :1116
+                    _measure_all = (" measure" in cmd
+                                    and n_slices > 1)             # :1117
+                    _one_per_slice = " one" in cmd                # :1118
+                    self.append_results = " append" in cmd        # :1119
+                else:
+                    if n_slices > 1:                              # :1121
+                        _measure_all = True                       # :1122
+                    _one_per_slice = True                         # :1123
+            else:
+                from pyfiji.ij1.generic_dialog import GenericDialog  # noqa: PLC0415
+
+                gd = GenericDialog("Multi Measure")               # :1126
+                if n_slices > 1:                                  # :1127
+                    gd.add_checkbox(
+                        f"Measure all {n_slices} slices",
+                        _measure_all)                             # :1128
+                gd.add_checkbox(
+                    "One row per slice", _one_per_slice)          # :1129
+                gd.add_checkbox(
+                    "Append results", self.append_results)        # :1130
+                columns = (self.get_column_count(imp, measurements)
+                           * len(indexes))                        # :1131
+                opt_str = ("this option" if n_slices == 1
+                           else "both options")                   # :1132
+                gd.set_insets(10, 25, 0)                          # :1133
+                gd.add_message(                                   # :1134
+                    f"Enabling {opt_str} will result\n"
+                    f"in a table with {columns} columns."
+                )
+                gd.show_dialog()                                  # :1138
+                if gd.was_canceled:                               # :1139
+                    return False                                  # :1141
+                if n_slices > 1:                                  # :1143
+                    _measure_all = gd.get_next_boolean()          # :1144
+                _one_per_slice = gd.get_next_boolean()            # :1145
+                self.append_results = gd.get_next_boolean()       # :1146
+            if not _measure_all:                                  # :1148
+                n_slices = 1
+            current_slice = imp.current_slice                     # :1149
+
+            if not _one_per_slice:                                # :1151
+                measurements2 = (
+                    measurements | measurements_module.SLICE
+                    if n_slices > 1 else measurements)            # :1152
+                rt = results_table.ResultsTable()                 # :1153
+                rt.show_row_numbers(True)                         # :1154
+                if self.append_results and _mm_results2 is not None:  # :1155
+                    rt = _mm_results2                             # :1156
+                analyzer = analyzer_module.Analyzer(
+                    imp, measurements2, rt)                       # :1157
+                analyzer.disable_reset(True)                      # :1158
+                for slice_idx in range(1, n_slices + 1):          # :1159
+                    if n_slices > 1:                              # :1160
+                        imp.set_slice(slice_idx)
+                    for idx in indexes:                           # :1161
+                        if self.restore_without_update(imp, idx):  # :1162
+                            analyzer.measure()                    # :1163
+                        else:
+                            break                                 # :1165
+                _mm_results2 = rt.clone()                         # :1168
+                rt.show("Results")                                # :1169
+                if n_slices > 1:                                  # :1170
+                    imp.set_slice(current_slice)                  # :1171
+            else:
+                rois = self.get_selected_rois_as_array()          # :1173
+                # `:1174-1177` runs MultiMeasureRunner on a thread; inline per ADR 0009 §4.
+                rt_multi = multi_measure(
+                    imp, rois, self.append_results)               # :1178
+                _mm_results = rt_multi.clone()                    # :1179
+                rt_multi.show("Results")                          # :1180
+                imp.set_slice(current_slice)                      # :1181
+                if len(indexes) > 1:                              # :1182
+                    executer.run("Select None")                   # :1183
+            return True                                           # :1206
+        finally:
+            imp.unlock()                                          # :1205
+
+    def get_column_count(self, imp, measurements):
+        """`getColumnCount(ImagePlus, int)`, `RoiManager.java:1252-1266`."""
+        from pyfiji.ij1 import analyzer as analyzer_module        # noqa: PLC0415
+        from pyfiji.ij1 import results_table                      # noqa: PLC0415
+
+        stats = imp.get_statistics(measurements)                  # :1253
+        rt = results_table.ResultsTable()                         # :1254
+        rt.show_row_numbers(True)                                 # :1255
+        analyzer = analyzer_module.Analyzer(imp, measurements, rt)  # :1256
+        analyzer.save_results(stats, None)                        # :1257
+        count = 0                                                 # :1258
+        for i in range(rt.get_last_column() + 1):                 # :1259
+            col = rt.get_column(i)                                # :1260
+            head = rt.get_column_heading(i)                       # :1261
+            if head is not None and col is not None:              # :1262
+                count += 1                                        # :1263
+        return count                                              # :1265
+
+    def draw_or_fill(self, mode):
+        """`drawOrFill(int)`, `RoiManager.java:1465-1507`."""
+        from pyfiji.ij1 import image_processor, toolbar, undo     # noqa: PLC0415
+
+        indexes = self.get_indexes()                              # :1466
+        imp = self.get_image()                                    # :1467
+        if imp is None:                                           # :1468
+            return False
+        if not imp.lock():                                        # :1469
+            return False
+        try:
+            imp.delete_roi()                                      # :1470
+            imp.materialise_stack()
+            ip = imp.processor()                                  # :1471
+            fg_value = image_processor.color_value(
+                ip, toolbar.get_foreground_color())               # :1472
+            undo.Undo.setup(undo.FILTER, imp)                     # :1474
+            slice_num = imp.current_slice                         # :1476
+            for i, idx in enumerate(indexes):                     # :1477
+                roi = self.rois[idx]                              # :1478
+                if roi is None:                                   # :1480
+                    continue
+                roi_type = roi.type                               # :1479
+                if (mode == FILL and roi_type in (
+                        roi_module.POLYLINE, roi_module.FREELINE,
+                        roi_module.ANGLE)):                       # :1481
+                    mode = DRAW                                   # :1482
+                name = self.list_model[idx]                       # :1483
+                slice2 = get_slice_number_for(roi, name)          # :1484
+                if 1 <= slice2 <= imp.stack_size():               # :1485
+                    imp.set_slice(slice2)                         # :1486
+                    ip = imp.processor()                          # :1487
+                    fg_value = image_processor.color_value(
+                        ip, toolbar.get_foreground_color())       # :1488
+                    if slice2 != slice_num:                       # :1489
+                        undo.Undo.reset()                         # :1489
+                if mode == DRAW:                                  # :1492
+                    ip = roi_module.draw_pixels(ip, roi, fg_value)
+                elif mode == FILL:                                # :1493
+                    ip = self._fill_roi(ip, roi, fg_value)
+                elif mode == LABEL:                               # :1494
+                    ip = roi_module.draw_pixels(ip, roi, fg_value)  # :1495
+                    ip = self._draw_label(
+                        imp, ip, i + 1, roi.bounds_rect())        # :1496
+                imp.plane()[...] = ip.pixels
+            if self.show_all_state:                               # :1502
+                self.run_command("show none")                     # :1503
+            imp.update_and_draw()                                 # :1504
+            return True                                           # :1506
+        finally:
+            imp.unlock()                                          # :1505
+
+    @staticmethod
+    def _fill_roi(plane, roi, value):
+        """`ImageProcessor.fill(Roi)`, `ImageProcessor.java:1739-1753`."""
+        from pyfiji.ij1 import image_processor, roi_decoder       # noqa: PLC0415
+
+        if roi.is_line():                                         # ImageProcessor.java:1740
+            if (roi.type == roi_module.LINE and roi.stroke_width > 1
+                    and roi.subtype != roi_decoder.SUBTYPE_ARROW):  # ImageProcessor.java:1741
+                x0, y0, mask = roi_module.line_area_mask(roi)
+                rect = (x0, y0, mask.shape[1], mask.shape[0])
+                return image_processor.fill(
+                    plane, rect, value,
+                    image_processor.set_roi_mask(plane, rect, mask))  # ImageProcessor.java:1742
+            return roi_module.draw_pixels(plane, roi, value)      # ImageProcessor.java:1744
+        mask = roi_module.get_mask(roi)                           # ImageProcessor.java:1749-1750
+        rect = roi.bounds_rect()
+        clipped = (image_processor.set_roi_mask(plane, rect, mask)
+                   if mask is not None else None)
+        return image_processor.fill(plane, rect, value, clipped)  # ImageProcessor.java:1750
+
+    @staticmethod
+    def _draw_label(imp, plane, count, r):
+        """`Filler.drawLabel(ImagePlus, ImageProcessor, int, Rectangle)`, `Filler.java:175-204`."""
+        from pyfiji.ij1 import fonts, image_processor, toolbar    # noqa: PLC0415
+
+        foreground = toolbar.get_foreground_color()               # Filler.java:176
+        background = toolbar.get_background_color()               # Filler.java:177
+        if foreground == background:                              # Filler.java:178
+            foreground = (0, 0, 0)                                # Filler.java:179
+            background = (255, 255, 255)                          # Filler.java:180
+        size = 9                                                  # Filler.java:182
+        ic = imp.get_canvas()                                     # Filler.java:183
+        if ic is not None:                                        # Filler.java:184
+            mag = ic.get_magnification()                          # Filler.java:185
+            if mag < 1.0:                                         # Filler.java:186
+                size = int(size / mag)                            # Filler.java:187
+        if size == 9 and r[2] > 50 and r[3] > 50:                 # Filler.java:189
+            size = 12                                             # Filler.java:190
+        label = str(count)                                        # Filler.java:192
+        w = image_processor.get_string_width(
+            plane, label, size, "PLAIN")                          # Filler.java:193
+        x = r[0] + r[2] // 2 - w // 2                             # Filler.java:194
+        y = r[1] + r[3] // 2 + max(size // 2, 6)                  # Filler.java:195
+        _ascent, _descent, _leading, h = fonts.java_font_metrics(
+            size, "SansSerif")                                    # Filler.java:196-197
+        bg_val = image_processor.color_value(plane, background)
+        plane = image_processor.fill(
+            plane, (x - 1, y - h + 2, w + 1, h - 3), bg_val)      # Filler.java:198-201
+        plane, _ = image_processor.draw_string(
+            plane, label, x, y, size, "PLAIN", None, foreground)  # Filler.java:202-203
+        return plane
+
+    def flatten(self):
+        """`flatten()`, `RoiManager.java:1645-1654`."""
+        from pyfiji.ij1 import executer                           # noqa: PLC0415
+
+        imp = WindowManager.current_image                         # :1646
+        if imp is None:                                           # :1647
+            IJ.no_image()                                         # :1648
+            return
+        ic = imp.get_canvas()                                     # :1649
+        if ((ic is not None and ic.show_all_list is None)
+                and imp.overlay is None and imp.roi is None):     # :1650
+            self.error("Image does not have an overlay or ROI")   # :1651
+        else:
+            executer.run("Flatten")                               # :1653
+
+    def sort(self):
+        """`sort()`, `RoiManager.java:1802-1818`."""
+        n = len(self.list_model)                                  # :1803
+        if n == 0:                                                # :1804
+            return                                                # :1805
+        labels = list(self.list_model)                            # :1806-1808
+        # Tools.rank(String[]), Tools.java:305-319 — stable case-insensitive sort
+        indices = sorted(range(n), key=lambda i: labels[i].lower())  # :1809
+        rois2 = self.get_rois_as_array()                          # :1810
+        self.list_model.clear()                                   # :1811
+        self.rois.clear()                                         # :1812
+        self.selected = ()
+        for idx in indices:                                       # :1813
+            self.list_model.append(labels[idx])                   # :1814
+            self.rois.append(rois2[idx])                          # :1815
+        self._display()
+
+    def remove_positions(self, position):
+        """`removePositions(int)`, `RoiManager.java:1828-1897`."""
+        global _remove_channel, _remove_slice, _remove_frame
+
+        indexes = self.get_indexes()                              # :1829
+        if len(indexes) == 0:                                     # :1830
+            return                                                # :1831
+        remove_channels = position == CHANNEL                     # :1832
+        remove_frames = position == FRAME                         # :1833
+        remove_slices = not (remove_channels or remove_frames)    # :1834
+        imp = WindowManager.current_image                         # :1835
+        if position == SHOW_DIALOG:                               # :1836
+            from pyfiji.ij1.generic_dialog import GenericDialog   # noqa: PLC0415
+
+            if imp is not None and not _is_hyper_stack(imp):      # :1837
+                _remove_channel = False                           # :1838
+                _remove_slice = True                              # :1838
+                _remove_frame = False                             # :1838
+            if imp is not None and _is_hyper_stack(imp):          # :1840
+                _remove_channel = _remove_slice = _remove_frame = False  # :1841
+                if imp.n_slices > 1:                              # :1842
+                    _remove_slice = True                          # :1843
+                if imp.n_frames > 1 and imp.n_slices == 1:        # :1844
+                    _remove_frame = True                          # :1845
+            font = ("SansSerif", 12)                              # :1847
+            gd = GenericDialog("Remove")                          # :1848
+            gd.set_insets(5, 15, 0)                               # :1849
+            gd.add_message("Remove positions for:      ", font)   # :1850
+            gd.set_insets(6, 25, 0)                               # :1851
+            gd.add_checkbox("Channels c:", _remove_channel)       # :1852
+            gd.set_insets(0, 25, 0)                               # :1853
+            gd.add_checkbox("Slices z:", _remove_slice)           # :1854
+            gd.set_insets(0, 25, 0)                               # :1855
+            gd.add_checkbox("Frames t:", _remove_frame)           # :1856
+            gd.show_dialog()                                      # :1857
+            if gd.was_canceled:                                   # :1858
+                return                                            # :1859
+            remove_channels = gd.get_next_boolean()               # :1860
+            remove_slices = gd.get_next_boolean()                 # :1861
+            remove_frames = gd.get_next_boolean()                 # :1862
+        if (not remove_channels and not remove_slices
+                and not remove_frames):                           # :1864
+            _remove_slice = True                                  # :1865
+            return                                                # :1866
+        for index in indexes:                                     # :1868-1869
+            roi = self.rois[index]                                # :1870
+            name = self.list_model[index]                         # :1871
+            n = get_slice_number(name)                            # :1872
+            if n > 0:                                             # :1873
+                name2 = name[5:]                                  # :1874
+                roi.name = name2                                  # :1875
+                self.rois[index] = roi                            # :1876
+                self.list_model[index] = name2                    # :1877
+            c = roi.c_position()                                  # :1879
+            z = roi.z_position()                                  # :1880
+            t = roi.t_position()                                  # :1881
+            if roi.hyperstack_position:                           # :1882
+                if remove_channels:                               # :1883
+                    c = 0
+                if remove_slices:                                 # :1884
+                    z = 0
+                if remove_frames:                                 # :1885
+                    t = 0
+                roi.set_position(c, z, t)                         # :1886
+            elif remove_slices:                                   # :1887
+                roi.set_position(0)                               # :1888
+        self._display()
+        if imp is not None:                                       # :1890
+            imp.draw()                                            # :1891
 
     # -- deleting, :551-620 ------------------------------------------------
     def delete(self, replacing):
@@ -1664,6 +2069,13 @@ class RoiManager:
         imp.roi = roi2                                            # :758, :761
         return True                                               # :762
 
+    def restore_without_update(self, imp, index):
+        """`restoreWithoutUpdate(ImagePlus, int)`, `RoiManager.java:766-771`."""
+        self.no_update_mode = True                                # :767
+        if imp is None:                                           # :768
+            imp = self.get_image()                                # :769
+        return self.restore(imp, index, False)                    # :770
+
     # -- the overlay, :1993-2032 and :2686-2805 ----------------------------
     def new_overlay(self):
         """newOverlay(), RoiManager.java:2774-2789."""
@@ -1900,14 +2312,24 @@ class RoiManager:
             return                                                # :213
         if label == "Add [t]":                                    # :216
             self.run_command("add")                               # :217
+        elif label == "Update":                                   # :218
+            self.update(True)                                     # :219
         elif label == "Delete":                                   # :220
             self.delete(False)                                    # :221
-        elif label == "Measure":                                  # :225
-            self.measure(self.get_image())                        # :225
-        elif label == "Open...":                                  # :226
-            self.open(None)                                       # :227
-        elif label == "Save...":                                  # :228
-            self.save(None)                                       # :229
+        elif label == "Rename...":                                # :222
+            self.rename(None)                                     # :223
+        elif label == "Flatten [F]":                              # :226
+            self.flatten()                                        # :227
+        elif label == "Measure":                                  # :228
+            self.measure(self.get_image())                        # :229
+        elif label == "Open...":                                  # :230
+            self.open(None)                                       # :231
+        elif label == "Save...":                                  # :232
+            self.save(None)                                       # :235
+        elif label == "Fill":                                     # :239
+            self.draw_or_fill(FILL)                               # :240
+        elif label == "Draw":                                     # :241
+            self.draw_or_fill(DRAW)                               # :242
         elif label == "Deselect":                                 # :243
             self.deselect()                                       # :244
         elif label in BUTTON_REFUSALS:
@@ -1917,6 +2339,14 @@ class RoiManager:
             # placement and therefore `ui/roi_manager.py`'s; reaching it here would mean the
             # window had asked the model to open its own menu.
             return
+        elif label == "Multi Measure":                            # :260
+            self.multi_measure("")                                # :261
+        elif label == "Sort":                                     # :266
+            self.sort()                                           # :267
+        elif label == "Remove Positions...":                      # :270
+            self.remove_positions(SHOW_DIALOG)                    # :271
+        elif label == "List":                                     # :274
+            self.list_rois()                                      # :275
         elif label in POPUP_ITEMS:
             raise NotTranscribed(self._popup_refusal(label))
         # `:290-291` — ij1's ladder has no `else`, so a label none of the thirty-four matches
@@ -2073,51 +2503,76 @@ class RoiManager:
                 self.add(False, False)                            # :2234
             elif cmd == "add & draw":                             # :2237
                 self.add_and_draw(False)                          # :2238
-            elif cmd in ("update", "update2"):                    # :2239-2242
-                self._refuse_verb(cmd)
+            elif cmd == "update":                                 # :2239
+                self.update(True)                                 # :2240
+            elif cmd == "update2":                                # :2241
+                self.update(False)                                # :2242
             elif cmd == "delete":                                 # :2243
                 self.delete(False)                                # :2244
             elif cmd == "measure":                                # :2245
                 self.measure(self.get_image())                    # :2247
-            elif cmd in ("draw", "fill", "label", "and", "or", "combine",
-                         "xor", "split", "sort"):                 # :2257-2272
+            elif cmd == "draw":                                   # :2257
+                self.draw_or_fill(DRAW)                           # :2258
+            elif cmd == "fill":                                   # :2259
+                self.draw_or_fill(FILL)                           # :2260
+            elif cmd == "label":                                  # :2261
+                self.draw_or_fill(LABEL)                          # :2262
+            elif cmd in ("and", "or", "combine", "xor", "split"):  # :2263-2270
                 self._refuse_verb(cmd)
-            elif cmd.startswith("multi measure") or cmd.startswith("multi-measure"):
-                self._refuse_verb("multi measure")                # :2270-2271
-            elif cmd == "multi plot":                             # :2272
+            elif cmd == "sort":                                   # :2271
+                self.sort()                                       # :2272
+            elif cmd.startswith("multi measure") or cmd.startswith("multi-measure"):  # :2273
+                self.multi_measure(cmd)                           # :2274
+            elif cmd == "multi plot":                             # :2275
                 self._refuse_verb(cmd)
-            elif cmd == "show all":                               # :2274
-                if WindowManager.current_image is not None:       # :2275
-                    self.show_all(SHOW_ALL)                       # :2276
-                    self.show_all_state = True                    # :2277
+            elif cmd == "show all":                               # :2277
+                if WindowManager.current_image is not None:       # :2278
+                    self.show_all(SHOW_ALL)                       # :2279
+                    self.show_all_state = True                    # :2280
                     self._display()
-            elif cmd == "show none":                              # :2279
-                if WindowManager.current_image is not None:       # :2280
-                    self.show_all(SHOW_NONE)                      # :2281
-                    self.show_all_state = False                   # :2282
+            elif cmd == "show none":                              # :2282
+                if WindowManager.current_image is not None:       # :2283
+                    self.show_all(SHOW_NONE)                      # :2284
+                    self.show_all_state = False                   # :2285
                     self._display()
-            elif cmd in ("show all with labels",                  # :2283
-                         "show all without labels"):              # :2289
-                self._refuse_verb(cmd)
+            elif cmd == "show all with labels":                   # :2287
+                self.labels_state = True                          # :2288
+                self.show_all(LABELS)                             # :2289
+                self.show_all_state = True                        # :2290
+                self._display()
+                # `:2291` — `if (Interpreter.isBatchMode()) IJ.wait(250)` AWT repaint wait omitted.
+            elif cmd == "show all without labels":                # :2292
+                self.show_all_state = True                        # :2293
+                self.labels_state = False                         # :2294
+                self.show_all(NO_LABELS)                          # :2295
+                self._display()
+                # `:2296` — `if (Interpreter.isBatchMode()) IJ.wait(250)` AWT repaint wait omitted.
             # **`"all" in cmd` is greedy and the order above is what contains it**, which is
             # the one thing a reordering of this ladder would break silently: ij1 tests the
-            # four `show all*` verbs *before* this arm, so `"show all"` reaches `:2274` and
+            # four `show all*` verbs *before* this arm, so `"show all"` reaches `:2277` and
             # not this one. A transcription that sorted the arms by what it had built would
             # turn `runCommand("show all")` into a deselect.
-            elif cmd == "deselect" or "all" in cmd:               # :2294
-                self.deselect()                                   # :2296
-                # `:2297`'s `IJ.wait(50)` is a sleep around an AWT repaint and has no
-                # counterpart; `:2295`'s `IJ.isMacOSX()` arm is ADR 0001's platform test.
-            elif cmd == "reset":                                  # :2298
-                self.reset()                                      # :2299
-            elif cmd == "debug":                                  # :2300
-                # `:2301-2303` are three commented-out lines in ij1 — the whole arm is
+            elif cmd == "deselect" or "all" in cmd:               # :2297
+                self.deselect()                                   # :2299
+                # `:2300`'s `IJ.wait(50)` is a sleep around an AWT repaint and has no
+                # counterpart; `:2298`'s `IJ.isMacOSX()` arm is ADR 0001's platform test.
+            elif cmd == "reset":                                  # :2301
+                self.reset()                                      # :2302
+            elif cmd == "debug":                                  # :2303
+                # `:2304-2306` are three commented-out lines in ij1 — the whole arm is
                 # empty, so matching the verb and doing nothing *is* the transcription.
                 pass
-            elif cmd == "enable interrupts":                      # :2305
-                self.ignore_interrupts = False                    # :2306
-            elif cmd in ("remove channel info", "remove slice info",
-                         "remove frame info", "list", "interpolate rois"):   # :2307-2318
+            elif cmd == "enable interrupts":                      # :2307
+                self.ignore_interrupts = False                    # :2308
+            elif cmd == "remove channel info":                    # :2309
+                self.remove_positions(CHANNEL)                    # :2310
+            elif cmd == "remove slice info":                      # :2311
+                self.remove_positions(SLICE)                      # :2312
+            elif cmd == "remove frame info":                      # :2313
+                self.remove_positions(FRAME)                      # :2314
+            elif cmd == "list":                                   # :2315
+                self.list_rois()                                  # :2316
+            elif cmd == "interpolate rois":                       # :2317
                 self._refuse_verb(cmd)
             else:
                 ok = False                                        # :2321-2322
@@ -2320,6 +2775,56 @@ class RoiManager:
         imp.draw()                                                # :2682
 
 
+def multi_measure(imp, rois, append_results=False):
+    """`multiMeasure(ImagePlus, Roi[], boolean)`, `RoiManager.java:1209-1250`."""
+    from pyfiji.ij1 import analyzer as analyzer_module            # noqa: PLC0415
+    from pyfiji.ij1 import measurements as measurements_module    # noqa: PLC0415
+    from pyfiji.ij1 import results_table                          # noqa: PLC0415
+
+    n_slices = imp.stack_size()                                   # :1210
+    if not _measure_all:                                          # :1211
+        n_slices = 1                                              # :1212
+    a_sys = analyzer_module.Analyzer(imp)                         # :1213
+    rt_sys = analyzer_module.get_results_table()                  # :1214
+    rt_multi = results_table.ResultsTable()                       # :1215
+    rt_multi.show_row_numbers(True)                               # :1216
+    if append_results and _mm_results is not None:                # :1217
+        rt_multi = _mm_results                                    # :1218
+    rt_sys.reset()                                                # :1219
+    current_slice = imp.current_slice                             # :1220
+    for slice_idx in range(1, n_slices + 1):                      # :1221
+        slice_use = current_slice if n_slices == 1 else slice_idx  # :1222-1223
+        imp.set_slice(slice_use)                                  # :1224
+        rt_multi.increment_counter()                              # :1225
+        if (analyzer_module.get_measurements()
+                & measurements_module.LABELS) != 0:               # :1226
+            rt_multi.add_label("Label", imp.title)                # :1227
+        roi_index = 0                                             # :1228
+        for roi_item in rois:                                     # :1229
+            imp.set_roi(roi_item)                                 # :1230
+            roi_index += 1                                        # :1231
+            a_sys.measure()                                       # :1232
+            for j in range(rt_sys.get_last_column() + 1):         # :1233
+                col = rt_sys.get_column(j)                        # :1234
+                head = rt_sys.get_column_heading(j)               # :1235
+                suffix = str(roi_index)                           # :1236
+                roi = imp.roi                                     # :1237
+                if roi is not None:                               # :1238
+                    name = roi.name                               # :1239
+                    if (name is not None and len(name) > 0
+                            and (len(name) < 9
+                                 or not name[0].isdigit())):      # :1240
+                        suffix = f"({name})"                      # :1241
+                if head is not None and col is not None and head != "Slice":  # :1243
+                    rt_multi.add_value(
+                        head + suffix,
+                        rt_sys.get_value_as_double(
+                            j, rt_sys.get_counter() - 1))         # :1244
+        if n_slices > 1:                                          # :1247
+            IJ.show_progress_index(slice_idx, n_slices)           # :1247
+    return rt_multi                                               # :1249
+
+
 #: `runCommand`'s verbs that exist in ij1's ladder and not here, `verb -> sentence`. Read by
 #: `run_command`'s penultimate arm, and separate from `BUTTON_REFUSALS` because the two
 #: tables answer different questions: that one is *what does this widget do*, this one is
@@ -2329,29 +2834,12 @@ class RoiManager:
 #: module-level constant, and because `RUN_COMMAND_VERBS` above is the complement a test
 #: reads against `:2223-2325`.
 _RUN_COMMAND_LADDER = {
-    "update": f"{BUTTON_REFUSALS['Update']}",
-    "update2": f"{BUTTON_REFUSALS['Update']}",
-    "draw": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
-    "fill": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
-    "label": "RoiManager.drawOrFill (RoiManager.java:1465-1507)",
     "and": "RoiManager.and (RoiManager.java:1736-1781)",
     "or": "RoiManager.combine (RoiManager.java:1660-1673)",
     "combine": "RoiManager.combine (RoiManager.java:1660-1673)",
     "xor": "RoiManager.xor (RoiManager.java:1783-1794)",
     "split": "RoiManager.split (RoiManager.java:1975-1991)",
-    "sort": "RoiManager.sort (RoiManager.java:1802-1818)",
-    "multi measure": "RoiManager.multiMeasure (RoiManager.java:1100-1207)",
     "multi plot": "RoiManager.multiPlot (RoiManager.java:1268-1336)",
-    "show all with labels": (
-        "RoiManager.showAll's LABELS mode as a distinct state, which needs the five "
-        "Overlay label properties ADR 0007 section 6 declines (RoiManager.java:2283-2288)"),
-    "show all without labels": (
-        "RoiManager.showAll's NO_LABELS mode as a distinct state, which needs the five "
-        "Overlay label properties ADR 0007 section 6 declines (RoiManager.java:2289-2293)"),
-    "remove channel info": "RoiManager.removePositions (RoiManager.java:1828-1897)",
-    "remove slice info": "RoiManager.removePositions (RoiManager.java:1828-1897)",
-    "remove frame info": "RoiManager.removePositions (RoiManager.java:1828-1897)",
-    "list": "RoiManager.listRois (RoiManager.java:1034-1039)",
     "interpolate rois": "RoiManager.interpolateRois (RoiManager.java:295-299)",
 }
 
