@@ -124,11 +124,11 @@ them needs both.
 NOT TRANSCRIBED, each named rather than dropped
 ===============================================
 
-  * **`measurePoint`, `measureAngle`, irregular/wide `measureLength` and `savePoints`**
-    (`:383-530`, `:747-800`) — the remaining unbuilt measuring arms behind
-    `NOT_TRANSCRIBED["point"]`, `["angle"]` and `["length"]`; `FERET` and `LIMIT`
-    remain refused in `UNSERVED` behind `Roi.getFeretValues` and `ImageStatistics`'s
-    limit flag. `ij.gui.ProfilePlot` is outside this class.
+  * **`measurePoint`, wide `measureLength` and `savePoints`**
+    (`:383-426`, `:489-491`, `:747-800`) — the remaining unbuilt measuring arms behind
+    `NOT_TRANSCRIBED["point"]` and `["length"]`. `measureAngle` (`:428-441`) and 1px
+    irregular `measureLength` (`POLYLINE`/`FREELINE`) are transcribed. `ij.gui.ProfilePlot`
+    is outside this class.
   * ~~**`doSetDialog` and `setOptions`** (`:149-255`)~~ — transcribed, and the
     `NOT_TRANSCRIBED["set"]` sentence that named them is gone. `setOptions` is still only
     ever called from that dialog, so it has no second door.
@@ -335,13 +335,11 @@ NOT_TRANSCRIBED = {
               "getCounter, getPointPosition and the rest. ij1/roi.py has the POINT type "
               "constant and no subclass under it, so a point selection has no counter and "
               "no per-point position to write a row from"),
-    "angle": ("PolygonRoi.getAngle, which Analyzer.measureAngle reads off an ANGLE "
-              "selection's three vertices (Analyzer.java:442-456) and which "
-              "Prefs.reflexAngle then subtracts from 360. ij1/roi.py carries the vertices "
-              "and no PolygonRoi geometry over them"),
-    "length": ("PolygonRoi.getLength, Roi.convertLineToArea and ij.plugin.Straightener "
-               "which Analyzer.measureLength needs for irregular and wide lines "
+    "length": ("Roi.convertLineToArea and ij.plugin.Straightener "
+               "which Analyzer.measureLength needs for wide lines "
                "(Analyzer.java:443-530)"),
+    # `"angle"` was here until `Roi.get_angle` added the `ANGLE` arm and
+    # `measure_angle` transcribed `Analyzer.java:428-441`, deleted per #573's rule.
     # `"overlay"` was here until Ruling R2 (#650) added label properties to
     # `ij1.overlay.Overlay`: `add_roi_to_overlay` now transcribes `Analyzer.java:119-147`
     # directly, so the sentence is deleted per #573's rule.
@@ -892,10 +890,10 @@ class Analyzer:
         written here on every measurement. Not carried: nothing in this port reads them,
         and the class that does is not here.
 
-        **Three selection arms refuse and the fourth runs.** A point, an angle and a line
-        selection each leave through their own method (`:265-277`), and all three need
-        geometry `ij1/roi.py` does not have — `PointRoi`, `PolygonRoi.getAngle` and
-        `Roi.getLength`. A rectangle, an oval and no selection at all reach `:282`'s
+        **One selection arm still refuses (`POINT`) and three run.** A point selection
+        refuses via `NOT_TRANSCRIBED["point"]`, while `ANGLE` reaches `measure_angle`
+        (`:269-272`) and `LINE`/`POLYLINE`/`FREELINE` (1px) reach `measure_length`
+        (`:273-276`). A rectangle, an oval and no selection at all reach `:282`'s
         statistics, which is the arm `command-effects.tsv:347` measured.
 
         `:283-284` resets the table when there is no Results window **and** there is an
@@ -912,7 +910,8 @@ class Analyzer:
         if roi is not None and roi.type == _roi_module().POINT:          # :265-268
             _refuse("point")
         if roi is not None and roi.type == _roi_module().ANGLE:          # :269-272
-            _refuse("angle")
+            self.measure_angle(roi)
+            return
         if roi is not None and roi.is_line():                # :273-276
             self.measure_length(roi)
             return
@@ -963,6 +962,22 @@ class Analyzer:
             threshold=threshold,
         )
 
+    def measure_angle(self, roi) -> None:
+        """`measureAngle(Roi)`, `Analyzer.java:428-441`."""
+        from . import image_statistics
+
+        if self.rt.size() > 0:                               # :429
+            if not IJ.is_results_window():                   # :430
+                self.reset()
+            index = self.rt.get_column_index("Angle")        # :431
+            if index < 0 or not self.rt.column_exists(index):  # :432
+                self.clear_summary()                         # :433
+                self.rt.update(self.measurements, self.imp, roi)  # :434
+        # `:437-438` — `ip.setRoi(roi.getPolygon())` does not affect
+        # `new ImageStatistics()` (`:439`), which leaves stat fields at defaults.
+        stats = image_statistics.ImageStatistics(None)       # :439
+        self.save_results(stats, roi)                        # :440
+
     def measure_length(self, roi) -> None:
         """`measureLength(Roi)`, `Analyzer.java:443-530`."""
         imp2 = self._get_redirect_image_or_stack(self.imp) if is_redirect_image() else None  # :444
@@ -971,9 +986,7 @@ class Analyzer:
         else:                                                # :447-448
             imp2 = self.imp
         roi_mod = _roi_module()
-        if roi.type in (roi_mod.POLYLINE, roi_mod.FREELINE):
-            _refuse("length")
-        width = int(round(roi.stroke_width))
+        width = int(round(roi.stroke_width))                 # :476
         if width > 1:
             _refuse("length")
         if self.rt.size() > 0:
@@ -1421,15 +1434,16 @@ class Analyzer:
             self.rt.add_value(ResultsTable.AREA_FRACTION, stats.area_fraction)
         if self.measurements & STACK_POSITION:               # :659-690
             self._save_stack_position(roi)
-        # `:691-702` — the angle, line and point arms, keyed off the selection's type.
-        # All three are refused in `measure` one method above, on the geometry
-        # `ij1/roi.py` does not have; a caller reaching this method directly with such a
-        # selection gets the same sentence from there rather than a wrong number here.
-        if roi is not None and roi.type == _roi_module().ANGLE:
-            _refuse("angle")
-        elif roi is not None and roi.is_line():
-            if roi.type != _roi_module().LINE:
-                _refuse("length")
+        # `:687-700` — the angle, line and point arms, keyed off the selection's type.
+        # `POINT` still refuses in `measure`; `ANGLE` writes `"Angle"` (honouring
+        # `Prefs.reflexAngle`) and 1px lines write `"Length"` (plus `"Angle"` for `LINE`).
+        if roi is not None and roi.type == _roi_module().ANGLE:   # :688-691
+            cal = None if self.imp is None else self.imp.calibration
+            angle = roi.get_angle(cal)
+            if getattr(prefs, "reflex_angle", False):
+                angle = 360.0 - angle
+            self.rt.add_value("Angle", angle)
+        elif roi is not None and roi.is_line():                  # :692-697
             cal = None if self.imp is None else self.imp.calibration
             self.rt.add_value("Length", roi.get_length(cal))
             if roi.type == _roi_module().LINE and _show_angle:
