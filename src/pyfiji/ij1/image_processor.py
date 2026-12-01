@@ -3072,6 +3072,33 @@ def fill_rect(plane: Plane, x: int, y: int, width: int, height: int, value: floa
     return fill(plane, (x, y, width, height), value)
 
 
+def _oval_polygon(x: int, y: int, width: int, height: int) -> tuple[list[int], list[int]]:
+    """`new OvalRoi(x, y, w, h).getPolygon()`, OvalRoi.java:317-334."""
+    from pyfiji.ij1 import oval_mask
+    from pyfiji.ij1.wand import Wand
+
+    # `new OvalRoi(x, y, w, h)` clamps both up to 1 (`Roi.java:147-148`), so a degenerate box
+    # paints one pixel rather than nothing — and `oval_mask.get_mask` cannot do it, because a
+    # zero there is a direct caller's and its own docstring says so. smFRETanalyzer passes
+    # `2r+1` with `r >= 1` and never reaches this; it is here so the two answers agree.
+    width, height = max(int(width), 1), max(int(height), 1)
+    wand = Wand(oval_mask.get_mask(width, height))              # OvalRoi.java:325-326
+    wand.auto_outline(width // 2, height // 2, 255, 255)        # OvalRoi.java:327
+    xs = [px + x for px in wand.xpoints[:wand.npoints]]         # OvalRoi.java:328-332
+    ys = [py + y for py in wand.ypoints[:wand.npoints]]
+    return xs, ys
+
+
+def draw_oval(plane: Plane, x: int, y: int, width: int, height: int, value,
+              line_width: int = 1, clip=None) -> Plane:
+    """`drawOval`, ImageProcessor.java:1330-1335 — `OvalRoi.getPolygon()` then `drawPolygon`."""
+    x, y, width, height = int(x), int(y), int(width), int(height)
+    if width * height > 4 * plane.width * plane.height:         # `:1331-1332`
+        return plane
+    xs, ys = _oval_polygon(x, y, width, height)                 # `:1333`
+    return draw_polygon(plane, xs, ys, value, line_width, clip=clip)  # `:1334`
+
+
 def fill_oval(plane: Plane, x: int, y: int, width: int, height: int, value: float) -> Plane:
     """`fillOval`, ImageProcessor.java:1338-1343 — and it is four modules composed.
 
@@ -3102,22 +3129,13 @@ def fill_oval(plane: Plane, x: int, y: int, width: int, height: int, value: floa
     **not here**, because it does nothing to a fill: `:1210-1213` clamps the width up to 1 and
     only `lineTo` and `drawDot` read it.
     """
-    from pyfiji.ij1 import oval_mask
     from pyfiji.ij1.polygon_filler import traced_polygon_mask
-    from pyfiji.ij1.wand import Wand
 
+    x, y, width, height = int(x), int(y), int(width), int(height)
     if width * height > 4 * plane.width * plane.height:         # `:1339-1340`
         return plane
-    # `new OvalRoi(x, y, w, h)` clamps both up to 1 (`Roi.java:147-148`), so a degenerate box
-    # paints one pixel rather than nothing — and `oval_mask.get_mask` cannot do it, because a
-    # zero there is a direct caller's and its own docstring says so. smFRETanalyzer passes
-    # `2r+1` with `r >= 1` and never reaches this; it is here so the two answers agree.
-    width, height = max(int(width), 1), max(int(height), 1)
-    wand = Wand(oval_mask.get_mask(width, height))              # OvalRoi.java:325-326
-    wand.auto_outline(width // 2, height // 2, 255, 255)        # OvalRoi.java:327
-    x0, y0, polygon_mask = traced_polygon_mask(                 # `:935-942`, absolute
-        [px + x for px in wand.xpoints[:wand.npoints]],         # OvalRoi.java:328-332
-        [py + y for py in wand.ypoints[:wand.npoints]], wand.npoints)
+    xs, ys = _oval_polygon(x, y, width, height)
+    x0, y0, polygon_mask = traced_polygon_mask(xs, ys, len(xs))  # `:935-942`, absolute
     rect = (x0, y0, polygon_mask.shape[1], polygon_mask.shape[0])
     return fill(plane, rect, value, set_roi_mask(plane, rect, polygon_mask))
 
@@ -3346,7 +3364,7 @@ class _Pen:
     caller has somewhere to put its rectangle.
     """
 
-    def __init__(self, plane: Plane, value, line_width: int = 1):
+    def __init__(self, plane: Plane, value, line_width: int = 1, clip=None):
         self.pixels = plane.pixels.copy()
         self.height, self.width = self.pixels.shape
         self.value = value
@@ -3357,6 +3375,12 @@ class _Pen:
         self.clip_x_max = self.width - 1
         self.clip_y_min = 0
         self.clip_y_max = self.height - 1
+        if clip is not None:                              # `:2636-2647`
+            cx, cy, cw, ch = (int(v) for v in clip)
+            self.clip_x_min = max(cx, 0)
+            self.clip_x_max = min(cx + cw - 1, self.width - 1)
+            self.clip_y_min = max(cy, 0)
+            self.clip_y_max = min(cy + ch - 1, self.height - 1)
         self._dot_mask = None                             # `:1393`, `private ImageProcessor`
 
     def move_to(self, x: int, y: int) -> None:
@@ -3536,13 +3560,7 @@ def draw_line(plane: Plane, x1: int, y1: int, x2: int, y2: int, value,
     `:2637-2647` and both are here, because a plot zoomed past its own frame hands in a
     rectangle that does not fit.
     """
-    pen = _Pen(plane, fill_value(plane, value), line_width)
-    if clip is not None:                                  # `:2636-2647`
-        cx, cy, cw, ch = (int(v) for v in clip)
-        pen.clip_x_min = max(cx, 0)
-        pen.clip_x_max = min(cx + cw - 1, plane.width - 1)
-        pen.clip_y_min = max(cy, 0)
-        pen.clip_y_max = min(cy + ch - 1, plane.height - 1)
+    pen = _Pen(plane, fill_value(plane, value), line_width, clip=clip)
     pen.move_to(int(x1), int(y1))                         # `:1274`
     pen.line_to(int(x2), int(y2))                         # `:1275`
     return plane.like(pen.pixels)
@@ -3582,7 +3600,7 @@ def draw_rect(plane: Plane, x: int, y: int, width: int, height: int, value,
     return plane.like(pen.pixels)
 
 
-def draw_polygon(plane: Plane, xs, ys, value, line_width: int = 1) -> Plane:
+def draw_polygon(plane: Plane, xs, ys, value, line_width: int = 1, clip=None) -> Plane:
     """`drawPolygon`, ImageProcessor.java:1346-1351 — **`npoints+2` calls for `npoints`
     vertices**, and the first one is a step that goes nowhere.
 
@@ -3596,7 +3614,7 @@ def draw_polygon(plane: Plane, xs, ys, value, line_width: int = 1) -> Plane:
     zero-step case away and an `npoints==1` polygon (`PointRoi` is one) stops painting
     anything, which the `draw`/`point` row of the reference is the check on.
     """
-    pen = _Pen(plane, fill_value(plane, value), line_width)
+    pen = _Pen(plane, fill_value(plane, value), line_width, clip=clip)
     xs, ys = list(xs), list(ys)
     pen.move_to(xs[0], ys[0])                             # `:1347`
     for i in range(len(xs)):                              # `:1348-1349`
@@ -3675,13 +3693,7 @@ def draw_dot(plane: Plane, x: int, y: int, value, line_width: int = 1, clip=None
     arm is selected by the dot's box not fitting inside it, which makes the rectangle decide
     which of two rasterisers draws the circle as well as where it is cut.
     """
-    pen = _Pen(plane, fill_value(plane, value), line_width)
-    if clip is not None:                                  # `:2636-2647`
-        cx, cy, cw, ch = (int(v) for v in clip)
-        pen.clip_x_min = max(cx, 0)
-        pen.clip_x_max = min(cx + cw - 1, plane.width - 1)
-        pen.clip_y_min = max(cy, 0)
-        pen.clip_y_max = min(cy + ch - 1, plane.height - 1)
+    pen = _Pen(plane, fill_value(plane, value), line_width, clip=clip)
     pen.draw_dot(int(x), int(y))
     return plane.like(pen.pixels)
 
@@ -4861,6 +4873,14 @@ def _composite(channels: np.ndarray, placed, baseline: int, blend) -> None:
             continue
         levels = _glyph_level_block(glyph)[sy0:sy0 + (dy1 - dy0), sx0:sx0 + (dx1 - dx0)]
         target = channels[dy0:dy1, dx0:dx1]
+        if blend.ndim == 3:
+            for ch in range(3):
+                lvl = levels[:, :, ch]
+                inked = lvl != 0
+                if inked.any():
+                    ch_target = target[:, :, ch]
+                    ch_target[inked] = blend[ch, lvl[inked], ch_target[inked]]
+            continue
         inked = levels != 0
         if not inked.any():
             continue
@@ -4984,14 +5004,31 @@ def _draw_string2(plane: Plane, text: str, cx: int, cy: int, size: int, style: s
 
     if arm_a:
         blend = fonts.text_blend(True, color_value_for_blend(plane, color))
-        if blend is None:
+        if blend is not None:
+            table = np.frombuffer(b"".join(blend), dtype=np.uint8).reshape(len(blend), 256)
+        else:
+            rgb_vals = tuple(int(v) for v in color)
+            if len(rgb_vals) == 3 and all(v in (0, 255) for v in rgb_vals):
+                t_zero = fonts.text_blend(True, 0)
+                t_full = fonts.text_blend(True, 0xFFFFFF)
+                if t_zero is not None and t_full is not None:
+                    table = np.stack([
+                        np.frombuffer(b"".join(t_zero if v == 0 else t_full),
+                                      dtype=np.uint8).reshape(len(t_zero), 256)
+                        for v in rgb_vals
+                    ])
+                else:
+                    table = None
+            else:
+                table = None
+        if table is None:
             raise shortfall.NotTranscribed(
                 f"no measured text blend for ink {color!r} -- the antialiased arm of "
                 f"ImageProcessor.drawString2 (:1458-1464) composites the glyph over the "
                 f"cropped destination, and src/pyfiji/ij1/text_blend.txt measures that "
-                f"arithmetic for BLACK alone, which is what every row on the pinned target "
-                f"draws (HistogramPlot.java:242, SurfacePlotter.java:266 and :394); "
-                f"tools/glyph_pixels_reference.js is what would widen it")
+                f"arithmetic for 0 and 0xFFFFFF channels (which covers {{0, 255}}^3 corner "
+                f"colors by channel independence); tools/glyph_pixels_reference.js is what "
+                f"would widen it to intermediate inks")
         rx, ry, rw, rh = set_roi(plane, (cxx, cy - h, w, h))        # :1457
         if rw == 0 or rh == 0:                                      # :1460-1461
             return plane, cy
@@ -5002,7 +5039,6 @@ def _draw_string2(plane: Plane, text: str, cx: int, cy: int, size: int, style: s
         buf[:rh, :rw, 0] = (packed >> 16) & 0xFF
         buf[:rh, :rw, 1] = (packed >> 8) & 0xFF
         buf[:rh, :rw, 2] = packed & 0xFF
-        table = np.frombuffer(b"".join(blend), dtype=np.uint8).reshape(len(blend), 256)
         _composite(buf, glyphs, baseline, table)                # :1463-1464
         # `new ColorProcessor(bi)` grabs an INT_RGB image, whose pixels carry an opaque
         # alpha -- so the high byte is 0xFF and not 0, which `insert` then writes through
