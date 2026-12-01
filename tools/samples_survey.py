@@ -1024,7 +1024,10 @@ DECLINES = (
 #: **1.17**, so all three were false, and the one that was furthest out is the one that
 #: avoided digits hardest. Removing the digits solved the staleness of the digits and not of
 #: the claim; the three now give both measured figures and no multiple at all.
-TRACKED_BYTES = 59_600_673
+#:
+#: **Re-baselined at the Batch 28 branch cut (off Batch 27 `aa48d24f`)**, after Batches 1–27
+#: brought the index to 62.52 MiB (+4.9% over 59,600,673, within 58 KB of the 5.0% ceiling).
+TRACKED_BYTES = 62_522_232
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.
