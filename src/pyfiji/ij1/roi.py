@@ -1628,9 +1628,18 @@ class Roi:
         return self.get_float_angle(x, y, x + width, y + height, cal=cal)
 
     def get_pixels(self, plane, interpolate=None):
-        """`Line.getPixels()` (`Line.java:447-452`) — sampled values along a 1px line."""
-        if self.stroke_width > 1:
-            raise NotTranscribed("ij.plugin.Straightener.straightenLine (Line.java:451)")
+        """`Line.getPixels()` (`Line.java:447-473`) — sampled values along a line."""
+        if self.stroke_width > 1:                                 # :449, :452-471
+            from pyfiji.ij1 import profile_plot
+            from pyfiji.ij1.straightener import Straightener
+
+            carrier = _PlaneCarrier(plane)
+            ip2 = Straightener().straighten_line(carrier, self, 0)  # :454
+            if ip2 is None:                                       # :455
+                return np.empty(0, dtype=np.float64)              # :456
+            return profile_plot.get_column_average_profile(
+                (0, 0, ip2.width, ip2.height), ip2
+            )                                                     # :459-460
         if interpolate is None:
             from pyfiji.ij1 import plot_window
             interpolate = plot_window.interpolate
@@ -2055,6 +2064,11 @@ class Roi:
         """`Roi.setRotationCenter(double, double)` (`Roi.java:2691-2694`)."""
         self.x_center = float(x)                                  # :2692
         self.y_center = float(y)                                  # :2693
+
+    def exit_constructing_mode(self) -> None:
+        """`PolygonRoi.exitConstructingMode()` (`PolygonRoi.java:602-607`)."""
+        if self.type == POLYLINE and self.state == CONSTRUCTING:  # :603
+            self.state = NORMAL
 
     def is_spline_fit(self) -> bool:
         """`PolygonRoi.isSplineFit()` (`PolygonRoi.java:1015-1017`)."""
@@ -3763,6 +3777,23 @@ class _FloatSplineFitter:
         return _jdiv(lower + _jdiv(c + d, 6.0), ba)               # :218
 
 
+class _PlaneCarrier:
+    """Minimal `ImagePlus` duck adapter around a single `Plane` for `Line.getPixels`."""
+
+    def __init__(self, plane):
+        self._plane = plane
+        self.roi = None
+
+    def processor(self):
+        return self._plane
+
+    def bit_depth(self):
+        return self._plane.bit_depth
+
+    def draw(self):
+        pass
+
+
 def _compute_spline(roi: Roi, evaluation_points: int) -> tuple[list[float], list[float]]:
     """`PolygonRoi.getSpline(int, float[], float[])`, `PolygonRoi.java:948-993`."""
     if not roi.sub_pixel:                                         # :949-952
@@ -3771,6 +3802,9 @@ def _compute_spline(roi: Roi, evaluation_points: int) -> tuple[list[float], list
     xpf = [_f32(v - base_x) for v in roi.xs]
     ypf = [_f32(v - base_y) for v in roi.ys]
     n_points = len(xpf)
+    if n_points < 2 or evaluation_points <= 1:
+        return ([_f32(xpf[0] + base_x)] if xpf else [],
+                [_f32(ypf[0] + base_y)] if ypf else [])
     is_line = roi.is_line()
     n_nodes = n_points if is_line else n_points + 1               # :958
     node_positions = [0.0] * n_nodes                              # :960
@@ -3816,6 +3850,16 @@ def _apply_spline(roi: Roi, abs_xs: list[float], abs_ys: list[float]) -> None:
         )
 
 
+def fit_spline(roi: Roi, evaluation_points: int | None = None, *, mag: float = 1.0) -> None:
+    """`PolygonRoi.fitSpline()` / `fitSpline(int)` (`PolygonRoi.java:926-1007`)."""
+    roi.fit_spline(evaluation_points, mag=mag)
+
+
+def fit_spline_for_straightening(roi: Roi) -> None:
+    """`PolygonRoi.fitSplineForStraightening()` (`PolygonRoi.java:1022-1027`)."""
+    roi.fit_spline_for_straightening()
+
+
 def _get_equidistant_points(
     xpoints: list[float], ypoints: list[float], npoints: int, segment_length: float
 ) -> tuple[list[float], list[float]]:
@@ -3825,6 +3869,8 @@ def _get_equidistant_points(
     length = 0.0
     for i in range(npoints - 1):
         length += math.hypot(xpoints[i + 1] - xpoints[i], ypoints[i + 1] - ypoints[i])
+    if npoints < 2 or length == 0.0:
+        return [xpoints[0]], [ypoints[0]]
     np_out = int(math.floor(length / segment_length + 0.5)) + 1   # :1041, Math.round
     if np_out < 2:
         np_out = 2

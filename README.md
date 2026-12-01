@@ -213,7 +213,7 @@ python workflows/run.py
 python workflows/run.py 8 10   # run specific workflows
 ```
 
-For real-world `.ijm` macro coverage and PyFiji vs. headless ImageJ 1.54p timing/parity numbers, run the **90-macro** community benchmark corpus (see [`benchmarks/README.md`](benchmarks/README.md), **90/90 passing**):
+For real-world `.ijm` macro coverage and PyFiji vs. headless ImageJ 1.54p timing/parity numbers, run the **100-macro** community benchmark corpus (see [`benchmarks/README.md`](benchmarks/README.md), **100/100 passing**):
 
 ```bash
 python benchmarks/macro_corpus.py
@@ -256,7 +256,7 @@ For users:
 - [`docs/python-api.md`](docs/python-api.md) — `pyfiji.api`, OME-TIFF / OME-Zarr / virtual stacks, `--batch-folder` & headless CLI diagnostics, and `scikit-image` / `napari` / `xarray` ecosystem guide
 - [`docs/plugins.md`](docs/plugins.md) and [`examples/plugins/`](examples/plugins/) — writing directory (`pyfiji.config`) and `pip` (`entry_points`) plugins
 - [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/v0.4.0.md`](docs/releases/v0.4.0.md), [`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md), and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.4.0` / `v0.3.0` / `v0.2.0` highlights, and community launch notes
-- [`benchmarks/README.md`](benchmarks/README.md) — **90-macro** community `.ijm` benchmark corpus (**90/90 passing**) and headless ImageJ 1.54p parity results
+- [`benchmarks/README.md`](benchmarks/README.md) — **100-macro** community `.ijm` benchmark corpus (**100/100 passing**) and headless ImageJ 1.54p parity results
 
 For contributors:
 
