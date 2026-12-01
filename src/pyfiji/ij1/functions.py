@@ -241,6 +241,32 @@ _GET_INFO = 2007
 _GET_IMAGE_INFO = 2010
 _RUN_MACRO = 2013
 
+#: Batch 28 (`B28-2`) built-in IDs present in `macro_constants` tables without module constants.
+_SHOW_MESSAGE = 330
+_SET_LOCATION = 341
+_GET_CURSOR_LOC = 342
+_GET_LINE = 343
+_SHOW_MESSAGE_WITH_CANCEL = 351
+_SET_Z_COORDINATE = 358
+_SET_KEY_DOWN = 364
+_RESTORE_PREVIOUS_TOOL = 379
+_GET_LOCATION_AND_SIZE = 381
+_SHOW_TEXT = 392
+_WAIT_FOR_USER = 395
+_MAKE_TEXT = 397
+_GET_DISPLAYED_AREA = 399
+_MAKE_ARROW = 402
+_MAKE_ROTATED_RECTANGLE = 403
+_GET_NUMBER = 1019
+_GET_BOOLEAN = 1033
+_GET_ZOOM = 1038
+_IS_KEY_DOWN = 1041
+_SCREEN_WIDTH = 1043
+_SCREEN_HEIGHT = 1044
+_TOOL_ID = 1049
+_GET_STRING_WIDTH = 1054
+_EVAL = 2014
+
 #: Headless-safe in-process string clipboard backing `String.copy` / `String.copyResults` /
 #: `String.paste` when no Qt `clipboard.system_clipboard` text writer is installed.
 _STRING_CLIPBOARD: str = ""
@@ -344,7 +370,15 @@ BUILT_IDS = frozenset(
        mc.ROI, mc.ROI_MANAGER2, mc.IMAGE, mc.COLOR,
        _BEEP, _AUTO_UPDATE, _SET_PASTE_MODE, _DO_COMMAND, _MAKE_SELECTION,
        _FLOOD_FILL, _MAKE_POINT, _MAKE_ELLIPSE,
-       _GET_INFO, _GET_IMAGE_INFO, _RUN_MACRO))
+       _GET_INFO, _GET_IMAGE_INFO, _RUN_MACRO,
+       # Batch 28 (B28-2): remaining core macro built-ins & eval
+       _SHOW_MESSAGE, _SET_LOCATION, _GET_CURSOR_LOC, _GET_LINE,
+       _SHOW_MESSAGE_WITH_CANCEL, _SET_Z_COORDINATE, _SET_KEY_DOWN,
+       _RESTORE_PREVIOUS_TOOL, _GET_LOCATION_AND_SIZE, _SHOW_TEXT,
+       _WAIT_FOR_USER, _MAKE_TEXT, _GET_DISPLAYED_AREA, _MAKE_ARROW,
+       _MAKE_ROTATED_RECTANGLE, _GET_NUMBER, _GET_BOOLEAN, _GET_ZOOM,
+       _IS_KEY_DOWN, _SCREEN_WIDTH, _SCREEN_HEIGHT, _TOOL_ID,
+       _GET_STRING_WIDTH, _EVAL))
 
 
 class Functions:
@@ -481,6 +515,9 @@ class Functions:
         self.writer = None
         #: `:89` — `boolean waitForCompletion = true`, toggled by `setOption("waitForCompletion", b)`.
         self.waitForCompletion = True
+        #: `:62` — `(imp, stack_slice_1based)` set by `setZCoordinate` (`:1014`) and cleared
+        #: by `get_image()` / `reset_image()`.
+        self._default_ip = None
 
     # -- the five dispatchers ------------------------------------------------------------
 
@@ -564,6 +601,24 @@ class Functions:
             return float(self.get_image().calibration.get_c_value(self.get_arg()))  # :233
         if identifier == _SELECTION_CONTAINS:
             return img_io.selection_contains(self)                # :243
+        if identifier in (_GET_NUMBER, _GET_BOOLEAN, _GET_ZOOM, _IS_KEY_DOWN,
+                          _SCREEN_WIDTH, _SCREEN_HEIGHT, _TOOL_ID, _GET_STRING_WIDTH):
+            from pyfiji.ij1 import macro_builtins_ui_misc as ui_misc
+
+            if identifier == _GET_NUMBER:
+                return ui_misc.get_number(self)                   # :212
+            if identifier == _GET_BOOLEAN:
+                return ui_misc.get_boolean(self)                  # :224
+            if identifier == _GET_ZOOM:
+                return ui_misc.get_zoom(self)                     # :227
+            if identifier == _IS_KEY_DOWN:
+                return ui_misc.is_key_down(self)                  # :230
+            if identifier in (_SCREEN_WIDTH, _SCREEN_HEIGHT):
+                return ui_misc.get_screen_dimension(
+                    self, identifier == _SCREEN_WIDTH)            # :232
+            if identifier == _TOOL_ID:
+                return ui_misc.tool_id(self)                      # :235
+            return ui_misc.get_string_width(self)                 # :240
         self._refuse(identifier, "a numeric built-in")
         return 0.0
 
@@ -640,6 +695,10 @@ class Functions:
             return img_io.get_image_info(self)                    # :262
         if identifier == _RUN_MACRO:
             return img_io.run_macro(self)                         # :267
+        if identifier == _EVAL:
+            from pyfiji.ij1 import macro_builtins_ui_misc as ui_misc
+
+            return ui_misc.eval_macro(self)                       # :268
         self._refuse(identifier, "a string built-in")
         return ""
 
@@ -995,6 +1054,43 @@ class Functions:
             from pyfiji.ij1 import macro_builtins_image_io as img_io
 
             img_io.make_ellipse(self)                             # :189
+        elif identifier in (_MAKE_TEXT, _MAKE_ARROW, _MAKE_ROTATED_RECTANGLE,
+                            _SET_Z_COORDINATE, _SET_LOCATION, _GET_LOCATION_AND_SIZE,
+                            _SHOW_MESSAGE, _SHOW_MESSAGE_WITH_CANCEL, _SHOW_TEXT,
+                            _WAIT_FOR_USER, _RESTORE_PREVIOUS_TOOL, _SET_KEY_DOWN,
+                            _GET_LINE, _GET_CURSOR_LOC, _GET_DISPLAYED_AREA):
+            from pyfiji.ij1 import macro_builtins_ui_misc as ui_misc
+
+            if identifier == _MAKE_TEXT:
+                ui_misc.make_text(self)                           # :188
+            elif identifier == _MAKE_ARROW:
+                ui_misc.make_arrow(self)                          # :114
+            elif identifier == _MAKE_ROTATED_RECTANGLE:
+                ui_misc.make_rotated_rectangle(self)              # :117
+            elif identifier == _SET_Z_COORDINATE:
+                ui_misc.set_z_coordinate(self)                    # :152
+            elif identifier == _SET_LOCATION:
+                ui_misc.set_location(self)                        # :138
+            elif identifier == _GET_LOCATION_AND_SIZE:
+                ui_misc.get_location_and_size(self)               # :174
+            elif identifier == _SHOW_MESSAGE:
+                ui_misc.show_message(self, False)                 # :130
+            elif identifier == _SHOW_MESSAGE_WITH_CANCEL:
+                ui_misc.show_message(self, True)                  # :131
+            elif identifier == _SHOW_TEXT:
+                ui_misc.show_text(self)                           # :183
+            elif identifier == _WAIT_FOR_USER:
+                ui_misc.wait_for_user(self)                       # :186
+            elif identifier == _RESTORE_PREVIOUS_TOOL:
+                ui_misc.restore_previous_tool(self)               # :172
+            elif identifier == _SET_KEY_DOWN:
+                ui_misc.set_key_down(self)                        # :158
+            elif identifier == _GET_LINE:
+                ui_misc.get_line(self)                            # :140
+            elif identifier == _GET_CURSOR_LOC:
+                ui_misc.get_cursor_loc(self)                      # :139
+            else:
+                ui_misc.get_displayed_area(self)                  # :190
         else:
             self._refuse(identifier, "a built-in statement")
 
@@ -1186,6 +1282,7 @@ class Functions:
             imp = WindowManager.current_image
         if imp is None:
             self.interp.error("There are no images open")
+        self._default_ip = None                                   # :913
         return imp
 
     def _get_plane(self):
@@ -1196,6 +1293,10 @@ class Functions:
         colour the latch would have written is computed per call by `_drawing_color`
         below and the line width is `globalLineWidth`, which nothing writes.
         """
+        if self._default_ip is not None:                          # :925
+            imp, n = self._default_ip
+            c, z, t = imp.position_from_index(n)
+            return imp.processor(c, z, t)
         return self.get_image().processor()
 
     def _drawing_color(self, plane=None):
@@ -1272,11 +1373,11 @@ class Functions:
     def reset_image(self) -> None:
         """`resetImage()`, `:918-922` — `defaultImp = defaultIP = null; fontSet = false`.
 
-        Two of the three are the `getImage`/`getProcessor` caches this port does not
-        keep, so what is left is the font flag — which is the whole observable: a
-        built-in that switches images makes the next `drawString` re-apply the macro's
-        font to the new processor.
+        `defaultImp` is not cached here; `self._default_ip` (written by `setZCoordinate`)
+        and `self.fontSet` are both cleared so the next built-in re-reads the current
+        slice and re-applies the macro's font.
         """
+        self._default_ip = None                                   # :920
         self.fontSet = False                                      # :921
 
     def get_color(self):
