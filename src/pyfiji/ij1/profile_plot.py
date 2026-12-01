@@ -6,19 +6,19 @@ area-selection profile arms and `getPlot`, so the paragraphs below about *what i
 the pair of statics* are the module's own history and are kept struck through rather than
 deleted — they are the argument for where the statics live, and that argument is unchanged.
 
-    ProfilePlot(imp, vertical)      :45-87     the guard, the units and all four 1px arms
-    get_straight_line_profile       :184-200   a straight line at 1px stroke width
+    ProfilePlot(imp, vertical)      :45-87     the guard, the units and all four arms
+    get_straight_line_profile       :184-200   a straight line (1px or wide via Straightener)
     get_irregular_profile           :249-295   a polyline/freeline walked at 0.01-pixel steps
+    get_wide_line_profile           :297-321   a wide line/polyline/freeline via Straightener
     get_column_average_profile      :223-240   a rectangle, averaged down its columns
     get_row_average_profile         :202-221   the same rectangle, averaged across its rows
     get_plot()                      :117-138   the labels, the x values and the Plot
     get_profile() / get_min/max     :149-165, :323-337
     get_plot_size()                 :93-108    refused: it needs GUI.getMaxWindowBounds
 
-**The wide-line arm is not here.** `getWideLineProfile:297-321` needs the whole of
-`ij.plugin.Straightener`; it is named in `NOT_TRANSCRIBED["line"]` and raises by name.
-Both specimens of `command-effects.tsv:357` carry a rectangular selection, so what the
-committed cell measures is the `else` at `:80-81`.
+The wide-line arm (`getWideLineProfile:297-321`) and `Straightener` were wired in B27-4,
+retiring `NOT_TRANSCRIBED["line"]`. Both specimens of `command-effects.tsv:357` carry a
+rectangular selection, so what the committed cell measures is the `else` at `:80-81`.
 
 ~~**This is not the class, and the class is a declared mechanism.**~~
 `command_survey.MECHANISM_NAMES` has carried `ij.gui.ProfilePlot` since
@@ -83,9 +83,8 @@ MIN_WIDTH = 350
 ASPECT_RATIO = 0.5
 
 NOT_TRANSCRIBED = {
-    "line": (
-        "ij.plugin.Straightener and ProfilePlot.getWideLineProfile:297-321 "
-        "for a line or polyline at stroke width above 1"),
+    # `"line"` was here until B27-4 transcribed `ij.plugin.Straightener` and
+    # `ProfilePlot.getWideLineProfile:297-321` (plus `Line.getPixels:447-473`).
     "rotated": (
         "ij.gui.RotatedRectRoi, whose getParams:52-65 arm turns a rotated rectangle into a "
         "Line with a stroke width and then takes the line arm above. PyFiji has no such Roi "
@@ -217,12 +216,56 @@ def get_row_average_profile(rect, cal, plane) -> tuple[np.ndarray, float]:
     return values, (cal.pixel_height if cal is not None else 1.0)    # :218-219
 
 
+def get_wide_line_profile(imp, roi_or_width=None) -> np.ndarray | None:
+    """`ProfilePlot.getWideLineProfile(ImagePlus, int)`, `ProfilePlot.java:297-321`.
+
+    Accepts either `(imp, line_width)` (the Java signature) or `(imp, roi)`.
+    """
+    from pyfiji.ij1 import image_plus, roi as roi_module
+    from pyfiji.ij1.straightener import Straightener
+
+    if isinstance(roi_or_width, roi_module.Roi):
+        roi = roi_or_width
+        line_width = image_plus.java_round_to_int(roi.stroke_width)
+    else:
+        roi = imp.roi                                             # :298
+        if roi is None:                                           # :299
+            return None
+        line_width = (
+            int(roi_or_width)
+            if roi_or_width is not None
+            else image_plus.java_round_to_int(roi.stroke_width)
+        )
+    if roi is None:                                               # :299
+        return None
+    if roi.type in (
+        roi_module.POLYGON,
+        roi_module.FREEROI,
+        roi_module.TRACED_ROI,
+        roi_module.POLYLINE,
+        roi_module.FREELINE,
+        roi_module.ANGLE,
+    ) and roi.state == roi_module.CONSTRUCTING:                   # :300-301
+        return None
+    if roi is imp.roi:
+        ip2 = Straightener().straighten_line(imp, line_width)     # :303
+    else:
+        saved_roi = imp.roi
+        imp.roi = roi
+        try:
+            ip2 = Straightener().straighten_line(imp, line_width)
+        finally:
+            imp.roi = saved_roi
+    if ip2 is None:                                               # :304-305
+        return None
+    return get_column_average_profile((0, 0, ip2.width, ip2.height), ip2)  # :306-309
+
+
 class ProfilePlot:
-    """`ij.gui.ProfilePlot`, the area-selection half.
+    """`ij.gui.ProfilePlot`, line and area selection profile plots.
 
     `Analyze ▸ Plot Profile`, `Image ▸ Stacks ▸ Plot XY Profile` and
-    `ZAxisProfiler.getLineStatistics:265` all construct one; the first two hand it a
-    rectangle and the third a line, which is `NOT_TRANSCRIBED["line"]`.
+    `ZAxisProfiler.getLineStatistics:265` all construct one.
     """
 
     def __init__(self, imp, vertical_plot: bool = False):
@@ -269,17 +312,15 @@ class ProfilePlot:
         self.units = cal.get_units()                            # :68
         self.y_label = cal.value_unit                           # :69
         plane = imp.processor()                                 # :70
-        if roi_type == roi_module.LINE:                         # :71-75
-            if roi.stroke_width > 1:
-                _refuse("line")
+        if roi_type == roi_module.LINE:                         # :72-73
             self.profile = self._get_straight_line_profile(roi, cal, plane)
         elif roi_type in (roi_module.POLYLINE, roi_module.FREELINE):  # :74-79
             line_width = image_plus.java_round_to_int(roi.stroke_width)  # :75
             if line_width <= 1:                                          # :76
                 self.profile = self.get_irregular_profile(cal, roi, plane)  # :77
             else:
-                _refuse("line")                                          # :78-79
-        elif average_horizontally:                              # :78-79
+                self.profile = get_wide_line_profile(imp, line_width)    # :78-79
+        elif average_horizontally:                              # :80-81
             self.profile, self.x_inc = get_row_average_profile(
                 roi.bounds_rect(), cal, plane)
         else:                                                   # :80-81
@@ -298,6 +339,10 @@ class ProfilePlot:
         # `:82`'s `ip.setCalibrationTable(null)` clears a field a `Plane` does not carry
         # across calls; `:83-87` reads the canvas magnification, which only `get_plot_size`
         # uses and which is 1.0 for a window-less image either way.
+
+    def get_wide_line_profile(self, imp, roi_or_width=None) -> np.ndarray | None:
+        """`ProfilePlot.getWideLineProfile(ImagePlus, int)`, `ProfilePlot.java:297-321`."""
+        return get_wide_line_profile(imp, roi_or_width)
 
     def get_irregular_profile(self, cal, roi, plane) -> np.ndarray:
         """`getIrregularProfile(Roi, ImageProcessor, Calibration)`, `ProfilePlot.java:249-295`.
