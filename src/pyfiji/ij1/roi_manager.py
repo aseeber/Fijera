@@ -123,8 +123,8 @@ WHAT IS STILL NOT TRANSCRIBED
 =============================
 In ij1's order, and all of it reachable only from a widget or macro arm not yet built:
 `multiMeasure:1100-1207`; `multiCrop:1338-1378`;
-`drawOrFill:1465-1507`; `combine:1660-1673`, `and:1736-1781`, `xor:1783-1794` and
-`split:1975-1991`; `sort:1802-1818`; `specify:1820-1826`; `removePositions:1828-1897`;
+`drawOrFill:1465-1507`; `combine:1660-1673`, `and:1736-1781`, `xor:1783-1794`;
+`sort:1802-1818`; `specify:1820-1826`; `removePositions:1828-1897`;
 `options:1918-1959` with its `Prefs.showAllSliceOnly` and `useNamesAsLabels` writes;
 `scale:2407-2425`, `rotate:2437-2469` and `translate:2491-2507`; and the rest of
 `runCommand:2223-2325`, whose built verbs are `RUN_COMMAND_VERBS` below.
@@ -614,10 +614,11 @@ POPUP_METHODS = {
 #: does (`:2322`) — the two are different answers and `run_command` keeps them apart.
 RUN_COMMAND_VERBS = (
     "add", "add & draw", "update", "update2", "delete", "measure", "draw",
-    "fill", "label", "sort", "multi measure", "deselect", "reset", "show all",
-    "show none", "show all with labels", "show all without labels", "debug",
-    "enable interrupts", "remove channel info", "remove slice info",
-    "remove frame info", "list",
+    "fill", "label", "split", "sort", "multi measure", "multi plot",
+    "deselect", "reset", "show all", "show none", "show all with labels",
+    "show all without labels", "debug", "enable interrupts",
+    "remove channel info", "remove slice info", "remove frame info", "list",
+    "interpolate rois",
 )
 
 # The one sentence `Analyze ▸ Tools ▸ ROI Manager...` used to refuse with is deleted rather
@@ -679,6 +680,27 @@ def _parse_double(s, default_value=float("nan")):
         return float(s)                                           # :190
     except ValueError:                                            # :191
         return default_value                                      # :192
+
+
+def _min_max_values(arr):
+    """`Tools.getMinMax(double[])`, `Tools.java:59-79`."""
+    import math
+
+    lo = float("nan")                                             # :60
+    hi = float("nan")                                             # :61
+    it = iter(arr)
+    for v in it:                                                  # :63-65
+        vf = float(v)
+        if not math.isnan(vf):                                    # :64
+            lo = hi = vf                                          # :67-68
+            break
+    for v in it:                                                  # :70
+        vf = float(v)
+        if vf < lo:                                               # :72
+            lo = vf                                               # :73
+        elif vf > hi:                                             # :74
+            hi = vf                                               # :75
+    return lo, hi                                                 # :77-78
 
 
 class RoiManager:
@@ -1627,6 +1649,116 @@ class RoiManager:
                 count += 1                                        # :1263
         return count                                              # :1265
 
+    def multi_plot(self):
+        """`multiPlot()`, `RoiManager.java:1268-1336`."""
+        from pyfiji.ij1 import (                                  # noqa: PLC0415
+            colors as colors_module,
+            executer,
+            plot as plot_module,
+            prefs,
+            profile_plot,
+        )
+
+        imp = self.get_image()                                    # :1269
+        if imp is None:                                           # :1270
+            return
+        indexes = self.get_indexes()                              # :1271
+        n = len(indexes)                                          # :1272
+        if n == 0:                                                # :1273
+            return
+        if not imp.lock():                                        # :1274
+            return
+        try:
+            plot_colors = [
+                colors_module.BLUE, colors_module.GREEN,
+                colors_module.MAGENTA, colors_module.RED,
+                colors_module.CYAN, colors_module.YELLOW,
+            ]                                                     # :1275
+            if n > len(plot_colors):                              # :1276
+                plot_colors = []                                  # :1277
+                c = 0.0                                           # :1278
+                inc = 150.0 / n                                   # :1279
+                for _i in range(n):                               # :1280
+                    ci = int(c)                                   # :1281
+                    plot_colors.append((ci, ci, ci))
+                    c += inc                                      # :1282
+            current_slice = imp.current_slice                     # :1285
+            x = [None] * n                                        # :1286
+            y = [None] * n                                        # :1287
+            min_y = 1.7976931348623157e308                        # :1288, Double.MAX_VALUE
+            max_y = -1.7976931348623157e308                       # :1289, -Double.MAX_VALUE
+            fixed_min = profile_plot.get_fixed_min()              # :1290
+            fixed_max = profile_plot.get_fixed_max()              # :1291
+            free_y_scale = fixed_min == 0.0 and fixed_max == 0.0  # :1292
+            if not free_y_scale:                                  # :1293
+                min_y = fixed_min                                 # :1294
+                max_y = fixed_max                                 # :1295
+            max_x = 0                                             # :1297
+            cal = imp.calibration                                 # :1298
+            xinc = cal.pixel_width                                # :1299
+            for i in range(n):                                    # :1300
+                if not self.restore(self.get_image(), indexes[i], True):  # :1301
+                    break
+                roi = imp.roi                                     # :1302
+                if roi is None:                                   # :1303
+                    break
+                if roi.is_area() and roi.type != roi_module.RECTANGLE:  # :1304
+                    executer.run_with_options("Area to Line", "", imp)  # :1305
+                pp = profile_plot.ProfilePlot(
+                    imp, prefs.vertical_profile or IJ.alt_key_down())   # :1306
+                y_prof = pp.get_profile()                         # :1307
+                if y_prof is None:                                # :1308
+                    break
+                y[i] = y_prof
+                if len(y_prof) > max_x:                           # :1309
+                    max_x = len(y_prof)
+                if free_y_scale:                                  # :1310
+                    lo, hi = _min_max_values(y_prof)              # :1311
+                    if lo < min_y:                                # :1312
+                        min_y = lo
+                    if hi > max_y:                                # :1313
+                        max_y = hi
+                x[i] = [j * xinc for j in range(len(y_prof))]     # :1315-1318
+            xlabel = f"Distance ({cal.get_units()})"              # :1320
+            plot_obj = plot_module.Plot(
+                "Profiles", xlabel, "Value", x[0], y[0])          # :1321
+            plot_obj.set_limits(0, max_x * xinc, min_y, max_y)    # :1322
+            for i in range(1, n):                                 # :1323
+                plot_obj.set_color(plot_colors[i])                # :1324
+                if x[i] is not None:                              # :1325
+                    plot_obj.add_points(
+                        x[i], y[i], None, plot_module.LINE, None)  # :1326
+            plot_obj.set_color(plot_colors[0])                    # :1328
+            if x[0] is not None:                                  # :1329
+                plot_obj.show()                                   # :1330
+            imp.set_slice(current_slice)                          # :1331
+            if n > 1:                                             # :1332
+                executer.run("Select None")                       # :1333
+        finally:
+            imp.unlock()                                          # :1335
+
+    def split(self):
+        """`split()`, `RoiManager.java:1975-1991`."""
+        from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+
+        imp = self.get_image()                                    # :1976
+        if imp is None:                                           # :1977
+            return
+        roi = imp.roi                                             # :1978
+        if roi is None or roi.type != roi_module.COMPOSITE:       # :1979
+            self.error("Image with composite selection required")  # :1980
+            return                                                # :1981
+        rois = shape_roi.get_rois(roi)                            # :1984
+        for r in rois:                                            # :1985
+            imp.set_roi(r)                                        # :1986
+            self.add_roi_prompting(False)                         # :1987
+
+    def interpolate_rois(self):
+        """`interpolateRois()`, `RoiManager.java:295-299`."""
+        from pyfiji.ij1 import roi_interpolator                   # noqa: PLC0415
+
+        roi_interpolator.RoiInterpolator().run("")                # :296
+
     def draw_or_fill(self, mode):
         """`drawOrFill(int)`, `RoiManager.java:1465-1507`."""
         from pyfiji.ij1 import image_processor, toolbar, undo     # noqa: PLC0415
@@ -2339,14 +2471,20 @@ class RoiManager:
             # placement and therefore `ui/roi_manager.py`'s; reaching it here would mean the
             # window had asked the model to open its own menu.
             return
+        elif label == "Split":                                    # :252
+            self.split()                                          # :253
         elif label == "Multi Measure":                            # :260
             self.multi_measure("")                                # :261
+        elif label == "Multi Plot":                               # :262
+            self.multi_plot()                                     # :263
         elif label == "Sort":                                     # :266
             self.sort()                                           # :267
         elif label == "Remove Positions...":                      # :270
             self.remove_positions(SHOW_DIALOG)                    # :271
         elif label == "List":                                     # :274
             self.list_rois()                                      # :275
+        elif label == "Interpolate ROIs":                         # :276
+            self.interpolate_rois()                               # :277
         elif label in POPUP_ITEMS:
             raise NotTranscribed(self._popup_refusal(label))
         # `:290-291` — ij1's ladder has no `else`, so a label none of the thirty-four matches
@@ -2517,14 +2655,16 @@ class RoiManager:
                 self.draw_or_fill(FILL)                           # :2260
             elif cmd == "label":                                  # :2261
                 self.draw_or_fill(LABEL)                          # :2262
-            elif cmd in ("and", "or", "combine", "xor", "split"):  # :2263-2270
+            elif cmd in ("and", "or", "combine", "xor"):          # :2263-2268
                 self._refuse_verb(cmd)
+            elif cmd == "split":                                  # :2269
+                self.split()                                      # :2270
             elif cmd == "sort":                                   # :2271
                 self.sort()                                       # :2272
             elif cmd.startswith("multi measure") or cmd.startswith("multi-measure"):  # :2273
                 self.multi_measure(cmd)                           # :2274
             elif cmd == "multi plot":                             # :2275
-                self._refuse_verb(cmd)
+                self.multi_plot()                                 # :2276
             elif cmd == "show all":                               # :2277
                 if WindowManager.current_image is not None:       # :2278
                     self.show_all(SHOW_ALL)                       # :2279
@@ -2573,7 +2713,7 @@ class RoiManager:
             elif cmd == "list":                                   # :2315
                 self.list_rois()                                  # :2316
             elif cmd == "interpolate rois":                       # :2317
-                self._refuse_verb(cmd)
+                self.interpolate_rois()                           # :2318
             else:
                 ok = False                                        # :2321-2322
         finally:
@@ -2838,9 +2978,6 @@ _RUN_COMMAND_LADDER = {
     "or": "RoiManager.combine (RoiManager.java:1660-1673)",
     "combine": "RoiManager.combine (RoiManager.java:1660-1673)",
     "xor": "RoiManager.xor (RoiManager.java:1783-1794)",
-    "split": "RoiManager.split (RoiManager.java:1975-1991)",
-    "multi plot": "RoiManager.multiPlot (RoiManager.java:1268-1336)",
-    "interpolate rois": "RoiManager.interpolateRois (RoiManager.java:295-299)",
 }
 
 
