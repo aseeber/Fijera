@@ -228,6 +228,19 @@ _GET_METADATA = 2018
 _SELECTION_NAME = 2020
 _GET_VERSION = 2021
 
+#: Batch 27 (`B27-3`) built-in IDs present in `macro_constants` tables without module constants.
+_BEEP = 304
+_AUTO_UPDATE = 323
+_SET_PASTE_MODE = 326
+_DO_COMMAND = 327
+_MAKE_SELECTION = 352
+_FLOOD_FILL = 378
+_MAKE_POINT = 396
+_MAKE_ELLIPSE = 398
+_GET_INFO = 2007
+_GET_IMAGE_INFO = 2010
+_RUN_MACRO = 2013
+
 #: Headless-safe in-process string clipboard backing `String.copy` / `String.copyResults` /
 #: `String.paste` when no Qt `clipboard.system_clipboard` text writer is installed.
 _STRING_CLIPBOARD: str = ""
@@ -326,7 +339,12 @@ BUILT_IDS = frozenset(
        _SET_VOXEL_SIZE, _TO_SCALED, _TO_UNSCALED, _SET_METADATA, _SAVE,
        _CALCULATOR, _GET_HISTOGRAM, _GET_DATE_AND_TIME, _SET_RGB_WEIGHTS,
        _SNAPSHOT, _RESET, _SETUP_UNDO, _CHANGE_VALUES, _DRAW_LINE, _MOVE_TO,
-       _LINE_TO, _DRAW_RECT, _FILL_RECT, _DRAW_OVAL, _FILL_OVAL))
+       _LINE_TO, _DRAW_RECT, _FILL_RECT, _DRAW_OVAL, _FILL_OVAL,
+       # Batch 27 (B27-3): Roi.*, RoiManager.*, Image.*, Color.* & remaining core built-ins
+       mc.ROI, mc.ROI_MANAGER2, mc.IMAGE, mc.COLOR,
+       _BEEP, _AUTO_UPDATE, _SET_PASTE_MODE, _DO_COMMAND, _MAKE_SELECTION,
+       _FLOOD_FILL, _MAKE_POINT, _MAKE_ELLIPSE,
+       _GET_INFO, _GET_IMAGE_INFO, _RUN_MACRO))
 
 
 class Functions:
@@ -440,9 +458,9 @@ class Functions:
         #: `:74` — `setFont`'s `"nonscal"` style word. Read by `TextRoi` sizing in ij1 and
         #: by nothing in this port; carried because `setFont` writes it.
         self.nonScalableText = False
-        #: `:28` — `boolean autoUpdate = true`, flipped by the `autoUpdate` built-in
-        #: (`:123`), which is not built. `update_and_draw` reads it and takes the redraw
-        #: arm on every call here because nothing can clear it.
+        #: `:28` — `boolean autoUpdate = true`, flipped by `autoUpdate(bool)` (`:123`).
+        #: `update_and_draw` reads it to decide whether drawing built-ins redraw immediately
+        #: or defer via `updateNeeded = True`.
         self.autoUpdate = True
         #: `:58` — `RoiManager roiManager`, set during batch-mode `roiManager(...)` calls.
         self.roiManager = None
@@ -616,6 +634,12 @@ class Functions:
             return str_math.trim_(self)                           # :285
         if identifier == mc.CHARAT:
             return str_math.char_at(self)                         # Interpreter.java:2000
+        if identifier == _GET_INFO:
+            return img_io.get_info(self)                          # :261
+        if identifier == _GET_IMAGE_INFO:
+            return img_io.get_image_info(self)                    # :262
+        if identifier == _RUN_MACRO:
+            return img_io.run_macro(self)                         # :267
         self._refuse(identifier, "a string built-in")
         return ""
 
@@ -642,7 +666,7 @@ class Functions:
 
     def get_variable_function(self, identifier: int) -> Variable:
         """`getVariableFunction`, `:313-328` — `Table`, `Roi`, `RoiManager`, `Property`,
-        `Image` and `Color`, of which this slice has `Property`.
+        `Image` and `Color`.
 
         **`:324-325` is the whole reason a void member is legal as a statement.** Every
         one of these six dispatchers may answer `null` — `Property.set` does — and this
@@ -660,6 +684,22 @@ class Functions:
             var = self.do_property()
         elif identifier == mc.TABLE:
             var = self.do_table()                                 # :316
+        elif identifier == mc.ROI:
+            from pyfiji.ij1 import macro_builtins_roi_color as roi_clr
+
+            var = roi_clr.do_roi(self)                            # :317
+        elif identifier == mc.ROI_MANAGER2:
+            from pyfiji.ij1 import macro_builtins_roi_color as roi_clr
+
+            var = roi_clr.do_roi_manager(self)                    # :318
+        elif identifier == mc.IMAGE:
+            from pyfiji.ij1 import macro_builtins_roi_color as roi_clr
+
+            var = roi_clr.do_image(self)                          # :320
+        elif identifier == mc.COLOR:
+            from pyfiji.ij1 import macro_builtins_roi_color as roi_clr
+
+            var = roi_clr.do_color(self)                          # :321
         else:
             self._refuse(identifier, "a Variable-returning built-in")
             var = None
@@ -923,6 +963,38 @@ class Functions:
             from pyfiji.ij1 import macro_builtins_image_io as img_io
 
             img_io.to_unscaled(self)                              # :192
+        elif identifier == _BEEP:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.beep(self)                                     # :102
+        elif identifier == _AUTO_UPDATE:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.auto_update(self)                              # :123
+        elif identifier == _SET_PASTE_MODE:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.set_paste_mode(self)                           # :126
+        elif identifier == _DO_COMMAND:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.do_command(self)                               # :127
+        elif identifier == _MAKE_SELECTION:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.make_selection(self)                           # :147
+        elif identifier == _FLOOD_FILL:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.flood_fill(self)                               # :171
+        elif identifier == _MAKE_POINT:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.make_point(self)                               # :187
+        elif identifier == _MAKE_ELLIPSE:
+            from pyfiji.ij1 import macro_builtins_image_io as img_io
+
+            img_io.make_ellipse(self)                             # :189
         else:
             self._refuse(identifier, "a built-in statement")
 

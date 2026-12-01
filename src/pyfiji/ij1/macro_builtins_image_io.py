@@ -2154,3 +2154,447 @@ def draw_or_fill(func, identifier: int) -> None:
         imp.plane()[...] = out.pixels
     func.update_and_draw()                                        # :3825
 
+
+# ---------------------------------------------------------------------------
+# Batch 27 (`B27-3`): Remaining core built-ins
+# ---------------------------------------------------------------------------
+
+def run_macro(func) -> str:
+    """`Functions.runMacro(boolean)` (`eval=false`), `Functions.java:3778-3798`."""
+    from pyfiji.ij1.ij import IJ
+
+    func.interp.get_left_paren()                                  # :3779
+    name = func.get_string()                                      # :3780
+    arg = None                                                    # :3781
+    if func.interp.next_token() == ord(','):                      # :3782
+        func.interp.get_comma()                                   # :3783
+        arg = func.get_string()                                   # :3784
+    func.interp.get_right_paren()                                 # :3786
+    out = IJ.run_macro_file(name, arg)                            # :3797
+    return out if out is not None else ""
+
+
+def _get_window_title() -> str:
+    """`Functions.getWindowTitle()`, `Functions.java:1736-1747`."""
+    from pyfiji.ij1.window_manager import WindowManager
+
+    win = WindowManager.get_active_window()                       # :1737
+    if win is None:                                               # :1739
+        return ""                                                 # :1740
+    get_title_fn = getattr(win, "get_title", None)
+    if callable(get_title_fn):
+        title = get_title_fn()
+        return title if title is not None else ""
+    title = getattr(win, "title", None)
+    return title if isinstance(title, str) else ""                # :1746
+
+
+def _get_window_type() -> str:
+    """`Functions.getWindowType()`, `Functions.java:1749-1775`."""
+    from pyfiji.ij1 import text_window
+    from pyfiji.ij1.window_manager import WindowManager
+
+    win = WindowManager.get_active_window()                       # :1750
+    if win is None:                                               # :1751
+        return ""                                                 # :1752
+    if text_window.is_text_window(win):                           # :1754
+        tp = win.get_text_panel()                                 # :1755
+        if not tp.column_headings and tp.results_table is None:   # :1756
+            return "Text"                                         # :1757
+        if tp.results_table is not None:                          # :1759
+            return "ResultsTable"                                 # :1760
+        return "Table"                                            # :1762
+    cls_name = type(win).__name__
+    if cls_name == "PlotWindow":                                  # :1764
+        return "Plot"                                             # :1765
+    if cls_name == "HistogramWindow":                             # :1766
+        return "Histogram"                                        # :1767
+    if hasattr(win, "imp") or cls_name in ("ImageWindow", "StackWindow"):  # :1768
+        return "Image"                                            # :1769
+    return cls_name                                               # :1772
+
+
+def _get_window_contents(func) -> str:
+    """`Functions.getWindowContents()`, `Functions.java:1777-1788`."""
+    from pyfiji.ij1 import text_window
+    from pyfiji.ij1.window_manager import WindowManager
+
+    frame = WindowManager.front_window                            # :1778
+    if frame is not None and text_window.is_text_window(frame):   # :1779
+        return frame.get_text_panel().get_text()                  # :1780-1781
+    return get_image_info_str(func)                               # :1787
+
+
+def _get_info_key(func, key: str) -> str:
+    """`Functions.getInfo(String)`, `Functions.java:1643-1734`."""
+    from pyfiji.ij1 import (
+        colors,
+        image_window,
+        system_properties,
+        threshold_adjuster,
+    )
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.interpreter import _to_lower_us
+    from pyfiji.ij1.macro_runner import Macro_Runner
+
+    lowercase_key = _to_lower_us(key)                             # :1644
+    if lowercase_key == "command.name":                           # :1646
+        return "null"                                             # :1647
+    if lowercase_key == "overlay":                                # :1648
+        ov = func.get_image().overlay                             # :1649
+        return "" if ov is None else ov.to_string()               # :1650-1653
+    if lowercase_key == "log":                                    # :1654
+        return "\n".join(IJ.logs) + "\n" if IJ.logs else ""       # :1655-1656
+    if "." not in key:                                            # :1657
+        val = func.get_image().get_string_property(key)           # :1658-1659
+        if val is not None:                                       # :1660
+            return val
+        return ""                                                 # :1733
+    if lowercase_key == "micrometer.abbreviation":                # :1661
+        return "\u00b5m"                                          # :1662
+    if lowercase_key == "image.title":                            # :1663
+        return func.get_image().title                             # :1664
+    if lowercase_key == "image.subtitle":                         # :1665
+        imp = func.get_image()                                    # :1666
+        win = imp.get_window()                                    # :1667
+        if win is None:                                           # :1668
+            return ""
+        if hasattr(win, "create_subtitle"):
+            return win.create_subtitle()
+        return image_window.subtitle(
+            imp.width, imp.height, imp.bit_depth(),
+            imp.stack_size(), imp.current_slice,
+            imp.short_slice_label(imp.current_slice),
+        )
+    if lowercase_key == "slice.label":                            # :1669
+        imp = func.get_image()                                    # :1670
+        if imp.stack_size() == 1:                                 # :1672
+            label = imp.get_prop("Slice_Label")                   # :1673
+        else:                                                     # :1674
+            label = imp.short_slice_label(imp.current_slice)      # :1675
+        return label if label is not None else ""                 # :1676
+    if lowercase_key == "window.contents":                        # :1677
+        return _get_window_contents(func)                         # :1678
+    if lowercase_key == "image.description":                      # :1679
+        fi = func.get_image().original_file_info()                # :1681
+        desc = fi.description if fi is not None else ""           # :1682
+        return desc if desc is not None else ""                   # :1683-1684
+    if lowercase_key == "image.filename":                         # :1685
+        fi = func.get_image().original_file_info()                # :1687
+        return fi.file_name if (fi is not None and fi.file_name is not None) else ""  # :1688-1689
+    if lowercase_key == "image.directory":                        # :1690
+        fi = func.get_image().original_file_info()                # :1692
+        return fi.directory if (fi is not None and fi.directory is not None) else ""  # :1693-1694
+    if lowercase_key in ("selection.name", "roi.name"):           # :1695
+        r = func.get_image().roi                                  # :1696-1697
+        name = r.name if r is not None else None                  # :1698
+        return name if name is not None else ""                   # :1699
+    if lowercase_key in ("selection.color", "roi.color"):         # :1700
+        r = func.get_image().roi                                  # :1701-1702
+        if r is None:                                             # :1703
+            func.interp.error("No selection")                     # :1704
+        return colors.color_to_string(r.stroke_color)             # :1705-1706
+    if lowercase_key == "font.name":                              # :1707
+        func.reset_image()                                        # :1708
+        return func.font[0] if func.font is not None else "SansSerif"  # :1711
+    if lowercase_key == "threshold.method":                       # :1712
+        return threshold_adjuster.get_method()                    # :1713
+    if lowercase_key == "threshold.mode":                         # :1714
+        return threshold_adjuster.get_mode()                      # :1715
+    if lowercase_key == "window.type":                            # :1716
+        return _get_window_type()                                 # :1717
+    if lowercase_key in ("window.title", "window.name"):          # :1718
+        return _get_window_title()                                # :1719
+    if lowercase_key == "macro.filepath":                         # :1720
+        path = Macro_Runner.file_path                             # :1721
+        return path if path is not None else "null"               # :1722
+    val = system_properties.get_property(key)                     # :1726
+    return "Invalid key" if val is None else val                  # :1728-1731
+
+
+def get_info(func) -> str:
+    """`Functions.getInfo()`, `Functions.java:1633-1641`."""
+    from pyfiji.ij1.macro_constants import STRING_CONSTANT
+
+    if (func.interp.next_next_token() == STRING_CONSTANT
+            or (func.interp.next_token() == ord('(')
+                and func.interp.next_next_token() != ord(')'))):  # :1634-1635
+        return _get_info_key(func, func.get_string_arg())         # :1636
+    func.interp.get_parens()                                      # :1638
+    return _get_window_contents(func)                             # :1639
+
+
+def get_image_info_str(func) -> str:
+    """`Functions.getImageInfo()`, `Functions.java:1790-1794`."""
+    from pyfiji.ij1.image_info import ImageInfo
+
+    imp = func.get_image()                                        # :1791
+    return ImageInfo().get_image_info(imp)                        # :1792-1793
+
+
+def get_image_info(func) -> str:
+    """`Functions.getStringFunction` `GET_IMAGE_INFO` arm (`Functions.java:262`)."""
+    func.interp.get_parens()                                      # :262
+    return get_image_info_str(func)                               # :262
+
+
+def make_selection(func) -> None:
+    """`Functions.makeSelection()`, `Functions.java:2078-2185`."""
+    from pyfiji.ij1 import colors
+    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1.interpreter import _to_lower_us
+
+    type_str = None                                               # :2079
+    roi_type = -1                                                 # :2080
+    func.interp.get_left_paren()                                  # :2081
+    if func.is_string_arg():                                      # :2082
+        type_str = _to_lower_us(func.get_string())                # :2083
+        roi_type = roi_module.POLYGON                             # :2084
+        if "free" in type_str:                                    # :2085
+            roi_type = roi_module.FREEROI                         # :2086
+        if "traced" in type_str:                                  # :2087
+            roi_type = roi_module.TRACED_ROI                      # :2088
+        if "line" in type_str:                                    # :2089
+            if "free" in type_str:                                # :2090
+                roi_type = roi_module.FREELINE                    # :2091
+            else:
+                roi_type = roi_module.POLYLINE                    # :2093
+        if "angle" in type_str:                                   # :2095
+            roi_type = roi_module.ANGLE                           # :2096
+        if any(tok in type_str for tok in ("point", "cross", "circle", "dot")):  # :2097
+            roi_type = roi_module.POINT                           # :2098
+    else:
+        roi_type = _jint(func.interp.get_expression())            # :2100
+        if roi_type < 0 or roi_type == roi_module.COMPOSITE:      # :2101
+            func.interp.error(f"Invalid selection type ({roi_type})")  # :2102
+        if roi_type == roi_module.RECTANGLE:                      # :2103
+            roi_type = roi_module.POLYGON
+        if roi_type == roi_module.OVAL:                           # :2104
+            roi_type = roi_module.FREEROI
+
+    x = func.get_next_array()                                     # :2106
+    n = len(x)                                                    # :2107
+    func.interp.get_comma()                                       # :2108
+    y = func.get_numeric_array()                                  # :2109
+    if func.interp.next_token() == ord(','):                      # :2110
+        n = _jint(func.get_last_arg())                            # :2111
+        if n > len(x) or n > len(y):                              # :2112
+            func.interp.error("Array too short")                  # :2113
+    else:
+        func.interp.get_right_paren()                             # :2115
+        if len(y) != n:                                           # :2116
+            func.interp.error("Arrays are not the same length")   # :2117
+
+    imp = func.get_image()                                        # :2119
+    float_coords = False                                          # :2120
+    for i in range(n):                                            # :2121
+        if _jint(x[i]) != x[i] or _jint(y[i]) != y[i]:            # :2122
+            float_coords = True                                   # :2123
+            break                                                 # :2124
+    if float_coords:                                              # :2131
+        coords_x = [float(x[i]) for i in range(n)]
+        coords_y = [float(y[i]) for i in range(n)]
+    else:                                                         # :2138
+        coords_x = [_jround(x[i]) for i in range(n)]              # :2142
+        coords_y = [_jround(y[i]) for i in range(n)]              # :2143
+
+    if roi_type == roi_module.LINE:                               # :2147
+        if n != 2:                                                # :2148
+            func.interp.error("2 element arrays expected")        # :2149
+        r = _new_line_roi(float(coords_x[0]), float(coords_y[0]),
+                          float(coords_x[1]), float(coords_y[1]))  # :2151 / :2153
+    elif roi_type == roi_module.POINT:                            # :2154
+        r = roi_module.polygon_roi_from_points(
+            coords_x, coords_y, roi_module.POINT, sub_pixel=float_coords
+        )                                                         # :2164 / :2166 / :2168
+        if type_str is not None and type_str != "point":          # :2155
+            r.stroke_color = colors.get_color(type_str, roi_module.get_color())  # PointRoi.java:170
+    else:                                                         # :2169
+        r = roi_module.polygon_roi_from_points(
+            coords_x, coords_y, roi_type, sub_pixel=float_coords
+        )                                                         # :2171 / :2173
+
+    previous_roi = imp.roi                                        # :2175
+    if func.shiftKeyDown or func.altKeyDown:                      # :2176
+        imp.save_roi()
+    imp.set_roi(r)                                                # :2177
+    if roi_type in (roi_module.POLYGON, roi_module.FREEROI):      # :2178
+        r = imp.roi                                               # :2179
+        if previous_roi is not None and r is not None and (func.shiftKeyDown or func.altKeyDown):  # :2180-2181
+            raise NotTranscribed("Roi.update(boolean, boolean) (Roi.java:2513-2539)")
+    func.updateNeeded = False                                     # :2183
+    func.shiftKeyDown = func.altKeyDown = False                   # :2184
+
+
+def make_ellipse(func) -> None:
+    """`Functions.makeEllipse()`, `Functions.java:5882-5898` & `EllipseRoi.java:18-81`."""
+    from pyfiji.ij1 import roi as roi_module
+
+    imp = func.get_image()                                        # :5883
+    previous_roi = imp.roi                                        # :5884
+    if func.shiftKeyDown or func.altKeyDown:                      # :5885
+        imp.save_roi()                                            # :5886
+    x1 = func.get_first_arg()                                     # :5887
+    y1 = func.get_next_arg()                                      # :5888
+    x2 = func.get_next_arg()                                      # :5889
+    y2 = func.get_next_arg()                                      # :5890
+    aspect_ratio = func.get_last_arg()                            # :5891
+    if aspect_ratio < 0.0:                                        # EllipseRoi.java:20
+        aspect_ratio = 0.0
+    if aspect_ratio > 1.0:                                        # EllipseRoi.java:21
+        aspect_ratio = 1.0
+    center_x = (x1 + x2) / 2.0                                    # EllipseRoi.java:56
+    center_y = (y1 + y2) / 2.0                                    # EllipseRoi.java:57
+    dx = x2 - x1                                                  # EllipseRoi.java:58
+    dy = y2 - y1                                                  # EllipseRoi.java:59
+    major = math.sqrt(dx * dx + dy * dy)                          # EllipseRoi.java:60
+    minor = major * aspect_ratio                                  # EllipseRoi.java:61
+    alpha = math.atan2(dy, dx) * 180.0 / math.pi                  # EllipseRoi.java:62-63
+    vertices = 72                                                 # EllipseRoi.java:12
+    xpf: list[float] = []
+    ypf: list[float] = []
+    for i in range(vertices):                                     # EllipseRoi.java:65
+        beta1 = (i * 360.0 / vertices) / 180.0 * math.pi          # EllipseRoi.java:66-67
+        ddx = math.cos(beta1) * major / 2.0                       # EllipseRoi.java:68
+        ddy = math.sin(beta1) * minor / 2.0                       # EllipseRoi.java:69
+        beta2 = math.atan2(ddy, ddx)                              # EllipseRoi.java:70
+        rad = math.sqrt(ddx * ddx + ddy * ddy)                    # EllipseRoi.java:71
+        beta3 = beta2 + alpha / 180.0 * math.pi                   # EllipseRoi.java:72
+        xpf.append(float(np.float32(center_x + math.cos(beta3) * rad)))  # EllipseRoi.java:73-75
+        ypf.append(float(np.float32(center_y + math.sin(beta3) * rad)))  # EllipseRoi.java:74-76
+    r = roi_module.polygon_roi_from_points(
+        xpf, ypf, roi_module.FREEROI, sub_pixel=True
+    )                                                             # :5892, EllipseRoi.java:19
+    imp.set_roi(r)                                                # :5893
+    if previous_roi is not None and r is not None and (func.shiftKeyDown or func.altKeyDown):  # :5894-5895
+        raise NotTranscribed("Roi.update(boolean, boolean) (Roi.java:2513-2539)")
+    func.reset_image()                                            # :5896
+    func.shiftKeyDown = func.altKeyDown = False                   # :5897
+
+
+def make_point(func) -> None:
+    """`Functions.makePoint()`, `Functions.java:5849-5865`."""
+    from pyfiji.ij1 import colors
+    from pyfiji.ij1 import roi as roi_module
+
+    x = func.get_first_arg()                                      # :5850
+    y = func.get_next_arg()                                       # :5851
+    options = None                                                # :5852
+    if func.interp.next_token() == ord(','):                      # :5853
+        options = func.get_next_string()                          # :5854
+    func.interp.get_right_paren()                                 # :5855
+    imp = func.get_image()
+    is_int = (_jint(x) == x and _jint(y) == y)                    # :5857
+    if is_int:
+        r = roi_module.polygon_roi_from_points(
+            [_jint(x)], [_jint(y)], roi_module.POINT, sub_pixel=False
+        )
+    else:
+        r = roi_module.polygon_roi_from_points(
+            [float(x)], [float(y)], roi_module.POINT, sub_pixel=True
+        )
+    if options is not None:                                       # :5861
+        r.stroke_color = colors.get_color(options, roi_module.get_color())  # PointRoi.java:170
+    imp.set_roi(r)                                                # :5858/:5860/:5862
+    func.reset_image()                                            # :5863
+    func.shiftKeyDown = func.altKeyDown = False                   # :5864
+
+
+def flood_fill(func) -> None:
+    """`Functions.floodFill()`, `Functions.java:3938-3957`."""
+    from pyfiji.ij1.flood_filler import FloodFiller
+    from pyfiji.ij1.image_plus import GRAY32
+
+    x = _jint(func.get_first_arg())                               # :3939
+    y = _jint(func.get_next_arg())                                # :3940
+    four_connected = True                                         # :3941
+    if func.interp.next_token() == ord(','):                      # :3942
+        s = func.get_last_string()                                # :3943
+        if "8" in s:                                              # :3944
+            four_connected = False                                # :3945
+    else:
+        func.interp.get_right_paren()                             # :3947
+    imp = func.get_image()
+    plane = imp.processor()                                       # :3948
+    if plane.image_type == GRAY32:
+        raise NotTranscribed(
+            "FloodFiller on 32-bit float images (FloodFiller.java:23, :31-48) — "
+            "flood_filler.get_pixel casts samples with int() instead of floatToIntBits"
+        )
+    fill_val = int(_resolve_drawing_value(func, plane))
+    ff = FloodFiller(imp.plane())                                 # :3949
+    if four_connected:                                            # :3950
+        ff.fill(x, y, fill_val)                                   # :3951
+    else:
+        ff.fill8(x, y, fill_val)                                  # :3953
+    func.update_and_draw()                                        # :3954
+
+
+def string_to_paste_mode(mode: str | None) -> int:
+    """`IJ.stringToPasteMode(String)`, `IJ.java:1770-1802`."""
+    from pyfiji.ij1 import blitter
+    from pyfiji.ij1.interpreter import _to_lower_us
+
+    if mode is None:                                              # IJ.java:1771
+        return blitter.COPY                                       # IJ.java:1772
+    m_str = _to_lower_us(mode)                                    # IJ.java:1773
+    m = blitter.COPY                                              # IJ.java:1774
+    if m_str.startswith("ble") or m_str.startswith("ave"):        # IJ.java:1775
+        m = blitter.AVERAGE                                       # IJ.java:1776
+    elif m_str.startswith("diff"):                                # IJ.java:1777
+        m = blitter.DIFFERENCE                                    # IJ.java:1778
+    elif "zero" in m_str:                                         # IJ.java:1779
+        m = blitter.COPY_ZERO_TRANSPARENT                        # IJ.java:1780
+    elif m_str.startswith("tran"):                                # IJ.java:1781
+        m = blitter.COPY_TRANSPARENT                              # IJ.java:1782
+    elif m_str.startswith("and"):                                 # IJ.java:1783
+        m = blitter.AND                                           # IJ.java:1784
+    elif m_str.startswith("or"):                                  # IJ.java:1785
+        m = blitter.OR                                            # IJ.java:1786
+    elif m_str.startswith("xor"):                                 # IJ.java:1787
+        m = blitter.XOR                                           # IJ.java:1788
+    elif m_str.startswith("sub"):                                 # IJ.java:1789
+        m = blitter.SUBTRACT                                      # IJ.java:1790
+    elif m_str.startswith("add"):                                 # IJ.java:1791
+        m = blitter.ADD                                           # IJ.java:1792
+    elif m_str.startswith("div"):                                 # IJ.java:1793
+        m = blitter.DIVIDE                                        # IJ.java:1794
+    elif m_str.startswith("mul"):                                 # IJ.java:1795
+        m = blitter.MULTIPLY                                      # IJ.java:1796
+    elif m_str.startswith("min"):                                 # IJ.java:1797
+        m = blitter.MIN                                           # IJ.java:1798
+    elif m_str.startswith("max"):                                 # IJ.java:1799
+        m = blitter.MAX                                           # IJ.java:1800
+    return m                                                      # IJ.java:1801
+
+
+def set_paste_mode(func) -> None:
+    """`Functions.doFunction` `SET_PASTE_MODE` (`Functions.java:126`, `IJ.java:1766-1768`)."""
+    from pyfiji.ij1 import roi as roi_module
+
+    mode = func.get_string_arg()                                  # :126
+    roi_module.set_paste_mode(string_to_paste_mode(mode))         # :126, IJ.java:1767
+
+
+def beep(func) -> None:
+    """`Functions.doFunction` `BEEP` (`Functions.java:102`)."""
+    from pyfiji.ij1.ij import IJ
+
+    func.interp.get_parens()                                      # :102
+    IJ.beep()                                                     # :102
+
+
+def do_command(func) -> None:
+    """`Functions.doCommand()`, `Functions.java:5100-5105`."""
+    from pyfiji.ij1 import executer
+
+    arg = func.get_string_arg()                                   # :5101
+    if arg == "Start Animation":                                  # :5102
+        arg = "Start Animation [\\]"                              # :5103
+    executer.do_command(arg)                                      # :5104
+
+
+def auto_update(func) -> None:
+    """`Functions.doFunction` `AUTO_UPDATE` (`Functions.java:123`)."""
+    func.autoUpdate = _boolean_arg(func)                          # :123
+
