@@ -138,18 +138,22 @@ import math
 import numpy as np
 
 from pyfiji.ij1 import analyzer as analyzer_module
-from pyfiji.ij1 import image_statistics, macro, measurements as measurements_module, prefs
+from pyfiji.ij1 import (
+    image_processor, image_stack, image_statistics, lut as lut_module, macro,
+    measurements as measurements_module, prefs, recorder as recorder_module,
+    roi as roi_module, undo,
+)
 from pyfiji.ij1 import plugin_filter
 from pyfiji.ij1.flood_filler import FloodFiller
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, URL2, d2s
 from pyfiji.ij1 import shape_roi, threshold_to_selection
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, NO_THRESHOLD
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, NO_THRESHOLD, UPDATED
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.polygon_filler import traced_polygon_mask
 from pyfiji.ij1.results_table import ResultsTable, d2s as rt_d2s
-from pyfiji.ij1.roi import TRACED_ROI, Roi
+from pyfiji.ij1.roi import ANGLE, FREELINE, FREEROI, POLYGON, POLYLINE, TRACED_ROI, Roi
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.wand import Wand
 from pyfiji.ij1.window_manager import WindowManager
@@ -225,17 +229,13 @@ CHECKBOX_BITS = (SHOW_RESULTS, EXCLUDE_EDGE_PARTICLES, CLEAR_WORKSHEET,
                  INCLUDE_HOLES, DISPLAY_SUMMARY, OVERLAY, ADD_TO_MANAGER,
                  COMPOSITE_ROIS, RECORD_STARTS)
 
-#: `:161-165` — the outline labeller's font and the line width, all three `static` and all
-#: three reset to their defaults by `setup:263-265` and by the public constructor. They are
-#: constants here rather than the settable statics `setFontSize`/`setFontColor`/`setLineWidth`
-#: write: a writer with no reader is state PyFiji and ij1 would not share.
-#:
-#: **The *Overlay* arm built under [#638](https://github.com/aseeber/PyFiji/issues/638) reads
-#: `DEFAULT_FONT_SIZE` and passes it to `Overlay.set_label_font` (`:1033`)** under Ruling R2
-#: (#650). `:1038-1039` is `if (lineWidth!=1) roi2.setStrokeWidth(lineWidth)`, whose guard is
-#: false for the only value `DEFAULT_LINE_WIDTH` can hold here, and the five raster *Show:*
-#: choices still refuse via `NOT_TRANSCRIBED["show"]`.
+#: `:161-165` — the outline labeller's font, font colour and the line width, all three
+#: `static` and all three reset to their defaults by `setup:263-265` and by the public
+#: constructor. They are constants here rather than the settable statics
+#: `setFontSize`/`setFontColor`/`setLineWidth` write: a writer with no reader is state
+#: PyFiji and ij1 would not share.
 DEFAULT_FONT_SIZE = 9                                             # :161
+DEFAULT_FONT_COLOR = (255, 0, 0)                                  # :163, Color.red
 DEFAULT_LINE_WIDTH = 1                                            # :165
 
 #: `java.awt.Color.cyan`, which `drawOutline:1037` strokes every overlay outline with.
@@ -298,22 +298,9 @@ def set_summary_table(rt: ResultsTable | None) -> None:
 #: runs (`threshold_adjuster.NOT_TRANSCRIBED`'s contract, and `contrast_adjuster`'s shape).
 #: `tests/test_particle_analyzer.py` drives each one.
 NOT_TRANSCRIBED = {
-    # **RE-POINTED BY [#638](https://github.com/aseeber/PyFiji/issues/638), which built the
-    # *Overlay* arm and took two of the five output images out of the sentence.** It used to
-    # end *"and the two Overlay ones reach ij.gui.Overlay.setLabelFont and
-    # ij.plugin.LutLoader's Glasbey.lut instead"*, which read as one absence covering all
-    # eight *Show:* values. It was two: `Overlay` needs neither of the two names it listed —
-    # `setLabelFont` is a declined **property** and not a missing method, and the Glasbey LUT
-    # belongs to `Overlay Masks` alone. Five of the eight still stop here and the sixth is
-    # `"glasbey"` below; `Nothing` and `Overlay` run.
-    "show": (
-        "ParticleAnalyzer's five raster output images — the ij.ImageStack of outlines built "
-        "at :529, the ij.process.ShortProcessor count-mask at :531, makeCustomLut's "
-        "IndexColorModel (:1225-1237), drawFilledParticle (:1023-1026), drawOutline's "
-        "non-overlay arm (:1056-1077) with ImageProcessor.drawString for the particle "
-        "number at :1075, drawEllipse's ImageStatistics.drawEllipse (:1098-1100) and "
-        "drawRoiFilledParticle (:1102-1107). Outlines, Bare Outlines, Ellipses, Masks and "
-        "Count Masks reach it at analyze:526; Nothing and Overlay do not"),
+    # **PAID BY B26-1**: raster `show=` outputs (`Outlines`, `Bare Outlines`, `Ellipses`,
+    # `Masks`, `Count Masks`) now run via `draw_filled_particle`, `draw_outline`,
+    # `draw_ellipse`, `draw_roi_filled_particle`, `_make_custom_lut`, and `show_results`.
     # **A SECOND SITE OF `roi.get_group_color`'s RULING, AND THE RULING IS THE REASON.**
     # `getMaskColor:1080-1096` and `Roi.getGroupColor:1904-1915` are the same four
     # statements in two classes — cache a static, `openLut("noerror:"+IJ.getDir("luts")+
@@ -339,42 +326,10 @@ NOT_TRANSCRIBED = {
     # `display` are: every clause was true when written and the Summarize arm now runs via
     # `ResultsTable.get_default_heading`, `update_slice_summary`, `add_means`, and `add_mean`.
     # ~~"summary": ResultsTable.getColumn(int) and ResultsTable.getDefaultHeading(int)...~~
-    # **CORRECTED BY [#615](https://github.com/aseeber/PyFiji/issues/615), which found it
-    # stale in two independent clauses and is the sentence `ij1/shape_roi.py`'s own rule
-    # missed.** It used to end *"and it needs the ShapeRoi ADR 0007 section 6 leaves out"*.
-    # `ij1/shape_roi.py` has existed since #548, so the class is not left out; and ADR 0007
-    # §6 does not contain the string `ShapeRoi` at all — the eleven-subclass exclusion is
-    # at `:117` and `:177`, and what §6 declines by name is `java.awt.geom.Area`. That
-    # module corrected five sentences naming *the class* when it landed and stated the rule
-    # — *a refusal that names a class rather than a statement goes stale the day the class
-    # lands* — and this one was not among the five, so it went stale on the same commit
-    # that wrote the rule and stayed stale for 67 tickets.
-    #
-    # The successor names statements. `ThresholdToSelection.getRoi:411-415` ends
-    # `new ShapeRoi(path).trySimplify()`, and `trySimplify` is one of the seven parser
-    # methods `shape_roi.py:88-91` declines — so building `ShapeRoi` did **not** unblock
-    # this arm and could not have. Above it, `getRoi:233-416` is 180 lines of raster
-    # outline tracing (two `boolean[w+2]` row buffers, an `Outline[w+1]` deque array, and
-    # the `xAfterLowerRightCorner` pair that keeps an 8-connected NW–SE diagonal one
-    # polygon) with no counterpart here at all. That is the arm's real bill and neither
-    # half of it is a class.
-    #
-    # **PAID AT [#621](https://github.com/aseeber/PyFiji/issues/621), and the sentence above
-    # priced it right to the statement.** `ij1/threshold_to_selection.py` is the 180 lines
-    # and `shape_roi.try_simplify` is the parser under it; the entry is struck rather than
-    # reworded, because every clause of it was true when it was written and the arm it
-    # described now runs. What it did not say, and what the landing found, is that the two
-    # halves are **not** the same size: the tracer reproduced on its first drive and the
-    # parser took three more methods under it (`parse_path`, `guess_type`, `create_roi`).
-    # ~~"composite": the outline tracer and the ShapeRoi.trySimplify its last statement
-    # calls, which analyzeParticle:917 runs on the flood-filled mask…~~
-    "circularity": (
-        "ij.gui.PolygonRoi.getLength, the sum of a traced outline's segments, which "
-        "analyzeParticle:924 divides into 4*pi*pixelCount to get circularity. "
-        "ij1/roi.py has the base Roi.getLength and it answers the bounding box's "
-        "perimeter, so serving the filter off it would reject particles by a wrong "
-        "number where there is now a refusal. Only a Circularity field other than 0.0-1.0 "
-        "reaches it"),
+    # **PAID AT [#621](https://github.com/aseeber/PyFiji/issues/621)** — composite ROIs
+    # run via `ij1/threshold_to_selection.py` and `shape_roi.try_simplify`.
+    # **PAID BY B26-1** — `circularity` filter (`:923-928`) and `saveResults` `:967-970`
+    # rewrite now run via `roi.get_length()`.
     # **`redirect` left with Batch 15 (`B15-4`)**: `analyzer.get_redirect_image`
     # (`Analyzer.java:346-364`) and `ParticleAnalyzer.analyze`'s `:504-512` / `:561` /
     # `:864-873` / `:878` now resolve the redirected image or matching stack slice.
@@ -384,25 +339,9 @@ NOT_TRANSCRIBED = {
         "original out of \"OriginalImage\", both of which only "
         "ij.plugin.frame.ColorThresholder writes. ij1/color_thresholder.py has no path "
         "that sets either"),
-    # **PAID BY THE DISPLAY-RESULTS TICKET**, and struck rather than reworded for the reason
-    # `composite` above was: every clause was true when written and the arm now runs.
-    # `ResultsTable.add_results` and `update_results` are the two methods; the repaint,
-    # `TextPanel.updateDisplay`, is `ui/text_window.update_display` reached through
-    # `IJ.get_results_window`, which is how `ResultsTable.show:1130` already reached it.
-    # ~~"display": ResultsTable.addResults and ResultsTable.updateResults, the two that
-    # append a measured row to the Results window's TextPanel (:649, :977)…~~
-    "insitu": (
-        "IN_SITU_SHOW, the macro-only in_situ keyword, which replaces the analysed image "
-        "with the Show: output in place (:1138-1145) through ij.Undo.setup and "
-        "ImagePlus.setStack. It forces Show: Outlines when Nothing was asked for (:524) "
-        "so it cannot be reached without the output images either"),
-    "four": (
-        "Wand.FOUR_CONNECTED, the macro-only four keyword, which is the wand mode "
-        "ij1/wand.py names as unreachable: autoOutline's legacy arm computes "
-        "fourConnected = !thresholdMode && !isLine(x,y) and thresholdMode is always true "
-        "here, so the four-connected walk at Wand.java:239-245 and the isLine occupancy "
-        "test at :321-341 both need the mode argument this port's Wand has no parameter "
-        "for"),
+    # **PAID BY THE DISPLAY-RESULTS TICKET** — `ResultsTable.add_results` and `update_results`.
+    # **PAID BY B26-1** — `in_situ` (`IN_SITU_SHOW`, `:524-525`, `:1138-1145`) and `four`
+    # (`Wand.FOUR_CONNECTED`, `:218-221`, `:303-304`, `:429-430`, `:879`) now run.
 }
 
 
@@ -680,7 +619,7 @@ class ParticleAnalyzer:
         self.min_circularity = min_circularity                    # :203
         self.max_circularity = max_circularity                    # :204
         self.show_choice = NOTHING                                # :121
-        self.wand_mode = 0                                        # :158, Wand.LEGACY_MODE
+        self.wand_mode = Wand.LEGACY_MODE                         # :158
         self.called_by_plugin = options is not None               # :225
         self.show_results_table = True                            # :116
         self.show_summary_table = True                            # :117
@@ -696,7 +635,14 @@ class ParticleAnalyzer:
         self.roi_manager = None                                   # :152
         self.add_to_manager = False                               # :482
         self.reset_counter = False                                # :476
-        self.line_width = DEFAULT_LINE_WIDTH                      # :165
+        self.font_size = DEFAULT_FONT_SIZE                        # :166
+        self.font_color = DEFAULT_FONT_COLOR                      # :167
+        self.line_width = DEFAULT_LINE_WIDTH                      # :168
+        self.draw_ip = None                                       # :128
+        self.outlines = None                                      # :131
+        self.custom_lut = None                                    # :132
+        self.black_background = False                             # :160
+        self.draw_value = 0.0
         self.record_starts = False                                # :113
         self.in_situ_show = False                                 # :114
         self.no_threshold = False                                 # :169
@@ -739,7 +685,7 @@ class ParticleAnalyzer:
             if options & SHOW_NONE:
                 self.show_choice = NOTHING
             if options & FOUR_CONNECTED:                          # :218-221
-                _refuse("four")
+                self.wand_mode = Wand.FOUR_CONNECTED
             if rt is None:                                        # :199-200
                 self.rt = ResultsTable()
         #: What `show_dialog` had read when it returned. Not ij1's; see
@@ -801,8 +747,9 @@ class ParticleAnalyzer:
         # `IJ.showTime`'s elapsed string — and `PlugInFilterRunner` takes its own clock
         # (`:96`, `time.monotonic()`), so ij1's field has no reader here. A named absence
         # rather than a second clock, which is `benchmark.run`'s ruling on `:40`.
-        # `:263-265` resets the three `next*` statics the *Show:* arms read; they are
-        # constants here (`DEFAULT_FONT_SIZE`) and `NOT_TRANSCRIBED["show"]` is why.
+        self.font_size = DEFAULT_FONT_SIZE                        # :263
+        self.font_color = DEFAULT_FONT_COLOR                      # :264
+        self.line_width = DEFAULT_LINE_WIDTH                      # :265
         return flags                                              # :266
 
     def show_dialog(self):
@@ -853,7 +800,7 @@ class ParticleAnalyzer:
             if "record" in m_options:                             # :301-302
                 self.record_starts = True
             if "four" in m_options:                               # :303-304
-                _refuse("four")
+                self.wand_mode = Wand.FOUR_CONNECTED
             _static_min_size, _static_max_size = 0.0, DEFAULT_MAX_SIZE        # :305
             _static_min_circularity, _static_max_circularity = 0.0, 1.0       # :306
             _static_show_choice = NOTHING                         # :307
@@ -952,8 +899,8 @@ class ParticleAnalyzer:
         if self.options & DISPLAY_SUMMARY:                        # :427
             analyzer_module.set_measurements(                     # :428
                 analyzer_module.get_measurements() | measurements_module.AREA)
-        # `:429-430`'s `wandMode==FOUR_CONNECTED` arm is unreachable: the only writer is
-        # `:304`, which refuses by name above.
+        if self.wand_mode == Wand.FOUR_CONNECTED:                 # :429
+            self.options |= INCLUDE_HOLES                         # :430
         return True                                               # :431
 
     def run(self, plane, *, roi=None, mask=None, snapshot=None):
@@ -1083,7 +1030,6 @@ class ParticleAnalyzer:
                 return False
             depth = self.redirect_imp.stack_size()                # :507
             if depth > 1 and depth == imp.stack_size():           # :508-510
-                from pyfiji.ij1 import image_stack
                 self.redirect_ip = image_stack.stack_of(
                     self.redirect_imp).get_processor(imp.current_slice)
             else:                                                 # :511-512
@@ -1095,9 +1041,40 @@ class ParticleAnalyzer:
         width = wip.width                                         # :522
         height = wip.height                                       # :523
         if self.in_situ_show and self.show_choice == NOTHING:     # :524
-            _refuse("insitu")                                     # :525
-        if self.show_choice not in (NOTHING, OVERLAY_OUTLINES, OVERLAY_MASKS):   # :526
-            _refuse("show")                                       # :527-559
+            self.show_choice = OUTLINES                           # :525
+        if self.show_choice not in (NOTHING, OVERLAY_OUTLINES, OVERLAY_MASKS):  # :526
+            self.black_background = prefs.black_background() and self.in_situ_show  # :527
+            if self.slice == 1:                                   # :528
+                stack_type = GRAY16 if self.show_choice == ROI_MASKS else GRAY8
+                self.outlines = image_stack.Stack(width, height, stack_type)  # :529
+            if self.show_choice == ROI_MASKS:                     # :530
+                draw_ip = Plane(np.zeros((height, width), dtype=np.uint16), GRAY16)  # :531
+            else:                                                 # :532
+                draw_ip = Plane(np.zeros((height, width), dtype=np.uint8), GRAY8)    # :533
+            if self.show_choice == ROI_MASKS:                     # :535-536
+                pass
+            elif self.show_choice == MASKS and not self.black_background:  # :537
+                inv = image_processor.invert_lut(lut_module.Lut())         # :538
+                draw_ip = draw_ip.like(draw_ip.pixels, palette=inv.palette)
+            elif self.show_choice == OUTLINES:                    # :539
+                if not self.in_situ_show:                         # :540
+                    if self.custom_lut is None:                   # :541
+                        self.custom_lut = self._make_custom_lut() # :542
+                    draw_ip = draw_ip.like(draw_ip.pixels,        # :543
+                                           palette=self.custom_lut)
+            self.outlines.add_slice_processor(draw_ip, None)      # :549
+            if self.show_choice == ROI_MASKS:                     # :551-554
+                fg_val = 65535
+            elif self.black_background:                           # :551
+                bg_val = image_processor.color_value(draw_ip, (0, 0, 0))        # :552
+                draw_ip = image_processor.fill(draw_ip, None, float(bg_val))    # :553
+                fg_val = image_processor.color_value(draw_ip, (255, 255, 255))  # :554
+            else:                                                 # :555
+                bg_val = image_processor.color_value(draw_ip, (255, 255, 255))  # :556
+                draw_ip = image_processor.fill(draw_ip, None, float(bg_val))    # :557
+                fg_val = image_processor.color_value(draw_ip, (0, 0, 0))        # :558
+            self.draw_ip = draw_ip
+            self.draw_value = float(fg_val)
         self.calibration = (                                      # :561
             self.redirect_imp.calibration
             if self.redirect_imp is not None else imp.calibration
@@ -1162,7 +1139,8 @@ class ParticleAnalyzer:
         # `:639-640` reads it back. PyFiji's `ImageWindow` has no `running` flag and
         # `IJ.escape_pressed` is the port's own door, so both ends are named here rather
         # than half-built: with no writer, `canceled` can only be set by `run`.
-        # `:609-610`'s `showChoice==ELLIPSES` arm is unreachable — `:526` refused it.
+        if self.show_choice == ELLIPSES:                          # :609
+            self.measurements |= measurements_module.ELLIPSE      # :610
         self.roi_needs_image = bool(                              # :611
             self.measurements & measurements_module.PERIMETER
             or self.measurements & measurements_module.SHAPE_DESCRIPTORS
@@ -1371,7 +1349,7 @@ class ParticleAnalyzer:
         changes no comparison here.
         """
         ip2 = self.redirect_ip if self.redirect_ip is not None else wip  # :878
-        wand.auto_outline(x, y, self.level1, self.level2)         # :879
+        wand.auto_outline(x, y, self.level1, self.level2, self.wand_mode)  # :879
         if wand.npoints == 0:                                     # :880
             IJ.log(f"wand error: {x} {y}")                        # :881
             return
@@ -1417,7 +1395,13 @@ class ParticleAnalyzer:
                 roi2.set_location(shape_roi.x_base(roi), shape_roi.y_base(roi))   # :919
                 roi = roi2                                        # :920
         if self.min_circularity > 0.0 or self.max_circularity != 1.0:         # :923
-            _refuse("circularity")                                # :924-927
+            perimeter = roi.get_length()                                      # :924
+            circularity = (0.0 if perimeter == 0.0                            # :925
+                           else 4.0 * math.pi * (stats.pixel_count / (perimeter * perimeter)))
+            if circularity > 1.0 and self.max_circularity <= 1.0:             # :926
+                circularity = 1.0
+            if circularity < self.min_circularity or circularity > self.max_circularity:  # :927
+                include = False
         if self.min_size <= stats.pixel_count <= self.max_size and include:   # :929
             self.particle_count += 1                              # :930
             # `:931-932`'s `roi.setImage(imp)` feeds the three measurements that need the
@@ -1440,7 +1424,8 @@ class ParticleAnalyzer:
             if show_overlay and self.show_choice == NOTHING:      # :938
                 self.show_choice = OVERLAY_OUTLINES               # :939
             if self.show_choice != NOTHING:                       # :940
-                self.draw_particle(roi, self.rt.size(), show_results)         # :941
+                self.draw_particle(self.draw_ip, roi, stats, mask,
+                                   self.rt.size(), show_results)  # :941
             self.show_choice = save_show_choice                   # :942
         # `:944-945` — the particle is painted out whether or not it was counted, which is
         # what makes a filtered-out particle cost one trace rather than one per pixel.
@@ -1544,8 +1529,13 @@ class ParticleAnalyzer:
         outline — the whole purpose of the checkbox.
         """
         self.analyzer.save_results(stats, roi)                    # :966
-        if self.max_circularity > 1.0 and self.rt.column_exists("Circ."):     # :967
-            _refuse("circularity")                                # :968-970
+        if (self.max_circularity > 1.0                                        # :967
+                and self.rt.column_exists("Circ.")
+                and self.rt.get_value("Circ.", self.rt.size() - 1) == 1.0):
+            perimeter = roi.get_length()                                      # :968
+            circularity = (0.0 if perimeter == 0.0                            # :969
+                           else 4.0 * math.pi * (stats.pixel_count / (perimeter * perimeter)))
+            self.rt.add_value("Circ.", circularity)                           # :970
         if self.record_starts:                                    # :972
             self.rt.add_value("XStart", stats.xstart)             # :973
             self.rt.add_value("YStart", stats.ystart)             # :974
@@ -1642,7 +1632,7 @@ class ParticleAnalyzer:
         self.summary_table.add_value(
             ResultsTable.get_default_heading(column), value)      # :763
 
-    def draw_particle(self, roi, count, show_results) -> None:
+    def draw_particle(self, draw_ip, roi, stats, mask, count=None, show_results=None) -> None:
         """drawParticle, ParticleAnalyzer.java:1012-1021 — the five-way switch on *Show:*.
 
             case MASKS: drawFilledParticle(drawIP, roi, mask); break;
@@ -1650,96 +1640,110 @@ class ParticleAnalyzer:
                 drawOutline(drawIP, roi, mask, rt.size()); break;
             case ELLIPSES: drawEllipse(drawIP, stats, rt.size()); break;
             case ROI_MASKS: drawRoiFilledParticle(drawIP, roi, mask, rt.size()); break;
-
-        **Two of the seven arms arrive here and five cannot**, so the switch is written as
-        the pair it reduces to rather than as a `match` with five unreachable cases.
-        `analyze:526` refuses `OUTLINES`, `BARE_OUTLINES`, `ELLIPSES`, `MASKS` and
-        `ROI_MASKS` by name before a pixel is scanned — `NOT_TRANSCRIBED["show"]` — so the
-        only values `showChoice` can hold by the time a particle is counted are `NOTHING`
-        (which `analyzeParticle:940` tests before calling) and the two `OVERLAY_*`.
-
-        **`drawIP`, `stats` and `mask` are all dropped from the signature**, and each for a
-        different reason that is checkable rather than assumed. `drawIP` is `null` on every
-        path that reaches here: `analyze:526-528` only builds one inside the `!(NOTHING ||
-        OVERLAY_OUTLINES || OVERLAY_MASKS)` arm, which is the arm that refuses. `stats` is
-        read by `drawEllipse` alone (`:1017`), and `mask` by `drawFilledParticle` and
-        `drawRoiFilledParticle` (`:1014`, `:1018`) — three refused arms. A parameter kept
-        for a caller that cannot pass it anything but `None` reads as *this port lost it*;
-        the docstring is where the three belong.
-
-        `count` is ij1's `rt.size()` at `:1016` — the table is one row longer than it was
-        when `saveResults` ran, so `count` is this particle's **one-based** row.
-
-        `show_results` is a **parameter** where ij1 reads the `showResults` field, which is
-        this module's standing arrangement (*"every other option is a parameter here"*) and
-        not a divergence: `self.show_results_flag` exists only because `save_results` has no
-        parameter list to put it in, and this method has one.
         """
-        if self.show_choice in (OVERLAY_OUTLINES, OVERLAY_MASKS):             # :1015-1016
-            self.draw_outline(roi, count, show_results)
+        if count is None:
+            count = self.rt.size()
+        if show_results is None:
+            show_results = self.show_results_flag
+        if self.show_choice == MASKS:                            # :1014
+            self.draw_ip = self.draw_filled_particle(draw_ip, roi, mask)
+        elif self.show_choice in (OUTLINES, BARE_OUTLINES,       # :1015-1016
+                                  OVERLAY_OUTLINES, OVERLAY_MASKS):
+            out = self.draw_outline(draw_ip, roi, mask, count, show_results)
+            if out is not None:
+                self.draw_ip = out
+        elif self.show_choice == ELLIPSES:                       # :1017
+            self.draw_ip = self.draw_ellipse(draw_ip, stats, count)
+        elif self.show_choice == ROI_MASKS:                      # :1018
+            self.draw_ip = self.draw_roi_filled_particle(draw_ip, roi, mask, count)
 
-    def draw_outline(self, roi, count, show_results) -> None:
-        """drawOutline's overlay arm, ParticleAnalyzer.java:1028-1055.
+    def draw_filled_particle(self, plane, roi, mask):
+        """`drawFilledParticle`, `ParticleAnalyzer.java:1023-1026`."""
+        rect = roi.bounds_rect()                                  # :1024
+        clipped_mask = (None if mask is None
+                        else image_processor.set_roi_mask(plane, rect, mask))
+        return image_processor.fill(plane, rect, self.draw_value, clipped_mask)  # :1025
 
-        Nine statements, and what they build is **not a drawing**: no pixel moves, the
-        particle's own traced selection is cloned, coloured and parked on an `Overlay`, and
-        `showResults:1113-1125` hands the overlay to the image at the end of the scan. The
-        method's name is ij1's and is about the other arm.
+    def draw_outline(self, plane, roi, mask, count, show_results=None):
+        """`drawOutline`, `ParticleAnalyzer.java:1028-1078` — overlay and raster arms."""
+        if show_results is None:
+            show_results = self.show_results_flag
+        if self.show_choice in (OVERLAY_OUTLINES, OVERLAY_MASKS):  # :1029
+            if self.overlay is None:                              # :1030
+                self.overlay = Overlay()                          # :1031
+                self.overlay.draw_labels(True)                    # :1032
+                self.overlay.set_label_font(                      # :1033
+                    ("SansSerif", "PLAIN", DEFAULT_FONT_SIZE))
+                self.overlay.set_draggable(False)                 # :1034
+            roi2 = roi.clone()                                    # :1036
+            roi2.stroke_color = CYAN                              # :1037
+            if DEFAULT_LINE_WIDTH != 1:                           # :1038
+                roi2.set_stroke_width(DEFAULT_LINE_WIDTH)         # :1039
+            if self.show_choice == OVERLAY_MASKS:                 # :1040
+                _refuse("glasbey")                                # :1041
+            if self.process_stack or self.imp.stack_size() > 1:   # :1042
+                current_slice = self.slice                        # :1043
+                if not self.process_stack:                        # :1044
+                    current_slice = self.imp.current_slice        # :1045
+                if self.hyperstack:                               # :1046
+                    pos = self.imp.position_from_index(current_slice)  # :1047
+                    roi2.set_position(pos[0], pos[1], pos[2])     # :1048
+                else:                                             # :1049-1050
+                    roi2.set_position(current_slice)
+            if show_results:                                      # :1052
+                roi2.name = str(count)                            # :1053
+            self.overlay.add(roi2)                                # :1054
+            return None
 
-        `:1030-1034` constructs `Overlay()` and sets `draw_labels(True)`,
-        `set_label_font(("SansSerif", "PLAIN", DEFAULT_FONT_SIZE))`, and
-        `set_draggable(False)` under ADR 0007's #650 addendum (Ruling R2).
+        r = roi.bounds_rect()                                     # :1056
+        draw_val = 0.0 if not self.in_situ_show else self.draw_value  # :1057-1058
+        if (roi.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE,
+                         FREELINE, ANGLE) and roi.xs):            # :1059-1067
+            plane = image_processor.draw_polyline(
+                plane, list(roi.xs), list(roi.ys), draw_val,
+                self.line_width, close=True,
+            )
+        else:                                                     # :1068-1069
+            plane = roi_module.draw_pixels(plane, roi, draw_val, self.line_width)
+        if self.show_choice != BARE_OUTLINES:                     # :1070
+            s = rt_d2s(count, 0)                                  # :1071
+            antialiased = (True if (self.font_size > 12 and self.in_situ_show)
+                           else None)                             # :546-547
+            sw = image_processor.get_string_width(
+                plane, s, self.font_size, antialiased=antialiased
+            )
+            tx = r[0] + r[2] // 2 - sw // 2                       # :1072
+            ty = r[1] + r[3] // 2 + self.font_size // 2           # :1072
+            text_color = (                                        # :1073-1074
+                self.font_color if not self.in_situ_show
+                else ((255, 255, 255) if self.black_background else (0, 0, 0))
+            )
+            plane, _cy = image_processor.draw_string(             # :1075
+                plane, s, tx, ty, self.font_size, antialiased=antialiased,
+                color=text_color,
+            )
+        return plane
 
-        WHAT THE OVERLAY HOLDS
-        ======================
-        A **clone** (`:1036`), because the original is still the object `analyzeParticle`
-        goes on to fill out of the work image and `Roi.clone` is a field copy. Stroked
-        `Color.cyan` and nothing else: `:1038-1039`'s `setStrokeWidth` is behind
-        `lineWidth!=1` and `DEFAULT_LINE_WIDTH` is the only width this port can hold, and
-        `:1040-1041`'s `setFillColor(getMaskColor(count-1))` is the *Overlay Masks* arm and
-        refuses by `NOT_TRANSCRIBED["glasbey"]`.
+    def draw_ellipse(self, plane, stats, count):
+        """`drawEllipse`, `ParticleAnalyzer.java:1098-1100`."""
+        if stats.ef is not None:                                  # :1099
+            return stats.ef.draw_ellipse(plane, self.draw_value, self.line_width)
+        return plane
 
-        `:1052-1053`'s `setName(""+count)` is behind `showResults`, which is the *Display
-        results* checkbox — so **an overlay built by a click with that box ticked would have
-        named elements and one built without it would not**, and the row that ticks it
-        refuses one method earlier at `saveResults:976`. Transcribed anyway, because the
-        argument is `count` and getting the off-by-one wrong would be invisible until some
-        row reads a name.
-        """
-        if self.overlay is None:                                  # :1030
-            self.overlay = Overlay()                              # :1031
-            self.overlay.draw_labels(True)                        # :1032
-            self.overlay.set_label_font(                          # :1033
-                ("SansSerif", "PLAIN", DEFAULT_FONT_SIZE))
-            self.overlay.set_draggable(False)                     # :1034
-        roi2 = roi.clone()                                        # :1036
-        roi2.stroke_color = CYAN                                  # :1037
-        if DEFAULT_LINE_WIDTH != 1:                               # :1038
-            roi2.set_stroke_width(DEFAULT_LINE_WIDTH)             # :1039
-        if self.show_choice == OVERLAY_MASKS:                     # :1040
-            _refuse("glasbey")                                    # :1041
-        if self.process_stack or self.imp.stack_size() > 1:       # :1042
-            current_slice = self.slice                            # :1043
-            if not self.process_stack:                            # :1044
-                current_slice = self.imp.current_slice            # :1045
-            if self.hyperstack:                                   # :1046
-                # `imp.convertIndexToPosition(n)` is spelled `position_from_index` here,
-                # which `image_plus.py:2022` carries and `analyzer._save_stack_position`
-                # already calls under the same ij1 name. **`stack_labeler` has a second,
-                # private transcription of the same five lines** (`_convert_index_to_position`,
-                # whose own docstring says it *"moves the day a second class wants it"*);
-                # this is that second class, and the two spellings disagree on the one case
-                # that method's docstring names — a stack whose dimensions do not multiply
-                # out to `getStackSize()`, where ij1's `%dim[4]` wraps and `np.unravel_index`
-                # raises. Named here and left to its own ticket rather than merged under a
-                # row that cannot reach either: #638's write-up carries it.
-                pos = self.imp.position_from_index(current_slice)  # :1047
-                roi2.set_position(pos[0], pos[1], pos[2])         # :1048
-            else:                                                 # :1049-1050
-                roi2.set_position(current_slice)
-        if show_results:                                          # :1052
-            roi2.name = str(count)                                # :1053
-        self.overlay.add(roi2)                                    # :1054
+    def draw_roi_filled_particle(self, plane, roi, mask, count):
+        """`drawRoiFilledParticle`, `ParticleAnalyzer.java:1102-1107`."""
+        gray_level = count if count < 65535 else 65535            # :1103
+        rect = roi.bounds_rect()                                  # :1105
+        clipped_mask = (None if mask is None
+                        else image_processor.set_roi_mask(plane, rect, mask))
+        return image_processor.fill(plane, rect, float(gray_level), clipped_mask)  # :1104-1106
+
+    def _make_custom_lut(self) -> np.ndarray:
+        """`makeCustomLut`, `ParticleAnalyzer.java:1225-1237`."""
+        ramp = np.arange(lut_module.SIZE, dtype=np.uint8)        # :1226-1232
+        palette = np.stack([ramp, ramp, ramp], axis=1)
+        palette[1] = np.asarray(self.font_color, dtype=np.uint8)  # :1233-1235
+        return palette                                            # :1236
 
     def show_results(self, show_results, show_overlay) -> None:
         """showResults, ParticleAnalyzer.java:1109-1170 — what is left on screen.
@@ -1778,17 +1782,8 @@ class ParticleAnalyzer:
         """
         count = self.rt.size()                                    # :1110
         last_slice = not self.process_stack or self.slice == self.imp.stack_size()   # :1112
-        # `:1113-1125` installs the overlay. **Live as of
-        # [#638](https://github.com/aseeber/PyFiji/issues/638)**; this block used to be a
-        # local `overlay = None` under a comment saying the field could never be written,
-        # because `analyzeParticle:937-941` refused before `drawOutline` could build one.
-        # `self.overlay` is now that field and the dead branch is the transcription.
-        #
-        # `last_slice` is computed at `:1112` and **this condition re-spells it** rather
-        # than using it — `(!processStack||slice==imp.getStackSize())` is the same
-        # expression, typed twice in ij1 one line apart. Reproduced as the repetition it is,
-        # because `:1126`'s `else if` reads the variable and a reader checking that the two
-        # agree should see both.
+        if self.outlines is not None and self.draw_ip is not None:
+            self.outlines.set_pixels(self.draw_ip.pixels, self.outlines.size())
         if ((show_overlay or self.show_choice in (OVERLAY_OUTLINES, OVERLAY_MASKS))
                 and self.overlay is not None and count > 0
                 and (not self.process_stack
@@ -1807,7 +1802,55 @@ class ParticleAnalyzer:
                     for roi2 in self.overlay:                     # :1121
                         overlay0.append(roi2)                     # :1122
                     self.imp.set_overlay(overlay0)                # :1123
-        # `:1126-1148`'s `outlines!=null` arm is the *Show:* image and is refused at `:526`.
+        elif self.outlines is not None and last_slice:            # :1126
+            title = self.imp.title if self.imp is not None else "Outlines"  # :1127
+            if self.show_choice == MASKS:                         # :1129-1130
+                prefix = "Mask of "
+            elif self.show_choice == ROI_MASKS:                   # :1131-1132
+                prefix = "Count Masks of "
+            else:                                                 # :1133-1134
+                prefix = "Drawing of "
+            self.outlines.update(self.draw_ip)                    # :1135
+            self.output_image = image_stack.image_of(             # :1136
+                prefix + title, self.outlines
+            )
+            if self.outlines.palette is not None:
+                self.output_image.luts[0] = lut_module.Lut(
+                    self.outlines.palette,
+                    self.output_image.luts[0].min,
+                    self.output_image.luts[0].max,
+                )
+            self.output_image.set_calibration(self.imp.calibration)  # :1137
+            if self.in_situ_show:                                 # :1138
+                if self.imp.stack_size() == 1 and not recorder_module.recording:  # :1139
+                    undo.Undo.setup(undo.TRANSFORM, self.imp)     # :1140
+                output_stack = image_stack.stack_of(self.output_image)  # :1141
+                if (self.imp.stack_size() > 1 and output_stack.size() == 1
+                        and self.imp.bit_depth() == 8):           # :1142
+                    proc = output_stack.get_processor(1)          # :1143
+                    self.imp.materialise_stack()
+                    self.imp.plane()[...] = proc.pixels
+                    if self.imp.image_type != GRAY8:
+                        self.imp._set_type(GRAY8)
+                    if proc.palette is not None:
+                        image_processor.set_color_model(
+                            self.imp, lut_module.Lut(proc.palette)
+                        )
+                    else:
+                        self.imp.reset_threshold()
+                    if self.imp.win is not None:
+                        self.imp.notify_listeners(UPDATED)
+                    self.imp.repaint_window()
+                else:                                             # :1144-1145
+                    image_stack.set_stack(self.imp, output_stack)
+                    if output_stack.palette is not None:
+                        image_processor.set_color_model(
+                            self.imp, lut_module.Lut(output_stack.palette)
+                        )
+                    elif self.imp.is_inverted_lut():
+                        image_processor.set_color_model(self.imp, lut_module.Lut())
+            elif not self.hide_output_image:                      # :1146
+                self.output_image.show()                          # :1147
         if show_results and not self.process_stack:               # :1149
             if self.show_results_table and self.rt.size() > 0:    # :1150
                 tp = IJ.get_text_panel()                          # :1151
@@ -1836,18 +1879,11 @@ class ParticleAnalyzer:
                 IJ.show_message("Particle Analyzer", msg)
 
     def get_output_image(self):
-        """`getOutputImage()`, `:1174-1176` — the *Show:* image, or `None`.
-
-        Always `None` here, because every path that would assign it refuses by name at
-        `analyze:526`. Kept rather than dropped because it is the public answer a script
-        asks for after `analyze`, and a missing method reads as *this class cannot* where
-        the truth is *this option cannot*.
-        """
+        """`getOutputImage()`, `:1174-1176` — the *Show:* image, or `None`."""
         return self.output_image
 
     def set_hide_output_image(self, hide) -> None:
-        """`setHideOutputImage(boolean)`, `:1179-1181`. The flag's one reader is `:1146`,
-        inside the arm `NOT_TRANSCRIBED["show"]` names."""
+        """`setHideOutputImage(boolean)`, `:1179-1181`."""
         self.hide_output_image = hide
 
 
