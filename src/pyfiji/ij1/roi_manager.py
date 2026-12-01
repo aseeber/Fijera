@@ -597,11 +597,10 @@ def _is_hyper_stack(imp):
 #: the verb, because that is what `action_performed` is handed and because a reader counting
 #: what this window cannot do should be able to count this table against `BUTTON_LABELS` and
 #: `POPUP_ITEMS`. `tests/test_roi_manager.py` derives both figures rather than restating them.
-BUTTON_REFUSALS = {
-    "Properties...": (
-        "RoiManager.setProperties, the stroke, fill, group, name and position dialog this "
-        "window opens over its selected ROIs (RoiManager.java:1509-1643)"),
-}
+#: The label each refusing widget stops on, `label -> sentence`. Empty as of Batch 28
+#: (`B28-3`), when `"Properties..."` (`RoiManager.setProperties:1509-1643`) landed; kept as
+#: `{}` for the button-inventory tests.
+BUTTON_REFUSALS = {}
 
 #: The remaining popup verbs that are a **method of this class** and unbuilt.
 POPUP_METHODS = {
@@ -782,6 +781,9 @@ class RoiManager:
         #: that state and `text_panel.TextPanel.parent` is the same field for the same reason.
         self.window = None
         self.restore_centered = False                             # :59
+        #: `:68`, `private boolean allowRecording`, set around `actionPerformed` (:215/:292)
+        #: so button presses record macro lines where `runCommand` does not.
+        self.allow_recording = False                              # :68
         if show:
             self.run("")
 
@@ -2442,54 +2444,60 @@ class RoiManager:
         """
         if label is None:                                         # :212
             return                                                # :213
-        if label == "Add [t]":                                    # :216
-            self.run_command("add")                               # :217
-        elif label == "Update":                                   # :218
-            self.update(True)                                     # :219
-        elif label == "Delete":                                   # :220
-            self.delete(False)                                    # :221
-        elif label == "Rename...":                                # :222
-            self.rename(None)                                     # :223
-        elif label == "Flatten [F]":                              # :226
-            self.flatten()                                        # :227
-        elif label == "Measure":                                  # :228
-            self.measure(self.get_image())                        # :229
-        elif label == "Open...":                                  # :230
-            self.open(None)                                       # :231
-        elif label == "Save...":                                  # :232
-            self.save(None)                                       # :235
-        elif label == "Fill":                                     # :239
-            self.draw_or_fill(FILL)                               # :240
-        elif label == "Draw":                                     # :241
-            self.draw_or_fill(DRAW)                               # :242
-        elif label == "Deselect":                                 # :243
-            self.deselect()                                       # :244
-        elif label in BUTTON_REFUSALS:
-            raise NotTranscribed(f"PyFiji has no {BUTTON_REFUSALS[label]} yet")
-        elif label == "More »":
-            # `:245-248` — the popup is shown at the panel's x and the button's y. A widget
-            # placement and therefore `ui/roi_manager.py`'s; reaching it here would mean the
-            # window had asked the model to open its own menu.
-            return
-        elif label == "Split":                                    # :252
-            self.split()                                          # :253
-        elif label == "Multi Measure":                            # :260
-            self.multi_measure("")                                # :261
-        elif label == "Multi Plot":                               # :262
-            self.multi_plot()                                     # :263
-        elif label == "Sort":                                     # :266
-            self.sort()                                           # :267
-        elif label == "Remove Positions...":                      # :270
-            self.remove_positions(SHOW_DIALOG)                    # :271
-        elif label == "List":                                     # :274
-            self.list_rois()                                      # :275
-        elif label == "Interpolate ROIs":                         # :276
-            self.interpolate_rois()                               # :277
-        elif label in POPUP_ITEMS:
-            raise NotTranscribed(self._popup_refusal(label))
-        # `:290-291` — ij1's ladder has no `else`, so a label none of the thirty-four matches
-        # does nothing at all. `overlay_commands.OverlayCommands.run` found the same shape and
-        # took the same reading: silence is the transcription.
+        self.allow_recording = True                               # :215
+        try:
+            if label == "Add [t]":                                # :216
+                self.run_command("add")                           # :217
+            elif label == "Update":                               # :218
+                self.update(True)                                 # :219
+            elif label == "Delete":                               # :220
+                self.delete(False)                                # :221
+            elif label == "Rename...":                            # :222
+                self.rename(None)                                 # :223
+            elif label == "Properties...":                        # :224
+                self.set_properties(None, -1, None)               # :225
+            elif label == "Flatten [F]":                          # :226
+                self.flatten()                                    # :227
+            elif label == "Measure":                              # :228
+                self.measure(self.get_image())                    # :229
+            elif label == "Open...":                              # :230
+                self.open(None)                                   # :231
+            elif label == "Save...":                              # :232
+                self.save(None)                                   # :235
+            elif label == "Fill":                                 # :239
+                self.draw_or_fill(FILL)                           # :240
+            elif label == "Draw":                                 # :241
+                self.draw_or_fill(DRAW)                           # :242
+            elif label == "Deselect":                             # :243
+                self.deselect()                                   # :244
+            elif label in BUTTON_REFUSALS:
+                raise NotTranscribed(f"PyFiji has no {BUTTON_REFUSALS[label]} yet")
+            elif label == "More »":
+                # `:245-248` — the popup is shown at the panel's x and the button's y. A widget
+                # placement and therefore `ui/roi_manager.py`'s; reaching it here would mean the
+                # window had asked the model to open its own menu.
+                return
+            elif label == "Split":                                # :252
+                self.split()                                      # :253
+            elif label == "Multi Measure":                        # :260
+                self.multi_measure("")                            # :261
+            elif label == "Multi Plot":                           # :262
+                self.multi_plot()                                 # :263
+            elif label == "Sort":                                 # :266
+                self.sort()                                       # :267
+            elif label == "Remove Positions...":                  # :270
+                self.remove_positions(SHOW_DIALOG)                # :271
+            elif label == "List":                                 # :274
+                self.list_rois()                                  # :275
+            elif label == "Interpolate ROIs":                     # :276
+                self.interpolate_rois()                           # :277
+            elif label in POPUP_ITEMS:
+                raise NotTranscribed(self._popup_refusal(label))
+            # `:290-291` — ij1's ladder has no `else`, so a label none of the thirty-four matches
+            # does nothing at all. `overlay_commands.OverlayCommands.run` found the same shape and
+            # took the same reading: silence is the transcription.
+        finally:
+            self.allow_recording = False                          # :292
 
     @staticmethod
     def _popup_refusal(label):
@@ -2771,17 +2779,65 @@ class RoiManager:
         finally:
             self.macro = False
 
+    def _record(self):
+        """`record()`, `RoiManager.java:2809-2811`."""
+        from pyfiji.ij1 import recorder                           # noqa: PLC0415
+
+        return recorder.recording and self.allow_recording and not IJ.is_macro()
+
     def set_properties(self, color=None, line_width=-1, fill_color=None):
         """`setProperties(Color, int, Color)`, `RoiManager.java:1509-1643`."""
+        from pyfiji.ij1 import (                                  # noqa: PLC0415
+            colors,
+            image_roi,
+            recorder,
+            roi as roi_module,
+            roi_decoder,
+            text_roi,
+        )
+        from pyfiji.ij1.roi_properties import RoiProperties       # noqa: PLC0415
+
         show_dialog = (color is None and line_width == -1
                        and fill_color is None)                    # :1510
         indexes = self.get_indexes()                              # :1511
         n = len(indexes)                                          # :1512
         if n == 0:                                                # :1513
             return
+        rp_roi = None                                             # :1514
+        rp_name = None                                            # :1515
+        font = None                                               # :1516
+        justification = text_roi.LEFT                             # :1517
+        roi_text = None                                           # :1518
+        opacity = -1.0                                            # :1519
+        group = -1                                                # :1522
+        position = -1                                             # :1523
         if show_dialog:                                           # :1524
-            raise NotTranscribed(
-                f"PyFiji has no {BUTTON_REFUSALS['Properties...']} yet")
+            rp_roi = self.rois[indexes[0]]                        # :1526
+            if n == 1:                                            # :1527
+                fill_color = rp_roi.fill_color                    # :1528
+                rp_name = rp_roi.name                             # :1529
+            if rp_roi.stroke_color is None and rp_roi.fill_color is None:  # :1531
+                rp_roi.stroke_color = roi_module.get_color()      # :1532
+            rp_roi = rp_roi.clone()                               # :1533
+            if n > 1:                                             # :1534
+                rp_roi.name = f"range: {indexes[0] + 1}-{indexes[n - 1] + 1}"  # :1535
+            rp_roi.set_fill_color(fill_color)                     # :1536
+            rp = RoiProperties("Properties ", rp_roi)             # :1537
+            if not rp.show_dialog():                              # :1538
+                return                                            # :1539
+            line_width = int(rp_roi.stroke_width)                 # :1541
+            self.default_line_width = line_width                  # :1542
+            color = rp_roi.stroke_color                           # :1543
+            fill_color = rp_roi.fill_color                        # :1544
+            group = rp_roi.group                                  # :1545
+            position = rp_roi.position                            # :1546
+            self.default_color = color                            # :1547
+            if rp_roi.subtype == roi_decoder.SUBTYPE_TEXT:        # :1548
+                font = rp_roi.text_font                           # :1549
+                justification = rp_roi.justification              # :1550
+                roi_text = rp_roi.text                            # :1551
+            if image_roi.is_image_roi(rp_roi):                    # :1553
+                opacity = image_roi.get_opacity(rp_roi)           # :1554
         imp = WindowManager.current_image                         # :1560
         if (n == self.get_count() and n > 1 and not IJ.is_macro()
                 and imp is not None and imp.get_window() is not None):  # :1561
@@ -2801,6 +2857,28 @@ class RoiManager:
             if line_width >= 0:                                   # :1572
                 entry.set_stroke_width(line_width)                # :1573
             entry.set_fill_color(fill_color)                      # :1574
+            if group >= 0:                                        # :1575
+                entry.group = group                               # :1576
+            if rp_roi is not None:                                # :1577
+                if rp_roi.hyperstack_position:                    # :1579
+                    entry.set_position(
+                        rp_roi.channel, rp_roi.slice, rp_roi.frame)  # :1580
+                else:
+                    entry.set_position(rp_roi.position)           # :1582
+            if entry.subtype == roi_decoder.SUBTYPE_TEXT and show_dialog:  # :1584
+                if font is not None:                              # :1586
+                    entry.text_font = font                        # :1587
+                entry.justification = justification               # :1588
+                if n == 1:                                        # :1589
+                    entry.text = roi_text
+                entry.anti_alias = rp_roi.anti_alias
+                entry.angle = rp_roi.angle
+            if image_roi.is_image_roi(entry) and opacity != -1.0:  # :1592
+                image_roi.set_opacity(entry, opacity)             # :1593
+        if (rp_roi is not None and rp_name is not None
+                and rp_roi.name is not None
+                and rp_roi.name != rp_name):                      # :1599
+            self.rename(rp_roi.name)                              # :1600
         ic = imp.get_canvas() if imp is not None else None        # :1601
         roi = imp.roi if imp is not None else None                # :1602
         showing_all = (ic is not None
@@ -2810,12 +2888,47 @@ class RoiManager:
                 roi.set_stroke_width(line_width)
             if color is not None:                                 # :1606
                 roi.stroke_color = color
+            if group >= 0:                                        # :1607
+                roi.group = group
             if fill_color is not None:                            # :1608
                 roi.set_fill_color(fill_color)
+            if roi.subtype == roi_decoder.SUBTYPE_TEXT and show_dialog:  # :1609
+                if font is not None:
+                    roi.text_font = font                          # :1610
+                roi.justification = justification                 # :1611
+                roi.text = roi_text                               # :1612
+                roi.anti_alias = rp_roi.anti_alias
+                roi.angle = rp_roi.angle
+            if image_roi.is_image_roi(roi) and opacity != -1.0:   # :1614
+                image_roi.set_opacity(roi, opacity)               # :1615
         if line_width > 1 and not showing_all and roi is None:    # :1617
             self.show_all(SHOW_ALL)                               # :1618
         if imp is not None:                                       # :1621
             imp.draw()
+        if self._record():                                        # :1622
+            if group >= 0:                                        # :1623
+                if recorder.script_mode():                        # :1624
+                    recorder.record_call(f"rm.setGroup({group});")  # :1625
+                else:                                             # :1626
+                    recorder.record("RoiManager.setGroup", group)   # :1627
+            if position >= 0:                                     # :1629
+                if recorder.script_mode():                        # :1630
+                    recorder.record_call(f"rm.setPosition({position});")  # :1631
+                else:                                             # :1632
+                    recorder.record("RoiManager.setPosition", position)   # :1633
+            if fill_color is not None:                            # :1635
+                recorder.record(
+                    "roiManager", "Set Fill Color",
+                    colors.color_to_string(fill_color),           # :1636
+                )
+            else:                                                 # :1637
+                if group == 0:                                    # :1638
+                    recorder.record(
+                        "roiManager", "Set Color",
+                        colors.color_to_string(
+                            color if color is not None else colors.RED),  # :1639
+                    )
+                recorder.record("roiManager", "Set Line Width", int(line_width))  # :1640
 
     def translate(self, dx, dy):
         """`translate(double, double)`, `RoiManager.java:2509-2517`."""

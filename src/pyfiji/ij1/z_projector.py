@@ -69,25 +69,19 @@ NOT TRANSCRIBED, each named rather than dropped
 ===============================================
 
   * ~~**The hyperstack branch** (`doHyperStackProjection`, `:414-464`)~~ — **BUILT BY
-    [#368](https://github.com/aseeber/PyFiji/issues/368)**, and not by a ticket about this
-    row. `ij.plugin.GroupedZProjector` is four statements over this method
-    (`GroupedZProjector.java:34-58`): it re-cuts a plain stack into `1 x groupSize x
-    (size/groupSize)`, calls **this** arm directly, and puts the dimensions back. So the
-    row that had named the absence since #39 could not reach it, and the row that pays for
-    it is in a different submenu. What is still missing inside it is two calls and both are
-    named where ij1 makes them: `doHSRGBProjection` (`:437-438`) and
-    `projectHyperStackRois` (`:452-459`).
-  * **RGB** (`doRGBProjection`, `:244-288`) and its `ChannelSplitter` /
-    `RGBStackMerge` round trip, plus `simpleComposite`'s `IJ.run(projImage, "Grays")`
-    (`:181-182`) — `Grays` is a lookup table row nothing backs.
-  * **32-bit input's AVG special case** (`doAverageFloatProjection`, `:655-681`),
-    which accumulates in **double** and ignores NaNs — a fourth precision regime,
-    reached only by a float stack.
+    [#368](https://github.com/aseeber/PyFiji/issues/368)**, and its remaining calls
+    (`doHSRGBProjection` `:523-531`, `projectHyperStackRois` `:490-521`, and
+    `projectRGBHyperStackRois` `:467-487`) are now transcribed alongside it.
+  * ~~**RGB** (`doRGBProjection`, `:232-288`)~~ — now transcribed over `ChannelSplitter`
+    and `RGBStackMerge`. Still unbuilt in `run2`: `simpleComposite`'s
+    `IJ.run(projImage, "Grays")` (`:181-182`) — the three-argument `IJ.run` door.
+  * ~~**32-bit input's AVG special case** (`doAverageFloatProjection`, `:655-681`)~~ —
+    now transcribed (double accumulator, skipping NaNs).
   * `setSmartRecording`, `Recorder.scriptMode` and `recordCall` (`:164-196`) — the
     macro Recorder is fog.
   * `IJ.register` (`:187`), which pins a class against ij1's own classloader.
-  * `Overlay` projection (`:398-521`) — three methods of ROI bookkeeping, and
-    `ImagePlus.overlay` is a list of `Roi` by ADR 0007's own admission.
+  * ~~`Overlay` projection (`:398-521`)~~ — `projectStackRois`, `projectHyperStackRois`,
+    and `projectRGBHyperStackRois` are now transcribed over `ij1.overlay.Overlay`.
 
 `IJ.showMessageWithCancel` for an inverting LUT (`:150-153`) **was on that list and is
 paid** — [#167](https://github.com/aseeber/PyFiji/issues/167) transcribed the call as
@@ -108,9 +102,9 @@ from dataclasses import replace
 
 import numpy as np
 
-from pyfiji.ij1 import composite_image, generic_dialog, prefs
+from pyfiji.ij1 import (channel_splitter, composite_image, float_processor,
+                       generic_dialog, image_stack, prefs, rgb_stack_merge)
 from pyfiji.ij1.ij import IJ, d2s
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
                                    ImagePlus)
 from pyfiji.ij1.window_manager import WindowManager
@@ -486,6 +480,7 @@ class ZProjector:
         self.method = method_from_prefs()                  # :27
         self.increment = 1                                 # :54
         self.slice_count = 0                               # :55
+        self.color = ""                                    # :51
         self.is_hyperstack = False
         self.simple_composite = False
         if imp is not None:
@@ -685,15 +680,13 @@ class ZProjector:
         if self.is_hyperstack:                             # :383-384
             self.do_hyper_stack_projection(self.all_time_frames)
         elif self.imp.image_type == COLOR_RGB:             # :385-386
-            raise NotTranscribed(
-                "ZProjector.doRGBProjection(boolean) (ZProjector.java:236-242) splits "
-                "the stack into three channels, projects each and merges")
+            self.do_rgb_projection(handle_overlay)
         else:
             self.do_inner_projection()                     # :388
-            if handle_overlay and self.imp.overlay is not None:    # :389-391
-                raise NotTranscribed(
-                    "ZProjector.projectStackRois (ZProjector.java:398-412) filters the "
-                    "overlay to the projected slice range")
+            overlay = self.imp.get_overlay()               # :389
+            if handle_overlay and overlay is not None:     # :390
+                self.proj_image.set_overlay(
+                    self.project_stack_rois(overlay))      # :391
         if self.proj_image is not None:                    # :393-394
             # A *copy*, because ij1's `setCalibration` clones (`ImagePlus.java:2743-2750`)
             # and a shared object would make an `Image ▸ Properties...` on the projection
@@ -721,13 +714,11 @@ class ZProjector:
         if not (AVG_METHOD <= self.method <= MEDIAN_METHOD):    # :307-308
             self.method = AVG_METHOD
         if imp.bit_depth() == 24:                          # :309-312
-            raise NotTranscribed(
-                "ZProjector.doRGBProjection (ZProjector.java:244-288) splits the "
-                "stack into three channels, projects each and merges")
+            self.do_rgb_projection()
+            return self.proj_image
         if imp.bit_depth() == 32 and self.method == AVG_METHOD:   # :313-316
-            raise NotTranscribed(
-                "ZProjector.doAverageFloatProjection (ZProjector.java:655-681) "
-                "accumulates in double and skips NaNs — a fourth precision regime")
+            self.proj_image = self.do_average_float_projection(imp)
+            return self.proj_image
 
         # :317-319 — the count is a loop over the same range, not arithmetic, so an
         # increment that overshoots still counts the slices actually visited.
@@ -744,7 +735,7 @@ class ZProjector:
                 (imp.height, imp.width), self.slice_count)  # :326-328
             for n in range(self.start_slice, self.stop_slice + 1, self.increment):
                 if not self.is_hyperstack:                 # :351-354
-                    IJ.show_status(f"ZProjection : {n}/{self.stop_slice}")
+                    IJ.show_status(f"ZProjection {self.color}: {n}/{self.stop_slice}")
                     IJ.show_progress_index(n - self.start_slice,
                                            self.stop_slice - self.start_slice)
                 ray.project_slice(self._slice(n))          # :355
@@ -826,11 +817,9 @@ class ZProjector:
                 self.stop_slice = ((frame - 1) * channels * slices
                                    + (stop - 1) * channels + channel)       # :436
                 if rgb:                                    # :437-438
-                    raise NotTranscribed(
-                        "ZProjector.doHSRGBProjection (ZProjector.java:523-531) "
-                        "duplicates the window's three channels into a stack of their "
-                        "own and projects that")
-                self.do_inner_projection()                 # :439
+                    self.do_hs_rgb_projection(imp)
+                else:
+                    self.do_inner_projection()             # :439
                 # `:440` adds the **processor**, not the pixels — and a processor carries a
                 # display range where ADR 0007's plane does not. `new ImagePlus(title,
                 # stack)` below then reads its range off `stack.getProcessor(1)`, so what
@@ -864,12 +853,173 @@ class ZProjector:
                 composite_image.reset_display_ranges(self.proj_image)
         if frames > 1:                                     # :450-451
             self.proj_image.open_as_hyperstack = True
-        if imp.overlay is not None:                        # :452-459
-            raise NotTranscribed(
-                "ZProjector.projectHyperStackRois (ZProjector.java:490-521) maps each "
-                "overlay Roi's (c, z, t) position onto the projected stack, and "
-                "projectRGBHyperStackRois (:467-487) is its 24-bit twin")
+        overlay = imp.get_overlay()                        # :454
+        if overlay is not None:                            # :455
+            self.start_slice = start                       # :456
+            self.stop_slice = stop                         # :457
+            if imp.image_type == COLOR_RGB:                # :458
+                self.proj_image.set_overlay(
+                    self.project_rgb_hyperstack_rois(overlay))  # :459
+            else:
+                self.proj_image.set_overlay(
+                    self.project_hyperstack_rois(overlay))      # :461
         IJ.show_progress_index(1, 1)                       # :461
+
+    def do_rgb_projection(self, handle_overlay=None):
+        """doRGBProjection() (:232-234) and doRGBProjection(boolean) (:237-242)."""
+        if handle_overlay is None:                         # :232-234
+            self._do_rgb_projection_stack(image_stack.stack_of(self.imp))
+            return
+        self._do_rgb_projection_stack(image_stack.stack_of(self.imp))  # :238
+        overlay = self.imp.get_overlay()                   # :239
+        if handle_overlay and overlay is not None:         # :240
+            self.proj_image.set_overlay(
+                self.project_rgb_hyperstack_rois(overlay))  # :241
+
+    def _do_rgb_projection_stack(self, stack):
+        """doRGBProjection(ImageStack), ZProjector.java:244-288."""
+        clip = (self.method == SUM_METHOD
+                and self.imp.get_prop("ClipWhenSumming") == "true")  # :245
+        channels = channel_splitter.split_rgb_stack(stack, True)     # :246
+        red = image_stack.image_of("Red", channels[0])     # :247
+        green = image_stack.image_of("Green", channels[1]) # :248
+        blue = image_stack.image_of("Blue", channels[2])   # :249
+        self.imp.unlock()                                  # :250
+        save_imp = self.imp                                # :251
+        self.imp = red                                     # :252
+        self.color = "(red)"                               # :253
+        self.do_inner_projection()                         # :253
+        red2 = self.proj_image                             # :254
+        self.imp = green                                   # :255
+        self.color = "(green)"                             # :256
+        self.do_inner_projection()                         # :256
+        green2 = self.proj_image                           # :257
+        self.imp = blue                                    # :258
+        self.color = "(blue)"                              # :259
+        self.do_inner_projection()                         # :259
+        blue2 = self.proj_image                            # :260
+        w, h, d = red2.width, red2.height, red2.stack_size()  # :261
+        if self.method == SD_METHOD or (self.method == SUM_METHOD and not clip):  # :262
+            rpixels = red2.plane()                         # :271
+            gpixels = green2.plane()                       # :272
+            bpixels = blue2.plane()                        # :273
+            max_val = 0.0                                  # :266
+            rmax = float_processor.find_min_and_max(rpixels)[1]  # :267
+            if rmax > max_val:
+                max_val = rmax
+            gmax = float_processor.find_min_and_max(gpixels)[1]  # :268
+            if gmax > max_val:
+                max_val = gmax
+            bmax = float_processor.find_min_and_max(bpixels)[1]  # :269
+            if bmax > max_val:
+                max_val = bmax
+            with np.errstate(divide="ignore", invalid="ignore"):
+                scale = np.float32(255.0 / max_val)        # :270
+                rpixels *= scale                           # :275
+                gpixels *= scale                           # :276
+                bpixels *= scale                           # :277
+            red2.reset_min_and_max()                       # :279
+            green2.reset_min_and_max()                     # :279
+            blue2.reset_min_and_max()                      # :279
+        merge = rgb_stack_merge.RGBStackMerge()            # :282
+        if clip:                                           # :283
+            merge.set_scale_when_converting(False)         # :284
+        stack2 = merge.merge_stacks(
+            w, h, d,
+            image_stack.stack_of(red2),
+            image_stack.stack_of(green2),
+            image_stack.stack_of(blue2),
+            True,
+        )                                                  # :285
+        self.imp = save_imp                                # :286
+        self.proj_image = image_stack.image_of(self.make_title(), stack2)  # :287
+
+    def do_hs_rgb_projection(self, rgb_imp):
+        """doHSRGBProjection, ZProjector.java:523-531."""
+        stack = image_stack.stack_of(rgb_imp)              # :524
+        stack2 = image_stack.Stack(stack.width, stack.height, None)  # :525
+        for i in range(self.start_slice, self.stop_slice + 1):       # :526
+            stack2.add_slice_processor(stack.get_processor(i))       # :527
+        self.start_slice = 1                               # :528
+        self.stop_slice = stack2.size()                    # :529
+        self._do_rgb_projection_stack(stack2)              # :530
+
+    def do_average_float_projection(self, imp):
+        """doAverageFloatProjection, ZProjector.java:655-681 — double sum, ignoring NaNs."""
+        w, h = imp.width, imp.height                       # :657-658
+        sum_arr = np.zeros((h, w), dtype=np.float64)       # :662
+        count = np.zeros((h, w), dtype=np.int32)           # :663
+        for z in range(self.start_slice, self.stop_slice + 1, self.increment):  # :664
+            c, z_pos, t = imp.position_from_index(z)       # :665
+            plane = imp.plane(c, z_pos, t).astype(np.float32)  # :668
+            valid = ~np.isnan(plane)                       # :669
+            sum_arr[valid] += plane[valid].astype(np.float64)  # :670
+            count[valid] += 1                              # :671
+        with np.errstate(divide="ignore", invalid="ignore"):
+            out = (sum_arr / count).astype(np.float32)     # :678
+        return self._float_image(out)                      # :660, :679-680
+
+    def project_stack_rois(self, overlay):
+        """projectStackRois, ZProjector.java:398-412."""
+        if overlay is None:                                # :399
+            return None
+        overlay2 = overlay.create()                        # :400
+        for r in overlay.to_array():                       # :403
+            s = r.position                                 # :404
+            roi = r.clone()                                # :405
+            if (self.start_slice <= s <= self.stop_slice) or s == 0:  # :406
+                roi.set_position(s)                        # :407
+                overlay2.add(roi)                          # :408
+        return overlay2                                    # :411
+
+    def project_rgb_hyperstack_rois(self, overlay):
+        """projectRGBHyperStackRois, ZProjector.java:467-487."""
+        if overlay is None:                                # :468
+            return None
+        frames = self.proj_image.n_frames                  # :469
+        t1 = self.imp.position[2]                          # :470
+        overlay2 = overlay.create()                        # :471
+        for r in overlay.to_array():                       # :474
+            c = r.c_position()                             # :475
+            z = r.z_position() if r.hyperstack_position else 0  # :476
+            t = r.t_position()                             # :477
+            roi = r.clone()                                # :478
+            if (self.start_slice <= z <= self.stop_slice) or z == 0 or c == 0 or t == 0:  # :479
+                if frames == 1 and t != t1 and t != 0:     # :480
+                    continue                               # :481
+                roi.set_position(t)                        # :482
+                overlay2.add(roi)                          # :483
+        return overlay2                                    # :486
+
+    def project_hyperstack_rois(self, overlay):
+        """projectHyperStackRois, ZProjector.java:490-521."""
+        if overlay is None:                                # :491
+            return None
+        t1 = self.imp.position[2]                          # :492
+        channels = self.proj_image.n_channels              # :493
+        slices = 1                                         # :494
+        frames = self.proj_image.n_frames                  # :495
+        overlay2 = overlay.create()                        # :496
+        size = channels * slices * frames                  # :499
+        for r in overlay.to_array():                       # :500
+            c = r.c_position()                             # :501
+            z = r.z_position()                             # :502
+            t = r.t_position()                             # :503
+            roi = r.clone()                                # :504
+            if size == channels:                           # :505
+                if (self.start_slice <= z <= self.stop_slice
+                        and t == t1) or c == 0:            # :506
+                    roi.set_position(c)                    # :507
+                    overlay2.add(roi)                      # :508
+            elif size == frames * channels:                # :511
+                if self.start_slice <= z <= self.stop_slice:  # :512
+                    roi.set_position(c, 1, t)              # :513
+                elif z == 0:                               # :514
+                    roi.set_position(c, 0, t)              # :515
+                else:                                      # :516
+                    continue
+                overlay2.add(roi)                          # :517
+        return overlay2                                    # :520
 
     def _slice(self, n):
         """`stack.getPixels(n)` — one plane by its one-based stack index.

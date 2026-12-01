@@ -1093,12 +1093,239 @@ OVERLAY_MEMBERS = (
     "moveSelection", "measure", "fill", "flatten",
     "setLabelFontSize", "setLabelColor", "setStrokeColor", "setStrokeWidth",
     "getBounds",
+    "moveTo", "lineTo", "drawLine", "drawRect", "drawEllipse", "drawString",
+    "add", "cropAndSave",
 )
 
 OVERLAY_MEMBERS_ABSENT = (
-    "lineTo", "moveTo", "drawLine", "drawRect", "drawEllipse", "drawString",
-    "add", "cropAndSave", "xor",
+    "xor",
 )
+
+
+def _overlay_add_roi(func, imp, roi) -> None:
+    """`Functions.addRoi(ImagePlus, Roi)`, `Functions.java:7168-7179`."""
+    from pyfiji.ij1 import overlay as overlay_module
+
+    overlay = imp.overlay                                         # :7169
+    if overlay is None:                                           # :7170
+        if func.offscreenOverlay is None:                         # :7171
+            func.offscreenOverlay = overlay_module.Overlay()      # :7172
+        overlay = func.offscreenOverlay                           # :7173
+    if func.globalColor is not None:                              # :7175
+        roi.stroke_color = func.globalColor                       # :7176
+    roi.set_stroke_width(max(func.globalLineWidth, 1))            # :7177
+    overlay.add(roi)                                              # :7178
+
+
+def _add_drawing_to_overlay(func, imp) -> None:
+    """`Functions.addDrawingToOverlay(ImagePlus)`, `Functions.java:7160-7166`."""
+    from pyfiji.ij1 import shape_roi
+
+    path = getattr(func, "overlayPath", None)
+    if path is None:                                              # :7161
+        return                                                    # :7162
+    roi = shape_roi.new(path)                                     # :7163
+    func.overlayPath = None                                       # :7164
+    _overlay_add_roi(func, imp, roi)                              # :7165
+
+
+def _overlay_move_to(func) -> float:
+    """`Functions.overlayMoveTo()`, `Functions.java:7071-7081`."""
+    from pyfiji.ij1 import shape_roi
+
+    path = getattr(func, "overlayPath", None)
+    if path is None:                                              # :7072
+        path = shape_roi.Path()                                   # :7073
+        func.overlayPath = path
+    func.interp.get_left_paren()                                  # :7074
+    x = shape_roi.f32(func.interp.get_expression())               # :7075
+    func.interp.get_comma()                                       # :7076
+    y = shape_roi.f32(func.interp.get_expression())               # :7077
+    func.interp.get_right_paren()                                 # :7078
+    path.move_to(x, y)                                            # :7079
+    return float("nan")                                           # :7080
+
+
+def _overlay_line_to(func) -> float:
+    """`Functions.overlayLineTo()`, `Functions.java:7083-7095`."""
+    from pyfiji.ij1 import shape_roi
+
+    path = getattr(func, "overlayPath", None)
+    if path is None:                                              # :7084
+        path = shape_roi.Path()                                   # :7085
+        path.move_to(0, 0)                                        # :7086
+        func.overlayPath = path
+    func.interp.get_left_paren()                                  # :7088
+    x = shape_roi.f32(func.interp.get_expression())               # :7089
+    func.interp.get_comma()                                       # :7090
+    y = shape_roi.f32(func.interp.get_expression())               # :7091
+    func.interp.get_right_paren()                                 # :7092
+    path.line_to(x, y)                                            # :7093
+    return float("nan")                                           # :7094
+
+
+def _overlay_draw_line(func) -> float:
+    """`Functions.overlayDrawLine()`, `Functions.java:7097-7111`."""
+    from pyfiji.ij1 import shape_roi
+
+    path = getattr(func, "overlayPath", None)
+    if path is None:                                              # :7098
+        path = shape_roi.Path()
+        func.overlayPath = path
+    func.interp.get_left_paren()                                  # :7099
+    x1 = shape_roi.f32(func.interp.get_expression())              # :7100
+    func.interp.get_comma()                                       # :7101
+    y1 = shape_roi.f32(func.interp.get_expression())              # :7102
+    func.interp.get_comma()                                       # :7103
+    x2 = shape_roi.f32(func.interp.get_expression())              # :7104
+    func.interp.get_comma()                                       # :7105
+    y2 = shape_roi.f32(func.interp.get_expression())              # :7106
+    func.interp.get_right_paren()                                 # :7107
+    path.move_to(x1, y1)                                          # :7108
+    path.line_to(x2, y2)                                          # :7109
+    return float("nan")                                           # :7110
+
+
+def _overlay_draw_rect_or_ellipse(func, imp, ellipse: bool) -> float:
+    """`Functions.overlayDrawRectOrEllipse(ImagePlus, boolean)`, `Functions.java:7113-7127`."""
+    from pyfiji.ij1 import shape_roi
+
+    _add_drawing_to_overlay(func, imp)                            # :7114
+    x = shape_roi.f32(_jround(func.get_first_arg()))              # :7115
+    y = shape_roi.f32(_jround(func.get_next_arg()))               # :7116
+    w = shape_roi.f32(_jround(func.get_next_arg()))               # :7117
+    h = shape_roi.f32(_jround(func.get_last_arg()))               # :7118
+    path = shape_roi.Path()
+    if ellipse:                                                   # :7120-7121
+        if w >= 0.0 and h >= 0.0:
+            ctrl = 0.5522847498307933
+            pcv = 0.5 + ctrl * 0.5
+            ncv = 0.5 - ctrl * 0.5
+            path.move_to(x + w, y + 0.5 * h)
+            path.curve_to(x + w, y + pcv * h, x + pcv * w, y + h, x + 0.5 * w, y + h)
+            path.curve_to(x + ncv * w, y + h, x, y + pcv * h, x, y + 0.5 * h)
+            path.curve_to(x, y + ncv * h, x + ncv * w, y, x + 0.5 * w, y)
+            path.curve_to(x + pcv * w, y, x + w, y + ncv * h, x + w, y + 0.5 * h)
+            path.close_path()
+    elif w > 0.0 and h > 0.0:                                     # :7123
+        path.move_to(x, y)
+        path.line_to(x + w, y)
+        path.line_to(x + w, y + h)
+        path.line_to(x, y + h)
+        path.close_path()
+    roi = shape_roi.new(path)                                     # :7124
+    _overlay_add_roi(func, imp, roi)                              # :7125
+    return float("nan")                                           # :7126
+
+
+def _overlay_draw_string(func, imp) -> float:
+    """`Functions.overlayDrawString(ImagePlus)`, `Functions.java:7129-7152`."""
+    from pyfiji.ij1 import roi as roi_module, roi_decoder, text_roi
+    from pyfiji.ij1.functions import _FONT_STYLES
+
+    _add_drawing_to_overlay(func, imp)                            # :7130
+    text = func.get_first_string()                                # :7131
+    x = _jint(func.get_next_arg())                                # :7132
+    y = _jint(func.get_next_arg())                                # :7133
+    angle = 0.0                                                   # :7134
+    if func.interp.next_token() == ord(','):                      # :7135
+        angle = func.get_last_arg()                               # :7136
+    else:
+        func.interp.get_right_paren()                             # :7138
+    font = func.font                                              # :7139
+    null_font = font is None                                      # :7140
+    if null_font:                                                 # :7141
+        family, style_str, size = "SansSerif", "PLAIN", 12        # :7142
+    else:
+        family, style_idx, size = font
+        style_str = _FONT_STYLES[style_idx]
+    if func.nonScalableText:                                      # :7148
+        raise NotTranscribed(
+            "Roi.setNonScalable (Roi.java:2056-2060, Functions.java:7148-7149) "
+            "— PyFiji's Roi carries no non_scalable field"
+        )
+    just = func.justification if 0 <= func.justification <= text_roi.RIGHT else text_roi.LEFT
+    box = text_roi.box_from_baseline(
+        x, y, text, size, style=style_str, family=family, justification=just,
+    )                                                             # :7143
+    anti_alias = text_roi.is_antialiased()                        # TextRoi.java:108
+    if not null_font and not func.antialiasedText:                # :7144
+        anti_alias = False                                        # :7145
+    if angle != 0.0:                                              # TextRoi.java:706
+        anti_alias = True                                         # TextRoi.java:707
+    roi = roi_module.Roi(
+        *box,
+        type=roi_module.RECTANGLE,
+        subtype=roi_decoder.SUBTYPE_TEXT,
+        text=text,
+        text_font=(family, style_str, size),
+        justification=just,                                       # :7147
+        anti_alias=anti_alias,
+        angle=float(angle),                                       # :7146
+    )
+    _overlay_add_roi(func, imp, roi)                              # :7150
+    return float("nan")                                           # :7151
+
+
+def _ij_pad(n: int, digits: int) -> str:
+    """`IJ.pad(int, int)`, `IJ.java:1053-1059`."""
+    s = str(n)                                                    # IJ.java:1054
+    while len(s) < digits:                                        # IJ.java:1055
+        s = "0" + s                                               # IJ.java:1056
+    return s                                                      # IJ.java:1058
+
+
+def _overlay_crop_and_save(func, imp, overlay) -> float:
+    """`Functions.overlay` `cropAndSave` (`Functions.java:6922-6925`, `ImagePlus.java:2593-2645`)."""
+    from pyfiji.ij1 import image_stack, roi as roi_module
+    from pyfiji.ij1.ij import IJ
+
+    rois = list(overlay)                                          # :6923
+    directory = func.get_first_string()                           # :6924
+    fmt = func.get_last_string()                                  # :6924
+
+    crop_imps = []                                                # ImagePlus.java:2595
+    for i, crop_roi in enumerate(rois):                           # ImagePlus.java:2596
+        name = crop_roi.name                                      # ImagePlus.java:2598
+        if imp.stack_size() > 1:                                  # ImagePlus.java:2599
+            imp.set_slice(crop_roi.position)                      # ImagePlus.java:2600-2601
+        imp.set_roi(crop_roi)                                     # ImagePlus.java:2603
+        cropped = imp.crop_options("slice")                       # ImagePlus.java:2604, :2620
+        if crop_roi.type != roi_module.RECTANGLE:                 # ImagePlus.java:2605
+            crop_roi2 = crop_roi.clone()                          # ImagePlus.java:2606
+            crop_roi2.set_location(0, 0)                          # ImagePlus.java:2607
+            cropped.set_roi(crop_roi2)                            # ImagePlus.java:2608
+        name2 = f"{_ij_pad(i + 1, 3)}_{imp.title}"                # ImagePlus.java:2610
+        cropped.set_title(name if name is not None else name2)    # ImagePlus.java:2611
+        cropped.set_overlay(None)                                 # ImagePlus.java:2612
+        crop_imps.append(cropped)                                 # ImagePlus.java:2613
+
+    fmt_str = fmt if fmt is not None else ""                      # ImagePlus.java:2630
+    if "show" in fmt_str:                                         # ImagePlus.java:2631
+        if crop_imps:
+            w = max(c.width for c in crop_imps)                   # ImageStack.java:664-669
+            h = max(c.height for c in crop_imps)
+            stack = image_stack.Stack(w, h, None)                 # ImageStack.java:670-671
+            for c_imp in crop_imps:                               # ImageStack.java:672-674
+                stack.add_slice_processor(c_imp.processor())
+            depth = crop_imps[0].bit_depth()                      # ImageStack.java:675
+            if depth in (16, 32):                                 # ImageStack.java:676-679
+                stack.dmin, stack.dmax = image_stack.DOUBLE_MAX, 0.0
+            image_stack.image_of(f"CROPPED_{imp.title}", stack).show()  # ImagePlus.java:2633
+        return float("nan")                                       # ImagePlus.java:2634
+
+    file_format = "tif"                                           # ImagePlus.java:2636
+    if "png" in fmt_str:                                          # ImagePlus.java:2637
+        file_format = "png"
+    if "jpg" in fmt_str:                                          # ImagePlus.java:2638
+        file_format = "jpg"
+    base_dir = directory if directory is not None else ""
+    for i, c_imp in enumerate(crop_imps):                         # ImagePlus.java:2639
+        bx, by, _, _ = rois[i].bounds_rect()                      # ImagePlus.java:2640
+        title = f"{_ij_pad(bx, 4)}-{_ij_pad(by, 4)}"              # ImagePlus.java:2641
+        out_path = os.path.join(base_dir, f"{title}.{file_format}")  # ImagePlus.java:2642
+        IJ.save_as(c_imp, file_format, out_path)                  # ImagePlus.java:2643
+    return float("nan")                                           # :6925
 
 
 def _overlay_add_selection(func, imp, overlay) -> float:
@@ -1205,13 +1432,25 @@ def do_overlay(func) -> float:
     name = func.interp.tokenString                                # :6760
     imp = func.get_image()                                        # :6761
 
-    if name in ("lineTo", "moveTo", "drawLine", "drawRect", "drawEllipse", "drawString", "add"):
-        raise NotTranscribed(
-            f"Overlay.{name} (Functions.java:6762-6775) — ShapeRoi/GeneralPath "
-            f"drawing recording is not transcribed"
-        )
+    if name == "lineTo":                                          # :6762
+        return _overlay_line_to(func)                             # :6763
+    if name == "moveTo":                                          # :6764
+        return _overlay_move_to(func)                             # :6765
+    if name == "drawLine":                                        # :6766
+        return _overlay_draw_line(func)                           # :6767
+    if name == "drawRect":                                        # :6768
+        return _overlay_draw_rect_or_ellipse(func, imp, False)    # :6769
+    if name == "drawEllipse":                                     # :6770
+        return _overlay_draw_rect_or_ellipse(func, imp, True)     # :6771
+    if name == "drawString":                                      # :6772
+        return _overlay_draw_string(func, imp)                    # :6773
+    if name == "add":                                             # :6774
+        func.interp.get_parens()                                  # :7155
+        _add_drawing_to_overlay(func, imp)                        # :7156
+        return float("nan")                                       # :7157
     if name == "show":                                            # :6776
         func.interp.get_parens()                                  # :7182
+        _add_drawing_to_overlay(func, imp)                        # :7183
         if func.offscreenOverlay is not None:                     # :7184
             imp.set_overlay(func.offscreenOverlay)                # :7185
             func.offscreenOverlay = None                          # :7186
@@ -1273,6 +1512,7 @@ def do_overlay(func) -> float:
     if name in ("addSelection", "addRoi"):                        # :6818
         return _overlay_add_selection(func, imp, overlay)         # :6819
     if name == "setPosition":                                     # :6820
+        _add_drawing_to_overlay(func, imp)                        # :6821
         return _overlay_set_position(func, overlay)               # :6822
     if name == "setFillColor":                                    # :6823
         func.interp.get_left_paren()                              # :7058
@@ -1405,10 +1645,7 @@ def do_overlay(func) -> float:
             h_var.set_value(float(bh))                            # :6986
         return float("nan")
     if name == "cropAndSave":                                     # :6922
-        raise NotTranscribed(
-            "Overlay.cropAndSave (Functions.java:6922-6925, ImagePlus.java:2628-2645) "
-            "— ImagePlus.crop(Roi[]) and ImagePlus.cropAndSave are not transcribed"
-        )
+        return _overlay_crop_and_save(func, imp, overlay)         # :6923-6925
     if name == "xor":                                             # :6926
         arg = func.get_first_array()                              # :6927
         func.interp.get_right_paren()                             # :6928

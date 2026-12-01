@@ -205,10 +205,9 @@ F_MACRO = (
     "y = a+b*Math.erf((x-c)/d)",                                  # :114
 )
 
-#: `Minimizer.SUCCESS`, `Minimizer.java:72` — and the only status code this class can report,
-#: because `getStatus:641-643` answers it unconditionally for a fit that took the regression
-#: arm and `minimizerStatus` is never written on that path.
+#: `Minimizer.SUCCESS` / `Minimizer.INITIALIZATION_FAILURE`, `Minimizer.java:72, :74`.
 MINIMIZER_SUCCESS = 0
+MINIMIZER_INITIALIZATION_FAILURE = 1
 
 #: `Minimizer.STATUS_STRING`, `Minimizer.java:86-91`. All six, because `getStatusString:650`
 #: indexes the array with whatever `getStatus()` answers and a table missing five of its rows
@@ -222,19 +221,6 @@ MINIMIZER_STATUS_STRING = (
     "Max. no. of iterations reached (inaccurate result?)",        # :90
     "Max. no. of restarts reached (inaccurate result?)",          # :91
 )
-
-
-#: What `CurveFitter.get_plot` raises on, declared at module level rather than inside the
-#: method so that `ij1/fitter.py` can cite the same object from the other end of the call:
-#: `Fitter.plot:139-142` is two statements and neither of them is this absence, which is why
-#: that method is a transcription and this is the sentence it reaches.
-GET_PLOT_ABSENT = (
-    "ij.measure.CurveFitter.getPlot (CurveFitter.java:1395-1460), whose four missing calls "
-    "are ij.gui.Plot.setFrameSize (:1404, :1441), Plot.setLabel (:1439, :1444) and "
-    "Plot.addLabel (:1405-1406, :1457) -- the last of which builds a PlotObject.LABEL, the "
-    "object type plot.NOT_TRANSCRIBED['shapes'] still names at :3078-3248. The rest of the "
-    "method is in the tree: the five-argument constructor, setLimits, setColor with two "
-    "colours and addPoints with CIRCLE")
 
 
 def get_fit_code(fit_name: str) -> int:
@@ -400,6 +386,24 @@ def _sqr(v: float) -> float:
     about doubles rather than about the source).
     """
     return v * v
+
+
+def _min_max(values) -> tuple[float, float]:
+    """`Tools.getMinMax(double[])` / `Tools.getMinMax(float[])`, Tools.java:59-107."""
+    lo = hi = float("nan")                                    # :60-61, :86-87
+    it = iter(values)
+    for v in it:                                              # :63-68, :88-95
+        vf = float(v)
+        if not np.isnan(vf):
+            lo = hi = vf
+            break
+    for v in it:                                              # :70-76, :96-102
+        vf = float(v)
+        if vf < lo:
+            lo = vf
+        elif vf > hi:
+            hi = vf
+    return lo, hi
 
 
 class CurveFitter:
@@ -879,26 +883,68 @@ class CurveFitter:
         self.check_escape = bool(check_escape)                # :700
 
     def get_plot(self, points: int = 100):
-        """`getPlot(int)`, `:1395-1460` — **named, not built.**
+        """`getPlot()` / `getPlot(int)`, `:1391-1460` — build a `Plot` of the fit and data."""
+        from pyfiji.ij1 import plot as plot_mod
+        from pyfiji.ij1.ij import d2s
 
-        The method is sixty lines of `ij.gui.Plot` calls and four of them are absent from
-        `ij1/plot.py`: `setFrameSize` (`:1404`, `:1441`), `setLabel` (`:1439`, `:1444`),
-        `addLabel` (`:1405-1406`, `:1457`) and the `PlotObject.LABEL` type the last of those
-        creates, which `plot.NOT_TRANSCRIBED["shapes"]` has named since #570 and which #587
-        left behind when it built the CIRCLE and CONNECTED_CIRCLES arms. Everything *else*
-        the method asks for is in the tree — the five-argument constructor, `setLimits`,
-        `setColor` with two colours, `addPoints` with `CIRCLE`, and `Tools.getMinMax` — so
-        what is missing is a label on a curve and a legend box, and the refusal says so
-        rather than naming the class.
-
-        `points` is `100` from `Fitter.plot:140` and `256` from `Calibrator.java:215`'s
-        eight-bit arm, which is the one argument that changes the method's behaviour: `:1416`
-        makes the 256 case sweep `x` from 0 to 255 regardless of the data. Kept in the
-        signature because a refusal that dropped it would hide that the two callers differ.
-        """
-        from pyfiji.ij1.shortfall import NotTranscribed
-
-        raise NotTranscribed(f"PyFiji has no {GET_PLOT_ABSENT} yet")           # :1395
+        plot_width, plot_height = 600, 350                    # :1396
+        red = (255, 0, 0)
+        blue = (0, 0, 255)
+        x = self.get_x_points()                               # :1397
+        y = self.get_y_points()                               # :1398
+        if self.get_status() == MINIMIZER_INITIALIZATION_FAILURE:  # :1399
+            p_plot = plot_mod.Plot(self.get_formula(), "X", "Y")   # :1400
+            p_plot.set_color(red, red)                        # :1401
+            p_plot.add_points(x, y, None, plot_mod.CIRCLE)    # :1402
+            p_plot.set_color(blue)                            # :1403
+            p_plot.set_frame_size(plot_width, plot_height)    # :1404
+            p_plot.add_label(0.02, 0.1, self.get_name())      # :1405
+            p_plot.add_label(0.02, 0.2, self.get_status_string())  # :1406
+            return p_plot                                     # :1407
+        npoints = int(points)                                 # :1409
+        if npoints < len(x):                                  # :1410-1411
+            npoints = len(x)
+        if npoints > 1000:                                    # :1412-1413
+            npoints = 1000
+        xmin, xmax = _min_max(x)                              # :1414-1415
+        if points == 256:                                     # :1416-1420
+            npoints = points
+            xmin = 0.0
+            xmax = 255.0
+        ymin, ymax = _min_max(y)                              # :1421-1422
+        px = np.empty(npoints, dtype=np.float32)              # :1423
+        py = np.empty(npoints, dtype=np.float32)              # :1424
+        inc = _jdiv(xmax - xmin, npoints - 1)                 # :1425
+        tmp = xmin                                            # :1426
+        for i in range(npoints):                              # :1427-1430
+            px[i] = np.float32(tmp)
+            tmp += inc
+        params = self.get_params()                            # :1431
+        for i in range(npoints):                              # :1432-1433
+            py[i] = np.float32(self.f(params, float(px[i])))
+        py_min, py_max = _min_max(py)                         # :1434
+        data_range = ymax - ymin                              # :1435
+        ymin = max(ymin - data_range, min(ymin, py_min))      # :1436
+        ymax = min(ymax + data_range, max(ymax, py_max))      # :1437
+        p_plot = plot_mod.Plot(self.get_formula(), "X", "Y", px, py)  # :1438
+        p_plot.set_label(0, "fit")                            # :1439
+        p_plot.set_limits(xmin, xmax, ymin, ymax)             # :1440
+        p_plot.set_frame_size(plot_width, plot_height)        # :1441
+        p_plot.set_color(red, red)                            # :1442
+        p_plot.add_points(x, y, None, plot_mod.CIRCLE)        # :1443
+        p_plot.set_label(1, "data")                           # :1444
+        p_plot.set_color(blue)                                # :1445
+        legend = [self.get_name(), self.get_formula()]        # :1446-1448
+        p = self.get_params()                                 # :1449
+        n = self.get_num_params()                             # :1450
+        p_char = ord("a")                                     # :1451
+        for i in range(n):                                    # :1452-1455
+            legend.append(f"{chr(p_char)} = {d2s(float(p[i]), 5, 9)}")
+            p_char += 1
+        legend.append(f"R^2 = {d2s(self.get_r_squared(), 4)}")     # :1456
+        p_plot.add_label(0.02, 0.1, "\n".join(legend) + "\n")      # :1457
+        p_plot.set_color(blue)                                # :1458
+        return p_plot                                         # :1459
 
     # ------------------------------------------------------------------ the regression
     def _get_offset_and_factor_params(self) -> None:
