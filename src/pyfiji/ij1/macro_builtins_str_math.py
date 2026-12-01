@@ -988,3 +988,100 @@ def do_ij(func) -> str | None:
         return _checksum(func)
     func.interp.error("Unrecognized IJ function name")            # :6698
     return None
+
+
+# -- Batch 26 (`B26-3`): `random`, `trim`, `charAt`, `getVersion`, `getDateAndTime` ----
+
+def _cast_long(value: float) -> int:
+    """Java `(long)double` narrowing conversion (JLS 5.1.3)."""
+    if math.isnan(value):
+        return 0
+    if value >= _LONG_MAX:
+        return _LONG_MAX
+    if value <= _LONG_MIN:
+        return _LONG_MIN
+    return int(value)
+
+
+def random_(func) -> float:
+    """`Functions.random()`, `Functions.java:1187-1218`."""
+    from pyfiji.ij1 import image_processor, java_random
+    from pyfiji.ij1.interpreter import _to_lower_us
+
+    dseed = float("nan")                                          # :1188
+    gaussian = False                                              # :1189
+    if func.interp.next_token() == ord('('):                      # :1190
+        func.interp.get_left_paren()                              # :1191
+        if func.is_string_arg():                                  # :1192
+            arg = _to_lower_us(func.get_string())                 # :1193
+            if arg == "seed":                                     # :1194
+                func.interp.get_comma()                           # :1195
+                dseed = func.interp.get_expression()              # :1196
+                seed = _cast_long(dseed)                          # :1197
+                if seed != dseed:                                 # :1198
+                    func.interp.error("Seed not integer")         # :1199
+                func.ran = java_random.Random(seed)               # :1200
+                image_processor.set_random_seed(float(seed))      # :1201
+            elif arg == "gaussian":                               # :1202
+                gaussian = True                                   # :1203
+            else:
+                func.interp.error("'seed' or ''gaussian' expected")  # :1205
+        func.interp.get_right_paren()                             # :1207
+        if not math.isnan(dseed):                                 # :1208
+            return float("nan")
+    image_processor.set_random_seed(float("nan"))                 # :1210
+    func.interp.get_parens()                                      # :1211
+    if func.ran is None:                                          # :1212
+        func.ran = java_random.Random()                           # :1213
+    if gaussian:                                                  # :1214
+        return func.ran.next_gaussian()                           # :1215
+    return func.ran.next_double()                                 # :1217
+
+
+def trim_(func) -> str:
+    """`Functions.trim()`, `Functions.java:3932-3936`."""
+    from pyfiji.ij1.interpreter import _java_trim
+
+    if func.interp.next_token() == ord('='):                      # :3933
+        func.interp.error("'trim' is a reserved word")            # :3934
+    return _java_trim(func.get_string_arg())                      # :3935
+
+
+def char_at(func) -> str:
+    """`Functions.charCodeAt`-style `charAt(s, index)` (`Functions.java:6646-6651`, `Interpreter.java:2000-2004`)."""
+    s = func.get_first_string()                                   # :6647
+    index = java_math.cast_int(func.get_last_arg())               # :6648
+    func.check_index(index, 0, len(s) - 1)                        # :6649
+    return s[index]
+
+
+def get_version(func) -> str:
+    """`Functions.getStringFunction` `GET_VERSION` arm (`Functions.java:275`)."""
+    from pyfiji.ij1 import ij as ij_module
+
+    func.interp.get_parens()                                      # :275
+    return ij_module.get_version()                                # :275
+
+
+def get_date_and_time(func) -> None:
+    """`Functions.getDateAndTime()`, `Functions.java:4208-4226`."""
+    import datetime
+
+    year = func.get_first_variable()                              # :4209
+    month = func.get_next_variable()                              # :4210
+    day_of_week = func.get_next_variable()                        # :4211
+    day_of_month = func.get_next_variable()                       # :4212
+    hour = func.get_next_variable()                               # :4213
+    minute = func.get_next_variable()                             # :4214
+    second = func.get_next_variable()                             # :4215
+    millisecond = func.get_last_variable()                        # :4216
+    now = datetime.datetime.now()                                 # :4217
+    year.set_value(float(now.year))                               # :4218
+    month.set_value(float(now.month - 1))                         # :4219
+    day_of_week.set_value(float((now.weekday() + 1) % 7))         # :4220
+    day_of_month.set_value(float(now.day))                        # :4221
+    hour.set_value(float(now.hour))                               # :4222
+    minute.set_value(float(now.minute))                           # :4223
+    second.set_value(float(now.second))                           # :4224
+    millisecond.set_value(float(now.microsecond // 1000))         # :4225
+

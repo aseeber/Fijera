@@ -412,10 +412,36 @@ def close_(func) -> None:
     func.reset_image()                                            # :3440
 
 
+def _ij_save(save_path: str) -> None:
+    """`IJ.save(String)`, `IJ.java:2048-2064`."""
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
+
+    imp2 = WindowManager.current_image                            # :2051
+    dot = save_path.rfind(".")                                    # :2052
+    if dot == -1 and imp2 is not None:                            # :2053
+        save_path = save_path + ".tif"                            # :2054
+        dot = save_path.rfind(".")                                # :2055
+    if dot != -1:                                                 # :2057
+        title = imp2.title if imp2 is not None else None          # :2058
+        IJ.save_as(None, save_path[dot + 1:], save_path)          # :2059
+        if title is not None:                                     # :2060
+            imp2.set_title(title)                                 # :2061
+    else:
+        IJ.error(
+            f'The file path passed to IJ.save() method or save()\n'
+            f'macro function is missing the required extension.\n \n"{save_path}"'
+        )
+
+
+def save_(func) -> None:
+    """`Functions.doFunction` `SAVE` arm (`Functions.java:165`): `IJ.save(getStringArg())`."""
+    _ij_save(func.get_string_arg())                               # :165
+
+
 def save_as(func) -> None:
     """`Functions.saveAs()`, `Functions.java:3583-3597` & `IJ.save`, `IJ.java:2048-2064`."""
     from pyfiji.ij1.ij import IJ
-    from pyfiji.ij1.window_manager import WindowManager
 
     fmt = func.get_first_string()                                 # :3584
     path = None                                                   # :3585
@@ -426,23 +452,7 @@ def save_as(func) -> None:
         func.interp.get_right_paren()                             # :3590
         one_arg = True                                            # :3591
     if one_arg and (os.sep in fmt or "/" in fmt):                 # :3593
-        # `IJ.save(path)` (`IJ.java:2048-2064`)
-        save_path = fmt
-        imp2 = WindowManager.current_image                        # :2051
-        dot = save_path.rfind(".")                                # :2052
-        if dot == -1 and imp2 is not None:                        # :2053
-            save_path = save_path + ".tif"                        # :2054
-            dot = save_path.rfind(".")                            # :2055
-        if dot != -1:                                             # :2057
-            title = imp2.title if imp2 is not None else None      # :2058
-            IJ.save_as(None, save_path[dot + 1:], save_path)      # :2059
-            if title is not None:                                 # :2060
-                imp2.set_title(title)                             # :2061
-        else:
-            IJ.error(
-                f'The file path passed to IJ.save() method or save()\n'
-                f'macro function is missing the required extension.\n \n"{save_path}"'
-            )
+        _ij_save(fmt)
     else:
         IJ.save_as(None, fmt, path)                               # :3596, IJ.saveAs(format, path)
 
@@ -1407,3 +1417,740 @@ def do_overlay(func) -> float:
         return float("nan")                                       # :6933
     func.interp.error("Unrecognized function name")               # :6935
     return float("nan")
+
+
+# ---------------------------------------------------------------------------
+# Batch 26 (`B26-3`): Core image, selection, calibration, calculator & drawing
+# ---------------------------------------------------------------------------
+
+def get_image_id(func) -> float:
+    """`Functions.getFunctionValue` `GET_ID` arm (`Functions.java:216`)."""
+    func.interp.get_parens()                                      # :216
+    return float(func.get_image().id)                             # :216
+
+
+def selection_type(func) -> float:
+    """`Functions.getSelectionType()`, `Functions.java:1802-1812`."""
+    from pyfiji.ij1.window_manager import WindowManager
+
+    func.interp.get_parens()                                      # :1803
+    if WindowManager.get_image_count() == 0:                      # :1805
+        return -1.0                                               # :1806
+    imp = func.get_image()                                        # :1807
+    r = imp.roi                                                   # :1808
+    if r is not None:                                             # :1809
+        return float(r.type)                                      # :1810
+    return -1.0                                                   # :1811
+
+
+def is_active(func) -> float:
+    """`Functions.isActive()`, `Functions.java:2812-2819`."""
+    from pyfiji.ij1.window_manager import WindowManager
+
+    image_id = _jint(func.get_arg())                              # :2813
+    imp = WindowManager.current_image                             # :2814
+    if imp is None or imp.id != image_id:                         # :2815
+        return 0.0                                                # :2816
+    return 1.0                                                    # :2818
+
+
+def selection_contains(func) -> float:
+    """`Functions.selectionContains()`, `Functions.java:7690-7698`."""
+    x = _jround(func.get_first_arg())                             # :7691
+    y = _jround(func.get_last_arg())                              # :7692
+    imp = func.get_image()                                        # :7693
+    r = imp.roi                                                   # :7694
+    if r is None:                                                 # :7695
+        func.interp.error("Selection required")                   # :7696
+    return 1.0 if r.contains(x, y) else 0.0                       # :7697
+
+
+def selection_name(func) -> str:
+    """`Functions.selectionName()`, `Functions.java:4492-4500`."""
+    func.interp.get_parens()
+    r = func.get_image().roi                                      # :4493
+    name = None                                                   # :4494
+    if r is None:                                                 # :4495
+        func.interp.error("No selection")                         # :4496
+    else:
+        name = r.name                                             # :4498
+    return name if name is not None else ""                       # :4499
+
+
+def set_selection_name(func) -> None:
+    """`Functions.setSelectionName()`, `Functions.java:4484-4490`."""
+    r = func.get_image().roi                                      # :4485
+    if r is None:                                                 # :4486
+        func.interp.error("No selection")                         # :4487
+    else:
+        r.name = func.get_string_arg()                            # :4489
+
+
+def set_selection_location(func) -> None:
+    """`Functions.setSelectionLocation()`, `Functions.java:4851-4860`."""
+    x = _jround(func.get_first_arg())                             # :4852
+    y = _jround(func.get_last_arg())                              # :4853
+    imp = func.get_image()                                        # :4854
+    r = imp.roi                                                   # :4855
+    if r is None:                                                 # :4856
+        func.interp.error("Selection required")                   # :4857
+    r.set_location(x, y)                                          # :4858
+    imp.draw()                                                    # :4859
+
+
+def get_metadata(func) -> str:
+    """`Functions.getMetadata()`, `Functions.java:4257-4274`."""
+    from pyfiji.ij1.interpreter import _to_lower_us
+
+    imp = func.get_image()                                        # :4259
+    if (func.interp.next_token() == ord('(')
+            and func.interp.next_next_token() != ord(')')):       # :4260
+        kind = _to_lower_us(func.get_string_arg())                # :4261
+    else:
+        func.interp.get_parens()                                  # :4263
+        kind = "label" if imp.stack_size() > 1 else "info"        # :4264
+    if "info" in kind:                                            # :4267
+        raw = imp.get_property("Info")                            # :4268
+        metadata = raw if isinstance(raw, str) else None
+    else:
+        metadata = imp.slice_label(imp.current_slice)             # :4270
+    return metadata if metadata is not None else ""               # :4271-4273
+
+
+def set_metadata(func) -> None:
+    """`Functions.setMetadata()`, `Functions.java:4228-4255`."""
+    from pyfiji.ij1.interpreter import Interpreter
+
+    metadata = None                                               # :4229
+    arg1 = func.get_first_string()                                # :4230
+    if func.interp.next_token() == ord(','):                      # :4231
+        metadata = func.get_last_string()                         # :4232
+    else:
+        func.interp.get_right_paren()                             # :4234
+    imp = func.get_image()                                        # :4235
+    is_info = False                                               # :4236
+    if metadata is None:                                          # :4237
+        metadata = arg1                                           # :4238
+        if imp.stack_size() == 1:                                 # :4239
+            is_info = True                                        # :4240
+        if metadata.startswith("Info:"):                          # :4241
+            metadata = metadata[5:]                               # :4242
+            is_info = True                                        # :4243
+    else:
+        is_info = arg1.startswith("info") or arg1.startswith("Info")  # :4246
+    if metadata is not None and len(metadata) == 0:               # :4247
+        metadata = None                                           # :4248
+    if is_info:                                                   # :4249
+        imp.set_property("Info", metadata)                        # :4250
+    else:
+        imp.set_slice_label(metadata, imp.current_slice)          # :4252
+        if not Interpreter.is_batch_mode():                       # :4253
+            imp.repaint_window()
+
+
+def reset_threshold(func) -> None:
+    """`Functions.doFunction` `RESET_THRESHOLD` (`Functions.java:104`, `IJ.java:1560-1571`)."""
+    from pyfiji.ij1 import threshold_adjuster
+
+    func.interp.get_parens()                                      # :104
+    imp = func.get_image()                                        # IJ.java:1561
+    imp.reset_threshold()                                         # IJ.java:1567
+    imp.update_and_draw()                                         # IJ.java:1569
+    threshold_adjuster.update()                                   # IJ.java:1570
+    func.reset_image()                                            # :104
+
+
+def invert_(func) -> None:
+    """`MacroConstants.INVERT` (`MacroConstants.java:28`): invert the active image or ROI."""
+    from pyfiji.ij1 import image_processor
+    from pyfiji.ij1.image_plus import GRAY16
+
+    func.interp.get_parens()
+    imp = func.get_image()
+    plane = imp.processor()
+    rect = imp.roi.bounds_rect() if imp.roi is not None else None
+    out = image_processor.invert(plane, rect)
+    imp.plane()[...] = out.pixels
+    if plane.image_type == GRAY16 and out.dmin is not None and out.dmax is not None:
+        imp.set_display_range(out.dmin, out.dmax)
+    func.update_and_draw()
+    func.reset_image()
+
+
+def do_wand(func) -> None:
+    """`Functions.doWand()`, `Functions.java:6653-6665`."""
+    from pyfiji.ij1.ij import IJ
+
+    x = _jint(func.get_first_arg())                               # :6654
+    y = _jint(func.get_next_arg())                                # :6655
+    tolerance = 0.0                                               # :6656
+    mode = None                                                   # :6657
+    if func.interp.next_token() == ord(','):                      # :6658
+        tolerance = func.get_next_arg()                           # :6659
+        mode = func.get_next_string()                             # :6660
+    func.interp.get_right_paren()                                 # :6662
+    IJ.do_wand(x, y, tolerance, mode)                             # :6663
+    func.reset_image()                                            # :6664
+
+
+def set_line_width(func) -> None:
+    """`Functions.setLineWidth(int)`, `Functions.java:134, :330-337`."""
+    width = _jint(func.get_arg())                                 # :134
+    func.globalLineWidth = width                                  # :336
+
+
+def set_tool(func) -> None:
+    """`Functions.setTool()`, `Functions.java:5632-5640` & `IJ.setTool`, `IJ.java:1687-1695`."""
+    from pyfiji.ij1 import toolbar
+
+    func.interp.get_left_paren()                                  # :5633
+    if func.is_string_arg():                                      # :5634
+        ok = toolbar.set_tool_by_name(func.get_string())          # :5635
+        if not ok:                                                # :5636
+            func.interp.error("Unrecognized tool name")
+    else:
+        toolbar.set_tool(_jint(func.interp.get_expression()))     # :5638
+    func.interp.get_right_paren()                                 # :5639
+
+
+def get_min_and_max(func) -> None:
+    """`Functions.getMinAndMax()`, `Functions.java:3207-3218`."""
+    min_var = func.get_first_variable()                           # :3208
+    max_var = func.get_last_variable()                            # :3209
+    imp = func.get_image()                                        # :3210
+    v1, v2 = imp.display_range()                                  # :3211-3212
+    cal = imp.calibration                                         # :3213
+    min_var.set_value(float(cal.get_c_value(v1)))                 # :3214, :3216
+    max_var.set_value(float(cal.get_c_value(v2)))                 # :3215, :3217
+
+
+def get_bounds(func, int_values: bool) -> None:
+    """`Functions.getBounds(boolean)`, `Functions.java:2735-2762`."""
+    x_var = func.get_first_variable()                             # :2736
+    y_var = func.get_next_variable()                              # :2737
+    w_var = func.get_next_variable()                              # :2738
+    h_var = func.get_last_variable()                              # :2739
+    imp = func.get_image()                                        # :2740
+    r = imp.roi                                                   # :2741
+    if r is not None:                                             # :2742
+        bx, by, bw, bh = (
+            r.bounds_rect() if int_values else r.float_bounds()   # :2744 / :2750
+        )
+        x_var.set_value(float(bx))                                # :2745 / :2751
+        y_var.set_value(float(by))                                # :2746 / :2752
+        w_var.set_value(float(bw))                                # :2747 / :2753
+        h_var.set_value(float(bh))                                # :2748 / :2754
+    else:
+        x_var.set_value(0.0)                                      # :2757
+        y_var.set_value(0.0)                                      # :2758
+        w_var.set_value(float(imp.width))                         # :2759
+        h_var.set_value(float(imp.height))                        # :2760
+
+
+def get_selection_coordinates(func) -> None:
+    """`Functions.getCoordinates()`, `Functions.java:1466-1503`."""
+    from pyfiji.ij1 import roi as roi_module
+
+    x_var = func.get_first_array_variable()                       # :1467
+    y_var = func.get_last_array_variable()                        # :1468
+    imp = func.get_image()                                        # :1469
+    r = imp.roi                                                   # :1470
+    if r is None:                                                 # :1471
+        func.interp.error("Selection required")                   # :1472
+    if r.type == roi_module.LINE:                                 # :1474
+        x1, y1, x2, y2 = roi_module.line_ends(r)                  # :1478-1481
+        xs, ys = [float(x1), float(x2)], [float(y1), float(y2)]
+    else:
+        xs, ys = r.float_polygon()                                # :1483
+    x_var.set_array([Variable(0, float(x), None) for x in xs])    # :1501
+    y_var.set_array([Variable(0, float(y), None) for y in ys])    # :1502
+
+
+def set_voxel_size(func) -> None:
+    """`Functions.setVoxelSize()`, `Functions.java:3965-3977`."""
+    width = func.get_first_arg()                                  # :3966
+    height = func.get_next_arg()                                  # :3967
+    depth = func.get_next_arg()                                   # :3968
+    unit = func.get_last_string()                                 # :3969
+    imp = func.get_image()                                        # :3970
+    cal = imp.calibration                                         # :3971
+    cal.pixel_width = width                                       # :3972
+    cal.pixel_height = height                                     # :3973
+    cal.pixel_depth = depth                                       # :3974
+    cal.set_unit(unit)                                            # :3975
+    imp.repaint_window()                                          # :3976
+
+
+def _plot_descale_x(plot_obj, x: float) -> float:
+    """`Plot.descaleX(int)`, `Plot.java:1796-1801`."""
+    if plot_obj.x_min == plot_obj.x_max:                          # :1797
+        return float(plot_obj.x_min)
+    xv = (x - plot_obj.x_base_pxl) / plot_obj.x_scale + plot_obj.x_min  # :1798
+    if plot_obj.log_x_axis:                                       # :1799
+        xv = 10.0 ** xv
+    return float(xv)                                              # :1800
+
+
+def _plot_descale_y(plot_obj, y: float) -> float:
+    """`Plot.descaleY(int)`, `Plot.java:1805-1810`."""
+    if plot_obj.y_min == plot_obj.y_max:                          # :1806
+        return float(plot_obj.y_min)
+    yv = (plot_obj.y_base_pxl - y) / plot_obj.y_scale + plot_obj.y_min  # :1807
+    if plot_obj.log_y_axis:                                       # :1808
+        yv = 10.0 ** yv
+    return float(yv)                                              # :1809
+
+
+def _cal_raw_y_with_height(cal, y: float, image_height: int) -> float:
+    """`Calibration.getRawY(double, int)`, `Calibration.java:249-257`."""
+    from pyfiji.ij1 import analyzer, measurements
+
+    if cal.invert_y or (analyzer.get_measurements() & measurements.INVERT_Y) != 0:  # :250
+        if cal.y_origin != 0.0:                                   # :251
+            return cal.y_origin - y / cal.pixel_height            # :252
+        return image_height - y / cal.pixel_height - 1.0          # :254
+    return y / cal.pixel_height + cal.y_origin                    # :256
+
+
+def _cal_raw_z(cal, z: float) -> float:
+    """`Calibration.getRawZ(double)`, `Calibration.java:243-245`."""
+    return z / cal.pixel_depth + cal.z_origin                     # :244
+
+
+def to_scaled(func) -> None:
+    """`Functions.toScaled()`, `Functions.java:7715-7755`."""
+    from pyfiji.ij1 import plot as plot_module
+
+    imp = func.get_image()                                        # :7716
+    plot_obj = imp.get_property(plot_module.PROPERTY_KEY)         # :7717
+    height = imp.height                                           # :7718
+    cal = imp.calibration                                         # :7719
+    func.interp.get_left_paren()                                  # :7720
+    if func.is_array_arg():                                       # :7721
+        xs = func.get_array()                                     # :7722
+        func.interp.get_comma()                                   # :7723
+        ys = func.get_array()                                     # :7724
+        func.interp.get_right_paren()                             # :7725
+        for v in xs:                                              # :7726
+            val = v.get_value()
+            v.set_value(
+                cal.get_x(val) if plot_obj is None
+                else _plot_descale_x(plot_obj, _jint(val + 0.5))  # :7727
+            )
+        for v in ys:                                              # :7728
+            val = v.get_value()
+            v.set_value(
+                cal.get_y_with_height(val, height) if plot_obj is None
+                else _plot_descale_y(plot_obj, _jint(val + 0.5))  # :7729
+            )
+        return
+    xv = func.get_variable()                                      # :7731
+    yv = None                                                     # :7732
+    zv = None                                                     # :7733
+    two_args = func.interp.next_token() == ord(',')               # :7734
+    if two_args:                                                  # :7735
+        func.interp.get_comma()                                   # :7736
+        yv = func.get_variable()                                  # :7737
+    three_args = func.interp.next_token() == ord(',')             # :7739
+    if three_args:                                                # :7740
+        func.interp.get_comma()                                   # :7741
+        zv = func.get_variable()                                  # :7742
+    func.interp.get_right_paren()                                 # :7744
+    x = xv.get_value()                                            # :7745
+    if two_args:                                                  # :7746
+        y = yv.get_value()                                        # :7747
+        xv.set_value(
+            cal.get_x(x) if plot_obj is None
+            else _plot_descale_x(plot_obj, _jint(x + 0.5))        # :7748
+        )
+        yv.set_value(
+            cal.get_y_with_height(y, height) if plot_obj is None
+            else _plot_descale_y(plot_obj, _jint(y + 0.5))        # :7749
+        )
+        if three_args:                                            # :7750
+            zv.set_value(cal.get_z(zv.get_value()))               # :7751
+    else:
+        xv.set_value(x * cal.pixel_width)                         # :7753
+
+
+def to_unscaled(func) -> None:
+    """`Functions.toUnscaled()`, `Functions.java:7757-7797`."""
+    from pyfiji.ij1 import plot as plot_module
+
+    imp = func.get_image()                                        # :7758
+    plot_obj = imp.get_property(plot_module.PROPERTY_KEY)         # :7759
+    height = imp.height                                           # :7760
+    cal = imp.calibration                                         # :7761
+    func.interp.get_left_paren()                                  # :7762
+    if func.is_array_arg():                                       # :7763
+        xs = func.get_array()                                     # :7764
+        func.interp.get_comma()                                   # :7765
+        ys = func.get_array()                                     # :7766
+        func.interp.get_right_paren()                             # :7767
+        for v in xs:                                              # :7768
+            val = v.get_value()
+            v.set_value(
+                cal.get_raw_x(val) if plot_obj is None
+                else plot_obj.scale_x_to_pxl(val)                 # :7769
+            )
+        for v in ys:                                              # :7770
+            val = v.get_value()
+            v.set_value(
+                _cal_raw_y_with_height(cal, val, height) if plot_obj is None
+                else plot_obj.scale_y_to_pxl(val)                 # :7771
+            )
+        return
+    xv = func.get_variable()                                      # :7773
+    yv = None                                                     # :7774
+    zv = None                                                     # :7775
+    two_args = func.interp.next_token() == ord(',')               # :7776
+    if two_args:                                                  # :7777
+        func.interp.get_comma()                                   # :7778
+        yv = func.get_variable()                                  # :7779
+    three_args = func.interp.next_token() == ord(',')             # :7781
+    if three_args:                                                # :7782
+        func.interp.get_comma()                                   # :7783
+        zv = func.get_variable()                                  # :7784
+    func.interp.get_right_paren()                                 # :7786
+    x = xv.get_value()                                            # :7787
+    if two_args:                                                  # :7788
+        y = yv.get_value()                                        # :7789
+        xv.set_value(
+            cal.get_raw_x(x) if plot_obj is None
+            else plot_obj.scale_x_to_pxl(x)                       # :7790
+        )
+        yv.set_value(
+            _cal_raw_y_with_height(cal, y, height) if plot_obj is None
+            else plot_obj.scale_y_to_pxl(y)                       # :7791
+        )
+        if three_args:                                            # :7792
+            zv.set_value(_cal_raw_z(cal, zv.get_value()))         # :7793
+    else:
+        xv.set_value(x / cal.pixel_width)                         # :7795
+
+
+def _get_image_arg(func):
+    """`Functions.getImageArg()`, `Functions.java:4276-4287`."""
+    from pyfiji.ij1.window_manager import WindowManager
+
+    if func.is_string_arg():                                      # :4278
+        img = WindowManager.get_image_by_title(func.get_string())  # :4279-4280
+    else:
+        img = WindowManager.get_image(_jint(func.interp.get_expression()))  # :4282-4283
+    if img is None:                                               # :4285
+        func.interp.error("Image not found")
+    return img
+
+
+def image_calculator(func) -> None:
+    """`Functions.imageCalculator()`, `Functions.java:4289-4299` & `ImageCalculator.java:115-126`."""
+    from pyfiji.ij1 import image_calculator as ic_module
+    from pyfiji.ij1.ij import IJ
+
+    operator = func.get_first_string()                            # :4290
+    func.interp.get_comma()                                       # :4291
+    img1 = _get_image_arg(func)                                   # :4292
+    func.interp.get_comma()                                       # :4293
+    img2 = _get_image_arg(func)                                   # :4294
+    func.interp.get_right_paren()                                 # :4295
+    ic = ic_module.ImageCalculator()                              # :4296
+    ic.macro_call = True                                          # ImageCalculator.java:123
+    ic_module.operator = ic_module.get_operator(operator)         # ImageCalculator.java:117
+    if ic_module.operator == -1:                                  # ImageCalculator.java:118-119
+        IJ.error("Image Calculator", "No valid operator")
+    else:
+        ic_module.create_window = "create" in operator            # ImageCalculator.java:120
+        ic_module.float_result = "32" in operator or "float" in operator  # ImageCalculator.java:121
+        ic.process_stack = "stack" in operator                    # ImageCalculator.java:122
+        img3 = ic.calculate(img1, img2, True)                     # ImageCalculator.java:124
+        if img3 is not None:                                      # ImageCalculator.java:125
+            img3.show()
+    func.reset_image()                                            # :4298
+
+
+def get_histogram(func) -> None:
+    """`Functions.getHistogram()`, `Functions.java:1920-1987`."""
+    from pyfiji.ij1 import (
+        image_processor,
+        image_statistics,
+        measurements as meas,
+        plugin_filter_runner,
+    )
+    from pyfiji.ij1.image_plus import GRAY16
+    from pyfiji.ij1.macro_constants import NUMBER
+
+    func.interp.get_left_paren()                                  # :1921
+    values = None                                                 # :1922
+    if func.interp.next_token() == NUMBER:                        # :1923
+        func.interp.get_expression()                              # :1924
+    else:
+        values = func.get_array_variable()                        # :1926
+    counts = func.get_next_array_variable()                       # :1927
+    func.interp.get_comma()                                       # :1928
+    n_bins = _jint(func.interp.get_expression())                  # :1929
+    imp = func.get_image()                                        # :1930
+    hist_min = 0.0                                                # :1931
+    hist_max = 0.0                                                # :1931
+    set_min_max = False                                           # :1932
+    bit_depth = imp.bit_depth()                                   # :1933
+    if func.interp.next_token() == ord(','):                      # :1934
+        hist_min = func.get_next_arg()                            # :1935
+        hist_max = func.get_last_arg()                            # :1936
+        if bit_depth in (8, 24):                                  # :1937
+            func.interp.error(
+                "16 or 32-bit image required to set histMin and histMax")  # :1938
+        set_min_max = True                                        # :1939
+    else:
+        func.interp.get_right_paren()                             # :1941
+    if n_bins == 65536 and bit_depth == 16:                       # :1942
+        rect = imp.roi.bounds_rect() if imp.roi is not None else None
+        mask = plugin_filter_runner.mask_of(imp)
+        hist = image_statistics.get_histogram(imp.processor(), rect, mask)  # :1948
+        array = counts.get_array()                                # :1943
+        if array is not None and len(array) == n_bins:            # :1949
+            for i in range(n_bins):                               # :1950-1951
+                array[i].set_value(float(hist[i]))
+        else:
+            counts.set_array([Variable(0, float(hist[i]), None) for i in range(n_bins)])  # :1953
+        return                                                    # :1954
+    custom_8bit = False                                           # :1957
+    m_flags = meas.AREA + meas.MEAN + meas.MODE + meas.MIN_MAX
+    if bit_depth in (8, 24) and n_bins != 256:                    # :1958
+        short_plane = image_processor.convert_to_short(imp.processor(), False)  # :1959
+        imp2 = imp.create_image_plus()                            # :1960
+        imp2.set_processor(None, short_plane.pixels, GRAY16)      # :1961
+        stats = imp2.get_statistics(m_flags, n_bins, 0.0, 256.0)  # :1962
+        custom_8bit = True                                        # :1963
+    elif set_min_max:                                             # :1964
+        stats = imp.get_statistics(m_flags, n_bins, hist_min, hist_max)  # :1965
+    else:
+        stats = imp.get_statistics(m_flags, n_bins)               # :1967
+    if values is not None:                                        # :1968
+        cal = imp.calibration                                     # :1969
+        value = float(cal.get_c_value(stats.hist_min))            # :1971
+        inc = 1.0                                                 # :1972
+        if bit_depth in (16, 32) or cal.calibrated() or custom_8bit:  # :1973
+            inc = (float(cal.get_c_value(stats.hist_max))
+                   - float(cal.get_c_value(stats.hist_min))) / stats.n_bins  # :1974
+        val_vars = []                                             # :1975-1979
+        for _ in range(n_bins):
+            val_vars.append(Variable(0, value, None))
+            value += inc
+        values.set_array(val_vars)
+    array = counts.get_array()                                    # :1981
+    if array is not None and len(array) == n_bins:                # :1982
+        for i in range(n_bins):                                   # :1983-1984
+            array[i].set_value(float(stats.histogram[i]))
+    else:
+        counts.set_array(
+            [Variable(0, float(stats.histogram[i]), None) for i in range(n_bins)]
+        )                                                         # :1986
+
+
+def set_rgb_weights(func) -> None:
+    """`Functions.setRGBWeights()`, `Functions.java:4301-4308`."""
+    from pyfiji.ij1 import color_processor
+
+    r = func.get_first_arg()                                      # :4302
+    g = func.get_next_arg()                                       # :4303
+    b = func.get_last_arg()                                       # :4304
+    if getattr(func.interp, "rgbWeights", None) is None:          # :4305
+        func.interp.rgbWeights = color_processor.weighting_factors()  # :4306
+    color_processor.set_weighting_factors(r, g, b)                # :4307
+
+
+def setup_undo(func) -> None:
+    """`Functions.doFunction` `SETUP_UNDO` arm (`Functions.java:155`)."""
+    from pyfiji.ij1 import undo
+
+    func.interp.get_parens()                                      # :155
+    undo.Undo.setup(undo.MACRO, func.get_image())                 # :155
+
+
+def _resolve_drawing_value(func, plane):
+    """`Functions.getProcessor:929-934`'s three-way chain as a `fill_value` argument."""
+    from pyfiji.ij1 import image_processor, toolbar
+
+    if func.globalColor is not None:                              # :929-930
+        return image_processor.color_value(plane, func.globalColor)
+    if not math.isnan(func.globalValue):                          # :931-932
+        return float(func.globalValue)
+    return image_processor.color_value(plane, toolbar.get_foreground_color())  # :934
+
+
+def do_ip_method(func, identifier: int) -> None:
+    """`Functions.doIPMethod(int)`, `Functions.java:1052-1074` (`snapshot`, `reset`, `fill`)."""
+    from pyfiji.ij1 import image_processor, plugin_filter_runner
+    from pyfiji.ij1.image_plus import GRAY16, GRAY32
+
+    func.interp.get_parens()                                      # :1053
+    imp = func.get_image()                                        # :1054
+    plane = imp.processor()
+    key = (imp.id, imp.current_slice)
+    if identifier == 333:  # SNAPSHOT                             # :1056
+        plane, snap_pixels = image_processor.snapshot(plane)
+        if plane.image_type in (GRAY16, GRAY32) and plane.dmin is not None and plane.dmax is not None:
+            imp.set_display_range(plane.dmin, plane.dmax)
+        func._snapshots[key] = snap_pixels
+    elif identifier == 334:  # RESET                              # :1057
+        snap_pixels = func._snapshots.get(key)
+        if snap_pixels is not None:
+            out = image_processor.reset(plane, snap_pixels)       # :1058
+            if plane.image_type == GRAY16 and out.dmin is not None and out.dmax is not None:
+                imp.set_display_range(out.dmin, out.dmax)
+        func.updateNeeded = True                                  # :1059
+    elif identifier == 335:  # FILL                               # :1061
+        r = imp.roi                                               # :1063
+        value = _resolve_drawing_value(func, plane)
+        if r is None:                                             # :1064
+            out = image_processor.fill(plane, None, value)        # :1065-1066
+        else:
+            rect = r.bounds_rect()                                # :1068
+            mask = plugin_filter_runner.mask_of(imp)              # :1069
+            if mask is not None:
+                mask = image_processor.set_roi_mask(plane, rect, mask)
+            out = image_processor.fill(plane, rect, value, mask)  # :1069
+        imp.plane()[...] = out.pixels
+        imp.update_and_draw()                                     # :1071
+
+
+def change_values(func) -> None:
+    """`Functions.changeValues()`, `Functions.java:1135-1179`."""
+    from pyfiji.ij1 import image_processor, plugin_filter_runner
+    from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
+
+    darg1 = func.get_first_arg()                                  # :1136
+    darg2 = func.get_next_arg()                                   # :1137
+    darg3 = func.get_last_arg()                                   # :1138
+    imp = func.get_image()                                        # :1139
+    plane = imp.processor()                                       # :1140
+    r = imp.roi                                                   # :1141
+    rect = None
+    mask = None
+    if r is not None and r.is_area():                             # :1143-1148
+        rect = r.bounds_rect()
+        raw_mask = plugin_filter_runner.mask_of(imp)
+        if raw_mask is not None:
+            mask = image_processor.set_roi_mask(plane, rect, raw_mask)
+    x0, y0, rw, rh = image_processor.set_roi(plane, rect)         # :1151-1155
+    if rw > 0 and rh > 0:
+        pixels = imp.plane()
+        region = pixels[y0:y0 + rh, x0:x0 + rw]
+        img_type = plane.image_type
+        if img_type == GRAY32:                                    # :1156
+            vals = region.astype(np.float64)
+            if math.isnan(darg1) and math.isnan(darg2):           # :1166
+                hit = np.isnan(vals)
+            else:
+                hit = (vals >= darg1) & (vals <= darg2)           # :1165
+            if mask is not None and mask.shape == region.shape:   # :1176
+                hit = hit & (mask != 0)
+            region[hit] = np.float32(darg3)                       # :1170
+        elif imp.bit_depth() == 24 or img_type == COLOR_RGB:      # :1157
+            lo = _jint(darg1) & 0xFFFFFF                          # :1158
+            hi = _jint(darg2) & 0xFFFFFF                          # :1159
+            vals = region.astype(np.int64) & 0xFFFFFF             # :1164
+            hit = (vals >= lo) & (vals <= hi)                     # :1165
+            if mask is not None and mask.shape == region.shape:   # :1176
+                hit = hit & (mask != 0)
+            region[hit] = np.uint32(_jint(darg3) & 0xFFFFFFFF)    # :1172
+        else:
+            vals = region.astype(np.int64)                        # :1164
+            hit = (vals >= darg1) & (vals <= darg2)               # :1165
+            if mask is not None and mask.shape == region.shape:   # :1176
+                hit = hit & (mask != 0)
+            rep = _jint(darg3)                                    # :1172
+            if img_type == GRAY16:
+                rep = 65535 if rep > 65535 else (0 if rep < 0 else rep)
+                region[hit] = np.uint16(rep)
+            else:
+                rep = 255 if rep > 255 else (0 if rep < 0 else rep)
+                region[hit] = np.uint8(rep)
+    imp.update_and_draw()                                         # :1177
+    func.updateNeeded = False                                     # :1178
+
+
+def move_to(func) -> None:
+    """`Functions.moveTo()`, `Functions.java:1017-1024`."""
+    func.interp.get_left_paren()                                  # :1018
+    x = _jround(func.interp.get_expression())                     # :1019
+    func.interp.get_comma()                                       # :1020
+    y = _jround(func.interp.get_expression())                     # :1021
+    func.interp.get_right_paren()                                 # :1022
+    imp = func.get_image()                                        # :1023
+    func._pen_pos[imp.id] = (x, y)                                # :1023
+
+
+def line_to(func) -> None:
+    """`Functions.lineTo()`, `Functions.java:1026-1035`."""
+    from pyfiji.ij1 import image_processor
+
+    func.interp.get_left_paren()                                  # :1027
+    x = _jround(func.interp.get_expression())                     # :1028
+    func.interp.get_comma()                                       # :1029
+    y = _jround(func.interp.get_expression())                     # :1030
+    func.interp.get_right_paren()                                 # :1031
+    imp = func.get_image()                                        # :1032
+    plane = imp.processor()
+    cx, cy = func._pen_pos.get(imp.id, (0, 0))
+    value = _resolve_drawing_value(func, plane)
+    line_width = max(func.globalLineWidth, 1)
+    out = image_processor.draw_line(plane, cx, cy, x, y, value, line_width=line_width)  # :1033
+    imp.plane()[...] = out.pixels
+    func._pen_pos[imp.id] = (x, y)
+    func.update_and_draw()                                        # :1034
+
+
+def draw_line(func) -> None:
+    """`Functions.drawLine()`, `Functions.java:1037-1050`."""
+    from pyfiji.ij1 import image_processor
+
+    func.interp.get_left_paren()                                  # :1038
+    x1 = _jround(func.interp.get_expression())                    # :1039
+    func.interp.get_comma()                                       # :1040
+    y1 = _jround(func.interp.get_expression())                    # :1041
+    func.interp.get_comma()                                       # :1042
+    x2 = _jround(func.interp.get_expression())                    # :1043
+    func.interp.get_comma()                                       # :1044
+    y2 = _jround(func.interp.get_expression())                    # :1045
+    func.interp.get_right_paren()                                 # :1046
+    imp = func.get_image()                                        # :1047
+    plane = imp.processor()
+    value = _resolve_drawing_value(func, plane)
+    line_width = max(func.globalLineWidth, 1)
+    out = image_processor.draw_line(plane, x1, y1, x2, y2, value, line_width=line_width)  # :1048
+    imp.plane()[...] = out.pixels
+    func._pen_pos[imp.id] = (x2, y2)
+    func.update_and_draw()                                        # :1049
+
+
+def draw_or_fill(func, identifier: int) -> None:
+    """`Functions.drawOrFill(int)`, `Functions.java:3813-3826` (`drawRect`, `fillRect`, `drawOval`, `fillOval`)."""
+    from pyfiji.ij1 import image_processor, roi as roi_module
+
+    x = _jint(func.get_first_arg())                               # :3814
+    y = _jint(func.get_next_arg())                                # :3815
+    width = _jint(func.get_next_arg())                            # :3816
+    height = _jint(func.get_last_arg())                           # :3817
+    imp = func.get_image()                                        # :3818
+    plane = imp.processor()
+    value = _resolve_drawing_value(func, plane)
+    line_width = max(func.globalLineWidth, 1)
+    if identifier == 388:  # DRAW_RECT                            # :3820
+        out = image_processor.draw_rect(
+            plane, x, y, width, height, value, line_width=line_width)
+    elif identifier == 376:  # FILL_RECT                          # :3821
+        out = image_processor.fill_rect(plane, x, y, width, height, value)
+    elif identifier == 389:  # DRAW_OVAL                          # :3822
+        if width * height > 4 * plane.width * plane.height:       # ImageProcessor.java:1331
+            out = plane
+        else:
+            xs, ys = roi_module.oval_polygon(x, y, max(width, 1), max(height, 1))
+            out = image_processor.draw_polygon(
+                plane, xs, ys, value, line_width=line_width)
+    else:  # FILL_OVAL (390)                                      # :3823
+        out = image_processor.fill_oval(plane, x, y, width, height, value)
+    if out is not plane:
+        imp.plane()[...] = out.pixels
+    func.update_and_draw()                                        # :3825
+
