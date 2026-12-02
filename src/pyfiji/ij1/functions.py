@@ -267,6 +267,10 @@ _TOOL_ID = 1049
 _GET_STRING_WIDTH = 1054
 _EVAL = 2014
 
+#: Batch 29 (`B29-2`) built-in IDs present in `macro_constants` tables without module constants.
+_FIT = 1055
+_PLOT = 1058
+
 #: Headless-safe in-process string clipboard backing `String.copy` / `String.copyResults` /
 #: `String.paste` when no Qt `clipboard.system_clipboard` text writer is installed.
 _STRING_CLIPBOARD: str = ""
@@ -378,7 +382,9 @@ BUILT_IDS = frozenset(
        _WAIT_FOR_USER, _MAKE_TEXT, _GET_DISPLAYED_AREA, _MAKE_ARROW,
        _MAKE_ROTATED_RECTANGLE, _GET_NUMBER, _GET_BOOLEAN, _GET_ZOOM,
        _IS_KEY_DOWN, _SCREEN_WIDTH, _SCREEN_HEIGHT, _TOOL_ID,
-       _GET_STRING_WIDTH, _EVAL))
+       _GET_STRING_WIDTH, _EVAL,
+       # Batch 29 (B29-2): Fit.* and Plot.* macro namespaces
+       _FIT, _PLOT))
 
 
 class Functions:
@@ -518,6 +524,11 @@ class Functions:
         #: `:62` — `(imp, stack_slice_1based)` set by `setZCoordinate` (`:1014`) and cleared
         #: by `get_image()` / `reset_image()`.
         self._default_ip = None
+        #: `:36`, `:48-50` — `Plot plot`, `CurveFitter fitter`, `showFitDialog`, `logFitResults`.
+        self.plot = None
+        self.fitter = None
+        self.showFitDialog = False
+        self.logFitResults = False
 
     # -- the five dispatchers ------------------------------------------------------------
 
@@ -619,6 +630,12 @@ class Functions:
             if identifier == _TOOL_ID:
                 return ui_misc.tool_id(self)                      # :235
             return ui_misc.get_string_width(self)                 # :240
+        if identifier in (_FIT, _PLOT):
+            from pyfiji.ij1 import macro_builtins_fit_plot as fit_plot
+
+            if identifier == _FIT:
+                return fit_plot.do_fit(self)                      # :241
+            return fit_plot.do_plot(self)                         # :244
         self._refuse(identifier, "a numeric built-in")
         return 0.0
 
