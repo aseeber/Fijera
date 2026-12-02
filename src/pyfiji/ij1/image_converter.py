@@ -3,15 +3,14 @@
 `convertToGray8` (milestone 1's conversion, `docs/wayfinder/first-milestones.md`),
 `convertToGray32` (#92's), [#365](https://github.com/aseeber/PyFiji/issues/365)'s
 `convertToGray16` and `convertToRGB`, [#606](https://github.com/aseeber/PyFiji/issues/606)'s
-`convertRGBtoIndexedColor`, and `convertToRGBStack` / `convertToHSB` / `convertToHSB32`
-are transcribed — so **all thirteen of the class's `convertTo*`/`convert*To*` methods are
-here** and eight of them convert.
+`convertRGBtoIndexedColor`, `convertRGBStackToRGB`, and `convertToRGBStack` /
+`convertToHSB` / `convertToHSB32` are transcribed — so **all thirteen of the class's
+`convertTo*`/`convert*To*` methods are here** and nine of them convert.
 
-**The other five are their type guards and nothing else**, which is a shape worth naming
-before reading them. `convertToLab`, `convertRGBStackToRGB`, `convertHSBToRGB`,
-`convertHSB32ToRGB`, and `convertLabToRGB` open with a test that throws
-`IllegalArgumentException` — *"Image must be RGB"*, *"2 or 3 slice 8-bit stack required"*,
-*"3-slice 8-bit stack required"*, *"3-slice 32-bit stack required"* — and **the guard is
+**The other four are their type guards and nothing else**, which is a shape worth naming
+before reading them. `convertToLab`, `convertHSBToRGB`, `convertHSB32ToRGB`, and
+`convertLabToRGB` open with a test that throws `IllegalArgumentException` — *"Image must be
+RGB"*, *"3-slice 8-bit stack required"*, *"3-slice 32-bit stack required"* — and **the guard is
 what every `Image ▸ Type` refusal on non-RGB stacks executes**. So those guards are
 transcriptions of measured behaviour and the bodies below them are named absences reached
 only by an RGB or labelled-stack input — see each method for which mechanism it names.
@@ -191,24 +190,9 @@ def convert_and_calibrate(imp, type_name: str) -> None:
 
     WHAT IS REFUSED, AND EACH BY NAME
     =================================
-    Two arms, and neither is *this* method falling short:
-
-    * **32-bit input on the 8-bit arm** — `ip.convertToByte(true)` on a `FloatProcessor` is
-      `TypeConverter.convertFloatToByte`. `convert_to_gray8`'s uncalibrated arm (`:36`)
-      reaches that method and runs it; this arm still refuses it by name.
-    * **A calibrated 16-bit image**, which `:32-33` sends through `convertToGray32` first
-      and therefore arrives here as 32-bit. The refusal is the one above; the reference's
-      `s16` and `cal16` rows are what it covers.
-
-    **`"16-bit"` WAS THE THIRD AND [#365](https://github.com/aseeber/PyFiji/issues/365)
-    RETIRED IT.** The refusal read *"`convertToGray16` is not built, which is the only
-    caller that passes `'16-bit'`"* — a sentence about a **caller**, so it stopped being
-    true the moment that caller was built, and it named
-    `TypeConverter.convertByteToShort`/`convertFloatToShort` as the absence when both had
-    existed since #86. Nothing had to be built to retire it; the arm is
-    `ip.convertToShort(true)` and every one of that method's four cases was already here.
-    *A refusal whose sentence is about a caller rather than about a missing method goes
-    stale silently, because the thing it points at is not what a reader would check.*
+    `_stack_extremes` still refuses a stack with an active ROI (`StackStatistics` with a
+    selection). The 32-bit `convert_to_byte` arm (`:99`, `:137`, reaching
+    `TypeConverter.convertFloatToByte`) is now transcribed via `type_converter.convert_to_byte`.
     """
     from pyfiji.ij1.image_processor import Plane
 
@@ -233,10 +217,6 @@ def convert_and_calibrate(imp, type_name: str) -> None:
 
     if stack_size > 1:                                            # :90
         cal.disable_density_calibration()                         # :91
-        if eight_bit and imp.image_type != GRAY16:
-            raise NotTranscribed(
-                "TypeConverter.convertFloatToByte (TypeConverter.java:76) — "
-                "ImageConverter.convertStack (:137) on a 32-bit stack")
         # :92-94 — `StackStatistics` after the line above is the raw extremes; see the
         # docstring's `stats` paragraph for the measurement that says so. Walked plane by
         # plane rather than through `ArrayPlanes.array`, because `PlaneSource` is the
@@ -308,14 +288,14 @@ def convert_and_calibrate(imp, type_name: str) -> None:
             # call it directly and the reference has both doors.
             pass
         else:
-            raise NotTranscribed(
-                "TypeConverter.convertFloatToByte (TypeConverter.java:76) — "
-                "ImageConverter.convertAndCalibrate (:99) reaches it for a 32-bit image, "
-                "and for a calibrated 16-bit one through :32-33's convertToGray32"
-                if imp.image_type == GRAY32 else
-                "TypeConverter.convertRGBToByte's calibrated caller "
-                "(ImageConverter.java:99) — convertAndCalibrate on a colour processor, "
-                "which no menu row reaches because :30 admits only GRAY16 and GRAY32")
+            from pyfiji.ij1 import type_converter
+
+            out = type_converter.convert_to_byte(imp.processor(), True)  # :99
+            imp.set_processor(None, out.pixels, GRAY8)                   # :102
+            if imp.image_type == GRAY8 and out.palette is None:
+                imp.color_model = grayscale()
+                imp.luts = [grayscale()]
+            _reset_byte_range(imp)
 
     max_range = 255 if eight_bit else 65535                       # :104
     parameters = straight_line_through(min2, max2, max_range)     # :105-113
@@ -574,23 +554,34 @@ class ImageConverter:
                 # `Prefs.useInvertingLut` because that is its other caller.
                 imp.color_model = inverting() if imp.is_inverted_lut() else grayscale()
             else:
-                # :46-48. `ip = new ColorProcessor(imp.getImage())` — the **displayed**
-                # image, so with a display range of 50..200 the ramp is baked into the
-                # pixels and this is not the no-op it looks like. It needs `createImage`
-                # and `ColorProcessor(Image)`, neither of which is transcribed.
-                raise NotTranscribed(
-                    "ImageConverter.convertToGray8's ColorProcessor arm (:46-48) — reached "
-                    "only by a palette ij1's isPseudoColorLut statistic calls real colour, "
-                    "and NOT a no-op, because ij1 rebuilds the ColorProcessor from "
-                    "getImage() and so bakes the display range into the pixels")
+                # :46-48 — `ip = new ColorProcessor(imp.getImage())`, then `convertToByte`.
+                argb = imp.display_argb()                         # :47
+                out = convert_rgb_to_byte(argb)                   # :48
+                imp.set_processor(None, out, GRAY8)               # :48
+                imp.luts = [grayscale()]
+                imp.color_model = grayscale()
+                _reset_byte_range(imp)
         else:
             raise UnsupportedConversion(f"no 8-bit conversion for type {self.type}")
 
-        # :51-54 — the inverting-LUT postlude, single-image only.
-        if prefs.get(prefs.USE_INVERTING_LUT):
-            raise NotTranscribed(
-                "ImageConverter.convertToGray8's inverting-LUT postlude (:51-54) "
-                "— inverts both the LUT and the pixels; no LUT command exists yet")
+        # :50-54 — the inverting-LUT postlude, single-image only.
+        if (prefs.get(prefs.USE_INVERTING_LUT)
+                and imp.image_type in (GRAY8, COLOR_256)
+                and not imp.is_inverted_lut()
+                and not imp.is_color_lut()):                    # :51
+            from pyfiji.ij1 import image_processor
+            from pyfiji.ij1.image_plus import ArrayPlanes
+
+            current = imp.color_model
+            if current is None:
+                current = grayscale()
+            inverted_lut = image_processor.invert_lut(current)    # :52
+            image_processor.set_color_model(imp, inverted_lut)
+            inv = image_processor.invert(imp.processor())         # :53
+            if isinstance(imp.planes, ArrayPlanes):
+                imp.planes.plane(0, 0, 0)[:] = inv.pixels
+            else:
+                imp.set_processor(None, inv.pixels, imp.image_type)
 
     def convert_to_gray16(self):
         """ImageConverter.convertToGray16, ImageConverter.java:58-77.
@@ -958,26 +949,38 @@ class ImageConverter:
         **Reached only through `Converter.convert:60-62`'s `stack.isRGB()`**, which is a test
         on slice 1's *label* being `"Red"` (`ImageStack.java:360-362`) — so a 3-slice 8-bit
         stack is turned into an RGB image only if something labelled it, and the only thing
-        that does is `convertToRGBStack` above. Neither ADR 0014 specimen carries the label,
-        which is why `command-effects.tsv:150`'s `RGB Color` cell is the plain
-        `StackConverter.convertToRGB` and not this.
+        that does is `convertToRGBStack` above.
 
         **A two-slice stack is legal here and the blue channel is then zeros** (`:294-297`),
         which is the one arm of the five that a reading of the menu would not predict.
-
-        `imp.setImage(Image)` and `imp.killStack()` are the absences: the first takes a
-        `java.awt.Image` and re-derives the type from it, and the second drops the stack
-        outright, neither of which ADR 0007's plane source has a door for.
         """
+        from pyfiji.ij1 import color_processor, image_processor, image_stack
+        from pyfiji.ij1.image_processor import Plane
+
         imp = self.imp
         size = imp.stack_size()                                      # :285
         if size < 2 or size > 3 or self.type != GRAY8:               # :286-287
             raise UnsupportedConversion("2 or 3 slice 8-bit stack required")
-        raise NotTranscribed(
-            "ImageConverter.convertRGBStackToRGB's body (:288-307) — ColorProcessor.setRGB "
-            "of three byte planes, then ImagePlus.setImage(Image) and ImagePlus.killStack. "
-            "Reached only through Converter.java:60's stack.isRGB(), which is slice 1 being "
-            "labelled 'Red'")
+        width, height = imp.width, imp.height                        # :288-289
+        stack = image_stack.stack_of(imp)                            # :290
+        r = stack.get_pixels(1)                                      # :291
+        g = stack.get_pixels(2)                                      # :292
+        b = (stack.get_pixels(3) if size > 2                         # :293-297
+             else np.zeros((height, width), dtype=np.uint8))
+        imp.trim_processor()                                         # :298
+        packed = color_processor.set_rgb(r, g, b)                    # :299-300
+        if imp.is_inverted_lut():                                    # :301
+            packed = image_processor.invert(Plane(packed, COLOR_RGB)).pixels  # :302
+        imp.roi = None                                               # :303 -> ImagePlus.java:647
+        imp.set_processor(None, packed, COLOR_RGB)                   # :303 -> :660-664
+        imp.luts = [grayscale()]
+        imp.color_model = grayscale()
+        _reset_byte_range(imp)
+        imp.has_stack = False                                        # :303-304 -> setStackNull
+        imp.slice_labels = None
+        imp.trim_processor()                                         # :304 -> killStack:1845
+        if imp.win is not None:                                      # :303 -> ImagePlus.java:666-670
+            imp.repaint_window()
 
     def convert_hsb_to_rgb(self):
         """ImageConverter.convertHSBToRGB, ImageConverter.java:310-326.
