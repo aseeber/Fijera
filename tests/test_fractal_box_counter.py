@@ -457,31 +457,21 @@ def test_every_equivalent_mutant_carries_its_reason_and_the_two_tables_are_disjo
 
 
 # ---------------------------------------------------------------- 3. the named absences
-def test_the_row_stops_at_ij_gui_plot_and_the_sentence_names_the_four_statements():
-    """`plot()` raises, and everything above `:216` has already been computed when it does.
+def test_the_row_stops_at_ij_gui_plot_and_the_sentence_names_the_four_statements(monkeypatch):
+    """`plot()` now runs (`B29-3` retired `PLOT_ABSENT`), computing the fractal dimension
+    and showing the `Plot` with `CIRCLE` markers and the `"D=..."` label."""
+    from pyfiji.ij1 import image_plus
 
-    The raise is **inside a row that runs** and not a `MENU_GAPS` entry, so it names no
-    mechanism in `command_survey.MECHANISM_NAMES` and is not supposed to — see
-    `test_the_row_registers_a_command_and_declares_no_mechanism_gap`.
-
-    **The sentence moved down two statements with
-    [#570](https://github.com/aseeber/PyFiji/issues/570)**, which built `ij.gui.Plot`'s
-    default line plot: `:216`'s constructor and `:217`'s `setLimits` both run now, and what
-    is left is `:218`'s `PlotWindow.CIRCLE` markers and `:219`'s `addLabel`. The name goes
-    with it — `ij.gui.Plot.addLabel` rather than the bare class — because
-    `tools/claim_audit.py` resolves a claim at the granularity it is made at, and a sentence
-    naming a class this port now transcribes reads as a debt already paid.
-    """
+    assert not hasattr(fbc, "PLOT_ABSENT")
+    shown = []
+    monkeypatch.setattr(image_plus, "show_listener", shown.append)
     f, _imp, plane = fs._primed("border", fs.DEFAULT_SIZES, True)
     assert f.find_margins(plane)
     for i, size in enumerate(fs.DEFAULT_SIZES):
         f.box_count_sums[i] = np.float32(np.log(float(f.count(size, plane))))
-    with pytest.raises(NotTranscribed) as excinfo:
-        f.plot()
-    message = str(excinfo.value)
-    assert message == f"PyFiji has no {fbc.PLOT_ABSENT} yet"
-    assert "ij.gui.Plot.addLabel" in message
-    assert "FractalBoxCounter.plot:219" in message
+    d = f.plot()
+    assert math.isfinite(d)
+    assert len(shown) == 1 and shown[0].title == "Plot"
 
 
 def test_a_box_size_of_zero_never_advances_and_is_asserted_without_being_run():
@@ -651,15 +641,13 @@ def test_a_click_on_a_non_binary_image_clears_the_selection_and_then_refuses():
     assert not image_processor.is_binary(imp.processor())
 
 
-def test_a_click_on_a_binary_image_fills_the_table_and_then_stops_at_the_plot():
-    """The other side of the same statement order: `:228-233` happen, `:236-237` do not.
+def test_a_click_on_a_binary_image_fills_the_table_and_then_stops_at_the_plot(monkeypatch):
+    """`:228-237` end to end now that `plot()` runs (`B29-3`): writes `C<size>`, plots,
+    and appends `D` to the Results table."""
+    from pyfiji.ij1 import image_plus, macro
 
-    `do_box_counts` writes the `C<size>` columns and then calls `plot()`, which raises — so the
-    table a refused click leaves behind is a real, labelled row with no `D`. That is ij1's own
-    order with one statement missing, and it is the whole of what `ij.gui.Plot` costs this row.
-    """
-    from pyfiji.ij1 import macro
-
+    shown = []
+    monkeypatch.setattr(image_plus, "show_listener", shown.append)
     rt = analyzer.get_results_table()
     rt.reset()
     imp = fs._image("border")
@@ -672,8 +660,7 @@ def test_a_click_on_a_binary_image_fills_the_table_and_then_stops_at_the_plot():
     before = (fbc.SIZES_S, fbc.BLACK_BACKGROUND_S)
     macro.set_options("box=2,4,8 black ")
     try:
-        with pytest.raises(NotTranscribed):
-            f.run(imp.processor())
+        f.run(imp.processor())
         moved = (fbc.SIZES_S, fbc.BLACK_BACKGROUND_S)
     finally:
         macro.set_options(None)
@@ -682,8 +669,9 @@ def test_a_click_on_a_binary_image_fills_the_table_and_then_stops_at_the_plot():
     assert rt.size() == 1
     assert rt.get_label(0) == "border"
     assert [rt.get_column_heading(i) for i in range(rt.get_last_column() + 1)
-            if rt.column_exists(i)] == ["C2", "C4", "C8"]
-    assert "D" not in rt.get_column_headings()
+            if rt.column_exists(i)] == ["C2", "C4", "C8", "D"]
+    assert math.isfinite(rt.get_value("D", 0))
+    assert len(shown) == 1 and shown[0].title == "Plot"
     rt.reset()
 
 
@@ -786,20 +774,20 @@ def test_the_fitter_drops_a_nan_pair_and_keeps_an_infinity():
 
 
 def test_the_straight_line_fit_is_the_only_one_and_the_rest_name_the_minimizer():
-    """`CurveFitter.doFit:214-218` against `:219-245`, as the two exceptions they become here.
-
-    `:201`'s range check is **above** the refusal, so an out-of-range fit type is ij1's
-    `IllegalArgumentException` and an in-range unbuilt one is a `NotTranscribed`. A
-    transcription that refused first would report a legal fit type and an illegal one the same
-    way.
+    """`CurveFitter.doFit`: invalid fit types still raise `ValueError`, while `B29-1`
+    transcribed `Minimizer` so nonlinear/polynomial fits (`POLY2`, etc.) now run and
+    only macro-string `doCustomFit` raises `NotTranscribed`.
     """
-    cf = curve_fitter.CurveFitter([1.0, 2.0], [1.0, 2.0])
+    cf = curve_fitter.CurveFitter([1.0, 2.0, 3.0], [1.0, 4.0, 9.0])
     with pytest.raises(ValueError, match="Invalid fit type"):
         cf.do_fit(len(curve_fitter.FIT_LIST))
     with pytest.raises(ValueError, match="Invalid fit type"):
         cf.do_fit(-1)
-    with pytest.raises(NotTranscribed, match="ij.measure.Minimizer"):
-        cf.do_fit(curve_fitter.POLY2)
+    cf.do_fit(curve_fitter.POLY2)
+    assert cf.get_num_params() == 3
+    assert cf.get_params()[:3] == pytest.approx([0.0, 0.0, 1.0], abs=1e-4)
+    with pytest.raises(NotTranscribed, match="doCustomFit"):
+        cf.do_custom_fit("y = a + b*x")
     cf.do_fit(curve_fitter.STRAIGHT_LINE)
     assert cf.linear_regression_used is True
     assert cf.num_regression_params == cf.num_params == 2

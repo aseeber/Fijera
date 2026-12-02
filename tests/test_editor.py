@@ -2439,7 +2439,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **340 -> 343 with Batch 22 (2026-11-27, B22)**: +3 modules (`ui/printer_qt.py`, `ext/samples.py`, `ext/reproducibility.py`).
     # **343 -> 346 with Batch 27 (2026-12-01, B27)**: +3 modules (`ij1/binary_interpolator.py`, `ij1/roi_interpolator.py`, `ij1/macro_builtins_roi_color.py`).
     # **346 -> 347 with Batch 28 (2026-12-01, B28)**: +1 module (`ij1/macro_builtins_ui_misc.py`).
-    assert port_barrier.MODULES == 347
+    # **347 -> 349 with Batch 29 (2026-12-02, B29)**: +2 modules (`ij1/minimizer.py`, `ij1/macro_builtins_fit_plot.py`).
+    assert port_barrier.MODULES == 349
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2863,7 +2864,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **343 -> 340 with Batch 26 (2026-12-01, B26)**: net -3 refusing defs retired across B26-1..B26-4.
     # **340 -> 344 with Batch 27 (2026-12-01, B27)**: net +4 refusing defs (`macro_builtins_roi_color.py` subcommand helpers).
     # **344 -> 341 with Batch 28 (2026-12-01, B28)**: net -3 refusing defs (`ZProjector`, `CurveFitter.get_plot`, `RoiManager.set_properties` vs `macro_builtins_ui_misc` / `macro_builtins_image_io`).
-    assert port_barrier.REFUSING_DEFS == 341
+    # **341 -> 330 with Batch 29 (2026-12-02, B29)**: net -11 refusing defs (`CurveFitter`, `FractalBoxCounter.plot`, `RGBStackMerge.merge_using_rgb_projection`, `ImageConverter`/`StackConverter`, `Thresholder` vs `macro_builtins_fit_plot`).
+    assert port_barrier.REFUSING_DEFS == 330
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3181,7 +3183,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **71 -> 69 with Batch 22 (2026-11-27, B22)**: -2 whole-body refusals (`plugin_installer._refuse`, `printer._refuse`).
     # **69 -> 68 with PR #660 (#652)**: -1 whole-body refusal (`thread_lister._refuse`).
     # **68 -> 67 with Batch 26 (2026-12-01, B26)**: -1 whole-body refusal (`EllipseFitter.draw_ellipse` retired in B26-1).
-    assert port_barrier.WHOLE_BODY_REFUSALS == 67
+    # **67 -> 62 with Batch 29 (2026-12-02, B29)**: -5 whole-body refusals (`B29-1`/`B29-3`/`B29-4`).
+    assert port_barrier.WHOLE_BODY_REFUSALS == 62
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():

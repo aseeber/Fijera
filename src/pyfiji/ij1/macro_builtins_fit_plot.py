@@ -2,11 +2,12 @@
 
 Batch 29 (`B29-2`) transcription of `Functions.fit()` (`Functions.java:5900-6025`)
 and `Functions.doPlot()` (`Functions.java:2187-2733`), together with the `Plot`
-helpers for `Plot.setLimitsToFit`, `Plot.showValues`, `Plot.showValuesWithLabels`,
-and `Plot.update` (`Plot.java:1530-1539`, `:3823-4015`, `PlotWindow.java:767-775`).
+helpers for `Plot.setLimitsToFit` (`Plot.java:1530-1539`),
+`Plot.update` (`Plot.java:1728-1730`), and `Plot.showValues`/`showValuesWithLabels`
+(`Plot.java:3823-4015`, `PlotWindow.java:767-775`).
 
-Unbuilt fit types (`CurveFitter.doCustomFit` and non-`STRAIGHT_LINE` minimizer
-fits) and unbuilt `Plot.*` subcommands raise `NotTranscribed` honestly by name.
+Unbuilt fit types (`CurveFitter.doCustomFit`) and unbuilt `Plot.*` subcommands
+raise `NotTranscribed` honestly by name.
 """
 from __future__ import annotations
 

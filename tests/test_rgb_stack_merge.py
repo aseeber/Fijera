@@ -651,23 +651,29 @@ def test_the_row_runs_where_three_neighbouring_filters_still_refuse():
 def test_one_arm_refuses_by_name_and_it_names_its_own_class():
     """ADR 0008: a transcription that guesses is worse than one that stops.
 
-    There were **two** arms reachable without a screen and now there is one, because #94 built
-    `ij.plugin.Duplicator` and the duplicate arm at `:287` was a single line —
-    `test_the_same_window_twice_duplicates_it_and_the_copy_is_what_gets_eaten` below is the
-    replacement. What is left:
-
-        mergeUsingRGBProjection      `ZProjector.doRGBProjection`, which `z_projector`
-                                     already refuses by name
-
-    Asserted by driving it, not by reading the source: a refusal nothing reaches is a refusal
-    nobody has checked. The `flatten` arm is the other and needs a click with four RGB
-    channels; the **macro arm is not among them**, because it turned out to be four lines —
-    see `test_a_click_merges_two_channels_end_to_end`.
+    `B29-3` implemented `merge_using_rgb_projection` (via `ZProjector.do_rgb_projection`
+    from `B28-4`), so it now produces an `"RGB"` 24-bit image when `merger.imp` is set,
+    while the colour-mode-composite arm (`:126-133`) still raises `NotTranscribed`.
     """
     a = _image("a", 10)
-    with pytest.raises(rgbm.NotTranscribed) as proj:
-        rgbm.RGBStackMerge().merge_using_rgb_projection([a], True)
-    assert "doRGBProjection" in str(proj.value)
+    merger = rgbm.RGBStackMerge()
+    merger.imp = a
+    out = merger.merge_using_rgb_projection([a], False)
+    assert out.bit_depth() == 24
+    assert out.title == "RGB"
+    comp = image_plus.ImagePlus(
+        "comp", np.zeros((1, 2, 2, 4, 4), dtype=np.uint8),
+        image_plus.GRAY8, composite=True)
+    comp.set_dimensions(2, 2, 1)
+    comp.display_mode = composite_image.COLOR
+    WindowManager.set_current_image(comp)
+    macro.set_options("c1=comp")
+    try:
+        with pytest.raises(rgbm.NotTranscribed, match="colour-mode-composite"):
+            rgbm.RGBStackMerge().run("")
+    finally:
+        macro.set_options(None)
+        WindowManager.reset()
 
 
 def test_the_same_window_twice_duplicates_it_and_the_copy_is_what_gets_eaten():

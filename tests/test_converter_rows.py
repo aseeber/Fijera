@@ -794,18 +794,19 @@ def test_the_four_reassembly_methods_refuse_a_stack_of_the_wrong_shape():
 def test_a_three_slice_rgb_stack_reaches_the_reassembly_arm_by_its_label(tmp_path):
     """`Converter.convert:60-62` dispatches on `stack.isRGB()`, which is a string test.
 
-    Nothing in PyFiji writes the `"Red"` label yet, so this stages it by hand — which is
-    the only way to enter the branch, and the reason the branch is transcribed rather than
-    dropped: the day `convertToRGBStack` lands, `RGB Color` on its output has to reassemble
-    it rather than convert it again.
-    """
+    With `B29-3` implementing `ImageConverter.convert_rgb_stack_to_rgb`, `RGB Color` on a
+    `"Red"`/`"Green"`/`"Blue"` 8-bit stack reassembles it into a single-plane `COLOR_RGB`
+    image."""
+    from pyfiji.ij1.image_plus import COLOR_RGB
+
     imp = ImagePlus.from_array("s", np.zeros((3, 4, 4), np.uint8))
     imp.slice_labels = ["Red", "Green", "Blue"]
     WindowManager.set_current_image(imp)
     assert image_stack.stack_of(imp).is_rgb()
-    with pytest.raises(NotTranscribed) as raised:
-        converter.Converter().run("RGB Color")
-    assert "setImage(Image)" in str(raised.value)
+    converter.Converter().run("RGB Color")
+    assert imp.image_type == COLOR_RGB
+    assert imp.bit_depth() == 24
+    assert imp.stack_size() == 1
 
 
 # ===========================================================================

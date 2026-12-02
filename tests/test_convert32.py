@@ -774,18 +774,19 @@ def test_the_status_line_says_32_bits_where_the_command_said_32_bit(world):
 
 def test_the_curve_fitter_gate_is_a_range_and_every_arm_inside_it_answers(world):
     """`Calibration`'s gate is `function>=STRAIGHT_LINE && function<=EXP_RECOVERY`, so
-    **fourteen** of `CurveFitter`'s twenty-five fit types are reachable — and a transcription
-    with only `STRAIGHT_LINE` has to raise at a gate ij1 lets through.
+    **fourteen** of `CurveFitter`'s twenty-five fit types are calibration-reachable.
 
-    The eleven above `EXP_RECOVERY` answer `0.0` from `f`'s own `default` arm (`:548`), which
-    is reproduced rather than raised.
+    With `B29-1` (`CurveFitter.f` polynomial and `ERF` arms transcribed), in-range fit types
+    all evaluate numerically while an out-of-range index such as `25` hits `f`'s `default`
+    arm (`:548`) and returns `0.0`.
     """
     params = (10.0, 0.5, 2.0, 3.0, 1.0)
     for fit in range(curve_fitter.STRAIGHT_LINE, curve_fitter.EXP_RECOVERY + 1):
         v = curve_fitter.f(fit, params, 4.0)
         assert isinstance(v, float)
-    assert curve_fitter.f(24, params, 4.0) == 0.0        # ERF, above the gate
-    assert curve_fitter.f(20, params, 4.0) == 0.0        # POLY8, above the gate
+    assert np.isfinite(curve_fitter.f(24, params, 4.0))  # ERF, now transcribed (`B29-1`)
+    assert np.isfinite(curve_fitter.f(20, (1.0,) * 9, 4.0))  # POLY8, now transcribed (`B29-1`)
+    assert curve_fitter.f(25, params, 4.0) == 0.0        # out-of-range default arm
     # The three NaN arms and the one that answers zero below its offset.
     assert curve_fitter.f(curve_fitter.GAMMA_VARIATE, (10.0, 1.0, 1.0, 1.0), 4.0) == 0.0
     assert np.isnan(curve_fitter.f(curve_fitter.LOG2, (1.0, 1.0, 10.0), 4.0))

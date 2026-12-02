@@ -513,24 +513,20 @@ def test_a_second_conversion_clears_the_first_mask_threshold(tmp_path):
     `Make Binary` on an image the first one already masked: `255-255` with `NO_LUT_UPDATE` is
     exactly the state `reset_binary_threshold` is for.
 
-    **And what the second run then does is refuse**, which is the observable this test uses and
-    is a better witness than any pixel. Clearing the mask threshold leaves the image with *no*
-    threshold, so `:163`'s `autoThreshold` goes true and `applyThreshold` reaches the
-    `AutoThresholder` arm PyFiji has not built. With `:154` removed, the threshold would still
-    read `255-255`, `autoThreshold` would stay false, and the second run would quietly rebuild
-    a table from a degenerate range instead — no exception, and a mask collapsed onto whichever
-    pixels are already 255. So the refusal is the proof the line ran.
+    **And what the second run then does is clear the invisible mask threshold and
+    auto-threshold** (`B29-4` transcribed `auto_threshold_of`). With `:154` removed, the
+    threshold would still read `255-255`, `autoThreshold` would stay false, and the second
+    run would rebuild from that degenerate range instead.
     """
     staged("a", tmp_path / "a")
     executer.run("Make Binary")
     imp = WindowManager.current_image
     assert (imp.min_threshold, imp.max_threshold) == (255.0, 255.0)
-    before = imp.planes.array.copy()
-    with pytest.raises(NotTranscribed, match="autoThreshold"):
-        thresholder.Thresholder().run("")
-    assert not imp.is_threshold(), ":154 cleared the invisible mask threshold"
-    assert np.array_equal(imp.planes.array, before), "and the refusal changed no pixel"
-    assert not imp.locked, "the refusal unlocks on the way out"
+    thresholder.Thresholder().run("")
+    assert imp.is_threshold()
+    assert (imp.min_threshold, imp.max_threshold) == (255.0, 255.0)
+    assert set(np.unique(imp.planes.array)) <= {0, 255}
+    assert not imp.locked, "unlocks on the way out"
 
 
 def test_a_click_on_a_single_image_reaches_the_legacy_dialog_and_refuses(tmp_path):
@@ -563,40 +559,25 @@ def test_a_click_on_a_single_image_reaches_the_legacy_dialog_and_refuses(tmp_pat
 # 5. Every arm is built or refuses by name, and the count is pinned
 # ---------------------------------------------------------------------------
 
-#: The arms `thresholder` refuses, and the ij1 method or block each one is. Pinned as a set
-#: rather than counted, because a *number* would survive one refusal being replaced by another.
+#: The arms `thresholder` still refuses (`B29-4` built the 5 non-RGB/non-listener arms:
+#: `convert_stack_to_binary`, `convert_to_byte`, `create_mask`, `auto_threshold_of`, and
+#: `update_threshold`). Pinned as a set rather than counted.
 REFUSED = {
-    "convert_stack_to_binary": "convertStackToBinary",
     "update_color_thresholded_image": "updateColorThresholdedImage",
-    "convert_to_byte": "convertToByte",
-    "create_mask": "createMask",
-    "auto_threshold_of": "autoThreshold",
     "item_state_changed": "itemStateChanged",
-    "update_threshold": "updateThreshold",
 }
 
 
 def test_every_refused_arm_of_thresholder_raises_and_names_its_java_method(tmp_path):
-    """Seven methods, each refusing with its own ij1 name and line range in the message.
-
-    ADR 0018's rule is that a row says *why*, and the unit is the arm. So each refusal is
-    called and its message checked for the Java method it stands for — a refusal whose message
-    named the wrong method would be worse than none, because it would send the next ticket to
-    the wrong file.
-    """
+    """Remaining refused methods raise with their ij1 names, while the 5 `B29-4` arms run."""
     cs.precondition("a", tmp_path / "a")
     imp = WindowManager.current_image
     instance = thresholder.Thresholder()
     instance.imp = imp                      # so `item_state_changed` passes its own :448 guard
     calls = {
-        "convert_stack_to_binary": lambda: instance.convert_stack_to_binary(imp),
         "update_color_thresholded_image":
             lambda: instance.update_color_thresholded_image(imp),
-        "convert_to_byte": lambda: instance.convert_to_byte(imp),
-        "create_mask": lambda: thresholder.Thresholder.create_mask(imp),
-        "auto_threshold_of": lambda: instance.auto_threshold_of(imp.processor()),
         "item_state_changed": lambda: instance.item_state_changed(0, "Huang"),
-        "update_threshold": lambda: instance.update_threshold(imp),
     }
     assert set(calls) == set(REFUSED), "every refusal is exercised, none is only declared"
     for name, call in calls.items():
@@ -605,6 +586,12 @@ def test_every_refused_arm_of_thresholder_raises_and_names_its_java_method(tmp_p
         assert REFUSED[name] in str(raised.value), name
         # And the method really is ij1's, so a renamed refusal cannot drift away from the source.
         assert f"{REFUSED[name]}(" in THRESHOLDER_JAVA, name
+    assert thresholder.Thresholder.create_mask(imp).bit_depth == 8
+    instance.auto_threshold_of(imp.processor())
+    instance.update_threshold(imp)
+    instance.convert_to_byte(imp)
+    instance.convert_stack_to_binary(imp)
+    assert imp.bit_depth() == 8
 
 
 def test_item_state_changed_keeps_ij1s_null_guard_before_refusing():
@@ -962,47 +949,40 @@ def test_the_sixteen_bit_arm_replaces_the_stack_with_byteprocessors(ran):
 
 
 def test_the_sixteen_bit_arm_refuses_an_image_with_no_threshold(tmp_path):
-    """`:292-299` — `ip.convertToByte(true)` then `autoThreshold`, which wants
-    `AutoThresholder`.
-
-    Unreachable from any reference row, because ADR 0014's precondition sets a threshold on both
-    specimens. Refused rather than skipped, and it unlocks the image on the way out — a refusal
-    that left it locked would make the *next* command in a session fail for the wrong reason.
-    """
+    """`:292-299` (`B29-4`) — with no threshold, converts to byte and auto-thresholds into a
+    binary 8-bit stack, leaving the image unlocked."""
     cs.precondition("b", tmp_path / "b")
     imp = WindowManager.current_image
     imp.reset_threshold()
-    with pytest.raises(NotTranscribed, match="auto arm"):
-        thresholder.Thresholder().apply_short_or_float_threshold(imp)
+    thresholder.Thresholder().apply_short_or_float_threshold(imp)
     assert not imp.locked
-    assert imp.bit_depth() == 16, "nothing was converted"
+    assert imp.bit_depth() == 8
+    assert set(np.unique(imp.planes.array)) <= {0, 255}
 
 
 def test_the_create_new_stack_branch_refuses_and_names_the_red_lut(tmp_path):
-    """`:128-134` — `imp.duplicate()`, a `MASK_` title and a `RED_LUT` threshold.
-
-    The checkbox the reference answered `false`. It needs `set_threshold`'s painting arm, so the
-    refusal points at the same mechanism `set_threshold`'s does — one mechanism, two doors.
-    """
+    """`:128-134` (`B29-4`) — duplicates into a `MASK_` stack and thresholds the copy."""
     staged("a", tmp_path / "a")
+    src = WindowManager.current_image
     macro.set_options("path=x/o.tif create")
-    with pytest.raises(NotTranscribed, match="Create new stack"):
-        thresholder.Thresholder().convert_stack(WindowManager.current_image)
+    thresholder.Thresholder().convert_stack(src)
+    out = WindowManager.current_image
+    assert out is not src
+    assert out.title.startswith("MASK_")
+    assert out.min_threshold == 255.0 and out.max_threshold == 255.0
 
 
 def test_the_calculate_per_image_checkbox_refuses_and_is_the_click_default(tmp_path):
-    """`:135-136` into `convertStackToBinary` — and the static behind it is declared **true**.
-
-    So the arm a *click* takes by default is the refused one, while `:69` forces it false for
-    every macro. That is #144's ruling at its sharpest: the invariant cell is one arm of two,
-    and here the arm a user reaches is not the arm that was measured.
-    """
+    """`:135-136` into `convertStackToBinary` — the click static stays `true` (`:32`),
+    while `:69` clears it for macros and `B29-4` now runs the `calculate` arm end to end."""
     assert thresholder._static_use_local is True, "Thresholder.java:32"
     assert "private static boolean staticUseLocal = true;" in THRESHOLDER_JAVA
     staged("a", tmp_path / "a")
+    imp = WindowManager.current_image
     macro.set_options("path=x/o.tif calculate")
-    with pytest.raises(NotTranscribed, match="convertStackToBinary"):
-        thresholder.Thresholder().convert_stack(WindowManager.current_image)
+    thresholder.Thresholder().convert_stack(imp)
+    assert imp.bit_depth() == 8
+    assert set(np.unique(imp.planes.array)) <= {0, 255}
 
 
 def test_one_slice_on_a_non_eight_bit_stack_is_ij1s_own_error_and_returns(tmp_path):
