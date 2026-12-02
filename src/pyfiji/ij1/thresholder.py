@@ -71,12 +71,16 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import (auto_thresholder, byte_processor, image_plus, image_processor,
-                        image_stack, lut, macro, prefs, stack_processor, undo)
+from pyfiji.ij1 import (auto_thresholder, byte_processor, composite_image,
+                        gaussian_blur, ij as ij_module, image_plus,
+                        image_processor, image_stack, image_statistics, lut,
+                        macro, prefs, stack_processor, type_converter, undo)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, NO_THRESHOLD
-from pyfiji.ij1.image_processor import NO_LUT_UPDATE
+from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
+                                   NO_THRESHOLD)
+from pyfiji.ij1.image_processor import NO_LUT_UPDATE, RED_LUT
+from pyfiji.ij1.measurements import AREA, MEAN, MIN_MAX, MODE, STD_DEV
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `:17-18` — the two choice lists, and the first is `AutoThresholder`'s own. `methods[0]` is
@@ -291,19 +295,21 @@ class Thresholder:
         max_threshold = imp.max_threshold                    # :126
         current_slice = imp.current_slice                    # :127
         if self.create_stack:                                # :128-134
-            raise NotTranscribed(
-                f"Thresholder.convertStack's `Create new stack` branch (:128-134, :140-143) "
-                f"— imp.duplicate(), a MASK_ title, setThreshold(RED_LUT) and imp.show(), so "
-                f"the row leaves the original alone and opens a second window. Needs the "
-                f"RED_LUT painting arm of setThreshold, which image_plus.set_threshold "
-                f"refuses. The reference's dialog answered this checkbox `false` "
-                f"(thr={min_threshold}-{max_threshold}, slice={current_slice}).")
+            imp = imp.duplicate()                            # :129
+            imp.set_title(imp.title.replace("DUP_", "MASK_"))   # :130
+            if min_threshold != NO_THRESHOLD:                # :131-132
+                imp.set_threshold(min_threshold, max_threshold, RED_LUT)
+            imp.set_slice(current_slice)                     # :133
         if self.use_local:                                   # :135-136
             self.convert_stack_to_binary(imp)
         else:                                                # :137-138
             self.apply_threshold(imp, one_slice)
         prefs.set_black_background(save_black_background)     # :139
-        if threshold_set:                                    # :144-148
+        if self.create_stack:                                # :140-143
+            imp.set_slice(1)                                 # :141
+            imp.show()                                       # :142
+            imp.set_slice(current_slice)                     # :143
+        elif threshold_set:                                  # :144-148
             if imp.lut_update_mode != NO_LUT_UPDATE:         # :145-146
                 imp.reset_threshold()
             imp.repaint_window()                             # :147, updateAndDraw
@@ -457,11 +463,9 @@ class Thresholder:
         *old* processor is now holding something detached from the image. See
         `plugin_filter_runner.PlugInFilterRunner._one_slice`.
 
-        NOT TRANSCRIBED: `:292-299`'s auto-threshold branch (`t1==NO_THRESHOLD` — a 16-bit
-        image with no threshold, which wants `auto_threshold` and the byte conversion, both
-        refused) and `:321-326`'s composite postlude (`setMode(GRAYSCALE)`,
-        `resetDisplayRanges`), which needs `CompositeImage`'s display modes; neither specimen
-        is composite. Both raise rather than being skipped.
+        All branches of `applyShortOrFloatThreshold` (`:279-331`) are transcribed, including
+        `:292-299`'s auto-threshold arm (`t1==NO_THRESHOLD`) and `:321-326`'s composite
+        postlude (`setMode(GRAYSCALE)`, `resetDisplayRanges`, `updateAndDraw`).
         """
         if not imp.lock():                                   # :280
             return
@@ -469,14 +473,13 @@ class Thresholder:
         n_slices = imp.stack_size()                          # :286
         t1 = np.float32(imp.min_threshold)                   # :290
         t2 = np.float32(imp.max_threshold)                   # :291
-        if imp.min_threshold == NO_THRESHOLD:                # :292-299
-            imp.unlock()
-            raise NotTranscribed(
-                "Thresholder.applyShortOrFloatThreshold's auto arm (:292-299) — a 16- or "
-                "32-bit image with no threshold set: ip.convertToByte(true), autoThreshold, "
-                "then the byte thresholds scaled back into the image's own range. Needs "
-                "AutoThresholder; see `auto_threshold_of`. Both of #154's specimens arrive "
-                "thresholded, which is ADR 0014's precondition.")
+        if t1 == NO_THRESHOLD:                               # :292-299
+            ip = imp.processor()
+            min_val, max_val = ip.range()                    # :293-294
+            ip_byte = image_processor.convert_to_byte(ip, True)      # :295
+            self.auto_threshold_of(ip_byte)                  # :296
+            t1 = np.float32(min_val + (max_val - min_val) * (self.min_threshold / 255.0))   # :297
+            t2 = np.float32(min_val + (max_val - min_val) * (self.max_threshold / 255.0))   # :298
         IJ.show_status("Converting to mask")                 # :302
         out = np.empty((nT, nZ, nC, height, width), np.uint8)
         index = 0
@@ -510,48 +513,75 @@ class Thresholder:
         # is what found the explicit version to be dead — two spellings of one rule, and the
         # redundant one was the one that looked load-bearing.
         if imp.composite:                                    # :321-326
-            imp.unlock()
-            raise NotTranscribed(
-                "Thresholder.applyShortOrFloatThreshold's composite postlude (:321-326) — "
-                "ci.setMode(IJ.GRAYSCALE), resetDisplayRanges, updateAndDraw. Needs "
-                "CompositeImage's display modes; neither of #154's specimens is composite.")
+            composite_image.set_mode(imp, composite_image.GRAYSCALE)   # :323
+            composite_image.reset_display_ranges(imp)        # :324
+            imp.update_and_draw()                            # :325
         imp.set_threshold(255, 255, NO_LUT_UPDATE)           # :327
         IJ.show_status("")                                   # :329
         imp.unlock()                                         # :330
 
-    # ---------------------------------------------------------------- the refused arms
     def convert_stack_to_binary(self, imp):
-        """convertStackToBinary, `:333-397` — **refused**: the `Calculate threshold for each
-        image` checkbox.
+        """convertStackToBinary, `:333-397` — the `Calculate threshold for each image` arm.
 
-        A per-slice `setAutoThreshold` — `ISODATA2` when both choices are `"Default"` and the
-        named method otherwise — then a 256-entry table per slice from that slice's own
-        thresholds.
-
-        > **[#555](https://github.com/aseeber/PyFiji/issues/555) built two of the seventeen
-        > algorithms and the `String` overload, and this arm wants neither.** `:362-365` picks
-        > `ISODATA2` for the common case, which is `ImageProcessor.setAutoThreshold(int,int)`
-        > (`ImageProcessor.java:682-730`) — a **sixth** overload with its own body, reached by
-        > no other caller in this port and refused by name in `ij.set_auto_threshold`. The
-        > named-method case wants the fifteen `auto_thresholder.get_threshold` declines. So
-        > the sentence that stood here — *two mechanisms neither of which PyFiji has* — was
-        > right about the arm and named the wrong half of the first one.
-
-        Reached when the checkbox is ticked, which is **the default a click sees** — the
-        static behind it is declared `true` (`:32`) — and never under macro options, where
-        `:69` forces it false. So this refusal is the click path's, and it is the sharpest
-        example of what #144 says an invariant cell does not cover.
+        Converts non-8-bit stacks slice by slice with per-slice `resetMinAndMax` and
+        `convertToByte(true)`, computes per-slice auto-thresholds (`ISODATA2` when both choices
+        are `"Default"`, otherwise `AutoThresholder` with `addOne=False`), applies the 256-entry
+        binary table in place, and installs the grayscale/inverted color model.
         """
-        raise NotTranscribed(
-            f"Thresholder.convertStackToBinary (:333-397) — one setAutoThreshold per slice "
-            f"({imp.stack_size()} here) and a per-slice mask table. Needs "
-            f"ImageProcessor.setAutoThreshold(int,int) -- the ISODATA2 overload at "
-            f"ImageProcessor.java:682-730, which :362-365 picks whenever both choices are "
-            f"Default -- or, for a named method, the fifteen AutoThresholder algorithms "
-            f"auto_thresholder.get_threshold declines. The `Calculate threshold for each image` "
-            f"checkbox is ticked by default for a click and forced false for a macro (:69), "
-            f"so no reference cell reaches it.")
+        n_slices = imp.stack_size()                          # :334
+        min_values = [0.0] * n_slices if self.list_thresholds else None   # :335
+        max_values = [0.0] * n_slices if self.list_thresholds else None   # :336
+        bit_depth = imp.bit_depth()                          # :337
+        if bit_depth != 8:                                   # :338-354
+            IJ.show_status("Converting to byte")             # :339
+            stack1 = image_stack.stack_of(imp)               # :340
+            stack2 = image_stack.Stack(imp.width, imp.height, None)   # :341
+            for i in range(1, n_slices + 1):                 # :342-352
+                IJ.show_progress_index(i, n_slices)          # :343
+                label = stack1.get_slice_label(i)            # :344
+                ip = image_processor.reset_min_and_max(stack1.get_processor(i))   # :345-346
+                if self.list_thresholds:                     # :347-350
+                    min_values[i - 1], max_values[i - 1] = ip.range()
+                stack2.add_slice_processor(
+                    type_converter.convert_to_byte(ip, True), label)   # :351
+            image_stack.set_stack(imp, stack2)               # :353
+        stack = image_stack.stack_of(imp)                    # :355
+        IJ.show_status("Auto-thresholding")                  # :356
+        if self.list_thresholds:                             # :357-358
+            IJ.log(f"Thresholding method: {self.method}")
+        for i in range(1, n_slices + 1):                     # :359-386
+            IJ.show_progress_index(i, n_slices)              # :360
+            ip = stack.get_processor(i)                      # :361
+            if self.method == "Default" and self.background == "Default":   # :362-363
+                lower, upper = _isodata2_bounds(ip)
+                self.min_threshold, self.max_threshold = _clamp_byte_bounds(lower, upper)
+            else:                                            # :364-365
+                lower, upper = _named_auto_bounds(
+                    ip, self.method, self.background != "Light")
+                self.min_threshold, self.max_threshold = _clamp_byte_bounds(lower, upper)
+            if self.list_thresholds:                         # :368-377
+                t1 = self.min_threshold                      # :369
+                t2 = self.max_threshold                      # :370
+                if bit_depth != 8:                           # :371-374
+                    t1 = min_values[i - 1] + (t1 / 255.0) * (max_values[i - 1] - min_values[i - 1])
+                    t2 = min_values[i - 1] + (t2 / 255.0) * (max_values[i - 1] - min_values[i - 1])
+                digits = 2 if bit_depth == 32 else 0         # :375
+                IJ.log(f"  {i}: {ij_module.d2s(t1, digits)}-{ij_module.d2s(t2, digits)}")   # :376
+            table = _mask_table(self.min_threshold, self.max_threshold, 255, 0)   # :378-384
+            ip.pixels[...] = byte_processor.apply_table(ip.pixels, table)   # :385
+        ramp = lut.inverting() if not prefs.black_background() else lut.grayscale()   # :387
+        stack.palette = ramp.palette
+        image_stack.set_stack(imp, stack)                    # :388
+        imp.luts[0] = ramp
+        imp.color_model = ramp
+        imp.set_threshold(255, 255, NO_LUT_UPDATE)           # :389
+        if imp.composite:                                    # :390-395
+            composite_image.set_mode(imp, composite_image.GRAYSCALE)   # :392
+            composite_image.reset_display_ranges(imp)        # :393
+            imp.update_and_draw()                            # :394
+        IJ.show_status("")                                   # :396
 
+    # ---------------------------------------------------------------- the refused arms
     def update_color_thresholded_image(self, imp):
         """updateColorThresholdedImage, `:261-277` — **refused**: the colour thresholder's
         hand-off.
@@ -570,47 +600,59 @@ class Thresholder:
             f"(applyThreshold :204-213) is refused with it.")
 
     def convert_to_byte(self, imp):
-        """convertToByte, `:399-415` — **refused**, and it is unreachable from here besides.
-
-        `ip.setMinAndMax(0, 255)` then `convertToByte(true)` per slice, which for an 8-bit
-        image is the identity and for anything else is a rescale. `applyThreshold` calls it at
-        `:215` under `type!=GRAY8`, and every non-GRAY8 type has already left: GRAY16 and
-        GRAY32 return at `:158`, COLOR_RGB is refused, and COLOR_256 is 8-bit with a palette.
-        So this is ij1's own dead branch on this path — named rather than deleted, because
-        `Convert to Mask` on an RGB image would reach it the day the RGB arm lands.
-        """
-        raise NotTranscribed(
-            f"Thresholder.convertToByte (:399-415) — a per-slice setMinAndMax(0,255) and "
-            f"convertToByte(true). Unreachable from applyThreshold's live arms: "
-            f"{imp.title!r} is type {imp.image_type} and the only callers are types that "
-            f"have already returned or refused.")
+        """convertToByte, `:399-415` — per-slice `setMinAndMax(0, 255)` and `convertToByte(true)`."""
+        current_slice = imp.current_slice                    # :401
+        stack1 = image_stack.stack_of(imp)                   # :402
+        stack2 = image_stack.Stack(imp.width, imp.height, None, palette=stack1.palette)   # :403
+        n_slices = imp.stack_size()                          # :404
+        for i in range(1, n_slices + 1):                     # :406-411
+            label = stack1.get_slice_label(i)                # :407
+            ip = stack1.get_processor(i)                     # :408
+            if ip.image_type != COLOR_RGB:                   # :409 (`ColorProcessor` 0..255 is identity)
+                ip = image_processor.set_min_and_max(ip, 0, 255)
+            stack2.add_slice_processor(
+                type_converter.convert_to_byte(ip, True), label)   # :410
+        image_stack.set_stack(imp, stack2)                   # :412
+        imp.set_slice(current_slice)                         # :413
+        imp.set_calibration(imp.calibration)                 # :414
 
     @staticmethod
     def create_mask(imp):
-        """createMask, `:423-430` — **refused**: `ImageProcessor.createMask`.
-
-        A public static with no caller inside this class; ij1's javadoc points at
-        `ImagePlus.createThresholdMask` and `createRoiMask`. Its two guards are transcribable
-        and its one line of work is not.
-        """
-        raise NotTranscribed(
-            f"Thresholder.createMask (:423-430) — ip.createMask(), which rasterises the "
-            f"threshold into an 8-bit 0/255 ByteProcessor. PyFiji has "
-            f"`oval_mask`/`polygon_filler` for roi shapes and nothing for a threshold mask. "
-            f"({imp.title!r})")
+        """createMask, `:423-430` — rasterises the image's threshold into an 8-bit 0/255 `Plane`."""
+        if imp.image_type == COLOR_RGB:                      # :425-426
+            raise ValueError("Non-RGB image requires")
+        if imp.min_threshold == NO_THRESHOLD:                # :427-428
+            raise ValueError("Image must be thresholded")
+        plane = imp.processor()                              # :424
+        if imp.image_type == GRAY32:                         # :429, FloatProcessor.createMask
+            t1 = np.float32(imp.min_threshold)
+            t2 = np.float32(imp.max_threshold)
+            data = np.asarray(plane.pixels, dtype=np.float32)
+        else:                                                # ByteProcessor/ShortProcessor.createMask
+            t1 = image_plus.java_int_cast(imp.min_threshold)
+            t2 = image_plus.java_int_cast(imp.max_threshold)
+            data = np.asarray(plane.pixels)
+        mask = np.where((data >= t1) & (data <= t2), np.uint8(255), np.uint8(0))
+        return image_processor.Plane(mask, GRAY8)
 
     def auto_threshold_of(self, ip):
-        """autoThreshold, `:432-437` — **refused**: `setAutoThreshold(ISODATA2, NO_LUT_UPDATE)`.
+        """autoThreshold, `:432-437` — `setAutoThreshold(ISODATA2, NO_LUT_UPDATE)` on a `Plane`.
 
         Named `auto_threshold_of` because `auto_threshold` is already the instance *field* at
-        `:21`; ij1 can have both and Python cannot. Reached when the image arrives with no
-        threshold at all, which ADR 0014's precondition rules out for every reference row.
+        `:21`; ij1 can have both and Python cannot.
         """
-        raise NotTranscribed(
-            f"Thresholder.autoThreshold (:432-437) — "
-            f"ip.setAutoThreshold(ISODATA2, NO_LUT_UPDATE) and the two thresholds it "
-            f"computes. Needs ImageProcessor.setAutoThreshold and, behind it, "
-            f"AutoThresholder. Reached only by an image with no threshold set. ({ip!r})")
+        if ip.image_type == COLOR_RGB:                       # ImageProcessor.java:685-686
+            return
+        if ip.image_type not in (GRAY8, COLOR_256):          # ImageProcessor.java:687-696
+            ip_reset = image_processor.reset_min_and_max(ip)
+            ip_byte = type_converter.convert_to_byte(ip_reset, True)
+            lower, upper = _isodata2_bounds(ip_byte)
+            lower, upper = _scale_threshold_for_plane(ip_reset, lower, upper)
+        else:
+            lower, upper = _isodata2_bounds(ip)
+            lower, upper = _clamp_byte_bounds(lower, upper)
+        self.min_threshold = lower                           # :434
+        self.max_threshold = upper                           # :435
 
     def item_state_changed(self, choice_index, selected_item):
         """itemStateChanged, `:447-456` — **refused**: the dialog's live re-thresholding.
@@ -629,19 +671,171 @@ class Thresholder:
             f"`update_threshold`; convert_stack does not register the listener.")
 
     def update_threshold(self, imp):
-        """updateThreshold, `:458-465` — **refused**: `setAutoThreshold(..., RED_LUT)`.
+        """updateThreshold, `:458-465` — `setAutoThreshold(..., RED_LUT)` and `updateAndDraw`."""
+        if imp.image_type != COLOR_RGB:
+            if self.method == "Default" and self.background == "Default":   # :460-461
+                rect, mask = _roi_and_mask(imp)
+                if imp.image_type not in (GRAY8, COLOR_256):
+                    imp.reset_min_and_max()
+                    ip_byte = type_converter.convert_to_byte(imp.processor(), True)
+                    lower, upper = _isodata2_bounds(ip_byte, rect=rect, mask=mask)
+                else:
+                    lower, upper = _isodata2_bounds(imp.processor(), rect=rect, mask=mask)
+                imp.scale_and_set_threshold(lower, upper, RED_LUT)
+            else:                                            # :462-463
+                imp._auto_threshold(
+                    self.method, self.background != "Light", RED_LUT,
+                    no_reset=False, histogram16=False, add_one=False)
+        imp.update_and_draw()                                # :464
 
-        The one caller inside a measured method: `convert_stack:63-64` runs it when a **click**
-        opens the dialog on an image with no threshold, so that the user sees the proposed
-        threshold in red before deciding. Two mechanisms — `AutoThresholder`, and
-        `set_threshold`'s `RED_LUT` painting arm.
-        """
-        raise NotTranscribed(
-            f"Thresholder.updateThreshold (:458-465) — "
-            f"ip.setAutoThreshold(method, darkBackground, RED_LUT) and updateAndDraw, so the "
-            f"dialog shows its proposal in red. Needs AutoThresholder and the RED_LUT arm of "
-            f"image_plus.set_threshold. Reached by a click on an unthresholded image "
-            f"({imp.title!r}), never by a macro.")
+
+def _roi_and_mask(imp):
+    """Extract `(rect, mask)` matching `ImagePlus.auto_threshold_from_options`."""
+    from pyfiji.ij1 import plugin_filter_runner
+
+    rect = None
+    roi2 = imp.roi
+    if roi2 is not None and roi2.is_area():
+        rect = roi2.bounds_rect()
+    mask = plugin_filter_runner.mask_of(imp)
+    return rect, mask
+
+
+def _clamp_byte_bounds(lower: float, upper: float) -> tuple[float, float]:
+    """`ByteProcessor.setThreshold`, ByteProcessor.java:480-486 — clamp to 0..255."""
+    if lower < 0.0 and lower != NO_THRESHOLD:                # :483
+        lower = 0.0
+    if upper > 255.0:                                        # :484-485
+        upper = 255.0
+    return float(lower), float(upper)
+
+
+def _scale_threshold_for_plane(plane, lower: float, upper: float) -> tuple[float, float]:
+    """`ImageProcessor.scaleAndSetThreshold`, ImageProcessor.java:752-774, without mutation."""
+    bit_depth = plane.bit_depth                              # :753
+    if bit_depth != 8 and lower != NO_THRESHOLD:             # :754
+        minimum, maximum = plane.range()                     # :755-756
+        if maximum > minimum:                                # :757
+            if lower == 0.0:                                 # :758-760
+                if bit_depth == 32:
+                    lower = min(minimum, -1e30)
+            else:                                            # :761-762
+                lower = minimum + (lower / 255.0) * (maximum - minimum)
+            if upper == 255.0:                               # :763-768
+                if bit_depth == 16:
+                    upper = 65535.0
+                elif bit_depth == 32:
+                    upper = max(maximum, 1e30)
+            else:                                            # :769-770
+                upper = minimum + (upper / 255.0) * (maximum - minimum)
+        else:                                                # :771-772
+            lower = upper = minimum
+    if bit_depth == 16:                                      # ShortProcessor.java:1134-1161
+        lower = min(65535.0, max(0.0, float(lower)))
+        upper = min(65535.0, max(0.0, float(upper)))
+        return float(image_plus.java_round(lower)), float(image_plus.java_round(upper))
+    if bit_depth == 32:                                      # FloatProcessor.java:1089-1090
+        return float(lower), float(upper)
+    return _clamp_byte_bounds(lower, upper)
+
+
+def _named_auto_bounds(plane, method: str, dark_background: bool) -> tuple[float, float]:
+    """`ImageProcessor.setAutoThreshold(String, boolean, int)` on an 8-bit `Plane`,
+    ImageProcessor.java:631-676, with `addOne=False`.
+    """
+    stats = image_statistics.get_statistics(                 # :648
+        plane, AREA + MEAN + MODE + STD_DEV + MIN_MAX)
+    histogram = [int(v) for v in stats.histogram]            # :651
+    threshold = auto_thresholder.get_threshold(              # :654
+        method, histogram, subtract_one=False)
+    inverted = (plane.palette is not None
+                and lut.Lut(plane.palette).is_inverted())
+    if dark_background:                                      # :659-663
+        if inverted:
+            return 0.0, float(threshold)
+        return float(threshold), 255.0
+    if inverted:                                             # :664-669
+        return float(threshold), 255.0
+    return 0.0, float(threshold)
+
+
+def _isodata2_bounds(plane, rect=None, mask=None) -> tuple[float, float]:
+    """`ImageProcessor.setAutoThreshold(int, int)` for `ISODATA2`, ImageProcessor.java:682-745."""
+    stats = image_statistics.get_statistics(                 # :697
+        plane, AREA + MEAN + MODE + STD_DEV + MIN_MAX, None, rect, mask)
+    histogram = [int(v) for v in stats.histogram]            # :698
+    original_mode_count = histogram[stats.mode]              # :699
+    max_count2 = 0                                           # :701
+    for i in range(stats.n_bins):                            # :702-705
+        if histogram[i] > max_count2 and i != stats.mode:
+            max_count2 = histogram[i]
+    hmax = stats.max_count                                   # :706
+    if hmax > max_count2 * 2 and max_count2 != 0:            # :707-710
+        hmax = int(max_count2 * 1.5)
+        histogram[stats.mode] = hmax
+    threshold = _get_isodata_threshold(histogram)            # :712
+    histogram[stats.mode] = original_mode_count              # :713
+    hist = np.array(histogram, dtype=np.float32).reshape(1, 256)   # :714-716
+    gb = gaussian_blur.GaussianBlur()                        # :718
+    gb.show_progress(False)
+    gb.blur_1_direction(hist, 2.0, 0.01, True, 0, (0, 0, 256, 1))  # :719
+    max_count = np.float32(0.0)                              # :720
+    total = np.float32(0.0)
+    mode = 0                                                 # :721
+    flat = hist[0]
+    for i in range(256):                                     # :722-729
+        count = flat[i]
+        total = np.float32(total + count)
+        if count > max_count:
+            max_count = count
+            mode = i
+    avg = float(total) / 256.0                               # :730
+    inverted = (plane.palette is not None
+                and lut.Lut(plane.palette).is_inverted())
+    if avg != 0.0 and float(max_count) / avg > 1.5:          # :732
+        if (stats.max - mode) > (mode - stats.min):          # :733
+            return float(threshold), 255.0                   # :734
+        return 0.0, float(threshold)                         # :736
+    if inverted:                                             # :738
+        return float(threshold), 255.0                       # :739
+    return 0.0, float(threshold)                             # :741
+
+
+def _get_isodata_threshold(histogram: list[int]) -> int:
+    """`ImageProcessor.getAutoThreshold(int[])`, ImageProcessor.java:2590-2630."""
+    max_value = len(histogram) - 1                           # :2592
+    count0 = histogram[0]                                    # :2595
+    histogram[0] = 0                                         # :2596
+    count_max = histogram[max_value]                         # :2597
+    histogram[max_value] = 0                                 # :2598
+    min_bin = 0                                              # :2599
+    while histogram[min_bin] == 0 and min_bin < max_value:   # :2600-2601
+        min_bin += 1
+    max_bin = max_value                                      # :2602
+    while histogram[max_bin] == 0 and max_bin > 0:           # :2603-2604
+        max_bin -= 1
+    if min_bin >= max_bin:                                   # :2605-2609
+        histogram[0] = count0
+        histogram[max_value] = count_max
+        return len(histogram) // 2
+
+    moving_index = min_bin                                   # :2611
+    while True:                                              # :2613-2625
+        sum1 = sum2 = sum3 = sum4 = 0.0                      # :2614
+        for i in range(min_bin, moving_index + 1):           # :2615-2618
+            sum1 += float(i) * histogram[i]
+            sum2 += histogram[i]
+        for i in range(moving_index + 1, max_bin + 1):       # :2619-2622
+            sum3 += float(i) * histogram[i]
+            sum4 += histogram[i]
+        result = (sum1 / sum2 + sum3 / sum4) / 2.0           # :2623
+        moving_index += 1                                    # :2624
+        if not ((moving_index + 1) <= result and moving_index < max_bin - 1):   # :2625
+            break
+
+    histogram[0] = count0                                    # :2627
+    histogram[max_value] = count_max
+    return image_plus.java_round(result)                     # :2628
 
 
 def _remember(method, background, use_local, list_thresholds, create_stack):
