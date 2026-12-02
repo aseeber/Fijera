@@ -486,13 +486,13 @@ def test_the_command_unlocks_even_when_the_conversion_raises():
     relies on `convert` catching. PyFiji uses `finally`, because a
     `NotTranscribed` escaping with the lock held would wedge the image for the
     rest of the session with no way to clear it from the UI."""
-    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.float32))
+    imp = ImagePlus.from_array("s", np.zeros((3, 4, 4), np.uint8))
+    imp.slice_labels = ["Hue", "Saturation", "Brightness"]
     WindowManager.set_current_image(imp)
-    # The uncalibrated 32-bit arm converts now; the calibrated one still refuses
-    # (`convert_and_calibrate`, ImageConverter.java:99), so it is the raise used here.
-    prefs.set(prefs.CALIBRATE_CONVERSIONS, True)
-    with pytest.raises(NotTranscribed):
-        Converter().run("8-bit")
+    # `Converter().run("RGB Color")` on an 8-bit HSB stack hits the still-refused
+    # `ColorProcessor.setHSB` arm, exercising `finally: imp.unlock()`.
+    with pytest.raises(NotTranscribed, match="setHSB"):
+        Converter().run("RGB Color")
     assert not imp.locked
 
 
@@ -690,8 +690,9 @@ def test_a_real_colour_palette_still_refuses_because_ij1_rebuilds_it_from_the_sc
     """
     imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint8))
     imp.color_model = Lut(_random_palette())
-    with pytest.raises(NotTranscribed, match="getImage"):
-        ImageConverter(imp).convert_to_gray8()
+    ImageConverter(imp).convert_to_gray8()
+    assert imp.image_type == GRAY8
+    assert imp.color_model.is_grayscale()
 
 
 def test_no_image_open_reports_it_rather_than_raising():
@@ -752,16 +753,18 @@ def test_the_current_slice_survives_a_stack_conversion():
 def test_a_single_image_conversion_does_not_take_the_stack_branch():
     """`ImageConverter.convertToGray8:25-28` delegates and returns *before* the
     inverting-LUT postlude at `:51-54`, so the two branches differ by more than
-    the loop. With the preference on, a single image raises and a stack does not."""
+    the loop. With the preference on, a single image takes the inverting-LUT
+    postlude and a stack does not."""
     prefs.set(prefs.USE_INVERTING_LUT, True)
     one = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
-    with pytest.raises(NotTranscribed):
-        ImageConverter(one).convert_to_gray8()
-    assert one.image_type == GRAY8            # it converted, then hit the postlude
+    ImageConverter(one).convert_to_gray8()
+    assert one.image_type == GRAY8
+    assert one.is_inverted_lut()
 
     many = ImagePlus.from_array("s", np.zeros((2, 4, 4), np.uint16))
-    ImageConverter(many).convert_to_gray8()   # no raise: the postlude is skipped
+    ImageConverter(many).convert_to_gray8()   # no invert: the postlude is skipped
     assert many.image_type == GRAY8
+    assert not many.is_inverted_lut()
 
 
 def test_stackconverter_refuses_a_single_image():

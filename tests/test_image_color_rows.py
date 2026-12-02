@@ -886,25 +886,23 @@ def test_the_arrangers_dialog_arm_names_the_panel_and_reaches_it_past_both_guard
     assert logged() == [], "past both guards, so nothing was logged"
 
 
-def test_the_converters_three_live_arms_end_at_two_places_and_one_of_them_is_shared():
-    """This module's finding: the 8-bit and 16-bit arms are the **same call**.
-
-    Both end at `ImageConverter.convertRGBStackToRGB`, which `ij1/image_converter.py`
-    already refuses on `ImagePlus.setImage(Image)` and `ImagePlus.killStack`; only the
-    composite arm has an absence of this file's own.
+def test_the_converters_three_live_arms_end_at_two_places_and_one_of_them_is_shared(monkeypatch):
+    """This module's finding: the 8-bit and 16-bit arms both convert via
+    `ImageConverter.convert_rgb_stack_to_rgb` (`B29-3`), producing a 24-bit RGB result and
+    unlocking cleanly, matching the composite arm (`Stack to RGB`).
     """
+    from pyfiji.ij1 import image_plus
     from pyfiji.ij1.window_manager import WindowManager
     from pyfiji.ij1.image_plus import GRAY16
 
+    shown = []
+    monkeypatch.setattr(image_plus, "show_listener", shown.append)
     for depth, dtype, image_type in ((3, np.uint8, GRAY8), (3, np.uint16, GRAY16)):
         imp = ImagePlus("s", np.zeros((1, depth, 1, 4, 4), dtype=dtype), image_type)
         WindowManager.set_current_image(imp)
-        with pytest.raises(NotTranscribed, match="convertRGBStackToRGB"):
-            rgb_stack_converter.RGBStackConverter().run("")
-        # **Still locked, and that is ij1's own answer**: the raise unwinds past `:48`, and
-        # in ij1 an exception out of `run` reaches `Executer`'s catch with the lock still
-        # held. A `finally` here would be PyFiji inventing a release ij1 does not do.
-        assert imp.locked
+        rgb_stack_converter.RGBStackConverter().run("")
+        assert not imp.locked
+        assert shown[-1].bit_depth() == 24
 
     composite = ImagePlus("c", np.zeros((1, 1, 2, 4, 4), dtype=np.uint8), GRAY8,
                           composite=True)
@@ -912,7 +910,7 @@ def test_the_converters_three_live_arms_end_at_two_places_and_one_of_them_is_sha
     WindowManager.set_current_image(composite)
     # Batch 5 (B5-3) built blended CompositeImage -> RGB conversion (`Stack to RGB`).
     rgb_stack_converter.RGBStackConverter().run("")
-    assert WindowManager.current_image.bit_depth() == 24
+    assert shown[-1].bit_depth() == 24
 
 
 def test_the_converters_second_guard_refuses_a_32_bit_stack():

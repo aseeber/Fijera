@@ -158,7 +158,11 @@ jobs:
             tests/test_curve_fitter_plot_b28.py \
             tests/test_macro_builtins_b28.py \
             tests/test_overlay_rm_props_b28.py \
-            tests/test_z_projector_b28.py
+            tests/test_z_projector_b28.py \
+            tests/test_minimizer_curve_fitter_b29.py \
+            tests/test_macro_fit_plot_b29.py \
+            tests/test_converters_dominoes_b29.py \
+            tests/test_thresholder_b29.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

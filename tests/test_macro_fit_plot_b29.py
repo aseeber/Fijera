@@ -192,8 +192,16 @@ def test_fit_weighted_fit_errors_and_refusals():
         "Zero length array",
     )
 
-    with pytest.raises(NotTranscribed, match="Minimizer"):
-        _run('x = newArray(0, 1, 2); y = newArray(0, 1, 4); Fit.doFit("2nd Degree Polynomial", x, y);')
+    poly = _run(
+        "x = newArray(0, 1, 2, 3);"
+        "y = newArray(0, 1, 4, 9);"
+        'Fit.doFit("2nd Degree Polynomial", x, y);'
+        "p0 = Fit.p(0); p1 = Fit.p(1); p2 = Fit.p(2); r2 = Fit.rSquared;"
+    )
+    assert poly.get_variable2("p0") == pytest.approx(0.0, abs=1e-4)
+    assert poly.get_variable2("p1") == pytest.approx(0.0, abs=1e-4)
+    assert poly.get_variable2("p2") == pytest.approx(1.0, abs=1e-4)
+    assert poly.get_variable2("r2") == pytest.approx(1.0, abs=1e-8)
     with pytest.raises(NotTranscribed, match="doCustomFit"):
         _run('x = newArray(0, 1, 2); y = newArray(0, 1, 4); Fit.doFit("y = a + b*x*x", x, y);')
 
