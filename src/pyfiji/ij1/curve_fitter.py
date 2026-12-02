@@ -72,13 +72,14 @@ looking (`:391`). None of that survives a "just use the polynomial" simplificati
 """
 from __future__ import annotations
 
+import math
 import time
 
 import numpy as np
 
-# CurveFitter.java:51-56. Named through `EXP_RECOVERY` because that is the top of
-# `Calibration`'s range; the eleven above it are listed as a comment rather than as
-# constants, so nothing here can be mistaken for a supported calibration function.
+from pyfiji.ij1 import minimizer as minimizer_mod
+
+# CurveFitter.java:51-56, :121-123.
 STRAIGHT_LINE = 0
 POLY2 = 1
 POLY3 = 2
@@ -93,11 +94,21 @@ RODBARD2 = 10
 EXP_WITH_OFFSET = 11
 GAUSSIAN = 12
 EXP_RECOVERY = 13
-# :54-56 — INV_RODBARD=14, EXP_REGRESSION=15, POWER_REGRESSION=16, POLY5..POLY8=17..20,
-# GAUSSIAN_NOOFFSET=21, EXP_RECOVERY_NOOFFSET=22, CHAPMAN=23, ERF=24. All outside
-# `Calibration`'s gate, so all unreachable from an image — and `ERF` is the one whose body
-# would need a second function (`IJMath.erf`, a rational approximation), which is the
-# clearest statement of why the line is drawn at the gate rather than at the switch.
+INV_RODBARD = 14
+EXP_REGRESSION = 15
+POWER_REGRESSION = 16
+POLY5 = 17
+POLY6 = 18
+POLY7 = 19
+POLY8 = 20
+GAUSSIAN_NOOFFSET = 21
+EXP_RECOVERY_NOOFFSET = 22
+CHAPMAN = 23
+ERF = 24
+
+CUSTOM = 100                                                  # :121
+GAUSSIAN_INTERNAL = 101                                       # :122
+RODBARD_INTERNAL = 102                                        # :123
 
 #: `CurveFitter.fitList`, `:71-79` — the **display names** of all twenty-five fits, in
 #: `fitType` order, verbatim.
@@ -205,22 +216,76 @@ F_MACRO = (
     "y = a+b*Math.erf((x-c)/d)",                                  # :114
 )
 
-#: `Minimizer.SUCCESS` / `Minimizer.INITIALIZATION_FAILURE`, `Minimizer.java:72, :74`.
-MINIMIZER_SUCCESS = 0
-MINIMIZER_INITIALIZATION_FAILURE = 1
+#: `Minimizer.SUCCESS` / `Minimizer.INITIALIZATION_FAILURE`, `Minimizer.java:69, :74`.
+MINIMIZER_SUCCESS = minimizer_mod.SUCCESS
+MINIMIZER_INITIALIZATION_FAILURE = minimizer_mod.INITIALIZATION_FAILURE
 
-#: `Minimizer.STATUS_STRING`, `Minimizer.java:86-91`. All six, because `getStatusString:650`
-#: indexes the array with whatever `getStatus()` answers and a table missing five of its rows
-#: would turn a later minimizer's result into an `IndexError` rather than into a sentence.
-#: Only index 0 is reachable from here; `tests/test_fitter.py` §3 says so against this tuple.
-MINIMIZER_STATUS_STRING = (
-    "Success",                                                    # :86
-    "Initialization failure; no result",                          # :87
-    "Aborted",                                                    # :88
-    "Re-initialization failure (inaccurate result?)",             # :89
-    "Max. no. of iterations reached (inaccurate result?)",        # :90
-    "Max. no. of restarts reached (inaccurate result?)",          # :91
-)
+#: `Minimizer.STATUS_STRING`, `Minimizer.java:86-91`.
+MINIMIZER_STATUS_STRING = minimizer_mod.STATUS_STRING
+
+
+def get_sorted_fit_list() -> tuple[str, ...]:
+    """`CurveFitter.getSortedFitList()`, `CurveFitter.java:783-791`."""
+    return tuple(FIT_LIST[SORTED_TYPES[i]] for i in range(len(FIT_LIST)))  # :786-787
+
+
+def get_num_params(fit_type: int) -> int:
+    """`CurveFitter.getNumParams(int)`, `CurveFitter.java:396-421`."""
+    if fit_type == STRAIGHT_LINE:                             # :398
+        return 2
+    if fit_type == POLY2:                                     # :399
+        return 3
+    if fit_type == POLY3:                                     # :400
+        return 4
+    if fit_type == POLY4:                                     # :401
+        return 5
+    if fit_type == POLY5:                                     # :402
+        return 6
+    if fit_type == POLY6:                                     # :403
+        return 7
+    if fit_type == POLY7:                                     # :404
+        return 8
+    if fit_type == POLY8:                                     # :405
+        return 9
+    if fit_type in (EXPONENTIAL, EXP_REGRESSION):             # :406
+        return 2
+    if fit_type in (POWER, POWER_REGRESSION):                 # :407
+        return 2
+    if fit_type == EXP_RECOVERY_NOOFFSET:                     # :408
+        return 2
+    if fit_type == LOG:                                       # :409
+        return 2
+    if fit_type == LOG2:                                      # :410
+        return 3
+    if fit_type == GAUSSIAN_NOOFFSET:                         # :411
+        return 3
+    if fit_type == EXP_RECOVERY:                              # :412
+        return 3
+    if fit_type == CHAPMAN:                                   # :413
+        return 3
+    if fit_type == EXP_WITH_OFFSET:                           # :414
+        return 3
+    if fit_type in (RODBARD, RODBARD2, INV_RODBARD, RODBARD_INTERNAL):  # :415
+        return 4
+    if fit_type == GAMMA_VARIATE:                             # :416
+        return 4
+    if fit_type in (GAUSSIAN, GAUSSIAN_INTERNAL):             # :417
+        return 4
+    if fit_type == ERF:                                       # :418
+        return 4
+    return 0                                                  # :420
+
+
+def get_max(array) -> int:
+    """`CurveFitter.getMax(double[])`, `CurveFitter.java:1379-1389`."""
+    maximum = float(array[0])                                 # :1380
+    index = 0                                                 # :1381
+    for i in range(1, len(array)):                            # :1382
+        val = float(array[i])
+        if maximum < val:                                     # :1383
+            maximum = val                                     # :1384
+            index = i                                         # :1385
+    return index                                              # :1388
 
 
 def get_fit_code(fit_name: str) -> int:
@@ -270,57 +335,108 @@ def f(fit_type: int, p, x):
     return float(out[0]) if scalar else out
 
 
+def _ij_erf_array(x: np.ndarray) -> np.ndarray:
+    """`IJMath.erf(double)`, `ij/util/IJMath.java:18-32`, vectorized over `x`."""
+    a = 0.05857895078654250866288                           # IJMath.java:5
+    b = -0.00626245895772819579                               # IJMath.java:6
+    c = -0.00299946450696036814                               # IJMath.java:7
+    d = 0.289389696496082416                                  # IJMath.java:8
+    e = 0.0539962589851632982                                 # IJMath.java:9
+    f_c = 0.00508516909930653109                              # IJMath.java:10
+    g = 0.000215969713046142876                               # IJMath.java:11
+    h = -0.000225663858340491571                              # IJMath.java:12
+    i = -3.06833213472529049e-7                               # IJMath.java:13
+    two_over_sqrt_pi = 2.0 / math.sqrt(math.pi)
+    x2 = x * x                                                # IJMath.java:19
+    small = x2 < 1e-8                                         # IJMath.java:20
+    taylor = two_over_sqrt_pi * x * (1.0 + x2 * (-1.0 / 3.0 + x2 * (1.0 / 10.0)))  # IJMath.java:21
+    safe_x2 = np.where(x2 > 36.0, 0.0, x2)
+    safe_x = np.where(x2 > 36.0, 0.0, x)
+    inner = safe_x * (
+        (two_over_sqrt_pi - a) + a
+        * (1.0 + safe_x2 * safe_x2 * (b + safe_x2 * (c + safe_x2 * (h + safe_x2 * i))))
+        / (1.0 + safe_x2 * (d + safe_x2 * (e + safe_x2 * (f_c + safe_x2 * g))))
+    )
+    approx = np.where(x2 > 36.0, 1.0, np.sqrt(1.0 - np.exp(-(inner * inner))))  # IJMath.java:22-26
+    signed = np.where(x > 0.0, approx, -approx)               # IJMath.java:27
+    return np.where(np.isnan(x), np.nan, np.where(small, taylor, signed))
+
+
 def _f_array(fit_type, p, x):
-    if fit_type == STRAIGHT_LINE:                       # :474-475
-        return p[0] + x * p[1]
-    if fit_type == POLY2:                               # :476-477
-        return p[0] + x * (p[1] + x * p[2])
-    if fit_type == POLY3:                               # :478-479
-        return p[0] + x * (p[1] + x * (p[2] + x * p[3]))
-    if fit_type == POLY4:                               # :480-481
-        return p[0] + x * (p[1] + x * (p[2] + x * (p[3] + x * p[4])))
-    if fit_type == EXPONENTIAL:                         # :490-492, shared with EXP_REGRESSION
-        return p[0] * np.exp(p[1] * x)
-    if fit_type == POWER:                               # :509-511, shared with POWER_REGRESSION
-        return p[0] * np.power(x, p[1])
-    if fit_type == LOG:                                 # :512-515
-        # **`x == 0` is `-1000*p[0]` and not an infinity**, which is a sentinel rather than
-        # arithmetic — and it is the value a calibration table's entry 0 gets.
-        return np.where(x == 0.0, -1000.0 * p[0],
-                        p[0] * np.log(p[1] * np.where(x == 0.0, 1.0, x)))
-    if fit_type == RODBARD:                             # :516-518
-        ex = np.power(x / p[2], p[1])
-        return p[3] + (p[0] - p[3]) / (1.0 + ex)
-    if fit_type == GAMMA_VARIATE:                       # :522-530
-        if p[1] <= 0 or p[2] <= 0 or p[3] <= 0:
-            # :524-526 — **the parameter tests come after the `p[0] >= x` return**, so a
-            # bad parameter set still answers 0.0 below the offset and NaN above it.
-            return np.where(p[0] >= x, 0.0, np.nan)
-        pw = np.power(x - p[0], p[2])
-        e = np.exp(-(x - p[0]) / p[3])
-        return np.where(p[0] >= x, 0.0, p[1] * pw * e)
-    if fit_type == LOG2:                                # :531-536
-        tmp = x - p[2]
-        return np.where(tmp <= 0, np.nan,
-                        p[0] + p[1] * np.log(np.where(tmp <= 0, 1.0, tmp)))
-    if fit_type == RODBARD2:                            # :537-547, the RODBARD2 half
-        # `INV_RODBARD` shares the case and differs **only** in the singularity value —
-        # NaN there, 0.0 here (`:540`). It is outside `Calibration`'s range, so only this
-        # half is reachable and the other is named rather than written.
-        bad = (p[3] - x < 2 * JAVA_DOUBLE_MIN_VALUE) | (x < p[0])
-        safe = np.where(bad, 1.0, (x - p[0]) / np.where(bad, 1.0, p[3] - x))
-        return np.where(bad, 0.0, np.power(safe, 1.0 / p[1]) * p[2])
-    if fit_type == EXP_WITH_OFFSET:                     # :493-494
-        return p[0] * np.exp(-p[1] * x) + p[2]
-    if fit_type == GAUSSIAN:                            # :503-504
-        return p[0] + (p[1] - p[0]) * np.exp(
-            -(x - p[2]) * (x - p[2]) / (2.0 * p[3] * p[3]))
-    if fit_type == EXP_RECOVERY:                        # :495-496
-        return p[0] * (1 - np.exp(-p[1] * x)) + p[2]
-    # :548-549 — `default: return 0.0`. Reproduced rather than raised: the eleven fit types
-    # above `EXP_RECOVERY` cannot reach a `Calibration`, and if one ever did this is the
-    # answer ij1 would give it.
-    return np.zeros_like(x)
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        if fit_type == STRAIGHT_LINE:                         # :474-475
+            return p[0] + x * p[1]
+        if fit_type == POLY2:                                 # :476-477
+            return p[0] + x * (p[1] + x * p[2])
+        if fit_type == POLY3:                                 # :478-479
+            return p[0] + x * (p[1] + x * (p[2] + x * p[3]))
+        if fit_type == POLY4:                                 # :480-481
+            return p[0] + x * (p[1] + x * (p[2] + x * (p[3] + x * p[4])))
+        if fit_type == POLY5:                                 # :482-483
+            return p[0] + x * (p[1] + x * (p[2] + x * (p[3] + x * (p[4] + x * p[5]))))
+        if fit_type == POLY6:                                 # :484-485
+            return p[0] + x * (p[1] + x * (p[2] + x * (p[3] + x * (p[4] + x * (p[5] + x * p[6])))))
+        if fit_type == POLY7:                                 # :486-487
+            return p[0] + x * (
+                p[1] + x * (p[2] + x * (p[3] + x * (p[4] + x * (p[5] + x * (p[6] + x * p[7])))))
+            )
+        if fit_type == POLY8:                                 # :488-489
+            return p[0] + x * (
+                p[1] + x * (p[2] + x * (p[3] + x * (p[4] + x * (p[5] + x * (p[6] + x * (p[7] + x * p[8]))))))
+            )
+        if fit_type in (EXPONENTIAL, EXP_REGRESSION):         # :490-492
+            return p[0] * np.exp(p[1] * x)
+        if fit_type == EXP_WITH_OFFSET:                       # :493-494
+            return p[0] * np.exp(-p[1] * x) + p[2]
+        if fit_type == EXP_RECOVERY:                          # :495-496
+            return p[0] * (1.0 - np.exp(-p[1] * x)) + p[2]
+        if fit_type == EXP_RECOVERY_NOOFFSET:                 # :497-498
+            return p[0] * (1.0 - np.exp(-p[1] * x))
+        if fit_type == CHAPMAN:                               # :499-502
+            return p[0] * np.power(1.0 - np.exp(-p[1] * x), p[2])
+        if fit_type == GAUSSIAN:                              # :503-504
+            return p[0] + (p[1] - p[0]) * np.exp(
+                -(x - p[2]) * (x - p[2]) / (2.0 * p[3] * p[3]))
+        if fit_type == GAUSSIAN_INTERNAL:                     # :505-506
+            return p[0] + p[1] * np.exp(
+                -(x - p[2]) * (x - p[2]) / (2.0 * p[3] * p[3]))
+        if fit_type == GAUSSIAN_NOOFFSET:                     # :507-508
+            return p[0] * np.exp(
+                -(x - p[1]) * (x - p[1]) / (2.0 * p[2] * p[2]))
+        if fit_type in (POWER, POWER_REGRESSION):             # :509-511
+            return p[0] * np.power(x, p[1])
+        if fit_type == LOG:                                   # :512-515
+            # **`x == 0` is `-1000*p[0]` and not an infinity**, which is a sentinel rather than
+            # arithmetic — and it is the value a calibration table's entry 0 gets.
+            return np.where(x == 0.0, -1000.0 * p[0],
+                            p[0] * np.log(p[1] * np.where(x == 0.0, 1.0, x)))
+        if fit_type == RODBARD:                               # :516-518
+            ex = np.power(x / p[2], p[1])
+            return p[3] + (p[0] - p[3]) / (1.0 + ex)
+        if fit_type == RODBARD_INTERNAL:                      # :519-521
+            ex = np.power(x / p[2], p[1])
+            return p[3] + p[0] / (1.0 + ex)
+        if fit_type == GAMMA_VARIATE:                         # :522-530
+            if p[1] <= 0 or p[2] <= 0 or p[3] <= 0:
+                # :524-526 — **the parameter tests come after the `p[0] >= x` return**, so a
+                # bad parameter set still answers 0.0 below the offset and NaN above it.
+                return np.where(p[0] >= x, 0.0, np.nan)
+            pw = np.power(x - p[0], p[2])
+            e = np.exp(-(x - p[0]) / p[3])
+            return np.where(p[0] >= x, 0.0, p[1] * pw * e)
+        if fit_type == LOG2:                                  # :531-536
+            tmp = x - p[2]
+            return np.where(tmp <= 0, np.nan,
+                            p[0] + p[1] * np.log(np.where(tmp <= 0, 1.0, tmp)))
+        if fit_type in (INV_RODBARD, RODBARD2):               # :537-547
+            bad = (p[3] - x < 2 * JAVA_DOUBLE_MIN_VALUE) | (x < p[0])
+            safe = np.where(bad, 1.0, (x - p[0]) / np.where(bad, 1.0, p[3] - x))
+            fallback = np.nan if fit_type == INV_RODBARD else 0.0
+            return np.where(bad, fallback, np.power(safe, _jdiv(1.0, float(p[1]))) * p[2])
+        if fit_type == ERF:                                   # :547-548
+            return p[0] + p[1] * _ij_erf_array((x - p[2]) / p[3])
+        # :549-550 — `default: return 0.0`.
+        return np.zeros_like(x)
 
 
 def od(v, inverted_lut=False):
@@ -407,210 +523,195 @@ def _min_max(values) -> tuple[float, float]:
 
 
 class CurveFitter:
-    """`ij.measure.CurveFitter`, **the `STRAIGHT_LINE` fit and the three methods it reaches**.
-
-    The module docstring has the whole argument for why one fit type of twenty-five is a
-    coherent thing to build. In short: `doFit:214-218` branches on `fitType == STRAIGHT_LINE`
-    before it touches `minimizer`, and that branch's body is four statements.
-
-    **The fields are ij1's, at ij1's initialisers**, and three of them are the fit's whole
-    memory: `finalParams`, `numParams` and the `offsetParam`/`factorParam`/`hasSlopeParam`
-    triple `getOffsetAndFactorParams` writes. `sumY`/`sumY2`/`sumWeights` start at
-    `Double.NaN` (`:131-132`) rather than at zero, which is observable through
-    `get_sum_y`/`get_sum_y2` on an unfitted instance and is the only way to tell *not fitted
-    yet* from *fitted an empty table*.
-
-    **What is absent is named on the method that would have needed it** — `do_fit` for every
-    fit type but one, and `get_r_squared`/`get_residuals`/`get_status` not at all, because
-    `FractalBoxCounter` calls none of them and a method transcribed with no caller and no
-    reference row is arithmetic nothing grades.
-    """
+    """`ij.measure.CurveFitter`, `CurveFitter.java:49-1462`."""
 
     def __init__(self, x_data, y_data):
-        """`CurveFitter(double[], double[])`, `:159-183` — and it **drops NaN pairs**.
-
-            for (int jj=0; jj<xData.length; jj++)
-                if (!Double.isNaN(xData[jj] + yData[jj])) cleanPoints++;
-
-        The test is on the **sum**, so a NaN in either array removes the pair, and `numPoints`
-        is the length of what survives rather than of what was passed. The arrays are shared
-        by reference when nothing was dropped and copied when something was (`:165-181`),
-        which this reproduces as a copy either way: `Plane`-style aliasing of a caller's array
-        is a hazard ADR 0007 spent a document on, and no reference cell can see the
-        difference because nothing here writes to the data.
-
-        **An infinity is not a NaN and stays**, which matters to the one caller there is:
-        `FractalBoxCounter.doBoxCounts:233` is `(float)Math.log(boxSum)` and `boxSum` is 0 for
-        no box at all — so a `-Infinity` reaches this constructor rather than being filtered
-        out. `+Inf + -Inf` is the only pair of infinities that is dropped.
-        """
+        """`CurveFitter(double[], double[])`, `:159-183` — and it **drops NaN pairs**."""
         xs = np.asarray(x_data, dtype=np.float64).ravel()
         ys = np.asarray(y_data, dtype=np.float64).ravel()
         with np.errstate(invalid="ignore"):
             keep = ~np.isnan(xs + ys)                     # :162, :173
-        #: `:166-167` / `:179-180`. The copy is unconditional here; see the docstring.
+        #: `:166-167` / `:179-180`.
         self.x_data = np.array(xs[keep], dtype=np.float64)
         self.y_data = np.array(ys[keep], dtype=np.float64)
+        self.x_data_save = None                           # :128
+        self.y_data_save = None                           # :128
         #: `:182` — the length **after** the filter.
         self.num_points = int(self.x_data.size)
         #: `:125`, `-1` for *no fit has been asked for*.
         self.fit_type = -1
-        #: `:131-132` — `Double.NaN`, not zero. See the class docstring.
+        self.y_sign = 0.0                                 # :130
+        #: `:131-132` — `Double.NaN`, not zero.
         self.sum_y = float("nan")
         self.sum_y2 = float("nan")
         self.sum_weights = float("nan")
-        #: `:127` — no weights. `doRegression` reads `weights==null` per point.
+        #: `:127` — no weights.
         self.weights = None
-        self.num_params = 0                              # :133
-        self.num_regression_params = 0                   # :145
-        self.offset_param = -1                           # :146
-        self.factor_param = -1                           # :147
-        self.has_slope_param = False                     # :148
-        self.final_params = None                         # :149
-        self.linear_regression_used = False              # :150
-        #: `:139`, `private long time` — the elapsed milliseconds `getResultString:665`
-        #: prints. **ij1 measures it from `:213`, above the branch**, so a straight-line fit
-        #: times the regression and a minimized one times the simplex *plus* the initial
-        #: parameter estimate (`:231` re-reads the clock inside the else-arm, so the else-arm
-        #: excludes it and this arm does not). Zero until `do_fit` runs.
-        self.time = 0                                    # :139
-        #: `:153`, and ij1's initialiser is **not** `SUCCESS` — a `CurveFitter` that was never
-        #: fitted reports `INITIALIZATION_FAILURE` if anything asks the minimizer. `get_status`
-        #: below never reads this field on the one path this class has, because
-        #: `linearRegressionUsed` short-circuits it; it is declared so that the field a reader
-        #: looks for is where ij1 put it and carries ij1's value.
-        self.minimizer_status = 1                        # :153, Minimizer.INITIALIZATION_FAILURE
-        #: `:154`, `private String errorString` — set by `makeInitialParamsAndVariations`
-        #: (`:979`, `:1027-1033`) and `prepareModifiedFitType` (`:1295`, `:1302`), which are
-        #: both inside the minimizer arm `do_fit` refuses. So it is `None` for every fit this
-        #: class can perform, and `get_status_string` takes its other branch every time.
-        self.error_string = None                         # :154
-        #: `:151` — set only by `prepareModifiedFitType` for a power-law fit through the
-        #: origin, which is a `POWER_REGRESSION` path this class does not reach. Declared
-        #: because `doRegression:916` reads it and a reader finding it absent could not tell
-        #: whether the branch was dropped or is unreachable.
-        self.restrict_power = False
+        self.num_params = 0                               # :133
+        self.initial_params = None                        # :134
+        self.initial_param_variations = None              # :135
+        self.minimizer_initial_params = None              # :136
+        self.minimizer_initial_param_variations = None    # :137
+        self.max_rel_error = 1e-10                        # :138
+        self.time = 0                                     # :139
+        self.custom_param_count = 0                       # :140
+        self.custom_formula = None                        # :141
+        self._user_function = None                        # :142
+        self.macro = None                                 # :143
+        self.macro_start_program_counter = 0              # :144
+        self.num_regression_params = 0                    # :145
+        self.offset_param = -1                            # :146
+        self.factor_param = -1                            # :147
+        self.has_slope_param = False                      # :148
+        self.final_params = None                          # :149
+        self.linear_regression_used = False               # :150
+        self.restrict_power = False                       # :151
+        self.minimizer = minimizer_mod.Minimizer()        # :152
+        self.minimizer_status = MINIMIZER_INITIALIZATION_FAILURE  # :153
+        self.error_string = None                          # :154
 
     def do_fit(self, fit_type: int, show_settings: bool = False) -> None:
-        """`doFit(int)`, `:190-192` into `doFit(int, boolean)`, `:200-262`.
-
-        `doFit(fitType)` is `doFit(fitType, false)` and nothing else, so the default is ij1's
-        one-argument overload rather than a convenience.
-
-        **`show_settings` is accepted and cannot be read on this path**, which is a
-        transcription and not a shortfall: `:224`'s `if (showSettings) settingsDialog()` is
-        inside the *else* of `:214`'s `this.fitType == STRAIGHT_LINE`, so ij1 ignores the flag
-        for a straight-line fit too. [#588](https://github.com/aseeber/PyFiji/issues/588)
-        added the parameter because `Fitter.java:102` is `cf.doFit(fitType,
-        settings.getState())` and a port whose only door was the one-argument form would have
-        had to drop the *Show settings* checkbox or lie about where its value went.
-
-        The statements, in ij1's order:
-
-            if (!(fitType>=STRAIGHT_LINE && fitType<fitList.length || fitType==CUSTOM))
-                throw new IllegalArgumentException("Invalid fit type");      # :201-202
-            this.fitType = fitType;                                          # :205
-            if (isModifiedFitType(fitType)) ...                              # :206-207
-            numParams = getNumParams();                                      # :208
-            if (fitType != CUSTOM) getOffsetAndFactorParams();               # :209-210
-            calculateSumYandY2();                                            # :212
-            if (this.fitType == STRAIGHT_LINE) { ... doRegression ... }       # :214-218
-
-        **`:201`'s range check comes before the fit-type refusal below**, and the order is
-        kept: `do_fit(99)` is ij1's `IllegalArgumentException` (a `ValueError` here, since
-        ij1's is a *rejected argument* and not a shortfall of this port), where `do_fit(POLY2)`
-        is a `NotTranscribed`. A transcription that refused first would report a legal fit type
-        and an illegal one with the same exception.
-
-        **`calculateSumYandY2` runs and its result is unread on this path**, which is worth a
-        sentence rather than an omission: `doRegression:872-873` declares its *own* `sumY`,
-        `sumY2` and `sumWeights` locals and only falls back to the fields when
-        `!hasSlopeParam` (`:900-903`) — and `STRAIGHT_LINE` has a slope. So the fields this
-        line writes are read by `getSumResidualsSqr`'s neighbours and by the minimizer's
-        `maxAbsError` (`:236`), neither of which is on this path. Kept because the fields are
-        public state a caller can read, and dropping it would make `get_sum_y` answer `NaN`
-        after a fit that ij1 leaves it set by.
-        """
-        from pyfiji.ij1.shortfall import NotTranscribed
-
-        if not (STRAIGHT_LINE <= fit_type < len(FIT_LIST)):   # :201-202
-            # `fitType==CUSTOM` is the second disjunct and is a macro-defined equation
-            # (`:203-204` then requires a formula); `doFit(String)` is the only door that sets
-            # it and this class has no `Interpreter`, so `CUSTOM` is out of range here on
-            # purpose and lands in this message exactly as `-1` or `99` do.
-            raise ValueError("Invalid fit type")
-        if fit_type != STRAIGHT_LINE:
-            raise NotTranscribed(
-                f"CurveFitter.doFit({FIT_LIST[fit_type]!r}) minimizes squared residuals with "
-                f"ij.measure.Minimizer's simplex (CurveFitter.java:219-245) over initial "
-                f"parameters makeInitialParamsAndVariations estimates per fit type "
-                f"(:1000-1176); STRAIGHT_LINE is the one arm that takes :214-218's "
-                f"regression instead and needs no minimizer at all")
+        """`doFit(int)` / `doFit(int, boolean)`, `CurveFitter.java:190-262`."""
+        if not (STRAIGHT_LINE <= fit_type < len(FIT_LIST) or fit_type == CUSTOM):  # :201
+            raise ValueError("Invalid fit type")              # :202
+        if fit_type == CUSTOM and self.macro is None and self._user_function is None:  # :203
+            raise ValueError("No custom formula!")            # :204
         self.fit_type = fit_type                              # :205
-        # `:206-207`'s `isModifiedFitType` is POWER_REGRESSION, EXP_REGRESSION, RODBARD,
-        # RODBARD2 and GAUSSIAN (`:1261-1264`) — all refused above.
+        self.linear_regression_used = False
+        self.error_string = None
+        if self._is_modified_fit_type(fit_type):              # :206
+            if not self._prepare_modified_fit_type(fit_type):  # :207
+                return
         self.num_params = self.get_num_params()               # :208
-        self._get_offset_and_factor_params()                  # :210
+        if fit_type != CUSTOM:                                # :209
+            self._get_offset_and_factor_params()              # :210
         self._calculate_sum_y_and_y2()                        # :212
-        # `:215` — **`{0, 0, 0}` and not `new double[numParams+1]`**, and ij1's comment says
-        # why in four words: *"(does not work with 0 initial slope)"*. It is a red herring on
-        # this arm — `doRegression` overwrites both parameters from the data and never reads
-        # the incoming slope — and it is transcribed as the literal because the comment is
-        # about the *other* callers of `doRegression`, which arrive from the minimizer with a
-        # slope that is being searched for.
         start_time = time.time()                              # :213
-        self.final_params = np.zeros(3, dtype=np.float64)     # :215
-        self._do_regression(self.final_params)                # :216
-        self.linear_regression_used = True                    # :217
-        # `:261`. `System.currentTimeMillis()` is a whole number of milliseconds and
-        # `time.time()` is a float of seconds, so the subtraction is done in seconds and
-        # truncated the way Java's already is — a straight-line fit over six points is 0 ms on
-        # both, which is what `get_result_string`'s *"Time: 0 ms"* line reports and what makes
-        # that line reproducible at all. `time.time()` rather than `perf_counter` because ij1
-        # reads a wall clock and a wall clock is what can go backwards across an NTP step.
+        if self.fit_type == STRAIGHT_LINE:                    # :214
+            self.final_params = np.zeros(3, dtype=np.float64)  # :215
+            self._do_regression(self.final_params)            # :216
+            self.linear_regression_used = True                # :217
+        else:                                                 # :218
+            self.minimizer.set_function(                      # :219
+                self, self.num_params - self.num_regression_params)
+            self.minimizer.set_extra_array_elements(self.num_regression_params)  # :220
+            if self.macro is not None:                        # :221
+                self.minimizer.set_maximum_threads(1)
+            if not self._make_initial_params_and_variations(fit_type):  # :222
+                return                                        # :223
+            if show_settings:                                 # :224
+                self._settings_dialog()
+            if self.num_regression_params > 0:                # :225
+                self._modify_initial_params_and_variations()  # :226
+            else:                                             # :227
+                self.minimizer_initial_params = self.initial_params  # :228
+                self.minimizer_initial_param_variations = self.initial_param_variations  # :229
+            start_time = time.time()                          # :231
+            max_abs_error = min(1e-6, self.max_rel_error) * math.sqrt(self.sum_y2)  # :236
+            self.minimizer.set_max_error(self.max_rel_error, max_abs_error)  # :237
+            self.minimizer_status = self.minimizer.minimize(  # :242
+                self.minimizer_initial_params, self.minimizer_initial_param_variations)
+            self.final_params = self.minimizer.get_params()   # :243
+            if self.num_regression_params > 0:                # :244
+                self._minimizer_params_to_full_params(self.final_params, False)  # :245
+        if self._is_modified_fit_type(fit_type):              # :247
+            self._post_process_modified_fit_type(fit_type)    # :248
+        if fit_type == ERF:                                   # :249
+            if self.final_params[3] < 0:                      # :250
+                self.final_params[1] = -self.final_params[1]  # :251
+                self.final_params[3] = -self.final_params[3]  # :252
+        if fit_type == GAUSSIAN:                              # :256
+            self.final_params[3] = abs(float(self.final_params[3]))  # :257
+        elif fit_type == GAUSSIAN_NOOFFSET:                   # :258
+            self.final_params[2] = abs(float(self.final_params[2]))  # :259
         self.time = int((time.time() - start_time) * 1000)    # :261
 
-    def get_num_params(self) -> int:
-        """`getNumParams()`, `:387-392` — `getNumParams(fitType)` for a non-custom fit.
+    def do_custom_fit(self, equation: str, initial_params=None, show_settings: bool = False) -> int:
+        """`doCustomFit(String, double[], boolean)`, `CurveFitter.java:276-299` (macro interpreter absent)."""
+        from pyfiji.ij1.shortfall import NotTranscribed
 
-        `:398` is `case STRAIGHT_LINE: return 2`, which is the whole of what this door can
-        answer here. The static overload's other twenty-four arms are not transcribed for
-        `do_fit`'s reason: a parameter count for a fit that cannot run grades nothing.
-        """
-        if self.fit_type == STRAIGHT_LINE:                    # :398
-            return 2
-        raise ValueError(f"getNumParams: fit type {self.fit_type} is not STRAIGHT_LINE")
+        raise NotTranscribed(
+            "CurveFitter.doCustomFit(String, ...) evaluates a macro formula with "
+            "ij.macro.Interpreter (CurveFitter.java:276-299)")
+
+    def do_custom_fit_function(
+        self, user_function, num_params: int, formula: str | None = None,
+        initial_params=None, initial_param_variations=None, show_settings: bool = False,
+    ) -> None:
+        """`doCustomFit(UserFunction, int, String, double[], double[], boolean)`, `CurveFitter.java:327-335`."""
+        self._user_function = user_function                   # :329
+        self.custom_param_count = int(num_params)             # :330
+        self.initial_params = initial_params                  # :331
+        self.initial_param_variations = initial_param_variations  # :332
+        self.custom_formula = "(defined in plugin)" if formula is None else formula  # :333
+        self.do_fit(CUSTOM, show_settings)                    # :334
+
+    def set_initial_parameters(self, initial_params) -> None:
+        """`setInitialParameters(double[])`, `CurveFitter.java:338-340`."""
+        self.initial_params = (                               # :339
+            None if initial_params is None
+            else [float(v) for v in initial_params]
+        )
+
+    def set_weights(self, weights) -> None:
+        """`setWeights(double[])`, `CurveFitter.java:346-348`."""
+        self.weights = (                                      # :347
+            None if weights is None
+            else np.asarray(weights, dtype=np.float64).ravel()
+        )
+
+    def get_minimizer(self) -> minimizer_mod.Minimizer:
+        """`getMinimizer()`, `CurveFitter.java:353-355`."""
+        return self.minimizer                                 # :354
+
+    def set_offset_multiply_slope_params(
+        self, offset_param: int, multiply_param: int, slope_param: int
+    ) -> None:
+        """`setOffsetMultiplySlopeParams(int, int, int)`, `CurveFitter.java:372-383`."""
+        if multiply_param >= 0 and slope_param >= 0:          # :373
+            raise ValueError(                                 # :374
+                "CurveFitter: only one of multiplyParam and slopeParam may be given (i.e., >=0)")
+        self.offset_param = int(offset_param)                 # :375
+        self.has_slope_param = slope_param >= 0               # :376
+        self.factor_param = int(slope_param) if self.has_slope_param else int(multiply_param)  # :377
+        self.num_regression_params = 0                        # :378
+        if self.factor_param >= 0 and self.factor_param == self.offset_param:  # :379
+            raise ValueError(                                 # :380
+                "CurveFitter: offsetParam and slopeParam/factorParam must be different")
+        if self.offset_param >= 0:                            # :381
+            self.num_regression_params += 1
+        if self.factor_param >= 0:                            # :382
+            self.num_regression_params += 1
+
+    def get_num_params(self) -> int:
+        """`getNumParams()`, `CurveFitter.java:387-392`."""
+        if self.fit_type == CUSTOM:                           # :388
+            return self.custom_param_count                    # :389
+        return get_num_params(self.fit_type)                  # :391
 
     def get_params(self):
-        """`getParams()`, `:556-562`.
+        """`getParams()`, `CurveFitter.java:560-562`."""
+        return self.minimizer.get_params() if self.final_params is None else self.final_params  # :561
 
-            return finalParams==null ? minimizer.getParams() : finalParams;
-
-        **The array is `numParams+1` long and the last element is the sum of squared
-        residuals**, not a parameter — `doRegression:932` writes `params[numParams]`. So
-        `get_params()[2]` on a straight-line fit is a residual, and `FractalBoxCounter.plot`
-        reads `p[1]` for the slope and never asks how long the array is.
-
-        The `finalParams == null` arm is the minimizer's all-NaN result for a fit that never
-        started, which `do_fit` cannot leave behind: it either raises or assigns.
-        """
-        if self.final_params is None:
-            raise ValueError(
-                "getParams before a successful doFit reads Minimizer.getParams (:561), which "
-                "is the all-NaN array of a fit that did not start — this class has no "
-                "Minimizer, so no call can reach that arm")
-        return self.final_params
-
-    def f(self, p, x):
-        """`f(double[], double)`, `:466-469` — the instance door onto the static evaluator.
-
-            public final double f(double[] p, double x) { return f(fitType, p, x); }
-
-        `FractalBoxCounter.plot:212` calls exactly this, once per point of the drawn line, and
-        it is the reason `f` above is vectorised: the loop is 100 points in ij1 and one array
-        here.
-        """
-        return f(self.fit_type, p, x)
+    def f(self, p_or_x, x=None):
+        """`f(double)` / `f(double[], double)`, `CurveFitter.java:443-469`."""
+        if x is None:                                         # :443-447
+            if self.final_params is None:                     # :444
+                self.final_params = self.minimizer.get_params()  # :445
+            return self.f(self.final_params, p_or_x)          # :446
+        p = p_or_x
+        if self.fit_type != CUSTOM:                           # :452
+            return f(self.fit_type, p, x)                     # :453
+        fn = self._user_function
+        xa = np.asarray(x, dtype=np.float64)
+        scalar = xa.ndim == 0
+        xs = np.atleast_1d(xa)
+        call = (
+            fn.user_function if hasattr(fn, "user_function")
+            else (fn.userFunction if hasattr(fn, "userFunction") else fn)
+        )
+        out = np.array([float(call(p, float(xi))) for xi in xs], dtype=np.float64)  # :456
+        return float(out[0]) if scalar else out
 
     def get_sum_y(self) -> float:
         """`getSumY()` — the field `calculateSumYandY2` writes, `NaN` until it runs.
@@ -651,50 +752,66 @@ class CurveFitter:
         return self.fit_type
 
     def get_name(self) -> str:
-        """`getName()`, `:746-754` — `fitList[fitType]`, the fit's display name.
-
-        ij1's two guards above the lookup are `CUSTOM` (`:747-748`) and the two *internal*
-        fit types `GAUSSIAN_INTERNAL`/`RODBARD_INTERNAL` (`:749-752`), which are 100, 101 and
-        102 — all three outside `FIT_LIST`'s range, and all three set only by paths `do_fit`
-        refuses. The two internal arms **assign to `fitType`**, so they are not guards at all
-        but repairs ij1 makes lazily in a getter; transcribing them would mean writing the
-        field from a method whose name says it reads.
-        """
+        """`getName()`, `:746-754` — `fitList[fitType]`, the fit's display name."""
+        if self.fit_type == CUSTOM:                           # :747
+            return "User-defined"                             # :748
+        if self.fit_type == GAUSSIAN_INTERNAL:                # :749
+            self.fit_type = GAUSSIAN                          # :750
+        elif self.fit_type == RODBARD_INTERNAL:               # :751
+            self.fit_type = RODBARD                           # :752
         return FIT_LIST[self.fit_type]                        # :753
 
     def get_formula(self) -> str:
-        """`getFormula()`, `:757-765` — `fList[fitType]`, the equation.
-
-        Same three arms as `get_name` and the same reason they are absent. This is the first
-        line `get_result_string` prints and the title `CurveFitter.getPlot:1438` gives the
-        plot window, which is why a straight-line fit's plot is called `y = a+bx`.
-        """
+        """`getFormula()`, `:757-765` — `fList[fitType]`, the equation."""
+        if self.fit_type == CUSTOM:                           # :758
+            return self.custom_formula                        # :759
+        if self.fit_type == GAUSSIAN_INTERNAL:                # :760
+            self.fit_type = GAUSSIAN                          # :761
+        elif self.fit_type == RODBARD_INTERNAL:               # :762
+            self.fit_type = RODBARD                           # :763
         return F_LIST[self.fit_type]                          # :764
 
     def get_macro_code(self) -> str:
-        """`getMacroCode()`, `:772-780` — `fMacro[fitType]`.
-
-        ij1's javadoc (`:767-771`) is the finding and it is not about syntax: the macro code
-        *"is not neccessarily the equation acutally used for the fit"*. For `STRAIGHT_LINE`
-        the two agree term for term (`y = a+bx` against `y = a+x*b`), so the one fit this
-        class performs is the one where the caveat costs nothing.
-        """
+        """`getMacroCode()`, `:772-780` — `fMacro[fitType]`."""
+        if self.fit_type == CUSTOM:                           # :773
+            return self.custom_formula                        # :774
+        if self.fit_type == GAUSSIAN_INTERNAL:                # :775
+            self.fit_type = GAUSSIAN                          # :776
+        elif self.fit_type == RODBARD_INTERNAL:               # :777
+            self.fit_type = RODBARD                           # :778
         return F_MACRO[self.fit_type]                         # :779
 
     def get_iterations(self) -> int:
-        """`getIterations()`, `:704-706`.
-
-            return linearRegressionUsed ? 1 : minimizer.getIterations();
-
-        **One, always, here** — ij1's own javadoc says *"Returns 1 in case the fit was done by
-        linear regression only"* — and the else-arm is the minimizer `do_fit` refuses. The `1`
-        is a literal in ij1 rather than a count of anything: `doRegression` makes one pass.
-        """
+        """`getIterations()`, `:704-706`."""
         if self.linear_regression_used:                       # :705
             return 1
-        raise NotImplementedError(                            # :705, minimizer.getIterations()
-            "getIterations off a minimized fit reads Minimizer.getIterations; this class has "
-            "no Minimizer and do_fit refuses every fit type that would need one")
+        return self.minimizer.get_iterations()                # :705
+
+    def get_max_iterations(self) -> int:
+        """`getMaxIterations()`, `:709-711`."""
+        return self.minimizer.get_max_iterations()            # :710
+
+    def set_max_iterations(self, max_iter: int) -> None:
+        """`setMaxIterations(int)`, `:714-716`."""
+        self.minimizer.set_max_iterations(max_iter)           # :715
+
+    def set_restarts(self, max_restarts: int) -> None:
+        """`setRestarts(int)`, `:680-682`."""
+        self.minimizer.set_max_restarts(max_restarts)         # :681
+
+    def get_restarts(self) -> int:
+        """`getRestarts()`, `:719-721`."""
+        return self.minimizer.get_max_restarts()              # :720
+
+    def set_max_error(self, max_rel_error: float) -> None:
+        """`setMaxError(double)`, `:686-691`."""
+        if math.isnan(max_rel_error):                         # :687
+            return
+        if max_rel_error > 0.1:                               # :688
+            max_rel_error = 0.1
+        if max_rel_error < 1e-16:                             # :689
+            max_rel_error = 1e-16
+        self.max_rel_error = float(max_rel_error)             # :690
 
     def get_status(self) -> int:
         """`getStatus()`, `:641-643`.
@@ -716,11 +833,6 @@ class CurveFitter:
         """`getStatusString()`, `:649-651`.
 
             return errorString != null ? errorString : minimizer.STATUS_STRING[getStatus()];
-
-        `error_string` is `None` for every fit this class can perform (see `__init__`), so
-        this is always the table lookup and always `"Success"`. The field is read rather than
-        dropped because it is ij1's own answer to *"why did the fit not start"* and a later
-        minimizer landing inherits the branch already written.
         """
         if self.error_string is not None:                     # :650
             return self.error_string
@@ -734,45 +846,17 @@ class CurveFitter:
         docstring at `:564-568` is the part worth transcribing: the residuals are against the
         **real** data even for fit types that transform it first, which is why they and
         `getSumResidualsSqr` can disagree for a power fit and cannot for this one.
-
-        Vectorised, because `f` is — `_f_array`'s whole design — and because the result feeds
-        two sums in `get_sd` rather than a per-point report.
         """
         params = self.get_params()                            # :570
-        return np.asarray(self.y_data, dtype=np.float64) - f(  # :573
-            self.fit_type, params, np.asarray(self.x_data, dtype=np.float64))
+        return np.asarray(self.y_data, dtype=np.float64) - self.f(  # :573
+            params, np.asarray(self.x_data, dtype=np.float64))
 
     def get_sum_residuals_sqr(self) -> float:
-        """`getSumResidualsSqr()`, `:582-584`.
-
-            return getParams()[numParams];  // value is stored as last element by the minimizer
-
-        **Not a sum computed here** — it is the slot `doRegression:932` wrote, which is why
-        `get_params` warns that `get_params()[2]` on a straight-line fit is a residual rather
-        than a parameter. The clamp at `:928-929` means a perfect fit reports a small positive
-        number, and `_do_regression`'s docstring has the account.
-        """
+        """`getSumResidualsSqr()`, `:582-584`."""
         return float(self.get_params()[self.num_params])      # :583
 
     def get_sd(self) -> float:
-        """`getSD()`, `:593-603` — the root-mean-square of the residuals times `sqrt(n/(n-1))`.
-
-            double stdDev = (sum2-sum*sum/n);   // sum of squared residuals
-            return Math.sqrt(stdDev/(n-1.0));
-
-        ij1's comment on `stdDev` is wrong in the way that matters least: the line subtracts
-        the mean, so it is the sum of squared residuals **about their own mean**, not the sum
-        of squared residuals — and `getSumResidualsSqr` above is the other quantity. The two
-        differ by `sum*sum/n` whenever the residuals do not average to zero, which for a
-        straight-line fit through its own regression they very nearly do.
-
-        **`n` is the residual count and `n-1` can be zero.** Two points are the fewest
-        `Fitter.getData:153` admits, so `n-1` is at least 1 from that door; a caller handing
-        this class one point reaches Java's `0.0/0.0` and gets `NaN`, which `_jdiv` is this
-        module's established way of spelling rather than a `ZeroDivisionError`.
-
-        Summed left to right in ij1's order, `_calculate_sum_y_and_y2`'s reason.
-        """
+        """`getSD()`, `:593-603` — the root-mean-square of the residuals times `sqrt(n/(n-1))`."""
         residuals = self.get_residuals()                      # :594
         n = int(residuals.size)                               # :595
         total = 0.0                                           # :596
@@ -784,25 +868,7 @@ class CurveFitter:
         return float(np.sqrt(_jdiv(std_dev, n - 1.0)))        # :602
 
     def get_r_squared(self) -> float:
-        """`getRSquared()`, `:615-622`.
-
-            if (Double.isNaN(sumY)) calculateSumYandY2();
-            double sumMeanDiffSqr = sumY2 - sumY*sumY/sumWeights;
-            double rSquared = 0.0;
-            if (sumMeanDiffSqr > 0.0) rSquared = 1.0 - getSumResidualsSqr()/sumMeanDiffSqr;
-            return rSquared;
-
-        **The lazy `calculateSumYandY2` is reachable here and nowhere else in this class**:
-        `do_fit` runs it at `:212` for every fit, so the guard is for a caller that asks a
-        fitter which has not been fitted — and that caller gets a `ValueError` out of
-        `get_sum_residuals_sqr` two lines later rather than a number. Transcribed because the
-        `NaN` initialiser `__init__` documents is what this line tests, and it is the only
-        reader that test has.
-
-        `sumMeanDiffSqr <= 0.0` answers a flat `0.0` rather than a `NaN` or a division: every
-        `y` equal means every residual is zero too, and ij1 prefers *no correlation* to
-        *undefined*. A single point reaches it as well, with `sumWeights` of 1.
-        """
+        """`getRSquared()`, `:615-622`."""
         if np.isnan(self.sum_y):                              # :616
             self._calculate_sum_y_and_y2()
         sum_mean_diff_sqr = self.sum_y2 - _jdiv(              # :617
@@ -813,43 +879,38 @@ class CurveFitter:
                 self.get_sum_residuals_sqr(), sum_mean_diff_sqr)
         return r_squared                                      # :621
 
+    def get_fit_goodness(self) -> float:
+        """`getFitGoodness()`, `:630-639`."""
+        if np.isnan(self.sum_y):                              # :631
+            self._calculate_sum_y_and_y2()
+        sum_mean_diff_sqr = self.sum_y2 - _jdiv(              # :632
+            self.sum_y * self.sum_y, self.sum_weights)
+        fit_goodness = 0.0                                    # :633
+        degrees_of_freedom = self.num_points - self.get_num_params()  # :634
+        if sum_mean_diff_sqr > 0.0 and degrees_of_freedom > 0:  # :635
+            fit_goodness = 1.0 - (                            # :636
+                _jdiv(self.get_sum_residuals_sqr(), sum_mean_diff_sqr)
+                * self.num_points / float(degrees_of_freedom)
+            )
+        return fit_goodness                                   # :638
+
     def get_result_string(self) -> str:
-        """`getResultString()`, `:656-677` — the block `Fitter.doFit:119` writes to the Log.
-
-        Eleven lines for a straight-line fit, and the two `!linearRegressionUsed` arms
-        (`:662`, `:664`) are **both** skipped — the completed-minimization count and the
-        `(max: n)` beside the iteration count — so this port's output is ij1's output for this
-        fit type rather than a subset of some other one. The `INITIALIZATION_FAILURE` early
-        return at `:660-661` cannot fire either: `get_status` answers `SUCCESS` by
-        construction for a regression.
-
-        **It opens with a newline** (`:657`), so the Log gets a blank line above every fit —
-        `ij1/ij.py`'s `log` writes the string as one entry and the leading `\\n` is ij1's own
-        separator rather than an artefact of the join.
-
-        **The parameter names are generated, not stored**: `char pChar = 'a'` incremented per
-        parameter (`:670-675`), which is why a nine-parameter polynomial would be labelled
-        `a`..`i` and why `fList`'s equations use those letters. Two here, `a` and `b`.
-
-        `IJ.d2s(v, 5, 9)` is the three-argument form — five decimals unless that needs more
-        than nine characters, in which case scientific notation — and `IJ.d2s(v, 5)` for
-        `R^2`, which is the two-argument form and never switches. Both are `ij1/ij.py`'s one
-        `d2s`, told apart by whether `max_digits` is given.
-        """
+        """`getResultString()`, `:656-677` — the block `Fitter.doFit:119` writes to the Log."""
         from pyfiji.ij1.ij import d2s
 
         result = ("\nFormula: " + self.get_formula()          # :657
                   + "\nMacro code: " + self.get_macro_code()  # :658
                   + "\nStatus: " + self.get_status_string())  # :659
-        if self.get_status() == 1:                            # :660, INITIALIZATION_FAILURE
+        if self.get_status() == MINIMIZER_INITIALIZATION_FAILURE:  # :660
             return result                                     # :661
         if not self.linear_regression_used:                   # :662
-            raise NotImplementedError(
-                "getResultString's :662 line reports minimizer.getCompletedMinimizations(); "
-                "this class has no Minimizer and do_fit refuses every fit that needs one")
-        result += "\nNumber of iterations: " + str(self.get_iterations())      # :663
-        # `:664`'s `" (max: " + minimizer.getMaxIterations() + ")"` is the other half of the
-        # same `!linearRegressionUsed` guard and is skipped for the same reason.
+            result += (
+                "\nNumber of completed minimizations: "
+                + str(self.minimizer.get_completed_minimizations())
+            )
+        result += "\nNumber of iterations: " + str(self.get_iterations())  # :663
+        if not self.linear_regression_used:                   # :664
+            result += " (max: " + str(self.minimizer.get_max_iterations()) + ")"
         result += ("\nTime: " + str(self.time) + " ms"        # :665
                    + "\nSum of residuals squared: "           # :666
                    + d2s(self.get_sum_residuals_sqr(), 5, 9)
@@ -864,23 +925,24 @@ class CurveFitter:
         return result                                         # :676
 
     def set_status_and_esc(self, ij_status_string, check_escape: bool) -> None:
-        """`setStatusAndEsc(String, boolean)`, `:699-701` — **one statement, to the minimizer.**
+        """`setStatusAndEsc(String, boolean)`, `:699-701`."""
+        self.minimizer.set_status_and_esc(ij_status_string, check_escape)  # :700
 
-            minimizer.setStatusAndEsc(ijStatusString, checkEscape);
-
-        `Fitter.doFit:90` calls it before every fit and this class has no `Minimizer`, so the
-        call has nowhere to land. It is **not** a refusal: the whole of what the statement
-        does is arrange for the simplex to post an iteration count to the status bar and to
-        watch for ESC, and a regression that makes one pass can do neither — ij1's own
-        javadoc ends *"checking for ESC does not work in the Event Queue thread"*, which is
-        why `Fitter.java:249-257` runs the fit on a thread of its own in the first place.
-
-        So the arguments are stored and nothing reads them, which is exactly as observable as
-        ij1's behaviour on this path: a straight-line fit in Fiji posts no iteration status
-        either, because the minimizer it was handed to is never started.
-        """
-        self.ij_status_string = ij_status_string              # :700
-        self.check_escape = bool(check_escape)                # :700
+    def user_function(self, params, dummy: float = 0.0) -> float:
+        """`userFunction(double[], double)`, `:812-829`."""
+        sum_residuals_sqr = 0.0                               # :813
+        if self.num_regression_params == 0:                   # :814
+            for i in range(self.num_points):                  # :815
+                f_value = float(self.f(params, float(self.x_data[i])))  # :816
+                res_sqr = _sqr(f_value - float(self.y_data[i]))  # :817
+                if self.weights is not None:                  # :818
+                    res_sqr *= float(self.weights[i])
+                sum_residuals_sqr += res_sqr                  # :819
+        else:                                                 # :822
+            self._minimizer_params_to_full_params(params, True)  # :824
+            self._do_regression(params)                       # :825
+            sum_residuals_sqr = self._full_params_to_minimizer_params(params)  # :826
+        return sum_residuals_sqr                              # :828
 
     def get_plot(self, points: int = 100):
         """`getPlot()` / `getPlot(int)`, `:1391-1460` — build a `Plot` of the fit and data."""
@@ -948,37 +1010,47 @@ class CurveFitter:
 
     # ------------------------------------------------------------------ the regression
     def _get_offset_and_factor_params(self) -> None:
-        """`getOffsetAndFactorParams()`, `:1184-1244` — the `STRAIGHT_LINE` case alone.
-
-            case STRAIGHT_LINE:
-            case POLY2: ... case POLY8:
-                offsetParam = 0;
-                factorParam = 1;
-                hasSlopeParam = true;
-                break;
-            ...
-            numRegressionParams = 0;
-            if (offsetParam >= 0) numRegressionParams++;
-            if (factorParam >= 0) numRegressionParams++;
-
-        **`numRegressionParams == numParams` is what makes this fit need no minimizer**, and
-        it is true of `STRAIGHT_LINE` and of nothing else in the switch: the polynomials share
-        the case label and have three to nine parameters, so two of theirs come from regression
-        and the rest from the simplex. The `2` below is therefore not a constant of this
-        method — it is `offsetParam >= 0` plus `factorParam >= 0`, counted the way ij1 counts
-        it, so a later fit type added here cannot inherit a wrong total.
-
-        The three assignments are reset to ij1's `-1`/`-1`/`false` first (`:1185-1187`), which
-        matters only for a second `doFit` on one instance — a call this class allows and
-        `FractalBoxCounter` never makes.
-        """
+        """`getOffsetAndFactorParams()`, `:1184-1244`."""
         self.offset_param = -1                                # :1185
         self.factor_param = -1                                # :1186
         self.has_slope_param = False                          # :1187
-        if self.fit_type == STRAIGHT_LINE:                    # :1189
+        if self.fit_type in (                                 # :1189-1194
+            STRAIGHT_LINE, POLY2, POLY3, POLY4, POLY5, POLY6, POLY7, POLY8
+        ):
             self.offset_param = 0                             # :1191
             self.factor_param = 1                             # :1192
             self.has_slope_param = True                       # :1193
+        elif self.fit_type == EXPONENTIAL:                    # :1195-1197
+            self.factor_param = 0
+        elif self.fit_type in (EXP_WITH_OFFSET, EXP_RECOVERY):  # :1198-1202
+            self.offset_param = 2
+            self.factor_param = 0
+        elif self.fit_type == EXP_RECOVERY_NOOFFSET:          # :1203-1205
+            self.factor_param = 0
+        elif self.fit_type == CHAPMAN:                        # :1206-1208
+            self.factor_param = 0
+        elif self.fit_type == POWER:                          # :1209-1211
+            self.factor_param = 0
+        elif self.fit_type == LOG:                            # :1212-1214
+            self.factor_param = 0
+        elif self.fit_type == LOG2:                           # :1215-1218
+            self.offset_param = 0
+            self.factor_param = 1
+        elif self.fit_type == RODBARD_INTERNAL:               # :1219-1222
+            self.offset_param = 3
+            self.factor_param = 0
+        elif self.fit_type == INV_RODBARD:                    # :1223-1225
+            self.factor_param = 2
+        elif self.fit_type == GAMMA_VARIATE:                  # :1226-1228
+            self.factor_param = 1
+        elif self.fit_type == GAUSSIAN_INTERNAL:              # :1229-1232
+            self.offset_param = 0
+            self.factor_param = 1
+        elif self.fit_type == GAUSSIAN_NOOFFSET:              # :1233-1235
+            self.factor_param = 0
+        elif self.fit_type == ERF:                            # :1236-1239
+            self.offset_param = 0
+            self.factor_param = 1
         self.num_regression_params = 0                        # :1241
         if self.offset_param >= 0:                            # :1242
             self.num_regression_params += 1
@@ -1116,5 +1188,381 @@ class CurveFitter:
         params[self.num_params] = sum_residuals_sqr           # :932
         if self.factor_param >= 0:                            # :933
             params[self.factor_param] = factor                # :934
+
+    def _minimizer_params_to_full_params(self, params, for_regression: bool) -> None:
+        """`minimizerParamsToFullParams(double[], boolean)`, `:839-865`."""
+        offset = 0.0                                          # :841
+        factor = 0.0 if self.has_slope_param else 1.0         # :842
+        sum_residuals_sqr = 0.0                               # :843
+        if not for_regression:                                # :844
+            idx = len(params) - 1                             # :845
+            if self.factor_param >= 0:                        # :846
+                factor = float(params[idx])                   # :847
+                idx -= 1
+            if self.offset_param >= 0:                        # :848
+                offset = float(params[idx])                   # :849
+            sum_residuals_sqr = float(                        # :850
+                params[self.num_params - self.num_regression_params])
+            params[self.num_params] = sum_residuals_sqr       # :851
+        i_m = self.num_params - self.num_regression_params - 1
+        for i in range(self.num_params - 1, -1, -1):          # :854
+            if i == self.offset_param:                        # :855
+                params[i] = offset                            # :856
+            elif i == self.factor_param:                      # :857
+                params[i] = factor                            # :858
+            elif i_m >= 0:                                    # :859
+                params[i] = params[i_m]                       # :860
+                i_m -= 1
+            else:                                             # :861
+                params[i] = float("nan")                      # :862
+        params[self.num_params] = sum_residuals_sqr           # :864
+
+    def _full_params_to_minimizer_params(self, params) -> float:
+        """`fullParamsToMinimizerParams(double[])`, `:939-954`."""
+        offset = float(params[self.offset_param]) if self.offset_param >= 0 else 0.0  # :940
+        factor = float(params[self.factor_param]) if self.factor_param >= 0 else 0.0  # :941
+        sum_residuals_sqr = float(params[self.num_params])    # :942
+        i_new = 0
+        for i in range(self.num_params):                      # :944
+            if i != self.factor_param and i != self.offset_param:  # :945
+                params[i_new] = params[i]                     # :946
+                i_new += 1
+        idx = len(params) - 1                                 # :947
+        if self.factor_param >= 0:                            # :948
+            params[idx] = factor                              # :949
+            idx -= 1
+        if self.offset_param >= 0:                            # :950
+            params[idx] = offset                              # :951
+            idx -= 1
+        params[idx] = sum_residuals_sqr                       # :952
+        return sum_residuals_sqr                              # :953
+
+    def _modify_initial_params_and_variations(self) -> None:
+        """`modifyInitialParamsAndVariations()`, `:959-969`."""
+        self.minimizer_initial_params = np.array(self.initial_params, dtype=np.float64)  # :960
+        self.minimizer_initial_param_variations = np.array(
+            self.initial_param_variations, dtype=np.float64)  # :961
+        if self.num_regression_params > 0:                    # :962
+            i_new = 0
+            for i in range(self.num_params):                  # :963
+                if i != self.factor_param and i != self.offset_param:  # :964
+                    self.minimizer_initial_params[i_new] = self.minimizer_initial_params[i]  # :965
+                    self.minimizer_initial_param_variations[i_new] = (
+                        self.minimizer_initial_param_variations[i]
+                    )                                         # :966
+                    i_new += 1                                # :967
+
+    def _make_initial_params_and_variations(self, fit_type: int) -> bool:
+        """`makeInitialParamsAndVariations(int)`, `:977-1179`."""
+        if self.num_points == 0:                              # :978
+            self.error_string = "No data to fit"              # :979
+            return False                                      # :980
+        has_initial_params = self.initial_params is not None  # :982
+        has_initial_param_variations = self.initial_param_variations is not None  # :983
+        if not has_initial_params:                            # :984
+            self.initial_params = np.zeros(self.num_params, dtype=np.float64)  # :985
+            if fit_type == CUSTOM:                            # :986
+                self.initial_params.fill(1.0)                 # :987-988
+        else:
+            self.initial_params = np.asarray(self.initial_params, dtype=np.float64).copy()
+        if not has_initial_param_variations:                  # :991
+            self.initial_param_variations = np.zeros(self.num_params, dtype=np.float64)  # :992
+        else:
+            self.initial_param_variations = np.asarray(
+                self.initial_param_variations, dtype=np.float64).copy()
+        if fit_type == CUSTOM:                                # :993
+            for i in range(self.num_params):                  # :994
+                self.initial_param_variations[i] = 0.1 * self.initial_params[i]  # :995
+                if self.initial_param_variations[i] == 0:     # :996
+                    self.initial_param_variations[i] = 0.01
+            return True                                       # :998
+
+        firstx = float(self.x_data[0])                        # :1002
+        firsty = float(self.y_data[0])                        # :1003
+        lastx = float(self.x_data[self.num_points - 1])       # :1004
+        lasty = float(self.y_data[self.num_points - 1])       # :1005
+        x_min = x_max = firstx                                # :1006
+        y_min = y_max = firsty                                # :1007
+        x_mean = firstx                                       # :1008
+        y_mean = firsty                                       # :1008
+        x_of_max = firstx                                     # :1009
+        for i in range(1, self.num_points):                   # :1010
+            xi = float(self.x_data[i])
+            yi = float(self.y_data[i])
+            x_mean += xi                                      # :1011
+            y_mean += yi                                      # :1012
+            if xi > x_max:                                    # :1013
+                x_max = xi
+            if xi < x_min:                                    # :1014
+                x_min = xi
+            if yi > y_max:                                    # :1015
+                y_max = yi
+                x_of_max = xi
+            if yi < y_min:                                    # :1016
+                y_min = yi
+        x_mean /= self.num_points                             # :1018
+        y_mean /= self.num_points                             # :1019
+
+        slope = _jdiv(lasty - firsty, lastx - firstx)         # :1021
+        if math.isnan(slope) or math.isinf(slope):            # :1022
+            slope = 0.0
+
+        if x_min < 0 and fit_type in (POWER, CHAPMAN):        # :1026
+            self.error_string = f"Cannot fit {FIT_LIST[fit_type]} when x<0"  # :1027
+            return False                                      # :1028
+        elif x_min < 0 and x_max > 0 and fit_type == RODBARD:  # :1029
+            self.error_string = (                             # :1030
+                f"Cannot fit {FIT_LIST[fit_type]} to mixture of x<0 and x>0"
+            )
+            return False                                      # :1031
+        elif x_min <= 0 and fit_type == LOG:                  # :1032
+            self.error_string = f"Cannot fit {FIT_LIST[fit_type]} when x<=0"  # :1033
+            return False                                      # :1034
+
+        def _signum(v: float) -> float:
+            if math.isnan(v) or v == 0.0:
+                return v
+            return 1.0 if v > 0.0 else -1.0
+
+        if not has_initial_params:                            # :1037
+            with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+                if fit_type == EXPONENTIAL:                   # :1043
+                    self.initial_params[1] = (                # :1044
+                        _jdiv(1.0, x_max - x_min + 1e-100)
+                        * _signum(y_mean) * _signum(slope)
+                    )
+                    self.initial_params[0] = _jdiv(           # :1045
+                        y_mean, float(np.exp(self.initial_params[1] * x_mean)))
+                elif fit_type in (EXP_WITH_OFFSET, EXP_RECOVERY):  # :1047-1048
+                    self.initial_params[1] = _jdiv(1.0, x_max - x_min + 1e-100)  # :1049
+                    expr = (                                  # :1050-1051
+                        _jdiv(
+                            y_max - y_min + 1e-100,
+                            float(np.exp(self.initial_params[1] * x_mean)),
+                        ) * _signum(slope) * fit_type
+                    )
+                    self.initial_params[0] = 1.0 if expr == EXP_RECOVERY else -1.0
+                    self.initial_params[2] = 0.5 * y_mean     # :1052
+                elif fit_type == EXP_RECOVERY_NOOFFSET:       # :1054
+                    self.initial_params[1] = (                # :1055
+                        _jdiv(1.0, x_max - x_min + 1e-100)
+                        * _signum(y_mean) * _signum(slope)
+                    )
+                    self.initial_params[0] = _jdiv(           # :1056
+                        y_mean, float(np.exp(self.initial_params[1] * x_mean)))
+                elif fit_type == POWER:                       # :1058
+                    self.initial_params[0] = _jdiv(y_mean, abs(x_mean + 1e-100))  # :1059
+                    self.initial_params[1] = 1.0              # :1060
+                elif fit_type == LOG:                         # :1062
+                    self.initial_params[0] = y_mean           # :1063
+                    self.initial_params[1] = _jdiv(math.e, x_max + 1e-100)  # :1064
+                elif fit_type == LOG2:                        # :1066
+                    self.initial_params[0] = y_mean           # :1067
+                    self.initial_params[1] = _jdiv(           # :1068
+                        y_max - y_min + 1e-100, x_max - x_min + 1e-100)
+                    self.initial_params[2] = min(0.0, -x_min - 0.1 * (x_max - x_min) - 1e-100)  # :1069
+                elif fit_type == RODBARD:                     # :1071
+                    self.initial_params[0] = firsty           # :1072
+                    self.initial_params[1] = 1.0              # :1073
+                    self.initial_params[2] = x_min if x_min < 0 else x_max  # :1074
+                    self.initial_params[3] = lasty            # :1075
+                elif fit_type in (INV_RODBARD, RODBARD2):     # :1077
+                    self.initial_params[0] = x_min - 0.1 * (x_max - x_min)  # :1078
+                    self.initial_params[1] = 1.0 if slope >= 0 else -1.0  # :1079
+                    self.initial_params[2] = y_max            # :1080
+                    self.initial_params[3] = x_max + (x_max - x_min)  # :1081
+                elif fit_type == GAMMA_VARIATE:               # :1083
+                    self.initial_params[0] = x_min            # :1089
+                    cd = x_of_max - x_min                     # :1090
+                    if cd < 0.1 * (x_max - x_min):            # :1091
+                        cd = 0.1 * (x_max - x_min)
+                    self.initial_params[2] = math.sqrt(cd)    # :1092
+                    self.initial_params[3] = math.sqrt(cd)    # :1093
+                    self.initial_params[1] = _jdiv(           # :1094
+                        y_max,
+                        float(np.power(cd, self.initial_params[2])
+                              * np.exp(_jdiv(-cd, self.initial_params[3]))),
+                    )
+                elif fit_type == GAUSSIAN:                    # :1096
+                    self.initial_params[0] = y_min            # :1097
+                    self.initial_params[1] = y_max            # :1098
+                    self.initial_params[2] = x_of_max         # :1099
+                    self.initial_params[3] = (                # :1100
+                        0.39894 * (x_max - x_min)
+                        * _jdiv(y_mean - y_min, y_max - y_min + 1e-100)
+                    )
+                elif fit_type == GAUSSIAN_NOOFFSET:           # :1102
+                    self.initial_params[0] = y_max            # :1103
+                    self.initial_params[1] = x_of_max         # :1104
+                    self.initial_params[2] = (                # :1105
+                        0.39894 * (x_max - x_min) * _jdiv(y_mean, y_max + 1e-100)
+                    )
+                elif fit_type == CHAPMAN:                     # :1107
+                    self.initial_params[0] = y_max            # :1108
+                    self.initial_params[2] = 1.5              # :1109
+                    for i in range(1, self.num_points):       # :1110
+                        if float(self.y_data[i]) > 0.5 * y_max:  # :1111
+                            self.initial_params[1] = _jdiv(1.0, float(self.x_data[i]))  # :1112
+                            break                             # :1113
+                    if (
+                        math.isnan(self.initial_params[1])
+                        or self.initial_params[1] > _jdiv(1000.0, x_max)
+                    ):                                        # :1115
+                        self.initial_params[1] = _jdiv(10.0, x_max)  # :1116
+                elif fit_type == ERF:                         # :1118
+                    self.initial_params[0] = 0.5 * (y_max + y_min)  # :1119
+                    self.initial_params[1] = (                # :1120
+                        0.5 * (y_max - y_min + 1e-100) * (1.0 if lasty > firsty else -1.0)
+                    )
+                    self.initial_params[2] = x_min + (x_max - x_min) * _jdiv(  # :1121
+                        (y_max - y_mean) if lasty > firsty else (y_mean - y_min),
+                        y_max - y_min + 1e-100,
+                    )
+                    self.initial_params[3] = 0.1 * (x_max - x_min + 1e-100)  # :1122
+
+        if not has_initial_param_variations:                  # :1127
+            for i in range(self.num_params):                  # :1128
+                self.initial_param_variations[i] = 0.1 * self.initial_params[i]  # :1129
+            if fit_type in (POLY2, POLY3, POLY4, POLY5, POLY6, POLY7, POLY8):  # :1131
+                x_factor = 0.5 * max(abs(x_max + x_min), (x_max - x_min))  # :1132
+                self.initial_param_variations[self.num_params - 1] = _jdiv(  # :1133
+                    y_max - y_min,
+                    math.pow(0.5 * (x_max - x_min), self.num_params - 1) + 1e-100,
+                )
+                for i in range(self.num_params - 2, -1, -1):  # :1134
+                    self.initial_param_variations[i] = (
+                        self.initial_param_variations[i + 1] * x_factor
+                    )                                         # :1135
+            elif fit_type in (EXPONENTIAL, EXP_WITH_OFFSET, EXP_RECOVERY):  # :1137-1139
+                self.initial_param_variations[1] = _jdiv(0.1, x_max - x_min + 1e-100)  # :1140
+            elif fit_type == RODBARD:                         # :1146
+                self.initial_param_variations[2] = 0.5 * max((x_max - x_min), abs(x_mean))  # :1147
+                self.initial_param_variations[3] = 0.5 * max(y_max - y_min, abs(y_max))  # :1148
+            elif fit_type == INV_RODBARD:                     # :1150
+                self.initial_param_variations[0] = 0.01 * max(x_max - x_min, abs(x_max))  # :1151
+                self.initial_param_variations[2] = 0.1 * max(y_max - y_min, abs(y_max))  # :1152
+                self.initial_param_variations[3] = 0.1 * max((x_max - x_min), abs(x_mean))  # :1153
+            elif fit_type == GAMMA_VARIATE:                   # :1155
+                self.initial_param_variations[0] = 0.1 * max(y_max - y_min, abs(y_max))  # :1161
+                ab = x_of_max - firstx + 0.1 * (x_max - x_min + 1e-100)  # :1162
+                self.initial_param_variations[2] = 0.1 * math.sqrt(ab)  # :1163
+                self.initial_param_variations[3] = 0.1 * math.sqrt(ab)  # :1164
+            elif fit_type == GAUSSIAN:                        # :1166
+                self.initial_param_variations[2] = 0.2 * self.initial_params[3]  # :1167
+            elif fit_type == GAUSSIAN_NOOFFSET:               # :1169
+                self.initial_param_variations[1] = 0.2 * self.initial_params[2]  # :1170
+            elif fit_type == ERF:                             # :1172
+                self.initial_param_variations[2] = 0.1 * (x_max - x_min + 1e-100)  # :1173
+                self.initial_param_variations[3] = 0.5 * self.initial_params[3]  # :1174
+        return True                                           # :1178
+
+    def _is_modified_fit_type(self, fit_type: int) -> bool:
+        """`isModifiedFitType(int)`, `:1261-1264`."""
+        return fit_type in (
+            POWER_REGRESSION, EXP_REGRESSION, RODBARD, RODBARD2, GAUSSIAN
+        )
+
+    def _prepare_modified_fit_type(self, fit_type: int) -> bool:
+        """`prepareModifiedFitType(int)`, `:1270-1317`."""
+        self.x_data_save = None
+        self.y_data_save = None
+        if fit_type == GAUSSIAN:                              # :1271
+            self.fit_type = GAUSSIAN_INTERNAL                 # :1272
+            return True                                       # :1273
+        elif fit_type == RODBARD:                             # :1274
+            self.fit_type = RODBARD_INTERNAL                  # :1275
+            return True                                       # :1276
+        elif fit_type in (POWER_REGRESSION, EXP_REGRESSION):  # :1277
+            if fit_type == POWER_REGRESSION:                  # :1278
+                self.x_data_save = self.x_data                # :1279
+                self.x_data = np.zeros(self.num_points, dtype=np.float64)  # :1280
+            self.y_data_save = self.y_data                    # :1282
+            self.y_data = np.zeros(self.num_points, dtype=np.float64)  # :1283
+            self.y_sign = 0.0                                 # :1284
+            self.num_points = 0                               # :1285
+            for i in range(len(self.x_data)):                 # :1286
+                y = float(self.y_data_save[i])                # :1287
+                if fit_type == POWER_REGRESSION:              # :1288
+                    x = float(self.x_data_save[i])            # :1289
+                    if x == 0.0 and y == 0.0:                 # :1290
+                        self.restrict_power = True            # :1291
+                        continue                              # :1292
+                    if x <= 0.0:                              # :1294
+                        self.error_string = "Cannot fit x<=0"  # :1295
+                        return False                          # :1296
+                    self.x_data[self.num_points] = math.log(x)  # :1298
+                if self.y_sign == 0.0:                        # :1300
+                    self.y_sign = 0.0 if y == 0.0 else (1.0 if y > 0.0 else -1.0)
+                if y * self.y_sign <= 0.0:                    # :1301
+                    self.error_string = "Cannot fit y=0 or mixture of y>0, y<0"  # :1302
+                    return False                              # :1303
+                self.y_data[self.num_points] = math.log(y * self.y_sign)  # :1305
+                self.num_points += 1                          # :1306
+            self.fit_type = STRAIGHT_LINE                     # :1308
+        elif fit_type == RODBARD2:                            # :1309
+            self.x_data_save = self.x_data                    # :1310
+            self.y_data_save = self.y_data                    # :1311
+            self.x_data = self.y_data_save                    # :1312
+            self.y_data = self.x_data_save                    # :1313
+            self.fit_type = RODBARD_INTERNAL                  # :1314
+        return True                                           # :1316
+
+    def _post_process_modified_fit_type(self, fit_type: int) -> None:
+        """`postProcessModifiedFitType(int)`, `:1320-1334`."""
+        if fit_type in (POWER_REGRESSION, EXP_REGRESSION):    # :1321
+            self.final_params[0] = self.y_sign * math.exp(float(self.final_params[0]))  # :1322
+        if fit_type == GAUSSIAN:                              # :1323
+            self.final_params[1] += self.final_params[0]      # :1324
+        elif fit_type in (RODBARD, RODBARD2):                 # :1325
+            self.final_params[0] += self.final_params[3]      # :1326
+        if self.x_data_save is not None:                      # :1328
+            self.x_data = self.x_data_save                    # :1329
+            self.num_points = len(self.x_data)                # :1330
+        if self.y_data_save is not None:                      # :1332
+            self.y_data = self.y_data_save
+        self.fit_type = fit_type                              # :1333
+
+    def _settings_dialog(self) -> None:
+        """`settingsDialog()`, `:1340-1371`."""
+        from pyfiji.ij1.generic_dialog import GenericDialog
+
+        if self.initial_param_variations is None:             # :1341
+            self.initial_param_variations = np.zeros(self.num_params, dtype=np.float64)  # :1342
+        gd = GenericDialog("Simplex Fitting Options")         # :1343
+        gd.add_message(                                       # :1344-1345
+            "Function name: " + self.get_name() + "\n"
+            + "Formula: " + self.get_formula()
+        )
+        p_char = ord("a")                                     # :1346
+        for i in range(self.num_params):                      # :1347
+            gd.add_numeric_field(
+                f"Initial_{chr(p_char + i)}:", float(self.initial_params[i]), 2
+            )                                                 # :1348
+        gd.add_numeric_field(                                 # :1349
+            "Maximum iterations:", float(self.minimizer.get_max_iterations()), 0)
+        gd.add_numeric_field(                                 # :1350
+            "Number of restarts:", float(self.minimizer.get_max_restarts()), 0)
+        gd.add_numeric_field(                                 # :1351
+            "Error tolerance [1*10^(-x)]:",
+            -(math.log(self.max_rel_error) / math.log(10.0)), 0,
+        )
+        gd.show_dialog()                                      # :1352
+        if gd.was_canceled():                                 # :1353
+            return                                            # :1354
+        for i in range(self.num_params):                      # :1356
+            p = gd.get_next_number()                          # :1357
+            if not math.isnan(p):                             # :1358
+                self.initial_params[i] = p                    # :1359
+                self.initial_param_variations[i] = max(       # :1360
+                    0.01 * p, 0.001 * float(self.initial_param_variations[i]))
+        n = gd.get_next_number()                              # :1363
+        if n > 0:                                             # :1364
+            self.minimizer.set_max_iterations(int(n))         # :1365
+        n = gd.get_next_number()                              # :1366
+        if n >= 0:                                            # :1367
+            self.minimizer.set_max_restarts(int(n))           # :1368
+        n = gd.get_next_number()                              # :1369
+        self.set_max_error(math.pow(10.0, -n))                # :1370
+
 
 

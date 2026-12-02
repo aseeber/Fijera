@@ -17,17 +17,16 @@ fits a straight line through the logs and reports the negative slope as a fracta
 | `doBoxCounts(ip)` `:224-239` | `FractalBoxCounter.do_box_counts` |
 | `sizes`, `blackBackground` `:33-34` | `SIZES_S`, `BLACK_BACKGROUND_S` |
 
-WHERE THE ROW STOPS, AND WHY NEITHER MEASURED SPECIMEN REACHES IT
-================================================================
+PLOT AND RESULT TABLE
+=====================
 
-`:216` is `new Plot("Plot", "log (box size)", "log (count)", px, py)` and `:220` shows it.
-`ij.gui.Plot` is 4,440 lines and PyFiji has none of it — `ij1/profiler.py:103-116` hosts the
-only two members of it this tree holds, and says why there is no `plot.py`. So `plot` below
-transcribes `:190-215` and raises at `:216`, which is the first statement that needs the class.
-
-**What that costs is nothing the measured cell can see**, and that is the unusual part.
-`docs/wayfinder/command-effects.tsv:367` is `THREW` on *both* specimens and neither of them
-reaches `doBoxCounts` at all:
+`:216-220` constructs a `Plot("Plot", "log (box size)", "log (count)", px, py)`, sets the
+limits (`:217`), overlays the measured log-counts with `PlotWindow.CIRCLE` markers (`:218`),
+adds the `"D=..."` caption at normalized frame coordinates `(0.8, 0.2)` (`:219`), shows the
+plot (`:220`), and returns `D` (`:221`) so `do_box_counts` writes `D` into the system
+`ResultsTable` and shows it (`:235-238`).
+`docs/wayfinder/command-effects.tsv:367` is `THREW` on *both* measured specimens and neither
+of them reaches `doBoxCounts` at all:
 
   * **specimen A** is 8-bit and **not binary**, so `:73`'s `ip.isBinary()` is false and the row
     stops at `:74`'s `IJ.error("8-bit binary image (0 and 255) required.")` — after `:72`'s
@@ -100,14 +99,12 @@ row of a two-click table reports a box count of zero for a box size nobody count
 header that says `C3` either way. That is `ResultsTable`'s behaviour rather than this row's, and
 the reference's `rt` group clicks three times with two different lists to record it.
 
-**The `D` column and `rt.show("Results")` are below the refusal** (`:236-237`), because `plot()`
-returns `D` and `plot()` is where `ij.gui.Plot` is. That is ij1's own statement order and not a
-choice made here: `:235` calls `plot()` before `:236` reads its result.
+**The `D` column and `rt.show("Results")` run after `plot()` returns** (`:235-237`). That is
+ij1's own statement order: `:235` calls `plot()` before `:236` reads its result.
 
 NOT TRANSCRIBED, and each is named rather than approximated
 ===========================================================
 
-* `:216-220`, the four `ij.gui.Plot` statements — the subject of the second section above.
 * `:84`, `IJ.register(FractalBoxCounter.class)` — garbage-collection protection for the two
   statics on 1.1 JVMs. Module state outlives the process here; `image_math.ImageMath.setup`
   gives the reason and `ij.IJ.register`'s own docstring is the ruling.
@@ -184,21 +181,6 @@ NOT_BINARY_MESSAGE = "8-bit binary image (0 and 255) required."
 #: `:113` — and the typo is ij1's. `backround` for `background`, in a message a user sees.
 #: Transcribed rather than corrected (ADR 0005), and named here so that nobody fixes it.
 NO_FOREGROUND_MESSAGE = "No non-backround pixels found."
-
-#: `:216-220` — the whole of what this row waits on, as one sentence.
-#:
-#: **Not a `MENU_GAPS` value**: the row is registered and runs, and this string is raised from
-#: inside `plot` rather than from the registry. `command_survey.MECHANISM_NAMES` is the
-#: vocabulary for a row that refuses at the door and this one does not — see the module
-#: docstring's second section, and `ij1/z_projector.py` for the same shape three arms wide.
-PLOT_ABSENT = (
-    "ij.gui.Plot.addLabel, which FractalBoxCounter.plot:219 puts the 'D=' caption on at "
-    "fractional frame coordinates, and the CIRCLE markers :218 overlays the fitted line "
-    "with. ~~4,440 lines of Java whose only members in this tree are the two frame minima "
-    "ij1/profiler.py:103-116 hosts~~: #570 built the class and a default line plot, so "
-    ":216's constructor and :217's setLimits both run and the refusal is two statements "
-    "lower than it was. plot_curve above has already computed every number those four "
-    "statements would draw, so what is missing is still the drawing and not the arithmetic")
 
 #: `:198` — `"D="+IJ.d2s(D,4)`, the label's prefix and its decimal places.
 LABEL_PREFIX = "D="
@@ -703,32 +685,23 @@ class FractalBoxCounter:
         return box_sum                                            # :186
 
     def plot(self) -> float:
-        """`plot()`, FractalBoxCounter.java:189-222 — and it stops at `:216`.
+        """`plot()`, FractalBoxCounter.java:189-222.
 
         `fit_line` and `plot_curve` above are `:190-198` and `:199-215`, split out so that the
-        arithmetic below a refusal can be graded. `Plot.add_label` and `Plot.draw_shape`
-        (`CIRCLE`) landed in Batch 28 (`B28-1`), while wiring the four statements below
-        inside this class (`FractalBoxCounter.java:216-221`) stays deferred (`PLOT_ABSENT`):
-
-            Plot plot = new Plot("Plot", "log (box size)", "log (count)", px, py);   # :216
-            plot.setLimits(xmin,xmax,ymin,ymax);                                     # :217
-            plot.addPoints(sizes, boxCountSums, PlotWindow.CIRCLE);                  # :218
-            plot.addLabel(0.8, 0.2, label);                                          # :219
-            plot.show();                                                             # :220
-            return D;                                                                # :221
-
-        **The return is below the window**, which is why `do_box_counts` cannot go on: `:235`
-        calls this method and `:236` writes its answer into the table. So a click on a binary
-        image leaves a `ResultsTable` holding the `C<size>` columns and no `D`, and never shows
-        it — ij1's own statement order, stopped one statement early.
-
-        `PlotWindow.CIRCLE` at `:218` is the shape constant; `ij1/plot_window.py` holds that
-        class's ten static preferences and none of its drawing, which is the same boundary.
+        arithmetic can be graded independently. `:216-221` construct and show the `Plot` with
+        `CIRCLE` markers and the `"D=..."` label, returning `D` so `do_box_counts` records it.
         """
-        _x_log, _params, _d, _label = fit_line(self.box_sizes, self.box_count_sums)
-        _px, _py, _xmin, _xmax, _ymin, _ymax = plot_curve(
-            _x_log, _params, self.box_count_sums)
-        raise NotTranscribed(f"PyFiji has no {PLOT_ABSENT} yet")
+        from pyfiji.ij1 import plot as plot_mod
+
+        x_log, params, d, label = fit_line(self.box_sizes, self.box_count_sums)
+        px, py, x_min, x_max, y_min, y_max = plot_curve(
+            x_log, params, self.box_count_sums)
+        p = plot_mod.Plot("Plot", "log (box size)", "log (count)", px, py)  # :216
+        p.set_limits(x_min, x_max, y_min, y_max)                           # :217
+        p.add_points(x_log, self.box_count_sums, None, plot_mod.CIRCLE)    # :218
+        p.add_label(0.8, 0.2, label)                                       # :219
+        p.show()                                                           # :220
+        return d                                                           # :221
 
     def do_box_counts(self, plane) -> None:
         """`doBoxCounts(ImageProcessor)`, FractalBoxCounter.java:224-239 — the row's own table.
@@ -756,14 +729,9 @@ class FractalBoxCounter:
         **`(float)Math.log(boxSum)` is the narrowing `fit_line` inherits** — see that function
         on why fitting `float64` logs answers a different slope.
 
-        **`:237`'s `rt.show("Results")` is not this row's absence.** `results_table.show`
-        transcribes the model half of that method and declines the `TextPanel` append; it is
-        below `plot()` here, so no click reaches it either way, and it is named rather than
-        refused because the class it needs is one PyFiji has.
-
-        `:238`'s second `imp.deleteRoi()` is below the refusal too, and it is the *second* one
-        — `run:72` has already cleared the selection before the binary test, so this one has
-        nothing to clear on any path that reaches it.
+        `:238`'s second `imp.deleteRoi()` runs after `rt.show("Results")` — `run:72` has already
+        cleared the selection before the binary test, so this one has nothing to clear on any
+        path that reaches it.
         """
         from pyfiji.ij1 import analyzer
 
@@ -849,9 +817,7 @@ def _java_parse_int(token: str) -> int:
 #: `_multi_label_modules` is what enforces it.
 #:
 #: **And no `MENU_GAPS`**, which is the decision this file is about: the row runs, both of its
-#: measured cells are reproduced, and `plot()` stops on its own deferred plotting arm
-#: (`PLOT_ABSENT`), while clicking from the command table never skips `do_box_counts`.
-#: click at the door and make `command-effects.tsv:367`'s two cells unreachable.
+#: measured cells are reproduced, and `plot()` completes end to end via `ij1/plot.py`.
 MENU_ROWS = {
     "Fractal Box Count...": "",                        # IJ_Props.txt:359 tools02
 }

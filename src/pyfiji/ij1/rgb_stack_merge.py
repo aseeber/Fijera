@@ -95,10 +95,10 @@ WHAT IS REFUSED, AND WHY EACH REFUSAL IS NARROW
   same window in two `Choice` fields hands `mergeHyperstacks` the same object twice. So this
   arm's only assertion is `tests/test_rgb_stack_merge.py`'s own, driven by aliasing on purpose,
   and it is worth saying out loud that a reference of 109 rows measured *around* it.
-* **`mergeUsingRGBProjection`** (`:405-422`), reached from the dialog when a source is RGB
-  *and* a channel past C3 is filled. It is `ZProjector.doRGBProjection`, which
-  `z_projector` already refuses by name for the same reason. Two other things about it are
-  worth writing down and are at its own docstring.
+* ~~**`mergeUsingRGBProjection`** (`:405-422`), reached from the dialog when a source is RGB
+  *and* a channel past C3 is filled.~~ — **built**, using `ZProjector.do_rgb_projection`
+  (`MAX_METHOD`) and `CompositeConverter.make_composite`. Two things about it are at its
+  own docstring.
 * **`imp2.flatten()`** (`:204`), reached only by `fourOrMoreChannelRGB` on a single plane.
   Flattening a composite needs the channel blend `composite_image`'s docstring says PyFiji
   has no renderer for, so this is that gap and not a new one.
@@ -170,8 +170,8 @@ class NotTranscribed(shortfall.NotTranscribed):
     `tests/test_refusal_hierarchy.py` for the invariant.
 
     ADR 0008's rule: a transcription that guesses is worse than one that stops. The
-    raisers are the duplicate arm, `merge_using_rgb_projection`, the `flatten` arm and the
-    Channels-tool arm — each listed in the module docstring with why it is narrow.
+    raisers are the duplicate arm, the `flatten` arm and the Channels-tool arm — each
+    listed in the module docstring with why it is narrow.
     """
 
 
@@ -813,21 +813,10 @@ class RGBStackMerge:
         return out                                                    # :402
 
     def merge_using_rgb_projection(self, images, create_composite: bool):
-        """mergeUsingRGBProjection, RGBStackMerge.java:405-422 — refused, and twice over.
+        """mergeUsingRGBProjection, RGBStackMerge.java:405-422.
 
-            ImageStack stack = new ImageStack(imp.getWidth(), imp.getHeight());
-            for (int i=0; i<images.length; i++)
-                if (images[i]!=null) stack.addSlice(images[i].getProcessor());
-            ...
-            zp.setMethod(ZProjector.MAX_METHOD);
-            zp.doRGBProjection();
-
-        `ZProjector.doRGBProjection` is what `z_projector` already refuses by name — it
-        splits, projects each channel and merges back — so this is that gap and not a new
-        one.
-
-        Two things about these eighteen lines are worth recording anyway, because neither
-        is visible from the refusal:
+        Two things about these eighteen lines are worth recording, because neither is
+        obvious from the signature:
 
         * **`imp` is the plugin's own field**, i.e. `WindowManager.getCurrentImage()` from
           `run(arg)` — *not* one of the images being merged. So the temporary stack is
@@ -838,9 +827,23 @@ class RGBStackMerge:
         * **It projects one slice per channel**, not one per stack slice, so this arm
           collapses a stack to a single RGB plane whatever its depth.
         """
-        raise NotTranscribed(
-            "RGBStackMerge.mergeUsingRGBProjection (RGBStackMerge.java:405-422) needs "
-            "ZProjector.doRGBProjection, which z_projector refuses by name")
+        from pyfiji.ij1 import z_projector
+
+        stack = image_stack.Stack(self.imp.width, self.imp.height, None)  # :406
+        for img in images:                                                # :407-410
+            if img is not None:                                           # :408
+                stack.add_slice_processor(img.processor())                # :409
+        imp2 = image_stack.image_of("temp", stack)                        # :411
+        zp = z_projector.ZProjector(imp2)                                 # :412
+        zp.set_method(z_projector.MAX_METHOD)                             # :413
+        zp.do_rgb_projection()                                            # :414
+        imp2 = zp.get_projection()                                        # :415
+        if create_composite:                                              # :416
+            imp2 = composite_converter.make_composite(imp2)               # :417
+            imp2.set_title("Composite")                                   # :418
+        else:                                                             # :419
+            imp2.set_title("RGB")                                         # :420
+        return imp2                                                       # :421
 
     def error(self, msg: str) -> None:
         """error, RGBStackMerge.java:450-452 — `IJ.error("Merge Channels", msg)`."""
