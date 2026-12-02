@@ -390,6 +390,7 @@ def test_the_options_accumulate_without_a_window_and_only_the_sink_needs_one(app
 #: rule applied one level deeper, and that is a `fiji-session` re-measure rather than a row.
 DIFFERS = {
     # setSmartRecording
+    "Z Project...": "ZProjector.java:164,172 — gd.setSmartRecording(true) around start/stop",
     "Properties...": "ImageProperties.java:171,183,185 — gd.setSmartRecording(interval==0)",
     "Make Montage...": "MontageMaker.java:115 — gd.setSmartRecording(true)",
     "Duplicate...": "Duplicator.java:501,626 — gd.setSmartRecording(true)",
@@ -418,8 +419,9 @@ DIFFERS = {
 #: The labels that raise before they can record, each for a reason that has nothing to do
 #: with recording — asserted in `test_the_rows_that_raise_do_not_raise_about_recording`.
 #: Batch 24 (`B24-3`): `"Rotate... "` left `RAISES` when `Rotator.rotate_overlay` landed.
+#: Batch 28 (`B28-4`): `"Z Project..."` left `RAISES` when `ZProjector.do_rgb_projection` landed.
 RAISES = (
-    "Z Project...", "Find Maxima...",
+    "Find Maxima...",
     "Select Next Lane", "Plot Lanes", "Re-plot Lanes", "Label Peaks",
 )
 
@@ -429,6 +431,7 @@ RAISES = (
 #: Batch 2026-11-18 (B6): Selection + Options/Colors/OverlayOptions brought agreeing/built 57/79 -> 65/87.
 #: Batch 2026-11-22 (B11): B11-1 (`NewPlugin` + `Startup Macros...`) & B11-3 (`Memory`/`Arrow Tool...`) brought agreeing/built 65/87 -> 69/91.
 #: Batch 2026-11-27 (B23/B24): `Labels...` joined and agreed (B23-1) and `Rotate... ` left `RAISES` and agreed (B24-3), 69/91 -> 71/92.
+#: Batch 2026-12-01 (B28-4): `Z Project...` left `RAISES` for `DIFFERS` (`setSmartRecording`), holding 71/92.
 AGREEING, BUILT = 71, 92
 
 

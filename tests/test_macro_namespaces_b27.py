@@ -119,7 +119,8 @@ def test_built_ids_includes_all_b27_3_ids():
         2007, 2010, 2013,
     }
     assert expected <= functions.BUILT_IDS
-    assert len(functions.BUILT_IDS) == 178
+    # B28-2 raised BUILT_IDS to 202; tests/test_macro_language.py pins exact equality.
+    assert len(functions.BUILT_IDS) >= 178
     for _, ident in mc.VARIABLE_FUNCTIONS:
         assert ident in functions.BUILT_IDS
 
