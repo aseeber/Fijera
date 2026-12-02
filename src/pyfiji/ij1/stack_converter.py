@@ -8,11 +8,10 @@
 **And it is the branch every one of `Image ▸ Type`'s nine rows takes on both of ADR 0014's
 specimens**, because both of those are stacks too — which is why
 [#365](https://github.com/aseeber/PyFiji/issues/365) had to bring the rest of this class in
-at once. Nine of ij1's ten methods are here now: `convertToGray8`, `convertToGray16`,
-`convertToGray32`, `convertToRGB`, `convertToRGBHyperstack`, `convertToHSBHyperstack`,
-`convertToHSB32Hyperstack`, `convertToLabHyperstack` and `convertToIndexedColor`. The tenth
-is the package-private `convertRGBToGray8` (`:94-122`), named as an absence inside
-`convert_to_gray8` where its caller is.
+at once. All ten of ij1's methods are here now: `convertToGray8`, `convertRGBToGray8`,
+`convertToGray16`, `convertToGray32`, `convertToRGB`, `convertToRGBHyperstack`,
+`convertToHSBHyperstack`, `convertToHSB32Hyperstack`, `convertToLabHyperstack` and
+`convertToIndexedColor`.
 
 **Four of the nine are a type guard and then an absence** — `convertToRGBHyperstack`,
 `convertToHSBHyperstack`, `convertToHSB32Hyperstack` and `convertToIndexedColor` each open
@@ -84,7 +83,6 @@ from pyfiji.ij1.image_converter import UnsupportedConversion, get_do_scaling
 from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
                                    ArrayPlanes)
 from pyfiji.ij1.shortfall import NotTranscribed
-from pyfiji.ij1.type_converter import convert_short_to_byte
 
 
 class StackConverter:
@@ -100,56 +98,41 @@ class StackConverter:
 
     def convert_to_gray8(self):
         """StackConverter.convertToGray8, StackConverter.java:26-91."""
-        imp = self.imp
-        if self.type in (COLOR_RGB, COLOR_256):
-            # :40-44 — convertRGBToGray8, which needs the weighted RGB conversion.
-            raise NotTranscribed(
-                "StackConverter.convertRGBToGray8 (:94) — milestone 1's fixture is "
-                "16-bit grayscale")
-        if self.type == GRAY8:
-            # :33-39 handles a pseudocolour LUT by swapping in a grayscale colour
-            # model and returning; a grayscale 8-bit stack falls through to the
-            # loop below and is rescaled by its own display range, which is a
-            # pixel change rather than a no-op. Neither is milestone 1's.
-            raise NotTranscribed(
-                "StackConverter.convertToGray8 on an already-8-bit stack (:33-39) "
-                "— the pseudocolour branch returns early, the grayscale one does "
-                "not and rescales the pixels")
-        if self.type == GRAY32:
-            raise NotTranscribed(
-                "TypeConverter.convertFloatToByte (TypeConverter.java:76) — "
-                "32-bit to 8-bit is not milestone 1's conversion")
-        if self.type != GRAY16:
-            raise UnsupportedConversion(f"no 8-bit conversion for type {self.type}")
-        if prefs.get(prefs.CALIBRATE_CONVERSIONS) and not imp.composite:
-            # :45-50, and **this is the reachable stack path into `convertAndCalibrate`**.
-            #
-            # The comment that used to stand here said *unreachable in 1.54p* and pointed
-            # at `image_converter`'s note for the argument. #189 corrected that note and
-            # this copy did not move — which is the hazard of a claim that cites a sibling
-            # instead of carrying its own evidence, and it is worth a sentence because the
-            # correction was already committed one file away.
-            #
-            # It was wrong twice over. The flag is reachable at all (`Options.java:187`,
-            # #189's finding), and separately **`ImageConverter.convertToGray8` can never
-            # deliver a stack to it**: `ImageConverter.java:25-28` returns here before its
-            # own copy of this test. So `convertAndCalibrate`'s `stackSize>1` arm is
-            # reached through *this* line and nowhere else on the 8-bit path.
-            # `docs/wayfinder/calibrate-reference.tsv`'s `st16` pair measured it before
-            # the source was read: the two rows differ, and a stack that returned early
-            # could not have moved.
-            #
-            # `:46-47`'s calibrated detour is `convertToGray32` on the stack, which lands
-            # in `convert_and_calibrate`'s named refusal for a 32-bit stack.
-            if self.type == GRAY16 and imp.calibration.calibrated():
-                self.convert_to_gray32()                          # :46-47
-            image_converter.convert_and_calibrate(imp, "8-bit")   # :48
-            return                                                # :49
+        from pyfiji.ij1 import (composite_image, image_processor, image_stack,
+                                lut as lut_mod, type_converter)
+        from pyfiji.ij1.image_processor import Plane
 
-        scale = get_do_scaling()
+        imp = self.imp
+        current_slice = imp.current_slice                              # :28
+        color_lut = imp.is_color_lut()                                 # :30
+        pseudo_color_lut = color_lut and imp.is_pseudo_color_lut()     # :31
+        composite = imp.composite                                      # :32
+        if self.type == GRAY8 and pseudo_color_lut and not composite:  # :33-39
+            new_cm = (lut_mod.inverting() if imp.is_inverted_lut()     # :34-35
+                      else lut_mod.grayscale())
+            image_processor.set_color_model(imp, new_cm)               # :35
+            image_stack.stack_of(imp).palette = new_cm.palette         # :36
+            imp.update_and_draw()                                      # :37
+            return                                                     # :38
+        if not composite and (self.type in (COLOR_RGB, COLOR_256)
+                              or color_lut):                           # :40-44
+            self.convert_rgb_to_gray8()                                # :41
+            imp.set_slice(current_slice)                               # :42
+            return                                                     # :43
+        if self.type not in (GRAY8, GRAY16, GRAY32):
+            raise UnsupportedConversion(f"no 8-bit conversion for type {self.type}")
+        if prefs.get(prefs.CALIBRATE_CONVERSIONS) and not composite:   # :45-50
+            # :45-50, and **this is the reachable stack path into `convertAndCalibrate`**.
+            if self.type == GRAY16 and imp.calibration.calibrated():
+                self.convert_to_gray32()                               # :46-47
+            image_converter.convert_and_calibrate(imp, "8-bit")        # :48
+            return                                                     # :49
+
+        scale = get_do_scaling()                                       # :60
         nT, nZ, nC, h, w = imp.planes.shape
         # :55-56 — one read, from the *current* slice, before the loop.
         lo, hi = imp.display_range()
+        luts = [l.copy() for l in imp.luts] if composite else None     # :59
 
         out = np.empty((nT, nZ, nC, h, w), dtype=np.uint8)
         # :57-58 — `inc = nSlices/20; if (inc<1) inc = 1;`, so a stack reports
@@ -160,10 +143,15 @@ class StackConverter:
             for z in range(nZ):
                 for c in range(nC):
                     i += 1
-                    plo, phi = (imp.luts[c].min, imp.luts[c].max) \
-                        if imp.composite else (lo, hi)
-                    out[t, z, c] = convert_short_to_byte(
-                        imp.planes.plane(t, z, c), plo, phi, scale)
+                    if luts is not None:                               # :65-69
+                        plo, phi = ((luts[c].min, luts[c].max)
+                                    if luts[c].is_set else (0.0, 0.0))
+                    else:
+                        plo, phi = lo, hi
+                    plane = image_processor.set_min_and_max(           # :70
+                        Plane(imp.planes.plane(t, z, c), self.type), plo, phi)
+                    out[t, z, c] = type_converter.convert_to_byte(     # :71
+                        plane, scale).pixels
                     if i % inc == 0:
                         IJ.show_progress(i / self.n_slices)
                         # :74 — "8-bits", with the plural s, where
@@ -174,13 +162,63 @@ class StackConverter:
 
         # :77-78 — setStack then setCalibration. The current slice survives.
         imp.set_stack(None, ArrayPlanes(out), GRAY8)
-        # :79-87 — for a composite, every channel's range is reset to 0..255 when
-        # scaling. For a plain image the same 0..255 arrives via the new
-        # ByteProcessor's field defaults; see `image_converter._reset_byte_range`.
-        if scale:
-            for lut in imp.luts:
-                lut.min, lut.max = 0.0, 255.0
-        IJ.show_progress(1.0)
+        imp.set_calibration(imp.calibration)                           # :78
+        if composite and luts is not None:                             # :79-87
+            if scale:
+                for lut in luts:
+                    lut.min, lut.max = 0.0, 255.0
+            composite_image.set_luts(imp, luts)
+        elif self.type != GRAY8:
+            image_converter._reset_byte_range(imp)
+        imp.set_slice(current_slice)                                   # :89
+        IJ.show_progress(1.0)                                          # :90
+
+    def convert_rgb_to_gray8(self):
+        """StackConverter.convertRGBToGray8, StackConverter.java:94-122."""
+        from pyfiji.ij1 import byte_processor, lut as lut_mod, type_converter
+        from pyfiji.ij1.image_processor import Plane
+
+        imp = self.imp
+        scale = get_do_scaling()                                       # :113
+        nT, nZ, nC, h, w = imp.planes.shape
+        lo, hi = imp.display_range()
+        raw_pal = (imp.color_model.palette if imp.color_model is not None
+                   else lut_mod.grayscale().palette)
+        if len(raw_pal) < 256:
+            palette = np.zeros((256, 3), dtype=np.uint8)
+            palette[:len(raw_pal)] = raw_pal
+        else:
+            palette = raw_pal
+        out = np.empty((nT, nZ, nC, h, w), dtype=np.uint8)
+        inc = max(self.n_slices // 20, 1)                              # :105-106
+        i = 0
+        for t in range(nT):
+            for z in range(nZ):
+                for c in range(nC):
+                    i += 1
+                    pixels = imp.planes.plane(t, z, c)
+                    if self.type in (GRAY8, COLOR_256):                # :111-112
+                        disp = byte_processor.to_display(pixels, lo, hi)
+                        rgb = palette[np.asarray(disp, dtype=np.intp)]
+                        packed = (np.uint32(0xFF000000)
+                                  | (rgb[..., 0].astype(np.uint32) << 16)
+                                  | (rgb[..., 1].astype(np.uint32) << 8)
+                                  | rgb[..., 2].astype(np.uint32))
+                        plane = Plane(packed, COLOR_RGB)
+                    else:
+                        plane = Plane(pixels, self.type)
+                    out[t, z, c] = type_converter.convert_to_byte(     # :114
+                        plane, scale).pixels
+                    if i % inc == 0:                                   # :115-118
+                        IJ.show_progress(i / self.n_slices)
+                        IJ.show_status(
+                            f"Converting to 8-bits: {i}/{self.n_slices}")
+
+        imp.set_stack(None, ArrayPlanes(out), GRAY8)                   # :120
+        imp.color_model = lut_mod.grayscale()
+        imp.luts = [lut_mod.grayscale() for _ in range(nC)]
+        image_converter._reset_byte_range(imp)
+        IJ.show_progress(1.0)                                          # :121
 
     def convert_to_gray16(self):
         """StackConverter.convertToGray16, StackConverter.java:125-178.
