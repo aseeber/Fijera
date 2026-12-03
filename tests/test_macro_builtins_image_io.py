@@ -369,19 +369,15 @@ def test_overlay_deferred_members_and_unrecognized_error():
         'Overlay.fill("red");'
     )
 
-    # Batch 28 (`B28-3`): `moveTo`, `lineTo`, `drawLine`, `drawRect`, `drawEllipse`,
-    # `drawString`, `add`, and `cropAndSave` now run; only `xor` remains deferred.
-    for call in (
-        "Overlay.xor(newArray(0));",
-    ):
-        with pytest.raises(NotTranscribed):
-            _run_macro_logs(
-                'setBatchMode(true);'
-                'newImage("t", "8-bit black", 8, 8, 1);'
-                'makeRectangle(1, 1, 3, 3);'
-                'Overlay.addSelection;'
-                + call
-            )
+    # Batch 31 (`B31-4`): `Overlay.xor` now runs (`OVERLAY_MEMBERS_ABSENT` empty).
+    assert OVERLAY_MEMBERS_ABSENT == ()
+    _run_macro_logs(
+        'setBatchMode(true);'
+        'newImage("t", "8-bit black", 8, 8, 1);'
+        'makeRectangle(1, 1, 3, 3);'
+        'Overlay.addSelection;'
+        'Overlay.xor(newArray(0));'
+    )
 
     with pytest.raises(MacroError) as caught:
         _run_macro_logs(

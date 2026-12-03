@@ -575,7 +575,8 @@ def test_flood_fill_paste_mode_beep_do_command_and_auto_update():
     assert roi.get_current_paste_mode() == blitter.COPY
     assert IJ.beeps == 2
     assert interp.func.autoUpdate is False
-    assert interp.func.updateNeeded is True
+    # Cleared on macro exit by `Interpreter.finish_up():2067` calling `func.update_display()`.
+    assert interp.func.updateNeeded is False
 
     _run('setPasteMode("Add");')
     assert roi.get_current_paste_mode() == blitter.ADD

@@ -214,10 +214,10 @@ def test_overlay_bulk_style_and_translate_and_to_string():
     assert ovl.to_string() == "Overlay[size=2 scale red]"
 
 
-def test_overlay_xor_refuses_honestly():
+def test_overlay_xor_now_computes_xor_roi():
     ovl = Overlay([Roi(0, 0, 5, 5), Roi(3, 3, 5, 5)])
-    with pytest.raises(NotTranscribed, match=r"Roi\.xor"):
-        ovl.xor([0, 1])
+    res = ovl.xor([0, 1])
+    assert res is not None
 
 
 def test_overlay_property_preservation_across_create_duplicate_crop_scale_rotate():

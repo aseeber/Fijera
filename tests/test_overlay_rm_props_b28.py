@@ -98,9 +98,9 @@ def _make_imp(name="test.tif", w=64, h=64, slices=1, pixels=None):
 
 
 def test_inventories_and_pyside6_isolation():
-    """OVERLAY_MEMBERS (43), OVERLAY_MEMBERS_ABSENT ('xor' only), BUTTON_REFUSALS ({}), and no PySide6."""
-    assert len(OVERLAY_MEMBERS) == 43
-    assert set(OVERLAY_MEMBERS_ABSENT) == {"xor"}
+    """OVERLAY_MEMBERS (44), OVERLAY_MEMBERS_ABSENT (empty), BUTTON_REFUSALS ({}), and no PySide6."""
+    assert len(OVERLAY_MEMBERS) == 44
+    assert set(OVERLAY_MEMBERS_ABSENT) == set()
     assert not set(OVERLAY_MEMBERS) & set(OVERLAY_MEMBERS_ABSENT)
     assert roi_manager.BUTTON_REFUSALS == {}
 

@@ -501,7 +501,8 @@ def test_snapshot_reset_setup_undo_and_change_values():
     assert undo.Undo.what == undo.MACRO
     assert interp_rst.get_variable2("after_fill") == 0.0
     assert interp_rst.get_variable2("after_reset") == 10.0
-    assert interp_rst.func.updateNeeded is True
+    # Cleared on macro exit by `Interpreter.finish_up():2067` calling `func.update_display()`.
+    assert interp_rst.func.updateNeeded is False
 
     interp = _run("changeValues(20, 35, 250);")
     assert interp.func.updateNeeded is False
