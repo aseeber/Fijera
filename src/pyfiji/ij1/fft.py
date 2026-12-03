@@ -230,9 +230,10 @@ from __future__ import annotations
 import numpy as np
 
 from pyfiji.ij1 import fht as fht_module
-from pyfiji.ij1 import (float_processor, generic_dialog, image_plus,
-                        image_processor, image_statistics, lut as lut_module,
-                        shortfall, type_converter, window_manager)
+from pyfiji.ij1 import (color_processor, float_processor, generic_dialog, gui,
+                        image_plus, image_processor, image_stack,
+                        image_statistics, lut as lut_module, shortfall,
+                        type_converter, window_manager)
 from pyfiji.ij1.ij import IJ, URL2
 from pyfiji.ij1.image_plus import COLOR_RGB
 
@@ -302,57 +303,9 @@ def reset():
 #: `redisplay_power_spectrum`'s docstring is where that absence is named, because a `_refuse`
 #: call nothing can reach would be a line doing nothing while its sentence claims a
 #: mechanism.
-NOT_TRANSCRIBED = {
-    # ~~`"options"`~~ was an entry here until
-    # [#502](https://github.com/aseeber/PyFiji/issues/502), and it had **no caller**: nothing
-    # in this file ever wrote `_refuse("options")`, so the sentence's only reader was
-    # `MENU_GAPS`, and the row refused because the registry said so rather than because any
-    # statement of `show_dialog` did. Deleting it is what makes that visible — a refusal
-    # whose text no code path raises is a claim with no mechanism under it, which is the
-    # inverse of `redisplayPowerSpectrum`'s absence four paragraphs up (named in a docstring
-    # *because* nothing can reach it). The geometry the sentence carried is not lost: it is
-    # `arrange_grid`'s own second entry and `tests/test_fft.py` still measures it.
-    "rgb": (
-        "ColorProcessor.getBrightness and ColorProcessor.setBrightness, which newFHT:316 "
-        "and doInverseTransform:223-228 use to transform an RGB image's brightness plane "
-        "alone and write the filtered brightness back into a saved copy. "
-        "ij1/color_processor.py has neither; ij1/fft_custom_filter.py refuses on the same "
-        "pair from the other end of the submenu"),
-    "reuse": (
-        "ImagePlus.setImage(ImagePlus), which doForwardTransform:285 uses to replace an "
-        "existing \"FFT of ...\" window's contents in place rather than opening a second "
-        "one. Reachable only with FFT Options...' Reuse \"FFT of...\" window ticked, which "
-        "is a static this module writes and nothing else in ij1 reads"),
-    "composite": (
-        "GUI.showCompositeAdvisory, the advisory ij1 puts in front of a composite image "
-        "before it transforms one (FFT.java:60-63). ij1/gui.py has carried it as NOT "
-        "TRANSCRIBED since #29 for the reason it still gives — it needs composite images "
-        "— and this is its first caller"),
-    "fht_inverse": (
-        "FFT.unpad (:559-570), which doFHTInverseTransform:534 runs on its result: it reads "
-        "the image's Original width and Original height numeric properties and crops the "
-        "stack back to them. ij1/image_plus.py has no getNumericProp and no crop(\"stack\"), "
-        "and both are ij.plugin.FFT's own collaborators rather than this arm's. Reachable "
-        "only from an image titled \"FHT of ...\", which is a title only "
-        "doForwardTransform:263 writes and only when the Fast Hartley Transform checkbox "
-        "of FFT Options... is ticked"),
-    "complex_inverse": (
-        "FFT.unpad again, through doComplexInverseTransform:556, plus ij.plugin.FFT's own "
-        "c2c2DFFT/cplxFHT pair at :577-611. The complex-to-complex arithmetic is "
-        "transcribable arithmetic over an ij.process.FHT this port now has; what it still "
-        "waits on is the unpad above it and a two-slice stack whose first slice is labelled "
-        "Real, which only the Complex Fourier Transform checkbox produces"),
-}
-
-
-def _refuse(key: str):
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `rank_filters._refuse`'s contract, repeated for its reason: `MENU_GAPS` hands its value
-    to `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second spelling
-    inside the method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+#: All reachable FFT paths are transcribed (`rgb`, `reuse`, `composite`,
+#: `fht_inverse`, and `complex_inverse` landed).
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -522,10 +475,8 @@ class FFT:
         # composite advisory would be a divergence nothing else in the tree could see.
         if (arg == "fft" and imp.composite and imp.n_channels >= 1
                 and imp.image_type != COLOR_RGB):                 # :60
-            # `GUI.showCompositeAdvisory(imp, "FFT")` — a dialog with a *Do not show
-            # again* box whose answer is a preference. Reachable only through the
-            # `options` fall-through, since `fft` itself is `MENU_GAPS`'.
-            _refuse("composite")                                  # :61-62
+            if not gui.show_composite_advisory(imp, "FFT"):       # :61-62
+                return
         if arg == "redisplay":                                    # :64
             self.redisplay_power_spectrum()                       # :65
             return                                                # :66
@@ -640,10 +591,7 @@ class FFT:
                 fft_image = (window_manager.WindowManager.get_image_by_title(title)
                              if REUSE_WINDOW else None)             # :282-283
                 if fft_image is not None:                           # :284-285
-                    # `:285` — `fftImage.setImage(imp2)`, `ImagePlus.setImage(ImagePlus)`.
-                    # Reachable only with `Reuse "FFT of..." window` ticked, which is a
-                    # static this module writes and nothing else sets.
-                    _refuse("reuse")
+                    fft_image.set_image(imp2)
                 else:                                               # :286-287
                     imp2.show("0 ms")
             # `:289` — `fht.powerSpectrumMean = ps.getStats().mean`. The default option word
@@ -701,10 +649,11 @@ class FFT:
         """
         if ip.image_type == COLOR_RGB:                             # :314
             self.show_status("Extracting brightness")              # :315
-            # `:316-318` — `((ColorProcessor)ip).getBrightness()` and a duplicate kept in
-            # `fht.rgb` so `doInverseTransform` can put the filtered brightness back.
-            _refuse("rgb")
-        fht = fht_module.FHT(self.pad(ip))                         # :320
+            ip2 = color_processor.get_brightness(ip)               # :316
+            fht = fht_module.FHT(self.pad(ip2))                    # :317
+            fht.rgb = ip.like(ip.pixels.copy())                    # :318
+        else:
+            fht = fht_module.FHT(self.pad(ip))                     # :320
         if self.padded:                                            # :321-324
             fht.original_width = self.original_width
             fht.original_height = self.original_height
@@ -799,11 +748,13 @@ class FFT:
         elif bit_depth == 16:                                       # :220
             ip2 = type_converter.convert_to_short(ip2, False)
         elif bit_depth == 24:                                       # :221-231
-            self.show_status("Setting brightness")
-            if fht.rgb is None or ip2 is None:
-                IJ.error("FFT", "Unable to set brightness")
-                return
-            _refuse("rgb")
+            self.show_status("Setting brightness")                  # :222
+            if fht.rgb is None or ip2 is None:                      # :223
+                IJ.error("FFT", "Unable to set brightness")         # :224
+                return                                              # :225
+            rgb = fht.rgb.like(fht.rgb.pixels.copy())               # :227
+            ip2 = color_processor.set_brightness(rgb, ip2)          # :228-229
+            fht.rgb = None                                          # :230
         # case 32: pass                                             # :232
         if bit_depth != 24 and fht.original_color_model is not None:   # :234-235
             ip2 = ip2.like(ip2.pixels, palette=fht.original_color_model)
@@ -859,15 +810,19 @@ class FFT:
         fht[:] = float_processor.java_float((fht * mask_pixels) / 255.0)
 
     def do_fht_inverse_transform(self):
-        """`doFHTInverseTransform`, FFT.java:526-536 — `Inverse FFT` on an `FHT of ...`.
-
-        `new FHT(imp.getProcessor().duplicate(), true)`, a `swapQuadrants`, an
-        `inverseTransform`, an unpad and a `show`. The title test that guards it (`:77`) is
-        satisfied only by `doForwardTransform`'s own `"FHT of "+FFT.fileName` (`:263`), so
-        this is reachable in PyFiji today only by an image a user titled that way by hand —
-        which is why it refuses rather than returning.
-        """
-        _refuse("fht_inverse")                                     # :527
+        """`doFHTInverseTransform`, FFT.java:526-536 — `Inverse FFT` on an `FHT of ...`."""
+        ip = self.imp.processor()
+        fht = fht_module.FHT(ip.like(ip.pixels.copy()), True)      # :527
+        swap_quadrants(fht.plane)                                  # :528
+        fht.inverse_transform()                                    # :529
+        fht.reset_min_and_max()                                    # :530
+        name = window_manager.WindowManager.get_unique_name(
+            self.imp.title[7:])                                    # :531
+        IJ.show_progress(1.0)                                      # :532
+        img = image_plus.ImagePlus.from_array(
+            name, fht.plane.pixels, image_type=fht.plane.image_type)  # :533
+        img = self._unpad(img)                                     # :534
+        img.show()                                                 # :535
 
     def do_complex_inverse_transform(self):
         """`doComplexInverseTransform`, FFT.java:538-558 — `Inverse FFT` on a 2-slice stack.
@@ -893,7 +848,78 @@ class FFT:
                 "slice has no label")
         if label != "Real":                                        # :540
             return                                                 # :541
-        _refuse("complex_inverse")                                 # :548
+        max_n = self.imp.width                                     # :542
+        swap_quadrants_stack(self.imp)                             # :543
+        c1, z1, t1 = self.imp.position_from_index(1)
+        c2, z2, t2 = self.imp.position_from_index(2)
+        rein = np.ascontiguousarray(
+            self.imp.plane(c1, z1, t1), dtype=np.float32).ravel()  # :544
+        imin = np.ascontiguousarray(
+            self.imp.plane(c2, z2, t2), dtype=np.float32).ravel()  # :545
+        reout = np.zeros(max_n * max_n, dtype=np.float32)          # :546
+        imout = np.zeros(max_n * max_n, dtype=np.float32)          # :547
+        self.c2c_2d_fft(rein, imin, max_n, reout, imout)           # :548
+        stack2 = image_stack.Stack(max_n, max_n, image_plus.GRAY32)  # :549
+        swap_quadrants_stack(self.imp)                             # :550
+        stack2.add_slice(reout.reshape(max_n, max_n), "Real")      # :551
+        stack2.add_slice(imout.reshape(max_n, max_n), "Imaginary")  # :552
+        name = window_manager.WindowManager.get_unique_name(
+            self.imp.title[10:])                                   # :553
+        imp2 = image_plus.ImagePlus(
+            name, stack2.volume(), image_type=image_plus.GRAY32)   # :554
+        imp2.slice_labels = ("Real", "Imaginary")                  # :551-552
+        imp2 = self._unpad(imp2)                                   # :555
+        imp2.reset_min_and_max()                                   # :556
+        imp2.show()                                                # :557
+
+    def _unpad(self, img):
+        """`unpad(ImagePlus)`, FFT.java:560-571."""
+        width = image_plus.java_int_cast(
+            self.imp.get_numeric_prop("Original width"))           # :561
+        height = image_plus.java_int_cast(
+            self.imp.get_numeric_prop("Original height"))          # :562
+        if (width == 0 or height == 0
+                or (width == img.width and height == img.height)):  # :563-564
+            return img
+        i = 2                                                      # :565
+        while i < width:                                           # :566
+            i *= 2
+        if i == width and width == height:                         # :567-568
+            return img
+        img.set_roi_rect(0, 0, width, height)                      # :569
+        return img.crop_options("stack")                           # :570
+
+    def c2c_2d_fft(self, rein, imin, max_n: int, reout, imout):
+        """`c2c2DFFT`, FFT.java:576-592 — complex-to-complex 2D inverse FFT."""
+        fht = fht_module.FHT(image_processor.Plane(
+            np.zeros((max_n, max_n), dtype=np.float32),
+            image_plus.GRAY32))                                    # :577
+        fhtpixels = fht.pixels                                     # :578
+        for iy in range(max_n):                                    # :580-581
+            self.cplx_fht(iy, max_n, rein, imin, False, fhtpixels)
+        fht.inverse_transform()                                    # :582
+        hlp = fhtpixels.copy()                                     # :584-585
+        for iy in range(max_n):                                    # :587-588
+            self.cplx_fht(iy, max_n, rein, imin, True, fhtpixels)
+        fht.inverse_transform()                                    # :589
+        reout[:] = hlp                                             # :590
+        imout[:] = fhtpixels                                       # :591
+
+    def cplx_fht(self, row: int, max_n: int, re, im, reim: bool, fht):
+        """`cplxFHT`, FFT.java:597-611 — build FHT input for equivalent inverse FFT."""
+        base = row * max_n                                         # :598
+        offs = ((max_n - row) % max_n) * max_n                     # :599
+        cols = np.arange(max_n)
+        l = offs + (max_n - cols) % max_n                          # :602, :607
+        half = np.float32(0.5)
+        if not reim:                                               # :600-604
+            fht[base:base + max_n] = (
+                (re[base:base + max_n] + re[l])
+                - (im[base:base + max_n] - im[l])) * half
+        else:                                                      # :605-610
+            fht[base:base + max_n] = (
+                (im[base:base + max_n] + im[l])
+                + (re[base:base + max_n] - re[l])) * half
 
     # -- the two rows whose whole reachable body is one error ---------------
 

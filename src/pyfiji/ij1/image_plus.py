@@ -1514,6 +1514,19 @@ class ImagePlus:
         """ImagePlus.getProp, ImagePlus.java:1512-1518 — `imageProperties`, not `properties`."""
         return self.props.get(key)
 
+    def get_numeric_prop(self, key: str) -> float:
+        """ImagePlus.getNumericProp, ImagePlus.java:1572-1577."""
+        from pyfiji.ij1 import results_table
+
+        if not self.props:                                         # :1573-1574
+            return math.nan
+        val = self.get_prop(key)                                   # :1576
+        if val is None:
+            return math.nan
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            return float(val)
+        return results_table.parse_double(str(val), math.nan)      # :1576
+
     @property
     def slice_label_prop(self):
         """`getProp("Slice_Label")` — the entry `getStack()` reads before `Info`.
