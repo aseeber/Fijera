@@ -63,7 +63,26 @@ three of the four types and calibrated on none.
 """
 from __future__ import annotations
 
+import struct
+
 import numpy as np
+
+from pyfiji.ij1 import java_math
+
+_CANONICAL_NAN_BITS = 0x7FC00000
+
+
+def _float_to_int_bits(value: float) -> int:
+    """`Float.floatToIntBits`, canonicalizing NaN to `0x7FC00000`."""
+    f = np.float32(value)
+    if np.isnan(f):
+        return _CANONICAL_NAN_BITS
+    return struct.unpack("<i", struct.pack("<f", float(f)))[0]
+
+
+def _int_bits_to_float(bits: int) -> float:
+    """`Float.intBitsToFloat` as a Python `float`."""
+    return struct.unpack("<f", struct.pack("<i", java_math.int32(bits)))[0]
 
 #: `:13` — *"will be increased as needed"*. The stacks double in `_push` when they fill
 #: (`:190-198`), so this is a starting size and never a limit; transcribed because the
@@ -107,7 +126,8 @@ class FloodFiller:
 
     # ------------------------------------------------------------------ the pixels
     def get_pixel(self, x, y):
-        """`ByteProcessor.getPixel(int,int)`, ByteProcessor.java:243-248 — **0 outside**.
+        """`ByteProcessor.getPixel(int,int)`, ByteProcessor.java:243-248, and
+        `FloatProcessor.getPixel(int,int)`, FloatProcessor.java:302-307 — **0 outside**.
 
         Not an error and not a clamp: a read off the edge answers 0. Both scan-line walks
         below rely on it, and they rely on it in a way that looks like a bug and is not:
@@ -120,13 +140,27 @@ class FloodFiller:
         0 — the first conjunct is true and only the second stops the loop. One step further
         left and the walk would run off the array; it does not, because `x1>=0` fails on
         exactly that step.
+
+        For `float32` (`is_float`), returns `Float.floatToIntBits` (canonicalizing NaN to
+        `0x7FC00000`), matching `FloatProcessor.getPixel(int,int)`.
         """
         if 0 <= x < self.width and 0 <= y < self.height:       # :244
+            if self.is_float:                                  # FloatProcessor.java:304
+                return _float_to_int_bits(self.pixels[y, x])
             return int(self.pixels[y, x])                      # :245
         return 0                                               # :247
 
+    def put_pixel(self, x, y, value):
+        """`ImageProcessor.putPixel(int,int,int)` — restore bit-encoded sample or integer."""
+        if 0 <= x < self.width and 0 <= y < self.height:
+            if self.is_float:                                  # FloatProcessor.java:383-386
+                self.pixels[y, x] = _int_bits_to_float(value)
+            else:
+                self.pixels[y, x] = value
+
     def draw_pixel(self, x, y, color):
-        """`ByteProcessor.drawPixel(int,int)`, ByteProcessor.java:384-387.
+        """`ByteProcessor.drawPixel(int,int)`, ByteProcessor.java:384-387, and
+        `FloatProcessor.drawPixel(int,int)`, FloatProcessor.java:403-406.
 
         A **clipped** write where `get_pixel` is a lenient read: ij1 tests against
         `clipXMin`/`clipXMax`/`clipYMin`/`clipYMax`, which `ImageProcessor`'s constructor
@@ -136,7 +170,10 @@ class FloodFiller:
         of the walk above and can be one past the edge.
         """
         if 0 <= x < self.width and 0 <= y < self.height:       # :385
-            self.pixels[y, x] = color                          # :386
+            if self.is_float:                                  # FloatProcessor.java:405
+                self.pixels[y, x] = np.float32(color)
+            else:
+                self.pixels[y, x] = color                      # :386
 
     def fill_line(self, x1, x2, y, color):
         """`fillLine`, :216-221 — a span, swapped into order first."""
@@ -214,7 +251,7 @@ class FloodFiller:
         seed_color = self.get_pixel(x, y)                      # :31
         self.fill_line(x, x, y, color)                         # :32
         new_color = self.get_pixel(x, y)                       # :33
-        self.draw_pixel(x, y, seed_color)                      # :34, putPixel of the old
+        self.put_pixel(x, y, seed_color)                       # :34, putPixel of the old
         if seed_color == new_color:                            # :35
             return False
         self.stack_size = 0                                    # :36
@@ -284,7 +321,7 @@ class FloodFiller:
         hm1 = height - 1                                       # :73
         self.fill_line(x, x, y, color)                         # :74
         new_color = self.get_pixel(x, y)                       # :75
-        self.draw_pixel(x, y, seed_color)                      # :76
+        self.put_pixel(x, y, seed_color)                       # :76
         if seed_color == new_color:                            # :77
             return False
         self.stack_size = 0                                    # :78
