@@ -64,9 +64,9 @@ NOT TRANSCRIBED
   was a correct prediction: `program.set_system_table` and `program.reset_system_table` are
   what that sentence asked for. The **`eval()` built-in** is still absent, because
   `functions.py` has no `EVAL` case; what arrived is the method the built-in would call.
-* **`runMacro(Program,int,String)`** (`:175-192`) and **`runBatchMacro`** (`:195-204`) —
-  the entry points for a named macro inside a macro *set* and for `Process ▸ Batch`. Both
-  end in `Recorder.recordInMacros` or `WindowManager` bookkeeping.
+* **`runMacro(Program,int,String)`** (`:175-192`) —
+  the entry point for a named macro inside a macro *set*. Ends in
+  `Recorder.recordInMacros` bookkeeping. (`runBatchMacro` at `:195-204` is built.)
 * **`Debugger`, `debugMode`, `showDebugFunctions`, `inspectStkIndex`** (`:56-58`, `:271-274`)
   — the step/trace protocol behind `Debug ▸ ...`.
 * **`showError`, `updateDebugWindow`, `markChanges`, `getVariables`** (`:1410-1475`) — the
@@ -215,6 +215,8 @@ class Interpreter:
         self.argument: str | None = None
         self.returnValue: str | None = None
         self.calledMacro = False
+        self.batch_macro = False                                  # :45
+        self.batch_macro_image = None                             # :46
         self.inPrint = False
         #: `:29` — **written once in all of 1.54p and read nowhere.**
         #: `Functions.showStatus:2896` is the only assignment and `grep -rn statusUpdated
@@ -307,6 +309,22 @@ class Interpreter:
         self.run(macro)
         Interpreter.instance = save_instance
         return self.returnValue
+
+    def run_batch_macro(self, macro_text: str, imp):
+        """`runBatchMacro(String, ImagePlus)`, Interpreter.java:195-204."""
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.window_manager import WindowManager
+
+        self.calledMacro = True                                   # :196
+        self.batch_macro = True                                   # :197
+        Interpreter.set_batch_mode(True)                          # :198
+        Interpreter.add_batch_mode_image(imp)                     # :199
+        if imp is not None and WindowManager.temp_current_image is None:
+            WindowManager.set_temp_current_image(imp)
+        self.batch_macro_image = None                             # :200
+        self.run(macro_text)                                      # :201
+        IJ.show_status("")                                        # :202
+        return self.batch_macro_image                             # :203
 
     def eval(self, code: str) -> str | None:
         """`eval(String)`, `:114-132` — **the only entry point that returns what a statement printed.**
@@ -2312,14 +2330,14 @@ class Interpreter:
         from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.window_manager import WindowManager
 
-        Interpreter.instance = None
-        if not self.calledMacro:
-            # **`:2070-2071` is why a batch macro erases the progress bar and a plain one
-            # may not.** `showingProgress` is set *here*, from `batchMode`, one statement
-            # before the flag is cleared — so `setBatchMode(true)` alone arms `:2080`'s
-            # erase even for a macro that never called `showProgress`. Built with the
-            # built-in that sets the flag, which is #604's rule for `:2080-2081` applied
-            # to the statement that feeds it.
+        if self.batch_macro:                                      # :2065
+            self.batch_macro_image = (                            # :2066
+                WindowManager.current_image
+                or Interpreter.get_last_batch_mode_image())
+        if self.func is not None:                                 # :2067
+            self.func.update_display()
+        Interpreter.instance = None                               # :2068
+        if not self.calledMacro or self.batch_macro:              # :2069
             if macro_module.batch_mode:                           # :2070
                 self.showingProgress = True                       # :2071
             macro_module.batch_mode = False                       # :2072
@@ -2328,6 +2346,20 @@ class Interpreter:
             WindowManager.set_temp_current_image(None)            # :2074
         if self.showingProgress:                                  # :2080-2081
             IJ.show_progress_index(0, 0)
+
+    def abort_macro(self) -> None:
+        """`abortMacro()`, Interpreter.java:2124-2141."""
+        from pyfiji.ij1 import macro as macro_module
+        from pyfiji.ij1.ij import IJ
+
+        if not self.calledMacro or self.batch_macro:              # :2125
+            macro_module.batch_mode = False                       # :2126
+            Interpreter.imageTable = None                         # :2127
+            Interpreter.imageActivations = None
+        self.done = True
+        IJ.show_status("Macro aborted")                           # :2131
+        if Interpreter.instance is self:
+            Interpreter.instance = None                           # :2139
 
     def set_variable(self, name: str, value) -> None:
         """`:2359-2379` — **the two overloads, and the scan is bottom-up.**

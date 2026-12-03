@@ -57,36 +57,16 @@ whole, because it is the one place this class edits the options string a macro h
 with *nearest neighbour*, where a click rotates with bilinear — the static default at `:24`.
 The two arms of the row disagree about the pixels before either of them reaches one.
 
-WHAT IS NOT HERE, AND IT IS NOW ONE THING RATHER THAN TWO
-==========================================================
+WHAT IS BUILT IN `enlargeCanvas` AND `overlay.rotate`
+====================================================
 
-**`drawGridLines` (`:113-136`) was the first of two and is built as of
-[#548](https://github.com/aseeber/PyFiji/issues/548).** Its refusal named `ij.gui.ShapeRoi`,
-*"which ADR 0007 declines"*, and that was the whole obstacle — the class landed for
-`Analyze ▸ Tools ▸ Grid...` and the other twenty-three lines of this method were never
-absent. Nothing it does is reachable from a completed click (`run:76` calls it only on the
-**preview** pass, which is the `PlugInFilterRunner` arm this port does not drive) and nothing
-measures its output, so what grades it is `Rotator.java:113-136` and `tests/test_rotator.py`
-reading that file. Transcribed anyway, because a refusal whose stated obstacle has gone is a
-false red and this project's whole method is that a signal means something.
-
-**`enlargeCanvas` (`:96-111`) is four `IJ.run` calls into three other rows**, two of which
-are themselves unbuilt: `Select All` (`ij.plugin.Selection`), `Rotate...` — the *selection*
-rotator, `ij.plugin.Selection("rotate")`, and not this class — and `Canvas Size...`
-(`ij.plugin.CanvasResizer`, which `ij1/canvas_resizer.py` has). It is reachable only with
-*Enlarge image* ticked, whose static default is `false` (`:15`), and that checkbox is only
-offered when `canEnlarge` (`:43`) — no selection, or one covering the whole image.
-
-~~**`Overlay.rotate` (`Overlay.java:356-368`) is named too.** `run:78` calls it on every pass,
-but `setup:49-50` gives `overlay` a fresh empty `Overlay` when the image has none, and
-`:79`'s `overlay2.size()>0` makes an empty one a no-op — so the call is reached and does
-nothing on any specimen without an overlay. What it would need is `ij.plugin.RoiRotator`,
-and the one row that has ever wanted it is this one.~~ **Wired via `ij1/overlay.py`
-(`Overlay.rotate:356-368`)** into `rotate_overlay` below, so only `enlargeCanvas`
-(`:96-111`) remains unbuilt in this class: `setup:49-50` supplies an empty `Overlay()` when
-the image has none, `run:78` turns any non-empty overlay about `(ip.getWidth()/2,
-ip.getHeight()/2)`, and `:79`'s `overlay2.size()>0` leaves specimens without an overlay
-untouched.
+**`drawGridLines` (`:113-136`) is built as of
+[#548](https://github.com/aseeber/PyFiji/issues/548)**, **`Overlay.rotate` (`:78-80`)
+is wired via `ij1/overlay.py`**, and **`enlargeCanvas` (`:96-111`) is wired via
+`IJ.run(imp, ...)`** (`Select All`, `Rotate...`, and `Canvas Size...`). It is reachable
+only with *Enlarge image* ticked, whose static default is `false` (`:15`), and that
+checkbox is only offered when `canEnlarge` (`:43`) — no selection, or one covering the
+whole image.
 
 WHAT THE REFERENCE MEASURED
 ===========================
@@ -101,7 +81,7 @@ import math
 
 from pyfiji.ij1 import (
     generic_dialog, image_processor, macro, overlay as overlay_module, plugin_filter,
-    shape_roi, shortfall,
+    shape_roi,
 )
 
 #: `:11` — `public static final String GRID = "|GRID|"`, the name `drawGridLines` puts on the
@@ -420,6 +400,14 @@ class Rotator:
             if not self.is_enlarged:                         # :57
                 self.enlarge_canvas()                        # :58
                 self.is_enlarged = True                      # :59
+        if self.is_enlarged and self.imp is not None:        # :62
+            if self.imp.stack_size() == 1:                   # :64
+                plane = self.imp.processor()                 # :65
+            else:
+                from pyfiji.ij1 import image_stack
+                slice_n = (self.pfr.slice_number if self.pfr is not None
+                           else self.imp.current_slice)      # :63
+                plane = image_stack.stack_of(self.imp).get_processor(slice_n)  # :67
         method = image_processor.set_interpolation_method(INTERPOLATION_METHOD)   # :69
         if FILL_WITH_BACKGROUND:                             # :70
             from pyfiji.ij1 import toolbar
@@ -434,6 +422,11 @@ class Rotator:
         if (self.overlay is not None and self.imp is not None
                 and not self.imp.get_hide_overlay()):
             self.rotate_overlay(out)                         # :77-80
+        if self.is_enlarged and self.imp is not None and self.imp.stack_size() == 1:  # :82
+            from pyfiji.ij1 import undo
+            self.imp.changes = True                          # :83
+            self.imp.update_and_draw()                       # :84
+            undo.Undo.setup(undo.COMPOUND_FILTER_DONE, self.imp)              # :85
         return out
 
     def rotate_overlay(self, plane):
@@ -466,35 +459,32 @@ class Rotator:
             self.imp.set_overlay(overlay2)                   # :80
 
     def enlarge_canvas(self):
-        """`enlargeCanvas()`, Rotator.java:96-111 — **four `IJ.run` calls, two unbuilt rows.**
+        """`enlargeCanvas()`, Rotator.java:96-111 — four `IJ.run` calls to size the canvas."""
+        from pyfiji.ij1 import undo
+        from pyfiji.ij1.ij import IJ
 
-            imp.unlock();
-            IJ.run(imp, "Select All", "");
-            IJ.run(imp, "Rotate...", "angle="+angle);
-            Roi roi = imp.getRoi(); imp.deleteRoi();
-            Rectangle2D.Double fb = roi.getFloatBounds();
-            Rectangle r = new Rectangle((int)Math.round(fb.x), ...);
-            if (r.width<imp.getWidth()) r.width = imp.getWidth();
-            if (r.height<imp.getHeight()) r.height = imp.getHeight();
-            if (imp.getStackSize()==1) Undo.setup(Undo.COMPOUND_FILTER, imp);
-            IJ.run(imp, "Canvas Size...", "width="+r.width+" height="+r.height+" position=Center "+(fillWithBackground?"":"zero"));
-
-        **`IJ.run(imp, "Rotate...", ...)` from inside `Rotate...` is not recursion**: the
-        label is the same string and the row is not — `Edit ▸ Selection ▸ Rotate...` is
-        `ij.plugin.Selection("rotate")` and this row's label carries a **trailing space**
-        that the props file uses to keep them apart (`IJ_Props.txt:197` against `:84`). So
-        this method's second call rotates the *selection* it just made with the first, and
-        the bounding box of that turned rectangle is the enlarged canvas.
-
-        Reachable only with *Enlarge image* ticked, and `ENLARGE`'s static default is
-        `false`.
-        """
-        raise shortfall.NotTranscribed(
-            "Rotator.enlargeCanvas:96-111 runs three other menu rows to size the canvas -- "
-            "Select All and Rotate... are ij.plugin.Selection, which PyFiji has not built, "
-            "and Canvas Size... is ij.plugin.CanvasResizer, which it has. It also needs "
-            "Roi.getFloatBounds. Only a click with Enlarge image ticked reaches it, and "
-            "that checkbox's static default is false (Rotator.java:15)")
+        self.imp.unlock()                                    # :97
+        IJ.run(self.imp, "Select All", "")                   # :98
+        IJ.run(self.imp, "Rotate...", f"angle={ANGLE}")      # :99
+        roi = self.imp.roi                                   # :100
+        self.imp.delete_roi()                                # :101
+        fb = roi.float_bounds()                              # :102
+        rw = int(math.floor(fb[2] + 0.5))                    # :103
+        rh = int(math.floor(fb[3] + 0.5))
+        if rw < self.imp.width:                              # :104
+            rw = self.imp.width
+        if rh < self.imp.height:                             # :105
+            rh = self.imp.height
+        IJ.show_status("Rotate: Enlarging...")                # :106
+        if self.imp.stack_size() == 1:                       # :107
+            undo.Undo.setup(undo.COMPOUND_FILTER, self.imp)  # :108
+        zero_opt = "" if FILL_WITH_BACKGROUND else "zero"
+        IJ.run(                                              # :109
+            self.imp,
+            "Canvas Size...",
+            f"width={rw} height={rh} position=Center {zero_opt}",
+        )
+        IJ.show_status("Rotating...")                        # :110
 
     def draw_grid_lines(self, lines: int):
         """`drawGridLines(int)`, Rotator.java:113-136 — a `ShapeRoi` over a `GeneralPath`.
