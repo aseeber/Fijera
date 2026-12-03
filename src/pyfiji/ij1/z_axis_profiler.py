@@ -170,7 +170,6 @@ from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.measurements import LABELS, LIMIT, MEAN, SLICE
 from pyfiji.ij1.results_table import ResultsTable
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `ZAxisProfiler.choices`, `:15` — the two items of the hyperstack dialog's only widget, in
 #: ij1's order. `choices[0]` is both the initial `choice` and the word `:70` and `:167` test
@@ -235,25 +234,7 @@ BLUE = roi_defaults_dialog.AWT_COLORS[roi_defaults_dialog.COLOR_NAMES.index("blu
 #: `test_the_patterns_are_disjoint_over_every_live_refusal` requires *exactly one* entry of
 #: `command_survey.MECHANISM_NAMES` to match each live sentence, and a row door naming a
 #: mechanism the row no longer waits on is the other way that goes wrong.
-NOT_TRANSCRIBED = {
-    "line": (
-        "ij.gui.Line.getPixels, which ProfilePlot.getStraightLineProfile:187 reads to turn "
-        "the line selection getLineStatistics builds at ZAxisProfiler.java:265 into the "
-        "one-row FloatProcessor its statistics are taken from. ~~The same constructor "
-        "Analyze > Plot Profile stopped at~~: #570 built ij.gui.ProfilePlot's constructor "
-        "and its two area arms, and this is the arm below it that a LINE roi takes \u2014 "
-        "named in profile_plot.NOT_TRANSCRIBED['line'] and raised from there"),
-}
-
-
-def _refuse(key: str):
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `profiler._refuse`'s contract, repeated for its reason: `MENU_GAPS` hands its value to
-    `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second spelling
-    inside a method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 def _min_max(a) -> tuple[float, float]:
@@ -722,21 +703,21 @@ class ZAxisProfiler:
         return values
 
     def get_line_statistics(self, roi, plane, ms: int, cal):
-        """`getLineStatistics`, `:262-269` — the line-selection arm.
+        """`getLineStatistics`, `ZAxisProfiler.java:262-269` — the line-selection arm."""
+        from pyfiji.ij1.image_plus import GRAY32, ImagePlus
+        from pyfiji.ij1.image_processor import Plane
 
-        Four statements and the third is `new ProfilePlot(imp)`. Refuses there: the
-        constructor and `getProfile` are the two members `mechanism_reach.SITES` points at
-        for `ij.gui.ProfilePlot`, and `ij1/profile_plot.py` is the class's two static fields
-        and neither of them.
-
-        ~~**Unreachable from a click today**, because `:252` refuses first whatever the
-        selection is — `:248`'s test is one statement above the call that stops the row.~~
-        **Reachable as of [#508](https://github.com/aseeber/PyFiji/issues/508)**: the call
-        below it runs now, so a *line* selection stops here and an area selection goes on to
-        the plot. The two refusals this module can raise are finally told apart by the
-        selection, which is what `:248` was always for.
-        """
-        _refuse("line")
+        tmp_imp = ImagePlus.from_array(
+            "", plane.pixels, image_type=plane.image_type)   # :263
+        tmp_imp.set_roi(roi)                                 # :264
+        profile = profile_plot.ProfilePlot(tmp_imp)          # :265
+        values = profile.get_profile()                       # :266
+        if values is None:
+            arr = np.empty((1, 0), dtype=np.float32)
+        else:
+            arr = np.asarray(values, dtype=np.float32)[None, :]
+        ip2 = Plane(arr, GRAY32)                             # :267
+        return image_statistics.get_statistics(ip2, ms, cal) # :268
 
 
 def _roi_rect(roi):

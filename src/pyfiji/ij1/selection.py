@@ -388,15 +388,23 @@ class Selection:
         adjust = gd.get_next_boolean()                            # :284
         sign = -1 if adjust else 1                                # :285
         if roi.type == roi_module.COMPOSITE:                      # :287-303
-            subpaths = roi_module._split_path_subpaths(roi.shape.segments) if roi.shape is not None else []
-            if len(subpaths) > 1:
-                raise NotTranscribed(
-                    "Selection.interpolate on a multi-subpath ShapeRoi needs ShapeRoi.getRois "
-                    "and ShapeRoi.not (Selection.java:287-303)"
-                )
-            px, py, _ = shape_roi.get_float_polygon(roi, shape_roi.FLATNESS, False, False, True)
-            poly_x, poly_y = roi_module._get_interpolated_polygon(px, py, sign * interval, False)
-            new_roi = roi_module.polygon_roi_from_points(poly_x, poly_y, roi_module.FREEROI, sub_pixel=True)
+            rois = shape_roi.get_rois(roi)                        # :287, :289
+            if len(rois) > 1:
+                new_shape_roi = None                              # :290
+                for roi2 in rois:                                 # :291
+                    fx, fy = roi2.get_interpolated_polygon(interval, smooth)  # :292
+                    polygon = roi_module.polygon_roi_from_points(  # :293
+                        fx, fy, roi_module.POLYGON, sub_pixel=True
+                    )
+                    if new_shape_roi is None:                     # :294
+                        new_shape_roi = polygon                   # :295
+                    else:                                         # :296-301
+                        new_shape_roi = shape_roi.not_(polygon, new_shape_roi)  # :298-300
+                new_roi = new_shape_roi                           # :303
+            else:
+                px, py, _ = shape_roi.get_float_polygon(roi, shape_roi.FLATNESS, False, False, True)
+                poly_x, poly_y = roi_module._get_interpolated_polygon(px, py, sign * interval, False)
+                new_roi = roi_module.polygon_roi_from_points(poly_x, poly_y, roi_module.FREEROI, sub_pixel=True)
         else:
             poly_x, poly_y = roi.get_interpolated_polygon(sign * interval, smooth)  # :305
             t = roi.type                                          # :306
@@ -415,11 +423,12 @@ class Selection:
             new_roi = roi_module.polygon_roi_from_points(         # :319
                 poly_x, poly_y, roi_type, sub_pixel=True
             )
-        if roi.stroke_width > 0:                                  # :321
-            new_roi.set_stroke_width(roi.stroke_width)            # :322
-        new_roi.stroke_color = roi.stroke_color                   # :323
-        new_roi.name = roi.name                                   # :324
-        _transfer_properties(roi, new_roi)                        # :325
+        if new_roi is not None:
+            if roi.stroke_width > 0:                              # :321
+                new_roi.set_stroke_width(roi.stroke_width)        # :322
+            new_roi.stroke_color = roi.stroke_color               # :323
+            new_roi.name = roi.name                               # :324
+            _transfer_properties(roi, new_roi)                    # :325
         self.imp.set_roi(new_roi)                                 # :326
 
     def trim_polygon(self, roi, length: float):
