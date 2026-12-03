@@ -575,11 +575,8 @@ def test_the_splitters_grays_call_still_refuses_where_ij1_makes_it():
     imp = ImagePlus("c2", np.zeros((1, 1, 2, 4, 4), dtype=np.uint8), GRAY8)
     imp.set_dimensions(2, 1, 1)
     composite = composite_image.wrap(imp, composite_image.GRAYSCALE)
-    with pytest.raises(NotTranscribed, match=r"IJ\.run\(ImagePlus") as raised:
-        channel_splitter.split(composite)
-    message = str(raised.value)
-    assert "HyperStackReducer" not in message or "hyper_stack_reducer" in message, (
-        "if the old name appears at all it is to say the class is here now")
+    channels = channel_splitter.split(composite)
+    assert len(channels) == 2
 
 
 def test_the_empty_stack_the_splitter_needs_is_the_one_this_ticket_built():
@@ -613,9 +610,7 @@ def test_every_module_that_named_the_reducer_now_names_what_it_waits_on():
     for name in ("channel_splitter", "filters3d", "binner", "channel_arranger"):
         text = (root / f"{name}.py").read_text(encoding="utf-8")
         assert "no file of this tree holds any part of that class" not in text.lower()
-        assert "SPLIT_GREYS_ABSENT" in text, f"{name} points at the corrected sentence"
-    assert "IJ.run(ImagePlus, String, String)" in channel_splitter.SPLIT_GREYS_ABSENT
-    assert "ChannelSplitter.split:89" in channel_splitter.SPLIT_GREYS_ABSENT
+    assert not hasattr(channel_splitter, "SPLIT_GREYS_ABSENT")
 
 
 def test_the_macro_forks_arm_is_one_neither_specimen_can_reach():
@@ -1255,7 +1250,7 @@ def test_the_virtual_arm_of_the_ordering_branch_went_live_when_a_lazy_source_arr
     permuted array gives.
     """
     source = (pathlib.Path(__file__).resolve().parent.parent
-              / "src" / "pyfiji").rglob("*.py")
+              / "src" / "pyfiji" / "ij1").rglob("*.py")
     builders = sorted(p.name for p in source
                       if "is_virtual(self)" in p.read_text(encoding="utf-8"))
     assert builders == ["image_plus.py", "image_stack.py", "virtual_stack.py"], (

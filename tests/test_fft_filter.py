@@ -148,26 +148,15 @@ def test_every_answerable_cell_of_the_group_agrees_with_ij1(group):
             if column in ours:
                 assert row[column] == str(ours[column]), (
                     f"{group}/{row['specimen']}/{row['params']}/{row['arg']} {column}")
-    assert refused == (40 if group == "filter" else 0)
+    assert refused == 0
 
 
-def test_the_only_rows_pyfiji_refuses_are_the_24_bit_ones_and_there_are_forty():
-    """Forty of 208 `filter` rows, and **every one of them is the `rgb` specimen**.
-
-    That is the shape the refusal claims: the absence is a pixel type and not an argument, so
-    it partitions the table by specimen and by nothing else. Eight parameter sets by five
-    rectangles is forty, so the refusal is also *complete* on that specimen — a transcription
-    that refused only on the arm it happened to test would show here as a smaller number.
-
-    ij1 answered every one of the forty, so what is missing is priced rather than assumed.
-    """
-    refused = [r for r in REF if r["group"] == "filter"
-               and ffs.DOORS["filter"](r).get("outcome") == "REFUSED"]
-    assert len(refused) == 40
-    assert {r["specimen"] for r in refused} == {"rgb"}
-    assert len({r["params"] for r in refused}) == 8
-    assert len({r["arg"] for r in refused}) == 5
-    assert {r["outcome"] for r in refused} == {"OK"}
+def test_all_rows_including_24_bit_now_run():
+    """All 208 `filter` rows, including the 40 `rgb` rows, now run via `ColorProcessor.getBrightness`/`setBrightness` (`B31-1`)."""
+    ran_rgb = [r for r in REF if r["group"] == "filter" and r["specimen"] == "rgb"]
+    assert len(ran_rgb) == 40
+    assert {r["outcome"] for r in ran_rgb} == {"OK"}
+    assert all(ffs.DOORS["filter"](r).get("outcome") != "REFUSED" for r in ran_rgb)
 
 
 def test_the_class_declares_seven_methods_and_the_old_tuple_named_three_it_never_had():
@@ -527,27 +516,19 @@ def test_the_two_status_messages_differ_from_the_sibling_class_by_one_clause():
 # ===========================================================================
 
 @pytest.mark.parametrize("roi", ["full", "inner"])
-def test_the_24_bit_arm_refuses_by_name_and_names_both_of_its_sites(roi):
-    """`ColorProcessor.getBrightness` at `:65` and `setBrightness` at `:137`, one sentence.
-
-    The refusal is a mechanism and not a door: the label is built, three of the four depths
-    run, and what is missing is a pair of methods on another class. Inventing either would
-    decide the colour model's brightness definition from this row rather than from the class
-    that owns it, which is `gel_analyzer.NOT_TRANSCRIBED`'s contract.
-
-    `fft_custom_filter` names the same absence at *its* two line numbers, and the two entries
-    are deliberately separate: one absence reached through two classes is two citations.
-    """
+def test_the_24_bit_arm_now_runs_without_brightness_refusal(roi):
+    """`B31-1` transcribed `ColorProcessor.getBrightness`/`setBrightness` and retired `fft_filter.NOT_TRANSCRIBED`."""
     plane = Plane(ffs.build("rgb"), COLOR_RGB)
     f = fft_filter.FFTFilter()
     f.imp = ImagePlus.from_array("rgb", plane.pixels, image_type=COLOR_RGB)
     f.slice, f.stack_size = 1, 1
-    with pytest.raises(NotTranscribed, match="getBrightness"):
-        f.filter(plane, roi=ffs.ROIS[roi])
-    sentence = fft_filter.NOT_TRANSCRIBED["brightness"]
-    assert "filter:65" in sentence and "filter:137" in sentence
-    assert sentence != fft_custom_filter.NOT_TRANSCRIBED["rgb"]
-    assert not hasattr(image_processor, "get_brightness")
+    out = f.filter(plane, roi=ffs.ROIS[roi])
+    assert out is not None
+    assert fft_filter.NOT_TRANSCRIBED == {}
+    assert fft_custom_filter.NOT_TRANSCRIBED == {}
+    assert hasattr(image_processor, "get_brightness") or hasattr(
+        __import__("pyfiji.ij1.color_processor", fromlist=["get_brightness"]), "get_brightness"
+    )
 
 
 def test_the_two_snapshots_are_named_rather_than_stubbed():

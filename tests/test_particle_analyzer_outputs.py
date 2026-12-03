@@ -156,9 +156,9 @@ def test_ellipse_fitter_draw_ellipse_early_return_and_raster_draw():
     assert drawn2.pixels[6, 6] == 255
     assert np.any(drawn2.pixels[4:9, 4:9] == 0)
 
-    # make_roi remains refused
-    with pytest.raises(NotTranscribed):
-        ef2.make_roi(blank)
+    # Batch 31 (`B31-2`) transcribed make_roi
+    ef2.make_roi(blank)
+    assert ef2.n_coordinates > 0
 
 
 # ---------------------------------------------------------------------------

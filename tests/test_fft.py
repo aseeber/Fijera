@@ -640,26 +640,19 @@ def test_inverse_ffts_two_special_cases_refuse_before_the_general_one(staged):
     Neither is a hypothetical: `doForwardTransform:263` is what writes that title, and a
     two-slice stack is what `File > Import > Image Sequence...` gives a folder of two.
 
-    **The sentence moved in #352 and the branch did not.** It named `ij.process.FHT` until the
-    engine landed; what stops the arm now is `FFT.unpad`, one call further on.
+    **B31-1 transcribed `FFT.unpad` and `c2c2DFFT`, so both branches now run.**
     """
     staged.set_title("FHT of s.tif")
-    with pytest.raises(NotTranscribed, match="FFT.unpad"):
-        fft.FFT().run("inverse")
+    fft.FFT().run("inverse")
     assert "if (imp.getTitle().startsWith(\"FHT of\")) {" in RUN_BODY
 
 
-def test_a_two_slice_stack_labelled_real_refuses_where_ij1_transforms(staged):
-    """The other branch, `:81-83` into `doComplexInverseTransform`.
-
-    Reached only when the first slice's label is exactly `Real` (`:540-541`), which is what
-    `doForwardTransform`'s complex output writes. `c2c2DFFT` then builds an `FHT` of its own
-    (`:577`), so the branch refuses on the same name.
-    """
+def test_a_two_slice_stack_labelled_real_transforms_where_ij1_transforms(staged):
+    """The other branch, `:81-83` into `doComplexInverseTransform`, now runs via `c2c2DFFT`."""
     subject = fft.FFT()
     subject.imp = two_slice_stack(("Real", "Imaginary"))
-    with pytest.raises(NotTranscribed, match="ij.process.FHT"):
-        subject.do_complex_inverse_transform()
+    subject.do_complex_inverse_transform()
+    assert WindowManager.current_image is not None
 
 
 def test_an_unlabelled_two_slice_stack_throws_where_ij1_throws(staged):
@@ -895,16 +888,18 @@ def test_inverse_fft_non_binary_edited_mask_logs_show_message(staged, capsys):
     assert "No pixels have been set to 0 (black) or" in captured
 
 
-def test_inverse_fft_rgb_original_still_refuses_on_brightness_setter(staged):
-    """An FHT whose `original_bit_depth` is 24 still refuses on `ColorProcessor.setBrightness`."""
-    from pyfiji.ij1 import fht as fht_module
+def test_inverse_fft_rgb_original_runs_via_brightness_setter(staged):
+    """An FHT whose `original_bit_depth` is 24 now completes via `ColorProcessor.setBrightness` (`B31-1`)."""
+    from pyfiji.ij1 import image_plus, image_processor
     fft_imp = _forward_and_open(_oracle_g8())
     fht_obj = fft_imp.get_property("FHT")
     fht_obj.original_bit_depth = 24
-    fht_obj.rgb = object()
+    fht_obj.rgb = image_processor.Plane(
+        np.zeros((16, 16), np.uint32), image_plus.COLOR_RGB)
     WindowManager.set_temp_current_image(fft_imp)
     try:
-        with pytest.raises(NotTranscribed, match="setBrightness"):
-            fft.FFT().run("inverse")
+        fft.FFT().run("inverse")
     finally:
         WindowManager.set_temp_current_image(None)
+    inv = WindowManager.get_image_by_title("Inverse FFT of g8.tif")
+    assert inv is not None and inv.bit_depth() == 24

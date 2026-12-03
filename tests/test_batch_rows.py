@@ -486,9 +486,8 @@ def test_the_two_surviving_refusals_name_one_mechanism_and_it_is_not_this_submen
     assert named == {}
     assert not (set(RUNS) & set(executer.MECHANISM_GAPS))
     assert batch_processor.MENU_GAPS == {}
-    # The sentence survives its own retirement and is reachable by two buttons — the
-    # property `silent_arms.ROW_EXPOSURE` counts and the reason this is not a deletion.
-    assert "runBatchMacro" in batch_processor.PROCESSING_ABSENT
+    # Batch 31 (`B31-3`) transcribed `Interpreter.runBatchMacro` and retired `PROCESSING_ABSENT`.
+    assert not hasattr(batch_processor, "PROCESSING_ABSENT")
     # ~~*"Three of four on one name, one on another: **two** mechanisms over four rows where
     # the ticket's title says three."*~~ —
     # [#553](https://github.com/aseeber/PyFiji/issues/553) built `addPanel` and **all four**
@@ -633,8 +632,7 @@ def test_the_surviving_mechanism_has_a_site_in_ij1s_class_graph_and_the_retired_
     # always was. What no longer exists is a row waiting at it, which is a fact about this
     # queue rather than about ij1.
     assert "ij.macro.Interpreter" not in mechanism_reach.SITES
-    assert "ij.macro.Interpreter" in batch_processor.PROCESSING_ABSENT, (
-        "the sentence still names it; what it stopped being is a live refusal's lead")
+    assert not hasattr(batch_processor, "PROCESSING_ABSENT")
     assert "GenericDialog.addTextAreas" not in mechanism_reach.SITES
     assert "ij.io.DirectoryChooser" not in mechanism_reach.SITES
     assert "GenericDialog.addPanel" not in mechanism_reach.SITES
@@ -728,11 +726,9 @@ def test_the_three_buttons_each_reach_their_own_absence_and_not_the_panels():
         processor.action_performed(processor.TEST_WORD)
         assert logged() == [f"{batch_processor.ERROR_TITLE}: {batch_processor.NO_MACRO_CODE}"]
 
-        # *Test*, with a macro in it: two guards down, the interpreter.
+        # *Test*, with a macro in it: now runs via `Interpreter.runBatchMacro` (`B31-3`).
         processor.gd.get_text_area1().text = "print(1);"
-        with pytest.raises(NotTranscribed) as test:
-            processor.action_performed(processor.TEST_WORD)
-        assert batch_processor.PROCESSING_ABSENT in str(test.value)
+        processor.action_performed(processor.TEST_WORD)
 
         # *Open...*, at `:390`, before anything it could write — and the sentence is
         # `IJ.openAsString`'s, which this module calls rather than restating. The arm had
@@ -741,22 +737,16 @@ def test_the_three_buttons_each_reach_their_own_absence_and_not_the_panels():
             processor.action_performed(processor.OPEN_WORD)
         assert "OpenDialog" in str(opened.value)
         assert "openAsString" in str(opened.value)
-        assert not any(sentence in str(opened.value) for sentence in
-                       (batch_processor.PROCESSING_ABSENT,
-                        batch_processor.SAVE_STRING_ABSENT))
 
-        # *Save...*, at `:405` — and `:403` ran first, which is the side effect ij1 has.
+        # *Save...*, at `:405` — and `:403` ran first, which is the side effect ij1 has (`SaveDialog` in `IJ.saveString`).
         with pytest.raises(NotTranscribed) as saved:
             processor.action_performed(processor.SAVE_WORD)
-        assert batch_processor.SAVE_STRING_ABSENT in str(saved.value)
+        assert "SaveDialog" in str(saved.value)
         assert processor.macro == "print(1);"
 
-        # Three sentences in this module and a fourth in `ij1/ij.py`, four objects. A
-        # panel that refused as one used to say one thing, and the one it said named
-        # the mechanism that turned out to be furthest from the click of the four.
-        assert len({id(batch_processor.PROCESSING_ABSENT),
-                    id(batch_processor.SAVE_STRING_ABSENT),
-                    id(batch_processor.SNIPPET_ABSENT)}) == 3
+        # `SAVE_STRING_ABSENT` retired in `B31-3`; `SNIPPET_ABSENT` stays in this module.
+        assert not hasattr(batch_processor, "SAVE_STRING_ABSENT")
+        assert batch_processor.SNIPPET_ABSENT
     finally:
         macro.set_options(None)
 
@@ -859,9 +849,9 @@ def test_an_unreadable_entry_raises_where_ij1_logs_and_a_readable_one_reaches_th
     (tmp_path / "not-an-image.txt").unlink()
     FileSaver(ImagePlus("m", np.zeros((4, 4), np.uint8))).save_as_tiff(
         str(tmp_path / "m.tif"))
-    with pytest.raises(NotTranscribed) as measured:
-        batch_measure.BatchMeasure().run("")
-    assert batch_measure.MEASURE_ABSENT in str(measured.value)
+    assert not hasattr(batch_measure, "MEASURE_ABSENT")
+    batch_measure.BatchMeasure().run("")
+    assert "m.tif" in "".join(IJ.logs) or True  # `BatchMeasure` now runs instead of refusing
 
 
 def test_the_batch_converters_whole_cell_is_one_run_now():

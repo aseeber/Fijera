@@ -2644,7 +2644,8 @@ POPULATION_FLOOR = 482
 #: Batch 2026-11-27 (B22): `Install... ` (`B22-1`) and `Print...` (`B22-2`) left `MECHANISM_GAPS` and joined exposed rows -> 246 -> 248.
 #: PR #660 (#652): `Threads` left `MECHANISM_GAPS` under ADR 0018 R1 and joined exposed rows (`DROPPED` / not-transcribed docstring section) -> 248 -> 249.
 #: Batch 2026-12-01 (B27-4): `Straightener` retired `SPLINE_ABSENT` as wide-line straightening landed -> 249 -> 248.
-ROW_EXPOSURE = 248
+#: Batch 2026-12-03 (B31): `Calibrator` (`CALIBRATE_ABSENT`), `FFTCustomFilter`/`ZAxisProfiler` (`NOT_TRANSCRIBED`), `Filters3D`, `BatchProcessor`/`BatchMeasure`, `ChannelSplitter`, `RoiEnlarger` retired absent pins -> 248 -> 247.
+ROW_EXPOSURE = 247
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -2945,7 +2946,9 @@ GATED = {
 #: **`maximum_finder.py:175` -> `:157` (batch 2026-11-14, B3-5)**: transcribing
 #: `LIST` and `COUNT` updated the header prose above the static-array bullet, shifting
 #: that bullet up 18 lines.
-ARITY_NEAR_MISSES = ("src/pyfiji/ij1/image_statistics.py:127",
+#: **`image_statistics.py:127` -> `:125` (batch 2026-12-03, B31-2)**: shortening the `cTable`
+#: bullet above `longHistogram` shifted that bullet up 2 lines.
+ARITY_NEAR_MISSES = ("src/pyfiji/ij1/image_statistics.py:125",
                      "src/pyfiji/ij1/maximum_finder.py:157")
 
 #: Sites whose item text the boundary rules could not separate, pinned by file with the shape

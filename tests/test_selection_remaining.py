@@ -383,18 +383,15 @@ def test_interpolate_modes_and_edge_cases(clean_env):
     _drive("Interpolate", "interval=2")
     assert imp.roi is pt
 
-    # Multi-subpath ShapeRoi refuses cleanly
-    path = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)
-    path.append_polygon([0, 40, 40, 0], [0, 0, 40, 40], 4)
-    path.append_polygon([10, 20, 20, 10], [10, 10, 20, 20], 4)
-    imp.roi = shape_roi.new(path)
-    with pytest.raises(NotTranscribed, match="ShapeRoi.getRois"):
-        threading.current_thread().name = "Run$_test_interp"
-        macro.set_options("interval=2")
-        try:
-            selection.Selection().run("interpolate")
-        finally:
-            macro.set_options(None)
+    # Multi-subpath ShapeRoi now interpolates via ShapeRoi.get_rois (`B27-2` / `B31-4`)
+    imp.roi = shape_roi.not_(roi_module.Roi(0, 0, 40, 40), roi_module.Roi(10, 10, 10, 10))
+    threading.current_thread().name = "Run$_test_interp"
+    macro.set_options("interval=2")
+    try:
+        selection.Selection().run("interpolate")
+    finally:
+        macro.set_options(None)
+    assert imp.roi is not None and imp.roi.type == roi_module.COMPOSITE
 
 
 # ===========================================================================
@@ -488,12 +485,13 @@ def test_line_to_area_straight_and_polyline(clean_env):
     assert imp.roi.type == roi_module.TRACED_ROI
     assert imp.roi.bounds_rect() == (10, 9, 17, 4)
 
-    # Long-edge L-polyline simplifies to POLYGON in ShapeRoi.create_roi, which refuses by name
+    # Long-edge L-polyline simplifies to POLYGON in ShapeRoi.create_roi (`B31-4`)
     l_line = roi_module.polygon_roi_from_points([10, 30, 30], [10, 10, 30], roi_module.POLYLINE, sub_pixel=False)
     l_line.set_stroke_width(4.0)
     imp.roi = l_line
-    with pytest.raises(NotTranscribed, match="ShapeRoi.createRoi"):
-        selection.Selection().run("toarea")
+    selection.Selection().run("toarea")
+    assert imp.roi.type == roi_module.POLYGON
+    assert imp.roi.bounds_rect() == (10, 9, 23, 22)
 
 
 def test_area_to_line_types_and_guards(clean_env):

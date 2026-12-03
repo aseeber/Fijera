@@ -57,8 +57,9 @@ def test_implemented_mask_and_retired_options_sentence():
     assert st.upper_threshold == 255.0
     ef = ellipse_fitter.EllipseFitter()
     ef.draw_ellipse(bp)  # Batch 26 (`B26-1`) transcribed draw_ellipse
-    with pytest.raises(NotTranscribed):
+    with pytest.raises(ValueError, match="plane must not be None"):
         ef.make_roi()
+    ef.make_roi(bp)  # Batch 31 (`B31-2`) transcribed make_roi
 
 
 def test_ellipse_and_shape_descriptors_uncalibrated_and_calibrated():

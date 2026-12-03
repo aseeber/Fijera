@@ -577,7 +577,7 @@ def test_the_refusal_and_the_dialog_method_are_one_object_and_not_two_equal_stri
     assert not hasattr(GenericDialog, "TEXT_AREAS_ABSENT")
     assert "Calibrate..." not in MECHANISM_GAPS
     assert calibrator.GLOBAL_CALIBRATION_ABSENT not in MECHANISM_GAPS.values()
-    assert calibrator.GLOBAL_CALIBRATION_ABSENT is not calibrator.CALIBRATE_ABSENT
+    assert not hasattr(calibrator, "CALIBRATE_ABSENT")
 
 
 # --------------------------------------------------------------- Analyze Particles...

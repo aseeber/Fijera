@@ -350,25 +350,9 @@ def test_the_batch_refusals_stopped_telling_their_two_rows_apart():
     """
     gaps = batch_processor.MENU_GAPS
     assert gaps == {}
-    sentence = batch_processor.PROCESSING_ABSENT
+    assert not hasattr(batch_processor, "PROCESSING_ABSENT")
     assert not hasattr(generic_dialog.GenericDialog, "TEXT_AREAS_ABSENT")
-    # A refusal may not name a *second* mechanism, or `mechanism_named`'s
-    # first-match-wins would file it under whichever came first.
-    assert "addPanel(" not in sentence
-    assert "NonBlocking" + "GenericDialog" not in sentence
-    assert "DirectoryChooser" not in sentence
-    # **And `mechanism_named` answers `None` as of
-    # [#612](https://github.com/aseeber/PyFiji/issues/612)**, which is not a defect in the
-    # sentence: `MECHANISM_NAMES` is a vocabulary of what **live refusals** lead with, that
-    # ticket retired `ij.macro.Interpreter` by building the last row under it, and
-    # `batch_processor.MENU_GAPS` is `{}` — these two rows stopped being live refusals at
-    # #605. So the sentence is still true, still names `runBatchMacro`, and is outside the
-    # vocabulary, which is exactly the state ADR 0018 describes for an absence a row no
-    # longer waits on. Asserted in both directions so that a ticket which re-queues these
-    # rows has to put the name back.
-    assert "ij.macro.Interpreter" in sentence
-    assert cs.mechanism_named(sentence) is None
-    assert "ij.macro.Interpreter" not in {name for name, _p in cs.MECHANISM_NAMES}
+    # Batch 31 (`B31-3`) transcribed `Interpreter.runBatchMacro` and retired `PROCESSING_ABSENT`.
 
 
 # ------------------------------------------------------------------ 3. the monitor

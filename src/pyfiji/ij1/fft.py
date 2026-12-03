@@ -724,8 +724,8 @@ class FFT:
         stored spectrum (`:203`), applies `do_masking` (`:204`), runs `inverse_transform`,
         swaps quadrants if `quadrant_swap_needed`, resets display range, crops back to
         `original_width`×`original_height` when `pad` padded the input (`:211-214`), converts
-        to the original bit depth (`8`/`16`/`32`; `24` still waits on
-        `ColorProcessor.setBrightness`), restores `original_color_model` when present, copies
+        to the original bit depth (`8`/`16`/`24`/`32`, using `ColorProcessor.setBrightness`
+        for RGB), restores `original_color_model` when present, copies
         calibration, and displays `"Inverse FFT of <title>"` (stripping a `"FFT of "` prefix).
         """
         fht = fht.get_copy()                                        # :203

@@ -166,7 +166,11 @@ jobs:
             tests/test_custom_fit_line_graph_b30.py \
             tests/test_colorspace_hsb_lab_b30.py \
             tests/test_macro_finishing_b30.py \
-            tests/test_roimanager_booleans_corpus_b30.py
+            tests/test_roimanager_booleans_corpus_b30.py \
+            tests/test_fft_complete_b31.py \
+            tests/test_calibrator_stats_b31.py \
+            tests/test_batch_ijrun_b31.py \
+            tests/test_roi_geometry_zaxis_b31.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})
