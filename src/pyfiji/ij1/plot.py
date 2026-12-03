@@ -983,6 +983,19 @@ class Plot:
         if self.plot_drawn and update_img:
             self.update_image()
 
+    def set_limits_to_fit(self, update_img: bool = True) -> None:  # :1530-1539
+        """`Plot.setLimitsToFit(boolean)`, `Plot.java:1530-1539`."""
+        self._save_min_max()                                  # :1531
+        self.current_min_max = self._get_min_and_max(
+            True, X_RANGE | Y_RANGE
+        )                                                     # :1532
+        if math.isnan(self.default_min_max[0]) and math.isnan(self.default_min_max[2]):  # :1533
+            n = min(len(self.current_min_max), len(self.default_min_max))
+            self.default_min_max[:n] = self.current_min_max[:n]  # :1534
+        self._enlarge_range(self.current_min_max)             # :1536
+        if self.plot_drawn and update_img:                    # :1538
+            self.update_image()
+
     def _save_min_max(self) -> None:                          # :2318-2321
         if self.current_min_max != self.saved_min_max:
             self.saved_min_max = list(self.current_min_max)
@@ -1391,6 +1404,10 @@ class Plot:
                                                    self.current_font))      # :1698
         self.get_blank_processor()                            # :1699
         self.draw_contents()                                  # :1700
+
+    def update(self) -> None:                                 # :1728-1730
+        """`Plot.update()`, `Plot.java:1728-1730` — redraw if drawn and not frozen."""
+        self.update_image()                                   # :1729
 
     def update_image(self) -> None:
         """`:1734-1743` — a redraw, which is the *same* two calls `draw` makes.

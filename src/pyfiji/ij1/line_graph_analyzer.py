@@ -18,36 +18,17 @@ is here, because the tracer is the row.
 | `ij.util.Tools.rank(double[])` `Tools.java:285-302` | `rank` |
 | `ij.util.FloatArray` | a Python `list` — see `add_point` |
 
-WHERE THE ROW STOPS, AND WHY IT IS THE LAST STATEMENT AND NOT AN EARLY ONE
-==========================================================================
+WHERE THE ROW STOPS
+===================
 
-`:164` is `new Plot(WindowManager.getUniqueName("Line Graph"), xLabel, yLabel)` and `:180` is
-`plot.show()`. `ij.gui.Plot` is 4,440 lines and PyFiji has none of it —
-`ij1/profiler.py:103-116` hosts the only two members of it this tree holds, and says why
-there is no `plot.py`. So `plot_data` below computes **every number those seventeen
-statements would draw**, down to and including the three arguments `:164` evaluates before
-the constructor is entered, and raises there.
+`plot_data` computes every number `:37-178` builds, and `LineGraphAnalyzer.analyze`
+constructs `Plot(data.title, data.x_label, data.y_label)`, adds every curve via
+`plot.add_points`, calls `plot.set_limits_to_fit(False)` (`:179`), and calls `plot.show()`
+(`:180`).
 
-`docs/wayfinder/line-graph-reference.tsv` grades all of it against ij1's own answer: 20
-specimens, 63 rows, and the 43 of them that are arrays are compared by md5 over the raw
+`docs/wayfinder/line-graph-reference.tsv` grades all of `plot_data` against ij1's own answer:
+20 specimens, 63 rows, and the 43 of them that are arrays are compared by md5 over the raw
 IEEE-754 bytes.
-
-**Not a `MENU_GAPS` value.** `ij1/fractal_box_counter.py:190-193` states the rule and this is
-the second row under it: `command_survey.MECHANISM_NAMES` is the vocabulary for a row that
-refuses **at the door**, and this one does not — the click runs `:37-163` in full. The row
-one submenu over that *did* take the door is `ij1/z_axis_profiler.py`, and the difference is
-where the first absence sits: `ZAxisProfiler.java:252` reaches
-`ResultsTable.setDefaultHeadings` in the middle of the arithmetic, so nothing downstream of
-it is reachable and the door is the honest place to stop. Here the only absence is the
-drawing.
-
-**And `docs/wayfinder/command-effects.tsv:368`'s two cells are therefore not reproduced**,
-which is worth stating plainly rather than leaving for a reader to notice. Both are `OK` with
-`titles=second|s.tif|Line Graph-1` — ij1 put a plot window up on both specimens — and PyFiji
-raises instead. A `MENU_GAPS` entry would not have reproduced them either; it would have
-refused one statement into `run` and made the tracer unreachable from a click as well. The
-trade is stated the way `fractal_box_counter` states its own: the cells were already out of
-reach, and this way 315 graded cells of the row's arithmetic are not.
 
 THE TRACER, IN THE ORDER A COLUMN MEETS IT
 ==========================================
@@ -86,7 +67,8 @@ which is a fifth of a score that is already small.
 NOT TRANSCRIBED
 ===============
 
-`ij.gui.Plot` (`:164`, `:177`, `:179`, `:180`) — `PLOT_ABSENT`, the only absence on this row.
+None — `LineGraphAnalyzer.analyze` runs end-to-end (`B30-1` added `Plot.set_limits_to_fit`
+and retired `PLOT_ABSENT`).
 
 `IJ.showProgress` has no call here at all, which is unusual for a filter that walks every
 pixel of an image; the class does its own progress reporting nowhere.
@@ -101,7 +83,6 @@ import numpy as np
 from pyfiji.ij1 import plugin_filter
 from pyfiji.ij1.float_processor import java_float
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, NO_THRESHOLD
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `:21` — `maximum extrapolation in x (pixels) to find the same curve`. Read off ij1's own
@@ -124,27 +105,6 @@ SETUP_FLAGS = plugin_filter.DOES_ALL + plugin_filter.NO_CHANGES
 #: not `Double.MAX_VALUE`: the thresholds it fills are the open end of a half-infinite range,
 #: and any pixel value that could exceed it is already `Infinity`.
 FLOAT_MAX = 3.4028234663852886e38
-
-#: `:164-180`, as one sentence.
-#:
-#: **Not a `MENU_GAPS` value**: the row is registered and runs, and this string is raised from
-#: inside `analyze` rather than from the registry. `command_survey.MECHANISM_NAMES` is the
-#: vocabulary for a row that refuses at the door and this one does not — see the module
-#: docstring's second section, and `ij1/fractal_box_counter.py:190-193` for the ruling.
-PLOT_ABSENT = (
-    "ij.gui.Plot.setLimitsToFit, which LineGraphAnalyzer.java:179 calls to size the axes "
-    "around however many curves :177 added. ~~4,440 lines, and ij1/profiler.py's "
-    "MIN_FRAMEWIDTH pair is the whole of the class this tree has~~: #570 built the class, "
-    "so :164's three-argument constructor, :177's addPoints and :180's show all run, and "
-    "this one method -- setLimitsToFit:1530-1539, the allObjects arm of getMinAndMax plus "
-    "an enlargeRange -- is the only member this row reaches that is not there. That makes "
-    "it the cheapest refusal left in this tree and the first thing to re-read when this row "
-    "is next driven, because nothing below it has been measured since")
-
-
-def _refuse():
-    """One raiser, so a caller of `analyze` and a click on the row say the same sentence."""
-    raise NotTranscribed(f"PyFiji has no {PLOT_ABSENT} yet")
 
 
 # --------------------------------------------------------------------- the two ij.util parts
@@ -669,16 +629,17 @@ class LineGraphAnalyzer:
         self.analyze(self.imp)                                        # :31
 
     def analyze(self, imp):
-        """`analyze(ImagePlus)`, `:37-181` — the tracer, and then the class PyFiji has not got.
+        """`analyze(ImagePlus)`, `LineGraphAnalyzer.java:37-181`."""
+        from pyfiji.ij1.plot import LINE, Plot
 
-        `plot_data` is `:38-178`; this is `:144-145`'s early return and `:164`'s constructor.
-        A caller who wants the numbers calls `plot_data` and is handed all of them; a click
-        gets here and raises, because what a click is for is the window.
-        """
         data = plot_data(imp)
         if data is None:                                              # :144-145
             return
-        _refuse()                                                     # :164
+        plot = Plot(data.title, data.x_label, data.y_label)           # :164
+        for label, y_array in data.curves:                            # :168-177
+            plot.add_points(data.x_values, y_array, None, LINE, label)
+        plot.set_limits_to_fit(False)                                 # :179
+        plot.show()                                                   # :180
 
 
 #: `Analyze ▸ Tools ▸ Analyze Line Graph`, and it **is** an `IJ_Props.txt` row:
@@ -689,11 +650,7 @@ class LineGraphAnalyzer:
 #: **No `BUILT_LABELS`** — one label, so there is nothing to disambiguate;
 #: `salt_and_pepper.MENU_ROWS` states the rule.
 #:
-#: **And no `MENU_GAPS`**, which is the decision this file is about and the module docstring's
-#: second section is the argument: the row runs, the tracer is reachable from a click and
-#: graded cell by cell, and the arm that needs `ij.gui.Plot.setLimitsToFit` raises from inside
-#: `analyze` with the citation `PLOT_ABSENT` carries. `ij1/fractal_box_counter.py:848-851` is
-#: the ruling.
+#: **And no `MENU_GAPS`** — the row runs end-to-end.
 MENU_ROWS = {
     "Analyze Line Graph": "",                          # IJ_Props.txt:360 tools03
 }

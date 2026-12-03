@@ -56,24 +56,18 @@ the arithmetic behind them is graded against `ij1/curve_fitter.py`'s regression,
 `FractalBoxCounter.plot:194-196` is the same `CurveFitter(x, y).doFit(STRAIGHT_LINE)` this
 window's *Fit* button runs, reached from a row whose cell **does** record pixels.
 
-WHAT THE FIT BUTTON REACHES, AND WHERE IT STOPS
-===============================================
-`doFit` (`:84-123`) is transcribed whole and runs for `Straight Line`. Its four exits in
-ij1's order: `getData` false (`:85-88`), the `USER_DEFINED` arm (`:92-100`), an
-`INITIALIZATION_FAILURE` status (`:103-108`) and a NaN residual (`:109-113`). The first and
-the last are reachable here; the middle two are not, and `curve_fitter.CurveFitter.get_status`
-says why in one sentence — a regression answers `SUCCESS` by construction.
+WHAT THE FIT BUTTON REACHES
+===========================
+`doFit` (`:84-123`) is transcribed whole for all built-in fit types and `USER_DEFINED`
+(`:92-100`). Its four exits in ij1's order: `getData` false (`:85-88`), a bad or cancelled
+`USER_DEFINED` formula (`:92-100`), an `INITIALIZATION_FAILURE` status (`:103-108`) and a NaN
+residual (`:109-113`).
 
 `IJ.log(cf.getResultString())` at `:119` is the fit's whole visible output and it is built:
 eleven lines of formula, macro code, status, iteration count, elapsed time, residual, standard
 deviation, R² and the parameters, through `curve_fitter.CurveFitter.get_result_string`.
 
-`plot(cf)` at `:120` is **two statements and neither is absent** — `cf.getPlot(100)` and
-`plot.show()` — so the method is a transcription here and the refusal is one level down, in
-`curve_fitter.GET_PLOT_ABSENT`. What `getPlot` wants is four `ij.gui.Plot` calls this port
-has not built; `#587` built the CIRCLE marker it also wants. So a *Fit* press on this port
-writes the Log entry ij1 writes and then raises by name on the plot window, in ij1's own
-order, because `:119` is above `:120`.
+`plot(cf)` at `:120` runs end-to-end (`cf.getPlot(100)` and `plot.show()`).
 
 THE THREE STATICS, AND WHICH OF THEM A CLICK CAN MOVE
 =====================================================
@@ -90,16 +84,8 @@ because this is the class that lets you open two.
 
 WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS NOT
 ================================================
-* **`CurveFitter.getPlot`** — named in `curve_fitter.GET_PLOT_ABSENT`, reached from
-  `Fitter.plot` on every successful fit. The largest of the four and the only one a user
-  meets.
-* **`doCustomFit`** (`:95`) — the `*User-defined*` arm. `getEquation` above it is built, so
-  the *Formula* dialog opens and the equation is stored; what is missing is the macro
-  interpreter driving `ij.measure.Minimizer`, which `curve_fitter.CurveFitter.do_fit` has
-  named since #428.
-* **`setStatusAndEsc`** (`:90`) — not a refusal. `curve_fitter.CurveFitter.set_status_and_esc`
-  stores its two arguments and says why a regression can neither post an iteration count nor
-  watch for ESC.
+* **`setStatusAndEsc`** (`:90`) — `curve_fitter.CurveFitter.set_status_and_esc`
+  stores its two arguments on the `Minimizer`.
 * **`cut`, `copy` and `paste`** (`:289-324`) and the `MenuItem` arm of `actionPerformed`
   (`:235-245`) — **unreachable from this window**, and the evidence is in the file: `Fitter`
   builds no `MenuBar` and constructs no `MenuItem`, so nothing can make one the source of its
@@ -493,34 +479,19 @@ class Fitter:
         """`doFit(int)`, `:84-123` — ij1's own *"Fit data in the textArea, show result in log
         and create plot."*
 
-        The four exits, in order, and which of them this port can take:
+        The four exits, in order:
 
-        * `:85-88` — `getData()` false, `IJ.beep()`, return false. **Reachable**, and it is
-          the only exit a user reaches by typing.
-        * `:92-100` — the `USER_DEFINED` arm. `getEquation` is built; `doCustomFit` is not,
-          and the module docstring names it.
-        * `:103-108` — `Minimizer.INITIALIZATION_FAILURE`. **Unreachable** for a straight
-          line: `curve_fitter.CurveFitter.get_status` answers `SUCCESS` by construction.
-        * `:109-113` — a NaN sum of residuals. **Reachable**: `doRegression:877-880` writes
-          `NaN` into the last slot when `f(params, x)` is NaN, and `_jdiv`'s zero-divisor
-          cases put one there for data this window's own gate admits.
+        * `:85-88` — `getData()` false, `IJ.beep()`, return false.
+        * `:92-100` — the `USER_DEFINED` arm (`getEquation` + `CurveFitter.do_custom_fit`).
+        * `:103-108` — `Minimizer.INITIALIZATION_FAILURE`.
+        * `:109-113` — a NaN sum of residuals.
 
         **`cf` and `fitType` are assigned at different ends of the method** — `:89` and
         `:121` — with the log and the plot between them, so a plot that raises leaves the
         fitter stored and the fit type stale. See `fit_type`'s own comment.
 
-        `settings.getState()` is passed through to `CurveFitter.doFit(int, boolean)` and is
-        read there only inside the minimizer arm (`:224`), so a *Show settings* tick changes
-        nothing about a straight-line fit in ij1 either.
-
-        **ij1's `try`/`catch` at `:91` and `:115-118` is deliberately not transcribed**, and
-        this is the one place in the method where that is a choice rather than a reading. Its
-        body is `IJ.handleException(e); return false;` and it covers `:92-113` — so on this
-        port it would catch the `*User-defined*` arm's own refusal and turn it into a `false`,
-        which is a shortfall reported as a fit that did not converge. ij1's catch exists for a
-        *fit* that throws, and the one fit this class can run is a regression that cannot.
-        The plot is outside it in ij1 too (`:120` is below `:118`), so the absence a *Fit*
-        press actually meets was never inside the guard.
+        `settings.getState()` is passed through to `CurveFitter.doFit(int, boolean)` (and
+        `doCustomFit`) and is read there inside the minimizer arm (`:224`).
         """
         from pyfiji.ij1.ij import IJ
 
@@ -538,12 +509,15 @@ class Fitter:
             eqn = self.get_equation()                         # :93
             if eqn is None:                                   # :94
                 return False
-            raise NotImplementedError(                        # :95
-                "CurveFitter.doCustomFit(equation, null, showSettings) compiles the formula "
-                "with ij.macro.Interpreter and minimizes it with ij.measure.Minimizer "
-                "(CurveFitter.java:264-300); curve_fitter.CurveFitter.do_fit has named that "
-                "minimizer since #428 and the macro half with it")
-        cf.do_fit(fit_type_code, self.window.show_settings())  # :102
+            params = cf.do_custom_fit(                        # :95
+                eqn, None, self.window.show_settings()
+            )
+            if params == 0:                                   # :96
+                IJ.beep()                                     # :97
+                IJ.log("Bad formula; should be:\n   y = function(x, a, ...)")  # :98
+                return False                                  # :99
+        else:                                                 # :101
+            cf.do_fit(fit_type_code, self.window.show_settings())  # :102
         if cf.get_status() == 1:                              # :103, INITIALIZATION_FAILURE
             IJ.beep()                                         # :104
             IJ.show_status(cf.get_status_string())            # :105
