@@ -1239,11 +1239,6 @@ def _overlay_draw_string(func, imp) -> float:
     else:
         family, style_idx, size = font
         style_str = _FONT_STYLES[style_idx]
-    if func.nonScalableText:                                      # :7148
-        raise NotTranscribed(
-            "Roi.setNonScalable (Roi.java:2056-2060, Functions.java:7148-7149) "
-            "— PyFiji's Roi carries no non_scalable field"
-        )
     just = func.justification if 0 <= func.justification <= text_roi.RIGHT else text_roi.LEFT
     box = text_roi.box_from_baseline(
         x, y, text, size, style=style_str, family=family, justification=just,
@@ -1263,6 +1258,8 @@ def _overlay_draw_string(func, imp) -> float:
         anti_alias=anti_alias,
         angle=float(angle),                                       # :7146
     )
+    if func.nonScalableText:                                      # :7148
+        roi.set_non_scalable(True)                                # :7149
     _overlay_add_roi(func, imp, roi)                              # :7150
     return float("nan")                                           # :7151
 
@@ -2753,12 +2750,8 @@ def flood_fill(func) -> None:
         func.interp.get_right_paren()                             # :3947
     imp = func.get_image()
     plane = imp.processor()                                       # :3948
-    if plane.image_type == GRAY32:
-        raise NotTranscribed(
-            "FloodFiller on 32-bit float images (FloodFiller.java:23, :31-48) — "
-            "flood_filler.get_pixel casts samples with int() instead of floatToIntBits"
-        )
-    fill_val = int(_resolve_drawing_value(func, plane))
+    raw_val = _resolve_drawing_value(func, plane)
+    fill_val = float(raw_val) if plane.image_type == GRAY32 else int(raw_val)
     ff = FloodFiller(imp.plane())                                 # :3949
     if four_connected:                                            # :3950
         ff.fill(x, y, fill_val)                                   # :3951

@@ -358,11 +358,8 @@ def do_roi(func) -> Variable | None:
         imp.draw()                                                # :7920
         return None                                               # :7921
     if name == "setMinStrokeWidth":                               # :7922
-        func.get_arg()
-        raise NotTranscribed(
-            "Roi.setMinStrokeWidth(double) (Roi.java:2097-2099) — "
-            "roi.Roi has no min_stroke_width field"
-        )
+        r.set_min_stroke_width(func.get_arg())                    # :7923, Roi.java:2097-2099
+        return None                                               # :7924
     if name == "getStrokeWidth":                                  # :7925
         func.interp.get_parens()                                  # :7926
         return Variable(0, float(r.stroke_width), None)           # :7927
