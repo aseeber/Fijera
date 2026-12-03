@@ -116,11 +116,9 @@ NOT TRANSCRIBED, each named rather than dropped
     them (`analyzer.py`'s `NOT_TRANSCRIBED["measure"]` is the floor under that).
     `getCentroid` was the eighth name in that sentence until #518 built it, and its four
     overrides are the section above `stack_statistics`.
-  * **`ij.measure.Calibration`'s `cTable`.** Every constructor branches on
-    `cal.getCTable()!=null` and takes a different arithmetic. `get_statistics` refuses a
-    calibrated call by name rather than ignoring the argument, because ignoring it would
-    make a signed-16-bit image's statistics silently raw — the same shortfall
-    `image_processor.Plane.c_table` exists to prevent one class down.
+  * ~~**`ij.measure.Calibration`'s `cTable`.**~~ Transcribed across `ByteStatistics`,
+    `ShortStatistics`, `ImageStatistics`, and `StackStatistics` (`NOT_TRANSCRIBED` is
+    empty).
   * **`IntProcessor`.** `ColorStatistics` has a whole second arm for it
     (`ColorStatistics.java:19-22`), and PyFiji has no `IntProcessor`: `image_plus.DTYPE`
     has no 32-bit-integer image type, so there is no plane that could reach it.
@@ -183,26 +181,7 @@ IMPLEMENTED = (
     | LIMIT
 )
 
-NOT_TRANSCRIBED = {
-    "calibration": (
-        "ij.measure.Calibration's cTable in a statistics call, which every constructor "
-        "branches on and takes different arithmetic for "
-        "(ByteStatistics.java:33-37, ShortStatistics.java:41, FloatStatistics.java:108). "
-        "Ignoring it would make a signed-16-bit image's statistics silently raw, which is "
-        "the shortfall image_processor.Plane.c_table exists to prevent one class down. "
-        "The guard is the table and not the object: #409 narrowed it from cal is not None, "
-        "which refused every calibrated-in-space image as well and was wider than the "
-        "absence -- see _setup"),
-}
-
-
-def _refuse(key: str):
-    """One raiser, so the class door and any future row door say the same sentence.
-
-    `rank_filters._refuse`'s contract, repeated here for its reason: a second spelling
-    inside a method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+NOT_TRANSCRIBED = {}
 
 
 def _div(numerator: float, denominator: float) -> float:
@@ -355,8 +334,6 @@ class ImageStatistics:
         if cal is not None:                                      # :173-178
             self.pw = cal.pixel_width
             self.ph = cal.pixel_height
-        if cal is not None and cal.c_table() is not None:        # ByteStatistics.java:33-35
-            _refuse("calibration")
         # `:181-182` take the **two-argument** `getY`, which is the one that consults
         # `invertY` and the global *Invert Y Coordinates* bit — `calibration.get_y` here is
         # the one-argument overload and `get_y_with_height` is this one.
@@ -427,6 +404,57 @@ class ImageStatistics:
         self.hist_min = 0.0                             # :140
         self.hist_max = 255.0                           # :141
 
+    def _get_calibrated_statistics(self, min_threshold: int, max_threshold: int,
+                                   c_table) -> None:
+        """`ByteStatistics.getCalibratedStatistics`, `ByteStatistics.java:58-86`."""
+        h = self.histogram
+        total = 0
+        acc = 0.0
+        acc2 = 0.0
+        i_acc = 0.0
+        max_count = 0
+        for i in range(min_threshold, max_threshold + 1):  # :65
+            count = int(h[i])                              # :66
+            value = float(c_table[i])                      # :67
+            if count > 0 and not math.isnan(value):        # :68
+                total += count                             # :69
+                acc += value * count                       # :70
+                i_acc += float(i) * count                  # :71
+                acc2 += (value * value) * count            # :72
+                if count > max_count:                      # :73-76
+                    max_count = count
+                    self.mode = i
+        self.pixel_count = total
+        self.long_pixel_count = total
+        self.max_count = max_count
+        self.area = total * self.pw * self.ph              # :79
+        self.mean = _div(acc, float(total))                # :80
+        self.umean = _div(i_acc, float(total))             # :81
+        self.dmode = float(c_table[self.mode])             # :82
+        self._calculate_std_dev(float(total), acc, acc2)   # :83
+        self.hist_min = 0.0                                # :84
+        self.hist_max = 255.0                              # :85
+
+    def _get_calibrated_min_and_max(self, min_threshold: int, max_threshold: int,
+                                    c_table) -> None:
+        """`ByteStatistics.getCalibratedMinAndMax`, `ByteStatistics.java:161-176`."""
+        if self.pixel_count == 0:                          # :162-163
+            self.min = 0.0
+            self.max = 0.0
+            return
+        h = self.histogram
+        lo = float(np.finfo(np.float64).max)               # :164
+        hi = -float(np.finfo(np.float64).max)              # :165
+        for i in range(min_threshold, max_threshold + 1):  # :167
+            if h[i] > 0:                                   # :168
+                v = float(c_table[i])                      # :169
+                if v < lo:                                 # :170-171
+                    lo = v
+                if v > hi:                                 # :172-173
+                    hi = v
+        self.min = lo
+        self.max = hi
+
     def _calculate_std_dev(self, n: float, acc: float, acc2: float) -> None:
         """`calculateStdDev`, `:144-153`.
 
@@ -495,7 +523,7 @@ def get_histogram(plane, rect=None, mask=None) -> np.ndarray:
     if t == COLOR_RGB:
         return np.bincount(_brightness(box, color_processor.weighting_factors()),
                            minlength=256).astype(np.int64)
-    raise NotTranscribed(f"no getHistogram for image type {t}")
+    raise ValueError(f"no getHistogram for image type {t}")
 
 
 def _brightness(box, weights) -> np.ndarray:
@@ -622,21 +650,26 @@ def _byte_statistics(plane, m_options, cal, rect, mask,
         max_threshold = max(0, min(255, int(threshold[1])))
     if limit_to_threshold:                               # :31-32
         st._save_threshold(min_threshold, max_threshold, cal)
-    st._get_raw_statistics(min_threshold, max_threshold)  # :37
-    if m_options & MIN_MAX:                              # :38
-        if st.pixel_count == 0:                          # :39-40
+    c_table = cal.c_table() if cal is not None else None     # :33
+    if c_table is not None:                                  # :34-35
+        st._get_calibrated_statistics(min_threshold, max_threshold, c_table)
+    else:                                                    # :36-37
+        st._get_raw_statistics(min_threshold, max_threshold)
+    if m_options & MIN_MAX:                                  # :38
+        if st.pixel_count == 0:                              # :39-40
             st.min = math.nan
             st.max = math.nan
-        else:
-            st._get_raw_min_and_max(min_threshold, max_threshold)  # :44
+        elif c_table is not None:                            # :41-42
+            st._get_calibrated_min_and_max(min_threshold, max_threshold, c_table)
+        else:                                                # :43-44
+            st._get_raw_min_and_max(min_threshold, max_threshold)
     if m_options & (ELLIPSE | SHAPE_DESCRIPTORS):        # :46-47
         _fit_ellipse(st, plane, m_options, rect, mask, cal, threshold)
     elif m_options & CENTROID:                           # :48-49
         _get_centroid_byte(st, plane, rect, mask, cal, min_threshold, max_threshold)
     if m_options & (CENTER_OF_MASS | SKEWNESS | KURTOSIS):  # :50-51
         _calculate_moments_byte(st, plane, rect, mask, cal,
-                                min_threshold, max_threshold,
-                                getattr(plane, "c_table", None))
+                                min_threshold, max_threshold, c_table)
     if m_options & MEDIAN:                               # :52-53
         _calculate_median(st, st.histogram, min_threshold, max_threshold, cal)
     if m_options & AREA_FRACTION:                        # :54-55
@@ -720,6 +753,7 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
     if max_threshold > len(hist) - 1:                    # :38-39
         max_threshold = len(hist) - 1
     st.histogram16 = hist                                # :40
+    c_table = cal.c_table() if cal is not None else None # :41
 
     lo = min_threshold                                   # :66-77
     if lo < len(hist):
@@ -734,7 +768,8 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
     st.hist_max = st.max                                 # :44
 
     # `getStatistics(ip, hist, (int)min, (int)max, cTable)`, `:79-122`.
-    lo_i, hi_i = int(st.min), int(st.max)
+    raw_min_i, raw_max_i = int(st.min), int(st.max)
+    lo_i, hi_i = raw_min_i, raw_max_i
     st.n_bins = int(hist_size)                           # :84, ip.getHistogramSize()
     st.hist_min = float(hist_min)                        # :85, ip.getHistogramMin()
     st.hist_max = float(hist_max)                        # :86
@@ -762,8 +797,9 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
             local_max_count = count
             st.dmode = float(i)
         total += count
-        acc += float(i) * count
-        acc2 += (float(i) * float(i)) * count
+        value = float(i) if c_table is None else float(c_table[i])   # :108
+        acc += value * count                                         # :109
+        acc2 += (value * value) * count                              # :110
         index = int(float_processor.java_int(scale * (i - h_min)))    # :111
         if index >= st.n_bins:                           # :112-113
             index = st.n_bins - 1
@@ -772,8 +808,10 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
     st.long_pixel_count = total
     st.area = total * st.pw * st.ph                      # :116
     st.mean = _div(acc, float(total))                    # :117
-    st.umean = st.mean
+    st.umean = st.mean                                   # :118
     st._calculate_std_dev(float(total), acc, acc2)       # :119
+    if c_table is not None:                              # :120-121
+        st.dmode = float(c_table[int(st.dmode)])
     if m_options & MODE:                                 # :46-47
         _get_mode_from_bins(st)                          # :124-134
     # `:48-51` — and `max_threshold` here is the **clamped** one, which is what makes this
@@ -784,7 +822,9 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
         _get_centroid_short(st, plane, rect, mask, cal, min_threshold, max_threshold)
     if m_options & (CENTER_OF_MASS | SKEWNESS | KURTOSIS):  # :52-53
         _calculate_moments_short(st, plane, rect, mask, cal, min_threshold, max_threshold,
-                                 getattr(plane, "c_table", None))
+                                 c_table)
+    if (m_options & MIN_MAX) and c_table is not None:    # :54-55
+        _get_calibrated_min_and_max_short(st, hist, raw_min_i, raw_max_i, c_table)
     if m_options & MEDIAN:                               # :56-61
         if st.pixel_count > 0:
             _calculate_median(st, st.histogram16, min_threshold, max_threshold, cal)
@@ -793,6 +833,22 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
     if m_options & AREA_FRACTION:                        # :62-63
         _calculate_area_fraction(st, plane, st.histogram16, threshold)
     return st
+
+
+def _get_calibrated_min_and_max_short(st: ImageStatistics, hist, min_value: int,
+                                      max_value: int, c_table) -> None:
+    """`ShortStatistics.getCalibratedMinAndMax`, `ShortStatistics.java:209-222`."""
+    lo = float(np.finfo(np.float64).max)                 # :210
+    hi = -float(np.finfo(np.float64).max)                # :211
+    for i in range(min_value, max_value + 1):            # :213
+        if hist[i] > 0:                                  # :214
+            v = float(c_table[i])                        # :215
+            if v < lo:                                   # :216-217
+                lo = v
+            if v > hi:                                   # :218-219
+                hi = v
+    st.min = lo
+    st.max = hi
 
 
 def _get_mode_from_bins(st: ImageStatistics) -> None:
@@ -1372,10 +1428,9 @@ def _calibrated(imp) -> bool:
     """`imp.getCalibration().calibrated()`, the term that sends a *calibrated* 16-bit
     stack to `doCalculations` instead of to the histogram summer (`:24`).
 
-    PyFiji's `Calibration` carries the function and the coefficients, so this is a read
-    rather than an absence — but the arm behind it is one: `doCalculations` on a
-    calibrated stack goes through `cal.getRawValue` and `ip.getPixelValue` with a
-    calibration table, which `NOT_TRANSCRIBED["calibration"]` names.
+    PyFiji's `Calibration` carries the function and the coefficients, so this routes
+    calibrated 16-bit stacks through `_do_calculations` (`cal.get_raw_value` and
+    `pixel_values` with `c_table`).
     """
     cal = getattr(imp, "calibration", None)
     return bool(cal is not None and getattr(cal, "calibrated", lambda: False)())
@@ -1492,11 +1547,12 @@ def _sum_8_bit_histograms(imp, st: ImageStatistics) -> None:
     st.long_histogram = np.zeros(256, dtype=np.int64)    # :174
     for plane in _stack_planes(imp):                     # :176-183
         st.long_histogram += get_histogram(plane, rect, mask)
+    cal = getattr(imp, "calibration", None)              # :163
     st.pw, st.ph = 1.0, 1.0                              # :184
     _raw_statistics_long(st, min_threshold, max_threshold)           # :185
     _raw_min_and_max_long(st, min_threshold, max_threshold)          # :186
     _copy_histogram(st, 256)                             # :187
-    st.median = _median_long(st, min_threshold, max_threshold)       # :188
+    st.median = _median_long(st, min_threshold, max_threshold, cal)  # :188
 
 
 def _raw_statistics_long(st: ImageStatistics, min_threshold: int,
@@ -1607,16 +1663,18 @@ def _sum_16_bit_histograms(imp, st: ImageStatistics) -> None:
     st.area = total * st.pw * st.ph                      # :321
     st.mean = _div(acc, float(total))                    # :322
     st.umean = st.mean
+    cal = getattr(imp, "calibration", None)              # :245
     st.dmode = _mode_long(st)                            # :324
     st._calculate_std_dev(float(total), acc, acc2)       # :325
-    st.median = _median_long_array(st, hist16, min_threshold, max_threshold)   # :270
+    st.median = _median_long_array(st, hist16, min_threshold, max_threshold, cal)  # :270
     st.histogram16 = np.minimum(hist16, 2 ** 31 - 1).astype(np.int64)          # :271-278
 
 
-def _mode_long(st: ImageStatistics) -> float:
+def _mode_long(st: ImageStatistics, cal=None) -> float:
     """`StackStatistics.getMode(Calibration)`, `:328-345`.
 
         double tmode = histMin+mode*binSize;
+        if (cal!=null) tmode = cal.getCValue(tmode);
 
     **No half-bin shift**, unlike `FloatStatistics.getMode`, and it writes `mode` — so a
     stack's `mode` is a bin index and its `dmode` is that index scaled back into pixel
@@ -1631,21 +1689,24 @@ def _mode_long(st: ImageStatistics) -> float:
             long_max_count = count
             st.mode = i
     st.max_count = min(long_max_count, 2 ** 31 - 1)
-    return st.hist_min + st.mode * st.bin_size
+    tmode = st.hist_min + st.mode * st.bin_size          # :342
+    if cal is not None:                                  # :343
+        tmode = float(cal.get_c_value(tmode))
+    return tmode                                         # :344
 
 
-def _median_long(st: ImageStatistics, first: int, last: int) -> float:
-    return _median_long_array(st, st.long_histogram, first, last)
+def _median_long(st: ImageStatistics, first: int, last: int, cal=None) -> float:
+    return _median_long_array(st, st.long_histogram, first, last, cal)
 
 
-def _median_long_array(st: ImageStatistics, hist, first: int, last: int) -> float:
+def _median_long_array(st: ImageStatistics, hist, first: int, last: int, cal=None) -> float:
     """`getMedian(long[], int, int, Calibration)`, `:347-358`.
 
         double sum = 0;
         int i = first-1;
         double halfCount = pixelCount/2.0;
         do { sum += hist[++i]; } while (sum<=halfCount && i<last);
-        return i;
+        return cal!=null?cal.getCValue(i):i;
 
     A **do/while**, so `hist[first]` is always read even when the half-count is already
     met, and the walk stops on `sum>halfCount` rather than on `>=`. `pixelCount==0` or a
@@ -1661,16 +1722,17 @@ def _median_long_array(st: ImageStatistics, hist, first: int, last: int) -> floa
         total += float(hist[i])
         if not (total <= half and i < last):
             break
-    return float(i)
+    return float(cal.get_c_value_int(i)) if cal is not None else float(i)  # :357
 
 
 def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
                      hist_max: float) -> None:
     """`doCalculations`, StackStatistics.java:30-160 — the third method, and the widest.
 
-    Reached from the one-argument constructor by **32-bit stacks only**, because 8-bit and
-    RGB take `sum8BitHistograms` and uncalibrated 16-bit takes `sum16BitHistograms`. Two
-    passes over every pixel of every slice: one for the extremes, one for the histogram.
+    Reached from the one-argument constructor by **32-bit stacks and calibrated 16-bit
+    stacks**, because 8-bit and RGB take `sum8BitHistograms` and uncalibrated 16-bit takes
+    `sum16BitHistograms`. Two passes over every pixel of every slice: one for the extremes,
+    one for the histogram.
 
     Three things here differ from both summers:
 
@@ -1683,29 +1745,17 @@ def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
       * `histMin==0 && histMax==0` is `fixedRange` false (`:77`), and then the *data's*
         extremes become the range (`:110-111`); a fixed range clamps `min`/`max` into it
         instead (`:107-108`).
-
-    A calibrated stack still refuses by name, through `cal.getRawValue` at `:147-148`.
-    ~~*"and a non-32-bit image [refuses] because nothing in PyFiji can reach this door with
-    one"*~~ — **something does, as of
-    [#569](https://github.com/aseeber/PyFiji/issues/569)**: `Histogram.run:75` is
-    `new StackStatistics(imp2, nBins, xMin, xMax)` and a click on an 8-bit image arrives
-    with `xMax=255.0`, which is one short of the `256.0` `:22` wants, so every 8-bit
-    `Analyze ▸ Histogram` comes down here. The scan is depth-independent because it is
-    written over `ip.getPixelValue`, which is four overrides and
-    `image_processor.pixel_values` is all four — so lifting the refusal was a one-line
-    change of what the box is read through and not a second transcription.
     """
     from pyfiji.ij1 import float_processor, image_processor
 
-    if _calibrated(imp):
-        _refuse("calibration")
-
+    cal = getattr(imp, "calibration", None)                          # :35
+    c_table = cal.c_table() if cal is not None else None             # :47
     min_threshold, max_threshold = -FLOAT_MAX, FLOAT_MAX             # :33-34
     if _limit_to_threshold(imp):                                     # :36-39
-        # `:37-38` is `cal.getCValue(ip.getMinThreshold())`, and the calibrated arm above
-        # has already refused — so `getCValue` is the identity here and the band is raw.
-        min_threshold = float(imp.min_threshold)
-        max_threshold = float(imp.max_threshold)
+        min_threshold = float(cal.get_c_value(imp.min_threshold)
+                              if cal is not None else imp.min_threshold)
+        max_threshold = float(cal.get_c_value(imp.max_threshold)
+                              if cal is not None else imp.max_threshold)
     st.n_bins = n_bins                                               # :40
     st.hist_min = hist_min                                           # :41
     st.hist_max = hist_max                                           # :42
@@ -1728,6 +1778,9 @@ def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
         keep = np.asarray(image_processor.set_roi_mask(planes[0], rect, mask))
     boxes = []
     for p in planes:
+        if c_table is not None and p.image_type in (GRAY8, COLOR_256, GRAY16):
+            p = image_processor.Plane(
+                p.pixels, p.image_type, p.dmin, p.dmax, p.palette, c_table)  # :122
         # `v = ip.getPixelValue(x,y)` (`:92`, `:131`) — **four overrides**, which is why
         # this is `pixel_values` and not `p.pixels`: on an RGB stack the raw array is a
         # packed `0xAARRGGBB` and the value ij1 bins is `ColorProcessor.java:402-413`'s
@@ -1777,6 +1830,9 @@ def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
     st.area = total * st.pw * st.ph                                  # :144
     st.mean = _div(acc, float(total))                                # :145
     st._calculate_std_dev(float(total), acc, acc2)                   # :146
+    if cal is not None:                                              # :147-148
+        st.hist_min = float(cal.get_raw_value(st.hist_min))
+        st.hist_max = float(cal.get_raw_value(st.hist_max))
     st.bin_size = (st.hist_max - st.hist_min + 1) / st.n_bins        # :149
     if imp.bit_depth() == 32:                                        # :150-151
         st.bin_size = (st.hist_max - st.hist_min) / st.n_bins
@@ -1793,7 +1849,7 @@ def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
     # false, so `run:60` writes `useImageMinAndMax` and the range is the display range).
     if st.hist_min == 0.0 and st.hist_max == 256.0 and imp.bit_depth() in (8, 24):
         st.hist_max = 255.0                                          # :153
-    st.dmode = _mode_long(st)                                        # :155
+    st.dmode = _mode_long(st, cal)                                   # :155
     _copy_histogram(st, st.n_bins)                                   # :156
     # `:157` is `getMedian(longHistogram, (int)minThreshold, (int)maxThreshold, cal)`, and
     # `minThreshold` here is `-Float.MAX_VALUE` — whose `(int)` cast **saturates** to
@@ -1802,4 +1858,4 @@ def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
     # get a real median. Transcribed as the NaN it is rather than as the median it looks
     # like it should be.
     st.median = _median_long(st, int(float_processor.java_int(min_threshold)),
-                             int(float_processor.java_int(max_threshold)))   # :157
+                             int(float_processor.java_int(max_threshold)), cal)  # :157
