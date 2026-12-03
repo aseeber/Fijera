@@ -102,6 +102,8 @@ def test_b22_inventories_and_remaining_absences():
     # Batch 23 (`B23-2`): `Table.setLocAndSize`, `Table.setLocationAndSize`, `Dialog.addImage`,
     # and `setOption("show all"/"show")` landed, emptying `TABLE_MEMBERS_ABSENT` and
     # `DIALOG_MEMBERS_ABSENT` and reducing `OPTIONS_ABSENT` from 10 to 8.
+    # Batch 30 (`B30-3`): wired `setOption("SupportMacroUndo"/"MouseWheel"/"SetIJMenuBar")`,
+    # reducing `OPTIONS_ABSENT` from 8 to 5.
     assert Functions.TABLE_MEMBERS_ABSENT == ()
     assert Functions.TABLE_PREFIXES_ABSENT == ()
     assert {
@@ -114,10 +116,11 @@ def test_b22_inventories_and_remaining_absences():
     assert {"createNonBlocking", "addImage"} <= set(Functions.DIALOG_MEMBERS)
     assert not (set(Functions.DIALOG_MEMBERS) & set(Functions.DIALOG_MEMBERS_ABSENT))
 
-    assert len(Functions.OPTIONS_ABSENT) == 8
+    assert len(Functions.OPTIONS_ABSENT) == 5
     for newly_built in (
         "wand", "points", "jfilechooser", "auto", "antialiasedtext",
         "flipfitsimages", "opengrayscale", "calibrate", "show all", "show",
+        "supportmacroundo", "mousewheel", "setijmenubar",
     ):
         assert newly_built not in Functions.OPTIONS_ABSENT
 
