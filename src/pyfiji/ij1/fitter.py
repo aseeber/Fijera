@@ -370,6 +370,23 @@ def parse_data(text):
     return x, y                                               # :170
 
 
+def plot(cf, eight_bit_calibration_plot: bool = False) -> None:
+    """`Fitter.plot(CurveFitter)` and `Fitter.plot(CurveFitter, boolean)`, `Fitter.java:135-142`.
+
+        Plot plot = cf.getPlot(eightBitCalibrationPlot?256:100);
+        plot.show();
+
+    Two overloads and one body, folded into a default argument because the one-argument
+    form **is** `plot(cf, false)` — unlike `OpenDialog`'s two constructors, which
+    `ij1/open_dialog.py` keeps apart because they read different options.
+
+    `Calibrator.java:215` is the two-argument caller (`Fitter.plot(curveFitter,
+    bitDepth==8)`).
+    """
+    p = cf.get_plot(256 if eight_bit_calibration_plot else 100)       # :140
+    p.show()                                                          # :141
+
+
 # ---------------------------------------------------------------------------
 # ij.plugin.frame.Fitter
 # ---------------------------------------------------------------------------
@@ -557,28 +574,7 @@ class Fitter:
         equation = gd.get_next_string()                       # :131
         return equation                                       # :132
 
-    @staticmethod
-    def plot(fitter, eight_bit_calibration_plot=False):
-        """`plot(CurveFitter)` and `plot(CurveFitter, boolean)`, `:135-142`.
-
-            Plot plot = cf.getPlot(eightBitCalibrationPlot?256:100);
-            plot.show();
-
-        Two overloads and one body, folded into a default argument because the one-argument
-        form **is** `plot(cf, false)` — unlike `OpenDialog`'s two constructors, which
-        `ij1/open_dialog.py` keeps apart because they read different options.
-
-        A transcription and not a refusal: both statements exist, and what is absent is
-        `CurveFitter.getPlot` itself. `curve_fitter.GET_PLOT_ABSENT` is the sentence, raised
-        from the method that is missing rather than from the method that calls it, which is
-        #301's finding — a `def` whose body is a call reads as a transcription to
-        `claim_audit.refusing_functions`, and that is the correct reading here.
-
-        `Calibrator.java:215` is the two-argument caller — `Fitter.plot(curveFitter,
-        bitDepth==8)` — and `ij1/calibrator.CALIBRATE_ABSENT` has named it since #86.
-        """
-        plot = fitter.get_plot(256 if eight_bit_calibration_plot else 100)       # :140
-        plot.show()                                           # :141
+    plot = staticmethod(plot)
 
     # -- the other two buttons, :174-228 -----------------------------------
     def apply_function(self):

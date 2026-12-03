@@ -79,33 +79,10 @@ arm and keeps its own unit instead of the class's remembered one. Transcribed as
 identity test, because Python's `is` on two equal literals is not reliable either and the
 condition PyFiji can state truthfully is *the field still holds the module constant*.
 
-NOT TRANSCRIBED, each named where it is: `calibrate` below `:151` — the curve-fitting arms,
-the inverter and uncalibrated-OD arms, and the display-range reset at `:200-206`; `showPlot`
-(`:313-334`) and `ij.plugin.frame.Fitter.plot` (`:215`); `validateXValues`, which only the
-fitting arms call; and `ImagePlus.setGlobalCalibration` on the ticked-box arm of `:199`.
-
-This section used to say `doCurveFitting:239-311` wanted **two** classes, *"neither of which
-this tree has"* — and **half of that was wrong, and `claim_audit` said so the moment the row
-started running**. The first of the two was the fitter's own entry point, which
-`ij1/curve_fitter.py` has had since #363 and which *fits* a `STRAIGHT_LINE` (`:214-218`'s
-`doRegression`), refusing only the eleven that need the simplex. (The name is deliberately
-not spelled here: #561's rule is that **to retire a name from committed prose you must stop
-spelling it**, and a struck quotation is still a spelling — this paragraph tripped the audit
-in its first draft for exactly that reason.) So the method the sentence named is built, and
-while the row was a
-`NeedsMechanism` entry nothing could tell: `claim_audit` suppresses a claim whose row is in
-`MECHANISM_GAPS`, because a row that already waits on something else is not evidence about
-this. **A tool that exempts refusing rows from its own rule cannot see a stale claim until
-the row stops refusing** — which is the general version of what happened in `convolver.py`'s
-docstring and in `frame_commands.BUTTON_REFUSALS` on the same commit, three stale sentences
-behind three different kinds of shield.
-
-What is actually missing is one statement lower and it is on **every** fit type:
-`doCurveFitting:262` is `cf.getStatus() == Minimizer.INITIALIZATION_FAILURE`, and
-`ij.measure.Minimizer` has no line in this tree — no `getStatus`, no `getStatusString`, no
-`getRSquared`. So a Straight Line calibration is blocked by the fitter's *status protocol*
-rather than by its arithmetic, which is a smaller and more precise claim than the one it
-replaces and the one `CALIBRATE_ABSENT` now makes.
+NOT TRANSCRIBED: `ImagePlus.setGlobalCalibration` on the ticked-box arm of `calibrate:199`
+(`GLOBAL_CALIBRATION_ABSENT`, ADR 0007 §7). The curve-fitting arms, inverter and
+uncalibrated-OD arms, `validate_x_values`, `do_curve_fitting`, `show_plot`, `draw_label`,
+display-range reset, and `Fitter.plot` are all transcribed.
 
 `getData` **is** transcribed as of [#562](https://github.com/aseeber/PyFiji/issues/562), for
 `save` rather than for the fitting: that method writes the two columns through it, so the
@@ -115,14 +92,21 @@ from __future__ import annotations
 
 import io
 
+import numpy as np
+
 from pyfiji.ij1 import analyzer
 from pyfiji.ij1 import calibration as cal_module
 from pyfiji.ij1 import curve_fitter
+from pyfiji.ij1 import fitter as fitter_mod
 from pyfiji.ij1 import generic_dialog
 from pyfiji.ij1 import ij as ij_module
+from pyfiji.ij1 import minimizer
+from pyfiji.ij1 import options as options_mod
+from pyfiji.ij1 import plot as plot_mod
+from pyfiji.ij1 import prefs
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, d2s
-from pyfiji.ij1.image_plus import GRAY32
+from pyfiji.ij1.image_plus import GRAY16, GRAY32
 from pyfiji.ij1.measurements import MAX_STANDARDS
 from pyfiji.ij1.open_dialog import OpenDialog
 from pyfiji.ij1.plugin_filter import DOES_ALL, DOES_RGB, NO_CHANGES
@@ -364,6 +348,8 @@ def _num(value: float) -> str:
 #: and the flag that says where they came from. Session state and no preference site in
 #: either direction: `Prefs.savePluginPrefs` never sees them, so a JVM restart empties both
 #: columns.
+#: `Calibrator.java:23` — `private static boolean showSettings`, passed to `CurveFitter.doFit`.
+_show_settings = False
 _x_text = ""
 _y_text = ""
 _imported_values = False
@@ -442,6 +428,11 @@ class Calibrator:
         self.choice_index = 0
         self.old_function = cal_module.NONE
         self.unit = cal_module.DEFAULT_VALUE_UNIT
+        self.curve_fit_error = None                               # :29
+        self.lx = 0.02                                            # :38
+        self.ly = 0.1                                             # :38
+        self.sum_residuals = None                                 # :40
+        self.fit_goodness = None                                  # :40
         self.global1 = False
         self.global2 = False
         #: `:38` and `:44` — the dialog's two checkbox answers and the class's handle on
@@ -453,6 +444,7 @@ class Calibrator:
         #: `convolver.Convolver.open_button`'s arrangement, and the same two labels.
         self.open_button = None                                   # :40
         self.save_button = None                                   # :40
+        self.curve_fitter = None                                  # :46
         #: What `show_dialog` had computed when it reached `:98`. Not ij1's; see
         #: `scale_dialog.ScaleDialog.pending` for the same arrangement and its reason.
         self.pending = None
@@ -512,9 +504,8 @@ class Calibrator:
         if not self.show_dialog(self.imp):                        # :55
             return                                                # :56
         if self.choice_index == self.custom_index():              # :57
-            # `:58`'s `showPlot(null, null, imp.getCalibration(), null)`, the one arm that
-            # draws rather than calibrates. `CALIBRATE_ABSENT` names it with the fitting.
-            raise NotTranscribed(f"PyFiji has no {CALIBRATE_ABSENT}")        # :58-59
+            self.show_plot(None, None, self.imp.calibration, None)  # :58
+            return                                                # :59
         if self.imp.image_type == GRAY32:                         # :60
             if self.choice_index == 0:                            # :61
                 self.imp.calibration.value_unit = self.unit       # :62
@@ -585,17 +576,26 @@ class Calibrator:
         self.pending = (functions, choice, unit, _x_text, _y_text)
         return True                                               # :118
 
+    def spacer_index(self) -> int:
+        """`:30`'s `spacerIndex = nFits+1`."""
+        return N_FITS + 1                                         # :30
+
+    def inverter_index(self) -> int:
+        """`:31`'s `inverterIndex = nFits+2`."""
+        return N_FITS + 2                                         # :31
+
+    def od_index(self) -> int:
+        """`:32`'s `odIndex = nFits+3`."""
+        return N_FITS + 3                                         # :32
+
     def custom_index(self) -> int:
-        """`:33`'s `customIndex = nFits+4`, as a method because the three indexes above it
-        (`spacerIndex`, `inverterIndex`, `odIndex`) are fields ij1 computes once and this
-        port needs only the last of them.
+        """`:33`'s `customIndex = nFits+4`.
 
         **It is an index into the choice list and the list has two shapes**: `getFunctionList`
         returns `nFits+4` entries normally and `nFits+5` when the image already carries a
         `CUSTOM` calibration (`:338-340`), and `customIndex` is the *last* entry either way —
         so on an uncalibrated image `choiceIndex==customIndex` is unreachable, because the
-        `Custom` row is not in the list to be chosen. That is why `run:57`'s arm is dead for
-        both ADR 0014 specimens and named rather than driven.
+        `Custom` row is not in the list to be chosen.
         """
         return N_FITS + 4                                         # :33
 
@@ -733,15 +733,7 @@ class Calibrator:
         _imported_values = True                                   # :475
 
     def calibrate(self, imp):
-        """calibrate(ImagePlus), Calibrator.java:137-221 — **the NONE arm, and no other.**
-
-        Five arms on `choiceIndex` and only the first is built. `:146-151` is *None*: a
-        guard that refuses to clear a calibration the user has typed data for, and then
-        `function = NONE`. The other four are `CALIBRATE_ABSENT` — the fourteen fitted
-        functions stop at `doCurveFitting:262`'s `Minimizer` status, and the inverter and OD
-        arms are two of ij1's own four `unit` writes and are declined with them rather than
-        built alone, because a port that answered *Pixel Inverter* and refused *Straight
-        Line* would be a Function choice with two kinds of entry in it.
+        """calibrate(ImagePlus), Calibrator.java:137-219.
 
         **`cal.equals(calOrig)` is the guard that makes this row's cell a dash** (`:196`):
         `setFunction(NONE, …)` resets `valueUnit` to the class default (`:298-303`) and
@@ -749,59 +741,175 @@ class Calibrator:
         the default the two calibrations compare equal and `setCalibration` is never
         called. The row runs, writes nothing, and `command-effects.tsv:355` says `-`.
 
-        **`imp.setGlobalCalibration(global2?cal:null)` at `:197` is where a *ticked* box
-        stops**, and `GLOBAL_CALIBRATION_ABSENT` is the reason. `:198-206`'s display-range
-        reset and `:207-212`'s repaints are below it; both are guarded by
-        `function!=NONE` or by `global2`, so on the arm that runs the only live statement
-        is `:211`'s `imp.repaintWindow()`.
+        **`imp.setGlobalCalibration(global2?cal:null)` at `:199` is where a *ticked* box
+        stops**, and `GLOBAL_CALIBRATION_ABSENT` is the reason.
         """
         cal = imp.calibration                                     # :138
         cal_orig = cal.copy()                                     # :139
         function = cal_module.NONE                                # :140
+        is_16_bits = imp.image_type == GRAY16                     # :141
         parameters = None                                         # :142
+        x = None                                                  # :143
+        y = None                                                  # :143
         zero_clip = False                                         # :144
+        self.curve_fitter = None                                  # :145
         if self.choice_index <= 0:                                # :146
             if (self.old_function == cal_module.NONE              # :147
                     and _y_text != "" and _x_text != ""):
                 IJ.error("Calibrate", "Please select a function")  # :148
                 return                                            # :149
             function = cal_module.NONE                            # :151
-        else:
-            raise NotTranscribed(f"PyFiji has no {CALIBRATE_ABSENT}")        # :152-192
+        elif self.choice_index <= N_FITS:                         # :152
+            function = self.choice_index - 1                      # :153
+            x = get_data(_x_text)                                 # :154
+            y = get_data(_y_text)                                 # :155
+            if cal.is_signed_16bit() or imp.get_property("WasSigned") is not None:  # :156
+                x = [xi + 32768.0 for xi in x]                    # :157-158
+                imp.set_property("WasSigned", "WasSigned")        # :159
+            if not self.validate_x_values(imp, x):                # :161
+                return                                            # :162
+            if not cal.calibrated() or len(y) != 0 or function != self.old_function:  # :163
+                parameters = self.do_curve_fitting(x, y, function)  # :164
+                if parameters is None:                            # :165
+                    IJ.error(self.curve_fit_error)                # :166
+                    function = cal_module.NONE                    # :167
+                    return                                        # :168
+            if not is_16_bits and function != cal_module.STRAIGHT_LINE:  # :171
+                zero_clip = True                                  # :172
+                for yi in y:                                      # :173
+                    if yi < 0.0:                                  # :174
+                        zero_clip = False                         # :174
+        elif self.choice_index == self.inverter_index():          # :176
+            function = cal_module.STRAIGHT_LINE                   # :177
+            parameters = [65535.0 if is_16_bits else 255.0, -1.0]  # :178-183
+            self.unit = "Inverted Gray Value"                     # :184
+        elif self.choice_index == self.od_index():                # :185
+            if is_16_bits:                                        # :186
+                IJ.error("Calibrate",
+                         "Uncalibrated OD is not supported on 16-bit images.")  # :187
+                return                                            # :188
+            function = cal_module.UNCALIBRATED_OD                 # :190
+            self.unit = "Uncalibrated OD"                         # :191
         cal.set_function(function, parameters, self.unit, zero_clip)         # :193
         if function == cal_module.NONE:                           # :194
             cal.set_value_unit(self.unit)                         # :195
         if not cal.equals(cal_orig):                              # :196
             imp.set_calibration(cal)                              # :197
-        # `:198`'s `int bitDepth = imp.getBitDepth()` has its only readers inside the two
-        # guards below, both of which are `function!=NONE`.
+        bit_depth = (imp.bit_depth() if hasattr(imp, "bit_depth")  # :198
+                     else imp.get_bit_depth())
         if self.global2:                                          # :199
             raise NotTranscribed(f"PyFiji has no {GLOBAL_CALIBRATION_ABSENT}")
         # `:199`'s false arm is `setGlobalCalibration(null)`, faithfully nothing in a
         # runtime with no global calibration to clear — `ij1/scale_dialog.py:113` is the
         # same pair of lines on the other row that could write one.
-        #
-        # `:200-206`'s display-range reset and `:213-214`'s `FileOpener
-        # .setShowConflictMessage(true)` and `:216-221`'s plot are all guarded by
-        # `function!=NONE` or by `global2`, so none of them is reachable from here.
-        #
+        if (function != cal_module.NONE and bit_depth != 8        # :200
+                and imp.n_channels == 1
+                and not (bit_depth == 16 and prefs.get(prefs.DEFAULT_16BIT_RANGE) > 0)):
+            stats = imp.get_raw_statistics()                      # :201
+            dmin, dmax = imp.display_range()                      # :202
+            if dmin < stats.min or dmax > stats.max:              # :202
+                imp.reset_display_range()                         # :203
+                imp.update_and_draw()                             # :204
         # `:207-210`'s `global2 || global2!=global1` is `False || False!=False`, so this row
         # always takes the `else` and repaints its own window.
         imp.repaint_window()                                      # :210
+        if function != cal_module.NONE and self.show_plot_flag:   # :213
+            if self.curve_fitter is not None:                     # :214
+                fitter_mod.plot(self.curve_fitter, bit_depth == 8)  # :215
+            else:                                                 # :216
+                self.show_plot(x, y, cal, self.fit_goodness)      # :217
 
+    def validate_x_values(self, imp, x) -> bool:
+        """validateXValues(ImagePlus, double[]), Calibrator.java:221-237."""
+        bit_depth = (imp.bit_depth() if hasattr(imp, "bit_depth")  # :222
+                     else imp.get_bit_depth())
+        if bit_depth == 32 or x is None:                          # :223
+            return True                                           # :224
+        max_val = 255                                             # :225
+        if bit_depth == 16:                                       # :226
+            max_val = 65535                                       # :227
+        for val in x:                                             # :228
+            if val < 0 or val > max_val:                          # :229
+                title = ("8-bit" if bit_depth == 8 else "16-bit") + " Calibration"  # :230
+                msg = ("Measured (uncalibrated) values in the left\n"
+                       "column must be in the range 0-")          # :231
+                IJ.error(title, msg + f"{max_val}.")              # :232
+                return False                                      # :233
+        return True                                               # :236
 
-#: What `run` refuses with below the dialog. **Not a `MENU_GAPS` entry and therefore not a
-#: `command_survey.MECHANISM_NAMES` name**: no click reaches it, because the dialog refuses
-#: first, and a second name in the queue with no row behind it is dead vocabulary.
-#: `batch_converter.CONVERSION_ABSENT`'s rule.
-CALIBRATE_ABSENT = (
-    "ij.measure.Minimizer (Calibrator.java:262-265), which this tree has no line of. "
-    "doCurveFitting reads three things off the fitter and all three are its status "
-    "protocol rather than its arithmetic -- getStatus, getStatusString and getRSquared -- "
-    "so every one of the fitted arms stops at the same statement, including the "
-    "Straight Line that ij1/curve_fitter.do_fit really does fit. Below it the custom arm "
-    "wants ij.plugin.frame.Fitter.plot (:215) and the OD arm a display-range reset. Only a "
-    "Function other than None reaches any of them")
+    def do_curve_fitting(self, x, y, fit_type: int):
+        """doCurveFitting(double[], double[], int), Calibrator.java:239-276."""
+        if len(x) != len(y) or len(y) == 0:                       # :240
+            msg = (                                               # :242-250
+                "To create a calibration curve, the left column must\n"
+                "contain a list of measured mean pixel values and the\n"
+                "right column must contain the same number of calibration\n"
+                "standard values. Use the Measure command to add mean\n"
+                "pixel value measurements to the left column.\n"
+                " \n"
+                f"    Left column: {len(x)} values\n"
+                f"    Right column: {len(y)} values\n"
+            )
+            IJ.error("Calibrate", msg)                            # :241
+            return None                                           # :251
+        cf = curve_fitter.CurveFitter(x, y)                       # :261
+        cf.do_fit(fit_type, _show_settings)                       # :262
+        if cf.get_status() == minimizer.INITIALIZATION_FAILURE:   # :263
+            self.curve_fit_error = cf.get_status_string()         # :264
+            return None                                           # :265
+        if options_mod.debug_mode:                                # :267
+            IJ.log(cf.get_result_string())
+        n_params = cf.get_num_params()                            # :268
+        p = cf.get_params()                                       # :269
+        self.fit_goodness = d2s(cf.get_r_squared(), 6)            # :270
+        self.curve_fitter = cf                                    # :271
+        return [float(p[i]) for i in range(n_params)]             # :272-275
+
+    def show_plot(self, x, y, cal, r_squared) -> None:
+        """showPlot(double[], double[], Calibration, String), Calibrator.java:278-326."""
+        if not self.show_plot_flag or not cal.calibrated():       # :279
+            return                                                # :280
+        ctable = cal.c_table()                                    # :282
+        if len(ctable) == 256:                                    # :283-289
+            xmin, xmax = 0, 255
+        else:
+            xmin, xmax = 0, 65535
+        n_pts = 256                                               # :290
+        px = np.array([np.float32((i / 255.0) * xmax) for i in range(n_pts)],
+                      dtype=np.float32)                           # :291-294
+        py = np.array([ctable[int(px[i])] for i in range(n_pts)],
+                      dtype=np.float32)                           # :292-296
+        ymin, ymax = curve_fitter._min_max(py)                    # :297-299
+        fit = cal.function                                        # :300
+        unit = cal.value_unit                                     # :301
+        plot_obj = plot_mod.Plot("Calibration Function", "pixel value", unit, px, py)  # :302
+        plot_obj.set_limits(xmin, xmax, ymin, ymax)               # :303
+        if x is not None and y is not None and len(x) > 0 and len(y) > 0:  # :304
+            plot_obj.add_points(x, y, None, plot_mod.CIRCLE)      # :305
+        p = cal.coefficients                                      # :306
+        if fit <= curve_fitter.LOG2:                              # :307
+            self.draw_label(plot_obj, curve_fitter.F_LIST[fit])   # :308
+            self.ly += 0.04                                       # :309
+        if p is not None:                                         # :311
+            np_len = len(p)                                       # :312
+            self.draw_label(plot_obj, "a=" + d2s(p[0], 6, 10))    # :313
+            self.draw_label(plot_obj, "b=" + d2s(p[1], 6, 10))    # :314
+            if np_len >= 3:                                       # :315
+                self.draw_label(plot_obj, "c=" + d2s(p[2], 6, 10))  # :316
+            if np_len >= 4:                                       # :317
+                self.draw_label(plot_obj, "d=" + d2s(p[3], 6, 10))  # :318
+            if np_len >= 5:                                       # :319
+                self.draw_label(plot_obj, "e=" + d2s(p[4], 6, 10))  # :320
+            self.ly += 0.04                                       # :321
+        if r_squared is not None:                                 # :323
+            self.draw_label(plot_obj, "R^2=" + r_squared)         # :324
+            r_squared = None                                      # :324
+        plot_obj.show()                                           # :325
+
+    def draw_label(self, plot_obj, label: str) -> None:
+        """drawLabel(Plot, String), Calibrator.java:328-331."""
+        plot_obj.add_label(self.lx, self.ly, label)               # :329
+        self.ly += 0.08                                           # :330
 
 
 # ---------------------------------------------------------------------------
