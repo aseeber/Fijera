@@ -14,27 +14,20 @@ submenu's four non-window rows are measured reaching a type guard. `Image > Type
 so the shape is the **specimen set** and not the submenu, and a ticket that priced these
 rows by their classes' line counts would have priced them all wrong.
 
-WHAT IS BUILT, AND THE ONE CALL THAT STOPS THE OTHER ARM
-=========================================================
-Everything except the composite arm:
+WHAT IS BUILT
+=============
+Everything:
 
 | `run`'s arm                     | `:15-31`   | what it needs                       |
 | ------------------------------- | ---------- | ----------------------------------- |
-| `imp.isComposite()`             | `:16-27`   | `split()`, and that needs one call  |
+| `imp.isComposite()`             | `:16-27`   | `split()`, built whole              |
 | `getType()==COLOR_RGB`          | `:28-29`   | built, whole                        |
 | anything else                   | `:30-31`   | built — the measured cell           |
 
 `split(ImagePlus)` (`:61-96`) forks the same way: its 24-bit arm is three `new ImagePlus`
 over `splitRGB` and is built; its hyperstack arm walks the channels through
-`HyperStackReducer.reduce` (`:78`, `:87`) and then re-greys each one at `:89` with the
-three-argument `IJ.run`, which is the door this tree does not hold. That is one absent
-door for one arm, named where the arm is rather than at the row, because the row's own
-measured cell never reaches it.
-
-**That sentence named the reducer until
-[#317](https://github.com/aseeber/PyFiji/issues/317)**, which transcribed the class and found
-that none of its four waiting callers moved — all four arrive here, and what was in front of
-them was this function's own `:89`. `SPLIT_GREYS_ABSENT` carries the whole correction.
+`HyperStackReducer.reduce` (`:78`, `:87`) and then re-greys each one at `:89` with
+`IJ.run(imp2, "Grays", "")`.
 
 **`imp.close()` is not what stops it**, and that is worth saying because `Stack to Images`
 ([#388](https://github.com/aseeber/PyFiji/issues/388)) *was* stopped there. Both live arms
@@ -65,10 +58,6 @@ THREE THINGS ONLY READING THE SOURCE SAYS
 
 WHAT IS NOT TRANSCRIBED
 =======================
-* `IJ.run(imp2, "Grays", "")` (`:89`) — `split`'s hyperstack arm refuses by name, and it is
-  the whole of what that arm still lacks. `HyperStackReducer` (`:78`, `:87`) **is** here now
-  (`ij1/hyper_stack_reducer.py`, #317) and so is `:80-83`'s empty stack; the arm is not built
-  because the four rows behind it are other tickets' and no committed cell reaches it.
 * `setIJMenuBar` (`:23`, `:44`, `:50`) — a `boolean` on `ImagePlus` whose whole effect in
   ij1 is an `IJ.wait(25)` inside `show` (`ImagePlus.java:533-534`) and whether the new
   window installs the menu bar (`ImageWindow.java:751`). PyFiji draws one menu bar for the
@@ -76,53 +65,12 @@ WHAT IS NOT TRANSCRIBED
   module takes is the one ij1 takes with the flag false: show the window, wait for nothing.
 * `IJ.isMacOSX()`'s two `IJ.wait(500)` (`:47`, `:53`) — false on the target install, so
   the arm taken here is ij1's own on Windows.
-* `setOpenAsHyperStack` (`:91`) — inside `split`'s hyperstack arm, below the refusal.
 """
 from __future__ import annotations
 
 from pyfiji.ij1 import color_processor, image_stack
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
-from pyfiji.ij1.shortfall import NotTranscribed
-
-#: `split`'s hyperstack arm, named where the arm is. Not a `MENU_GAPS` entry and therefore
-#: not a `command_survey.MECHANISM_NAMES` name: the row this module registers does not
-#: reach it — its measured cell is the error at `:30-31` and a click on a composite is the
-#: only way in — so declaring a mechanism here would put a name in the queue with no row
-#: behind it, which is `commands.NOT_TRANSCRIBED`'s reason for leaving `ij` out.
-#:
-#: **THIS SENTENCE NAMED `ij.plugin.HyperStackReducer` UNTIL
-#: [#317](https://github.com/aseeber/PyFiji/issues/317), AND THAT WAS THE READER'S REACH AND
-#: NOT THE DISTANCE.** Four modules refused an arm on that class —
-#: this one, `filters3d`, `binner` and `channel_arranger`, all four of them reaching it through
-#: *this function* — and `docs/wayfinder/hyper-stack-maker-rows.md` §8 counted them as four
-#: callers waiting. The class is now transcribed whole in `ij1/hyper_stack_reducer.py` and
-#: **not one of the four moved**, because what was in front of them was always here in `split`:
-#: one call at `:89`. The general form is worth keeping: *a refusal that names the furthest
-#: class it can see measures how far the reader got.* `hyper_stack_reducer`'s docstring states
-#: it from the other end.
-#:
-#: **And `:80-83`'s null-slot stack is no longer one of the two**, which is the other half of
-#: the correction. `new ImageStack(w,h,size)` with a real plane pushed into slot 1 and taken
-#: straight back out has no shape under ADR 0007's dense volume, and #317 answered it for
-#: `ImagePlus.createHyperStack` — the identical three lines — by allocating zeroed planes and
-#: recording what that costs: `reduce`'s fork at `HyperStackReducer.java:112-115` takes
-#: `insert` instead of `setPixels`, so the channel image copies where ij1 aliases. Same pixels,
-#: no shared array, and `ChannelSplitter.run` closes the source two statements later either
-#: way. So this arm is one call from working and #317 did not build it: the four rows behind it
-#: belong to other tickets and **none of them has a committed cell that reaches `split` at
-#: all**, so there would be nothing to grade the build against.
-SPLIT_GREYS_ABSENT = (
-    "the three-argument IJ.run(ImagePlus, String, String) (IJ.java:317-330), which runs a "
-    "command against an image that is not the current one by parking it with "
-    "WindowManager.setTempCurrentImage and putting the previous one back. "
-    "ChannelSplitter.split:89 uses it to re-grey each channel it cuts out of a composite that "
-    "was in GRAYSCALE mode, and HyperStackReducer.run:67 uses it for the same command on a "
-    "reduction. The Grays row itself is built (ij1/lut_loader.py), so what is missing is the "
-    "door and not the command; ij1/batch_measure.py names the same door for Analyze > Measure. "
-    "Everything else this arm needs is here as of #317 -- ij.plugin.HyperStackReducer is "
-    "transcribed in ij1/hyper_stack_reducer.py and the null-slot stack at :80-83 is "
-    "ImagePlus.createHyperStack's three lines, answered there")
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8
 
 
 def split_rgb_stack(rgb, keep_source: bool):
@@ -196,28 +144,16 @@ def get_channel(imp, c: int):
 
 
 def split(imp):
-    """split, ChannelSplitter.java:61-96 — **one static, two arms, and only one is here.**
+    """split, ChannelSplitter.java:61-96 — **one static, two arms, both built.**
 
     The 24-bit arm (`:62-69`) is three `new ImagePlus` over `splitRGB(stack, true)`, titled
     `red`, `green` and `blue` — bare words, not the `title+" (red)"` the *row* writes, so
     the two doors into this class name their outputs differently and only the row's names
     carry the source's title.
 
-    The hyperstack arm (`:70-95`) builds one `HyperStackReducer` over the source and calls
-    `reduce` once per channel into an empty stack it has just sized. **It refused whole until
-    [#374](https://github.com/aseeber/PyFiji/issues/374) and the refusal was wider than the
-    absence**: only `:88-89` is missing, and `:88` is a *guard* — `imp.isComposite() &&
-    getMode()==IJ.GRAYSCALE`. An ordinary multi-channel hyperstack is not composite, so ij1
-    never reaches the call at all, and a raise at the top of the arm answered `NotTranscribed`
-    for images whose split needs nothing PyFiji has not got. `SPLIT_GREYS_ABSENT` is still the
-    sentence and it is now raised where ij1 makes the call.
-
-    **What made it buildable was a cell, not a mechanism.** The note on `SPLIT_GREYS_ABSENT`
-    says #317 left this arm alone because *"none of [the rows behind it] has a committed cell
-    that reaches `split` at all, so there would be nothing to grade the build against"*.
-    `docs/wayfinder/montage-reference.tsv`'s `hyper` group is that cell: `MontageMaker.
-    makeHyperstackMontage:250` is `ChannelSplitter.split(imp)` and the montage of a `2 x 3 x 1`
-    image is graded pixel for pixel against ij1's.
+    The hyperstack arm (`:70-95`) builds one `HyperStackReducer` over the source, calls
+    `reduce` once per channel into an empty stack it has just sized, and re-greys via
+    `IJ.run(imp2, "Grays", "")` (`:88-89`) when `imp.isComposite() && getMode()==IJ.GRAYSCALE`.
 
     `keepSource` is **true** at `:63`, so this door never empties the stack it was handed,
     where the row's own RGB arm does. One class, two callers, opposite answers about
@@ -255,7 +191,7 @@ def split(imp):
         imp2.set_calibration(imp.calibration)                      # :86
         reducer.reduce(imp2)                                       # :87
         if imp.composite and imp.display_mode == GRAYSCALE:        # :88
-            raise NotTranscribed(f"PyFiji has no {SPLIT_GREYS_ABSENT} yet")   # :89
+            IJ.run(imp2, "Grays", "")                              # :89
         if imp2.n_dimensions() > 3:                                # :90-91
             imp2.open_as_hyperstack = True
         images.append(imp2)                                        # :92

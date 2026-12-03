@@ -32,31 +32,9 @@ the z-binning at `shrinkZ:109-138`. They are transcribed, and what grades them i
 source rather than a cell — `docs/wayfinder/binner-rows.md` §3 is the reading of the
 three places where a careful reader would write something other than what ij1 does.
 
-NOT TRANSCRIBED
-===============
-Two arms, and neither is on the route a click takes.
-
-* **The inverting-LUT arm of `shrink`** (`:62-65`). ij1 inverts the *source* slice in
-  place, bins it, and inverts the result back — and never puts the source back, which
-  `docs/wayfinder/binner-rows.md` §3 is about. It needs `ImageProcessor.invert()`, which
-  has no spelling anywhere in PyFiji: `image_processor.invert_lut` inverts a palette and
-  not a pixel, and `Process ▸ Invert` is itself unbuilt. `_shrink` raises rather than
-  binning an inverting stack as though the arm were not there.
-* **The hyperstack arm of `shrink`** (`:72-84`), which splits a multi-channel image,
-  z-bins each channel and merges them back. `ChannelSplitter.split` is built as of #335
-  (`ij1/channel_splitter.py`) and `rgb_stack_merge.merge_channels` was built by #90, so
-  what this arm now waits on is what the splitter's own non-RGB branch waits on: the
-  three-argument `IJ.run(imp, command, options)` at `ChannelSplitter.java:89`, which
-  `filters3d` names the same way. Reached only by a z-factor above 1 on an image that is a
-  hyperstack, and neither specimen is one.
-
-  **That read `ij.plugin.HyperStackReducer` until
-  [#317](https://github.com/aseeber/PyFiji/issues/317)**, which built the class and moved
-  nothing here: the reducer was one call past the wall, not at it.
-  `channel_splitter.SPLIT_GREYS_ABSENT` carries the correction.
-
-Both raise `NotTranscribed` with the name in the message, so a caller that reaches one
-gets the mechanism rather than a wrong picture.
+Both the inverting-LUT arm of `shrink` (`:62-65`, via `image_processor.invert`) and the
+multi-channel hyperstack z-binning arm (`:72-84`, via `ChannelSplitter.split` and
+`RGBStackMerge.merge_channels`) are transcribed.
 
 SIX LINES OF ij1 THAT COMPUTE NOTHING, AND ONE THAT COMPUTES THE WRONG THING
 ============================================================================
@@ -78,12 +56,12 @@ import time
 import numpy as np
 
 from pyfiji.ij1 import (channel_splitter, color_processor, duplicator, generic_dialog,
-                        image_plus, image_stack, rank_filters)
+                        image_plus, image_processor, image_stack, rank_filters,
+                        rgb_stack_merge)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY32
 from pyfiji.ij1.image_processor import Plane
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.undo import TYPE_CONVERSION, Undo
 
 #: `Binner.java:18` — public and **not final**, which is why `_shrink`'s range guard below
@@ -339,7 +317,12 @@ class Binner:
         for z in range(1, d + 1):                             # :59
             IJ.show_progress_index(z, d)                      # :60
             ip = stack.get_processor(z)                       # :61
-            ip2 = self._shrink(ip, method)                    # :62-65, and the raise
+            inverted = rank_filters.is_inverted_lut(ip)       # :62
+            if inverted:
+                ip = image_processor.invert(ip)               # :63
+            ip2 = self._shrink(ip, method)                    # :64
+            if inverted:                                      # :65
+                ip2 = image_processor.invert(ip2)
             stack2.add_slice_processor(ip2, stack.get_slice_label(z))         # :66
         channels = imp.n_channels                             # :68
         slices = imp.n_slices                                 # :69
@@ -347,23 +330,24 @@ class Binner:
         if zshrink > 1:                                       # :71
             if imp.is_hyperstack():                           # :72
                 if channels > 1 and (slices == 1 or frames == 1):             # :73
-                    raise NotTranscribed(
-                        "Binner.shrink:74-84 z-bins a multi-channel hyperstack by "
-                        "splitting it with ChannelSplitter.split, which is built (#335) "
-                        "and whose own non-RGB branch needs "
-                        + channel_splitter.SPLIT_GREYS_ABSENT
-                        + " -- filters3d names the same absence. Only a z factor above 1 "
-                          "on a hyperstack reaches it")
+                    image_stack.set_stack(imp, stack2)        # :74
+                    images = channel_splitter.split(imp)      # :75
+                    for img_ch in images:                     # :76
+                        tstack = self._shrink_z(              # :77
+                            image_stack.stack_of(img_ch), zshrink)
+                        image_stack.set_stack(img_ch, tstack)  # :78
+                    img = rgb_stack_merge.merge_channels(images, False)       # :80
+                    stack2 = image_stack.stack_of(img)        # :81
+                    if slices > 1:                            # :82
+                        slices //= zshrink
+                    if frames > 1:                            # :83
+                        frames //= zshrink
             else:
                 stack2 = self._shrink_z(stack2, zshrink)      # :86
         if imp.is_hyperstack():                               # :89
             imp2 = imp                                        # :90
-            # `setStack(stack2, channels, slices, frames)` (`:91`) assigns the three counts
-            # and *then* calls the one-argument form (`ImagePlus.java:894-903`), and
-            # `image_stack.set_stack` reshapes against whatever the image reports — so the
-            # assignment has to come first or a re-cut hyperstack reshapes to its old split.
-            imp2.set_dimensions(channels, slices, frames)     # :894-901
-            image_stack.set_stack(imp2, stack2)               # :902
+            image_stack.set_stack_dimensions(               # :91
+                imp2, stack2, channels, slices, frames)
         else:
             imp2 = duplicator.create_image_plus(              # :93-94
                 imp, "Reduced " + imp.short_title(), stack2)
@@ -453,9 +437,6 @@ class Binner:
 
         `showDialog:264-265` has the same `>` against the same length on the same field,
         so an out-of-range method reaches the dialog too and is *not* reset there either.
-
-        The inverting-LUT arm of the caller (`:62-65`) is where this file stops; see the
-        module docstring.
         """
         if method < 0 or method > len(METHODS):               # :147-148
             method = AVERAGE
@@ -464,12 +445,6 @@ class Binner:
         ip2 = ip.create_processor(w, h)                       # :151
         if ip.image_type == COLOR_RGB:                        # :152-153
             return self._shrink_rgb(ip, ip2, method)
-        if rank_filters.is_inverted_lut(ip):                  # the caller's :62-65
-            raise NotTranscribed(
-                "Binner.shrink:62-65 inverts an inverting-LUT slice, bins it and inverts "
-                "the result back, through ij.process.ImageProcessor.invert -- which "
-                "PyFiji has no spelling for at all. Only a stack whose palette is "
-                "inverting reaches it")
         members = _blocks(ip.pixels.astype(np.float32), self.xshrink, self.yshrink)
         if method == AVERAGE:                                 # :156-157
             values = _average(members, self.xshrink, self.yshrink)

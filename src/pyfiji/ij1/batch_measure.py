@@ -71,51 +71,28 @@ that does the same thing to every row. A Swing `JFileChooser` reached the screen
 dismissed; the other three were answered by the dialog-accepting arm in a single frame.
 `docs/wayfinder/batch-rows.md` §2.
 
-WHAT IS BEHIND THE CHOOSER, AND THE ONE STATEMENT THAT IS STILL NOT
-====================================================================
-Two of the four calls in the loop were already here before #561 and are now reached:
-`Analyzer.setMeasurement(LABELS, true)` (`:16`) is `analyzer.set_measurement` and
-`IJ.openImage(path)` (`:22`) is `IJ.open_image`. What is not here is **the measurement
-itself** — `IJ.run(imp, "Measure", "")` at `:25`, the three-argument static that runs one
-command against a named image, which this port has no door for at all.
-
-`MEASURE_ABSENT` is where that is declared, and it is **not** a `MENU_GAPS` entry: the row
-runs, and a name in `command_survey.MECHANISM_NAMES` with no refusing row behind it is dead
-vocabulary (`batch_converter.CONVERSION_ABSENT`'s rule). What it is instead is an *exposed*
-arm in `tools/silent_arms.py`'s sense — a click that picks a folder with a readable image in
-it reaches a raise — and that tool's `ROW_EXPOSURE` is the count that moves for it. Stated
-plainly rather than hidden, because the honest description of this row today is *the chooser
-works, the walk works, and measuring the image it found does not*.
-
-**It is one statement and not a shortfall of this class.** `Analyze ▸ Measure` is a row of
-its own with a mechanism of its own (`ij1/analyzer.py`'s header), so what would discharge
-`MEASURE_ABSENT` is that row landing plus `IJ.run`'s three-argument door, and neither is
-this module's.
+WHAT IS BEHIND THE CHOOSER, AND THE LOOP THAT NOW RUNS
+========================================================
+`Analyzer.setMeasurement(LABELS, true)` (`:16`) is `analyzer.set_measurement`,
+`IJ.openImage(path)` (`:22`) is `IJ.open_image`, `IJ.redirectErrorMessages` (`:21`, `:23`)
+redirects opener errors to the Log, and `IJ.run(imp, "Measure", "")` (`:25`) runs
+`Analyze ▸ Measure` against each opened image before closing it (`:26`).
 
 NOT TRANSCRIBED
 ===============
-* `IJ.redirectErrorMessages` (`:21`, `:23`) — the flag that sends an opener's error to the
-  Log instead of to a dialog. `ij1/ij.py`'s `IJ.error` declares the same absence from the
-  reading end: no PyFiji command sets it. **It is reached on every iteration now**, and the
-  next bullet is why that is not harmless.
-* **`:28`'s log line is unreachable on this port, and the reason is one method down.** ij1's
-  `IJ.openImage` returns `null` for anything it cannot read, which is what `:24`'s
-  `imp!=null` test is for; `ij1/opener.py` transcribes five of `Opener.openImage`'s twenty
-  types (`Opener.java:333-386`) and **raises** for the other fifteen, by name. So a folder
-  holding one `.txt` gives ij1 a log line and gives this row an `opener.NotTranscribed`
-  naming the type. `NULL_IMAGE_LOG_PREFIX` is kept as the declaration of what ij1 writes
-  there; nothing in this port can produce it.
-
-  That is the row's **second** exposed arm and it is not this module's absence — it belongs
-  to `ij1/opener.py` and would clear the day that module's switch grows the other fifteen.
-  `tests/test_batch_rows.py` §8 drives it, so the exposure is measured rather than described.
+* **`:28`'s log line is unreachable for an unsupported file type, and the reason is one
+  method down.** ij1's `IJ.openImage` returns `null` for anything it cannot read, which is
+  what `:24`'s `imp!=null` test is for; `ij1/opener.py` transcribes nine of
+  `Opener.openImage`'s twenty types (`Opener.java:333-386`) and **raises** for the rest,
+  by name. So a folder holding one `.txt` gives ij1 a log line and gives this row an
+  `opener.NotTranscribed` naming the type. `NULL_IMAGE_LOG_PREFIX` is kept as the
+  declaration of what ij1 writes there when `open_image` returns `None`.
 * **`:22` and `:27`'s `!path.endsWith("/")` are dead on ij1's own side**, which is worth
   recording because the method reads as though a subdirectory were handled specially.
   `File.list()` returns *bare names* — no trailing separator — so `dir + list[i]` can never
   end in `/`, both tests are always true, and ij1 therefore asks `openImage` for the
   subdirectory, gets null, and logs it like any unreadable file. `CONTEXT.md`'s twelfth
   caution, and the statements are transcribed with their tests intact because they are ij1's.
-* `IJ.run(ImagePlus, String, String)` (`:25`) — `MEASURE_ABSENT`.
 """
 from __future__ import annotations
 
@@ -123,7 +100,6 @@ import os
 
 from pyfiji.ij1 import analyzer
 from pyfiji.ij1.ij import IJ, get_directory
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `IJ.getDirectory`'s argument at `:12`, and therefore the `DirectoryChooser`'s title — the
 #: string the reference's own cell records as `dlg=JDialog[Choose a Folder]`. Declared because
@@ -172,25 +148,6 @@ NULL_IMAGE_LOG_PREFIX = "IJ.openImage() returned null: "
 #: rather than kept, because `tests/test_command_registry.py`'s dead-vocabulary rule reads
 #: live refusal sentences and a constant nothing raises is exactly what it is for
 #: (`scale_dialog`'s note on its own, #553).
-
-#: `:25`'s one statement, and the only part of this class a click can reach and not execute.
-#: **Not a `MENU_GAPS` entry**: the row runs, and a `command_survey.MECHANISM_NAMES` name
-#: with no refusing row behind it is dead vocabulary. What counts it is
-#: `tools/silent_arms.py`'s `ROW_EXPOSURE`, and the module docstring argues why that is the
-#: honest place for it.
-MEASURE_ABSENT = (
-    "IJ.run(ImagePlus,String,String) (:25), the three-argument static that runs one command "
-    "against a named image rather than against whichever is in front. ij1/ij.py has no "
-    "overload of it at all -- the two-argument IJ.run(String,String) is not this door with a "
-    "default, because this one sets the image as the temp current one and restores it "
-    "(IJ.java:313-327) -- and the command it would run is Analyze > Measure, a row with a "
-    "mechanism of its own (ij1/analyzer.py). So this loop opens every image in the folder "
-    "and stops one statement before measuring it")
-
-
-def _refuse_measure():
-    """The loop's raiser. See `MEASURE_ABSENT`."""
-    raise NotTranscribed(f"PyFiji has no {MEASURE_ABSENT} yet")
 
 
 def file_list(directory):
@@ -260,18 +217,16 @@ class BatchMeasure:
         for i in range(len(listing)):                         # :17
             if listing[i].startswith("."):                    # :18
                 continue
-            path = dir_ + listing[i]                          # :19
+            path = os.path.join(dir_, listing[i])             # :19
             IJ.show_progress_index(i + 1, len(listing))       # :20
-            # `:21` and `:23`'s `IJ.redirectErrorMessages` bracket the open and have no
-            # counterpart — see the module docstring's NOT TRANSCRIBED.
-            imp = IJ.open_image(path) if not path.endswith("/") else None    # :22
+            IJ.redirect_error_messages(True)                  # :21
+            try:
+                imp = IJ.open_image(path) if not path.endswith("/") else None    # :22
+            finally:
+                IJ.redirect_error_messages(False)             # :23
             if imp is not None:                               # :24
-                # `:26`'s `imp.close()` sits below the refusal and so cannot be written as
-                # a statement — `CONTEXT.md`'s twelfth caution. Nothing leaks by its
-                # absence: `IJ.openImage` returns an `ImagePlus` that was never shown
-                # (`ij1/ij.py`'s `open_image`), so there is no window and no
-                # `WindowManager` entry to close, and the object is dropped with the frame.
-                _refuse_measure()                             # :25
+                IJ.run(imp, "Measure", "")                    # :25
+                imp.close()                                   # :26
             elif not path.endswith("/"):                      # :27
                 IJ.log(NULL_IMAGE_LOG_PREFIX + path)          # :28
 
