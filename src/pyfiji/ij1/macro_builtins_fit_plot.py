@@ -1,13 +1,11 @@
 """TRANSCRIPTION — ij/macro/Functions.java, the `Fit.*` and `Plot.*` macro namespaces.
 
-Batch 29 (`B29-2`) transcription of `Functions.fit()` (`Functions.java:5900-6025`)
-and `Functions.doPlot()` (`Functions.java:2187-2733`), together with the `Plot`
-helpers for `Plot.setLimitsToFit` (`Plot.java:1530-1539`),
-`Plot.update` (`Plot.java:1728-1730`), and `Plot.showValues`/`showValuesWithLabels`
+Batch 29 (`B29-2`) and Batch 30 (`B30-1`) transcription of `Functions.fit()`
+(`Functions.java:5900-6025`) and `Functions.doPlot()` (`Functions.java:2187-2733`),
+together with the `Plot` helpers for `Plot.showValues`/`showValuesWithLabels`
 (`Plot.java:3823-4015`, `PlotWindow.java:767-775`).
 
-Unbuilt fit types (`CurveFitter.doCustomFit`) and unbuilt `Plot.*` subcommands
-raise `NotTranscribed` honestly by name.
+Unbuilt `Plot.*` subcommands raise `NotTranscribed` honestly by name.
 """
 from __future__ import annotations
 
@@ -142,12 +140,17 @@ def _fit_curve(func, with_weights: bool) -> float:
         fitter.weights = np.asarray(weights, dtype=np.float64)    # :5989
     fitter.set_status_and_esc(None, True)                         # :5990
     if fit == -1 and name is not None:                            # :5991
-        _ = initial_values
-        raise NotTranscribed(                                     # :5993
-            "CurveFitter.doCustomFit(String, double[], boolean) "
-            "(CurveFitter.java:276 / Functions.java:5993) is not transcribed in PyFiji"
+        from pyfiji.ij1.interpreter import Interpreter
+
+        instance = Interpreter.get_instance()                   # :5992
+        params = fitter.do_custom_fit(                            # :5993
+            name, initial_values, bool(func.showFitDialog)
         )
-    fitter.do_fit(fit, bool(func.showFitDialog))                  # :5998
+        Interpreter.instance = instance                           # :5994
+        if params == 0:                                           # :5995
+            func.interp.error("Invalid custom function")          # :5996
+    else:                                                         # :5997
+        fitter.do_fit(fit, bool(func.showFitDialog))              # :5998
     if func.logFitResults:                                        # :5999
         IJ.log(fitter.get_result_string())                        # :6000
         func.logFitResults = False                                # :6001
@@ -225,7 +228,7 @@ def do_plot(func) -> float:
         return float("nan")                                       # :2215
     if name == "setLimitsToFit":                                  # :2216
         func.interp.get_parens()                                  # :2217
-        _set_limits_to_fit(current_plot, True)                    # :2218
+        current_plot.set_limits_to_fit(True)                      # :2218
         return float("nan")                                       # :2219
     if name == "setLogScaleX":                                    # :2220
         _refuse_plot_member("setLogScaleX", "Plot.setAxisXLog, Plot.java / Functions.java:2220-2227")
@@ -467,7 +470,7 @@ def _update_plot(func, the_plot) -> float:
             if plot_win is not None:                              # :2455
                 _plot_id = plot_win.imp.id                        # :2456
     else:                                                         # :2458
-        the_plot.update_image()                                   # :2459
+        the_plot.update()                                         # :2459
     func.plot = None                                              # :2460
     func.interp.get_parens()                                      # :2461
     return float("nan")                                           # :2462
@@ -578,23 +581,8 @@ def _add_to_plot(func, current_plot) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Plot helpers (`Plot.java:1530-1539`, `:3852-4015`)
+# Plot helpers (`Plot.java:3852-4015`)
 # ---------------------------------------------------------------------------
-
-def _set_limits_to_fit(plot_obj, update_img: bool) -> None:
-    """`Plot.setLimitsToFit(boolean)`, `Plot.java:1530-1539`."""
-    from pyfiji.ij1 import plot as plot_mod
-
-    plot_obj._save_min_max()                                      # :1531
-    plot_obj.current_min_max = plot_obj._get_min_and_max(
-        True, plot_mod.X_RANGE | plot_mod.Y_RANGE
-    )                                                             # :1532
-    if math.isnan(plot_obj.default_min_max[0]) and math.isnan(plot_obj.default_min_max[2]):  # :1533
-        n = min(len(plot_obj.current_min_max), len(plot_obj.default_min_max))
-        plot_obj.default_min_max[:n] = plot_obj.current_min_max[:n]  # :1534
-    plot_obj._enlarge_range(plot_obj.current_min_max)             # :1536
-    if plot_obj.plot_drawn and update_img:                        # :1538
-        plot_obj.update_image()
 
 
 def _replace_spaces_etc(s: str | None) -> str | None:

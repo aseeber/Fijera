@@ -229,8 +229,19 @@ def get_sorted_fit_list() -> tuple[str, ...]:
     return tuple(FIT_LIST[SORTED_TYPES[i]] for i in range(len(FIT_LIST)))  # :786-787
 
 
-def get_num_params(fit_type: int) -> int:
-    """`CurveFitter.getNumParams(int)`, `CurveFitter.java:396-421`."""
+def get_num_params(fit_type: int | str) -> int:
+    """`CurveFitter.getNumParams(int)` / `getNumParams(String)`, `CurveFitter.java:396-439`."""
+    if isinstance(fit_type, str):                             # :427-439
+        from pyfiji.ij1.tokenizer import Tokenizer
+
+        pgm = Tokenizer().tokenize(fit_type)                  # :428
+        if not pgm.has_word("y") or not pgm.has_word("x"):    # :429
+            return 0                                          # :430
+        count = 0                                             # :432
+        for name in ("a", "b", "c", "d", "e", "f"):           # :431, :433
+            if pgm.has_word(name):                            # :434
+                count += 1                                    # :435
+        return count                                          # :438
     if fit_type == STRAIGHT_LINE:                             # :398
         return 2
     if fit_type == POLY2:                                     # :399
@@ -626,19 +637,47 @@ class CurveFitter:
             self.final_params[2] = abs(float(self.final_params[2]))  # :259
         self.time = int((time.time() - start_time) * 1000)    # :261
 
-    def do_custom_fit(self, equation: str, initial_params=None, show_settings: bool = False) -> int:
-        """`doCustomFit(String, double[], boolean)`, `CurveFitter.java:276-299` (macro interpreter absent)."""
-        from pyfiji.ij1.shortfall import NotTranscribed
+    def do_custom_fit(
+        self, equation: str, initial_params=None, show_settings: bool = False
+    ) -> int:
+        """`doCustomFit(String, double[], boolean)`, `CurveFitter.java:276-299`."""
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.interpreter import Interpreter, MacroCanceled
 
-        raise NotTranscribed(
-            "CurveFitter.doCustomFit(String, ...) evaluates a macro formula with "
-            "ij.macro.Interpreter (CurveFitter.java:276-299)")
+        self.custom_formula = None                            # :277
+        self.macro = None
+        self._user_function = None
+        self.custom_param_count = get_num_params(equation)    # :278
+        if self.custom_param_count == 0:                      # :279
+            return 0                                          # :280
+        self.custom_formula = equation                        # :281
+        code = (                                              # :282-285
+            "var x, a, b, c, d, e, f;\n"
+            + "function dummy() {}\n"
+            + equation + ";\n"
+        )
+        self.macro_start_program_counter = 21                 # :286
+        self.macro = Interpreter()                            # :287
+        try:                                                  # :288
+            self.macro.run_with_argument(code, None)          # :289
+        except MacroCanceled:                                 # :290-291
+            pass
+        except Exception as exc:                              # :290-292
+            IJ.log(str(exc))
+            self.macro = None
+            return 0
+        if self.macro.was_error():                            # :294
+            return 0                                          # :295
+        self.initial_params = initial_params                  # :296
+        self.do_fit(CUSTOM, show_settings)                    # :297
+        return self.custom_param_count                        # :298
 
     def do_custom_fit_function(
         self, user_function, num_params: int, formula: str | None = None,
         initial_params=None, initial_param_variations=None, show_settings: bool = False,
     ) -> None:
         """`doCustomFit(UserFunction, int, String, double[], double[], boolean)`, `CurveFitter.java:327-335`."""
+        self.macro = None
         self._user_function = user_function                   # :329
         self.custom_param_count = int(num_params)             # :330
         self.initial_params = initial_params                  # :331
@@ -702,15 +741,33 @@ class CurveFitter:
         p = p_or_x
         if self.fit_type != CUSTOM:                           # :452
             return f(self.fit_type, p, x)                     # :453
-        fn = self._user_function
         xa = np.asarray(x, dtype=np.float64)
         scalar = xa.ndim == 0
         xs = np.atleast_1d(xa)
-        call = (
-            fn.user_function if hasattr(fn, "user_function")
-            else (fn.userFunction if hasattr(fn, "userFunction") else fn)
-        )
-        out = np.array([float(call(p, float(xi))) for xi in xs], dtype=np.float64)  # :456
+        if self.macro is None:                                # :455
+            fn = self._user_function
+            call = (
+                fn.user_function if hasattr(fn, "user_function")
+                else (fn.userFunction if hasattr(fn, "userFunction") else fn)
+            )
+            out = np.array([float(call(p, float(xi))) for xi in xs], dtype=np.float64)  # :456
+        else:                                                 # :457-467
+            out = np.empty(xs.size, dtype=np.float64)
+            for idx, xi in enumerate(xs):
+                self.macro.set_variable("x", float(xi))       # :458
+                self.macro.set_variable("a", float(p[0]))     # :459
+                if self.custom_param_count > 1:               # :460
+                    self.macro.set_variable("b", float(p[1]))
+                if self.custom_param_count > 2:               # :461
+                    self.macro.set_variable("c", float(p[2]))
+                if self.custom_param_count > 3:               # :462
+                    self.macro.set_variable("d", float(p[3]))
+                if self.custom_param_count > 4:               # :463
+                    self.macro.set_variable("e", float(p[4]))
+                if self.custom_param_count > 5:               # :464
+                    self.macro.set_variable("f", float(p[5]))
+                self.macro.run(self.macro_start_program_counter)  # :465
+                out[idx] = float(self.macro.get_variable("y"))    # :466
         return float(out[0]) if scalar else out
 
     def get_sum_y(self) -> float:
