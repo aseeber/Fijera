@@ -432,17 +432,23 @@ def test_a_line_selection_is_not_a_selection_and_still_allows_enlarging():
         assert r.can_enlarge is want, shape
 
 
-def test_the_one_unbuilt_method_names_what_it_needs():
-    """`enlargeCanvas`, and it is the **one** left.
+def test_enlarge_canvas_sizes_image_via_ij_run():
+    """`enlargeCanvas` now runs end-to-end via `IJ.run` (`B31-3`)."""
+    from pyfiji.ij1 import executer, image_plus, window_manager
 
-    `drawGridLines` was the other until
-    [#548](https://github.com/aseeber/PyFiji/issues/548): its refusal named `ij.gui.ShapeRoi`
-    and nothing else, that class landed for `Analyze ▸ Tools ▸ Grid...`, and the method is
-    transcribed. A refusal whose stated obstacle has gone is a false red.
-    """
-    r = rotator.Rotator()
-    with pytest.raises(shortfall.NotTranscribed, match="ij.plugin.Selection"):
+    executer.register_menu_rows()
+    imp = image_plus.ImagePlus("rot", np.zeros((10, 12), dtype=np.uint8))
+    window_manager.WindowManager.add_image(imp)
+    old_angle = rotator.ANGLE
+    try:
+        rotator._set_angle(30.0)
+        r = rotator.Rotator()
+        r.imp = imp
         r.enlarge_canvas()
+        assert imp.width > 12 and imp.height > 10
+    finally:
+        rotator._set_angle(old_angle)
+        window_manager.WindowManager.remove_image(imp)
 
 
 def test_the_grid_lines_are_at_band_centres_and_the_division_is_float():

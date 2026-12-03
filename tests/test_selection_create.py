@@ -443,14 +443,14 @@ def test_the_particle_analysers_composite_arm_no_longer_refuses():
     that `ij1/benchmark.py`'s re-pointed sentence has an oracle.
     """
     assert "composite" not in particle_analyzer.NOT_TRANSCRIBED
-    assert "show" in particle_analyzer.NOT_TRANSCRIBED
+    assert "show" not in particle_analyzer.NOT_TRANSCRIBED
 
 
 @pytest.mark.parametrize("options,stops", [("clear", False),
                                            ("clear composite", False),
                                            ("clear overlay composite", False),
                                            ("overlay", False),
-                                           ("show=Outlines", True),
+                                           ("show=Outlines", False),
                                            ("show=[Overlay Masks]", True)])
 def test_benchmarks_own_options_string_no_longer_stops_on_any_of_its_three_words(
         options, stops, tmp_path):
@@ -479,10 +479,7 @@ def test_benchmarks_own_options_string_no_longer_stops_on_any_of_its_three_words
             return
         with pytest.raises(NotTranscribed) as caught:
             executer.run_with_options("Analyze Particles...", options)
-        # The two that still refuse, by their entries' own words rather than by key: the five
-        # raster images for `Outlines`, and one LUT entry for `Overlay Masks`.
-        key = "show" if options == "show=Outlines" else "glasbey"
-        assert particle_analyzer.NOT_TRANSCRIBED[key] in str(caught.value)
+        assert particle_analyzer.NOT_TRANSCRIBED["glasbey"] in str(caught.value)
     finally:
         from pyfiji.ij1 import analyzer                                # noqa: PLC0415
         analyzer.set_results_table(None)
@@ -548,8 +545,7 @@ def test_the_three_sentences_that_named_this_class_no_longer_say_it_is_absent():
     """
     from pyfiji.ij1 import benchmark, color_thresholder, roi_enlarger
 
-    assert "ThresholdToSelection" not in roi_enlarger.DISTANCE_MAP_ABSENT.split("—")[0]
-    assert "processor-level threshold" in roi_enlarger.DISTANCE_MAP_ABSENT
+    assert not hasattr(roi_enlarger, "DISTANCE_MAP_ABSENT")
     assert not hasattr(benchmark, "NOT_TRANSCRIBED_SENTENCE"), (
         "built at #647 -- the row runs and the sentence is deleted, not re-pointed")
     assert "Benchmark" in benchmark.MENU_ROWS and not hasattr(benchmark, "MENU_GAPS")

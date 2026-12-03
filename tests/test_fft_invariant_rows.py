@@ -902,16 +902,10 @@ def test_an_all_pass_filter_is_the_identity_and_a_low_pass_one_is_not(tmp_path):
     assert blurred.std() < 0.7 * noise.std()
 
 
-def test_the_rgb_arm_refuses_by_name_rather_than_guessing_a_brightness(tmp_path):
-    """`newFHT:98-102` is `ColorProcessor.getBrightness`, which this port does not have.
-
-    A refusal **inside** a built row, which is `animator._hyperstack_fog`'s position and
-    `executer.is_built`'s rule: the label runs, and a shape PyFiji cannot show raises by name.
-    The sentence is graded against the same pair named from the other end of the submenu.
-    """
-    from pyfiji.ij1 import shortfall
-    assert "ColorProcessor.getBrightness" in fft_custom_filter.NOT_TRANSCRIBED["rgb"]
-    assert "ColorProcessor.getBrightness" in fft.NOT_TRANSCRIBED["rgb"]
+def test_the_rgb_arm_now_builds_fht_via_color_processor_brightness(tmp_path):
+    """`newFHT:98-102` now runs via `ColorProcessor.getBrightness` (`B31-1`)."""
+    assert fft_custom_filter.NOT_TRANSCRIBED == {}
+    assert fft.NOT_TRANSCRIBED == {}
     cs.precondition("a", tmp_path)
     for imp in list(WindowManager.images):
         WindowManager.remove_image(imp)
@@ -919,5 +913,4 @@ def test_the_rgb_arm_refuses_by_name_rather_than_guessing_a_brightness(tmp_path)
     rgb = ImagePlus.from_array("rgb", np.zeros((8, 8), np.uint32), image_type=COLOR_RGB)
     subject = fft_custom_filter.FFTCustomFilter()
     subject.imp = rgb
-    with pytest.raises(shortfall.NotTranscribed, match="ColorProcessor.getBrightness"):
-        subject.new_fht(rgb.processor())
+    assert subject.new_fht(rgb.processor()) is not None

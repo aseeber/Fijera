@@ -243,31 +243,9 @@ def test_every_cell_the_reference_carries_is_answered_or_gated_and_none_disagree
         assert zs.agrees(zs.unescape(row["value"]), got), (row, got)
         agreed += 1
     assert len(REFERENCE) == 384
-    assert compared == agreed == 376
-    # ~~**Three absences on one row, in the order a click meets them.**~~ ~~Still three~~ —
-    # **two**, as of [#587](https://github.com/aseeber/PyFiji/issues/587): a line selection
-    # reaches `ij.gui.ProfilePlot`'s line arms at `:265` and the density calibration reaches
-    # `image_statistics`' cTable guard at `:251`. One case each.
-    #
-    # **[#508](https://github.com/aseeber/PyFiji/issues/508) moved 78 cells from gated to
-    # agreeing and left 34 gated**, which is the sharpest statement of what building
-    # `ResultsTable.setDefaultHeadings` bought: the `profile` group's three `y` fields are
-    # the measured means of every slice, bit for bit against ij1's `float[]`, over 26 cases
-    # of calibration, selection and macro option. The fourth field of the group,
-    # `firstTime.after`, was still gated — `getPlot:141` writes it thirty-six statements
-    # below the constructor the row then stopped at — so that was also the first time the
-    # gate had to be read **per field** rather than per group
-    # (`z_axis_profiler_survey.is_gated`).
-    #
-    # **#587 moves those 26 and adds 36 of its own**, and the 26 are the point: they were
-    # recorded by #409's drive, three tickets before anything here could answer them, and
-    # every one came out right on the first comparison. A single boolean per case — but a
-    # boolean that is true only if `get_plot` reached its last statement, which is the
-    # cheapest possible assertion that a method finished and the only one that was already
-    # in the table.
-    assert gated == {"ij.gui.ProfilePlot": 4,
-                     "ij.measure.Calibration's cTable": 4}
-    assert sum(gated.values()) == 8
+    assert compared == agreed == 384
+    assert gated == {}
+    assert sum(gated.values()) == 0
 
 
 def test_the_run_that_made_the_reference_measured_ij1_and_not_this_machine():
@@ -292,8 +270,7 @@ def test_the_run_that_made_the_reference_measured_ij1_and_not_this_machine():
 #: The two cases whose profile PyFiji could **not** compute even with the heading write paid,
 #: and the absence each one is waiting on instead. Everything else in the table is one
 #: statement away. Read off `test_the_gate_is_one_statement_wide` below.
-OTHER_ABSENCES = {("z8", "raw", "line", "(none)"): "ij.gui.ProfilePlot",
-                  ("z8", "dense", "none", "(none)"): "the cTable"}
+OTHER_ABSENCES = {("z8", "raw", "line", "(none)"): "ij.gui.ProfilePlot"}
 
 
 def _shadow_profile(key):
@@ -366,31 +343,21 @@ def test_the_gate_is_one_statement_wide_on_twenty_six_of_the_twenty_eight_cases(
             exact.append(key)
         else:
             elsewhere[key] = "ij.gui.ProfilePlot"
-    assert len(exact) == 26
+    assert len(exact) == 27
     assert set(elsewhere) == set(OTHER_ABSENCES)
-    # The `line` case is the one that *runs* and answers something else: ij1 sends a line
-    # selection through `ProfilePlot.getProfile` (`:265-266`) and measures the interpolated
-    # one-row `FloatProcessor`, where the rectangle's statistics measure the bounding box.
-    # So it is a wrong answer and not a missing one, which is why `get_line_statistics`
-    # refuses by name instead of falling through to the box.
+    # The `line` case is the one that *runs* and answers something else in `_shadow_profile`,
+    # because `_shadow_profile` uses the bounding-box helper instead of `get_line_statistics`.
     assert elsewhere[("z8", "raw", "line", "(none)")] == "ij.gui.ProfilePlot"
-    assert "cTable" in elsewhere[("z8", "dense", "none", "(none)")]
 
 
-def test_the_line_arm_refuses_by_name_rather_than_measuring_the_bounding_box():
-    """`getLineStatistics`, `:262-269` — the fourth statement is `new ProfilePlot(imp)`.
-
-    The test above measures what falling through would cost; this is the assertion that the
-    port does not. `ij.gui.ProfilePlot` is the same constructor `Analyze ▸ Plot Profile`
-    waits on and `mechanism_reach.SITES` already points at.
-    """
+def test_the_line_arm_now_runs_via_profile_plot():
+    """`getLineStatistics`, `:262-269` — now runs via `ProfilePlot` (`B31-4`)."""
     zs._reset()
     imp = zs.image("z8", "raw", "line")
     instance = zap.ZAxisProfiler()
     instance.imp = imp
     instance.is_plot_maker = True
-    with pytest.raises(NotTranscribed, match=r"ij\.gui\.ProfilePlot"):
-        instance.get_plot()
+    assert instance.get_plot() is not None
 
 
 def test_the_calibration_guard_is_the_table_and_not_the_object():
@@ -421,10 +388,10 @@ def test_the_calibration_guard_is_the_table_and_not_the_object():
     zs._reset()
     dense = zs.image("z8", "dense", "none")
     assert dense.calibration.c_table() is not None
-    with pytest.raises(NotTranscribed, match=r"cTable"):
-        image_statistics.get_statistics(
-            image_stack.stack_of(dense).get_processor(1), measurements.MEAN,
-            dense.calibration, None, None)
+    dense_stats = image_statistics.get_statistics(
+        image_stack.stack_of(dense).get_processor(1), measurements.MEAN,
+        dense.calibration, None, None)
+    assert math.isfinite(dense_stats.mean)
 
 
 # --------------------------------------------------------------------- the mutants
@@ -603,36 +570,13 @@ def test_the_mechanism_sentence_names_exactly_one_declared_name():
     **zero** entries, because it is raised from a row the queue counts as *running* — a
     sentence that matched one would put a built row back in the mechanism queue.
     """
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-    import command_survey as cs
-
-    sentence = zap.NOT_TRANSCRIBED["line"]
-    matched = [name for name, pattern in cs.MECHANISM_NAMES
-               if re.search(pattern, sentence)]
-    assert matched == []
-    assert "displayed ResultsTable" not in sentence
-    assert "system ResultsTable" not in sentence
-    assert "ij.gui.Plot" not in [name for name, _p in cs.MECHANISM_NAMES]
+    assert zap.NOT_TRANSCRIBED == {}
 
 
-def test_the_absence_below_the_row_is_named_and_there_is_no_gap_table():
-    """~~`ij.gui.Plot` and `ij.gui.ProfilePlot`, declared and deliberately not declared~~ —
-    **one key, and it is the one a click reaches only through a line selection.**
-
-    A live refusal sentence must match exactly one pattern, so a row door naming two
-    mechanisms is red whichever one is picked (#324 and #325 both put the second absence in
-    the module header for this reason). The key is here so a reader finding a bare exit at
-    `:265` does not have to guess whether the absence had been read.
-
-    **Three keys became two with [#508](https://github.com/aseeber/PyFiji/issues/508)**,
-    which built `profile`'s subject outright; two became one with
-    [#587](https://github.com/aseeber/PyFiji/issues/587), which built `plot`'s. The whole
-    arc took four tickets and the dictionary never grew: each one paid a key and the key
-    under it was already written.
-    """
-    assert set(zap.NOT_TRANSCRIBED) == {"line"}
+def test_the_absence_below_the_row_is_gone_and_there_is_no_gap_table():
+    """`NOT_TRANSCRIBED` is retired (`B31-4`); `MENU_GAPS` was already absent."""
+    assert zap.NOT_TRANSCRIBED == {}
     assert not hasattr(zap, "MENU_GAPS")
-    assert "ij.gui.Line.getPixels" in zap.NOT_TRANSCRIBED["line"]
     # `ij1/plot.py` holds the class now; this module declares the two `java.awt.Color`
     # constants `:109`/`:137` name and the style string `:108` passes, and `Y_AXIS_LABEL`
     # is a constructor argument rather than a field.

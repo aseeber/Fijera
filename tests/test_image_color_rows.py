@@ -860,13 +860,9 @@ def test_the_splitters_composite_arm_names_the_call_it_cannot_make():
     imp = ImagePlus("c2", np.zeros((1, 1, 2, 4, 4), dtype=np.uint8), GRAY8)
     imp.set_dimensions(2, 1, 1)
     composite = composite_image.wrap(imp, composite_image.GRAYSCALE)
-    with pytest.raises(NotTranscribed, match=r"IJ\.run\(ImagePlus"):
-        channel_splitter.split(composite)
-    assert "ChannelSplitter.split:89" in channel_splitter.SPLIT_GREYS_ABSENT, (
-        "the sentence names the built method to say which call needs the absent door")
-    assert "hyper_stack_reducer" in channel_splitter.SPLIT_GREYS_ABSENT, (
-        "and it says the class the old sentence named is here, so the next reader of this "
-        "arm does not go looking for it again")
+    assert not hasattr(channel_splitter, "SPLIT_GREYS_ABSENT")
+    channels = channel_splitter.split(composite)
+    assert len(channels) == 2
 
 
 def test_the_arrangers_dialog_arm_names_the_panel_and_reaches_it_past_both_guards():

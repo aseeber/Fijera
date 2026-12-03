@@ -1072,8 +1072,8 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     # two jar-macro rows, the two `Process ▸ Batch` rows and nothing else — and they are
     # **two mechanisms, not one**, which is the #578 paragraph above finally reaching a
     # size where the count could say it and still cannot: `Search...` and `Display LUTs`
-    # want twelve built-ins each out of a class that exists, and the batch pair wants
-    # `Interpreter.runBatchMacro`, a method of the language itself.
+    # want twelve built-ins each out of a class that exists, and the batch pair needed
+    # `Interpreter.runBatchMacro` (now transcribed in `B31-3`), a method of the language itself.
     # **4 -> 3 with [#604](https://github.com/aseeber/PyFiji/issues/604)**, a fourth
     # consecutive landing off this entry and the second of exactly one:
     # `Plugins ▸ Utilities ▸ Search...` runs on twelve built-ins. The paragraph above said
@@ -2865,7 +2865,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **340 -> 344 with Batch 27 (2026-12-01, B27)**: net +4 refusing defs (`macro_builtins_roi_color.py` subcommand helpers).
     # **344 -> 341 with Batch 28 (2026-12-01, B28)**: net -3 refusing defs (`ZProjector`, `CurveFitter.get_plot`, `RoiManager.set_properties` vs `macro_builtins_ui_misc` / `macro_builtins_image_io`).
     # **330 -> 316 with Batch 30 (2026-12-03, B30)**: -14 net refusing defs (`CurveFitter`, `LineGraphAnalyzer`, `ImageConverter`/`StackConverter`, `macro_builtins_roi_color`).
-    assert port_barrier.REFUSING_DEFS == 316
+    # **316 -> 295 with Batch 31 (2026-12-03, B31)**: -21 net refusing defs across FFT, calibration/stats, batch/`IJ.run`/3D filters/rotator/splitter, and ROI/Z-axis modules.
+    assert port_barrier.REFUSING_DEFS == 295
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3184,7 +3185,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **69 -> 68 with PR #660 (#652)**: -1 whole-body refusal (`thread_lister._refuse`).
     # **68 -> 67 with Batch 26 (2026-12-01, B26)**: -1 whole-body refusal (`EllipseFitter.draw_ellipse` retired in B26-1).
     # **62 -> 61 with Batch 30 (2026-12-03, B30)**: -1 whole-body refusal (`LineGraphAnalyzer.analyze`).
-    assert port_barrier.WHOLE_BODY_REFUSALS == 61
+    # **61 -> 49 with Batch 31 (2026-12-03, B31)**: -12 whole-body refusals retired across B31-1..B31-4.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 49
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3666,7 +3668,8 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # **248 -> 249 with PR #660 (#652)**: `Threads` left `MECHANISM_GAPS` and joined exposed rows.
     # **249 -> 248 with Batch 27 (`B27-3`, `B27-4`)**: wide-line `ProfilePlot` and `Straightener` built,
     # while `runMacro` / `getInfo` / `makeSelection` / `RoiManager` updates shifted exposed rows net -1.
-    assert silent_arms.ROW_EXPOSURE == 248
+    # **248 -> 247 with Batch 31 (`B31-1..4`)**: retired `CALIBRATE_ABSENT`, `PROCESSING_ABSENT`, `MEASURE_ABSENT`, `SPLIT_GREYS_ABSENT`, `DISTANCE_MAP_ABSENT`, `NOT_TRANSCRIBED` pins.
+    assert silent_arms.ROW_EXPOSURE == 247
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

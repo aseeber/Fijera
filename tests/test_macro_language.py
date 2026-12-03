@@ -1932,10 +1932,10 @@ def test_the_two_batch_rows_name_the_entry_point_they_want_and_the_rows_no_longe
     kind of refusal this project can be sure is honest.
     """
     from pyfiji.ij1 import batch_processor
+    from pyfiji.ij1.interpreter import Interpreter
 
-    sentence = batch_processor.PROCESSING_ABSENT
-    assert "runBatchMacro" in sentence
-    assert "Macro_Runner.runMacro and the built-ins under it are built" in sentence
+    assert not hasattr(batch_processor, "PROCESSING_ABSENT")
+    assert hasattr(Interpreter, "run_batch_macro")
     assert batch_processor.MENU_GAPS == {}
 
 

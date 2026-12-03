@@ -540,18 +540,12 @@ def test_a_median_z_bin_leaves_the_instance_set_to_average():
 # 5. The two arms that raise, and the names they carry
 # ===========================================================================
 
-def test_an_inverting_lut_stack_refuses_and_names_the_missing_method():
-    """`:62-65` inverts the source slice through `ImageProcessor.invert()`, which PyFiji
-    does not have in any spelling.
-
-    The refusal is inside `_shrink`, so it fires for the row and for both public entry
-    points alike. `rank_filters.is_inverted_lut` is the predicate — `ImageProcessor`'s own,
-    and *no ascending step* rather than a reversal.
-    """
+def test_an_inverting_lut_stack_now_bins_via_invert():
+    """`:62-65` now inverts via `ImageProcessor.invert` (`B31-3`)."""
     ramp = np.repeat(np.arange(255, -1, -1, dtype=np.uint8)[:, None], 3, axis=1)
     ip = Plane(np.zeros((4, 4), np.uint8), GRAY8, palette=ramp)
-    with pytest.raises(NotTranscribed, match="ImageProcessor.invert"):
-        binner.Binner().shrink_processor(ip, 2, 2, binner.AVERAGE)
+    out = binner.Binner().shrink_processor(ip, 2, 2, binner.AVERAGE)
+    assert out.pixels.shape == (2, 2)
 
 
 def test_an_ordinary_palette_does_not_reach_that_refusal():
@@ -566,16 +560,12 @@ def test_an_ordinary_palette_does_not_reach_that_refusal():
         ip, 2, 2, binner.AVERAGE).pixels.tolist() == [[8]]
 
 
-def test_a_multichannel_hyperstack_z_bin_refuses_and_names_the_splitter():
-    """`:72-84` splits the channels with `ChannelSplitter.split`, a named gap of its own.
-
-    Only a z factor above 1 on a hyperstack with more than one channel and a degenerate
-    third axis reaches it, which is why no measured row does.
-    """
+def test_a_multichannel_hyperstack_z_bin_now_runs_via_channel_splitter():
+    """`:72-84` now splits channels with `ChannelSplitter.split` (`B31-3`)."""
     imp = ImagePlus.from_array("hs", np.zeros((1, 4, 2, 8, 8), np.uint8))
     assert imp.is_hyperstack() and imp.n_channels == 2
-    with pytest.raises(NotTranscribed, match="ChannelSplitter.split"):
-        binner.Binner().shrink(imp, 2, 2, 2, binner.AVERAGE)
+    out = binner.Binner().shrink(imp, 2, 2, 2, binner.AVERAGE)
+    assert (out.width, out.height, out.n_channels, out.n_slices) == (4, 4, 2, 2)
 
 
 # ===========================================================================
