@@ -55,14 +55,13 @@ NOT TRANSCRIBED
 * **Seventeen of `saveSettings`' thirty-four statics** — `Functions.SETTINGS_ABSENT`, and
   `_settings_pairs` is the other half of that declaration. A field this port cannot *read*
   is not restored either, so the pair stays symmetric.
-* **Eight of `setOption`'s forty-one arms** — `Functions.OPTIONS_ABSENT`, refused **in place**
+* **Five of `setOption`'s forty-one arms** — `Functions.OPTIONS_ABSENT`, refused **in place**
   rather than through a table, because three of the arms are prefixes of each other and
   only ij1's order routes a string to the right one.
-* **`Stack`'s six ortho-view members and `Property`'s `setList`** — named in
-  `Functions.STACK_MEMBERS_ABSENT` and refused one by one, so a macro reaching the ortho
-  views says which member it wanted. A name
-  ij1 does not have at all is `:5423`'s `Unrecognized Stack function` instead, which is
-  the distinction a fall-through would have lost.
+* **`Stack`'s six ortho-view members** — named in `Functions.STACK_MEMBERS_ABSENT` and
+  refused one by one, so a macro reaching the ortho views says which member it wanted.
+  A name ij1 does not have at all is `:5423`'s `Unrecognized Stack function` instead,
+  which is the distinction a fall-through would have lost.
 * ~~**`CompositeImage.getChannelLut` and `setChannelLut`**~~ — built on `CompositeImage`
   for `getLut` (`:1994-1995`) and `setLut` (`:2035-2036`).
 * **`getImage`'s window guard** (`:911-912`) — `imp.getWindow()==null && IJ.getInstance()
@@ -271,6 +270,59 @@ _EVAL = 2014
 _FIT = 1055
 _PLOT = 1058
 
+#: Batch 30 (`B30-3`) built-in IDs present in `macro_constants` tables without module constants.
+_DUMP = 318
+_DEBUG = 2028
+_GET_FONT_LIST = 3004
+_NEW_MENU = 3005
+
+#: Deterministic cross-platform font families returned by `getFontList()` when no platform
+#: font-enumeration listener is installed on `text.available_font_families_listener`.
+_STANDARD_FONT_FAMILIES = (
+    "Arial",
+    "Courier New",
+    "DejaVu Sans",
+    "DejaVu Sans Mono",
+    "DejaVu Serif",
+    "Dialog",
+    "DialogInput",
+    "Helvetica",
+    "Liberation Mono",
+    "Liberation Sans",
+    "Liberation Serif",
+    "Monospaced",
+    "SansSerif",
+    "Serif",
+    "Times New Roman",
+)
+
+#: Session registry of menu tool definitions registered by `newMenu(name, items)`.
+_MENU_REGISTRY: dict[str, list[str]] = {}
+
+#: Session boolean toggles backing pure preference/session `setOption` arms.
+_SESSION_OPTIONS: dict[str, bool] = {
+    "supportmacroundo": False,                                    # Prefs.java:189
+    "mousewheel": True,                                           # Prefs.java:201
+    "setijmenubar": False,                                        # Prefs.java:170
+}
+
+
+def get_session_option(name: str) -> bool | None:
+    """Return the session-scoped boolean flag for `setOption`, or `None` if unset."""
+    return _SESSION_OPTIONS.get(name.lower())
+
+
+def reset_session_options() -> None:
+    """Restore session-scoped `setOption` toggles to their IJ1 defaults (for test isolation)."""
+    _SESSION_OPTIONS["supportmacroundo"] = False
+    _SESSION_OPTIONS["mousewheel"] = True
+    _SESSION_OPTIONS["setijmenubar"] = False
+
+
+def get_registered_menus() -> dict[str, list[str]]:
+    """Return a shallow copy of menu definitions registered via `newMenu`."""
+    return {name: list(items) for name, items in _MENU_REGISTRY.items()}
+
 #: Headless-safe in-process string clipboard backing `String.copy` / `String.copyResults` /
 #: `String.paste` when no Qt `clipboard.system_clipboard` text writer is installed.
 _STRING_CLIPBOARD: str = ""
@@ -384,7 +436,9 @@ BUILT_IDS = frozenset(
        _IS_KEY_DOWN, _SCREEN_WIDTH, _SCREEN_HEIGHT, _TOOL_ID,
        _GET_STRING_WIDTH, _EVAL,
        # Batch 29 (B29-2): Fit.* and Plot.* macro namespaces
-       _FIT, _PLOT))
+       _FIT, _PLOT,
+       # Batch 30 (B30-3): dump, getFontList, newMenu, debug
+       _DUMP, _DEBUG, _GET_FONT_LIST, _NEW_MENU))
 
 
 class Functions:
@@ -529,6 +583,11 @@ class Functions:
         self.fitter = None
         self.showFitDialog = False
         self.logFitResults = False
+        #: `Program.menus` / session menu tool definitions (`Functions.java:4842-4844`)
+        #: and debugger mode (`Debugger.java:5-6`).
+        self.menus: dict[str, list[str]] = {}
+        self.debug_mode: int = 0
+        self.sessionOptions: dict[str, bool] = _SESSION_OPTIONS
 
     # -- the five dispatchers ------------------------------------------------------------
 
@@ -716,6 +775,8 @@ class Functions:
             from pyfiji.ij1 import macro_builtins_ui_misc as ui_misc
 
             return ui_misc.eval_macro(self)                       # :268
+        if identifier == _DEBUG:
+            return self.debug()                                   # :282
         self._refuse(identifier, "a string built-in")
         return ""
 
@@ -731,6 +792,10 @@ class Functions:
             return self.split()                                   # :298
         if identifier == mc.GET_FILE_LIST:
             return self.get_file_list()                           # :299
+        if identifier == _GET_FONT_LIST:
+            return self.get_font_list()                           # :300
+        if identifier == _NEW_MENU:
+            return self.new_menu()                                # :301
         if identifier == mc.GET_LIST:
             return self.get_list()                                # :302
         if identifier == mc.ARRAY_FUNC:
@@ -1108,6 +1173,8 @@ class Functions:
                 ui_misc.get_cursor_loc(self)                      # :139
             else:
                 ui_misc.get_displayed_area(self)                  # :190
+        elif identifier == _DUMP:
+            self.dump()                                           # :118
         else:
             self._refuse(identifier, "a built-in statement")
 
@@ -2015,7 +2082,7 @@ class Functions:
 
         NOT TRANSCRIBED: `roiManager = null` (`:3472`, `:3496`), the batch-mode
         `RoiManager` — `ij.plugin.frame.RoiManager` is its own `command_survey` mechanism
-        name; and the `"hide"` arm's `imp2.hide()`, which needs a window to hide.
+        name.
         """
         from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.interpreter import Interpreter
@@ -2056,12 +2123,13 @@ class Functions:
                 self._display_batch_mode_image(imp2)              # :3478
                 Interpreter.set_temp_show_mode(False)             # :3479
         elif sarg.lower() == "hide":                              # :3481
-            raise NotTranscribed(
-                "ImagePlus.hide (ImagePlus.java:456-469), setBatchMode(\"hide\")'s one "
-                "statement (Functions.java:3486) — it takes a shown image off the "
-                "screen and leaves the ImagePlus, which needs the window half "
-                "ij1/image_window.py reaches through #295's protocol and a hidden "
-                "window this port's WindowManager does not model")
+            Interpreter.set_batch_mode(True)                      # :3482
+            if imp2 is not None:                                  # :3483
+                win = imp2.get_window()                           # :3484
+                if win is not None:                               # :3485
+                    imp2.hide()                                   # :3486
+                    Interpreter.add_batch_mode_image(imp2)        # :3487
+                IJ.select_window(imp2.id)                         # :3489
         else:
             v = Interpreter.imageTable                            # :3492
             if v is None:                                         # :3493
@@ -2861,15 +2929,27 @@ class Functions:
         if name == "getDicomTag":                                 # :8275-8277
             value = imp.get_string_property(self.get_string_arg())
             return Variable(0, 0.0, value if value is not None else "")
-        if name == "setList":                                     # :8278-8280
-            raise NotTranscribed(
-                "Property.setList parses a java.util.Properties file out of a string "
-                "(Functions.java:8283-8291), a `props.load(InputStream)` this port has no "
-                "counterpart for")
-        if name == "getList":                                     # :8281-8282
+        if name == "setList":                                     # :8274-8276
+            self._set_properties_from_string(imp)
+            return None
+        if name == "getList":                                     # :8277-8278
             return Variable(0, 0.0, self._properties_as_string(imp.props))
         self.interp.error("Unrecognized Property function")       # :8280
         return None
+
+    def _set_properties_from_string(self, imp) -> None:
+        """`setPropertiesFromString`, `:8284-8293` — parse `Properties` text onto `imp.props`."""
+        from pyfiji.ij1 import prefs
+
+        prop_list = self.get_string_arg()                         # :8285
+        imp.props.clear()                                         # :8286
+        normalized = prop_list.replace("\r\n", "\n").replace("\r", "\n")
+        try:                                                      # :8287-8292
+            parsed = prefs.parse_properties(normalized)
+        except Exception as exc:                                  # noqa: BLE001
+            self.interp.error(str(exc))
+            return
+        imp.props.update(parsed)
 
     def _properties_as_string(self, props) -> str:
         """`getPropertiesAsString`, `:8293-8308` — **sorted** `key=value\\n`, one per line.
@@ -3845,22 +3925,21 @@ class Functions:
     #: So the absent arms raise **in place** below, and this tuple is the declaration of
     #: which they are rather than the mechanism that refuses them.
     #:
-    #: Eight strings for eight absent arms (the chain has **forty-one** arms in all and this
-    #: port takes thirty-three).
+    #: Five strings for five absent arms (the chain has **forty-one** arms in all and this
+    #: port takes thirty-six).
     OPTIONS_ABSENT = (
         "disablepopupmenu", "openusingplugins", "queuemacros",
-        "savebatchoutput", "supportmacroundo",
-        "monospaced", "mousewheel", "setijmenubar")
+        "savebatchoutput", "monospaced")
 
     def _refuse_option(self, arm: str, what: str):
         """One `setOption` arm this port cannot take, named by the string that reached it."""
         raise NotTranscribed(
             f"setOption(\"{arm}\") (Functions.java:4715-4803) sets {what}, which PyFiji "
-            f"does not have. Functions.OPTIONS_ABSENT is the whole list; thirty-three "
+            f"does not have. Functions.OPTIONS_ABSENT is the whole list; thirty-six "
             f"arms of Functions.setOption are built")
 
     def set_option(self) -> None:
-        """`setOption`, `:4704-4804` — **a `String` switch with thirty-three built arms here.**
+        """`setOption`, `:4704-4804` — **a `String` switch with thirty-six built arms here.**
 
         The second argument is optional and defaults to `true` (`:4706-4712`), and it is a
         *boolean* expression checked by `interp.checkBoolean`, so `setOption("x", 2)` is an
@@ -3959,7 +4038,7 @@ class Functions:
         elif arg1.startswith("converttomicrons"):                 # :4772-4773
             prefs.convert_to_microns = state
         elif arg1.startswith("supportmacroundo"):                 # :4774-4775
-            self._refuse_option(arg1, "Prefs.supportMacroUndo")
+            _SESSION_OPTIONS["supportmacroundo"] = state
         elif arg1 == "inverty":                                   # :4776-4777
             imp = self.get_image()
             if imp.calibration is None:
@@ -3995,9 +4074,10 @@ class Functions:
             prefs.set(prefs.CALIBRATE_CONVERSIONS, state)
             image_converter.set_do_scaling(True)
         elif arg1.startswith("mousewheel"):                       # :4798-4799
-            self._refuse_option(arg1, "Prefs.mouseWheelStackScrolling")
+            _SESSION_OPTIONS["mousewheel"] = state
         elif arg1.startswith("setijmenubar"):                     # :4800-4801
-            self._refuse_option(arg1, "Prefs.setIJMenuBar")
+            options.set_ij_menu_bar = state
+            _SESSION_OPTIONS["setijmenubar"] = state
         else:                                                     # :4802-4803
             self.interp.error("Invalid option")
 
@@ -4928,6 +5008,117 @@ class Functions:
         if index < lower or index > upper:
             self.interp.error(
                 f"Index ({index}) is outside of the {lower}-{upper} range")
+
+    def dump(self) -> None:
+        """`Interpreter.dump()`, `Interpreter.java:2043-2062` & `Program.java:138-156`."""
+        self.interp.get_parens()                                  # Interpreter.java:2044
+        if not self.interp.done:                                  # Interpreter.java:2045
+            self._dump_interpreter()
+
+    def _dump_interpreter(self) -> None:
+        """Log symbol table, tokenized program, and active stack entries via `IJ.log`."""
+        from pyfiji.ij1.ij import IJ
+
+        pgm = self.interp.pgm if self.interp.pgm is not None else self.pgm
+        IJ.log("")                                                # Program.java:139
+        IJ.log("Symbol Table")                                    # Program.java:140
+        for i, symbol in enumerate(pgm.table):                    # Program.java:141-146
+            if symbol is None:
+                break
+            IJ.log(f"{i} {symbol}")
+        IJ.log("")                                                # Program.java:150
+        IJ.log("Tokenized Program")                               # Program.java:151
+        for i in range(pgm.pc + 1):                               # Program.java:154-155
+            IJ.log(
+                f"{i}\t {pgm.lineNumbers[i]}   "
+                f"{pgm.code[i] & mc.TOK_MASK}   {pgm.decode_token(pgm.code[i])}"
+            )
+        IJ.log("")                                                # Interpreter.java:2053
+        IJ.log("Stack")                                           # Interpreter.java:2054
+        if self.interp.stack is not None:                         # Interpreter.java:2055
+            for i in range(self.interp.topOfStack, -1, -1):       # Interpreter.java:2056
+                v = self.interp.stack[i]                          # Interpreter.java:2057
+                symbol = (
+                    pgm.table[v.symTabIndex]
+                    if v is not None and 0 <= v.symTabIndex < len(pgm.table)
+                    else None
+                )                                                 # Interpreter.java:2058
+                sym_name = symbol.str if symbol is not None else "null"
+                if v is None:
+                    v_str = "null"
+                else:
+                    try:
+                        v_str = str(v)
+                    except (ValueError, OverflowError):
+                        v_str = str(v.get_value())
+                IJ.log(f"{i} {sym_name} {v_str}")                 # Interpreter.java:2059
+
+    def get_font_list(self) -> list[Variable]:
+        """`getFontList()`, `:4692-4702` — deterministic sorted cross-platform font families."""
+        from pyfiji.ij1 import text
+
+        self.interp.get_parens()                                  # :4693
+        if text.available_font_families_listener is not None:
+            families = sorted(
+                set(_STANDARD_FONT_FAMILIES)
+                | set(text.available_font_families_listener())
+            )
+        else:
+            families = list(_STANDARD_FONT_FAMILIES)
+        return [Variable(0, 0.0, name) for name in families]      # :4698-4701
+
+    def new_menu(self) -> list[Variable]:
+        """`newMenu()`, `:4837-4849` — register a menu tool definition and return its items."""
+        name = self.get_first_string()                            # :4838
+        self.interp.get_comma()                                   # :4839
+        commands = self.get_string_array()                        # :4840
+        self.interp.get_right_paren()                             # :4841
+        if not name:
+            self.interp.error("Menu name expected")
+        items = list(commands)
+        self.menus[name] = items                                  # :4842-4844
+        _MENU_REGISTRY[name] = list(items)
+        return [Variable(0, 0.0, cmd) for cmd in items]           # :4845-4848
+
+    def debug(self) -> str:
+        """`debug()`, `:6041-6077` — headless debugger state & dump without GUI debugger."""
+        from pyfiji.ij1 import options
+        from pyfiji.ij1.interpreter import _to_lower_us
+
+        arg = "break"                                             # :6043
+        if self.interp.next_token() == ord('('):                  # :6044
+            if self.interp.next_next_token() == ord(')'):
+                self.interp.get_parens()
+            else:
+                arg = _to_lower_us(self.get_string_arg())         # :6045
+        else:
+            self.interp.get_parens()                              # :6047
+        if arg == "conditional":                                  # :6048
+            if options.debug_mode:                                # :6049
+                arg = "break"                                     # :6050
+            else:
+                return ""                                         # :6052
+        if arg == "run":                                          # :6061
+            self.debug_mode = 4                                   # :6062, Debugger.RUN_TO_COMPLETION
+        elif arg in ("break", "step"):                            # :6063
+            self.debug_mode = 1                                   # :6064, Debugger.STEP
+        elif arg == "trace":                                      # :6065
+            self.debug_mode = 2                                   # :6066, Debugger.TRACE
+        elif "fast" in arg:                                       # :6067
+            self.debug_mode = 3                                   # :6068, Debugger.FAST_TRACE
+        elif arg == "dump":                                       # :6069
+            self._dump_interpreter()                              # :6070
+        elif arg == "abort":
+            self.debug_mode = 0                                   # Debugger.NOT_DEBUGGING
+            self.interp.done = True
+        elif "throw" in arg:                                      # :6071
+            raise ValueError("debug(\"throw\")")                  # :6072
+        else:
+            self.interp.error(                                    # :6074
+                "Argument must be 'run', 'break', 'trace', 'fast-trace' or 'dump'"
+            )
+        self.interp.debugMode = self.debug_mode
+        return ""                                                 # :6076
 
 
 def _jint(v: float) -> int:

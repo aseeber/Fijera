@@ -5563,11 +5563,19 @@ class ImagePlus:
         got, because there the flush does it.
         """
         if self.win is None:                              # :457-461
+            from pyfiji.ij1.interpreter import Interpreter
+
+            Interpreter.remove_batch_mode_image(self)     # :459
             return
         unlocked = self.lock_silently()                   # :462
         overlay2 = self.overlay                           # :463
         self.changes = False                              # :464
-        self.win.close()                                  # :465
+        if hasattr(self.win, "close"):
+            self.win.close()                              # :465
+        else:
+            from pyfiji.ij1.window_manager import WindowManager
+
+            WindowManager.remove_image(self)
         self.win = None                                   # :466
         # `:467` is `setOverlay(overlay2)` and not a field assignment, which was the second
         # site #288's `set_overlay` finding corrected: ij1's `hide()` therefore **un-hides**

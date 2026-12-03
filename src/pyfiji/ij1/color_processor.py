@@ -219,18 +219,61 @@ def get_hsb(plane) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return _byte(hue), _byte(saturation), _byte(brightness)
 
 
+def _as_rgb_plane(pixels):
+    if isinstance(pixels, image_processor.Plane):
+        return pixels
+    return image_processor.Plane(
+        pixels=np.asarray(pixels, dtype=np.uint32),
+        image_type=image_plus.COLOR_RGB,
+    )
+
+
+def _build_hsb_stack(width: int, height: int, image_type: int,
+                     h: np.ndarray, s: np.ndarray, b: np.ndarray):
+    """Build the 3-slice Hue/Saturation/Brightness stack for `getHSBStack` / `getHSB32Stack`."""
+    from pyfiji.ij1 import image_stack, lut
+
+    cm = lut.grayscale()                                       # :484 / :501
+    stack = image_stack.Stack(width, height, image_type,
+                              palette=cm.palette)              # :485 / :502
+    stack.add_slice(h, "Hue")                                  # :486 / :503
+    stack.add_slice(s, "Saturation")                           # :487 / :504
+    stack.add_slice(b, "Brightness")                           # :488 / :505
+    return stack                                               # :489 / :506
+
+
+def get_hsb_stack(pixels):
+    """getHSBStack, ColorProcessor.java:477-490 — 3-slice 8-bit stack (Hue, Saturation, Brightness)."""
+    plane = _as_rgb_plane(pixels)
+    height, width = plane.pixels.shape                         # :478-479
+    h, s, b = get_hsb(plane)                                   # :483
+    return _build_hsb_stack(width, height, image_plus.GRAY8, h, s, b)
+
+
+def get_hsb32_stack(pixels):
+    """getHSB32Stack, ColorProcessor.java:494-507 — 3-slice 32-bit float stack (Hue, Saturation, Brightness)."""
+    from pyfiji.ij1 import java_color
+
+    plane = _as_rgb_plane(pixels)
+    height, width = plane.pixels.shape                         # :495-496
+    red, green, blue = get_rgb(plane)                          # :465-467
+    h, s, b = java_color.rgb_to_hsb(red, green, blue)          # :468-471, :500
+    return _build_hsb_stack(width, height, image_plus.GRAY32, h, s, b)
+
+
 def set_hsb(hue, saturation, brightness) -> np.ndarray:
-    """setHSB(byte[],byte[],byte[]), ColorProcessor.java:583-591 — the other direction.
+    """setHSB(byte[],byte[],byte[]) (`ColorProcessor.java:583-591`) and
+    setHSB(float[],float[],float[]) (`:594-597`).
 
         hue        = (float)((H[i]&0xff)/255.0);
         saturation = (float)((S[i]&0xff)/255.0);
         brightness = (float)((B[i]&0xff)/255.0);
         pixels[i] = Color.HSBtoRGB(hue, saturation, brightness);
 
-    **The division is `double` and the narrowing comes after it**, where `RGBtoHSB`'s own
-    `((float) cmax) / 255.0f` divides in `float`. One ladder, two roundings — see
-    `java_color`'s module docstring, which is where that difference is argued rather than
-    restated.
+    **The division is `double` and the narrowing comes after it** for byte inputs, where
+    `RGBtoHSB`'s own `((float) cmax) / 255.0f` divides in `float`. Floating-point inputs
+    (`float32` / `float64`) take `:594-597` instead and pass straight through to
+    `Color.HSBtoRGB` unclamped without dividing by `255.0`.
 
     Returns the packed plane rather than writing one, which is ADR 0007's shape; every pixel
     is opaque because `HSBtoRGB` ORs `0xff000000` in.
@@ -239,7 +282,10 @@ def set_hsb(hue, saturation, brightness) -> np.ndarray:
     from pyfiji.ij1.float_processor import java_float
 
     def _float(component):
-        return java_float(np.asarray(component, dtype=np.uint8).astype(np.float64) / 255.0)
+        arr = np.asarray(component)
+        if np.issubdtype(arr.dtype, np.floating):
+            return java_float(arr)                             # :596
+        return java_float((arr.astype(np.int64) & 0xFF).astype(np.float64) / 255.0)  # :586-588
 
     return java_color.hsb_to_rgb(_float(hue), _float(saturation), _float(brightness))
 

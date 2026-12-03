@@ -873,6 +873,11 @@ class Roi:
     #: transcribed where they live — `TextRoi.setAngle` forces antialiasing,
     #: `image_roi.set_angle` assigns and `image_roi.rotate` **adds**
     #: (`ImageRoi.java:88-94`), which is ij1's only accumulating rotation.
+    #: `Roi.java:108`'s `protected boolean nonScalable` — fixed screen placement/size for
+    #: `TextRoi` overlays (`Roi.java:2058-2060`).
+    non_scalable: bool = False
+    #: `Roi.java:80`'s `private float minStrokeWidth` (`Roi.java:2097-2099`).
+    min_stroke_width: float = 0.0
     angle: float = 0.0
 
     # -- what an ImageRoi carries, and #519 is what produced one ---------------
@@ -1086,6 +1091,22 @@ class Roi:
         self.stroke_width = width                             # :2081-2086
         if notify:                                            # :2087
             self.notify_listeners(MODIFIED, imp)              # :2088
+
+    def set_non_scalable(self, non_scalable: bool) -> None:
+        """`Roi.setNonScalable(boolean)`, `Roi.java:2058-2060`."""
+        self.non_scalable = bool(non_scalable)                # :2059
+
+    def is_non_scalable(self) -> bool:
+        """Return whether `non_scalable` is set (`Roi.java:108`)."""
+        return self.non_scalable
+
+    def set_min_stroke_width(self, min_width: float) -> None:
+        """`Roi.setMinStrokeWidth(double)`, `Roi.java:2097-2099`."""
+        self.min_stroke_width = float(min_width)              # :2098
+
+    def get_min_stroke_width(self) -> float:
+        """Return minimum scaled stroke width (`Roi.java:80`)."""
+        return self.min_stroke_width
 
     def set_fill_color(self, colour):
         """`Roi.setFillColor(Color)`, Roi.java:1984-1988 — **and it clears the other one.**
@@ -2888,7 +2909,10 @@ def _scaled_stroke(roi, mag):
     """
     if not roi.scale_stroke_width or mag == 1.0:
         return roi.stroke_width
-    return roi.stroke_width * mag
+    width = roi.stroke_width * mag
+    if width < roi.min_stroke_width:                          # :2142
+        width = roi.min_stroke_width                          # :2143
+    return width
 
 
 def _draw_oval_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
