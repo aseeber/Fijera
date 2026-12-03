@@ -368,10 +368,10 @@ def test_curve_fitter_error_checks_custom_and_settings_dialog(monkeypatch):
     assert cf_rodbard.get_status_string() == "Cannot fit Rodbard to mixture of x<0 and x>0"
     assert cf_rodbard.get_name() == "Rodbard"
 
-    # Macro doCustomFit stays cleanly refused; Python UserFunction overload works.
+    # Macro doCustomFit and Python UserFunction overload both work (`B30-1`).
     cf_macro = cf_mod.CurveFitter([0, 1, 2], [1, 3, 5])
-    with pytest.raises(NotTranscribed, match="doCustomFit"):
-        cf_macro.do_custom_fit("y = a + b*x")
+    assert cf_macro.do_custom_fit("y = a + b*x") == 2
+    assert cf_macro.get_params()[:2] == pytest.approx([1.0, 2.0], abs=1e-4)
 
     cf_user = cf_mod.CurveFitter([1.0, 2.0, 3.0, 4.0], [3.0, 6.0, 11.0, 18.0])
     cf_user.set_offset_multiply_slope_params(0, 1, -1)

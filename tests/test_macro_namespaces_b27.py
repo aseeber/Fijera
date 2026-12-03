@@ -294,8 +294,8 @@ def test_roi_attributes_properties_position_and_splines():
     _assert_macro_error('Roi.setProperty("bad key", "1");', "Keys contain a space")
     _assert_macro_error("Roi.getPointPosition(0);", "Point selection required")
     _assert_macro_error("Roi.bogus();", "Unrecognized Roi function")
-    with pytest.raises(NotTranscribed):
-        _run("Roi.setMinStrokeWidth(0.5);")
+    _run("Roi.setMinStrokeWidth(0.5);")
+    assert imp.roi.get_min_stroke_width() == pytest.approx(0.5)
     with pytest.raises(NotTranscribed):
         _run("makePoint(3, 4); Roi.getPointPosition(0);")
     _run("Roi.remove();")
@@ -555,11 +555,11 @@ def test_flood_fill_paste_mode_beep_do_command_and_auto_update():
     _run('setColor(77); floodFill(0, 0, "8-connected");')
     assert int(imp8.plane()[1, 1]) == 77  # reached across diagonal for 8-connected
 
-    # 32-bit float floodFill refuses honestly
+    # 32-bit float floodFill now runs cleanly (`B30-3`)
     imp32 = ImagePlus("f32", np.zeros((1, 1, 1, 4, 4), dtype=np.float32), GRAY32)
     WindowManager.set_temp_current_image(imp32)
-    with pytest.raises(NotTranscribed):
-        _run("setColor(1.0); floodFill(0, 0);")
+    _run("setColor(1.0); floodFill(0, 0);")
+    assert float(imp32.plane()[0, 0]) == pytest.approx(1.0)
 
     WindowManager.set_temp_current_image(imp)
     interp = _run(

@@ -6327,19 +6327,12 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   - len(avi_writer.MENU_ROWS)
                                   # **`- len(line_graph_analyzer.MENU_ROWS)` as of
                                   # [#429](https://github.com/aseeber/PyFiji/issues/429)**,
-                                  # one row off `NotBuilt` and onto `runs` — and it is the
-                                  # first term here for a row whose *whole observable* is a
-                                  # window PyFiji has not got and which is still built. The
-                                  # tracer under `Analyze Line Graph` is 120 lines of curve
-                                  # following and none of it needs
-                                  # `ij.gui.Plot.setLimitsToFit`; only `:179` does (and
-                                  # `:164`'s constructor did until
+                                  # one row off `NotBuilt` and onto `runs`. The tracer
+                                  # under `Analyze Line Graph` is 120 lines of curve
+                                  # following and `:164`–`:180` (`Plot` constructor,
+                                  # `setLimitsToFit`, `show`) were later completed in
                                   # [#570](https://github.com/aseeber/PyFiji/issues/570)
-                                  # built it). So the click runs, 315
-                                  # reference cells grade what it computed, and the refusal
-                                  # is raised from inside `analyze` rather than from the
-                                  # registry — `ij1/fractal_box_counter.py:190-193`'s ruling,
-                                  # applied for the second time.
+                                  # and Batch 30 (`B30-1`), retiring `PLOT_ABSENT`.
                                   #
                                   # It does not move `- UNBUILT_ARMS`: `IJ_Props.txt:360`
                                   # registers a bare class name, so there is no argument to

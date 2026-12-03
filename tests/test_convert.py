@@ -481,18 +481,20 @@ def test_a_lock_this_thread_already_holds_does_not_stop_the_conversion():
     assert not any("is locked" in m for m in IJ.logs)
 
 
-def test_the_command_unlocks_even_when_the_conversion_raises():
+def test_the_command_unlocks_even_when_the_conversion_raises(monkeypatch):
     """Not ij1's structure — ij1 unlocks on the normal path only (`:29-30`) and
     relies on `convert` catching. PyFiji uses `finally`, because a
     `NotTranscribed` escaping with the lock held would wedge the image for the
     rest of the session with no way to clear it from the UI."""
-    imp = ImagePlus.from_array("s", np.zeros((3, 4, 4), np.uint8))
-    imp.slice_labels = ["Hue", "Saturation", "Brightness"]
+    imp = ImagePlus.from_array("s", np.zeros((4, 4), np.float32))
     WindowManager.set_current_image(imp)
-    # `Converter().run("RGB Color")` on an 8-bit HSB stack hits the still-refused
-    # `ColorProcessor.setHSB` arm, exercising `finally: imp.unlock()`.
-    with pytest.raises(NotTranscribed, match="setHSB"):
-        Converter().run("RGB Color")
+
+    def _boom(self):
+        raise NotTranscribed("injected conversion shortfall")
+
+    monkeypatch.setattr(ImageConverter, "convert_to_gray8", _boom)
+    with pytest.raises(NotTranscribed, match="injected"):
+        Converter().run("8-bit")
     assert not imp.locked
 
 

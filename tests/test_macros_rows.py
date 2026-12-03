@@ -1637,8 +1637,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **331 -> 343 / 81 -> 82 by Batch 25 (2026-11-27)**: denominator matches `port_barrier.MODULES=343`; `Recorder` hits 82.
     # **343 -> 346 by Batch 27 (2026-12-01, B27)**: denominator matches `port_barrier.MODULES=346`; `Recorder` flat at 82.
     # **346 -> 347 by Batch 28 (2026-12-01, B28)**: denominator matches `port_barrier.MODULES=347`; `Recorder` flat at 82.
-    # **347 -> 349 by Batch 29 (2026-12-02, B29)**: denominator matches `port_barrier.MODULES=349`; `Recorder` flat at 82.
-    assert (recorder_hits, total) == (82, 349)
+    # **349 -> 350 by Batch 30 (2026-12-03, B30)**: denominator matches `port_barrier.MODULES=350`; `Recorder` flat at 82.
+    assert (recorder_hits, total) == (82, 350)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

@@ -393,15 +393,16 @@ def test_bad_data_beeps_and_says_which_of_two_errors_it_was(app, listening):
 
 def test_the_user_defined_arm_opens_the_formula_dialog_and_then_names_what_is_missing(
         app, listening, monkeypatch):
-    """`doFit:92-100` — `getEquation()` is built and `doCustomFit` is not.
+    """`doFit:92-102` — `getEquation()` and `doCustomFit` both run as of `B30-1`.
 
     The dialog's default is the `equation` static and its answer replaces it, so the two
     halves of `:131` are one statement; a cancelled dialog returns `None` and `doFit` returns
-    `false` without touching the static. Driven by patching `GenericDialog.show_dialog`,
-    which is `tests/test_roi_manager.py`'s way of answering a dialog without a screen.
+    `false` without touching the static.
     """
-    from pyfiji.ij1 import generic_dialog
+    from pyfiji.ij1 import generic_dialog, image_plus
 
+    shown = []
+    monkeypatch.setattr(image_plus, "show_listener", shown.append)
     model = fitter.Fitter()
     model.run("")
 
@@ -414,11 +415,9 @@ def test_the_user_defined_arm_opens_the_formula_dialog_and_then_names_what_is_mi
     monkeypatch.setattr(generic_dialog.GenericDialog, "was_canceled", lambda self: False)
     monkeypatch.setattr(generic_dialog.GenericDialog, "get_next_string",
                         lambda self: "y = a*x")
-    with pytest.raises(NotImplementedError) as caught:
-        model.do_fit(fitter.USER_DEFINED)
+    assert model.do_fit(fitter.USER_DEFINED) is True
     assert fitter.equation == "y = a*x"                        # :131
-    assert "doCustomFit" in str(caught.value)
-    assert "Minimizer" in str(caught.value)
+    assert len(shown) >= 1
 
 
 # ---------------------------------------------------------------------------

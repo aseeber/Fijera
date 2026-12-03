@@ -162,7 +162,11 @@ jobs:
             tests/test_minimizer_curve_fitter_b29.py \
             tests/test_macro_fit_plot_b29.py \
             tests/test_converters_dominoes_b29.py \
-            tests/test_thresholder_b29.py
+            tests/test_thresholder_b29.py \
+            tests/test_custom_fit_line_graph_b30.py \
+            tests/test_colorspace_hsb_lab_b30.py \
+            tests/test_macro_finishing_b30.py \
+            tests/test_roimanager_booleans_corpus_b30.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

@@ -269,9 +269,9 @@ def test_overlay_draw_string_default_and_styled():
     _run('setFont("SansSerif", 14, "non-anti"); Overlay.drawString("Plain", 5, 20);')
     assert imp.overlay[2].anti_alias is False
 
-    # non-scalable text refuses honestly
-    with pytest.raises(NotTranscribed, match="non_scalable|setNonScalable"):
-        _run('setFont("SansSerif", 12, "nonscal"); Overlay.drawString("NS", 5, 20);')
+    # non-scalable text attribute wired in B30-3
+    _run('setFont("SansSerif", 12, "nonscal"); Overlay.drawString("NS", 5, 20);')
+    assert imp.overlay[-1].is_non_scalable() is True
 
 
 def test_overlay_crop_and_save_tif_png_jpg_and_show(tmp_path):
