@@ -63,17 +63,14 @@ THREE OUTPUT-TYPE DECISIONS, ONE OF WHICH IS NOT THE INPUT'S
                           `filter3D` *does* have a `MAXLOCAL` arm, so the sixth filter is
                           reachable one layer down and not from here.
 
-WHAT IS NOT HERE
-================
+WHAT IS BUILT
+=============
 
-`filterHyperstack` (`:119-138`) refuses by name, and it has now refused for three reasons,
-then two, then one — each ticket moving the wall one call down.
-[#90](https://github.com/aseeber/PyFiji/issues/90) built `RGBStackMerge.mergeChannels` and
-[#335](https://github.com/aseeber/PyFiji/issues/335) built `ChannelSplitter.split`
-(`ij1/channel_splitter.py`), so what is left is the thing that method's own non-RGB branch
-runs per channel: `ij.plugin.HyperStackReducer`, a class no file of this tree holds. Its
-`getNDimensions()>4` refusal and its single-channel shortcut are transcribed, because both
-are decisions this file can make.
+`filterHyperstack` (`:119-138`) is transcribed whole: more than four dimensions is an
+error (`:120-123`), a single-channel hyperstack runs `filter` on the whole stack
+(`:124-128`), and a multi-channel hyperstack splits via `ChannelSplitter.split`, filters
+each channel stack, merges via `RGBStackMerge.mergeChannels(channels, false)`, replaces
+the image via `imp.set_image(imp2)`, and resets the channel position via `set_position`.
 
 `filterRGB`'s collaborators have all moved out from under it, and the last one went with
 #335. `ColorProcessor.getRGB`/`setRGB` are in `color_processor` and
@@ -92,7 +89,7 @@ import time
 import numpy as np
 
 from pyfiji.ij1 import channel_splitter, generic_dialog, image_stack
-from pyfiji.ij1 import prefs, rgb_stack_merge, shortfall, stack_processor
+from pyfiji.ij1 import prefs, rgb_stack_merge, stack_processor
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
@@ -153,21 +150,6 @@ MENU_ROWS: dict[str, str] = {
 #: to `IJ_Prefs.txt`, so they reset when Fiji restarts. Held on the module for the same
 #: reason ij1 holds them on the class.
 _radius = [2.0, 2.0, 2.0]
-
-
-class NotTranscribed(shortfall.NotTranscribed):
-    """A branch of `Filters3D` PyFiji has not built, named rather than approximated.
-
-    ADR 0008's rule: a transcription that guesses is worse than one that stops. The only
-    raiser is `filter_hyperstack`.
-
-    **The base is `shortfall`'s and not `RuntimeError`** — #102's. This is the one of
-    the three that a click could actually reach: the five 3D filter rows are registered, so
-    on a hyperstack `filter_hyperstack` refused and `Executer.run` — which catches
-    `NotTranscribed` by identity, and caught nothing here — logged a traceback instead.
-    See `concatenator.NotTranscribed` for the whole argument and
-    `tests/test_refusal_hierarchy.py` for the invariant.
-    """
 
 
 def filter(stack: image_stack.Stack, which: int, vx, vy, vz,   # noqa: A001
@@ -260,28 +242,7 @@ def filter_rgb(stack: image_stack.Stack, which: int, vx, vy, vz,
 
 
 def filter_hyperstack(imp: ImagePlus, which: int, vx, vy, vz) -> None:
-    """filterHyperstack, Filters3D.java:119-138 — refused at the merge.
-
-    The two decisions this file can make are transcribed: more than four dimensions is an
-    error (`:120-123`), and a single-channel hyperstack is just `filter` on the whole stack
-    (`:124-128`).
-
-    **The multi-channel arm needed two classes, then one, and now needs a third of one.**
-    #88 refused it naming both `ChannelSplitter.split` and `RGBStackMerge.mergeHyperstacks`;
-    #90 built the second — `rgb_stack_merge.merge_channels` is exactly the
-    `mergeChannels(channels, false)` this arm calls at `:135`, and it is asserted against
-    102 measured rows. #335 built the first (`ij1/channel_splitter.py`), whose own non-RGB
-    branch is where the wall now stands: one `HyperStackReducer` per channel
-    (`ChannelSplitter.java:78`, `:87`), a class nothing has read. `imp.setImage(imp2)` at
-    `:136` is a second absence and a smaller one: it copies a whole `ImagePlus` into
-    another in place (`ImagePlus.java:137-158`), which is the identity divergence
-    `composite_image`'s docstring already owns.
-
-    The raise below names the reducer and not the splitter, which is the rule
-    [#388](https://github.com/aseeber/PyFiji/issues/388) wrote down: building the thing a
-    refusal names moves the refusal one call down, and a sentence still naming the built
-    class would be a claim `tools/claim_audit.py` reads as false.
-    """
+    """filterHyperstack, Filters3D.java:119-138 — all arms transcribed."""
     if imp.n_dimensions() > 4:                                        # :120-123
         IJ.error("5D hyperstacks are currently not supported")
         return
@@ -289,14 +250,14 @@ def filter_hyperstack(imp: ImagePlus, which: int, vx, vy, vz) -> None:
         stack = filter(image_stack.stack_of(imp), which, vx, vy, vz)
         image_stack.set_stack(imp, stack)
         return
-    raise NotTranscribed(
-        "Filters3D.filterHyperstack's multi-channel arm (Filters3D.java:129-137) needs "
-        + channel_splitter.SPLIT_GREYS_ABSENT
-        + ". RGBStackMerge.mergeChannels, the other half #88 named, is built (#90), and "
-          "the splitter around the reducer is built too (#335). This arm needs one thing "
-          "more than the splitter does: ImagePlus.setImage(ImagePlus) at Filters3D.java:136, "
-          "which reads CompositeImage.getLuts() at ImagePlus.java:717 and has no counterpart "
-          "here -- HyperStackReducer.run:70 is the other caller")
+    channels = channel_splitter.split(imp)                            # :129
+    for ch in channels:                                               # :131
+        stack = filter(image_stack.stack_of(ch), which, vx, vy, vz)   # :132
+        image_stack.set_stack(ch, stack)                              # :133
+    imp2 = rgb_stack_merge.merge_channels(channels, False)            # :135
+    imp.set_image(imp2)                                               # :136
+    _, z, t = imp.position                                            # :137
+    imp.set_position(1, z, t)
 
 
 class Filters3D:
@@ -388,16 +349,4 @@ class Filters3D:
 #: `Filters3D implements PlugIn`, so ADR 0008's protocol fits and no `PlugInFilterRunner` is owed.
 #: The props values carry an argument in parentheses, so `run("")` is not the live path here —
 #: `run("mean")` is.
-#:
-#: **Not every click filters.** A hyperstack with more than one channel raises by name:
-#: `filterHyperstack` needs the three-argument `IJ.run(imp, command, options)` that the
-#: splitter's non-RGB branch calls per channel (`ChannelSplitter.java:89`), and
-#: `ImagePlus.setImage(ImagePlus)` of its own at `Filters3D.java:136`. #88 named
-#: `RGBStackMerge.mergeHyperstacks` as one half of that refusal and #90 built it; #335 built the
-#: other half, `ChannelSplitter.split`, and the name moved down to the reducer inside it —
-#: which [#317](https://github.com/aseeber/PyFiji/issues/317) then built, moving it down again
-#: to the two calls named here. **Three tickets, three names, one arm still refusing**, and the
-#: lesson `channel_splitter.SPLIT_GREYS_ABSENT` draws is that each name was the furthest thing
-#: its author could see. Every other click, and every `Filters3D.filter(stack, ...)` call, is
-#: asserted against 732 measured rows.
 MENU_COMMAND = Filters3D

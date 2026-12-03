@@ -94,44 +94,47 @@ NOT TRANSCRIBED
   discarded both `addChoice` return values.
 * `IJ.getScreenSize` (`:133`) — the read that chooses ten rows of text area or fifteen.
   `ij1/plot_window.py` declares the same absence. `SCREEN_SIZE_ABSENT`.
-* `IJ.saveString` (`:119`, `:405`) — `SAVE_STRING_ABSENT`, and it is one function behind
-  two unrelated gestures of this class.
 * `IJ.openAsString`'s empty-path chooser (`:390`) — **`ij1/ij.py`'s sentence and not
   this module's.** `open` below calls the method and the method refuses, which is one
   object for one absence; what changed here is that the arm has a caller for the first
   time, and #604's *"no caller in this tree reaches it"* was corrected in the same commit.
 * `itemStateChanged`'s insert (`:341-345`) and the fourteen bodies above it —
   `SNIPPET_ABSENT`. The listener registers at `:141` and refuses when it fires.
-* `ij.macro.Interpreter.runBatchMacro` — `PROCESSING_ABSENT`, now behind two guards and
-  reachable from two buttons rather than from none.
 * `:380-382`'s thread — `TEST_THREAD_DIVERGENCE`, a divergence and not an absence.
 
 WHAT RUNS, AND WHAT A CLICK ON EACH BUTTON SAYS
 ===============================================
-Both rows run as of #605. A click lays the dialog out, a dismissal with the defaults
-reproduces the committed cell, and the four widgets with something behind them each
-answer for themselves:
+Both rows run as of #605, and the batch processing loops (`processFolder`,
+`processVirtualStack`, `runMacro`, `run_test`, and `IJ.saveString`) are wired via
+`Interpreter.run_batch_macro` and `IJ.run`. A click lays the dialog out, a dismissal with
+the defaults reproduces the committed cell, and each button answers for itself:
 
-    Process      the OK button -- `process`, and both committed cells are its arms
-    Test         `run_test`; empty text area logs and returns, otherwise PROCESSING_ABSENT
-    Open...      OPEN_TEXT_FILE_ABSENT, at its first statement
-    Save...      reads the text area, then SAVE_STRING_ABSENT if it is not empty
+    Process           the OK button -- `process`
+    Test              `run_test`; empty text area logs and returns, else runs macro on 1st image
+    Open...           OPEN_TEXT_FILE_ABSENT, at its first statement
+    Save...           reads the text area, then calls `IJ.save_string(macro, "")`
     Add macro code:   SNIPPET_ABSENT, except for `[Select from list]`, which ij1 ignores
-
-Four refusals **inside** a row that runs, which is #599's shape
-(`image_canvas.hide_zoom_indicator`) at four times the width. None of them is a
-`MENU_GAPS` entry, because a click on the row does not reach any of them.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import generic_dialog, gui
+import os
+
+import numpy as np
+
+from pyfiji.ij1 import (
+    folder_opener, generic_dialog, gui, image_stack, macro, open_dialog,
+)
 from pyfiji.ij1.batch_converter import (
     FOLDER_FIELD_COLUMNS, INPUT_LABEL, INPUT_WORD, OUTPUT_LABEL, OUTPUT_WORD, PANEL_HGAP,
     is_directory)
+from pyfiji.ij1.batch_measure import file_list
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import FILE_SEPARATOR, IJ, get_directory
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.interpreter import Interpreter
 from pyfiji.ij1.results_table import open_as_string
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 #: `:16` — the file this class reads its macro out of and writes it back to, under
 #: `IJ.getDirectory("macros")`. The reference install has none, which is what leaves `macro`
@@ -267,68 +270,6 @@ TEXT_AREA_COLUMNS = 60
 INPUT_FOLDER_TITLE = "Input Folder"
 OUTPUT_FOLDER_TITLE = "Output Folder"
 
-#: `run`'s tail, `:105-120` — the batch itself, and **the `MENU_GAPS` entry for both rows as
-#: of [#562](https://github.com/aseeber/PyFiji/issues/562).**
-#:
-#: ~~*"Not a `MENU_GAPS` entry and therefore not a `command_survey.MECHANISM_NAMES` name: no
-#: click reaches it, because `show_dialog` refuses fifteen statements earlier, and a second
-#: name in the queue with no row behind it is dead vocabulary."*~~ — that was true and the
-#: distance it measured was the wrong one. A click reaches it **through the dialog**, not
-#: past it: `addButtons` (`:135`) binds a *Test* button whose listener is a thread that runs
-#: `process`, so the sentence fifteen statements below the wall is also the sentence one
-#: statement above it. Both readings are of the same `_refuse_processing`, and what changed
-#: is that something can now get to the first one.
-#:
-#: **So this is the one refusal in the submenu that did not move when its wall fell** —
-#: `batch_converter.CONVERSION_ABSENT` is the sibling and names `IJ.saveAs` where this names
-#: the interpreter, and the pair is why they are two sentences and not one.
-#: **Re-pointed at [#586](https://github.com/aseeber/PyFiji/issues/586) from *the macro
-#: engine* to one method of it.** #578 built the engine and #586 built `Macro_Runner.runMacro`
-#: on top of it, so *"ij1/macro.py carries … none of the interpreter itself"* stopped being
-#: true of this tree while staying true of `ij1/macro.py`. What `runMacro:238-253` actually
-#: calls is `Interpreter.runBatchMacro(macro, imp)` (`Interpreter.java:195-205`), which is a
-#: **different entry point** from the three this port has: it sets `batchMacro`, which makes
-#: `finishUp:2065-2066` capture `WindowManager.getCurrentImage()` into `batchMacroImage` and
-#: return it as the macro's output image, and `:2069`'s `!calledMacro || batchMacro` then
-#: clears the temp current image where `runMacro`'s own `calledMacro` would have kept it.
-#: Two statements, and they are the whole of what a batch is: each image goes in as the temp
-#: current image and whatever the macro left current comes back out.
-PROCESSING_ABSENT = (
-    "ij.macro.Interpreter.runBatchMacro (Interpreter.java:195-205), which "
-    "BatchProcessor.runMacro:238-253 calls for each image processFolder:188-236 and "
-    "processVirtualStack:150-186 open -- the batchMacro flag, finishUp's batchMacroImage "
-    "capture and the image it returns. Macro_Runner.runMacro and the built-ins under it are "
-    "built; this entry point and its output image are not, and :106's "
-    "ProgressBar.setBatchMode and :117-119's save of the edited macro back to "
-    "BatchMacro.ijm go with it")
-
-
-def _refuse_processing():
-    """The batch's raiser. See `PROCESSING_ABSENT`.
-
-    ~~*"which no click reaches"*~~ — a click reaches it on two arms now
-    ([#605](https://github.com/aseeber/PyFiji/issues/605)): *Process* with both folders
-    valid and a macro in the text area, and *Test* with a macro in the text area. Both
-    are below guards the reference's own state does not pass, which is why the two
-    committed cells grade the row without it.
-    """
-    raise NotTranscribed(f"PyFiji has no {PROCESSING_ABSENT} yet")
-
-
-#: `:405` — `save()`'s write, and `:119`'s. `IJ.saveString(String,String)` is
-#: `IJ.java:2287-2289`, a two-line forward to `write(string, path)`; with an empty path
-#: that is a `SaveDialog`. Neither the static nor the chooser is here.
-#:
-#: **It is one absence behind two statements of this class and they are not the same
-#: gesture**: `:405` is a reader pressing *Save...* and `:119` is the end of a successful
-#: batch writing the edited macro back to `BatchMacro.ijm`. `PROCESSING_ABSENT`'s last
-#: clause already carries the second, so this one names the first and says so, rather
-#: than two sentences claiming one function.
-SAVE_STRING_ABSENT = (
-    "IJ.saveString(String,String) (IJ.java:2287-2289) and the ij.io.SaveDialog its empty "
-    "path opens. BatchProcessor.save:402-406 is this button's caller; :117-119's "
-    "write-back of the edited macro is the other and is named in PROCESSING_ABSENT")
-
 #: `:341-345` — `itemStateChanged`'s three statements, and the fourteen snippet bodies
 #: at `:313-340` that feed them.
 #:
@@ -373,13 +314,7 @@ SNIPPET_ABSENT = (
 TEST_THREAD_DIVERGENCE = (
     "BatchProcessor.java:380-382 starts the Test button's work on a background thread "
     "named BatchTest at two priorities below the caller; action_performed calls run_test "
-    "directly. The only arm reachable without ij.macro.Interpreter is :416-419's "
-    "empty-macro return, which opens no image, so nothing observable depends on it yet")
-
-
-def _refuse_save_string():
-    """`save`'s raiser, `:405`. See `SAVE_STRING_ABSENT`."""
-    raise NotTranscribed(f"PyFiji has no {SAVE_STRING_ABSENT} yet")
+    "directly.")
 
 
 def _refuse_snippet(item):
@@ -490,9 +425,14 @@ class BatchProcessor:
     rows without either label appearing in its body.
     """
 
+    save_output = True                                        # :63
+
     def __init__(self):
         self.macro = ""                                       # :53
+        self.test_image = 0                                   # :54
         self.virtual_stack = None                             # :59
+        self.output_image = None                              # :60
+        self.error_displayed = False                          # :61
         self.input_dir = ""                                   # :56, seeded from batch.input
         self.output_dir = ""                                  # :56, seeded from batch.output
         #: The `Cell`s `add_panels` builds, which in AWT are the widgets themselves
@@ -913,7 +853,7 @@ class BatchProcessor:
         """
         self.macro = self.gd.get_text_area1().text            # :403
         if self.macro != "":                                  # :404
-            _refuse_save_string()                             # :405
+            IJ.save_string(self.macro, "")                    # :405
 
     def item_state_changed(self):
         """itemStateChanged(ItemEvent), BatchProcessor.java:309-346 — a refusal.
@@ -946,60 +886,190 @@ class BatchProcessor:
         _refuse_snippet(item)                                 # :312-345
 
     def run_test(self):
-        """run(), BatchProcessor.java:412-447 — **the `Runnable`, and not `run(String)`.**
-
-            TextArea ta = gd.getTextArea1();
-            String macro = ta.getText();
-            if (macro.equals("")) { error("There is no macro code in the text area"); return; }
-            ImagePlus imp = null;
-            IJ.redirectErrorMessages(true);
-            imp = virtualStack!=null ? getVirtualStackImage() : getFolderImage();
-            IJ.redirectErrorMessages(false);
-            if (imp==null) { if (!errorDisplayed) IJ.log("IJ.openImage() returned null"); return; }
-            runMacro("i=0;"+macro, imp);
-            ... show the one processed image, closing the previous one ...
-
-        **This is the method four tickets of this module's prose attributed to
-        `process`**, and the two are not related: `process` is `run(String)`'s tail
-        (`:80-120`), reached from a click on *Process*; this is the `Runnable` the *Test*
-        button's thread targets, reached from a click on *Test*. ij1 tells them apart by
-        arity. `add_buttons` is where that reading is argued; the name here is `:380`'s
-        own thread name, which is the only spelling of this method ij1 gives that is not
-        `run`.
-
-        **`:415-419` is all of it that runs, and all of it the reference reaches.** The
-        text area is empty on both committed specimens, so a *Test* click logs
-        `NO_MACRO_CODE` through `error` and returns — the same string `:102` logs, which
-        is exactly why the two methods were confusable from the outside.
-
-        Below the guard the refusal is `PROCESSING_ABSENT`, and it covers more than
-        `:432`'s `runMacro`: `IJ.redirectErrorMessages` (`:421`, `:426`),
-        `getFolderImage`'s directory listing and `IJ.openImage` (`:455-470`),
-        `getVirtualStackImage`'s `createImagePlus` (`:449-453`), and `:433-446`'s
-        close-and-place of the previous test image are each absent in their own right.
-        They are not named separately because not one of them is reachable: `:420` is
-        the first statement past the guard and every path from it arrives at `:432`.
-        Naming five absences behind one guard would be five sentences no click can
-        distinguish, which is `ij.get_directory`'s caution and `CODE`'s.
-        """
+        """run(), BatchProcessor.java:412-447 — **the `Runnable`, and not `run(String)`.**"""
         ta = self.gd.get_text_area1()                         # :413
-        macro = ta.text                                       # :415
-        if macro == "":                                       # :416
+        macro_text = ta.text                                  # :415
+        if macro_text == "":                                  # :416
             self.error(NO_MACRO_CODE)                         # :417
             return                                            # :418
-        _refuse_processing()                                  # :420-447
+        self.error_displayed = False
+        IJ.redirect_error_messages(True)                      # :421
+        try:
+            if self.virtual_stack is not None:                # :422
+                imp = self.get_virtual_stack_image()          # :423
+            else:                                             # :424
+                imp = self.get_folder_image()                 # :425
+        finally:
+            IJ.redirect_error_messages(False)                 # :426
+        if imp is None:                                       # :427
+            if not self.error_displayed:                      # :428
+                IJ.log(NULL_IMAGE_LOG)                        # :429
+            return                                            # :430
+        self.run_macro("i=0;" + macro_text, imp)              # :432
+        if self.test_image != 0:                              # :434
+            imp2 = WindowManager.get_image(self.test_image)   # :435
+            if imp2 is not None:                              # :436
+                imp2.changes = False                          # :439
+                imp2.close()                                  # :440
+        imp.show()                                            # :443
+        self.test_image = imp.id                              # :446
+
+    def get_virtual_stack_image(self):
+        """getVirtualStackImage(), BatchProcessor.java:449-453."""
+        imp = self.virtual_stack.create_image_plus()          # :450
+        ip = self.virtual_stack.processor()                   # :451
+        imp.set_processor("", np.array(ip.pixels, copy=True), ip.image_type)
+        return imp                                            # :452
+
+    def get_folder_image(self):
+        """getFolderImage(), BatchProcessor.java:455-470."""
+        input_path = (self.input_field.text
+                      if self.input_field is not None else self.input_dir)  # :456
+        input_path = add_separator(input_path)                # :457
+        if not is_directory(input_path):                      # :458-459
+            self.error(BAD_INPUT_FOLDER + input_path)         # :460
+            self.error_displayed = True                       # :461
+            return None                                       # :462
+        listing = file_list(input_path)                       # :464
+        if not listing:
+            return None
+        name = listing[0]                                     # :465
+        if name.startswith(".") and len(listing) > 1:         # :466
+            name = listing[1]
+        path = os.path.join(input_path, name)                 # :467
+        self.set_dir_and_name(path)                           # :468
+        return IJ.open_image(path)                            # :469
+
+    def set_dir_and_name(self, path):
+        """setDirAndName(String), BatchProcessor.java:472-476."""
+        parent = os.path.dirname(os.path.abspath(path))
+        open_dialog.set_last_directory(add_separator(parent)) # :474
+        open_dialog.set_last_name(os.path.basename(path))     # :475
+
+    @staticmethod
+    def save_output_option(b):
+        """saveOutput(boolean), BatchProcessor.java:478-480."""
+        BatchProcessor.save_output = bool(b)
 
     def error(self, msg):
         """error(String), BatchProcessor.java:408-410 — `IJ.error("Batch Processor", msg)`.
 
         A one-line private wrapper, transcribed as a method rather than inlined because all
         five of this class's error arms go through it and the title is therefore stated once.
-        `errorDisplayed` (`:61`) is set by `runMacro` (`:246-250`) and never by this method.
+        `errorDisplayed` (`:61`) is set by `get_folder_image` (`:461`).
         """
         IJ.error(ERROR_TITLE, msg)                            # :409
 
+    @staticmethod
+    def pad(n):
+        """pad(int), BatchProcessor.java:180-185."""
+        s = str(n)                                            # :181
+        while len(s) < 5:                                     # :182
+            s = "0" + s                                       # :183
+        return s                                              # :184
+
+    def process_virtual_stack(self, output_path):
+        """processVirtualStack(String), BatchProcessor.java:150-178."""
+        stack = image_stack.stack_of(self.virtual_stack)      # :151
+        n = stack.size()                                      # :152
+        index = 0                                             # :153
+        for i in range(1, n + 1):                             # :154
+            if IJ.escape_pressed():                           # :155
+                break
+            IJ.show_progress_index(i, n)                      # :156
+            ip = stack.get_processor(i)                       # :157
+            if ip is None:                                    # :158
+                return
+            imp = ImagePlus(f"{i}/{stack.size()}", ip.pixels, ip.image_type)  # :159
+            if self.macro != "":                              # :160
+                idx = index
+                index += 1
+                if not self.run_macro(f"i={idx};n={n};{self.macro}", imp):  # :161
+                    break                                     # :162
+            if BatchProcessor.save_output and output_path != "":  # :164
+                if self.format == "8-bit TIFF" or self.format == "GIF":  # :165
+                    if imp.bit_depth() == 24:                 # :166
+                        IJ.run(imp, "8-bit Color", "number=256")  # :167
+                    else:                                     # :168
+                        IJ.run(imp, "8-bit", "")              # :169
+                IJ.save_as(imp, self.format,
+                           os.path.join(output_path, self.pad(i)))  # :171
+            BatchProcessor.save_output = True                 # :173
+            imp.close()                                       # :174
+        if output_path is not None and output_path != "":     # :176
+            IJ.run("Image Sequence...", f"open=[{output_path}] use")  # :177
+
+    def process_folder(self, input_path, output_path):
+        """processFolder(String, String), BatchProcessor.java:188-236."""
+        listing = file_list(input_path)                       # :189
+        listing = folder_opener.get_filtered_list(            # :190
+            listing, self.filter, "Batch Processor")
+        if listing is None:                                   # :191
+            return                                            # :192
+        folder_opener.sort(listing)                           # :193
+        index = 0                                             # :194
+        starting_count = WindowManager.get_image_count()      # :195
+        for i, name in enumerate(listing):                    # :196
+            if IJ.escape_pressed():                           # :197
+                break
+            path = os.path.join(input_path, name)             # :198
+            if is_directory(path):                            # :200
+                continue                                      # :201
+            if (name.startswith(".") or name.endswith(".avi")
+                    or name.endswith(".AVI") or name == "Thumbs.db"):  # :202
+                continue                                      # :203
+            IJ.show_progress_index(i + 1, len(listing))       # :204
+            IJ.redirect_error_messages(True)                  # :205
+            try:
+                imp = IJ.open_image(path)                     # :206
+            finally:
+                IJ.redirect_error_messages(False)             # :207
+            if imp is None and WindowManager.get_image_count() > starting_count:  # :208
+                imp = WindowManager.current_image             # :209
+            if imp is None:                                   # :212
+                IJ.log(f"openImage() and openUsingBioFormats() returned null: {path}")
+                continue                                      # :214
+            if self.macro != "":                              # :216
+                self.output_image = None                      # :217
+                idx = index
+                index += 1
+                if not self.run_macro(f"i={idx};{self.macro}", imp):  # :218
+                    break                                     # :219
+            if BatchProcessor.save_output and output_path != "":  # :221
+                if self.format == "8-bit TIFF" or self.format == "GIF":  # :222
+                    if imp.bit_depth() == 24:                 # :223
+                        IJ.run(imp, "8-bit Color", "number=256")  # :224
+                    else:                                     # :225
+                        IJ.run(imp, "8-bit", "")              # :226
+                if self.output_image is not None and self.output_image is not imp:  # :228
+                    IJ.save_as(self.output_image, self.format,
+                               os.path.join(output_path, name))  # :229
+                else:                                         # :230
+                    IJ.save_as(imp, self.format,
+                               os.path.join(output_path, name))  # :231
+            BatchProcessor.save_output = True                 # :233
+            imp.close()                                       # :234
+
+    def run_macro(self, macro_text, imp):
+        """runMacro(String, ImagePlus), BatchProcessor.java:238-253."""
+        WindowManager.set_temp_current_image(imp)             # :239
+        interp = Interpreter()                                # :240
+        try:                                                  # :241
+            self.output_image = interp.run_batch_macro(macro_text, imp)  # :242
+        except NotTranscribed:
+            raise
+        except Exception as exc:                              # :243
+            interp.abort_macro()                              # :244
+            msg = str(exc)                                    # :245
+            if not (isinstance(exc, RuntimeError) and msg == macro.MACRO_CANCELED):  # :246
+                IJ.handle_exception(exc)                      # :247
+            return False                                      # :248
+        finally:                                              # :249
+            WindowManager.set_temp_current_image(None)        # :250
+        return True                                           # :252
+
     def process(self, input_path, output_path):
-        """run's tail, BatchProcessor.java:80-120 — the four validation arms.
+        """run's tail, BatchProcessor.java:80-120 — validation arms and batch dispatch.
 
         Reached with the two strings the dialog's fields would have held, as
         `batch_converter.BatchConverter.convert` is and for the same reason. Both of this
@@ -1028,7 +1098,18 @@ class BatchProcessor:
         if self.macro == "":                                  # :101
             self.error(NO_MACRO_CODE)                         # :102
             return                                            # :103
-        _refuse_processing()                                  # :105-120
+        IJ.reset_escape()                                     # :107
+        if self.virtual_stack is not None:                    # :108
+            self.process_virtual_stack(output_path)           # :109
+        else:                                                 # :110
+            self.process_folder(input_path, output_path)      # :111
+        IJ.show_progress(1.0)                                 # :112
+        if self.gd is not None:                               # :117
+            self.macro = self.gd.get_text_area1().text
+        if self.macro != "":                                  # :118
+            macros_dir = get_directory("macros")
+            if macros_dir is not None:
+                IJ.save_string(self.macro, macros_dir + MACRO_FILE_NAME)  # :119
 
 
 # ---------------------------------------------------------------------------

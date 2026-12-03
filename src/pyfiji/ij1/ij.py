@@ -1065,6 +1065,8 @@ class Ij:
         #: Every class handed to `IJ.register`, in order. Not ij1's — see `register`,
         #: which is a no-op in ij1 too whenever `IJ.getInstance()` is null.
         self.registered: list = []
+        # IJ.java:74 — `private static boolean redirectErrorMessages`.
+        self._redirect_error_messages = False
         # IJ.java:75 — `private static boolean escapePressed`.
         self._escape_pressed = False
         # IJ.java:69 — `private static boolean macroRunning`. See `macro_running` for
@@ -1226,6 +1228,7 @@ class Ij:
         # `:134` — `ij=null` and `applet=null`. See the docstring.
         self.progress_listener = None                         # :134, `progressBar=null`
         self.set_text_panel(None)                             # :134, `textPanel=null`
+        self._redirect_error_messages = False
 
     # -- IJ.beep, IJ.java:920-922 -----------------------------------------
     def beep(self):
@@ -1314,6 +1317,30 @@ class Ij:
             self.error(f"This plugin or macro requires ImageJ {version} or later. Use\n"
                        f"Help>Update ImageJ to upgrade to the latest version.")
         return less_than                                         # :1242
+
+    # -- IJ.run, IJ.java:300-332, :410-420 ---------------------------------
+    def run(self, *args):
+        """`IJ.run`, IJ.java:300-339 and :410-420 — run a command with optional image and options."""
+        from pyfiji.ij1 import executer
+
+        if len(args) == 1:                                    # :300-302
+            command, options, imp = args[0], None, None
+        elif len(args) == 2:
+            if isinstance(args[0], str):                      # :310-332
+                command, options, imp = args[0], args[1], None
+            else:                                             # :410-420
+                imp, command, options = args[0], args[1], ""
+        elif len(args) == 3:
+            first, command, options = args
+            if (first is not None and not hasattr(first, "stack_size")
+                    and hasattr(first, "do_statements")):     # :335-339
+                imp = None
+            else:                                             # :410-420
+                imp = first
+        else:
+            raise TypeError(
+                f"IJ.run() takes 1 to 3 positional arguments, got {len(args)}")
+        return executer.run_with_options(command, options, imp)
 
     # -- IJ.runMacro, IJ.java:153-166 --------------------------------------
     def run_macro(self, macro, arg=""):
@@ -1915,22 +1942,52 @@ class Ij:
         null title is the wrapper that aborts afterwards. `new_image._size` is the one site
         that uses it, and its own docstring now says so. `docs/wayfinder/edm-rows.md` §6.
 
-        `redirectErrorMessages` (`:845-851`) is not transcribed — it needs a Log window that
-        commands can point errors at, and no PyFiji command sets it.
+        `redirectErrorMessages` (`:845-851`) redirects errors to `IJ.log` and skips the
+        macro abort when `title` contains `"Open"` or `"Reader"`.
         """
         from pyfiji.ij1 import macro
 
-        text = f"{title}: {msg}" if msg is not None else title
         if msg is not None and str(msg).endswith(macro.MACRO_CANCELED):
             # :840-841 — an error whose text is the cancel sentinel is **not shown**, and
             # not aborted either: the return is before both.
             return
-        self.last_error_message = msg if msg is not None else title   # :844
-        self.logs.append(f"<<error>> {text}")
-        if self.log_listener is not None:
-            self.log_listener(f"<<error>> {text}")
-        if title is not None:                              # :843, :852-853
-            macro.abort()
+        title2 = title if (title is not None and msg is not None) else "ImageJ"  # :842
+        abort_macro = title is not None                       # :843
+        actual_msg = msg if msg is not None else title
+        text = f"{title}: {msg}" if msg is not None else title
+        self.last_error_message = actual_msg                  # :844
+        if self._redirect_error_messages:                     # :845
+            self.log(f"{title2}: {actual_msg}")               # :846
+            if (abort_macro and msg is not None
+                    and ("Open" in title or "Reader" in title)):  # :847
+                abort_macro = False                           # :848
+        else:                                                 # :849-850
+            self.logs.append(f"<<error>> {text}")
+            if self.log_listener is not None:
+                self.log_listener(f"<<error>> {text}")
+        self._redirect_error_messages = False                 # :851
+        if abort_macro:                                       # :852
+            macro.abort()                                     # :853
+
+    def redirect_error_messages(self, redirect=True):
+        """`IJ.redirectErrorMessages`, IJ.java:2400-2409."""
+        self._redirect_error_messages = bool(redirect)        # :2401, :2407
+        self.last_error_message = None                        # :2402, :2408
+
+    def redirecting_error_messages(self):
+        """`IJ.redirectingErrorMessages`, IJ.java:2412-2414."""
+        return self._redirect_error_messages                  # :2413
+
+    def handle_exception(self, exc):
+        """`IJ.handleException(Throwable)`, IJ.java:2492-2514."""
+        import traceback
+        from pyfiji.ij1 import macro
+
+        if str(exc) == macro.MACRO_CANCELED:                  # :2497
+            return                                            # :2498
+        tb = "".join(traceback.format_exception(
+            type(exc), exc, exc.__traceback__))
+        self.log(tb)                                          # :2513
 
     def set_auto_threshold(self, imp, method):
         """IJ.setAutoThreshold, IJ.java:1491-1510 — *"Replaced by
@@ -2985,6 +3042,29 @@ class Ij:
             if command is None or command.startswith("ij.plugin.LutLoader"):   # :2471
                 out.append(label)                                          # :2472
         return out                                                         # :2474
+
+    def save_string(self, string, path=""):
+        """`IJ.saveString(String, String)`, IJ.java:2190-2217."""
+        return self._write_string(string, path, False)
+
+    def _write_string(self, string, path, append):
+        """`IJ.write(String, String, boolean)`, IJ.java:2201-2217."""
+        if path is None or path == "":                        # :2202
+            from pyfiji.ij1.save_dialog import SaveDialog
+
+            msg = "Append String..." if append else "Save String..."    # :2203
+            sd = SaveDialog(msg, "Untitled", ".txt")        # :2204
+            name = sd.get_file_name()                       # :2205
+            if name is None:                                # :2206
+                return None
+            path = (sd.get_directory() or "") + name        # :2207
+        try:                                                # :2209
+            mode = "a" if append else "w"
+            with open(os.fspath(path), mode, encoding="utf-8") as out:  # :2210-2212
+                out.write("" if string is None else str(string))
+        except OSError as exc:                              # :2213
+            return str(exc)                                 # :2214
+        return None                                         # :2216
 
     def open_as_string(self, path):
         """`IJ.openAsString(String)`, IJ.java:2223-2252 — a text file, **line by line.**

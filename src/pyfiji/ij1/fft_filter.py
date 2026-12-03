@@ -135,9 +135,9 @@ import math
 
 import numpy as np
 
-from pyfiji.ij1 import (blitter, composite_image, contrast_enhancer, fht,
-                        generic_dialog, image_plus, image_processor, plugin_filter,
-                        shortfall)
+from pyfiji.ij1 import (blitter, color_processor, composite_image,
+                        contrast_enhancer, fht, generic_dialog, image_plus,
+                        image_processor, plugin_filter, shortfall)
 from pyfiji.ij1.ij import IJ, URL2
 from pyfiji.ij1.image_plus import COLOR_RGB
 
@@ -204,23 +204,9 @@ def reset():
     PROCESS_STACK = False
 
 
-#: The one absence on this row, phrased as the mechanism rather than as this class
-#: (`gel_analyzer.NOT_TRANSCRIBED`'s contract). Not a `MENU_GAPS` value: the label is built
-#: and this refuses on a pixel type, which is `fft_custom_filter`'s position one class over.
-NOT_TRANSCRIBED = {
-    "brightness": (
-        "ColorProcessor.getBrightness and ColorProcessor.setBrightness, the pair ij1 "
-        "filters a 24-bit image through -- filter:65 extracts the brightness plane and "
-        "filter:137 writes the filtered floats back into the colour image "
-        "(ColorProcessor.java's HSB round trip). ij1/color_processor.py has neither, and "
-        "inventing one would decide the colour model's brightness definition from this row "
-        "rather than from the class that owns it"),
-}
-
-
-def _refuse(key: str):
-    """One raiser, so the two sites that reach the absent pair say the same sentence."""
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+#: All pixel depths are transcribed (`ColorProcessor.getBrightness`/`setBrightness`
+#: landed in `ij1/color_processor.py`).
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 #: `1` promoted to `float` in every `1 - x` of `filterLargeSmall`. A named constant because
@@ -346,9 +332,13 @@ class FFTFilter:
         """
         ip2 = plane                                                  # :62
         if ip2.image_type == COLOR_RGB:                              # :63-66
-            self._show_status("Extracting brightness")
-            _refuse("brightness")
-        roi_rect = image_processor.set_roi(ip2, roi)                 # :67
+            self._show_status("Extracting brightness")               # :64
+            ip2 = color_processor.get_brightness(ip2)                # :65
+            # `getBrightness()` builds a fresh FloatProcessor with no ROI, so `:67` reads
+            # the full plane regardless of any ROI on `ip`.
+            roi_rect = image_processor.set_roi(ip2, None)            # :67
+        else:
+            roi_rect = image_processor.set_roi(ip2, roi)             # :67
         max_n = max(roi_rect[2], roi_rect[3])                        # :68
         sharpness = (100.0 - TOLERANCE_DIA) / 100.0                  # :69
         do_scaling = DO_SCALING_DIA                                  # :70
@@ -402,8 +392,8 @@ class FFTFilter:
             ip2 = image_processor.convert_to_short(ip2, do_scaling)
         elif bit_depth == 24:                                         # :134-138
             # `:135`'s `ip.snapshot()` is the header's named absence.
-            self._show_status("Setting brightness")
-            _refuse("brightness")
+            self._show_status("Setting brightness")                  # :136
+            plane = color_processor.set_brightness(plane, ip2)       # :137
         # `:139` — `case 32: break;`, a float image keeps the filtered floats as they are.
 
         if bit_depth != 24:                                           # :143

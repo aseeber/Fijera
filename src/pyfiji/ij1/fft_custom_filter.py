@@ -64,8 +64,9 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import (contrast_enhancer, fft_filter, fht, generic_dialog,
-                        image_processor, plugin_filter, shortfall, window_manager)
+from pyfiji.ij1 import (color_processor, contrast_enhancer, fft_filter, fht,
+                        generic_dialog, image_processor, plugin_filter,
+                        shortfall, window_manager)
 from pyfiji.ij1.image_plus import COLOR_RGB
 from pyfiji.ij1.ij import IJ, URL2
 
@@ -87,23 +88,9 @@ def reset():
     PROCESS_STACK = False
 
 
-#: The one absence on this row, phrased as the mechanism rather than as this class
-#: (`gel_analyzer.NOT_TRANSCRIBED`'s contract). Not a `MENU_GAPS` value: the label is built
-#: and this refuses on an image shape, which is `animator._hyperstack_fog`'s position.
-NOT_TRANSCRIBED = {
-    "rgb": (
-        "ColorProcessor.getBrightness and ColorProcessor.setBrightness, the pair ij1 "
-        "filters an RGB image through -- newFHT:100 transforms the brightness plane alone "
-        "and doInverseTransform:77 writes the filtered brightness back into a saved copy of "
-        "the colour image (ColorProcessor.java's HSB round trip). ij1/color_processor.py has "
-        "neither, and inventing one would decide the colour model's brightness definition "
-        "from this row rather than from the class that owns it"),
-}
-
-
-def _refuse(key: str):
-    """One raiser, so the class door and the row door say the same sentence."""
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+#: All pixel depths are transcribed (`ColorProcessor.getBrightness`/`setBrightness`
+#: landed in `ij1/color_processor.py`).
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 class FFTCustomFilter:
@@ -254,8 +241,11 @@ class FFTCustomFilter:
         elif bit_depth == 16:                                      # :74
             ip2 = image_processor.convert_to_short(ip2, True)
         elif bit_depth == 24:                                      # :75-80
-            self._show_status("Setting brightness")
-            _refuse("rgb")
+            self._show_status("Setting brightness")                # :76
+            fht_obj.rgb = color_processor.set_brightness(
+                fht_obj.rgb, ip2)                                  # :77
+            ip2 = fht_obj.rgb                                      # :78
+            fht_obj.rgb = None                                     # :79
         # `:81` — `case 32: break;`, a float image keeps the filtered floats as they are.
         return image_processor.insert(plane, ip2, 0, 0)            # :83
 
@@ -287,11 +277,16 @@ class FFTCustomFilter:
                      width, height)                                # :95-96
         fft_filter_obj = fft_filter.FFTFilter()                    # :97
         if plane.image_type == COLOR_RGB:                          # :98-102
-            self._show_status("Extracting brightness")
-            _refuse("rgb")
-        tiled = fft_filter_obj.tile_mirror(plane, size, size,      # :104
-                                           self.rect[0], self.rect[1])
-        fht_obj = fht.FHT(tiled)
+            self._show_status("Extracting brightness")             # :99
+            ip2 = color_processor.get_brightness(plane)            # :100
+            tiled = fft_filter_obj.tile_mirror(
+                ip2, size, size, self.rect[0], self.rect[1])       # :101
+            fht_obj = fht.FHT(tiled)                               # :101
+            fht_obj.rgb = plane.like(plane.pixels.copy())          # :102
+        else:
+            tiled = fft_filter_obj.tile_mirror(plane, size, size,  # :104
+                                               self.rect[0], self.rect[1])
+            fht_obj = fht.FHT(tiled)                               # :104
         fht_obj.original_width = self.original_width               # :105
         fht_obj.original_height = self.original_height             # :106
         fht_obj.original_bit_depth = self.imp.bit_depth()            # :107
