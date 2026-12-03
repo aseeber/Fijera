@@ -8,18 +8,16 @@
 **And it is the branch every one of `Image ▸ Type`'s nine rows takes on both of ADR 0014's
 specimens**, because both of those are stacks too — which is why
 [#365](https://github.com/aseeber/PyFiji/issues/365) had to bring the rest of this class in
-at once. All ten of ij1's methods are here now: `convertToGray8`, `convertRGBToGray8`,
-`convertToGray16`, `convertToGray32`, `convertToRGB`, `convertToRGBHyperstack`,
-`convertToHSBHyperstack`, `convertToHSB32Hyperstack`, `convertToLabHyperstack` and
-`convertToIndexedColor`.
+at once. All ten of ij1's methods are here now and all ten are transcribed: `convertToGray8`,
+`convertRGBToGray8`, `convertToGray16`, `convertToGray32`, `convertToRGB`,
+`convertToRGBHyperstack`, `convertToHSBHyperstack`, `convertToHSB32Hyperstack`,
+`convertToLabHyperstack` and `convertToIndexedColor`.
 
-**Four of the nine are a type guard and then an absence** — `convertToRGBHyperstack`,
-`convertToHSBHyperstack`, `convertToHSB32Hyperstack` and `convertToIndexedColor` each open
-with `if (type!=COLOR_RGB) throw`, and that throw is the whole of what `RGB Stack`,
-`HSB Stack`, `HSB (32-bit)` and `8-bit Color` do on both specimens
-(`command-effects.tsv:149` and `:151-153`, four cells recorded twice and agreeing).
-`convertToLabHyperstack` is a **fifth** kind and is fully transcribed rather than partly,
-because ij1's own second guard refuses unconditionally — see that method.
+`convertToRGBHyperstack`, `convertToHSBHyperstack`, `convertToHSB32Hyperstack` and
+`convertToIndexedColor` each open with `if (type!=COLOR_RGB) throw`, and that throw is
+the whole of what `RGB Stack`, `HSB Stack`, `HSB (32-bit)` and `8-bit Color` do on both
+non-RGB specimens (`command-effects.tsv:149` and `:151-153`, four cells recorded twice
+and agreeing). `convertToLabHyperstack` refuses unconditionally — see that method.
 
 ONE RANGE FOR THE WHOLE STACK, READ ONCE, BEFORE THE LOOP
 =========================================================
@@ -82,7 +80,6 @@ from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import UnsupportedConversion, get_do_scaling
 from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
                                    ArrayPlanes)
-from pyfiji.ij1.shortfall import NotTranscribed
 
 
 class StackConverter:
@@ -707,6 +704,41 @@ class StackConverter:
 
         composite_converter.CompositeConverter().run("composite")   # :266
 
+    def _convert_to_hsb_hyperstack(self, *, thirty_two_bit: bool):
+        """Shared body for `convertToHSBHyperstack` (`:271-300`) and `convertToHSB32Hyperstack` (`:304-332`)."""
+        from pyfiji.ij1 import color_processor, composite_image, image_stack
+
+        if self.type != COLOR_RGB:                               # :272-273 / :305-306
+            raise UnsupportedConversion("RGB stack required")
+        imp = self.imp
+        stack1 = image_stack.stack_of(imp)                       # :274 / :307
+        n_slices = stack1.size()                                 # :276 / :309
+        cal = imp.calibration                                    # :277 / :310
+        out_type = GRAY32 if thirty_two_bit else GRAY8
+        stack2 = image_stack.Stack(imp.width, imp.height, out_type)  # :275 / :308
+        inc = max(n_slices // 20, 1)                             # :278-279 / :311-312
+        get_stack = (color_processor.get_hsb32_stack if thirty_two_bit
+                     else color_processor.get_hsb_stack)
+        for i in range(1, n_slices + 1):                         # :280 / :313
+            label = stack1.get_slice_label(i)                    # :281 / :314
+            stack_hsb = get_stack(stack1.get_processor(i))       # :282-283 / :315-316
+            if i == 1:
+                stack2.palette = stack_hsb.palette
+            for ch in (1, 2, 3):                                 # :284-286 / :317-319
+                stack2.add_slice(stack_hsb.get_pixels(ch), label)
+            if i % inc == 0:                                     # :287-290 / :320-323
+                IJ.show_progress(i / n_slices)
+                IJ.show_status(f"Converting to HSB: {i}/{n_slices}")
+        IJ.show_progress(1.0)                                    # :292 / :325
+        image_stack.set_stack(imp, stack2)                       # :293 / :326
+        if not thirty_two_bit:
+            imp.set_prop("HSB_Stack", "true")                    # :294
+        imp.set_calibration(cal)                                 # :295 / :327
+        imp.set_dimensions(3, n_slices, 1)                       # :296 / :328
+        ci = composite_image.new_composite(imp, composite_image.GRAYSCALE)  # :297 / :329
+        image_converter._show_headless_safe(ci)                  # :298 / :330
+        imp.hide()                                               # :299 / :331
+
     def convert_to_hsb_hyperstack(self):
         """StackConverter.convertToHSBHyperstack, StackConverter.java:271-300.
 
@@ -721,53 +753,21 @@ class StackConverter:
             ci.show();
             imp.hide();
 
-        The guard is the row's measured behaviour — `command-effects.tsv:152`, and see
-        `convert_to_rgb_hyperstack` for the argument.
-
-        **Three things beyond `Color.RGBtoHSB` that the body needs, and the third is why the
-        row cannot be finished quietly**: the slice count *triples* (`:284-286` adds three
-        slices per source slice), `setDimensions(3, nSlices, 1)` re-cuts the result as a
-        3-channel hyperstack over the **original** slice count (`:276`, read before the
-        loop), and `:297-299` builds a `CompositeImage`, **shows it, and hides the original**
-        — a window swap, the shape `ImagePlus.set_stack`'s docstring already names as absent
-        at `ImagePlus.java:867-878`.
-
         **`setProp("HSB_Stack", "true")` at `:294` is on this method and on neither of its
         two siblings.** `convertToHSB32Hyperstack` does not write it and
         `ImageConverter.convertToHSB` does not either, so an 8-bit HSB *hyperstack* carries a
-        property that an 8-bit HSB *stack* from the single-image path does not — and
-        `ImageStack.isHSB()` reads slice 1's label rather than the prop, so nothing in this
-        class reads it back. Recorded because it is a stored key a reference column would
-        see.
+        property that an 8-bit HSB *stack* from the single-image path does not.
         """
-        if self.type != COLOR_RGB:                               # :272-273
-            raise UnsupportedConversion("RGB stack required")
-        raise NotTranscribed(
-            "ColorProcessor.getHSBStack per slice (ColorProcessor.java:477-490) plus the "
-            "window swap at StackConverter.java:297-299 — new CompositeImage(imp, "
-            "IJ.GRAYSCALE), ci.show(), imp.hide(). The stack triples and "
-            "setDimensions(3, nSlices, 1) re-cuts it; see image_converter.convert_to_hsb "
-            "for the java.awt.Color.RGBtoHSB half")
+        self._convert_to_hsb_hyperstack(thirty_two_bit=False)
 
     def convert_to_hsb32_hyperstack(self):
         """StackConverter.convertToHSB32Hyperstack, StackConverter.java:304-332.
 
-        The float overload of the method above, and **the diff between them is one line**:
-        `getHSB32Stack` for `getHSBStack` at `:316`, and no `setProp("HSB_Stack", "true")`.
-        Everything else — the triple `addSlice`, `setDimensions(3, nSlices, 1)`, the
-        `CompositeImage` swap — is the same, and the status string still says
-        `"Converting to HSB: …"` with no 32 in it (`:322`).
-
-        The guard is `Image ▸ Type ▸ HSB (32-bit)`'s measured behaviour,
-        `command-effects.tsv:153`.
+        The float overload of `convertToHSBHyperstack`, using `getHSB32Stack` (`:316`) and
+        without `setProp("HSB_Stack", "true")`, while keeping `"Converting to HSB: …"`
+        (`:322`).
         """
-        if self.type != COLOR_RGB:                               # :305-306
-            raise UnsupportedConversion("RGB stack required")
-        raise NotTranscribed(
-            "ColorProcessor.getHSB32Stack per slice (ColorProcessor.java:494-507) plus the "
-            "window swap at StackConverter.java:329-331. Same body as "
-            "convertToHSBHyperstack but for getHSB32Stack and the absent "
-            "setProp('HSB_Stack', 'true')")
+        self._convert_to_hsb_hyperstack(thirty_two_bit=True)
 
     def convert_to_lab_hyperstack(self):
         """StackConverter.convertToLabHyperstack, StackConverter.java:336-341 — **and it
@@ -818,22 +818,39 @@ class StackConverter:
             imp.setStack(null, stack2);
             imp.setTypeToColor256();
 
-        The guard is `Image ▸ Type ▸ 8-bit Color`'s measured behaviour,
-        `command-effects.tsv:149`, and it is reached with `nColors == 256` because
-        `Converter.getNumber` returns that without showing its dialog for any
-        non-`COLOR_RGB` image (`Converter.java:176-177`) — so the row refuses **after**
-        deciding a colour count it never uses. See `converter._get_number`.
-
-        **The body quantises the whole stack as one image**, which is the part a reading
-        would get wrong: every slice is pasted side by side into a `width*size` wide montage,
-        `MedianCut` is run once over that, and the result is cropped back into slices. So all
-        the slices share one 256-entry palette and a stack converted slice by slice would
-        have a different answer per slice. `image_processor.insert` and `crop` are both
-        built; `ij.process.MedianCut` is not, and neither is `setTypeToColor256`.
+        **The body quantises the whole stack as one image**: every slice is pasted side by
+        side into a `width*size` wide montage, `MedianCut` is run once over that, and the
+        result is cropped back into slices so all slices share one palette.
         """
+        from pyfiji.ij1 import image_processor, image_stack, median_cut as median_cut_mod
+        from pyfiji.ij1.image_processor import Plane
+        from pyfiji.ij1.lut import Lut
+
+        imp = self.imp
         if self.type != COLOR_RGB:                               # :346-347
             raise UnsupportedConversion("RGB stack required")
-        raise NotTranscribed(
-            f"ij.process.MedianCut.convertToByte({int(n_colors)}) over the whole stack as "
-            "one width*size montage (StackConverter.java:350-359; MedianCut is 527 "
-            "untranscribed lines) and ImagePlus.setTypeToColor256 at :361")
+        width, height = imp.width, imp.height
+        stack = image_stack.stack_of(imp)                        # :348
+        size = stack.size()                                      # :349
+        montage = Plane(
+            np.zeros((height, width * size), dtype=np.uint32),
+            COLOR_RGB,
+        )                                                        # :350
+        for i in range(size):                                    # :351-352
+            montage = image_processor.insert(
+                montage, stack.get_processor(i + 1), i * width, 0)
+        mc = median_cut_mod.MedianCut(
+            montage.pixels, width * size, height)                # :353
+        pixels8, cm = mc.convert_to_byte(int(n_colors))          # :354
+        montage8 = Plane(pixels8, GRAY8, palette=cm.palette)
+        stack2 = image_stack.Stack(width, height, GRAY8,
+                                   palette=cm.palette)           # :355
+        for i in range(size):                                    # :356-359
+            cropped = image_processor.crop(
+                montage8, (i * width, 0, width, height))
+            stack2.add_slice(cropped.pixels, None)
+        image_stack.set_stack(imp, stack2)                       # :360
+        imp.luts = [Lut(cm.palette) for _ in range(imp.n_channels)]
+        imp.color_model = Lut(cm.palette)
+        image_converter._reset_byte_range(imp)
+        imp.set_type_to_color256()                               # :361
