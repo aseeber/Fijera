@@ -123,11 +123,8 @@ WHAT IS STILL NOT TRANSCRIBED
 =============================
 In ij1's order, and all of it reachable only from a widget or macro arm not yet built:
 `multiMeasure:1100-1207`; `multiCrop:1338-1378`;
-`drawOrFill:1465-1507`; `combine:1660-1673`, `and:1736-1781`, `xor:1783-1794`;
-`sort:1802-1818`; `specify:1820-1826`; `removePositions:1828-1897`;
 `options:1918-1959` with its `Prefs.showAllSliceOnly` and `useNamesAsLabels` writes;
-`scale:2407-2425`, `rotate:2437-2469` and `translate:2491-2507`; and the rest of
-`runCommand:2223-2325`, whose built verbs are `RUN_COMMAND_VERBS` below.
+`scale:2407-2425`, `rotate:2437-2469` and `translate:2491-2507`; and the remaining popup dialogs.
 
 `close()` at `:2660-2683` is built down to one statement and the statement is named: with
 *Show All* ticked and a canvas under the manager, ij1 asks *"Save the N displayed ROIs as an
@@ -306,9 +303,10 @@ instance = None
 #: (`:101`) and by `open`, `open_zip`, `save_one`, `save_multiple`, and `_save_zip`.
 error_message = None
 
-#: `:57-58`, `:66` — static `multiMeasure` state and cached result tables.
+#: `:57-59`, `:66` — static `multiMeasure` state, `restoreCentered`, and cached result tables.
 _measure_all = True                                               # :57
 _one_per_slice = True                                             # :58
+restore_centered = False                                          # :59
 _mm_results = None                                                # :66
 _mm_results2 = None                                               # :66
 
@@ -338,7 +336,7 @@ def reset_statics():
     Manager`'s whole committed cell is the arm that fires when `getInstance2()` is null.
     `tests/conftest.py` calls this beside the door.
     """
-    global instance, error_message, _measure_all, _one_per_slice
+    global instance, error_message, _measure_all, _one_per_slice, restore_centered
     global _mm_results, _mm_results2, _remove_channel, _remove_slice
     global _remove_frame
 
@@ -346,6 +344,7 @@ def reset_statics():
     error_message = None                                          # :73
     _measure_all = True                                           # :57
     _one_per_slice = True                                         # :58
+    restore_centered = False                                      # :59
     _mm_results = None                                            # :66
     _mm_results2 = None                                           # :66
     _remove_channel = False                                       # :1826
@@ -603,21 +602,18 @@ def _is_hyper_stack(imp):
 BUTTON_REFUSALS = {}
 
 #: The remaining popup verbs that are a **method of this class** and unbuilt.
-POPUP_METHODS = {
-    "AND": "RoiManager.and (RoiManager.java:1736-1781)",
-    "XOR": "RoiManager.xor (RoiManager.java:1783-1794)",
-}
+#: Empty as of B30-4 when `AND`, `OR (Combine)`, and `XOR` landed.
+POPUP_METHODS = {}
 
-#: `runCommand(String)`'s verbs that this port executes, `:2223-2325`. Everything else in that
-#: ladder raises, and a verb ij1's ladder does not have at all answers `False` the way ij1
-#: does (`:2322`) — the two are different answers and `run_command` keeps them apart.
+#: `runCommand(String)`'s verbs that this port executes, `:2223-2325`. All 30 verbs
+#: in ij1's single-arg ladder now execute; unknown verbs still answer `False` (`:2322`).
 RUN_COMMAND_VERBS = (
     "add", "add & draw", "update", "update2", "delete", "measure", "draw",
-    "fill", "label", "split", "sort", "multi measure", "multi plot",
-    "deselect", "reset", "show all", "show none", "show all with labels",
-    "show all without labels", "debug", "enable interrupts",
-    "remove channel info", "remove slice info", "remove frame info", "list",
-    "interpolate rois",
+    "fill", "label", "and", "or", "combine", "xor", "split", "sort",
+    "multi measure", "multi plot", "deselect", "reset", "show all",
+    "show none", "show all with labels", "show all without labels", "debug",
+    "enable interrupts", "remove channel info", "remove slice info",
+    "remove frame info", "list", "interpolate rois",
 )
 
 # The one sentence `Analyze ▸ Tools ▸ ROI Manager...` used to refuse with is deleted rather
@@ -780,7 +776,7 @@ class RoiManager:
         #: manager that has not been shown — ij1's second constructor (`:106-112`) is exactly
         #: that state and `text_panel.TextPanel.parent` is the same field for the same reason.
         self.window = None
-        self.restore_centered = False                             # :59
+        self.restore_centered = restore_centered                  # :59
         #: `:68`, `private boolean allowRecording`, set around `actionPerformed` (:215/:292)
         #: so button presses record macro lines where `runCommand` does not.
         self.allow_recording = False                              # :68
@@ -1755,6 +1751,174 @@ class RoiManager:
             imp.set_roi(r)                                        # :1986
             self.add_roi_prompting(False)                         # :1987
 
+    def combine(self):
+        """`combine()`, `RoiManager.java:1660-1673` — union of selected ROIs (or all ROIs)."""
+        imp = self.get_image()                                    # :1661
+        if imp is None:                                           # :1662
+            return
+        rois = self.get_selected_rois_as_array()                  # :1664
+        if len(rois) == 0:
+            return
+        if len(rois) == 1 and not IJ.is_macro():                  # :1665
+            self.error("More than one item must be selected, or none")  # :1666
+            return
+        if self._count_point_rois(rois) == len(rois):             # :1669
+            self._combine_points(imp, rois)                       # :1670
+        else:
+            self._combine_rois(imp, rois)                         # :1672
+
+    @staticmethod
+    def _count_point_rois(rois):
+        """`countPointRois(Roi[])`, `RoiManager.java:1675-1681`."""
+        return sum(1 for r in rois if r is not None and r.type == roi_module.POINT)
+
+    @staticmethod
+    def _combine_rois(imp, rois):
+        """`combineRois(ImagePlus, Roi[])`, `RoiManager.java:1683-1719`."""
+        from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+
+        if len(rois) == 1:                                        # :1684
+            roi2 = rois[0].clone()                                # :1685
+            roi2.set_position(0)                                  # :1686
+            roi2.group = 0                                        # :1687
+            imp.set_roi(roi2)                                     # :1688
+            return
+        IJ.reset_escape()                                         # :1691
+        acc = None                                                # :1692
+        seen_first = False
+        for i, r in enumerate(rois):                              # :1693
+            IJ.show_progress_index(i, max(len(rois) - 1, 1))      # :1694
+            if IJ.escape_pressed():                               # :1695
+                IJ.show_progress(1.0)                             # :1696
+                return
+            if r is None:
+                continue
+            if not r.is_area() and r.type != roi_module.POINT:    # :1700
+                r = roi_module.convert_line_to_area(r)            # :1701
+                if r is None:
+                    continue
+            if not seen_first:                                    # :1702
+                acc = r.clone()                                   # :1704
+                seen_first = True
+            else:
+                acc = shape_roi.or_(acc, r)                       # :1714
+        if seen_first:                                            # :1717
+            simplified = shape_roi.try_simplify(acc)              # :1718
+            if simplified is None:
+                imp.delete_roi()
+            else:
+                imp.set_roi(simplified)
+
+    @staticmethod
+    def _combine_points(imp, rois):
+        """`combinePoints(ImagePlus, Roi[])`, `RoiManager.java:1721-1730`."""
+        xs: list[float] = []
+        ys: list[float] = []
+        for r in rois:                                            # :1724
+            if r is None:
+                continue
+            rxs = r.xs if r.xs else (r.x,)                        # :1725
+            rys = r.ys if r.ys else (r.y,)
+            xs.extend(rxs)                                        # :1726-1727
+            ys.extend(rys)
+        if xs:
+            imp.set_roi(roi_module.polygon_roi_from_points(xs, ys, roi_module.POINT))  # :1729
+
+    def and_(self):
+        """`and()`, `RoiManager.java:1736-1781` — intersection of selected ROIs (or all ROIs)."""
+        from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+
+        imp = self.get_image()                                    # :1737
+        if imp is None:                                           # :1738
+            return
+        rois = self.get_selected_rois_as_array()                  # :1739
+        if len(rois) == 0:
+            return
+        if len(rois) == 1:                                        # :1740
+            self.error("More than one item must be selected, or none")  # :1741
+            return
+        n_point_rois = self._count_point_rois(rois)               # :1744
+        acc = None                                                # :1745
+        seen_first = False
+        point_roi = None                                          # :1746
+        for r in rois:                                            # :1747
+            if r is None:                                         # :1748
+                continue
+            if n_point_rois == 1 and r.type == roi_module.POINT:  # :1751, :1761
+                point_roi = r                                     # :1752, :1762
+                continue
+            if not seen_first:                                    # :1750
+                acc = r.clone()                                   # :1756
+                seen_first = True
+            else:
+                acc = shape_roi.and_(acc, r)                      # :1771
+        if not seen_first:                                        # :1774
+            return
+        if point_roi is not None:                                 # :1775
+            if acc is None:
+                imp.delete_roi()
+            else:
+                mask = roi_module.get_mask(acc)
+                pxs = point_roi.xs if point_roi.xs else (point_roi.x,)
+                pys = point_roi.ys if point_roi.ys else (point_roi.y,)
+                kept_x = []
+                kept_y = []
+                for px, py in zip(pxs, pys):
+                    ix, iy = int(round(px)), int(round(py))
+                    if acc.contains(ix, iy):
+                        if mask is None or mask[iy - acc.y, ix - acc.x] > 0:
+                            kept_x.append(px)
+                            kept_y.append(py)
+                if kept_x:
+                    imp.set_roi(roi_module.polygon_roi_from_points(
+                        kept_x, kept_y, roi_module.POINT))        # :1776
+                else:
+                    imp.delete_roi()
+        else:
+            simplified = shape_roi.try_simplify(acc)              # :1778
+            if simplified is None:
+                imp.delete_roi()
+            else:
+                imp.set_roi(simplified)
+        if self._record():                                        # :1779
+            from pyfiji.ij1 import recorder                       # noqa: PLC0415
+
+            recorder.record("roiManager", "AND")                  # :1780
+
+    def xor(self):
+        """`xor()`, `RoiManager.java:1783-1794` — symmetric difference of selected ROIs (or all ROIs)."""
+        from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+
+        imp = self.get_image()                                    # :1784
+        if imp is None:                                           # :1785
+            return
+        rois = self.get_selected_rois_as_array()                  # :1786
+        if len(rois) == 0:
+            return
+        if len(rois) == 1:                                        # :1787
+            self.error("More than one item must be selected, or none")  # :1788
+            return
+        acc = None
+        seen_first = False
+        for r in rois:
+            if r is None:
+                continue
+            if not seen_first:
+                acc = r.clone()
+                seen_first = True
+            else:
+                acc = shape_roi.xor_(acc, r)
+        if seen_first:                                            # :1791-1792
+            simplified = shape_roi.try_simplify(acc)
+            if simplified is None:
+                imp.delete_roi()
+            else:
+                imp.set_roi(simplified)
+        if self._record():                                        # :1793
+            from pyfiji.ij1 import recorder                       # noqa: PLC0415
+
+            recorder.record("roiManager", "XOR")                  # :1793
+
     def interpolate_rois(self):
         """`interpolateRois()`, `RoiManager.java:295-299`."""
         from pyfiji.ij1 import roi_interpolator                   # noqa: PLC0415
@@ -2143,10 +2307,8 @@ class RoiManager:
         two read `PointRoi` (`:720-721`), which ADR 0007 §6 declines, and one reads
         `Prefs.showAllPoints`, which `ij1/prefs.py` has no entry for.
 
-        `restoreCentered` (`:59`) is a static with one writer — `restoreCentered(boolean)` at
-        `:2920-2922`, which nothing in this tree calls — so the two arms that read it
-        (`:736`, `:745-751`) take their false branch and the `ic.getSrcRect()` recentring is
-        unreachable. Named rather than written, #536's rule.
+        `restoreCentered` (`:59`) is a module static synced with `RoiManager.restore_centered(flag)`
+        (`RoiManager.java:2821-2823`) and `run_command("centered", flag)` (`:2380-2383`).
         """
         if index >= len(self.rois):                               # :701
             return False
@@ -2184,24 +2346,42 @@ class RoiManager:
                             imp.set_slice(n)                      # :732, setPosition(n)
                     else:                                         # :733
                         imp.set_slice(n)                          # :734
-        if self.show_all_state and not self.no_update_mode:       # :736
-            imp.roi = roi                                         # :738, setRoi(roi)
-            return True                                           # :739
-        roi2 = roi.clone()                                        # :741
-        r = roi2.bounds_rect()                                    # :742
-        width, height = imp.width, imp.height                     # :743
+        centered = self.restore_centered or (instance is None and restore_centered)
+        if self.show_all_state and not centered and not self.no_update_mode:  # :738
+            imp.roi = roi                                         # :740, setRoi(roi)
+            return True                                           # :741
+        roi2 = roi.clone()                                        # :743
+        r = roi2.bounds_rect()                                    # :744
+        width, height = imp.width, imp.height                     # :745
+        if centered:                                              # :746
+            ic = imp.get_canvas()                                 # :747
+            if ic is not None:                                    # :748
+                r1 = ic.get_src_rect()                            # :749
+                r2 = roi2.bounds_rect()                           # :750
+                roi2.set_location(                                # :751
+                    r1[0] + r1[2] // 2 - r2[2] // 2,
+                    r1[1] + r1[3] // 2 - r2[3] // 2,
+                )
         if (r[0] >= width or r[1] >= height
-                or (r[0] + r[2]) < 0 or (r[1] + r[3]) < 0):       # :753
-            if roi2.type != roi_module.POINT:                     # :754
-                roi2.set_location((width - r[2]) // 2, (height - r[3]) // 2)   # :755
-        # `:757-761` — `setRoi(roi2, false)` then clear the flag, or `setRoi(roi2, true)`.
+                or (r[0] + r[2]) < 0 or (r[1] + r[3]) < 0):       # :754
+            if roi2.type != roi_module.POINT:                     # :755
+                roi2.set_location((width - r[2]) // 2, (height - r[3]) // 2)   # :756
+        # `:758-762` — `setRoi(roi2, false)` then clear the flag, or `setRoi(roi2, true)`.
         # The boolean is `updateDisplay`, and the selection here is a plain field with no
         # repaint hanging off it, so the two arms are the same assignment and the only live
         # difference is the clear.
-        if self.no_update_mode:                                   # :757
-            self.no_update_mode = False                           # :759
-        imp.roi = roi2                                            # :758, :761
-        return True                                               # :762
+        if self.no_update_mode:                                   # :758
+            self.no_update_mode = False                           # :760
+        imp.roi = roi2                                            # :759, :762
+        return True                                               # :763
+
+    @staticmethod
+    def restore_centered(b):
+        """`restoreCentered(boolean)`, `RoiManager.java:2821-2823`."""
+        global restore_centered
+        restore_centered = bool(b)                                # :2822
+        if instance is not None:
+            instance.restore_centered = restore_centered
 
     def restore_without_update(self, imp, index):
         """`restoreWithoutUpdate(ImagePlus, int)`, `RoiManager.java:766-771`."""
@@ -2477,8 +2657,18 @@ class RoiManager:
                 # placement and therefore `ui/roi_manager.py`'s; reaching it here would mean the
                 # window had asked the model to open its own menu.
                 return
+            elif label == "OR (Combine)":                         # :249
+                self.combine()                                    # :250
+                if self._record():                                # :251
+                    from pyfiji.ij1 import recorder               # noqa: PLC0415
+
+                    recorder.record("roiManager", "Combine")      # :251
             elif label == "Split":                                # :252
                 self.split()                                      # :253
+            elif label == "AND":                                  # :254
+                self.and_()                                       # :255
+            elif label == "XOR":                                  # :256
+                self.xor()                                        # :257
             elif label == "Multi Measure":                        # :260
                 self.multi_measure("")                            # :261
             elif label == "Multi Plot":                           # :262
@@ -2663,8 +2853,12 @@ class RoiManager:
                 self.draw_or_fill(FILL)                           # :2260
             elif cmd == "label":                                  # :2261
                 self.draw_or_fill(LABEL)                          # :2262
-            elif cmd in ("and", "or", "combine", "xor"):          # :2263-2268
-                self._refuse_verb(cmd)
+            elif cmd == "and":                                    # :2263
+                self.and_()                                       # :2264
+            elif cmd == "or" or cmd == "combine":                 # :2265
+                self.combine()                                    # :2266
+            elif cmd == "xor":                                    # :2267
+                self.xor()                                        # :2268
             elif cmd == "split":                                  # :2269
                 self.split()                                      # :2270
             elif cmd == "sort":                                   # :2271
@@ -2766,7 +2960,9 @@ class RoiManager:
                 prefs.show_all_slice_only = (name == "true")      # :2377
                 return True                                       # :2379
             if cmd == "centered":                                 # :2380
-                self.restore_centered = (name == "true")          # :2381
+                global restore_centered
+                restore_centered = (name == "true")               # :2381
+                self.restore_centered = restore_centered
                 return True                                       # :2383
             if cmd == "usenames":                                 # :2384
                 prefs.use_names_as_labels = (name == "true")      # :2385
@@ -3078,20 +3274,9 @@ def multi_measure(imp, rois, append_results=False):
     return rt_multi                                               # :1249
 
 
-#: `runCommand`'s verbs that exist in ij1's ladder and not here, `verb -> sentence`. Read by
-#: `run_command`'s penultimate arm, and separate from `BUTTON_REFUSALS` because the two
-#: tables answer different questions: that one is *what does this widget do*, this one is
-#: *what does this macro verb do*, and ij1 spells the same action differently in each.
-#:
-#: Declared after the class because three of the sentences name methods and one names a
-#: module-level constant, and because `RUN_COMMAND_VERBS` above is the complement a test
-#: reads against `:2223-2325`.
-_RUN_COMMAND_LADDER = {
-    "and": "RoiManager.and (RoiManager.java:1736-1781)",
-    "or": "RoiManager.combine (RoiManager.java:1660-1673)",
-    "combine": "RoiManager.combine (RoiManager.java:1660-1673)",
-    "xor": "RoiManager.xor (RoiManager.java:1783-1794)",
-}
+#: `runCommand`'s verbs that exist in ij1's ladder and not here, `verb -> sentence`.
+#: Empty as of B30-4 when `and`, `or`, `combine`, and `xor` landed.
+_RUN_COMMAND_LADDER = {}
 
 
 # ---------------------------------------------------------------------------

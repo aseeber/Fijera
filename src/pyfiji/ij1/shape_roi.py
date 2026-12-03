@@ -67,12 +67,11 @@ it.
 
 NOT TRANSCRIBED, AND THE FIRST GROUP IS ONE ABSENCE WITH FOUR NAMES
 ====================================================================
-* **`or`, `and`, `xor`, `not` and `unaryOp`** (`:193-268`) — every one of them is
-  `new Area(shape)` plus one `java.awt.geom.Area` method and then `shapeToRoi()`. ADR 0007 §6
-  declines `Area`, and the two refusals in this tree that name `ShapeRoi.and` by that method
-  name keep their sentences unchanged: `ij1/duplicator.py:706` (`cropRoi`'s edge clip, an
-  **arm** of a built row) and `ij1/resizer.py:247`. Neither is a label, which is why the
-  mechanism queue falls by one row rather than by three.
+* ~~**`or`, `and`, `xor`, `not` and `unaryOp`** (`:193-268`)~~ — **LANDED IN B30-4 (`or_`, `and_`, `xor_`, `not_`, `unary_op`)**
+  via exact integer-pixel rasterization (`roi.get_mask` / `oval_mask` / `PolygonFiller` /
+  `convert_line_to_area`) onto the common bounding box followed by `threshold_to_selection.convert`
+  and `try_simplify` (returning `None` on an empty result). `ij1/duplicator.py:706` and
+  `ij1/resizer.py:247` keep their existing refusal sentences for their own arms until wired.
 
   **Three more sentences named *the class* and had to be corrected rather than kept**, which
   is the sharper half of the same point: `ij1/roi.py`'s two `float_polygon` arms now name
@@ -595,12 +594,22 @@ def create_roi(roi, x_points, y_points, roi_type):
     if roi_type == roi_module.TRACED_ROI:                               # :577
         return _polygon_roi(roi_module.to_int_r(x_points),              # :578
                             roi_module.to_int_r(y_points), roi_type)
+    if roi_type in (roi_module.POLYGON, roi_module.FREEROI,             # :580
+                    roi_module.POLYLINE, roi_module.FREELINE,
+                    roi_module.ANGLE):
+        if all_integer(x_points) and all_integer(y_points):
+            return roi_module.polygon_roi_from_points(
+                roi_module.to_int_r(x_points),
+                roi_module.to_int_r(y_points),
+                roi_type,
+                sub_pixel=False,
+            )
+        return roi_module.polygon_roi_from_points(
+            x_points, y_points, roi_type, sub_pixel=True,
+        )
     raise NotTranscribed(
-        "PyFiji has no ij.gui.Line and no float ij.gui.PolygonRoi constructor, which is "
-        f"what ShapeRoi.createRoi:576 and :580 want for a roi of type {roi_type} — the "
-        "sub-pixel bounds of PolygonRoi.makePolygonRelative:1552-1566 and the vertex store "
-        "relative to it. Only a shape with a non-integer or diagonal edge reaches them, "
-        "which ThresholdToSelection's axis-parallel outlines never are")
+        "PyFiji has no ij.gui.Line constructor for ShapeRoi.createRoi:576 "
+        f"(roi_type={roi_type})")
 
 
 def _polygon_roi(xs, ys, roi_type):
@@ -816,8 +825,172 @@ def try_simplify(roi):
     not — so the stroke colour, fill colour and name of the composite are dropped on the floor
     by ij1 too, and a port that copied them would be the one diverging.
     """
+    if roi is None:
+        return None
     simplified = shape_to_roi(roi)                                      # :519
     return roi if simplified is None else simplified                    # :520
+
+
+def _roi_bool_mask(roi):
+    """Rasterize ``roi`` into ``(x, y, mask_bool)`` or ``None`` if empty."""
+    import numpy as np
+
+    if roi is None:
+        return None
+    if roi.is_line():                                                   # :270-271
+        roi = roi_module.convert_line_to_area(roi)
+        if roi is None:
+            return None
+    if roi.type == roi_module.POINT:                                    # :310-323
+        xs = roi.xs if roi.xs else (roi.x,)
+        ys = roi.ys if roi.ys else (roi.y,)
+        if not xs or not ys:
+            return None
+        ixs = [int(math.floor(v)) for v in xs]
+        iys = [int(math.floor(v)) for v in ys]
+        x0, y0 = min(ixs), min(iys)
+        w = max(ixs) - x0 + 1
+        h = max(iys) - y0 + 1
+        mask = np.zeros((h, w), dtype=bool)
+        for px, py in zip(ixs, iys):
+            mask[py - y0, px - x0] = True
+        return x0, y0, mask
+    if roi.width <= 0 or roi.height <= 0:
+        return None
+    if roi.type == roi_module.COMPOSITE and (
+            roi.shape is None or not roi.shape.segments):
+        return None
+    if roi.type == roi_module.RECTANGLE and roi.corner_diameter == 0:   # :286
+        return roi.x, roi.y, np.ones((roi.height, roi.width), dtype=bool)
+    raw_mask = roi_module.get_mask(roi)
+    if raw_mask is None:
+        return None
+    mask = np.asarray(raw_mask) > 0
+    if not np.any(mask):
+        return None
+    return roi.x, roi.y, mask
+
+
+def _trace_bool_mask(gx0, gy0, out_mask):
+    """Trace a boolean mask at ``(gx0, gy0)`` back into an IJ1 ``Roi`` or ``None``."""
+    import numpy as np
+    from pyfiji.ij1 import image_plus, threshold_to_selection
+    from pyfiji.ij1.image_processor import Plane
+
+    if not np.any(out_mask):
+        return None
+    plane = Plane(
+        np.where(out_mask, np.uint8(255), np.uint8(0)),
+        image_plus.GRAY8,
+    )
+    roi = threshold_to_selection.convert(plane, 255.0, 255.0)
+    if roi is None:
+        return None
+    bx, by, _, _ = roi.bounds_rect()
+    roi.set_location(bx + gx0, by + gy0)
+    return try_simplify(roi)
+
+
+def unary_op(r1, r2, op):
+    """`unaryOp(ShapeRoi, int)`, ShapeRoi.java:216-239 — 2D boolean set operation.
+
+    Rasterizes ``r1`` and ``r2`` onto their common integer bounding box, applies ``op``
+    (``OR``, ``AND``, ``XOR``, or ``NOT``), traces the resulting mask via
+    ``threshold_to_selection.convert``, shifts back to image coordinates, and simplifies
+    via ``try_simplify``. Returns ``None`` when the resulting region is empty.
+    """
+    import numpy as np
+
+    if op not in (OR, AND, XOR, NOT):
+        raise ValueError(f"Invalid ShapeRoi boolean op: {op}")
+
+    b1 = _roi_bool_mask(r1)
+    b2 = _roi_bool_mask(r2)
+
+    if op == AND:                                                       # :226
+        if b1 is None or b2 is None:
+            return None
+        x1, y1, m1 = b1
+        x2, y2, m2 = b2
+        h1, w1 = m1.shape
+        h2, w2 = m2.shape
+        gx0 = max(x1, x2)
+        gy0 = max(y1, y2)
+        gx1 = min(x1 + w1, x2 + w2)
+        gy1 = min(y1 + h1, y2 + h2)
+        if gx1 <= gx0 or gy1 <= gy0:
+            return None
+        out_mask = (
+            m1[gy0 - y1:gy1 - y1, gx0 - x1:gx1 - x1]
+            & m2[gy0 - y2:gy1 - y2, gx0 - x2:gx1 - x2]
+        )
+    elif op == NOT:                                                     # :228
+        if b1 is None:
+            return None
+        if b2 is None:
+            return (_trace_bool_mask(b1[0], b1[1], b1[2])
+                    if r1.is_line() else try_simplify(r1.clone()))
+        x1, y1, m1 = b1
+        x2, y2, m2 = b2
+        h1, w1 = m1.shape
+        h2, w2 = m2.shape
+        gx0, gy0 = x1, y1
+        ox0 = max(x1, x2)
+        oy0 = max(y1, y2)
+        ox1 = min(x1 + w1, x2 + w2)
+        oy1 = min(y1 + h1, y2 + h2)
+        if ox1 <= ox0 or oy1 <= oy0:
+            return (_trace_bool_mask(x1, y1, m1)
+                    if r1.is_line() else try_simplify(r1.clone()))
+        out_mask = m1.copy()
+        out_mask[oy0 - y1:oy1 - y1, ox0 - x1:ox1 - x1] &= ~m2[
+            oy0 - y2:oy1 - y2, ox0 - x2:ox1 - x2
+        ]
+    else:                                                               # :225, :227 (OR / XOR)
+        if b1 is None and b2 is None:
+            return None
+        if b1 is None:
+            return (_trace_bool_mask(b2[0], b2[1], b2[2])
+                    if r2.is_line() else try_simplify(r2.clone()))
+        if b2 is None:
+            return (_trace_bool_mask(b1[0], b1[1], b1[2])
+                    if r1.is_line() else try_simplify(r1.clone()))
+        x1, y1, m1 = b1
+        x2, y2, m2 = b2
+        h1, w1 = m1.shape
+        h2, w2 = m2.shape
+        gx0 = min(x1, x2)
+        gy0 = min(y1, y2)
+        gx1 = max(x1 + w1, x2 + w2)
+        gy1 = max(y1 + h1, y2 + h2)
+        gw, gh = gx1 - gx0, gy1 - gy0
+        g1 = np.zeros((gh, gw), dtype=bool)
+        g2 = np.zeros((gh, gw), dtype=bool)
+        g1[y1 - gy0:y1 - gy0 + h1, x1 - gx0:x1 - gx0 + w1] = m1
+        g2[y2 - gy0:y2 - gy0 + h2, x2 - gx0:x2 - gx0 + w2] = m2
+        out_mask = (g1 | g2) if op == OR else (g1 ^ g2)
+
+    return _trace_bool_mask(gx0, gy0, out_mask)
+
+
+def or_(r1, r2):
+    """`ShapeRoi.or(ShapeRoi)`, ShapeRoi.java:193 — union of ``r1`` and ``r2``."""
+    return unary_op(r1, r2, OR)                                         # :193
+
+
+def and_(r1, r2):
+    """`ShapeRoi.and(ShapeRoi)`, ShapeRoi.java:200 — intersection of ``r1`` and ``r2``."""
+    return unary_op(r1, r2, AND)                                        # :200
+
+
+def xor_(r1, r2):
+    """`ShapeRoi.xor(ShapeRoi)`, ShapeRoi.java:208 — symmetric difference of ``r1`` and ``r2``."""
+    return unary_op(r1, r2, XOR)                                        # :208
+
+
+def not_(r1, r2):
+    """`ShapeRoi.not(ShapeRoi)`, ShapeRoi.java:214 — set difference ``r1`` minus ``r2``."""
+    return unary_op(r1, r2, NOT)                                        # :214
 
 
 def get_float_polygon(roi, flatness, separate_subpaths, add_point_for_close,
