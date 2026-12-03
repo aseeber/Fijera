@@ -43,8 +43,6 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1.shortfall import NotTranscribed
-
 _UNSET = object()
 
 
@@ -352,10 +350,9 @@ class Overlay(list):
 
     def xor(self, indexes):
         """`Overlay.xor(int[])`, `Overlay.java:315-317` — delegates to `Roi.xor`."""
-        raise NotTranscribed(
-            "Roi.xor (Roi.java:2896-2920) and ShapeRoi.xor (java.awt.geom.Area.exclusiveOr), "
-            "which Overlay.xor (Overlay.java:315-317) delegates to; PyFiji's ij1/shape_roi.py "
-            "has no boolean area exclusive-or yet")
+        from pyfiji.ij1 import roi as roi_module                # noqa: PLC0415
+
+        return roi_module.Roi.xor(self.to_array(indexes))       # :316
 
     def create(self) -> Overlay:
         """`Overlay.create()`, `Overlay.java:320-331` — new empty `Overlay` with same properties."""

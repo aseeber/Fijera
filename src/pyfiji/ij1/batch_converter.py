@@ -58,33 +58,25 @@ a later reader finding them absent could not tell a reading from an oversight.
 
 NOT TRANSCRIBED
 ===============
-* `IJ.saveAs` (`:91`) — the write at the end of the conversion loop, and the reason `convert`
-  stops where it does rather than at the opener. `CONVERSION_ABSENT`, and the one absence of
-  this module a **click** can now reach: a user who fills both folders and presses *Convert*
-  gets the raise. `tools/silent_arms.py`'s `ROW_EXPOSURE` is what counts that, for
-  `batch_measure.MEASURE_ABSENT`'s reason.
 * `Prefs.set("batch.input"/"batch.output", …)` (`:97-98`) — the two writes at the very end of
-  the loop, behind `CONVERSION_ABSENT` and forbidden by
-  [ADR 0011](../../../docs/adr/0011-preferences.md) besides: every preference write stays
-  inside the session here, so the folders a user picks are not remembered across a run. The
-  read side (`:130`, `:138`) is what the next section is about and is equally absent, so the
-  pair is symmetric rather than half-built.
+  the loop, forbidden by [ADR 0011](../../../docs/adr/0011-preferences.md): every preference
+  write stays inside the session here, so the folders a user picks are not remembered across
+  a run. The read side (`:130`, `:138`) is what the next section is about and is equally
+  absent, so the pair is symmetric rather than half-built.
 * `GenericDialog.setOKLabel` (`:111`) — ~~*"`gel_analyzer.py:283` declares the same call
   absent … and `image_plus.py:2169` declares it a third time"*~~. **Built by #561**, one
   statement; those two modules' declarations are stale as of this commit and are corrected
   with it.
-* `IJ.redirectErrorMessages` (`:65`, `:70`) — the flag that sends an opener's error to the
-  Log instead of to a dialog.
 """
 from __future__ import annotations
 
 import os
+import time
 
-from pyfiji.ij1 import generic_dialog
+from pyfiji.ij1 import generic_dialog, image_processor, opener
 from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ, get_directory
+from pyfiji.ij1.ij import IJ, d2s, get_directory
 from pyfiji.ij1.image_processor import BILINEAR, INTERPOLATION_METHODS
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `BatchConverter.formats`, `:14` — the eleven `Output_format:` choices, in the order the
 #: `Choice` shows them. `ij.plugin.BatchProcessor` declares the identical list at
@@ -147,16 +139,6 @@ FOLDER_DEFAULT = ""
 #: distance from `addPanel` to `IJ.getDirectory` is two statements of ij1 and three tickets
 #: of this port.
 
-#: The conversion loop's own gap, `:48-99`. **Not a `MENU_GAPS` entry and therefore not a
-#: `command_survey.MECHANISM_NAMES` name**: no click of this row reaches it, because the
-#: dialog above refuses first, and a second name in the queue with no row behind it is dead
-#: vocabulary. `channel_arranger.PANEL_ABSENT`'s rule, from the other side — there the row
-#: runs and the named arm is unreachable, here the row refuses earlier.
-CONVERSION_ABSENT = (
-    "IJ.saveAs(ImagePlus,String,String) (:91), the write this loop exists for -- "
-    "ij1/file_saver.py saves a TIFF and ij1/writer.py is ij.plugin.filter.Writer, but the "
-    "static that dispatches eleven format names onto them is not here")
-
 
 #: `:14`'s eleven formats as a `Choice`, and the field count of the two panels, are the
 #: dialog's shape; this is its one remaining *number* that came off ij1's source rather than
@@ -189,11 +171,6 @@ OUTPUT_LABEL = "Output..."
 INPUT_WORD = "Input"
 OUTPUT_WORD = "Output"
 FOLDER_TITLE_SUFFIX = " Folder"
-
-
-def _refuse_conversion():
-    """The loop's raiser, which no row reaches. See `CONVERSION_ABSENT`."""
-    raise NotTranscribed(f"PyFiji has no {CONVERSION_ABSENT} yet")
 
 
 def is_directory(path):
@@ -473,7 +450,53 @@ class BatchConverter:
         if not is_directory(output_path):                     # :43-44
             IJ.error(ERROR_TITLE, BAD_OUTPUT_FOLDER + output_path)  # :45
             return                                            # :46
-        _refuse_conversion()                                  # :48-99
+        listing = os.listdir(input_path)                      # :48
+        IJ.reset_escape()                                     # :49
+        t0 = time.monotonic()                                 # :52
+        for i, name in enumerate(listing):                    # :53
+            if IJ.escape_pressed():                           # :54
+                break                                         # :55
+            path = os.path.join(input_path, name)             # :57
+            if is_directory(path):                            # :58
+                continue                                      # :59
+            if (name.startswith(".") or name.endswith(".avi")
+                    or name.endswith(".AVI")):                # :60
+                continue                                      # :61
+            IJ.show_status(f"{i}/{len(listing)}")             # :62
+            IJ.show_progress_index(i + 1, len(listing))       # :63
+            IJ.redirect_error_messages(True)                  # :65
+            try:
+                imp = opener.open_image(path, silent_mode=True)  # :69
+            finally:
+                IJ.redirect_error_messages(False)             # :70
+            if imp is None:                                   # :71
+                reader = ("Bio-Formats not found or"
+                          if self.use_bio_formats else "IJ.openImage()")  # :72
+                IJ.log(f"{reader} returned null: {path}")     # :73
+                continue                                      # :74
+            if self.scale != 1.0:                             # :76
+                width = int(self.scale * imp.width)           # :77
+                height = int(self.scale * imp.height)         # :78
+                ip = imp.processor()                          # :79
+                method = image_processor.set_interpolation_method(
+                    self.interpolation_method)                # :80
+                resized = image_processor.resize_averaging(   # :82
+                    ip, width, height,
+                    self.average_when_down_sizing,
+                    method=method)
+                imp.set_processor(None, resized.pixels, resized.image_type)
+            if self.format == "8-bit TIFF" or self.format == "GIF":  # :85
+                if imp.bit_depth() == 24:                     # :86
+                    IJ.run(imp, "8-bit Color", "number=256")  # :87
+                else:                                         # :88
+                    IJ.run(imp, "8-bit", "")                  # :89
+            IJ.save_as(imp, self.format,
+                       os.path.join(output_path, name))       # :91
+            imp.close()                                       # :92
+        elapsed = time.monotonic() - t0                       # :95
+        IJ.show_status(
+            f"{len(listing)} files converted in {d2s(elapsed, 2)} seconds")
+        IJ.show_progress(1.0)                                 # :96
 
 
 # ---------------------------------------------------------------------------

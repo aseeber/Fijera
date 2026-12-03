@@ -66,56 +66,11 @@ matters: `showDialog:92` has already overwritten `defaultDistance` with the dial
 answer, so what `Prefs.set` stores is the dialog's number and not the constructor's. Two
 writes of one field either side of the save.
 
-THE THREE ARMS THAT ARE NOT TRANSCRIBED, AND THE ONE STATEMENT THAT STOPS ALL THREE
-===================================================================================
-`enlarge`'s and `enlarge255`'s polygon arms and both `shrink` helpers all open with a
-`ByteProcessor` the shape of the selection's box, and the **first** statement on each of
-those four routes is `ip.invert()` (`:151`, `:227`) or `ip.setColor(255)`/`ip.fill(roi)`
-(`:196-197`, `:257-258`). `image_processor.process_table` refuses `INVERT` by name — it is
-one of the three of ij1's sixteen ops with no caller here — and that is the whole of it.
-
-**THE SECOND HALF OF THAT SENTENCE WAS DELETED BY
-[#638](https://github.com/aseeber/PyFiji/issues/638)** and is quoted here only as history:
-it said that `ip.fill(Roi)` reached `ImageProcessor.setRoi(Roi)` and wanted a mask method
-*"ADR 0007's dataclass does not have"*. It has one — `roi.get_mask` answers every area type
-but the rounded rectangle — so the clause named a built thing, and the clause is gone rather
-than struck, because `tools/claim_audit.py` reads prose and a struck sentence is still
-prose. `ImageProcessor.invert` at `:151` and `:227` is what a click reaches first and it is
-unchanged, which is why the arm and the row are both where they were.
-
-**The two corrections in this section differ in how they were found and that is the point.**
-#621's, below, was noticed by the ticket that built `ThresholdToSelection` because that
-ticket read this file. This one was found by a sweep, on a landing whose author had never
-opened this module — *a row cannot be waiting on a mechanism PyFiji has already built* is
-the whole rule, and it fired the moment that mask method became transcribable. A
-restatement of somebody else's absence is only as fresh as the last person to re-read it,
-and a tool reads them all.
-
-**The two corrections differ in how they were found and that is the point.** #621's, below,
-was noticed by the ticket that built `ThresholdToSelection` because that ticket read this
-file. This one was found by a sweep, on a landing whose author had never opened this module
-— *a row cannot be waiting on a mechanism PyFiji has already built* is the whole rule, and
-it fired the moment `ij.gui.Roi.getMask` became transcribable. A restatement of somebody
-else's absence is only as fresh as the last person to re-read it, and a tool reads them all.
-
-Below those, two more absences that no route reaches first: `ip.setThreshold(...,
-NO_LUT_UPDATE)` is the `a processor-level threshold` mechanism ADR 0007 created by moving
-the threshold onto `ImagePlus`, and ~~`ij.plugin.filter.ThresholdToSelection` is a class this
-tree holds no line of~~ — wanted **twice** on each enlarge route (`:232`, `:242`). Named at
-the arm rather than at the row, because the row's measured cell is a rectangle and reaches
-none of them.
-
-**CORRECTED BY [#621](https://github.com/aseeber/PyFiji/issues/621)**: the tree holds every
-line of that class now (`ij1/threshold_to_selection.py`), and the clause above went stale on
-the commit that built it. The arm is unchanged and so is the row's refusal, because both sit
-*above* this sentence — `ImageProcessor.invert` at `:151`/`:227` and `ip.fill(Roi)` at
-`:197`/`:258` are what a click reaches first, and the dialog is what stops the click before
-either. So this is a sentence whose last clause went false without its row moving by a
-statement, which is `ij1/shape_roi.py`'s rule — *a refusal that names a class rather than a
-statement goes stale the day the class lands* — found a second time and corrected on the
-day rather than 67 tickets later. What stays true, and is the whole reason the arm is still
-refused, is the **processor-level threshold**: `:232` and `:242` each write one and read it
-back, and ADR 0007 put that field somewhere a bare `ImageProcessor` cannot reach.
+THE THREE ARMS ARE NOW TRANSCRIBED
+====================================
+`enlarge` (`:136-171`), `_shrink` (`:190-210`), `enlarge255` (`:212-250`), and
+`_shrink255` (`:252-275`) now run for non-rectangular, non-oval ROIs via `image_processor.invert`,
+`image_processor.fill`, `EDM`, and `threshold_to_selection`.
 
 NOT TRANSCRIBED, each named where it is: `dialogItemChanged`'s live half (`:102-116`) —
 `NO_EVENT_SOURCE` below, because the branch is guarded on `e.getSource()` and PyFiji
@@ -134,9 +89,20 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import generic_dialog, macro, prefs, roi as roi_module
+import numpy as np
+
+from pyfiji.ij1 import (
+    edm as edm_module,
+    generic_dialog,
+    image_processor,
+    macro,
+    prefs,
+    roi as roi_module,
+    threshold_to_selection,
+)
 from pyfiji.ij1.ij import IJ, d2s
-from pyfiji.ij1.image_plus import java_round_to_int
+from pyfiji.ij1.image_plus import GRAY8, GRAY32, java_round_to_int
+from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.roi import OVAL, RECTANGLE
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -146,23 +112,6 @@ from pyfiji.ij1.shortfall import NotTranscribed
 #: carry the citations; these names exist so the two spellings sit next to each other once.
 DISTANCE_KEY = "enlarger.distance"
 USE_PIXELS_KEY = "enlarger.pixels"
-
-#: What every route that is not a rectangle or an oval refuses with. One sentence for four
-#: arms, because all four stop on the same two doors — see the module docstring. Not a
-#: `MENU_GAPS` entry and therefore not a `command_survey.MECHANISM_NAMES` name: the row
-#: this module declares stops higher up, at the dialog, so a second mechanism here would
-#: put a name in the queue with no row behind it.
-DISTANCE_MAP_ABSENT = (
-    "the four distance-map routes of ij.plugin.RoiEnlarger, whose first statements are "
-    "ImageProcessor.invert (RoiEnlarger.java:151, :227) and ImageProcessor.fill(Roi) "
-    "(:197, :258). image_processor.process_table refuses INVERT as one of the three of "
-    "ij1's sixteen ops with no caller here, and fill(Roi) reaches ij.gui.Roi.getMask "
-    "through ImageProcessor.setRoi(Roi) (ImageProcessor.java:1747-1751), which ADR 0007's "
-    "Roi does not have. Below them the arm still wants a processor-level threshold, twice, "
-    "which is the field ADR 0007 moved onto the ImagePlus — ij1/threshold_to_selection.py "
-    "reads it back at :232 and :242 and a bare ImageProcessor has nowhere to write it. Only "
-    "a selection that is neither a rectangle nor an oval, or any selection shrunk rather "
-    "than grown, reaches it")
 
 
 #: `java.awt.Color.RED` — (255,0,0), the colour of the two-line warning at `:80`. Spelled
@@ -278,6 +227,105 @@ def _enlarge_rect_or_oval(roi, n: int):
     return roi2                                                   # :187
 
 
+def _move_roi_temp(roi, x: int, y: int):
+    """Temporarily move `roi` (or a clone when `bounds` is set) to `(x, y)` for masking."""
+    if roi.bounds is not None:
+        work = roi.clone()
+        work.set_location_double(float(x), float(y))
+        return work
+    roi.set_location(x, y)
+    return roi
+
+
+def _to_edm_255(ip: Plane) -> Plane:
+    """Run `new EDM().toEDM(ip)` with `Prefs.blackBackground` forced true (`:237-240`, `:261-264`)."""
+    bb = prefs.black_background()                                 # :237 / :261
+    prefs.set_black_background(True)                              # :238 / :262
+    try:
+        return edm_module.EDM().to_edm(ip)                        # :239 / :263
+    finally:
+        prefs.set_black_background(bb)                            # :240 / :264
+
+
+def _enlarge_edm(roi, n: int, use_255: bool):
+    """Shared body of `enlarge` (`:145-170`) and `enlarge255` (`:221-249`)."""
+    bx, by, width, height = roi.bounds_rect()                     # :145-147
+    width += 2 * n + 2                                            # :148
+    height += 2 * n + 2                                           # :149
+    ip = Plane(np.zeros((height, width), dtype=np.uint8), GRAY8)  # :150
+    ip = image_processor.invert(ip)                               # :151
+    work = _move_roi_temp(roi, n + 1, n + 1)                      # :152
+    try:
+        mask = image_processor.set_roi_mask(
+            ip, work.bounds_rect(), roi_module.get_mask(work))
+        ip = image_processor.fill(ip, work.bounds_rect(), 0, mask)  # :153-154
+        roi2 = threshold_to_selection.convert(ip, 0.0, 0.0)       # :155-156
+        if roi2 is None:
+            return roi
+        bx2, by2, _, _ = roi2.bounds_rect()                       # :157
+        xoffset = bx2 - (n + 1)                                   # :158
+        yoffset = by2 - (n + 1)                                   # :159
+    finally:
+        if work is roi:
+            roi.set_location(bx, by)                              # :160
+    if use_255:
+        ip = _to_edm_255(ip)                                      # :237-240
+        roi2 = threshold_to_selection.convert(ip, 0.0, float(n))  # :241-242
+    else:
+        edm_arr = edm_module.EDM().make_float_edm(ip.pixels, 0, False)  # :161
+        edm = Plane(edm_arr, GRAY32)
+        roi2 = threshold_to_selection.convert(edm, 0.0, float(n))  # :162-163
+    if roi2 is None:                                              # :164-165
+        return roi
+    roi2.copy_attributes(roi)                                     # :166
+    roi2.set_location(bx - n + xoffset, by - n + yoffset)         # :167
+    if roi.stroke_width > 0:                                      # :168-169
+        roi2.set_stroke_width(roi.stroke_width)
+    return roi2                                                   # :170
+
+
+def _shrink_edm(roi, n: int, use_255: bool):
+    """Shared body of `shrink` (`:190-210`) and `shrink255` (`:252-275`)."""
+    bx, by, width, height = roi.bounds_rect()                     # :191
+    width += 2                                                    # :192
+    height += 2                                                   # :193
+    ip = Plane(np.zeros((height, width), dtype=np.uint8), GRAY8)  # :194
+    work = _move_roi_temp(roi, 1, 1)                              # :195
+    try:
+        mask = image_processor.set_roi_mask(
+            ip, work.bounds_rect(), roi_module.get_mask(work))
+        ip = image_processor.fill(ip, work.bounds_rect(), 255, mask)  # :196-197
+    finally:
+        if work is roi:
+            roi.set_location(bx, by)                              # :198
+    if use_255:
+        ip = _to_edm_255(ip)                                      # :261-264
+        roi2 = threshold_to_selection.convert(ip, float(n + 1), 255.0)  # :265-266
+    else:
+        edm_arr = edm_module.EDM().make_float_edm(ip.pixels, 0, False)  # :199
+        edm = Plane(edm_arr, GRAY32)
+        roi2 = threshold_to_selection.convert(
+            edm, float(n + 1), float(edm_module.FLOAT_MAX))       # :200-201
+    if roi2 is None:                                              # :202-203
+        return roi
+    bx2, by2, bw2, bh2 = roi2.bounds_rect()                       # :204
+    if bw2 <= 0 and bh2 <= 0:                                     # :205-206
+        return roi
+    roi2.copy_attributes(roi)                                     # :207
+    roi2.set_location(bx + bx2 - 1, by + by2 - 1)                 # :208
+    return roi2                                                   # :209
+
+
+def _shrink(roi, n: int):
+    """shrink(Roi,int), RoiEnlarger.java:190-210 — float-EDM shrink."""
+    return _shrink_edm(roi, n, use_255=False)
+
+
+def _shrink255(roi, n: int):
+    """shrink255(Roi,int), RoiEnlarger.java:252-275 — byte-EDM shrink."""
+    return _shrink_edm(roi, n, use_255=True)
+
+
 def enlarge(roi, pixels: float):
     """enlarge(Roi,double), RoiEnlarger.java:136-171 — the public static, float-EDM arm.
 
@@ -295,10 +343,9 @@ def enlarge(roi, pixels: float):
     **`pixels==0` returns the argument and not a copy**, the same identity `_enlarge_rect_or_oval`'s
     degenerate guard has, and it is reachable from the row: the dialog accepts 0.
 
-    Everything below the two guards refuses — `DISTANCE_MAP_ABSENT`. The difference between
-    this and `enlarge255` is one call: `new EDM().makeFloatEDM(ip, 0, false)` here against
-    `new EDM().toEDM(ip)` there, so this one measures in float and is what `run` picks for a
-    distance of 256 or more.
+    The difference between this and `enlarge255` is one call:
+    `new EDM().makeFloatEDM(ip, 0, false)` here against `new EDM().toEDM(ip)` there, so
+    this one measures in float and is what `run` picks for a distance of 256 or more.
     """
     if pixels == 0:                                               # :137-138
         return roi
@@ -306,7 +353,9 @@ def enlarge(roi, pixels: float):
     n = java_round_to_int(pixels)                                 # :140
     if kind in (RECTANGLE, OVAL):                                 # :141-142
         return _enlarge_rect_or_oval(roi, n)
-    raise NotTranscribed(f"PyFiji has no {DISTANCE_MAP_ABSENT}")  # :143-170
+    if n < 0:                                                     # :143-144
+        return _shrink(roi, -n)
+    return _enlarge_edm(roi, n, use_255=False)
 
 
 def enlarge255(roi, pixels: float):
@@ -330,7 +379,9 @@ def enlarge255(roi, pixels: float):
     n = java_round_to_int(pixels)                                 # :216
     if kind in (RECTANGLE, OVAL):                                 # :217-218
         return _enlarge_rect_or_oval(roi, n)
-    raise NotTranscribed(f"PyFiji has no {DISTANCE_MAP_ABSENT}")  # :219-249
+    if n < 0:                                                     # :219-220
+        return _shrink255(roi, -n)
+    return _enlarge_edm(roi, n, use_255=True)
 
 
 def enlarge_imp(imp, pixels: int):

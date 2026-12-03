@@ -88,8 +88,8 @@ one's own docstring.
 
 NOT TRANSCRIBED, and each for its own reason: `scale`/`scalePopupMenu` (a
 `Prefs.getGuiScale()` of 1 on this install makes every one of them an early
-return), `fixScrollbar` (Windows-8 workaround), `showCompositeAdvisory` (needs
-composite images) and `createBlankImage` (marked *Obsolete* in ij1 itself).
+return), `fixScrollbar` (Windows-8 workaround) and `createBlankImage` (marked
+*Obsolete* in ij1 itself).
 
 **The `getScreenBounds` family was on that list until
 [#599](https://github.com/aseeber/PyFiji/issues/599)**, which needed the one
@@ -472,3 +472,26 @@ def get_screen_bounds(point):
         if bx <= px < bx + bw and by <= py < by + bh:                # :63-64
             return (bx, by, bw, bh)                                  # :66, null insets
     return None                                                      # :70
+
+
+def show_composite_advisory(imp, title: str) -> bool:
+    """`showCompositeAdvisory(ImagePlus, String)`, GUI.java:160-168."""
+    from pyfiji.ij1 import composite_image, generic_dialog, image_plus
+    from pyfiji.ij1.ij import IJ
+
+    if imp is None:                                                  # :161
+        return True
+    mode = (imp.display_mode
+            if (imp.composite and imp.n_channels >= 1
+                and imp.image_type != image_plus.COLOR_RGB)
+            else -1)                                                 # ImagePlus.java:3113-3118
+    if (mode != composite_image.COMPOSITE
+            or imp.n_channels == 1
+            or IJ.macro_running()):                                  # :161-162
+        return True
+    msg = (f"Channel {imp.position[0]} of this color composite "
+           f"image will be processed.")                              # :163
+    gd = generic_dialog.GenericDialog(title)                         # :164
+    gd.add_message(msg)                                              # :165
+    gd.show_dialog()                                                 # :166
+    return not gd.was_canceled                                       # :167

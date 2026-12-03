@@ -290,6 +290,48 @@ def set_hsb(hue, saturation, brightness) -> np.ndarray:
     return java_color.hsb_to_rgb(_float(hue), _float(saturation), _float(brightness))
 
 
+def get_brightness(plane: image_processor.Plane) -> image_processor.Plane:
+    """getBrightness, ColorProcessor.java:510-524 — brightness plane as GRAY32 float32.
+
+    Extracts R, G, B without alpha (`:517-519`), computes HSB via `Color.RGBtoHSB`
+    (`:520`), and returns `Plane(b.astype(np.float32), GRAY32)` (`:523`).
+    """
+    from pyfiji.ij1 import java_color
+
+    plane = _as_rgb_plane(plane)
+    red, green, blue = get_rgb(plane)                         # :517-519
+    _, _, brightness = java_color.rgb_to_hsb(red, green, blue)  # :520-521
+    return image_processor.Plane(
+        np.ascontiguousarray(brightness, dtype=np.float32),
+        image_plus.GRAY32)                                    # :523
+
+
+def set_brightness(plane: image_processor.Plane,
+                   fp: image_processor.Plane) -> image_processor.Plane:
+    """setBrightness(FloatProcessor), ColorProcessor.java:600-618.
+
+    Validates `brightness.size == r.size`, raising `ValueError("fp is wrong size")`
+    otherwise (`:605-606`), clamps brightness to `[0.0, 1.0]` in `float32` (`:614-615`),
+    repacks via `Color.HSBtoRGB` (`:616`, forcing alpha `0xff`), and returns
+    `plane.like(packed)`.
+    """
+    from pyfiji.ij1 import java_color
+
+    plane = _as_rgb_plane(plane)
+    red, green, blue = get_rgb(plane)                         # :609-611
+    brightness = np.asarray(
+        fp.pixels if isinstance(fp, image_processor.Plane) else fp,
+        dtype=np.float32)                                     # :604
+    if brightness.size != red.size:                           # :605
+        raise ValueError("fp is wrong size")                  # :606
+    brightness = brightness.reshape(red.shape)
+    hue, saturation, _ = java_color.rgb_to_hsb(red, green, blue)  # :612
+    bvalue = np.where(brightness < np.float32(0.0), np.float32(0.0), brightness)  # :614
+    bvalue = np.where(bvalue > np.float32(1.0), np.float32(1.0), bvalue)          # :615
+    packed = java_color.hsb_to_rgb(hue, saturation, bvalue)   # :616
+    return plane.like(packed)
+
+
 def ramp(minimum: float, maximum: float) -> np.ndarray:
     """`ColorProcessor.setMinAndMax`'s table, `ColorProcessor.java:168-179`, verbatim::
 
