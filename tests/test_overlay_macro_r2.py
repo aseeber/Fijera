@@ -49,9 +49,9 @@ def test_overlay_r2_inventories_reflect_transcribed_and_absent_arms():
         "selectable", "drawLabels", "useNamesAsLabels",
         "fill", "setLabelFontSize", "setLabelColor",
         "lineTo", "moveTo", "drawLine", "drawRect", "drawEllipse", "drawString",
-        "add", "cropAndSave",
+        "add", "cropAndSave", "xor",
     }
-    still_absent = {"xor"}
+    still_absent = set()
     assert newly_transcribed <= set(OVERLAY_MEMBERS)
     assert set(OVERLAY_MEMBERS_ABSENT) == still_absent
     assert not set(OVERLAY_MEMBERS) & set(OVERLAY_MEMBERS_ABSENT)
@@ -279,13 +279,12 @@ def test_overlay_paste_empty_clipboard_errors():
 
 
 def test_overlay_absent_arms_remain_not_transcribed():
-    _add_window_image()
-    _run("makeRectangle(1, 1, 4, 4); Overlay.addSelection;")
-    # Batch 28 (`B28-3`) built `lineTo`/`moveTo`/`drawLine`/`drawRect`/`drawEllipse`/`drawString`/`add`/`cropAndSave`;
-    # `Overlay.xor` remains the one unbuilt arm.
-    for call in ("idx = newArray(0); Overlay.xor(idx);",):
-        with pytest.raises(NotTranscribed):
-            _run(call)
+    imp = _add_window_image()
+    _run("makeRectangle(1, 1, 4, 4); Overlay.addSelection;"
+         "makeRectangle(3, 3, 4, 4); Overlay.addSelection;")
+    # Batch 31 (`B31-4`) built `Roi.xor` / `Overlay.xor`, completing `OVERLAY_MEMBERS`.
+    _run("idx = newArray(0, 1); Overlay.xor(idx);")
+    assert imp.roi is not None
 
     _add_window_image("empty.tif")
     with pytest.raises(MacroError) as caught:

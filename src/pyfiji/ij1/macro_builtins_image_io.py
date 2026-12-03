@@ -1094,12 +1094,10 @@ OVERLAY_MEMBERS = (
     "setLabelFontSize", "setLabelColor", "setStrokeColor", "setStrokeWidth",
     "getBounds",
     "moveTo", "lineTo", "drawLine", "drawRect", "drawEllipse", "drawString",
-    "add", "cropAndSave",
+    "add", "cropAndSave", "xor",
 )
 
-OVERLAY_MEMBERS_ABSENT = (
-    "xor",
-)
+OVERLAY_MEMBERS_ABSENT = ()
 
 
 def _overlay_add_roi(func, imp, roi) -> None:
