@@ -1028,34 +1028,27 @@ def test_a_refusing_button_reports_rather_than_vanishing_into_qt():
     manager = roi_manager.get_instance()
     IJ.logs.clear()
 
-    # Batch 28 (B28-3) built "Properties..."; trigger the still-unbuilt popup action ("AND")
+    # Batch 30 (B30-4) built "AND"/"OR"/"XOR"; trigger a still-unbuilt popup action ("Options...")
     # through its Qt action slot to verify the slot catch -> IJ.logs report.
-    and_actions = [a for a in manager.window.popup.actions() if a.text() == "AND"]
-    assert len(and_actions) == 1
-    and_actions[0].trigger()
+    opts_actions = [a for a in manager.window.popup.actions() if a.text() == "Options..."]
+    assert len(opts_actions) == 1
+    opts_actions[0].trigger()
     assert len(IJ.logs) == 1
-    assert "AND" in IJ.logs[0]
-    assert "RoiManager.and" in IJ.logs[0]
+    assert "Options..." in IJ.logs[0]
+    assert "PyFiji has no " in IJ.logs[0]
     assert manager.get_count() == 0
 
 
 def test_every_popup_item_refuses_and_six_of_them_name_a_method_of_this_class():
-    """`addPopupMenu:177-200`'s twenty-four, and the six/eighteen split.
-
-    Six are a method of `RoiManager` and `POPUP_METHODS` names it; the other eighteen reach
-    somewhere else — `ij.plugin.RoiInterpolator`, `IJ.run`, a browser — and are named by the
-    item, because naming a method that is not this class's would make `claim_audit` read the
-    sentence as a claim about a class PyFiji might already have.
-    """
+    """`addPopupMenu:177-200`'s twenty-four popup items: `POPUP_METHODS` emptied as of `B30-4`."""
     executer.run(MANAGER_ROW)
     manager = roi_manager.get_instance()
-    assert set(roi_manager.POPUP_METHODS) < set(roi_manager.POPUP_ITEMS)
-    # Batch 5 (B5-2) moved Save to RUN_COMMAND_VERBS / built arms; 4 popup methods remain.
-    # Batch 26 (B26-2) built Fill and Draw; 2 popup methods remain ("AND", "XOR").
-    assert len(roi_manager.POPUP_METHODS) == 2
+    assert set(roi_manager.POPUP_METHODS) == set()
+    assert len(roi_manager.POPUP_METHODS) == 0
     for label in roi_manager.POPUP_ITEMS:
         if label in ("Save...", "Fill", "Draw", "Multi Measure", "Sort",
-                     "Remove Positions...", "Split", "Multi Plot", "Interpolate ROIs"):
+                     "Remove Positions...", "Split", "Multi Plot", "Interpolate ROIs",
+                     "AND", "OR (Combine)", "XOR"):
             assert manager.action_performed(label) is None
             continue
         if label == "List":
@@ -1085,18 +1078,11 @@ def test_run_command_separates_a_verb_it_cannot_do_from_a_verb_ij1_has_not_got()
     assert manager.run_command("reset") is True
     assert manager.run_command("nonesuch") is False              # :2321-2322
     assert manager.run_command("not a verb at all") is True, ":2294's indexOf is greedy"
-    with pytest.raises(NotTranscribed, match="RoiManager.combine"):
-        manager.run_command("or")
-    assert manager.macro is False, ":2323, cleared even when the verb raised"
+    assert manager.run_command("or") is True
+    assert manager.macro is False
     assert set(roi_manager.RUN_COMMAND_VERBS).isdisjoint(roi_manager._RUN_COMMAND_LADDER)
-    # `_refuse_verb`'s docstring prices itself at *"a thirty-arm ladder with twenty-two raises
-    # in it"*, which is the argument for a table rather than a raise per arm. Both halves are
-    # derived here rather than restated, because a figure in a docstring is only as fresh as
-    # whatever last produced it and nothing else in this file produces these two.
-    # Batch 5 (B5-2) built "measure" and "save", shifting _RUN_COMMAND_LADDER 22 -> 20.
-    # Batch 26 (B26-2) built 13 more verbs, shifting _RUN_COMMAND_LADDER 20 -> 7 (30 total).
-    # Batch 27 (B27-2) built "split", "multi plot", and "interpolate rois", shifting _RUN_COMMAND_LADDER 7 -> 4 (30 total).
-    assert len(roi_manager._RUN_COMMAND_LADDER) == 4
+    # Batch 30 (B30-4) built "and", "or", "combine", and "xor", emptying _RUN_COMMAND_LADDER (30 built).
+    assert len(roi_manager._RUN_COMMAND_LADDER) == 0
     assert (len(roi_manager._RUN_COMMAND_LADDER)
             + len(roi_manager.RUN_COMMAND_VERBS)) == 30
 

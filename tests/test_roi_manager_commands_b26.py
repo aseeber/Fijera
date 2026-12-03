@@ -196,21 +196,15 @@ def test_pyside6_is_never_imported_by_headless_commands():
 
 
 def test_run_command_verbs_and_ladder_invariants():
-    """RUN_COMMAND_VERBS and _RUN_COMMAND_LADDER remain strictly disjoint and partition the 30 verbs."""
+    """RUN_COMMAND_VERBS (all 30 verbs) and _RUN_COMMAND_LADDER (empty as of `B30-4`) stay disjoint."""
     verbs = set(roi_manager.RUN_COMMAND_VERBS)
     ladder = set(roi_manager._RUN_COMMAND_LADDER)
     assert verbs.isdisjoint(ladder)
     assert len(verbs) + len(ladder) == 30
-    assert ladder == {
-        "and", "or", "combine", "xor",
-    }
+    assert ladder == set()
+    assert {"and", "or", "combine", "xor"} <= verbs
     assert set(roi_manager.BUTTON_REFUSALS) == set()
-    assert set(roi_manager.POPUP_METHODS) == {"AND", "XOR"}
-
-    rm = roi_manager.RoiManager()
-    for unbuilt in ladder:
-        with pytest.raises(NotTranscribed):
-            rm.run_command(unbuilt)
+    assert set(roi_manager.POPUP_METHODS) == set()
 
 
 def test_show_all_with_and_without_labels_and_show_overlay():

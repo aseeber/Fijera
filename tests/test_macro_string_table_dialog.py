@@ -89,18 +89,18 @@ def test_inventories_emptied_and_remaining_options_absent():
         "openusingplugins",
         "queuemacros",
         "savebatchoutput",
-        "supportmacroundo",
         "monospaced",
-        "mousewheel",
-        "setijmenubar",
     )
     assert "show all" not in Functions.OPTIONS_ABSENT
     assert "show" not in Functions.OPTIONS_ABSENT
+    assert "supportmacroundo" not in Functions.OPTIONS_ABSENT
+    assert "mousewheel" not in Functions.OPTIONS_ABSENT
+    assert "setijmenubar" not in Functions.OPTIONS_ABSENT
 
     imp = ImagePlus("opt.tif", np.zeros((8, 8), dtype=np.uint8), GRAY8)
     WindowManager.set_current_image(imp)
     for opt in Functions.OPTIONS_ABSENT:
-        with pytest.raises(NotTranscribed, match="thirty-three arms"):
+        with pytest.raises(NotTranscribed, match="thirty-six arms"):
             Interpreter().run_with_argument(f'setOption("{opt}", true);', None)
 
     for bad_macro in (

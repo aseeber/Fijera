@@ -569,27 +569,25 @@ def test_setup_returns_the_flag_word_and_keeps_the_image():
     assert plugin.imp is imp
 
 
-def test_a_click_traces_the_whole_graph_and_then_refuses_at_the_plot():
-    """The row's answer end to end: `run` reaches `analyze`, which raises `PLOT_ABSENT`.
+def test_a_click_traces_the_whole_graph_and_then_refuses_at_the_plot(monkeypatch):
+    """`run` reaches `analyze`, builds the `Plot`, fits its limits, and shows it (`B30-1`
+    retired `PLOT_ABSENT`).
 
-    The processor the runner would hand in is `None` here on purpose — `run` never reads it,
-    and a port that had used it would fail this test rather than a reference cell.
+    The processor the runner would hand in is `None` here on purpose — `run` never reads it.
     """
+    from pyfiji.ij1 import image_plus
+
+    assert not hasattr(lga, "PLOT_ABSENT")
+    shown = []
+    monkeypatch.setattr(image_plus, "show_listener", shown.append)
     plugin = lga.LineGraphAnalyzer()
     plugin.setup("", lgs.image("single", lgs.SPECIMENS["single"]))
-    with pytest.raises(NotTranscribed) as excinfo:
-        plugin.run(None)
-    assert lga.PLOT_ABSENT in str(excinfo.value)
-    assert "ij.gui.Plot" in str(excinfo.value)
-    assert str(excinfo.value).startswith("PyFiji has no ")
+    plugin.run(None)
+    assert len(shown) == 1
+    assert shown[0].title.startswith("Line Graph")
 
 
 def test_the_refusal_is_authored_once():
-    """`_refuse` is the only `raise NotTranscribed` in the module.
-
-    `port_barrier.REFUSING_DEFS` counts the places a refusal is *authored*, and the
-    convention since #306 is exactly once per module — so `analyze` calls the raiser rather
-    than spelling the sentence a second time.
-    """
+    """`B30-1` retired the last `raise NotTranscribed` in `line_graph_analyzer.py`."""
     source = io.open(pathlib.Path(lga.__file__), encoding="utf-8", newline="").read()
-    assert source.count("raise NotTranscribed") == 1
+    assert source.count("raise NotTranscribed") == 0

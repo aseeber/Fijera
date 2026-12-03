@@ -480,15 +480,9 @@ def do_roi_manager(func) -> Variable | None:
         return None                                               # :8138
     if name == "restoreCentered":                                 # :8140
         centered = _boolean_arg(func)                             # :8141
-        rm_inst = rm_module.get_instance2()
-        if rm_inst is None:
-            rm_inst = func.roiManager
-        if rm_inst is None:
-            raise NotTranscribed(
-                "RoiManager.restoreCentered(boolean) (RoiManager.java:2821-2823) "
-                "— roi_manager stores restore_centered per instance rather than as a module static"
-            )
-        rm_inst.restore_centered = centered
+        rm_module.RoiManager.restore_centered(centered)
+        if func.roiManager is not None:
+            func.roiManager.restore_centered = centered
         return None                                               # :8142
     if name == "useNamesAsLabels":                                # :8144
         prefs.use_names_as_labels = _boolean_arg(func)            # :8145

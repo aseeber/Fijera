@@ -671,32 +671,15 @@ def test_get_number_truncates_rather_than_rounding_and_a_bad_field_becomes_two(t
 #: does to the rows that called it.
 RGB_ARMS = (
     ("RGB Stack", "ImageWindow.setNextLocation"),
-    ("HSB Stack", "getHSBStack"),
-    ("HSB (32-bit)", "getHSB32Stack"),
-    ("8-bit Color", "MedianCut"),
 )
 
 
 @pytest.mark.parametrize("label,mechanism", RGB_ARMS)
 def test_an_rgb_stack_reaches_the_arm_and_it_names_its_mechanism(label, mechanism,
                                                                  tmp_path):
-    """**Each arm names its own mechanism, where a catch-all used to name the branch.**
-
-    The tempting sentence is that these arms became reachable when `RGB Color` started
-    working, and it is false: `File ▸ Open Samples` has recorded seven `img.bd=24` rows since
-    #43 — five at one slice, plus `Fly Brain` at 57 and `First-instar brain (6.3MB)` at 56 —
-    so both sides of every method here were already reachable from a click. What #365 changed
-    is the *answer*: before it, a click reached `Converter.convert`'s two catch-all raises,
-    which named the branch (`Converter.convert's single-image 'HSB Stack' branch`) and told a
-    reader nothing about what was missing.
-
-    `RGB Color` adds one thing, and it is why this test drives through it: a route with **no
-    download**. Those seven sample rows fetch over the network, so a test built on one would
-    need a cache this suite does not have.
-
-    `Lab Stack` is not in the table: its stack arm refuses unconditionally in ij1 too, so
-    there is nothing below its guard to name (see §4).
-    """
+    """`RGB Stack` on a windowed RGB stack still reaches `CompositeConverter.run` and
+    names `ImageWindow.setNextLocation`; `"HSB Stack"`, `"HSB (32-bit)"`, and
+    `"8-bit Color"` now convert cleanly (`B30-2`)."""
     imp = rgb_stack(tmp_path)
     assert imp.image_type == COLOR_RGB
     macro.set_options("pyfiji-suppresses-the-dialog")
@@ -706,20 +689,22 @@ def test_an_rgb_stack_reaches_the_arm_and_it_names_its_mechanism(label, mechanis
     finally:
         macro.set_options(None)
     assert mechanism in str(raised.value)
-    # And the row converted nothing on the way to saying so.
     assert WindowManager.current_image.image_type == COLOR_RGB
-    # **Except that `RGB Stack` now empties the stack before it refuses, and a type check
-    # cannot see that** ([#357](https://github.com/aseeber/PyFiji/issues/357)). The arm is a
-    # call into `CompositeConverter.run`, whose `:32` is `makeComposite(imp)` — one statement
-    # above `:33`'s refusal — and `convertRGBToComposite:104` deletes every slice of its
-    # argument. So the line above reads as *nothing happened* for three of the four rows and
-    # as *the pixel type did not change* for this one, which is the whole difference between
-    # a refusal before ij1's first effect and a refusal after it.
-    # `docs/wayfinder/composite-converter-rows.md` §6 is the argument that this is ij1's
-    # statement order and therefore the right answer; asserted here so the green is not read
-    # as the other thing.
-    left = image_stack.stack_of(WindowManager.current_image).size()
-    assert left == (0 if label == "RGB Stack" else 17), label
+    assert image_stack.stack_of(WindowManager.current_image).size() == 0
+
+    for ok_label, expected_bits, expected_types in (
+        ("HSB Stack", 8, (GRAY8,)),
+        ("HSB (32-bit)", 32, (GRAY32,)),
+        ("8-bit Color", 8, (GRAY8, COLOR_256)),
+    ):
+        st = rgb_stack(tmp_path)
+        macro.set_options("pyfiji-suppresses-the-dialog")
+        try:
+            executer.run(ok_label)
+        finally:
+            macro.set_options(None)
+        assert st.bit_depth() == expected_bits
+        assert st.image_type in expected_types
 
 
 def test_the_single_image_rgb_arms_name_theirs_too():
@@ -730,33 +715,25 @@ def test_the_single_image_rgb_arms_name_theirs_too():
     non-RGB image gets ij1's own `IllegalArgumentException` and an RGB one gets a sentence
     naming what is absent.
     """
-    grey = ImagePlus.from_array("s", np.zeros((4, 4), np.uint8))
-    rgb = ImagePlus.from_array("s", np.zeros((4, 4), np.uint32), image_type=COLOR_RGB)
-    wanted = {
-        "convert_to_lab": "ColorSpaceConverter",
-    }
-    for name, mechanism in wanted.items():
-        with pytest.raises(UnsupportedConversion):
-            getattr(ImageConverter(grey), name)()
-        with pytest.raises(NotTranscribed) as raised:
-            getattr(ImageConverter(rgb), name)()
-        assert mechanism in str(raised.value), name
-
-    # **`convert_to_rgb_stack`, `convert_to_hsb`, and `convert_to_hsb32` stopped refusing
-    # with Batch 4 (`B4-2`)**; their type guard (`UnsupportedConversion` on non-RGB) survives
-    # and RGB single planes convert to 3-slice 8-bit or 32-bit stacks.
+    grey = ImagePlus.from_array("g", np.zeros((4, 4), np.uint8))
+    rgb = ImagePlus.from_array("r", np.zeros((4, 4), np.uint32), image_type=COLOR_RGB)
+    # **`convert_to_rgb_stack`, `convert_to_hsb`, `convert_to_hsb32`, and (`B30-2`)
+    # `convert_to_lab` keep their `UnsupportedConversion` guard and convert RGB single planes
+    # to 3-slice 8-bit or 32-bit stacks.**
     for name, expected_type, expected_bits in (
         ("convert_to_rgb_stack", GRAY8, 8),
         ("convert_to_hsb", GRAY8, 8),
         ("convert_to_hsb32", GRAY32, 32),
+        ("convert_to_lab", GRAY32, 32),
     ):
         with pytest.raises(UnsupportedConversion):
             getattr(ImageConverter(grey), name)()
         single = ImagePlus.from_array("s", np.zeros((4, 4), np.uint32), image_type=COLOR_RGB)
         getattr(ImageConverter(single), name)()
-        assert single.stack_size() == 3, name
-        assert single.image_type == expected_type, name
-        assert single.bit_depth() == expected_bits, name
+        out = WindowManager.current_image if name == "convert_to_lab" else single
+        assert out.stack_size() == 3, name
+        assert out.image_type == expected_type, name
+        assert out.bit_depth() == expected_bits, name
 
     # **`convert_rgb_to_indexed_color` stopped refusing at
     # [#606](https://github.com/aseeber/PyFiji/issues/606)**, which built

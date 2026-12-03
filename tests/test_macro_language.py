@@ -369,20 +369,13 @@ def test_every_built_in_outside_the_slice_refuses_by_its_own_name():
     from pyfiji.ij1.functions import Functions
 
     func = Functions(Interpreter(), program_module.Program())
-    # Batch 17 (`B17-1`) built `getProfile`; `getFontList` (3004) takes its place as the
-    # unbuilt array-band exemplar (requires java.awt.GraphicsEnvironment font enumeration).
-    # Batch 26 (`B26-3`) built `setLineWidth`; Batch 27 (`B27-3`) built `Roi` and `beep`.
-    # `call` (2023) and `dump` (318) take their places as the unbuilt string and statement exemplars.
-    for identifier, spelling in ((3004, "getFontList"),
-                                 (mc.CALL, "call"),
-                                 (318, "dump")):
+    # Batch 30 (`B30-3`) built `getFontList` (`3004`) and `dump` (`318`); `Ext` (`2025`),
+    # `call` (`2023`), and `exec` (`2026`) remain unbuilt string exemplars.
+    for identifier, spelling in ((mc.CALL, "call"),
+                                 (2025, "Ext"),
+                                 (2026, "exec")):
         with pytest.raises(NotTranscribed) as caught:
-            if identifier == 318:
-                func.do_function(identifier)
-            elif identifier == mc.CALL:
-                func.get_string_function(identifier)
-            else:
-                func.get_array_function(identifier)
+            func.get_string_function(identifier)
         assert f"`{spelling}()`" in str(caught.value)
         assert "ij.macro.Functions" in str(caught.value)
     # And the built sixteen do **not** refuse, which is the other direction.
@@ -654,8 +647,8 @@ def test_built_ids_and_the_five_dispatchers_agree_in_both_directions():
     # the bill **exactly** — each of its ids has a `case` of its own — which is the first
     # slice with no passengers and says that the gap is a property of ij1's switch rather
     # than of the ticket.
-    # 16 at #578, 30 at #586, 40 at #596, 55 at #604, 67 at #612, 68 with Batch 5 (B5-2), 115 with Batch 6 (B6-1/2/3), 118 with Batch 15 (B15-3), 119 with Batch 17 (B17-1), 163 with Batch 26 (B26-3), 178 with Batch 27 (B27-3), 202 with Batch 28 (B28-2), 204 with Batch 29 (B29-2: `_FIT=1055`, `_PLOT=1058`).
-    assert len(BUILT_IDS) == 204
+    # 16 at #578, 30 at #586, 40 at #596, 55 at #604, 67 at #612, 68 with Batch 5 (B5-2), 115 with Batch 6 (B6-1/2/3), 118 with Batch 15 (B15-3), 119 with Batch 17 (B17-1), 163 with Batch 26 (B26-3), 178 with Batch 27 (B27-3), 202 with Batch 28 (B28-2), 204 with Batch 29 (B29-2), 208 with Batch 30 (B30-3: `_DUMP=318`, `_DEBUG=2028`, `_GET_FONT_LIST=3004`, `_NEW_MENU=3005`).
+    assert len(BUILT_IDS) == 208
 
 
 def test_the_running_fijis_own_lut_digest_comes_back_out_of_this_port():
@@ -860,13 +853,14 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
                   "auto", "antialiasedtext", "converttomicrons", "inverty",
                   "scaleconversions", "copyhead", "waitforcompletion",
                   "interpolatelines", "flipfitsimages", "fullrange",
-                  "opengrayscale", "calibrate"):
+                  "opengrayscale", "calibrate",
+                  "supportmacroundo", "mousewheel", "setijmenubar"):
         assert built not in Functions.OPTIONS_ABSENT, (built, "a built arm, declared absent")
         assert f'"{built}"' in chain, built
-    # **Forty-one arms, thirty-three built and eight declined** (Batch 23 built `show all` and `show`),
-    # counted off ij1's own chain rather than stated.
-    assert len(re.findall(r"if \(arg1", chain)) == 41 == 33 + 8
-    assert len(Functions.OPTIONS_ABSENT) == 8
+    # **Forty-one arms, thirty-six built and five declined** (Batch 23 built `show all` and `show`;
+    # Batch 30 built `supportmacroundo`, `mousewheel`, `setijmenubar`), counted off ij1's own chain.
+    assert len(re.findall(r"if \(arg1", chain)) == 41 == 36 + 5
+    assert len(Functions.OPTIONS_ABSENT) == 5
 
     def arm_for(text):
         interp = Interpreter()
@@ -937,7 +931,8 @@ def _drive_every_set_option_arm(Functions, arm_for):
                   "autocontrast", "antialiasedtext", "converttomicrons", "inverty",
                   "scaleconversions", "CopyHeaders", "waitforcompletion",
                   "interpolatelines", "flipfitsimages", "FullRange16bit",
-                  "opengrayscale", "calibrate", "show all", "show"):
+                  "opengrayscale", "calibrate", "show all", "show",
+                  "supportmacroundo", "mousewheel", "setijmenubar"):
         Interpreter().run_with_argument(f'setOption("{built}", true);', None)
     for arm in Functions.OPTIONS_ABSENT:
         # `"points"` reaches its arm by `indexOf`; every other entry is the literal a macro writes.

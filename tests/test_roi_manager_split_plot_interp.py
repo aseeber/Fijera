@@ -125,17 +125,17 @@ def test_pyside6_is_never_imported():
 
 
 def test_run_command_verbs_and_ladder_partition():
-    """RUN_COMMAND_VERBS (26) and _RUN_COMMAND_LADDER (4) partition the 30 verbs."""
+    """RUN_COMMAND_VERBS (30) and _RUN_COMMAND_LADDER (0 as of `B30-4`) partition the 30 verbs."""
     verbs = set(roi_manager.RUN_COMMAND_VERBS)
     ladder = set(roi_manager._RUN_COMMAND_LADDER)
-    assert len(roi_manager.RUN_COMMAND_VERBS) == 26
-    assert len(roi_manager._RUN_COMMAND_LADDER) == 4
+    assert len(roi_manager.RUN_COMMAND_VERBS) == 30
+    assert len(roi_manager._RUN_COMMAND_LADDER) == 0
     assert verbs.isdisjoint(ladder)
     assert len(verbs) + len(ladder) == 30
-    assert {"split", "multi plot", "interpolate rois"} <= verbs
-    assert ladder == {"and", "or", "combine", "xor"}
+    assert {"split", "multi plot", "interpolate rois", "and", "or", "combine", "xor"} <= verbs
+    assert ladder == set()
     assert set(roi_manager.BUTTON_REFUSALS) == set()
-    assert set(roi_manager.POPUP_METHODS) == {"AND", "XOR"}
+    assert set(roi_manager.POPUP_METHODS) == set()
 
 
 def test_shape_roi_get_rois_and_shape_to_rois():

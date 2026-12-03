@@ -2889,9 +2889,10 @@ ROW_EXPOSURE = 248
 # Batch 2026-11-24 (B17): `bounded` 9 -> 8 (`Functions._drawing_color` retired its absence bullet for `setColor(n)` when 1-arg `setColor(double)` landed in B17-1).
 # Batch 2026-11-27 (B23): `subject` 12 -> 11 (`overlay_labels.py` retired its `showDialog()` unreachable-block bullet when `OverlayLabels` landed in B23-1 / #650).
 # Batch 2026-11-27 (B25): `bounded` 8 -> 9 (shortening `Functions` docstring `CompositeImage.getChannelLut` bullet at `functions.py:66` in B25-2 lets `WINDOW = 4` reach `imp.getWindow()` in the next bullet at `:68`, per `:2870`).
+# Batch 2026-12-03 (B30): `subject` 11 -> 10 (`curve_fitter` / `line_graph_analyzer` / `stack_converter` / `roi_manager` retired absence bullets on landing).
 GATED = {
     "bounded": 9,
-    "subject": 11,
+    "subject": 10,
     "corrected": 9,
     "arity": 3,
 }

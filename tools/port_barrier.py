@@ -4159,9 +4159,10 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-12-01 (B27): `MODULES` 343 -> 346 (+3: `binary_interpolator`, `roi_interpolator`, `macro_builtins_roi_color`); `REFUSING_DEFS` 340 -> 344; `WHOLE_BODY_REFUSALS` flat at 67; barrier census 992/1518/7 (2517) -> 995/1534/7 (2536).
 # Batch 2026-12-01 (B28): `MODULES` 346 -> 347 (+1: `macro_builtins_ui_misc`); `REFUSING_DEFS` 344 -> 341 (retired `ZProjector` 6, `CurveFitter.get_plot`, `RoiManager.set_properties` vs `macro_builtins_ui_misc` + `macro_builtins_image_io`); `WHOLE_BODY_REFUSALS` flat at 67; barrier census 995/1534/7 (2536) -> 1000/1546/7 (2553).
 # Batch 2026-12-02 (B29): `MODULES` 347 -> 349 (+2: `minimizer`, `macro_builtins_fit_plot`); `REFUSING_DEFS` 341 -> 330 (-11 net across `CurveFitter`, `FractalBoxCounter`, `RGBStackMerge`, `ImageConverter`, `StackConverter`, `Thresholder`, `macro_builtins_fit_plot`); `WHOLE_BODY_REFUSALS` 67 -> 62; barrier census 1000/1546/7 (2553) -> 1050/1557/7 (2614).
-MODULES = 349               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 330         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 62    # of those, the ones `claim_audit.refusing_functions` also sees
+# Batch 2026-12-03 (B30): `MODULES` 349 -> 350 (+1: `color_space_converter`); `REFUSING_DEFS` 330 -> 316 (-14 net across `CurveFitter`, `LineGraphAnalyzer`, `ImageConverter`, `StackConverter`, `macro_builtins_roi_color`); `WHOLE_BODY_REFUSALS` 62 -> 61; barrier census 1050/1557/7 (2614) -> 1055/1586/7 (2648).
+MODULES = 350               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 316         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 61    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

@@ -353,17 +353,23 @@ def test_image_converter_rgb_stack_to_rgb_three_and_two_slices_and_inverted_lut(
 
 
 def test_image_converter_keeps_lab_and_hsb_refused():
-    rgb = ImagePlus.from_array("rgb", _pack([[(10, 20, 30)]]), image_type=COLOR_RGB)
-    with pytest.raises(NotTranscribed, match="ColorSpaceConverter"):
-        ImageConverter(rgb).convert_to_lab()
+    """`B30-2` wired `convert_to_lab`, `convert_hsb_to_rgb`, `convert_hsb32_to_rgb`, and
+    `convert_lab_to_rgb` via `ColorSpaceConverter` and `ColorProcessor.set_hsb`."""
+    rgb = ImagePlus.from_array("rgb", _pack([[(255, 0, 0)]]), image_type=COLOR_RGB)
+    ImageConverter(rgb).convert_to_lab()
+    lab = WindowManager.current_image
+    assert lab is not rgb
+    assert lab.stack_size() == 3 and lab.bit_depth() == 32
+    ImageConverter(lab).convert_lab_to_rgb()
+    assert lab.stack_size() == 1 and lab.bit_depth() == 24
 
-    hsb = ImagePlus.from_array("hsb", np.zeros((3, 2, 2), dtype=np.uint8))
-    with pytest.raises(NotTranscribed, match="setHSB"):
-        ImageConverter(hsb).convert_hsb_to_rgb()
-    with pytest.raises(NotTranscribed, match="setHSB"):
-        ImageConverter(hsb).convert_hsb32_to_rgb()
-    with pytest.raises(NotTranscribed, match="ColorSpaceConverter"):
-        ImageConverter(hsb).convert_lab_to_rgb()
+    hsb = ImagePlus.from_array("hsb", np.full((3, 2, 2), 128, dtype=np.uint8))
+    ImageConverter(hsb).convert_hsb_to_rgb()
+    assert hsb.bit_depth() == 24
+
+    hsb32 = ImagePlus.from_array("hsb32", np.full((3, 2, 2), 0.5, dtype=np.float32), image_type=GRAY32)
+    ImageConverter(hsb32).convert_hsb32_to_rgb()
+    assert hsb32.bit_depth() == 24
 
 
 # ---------------------------------------------------------------------------
@@ -491,14 +497,22 @@ def test_stack_converter_float32_stack_to_8bit_scaled_unscaled_and_composite():
 
 
 def test_stack_converter_keeps_hsb_and_median_cut_refused():
+    """`B30-2` wired `convert_to_hsb_hyperstack`, `convert_to_hsb32_hyperstack`, and
+    `convert_to_indexed_color` (retiring all remaining refusals in `stack_converter.py`)."""
     rgb_st = ImagePlus.from_array(
         "rgb_st", np.full((2, 2, 2), 0xFF010203, dtype=np.uint32), image_type=COLOR_RGB)
-    with pytest.raises(NotTranscribed, match="getHSBStack"):
-        StackConverter(rgb_st).convert_to_hsb_hyperstack()
-    with pytest.raises(NotTranscribed, match="getHSB32Stack"):
-        StackConverter(rgb_st).convert_to_hsb32_hyperstack()
-    with pytest.raises(NotTranscribed, match="MedianCut"):
-        StackConverter(rgb_st).convert_to_indexed_color(16)
+    StackConverter(rgb_st).convert_to_hsb_hyperstack()
+    assert rgb_st.bit_depth() == 8 and rgb_st.n_channels == 3
+
+    rgb_st2 = ImagePlus.from_array(
+        "rgb_st2", np.full((2, 2, 2), 0xFF010203, dtype=np.uint32), image_type=COLOR_RGB)
+    StackConverter(rgb_st2).convert_to_hsb32_hyperstack()
+    assert rgb_st2.bit_depth() == 32 and rgb_st2.n_channels == 3
+
+    rgb_st3 = ImagePlus.from_array(
+        "rgb_st3", np.full((2, 2, 2), 0xFF010203, dtype=np.uint32), image_type=COLOR_RGB)
+    StackConverter(rgb_st3).convert_to_indexed_color(16)
+    assert rgb_st3.bit_depth() == 8 and rgb_st3.stack_size() == 2
 
 
 # ---------------------------------------------------------------------------

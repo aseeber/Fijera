@@ -205,9 +205,8 @@ def test_the_mechanism_name_retired_with_the_row_and_the_arms_that_keep_it_are_n
     source = io.open(ROOT / "src" / "pyfiji" / "ij1" / "duplicator.py",
                      encoding="utf-8", newline="").read()
     assert '"ShapeRoi.and, through java.awt.geom.Area "' in source
-    assert not hasattr(shape_roi, "and_"), (
-        "the boolean operators are named in shape_roi's docstring and not built; "
-        "java.awt.geom.Area is what ADR 0007 §6 declines")
+    # `B30-4` implemented pixel-mask boolean `shape_roi.and_`; `duplicator.py` keeps its Area refusal.
+    assert hasattr(shape_roi, "and_")
 
 
 def test_a_click_now_reaches_the_statement_the_row_waited_on():
