@@ -3,17 +3,13 @@
 `convertToGray8` (milestone 1's conversion, `docs/wayfinder/first-milestones.md`),
 `convertToGray32` (#92's), [#365](https://github.com/aseeber/PyFiji/issues/365)'s
 `convertToGray16` and `convertToRGB`, [#606](https://github.com/aseeber/PyFiji/issues/606)'s
-`convertRGBtoIndexedColor`, `convertRGBStackToRGB`, and `convertToRGBStack` /
-`convertToHSB` / `convertToHSB32` are transcribed — so **all thirteen of the class's
-`convertTo*`/`convert*To*` methods are here** and nine of them convert.
+`convertRGBtoIndexedColor`, `convertRGBStackToRGB`, `convertToRGBStack` /
+`convertToHSB` / `convertToHSB32`, and `convertToLab` / `convertHSBToRGB` /
+`convertHSB32ToRGB` / `convertLabToRGB` are all transcribed — so **all thirteen of the
+class's `convertTo*`/`convert*To*` methods are here and all thirteen convert.**
 
-**The other four are their type guards and nothing else**, which is a shape worth naming
-before reading them. `convertToLab`, `convertHSBToRGB`, `convertHSB32ToRGB`, and
-`convertLabToRGB` open with a test that throws `IllegalArgumentException` — *"Image must be
-RGB"*, *"3-slice 8-bit stack required"*, *"3-slice 32-bit stack required"* — and **the guard is
-what every `Image ▸ Type` refusal on non-RGB stacks executes**. So those guards are
-transcriptions of measured behaviour and the bodies below them are named absences reached
-only by an RGB or labelled-stack input — see each method for which mechanism it names.
+Only `_stack_extremes` still carries a `NotTranscribed` guard, for `StackStatistics` with
+an active ROI (`StackStatistics.java:255-263`).
 
 **The two are not two instances of one shape**, which is worth knowing before reading
 either. `convertToGray8` reads two preferences and records a macro option; `convertToGray32`
@@ -910,26 +906,27 @@ class ImageConverter:
             imp2.show(); imp.hide(); imp2.copyAttributes(imp);
             imp.changes = false; imp.close();
 
-        **This is the only conversion in the class that does not convert the image**: it
-        builds a *second* `ImagePlus`, shows it at the first one's screen position, hides the
-        first, copies attributes across and closes it. So `Image ▸ Type ▸ Lab Stack` on a
-        single RGB image leaves the user with a different window carrying the same title —
-        and `imp.changes = false` at `:279` is what stops the close prompting to save the
-        image `Converter.convert` had just marked dirty at `:54`.
-
-        Two absences, and the window swap is the larger of them: `ImageWindow.setNextLocation`
-        plus `show`/`hide`/`close` on two images is the shape `ImagePlus.set_stack`'s
-        docstring already names as *the window replacement at `:867-878`*.
-        `ij.process.ColorSpaceConverter` is 483 lines of CIE XYZ/L*a*b* with a D65 white point
-        and no transcription anywhere in this tree.
+        Builds a second `ImagePlus` via `ColorSpaceConverter.RGBToLab`, displays it
+        (through `imp2.show()` when a UI/batch/macro host is wired, or registering as
+        the current image headless), hides `imp`, copies attributes onto `imp2`, and
+        closes `imp` without prompting to save (`imp.changes = False`).
         """
+        from pyfiji.ij1.color_space_converter import ColorSpaceConverter
+
+        imp = self.imp
         if self.type != COLOR_RGB:                                   # :267-268
             raise UnsupportedConversion("Image must be RGB")
-        raise NotTranscribed(
-            "ij.process.ColorSpaceConverter.RGBToLab (483 lines, untranscribed) plus the "
-            "window swap at ImageConverter.java:271-280 — ImageWindow.setNextLocation, then "
-            "imp2.show()/imp.hide()/imp.copyAttributes/imp.close(). Reached only by a "
-            "single-plane RGB image")
+        imp2 = ColorSpaceConverter().rgb_to_lab_image(imp)           # :269-270
+        win = imp.get_window()                                       # :272
+        if win is not None:                                          # :273-275
+            # `loc = win.getLocation(); ImageWindow.setNextLocation(loc)`: window cascade
+            # placement is skipped because `ij1/` does not position Qt windows directly.
+            pass
+        _show_headless_safe(imp2)                                    # :276
+        imp.hide()                                                   # :277
+        _copy_attributes(imp2, imp)                                  # :278
+        imp.changes = False                                          # :279
+        imp.close()                                                  # :280
 
     def convert_rgb_stack_to_rgb(self):
         """ImageConverter.convertRGBStackToRGB, ImageConverter.java:284-307.
@@ -971,16 +968,7 @@ class ImageConverter:
         packed = color_processor.set_rgb(r, g, b)                    # :299-300
         if imp.is_inverted_lut():                                    # :301
             packed = image_processor.invert(Plane(packed, COLOR_RGB)).pixels  # :302
-        imp.roi = None                                               # :303 -> ImagePlus.java:647
-        imp.set_processor(None, packed, COLOR_RGB)                   # :303 -> :660-664
-        imp.luts = [grayscale()]
-        imp.color_model = grayscale()
-        _reset_byte_range(imp)
-        imp.has_stack = False                                        # :303-304 -> setStackNull
-        imp.slice_labels = None
-        imp.trim_processor()                                         # :304 -> killStack:1845
-        if imp.win is not None:                                      # :303 -> ImagePlus.java:666-670
-            imp.repaint_window()
+        _install_rgb_from_stack(imp, packed)                         # :303-304
 
     def convert_hsb_to_rgb(self):
         """ImageConverter.convertHSBToRGB, ImageConverter.java:310-326.
@@ -999,19 +987,23 @@ class ImageConverter:
         `Converter.convert:63`'s `stack.isHSB()`, which *does* test `bitDepth==8`
         (`ImageStack.java:365-367`), so the mismatch is unreachable from a click and live
         through the public door.
-
-        `ColorProcessor.setHSB(byte[],byte[],byte[])` is `Color.HSBtoRGB` per pixel over
-        `(H[i]&0xff)/255.0` — the general form of `lut_loader._hsb_to_rgb`, which is that
-        function at saturation and brightness pinned to `1f`.
         """
+        from pyfiji.ij1 import color_processor, image_stack
+
         imp = self.imp
         if imp.stack_size() != 3:                                    # :311-312
             raise UnsupportedConversion("3-slice 8-bit stack required")
-        raise NotTranscribed(
-            "ColorProcessor.setHSB(byte[],byte[],byte[]) (ColorProcessor.java:583-592) — "
-            "java.awt.Color.HSBtoRGB per pixel, then ImagePlus.setImage(Image) and "
-            "killStack. Reached only through Converter.java:63's stack.isHSB(), which is "
-            "slice 1 being labelled 'Hue' at 8 bits")
+        if imp.image_type not in (GRAY8, COLOR_256):                 # :314-316 `(byte[])`
+            raise TypeError(
+                "ij.process.ImageProcessor pixels cannot be cast to byte[] "
+                "(ImageConverter.java:314)")
+        stack = image_stack.stack_of(imp)                            # :313
+        h = stack.get_pixels(1)                                      # :314
+        s = stack.get_pixels(2)                                      # :315
+        b = stack.get_pixels(3)                                      # :316
+        imp.trim_processor()                                         # :319
+        packed = color_processor.set_hsb(h, s, b)                    # :320-321
+        _install_rgb_from_stack(imp, packed)                         # :322-323
 
     def convert_hsb32_to_rgb(self):
         """ImageConverter.convertHSB32ToRGB, ImageConverter.java:329-345.
@@ -1025,13 +1017,22 @@ class ImageConverter:
         `setHSB(float[],float[],float[])` (`ColorProcessor.java:594-597`) passes the floats
         to `Color.HSBtoRGB` **unclamped**, where the byte overload divides by 255 first.
         """
+        from pyfiji.ij1 import color_processor, image_stack
+
         imp = self.imp
         if imp.stack_size() != 3:                                    # :330-331
             raise UnsupportedConversion("3-slice 8-bit stack required")
-        raise NotTranscribed(
-            "ColorProcessor.setHSB(float[],float[],float[]) (ColorProcessor.java:594-597) — "
-            "java.awt.Color.HSBtoRGB per pixel with no /255, then ImagePlus.setImage(Image) "
-            "and killStack. Reached only through Converter.java:66's stack.isHSB32()")
+        if imp.image_type != GRAY32:                                 # :333-335 `(float[])`
+            raise TypeError(
+                "ij.process.ImageProcessor pixels cannot be cast to float[] "
+                "(ImageConverter.java:333)")
+        stack = image_stack.stack_of(imp)                            # :332
+        h = stack.get_pixels(1)                                      # :333
+        s = stack.get_pixels(2)                                      # :334
+        b = stack.get_pixels(3)                                      # :335
+        imp.trim_processor()                                         # :338
+        packed = color_processor.set_hsb(h, s, b)                    # :339-340
+        _install_rgb_from_stack(imp, packed)                         # :341-342
 
     def convert_lab_to_rgb(self):
         """ImageConverter.convertLabToRGB, ImageConverter.java:348-355.
@@ -1044,16 +1045,19 @@ class ImageConverter:
         **`imp.setImage(ImagePlus)` and not `setImage(Image)`**, unlike the three siblings
         above — a different overload that copies the second image's stack, type and
         calibration into the first, so this one does *not* swap the window the way
-        `convertToLab` does. The pair is worth keeping straight: `Lab Stack` on an RGB image
-        replaces the window and `RGB Color` on a Lab stack does not.
+        `convertToLab` does.
         """
+        from pyfiji.ij1.color_space_converter import ColorSpaceConverter
+
         imp = self.imp
         if imp.stack_size() != 3:                                    # :349-350
             raise UnsupportedConversion("3-slice 32-bit stack required")
-        raise NotTranscribed(
-            "ij.process.ColorSpaceConverter.LabToRGB (483 lines, untranscribed) and "
-            "ImagePlus.setImage(ImagePlus) at ImageConverter.java:354. Reached only through "
-            "Converter.java:69's stack.isLab(), which is slice 1 being labelled 'L*'")
+        imp2 = ColorSpaceConverter().lab_to_rgb_image(imp)           # :351-352
+        imp2.set_calibration(imp.calibration)                        # :353
+        imp.set_image(imp2)                                          # :354
+        imp.slice_labels = imp2.slice_labels
+        imp.display_mode = None
+        _reset_byte_range(imp)
 
     def convert_rgb_to_indexed_color(self, n_colors: int):
         """ImageConverter.convertRGBtoIndexedColor, ImageConverter.java:359-381.
@@ -1163,3 +1167,51 @@ def _install_three_channel_stack(
         lo, hi = float_processor.find_min_and_max(labeled_slices[0][1])
         for lut in imp.luts:
             lut.min, lut.max = lo, hi
+
+
+def _install_rgb_from_stack(imp, packed: np.ndarray) -> None:
+    """Install packed RGB plane onto `imp`, replacing its stack (`ImagePlus.setImage`, ImagePlus.java:647-670)."""
+    imp.roi = None                                               # :647
+    imp.set_processor(None, packed, COLOR_RGB)                   # :660-664
+    imp.composite = False
+    imp.display_mode = None
+    imp.luts = [grayscale()]
+    imp.color_model = grayscale()
+    _reset_byte_range(imp)
+    imp.has_stack = False
+    imp.slice_labels = None
+    imp.trim_processor()
+    if imp.win is not None:                                      # :666-670
+        imp.repaint_window()
+
+
+def _show_headless_safe(imp2) -> None:
+    """Call `imp2.show()` when a UI/batch/macro host is wired; otherwise register as temp current."""
+    from pyfiji.ij1 import image_plus, macro
+    from pyfiji.ij1.window_manager import WindowManager
+
+    if image_plus.show_listener is not None or macro.is_batch_mode() or IJ.is_macro():
+        imp2.show()
+    else:
+        WindowManager.set_temp_current_image(imp2)
+
+
+def _copy_attributes(dst, src) -> None:
+    """ImagePlus.copyAttributes, ImagePlus.java:2696-2713."""
+    from pyfiji.ij1 import plot as plot_mod
+
+    if src is None or src.get_window() is not None:              # :2698-2699
+        raise ValueError("Source image is null or displayed")
+    dst.id = src.id                                              # :2700
+    dst.set_title(src.title)                                     # :2701
+    dst.set_calibration(src.calibration)                         # :2702
+    fi = src.original_file_info()                                # :2703
+    if fi is not None:                                           # :2704-2705
+        dst.file_info = fi
+    info = src.get_property("Info")                              # :2706
+    if info is not None:                                         # :2707-2708
+        dst.set_property("Info", info)
+    dst.set_properties(src.properties_as_array())                # :2709
+    plot_obj = src.get_property(plot_mod.PROPERTY_KEY)           # :2710
+    if plot_obj is not None:                                     # :2711-2712
+        dst.set_property(plot_mod.PROPERTY_KEY, plot_obj)
