@@ -2625,6 +2625,28 @@ class Roi:
                 imp._store_range(out.dmin, out.dmax)          # see `update_paste`
         imp.update_and_draw()                                 # :1782
 
+    @staticmethod
+    def xor(rois):
+        """`Roi.xor(Roi[])`, `Roi.java:2896-2918` — sequential exclusive-or of ROIs."""
+        from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+
+        if rois is None:
+            return None
+        s1 = None                                                 # :2897
+        for r in rois:                                            # :2898
+            if r is None:                                         # :2900-2901
+                continue
+            if s1 is None:                                        # :2902
+                s1 = r.clone()                                    # :2903-2906
+                if s1 is None:                                    # :2907
+                    return None
+            else:                                                 # :2908
+                s2 = r.clone()                                    # :2909-2912
+                if s2 is None:                                    # :2913
+                    continue
+                s1 = shape_roi.xor_(s1, s2)                       # :2914
+        return shape_roi.try_simplify(s1) if s1 is not None else None  # :2917
+
 
 def of_doubles(x, y, width, height, corner_diameter=0):
     """`Roi(double, double, double, double, int)`, Roi.java:183-188 — and its int parent.

@@ -9,13 +9,11 @@ import math
 
 import numpy as np
 
-from pyfiji.ij1.shortfall import NotTranscribed
-
 HALFPI = 1.5707963267949  # EllipseFitter.java:69
 
 
 class EllipseFitter:
-    """`ij.process.EllipseFitter`, `EllipseFitter.java:67-241, 267-328, 342-344`."""
+    """`ij.process.EllipseFitter`, `EllipseFitter.java:67-344`."""
 
     def __init__(self) -> None:
         self.x_center = 0.0
@@ -39,6 +37,7 @@ class EllipseFitter:
         self.u20 = 0.0
         self.u02 = 0.0
         self.u11 = 0.0
+        self.record = False
         self._mask = None
         self._left = 0
         self._top = 0
@@ -204,20 +203,44 @@ class EllipseFitter:
             txmin[y] = java_round_to_int(j1 - j2)                 # :301
             txmax[y] = java_round_to_int(j1 + j2)                 # :302
 
-        pen = image_processor._Pen(                               # :309-327
+        pen = None if self.record else image_processor._Pen(       # :309-327
             plane, image_processor.fill_value(plane, value), line_width
         )
-        pen.move_to(xc + txmin[ymax - 1], yc + ymin)              # :309
+
+        def _emit(px: int, py: int, *, move: bool = False) -> None:
+            if self.record:                                       # :304-307, :312-315, :321-324
+                self.x_coordinates[self.n_coordinates] = px
+                self.y_coordinates[self.n_coordinates] = py
+                self.n_coordinates += 1
+            elif move:                                            # :309
+                pen.move_to(px, py)
+            else:                                                 # :317, :326
+                pen.line_to(px, py)
+
+        _emit(xc + txmin[ymax - 1], yc + ymin, move=True)         # :304-309
         for y in range(ymin, ymax):                               # :310-318
             x = txmax[-y] if y < 0 else -txmin[y]                 # :311
-            pen.line_to(xc + x, yc + y)                           # :317
+            _emit(xc + x, yc + y)                                 # :312-317
         for y in range(ymax, ymin, -1):                           # :319-327
             x = txmin[-y] if y < 0 else -txmax[y]                 # :320
-            pen.line_to(xc + x, yc + y)                           # :326
+            _emit(xc + x, yc + y)                                 # :321-326
+        if self.record:
+            return plane
         return plane.like(pen.pixels)
 
     def make_roi(self, plane=None) -> None:
-        raise NotTranscribed("ij.process.EllipseFitter.makeRoi (EllipseFitter.java:328-340)")
+        """`EllipseFitter.makeRoi(ImageProcessor)`, `EllipseFitter.java:332-340`."""
+        if plane is None:
+            raise ValueError("plane must not be None")
+        self.record = True                                        # :333
+        size = plane.height * 3                                   # :334
+        self.x_coordinates = [0] * size                           # :335
+        self.y_coordinates = [0] * size                           # :336
+        self.n_coordinates = 0                                    # :337
+        try:
+            self.draw_ellipse(plane)                              # :338
+        finally:
+            self.record = False                                   # :339
 
     @staticmethod
     def _sqr(x: float) -> float:
