@@ -130,8 +130,8 @@ NOT TRANSCRIBED, each named where it is
   `apply_properties` returns the three `*UnitChanged` flags anyway, because they are the
   block's whole input and a value nothing reads is still the honest place to stop.
 * `ImagePlus.setGlobalCalibration` (`:197`), `WindowManager.repaintImageWindows` (`:199`) and
-  `FileOpener.setShowConflictMessage` (`:203`) — `GLOBAL_CALIBRATION_ABSENT` below, and all
-  three sit behind the same checkbox.
+  `FileOpener.setShowConflictMessage` (`:203`) — all three are wired behind the *Global*
+  checkbox.
 * `textValueChanged`'s **delivery** — `generic_dialog.notify_listeners` is transcribed and
   nothing in `ui/` calls it (`ij1/specify_roi.py:46`, `ij1/resizer.py:88`,
   `ij1/scale_dialog.py`), so no PyFiji dialog delivers a text event to anything.
@@ -143,11 +143,12 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import generic_dialog
+from pyfiji.ij1 import file_opener, generic_dialog, image_plus
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.plugin_filter import DOES_ALL, NO_CHANGES
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 #: `ImageProperties.SAME`, `:14` — what the Y and Z unit fields show when they match X.
 #: A **display** token and not a value: `:151` and `:154` compare the answer against it and
@@ -208,23 +209,6 @@ UNITS_PER_CM = {
 #: not `NaN`, which is the finding: a width field holding the literal `-99` parses fine and is
 #: then read as unparseable at `:322`, so typing it switches the duplication off.
 UNPARSEABLE = -99.0
-
-#: What the *Global* checkbox's three statements wait on. **Not a `MENU_GAPS` entry and
-#: therefore not a `command_survey.MECHANISM_NAMES` name**: no click of this row reaches it —
-#: the dialog above refuses eleven statements earlier, and even on the arm that does not,
-#: `getNextBoolean` under macro options can only answer false — and a second name in the queue
-#: with no row behind it is dead vocabulary. `scale_dialog.RAW_LENGTH_ABSENT`'s rule.
-GLOBAL_CALIBRATION_ABSENT = (
-    "ImagePlus.setGlobalCalibration (ImagePlus.java:2753-2760), the static that makes one "
-    "calibration answer for every open image. ADR 0007 section 7 moved it to application "
-    "state and nothing built the accessor, so ImagePlus.getGlobalCalibration is permanently "
-    "null here and an ImagePlus.calibration attribute read is exactly ij1's "
-    "getLocalCalibration. ij1/scale_dialog.py's run carries the call graph that makes that a "
-    "fact rather than a gap, and this class is one of the three writers it names. The two "
-    "statements behind the same checkbox go with it: WindowManager.repaintImageWindows "
-    "(:199), which this package has no repaint of any kind for, and "
-    "FileOpener.setShowConflictMessage (:203), already declined for the other Global "
-    "checkbox one menu over")
 
 
 # --------------------------------------------------------------------------- ij.util.Tools
@@ -637,11 +621,6 @@ def apply_properties(imp, cal, cal_orig, answers, *, global1=False, legacy_macro
     Returns `(x_unit_changed, y_unit_changed, z_unit_changed)`, which is the recorder block's
     whole input (`:205-221`); returned rather than dropped because the block is unreachable
     here and the values are not.
-
-    Raises `NotTranscribed` naming `GLOBAL_CALIBRATION_ABSENT` when `global2` is true. A false
-    `global2` reaches `setGlobalCalibration(null)`, which is faithfully nothing in a runtime
-    with no global calibration to clear — so the default arm is complete and only the ticked
-    one is not.
     """
     reader = iter(answers)
     channels = int(next(reader))                                      # :119
@@ -739,12 +718,25 @@ def apply_properties(imp, cal, cal_orig, answers, *, global1=False, legacy_macro
     global2 = next(reader)                                            # :194
     if not cal.equals(cal_orig):                                      # :195
         imp.set_calibration(cal)                                      # :196
-    if global2:                                                       # :197
-        raise NotTranscribed(f"PyFiji has no {GLOBAL_CALIBRATION_ABSENT} yet")
-    # `imp.setGlobalCalibration(null)` (`:197`), which clears a static this runtime does not
-    # have. `:198-199`'s repaint fork therefore always takes its `else`: `global2` is false
-    # here, and `global1` can only be false in a runtime with no global calibration to read.
-    imp.repaint_window()                                              # :201
+    image_plus.set_global_calibration(cal if global2 else None)       # :197
+    if global2 or global2 != global1:                                 # :198
+        ids = WindowManager.get_id_list()                             # :199
+        if ids is None:
+            imp.repaint_window()
+        else:
+            seen = False
+            for image_id in ids:
+                imp2 = WindowManager.get_image(image_id)
+                if imp2 is not None:
+                    imp2.repaint_window()
+                    if imp2 is imp:
+                        seen = True
+            if not seen:
+                imp.repaint_window()
+    else:                                                             # :200
+        imp.repaint_window()                                          # :201
+    if global2 and global2 != global1:                                # :202
+        file_opener.set_show_conflict_message(True)                   # :203
     return (x_unit_changed, y_unit_changed, z_unit_changed)
 
 
@@ -834,9 +826,7 @@ class ImageProperties:
         macro saying `depth=17` reaches `Slices (z):`, and one saying `slices=17` reaches it
         too.
 
-        `global1` at `:54` is the constant `False` — `GLOBAL_CALIBRATION_ABSENT` says why, and
-        says it for the read as well as for the write at `:197`. `straightener.py:30-37` is
-        the reading of a test whose subject has no door.
+        `global1` at `:54` reads `image_plus.get_global_calibration() is not None`.
         """
         from pyfiji.ij1 import macro
 
@@ -856,7 +846,7 @@ class ImageProperties:
         channels = imp.n_channels                                     # :51
         slices = imp.n_slices                                         # :52
         frames = imp.n_frames                                         # :53
-        global1 = False                                               # :54 — see the docstring
+        global1 = image_plus.get_global_calibration() is not None     # :54
         digits = digits_for(cal)                                      # :56
         xunit, yunit_text, zunit_text = unit_fields(cal)              # :57-59, :80, :83
         project = composite_projection(imp)                           # :60-64, dead in ij1
