@@ -221,10 +221,8 @@ NOT TRANSCRIBED, and each is an absence this module reaches rather than one it s
   `getStroke()==null` (`Roi.java:2112-2129`), so `:127` and `:403` read the field.
 * ~~**`RoiProperties` inside `add_selection`** (`:138-146`)~~ — now built in
   `ij1/roi_properties.py` and wired into `add_selection`.
-* **`PointRoi.crop`** in `measure` (`:73`) -- `NOT_TRANSCRIBED["points"]`, inside the built
-  row and behind a guard that needs an overlay element which is a point set. That is the
-  second refusal this module keeps *inside* a row that runs, after
-  `_delete_after_add`'s composite gate.
+* **`PointRoi.crop`** in `measure` (`:73`) -- wired via `roi.crop_points(roi, roi0)`
+  (`PointRoi.java:990-999`).
 * **`imp.draw()`** at `measure`'s `:95` -- made now rather than skipped, and it moves nothing
   because `ui/canvas.py` paints no overlay.
 """
@@ -1124,29 +1122,31 @@ def measure():
     for i in range(len(overlay)):                              # :69, overlay.size()
         roi = overlay[i].clone()                               # :70, overlay.get(i)
         if roi0 is not None and roi.type == roi_module.POINT:  # :71
-            # `:72-75`. `isPoints` is set before the raise because a reader should see which
-            # statement of ij1's the walk stopped at, not the one before it.
             is_points = True                                   # :72
-            raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED['points']} yet")  # :73
-        imp.roi = roi                                          # :77, imp.setRoi(roi)
-        stats = None                                           # :78
-        if roi0 is not None:                                   # :79
-            # `:80`'s `imp.getProcessor()`, whose own `:972-975` sets the processor's
-            # rectangle to the selection's bounds **when the selection is an area** and
-            # resets it to the whole plane when it is not. Spelled here because `Plane`
-            # carries no rectangle and `image_plus.processor` names that as untranscribed.
-            rect = roi.bounds_rect() if roi.is_area() else None
-            stats = image_statistics.get_statistics(           # :81
-                imp.processor(), measurements.CENTROID, None, rect, None)
-        # `(int)stats.xCentroid` is Java's narrowing cast and not Python's `int()`: an
-        # overlay element that clips to nothing gives `count==0`, a NaN centroid, and
-        # `(int)NaN == 0` where `int(float("nan"))` raises. `float_processor.java_int` is
-        # that cast and the arm is reachable — an element wholly outside the image.
-        if stats is None or roi0.contains(_java_int(stats.x_centroid),  # :83
-                                          _java_int(stats.y_centroid)):
-            if stats is not None:                              # :84
-                roi.set_fill_color(CYAN)                       # :85
-            executer.run_with_options("Measure", "", imp)      # :86
+            cropped_roi = roi_module.crop_points(roi, roi0)    # :73
+            imp.roi = cropped_roi                              # :74, imp.setRoi(croppedRoi)
+            if cropped_roi is not None:
+                executer.run_with_options("Measure", "", imp)  # :75
+        else:                                                  # :76
+            imp.roi = roi                                      # :77, imp.setRoi(roi)
+            stats = None                                       # :78
+            if roi0 is not None:                               # :79
+                # `:80`'s `imp.getProcessor()`, whose own `:972-975` sets the processor's
+                # rectangle to the selection's bounds **when the selection is an area** and
+                # resets it to the whole plane when it is not. Spelled here because `Plane`
+                # carries no rectangle and `image_plus.processor` names that as untranscribed.
+                rect = roi.bounds_rect() if roi.is_area() else None
+                stats = image_statistics.get_statistics(       # :81
+                    imp.processor(), measurements.CENTROID, None, rect, None)
+            # `(int)stats.xCentroid` is Java's narrowing cast and not Python's `int()`: an
+            # overlay element that clips to nothing gives `count==0`, a NaN centroid, and
+            # `(int)NaN == 0` where `int(float("nan"))` raises. `float_processor.java_int` is
+            # that cast and the arm is reachable — an element wholly outside the image.
+            if stats is None or roi0.contains(_java_int(stats.x_centroid),  # :83
+                                              _java_int(stats.y_centroid)):
+                if stats is not None:                          # :84
+                    roi.set_fill_color(CYAN)                   # :85
+                executer.run_with_options("Measure", "", imp)  # :86
     imp.roi = roi1                                             # :90
     if roi0 is not None and not IJ.is_macro() and not is_points:       # :91
         IJ.wait(FLASH_MILLIS)                                  # :92
@@ -1171,16 +1171,13 @@ def flatten():
     rather than `Flat_s.tif`, because `:341` renames it through
     `WindowManager.getUniqueName`.
 
-    `flattenStack` (`:349-351`) is the arm a **click** on a stack takes, and it is
-    `ImagePlus.flattenStack` -- a second method, not this one's loop. It is named and not
-    built: `setup_dialog` refuses one statement earlier for a click on a stack anyway, so
-    the arm is unreachable from either door PyFiji has.
+    `flattenStack` (`:349-351`) is the arm a **click** on a stack takes, and delegates to
+    `ImagePlus.flattenStack` (`ImagePlus.java:3252-3283`).
 
     `Recorder.recordCall` (`:343-344`) is not transcribed; PyFiji has no macro recorder,
     which eight other modules also record.
     """
     from pyfiji.ij1 import plugin_filter
-    from pyfiji.ij1.window_manager import WindowManager         # noqa: PLC0415
 
     imp = IJ.get_image()                                       # :310
     if imp is None:
@@ -1207,15 +1204,14 @@ def flatten():
         if not overlay and roi_manager_overlay is None and not imp.composite:
             IJ.error("Flatten", "Overlay or multi-channel image required")   # :333
             return                                             # :334
-        raise NotTranscribed(                                  # :336
-            "ImagePlus.flattenStack (ImagePlus.java:3252-3283) walks the stack and writes "
-            "the flattened planes back into the image it was given, where flatten() "
-            "returns a new one -- a second method and not a loop over the first, which is "
-            "why mechanism_reach.SITES seeds ImagePlus.flatten with both. Unreachable "
-            "from either PyFiji door: a click on a stack stops in IJ.setup_dialog one "
-            "statement earlier, and a macro drive takes the macroOptions arm that never "
-            "sets DOES_STACKS")
+        flatten_stack(imp)                                     # :336
+        return
     _show_flattened(imp)                                       # :339-342
+
+
+def flatten_stack(imp):
+    """OverlayCommands.flattenStack, OverlayCommands.java:350-352."""
+    imp.flatten_stack()                                        # :351
 
 
 def _show_flattened(imp):
@@ -1307,9 +1303,8 @@ def to_roi_manager():
     statements rather than one; `roi_manager.get_roi_manager` is the same pair under ij1's
     own name and is not what this row calls, because ij1 does not call it either.
 
-    `Prefs.showAllSliceOnly` (`:381`) is a named absence: `ij1/prefs.py` has no such key, and
-    the guard that writes it reads `overlay.get(3)`, so an overlay of fewer than four ROIs
-    never reaches it. The reference's overlay has one.
+    `Prefs.showAllSliceOnly` (`:381`) is set via `prefs.set(prefs.SHOW_ALL_SLICE_ONLY, True)`
+    when an overlay of at least four ROIs has `overlay[3].position != 0`.
     """
     imp = IJ.get_image()                                        # :371
     if imp is None:
@@ -1323,10 +1318,7 @@ def to_roi_manager():
         rm = roi_manager.RoiManager()                           # :379
         rm.run("")
     if len(overlay) >= 4 and overlay[3].position != 0:          # :380
-        raise NotTranscribed(                                   # :381
-            "PyFiji has no Prefs.showAllSliceOnly, the preference To ROI Manager sets when "
-            "the overlay it is handed carries per-slice positions (OverlayCommands.java:381) "
-            "yet")
+        prefs.set(prefs.SHOW_ALL_SLICE_ONLY, True)              # :381
     rm.set_overlay(overlay)                                     # :382
     imp.set_overlay(None)                                       # :383
 
@@ -1477,23 +1469,8 @@ BUILT_LABELS = ("Add Selection...", "Add Image...", "Hide Overlay", "Show Overla
                 "Image to Selection...", "Flatten", "From ROI Manager", "To ROI Manager",
                 "Overlay Options...")
 
-#: Internal arms still refused inside built rows (`list` retired by #519, `measure` by #518,
-#: `flatten` by #526, `from`/`to` by #537, `options` wired via `ij1/roi_properties.py`).
-NOT_TRANSCRIBED = {
-    "list": ("OverlayCommands.listRois, the sixteen columns Image > Overlay > List Elements "
-             "reads off each overlay ROI -- its type as a string, its stroke and fill as "
-             "colour names, its group, its size and its four positions, with two selection "
-             "kinds answering X and Y differently from the bounding rectangle "
-             "(OverlayCommands.java:425-474). The window it shows them in is built: "
-             "rt.show(\"Overlay Elements\"+title) at :473 is ResultsTable.show's non-Results "
-             "arm, which #493 landed"),
-    "points": ("PointRoi.crop, which measure() calls at OverlayCommands.java:73 to clip an "
-               "overlay point set to the area selection before measuring it "
-               "(PointRoi.java:990-999). ADR 0007 section 6 declines the Roi subclass "
-               "tree, so ij1/roi.py has the POINT type constant and no crop; the arm is "
-               "reached only by an overlay element that is a point set with an area "
-               "selection in place, which no recorded precondition has"),
-}
+#: Internal arms retired (`list`, `points`, `measure`, `flatten`, `from`/`to`, `options`).
+NOT_TRANSCRIBED = {}
 
 #: All thirteen rows of `ij.plugin.OverlayCommands` now run.
 MENU_GAPS = {}

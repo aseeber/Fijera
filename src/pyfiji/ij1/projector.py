@@ -63,17 +63,11 @@ specimen hides. `_idiv` is the divide and `tests/test_projector.py` scores a mut
 
 WHAT THIS MODULE DOES NOT HAVE, AND WHERE EACH ONE IS
 =====================================================
-    RUN_THREE_ABSENT     zScale:787's `IJ.run(imp, "8-bit", "")`, reached only by
-                         *Interpolate* over a 16- or 32-bit image at a slice spacing
-                         above 1
-    TO_HYPERSTACK_ABSENT doHyperstackProjections:220's `HyperStackConverter.toHyperStack`,
-                         reached only when the hyperstack has more than one channel
     PROGRESS_DIVERGENCE  showProgress:836-839, a status bar and not a pixel
 
-The first two are **arms of arms**: the plain click of this row — brightest point about the
-Y axis, one-pixel spacing, no interpolation — reaches neither, and neither does any of the
-three axis cases, the three method cases or the depth-cue family. `MENU_GAPS` is empty for
-the same reason `slicer`'s is: the row is registered and it runs.
+Both `zScale:787` (`IJ.run(imp, "8-bit", "")`) and `doHyperstackProjections:220`
+(`HyperStackConverter.toHyperStack`) are now wired, so `MENU_GAPS` is empty and no
+`NotTranscribed` raises remain in this module.
 
 `allocateArrays` READS THE FIELD WHERE `doProjections` READS ITS ARGUMENT
 ========================================================================
@@ -94,60 +88,9 @@ import numpy as np
 from pyfiji.ij1 import (channel_splitter, composite_image, concatenator, duplicator,
                         generic_dialog, hyper_stack_converter, ij as ij_module, image_plus,
                         image_processor, image_stack, new_image, prefs, rank_filters,
-                        rgb_stack_merge, shortfall)
+                        rgb_stack_merge)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
-
-#: `zScale:787` — `IJ.run(imp, "8-bit", "")`, the three-argument static.
-#:
-#: **Not a `MENU_GAPS` value**: the row is registered and runs. This statement is behind two
-#: conditions at once — `run:90`'s `interpolate && sliceInterval>1.0`, which needs the
-#: *Interpolate* checkbox ticked over a calibration whose depth exceeds its width, and then
-#: `zScale:786`'s own `getBitDepth()==16 || ==32`. An 8-bit or 24-bit stack walks past it and
-#: `zScale` finishes, which is what the reference's `interp` cases measure.
-#:
-#: The sentence is `channel_splitter`'s, quoted rather than rewritten: this tree has no
-#: three-argument `IJ.run` and this is the sixth site to want one.
-RUN_THREE_ABSENT = ("the three-argument IJ.run(ImagePlus, String, String) (IJ.java:317-330), "
-                    "which runs a command against a named image -- Projector.zScale:787 uses "
-                    "it to convert a 16- or 32-bit source to 8-bit in place before the z "
-                    "rescale, so the statement changes the image the click was handed and not "
-                    "a copy of it, and PyFiji has no door that runs a menu command against an "
-                    "ImagePlus")
-
-#: `doHyperstackProjections:220` — `HyperStackConverter.toHyperStack(buildImp, c, z, t,
-#: "xyztc", "composite")`.
-#:
-#: ~~*"`hyper_stack_converter` names this method as one it does not hold and says why: 'It
-#: ends at the same `CompositeImage` wrap the row does and it reads `imp.getLuts()` — an
-#: `ImagePlus` accessor no file of this tree holds.' Nothing has changed that, and this is
-#: the first caller in the tree to reach for it."*~~ — **two of those three sentences were
-#: wrong, and [#580](https://github.com/aseeber/PyFiji/issues/580) is where both fell out.**
-#:
-#: `ImagePlus.get_luts` arrived with that ticket, so the accessor is here. And *the first
-#: caller in the tree* was **the first caller in the tree**: `Projector.java:220` is also
-#: ij1's **only** caller outside `Recorder.recordCall`'s script, which is the opposite of
-#: what `hyper_stack_converter`'s bullet claimed when this note quoted it (*"nothing in ij1
-#: calls it either"*). A refusal that cites another module's explanation inherits that
-#: explanation's defects, and nothing here grades an explanation — `claim_audit` reads which
-#: class a sentence names.
-#:
-#: What is absent now is the method's own **body**: `:56-97`, the order-string lookup at
-#: `:65-73`, the two `IllegalArgumentException` guards, and the assembly of parts #580 built
-#: — `setDimensions`, `shuffle`, the `CompositeImage` wrap, `getLuts`/`setLuts`, the overlay
-#: and the flag. This row is the only reader of it in the tree, which is why the method waits
-#: on this row rather than the other way round.
-#:
-#: **Guarded by `:219`'s `imp.getNChannels()>1`**, so a single-channel hyperstack projects
-#: end to end and a two-channel one stops here. The reference drives both.
-TO_HYPERSTACK_ABSENT = ("ij.plugin.HyperStackConverter.toHyperStack, which "
-                        "Projector.doHyperstackProjections:220 calls to relabel the "
-                        "concatenated per-channel projections as a composite hyperstack. "
-                        "hyper_stack_converter leaves that public static out because this "
-                        "row is its only reader in the tree: #580 built every part of its "
-                        "body -- setDimensions, shuffle, the CompositeImage wrap and "
-                        "ImagePlus.getLuts (HyperStackConverter.java:87) -- so what is "
-                        "missing is the twenty-five statements of :56-97 that assemble them")
 
 #: `showProgress:836-839` and the four `IJ.showProgress`/`IJ.showStatus` calls that reach it
 #: — **a divergence and not an absence**, which is why it is a sentence here rather than a
@@ -592,9 +535,8 @@ class Projector:
         duplicate — which changes nothing here, because a closed `ImagePlus` is a manager
         entry and this one was never shown.
 
-        `:220` and `:221-226` are the two that need what this tree does not hold and what it
-        does: `HyperStackConverter.toHyperStack` is `TO_HYPERSTACK_ABSENT`, and the
-        `CompositeImage` wrap below it is `composite_image.wrap` plus two of its functions.
+        `:220` and `:221-226` call `hyper_stack_converter.to_hyper_stack` and wrap the
+        `CompositeImage` with `copy_luts` + `reset_display_ranges`.
         """
         original_slice_interval = self.slice_interval                # :166
         build_imp = None                                             # :167
@@ -647,8 +589,10 @@ class Projector:
         if imp.n_frames == 1 or not self.all_time_points:            # :215-218
             final_frames = final_slices
             final_slices = 1
-        if imp.n_channels > 1:                                       # :219-220
-            raise shortfall.NotTranscribed(TO_HYPERSTACK_ABSENT)
+        if imp.n_channels > 1:                                       # :219
+            build_imp = hyper_stack_converter.to_hyper_stack(        # :220
+                build_imp, final_channels, final_slices, final_frames,
+                "xyztc", "composite")
         if hyper_stack_converter.is_composite(imp):                  # :221
             build_imp2 = composite_image.wrap(build_imp, composite_image.COMPOSITE)   # :222
             composite_image.copy_luts(build_imp2, imp)                # :223
@@ -656,10 +600,7 @@ class Projector:
             build_imp = build_imp2                                   # :225
         build_imp.title = "Projections of " + imp.short_title()       # :227
         build_imp.show()                                              # :228
-        # `final_channels` and `final_frames` are ij1's own dead stores on this arm: both are
-        # read only by `:220`'s `toHyperStack`, which the raise above is in front of. Named
-        # rather than deleted so a reader can see the two the refusal takes with it.
-        _ = (final_channels, final_frames, proj_imp_d)
+        _ = proj_imp_d
 
     def do_rgb_projections(self, imp):
         """doRGBProjections, Projector.java:231-261 — three volumes, and a preference it moves.
@@ -1249,10 +1190,8 @@ class Projector:
         reads `width2` pixels starting at `r.x` out of a `width1`-wide line and does no
         arithmetic.
 
-        **`:786-787` converts the caller's image in place.** `IJ.run(imp, "8-bit", "")` is the
-        three-argument static and it is `RUN_THREE_ABSENT`; for an 8-bit or 24-bit source the
-        statement is skipped and the rest of the method runs, which is every case the
-        reference drives.
+        **`:786-787` converts the caller's image in place** via `IJ.run(imp, "8-bit", "")`
+        before rescaling.
 
         `:801`'s `NewImage.createImage` is `FILL_BLACK`, so a `depth2` that overshoots leaves
         black planes rather than repeating the last one, and `:802`'s `depth2!=imp2
@@ -1262,8 +1201,8 @@ class Projector:
         the result and not on the stack, so slice 1 of a rescaled inverted-LUT stack carries
         the LUT and slices 2..n do not.
         """
-        if imp.bit_depth() in (16, 32):                              # :786-787
-            raise shortfall.NotTranscribed(RUN_THREE_ABSENT)
+        if imp.bit_depth() in (16, 32):                              # :786
+            IJ.run(imp, "8-bit", "")                                 # :787
         IJ.show_status("Z Scaling...")                               # :788
         stack1 = image_stack.stack_of(imp)                           # :789
         depth1 = stack1.size()                                       # :790
