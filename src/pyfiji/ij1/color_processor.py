@@ -27,23 +27,20 @@ so it is `(int)(256.0*i/255.0)`, which is `i` for every `i` in `0..254` and clam
 to `255`. `img.px` therefore agrees with a plain planar de-interleave and says **nothing**
 about whether the window was applied. `img.dmax` is the only key that witnesses it.
 
-NOT TRANSCRIBED, and each is a branch this row does not reach:
-
-* **`setMinAndMax(min, max, channels)`** (`:165-185` at anything but 7) and the
-  seven-way `applyTable(lut, channels)` fan-out (`:644-...`). `Channels`' per-sample
-  contrast reaches it; no reader does, and `setMinAndMax(double,double)` hard-codes 7
-  (`:161-163`).
-* **`reset()`/`snapshot()`** (`:188-201`). `setMinAndMax` calls `reset()` first so a second
-  application remaps from the original rather than from the already-remapped pixels — but
-  `snapshotPixels` is null on a freshly read processor, so the call is a no-op on every path
-  that opens a file. It becomes load-bearing the moment a filter has taken a snapshot, which
-  is `Undo`'s territory and not a reader's.
+`setMinAndMax(min, max, channels)` (`:165-185`), `applyTable(lut, channels)` (`:644-679`), and
+`snapshot()`/`reset()`/`caSnapshot` (`:188-229`) are also transcribed for `ContrastAdjuster`
+(`Color Balance...` and RGB slider/Apply undo). On a freshly opened reader processor where
+no snapshot has been taken, `reset()` remains a no-op.
 """
 from __future__ import annotations
+
+import weakref
 
 import numpy as np
 
 from pyfiji.ij1 import image_plus, image_processor
+
+_ca_snapshots: weakref.WeakKeyDictionary[object, dict] = weakref.WeakKeyDictionary()
 
 #: `LUT`'s size, and `applyTable`'s three lookups are all into 256 entries.
 TABLE_SIZE = 256
@@ -366,7 +363,63 @@ def ramp(minimum: float, maximum: float) -> np.ndarray:
     return np.clip(v_int, 0, 255).astype(np.uint32)            # :175-178
 
 
-def apply_table(pixels: np.ndarray, table: np.ndarray) -> np.ndarray:
+def _snapshot_state(target) -> dict:
+    """Return the per-image/plane snapshot record (`snapshotPixels` and `caSnapshot`)."""
+    state = _ca_snapshots.get(target)
+    if state is None:
+        state = {"pixels": None, "ca_snapshot": False}
+        _ca_snapshots[target] = state
+    return state
+
+
+def _target_pixels(target) -> np.ndarray:
+    """Front RGB pixel buffer for an `ImagePlus` or `Plane`."""
+    if hasattr(target, "plane") and callable(target.plane):
+        return target.plane()
+    return target.pixels
+
+
+def ca_snapshot(target, value: bool | None = None) -> bool:
+    """`ColorProcessor.caSnapshot()` / `caSnapshot(boolean)`, ColorProcessor.java:222-229."""
+    state = _snapshot_state(target)
+    if value is not None:
+        state["ca_snapshot"] = bool(value)                       # :223
+    return bool(state["ca_snapshot"])                            # :228
+
+
+def snapshot(target) -> np.ndarray:
+    """`ColorProcessor.snapshot()`, ColorProcessor.java:188-195 — copy pixels and clear `caSnapshot`."""
+    state = _snapshot_state(target)
+    pixels = np.asarray(_target_pixels(target), dtype=np.uint32)
+    snap = np.array(pixels, dtype=np.uint32, copy=True)          # :191-193
+    state["pixels"] = snap
+    state["ca_snapshot"] = False                                 # :194
+    return snap
+
+
+def reset(target, mask=None, roi=None) -> None:
+    """`ColorProcessor.reset()` (`:198-201`) and `reset(ImageProcessor mask)` (`:204-219`)."""
+    state = _ca_snapshots.get(target)
+    if state is None or state["pixels"] is None:                 # :199, :205
+        return
+    snap = state["pixels"]
+    pixels = _target_pixels(target)
+    if mask is None:                                             # :198-201
+        if snap.shape == pixels.shape:
+            np.copyto(pixels, snap)                              # :200
+        return
+    h, w = pixels.shape
+    rx, ry, rw, rh = (0, 0, w, h) if roi is None else tuple(int(v) for v in roi)
+    mask_arr = np.asarray(mask)
+    if mask_arr.shape != (rh, rw):                               # :207
+        raise ValueError("Mask size != ROI size")                # :208
+    box_pix = pixels[ry:ry + rh, rx:rx + rw]
+    box_snap = snap[ry:ry + rh, rx:rx + rw]
+    outside = mask_arr == 0                                      # :214
+    box_pix[outside] = box_snap[outside]                         # :215
+
+
+def apply_table(pixels: np.ndarray, table: np.ndarray, roi=None) -> np.ndarray:
     """`ColorProcessor.applyTable(int[] lut)`, `ColorProcessor.java:629-642`.
 
         c = pixels[i];
@@ -380,14 +433,56 @@ def apply_table(pixels: np.ndarray, table: np.ndarray) -> np.ndarray:
     this is invisible on any path a file takes, and it is transcribed as the assignment it
     is rather than as a mask.
 
-    ij1 walks the roi rectangle (`roiX`/`roiY`/`roiWidth`/`roiHeight`); PyFiji has no
-    processor-level roi, and every caller here is a whole-image one. Named rather than
-    silently whole-image: `Brightness/Contrast` on a selection would need it.
+    Walks `roi` (`rx, ry, rw, rh`) when supplied, leaving outside pixels untouched.
     """
-    r = table[(pixels >> 16) & 0xFF]
-    g = table[(pixels >> 8) & 0xFF]
-    b = table[pixels & 0xFF]
-    return (0xFF000000 | (r << 16) | (g << 8) | b).astype(np.uint32)
+    if roi is None:
+        r = table[(pixels >> 16) & 0xFF]
+        g = table[(pixels >> 8) & 0xFF]
+        b = table[pixels & 0xFF]
+        return (0xFF000000 | (r << 16) | (g << 8) | b).astype(np.uint32)
+    rx, ry, rw, rh = (int(v) for v in roi)
+    out = np.array(pixels, dtype=np.uint32, copy=True)
+    if rw <= 0 or rh <= 0:
+        return out
+    box = out[ry:ry + rh, rx:rx + rw]
+    r = table[(box >> 16) & 0xFF]
+    g = table[(box >> 8) & 0xFF]
+    b = table[box & 0xFF]
+    out[ry:ry + rh, rx:rx + rw] = (0xFF000000 | (r << 16) | (g << 8) | b).astype(np.uint32)
+    return out
+
+
+def apply_table_channels(pixels: np.ndarray, table: np.ndarray, channels: int,
+                         roi=None) -> np.ndarray:
+    """`ColorProcessor.applyTable(int[] lut, int channels)`, `ColorProcessor.java:644-679`."""
+    h, w = pixels.shape
+    rx, ry, rw, rh = (0, 0, w, h) if roi is None else tuple(int(v) for v in roi)
+    out = np.array(pixels, dtype=np.uint32, copy=True)
+    if rw <= 0 or rh <= 0:
+        return out
+    box = out[ry:ry + rh, rx:rx + rw]
+    r_in = (box >> 16) & 0xFF
+    g_in = (box >> 8) & 0xFF
+    b_in = box & 0xFF
+    if channels == 4:                                            # :650-653
+        r, g, b = table[r_in], g_in, b_in
+    elif channels == 2:                                          # :654-657
+        r, g, b = r_in, table[g_in], b_in
+    elif channels == 1:                                          # :658-661
+        r, g, b = r_in, g_in, table[b_in]
+    elif (channels & 6) == 6:                                    # :662-665
+        r, g, b = table[r_in], table[g_in], b_in
+    elif (channels & 5) == 5:                                    # :666-669
+        r, g, b = table[r_in], g_in, table[b_in]
+    elif (channels & 3) == 3:                                    # :670-673
+        r, g, b = r_in, table[g_in], table[b_in]
+    else:
+        r = g = b = np.zeros_like(r_in, dtype=np.uint32)
+    out[ry:ry + rh, rx:rx + rw] = (
+        0xFF000000 | (r.astype(np.uint32) << 16)
+        | (g.astype(np.uint32) << 8) | b.astype(np.uint32)
+    ).astype(np.uint32)                                          # :675
+    return out
 
 
 def process(pixels: np.ndarray, op: int, value: float) -> np.ndarray:
@@ -461,13 +556,14 @@ def multiply(pixels: np.ndarray, value: float) -> np.ndarray:
     return process(pixels, image_processor.MULT, value)
 
 
-def set_min_and_max(imp_or_plane, minimum: float, maximum: float):
-    """`ColorProcessor.setMinAndMax(double, double)`, `ColorProcessor.java:161-186`.
+def set_min_and_max(imp_or_plane, minimum: float, maximum: float,
+                    channels: int = 7, roi=None):
+    """`ColorProcessor.setMinAndMax(double, double)` (`:161-163`) and `(double, double, int)` (`:165-186`).
 
     Accepts either an `ImagePlus` (mutating its display range and front plane in place and
-    returning `None`, as `DICOM` and `Concatenator` call it) or an `image_processor.Plane`
-    (returning a new `Plane` with truncated `dmin`/`dmax` and remapped `0xFFrrggbb` pixels,
-    as `image_processor.set_min_and_max` dispatches it).
+    returning `None`, as `DICOM`, `Concatenator`, and `ContrastAdjuster` call it) or an
+    `image_processor.Plane` (returning a new `Plane` with truncated `dmin`/`dmax` and
+    remapped `0xFFrrggbb` pixels, as `image_processor.set_min_and_max` dispatches it).
 
     Both halves in one call, because ij1 has them in one method and splitting them is how a
     caller ends up storing a range it never applied. The order is ij1's: the range is stored
@@ -508,7 +604,13 @@ def set_min_and_max(imp_or_plane, minimum: float, maximum: float):
         lo = float(int(float_processor.java_int(float(minimum))))  # :168
         hi = float(int(float_processor.java_int(float(maximum))))  # :169
         table = ramp(minimum, maximum)                      # :168-179
-        remapped = apply_table(np.asarray(plane.pixels, dtype=np.uint32), table)  # :183
+        if roi is not None:
+            roi = image_processor.set_roi(plane, roi)
+        px = np.asarray(plane.pixels, dtype=np.uint32)
+        if channels == 7:                                   # :182-183
+            remapped = apply_table(px, table, roi=roi)
+        else:                                               # :184-185
+            remapped = apply_table_channels(px, table, channels, roi=roi)
         return plane.like(remapped, dmin=lo, dmax=hi)
 
     imp = imp_or_plane
@@ -520,16 +622,14 @@ def set_min_and_max(imp_or_plane, minimum: float, maximum: float):
         return
     imp.set_display_range(minimum, maximum)                 # :168-169, truncating
     table = ramp(minimum, maximum)                          # :168-179
-    # `reset()` at `:181` — a no-op with no snapshot, see the module docstring.
-    #
-    # **The front plane only, and #91 is why.** ij1 reaches this through
-    # `imp.getProcessor()`, which is the *current slice's* processor — so on a stack the edit
-    # lands on one plane and the rest keep their pixels. This wrote the whole volume until
-    # #91, which was the same thing for its one caller (a single-plane DICOM) and wrong for
-    # `Concatenator.createHypervol`'s `:199`: measured, a two-slice RGB concatenation comes
-    # back with slice 1's alpha forced and slice 2's intact.
+    reset(imp)                                              # :181
     front = imp.plane()
-    front[...] = apply_table(front, table)                  # :183 applyTable(lut)
+    if roi is not None:
+        roi = image_processor.set_roi(imp.processor(), roi)
+    if channels == 7:                                       # :182-183
+        front[...] = apply_table(front, table, roi=roi)
+    else:                                                   # :184-185
+        front[...] = apply_table_channels(front, table, channels, roi=roi)
 
 
 def is_grayscale(packed) -> bool:

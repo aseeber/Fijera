@@ -61,13 +61,15 @@ notifies, so the normal path still joins in ij1's own order.
 """
 import threading
 
+import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                                QScrollBar, QSizePolicy, QVBoxLayout, QWidget)
 
-from pyfiji.ij1 import (contrast_adjuster, generic_dialog, gui, image_processor, imagej,
-                        prefs, undo)
+from pyfiji.ij1 import (color_processor, composite_image, contrast_adjuster,
+                        generic_dialog, gui, image_processor, imagej,
+                        plugin_filter_runner, prefs, undo, yes_no_cancel_dialog)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
 from pyfiji.ij1.window_manager import WindowManager
@@ -617,9 +619,8 @@ class ContrastAdjusterWindow(PlugInDialog):
                     self.choice.setCurrentIndex(len(contrast_adjuster.CHANNEL_LABELS) - 1)
                     self.channels = contrast_adjuster.ALL_CHANNELS
             else:                                                  # :1199-1202
-                # `:1200`'s discarded snapshot; see the docstring. `imp` is dereferenced
-                # here in ij1 too, and a None reaches the same failure.
-                imp.processor()
+                if imp.image_type == COLOR_RGB:                    # :1200
+                    color_processor.snapshot(imp)
                 self.do_reset = True                               # :1201
             self._wake.notify()                                    # :1203
 
@@ -642,7 +643,7 @@ class ContrastAdjusterWindow(PlugInDialog):
         imp = WindowManager.current_image                          # :285
         if imp is None:                                            # :286
             return
-        if imp.image_type == COLOR_RGB and imp.locked():           # :287-288
+        if imp.image_type == COLOR_RGB and imp.locked:             # :287-288
             return
         self._setup_image(imp)                                     # :289
         self._update_plot()                                        # :290
@@ -683,10 +684,8 @@ class ContrastAdjusterWindow(PlugInDialog):
         The method the cell is made of. `Undo.reset()` is `:339` and the first statement;
         `setMinAndMax(imp, min2, max2)` is `:365` and is what clears the threshold.
 
-        **`:342` is where an RGB image stops**, and `contrast_adjuster.NOT_TRANSCRIBED["rgb"]`
-        is the sentence: `caSnapshot()` is a second snapshot flag on the processor and
-        ADR 0007 gives a `Plane` none. Raised here rather than at the six places that read
-        it, which is #290's *a row names what it reaches first*.
+        `:342-346` takes a `ColorProcessor` snapshot and sets `caSnapshot = true` on the
+        first open of an RGB image so slider drags remap from the original pixels.
 
         `:354-360`'s `getRawStatistics` is the 16- and 32-bit arm and it is the whole reason
         `auto_range` could be made exact this ticket — see that function. The roi is deleted
@@ -695,9 +694,16 @@ class ContrastAdjusterWindow(PlugInDialog):
         method apart, two different populations, and both ij1's.
         """
         undo.Undo.reset()                                          # :339
-        if self.rgb_image:                                         # :342
-            contrast_adjuster._refuse("rgb")
+        self.previous_min = self.min                               # :340
+        self.previous_max = self.max                               # :341
+        new_rgb_image = self.rgb_image and not color_processor.ca_snapshot(imp)  # :342
+        if new_rgb_image:                                          # :343
+            color_processor.snapshot(imp)                          # :344
+            color_processor.ca_snapshot(imp, True)                 # :345
         min2, max2 = imp.display_range()                           # :347-348
+        if new_rgb_image:                                          # :349
+            min2 = 0.0                                             # :350
+            max2 = 255.0                                           # :351
         if imp.bit_depth() in (16, 32):                            # :354
             roi = imp.roi                                          # :355
             imp.roi = None                                         # :356, deleteRoi
@@ -758,65 +764,46 @@ class ContrastAdjusterWindow(PlugInDialog):
             else imp.setDisplayRange(min, max);
             if (rgb) plotHistogram(imp);
 
-        The three-argument `setDisplayRange` is `ColorProcessor.setMinAndMax(min,max,ch)`,
-        which bakes a per-channel table into the pixels — it is the RGB half and is behind
-        `NOT_TRANSCRIBED["rgb"]`, so only the else-arm is reachable here.
-
         **This is the statement the fourth watched term is**: `ImagePlus.setDisplayRange`
         delegates to `ip.setMinAndMax`, which clears the threshold on Byte, Short and Float
-        and not on Colour. `ij1/image_plus.set_display_range` did not carry that until
-        [#554](https://github.com/aseeber/PyFiji/issues/554) and the ij1 module's docstring
-        is where the defect is written up.
+        and not on Colour. On RGB, `color_processor.set_min_and_max` bakes the per-channel
+        or all-channel table from the `caSnapshot` into the front plane and replots.
         """
-        imp.set_display_range(minimum, maximum)                    # :416
+        rgb = imp.image_type == COLOR_RGB                          # :412
+        if rgb:
+            roi_rect = imp.roi.bounds_rect() if imp.roi is not None else None
+            ch = (self.channels
+                  if self.channels != contrast_adjuster.ALL_CHANNELS else 7)  # :413-416
+            color_processor.set_min_and_max(
+                imp, minimum, maximum, channels=ch, roi=roi_rect)
+            self._plot_histogram(imp)                              # :417-418
+        else:
+            imp.set_display_range(minimum, maximum)                # :416
 
     def _plot_histogram(self, imp):
-        """`plotHistogram(ImagePlus)`, ContrastAdjuster.java:607-637 — what the bars are.
-
-        Three arms and this port takes two. The first (`:609-624`) splits an RGB image into
-        one byte plane per channel and is behind `NOT_TRANSCRIBED["rgb"]`; the other two are
-        built.
-
-        **The `StackStatistics` arm (`:626-629`) was refused in this method's first draft
-        and `claim_audit --check` refuted the refusal in one line** — the class is
-        `image_statistics.stack_statistics`, three whole methods #358 built for
-        `ContrastEnhancer`. It is a *different histogram of the same image*: 256 bins spread
-        over `0..2**n` rather than over the data, so a 12-bit-ranged image's bars stay where
-        they are when its content changes, which is the whole point of the preference. The
-        `new ImagePlus("Temp", ip)` at `:628` is one plane and not the stack, so the
-        constructor's three-way dispatch lands on `doCalculations` (the `xMax` is non-zero)
-        and the stack summers are not reached — ij1 uses the class for its *binning* here
-        and not for its stack walk.
-
-        **And `doCalculations` is where this arm stops**, in `image_statistics.py`'s own
-        declared refusal for a non-32-bit stack, whose sentence names a *custom bin count*
-        as one of its two callers. That is the absence, one method below where the draft put
-        it, and it is left where it is: `ij1/contrast_adjuster.NOT_TRANSCRIBED` holds three
-        sentences and not four, so `claim_audit` sees one claim about `doCalculations`
-        rather than two about two different things.
-
-        `:634-635`'s composite colour is `CompositeImage.getChannelColor()`, which
-        `ij1/composite_image.get_channel_lut` could answer and `ij1/channels.py` already
-        calls *"a render cache ADR 0007 declines"* for the active-channel half. The colour
-        is grey here on every image, which is ij1's own answer for everything that is not a
-        composite — and a composite reaching this line is a divergence in one pixel colour,
-        stated rather than graded, because `plot.set_histogram` is handed the colour and the
-        bars are the same height either way.
-        """
+        """`plotHistogram(ImagePlus)`, ContrastAdjuster.java:607-637 — what the bars are."""
         from pyfiji.ij1 import image_statistics
         from pyfiji.ij1.image_plus import ImagePlus
 
-        value_range = (contrast_adjuster.default_16bit_range()
-                       if imp.image_type == GRAY16 else 0)         # :626
-        stats = None
-        if (value_range != 0                                       # :627
-                and imp.display_range()[1] == 2.0 ** value_range - 1
-                and not imp.calibration.is_signed_16bit()):
-            temp = ImagePlus.from_array("Temp", imp.processor().pixels)   # :628
-            stats = image_statistics.stack_statistics(               # :629
-                temp, 256, 0.0, 2.0 ** value_range)
-        if stats is None:                                          # :630-631
-            stats = imp.get_statistics()
+        if (self.balance and self.channels in (4, 2, 1)
+                and imp.image_type == COLOR_RGB):                  # :609
+            r, g, b = color_processor.get_rgb(imp.processor())     # :615
+            ch_pixels = {4: r, 2: g, 1: b}[self.channels]          # :617-622
+            ch_plane = image_processor.Plane(ch_pixels, GRAY8)     # :623
+            stats = image_statistics.get_statistics(
+                ch_plane, 0, imp.calibration)                      # :624
+        else:
+            value_range = (contrast_adjuster.default_16bit_range()
+                           if imp.image_type == GRAY16 else 0)     # :626
+            stats = None
+            if (value_range != 0                                   # :627
+                    and imp.display_range()[1] == 2.0 ** value_range - 1
+                    and not imp.calibration.is_signed_16bit()):
+                temp = ImagePlus.from_array("Temp", imp.processor().pixels)   # :628
+                stats = image_statistics.stack_statistics(           # :629
+                    temp, 256, 0.0, 2.0 ** value_range)
+            if stats is None:                                      # :630-631
+                stats = imp.get_statistics()
         self.plot.set_histogram(stats, QColor(128, 128, 128))      # :633, :636
 
     # -- the three widget writes, each from either thread --------------------
@@ -1001,30 +988,56 @@ class ContrastAdjusterWindow(PlugInDialog):
             IJ.beep()                                              # :1120
             IJ.show_status("No image")                             # :1121
             return                                                 # :1122
-        if action == contrast_adjuster.RESET:                      # :1132-1133
-            self._reset(imp)
-        elif action == contrast_adjuster.AUTO:                     # :1141
-            self._auto_adjust(imp)
-        elif action == contrast_adjuster.SET:                      # :1142
-            if self.window_level:
-                self._set_window_level(imp)
-            else:
-                self._set_display_range(imp)
-        elif action == contrast_adjuster.APPLY:                    # :1143
-            self._apply(imp)
-        elif action == contrast_adjuster.MIN:                      # :1144
-            self._adjust(imp, contrast_adjuster.adjust_min, min_value, self.min_slider)
-        elif action == contrast_adjuster.MAX:                      # :1145
-            self._adjust(imp, contrast_adjuster.adjust_max, max_value, self.max_slider)
-        elif action == contrast_adjuster.BRIGHTNESS:               # :1146
-            self._adjust(imp, contrast_adjuster.adjust_brightness, b_value,
-                         self.brightness_slider)
-        elif action == contrast_adjuster.CONTRAST:                 # :1147
-            self._adjust(imp, contrast_adjuster.adjust_contrast, c_value,
-                         self.contrast_slider)
-        self._update_plot()                                        # :1149
-        self._update_labels(imp)                                   # :1150
-        imp.update_and_draw()                                      # :1154
+        if self.rgb_image and not imp.lock():                      # :1129
+            return                                                 # :1130
+        try:
+            if action == contrast_adjuster.RESET:                  # :1132-1133
+                self._reset(imp)
+            elif action == contrast_adjuster.AUTO:                 # :1141
+                self._auto_adjust(imp)
+            elif action == contrast_adjuster.SET:                  # :1142
+                if self.window_level:
+                    self._set_window_level(imp)
+                else:
+                    self._set_display_range(imp)
+            elif action == contrast_adjuster.APPLY:                # :1143
+                self._apply(imp)
+            elif action == contrast_adjuster.MIN:                  # :1144
+                self._adjust(imp, contrast_adjuster.adjust_min, min_value, self.min_slider)
+            elif action == contrast_adjuster.MAX:                  # :1145
+                self._adjust(imp, contrast_adjuster.adjust_max, max_value, self.max_slider)
+            elif action == contrast_adjuster.BRIGHTNESS:           # :1146
+                self._adjust(imp, contrast_adjuster.adjust_brightness, b_value,
+                             self.brightness_slider)
+            elif action == contrast_adjuster.CONTRAST:             # :1147
+                self._adjust(imp, contrast_adjuster.adjust_contrast, c_value,
+                             self.contrast_slider)
+            self._update_plot()                                    # :1149
+            self._update_labels(imp)                               # :1150
+            imp.update_and_draw()                                  # :1154
+        finally:
+            if self.rgb_image:                                     # :1155
+                imp.unlock()                                       # :1156
+
+    def _reset_rgb(self, imp):
+        """`resetRGB(ImageProcessor)`, ContrastAdjuster.java:549-556."""
+        if imp.image_type != COLOR_RGB:                            # :550-551
+            return
+        dmin, dmax = imp.display_range()
+        if dmin == 0 and dmax == 255 and not color_processor.ca_snapshot(imp):  # :552
+            color_processor.snapshot(imp)                          # :553
+            color_processor.ca_snapshot(imp, True)                 # :554
+
+    def _do_masking(self, imp):
+        """`doMasking(ImagePlus, ImageProcessor)`, ContrastAdjuster.java:508-518."""
+        mask = plugin_filter_runner.mask_of(imp)                   # :509
+        if mask is not None and imp.roi is not None:               # :510
+            rect = imp.roi.bounds_rect()                           # :511
+            plane = imp.processor()
+            clipped = image_processor.set_roi_mask(plane, rect, mask)  # :512-515
+            roi_rect = image_processor.set_roi(plane, rect)
+            if clipped is not None:
+                color_processor.reset(imp, mask=clipped, roi=roi_rect)  # :516
 
     def _adjust(self, imp, arithmetic, value, source):
         """The four slider arms, ContrastAdjuster.java:520-586 — one shape four times.
@@ -1034,21 +1047,17 @@ class ContrastAdjusterWindow(PlugInDialog):
             if (min==max) setThreshold(ip);          // not on adjustContrast
             if (RGBImage) doMasking(imp, ip);
             updateScrollBars(<this slider>, false);
-
-        **`adjustContrast` is the one of the four with no `setThreshold`** (`:583-585`
-        against `:528-529`, `:543-544`, `:564-565`), and that is not an oversight: the
-        contrast arithmetic is symmetric about the centre, so `min==max` needs `slope` to be
-        infinite, which is the right-hand stop — at which point ij1 leaves the threshold
-        alone where the other three set one.
-
-        `resetRGB` and `doMasking` are the RGB half, behind `NOT_TRANSCRIBED["rgb"]`.
         """
+        if arithmetic in (contrast_adjuster.adjust_min, contrast_adjuster.adjust_max):
+            self._reset_rgb(imp)                                   # :521, :535
         self.min, self.max = arithmetic(self.min, self.max, value,
                                         self.default_min, self.default_max,
                                         self.slider_range)
         self._set_min_and_max(imp, self.min, self.max)             # :527
         if self.min == self.max and arithmetic is not contrast_adjuster.adjust_contrast:
             self._set_threshold(imp)                               # :528-529
+        if self.rgb_image:                                         # :530, :545, :566, :584
+            self._do_masking(imp)
         self._update_scroll_bars(source, False)                    # :531
 
     def _set_threshold(self, imp):
@@ -1090,6 +1099,8 @@ class ContrastAdjusterWindow(PlugInDialog):
         put there, which is a hard 0..255. That is why `Reset` on an 8-bit image is
         instantaneous and on a 16-bit one is a full `resetDisplayRange`.
         """
+        if self.rgb_image:                                         # :589-590
+            color_processor.reset(imp)
         if imp.bit_depth() in (16, 32):                            # :591-592
             imp.reset_display_range()                              # :593
             self.default_min, self.default_max = imp.display_range()   # :594-595
@@ -1115,15 +1126,22 @@ class ContrastAdjusterWindow(PlugInDialog):
         plane's. Two calls to the same method eleven lines apart with opposite roi handling,
         and it is the thing about this button a user actually notices.
         """
+        if self.rgb_image:                                         # :816-817
+            color_processor.reset(imp)
         self.auto_threshold = contrast_adjuster.next_auto_threshold(
             self.auto_threshold)                                   # :821-824
         stats = imp.get_raw_statistics()                           # :818
         found = contrast_adjuster.auto_range(stats, self.auto_threshold)   # :819-850
+        roi = imp.roi                                              # :844
         if found is None:                                          # :853-855
             self._reset(imp)
             return
+        if self.rgb_image:                                         # :846
+            imp.delete_roi()
         self.min, self.max = found                                 # :847-850
         self._set_min_and_max(imp, self.min, self.max)             # :851
+        if self.rgb_image and roi is not None:                     # :852
+            imp.roi = roi
         self._update_scroll_bars(None, False)                      # :857
 
     def _set_display_range(self, imp):
@@ -1168,7 +1186,7 @@ class ContrastAdjusterWindow(PlugInDialog):
                       else f"{channels - 1} channels of this image")
             gd.add_checkbox(label, all_channels)                   # :884
         gd.show_dialog()                                           # :886
-        if gd.was_canceled():                                      # :887-888
+        if gd.was_canceled:                                        # :887-888
             return
         min_value = gd.get_next_number()                           # :889
         max_value = gd.get_next_number()                           # :890
@@ -1190,8 +1208,19 @@ class ContrastAdjusterWindow(PlugInDialog):
             self.max = max_value                                   # :906
             self._set_min_and_max(imp, self.min, self.max)         # :907
             self._update_scroll_bars(None, False)                  # :908
+            if self.rgb_image:                                     # :909
+                self._do_masking(imp)
             if all_channels:                                       # :910
-                contrast_adjuster._refuse("propagate")             # :911-919, CompositeImage
+                channel, slice_n, frame = imp.position             # :911
+                for c in range(1, channels + 1):                   # :912
+                    imp.set_position(c, slice_n, frame)            # :913
+                    imp.set_display_range(self.min, self.max)      # :914
+                if len(imp.luts) < channels:                       # :917
+                    composite_image.reset(imp)
+                elif (channels > composite_image.MAX_CHANNELS
+                      and imp.display_mode == composite_image.COMPOSITE):
+                    composite_image.set_mode(imp, composite_image.COLOR)
+                imp.set_position(channel, slice_n, frame)          # :918
             if propagate_all:                                      # :920
                 contrast_adjuster.propagate(imp)                   # :921
 
@@ -1217,7 +1246,7 @@ class ContrastAdjusterWindow(PlugInDialog):
         gd.add_numeric_field("Window Width: ", window_value, self.digits, 9, "")
         gd.add_checkbox("Propagate to all open images", False)     # :1033
         gd.show_dialog()                                           # :1034
-        if gd.was_canceled():                                      # :1035-1036
+        if gd.was_canceled:                                        # :1035-1036
             return
         level_value = gd.get_next_number()                         # :1037
         window_value = gd.get_next_number()                        # :1038
@@ -1231,28 +1260,90 @@ class ContrastAdjusterWindow(PlugInDialog):
             self.max = max_value                                   # :1046
             self._set_min_and_max(imp, min_value, max_value)       # :1047
             self._update_scroll_bars(None, False)                  # :1048
+            if self.rgb_image:                                     # :1049
+                self._do_masking(imp)
             if propagate_all:                                      # :1050
                 contrast_adjuster.propagate(imp)                   # :1051
 
-    def _apply(self, imp):
-        """`apply(ImagePlus, ImageProcessor)`, ContrastAdjuster.java:639-735 — the pixels.
-
-        The only button that writes any, and the three arms it does not take are
-        `NOT_TRANSCRIBED`'s: RGB (`:653-659`), a multi-slice stack (`:687-715`) and — via
-        `balance && isComposite` — the early return at `:640-641`.
-
-        The warning at `:643-647` is not optional: `!IJ.isMacro()` guards it and PyFiji has
-        no macro interpreter, so every click gets the dialog. **`showMessageWithCancel`
-        returning false is a `return` and not a cancel of the pass**, so a user who says no
-        leaves the flags cleared and nothing happens, which is what `:1149-1154`'s
-        unconditional repaint below then redraws unchanged.
-
-        `imp.lock()` (`:651`) is ij1's cooperative lock; `:721`'s `reset(imp, ip)` is what
-        puts the display range back to the full one *after* the table has baked it in, which
-        is why Apply leaves a flat-looking histogram and a correct image.
-        """
+    def _apply_table_to_slice(self, imp, bit_depth, table, roi_rect, mask):
+        """Apply LUT table to the current slice, restoring pixels outside `mask`."""
         from pyfiji.ij1 import byte_processor, short_processor
 
+        plane = imp.processor()
+        snap = None
+        if mask is not None or imp.stack_size() == 1 or imp.composite:
+            plane, snap = image_processor.snapshot(plane)          # :704, :711, :717
+        rect = image_processor.set_roi(plane, roi_rect) if roi_rect is not None else None
+        if bit_depth == 8:
+            if rect is None:
+                plane.pixels[:] = byte_processor.apply_table(plane.pixels, table)  # :705, :718
+            else:
+                rx, ry, rw, rh = rect
+                if rw > 0 and rh > 0:
+                    plane.pixels[ry:ry + rh, rx:rx + rw] = byte_processor.apply_table(
+                        plane.pixels[ry:ry + rh, rx:rx + rw], table)
+        else:
+            pixels, (low, high) = short_processor.apply_table(
+                plane.pixels, table, rect=rect)                    # :705, :718
+            plane.pixels[:] = pixels
+            imp.set_display_range(low, high)
+        if mask is not None and snap is not None and roi_rect is not None:  # :706, :713, :719
+            clipped = image_processor.set_roi_mask(plane, roi_rect, mask)
+            if clipped is not None and rect is not None:
+                rx, ry, rw, rh = rect
+                box_pix = plane.pixels[ry:ry + rh, rx:rx + rw]
+                box_snap = snap[ry:ry + rh, rx:rx + rw]
+                outside = np.asarray(clipped) == 0
+                box_pix[outside] = box_snap[outside]
+
+    def _apply_rgb(self, imp):
+        """`applyRGB(ImagePlus, ImageProcessor)`, ContrastAdjuster.java:737-763."""
+        color_processor.snapshot(imp)                              # :739
+        color_processor.set_min_and_max(imp, 0, 255)               # :740
+        self._reset(imp)                                           # :741
+
+    def _apply_rgb_stack(self, imp):
+        """`applyRGBStack(ImagePlus)`, ContrastAdjuster.java:765-804."""
+        minimum, maximum = imp.display_range()                     # :766-767
+        current = imp.current_slice                                # :769
+        n = imp.stack_size()                                       # :770
+        if not IJ.show_message_with_cancel(                        # :771-774
+                "Update Entire Stack?",
+                f"Apply brightness and contrast settings\n"
+                f"to all {n} slices in the stack?\n \n"
+                "NOTE: There is no Undo for this operation."):
+            return                                                 # :775
+        mask = plugin_filter_runner.mask_of(imp)                   # :776
+        roi_rect = imp.roi.bounds_rect() if imp.roi is not None else None  # :777
+        ch = (self.channels
+              if self.channels != contrast_adjuster.ALL_CHANNELS else 7)
+        for i in range(1, n + 1):                                  # :779
+            IJ.show_progress_index(i, n)                           # :780
+            IJ.show_status(f"{i}/{n}")                             # :781
+            if i != current:                                       # :782
+                c, z, t = imp.position_from_index(i)
+                arr = imp.plane(c, z, t)                           # :783
+                snap = np.array(arr, copy=True) if mask is not None else None  # :785
+                plane = image_processor.Plane(arr, COLOR_RGB)
+                updated = color_processor.set_min_and_max(
+                    plane, minimum, maximum, channels=ch, roi=roi_rect)  # :786-789
+                arr[...] = updated.pixels
+                if mask is not None and roi_rect is not None:      # :790
+                    clipped = image_processor.set_roi_mask(plane, roi_rect, mask)
+                    clipped_rect = image_processor.set_roi(plane, roi_rect)
+                    if clipped is not None:
+                        rx, ry, rw, rh = clipped_rect
+                        box_pix = arr[ry:ry + rh, rx:rx + rw]
+                        box_snap = snap[ry:ry + rh, rx:rx + rw]
+                        outside = np.asarray(clipped) == 0
+                        box_pix[outside] = box_snap[outside]
+        imp.set_slice(current)                                     # :794
+        imp.changes = True                                         # :795
+        self.previous_image_id = 0                                 # :796
+        self.setup()                                               # :797
+
+    def _apply(self, imp):
+        """`apply(ImagePlus, ImageProcessor)`, ContrastAdjuster.java:639-735 — the pixels."""
         if self.balance and imp.composite:                         # :640-641
             return
         bit_depth = imp.bit_depth()                                # :642
@@ -1261,38 +1352,57 @@ class ContrastAdjusterWindow(PlugInDialog):
                     contrast_adjuster.APPLY_WARNING_TITLE,
                     contrast_adjuster.APPLY_WARNING):
                 return
-        if self.rgb_image:                                         # :653
-            contrast_adjuster._refuse("rgb")
+        already_locked = imp.locked
+        if self.rgb_image and already_locked:                      # :649-650
+            imp.unlock()
         if not imp.lock():                                         # :651-652
             return
         try:
+            if self.rgb_image:                                     # :653
+                if imp.stack_size() > 1:                           # :654
+                    self._apply_rgb_stack(imp)                     # :655
+                else:                                              # :656
+                    self._apply_rgb(imp)                           # :657
+                return                                             # :658
             if bit_depth == 32:                                    # :660
                 IJ.beep()                                          # :661
                 IJ.error(contrast_adjuster.APPLY_32BIT_ERROR)      # :662
                 return
-            if imp.stack_size() > 1 and not imp.composite:         # :687
-                contrast_adjuster._refuse("stack")                 # :689-690
             minimum, maximum = imp.display_range()
             table = contrast_adjuster.apply_table_values(          # :666-685
                 bit_depth, minimum, maximum,
                 contrast_adjuster.default_16bit_range())
-            plane = imp.processor()                                # :686, ip.setRoi
-            # `:717-719` — snapshot, table, reset(mask). `ip.getMask()` is null for a
-            # rectangular selection (`plugin_filter_runner.mask_of`), and ADR 0014's
-            # specimens all carry one, so the restore is a no-op on every measured cell and
-            # the snapshot is taken anyway because ij1 takes it.
-            plane, snapshot = image_processor.snapshot(plane)      # :717
-            if bit_depth == 8:
-                plane.pixels[:] = byte_processor.apply_table(plane.pixels, table)   # :718
-            else:
-                pixels, (low, high) = short_processor.apply_table(plane.pixels, table)
-                plane.pixels[:] = pixels                           # :718
-                imp.set_display_range(low, high)   # ShortProcessor.applyTable's findMinAndMax
-            del snapshot                                           # :719, reset(null mask)
+            roi_rect = imp.roi.bounds_rect() if imp.roi is not None else None  # :686
+            mask = plugin_filter_runner.mask_of(imp)               # :700
+            if imp.stack_size() > 1 and not imp.composite:         # :687
+                d = yes_no_cancel_dialog.YesNoCancelDialog(        # :689-690
+                    None, "Entire Stack?",
+                    f"Apply LUT to all {imp.stack_size()} stack slices?")
+                if d.cancel_pressed:                               # :691
+                    return                                         # :692
+                if d.yes_pressed:                                  # :693
+                    if imp.planes.is_virtual():                    # :694
+                        IJ.error(                                  # :696
+                            "\"Apply\" does not work with virtual stacks. Use\n"
+                            "Image>Duplicate to convert to a normal stack.")
+                        return                                     # :697
+                    current = imp.current_slice                    # :699
+                    for i in range(1, imp.stack_size() + 1):       # :701
+                        imp.set_slice(i)                           # :702
+                        self._apply_table_to_slice(
+                            imp, bit_depth, table, roi_rect, mask) # :704-706
+                    imp.set_slice(current)                         # :708
+                else:                                              # :710
+                    self._apply_table_to_slice(
+                        imp, bit_depth, table, roi_rect, mask)     # :711-713
+            else:                                                  # :716
+                self._apply_table_to_slice(
+                    imp, bit_depth, table, roi_rect, mask)         # :717-719
             self._reset(imp)                                       # :721
             imp.changes = True                                     # :722
         finally:
-            imp.unlock()                                           # :723
+            if not (self.rgb_image and already_locked):
+                imp.unlock()                                       # :723
 
     # -- close and activation, :1159-1186 -----------------------------------
     def close(self):
