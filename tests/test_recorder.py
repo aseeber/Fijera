@@ -420,8 +420,8 @@ DIFFERS = {
 #: with recording — asserted in `test_the_rows_that_raise_do_not_raise_about_recording`.
 #: Batch 24 (`B24-3`): `"Rotate... "` left `RAISES` when `Rotator.rotate_overlay` landed.
 #: Batch 28 (`B28-4`): `"Z Project..."` left `RAISES` when `ZProjector.do_rgb_projection` landed.
+#: Batch 32 (`B32-1`): `"Find Maxima..."` left `RAISES` when `MaximumFinder` completed.
 RAISES = (
-    "Find Maxima...",
     "Select Next Lane", "Plot Lanes", "Re-plot Lanes", "Label Peaks",
 )
 
@@ -432,7 +432,8 @@ RAISES = (
 #: Batch 2026-11-22 (B11): B11-1 (`NewPlugin` + `Startup Macros...`) & B11-3 (`Memory`/`Arrow Tool...`) brought agreeing/built 65/87 -> 69/91.
 #: Batch 2026-11-27 (B23/B24): `Labels...` joined and agreed (B23-1) and `Rotate... ` left `RAISES` and agreed (B24-3), 69/91 -> 71/92.
 #: Batch 2026-12-01 (B28-4): `Z Project...` left `RAISES` for `DIFFERS` (`setSmartRecording`), holding 71/92.
-AGREEING, BUILT = 71, 92
+#: Batch 2026-12-03 (B32-1): `Find Maxima...` left `RAISES` and agreed, 71/92 -> 72/92.
+AGREEING, BUILT = 72, 92
 
 
 def _work_dir(root, label):
