@@ -77,8 +77,7 @@ NOT TRANSCRIBED, each named rather than dropped
     `IJ.run(projImage, "Grays")` (`:181-182`) — the three-argument `IJ.run` door.
   * ~~**32-bit input's AVG special case** (`doAverageFloatProjection`, `:655-681`)~~ —
     now transcribed (double accumulator, skipping NaNs).
-  * `setSmartRecording`, `Recorder.scriptMode` and `recordCall` (`:164-196`) — the
-    macro Recorder is fog.
+  * ~~`setSmartRecording`, `Recorder.scriptMode` and `recordCall` (`:164-196`)~~ — wired.
   * `IJ.register` (`:187`), which pins a class against ij1's own classloader.
   * ~~`Overlay` projection (`:398-521`)~~ — `projectStackRois`, `projectHyperStackRois`,
     and `projectRGBHyperStackRois` are now transcribed over `ij1.overlay.Overlay`.
@@ -536,8 +535,16 @@ class ZProjector:
             return
         try:
             tstart = time.monotonic()                      # :163
+            gd.set_smart_recording(True)                   # :164
+            start_slice2 = self.start_slice                # :165
+            stop_slice2 = self.stop_slice                  # :166
             self.set_start_slice(int(gd.get_next_number()))   # :167
             self.set_stop_slice(int(gd.get_next_number()))    # :168
+            range_changed = (self.start_slice != start_slice2
+                             or self.stop_slice != stop_slice2)   # :169
+            start_slice2 = self.start_slice                # :170
+            stop_slice2 = self.stop_slice                  # :171
+            gd.set_smart_recording(False)                  # :172
             self.method = gd.get_next_choice_index()       # :173
             prefs.set(prefs.ZPROJECT_METHOD, float(self.method))    # :174
             if self.is_hyperstack:                         # :175-176
@@ -558,7 +565,29 @@ class ZProjector:
                     f"ZProjector: {d2s(elapsed, 2)} seconds")
         finally:
             imp.unlock()                                   # :186
+        from pyfiji.ij1 import recorder
+
+        if recorder.script_mode():                         # :188
+            m = self._get_method_as_string()               # :189
+            if self.is_hyperstack and self.all_time_frames:   # :190-191
+                m = m + " all"
+            rng = ""                                       # :192
+            if range_changed:                              # :193-194
+                rng = f",{start_slice2},{stop_slice2}"
+            recorder.record_call(                          # :195
+                f'imp = ZProjector.run(imp,"{m}"{rng});')
         return self.proj_image
+
+    def _get_method_as_string(self):
+        """getMethodAsString, ZProjector.java:200-210."""
+        return {
+            AVG_METHOD: "avg",
+            MAX_METHOD: "max",
+            MIN_METHOD: "min",
+            SUM_METHOD: "sum",
+            SD_METHOD: "sd",
+            MEDIAN_METHOD: "median",
+        }.get(self.method, "avg")
 
     # -- bounds and the dialog ---------------------------------------------
     def set_image(self, imp):

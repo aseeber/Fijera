@@ -66,9 +66,7 @@ WHAT THE ROW CANNOT REACH FROM HERE, EACH NAMED RATHER THAN APPROXIMATED
   human types. `GenericDialog.get_string_fields` exists and the listener does not: nothing
   in this port delivers an AWT `TextEvent`, and the method's whole output is other fields'
   text. `showDialog` below registers nothing and says so at the line that would have.
-* **`gd.setSmartRecording(true)`** (`:380`) and `record` (`:216-227`) are the macro
-  recorder. `record`'s own first statement is `if (!Recorder.scriptMode()) return;`, so the
-  method is inert for every caller this port has.
+* ~~**`gd.setSmartRecording(true)`** (`:380`) and `record` (`:216-227`)~~ — wired.
 
 WHAT THE REFERENCE MEASURED
 ===========================
@@ -233,9 +231,8 @@ class Scaler:
         sentence is `image_processor.scale`'s and this is its call site.
 
         `imp.startTiming()` (`:56`) and `IJ.showProgress(1.0)` (`:70`) are the clock and the
-        progress bar. `record` (`:71`) is inert without a script recorder — the module
-        docstring's third absence — and is called here rather than skipped, so the shape of
-        `run` is ij1's.
+        progress bar. `record` (`:71`) writes `imp.resize(...)` when `Recorder.scriptMode()` is
+        set.
         """
         global _new_window, _process_stack
 
@@ -500,23 +497,21 @@ class Scaler:
 
     @staticmethod
     def record(imp, w2, h2, d2, method):
-        """Scaler.record, Scaler.java:216-227 — *"the script recorder, and nothing else"*.
+        """Scaler.record, Scaler.java:216-227 — the script recorder."""
+        from pyfiji.ij1 import recorder
 
-            if (!Recorder.scriptMode()) return;
-
-        The first statement is the whole method for every caller this port has: PyFiji has
-        no `ij.plugin.frame.Recorder` window, so `scriptMode()` is false and this returns
-        having done nothing. It is called from `run` rather than elided, because the call is
-        one of `run`'s thirteen statements and a transcription that dropped it would be
-        describing a shorter method.
-
-        The line it would have written is
-        `imp = imp.resize(w, h[, d], "none"|"bilinear"|"bicubic");`, and the depth is
-        included only when it differs from the source's stack size (`:226`) — so a replay of
-        a recorded scale takes `resize` above with `dstDepth` absent, which is `1`, which is
-        the literal `doZScaling` tests against.
-        """
-        return None
+        if not recorder.script_mode():                          # :217-218
+            return
+        if method == NONE:                                      # :220-221
+            options = "none"
+        elif method == BICUBIC:                                 # :222-223
+            options = "bicubic"
+        else:                                                   # :224-225
+            options = "bilinear"
+        depth_arg = (f", {d2}"                                  # :226
+                     if d2 > 0 and d2 != imp.stack_size() else "")
+        recorder.record_call(
+            f'imp = imp.resize({w2}, {h2}{depth_arg}, "{options}");')
 
     # ------------------------------------------------------------------ the dialog
 
@@ -678,9 +673,7 @@ class Scaler:
         if self.xscale == 0.0:                                  # :376
             self.xscale = _new_width / r_width                  # :377
             self.yscale = _new_height / r_height                # :378
-        # `gd.setSmartRecording(true)` (`:380`) is the macro recorder, which this port has
-        # no window for -- the module docstring's third absence, and `record` above is the
-        # other half of it.
+        gd.set_smart_recording(True)                            # :380
         self.title = gd.get_next_string()                       # :381
         if _fill_with_background:                               # :382
             raise NotTranscribed(

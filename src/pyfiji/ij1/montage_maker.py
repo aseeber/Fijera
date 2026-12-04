@@ -75,8 +75,7 @@ WHAT IS NOT TRANSCRIBED, each named rather than dropped
   * **`IJ.register`** (`:63`), which is `ij.register` and is a no-op wherever there is no
     class loader to pin — `ij1/ij.py` has it and it is called.
 
-`gd.setSmartRecording(true)` (`:115`) is the macro recorder's, and `ij1/recorder.py` is where
-that absence already lives; nothing it does changes a value this class reads.
+`gd.setSmartRecording(true)` (`:115`) is wired in `make_montage`.
 """
 from __future__ import annotations
 
@@ -336,8 +335,7 @@ class MontageMaker:
         COLUMNS = _java_int(gd.get_next_number())               # :112
         ROWS = _java_int(gd.get_next_number())                  # :113
         SCALE = gd.get_next_number()                            # :114
-        # `gd.setSmartRecording(true)` (`:115`) — the macro recorder's, and nothing this method
-        # reads afterwards depends on it. See the module docstring.
+        gd.set_smart_recording(True)                            # :115
         if not self.hyperstack:                                 # :116-119
             FIRST = _java_int(gd.get_next_number())
             LAST = _java_int(gd.get_next_number())

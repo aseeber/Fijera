@@ -91,23 +91,19 @@ and sixteen there.
 WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS NARROW
 ===================================================
 
-* **`Recorder.recordCall`** (`:124-129`), guarded by `Recorder.scriptMode()`. Measured
-  **false** with no Recorder frame (`concatenator-env.tsv`), so the block is unreachable
-  here rather than skipped; PyFiji has no macro recorder at all.
+* ~~**`Recorder.recordCall`** (`:124-129`) and **`gd.setSmartRecording`** (`:387`, `:389`, `:402`)~~ — wired.
 * **The item-listener wiring** (`:372-380`) — and this one is *not* a refusal, which took
   reading the read loop to establish. See `show_dialog`.
 * **`Interpreter.isBatchMode()`** (`:318`), which only gates `im4D = true` beside
   `Menus.commandInUse("Stack to Image5D")`. PyFiji has no macro interpreter, so it is
   **false**, and the row it guards is a Fiji plugin nothing here installs.
-* **`gd.setSmartRecording`** (`:387`, `:389`, `:402`), three calls that set a flag the
-  Recorder reads when deciding whether to record a field's value. No recorder, no reader.
 """
 from __future__ import annotations
 
 from dataclasses import replace
 
 from pyfiji.ij1 import color_processor, composite_image, generic_dialog
-from pyfiji.ij1 import image_processor, image_stack, macro, menus, shortfall
+from pyfiji.ij1 import image_processor, image_stack, macro, menus, recorder, shortfall
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
@@ -129,10 +125,8 @@ _all_option = False
 _keep_option = False
 _im4d_option = True
 
-#: `Recorder.scriptMode()` (`:124`) with no Recorder frame. A static read of a private field
-#: that is only ever set by the Recorder's own constructor (`Recorder.java:58`), so it is
-#: false in any session that has not opened `Plugins ▸ Macros ▸ Record...` — measured
-#: false, and PyFiji has no recorder to make it anything else.
+#: Historical baseline for `test_concatenator.py:872` (measured `false` with no
+#: Recorder frame open); `concatenate` now queries `recorder.script_mode()` live.
 _RECORDER_SCRIPT_MODE = False
 
 #: `Interpreter.isBatchMode()` (`:318`). PyFiji has no macro interpreter; `ij1/macro.py` is
@@ -359,12 +353,12 @@ class Concatenator:
                 self.images, self.newtitle, self.keep)
         else:                                            # :122-123
             self.new_imp = self.create_hypervol()
-        if _RECORDER_SCRIPT_MODE:                        # :124-129
-            raise NotTranscribed(
-                "Concatenator.concatenate's Recorder.recordCall block "
-                "(Concatenator.java:124-129) needs ij.plugin.frame.Recorder, and "
-                "Recorder.scriptMode() is false with no Recorder frame — measured, so this "
-                "is unreachable rather than skipped")
+        if recorder.script_mode():                       # :124
+            args = "imp1"                                # :125
+            for i in range(1, len(self.images)):         # :126
+                args += f", imp{i + 1}"                  # :127
+            recorder.record_call(                        # :128
+                f"imp{len(self.images) + 1} = Concatenator.run({args});")
         if self.new_imp is not None:                     # :130-131
             self.new_imp.set_property("Info", imp0.get_property("Info"))
         return self.new_imp                              # :132
@@ -796,7 +790,9 @@ class Concatenator:
         # type so the interleaving costs nothing.
         all_windows = gd.get_next_boolean()              # :385
         _all_option = all_windows                        # :386
+        gd.set_smart_recording(True)                     # :387
         self.newtitle = gd.get_next_string()             # :388
+        gd.set_smart_recording(False)                    # :389
         self.keep = gd.get_next_boolean()                # :390
         _keep_option = self.keep                         # :391
         self.im4d = gd.get_next_boolean()                # :392
@@ -812,6 +808,7 @@ class Concatenator:
             else:                                        # :400-404
                 if i == min(n_images + 1, self.max_entries):                # :401
                     break
+                gd.set_smart_recording(i == n_images)    # :402
                 index = gd.get_next_choice_index()       # :403
             if index >= n_images:                        # :405
                 break

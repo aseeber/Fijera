@@ -105,19 +105,16 @@ one row in this project whose window title is its label exactly, where `Curve Fi
 
 WHAT IS NOT TRANSCRIBED, AND EACH IS A NAMED ABSENCE RATHER THAN A STUB
 ========================================================================
-* **The toolbar's two colours** (`saveCommand:575-578`). `ij1/toolbar.py` keeps no
-  foreground or background colour, so `_toolbar_color` raises — and it is **reachable**:
-  recording a `Fill`, a `Draw`, a `Clear` or a `Clear Outside` is what reaches it, and no row
-  of `recorded-macros.tsv` is one of those four.
+* **The toolbar's two colours** (`saveCommand:575-578`) are wired through `_toolbar_color`
+  directly to `toolbar.FOREGROUND_COLOR` and `toolbar.BACKGROUND_COLOR`.
 * **The `Create` button's Java mode** (`createPlugin` `:844-873`), which wants
-  `ij.plugin.NewPlugin`'s Script Editor, and **the `Run` button's three script arms**
-  (`:958-963`), which want `Macro_Runner`'s JavaScript, BeanShell and Python engines. Both
-  are reached only by picking a language, and `BUTTON_GAPS`' own comment records that the
-  first draft of this ticket named the whole of both buttons absent on #320's reading and
-  was **wrong about both**: the Macro arms of each had been buildable since #495 and #578
-  and nobody had pressed them. Neither is this row's stopping statement — a click on
-  `Record...` builds the window and stops — which is why #320 argued at length for keeping
-  them out of the mechanism sentence, and that argument stands.
+  `ij.plugin.NewPlugin`'s Script Editor, and **the `Run` button's JavaScript and
+  BeanShell arms** (`:958-961`), which want `Macro_Runner.runJavaScript` and
+  `Macro_Runner.runBeanShell` (while Python `.py` dispatches to `Macro_Runner.run_python`). Both
+  are reached only by picking a language from the `Choice`, which is the one control on
+  this window with no committed cell behind it. Neither is this row's stopping statement — a
+  click on `Record...` builds the window and stops — which is why #320 argued at length for
+  keeping them out of the mechanism sentence, and that argument stands.
 * **`ij.gui.TextRoi`**, which this port has no class for at all (`ij1/text_roi.py`
   transcribes one method of it as free functions). `_is_text_roi` answers `False` for every
   roi this port can build, so `saveCommand`'s two text-selection arms (`:572`, `:670-671`)
@@ -230,22 +227,22 @@ NOTHING_SELECTED = ("Executes the selected text or the line\ncontaining the curs
 #: because nothing had tried to press them.
 #:
 #: What is left is `createMacro`'s **Java** arm (`:823-826`), which calls `createPlugin` and
-#: so `ij.plugin.NewPlugin` and the Script Editor, and `runCode`'s three script arms
-#: (`:958-963`), which want `Macro_Runner.runJavaScript`/`runBeanShell`/`runPython`. All four
-#: are reachable only by picking a language from the `Choice`, which is the one control on
-#: this window with no committed cell behind it.
+#: so `ij.plugin.NewPlugin` and the Script Editor, and `runCode`'s two remaining script arms
+#: (`:958-961`), which want `Macro_Runner.runJavaScript`/`runBeanShell` (`:962-963` Python
+#: now dispatches to `Macro_Runner.run_python`). These are reachable only by picking a language
+#: from the `Choice`, which is the one control on this window with no committed cell behind it.
 BUTTON_GAPS = {
     "Create": ("ij.plugin.NewPlugin's Script Editor, which Recorder.createPlugin:869 hands "
                "the rewritten text to (Recorder.java:823-826) — reached only in Java mode"),
-    "Run": ("ij.plugin.Macro_Runner's runJavaScript, runBeanShell and runPython "
-            "(Recorder.java:958-963), the three script engines this port does not embed — "
-            "reached only when the Name field ends in js, bsh, java or py"),
+    "Run": ("ij.plugin.Macro_Runner's runJavaScript and runBeanShell "
+            "(Recorder.java:958-961), the two script engines this port does not embed — "
+            "reached only when the Name field ends in js, bsh or java"),
 }
 
-#: The file-name suffixes `runCode:958-963` dispatches on, and the one that is built. ij1
-#: tests `name.endsWith(...)` on the **Name field**, not on the mode, so a user who types
+#: The file-name suffixes `runCode:958-961` still refuses on (`.py` at `:962-963` is wired).
+#: ij1 tests `name.endsWith(...)` on the **Name field**, not on the mode, so a user who types
 #: `Macro.js` into the field while the `Choice` says `Macro` reaches the JavaScript arm.
-SCRIPT_SUFFIXES = ("js", "bsh", "java", "py")
+SCRIPT_SUFFIXES = ("js", "bsh", "java")
 
 # ---------------------------------------------------------------------------
 # The statics — Recorder.java:21-43
@@ -1022,17 +1019,26 @@ def append_new_image(hyperstack):
     _append(f'{head}("{title}", "{image_type}", {width}, {height}{d1}{d2}{d3});\n')   # :752
 
 
+def _color_rgb(color):
+    """Unpack a `(r, g, b)` tuple or AWT-style Color (`get_red`/`get_green`/`get_blue`)."""
+    if isinstance(color, (tuple, list)):
+        return color[0], color[1], color[2]
+    return color.get_red(), color.get_green(), color.get_blue()
+
+
 def set_foreground_color(color):
     """setForegroundColor, Recorder.java:1005-1008."""
     global fg_color_set
-    record("setForegroundColor", color.get_red(), color.get_green(), color.get_blue())
+    r, g, b = _color_rgb(color)
+    record("setForegroundColor", r, g, b)
     fg_color_set = True                                              # :1007
 
 
 def set_background_color(color):
     """setBackgroundColor, Recorder.java:1010-1013."""
     global bg_color_set
-    record("setBackgroundColor", color.get_red(), color.get_green(), color.get_blue())
+    r, g, b = _color_rgb(color)
+    record("setBackgroundColor", r, g, b)
     bg_color_set = True                                              # :1012
 
 
@@ -1260,18 +1266,12 @@ def _is_text_roi(roi):
 
 
 def _toolbar_color(which):
-    """`Toolbar.getForegroundColor()` / `getBackgroundColor()`, `saveCommand:576,578`.
+    """`Toolbar.getForegroundColor()` / `getBackgroundColor()`, `saveCommand:576,578`."""
+    from pyfiji.ij1 import toolbar
 
-    **Reachable and refusing.** A recorded `Fill` or `Draw` writes a `setForegroundColor`
-    line above its own, and a `Clear` a `setBackgroundColor` one, taken from the toolbar's
-    live colours — which `ij1/toolbar.py` does not keep. No row of `recorded-macros.tsv` is
-    one of those four labels, so nothing measured here reaches it; the first ticket to record
-    a `Fill` is the first to need it.
-    """
-    raise NotTranscribed(
-        f"PyFiji has no ij.gui.Toolbar.get{which.capitalize()}Color, which "
-        f"Recorder.saveCommand:{576 if which == 'foreground' else 578} passes to "
-        f"set{which.capitalize()}_color before writing this command's own line")
+    if which == "foreground":                                        # :576
+        return toolbar.FOREGROUND_COLOR
+    return toolbar.BACKGROUND_COLOR                                  # :578
 
 
 # `TextRoi.getMacroCode(name, imp)` (`saveCommand:671`) has **no function here and that is
@@ -1455,11 +1455,10 @@ def run_code(selected, name):
 
     The dispatch is on the **Name field's suffix** and not on the mode (`:958-963`), which is
     ij1's and is observable: a field reading `Macro.js` reaches the JavaScript arm from a
-    window whose `Choice` says `Macro`. Three of the four arms are `BUTTON_GAPS["Run"]` and
-    the fourth is `IJ.runMacro(text, "")`, which this port has had since
-    [#578](https://github.com/aseeber/PyFiji/issues/578) built the interpreter — the reason
-    #320's reading of this button went stale without anybody noticing is that nothing had
-    pressed it.
+    window whose `Choice` says `Macro`. Two of the four arms are `BUTTON_GAPS["Run"]` (JS
+    and BeanShell/Java), Python (`.py`) dispatches to `Macro_Runner().run_python`, and the
+    fourth is `IJ.runMacro(text, "")`, which this port has had since
+    [#578](https://github.com/aseeber/PyFiji/issues/578) built the interpreter.
     """
     if instance is None or not recording_enabled():                  # :925-926
         return None
@@ -1467,7 +1466,11 @@ def run_code(selected, name):
         return None
     if selected is None:                                             # :956-957
         return None
-    for suffix in SCRIPT_SUFFIXES:                                   # :958-963
+    if name.endswith("py"):                                          # :962-963
+        from pyfiji.ij1.macro_runner import Macro_Runner
+
+        return Macro_Runner().run_python(selected, "")
+    for suffix in SCRIPT_SUFFIXES:                                   # :958-961
         if name.endswith(suffix):
             raise NotTranscribed(f"PyFiji has no {BUTTON_GAPS['Run']} yet")
     from pyfiji.ij1.interpreter import Interpreter
