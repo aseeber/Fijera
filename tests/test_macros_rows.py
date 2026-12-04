@@ -1638,7 +1638,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **343 -> 346 by Batch 27 (2026-12-01, B27)**: denominator matches `port_barrier.MODULES=346`; `Recorder` flat at 82.
     # **346 -> 347 by Batch 28 (2026-12-01, B28)**: denominator matches `port_barrier.MODULES=347`; `Recorder` flat at 82.
     # **349 -> 350 by Batch 30 (2026-12-03, B30)**: denominator matches `port_barrier.MODULES=350`; `Recorder` flat at 82.
-    assert (recorder_hits, total) == (82, 350)
+    # **82 -> 81 by Batch 32 (2026-12-03, B32-2)**: `projector.py` retired its `Recorder` refusal docstrings; denominator flat at 350.
+    assert (recorder_hits, total) == (81, 350)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -2247,7 +2248,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **(67, 51) -> (67, 52) with Batch 5 (`B5-6`)**, `ij1/image_info.py` added an `Interpreter` reference.
     # **(67, 52) -> (67, 54) with Batch 6**, two new macro built-in modules (`macro_builtins_str_math`, `macro_builtins_image_io`) mention `Interpreter`.
     # **(67, 54) -> (68, 58) by Batch 25 (2026-11-27)**, one `Recorder` module and four `Interpreter` modules joined.
-    assert (before, before_interp) == (68, 58)
+    # **(68, 58) -> (67, 58) by Batch 32 (2026-12-03, B32-2)**: `projector.py` retired its `Recorder` refusal docstrings.
+    assert (before, before_interp) == (67, 58)
     assert recorder_hits > interpreter_hits
 
 
