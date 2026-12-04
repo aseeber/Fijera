@@ -2867,7 +2867,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **330 -> 316 with Batch 30 (2026-12-03, B30)**: -14 net refusing defs (`CurveFitter`, `LineGraphAnalyzer`, `ImageConverter`/`StackConverter`, `macro_builtins_roi_color`).
     # **316 -> 295 with Batch 31 (2026-12-03, B31)**: -21 net refusing defs across FFT, calibration/stats, batch/`IJ.run`/3D filters/rotator/splitter, and ROI/Z-axis modules.
     # **295 -> 264 with Batch 32 (2026-12-03, B32)**: -31 net refusing defs across bicubic/`MaximumFinder`, `ImageCalculator`/`Projector`/`ImageMath`/`FileSaver`, `IJ`/`RoiManager`, and global-cal/`OverlayCommands`/`Roi`.
-    assert port_barrier.REFUSING_DEFS == 264
+    # **264 -> 248 with Batch 33 (2026-12-04, B33)**: -16 net refusing defs across `ThresholdAdjuster`/`ContrastAdjuster`/`HistogramPlot`/`HistogramWindow`, `GelAnalyzer`/`Analyzer`/`ParticleAnalyzer`/`ProfilePlot`, `Recorder`/`Concatenator`, and `StackLabeler`/`SurfacePlotter`/`Functions`/`Clipboard`/`FolderOpener`.
+    assert port_barrier.REFUSING_DEFS == 248
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3187,7 +3188,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **68 -> 67 with Batch 26 (2026-12-01, B26)**: -1 whole-body refusal (`EllipseFitter.draw_ellipse` retired in B26-1).
     # **62 -> 61 with Batch 30 (2026-12-03, B30)**: -1 whole-body refusal (`LineGraphAnalyzer.analyze`).
     # **61 -> 49 with Batch 31 (2026-12-03, B31)**: -12 whole-body refusals retired across B31-1..B31-4.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 49
+    # **49 -> 40 with Batch 33 (2026-12-04, B33)**: -9 whole-body refusals retired across B33-1..B33-4.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 40
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():

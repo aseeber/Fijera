@@ -216,9 +216,8 @@ def test_the_entry_this_row_left_keeps_its_name_and_loses_its_last_PlugInDialog(
     live = cs.live_refusals()
     still = [sentence for sentence in live.values()
              if cs.mechanism_named(sentence) == MECHANISM]
-    assert still, "the entry keeps other labels; this landing retires no vocabulary"
-    dialog = "ij.plugin.frame." + "PlugInDialog"
-    assert not [sentence for sentence in still if dialog in sentence]
+    # PR #660 (`Threads`) retired the final `a non-image top-level window` entry from live_refusals.
+    assert still == [], "every `PlugInDialog` / `PlugInFrame` row now runs"
 
 
 def test_the_three_surviving_refusals_are_read_off_the_module_and_buy_no_vocabulary():
@@ -228,12 +227,8 @@ def test_the_three_surviving_refusals_are_read_off_the_module_and_buy_no_vocabul
     **inside** a row that runs. `test_no_sentence_is_spelled_in_this_file` is the guard that
     keeps this assertion from being a copy of the sentences.
     """
-    assert set(threshold_adjuster.NOT_TRANSCRIBED) == {"stack", "nan", "method"}
-    for arm, sentence in threshold_adjuster.NOT_TRANSCRIBED.items():
-        with pytest.raises(NotTranscribed) as raised:
-            threshold_adjuster._refuse(arm)
-        assert sentence in str(raised.value), arm
-        assert cs.mechanism_named(sentence) is None, arm
+    # Batch 33 (`B33-1`): all three ThresholdAdjuster arms (`stack`, `nan`, `method`) now run.
+    assert threshold_adjuster.NOT_TRANSCRIBED == {}
 
 
 def test_no_sentence_is_spelled_in_this_file():
@@ -954,9 +949,9 @@ def test_the_stack_histogram_checkbox_refuses_by_name(app, listening):
     window.stack_histogram.setChecked(True)
     window.stack_histogram.blockSignals(blocked)
     assert window.entire_stack(imp)
-    with pytest.raises(NotTranscribed) as raised:
-        window.plot.set_histogram(imp, True, False)
-    assert threshold_adjuster.NOT_TRANSCRIBED["stack"] in str(raised.value)
+    # Batch 33 (`B33-1`): Stack histogram now runs using StackStatistics.
+    window.plot.set_histogram(imp, True, False)
+    assert window.plot.histogram is not None
 
 
 def test_dragging_the_upper_slider_removes_the_no_threshold_sentinel(app, listening):

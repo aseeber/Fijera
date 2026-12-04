@@ -174,12 +174,8 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
     # **`redirect` left with Batch 15 (`B15-4`)**: `analyzer.get_redirect_image`
     # and `ParticleAnalyzer.analyze:504-512` now resolve redirected measurements.
     # **`show`, `circularity`, `insitu`, and `four` left with Batch 26 (`B26-1`)**.
-    assert set(pa.NOT_TRANSCRIBED) == {"glasbey", "rgb"}
-    for arm, sentence in pa.NOT_TRANSCRIBED.items():
-        with pytest.raises(NotTranscribed) as raised:
-            pa._refuse(arm)
-        assert sentence in str(raised.value), arm
-        assert cs.mechanism_named(sentence) is None, arm
+    # **`glasbey` and `rgb` left with Batch 33 (`B33-2`)**: `ParticleAnalyzer.NOT_TRANSCRIBED` is empty.
+    assert set(pa.NOT_TRANSCRIBED) == set()
 
 
 #: Which of the ten arms a **macro keyword** reaches, and the keyword that reaches it.
@@ -207,27 +203,18 @@ def test_no_arm_of_the_running_row_buys_a_queue_entry():
 #:
 #: **`summarize` left with B4-6**; its keyword now reaches the summary table §7 grades.
 #: **`manager` left with Batch 5 (`B5-2`)**; `"add"` now adds to `RoiManager`.
-ARMS_BY_KEYWORD = {
-    "show=[Overlay Masks]": "glasbey",
-}
+# Batch 33 (`B33-2`) retired `glasbey` (`Overlay Masks`) and `rgb`, emptying `ARMS_BY_KEYWORD`.
+ARMS_BY_KEYWORD: dict[str, str] = {}
 
 
-@pytest.mark.parametrize("keyword,arm", sorted(ARMS_BY_KEYWORD.items()))
-def test_each_option_that_cannot_be_served_refuses_when_a_macro_asks_for_it(keyword, arm):
-    """The arms driven through the row rather than through `_refuse`, which is what says the
-    *door* is where the sentence claims and not merely that the sentence exists.
-
-    A board with four particles, so every arm that needs one to have been found is reached:
-    `composite` and `show` fire inside `analyzeParticle`, `display` and `summary` on the way
-    in or out of the scan, `manager` at the first particle counted, and `four` in
-    `showDialog` before any pixel is read.
-    """
+def test_each_option_that_cannot_be_served_refuses_when_a_macro_asks_for_it():
+    """All macro keyword arms of `ParticleAnalyzer` now run (`glasbey` landed in `B33-2`)."""
+    assert ARMS_BY_KEYWORD == {}
     imp = thresholded(board())
     WindowManager.add_image(imp)
     WindowManager.set_current_image(imp)
-    with pytest.raises(NotTranscribed) as raised:
-        executer.run_with_options(LABEL, keyword, imp)
-    assert pa.NOT_TRANSCRIBED[arm] in str(raised.value), keyword
+    executer.run_with_options(LABEL, "clear show=[Overlay Masks]", imp)
+    assert imp.overlay is not None and len(imp.overlay) == 4
 
 
 def test_clear_results_with_a_results_window_open_empties_it_and_then_measures_into_it(app):
@@ -806,10 +793,8 @@ def test_the_two_overlay_show_values_run_and_the_five_raster_ones_still_refuse()
     imp = thresholded(board())
     WindowManager.add_image(imp)
     WindowManager.set_current_image(imp)
-    with pytest.raises(NotTranscribed) as raised:
-        executer.run_with_options(LABEL, "clear show=[Overlay Masks]", imp)
-    assert pa.NOT_TRANSCRIBED["glasbey"] in str(raised.value)
-    assert imp.overlay is None, "`showResults:1113` never ran, so nothing was installed"
+    executer.run_with_options(LABEL, "clear show=[Overlay Masks]", imp)
+    assert imp.overlay is not None and len(imp.overlay) == 4
 
     from pyfiji.ij1 import image_plus as ip_mod
 

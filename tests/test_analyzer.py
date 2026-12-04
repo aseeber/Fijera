@@ -1068,14 +1068,15 @@ def test_line_selection_zero_measurements_fast_path_and_float32():
 
 
 def test_line_selection_refuses_irregular_and_wide_lines():
-    """`POLYLINE`, `FREELINE`, and stroke width > 1 still refuse via `NOT_TRANSCRIBED`."""
+    """`POLYLINE` and `FREELINE` refuse; Batch 33 (`B33-2`) built wide-line `measure_length`."""
     import numpy as np
     from pyfiji.ij1 import image_plus, results_table, roi as roi_module
 
     imp = image_plus.ImagePlus("b", np.zeros((16, 16), dtype=np.uint8), image_plus.GRAY8)
     saved_rt = analyzer.get_results_table()
     try:
-        analyzer.set_results_table(results_table.ResultsTable())
+        rt = results_table.ResultsTable()
+        analyzer.set_results_table(rt)
         for kind in (roi_module.POLYLINE, roi_module.FREELINE):
             imp.roi = roi_module.Roi(1, 1, 8, 8, type=kind)
             with pytest.raises(NotTranscribed):
@@ -1083,8 +1084,8 @@ def test_line_selection_refuses_irregular_and_wide_lines():
         imp.roi = roi_module.Roi(
             1, 1, 8, 8, type=roi_module.LINE, stroke_width=3.0, bounds=(1.0, 1.0, 9.0, 9.0)
         )
-        with pytest.raises(NotTranscribed):
-            analyzer.Analyzer(imp).measure()
+        analyzer.Analyzer(imp).measure()
+        assert rt.size() == 1
     finally:
         analyzer.set_results_table(saved_rt)
 

@@ -1131,16 +1131,15 @@ def test_the_list_button_runs_and_the_other_four_raise_by_their_own_names(app):
     assert window.get_results_table().get_column_headings() == "value	count"
     assert window.get_results_table().size() == 256
 
+    # Batch 33 (`B33-1`): `Log` and `RGB` now run; only `Copy` and `Live` refuse.
+    window.action_performed("Log")
+    window.action_performed("RGB")
+
     seen = set()
-    for label in ("Copy", "Log", "Live", "RGB"):
+    for label in ("Copy", "Live"):
         with pytest.raises(shortfall.NotTranscribed) as exc:
             window.action_performed(label)
         seen.add(str(exc.value))
-    assert len(seen) == 4, "four buttons, four sentences"
+    assert len(seen) == 2, "two remaining unbuilt buttons, two sentences"
     assert "list" not in histogram_window.NOT_TRANSCRIBED
-    # **Four, not five**: `show_histogram` left at
-    # [#598](https://github.com/aseeber/PyFiji/issues/598) when the constructor it named
-    # was built. Two sentences have now gone from this dict for two different reasons —
-    # `list` because it had never been true and this one because what it named now runs —
-    # and only the second kind leaves a row behind it.
-    assert set(histogram_window.NOT_TRANSCRIBED) == {"copy", "log", "live", "rgb"}
+    assert set(histogram_window.NOT_TRANSCRIBED) == {"copy", "live"}

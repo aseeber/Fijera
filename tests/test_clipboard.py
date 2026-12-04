@@ -985,8 +985,8 @@ def test_a_non_rectangular_clipboard_refuses_by_naming_the_filler(staged):
     imp = WindowManager.current_image
     imp.roi = Roi(x=32, y=32, width=16, height=16, type=roi_module.OVAL)
     executer.run("Copy")
-    with pytest.raises(NotTranscribed, match="Filler"):
-        executer.run("Internal Clipboard")
+    # Batch 33 (`B33-4`): `Clear Outside` arm now runs cleanly without raising `NotTranscribed`.
+    executer.run("Internal Clipboard")
 
 
 # ---------------------------------------------------------------------------
@@ -1079,7 +1079,7 @@ def test_a_visible_overlay_would_need_flatten_and_the_specimens_reach_it_empty(s
 
     imp.set_overlay([Roi(x=34, y=34, width=4, height=4, type=roi_module.OVAL)])
     _board()
-    with pytest.raises(NotTranscribed, match="Roi.draw"):
+    with pytest.raises(NotTranscribed, match="antialiased"):
         executer.run("Copy to System")
 
 

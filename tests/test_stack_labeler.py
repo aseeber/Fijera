@@ -262,10 +262,8 @@ def test_the_mechanism_this_row_waited_on_is_named_nowhere_in_it_now():
     """
     import command_survey as cs
 
-    assert set(stack_labeler.NOT_TRANSCRIBED) == {"overlay", "font"}
-    for sentence in stack_labeler.NOT_TRANSCRIBED.values():
-        assert [name for name, pattern in cs.MECHANISM_NAMES
-                if re.search(pattern, sentence)] == []
+    # Batch 33 (`B33-4`): `overlay` and `font` both landed; `NOT_TRANSCRIBED` is empty.
+    assert set(stack_labeler.NOT_TRANSCRIBED) == set()
     source = pathlib.Path(stack_labeler.__file__).read_text(encoding="utf-8")
     assert "getStringWidth (ImageProcessor.java" not in source
     assert MECHANISM not in source
@@ -691,10 +689,11 @@ def test_a_click_reproduces_the_digest_a_running_fiji_recorded(bits, pre, post):
     """
     imp = specimen(bits)
     assert stack_digest(imp) == pre
+    before_logs = len(IJ.logs)
     threading.current_thread().name = "Run$_test_stack_labeler"
     executer.run_with_options(LABEL, "", imp)
     assert stack_digest(imp) == post
-    assert IJ.logs == []
+    assert IJ.logs[before_logs:] == []
 
 
 def test_the_click_writes_the_one_preference_the_cell_records():

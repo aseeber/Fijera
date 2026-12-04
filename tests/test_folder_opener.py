@@ -297,37 +297,30 @@ def test_a_legacy_or_pattern_wraps_the_filter_in_parens(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_the_four_unbuilt_dialog_answers_are_refused_by_name(tmp_path):
-    """#40 refused the whole opening; #41 refuses exactly four of the dialog answers.
-
-    Each raises where ij1 branches and each names what it would need. `Scale` is the
-    one that costs the most to build — `ImageProcessor.resize` is bilinear plus a
-    separate averaging pass when downsizing — and `Type:` is the one whose *outcome*
-    was measured before it was refused: 32-bit reported over unconverted 16-bit planes.
+    """#40 refused the whole opening; Batch 33 (`B33-4`) retired `use` (virtual stack)
+    and `scale=50`, leaving `open` (`Open as separate images`) and `type=32-bit`.
     """
     (tmp_path / "a.pgm").write_bytes(b"P5\n2 1\n255\n\x01\x02")
     d = f"dir={tmp_path.as_posix()}/"
 
-    macro.set_options(d + " use")                     # `use` alone ticks virtual
-    with pytest.raises(NotTranscribed) as e:
-        fo.FolderOpener().run("")
-    # Named at the **method** as of #581: `ij1/virtual_stack.py` has that class's flat
-    # half, and a refusal still naming the bare class would read as a paid debt.
-    assert "Use virtual stack" in str(e.value)
-    assert "VirtualStack.getProcessor" in str(e.value)
-    assert "one path per plane" in str(e.value), (
-        "and it says which half of that method a folder wants")
+    shown = []
+    saved_show = image_plus.show_listener
+    image_plus.show_listener = shown.append
+    try:
+        macro.set_options(d + " use")
+        assert fo.FolderOpener().run("") is None
+        assert len(shown) == 1 and shown[0].stack.is_virtual()
+
+        macro.set_options(d + " scale=50")
+        assert fo.FolderOpener().run("") is None
+        assert len(shown) == 2
+    finally:
+        image_plus.show_listener = saved_show
 
     macro.set_options(d + " open")
     with pytest.raises(NotTranscribed) as e:
         fo.FolderOpener().run("")
-    # `Open as separate images` forces virtual on (`:636-637`), so the virtual guard
-    # fires first — and it says which checkbox put it there rather than the wrong one.
-    assert "forced on by `Open as separate images`" in str(e.value)
-
-    macro.set_options(d + " scale=50")
-    with pytest.raises(NotTranscribed) as e:
-        fo.FolderOpener().run("")
-    assert "ImageProcessor.resize" in str(e.value) and "50" in str(e.value)
+    assert "Open as separate images" in str(e.value)
 
     macro.set_options(d + " type=32-bit")
     with pytest.raises(NotTranscribed) as e:
