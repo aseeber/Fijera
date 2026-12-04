@@ -388,24 +388,9 @@ def test_the_options_accumulate_without_a_window_and_only_the_sink_needs_one(app
 #: prefix. Closing it means re-taking `recorded-macros.tsv` with a redaction that works
 #: *inside* a bracketed option value, which is `docs/agents/measuring.md:1540-1552`'s own
 #: rule applied one level deeper, and that is a `fiji-session` re-measure rather than a row.
+#: Batch 33 (`B33-2` + `B33-3`): `setSmartRecording` (`8`), plugin `Recorder.record` (`5`), and
+#: `SaveDialog.recordPath` (`Save XY Coordinates...`) all retired into `AGREEING`.
 DIFFERS = {
-    # setSmartRecording
-    "Z Project...": "ZProjector.java:164,172 — gd.setSmartRecording(true) around start/stop",
-    "Properties...": "ImageProperties.java:171,183,185 — gd.setSmartRecording(interval==0)",
-    "Make Montage...": "MontageMaker.java:115 — gd.setSmartRecording(true)",
-    "Duplicate...": "Duplicator.java:501,626 — gd.setSmartRecording(true)",
-    "Scale...": "Scaler.java:380 — gd.setSmartRecording(true)",
-    "Options...": "Binary.java:98,100 — gd.setSmartRecording(EDM.getOutputType()==0)",
-    "Analyze Particles...": "ParticleAnalyzer.java:366,384,403,405 — four of them",
-    "Set Scale...": "ScaleDialog.java:83,85 — gd.setSmartRecording(true)",
-    # a plugin-body Recorder.record(...)
-    "Plots...": 'PlotWindow writes setOption("InterpolateLines", false) itself',
-    "Apply LUT": "Thresholder.java:221-222 — Recorder.record(\"//setThreshold\", lo, hi)",
-    "Make Binary": "Thresholder.java:221-222, and Binary.java:98's smart recording too",
-    "Convert to Mask": "Thresholder.java:221-222 — the //setThreshold line above the run",
-    "Image Calculator...": "ImageCalculator writes imageCalculator(...) and clears the name",
-    # recordPath
-    "Save XY Coordinates...": "SaveDialog.java:253-254 — Recorder.recordPath(key, path)",
     # the precondition's one missing term
     "Distribution...": ("command_survey.precondition seeds no Results table, so "
                         "Distribution.run:29 returns at rt.size()==0 and the dialog "
@@ -433,7 +418,8 @@ RAISES = (
 #: Batch 2026-11-27 (B23/B24): `Labels...` joined and agreed (B23-1) and `Rotate... ` left `RAISES` and agreed (B24-3), 69/91 -> 71/92.
 #: Batch 2026-12-01 (B28-4): `Z Project...` left `RAISES` for `DIFFERS` (`setSmartRecording`), holding 71/92.
 #: Batch 2026-12-03 (B32-1): `Find Maxima...` left `RAISES` and agreed, 71/92 -> 72/92.
-AGREEING, BUILT = 72, 92
+#: Batch 2026-12-04 (B33-2/3): 14 `DIFFERS` rows (`setSmartRecording`, `Recorder.record`, `SaveDialog.recordPath`) agreed, 72/92 -> 86/92.
+AGREEING, BUILT = 86, 92
 
 
 def _work_dir(root, label):
@@ -538,11 +524,13 @@ for label in order:
         if recorder.instance is not None:
             recorder.instance.close()
         continue
-    got = [x for x in recorder.get_text().split("\n") if x.strip()]
+    got = [x.replace(directory.as_posix(), "<tmp>")
+           for x in recorder.get_text().split("\n") if x.strip()]
     (agree if got == want[(label, "a")] else differ).append(label)
     if label in TWO_PASS:
         executer.run_with_options(label, options)
-        both = [x for x in recorder.get_text().split("\n") if x.strip()]
+        both = [x.replace(directory.as_posix(), "<tmp>")
+                for x in recorder.get_text().split("\n") if x.strip()]
         second[label] = both[len(got):]
     if recorder.instance is not None:
         recorder.instance.close()

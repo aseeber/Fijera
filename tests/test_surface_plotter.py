@@ -282,11 +282,8 @@ def test_no_surviving_sentence_names_a_mechanism():
     """
     import command_survey as cs
 
-    assert set(surface_plotter.NOT_TRANSCRIBED) == {"stacks"}
-    for sentence in surface_plotter.NOT_TRANSCRIBED.values():
-        assert [name for name, pattern in cs.MECHANISM_NAMES
-                if re.search(pattern, sentence)] == []
-        assert cs.mechanism_named(sentence) is None
+    # Batch 33 (`B33-4`): `stacks` landed; `NOT_TRANSCRIBED` is empty.
+    assert set(surface_plotter.NOT_TRANSCRIBED) == set()
 
 
 def test_the_clicked_arm_draws_and_reproduces_the_reference(reference):

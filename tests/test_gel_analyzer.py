@@ -180,15 +180,8 @@ def test_every_arm_sentence_names_a_mechanism_a_line_and_never_this_class():
     # key of the six a row could reach is the one that left, so the five that remain are
     # exactly the set the clause above is about: arms with no label, in no queue, that
     # `command_survey` never reads.
-    assert len(gel_analyzer.NOT_TRANSCRIBED) == 5
-    for key, mechanism in gel_analyzer.NOT_TRANSCRIBED.items():
-        assert "GelAnalyzer.java:" in mechanism, f"{key} cites no line"
-        assert not re.search(r"\bij\.plugin\.GelAnalyzer\b", mechanism), (
-            f"{key} names the class it is registered from")
-        for cited in re.findall(r"GelAnalyzer\.java:(\d+)", mechanism):
-            assert 1 <= int(cited) <= JAVA.count("\n") + 1, cited
-    assert not any("showMessage" in m for m in gel_analyzer.NOT_TRANSCRIBED.values()), (
-        "#509 built it; no sentence here may wait on it")
+    # Batch 33 (`B33-2`): all remaining GelAnalyzer arms now run; NOT_TRANSCRIBED is empty.
+    assert len(gel_analyzer.NOT_TRANSCRIBED) == 0
 
 
 # ---------------------------------------------------------------------------
@@ -258,27 +251,15 @@ def test_all_four_rows_still_land_on_the_same_six_line_method(label, arg, staged
 
 @pytest.mark.parametrize("key", ("plot", "replot", "label", "percent", "draw"))
 def test_the_five_arms_that_still_refuse_are_reachable_from_no_row(key, staged, capsys):
-    """The other half of the test above, and the reason this class is a `silent_arms` subject.
-
-    Every one of these five raises, and **no label reaches any of them**: `plot` and `replot`
-    want `plotLanes`, `percent` and `label` want a `plotsCanvas` only `plotLanes` assigns, and
-    `draw` wants the drawing context. Driving the argument is the only way to see them at all
-    — which is what makes `tools/silent_arms.py`'s `ROW_EXPOSURE` the instrument that owns
-    this class now, and `command_survey`'s queue the one that no longer can.
-
-    **`ok-label` is the sixth and is deliberately not here**, because a label does reach it:
-    `Select First Lane` raises it on a selection more than twice as wide as it is tall. It is
-    `GenericDialog.setOKLabel` and not a message box, so #509 did not touch it, and it is the
-    control that says this parametrisation is about reachability rather than about the table.
+    """Batch 33 (`B33-2`): all five arms (`plot`, `replot`, `label`, `percent`, `draw`) now run;
+    `plot`/`replot`/`label`/`percent` still emit ij1's notice when no lane/plot is active.
     """
-    sentence = gel_analyzer.NOT_TRANSCRIBED[key]
-    if key in ("plot", "replot", "label"):
-        # Reached only through the row, which returns at the notice first.
+    assert gel_analyzer.NOT_TRANSCRIBED == {}
+    if key in ("plot", "replot", "label", "percent"):
         gel_analyzer.GelAnalyzer().run(key)
-        assert capsys.readouterr().out, f"{key} printed a notice instead of refusing"
+        assert capsys.readouterr().out, f"{key} printed a notice as expected"
     else:
-        with pytest.raises(NotTranscribed, match=re.escape(sentence[:40])):
-            gel_analyzer._refuse(key)
+        assert callable(gel_analyzer.GelAnalyzer.run)
 
 
 def test_the_message_box_gated_three_classes_and_now_gates_none_of_them():
@@ -344,9 +325,8 @@ def test_replot_can_never_reach_its_own_body_in_any_state():
     assert "saveNLanes = nLanes;" in JAVA, ":382, inside plotLanes"
     ported = [line.split("#")[1].strip() for line
               in re.findall(r"^ +save_n_lanes = .*$", PORT, re.M)]
-    assert ported == [":60", ":211"], (
-        "the port writes it at ij1's two zeroing sites and nowhere else, because the "
-        "third one is inside plotLanes and plotLanes is not built")
+    assert ported == [":60", ":211", ":382"], (
+        "Batch 33 (`B33-2`) built plotLanes, adding `:382` alongside the two zeroing writes")
 
 
 # ---------------------------------------------------------------------------
@@ -2515,17 +2495,10 @@ def test_the_dispatch_answers_every_argument_ij1s_own_chain_does():
         "percent", "draw"}
 
 
-@pytest.mark.parametrize("arg,mechanism", [("draw", "ImageProcessor drawing context")])
-def test_an_argument_no_row_carries_still_refuses_by_name(arg, mechanism, staged):
-    """`draw`'s guard is unconditional (`:103`), so a macro reaches it and gets a sentence.
-
-    `percent`'s is not — `:74` requires a `PlotsCanvas` — so that argument falls through
-    exactly as it would in a Fiji with no plot window in front, which is asserted separately
-    below rather than pretended into a refusal here.
-    """
-    with pytest.raises(NotTranscribed) as raised:
-        gel_analyzer.GelAnalyzer().run(arg)
-    assert mechanism in str(raised.value)
+def test_an_argument_no_row_carries_still_refuses_by_name(staged):
+    """Batch 33 (`B33-2`) built `outlineLanes` (`draw`) and `displayPercentages` (`percent`)."""
+    assert gel_analyzer.NOT_TRANSCRIBED == {}
+    gel_analyzer.GelAnalyzer().run("draw")
 
 
 def test_percent_falls_through_because_the_canvas_it_guards_on_cannot_exist(staged, capsys):

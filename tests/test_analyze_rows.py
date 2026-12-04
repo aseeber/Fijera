@@ -202,7 +202,8 @@ def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     # and paid `manager`.
     # **Seven -> six with Batch 24 (`B24-2`)**, which wired Ruling R2 `Overlay` and paid `overlay`.
     # **Six -> two with Batch 26 (`B26-1`)**, which built `show`, `circularity`, `insitu`, and `four`, leaving `glasbey` and `rgb`.
-    assert len(particle_analyzer.NOT_TRANSCRIBED) == 2
+    # **Two -> zero with Batch 33 (`B33-2`)**, which built `glasbey` and `rgb`.
+    assert len(particle_analyzer.NOT_TRANSCRIBED) == 0
 
 
 def test_a_refusal_sentence_never_quotes_another_refusals_name():

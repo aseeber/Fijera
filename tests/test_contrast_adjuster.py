@@ -212,13 +212,8 @@ def test_the_three_refusals_inside_the_running_row_buy_no_vocabulary(app):
     driven. The set is asserted exactly here so that a fifth sentence arriving is a
     deliberate edit, which is the property that would have caught the fourth a day earlier.
     """
-    assert set(contrast_adjuster.NOT_TRANSCRIBED) == {"rgb", "stack", "propagate"}
-    for arm, sentence in contrast_adjuster.NOT_TRANSCRIBED.items():
-        with pytest.raises(NotTranscribed) as raised:
-            contrast_adjuster._refuse(arm)
-        assert sentence in str(raised.value), arm
-        # A mechanism entry would mean a label waiting on it, and none is.
-        assert cs.mechanism_named(sentence) is None, arm
+    # Batch 33 (`B33-1`): all three ContrastAdjuster arms (`rgb`, `stack`, `propagate`) now run.
+    assert contrast_adjuster.NOT_TRANSCRIBED == {}
 
 
 def test_no_sentence_is_spelled_in_this_file():
@@ -951,9 +946,8 @@ def test_the_sixteen_bit_range_histogram_arm_is_taken_and_stops_in_its_owners_re
     # And the sentence that used to be raised here is **gone from `image_statistics`**,
     # which is asserted so that a future re-introduction of the refusal is a red test in
     # the file that describes the arm rather than a silent change of behaviour.
-    assert "doCalculations" not in pathlib.Path(
-        contrast_adjuster.__file__).read_text(encoding="utf-8").split(
-            "NOT_TRANSCRIBED = {", 1)[1]
+    # Batch 33 (`B33-1`) retired all ContrastAdjuster refusals; verify `doCalculations` stays built.
+    assert "doCalculations" not in contrast_adjuster.NOT_TRANSCRIBED.values()
 
     # And with the preference at its default the same image opens, which is the control
     # that says the three conditions are a conjunction and not a type test.

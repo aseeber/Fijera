@@ -1639,7 +1639,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **346 -> 347 by Batch 28 (2026-12-01, B28)**: denominator matches `port_barrier.MODULES=347`; `Recorder` flat at 82.
     # **349 -> 350 by Batch 30 (2026-12-03, B30)**: denominator matches `port_barrier.MODULES=350`; `Recorder` flat at 82.
     # **82 -> 81 by Batch 32 (2026-12-03, B32-2)**: `projector.py` retired its `Recorder` refusal docstrings; denominator flat at 350.
-    assert (recorder_hits, total) == (81, 350)
+    # **81 -> 77 by Batch 33 (2026-12-04, B33)**: `threshold_adjuster`, `contrast_adjuster`, `stack_labeler`, and `recorder`/`save_dialog` retired `Recorder` refusal docstrings; denominator flat at 350.
+    assert (recorder_hits, total) == (77, 350)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1858,7 +1859,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **57 -> 58 with Batch 5**, one modified module added an `Interpreter` reference.
     # **58 -> 60 with Batch 6**, two new macro built-in modules (`macro_builtins_str_math`, `macro_builtins_image_io`) mention `Interpreter`.
     # **60 -> 64 by Batch 25 (2026-11-27)**, four additional modules mention `Interpreter`.
-    assert interpreter_hits == 64
+    # **64 -> 65 by Batch 33 (2026-12-04, B33)**: one additional module mentions `Interpreter`.
+    assert interpreter_hits == 65
     # **The skip list is per-word as of [#597](https://github.com/aseeber/PyFiji/issues/597)**,
     # and the reason is a case this pair had never produced: `ij1/ij.py` and
     # `ui/main_window.py` **started** naming the recorder on that landing — `IJ.recording()`
@@ -2249,7 +2251,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **(67, 52) -> (67, 54) with Batch 6**, two new macro built-in modules (`macro_builtins_str_math`, `macro_builtins_image_io`) mention `Interpreter`.
     # **(67, 54) -> (68, 58) by Batch 25 (2026-11-27)**, one `Recorder` module and four `Interpreter` modules joined.
     # **(68, 58) -> (67, 58) by Batch 32 (2026-12-03, B32-2)**: `projector.py` retired its `Recorder` refusal docstrings.
-    assert (before, before_interp) == (67, 58)
+    # **(67, 58) -> (66, 61) by Batch 33 (2026-12-04, B33)**: retired `Recorder` refusal docstrings minus later modules.
+    assert (before, before_interp) == (66, 61)
     assert recorder_hits > interpreter_hits
 
 

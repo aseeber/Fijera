@@ -110,7 +110,8 @@ def test_every_not_transcribed_entry_is_reachable_or_is_the_one_that_is_not_a_ro
     being true would otherwise have stayed in the table with nothing to notice it.
     """
     arguments = set(options.LABELS.values())
-    assert set(NOT_TRANSCRIBED) - arguments == {"weights"}
+    # Batch 33 (`B33-4`): `weights` landed (`type_converter.convert_rgb_to_byte`); `NOT_TRANSCRIBED` is empty.
+    assert set(NOT_TRANSCRIBED) - arguments == set()
     # Batch 6 (B6-7) built all remaining 6 Options arms (`dicom`, `fresh-start`, `io`, `line`, `misc`, `reset`).
     assert arguments - set(NOT_TRANSCRIBED) == arguments
 

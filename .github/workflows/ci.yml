@@ -174,7 +174,11 @@ jobs:
             tests/test_bicubic_maxfinder_b32.py \
             tests/test_stacks_projector_saver_b32.py \
             tests/test_ij_macros_rm_corpus_b32.py \
-            tests/test_globalcal_overlay_roi_b32.py
+            tests/test_globalcal_overlay_roi_b32.py \
+            tests/test_adjusters_histograms_b33.py \
+            tests/test_gel_analyzer_particle_profile_b33.py \
+            tests/test_recorder_fidelity_b33.py \
+            tests/test_labeler_surface_clipboard_vstack_b33.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

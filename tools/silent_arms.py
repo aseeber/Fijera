@@ -2645,7 +2645,8 @@ POPULATION_FLOOR = 482
 #: PR #660 (#652): `Threads` left `MECHANISM_GAPS` under ADR 0018 R1 and joined exposed rows (`DROPPED` / not-transcribed docstring section) -> 248 -> 249.
 #: Batch 2026-12-01 (B27-4): `Straightener` retired `SPLINE_ABSENT` as wide-line straightening landed -> 249 -> 248.
 #: Batch 2026-12-03 (B31): `Calibrator` (`CALIBRATE_ABSENT`), `FFTCustomFilter`/`ZAxisProfiler` (`NOT_TRANSCRIBED`), `Filters3D`, `BatchProcessor`/`BatchMeasure`, `ChannelSplitter`, `RoiEnlarger` retired absent pins -> 248 -> 247.
-ROW_EXPOSURE = 247
+#: Batch 2026-12-04 (B33): `ThresholdAdjuster`, `ContrastAdjuster`, `HistogramPlot`, `GelAnalyzer`, `Analyzer`, `ParticleAnalyzer`, `ProfilePlot`, `StackLabeler`, `SurfacePlotter`, `Clipboard`, `Concatenator`, `FolderOpener` retired named-absence pins -> 247 -> 239 (543 named absences over 177 files).
+ROW_EXPOSURE = 239
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -2891,11 +2892,12 @@ ROW_EXPOSURE = 247
 # Batch 2026-11-27 (B23): `subject` 12 -> 11 (`overlay_labels.py` retired its `showDialog()` unreachable-block bullet when `OverlayLabels` landed in B23-1 / #650).
 # Batch 2026-11-27 (B25): `bounded` 8 -> 9 (shortening `Functions` docstring `CompositeImage.getChannelLut` bullet at `functions.py:66` in B25-2 lets `WINDOW = 4` reach `imp.getWindow()` in the next bullet at `:68`, per `:2870`).
 # Batch 2026-12-03 (B30): `subject` 11 -> 10 (`curve_fitter` / `line_graph_analyzer` / `stack_converter` / `roi_manager` retired absence bullets on landing).
+# Batch 2026-12-04 (B33): `bounded` 9 -> 10, `subject` 10 -> 9, `arity` 3 -> 2 (`B33-1..4` retired `stack_labeler`, `threshold_adjuster`, `contrast_adjuster`, `gel_analyzer`, `recorder` bullets).
 GATED = {
-    "bounded": 9,
-    "subject": 10,
+    "bounded": 10,
+    "subject": 9,
     "corrected": 9,
-    "arity": 3,
+    "arity": 2,
 }
 
 #: `arity` **had no live specimen for its whole life and has two as of
