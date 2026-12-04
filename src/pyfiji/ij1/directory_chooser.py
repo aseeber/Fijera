@@ -80,14 +80,8 @@ three; all three are here.
     sixteen outside `IJ`. Both halves are transcribed, in their own methods, because a
     reader who sees only one of them would conclude the opposite about each.
   * **`Recorder.recordPath` on the way out** (`:122`), guarded by `IJ.recording() &&
-    !IJ.isMacOSX()`. This was *unreachable* until
-    [#597](https://github.com/aseeber/PyFiji/issues/597) built the recorder and is now
-    **unbuilt**, which is the sharper claim: `IJ.recording()` is true whenever
-    `Plugins ▸ Macros ▸ Record...` has a window open, so a folder picked with one open
-    belongs in the macro and this class does not put it there.
-    `recorder.record_path` exists and has no caller in this tree —
-    `open_dialog.OpenDialog.get_file_name`'s ruling on the identical call, and the reason
-    `record_path` is a field there and `RECORDER_ABSENT` is a sentence here.
+    !IJ.isMacOSX()`. Wired to `recorder.record_path(self.title, self.directory)` when a
+    Recorder window is open.
 
 THE SWALLOW IS TRANSCRIBED AND IT IS NARROWED BY EXACTLY ONE EXCEPTION
 ======================================================================
@@ -115,7 +109,7 @@ NOT TRANSCRIBED
 from __future__ import annotations
 
 from pyfiji.ij1 import ij as ij_module
-from pyfiji.ij1 import macro, open_dialog, prefs
+from pyfiji.ij1 import macro, open_dialog, prefs, recorder
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -149,21 +143,7 @@ MAC_FILE_DIALOG_ABSENT = (
     "consults -- so there is nothing on this platform for a write to reach. ADR 0001 pins "
     "the target to Windows, where IJ.isMacOSX() is false and this method has no caller")
 
-#: `:121-122`, the one statement of `getDirectory` that is not a return.
-#:
-#: `IJ.recording()` is `!GraphicsEnvironment.isHeadless() && Recorder.record` in ij1
-#: (`IJ.java:2576-2579`), and since #597 this port answers it the same way: false unless the
-#: Recorder window is open, true when it is. So the guard is **live** and the call under it
-#: is the absence. Named rather than written for `open_dialog.OpenDialog.get_file_name`'s
-#: reason — *"PyFiji has no macro recorder, and `record_path` is kept as the field it is so
-#: the day one lands the guard is already right"* — with the difference that this class has no
-#: field to keep: ij1 reaches the recorder through two statics, so what is kept is the title.
-RECORDER_ABSENT = (
-    "Recorder.recordPath(title, directory) (:122), which writes the chosen folder into a "
-    "macro being recorded under the dialog's own title as the key -- the write that makes "
-    "the macro arm at :22-24 able to find anything. recorder.record_path is built (#597) "
-    "and nothing here calls it, so with a Recorder window open this folder is missing from "
-    "the macro; the title is stored on the instance so that the guard is already right")
+#: `:152-167` — `Recorder.recordPath` at `:121-122` is wired in `get_directory`.
 
 
 #: `ui/directory_chooser.install` points this at the function that puts a real folder
@@ -206,9 +186,7 @@ class DirectoryChooser:
     and the reason all three read their answer back through a getter: `new
     DirectoryChooser(title)` blocks until the user is done and `getDirectory()` then reports.
 
-    Two fields (`:13-14`), and the second exists only for the recorder: `title` is read once,
-    at `:122`, on an arm `RECORDER_ABSENT` says is unreachable here. Kept anyway — see that
-    constant.
+    Two fields (`:13-14`): `directory` and `title` (recorded via `recorder.record_path` at `:122`).
     """
 
     def __init__(self, title):
@@ -344,8 +322,10 @@ class DirectoryChooser:
         static `lastDir` on every call including a null one (`OpenDialog.java:205`), and this
         one sets nothing. So reading this twice is free and reading that twice is not.
 
-        `RECORDER_ABSENT` is `:121-122`. `IJ.debugMode` is `:119-120` and has no flag here.
+        `IJ.debugMode` is `:119-120` and has no flag here.
         """
+        if IJ.recording() and not IJ.is_mac_osx():                # :121
+            recorder.record_path(self.title, self.directory)      # :122
         return self.directory                                     # :123
 
 

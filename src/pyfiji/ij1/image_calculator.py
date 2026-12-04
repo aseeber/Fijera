@@ -43,8 +43,7 @@ WHAT IS REFUSED, AND WHY EACH REFUSAL IS NARROW
   wired to `ij.setup_dialog(img1, plugin_filter.NO_CHANGES)` (built with #525/#620).
 * **`duplicateStack`** (`:310-347`), which `doStackOperation` needs when `createWindow` is
   true, is transcribed in `duplicate_stack`.
-* **The `Recorder` block** (`:176-189`) — PyFiji has no macro recorder, and the block has
-  no effect on the result.
+* ~~**The `Recorder` block** (`:176-189`)~~ — wired in `calculate`.
 * **The batch-mode window selection** at `:214-215` and `:251-252`, which needs
   `Interpreter.isBatchMode()`; PyFiji has no macro interpreter, so the condition cannot be
   true rather than the branch being skipped. The `if (win!=null)` **half** of both is
@@ -55,7 +54,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 from pyfiji.ij1 import (blitter, composite_image, generic_dialog, image_processor,
-                        image_stack, lut as lut_mod, plugin_filter, undo)
+                        image_stack, lut as lut_mod, plugin_filter, recorder,
+                        undo)
 from pyfiji.ij1.ij import IJ, URL2, setup_dialog
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
@@ -309,11 +309,29 @@ class ImageCalculator:
                 img3 = self.do_operation(img1, img2)            # :173
         else:                                                   # :174
             img3 = self.do_operation(img1, img2)                # :175
-        _ = stack_op
-        # `:176-189` is the `Recorder` block: it rebuilds the option string from the three
-        # flags and records either four `recordCall` lines or one `imageCalculator` macro
-        # call, then `Recorder.setCommand(null)` so `run(...)` is not recorded on top of
-        # it. PyFiji has no macro recorder, and the block has no effect on the result.
+        if IJ.recording():                                      # :176
+            options = OPERATORS[operator]                       # :177
+            if create_window:                                   # :178
+                options += " create"
+            if float_result:                                    # :179
+                options += " 32-bit"
+            if stack_op:                                        # :180
+                options += " stack"
+            if recorder.script_mode():                          # :181
+                recorder.record_call_in_class(                  # :182
+                    "ImagePlus",
+                    f'imp1 = WindowManager.getImage("{img1.title}");')
+                recorder.record_call_in_class(                  # :183
+                    "ImagePlus",
+                    f'imp2 = WindowManager.getImage("{img2.title}");')
+                recorder.record_call_in_class(                  # :184
+                    "ImagePlus",
+                    f'imp3 = ImageCalculator.run(imp1, imp2, "{options}");')
+                recorder.record_call("imp3.show();")            # :185
+            else:                                               # :186
+                recorder.record("imageCalculator", options,     # :187
+                                img1.title, img2.title)
+            recorder.set_command(None)                          # :188
         return img3                                             # :190
 
     # -- the two operations -------------------------------------------------

@@ -106,6 +106,7 @@ DEFAULT_FAMILY, DEFAULT_STYLE, DEFAULT_SIZE = "SansSerif", "PLAIN", 18
 #: are the map between them, declared twice already and not needed by this module —
 #: `ij.plugin.Text` indexes `styles[style]` and never measures a glyph.
 PLAIN, BOLD, ITALIC = 0, 1, 2
+_STYLE_NAMES = {0: "PLAIN", 1: "BOLD", 2: "ITALIC", 3: "BOLDITALIC"}
 
 #: `TextRoi.java:24-26`, `:28-30` and `:36` — **the seven statics the text tool and the
 #: `Fonts` widget share**, as module state rather than as class attributes, because this
@@ -466,6 +467,35 @@ def update_bounds(x, y, width, height, text, size, style=DEFAULT_STYLE,
     return int(bx), int(y), math.ceil(new_width), math.ceil(box_height)
 
 
+def create(x: int, y: int, text: str, font=None):
+    """`TextRoi(int, int, String, Font)`, `TextRoi.java:71-74` and `init` (`:98-113`).
+
+    Builds a `SUBTYPE_TEXT` `Roi` with bounds recomputed by `update_bounds` (`:112`),
+    the ROI font triple, `LEFT` justification, and `anti_alias` copied from
+    `is_antialiased()` (`:108`). `font` may be ``(family, style, size)`` (with ``style``
+    as a string or `java.awt.Font` int bitmask) or ``None`` (falling back to
+    `DEFAULT_FAMILY`, `DEFAULT_STYLE`, 12 for `IJ.font12` at `:40`).
+    """
+    from pyfiji.ij1 import roi as roi_module, roi_decoder       # noqa: PLC0415
+
+    if font is None:                                           # :103-106
+        family, style_str, size = DEFAULT_FAMILY, DEFAULT_STYLE, 12
+    else:
+        family, style, size = font
+        style_str = _STYLE_NAMES[style] if isinstance(style, int) else style
+    box = update_bounds(int(x), int(y), 1, 1, text, size,      # :72, :112
+                        style=style_str, family=family, justification=LEFT)
+    return roi_module.Roi(
+        *box,
+        type=roi_module.RECTANGLE,
+        subtype=roi_decoder.SUBTYPE_TEXT,
+        text=text,                                             # :101-102
+        text_font=(family, style_str, size),                   # :107
+        justification=LEFT,
+        anti_alias=_antialiased_text,                          # :108
+    )
+
+
 def box_from_baseline(x, baseline, text, size, style=DEFAULT_STYLE,
                       family=DEFAULT_FAMILY, justification=LEFT):
     """`TextRoi(String,double,double,Font)`, `TextRoi.java:48-58` — **and its `y` is a
@@ -533,14 +563,10 @@ def draw_text(p, roi, sx, sy, sw, sh, mag=1.0, default_color=None):
         int sw = nonScalable?widthi:(int)(getMagnification()*widthd);
 
     and `image_canvas._draw_roi` already computes the `screenXD` arm for every element it
-    walks, which is why this takes them rather than re-deriving them. `Roi.nonScalable`
-    (`Roi.java:108`, set only by `setNonScalable`, `:2056-2060`) is a named absence with
-    **no field in this port and no producer either**: its two writers in ij1 are
-    `Functions.java:7148-7149` — the macro `setFont(..., "nonscaled")` reaching
-    `Overlay.drawString`, which `functions.py` refuses — and `StackLabeler.java:235`, which
-    `stack_labeler.NOT_TRANSCRIBED["overlay"]` names. A field nothing can set is a claim
-    about ij1 that never gets checked (`roi_decoder`'s rule), so the arm is named here and
-    the live one is transcribed.
+    walks, which is why this takes them rather than re-deriving them. When
+    `roi.non_scalable` is set (`Roi.java:108`, `:2056-2060`, written by
+    `StackLabeler.drawLabel:235` and `Functions.overlayDrawString:7148-7149`), `:200` keeps
+    the unscaled font and `:290-293` draws at the ROI's unscaled image bounds.
 
     ## The antialiasing hint, and why one measured table serves it
 
@@ -594,9 +620,11 @@ def draw_text(p, roi, sx, sy, sw, sh, mag=1.0, default_color=None):
     if colour is None:
         colour = roi_module.ROI_COLOR                            # :275, ROIColor
     p.set_color(colour)
+    if roi.non_scalable:                                         # :290-293
+        sx, sy, sw, sh = roi.bounds_rect()
     p.set_text_antialias(roi.anti_alias)                         # :276, Java2.java:20-28
 
-    if mag != 1.0:                                               # :284, getScaledFont
+    if mag != 1.0 and not roi.non_scalable:                      # :200, :284, getScaledFont
         raise NotTranscribed(
             f"TextRoi.drawText at magnification {mag}: :284's getScaledFont "
             f"(TextRoi.java:196-204) derives the font at size*mag, a fractional pixel size "

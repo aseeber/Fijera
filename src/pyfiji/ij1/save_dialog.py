@@ -58,14 +58,7 @@ gives: neither toolkit draws a native file dialog, so the two converge on one wi
 
 WHAT THIS CLASS DOES **NOT** CARRY
 ==================================
-`Recorder.recordPath` at `:254` is not transcribed. PyFiji has no macro recorder, so
-`IJ.recording()` has no answer to give and the call has no consumer; `title` is kept as the
-field it is (`:18`) so the day a recorder lands the argument is already right. That is the
-same ruling `open_dialog.get_file_name` made for `OpenDialog.java:212-213`, and it is a
-ruling rather than an oversight: a recorder that recorded only the reading half would be a
-worse lie than one that does not exist.
-
-`Macro.abort()` at `:122`, `:132`, `:173` and `:232` is likewise not transcribed. Its
+`Macro.abort()` at `:122`, `:132`, `:173` and `:232` is not transcribed. Its
 consumers are `IJ.run`'s `testAbort` and the macro interpreter, and the cancel that reaches
 PyFiji is `name` staying `None` — which is what `FileSaver.getPath`'s `:75-76` tests and
 what every one of the eighteen callers reads.
@@ -74,7 +67,7 @@ from __future__ import annotations
 
 import os
 
-from pyfiji.ij1 import macro, open_dialog, opener, prefs
+from pyfiji.ij1 import macro, open_dialog, opener, prefs, recorder
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -419,11 +412,10 @@ class SaveDialog:
         cancel `getLastDirectory()` holds null and `getLastName()` still holds the previous
         file — the asymmetry `open_dialog.get_file_name` records in the same two adjacent
         methods, inherited here unchanged.
-
-        `:253-254`'s `Recorder.recordPath(title, dir+name)` is not transcribed; the module
-        docstring says why, and `title` is kept for the day it is.
         """
         if self.name is not None:                         # :252
+            if IJ.recording() and self.dir is not None:   # :253
+                recorder.record_path(self.title, self.dir + self.name)   # :254
             open_dialog.set_last_name(self.name)          # :255
         return self.name                                  # :257
 

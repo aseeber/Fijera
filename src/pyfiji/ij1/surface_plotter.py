@@ -241,28 +241,9 @@ def reset_statics():
 #: for exactly as long as it took to drive it, and is gone too. The lesson is the one #561
 #: wrote down: a refusal's third obstacle can be one statement away, and only running the
 #: row finds out which.
-NOT_TRANSCRIBED = {
-    # `"label"` was `ImageProcessor.drawString` and is paid: [#563] measured the glyph
-    # atlas and the blend, built `drawString` over them, and all four statements it named
-    # -- `:303`, `:306`, `:313` and `:319` -- now draw.
-    "stacks": (
-        "SurfacePlotter.run:63-82's own statements, which a click with a stack in front "
-        "reaches once IJ.setupDialog has answered: the Process-all-images box at "
-        "IJ.java:1271-1272 is built as of #620, so the stack arm now stops one statement "
-        "later, inside :63-82, and never reaches makeSurfacePlot. A single-plane image "
-        "takes IJ.java:1293's return and the row goes on"),
-}
-
-
-def _refuse(key: str, detail: str = ""):
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `stack_labeler._refuse`'s contract, repeated for its reason: `MENU_GAPS` hands its
-    value to `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second
-    spelling inside a method body is how the two drift.
-    """
-    tail = f". {detail}" if detail else ""
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet{tail}")
+#: All named refusals in `SurfacePlotter` are now transcribed (`stacks` retired; only
+#: `_fm_width`'s missing-advance-row guard remains).
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 # ---------------------------------------------------------------------- the dialog
@@ -1049,23 +1030,53 @@ class SurfacePlotter:
         stack_flags = ij_module.setup_dialog(img, 0)                 # :57
         if stack_flags == plugin_filter.DONE:                        # :58
             return                                                   # :59
-        source = img.processor()                                     # :84, getProcessor()
+        stack_size = img.stack_size()
         table = img.color_model                                      # :61, createLut()
         # **`==` and not a mask**, which is `:63` as ij1 wrote it: `run` passes 0 into
         # `setupDialog`, so the answer is either 0 or `DOES_STACKS` alone and the two
         # spellings agree — but a caller passing flags of its own would part them.
         if (stack_flags == plugin_filter.DOES_STACKS                 # :63
-                and img.stack_size() > 1):
-            _refuse("stacks", "the whole-stack arm builds one plot per slice into a "
-                              "shared ImageStack and shows it while it fills (:64-82)")
-        plot = make_surface_plot(                                    # :84
-            source, roi=_selection(img, source), calibration=img.calibration,
-            bit_depth=img.bit_depth(), stack_size=img.stack_size(),
-            source_range=source.range(), inverted_lut=inverted_lut, source_lut=table)
-        out = image_plus.ImagePlus.from_array("Surface Plot", plot.pixels)   # :85
-        if plot.palette is not None:
-            out.color_model = lut.Lut(plot.palette)
-        out.show()                                                   # :85
+                and stack_size > 1):
+            c, z, t = img.position_from_index(1)                     # :64-65
+            ip = img.processor(c, z, t)
+            plot = make_surface_plot(                                # :66
+                ip, roi=_selection(img, ip), calibration=img.calibration,
+                bit_depth=img.bit_depth(), stack_size=stack_size,
+                source_range=ip.range(), inverted_lut=inverted_lut, source_lut=table)
+            arr = np.empty((stack_size, plot.height, plot.width),    # :67
+                           dtype=plot.pixels.dtype)
+            for idx in range(stack_size):                            # :69-70
+                arr[idx] = plot.pixels
+            out = image_plus.ImagePlus.from_array("Surface Plot", arr)  # :72
+            if plot.palette is not None:                             # :68
+                out.color_model = lut.Lut(plot.palette)
+            out.show()                                               # :73
+            for i in range(2, stack_size + 1):                       # :74
+                IJ.show_status(                                      # :75
+                    f"Drawing slice {i}... ({100 * (i - 1) // stack_size}% done)")
+                c, z, t = img.position_from_index(i)                 # :76
+                ip = img.processor(c, z, t)
+                plot = make_surface_plot(                            # :77
+                    ip, roi=_selection(img, ip), calibration=img.calibration,
+                    bit_depth=img.bit_depth(), stack_size=stack_size,
+                    source_range=ip.range(), inverted_lut=inverted_lut,
+                    source_lut=table)
+                win = out.get_window()                               # :78
+                if win is not None and getattr(win, "closed", False):  # :79
+                    break
+                arr[i - 1] = plot.pixels                             # :80
+                out.set_slice(i)                                     # :81
+        else:
+            source = img.processor()                                 # :84, getProcessor()
+            plot = make_surface_plot(                                # :84
+                source, roi=_selection(img, source), calibration=img.calibration,
+                bit_depth=img.bit_depth(), stack_size=stack_size,
+                source_range=source.range(), inverted_lut=inverted_lut,
+                source_lut=table)
+            out = image_plus.ImagePlus.from_array("Surface Plot", plot.pixels)  # :85
+            if plot.palette is not None:
+                out.color_model = lut.Lut(plot.palette)
+            out.show()                                               # :85
         # `:60` and `:86-93` — two `java.util.Date`s around the render and
         # `IJ.showStatus("Done in " + difference + " msec.")`. The elapsed time is the
         # one thing this class produces that no reference can hold, so the status line

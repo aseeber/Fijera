@@ -14,7 +14,7 @@ deleted — they are the argument for where the statics live, and that argument 
     get_row_average_profile         :202-221   the same rectangle, averaged across its rows
     get_plot()                      :117-138   the labels, the x values and the Plot
     get_profile() / get_min/max     :149-165, :323-337
-    get_plot_size()                 :93-108    refused: it needs GUI.getMaxWindowBounds
+    get_plot_size()                 :93-108    window sizing via GUI.getMaxWindowBounds
 
 The wide-line arm (`getWideLineProfile:297-321`) and `Straightener` were wired in B27-4,
 retiring `NOT_TRANSCRIBED["line"]`. Both specimens of `command-effects.tsv:357` carry a
@@ -70,37 +70,13 @@ from __future__ import annotations
 import numpy as np
 
 from pyfiji.ij1 import image_processor
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `ProfilePlot.MIN_WIDTH` / `ASPECT_RATIO`, `ProfilePlot.java:14-15` — package-private, and
-#: read by exactly one method: `getPlotSize` (`:93-108`), which is `NOT_TRANSCRIBED`'s
-#: `plot_size` key: it asks `GUI.getMaxWindowBounds` for the monitor the image's window is
-#: on, which is `plot_window`'s own named absence one class over. Declared anyway, for
-#: `profiler.MIN_FRAMEWIDTH`'s reason — a later reader finding them absent would have to
-#: guess whether that was a reading or an oversight, and the aspect ratio in particular is
-#: the sort of number a re-derivation would invent.
+#: read by `getPlotSize` (`:93-108`).
 MIN_WIDTH = 350
 ASPECT_RATIO = 0.5
 
-NOT_TRANSCRIBED = {
-    # `"line"` was here until B27-4 transcribed `ij.plugin.Straightener` and
-    # `ProfilePlot.getWideLineProfile:297-321` (plus `Line.getPixels:447-473`).
-    "rotated": (
-        "ij.gui.RotatedRectRoi, whose getParams:52-65 arm turns a rotated rectangle into a "
-        "Line with a stroke width and then takes the line arm above. PyFiji has no such Roi "
-        "class, so the third disjunct of :55's guard is false here and would be false in "
-        "ij1 for every selection this port can make"),
-    "plot_size": (
-        "ij.gui.GUI.getMaxWindowBounds, which getPlotSize:103 asks for the monitor the "
-        "source image's window is on so that a profile wider than the screen is capped at "
-        "min(screen.width-200, 1000). plot_window.py's docstring names the same absence for "
-        "PlotWindow.java:110-114's guard, and nothing in ij1/ij.py asks the desktop for its "
-        "size"),
-}
-
-
-def _refuse(key: str):
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 #: `ProfilePlot.fixedMin` / `fixedMax`, `:18-19`. `private static double`, declared — so
 #: `0.0`, which is `getFixedMin`'s documented *auto-scale* sentinel and not a limit.
@@ -284,6 +260,7 @@ class ProfilePlot:
         from pyfiji.ij1 import ij as ij_module
         from pyfiji.ij1 import image_plus
         from pyfiji.ij1 import roi as roi_module
+        from pyfiji.ij1 import roi_decoder
 
         self.imp = imp                                          # :46
         self.profile = None                                     # :22
@@ -300,18 +277,33 @@ class ProfilePlot:
         if roi is None:                                         # :49-53
             ij_module.IJ.error("Profile Plot", "Selection required.")
             return
-        roi_type = roi.type                                     # :53
-        if not (roi.is_line() or roi_type == roi_module.RECTANGLE):   # :55-59
-            # `rotatedRect` is the third disjunct and is `NOT_TRANSCRIBED["rotated"]`; a
-            # rotated rectangle reports POLYGON here, so this branch is where ij1 would
-            # *not* be and PyFiji is.
+        roi_type = roi.type                                     # :54
+        rotated_rect = (
+            roi_type == roi_module.POLYGON
+            and getattr(roi, "subtype", 0) == roi_decoder.SUBTYPE_ROTATED_RECT
+        )                                                       # :55
+        if not (roi.is_line() or roi_type == roi_module.RECTANGLE or rotated_rect):   # :56-59
             ij_module.IJ.error("Line or rectangular selection required.")
             return
-        cal = imp.calibration                                   # :66
-        self.x_inc = cal.pixel_width                            # :67
-        self.units = cal.get_units()                            # :68
-        self.y_label = cal.value_unit                           # :69
-        plane = imp.processor()                                 # :70
+        if rotated_rect:                                        # :60-66
+            p0, p1, p2, p3, p4 = roi_module.get_rotated_rect_params(roi)  # RotatedRectRoi.java:211-219
+            ix = int(p0 + 0.5)                                  # Line.java:34
+            iy = int(p1 + 0.5)
+            ix2 = int(p2 + 0.5)
+            iy2 = int(p3 + 0.5)
+            roi = roi_module.Roi(
+                min(ix, ix2), min(iy, iy2),
+                abs(ix2 - ix), abs(iy2 - iy),
+                type=roi_module.LINE,
+                bounds=(p0, p1, p2, p3),
+                stroke_width=p4,
+            )                                                   # :62-64
+            roi_type = roi_module.LINE                          # :65
+        cal = imp.calibration                                   # :67
+        self.x_inc = cal.pixel_width                            # :68
+        self.units = cal.get_units()                            # :69
+        self.y_label = cal.value_unit                           # :70
+        plane = imp.processor()                                 # :71
         if roi_type == roi_module.LINE:                         # :72-73
             self.profile = self._get_straight_line_profile(roi, cal, plane)
         elif roi_type in (roi_module.POLYLINE, roi_module.FREELINE):  # :74-79
@@ -323,8 +315,10 @@ class ProfilePlot:
         elif average_horizontally:                              # :80-81
             self.profile, self.x_inc = get_row_average_profile(
                 roi.bounds_rect(), cal, plane)
-        else:                                                   # :80-81
+        else:                                                   # :82-83
             self.profile = get_column_average_profile(roi.bounds_rect(), plane)
+        ic = imp.get_canvas()                                   # :85
+        self.magnification = ic.get_magnification() if ic is not None else 1.0  # :86-89
 
     def _get_straight_line_profile(self, roi, cal, plane):
         """`getStraightLineProfile`, ProfilePlot.java:184-200."""
@@ -420,8 +414,32 @@ class ProfilePlot:
             )
         return values
 
-    def get_plot_size(self):                                    # :93-108
-        _refuse("plot_size")
+    def get_plot_size(self) -> tuple[int, int] | None:
+        """`ProfilePlot.getPlotSize()`, `ProfilePlot.java:93-108`."""
+        from pyfiji.ij1 import gui
+
+        if self.profile is None:                                # :94
+            return None
+        width = int(len(self.profile) * self.magnification)     # :95
+        height = int(width * ASPECT_RATIO)                      # :96
+        if width < MIN_WIDTH:                                   # :97
+            width = MIN_WIDTH                                   # :98
+            height = int(width * ASPECT_RATIO)                  # :99
+        win = self.imp.win if self.imp is not None else None    # :101
+        screen = None
+        if win is not None and hasattr(win, "max_window_bounds"):
+            screen = win.max_window_bounds()
+        if screen is None:
+            if gui.max_window_bounds_listener is not None:
+                screen = gui.max_window_bounds()
+            elif gui.screen_bounds_listener is not None:
+                screen = gui.screen_bounds()
+        if screen is not None:
+            max_width = min(screen[2] - 200, 1000)              # :102
+            if max_width > 0 and width > max_width:             # :103
+                width = max_width                               # :104
+                height = int(width * ASPECT_RATIO)              # :105
+        return (width, height)                                  # :107
 
     def create_window(self):
         """`:111-115` — `getPlot()` then `plot.show()`, and `null` shows nothing."""
