@@ -74,7 +74,8 @@ import numpy as np
 from pyfiji.ij1 import (auto_thresholder, byte_processor, composite_image,
                         gaussian_blur, ij as ij_module, image_plus,
                         image_processor, image_stack, image_statistics, lut,
-                        macro, prefs, stack_processor, type_converter, undo)
+                        macro, prefs, recorder, stack_processor,
+                        type_converter, undo)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
@@ -217,9 +218,8 @@ class Thresholder:
         * `:81-85` — the two `ItemListener` registrations on the choice widgets. They exist to
           re-run `update_threshold` live as a user changes the method, which is the refused
           display layer; a listener that cannot do its work is worse absent than stubbed.
-        * `:90-97` — three `setSmartRecording` calls around the two `getNextChoiceIndex`
-          reads. PyFiji has no `Recorder`, and what they decide is whether `"Default"` is
-          written into a recorded macro.
+        * ~~`:90-97` — three `setSmartRecording` calls around the two `getNextChoiceIndex`
+          reads.~~ Wired.
         * `:103-106` — `imp.getStack().isVirtual()`, which forces `oneSlice=false` and
           `createStack=true`. ADR 0007's `PlaneSource` has a lazy shape and no `isVirtual`
           flag, and no PyFiji reader has needed one.
@@ -266,10 +266,14 @@ class Thresholder:
         if gd.was_canceled:                                  # :87-88
             return
         self.imp = None                                      # :89
+        gd.set_smart_recording(self.method == "Default")     # :90
         index = gd.get_next_choice_index()                   # :91
         self.method = METHODS[index]                         # :92
+        gd.set_smart_recording(False)                        # :93
+        gd.set_smart_recording(self.background == "Default") # :94
         index = gd.get_next_choice_index()                   # :95
         self.background = BACKGROUNDS[index]                 # :96
+        gd.set_smart_recording(False)                        # :97
         self.use_local = gd.get_next_boolean()               # :98
         one_slice = gd.get_next_boolean()                    # :99
         prefs.set_black_background(gd.get_next_boolean())     # :100
@@ -397,8 +401,11 @@ class Thresholder:
             imp.unlock()
             self.auto_threshold_of(imp.processor())
         else:                                                # :220-225
-            # `:221-222`'s Recorder line is a named absence — it writes `//setThreshold`
-            # into a macro being recorded and reads nothing.
+            if (IJ.recording() and not recorder.script_mode()  # :221
+                    and (not IJ.is_macro() or recorder.record_in_macros)):
+                recorder.record("//setThreshold",            # :222
+                                int(save_min_threshold),
+                                int(save_max_threshold))
             self.min_threshold = save_min_threshold          # :223
             self.max_threshold = save_max_threshold          # :224
         if self.convert_to_mask and imp.is_color_lut():      # :227-228

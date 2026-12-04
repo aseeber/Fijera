@@ -113,22 +113,18 @@ distance and pressing OK — the thing this dialog is *for* — calibrated nothi
 event that would set the flag cannot be delivered. The field is transcribed, the button
 writes it, and `apply_scale`'s own docstring is where the arm is argued.
 
-NOT TRANSCRIBED, each named where it is: `gd.setSmartRecording` (`:83`, `:85`), whose flag
-has had three readers since [#597](https://github.com/aseeber/PyFiji/issues/597) and whose
-absence is why `tests/test_recorder.py` files `Set Scale...` under `DIFFERS` — this port
-records `pixel=1` where ij1 leaves it out; and the `IJ.recording()` block of `actionPerformed`
-(`:195-201`), unbuilt rather than unreachable now that `IJ.recording()` answers an open
-Recorder window. `ImagePlus.setGlobalCalibration` (`:113`), `WindowManager.repaintImageWindows`
-(`:115`), `FileOpener.setShowConflictMessage` (`:119`), and `Line.getRawLength` (`:41`)
-are all transcribed.
+Wired `Recorder` calls: `gd.set_smart_recording` (`:83`, `:85`) around the pixel aspect ratio
+field and `action_performed`'s `IJ.recording()` block (`:195-201`). `ImagePlus.setGlobalCalibration`
+(`:113`), `WindowManager.repaintImageWindows` (`:115`), `FileOpener.setShowConflictMessage`
+(`:119`), and `Line.getRawLength` (`:41`) are all transcribed.
 """
 from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import file_opener, generic_dialog, image_plus
+from pyfiji.ij1 import file_opener, generic_dialog, image_plus, recorder
 from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import URL2, d2s
+from pyfiji.ij1.ij import IJ, URL2, d2s
 from pyfiji.ij1.image_plus import java_double_string
 from pyfiji.ij1.plugin_filter import DOES_ALL, NO_CHANGES
 from pyfiji.ij1.roi import LINE, RECTANGLE
@@ -480,10 +476,8 @@ class SetScaleDialog(GenericDialog):
         `tests/test_scale_dialog.py` asserts it.
 
         `:191`'s `IJ.isMacOSX() && false` is a hide-and-show that cannot run — ij1's own
-        `&& false` — and `:195-201`'s `IJ.recording()` block is unbuilt here, reachable since
-        #597 with a Recorder open. Both are comments rather than code, for
-        `CONTEXT.md`'s twelfth caution: a line credited with a mechanism it does not
-        implement is worse than an absent one.
+        `&& false` — left as a comment for `CONTEXT.md`'s twelfth caution. `:195-201`'s
+        `IJ.recording()` block disables command recording and records `Image.removeScale`.
         """
         self.number_field[0].text = self.length                    # :185
         self.number_field[1].text = "0.00"                         # :186
@@ -492,9 +486,12 @@ class SetScaleDialog(GenericDialog):
         self.set_scale(NO_SCALE)                                   # :189
         self.scale_changed = True                                  # :190
         # `:191-194` — `if (IJ.isMacOSX() && false)`, which ij1 cannot enter.
-        # `:195-201` — the `IJ.recording()` block: `Recorder.disableCommandRecording`
-        # and then one of `recordCall("imp.removeScale();")` / `record("Image.removeScale")`.
-        # Both calls exist in `ij1/recorder.py` since #597 and nothing here makes them.
+        if IJ.recording():                                         # :195
+            recorder.disable_command_recording()                   # :196
+            if recorder.script_mode():                             # :197
+                recorder.record_call("imp.removeScale();")         # :198
+            else:                                                  # :199
+                recorder.record("Image.removeScale")               # :200
 
 
 class ScaleDialog:
@@ -652,10 +649,10 @@ class ScaleDialog:
             return                                                # :79
         measured = gd.get_next_number()                           # :80
         known = gd.get_next_number()                              # :81
-        # `:82-83` and `:85` — `gd.setSmartRecording(true/false)` around the third field,
-        # a `ij.plugin.frame.Recorder` flag with no reader in this tree. Named in the
-        # module docstring; `generic_dialog.set_default_string` is where a store would go.
+        if aspect_ratio == 1.0:                                   # :82
+            gd.set_smart_recording(True)                          # :83
         aspect_ratio = gd.get_next_number()                       # :84
+        gd.set_smart_recording(False)                             # :85
         unit = gd.get_next_string()                               # :86
         # `:87-88`'s Ångström substitution is `apply_scale`'s first statement rather than
         # this method's, because ij1 writes the same two lines in both places and only one

@@ -117,18 +117,7 @@ four are recorded here and nowhere else: a dead local has no behaviour to transc
 
 NOT TRANSCRIBED, each named where it is
 =======================================
-* `gd.setSmartRecording` (`:171`, `:183`, `:185`) — the call is still not made, and since
-  [#597](https://github.com/aseeber/PyFiji/issues/597) the flag it would set **has** three
-  readers: `generic_dialog.set_smart_recording` is built and `get_next_number`,
-  `get_next_string` and `get_next_choice_index` each honour it. So this is one row of
-  `tests/test_recorder.py`'s `DIFFERS` and these three calls are its whole cause — ij1
-  records `voxel_depth=1.0000` and stops, this port adds `frame=[0 sec] origin=0,0,0`.
-  `scale_dialog`'s docstring declines the identical calls for the identical reason.
-* the `IJ.recording()` block (`:205-221`) — **reachable since #597** and still unbuilt, which
-  is the sharper claim: `IJ.recording()` is true whenever a Recorder window is open, so the
-  six `Recorder.record`/`recordCall` calls under it are omitted rather than unreachable.
-  `apply_properties` returns the three `*UnitChanged` flags anyway, because they are the
-  block's whole input and a value nothing reads is still the honest place to stop.
+* ~~`gd.setSmartRecording` (`:171`, `:183`, `:185`) and the `IJ.recording()` block (`:205-221`)~~ — wired in `show_dialog`.
 * `ImagePlus.setGlobalCalibration` (`:197`), `WindowManager.repaintImageWindows` (`:199`) and
   `FileOpener.setShowConflictMessage` (`:203`) — all three are wired behind the *Global*
   checkbox.
@@ -916,25 +905,49 @@ class ImageProperties:
         # `addStringField` above another silently swaps two answers, and a named mapping
         # would hide that rather than break on it.
         #
-        # `setSmartRecording` (`:171`, `:183`, `:185`) is not here: it gates `Recorder`, which
-        # `generic_dialog`'s docstring rules out whole, and it has no effect on any value read.
+        from pyfiji.ij1 import recorder
+
+        interval = cal.frame_interval                                 # :85
         answers = [gd.get_next_number(), gd.get_next_number(),        # :119, :121
                    gd.get_next_number()]                              # :123
         if legacy_macro:                                              # :131
             answers.append(gd.get_next_string())                      # :132
+        pw_idx = len(answers)
         answers += [gd.get_next_number(), gd.get_next_string(),       # :133-134
                     gd.get_next_number(), gd.get_next_string(),       # :135-136
-                    gd.get_next_number(), gd.get_next_string(),       # :137-138
-                    gd.get_next_string(),                             # :172
-                    gd.get_next_string(),                             # :184
-                    gd.get_next_boolean(),                            # :193
+                    gd.get_next_number(), gd.get_next_string()]       # :137-138
+        gd.set_smart_recording(interval == 0)                         # :171
+        answers.append(gd.get_next_string())                          # :172
+        gd.set_smart_recording(
+            cal.x_origin == 0 and cal.y_origin == 0 and cal.z_origin == 0)   # :183
+        answers.append(gd.get_next_string())                          # :184
+        gd.set_smart_recording(False)                                 # :185
+        answers += [gd.get_next_boolean(),                            # :193
                     gd.get_next_boolean()]                            # :194
-        # `:205-221`'s recorder block is the only consumer of the three flags this returns,
-        # and since #597 it is unbuilt rather than unreachable: `IJ.recording()` answers the
-        # open window. Returned by `apply_properties` rather than dropped there, so the
-        # values are in hand for the ticket that writes the block.
-        apply_properties(imp, cal, cal_orig, answers,                 # :119-203
-                         global1=global1, legacy_macro=legacy_macro)
+        x_unit_changed, y_unit_changed, z_unit_changed = apply_properties(
+            imp, cal, cal_orig, answers,
+            global1=global1, legacy_macro=legacy_macro)               # :119-203
+        if IJ.recording():                                            # :205
+            xunit2 = answers[pw_idx + 1]
+            yunit2 = answers[pw_idx + 3]
+            zunit2 = answers[pw_idx + 5]
+            if recorder.script_mode():                                # :206
+                if x_unit_changed:                                    # :207-208
+                    recorder.record_call(
+                        f'imp.getCalibration().setXUnit("{xunit2}");', True)
+                if y_unit_changed:                                    # :209-210
+                    recorder.record_call(
+                        f'imp.getCalibration().setYUnit("{yunit2}");', True)
+                if z_unit_changed:                                    # :211-212
+                    recorder.record_call(
+                        f'imp.getCalibration().setZUnit("{zunit2}");', True)
+            else:                                                     # :213
+                if x_unit_changed:                                    # :214-215
+                    recorder.record("Stack.setXUnit", xunit2)
+                if y_unit_changed:                                    # :216-217
+                    recorder.record("Stack.setYUnit", yunit2)
+                if z_unit_changed:                                    # :218-219
+                    recorder.record("Stack.setZUnit", zunit2)
 
     def text_value_changed(self, event):
         """textValueChanged, ImageProperties.java:294-356 — the live field rewriter.
