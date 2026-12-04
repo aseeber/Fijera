@@ -939,6 +939,41 @@ def _get_hash(alg: str, from_file: bool, path_or_string: str) -> str:
         return "0"
 
 
+def _ij_redirect_error_messages(func) -> None:
+    """`Functions.doIJ` `redirectErrorMessages` arm (`Functions.java:6689-6690`)."""
+    from pyfiji.ij1.ij import IJ
+
+    redirect = True
+    if func.interp.next_token() == ord('('):
+        func.interp.get_left_paren()
+        if func.interp.next_token() != ord(')'):
+            redirect = bool(func.interp.get_expression())
+        func.interp.get_right_paren()
+    IJ.redirect_error_messages(redirect)                          # IJ.java:2400-2409
+
+
+def _ij_rename_results(func) -> None:
+    """`Functions.renameResults()`, `Functions.java:6733-6750`."""
+    from pyfiji.ij1 import analyzer
+    from pyfiji.ij1.ij import IJ
+
+    arg1 = func.get_first_string()                                # :6734
+    arg2 = None                                                   # :6735
+    if func.interp.next_token() == ord(')'):                      # :6736-6739
+        func.interp.get_right_paren()
+    else:
+        arg2 = func.get_last_string()
+    if func.resultsPending:                                       # :6740-6745
+        rt = analyzer.get_results_table()
+        if rt is not None and rt.size() > 0:
+            rt.show("Results")
+        func.resultsPending = False
+    if arg2 is not None:                                          # :6746-6747
+        IJ.rename_results(arg1, arg2)
+    else:                                                         # :6748-6749
+        IJ.rename_results(arg1)
+
+
 def do_ij(func) -> str | None:
     """`Functions.doIJ()`, `Functions.java:6667-6700`."""
     from pyfiji.ij1 import ij as ij_module
@@ -972,15 +1007,11 @@ def do_ij(func) -> str | None:
         func.interp.get_parens()
         return _get_tool_name()
     if name == "redirectErrorMessages":                           # :6689-6690
-        raise NotTranscribed(
-            "IJ.redirectErrorMessages (IJ.java:2400-2402, :845-851, Functions.java:6689-6690), "
-            "which ij1/ij.py names absent"
-        )
+        _ij_redirect_error_messages(func)
+        return None
     if name == "renameResults":                                   # :6691-6692
-        raise NotTranscribed(
-            "IJ.renameResults (IJ.java:644-675, Functions.java:6733-6750) calls "
-            "TextWindow.rename / TextPanel.rename, which ij1/text_panel.py does not transcribe"
-        )
+        _ij_rename_results(func)
+        return None
     if name == "getFullVersion":                                  # :6693-6694
         func.interp.get_parens()
         return str(ij_module.get_full_version())

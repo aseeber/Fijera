@@ -4825,10 +4825,8 @@ class Functions:
         elif cmd == "index":                                      # :3141
             count_or_index = float(rm.get_selected_index())       # :3142
         elif cmd == "translate":                                  # :3143
-            if hasattr(rm, "translate"):
-                rm.translate(dx, dy)                              # :3144
-                return float("nan")                               # :3145
-            raise NotTranscribed("RoiManager.translate (RoiManager.java:2491-2507)")
+            rm.translate(dx, dy)                                  # :3144
+            return float("nan")                                   # :3145
         else:                                                     # :3146
             if not rm.run_command(cmd):                           # :3147
                 self.interp.error("Invalid ROI Manager command")  # :3148
@@ -4956,7 +4954,6 @@ class Functions:
     def do_ij(self) -> str | None:
         """`Functions.doIJ()`, `:6667-6700`."""
         from pyfiji.ij1 import ij as ij_module
-        from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
         from pyfiji.ij1 import macro_builtins_str_math as str_math
         from pyfiji.ij1.ij import IJ
 
@@ -4988,12 +4985,10 @@ class Functions:
             self.interp.get_parens()
             return str_math._get_tool_name()
         if name == "redirectErrorMessages":                       # :6689-6690
-            self.interp.get_parens()
-            IJ.redirect_error_messages = True                     # IJ.java:2401
-            IJ.last_error_message = None                          # IJ.java:2402
+            str_math._ij_redirect_error_messages(self)
             return None
         if name == "renameResults":                               # :6691-6692
-            arr_tbl._rename_results(self)
+            str_math._ij_rename_results(self)
             return None
         if name == "getFullVersion":                              # :6693-6694
             self.interp.get_parens()

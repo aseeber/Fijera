@@ -127,7 +127,7 @@ WHAT IS NOT HERE
   its guard needs `textPanel.rt` non-null, which nothing here can produce: the arm is
   **unreachable** rather than unbuilt and a built widget changes nothing about that. See
   §CLOSE IS A TITLE SWITCH.
-* **`rename`** (`:342-344`), which delegates to `TextPanel.rename` — a command of its own.
+* ~~**`rename`** (`:342-344`)~~ — transcribed below alongside `get_new_title` (`TextPanel.java:642-708`).
 * **`itemStateChanged`** (`:296-306`) and `saveSettings` (`:401-405`), the font menu's two
   writers, both of which end in `Prefs.set`.
 
@@ -646,3 +646,69 @@ def open_text_window(title, text, width, height):
     constructor while reading as if it took the five-argument one.
     """
     return open_string_window(title, "", text, width, height)    # :45
+
+
+def get_new_title(old_title):
+    """`TextPanel.getNewTitle(String)`, `TextPanel.java:698-708`."""
+    if old_title is None:                                        # :699-700
+        return "Table2"
+    title2 = old_title                                           # :701
+    if title2.endswith("-1") or title2.endswith("-2"):           # :702
+        title2 = title2[:-2]                                     # :703
+    title3 = title2 + "-1"                                       # :704
+    if title3 == old_title:                                      # :705
+        title3 = title2 + "-2"                                   # :706
+    return title3                                                # :707
+
+
+def rename(window, new_title=None):
+    """`TextWindow.rename(String)` + `TextPanel.rename(String)`,
+    `TextWindow.java:342-344`, `TextPanel.java:642-684`.
+    """
+    from . import analyzer
+    from . import macro_builtins_array_table as arr_tbl
+    from .generic_dialog import GenericDialog
+    from .ij import IJ
+    from .window_manager import WindowManager
+
+    if window is None:
+        return
+    tp = window.get_text_panel()
+    if tp is None:
+        return
+    rt2 = tp.get_results_table()
+    if rt2 is None:                                              # :644-645
+        return
+    title2 = new_title
+    if title2 is not None and title2 == "":                      # :646-647
+        title2 = None
+    title1 = window.get_title()                                  # :659
+    if title2 is None:                                           # :651-658
+        gd = GenericDialog("Rename")
+        gd.add_string_field("Title:", get_new_title(title1), 20)
+        gd.show_dialog()
+        if gd.was_canceled():
+            return
+        title2 = gd.get_next_string()
+    if title1 is not None and title1 == RESULTS_TITLE:           # :660-665
+        IJ.set_text_panel(None)
+        analyzer.set_unsaved_measurements(False)
+        analyzer.set_results_table(None)
+        analyzer.reset_counter()
+    elif title1 is not None:
+        arr_tbl._NAMED_TABLES.pop(title1, None)
+    if title2 == RESULTS_TITLE:                                  # :666-671
+        WindowManager.remove_window(window)
+        if hasattr(window, "deleteLater"):
+            window.deleteLater()
+        tp.flush()
+        if show_listener is None:
+            if rt2 is not analyzer.get_results_table():
+                analyzer.set_results_table(rt2)
+        else:
+            rt2.show(RESULTS_TITLE)
+    else:                                                        # :672-676
+        window.set_title(title2)
+        tp.set_title(title2)
+        arr_tbl._NAMED_TABLES[title2] = rt2
+        rt2.show(title2)

@@ -6,7 +6,7 @@ dispatchers (`Functions.java:7799-8472`) so every receiver in
 `Image`, `Color`) is dispatched in `Functions.get_variable_function`.
 
 Subcommands whose underlying backing field or operation is absent in ADR 0007
-(`Roi.setMinStrokeWidth`, `Roi.getPointPosition`, `RoiManager.multiCrop`,
+(`Roi.setMinStrokeWidth`, `Roi.getPointPosition`,
 `RoiManager.restoreCentered` when no manager instance exists, `Roi.setGroup` /
 `Roi.setDefaultGroup` for non-zero groups) raise `NotTranscribed` honestly by
 name.
@@ -543,11 +543,10 @@ def do_roi_manager(func) -> Variable | None:
         _set_roi_manager_position(func, rm)                       # :8181
         return None                                               # :8182
     if name == "multiCrop":                                       # :8183
-        func.get_first_string()                                   # :8184
-        func.get_last_string()
-        raise NotTranscribed(
-            "RoiManager.multiCrop(String, String) (RoiManager.java:1380-1421)"
-        )
+        directory = func.get_first_string()                       # :8184
+        options = func.get_last_string()
+        rm.multi_crop(directory, options)
+        return None                                               # :8185
     if name == "scale":                                           # :8186
         xscale = func.get_first_arg()                             # :8187
         yscale = func.get_next_arg()
