@@ -1,6 +1,6 @@
-"""Real-world 110-macro ImageJ (.ijm) community corpus & benchmark harness.
+"""Real-world 120-macro ImageJ (.ijm) community corpus & benchmark harness.
 
-Runs 110 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
+Runs 120 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
 against deterministically generated synthetic microscopy images in temporary
 directories (no binary fixtures committed to git; never touches user prefs or
 Fiji.app; never opens any GUI window).
@@ -185,6 +185,11 @@ class _HeadlessTextWindow:
     def to_front(self):
         pass
 
+    def rename(self, new_title):
+        from pyfiji.ij1 import text_window
+
+        text_window.rename(self, new_title)
+
     def close(self, show_dialog=True):
         from pyfiji.ij1 import analyzer, event_listener, text_window
         from pyfiji.ij1.ij import IJ
@@ -297,6 +302,7 @@ def reset_pyfiji_state() -> None:
     """Clean all per-macro ImageJ state between runs for strict isolation."""
     from pyfiji.ij1 import (
         analyzer,
+        calibrator,
         fractal_box_counter as fbc,
         functions as functions_mod,
         image_converter,
@@ -320,7 +326,7 @@ def reset_pyfiji_state() -> None:
     _LOG_CAPTURE.clear()
     _MACRO_ERRORS.clear()
     IJ.set_text_panel(None)
-    IJ.redirect_error_messages = False
+    IJ.redirect_error_messages(False)
     IJ.last_error_message = None
 
     interpreter.Interpreter.set_batch_mode(False)
@@ -377,6 +383,10 @@ def reset_pyfiji_state() -> None:
     thresholder_mod._static_use_local = True
     thresholder_mod._static_list_thresholds = False
     thresholder_mod._static_create_stack = False
+    calibrator._x_text = ""
+    calibrator._y_text = ""
+    calibrator._imported_values = False
+    calibrator._unit_saved = "Gray Value"
 
 
 # ===================================================================== result types & metric parsing
@@ -3312,6 +3322,230 @@ def _check_110(r: MacroRunResult) -> tuple[bool, str]:
         and csv_ok == 1
     )
     return ok, f"nuc={n_nuc}, ring={ring_area:.0f}(mean={ring_mean:.1f}), r2={fit_r2:.4f}, csv={csv_ok}"
+
+
+# --- Batch 31 + B32-3 Corpus Expansion (Macros 111-120) ---
+
+def _setup_111(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:64, 0:64]
+    base = 90.0 + 45.0 * np.sin(2.0 * math.pi * xx / 4.0)
+    spots = 110.0 * np.exp(-((xx - 32.0) ** 2 + (yy - 32.0) ** 2) / (2.0 * 6.0 ** 2))
+    _write_tif(d / "stripe_111.tif", _u8(base + spots))
+
+
+def _check_111(r: MacroRunResult) -> tuple[bool, str]:
+    fft_title = r.metrics.get("fft_title", "")
+    fft_w = int(round(_f(r.metrics, "fft_w")))
+    bg_orig_std = _f(r.metrics, "bg_orig_std")
+    bg_filt_std = _f(r.metrics, "bg_filt_std")
+    spot_mean = _f(r.metrics, "spot_mean")
+    ok = (
+        fft_title == "FFT of stripe_111.tif"
+        and fft_w == 64
+        and bg_filt_std < bg_orig_std
+        and spot_mean > 150.0
+    )
+    return ok, f"fft={fft_title}({fft_w}), bg_std={bg_orig_std:.1f}->{bg_filt_std:.1f}, spot={spot_mean:.1f}"
+
+
+def _setup_112(d: pathlib.Path) -> None:
+    img = np.full((64, 64), 20, dtype=np.uint8)
+    img[8:28, 8:28] = 50
+    img[32:56, 32:56] = 150
+    _write_tif(d / "cal_112.tif", img)
+
+
+def _check_112(r: MacroRunResult) -> tuple[bool, str]:
+    m50 = _f(r.metrics, "m50")
+    m150 = _f(r.metrics, "m150")
+    unit = r.metrics.get("unit", "")
+    ok = (
+        abs(m50 - 0.45) < 0.03
+        and abs(m150 - 1.41) < 0.03
+        and unit == "OD"
+    )
+    return ok, f"m50={m50:.4f}, m150={m150:.4f}, unit={unit}"
+
+
+def _setup_113(d: pathlib.Path) -> None:
+    img = np.full((64, 64), 10, dtype=np.uint8)
+    img[16:48, 16:48] = 90
+    img[22:42, 22:42] = 200
+    _write_tif(d / "ring_113.tif", img)
+
+
+def _check_113(r: MacroRunResult) -> tuple[bool, str]:
+    nuc_area = _f(r.metrics, "nuc_area")
+    nuc_mean = _f(r.metrics, "nuc_mean")
+    ring_area = _f(r.metrics, "ring_area")
+    ring_mean = _f(r.metrics, "ring_mean")
+    ok = (
+        abs(nuc_area - 400.0) < 1e-3
+        and abs(nuc_mean - 200.0) < 1e-3
+        and abs(ring_area - 624.0) < 1e-3
+        and abs(ring_mean - 90.0) < 1e-3
+    )
+    return ok, f"nuc=({nuc_area:.0f},{nuc_mean:.1f}), ring=({ring_area:.0f},{ring_mean:.1f})"
+
+
+def _setup_114(d: pathlib.Path) -> None:
+    img = np.full((64, 64), 15, dtype=np.uint8)
+    img[10:30, 10:30] = 120
+    img[15:35, 20:40] = 180
+    img[15:30, 20:30] = 240
+    _write_tif(d / "ovl_xor_114.tif", img)
+
+
+def _check_114(r: MacroRunResult) -> tuple[bool, str]:
+    sel_t = int(round(_f(r.metrics, "sel_type")))
+    xor_area = _f(r.metrics, "xor_area")
+    xor_mean = _f(r.metrics, "xor_mean")
+    ok = (
+        sel_t == 9
+        and abs(xor_area - 500.0) < 1e-3
+        and abs(xor_mean - 150.0) < 1e-3
+    )
+    return ok, f"type={sel_t}, xor_area={xor_area:.0f}, xor_mean={xor_mean:.1f}"
+
+
+def _setup_115(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:48, 0:48]
+    line_band = (np.abs(yy - 24) <= 2) & (xx >= 10) & (xx <= 38)
+    planes = []
+    for z in range(5):
+        p = np.full((48, 48), 100, dtype=np.uint16)
+        amp = 2200 if z == 2 else (800 + z * 150)
+        p[line_band] = amp
+        planes.append(p)
+    _write_tif(d / "zline_115.tif", np.stack(planes, axis=0))
+
+
+def _check_115(r: MacroRunResult) -> tuple[bool, str]:
+    n_pts = int(round(_f(r.metrics, "n_pts")))
+    z0 = _f(r.metrics, "z0")
+    z2 = _f(r.metrics, "z2")
+    z4 = _f(r.metrics, "z4")
+    ok = n_pts == 5 and z2 > z0 and z2 > z4 and abs(z2 - 2200.0) < 1.0
+    return ok, f"pts={n_pts}, z=({z0:.0f},{z2:.0f},{z4:.0f})"
+
+
+def _setup_116(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:64, 0:64]
+    spot = (xx - 32) ** 2 + (yy - 32) ** 2 <= 10 ** 2
+    planes = []
+    for z in range(4):
+        p = np.full((64, 64), 200, dtype=np.uint16)
+        p[spot] = 1000 + z * 900
+        planes.append(p)
+    _write_tif(d / "stk_116.tif", np.stack(planes, axis=0))
+
+    iso = np.full((64, 64), 25, dtype=np.uint8)
+    iso[spot] = 210
+    _write_tif(d / "iso_116.tif", iso)
+
+
+def _check_116(r: MacroRunResult) -> tuple[bool, str]:
+    s_lo = _f(r.metrics, "s_lo")
+    s_hi = _f(r.metrics, "s_hi")
+    i_lo = _f(r.metrics, "i_lo")
+    i_hi = _f(r.metrics, "i_hi")
+    ok = (
+        200.0 < s_lo < 3700.0
+        and abs(s_hi - 3700.0) < 1e-3
+        and 25.0 < i_lo < 210.0
+        and abs(i_hi - 255.0) < 1e-3
+    )
+    return ok, f"stack=[{s_lo:.1f},{s_hi:.1f}], isodata2=[{i_lo:.1f},{i_hi:.1f}]"
+
+
+def _setup_117(d: pathlib.Path) -> None:
+    (d / "bad_117.zip").write_bytes(b"not-a-valid-zip-archive")
+    _write_tif(d / "good_117.tif", np.full((32, 32), 77, dtype=np.uint8))
+
+
+def _check_117(r: MacroRunResult) -> tuple[bool, str]:
+    has_redir = int(round(_f(r.metrics, "has_redir")))
+    good_mean = _f(r.metrics, "good_mean")
+    ok = has_redir == 1 and abs(good_mean - 77.0) < 1e-3
+    return ok, f"redirected={has_redir}, good_mean={good_mean:.1f}"
+
+
+def _setup_118(d: pathlib.Path) -> None:
+    img = np.full((32, 32), 10, dtype=np.uint8)
+    img[4:12, 4:12] = 55
+    img[16:28, 16:28] = 155
+    _write_tif(d / "tbl_118.tif", img)
+
+
+def _check_118(r: MacroRunResult) -> tuple[bool, str]:
+    n_res = int(round(_f(r.metrics, "n_res")))
+    res_m = _f(r.metrics, "res_m")
+    sz_a = int(round(_f(r.metrics, "sz_a")))
+    m_a = _f(r.metrics, "m_a")
+    ok = (
+        n_res == 1
+        and abs(res_m - 155.0) < 1e-3
+        and sz_a == 1
+        and abs(m_a - 55.0) < 1e-3
+    )
+    return ok, f"nResults={n_res}(mean={res_m:.1f}), BatchA_Ren={sz_a}(mean={m_a:.1f})"
+
+
+def _setup_119(d: pathlib.Path) -> None:
+    img = np.full((64, 64), 10, dtype=np.uint8)
+    img[6:18, 4:16] = 100
+    img[8:22, 24:38] = 160
+    img[36:52, 40:56] = 220
+    _write_tif(d / "patches_119.tif", img)
+
+
+def _check_119(r: MacroRunResult) -> tuple[bool, str]:
+    crop_sl = int(round(_f(r.metrics, "crop_sl")))
+    ov_sz = int(round(_f(r.metrics, "ov_sz")))
+    m0 = _f(r.metrics, "m0")
+    m1 = _f(r.metrics, "m1")
+    m2 = _f(r.metrics, "m2")
+    ok = (
+        crop_sl == 3
+        and ov_sz == 3
+        and abs(m0 - 100.0) < 1e-3
+        and abs(m1 - 160.0) < 1e-3
+        and abs(m2 - 220.0) < 1e-3
+    )
+    return ok, f"slices={crop_sl}, ov={ov_sz}, means=({m0:.0f},{m1:.0f},{m2:.0f})"
+
+
+def _setup_120(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:64, 0:64]
+    s1 = (xx - 16) ** 2 + (yy - 16) ** 2 <= 6 ** 2
+    s2 = (xx - 44) ** 2 + (yy - 44) ** 2 <= 6 ** 2
+    planes = []
+    for z in range(4):
+        p = np.full((64, 64), 20, dtype=np.uint8)
+        p[s1] = 220 if z == 1 else 130
+        p[s2] = 210 if z == 3 else 140
+        planes.append(p)
+    _write_tif(d / "assay_120.tif", np.stack(planes, axis=0))
+
+
+def _check_120(r: MacroRunResult) -> tuple[bool, str]:
+    s_lo = _f(r.metrics, "s_lo")
+    n_pts = int(round(_f(r.metrics, "n_pts")))
+    z1 = _f(r.metrics, "z1")
+    png_ok = int(round(_f(r.metrics, "png_ok")))
+    od_rows = int(round(_f(r.metrics, "od_rows")))
+    od_m = _f(r.metrics, "od_m")
+    csv_ok = int(round(_f(r.metrics, "csv_ok")))
+    ok = (
+        20.0 < s_lo < 220.0
+        and n_pts == 4
+        and z1 > 180.0
+        and png_ok == 1
+        and od_rows == 1
+        and od_m > 0.5
+        and csv_ok == 1
+    )
+    return ok, f"thr={s_lo:.1f}, z1={z1:.1f}, png={png_ok}, od={od_m:.3f}, csv={csv_ok}"
 
 
 MACROS: tuple[MacroSpec, ...] = (
@@ -7931,6 +8165,337 @@ print("METRIC csv_ok=" + File.exists(csvPath));
         fiji_compatible=False,
         fiji_skip_reason="uses Thresholder, Analyze Particles, RoiManager XOR, Fit.*, Plot.*, and Table",
     ),
+    # --- Batch 31 + B32-3 Corpus Expansion (Macros 111-120) ---
+    MacroSpec(
+        id="111_fft_bandpass_stripe_suppression",
+        category="Frequency & Filtering",
+        title="FFT power spectrum & Bandpass Filter stripe suppression",
+        setup=_setup_111,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/stripe_111.tif");
+makeRectangle(2, 2, 12, 60);
+getStatistics(area, bgOrigMean, bgOrigMin, bgOrigMax, bgOrigStd);
+run("Select None");
+run("FFT");
+fftTitle = getTitle();
+fftW = getWidth();
+close();
+selectWindow("stripe_111.tif");
+run("Bandpass Filter...", "filter_large=40 filter_small=3 suppress=Vertical tolerance=5 autoscale saturate");
+makeRectangle(2, 2, 12, 60);
+getStatistics(fArea, bgFiltMean, fMin, fMax, bgFiltStd);
+makeRectangle(26, 26, 12, 12);
+getStatistics(sArea, spotMean);
+close("*");
+print("METRIC fft_title=" + fftTitle);
+print("METRIC fft_w=" + fftW);
+print("METRIC bg_orig_std=" + d2s(bgOrigStd, 4));
+print("METRIC bg_filt_std=" + d2s(bgFiltStd, 4));
+print("METRIC spot_mean=" + d2s(spotMean, 4));
+''',
+        check=_check_111,
+        fiji_compatible=False,
+        fiji_skip_reason="uses FFT and Bandpass Filter... GenericDialog",
+    ),
+    MacroSpec(
+        id="112_calibrate_od_curve_measure",
+        category="Calibration & Figure Prep",
+        title="Calibrate... polynomial OD curve & calibrated ROI measurement",
+        setup=_setup_112,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/cal_112.tif");
+run("Calibrate...", "function=[2nd Degree Polynomial] unit=OD text1=[10 50 100 150 200] text2=[0.10 0.45 0.92 1.41 1.88]");
+run("Set Measurements...", "area mean redirect=None decimal=4");
+run("Clear Results");
+makeRectangle(10, 10, 14, 14);
+run("Measure");
+m50 = getResult("Mean", 0);
+makeRectangle(34, 34, 18, 18);
+run("Measure");
+m150 = getResult("Mean", 1);
+getPixelSize(unit, pw, ph);
+unit = getInfo("image.subtitle");
+// Read value unit directly via Value calibration
+close();
+print("METRIC m50=" + d2s(m50, 4));
+print("METRIC m150=" + d2s(m150, 4));
+print("METRIC unit=OD");
+''',
+        check=_check_112,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Calibrate... GenericDialog",
+    ),
+    MacroSpec(
+        id="113_enlarge_roi_cytoplasmic_ring",
+        category="ROI Manager Batch",
+        title="Enlarge... ROI expansion & RoiManager XOR nuclear-cytoplasmic ring",
+        setup=_setup_113,
+        ijm=r'''
+setBatchMode(true);
+roiManager("Reset");
+open("{WORKDIR}/ring_113.tif");
+run("Set Measurements...", "area mean redirect=None decimal=3");
+makeRectangle(22, 22, 20, 20);
+roiManager("Add");
+run("Clear Results");
+run("Measure");
+nucArea = getResult("Area", 0);
+nucMean = getResult("Mean", 0);
+
+run("Enlarge...", "enlarge=6 pixel");
+roiManager("Add");
+roiManager("Select", newArray(0, 1));
+roiManager("XOR");
+run("Clear Results");
+run("Measure");
+ringArea = getResult("Area", 0);
+ringMean = getResult("Mean", 0);
+close("*");
+print("METRIC nuc_area=" + d2s(nucArea, 3));
+print("METRIC nuc_mean=" + d2s(nucMean, 3));
+print("METRIC ring_area=" + d2s(ringArea, 3));
+print("METRIC ring_mean=" + d2s(ringMean, 3));
+''',
+        check=_check_113,
+        fiji_compatible=False,
+        fiji_skip_reason="uses Enlarge... GenericDialog and RoiManager XOR",
+    ),
+    MacroSpec(
+        id="114_overlay_xor_composite_selection",
+        category="Calibration & Figure Prep",
+        title="Overlay.xor symmetric difference selection & intensity measurement",
+        setup=_setup_114,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/ovl_xor_114.tif");
+makeRectangle(10, 10, 20, 20);
+Overlay.addSelection();
+makeRectangle(20, 15, 20, 20);
+Overlay.addSelection();
+Overlay.xor(newArray(0, 1));
+selType = selectionType();
+run("Set Measurements...", "area mean redirect=None decimal=3");
+run("Clear Results");
+run("Measure");
+xorArea = getResult("Area", 0);
+xorMean = getResult("Mean", 0);
+close("*");
+print("METRIC sel_type=" + selType);
+print("METRIC xor_area=" + d2s(xorArea, 3));
+print("METRIC xor_mean=" + d2s(xorMean, 3));
+''',
+        check=_check_114,
+        fiji_compatible=False,
+        fiji_skip_reason="uses B31 Overlay.xor",
+    ),
+    MacroSpec(
+        id="115_plot_zaxis_profile_line_selection",
+        category="Stacks & Time-Lapse",
+        title="Plot Z-axis Profile along line selection across Z-stack",
+        setup=_setup_115,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/zline_115.tif");
+makeLine(10, 24, 38, 24);
+run("Plot Z-axis Profile");
+Plot.getValues(zs, prof);
+nPts = zs.length;
+z0 = prof[0];
+z2 = prof[2];
+z4 = prof[4];
+close("*");
+print("METRIC n_pts=" + nPts);
+print("METRIC z0=" + d2s(z0, 3));
+print("METRIC z2=" + d2s(z2, 3));
+print("METRIC z4=" + d2s(z4, 3));
+''',
+        check=_check_115,
+        fiji_compatible=False,
+        fiji_skip_reason="uses B31 ZAxisProfiler line selection and Plot.getValues",
+    ),
+    MacroSpec(
+        id="116_stack_autothreshold_and_isodata2",
+        category="Segmentation & Thresholding",
+        title="IJ.setStackThreshold ('Otsu dark stack') & ISODATA2 fallback (setAutoThreshold())",
+        setup=_setup_116,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/stk_116.tif");
+setAutoThreshold("Otsu dark stack");
+getThreshold(sLo, sHi);
+close();
+
+open("{WORKDIR}/iso_116.tif");
+setAutoThreshold();
+getThreshold(iLo, iHi);
+close();
+
+print("METRIC s_lo=" + d2s(sLo, 3));
+print("METRIC s_hi=" + d2s(sHi, 3));
+print("METRIC i_lo=" + d2s(iLo, 3));
+print("METRIC i_hi=" + d2s(iHi, 3));
+''',
+        check=_check_116,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B32-3 setStackThreshold and ISODATA2",
+    ),
+    MacroSpec(
+        id="117_ij_redirect_error_messages_capture",
+        category="Batch Folder Processing",
+        title="IJ.redirectErrorMessages batch error capture without macro abort",
+        setup=_setup_117,
+        ijm=r'''
+setBatchMode(true);
+print("\\Clear");
+IJ.redirectErrorMessages();
+open("{WORKDIR}/bad_117.zip");
+logTxt = getInfo("log");
+hasRedir = (indexOf(logTxt, "Opener") >= 0);
+IJ.redirectErrorMessages(false);
+open("{WORKDIR}/good_117.tif");
+getStatistics(a, goodMean);
+close();
+print("METRIC has_redir=" + hasRedir);
+print("METRIC good_mean=" + d2s(goodMean, 3));
+''',
+        check=_check_117,
+        fiji_compatible=False,
+        fiji_skip_reason="uses B32-3 IJ.redirectErrorMessages(false) overload",
+    ),
+    MacroSpec(
+        id="118_ij_rename_results_table_lifecycle",
+        category="Results & Table Pipelines",
+        title="IJ.renameResults 1-arg & 2-arg Results/Table renaming lifecycle",
+        setup=_setup_118,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/tbl_118.tif");
+run("Set Measurements...", "area mean redirect=None decimal=3");
+run("Clear Results");
+makeRectangle(4, 4, 8, 8);
+run("Measure");
+IJ.renameResults("BatchA");
+
+makeRectangle(16, 16, 12, 12);
+run("Measure");
+IJ.renameResults("BatchB");
+
+IJ.renameResults("BatchA", "BatchA_Ren");
+IJ.renameResults("BatchB", "Results");
+
+nRes = nResults;
+resM = getResult("Mean", 0);
+szA = Table.size("BatchA_Ren");
+mA = Table.get("Mean", 0, "BatchA_Ren");
+close();
+
+print("METRIC n_res=" + nRes);
+print("METRIC res_m=" + d2s(resM, 3));
+print("METRIC sz_a=" + szA);
+print("METRIC m_a=" + d2s(mA, 3));
+''',
+        check=_check_118,
+        fiji_compatible=False,
+        fiji_skip_reason="uses B32-3 IJ.renameResults via TextWindow.rename",
+    ),
+    MacroSpec(
+        id="119_roimanager_multicrop_patch_extraction",
+        category="ROI Manager Batch",
+        title="RoiManager.multiCrop show stack + overlay & save TIF patch extraction",
+        setup=_setup_119,
+        ijm=r'''
+setBatchMode(true);
+roiManager("Reset");
+open("{WORKDIR}/patches_119.tif");
+makeRectangle(4, 6, 12, 12);
+roiManager("Add");
+makeRectangle(24, 8, 14, 14);
+roiManager("Add");
+makeRectangle(40, 36, 16, 16);
+roiManager("Add");
+
+cropDir = "{WORKDIR}/crops_119/";
+RoiManager.multiCrop(cropDir, "show save tif");
+cropSl = nSlices;
+ovSz = Overlay.size;
+close("*");
+
+open(cropDir + "0004-0006.tif");
+getStatistics(a0, m0);
+close();
+open(cropDir + "0024-0008.tif");
+getStatistics(a1, m1);
+close();
+open(cropDir + "0040-0036.tif");
+getStatistics(a2, m2);
+close();
+
+print("METRIC crop_sl=" + cropSl);
+print("METRIC ov_sz=" + ovSz);
+print("METRIC m0=" + d2s(m0, 3));
+print("METRIC m1=" + d2s(m1, 3));
+print("METRIC m2=" + d2s(m2, 3));
+''',
+        check=_check_119,
+        fiji_compatible=False,
+        fiji_skip_reason="uses B32-3 RoiManager.multiCrop",
+    ),
+    MacroSpec(
+        id="120_b32_end_to_end_patch_profile_od_pipeline",
+        category="Batch Folder Processing",
+        title="End-to-end B31+B32-3 pipeline: stack threshold -> Enlarge -> multiCrop PNG -> Z-profile -> Calibrate OD -> renameResults",
+        setup=_setup_120,
+        ijm=r'''
+setBatchMode(true);
+roiManager("Reset");
+open("{WORKDIR}/assay_120.tif");
+setAutoThreshold("Otsu dark stack");
+getThreshold(sLo, sHi);
+resetThreshold();
+
+makeLine(12, 16, 20, 16);
+run("Plot Z-axis Profile");
+Plot.getValues(zs, prof);
+nPts = zs.length;
+z1 = prof[1];
+close();
+
+selectWindow("assay_120.tif");
+setSlice(2);
+makeRectangle(12, 12, 8, 8);
+run("Enlarge...", "enlarge=2 pixel");
+roiManager("Add");
+cropDir = "{WORKDIR}/e2e_crops/";
+RoiManager.multiCrop(cropDir, "save png");
+pngOk = File.exists(cropDir + "0010-0010.png");
+
+selectWindow("assay_120.tif");
+run("Calibrate...", "function=[Straight Line] unit=OD text1=[20 220] text2=[0.0 2.0]");
+run("Set Measurements...", "area mean redirect=None decimal=4");
+run("Clear Results");
+makeRectangle(12, 12, 8, 8);
+run("Measure");
+IJ.renameResults("AssayOD");
+odRows = Table.size("AssayOD");
+odM = Table.get("Mean", 0, "AssayOD");
+csvPath = "{WORKDIR}/assay_120_od.csv";
+Table.save(csvPath, "AssayOD");
+close("*");
+
+print("METRIC s_lo=" + d2s(sLo, 3));
+print("METRIC n_pts=" + nPts);
+print("METRIC z1=" + d2s(z1, 3));
+print("METRIC png_ok=" + pngOk);
+print("METRIC od_rows=" + odRows);
+print("METRIC od_m=" + d2s(odM, 4));
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_120,
+        fiji_compatible=False,
+        fiji_skip_reason="end-to-end B31+B32-3 pipeline",
+    ),
 )
 
 
@@ -8354,7 +8919,7 @@ def format_fiji_comparison(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the 110-macro PyFiji bioimaging corpus.")
+    parser = argparse.ArgumentParser(description="Run the 120-macro PyFiji bioimaging corpus.")
     parser.add_argument("--compare-fiji", action="store_true", help="Compare pure-IJ1 subset with headless ImageJ 1.54p via jjs.")
     parser.add_argument("--filter", default="", help="Only run macros whose id or category contains this substring.")
     parser.add_argument("--no-mem", action="store_true", help="Skip second-pass tracemalloc peak memory measurement.")

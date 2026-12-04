@@ -1796,6 +1796,73 @@ class Ij:
             return None
         return window
 
+    def rename_results(self, old_title, new_title=None):
+        """`IJ.renameResults(String)` & `IJ.renameResults(String, String)`, `IJ.java:644-675`."""
+        from . import analyzer, text_window
+        from . import macro_builtins_array_table as arr_tbl
+        from .window_manager import WindowManager
+
+        if new_title is None:                                     # :644-658
+            title = old_title
+            frame = WindowManager.front_window                    # :645
+            if frame is not None and text_window.is_text_window(frame):  # :646
+                if frame.get_results_table() is None:             # :648
+                    self.error("Rename", f'"{frame.get_title()}" is not a results table')  # :649
+                    return                                        # :650
+                text_window.rename(frame, title)                  # :652
+                return
+            if self.is_results_window():                          # :653
+                tw = self.get_results_window()                    # :655
+                if tw is None and self._text_panel is not None:
+                    tw = getattr(self._text_panel, "parent", None)
+                if tw is not None:
+                    text_window.rename(tw, title)                 # :656
+                return
+            if text_window.show_listener is None:
+                rt = analyzer.get_results_table()
+                if rt is not None and rt.size() > 0:
+                    self.set_text_panel(None)
+                    analyzer.set_unsaved_measurements(False)
+                    analyzer.set_results_table(None)
+                    analyzer.reset_counter()
+                    if title == text_window.RESULTS_TITLE:
+                        analyzer.set_results_table(rt)
+                        rt.title = text_window.RESULTS_TITLE
+                    else:
+                        rt.title = title
+                        arr_tbl._NAMED_TABLES[title] = rt
+            return
+
+        frame = WindowManager.get_frame(old_title)                # :662
+        if frame is not None:                                     # :666-672
+            if not text_window.is_text_window(frame):             # :666
+                self.error("Rename", f'"{old_title}" is not a table')  # :674
+                return
+            if frame.get_results_table() is None:                 # :668
+                self.error("Rename", f'"{old_title}" is not a table')  # :669
+                return                                            # :670
+            text_window.rename(frame, new_title)                  # :672
+            return
+        if text_window.show_listener is None:
+            rt = arr_tbl._NAMED_TABLES.pop(old_title, None)
+            if rt is None and old_title == text_window.RESULTS_TITLE:
+                cand = analyzer.get_results_table()
+                if cand is not None and cand.size() > 0:
+                    rt = cand
+                    self.set_text_panel(None)
+                    analyzer.set_unsaved_measurements(False)
+                    analyzer.set_results_table(None)
+                    analyzer.reset_counter()
+            if rt is not None:
+                if new_title == text_window.RESULTS_TITLE:
+                    analyzer.set_results_table(rt)
+                    rt.title = text_window.RESULTS_TITLE
+                else:
+                    rt.title = new_title
+                    arr_tbl._NAMED_TABLES[new_title] = rt
+                return
+        self.error("Rename", f'"{old_title}" not found')          # :663-665
+
     # -- IJ.showMessage, IJ.java:794-818 ----------------------------------
     def show_message(self, title, msg=_ONE_ARGUMENT):
         """showMessage, IJ.java:794-818 — **and its `else` is the arm a headless port takes**.
@@ -2029,14 +2096,12 @@ class Ij:
         catch is narrowed to exclude it: a refusal that a `try` turns into a log line is a
         false green, and ADR 0018 says a refusal must reach the caller.
 
-        The `stack` arm (`setStackThreshold`, `:1512-1550`) and the `method==null` arm
-        (`ISODATA2`) both refuse by name. The first wants `StackStatistics` with a measured
-        option word and `Analyzer.setMeasurements` around it; the second is
-        `ImageProcessor.setAutoThreshold(int,int)` (`:682-730`), a sixth overload nothing in
-        this port reaches — `ThresholdAdjuster.autoSetLevels` always passes a method name.
+        Both the `stack` arm (`setStackThreshold`, `:1512-1557`) and the `method==null` arm
+        (`ImageProcessor.setAutoThreshold(ISODATA2, RED_LUT)`, `ImageProcessor.java:682-745`)
+        are transcribed here.
         """
-        from pyfiji.ij1 import threshold_adjuster
-        from pyfiji.ij1.image_plus import COLOR_RGB
+        from pyfiji.ij1 import image_processor, threshold_adjuster, thresholder, type_converter
+        from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8
         from pyfiji.ij1.shortfall import NotTranscribed
 
         if imp.image_type == COLOR_RGB:                    # :1493-1494
@@ -2044,26 +2109,77 @@ class Ij:
         if method is not None:                             # :1497
             try:
                 if "stack" in method:                      # :1499-1500
-                    raise NotTranscribed(
-                        f"IJ.setStackThreshold (IJ.java:1512-1550) — the `stack` option "
-                        f"word, which takes the histogram from a StackStatistics over the "
-                        f"whole stack with Analyzer.setMeasurements(AREA+MIN_MAX) saved and "
-                        f"restored around it (:1517-1520). ThresholdAdjuster's `Stack "
-                        f"histogram` checkbox is the only caller that reaches it; "
-                        f"method={method!r}")
-                imp.auto_threshold_from_options(method)    # :1501
+                    self._set_stack_threshold(imp, method)
+                else:
+                    imp.auto_threshold_from_options(method)    # :1502
             except NotTranscribed:
                 raise
             except Exception as exc:                       # :1503-1505
                 self.log(str(exc))
         else:                                              # :1506-1507
-            raise NotTranscribed(
-                "ImageProcessor.setAutoThreshold(int,int) (ImageProcessor.java:682-730) — "
-                "the ISODATA2 overload IJ.setAutoThreshold falls back on for a null method. "
-                "Nothing in this port passes null: ThresholdAdjuster.autoSetLevels composes "
-                "a name and four option words at ThresholdAdjuster.java:508")
+            rect, mask = thresholder._roi_and_mask(imp)
+            if imp.image_type not in (GRAY8, COLOR_256):   # ImageProcessor.java:687-696
+                imp.reset_min_and_max()                    # :692
+                ip_byte = type_converter.convert_to_byte(imp.processor(), True)  # :693
+                lower, upper = thresholder._isodata2_bounds(
+                    ip_byte, rect=rect, mask=mask)
+            else:
+                lower, upper = thresholder._isodata2_bounds(
+                    imp.processor(), rect=rect, mask=mask)
+            imp.scale_and_set_threshold(lower, upper, image_processor.RED_LUT)  # :743
         threshold_adjuster.set_method(method)              # :1508
         imp.update_and_draw()                              # :1509
+
+    def _set_stack_threshold(self, imp, method):
+        """`IJ.setStackThreshold(ImagePlus, ImageProcessor, String)`, `IJ.java:1512-1557`."""
+        from pyfiji.ij1 import analyzer, auto_thresholder, image_processor, image_statistics
+        from pyfiji.ij1.measurements import AREA, MIN_MAX
+
+        dark_background = "dark" in method                 # :1513
+        histo16 = imp.bit_depth() == 16 and "16" in method  # :1514
+        add_one = "16" not in method                       # :1516
+        measurements = analyzer.get_measurements()         # :1517
+        analyzer.set_measurements(AREA + MIN_MAX)          # :1518
+        try:
+            stats = image_statistics.stack_statistics(imp)  # :1519
+        finally:
+            analyzer.set_measurements(measurements)        # :1520
+        lo, hi = 0.0, 255.0                                # :1522
+        if imp.bit_depth() != 8:                           # :1523
+            lo = stats.min                                 # :1524
+            hi = stats.max                                 # :1525
+        histogram = stats.histogram                        # :1527
+        if histo16 and stats.histogram16 is not None:      # :1528-1529
+            histogram = stats.histogram16
+        histogram_list = [int(v) for v in histogram]
+        threshold = auto_thresholder.get_threshold(method, histogram_list)  # :1530
+        tmax = 255.0                                       # :1532
+        if len(histogram_list) > 256:                      # :1533
+            tmax = 65535.0                                 # :1534
+        inverted = imp.is_inverted_lut()
+        if dark_background:                                # :1535
+            if inverted:                                   # :1536
+                lower, upper = 0.0, float(threshold)       # :1537
+            else:                                          # :1538-1539
+                lower = float(threshold + (1 if add_one else 0))
+                upper = tmax
+        else:                                              # :1540
+            if inverted:                                   # :1541-1542
+                lower = float(threshold + (1 if add_one else 0))
+                upper = tmax
+            else:                                          # :1543-1544
+                lower, upper = 0.0, float(threshold)
+        if not histo16:                                    # :1546
+            if lower > 255.0:                              # :1547
+                lower = 255.0
+            if hi > lo:                                    # :1548
+                lower = lo + (lower / 255.0) * (hi - lo)   # :1549
+                upper = lo + (upper / 255.0) * (hi - lo)   # :1550
+            else:                                          # :1551
+                lower = upper = lo                         # :1552
+            imp.set_display_range(lo, hi)                  # :1553
+        imp.set_threshold(lower, upper, image_processor.RED_LUT)  # :1555
+        imp.update_and_draw()                              # :1556
 
     def get_error_message(self):
         """IJ.getErrorMessage, IJ.java:868-872 — **it clears as it reads**.
@@ -2704,26 +2820,68 @@ class Ij:
         transcription that reached for `set_display_range` directly would agree on every
         uncalibrated image and put a signed 16-bit one back at 0..65535.
 
-        `channels != 7` is the per-RGB-channel overload (`ImagePlus.setDisplayRange(min, max,
-        int)`), reached only by `IJ.setMinAndMax(min, max, channels)` from a macro; nothing
-        transcribed passes anything but the default, so it raises rather than silently
-        collapsing onto the three-channel path — those write different pixels.
+        `channels != 7` is the per-RGB-channel arm (`ImagePlus.setDisplayRange(min, max,
+        int)`, `ImagePlus.java:3150-3155`), where `4=red`, `2=green`, `1=blue` (`6=R+G`,
+        `5=R+B`, `3=G+B`); non-RGB images set the display range via `imp.set_display_range`
+        (which targets the active channel LUT on composite images).
 
-        `updateAndDraw()` is the repaint, and with no window it is `img = null` and nothing
-        else; `repaint_window` is PyFiji's equivalent and the conversion calls it itself
-        (`Converter.java:144`).
+        `updateAndDraw()` is the repaint (`:1413`), and with no window it is a no-op.
         """
-        if channels != 7:                                  # :1411-1412
-            from pyfiji.ij1.shortfall import NotTranscribed
-            raise NotTranscribed(
-                f"IJ.setMinAndMax's per-channel arm (IJ.java:1412) with channels={channels} "
-                "— ImagePlus.setDisplayRange(min, max, int) rewrites an RGB image's pixels "
-                "one channel at a time (ImagePlus.java:3146-3156) and no transcribed "
-                "command reaches it")
+        from pyfiji.ij1 import color_processor
+        from pyfiji.ij1.image_plus import COLOR_RGB
+
         cal = imp.calibration
         lo = cal.get_raw_value(lo)                         # :1407
         hi = cal.get_raw_value(hi)                         # :1408
-        imp.set_display_range(lo, hi)                      # :1410
+        if channels == 7:                                  # :1409
+            if imp.image_type == COLOR_RGB:
+                color_processor.set_min_and_max(imp, lo, hi)
+            else:
+                imp.set_display_range(lo, hi)              # :1410
+        else:                                              # :1411
+            if imp.image_type == COLOR_RGB:                # ImagePlus.java:3151-3152
+                self._set_rgb_min_and_max_channels(imp, lo, hi, channels)
+            else:                                          # ImagePlus.java:3153-3154
+                imp.set_display_range(lo, hi)
+        imp.update_and_draw()                              # :1413
+
+    @staticmethod
+    def _set_rgb_min_and_max_channels(imp, minimum, maximum, channels):
+        """`ColorProcessor.setMinAndMax(double, double, int)` + `applyTable(int[], int)`,
+        `ColorProcessor.java:165-186`, `:644-679`.
+        """
+        import numpy as np
+        from pyfiji.ij1 import color_processor
+
+        if maximum < minimum:                              # :166
+            return
+        imp.set_display_range(minimum, maximum)            # :168-169, truncating
+        table = color_processor.ramp(minimum, maximum)     # :171-179
+        front = imp.plane()
+        c = np.asarray(front, dtype=np.uint32)
+        r = (c >> 16) & 0xFF                               # :651-673
+        g = (c >> 8) & 0xFF
+        b = c & 0xFF
+        if channels == 4:                                  # :650
+            r = table[r]
+        elif channels == 2:                                # :654
+            g = table[g]
+        elif channels == 1:                                # :658
+            b = table[b]
+        elif (channels & 6) == 6:                          # :662
+            r = table[r]
+            g = table[g]
+        elif (channels & 5) == 5:                          # :666
+            r = table[r]
+            b = table[b]
+        elif (channels & 3) == 3:                          # :670
+            g = table[g]
+            b = table[b]
+        else:
+            r = np.zeros_like(r)
+            g = np.zeros_like(g)
+            b = np.zeros_like(b)
+        front[...] = (0xFF000000 | (r << 16) | (g << 8) | b).astype(np.uint32)  # :675
 
     # -- IJ.showTime, IJ.java:963-984 -------------------------------------
     def show_time(self, imp, seconds, prefix="", n_slices=1):
@@ -3099,39 +3257,21 @@ class Ij:
         user points at, so reproducing the target's decoder is the fidelity answer and
         `utf-8` would be a guess about somebody else's disk.
 
-        The empty-path arm (`:2224-2229`) is **named and not built**: it opens an
-        `OpenDialog("Open Text File", "")`.
-        ~~*"and no caller in this tree reaches it — `Functions.openAsString` passes
-        `getStringArg()` straight through and `macros/Search.txt:82` always concatenates
-        a directory onto a name. A chooser built behind an unreachable guard is a chooser
-        nothing can grade."*~~
-
-        **One ticket later there is a caller**
-        ([#605](https://github.com/aseeber/PyFiji/issues/605)):
-        `BatchProcessor.open:390` is `IJ.openAsString("")` and nothing else, the
-        *Open...* button of the `Batch Process` dialog, and both of that dialog's rows
-        now run. The two clauses of the old sentence came apart in opposite directions —
-        the arm is reachable, so it *can* be graded, and it is still not built, so this
-        is now a declared debt rather than a reading. #604's own argument is what dates
-        it: an arm with no caller is an arm nobody has to price, and the moment a button
-        points at it the price is one `ij.io.OpenDialog` round.
-
-        It is left unpaid deliberately. `Process ▸ Batch`'s two committed cells are arms
-        of a dismissed dialog and reach no button, so paying this would turn no cell
-        green; what it would buy is one working button, and `batch_processor.open` names
-        this method rather than restating it so there is exactly one sentence to retire.
+        The empty-path arm (`:2224-2229`) opens `OpenDialog("Open Text File", "")`,
+        returning `None` if canceled or reading the selected path otherwise.
         """
         import io
         import os
 
-        from pyfiji.ij1.shortfall import NotTranscribed
-
         if path is None or path == "":                              # :2224-2229
-            raise NotTranscribed(
-                "IJ.openAsString with an empty path opens an OpenDialog "
-                '("Open Text File", "") at IJ.java:2225 and returns null if it is '
-                "cancelled; PyFiji has the chooser (ij1/open_dialog.py) and no caller that "
-                "reaches this arm, so the arm is named rather than built")
+            from pyfiji.ij1.open_dialog import OpenDialog
+
+            od = OpenDialog("Open Text File", "")                 # :2225
+            directory = od.get_directory()                          # :2226
+            name = od.get_file_name()                               # :2227
+            if name is None:                                        # :2228
+                return None
+            path = (directory or "") + name                         # :2229
         if not os.path.exists(path):                                # :2231-2233
             return "Error: file not found"
         try:                                                        # :2235-2247
