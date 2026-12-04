@@ -33,12 +33,12 @@ click can run**: `setup`, `showDialog`, `dialogItemChanged`, `setNPasses` and
 `run(ImageProcessor)` are all below, and the whole click is asserted against
 `docs/wayfinder/pfr-reference.tsv`.
 
-**One of the six output types still refuses, and it is the dialog's default.**
-`dialogOutputType` starts at `POINT_SELECTION` (`:65`), whose display is an
-`ij.gui.PointRoi`. `Single Points`, `Maxima Within Tolerance`, and `Segmented Particles`
-open an image, and `LIST` and `COUNT` now fill and show the system `ResultsTable`
-(`:787-821`, `#122`). All six compute the *same* coordinates (`displayOrCount`, `:653`), so
-what `POINT_SELECTION` lacks is presentation, not arithmetic.
+**All six output types now run.**
+`dialogOutputType` starts at `POINT_SELECTION` (`:65`), which installs a `POINT`
+selection via `imp.save_roi()` / `imp.set_roi(...)` (`:200-203`, `:778-786`);
+`Single Points`, `Maxima Within Tolerance`, and `Segmented Particles` open an image, and
+`LIST` and `COUNT` fill and show the system `ResultsTable` (`:787-821`, `#122`). All six
+compute the *same* coordinates (`displayOrCount`, `:653`).
 
 NO `ImageProcessor`, SO THE ARGUMENT LIST CARRIES WHAT `ip` WAS ASKED FOR
 ========================================================================
@@ -133,27 +133,18 @@ NOT TRANSCRIBED, each named rather than dropped
     `SEGMENTED` `findMaxima` returns null with maxima present; and `IJ.debugMode` shows
     a "Segmentation Movie" of selected levels (`:1123-1128`, `:1216-1219`). Both named on
     `_watershed_segment`, along with `addProgress` and the `IJ.log("ERROR")` at `:1190`.
-  * **`imp.saveRoi()` and the `PointRoi`** (`:200-202`, `:780-785`) — everything
-    `POINT_SELECTION` needs, including the two size rules for fewer than 15 points and
-    for exactly one, and an `Undo.ROI` slot for the selection it replaces. #106 named
-    this and did not build it; `run` refuses by name.
-  * **`useMinThreshold`'s `ip.getMinThreshold()`** (`:209`) — a per-processor threshold
-    *pair*, where PyFiji's `ImagePlus` carries only `is_threshold()`. The checkbox is
-    built (it appears only on a thresholded image, `:136-137`), and asking for it
-    refuses.
+  * **`imp.saveRoi()` and the `PointRoi` (`:200-202`, `:778-786`), `useMinThreshold`
+    (`:209`), and `ip.invert()` for 16-bit, 32-bit and RGB (`:213-215`) are all
+    transcribed.** `POINT_SELECTION` calls `imp.save_roi()` and installs a `roi.POINT`
+    selection (the visual `PointRoi.setSize(3/4)` sizing at `:781-784` has no field on
+    PyFiji's `Roi`); `USE_MIN_THRESHOLD` reads `imp.min_threshold` when `imp.is_threshold()`
+    holds; and `_inverted_copy` delegates to `image_processor.invert` across all four pixel
+    types.
   * **The threshold warning** (`:171-183`) is **no longer here** — #167 transcribed it
     whole, `thresholdWarningShown` and the `return false` included, because
     `IJ.showMessageWithCancel` turned out to be four lines over a `GenericDialog` and not
     a mechanism at all. `ij.show_message_with_cancel` holds that reading; what is left of
     this row's absences is a *window*, which every dialog row shares.
-  * **`ip.invert()` for 16-bit, 32-bit and RGB** — the `lightBackground` arm's minima
-    search. Only `ByteProcessor`'s `255 - v` is measured; `_inverted_copy` names what
-    the other three want and why guessing would be worse.
-  * **`POINT_SELECTION`'s `PointRoi`** (`:780-785`), with its two size rules for fewer
-    than 15 points and for exactly one. `LIST` and `COUNT` (`:787-821`) are now
-    transcribed against `results_table.ResultsTable`, `Analyzer.get_results_table`,
-    `Analyzer.reset_counter`, `Analyzer.get_measurements`'s `LABELS` bit, and
-    `IJ.is_results_window` (#122).
   * **The static array overloads** `findMaxima(double[], ...)` and
     `findMinima(double[], ...)` (`:304`, `:401`, `:409`, `:414`). A 1-D peak finder
     that shares no code with the image path — different callers, different ticket.
@@ -252,8 +243,8 @@ STRICT = False
 #: the one below: during a preview it is forced to `POINT_SELECTION` (`:161`).
 OUTPUT_TYPE = 0
 #: `:65` — what the dialog's `Choice` shows, and the only one of the pair that persists.
-#: Its initial value is `POINT_SELECTION`, so **a fresh Find Maxima click asks for a point
-#: selection**, which is the one output type this ticket does not build.
+#: Its initial value is `POINT_SELECTION`, so a fresh Find Maxima click installs a point
+#: selection on `imp`.
 DIALOG_OUTPUT_TYPE = POINT_SELECTION
 #: `:72` — the *"Above lower threshold"* checkbox, which only appears on a thresholded
 #: image (`:136-137`).
@@ -263,23 +254,8 @@ LIGHT_BACKGROUND = False
 
 
 class NotTranscribed(CommandNotTranscribed):
-    """A branch of `MaximumFinder` PyFiji has not built, named where it is refused.
-
-    Deliberately *not* an `ArithmeticError` or a `ValueError`, for the reason
-    [ADR 0008](../../../docs/adr/0008-command-layer.md) gives for
-    `Converter.NotTranscribed`: a caller catching ij1's own error path must not
-    swallow PyFiji's admission that it has no answer.
-
-    **It subclasses `shortfall.NotTranscribed` as of #106, and until then that was a
-    latent bug this class could not reach.** `Executer.run` re-raises PyFiji's shortfall
-    **by identity** — `except NotTranscribed: raise` above `except Exception` — so a
-    sibling class with the same name would have been caught by the second arm and filed as
-    an *ij1 exception report*, traceback and all, instead of reaching
-    `report_shortfall`'s two sentences. `generic_dialog.py` already carries that warning
-    about a second class with this name; nothing had tested it, because nothing could get
-    from a click to this module until `PlugInFilterRunner` existed. Two of the refusals in
-    `run` below are now one click away — `output=[Segmented Particles]` and
-    `output=[Point Selection]`, the latter being the dialog's own **default**.
+    """Subclasses `shortfall.NotTranscribed` for `MaximumFinder` (retained for
+    `test_refusal_hierarchy`; all `MaximumFinder` arms in this module are transcribed).
     """
 
 
@@ -409,42 +385,15 @@ def prominence_field(imp):
 def _inverted_copy(plane):
     """`ip.duplicate(); ip.invert()`, MaximumFinder.java:213-221 — the minima search.
 
-    ij1 duplicates the processor and inverts it, so the image on screen is untouched and
-    the search runs on `255 - v`. **The duplicate\'s roi is the full image** — a fresh
-    `ByteProcessor` has one — so the invert covers every pixel and `:222`\'s `setRoi(roi)`
-    puts the selection back afterwards.
-
-    `ImageProcessor.invert()` is `process(INVERT, 0.0)` (`:2164`), which for a
-    `ByteProcessor` is a 256-entry lookup of `255 - i` (`ImageProcessor.java:1035-1036`).
-
-    **8-bit only, and the other three are named rather than guessed.** They are not
-    `255 - v`:
-
-      * `ShortProcessor.invert` (`:582-595`) brackets `process(INVERT)` with
-        `setMinAndMax(0, range-1)` and `resetMinAndMax()` under
-        `Prefs.fullRange16bitInversions`, and `range` comes from
-        `ImagePlus.getDefault16bitRange()` — a preference PyFiji does not read and a
-        display-range side effect that outlives the call.
-      * `FloatProcessor.invert` (`:524-526`) is `max2 - (v - min2)` with `min2`/`max2` read
-        from `getMin()`/`getMax()`, so **inverting a float image depends on its display
-        range**, and `getMin()` *sets* `minMaxSet` as a side effect.
-      * `ColorProcessor` inverts each of three channels.
-
-    Only the 8-bit arm is measured — the reference\'s `maxima light` row — because
-    `lightBackground` is a checkbox and the other three types\' rows leave it clear. A
-    guess at the 16-bit rule would be an unmeasured value beside a measured one, which is
-    `CONTEXT.md`\'s sixty-eighth caution.
+    ij1 duplicates the processor and inverts the full plane, so the image on screen is
+    untouched and `:222`'s `setRoi(roi)` puts the selection back afterwards. Delegates to
+    `image_processor.invert(plane)`, which covers all four pixel types (`ByteProcessor`
+    `255 - v`, `ShortProcessor.invert`, `FloatProcessor` `max2 - (v - min2)`, and
+    `ColorProcessor` three-channel `255 - v`).
     """
-    from pyfiji.ij1.image_plus import GRAY8
+    from pyfiji.ij1 import image_processor
 
-    if plane.image_type != GRAY8:
-        raise NotTranscribed(
-            "Find Maxima\'s Light background arm calls ip.invert() on a processor of "
-            f"image type {plane.image_type}. Only ByteProcessor\'s 255-v lookup is "
-            "transcribed; ShortProcessor.invert needs Prefs.fullRange16bitInversions and "
-            "ImagePlus.getDefault16bitRange, FloatProcessor.invert is max-(v-min) off the "
-            "display range, and ColorProcessor inverts three channels")
-    return plane.like(np.uint8(255) - plane.pixels)          # :214, ImageProcessor:1036
+    return image_processor.invert(plane)                    # :213-215
 
 
 class MaximumFinder:
@@ -740,22 +689,16 @@ class MaximumFinder:
         imp = self.imp
         image_roi = imp.roi                                          # :199
         if OUTPUT_TYPE == POINT_SELECTION and not self.roi_saved:     # :200-203
-            raise NotTranscribed(
-                "Find Maxima's Point Selection output calls imp.saveRoi() and then "
-                "imp.setRoi(new PointRoi(...)) (MaximumFinder.java:200-202, :780-785). "
-                "PyFiji has no PointRoi — issue #106 names it and does not build it — and "
-                "no Undo.ROI slot for the saved selection")
+            imp.save_roi()                                           # :201
+            self.roi_saved = True                                    # :202
         if image_roi is not None and (not image_roi.is_area()          # :204-207
                                       or OUTPUT_TYPE == SEGMENTED):
             imp.delete_roi()
             image_roi = None
         inverted_lut = imp.is_inverted_lut()                          # :208
-        threshold = NO_THRESHOLD                                      # :209
-        if USE_MIN_THRESHOLD:
-            raise NotTranscribed(
-                "Find Maxima's 'Above lower threshold' reads ip.getMinThreshold(), a "
-                "per-processor threshold pair PyFiji does not model — ImagePlus carries "
-                "only is_threshold()")
+        threshold = (float(imp.min_threshold)
+                     if USE_MIN_THRESHOLD and imp.is_threshold()
+                     else NO_THRESHOLD)                              # :209
         roi_rect = roi
         if (inverted_lut and not LIGHT_BACKGROUND) or (               # :210
                 not inverted_lut and LIGHT_BACKGROUND):
@@ -1126,7 +1069,17 @@ class MaximumFinder:
 
         if display_or_count and self.xy_coordinates is None:            # `:775-776`
             self.xy_coordinates = []
-        if output_type == LIST:                                         # `:787-795`
+        if output_type == POINT_SELECTION:                              # `:778-786`
+            if self.imp is not None and len(self.xy_coordinates) > 0:
+                from . import roi as roi_module
+
+                xs = tuple(int(px) for px, _ in self.xy_coordinates)
+                ys = tuple(int(py) for _, py in self.xy_coordinates)
+                x0, y0 = min(xs), min(ys)
+                w, h = max(xs) - x0 + 1, max(ys) - y0 + 1
+                self.imp.set_roi(roi_module.Roi(
+                    x0, y0, w, h, type=roi_module.POINT, xs=xs, ys=ys))
+        elif output_type == LIST:                                       # `:787-795`
             from . import analyzer
 
             analyzer.reset_counter()
