@@ -39,16 +39,12 @@ are module state here, and three consequences follow:
 WHAT IS REFUSED, AND WHY EACH REFUSAL IS NARROW
 ===============================================
 
-* **`IJ.setupDialog`, reached only from the menu with a stack in front** (`:163`). It is
-  the *"Process all N slices?"* box, and it belongs to `PlugInFilter`'s protocol
-  ([#106](https://github.com/aseeber/PyFiji/issues/106)), not to this command. So a click
-  with a single image works and a click with a stack says which dialog is missing.
+* **`IJ.setupDialog`, reached from the menu with a stack in front** (`:163`), is now
+  wired to `ij.setup_dialog(img1, plugin_filter.NO_CHANGES)` (built with #525/#620).
 * **`duplicateStack`** (`:310-347`), which `doStackOperation` needs when `createWindow` is
-  true — reachable only through `"... create stack"`, an option string the reference does
-  not sweep, and it drags in `CompositeImage` cloning, hyperstack dimensions and
-  `createEmptyStack`. Refused by name with the option string that reaches it.
-* **The `Recorder` block** (`:176-189`) and **`Undo.reset()`** in `doStackOperation`
-  (`:216`) — see their call sites.
+  true, is transcribed in `duplicate_stack`.
+* **The `Recorder` block** (`:176-189`) — PyFiji has no macro recorder, and the block has
+  no effect on the result.
 * **The batch-mode window selection** at `:214-215` and `:251-252`, which needs
   `Interpreter.isBatchMode()`; PyFiji has no macro interpreter, so the condition cannot be
   true rather than the branch being skipped. The `if (win!=null)` **half** of both is
@@ -58,9 +54,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from pyfiji.ij1 import blitter, generic_dialog, image_processor, undo
-from pyfiji.ij1.ij import IJ, URL2
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1 import (blitter, composite_image, generic_dialog, image_processor,
+                        image_stack, lut as lut_mod, plugin_filter, undo)
+from pyfiji.ij1.ij import IJ, URL2, setup_dialog
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -298,15 +294,22 @@ class ImageCalculator:
             if img3 is None and not self.macro_call and img1.win is None:   # :157-158
                 img3 = img1
             return img3
+        stack_op = False                                        # :161
         if size1 > 1:                                           # :162
-            raise NotTranscribed(
-                "IJ.setupDialog(img1, PlugInFilter.NO_CHANGES) "
-                "(ImageCalculator.java:163) — the *Process all N slices?* box, which "
-                "belongs to PlugInFilter's protocol (#106) and not to this command. A "
-                "click with a single image in front works; this is the stack arm. "
-                "ImageCalculator.run(img1, img2, \"... stack\") reaches "
-                "doStackOperation without it.")
-        img3 = self.do_operation(img1, img2)                    # :175
+            result = setup_dialog(img1, plugin_filter.NO_CHANGES)   # :163
+            if result == plugin_filter.DONE:                    # :164
+                return None                                     # :165
+            self.process_stack = (result & plugin_filter.DOES_STACKS) != 0  # :166
+            if self.process_stack:                              # :167
+                if img1.planes.is_virtual():                    # :168
+                    create_window = True                        # :169
+                img3 = self.do_stack_operation(img1, img2)      # :170
+                stack_op = True                                 # :171
+            else:                                               # :172
+                img3 = self.do_operation(img1, img2)            # :173
+        else:                                                   # :174
+            img3 = self.do_operation(img1, img2)                # :175
+        _ = stack_op
         # `:176-189` is the `Recorder` block: it rebuilds the option string from the three
         # flags and records either four `recordCall` lines or one `imageCalculator` macro
         # call, then `Recorder.setCommand(null)` so `run(...)` is not recorded on top of
@@ -407,13 +410,8 @@ class ImageCalculator:
         `:230-232` is a **second** `resetMinAndMax`, gated on `getType()!=GRAY8` rather
         than on the processor's class — so it treats `COLOR_256` differently from
         `doOperation`'s test, which lumps the two together. Reproduced as ij1 spells it.
-
-        `Undo.reset()` at `:216` is absent: ADR 0010 gives PyFiji one undo slot for the
-        whole application and `Undo.reset` clears it, which would be correct — but nothing
-        on this path has *set* it, because the `createWindow` arm above is the only one
-        that would and it is refused. Named rather than called, so the day
-        `duplicate_stack` arrives the omission is visible.
         """
+        img3 = None                                             # :195
         size1 = img1.stack_size()                               # :196
         size2 = img2.stack_size()                               # :197
         if size1 > 1 and size2 > 1 and size1 != size2:          # :198-201
@@ -421,24 +419,18 @@ class ImageCalculator:
                      "'Image1' and 'image2' must be stacks with the same\n"
                      "number of slices, or 'image2' must be a single image.")
             return None
-        if create_window:                                       # :202-209
-            raise NotTranscribed(
-                "ImageCalculator.duplicateStack (ImageCalculator.java:310-347), which "
-                "doStackOperation needs when createWindow is true — reachable through "
-                "ImageCalculator.run(img1, img2, \"add create stack\") and through no "
-                "menu path. It crops every slice, optionally converts each to float "
-                "through the calibration table, rebuilds the dimensions, and re-wraps a "
-                "CompositeImage with copyLuts; docs/wayfinder/image-calculator.md records "
-                "that the 1040-row reference sweeps no option string that reaches it.")
+        if create_window:                                       # :202
+            img1 = self.duplicate_stack(img1)                   # :203
+            if img1 is None:                                    # :204
+                IJ.error("Calculator", "Out of memory")         # :205
+                return None                                     # :206
+            img3 = img1                                         # :208
         mode = self.get_blitter_mode()                           # :210
         win = img1.win                                           # :211
         if win is not None:                                      # :212-213
             WindowManager.set_current_image(img1)
-        # `:214-215` is the batch-mode arm and `:216` is `Undo.reset()` — see the docstring.
-        #
-        # Note which image is selected here: `doStackOperation` reassigns `img1` to the
-        # duplicate when `createWindow` is true (`:203-208`), so ij1 would front the *copy*.
-        # That arm is refused above, so the only reachable reading is the original.
+        # `:214-215` is the batch-mode arm (`Interpreter.isBatchMode()`).
+        undo.Undo.reset()                                        # :216
         #
         # `StackProcessor.copyBits(..)`, StackProcessor.java:194-206: `inc = nSlices/20`
         # floored to at least 1, a plain loop over the slices calling **each destination
@@ -469,8 +461,48 @@ class ImageCalculator:
         # ij1's, and the GRAY8 arm does nothing at all rather than storing 0..255.
         if img1.image_type != GRAY8:                             # :230-232
             img1.reset_min_and_max()
-        img1.repaint_window()                                    # :234 updateAndDraw
-        return None                                              # :235 — img3 is null
+        if img3 is None:                                         # :233
+            img1.repaint_window()                                # :234 updateAndDraw
+        return img3                                              # :235
+
+    def duplicate_stack(self, img1):
+        """ImageCalculator.duplicateStack, ImageCalculator.java:310-347."""
+        cal = img1.calibration                                  # :311
+        width = img1.width                                      # :313
+        height = img1.height                                    # :314
+        n = img1.stack_size()                                   # :315
+        cm = img1.color_model
+        pal = (cm.palette if isinstance(cm, lut_mod.Lut) else cm) if cm is not None else None
+        stack2 = image_stack.Stack(width, height, None, palette=pal)  # :316
+        c_table = cal.c_table() if float_result else None
+        has_get_proc = img1.planes.is_virtual() and hasattr(img1.planes, "get_processor")
+        for i in range(1, n + 1):                               # :318
+            if has_get_proc:
+                ip1 = img1.planes.get_processor(i)              # :319
+                label = (img1.planes.get_slice_label(i)
+                         if hasattr(img1.planes, "get_slice_label")
+                         else img1.slice_label(i))
+            else:
+                ip1 = img1.processor(*img1.position_from_index(i))  # :319
+                label = img1.slice_label(i)
+            if isinstance(ip1.palette, lut_mod.Lut):
+                ip1 = replace(ip1, palette=ip1.palette.palette)
+            ip2 = image_processor.crop(ip1)                     # :320-321
+            if float_result:                                    # :322
+                ip2 = replace(ip2, c_table=c_table)             # :323
+                ip2 = image_processor.convert_to_float(ip2)     # :324
+            stack2.add_slice_processor(ip2, label)              # :326
+        img3 = image_stack.image_of("Result of " + img1.title, stack2)  # :334
+        img3.calibration = replace(cal)                         # :335
+        if img3.stack_size() == n:                              # :336
+            dim = img1.dimensions()                             # :337
+            img3.set_dimensions(dim[2], dim[3], dim[4])         # :338
+            if img1.composite:                                  # :339
+                img3 = composite_image.wrap(img3, 0)            # :340
+                composite_image.copy_luts(img3, img1)           # :341
+            if img1.is_hyperstack():                            # :343
+                img3.open_as_hyperstack = True                  # :344
+        return img3                                             # :346
 
     # -- the size rule ------------------------------------------------------
     def create_new_image(self, ip1, ip2):
@@ -538,8 +570,8 @@ class ImageCalculator:
 #: `PlugIn` with `run(String arg)`, so ADR 0008's protocol fits and no `PlugInFilterRunner` is
 #: needed. The props value is a bare class name, so `run("")` is the live path.
 #:
-#: A click with a **stack** in front raises by name: `calculate`'s menu arm asks `IJ.setupDialog`
-#: for the *Process all N slices?* box, which belongs to `PlugInFilter`. Every other click, and
-#: every `ImageCalculator.run(a, b, options)` call, is asserted against 1040 measured rows.
+#: Both single-image and stack clicks run (`calculate` reaches `ij.setup_dialog` when
+#: `size1 > 1`), and every `ImageCalculator.run(a, b, options)` call — including
+#: `"create stack"` via `duplicate_stack` — is transcribed.
 MENU_ROWS = {"Image Calculator...": ""}                   # Menus.java:206
 MENU_COMMAND = ImageCalculator
