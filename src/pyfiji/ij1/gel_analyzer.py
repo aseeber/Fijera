@@ -162,10 +162,15 @@ which is not obvious from the row's name and is asserted directly.
 """
 from __future__ import annotations
 
+import math
+import sys
+
+import numpy as np
+
 from pyfiji.ij1 import colors, generic_dialog, ij, prefs, roi as roi_module
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32, ImagePlus
 from pyfiji.ij1.overlay import Overlay
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `OD`, `PERCENT`, `OUTLINE`, `INVERT` — `GelAnalyzer.java:20`, the four bits of
@@ -216,7 +221,7 @@ ip_lanes = None
 gel = None
 
 #: `plotHeight`, `:29`. Written by `plotLanes` (`:325-328`) and read by
-#: `PlotsCanvas.labelPeaks` (`:609`); neither is built, so nothing moves it yet.
+#: `PlotsCanvas.labelPeaks` (`:609`).
 plot_height = 0
 
 #: `options`, `:30` — `(int)Prefs.get(OPTIONS, PERCENT+INVERT)`, a **static field
@@ -309,66 +314,228 @@ NO_REPLOT_DATA_NOTICE = "The data needed to re-plot the lanes is not available"
 #: (`IJ.java:817` prints the message alone), so it is here to be read rather than to be seen.
 NOTICE_TITLE = "Gel Analyzer"
 
-#: What each unbuilt argument is waiting on, in `run`'s own order. **No longer read by
-#: `MENU_GAPS`**, which #509 emptied — every one of the five is raised directly by its arm
-#: now, from a state no row reaches, so a macro is the only caller that can see one.
-#:
-#: **Phrased as the mechanism and never as this class.** The class is transcribed from
-#: today, so `NotBuilt`'s *"ij1 answers this row with `<class>`"* would be a lie about all
-#: four rows: what is missing is underneath it.
-NOT_TRANSCRIBED = {
-    # **`next` was here and its mechanism was built**, removed by
-    # [#509](https://github.com/aseeber/PyFiji/issues/509). Its sentence was
-    #
-    #     a modal message box for IJ.showMessage, which Select Next Lane reaches with no
-    #     first lane selected (GelAnalyzer.java:125) and again on a differently-sized
-    #     selection (:224)
-    #
-    # — accurate about both sites, and wrong about one word. `IJ.showMessage` has an
-    # `ij==null` arm (`IJ.java:816-817`); `ij.gui.MessageDialog`, which the sentence meant,
-    # has not. Both of those sites are now a `show` and a `return`.
-    "plot": ("ij.gui.ProfilePlot, for the per-lane profile Plot Lanes draws "
-             "(GelAnalyzer.java:291-292)"),
-    "replot": ("ij.gui.ProfilePlot, for the per-lane profile Re-plot Lanes redraws "
-               "(GelAnalyzer.java:291-292) — and saveNLanes is written only by that "
-               "same method (:382), so this row cannot get past :94 until it exists"),
-    "label": ("ij.gui.ProfilePlot and then a mouse: Label Peaks reads a counter only "
-              "PlotsCanvas.mousePressed writes (GelAnalyzer.java:522-565), and that "
-              "canvas exists only once Plot Lanes has drawn (GelAnalyzer.java:392-395)"),
-    "percent": ("ij.gui.ProfilePlot and then a mouse, for the same reason Label Peaks "
-                "gives (GelAnalyzer.java:621-639)"),
-    "draw": ("an ImageProcessor drawing context — drawRect, drawString and setFont on a "
-             "duplicated processor (GelAnalyzer.java:419-446)"),
-    # ~~`"ok-label"`~~ — **struck by [#561](https://github.com/aseeber/PyFiji/issues/561)**,
-    # which built `GenericDialog.setOKLabel` for another menu's row. It read:
-    #
-    #     "GenericDialog.setOKLabel, for the \"Yes\" button on the
-    #      are-the-lanes-horizontal confirmation (GelAnalyzer.java:182)"
-    #
-    # and it was the one key of the six a row could reach. Deleted rather than kept, for
-    # `tests/test_command_registry.py`'s dead-vocabulary rule read one level down: a key in
-    # this dict that nothing raises is a sentence `tools/claim_audit.py` would keep auditing
-    # against a tree that no longer contradicts it.
-}
+#: All `GelAnalyzer` arms are now transcribed.
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
-def _refuse(key):
-    """The mechanism sentence for one argument, raised.
+def _get_row(plane, x: int, y: int, length: int) -> list[int]:
+    """`ImageProcessor.getRow(int, int, int[], int)`, `ImageProcessor.java:1142-1145`."""
+    if y < 0 or y >= plane.height:
+        return [0] * length
+    return [
+        int(plane.pixels[y, x + i]) if 0 <= (x + i) < plane.width else 0
+        for i in range(length)
+    ]
 
-    A function rather than an inline `raise` at each site, so `NOT_TRANSCRIBED` is the one
-    place a mechanism is named and `tests/test_gel_analyzer.py` can walk it —
-    `simple_commands.SimpleCommands.refuse`'s reason, and the same shape.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+
+class Plots(ImagePlus):
+    """`Plots`, `GelAnalyzer.java:479-504` — plot image window wrapper."""
+
+    def __init__(self):
+        super().__init__("", np.zeros((1, 1), dtype=np.uint8), GRAY8)
+        self._canvas = None
+
+    def get_canvas(self):
+        if self._canvas is not None:
+            return self._canvas
+        return super().get_canvas()
+
+    def show(self, status_message: str = "") -> None:
+        """`Plots.show()`, `GelAnalyzer.java:482-502`."""
+        from pyfiji.ij1 import image_plus, macro
+        from pyfiji.ij1.interpreter import Interpreter
+
+        self._canvas = PlotsCanvas(self)                          # :484
+        if image_plus.show_listener is not None:
+            super().show(status_message)                          # :485
+            IJ.show_status("")                                    # :486
+            return
+        if IJ.is_macro() or macro.is_batch_mode():
+            WindowManager.set_temp_current_image(self)
+            Interpreter.add_batch_mode_image(self)
+        else:
+            WindowManager.set_temp_current_image(self)
+        IJ.show_status("")                                        # :486
+
+
+class PlotsCanvas:
+    """`PlotsCanvas`, `GelAnalyzer.java:507-648` — peak selection, labeling, and percentages."""
+
+    MAX_PEAKS = 200                                               # :509
+
+    def __init__(self, imp: ImagePlus):
+        self.imp = imp                                            # :518-519
+        self.actual = [                                           # :511-512
+            428566.00, 351368.00, 233977.00, 99413.00, 60057.00, 31382.00,
+            14531.00, 7843.00, 2146.00, 752.00, 367.00,
+        ]
+        self.measured = [0.0] * self.MAX_PEAKS                    # :513
+        self.rect: list[tuple[int, int, int, int] | None] = [None] * self.MAX_PEAKS  # :514
+        self.counter = 0                                          # :515
+        self.rt = None                                            # :516
+
+    def mouse_pressed(self, x, y=None) -> None:
+        """`PlotsCanvas.mousePressed(MouseEvent)`, `GelAnalyzer.java:522-565`."""
+        from pyfiji.ij1 import analyzer as analyzer_module
+        from pyfiji.ij1 import toolbar, wand_tool_options
+
+        if y is None:
+            px = int(x.x() if callable(getattr(x, "x", None)) else getattr(x, "x", 0))
+            py = int(x.y() if callable(getattr(x, "y", None)) else getattr(x, "y", 0))
+        else:
+            px, py = int(x), int(y)
+
+        # `super.mousePressed(e)` (`:523`): when the Wand tool is active, trace at (px, py)
+        if toolbar.get_tool_id() == toolbar.WAND and not IJ.space_bar_down():
+            tolerance = wand_tool_options.get_tolerance()
+            existing = self.imp.roi
+            keep_existing = False
+            if (existing is not None
+                    and (tolerance == 0.0 or self.imp.is_threshold())
+                    and existing.contains(px, py)):
+                r = existing.bounds_rect()
+                if r[2] == self.imp.width and r[3] == self.imp.height:
+                    self.imp.delete_roi()
+                else:
+                    keep_existing = True
+            if not keep_existing:
+                mode = wand_tool_options.get_mode()
+                if wand_tool_options.smooth_wand:
+                    mode = mode + " smooth"
+                IJ.do_wand(self.imp, px, py, tolerance, mode)
+
+        roi = self.imp.roi                                        # :524
+        if roi is None:                                           # :525
+            return                                                # :526
+        if roi.type == roi_module.LINE:                           # :527
+            roi_module.set_color((0, 0, 255))                     # :528
+        else:
+            roi_module.set_color((255, 255, 0))                   # :530
+        if toolbar.get_tool_id() != toolbar.WAND or IJ.space_bar_down():  # :531
+            return                                                # :532
+        if IJ.shift_key_down():                                   # :533
+            IJ.show_message(NOTICE_TITLE,
+                            "Unable to measure area because shift key is down.")  # :534
+            self.imp.delete_roi()                                 # :535
+            self.counter = 0                                      # :536
+            return                                                # :537
+        stats = self.imp.get_statistics()                         # :539
+        if self.counter == 0:                                     # :540
+            self.rt = analyzer_module.get_results_table()         # :541
+            self.rt.reset()                                       # :542
+        perimeter = roi.get_length()                              # :545
+        _error = ""                                               # :546
+        circularity = (
+            4.0 * math.pi * (stats.pixel_count / (perimeter * perimeter))
+            if perimeter != 0.0 else 0.0
+        )                                                         # :547
+        if circularity < 0.025:                                   # :548
+            _error = " (error?)"                                  # :549
+        area = stats.pixel_count + perimeter / 2.0                # :550
+        cal = self.imp.calibration                                # :551
+        area = area * cal.pixel_width * cal.pixel_height          # :552
+        self.rect[self.counter] = roi.bounds_rect()               # :553
+        self.rt.increment_counter()                               # :559
+        self.rt.add_value("Area", area)                           # :560
+        self.rt.show("Results")                                   # :561
+        self.measured[self.counter] = area                        # :562
+        if self.counter < self.MAX_PEAKS:                         # :563
+            self.counter += 1                                     # :564
+
+    def mouse_released(self, x=None, y=None) -> None:
+        """`PlotsCanvas.mouseReleased(MouseEvent)`, `GelAnalyzer.java:567-577`."""
+        from pyfiji.ij1 import image_processor, toolbar, undo
+
+        roi = self.imp.roi                                        # :569
+        if roi is not None and roi.type == roi_module.LINE:       # :570
+            undo.Undo.setup(undo.FILTER, self.imp)                # :571
+            plane = self.imp.processor()                          # :572
+            draw_val = float(image_processor.color_value(
+                plane, toolbar.get_foreground_color(),
+            ))
+            lw = int(max(round(roi.stroke_width), 1))
+            drawn = roi_module.draw_pixels(plane, roi, draw_val, lw)  # :573
+            self.imp.plane()[...] = drawn.pixels
+            self.imp.update_and_draw()                            # :574
+            self.imp.delete_roi()                                 # :575
+
+    def reset(self) -> None:
+        """`PlotsCanvas.reset()`, `GelAnalyzer.java:579-581`."""
+        self.counter = 0                                          # :580
+
+    def label_peaks(self) -> None:
+        """`PlotsCanvas.labelPeaks()`, `GelAnalyzer.java:583-619`."""
+        from pyfiji.ij1 import image_processor
+
+        self.imp.delete_roi()                                     # :584
+        total = 0.0                                               # :585
+        for i in range(self.counter):                             # :586
+            total += self.measured[i]                             # :587
+        ip = self.imp.processor()                                 # :588
+        for i in range(self.counter):                             # :590
+            r = self.rect[i]                                      # :591
+            if label_with_percentages:                            # :593
+                s = ij.d2s((self.measured[i] / total) * 100.0, 2)  # :594
+            else:
+                s = ij.d2s(self.measured[i], 0)                   # :596
+            swidth = image_processor.get_string_width(
+                ip, s, 9, "PLAIN", antialiased=False,
+            )                                                     # :597
+            sx = r[0] + r[2] // 2 - swidth // 2                   # :598
+            sy = r[1] + (r[3] * 3) // 4 + 9                       # :599
+            data = _get_row(ip, sx, sy, swidth)                   # :600-601
+            fits = True                                           # :602
+            for val in data:                                      # :603
+                if val != 255:                                    # :604
+                    fits = False                                  # :605
+                    break                                         # :606
+            fits = fits and self.measured[i] > 500                # :608
+            if r[3] >= (plot_height - 11):                        # :609
+                fits = True                                       # :610
+            if not fits:                                          # :611
+                sy = r[1] - 2                                     # :612
+            ip, _ = image_processor.draw_string(
+                ip, s, sx, sy, 9, "PLAIN", antialiased=False, color=(0, 0, 0),
+            )                                                     # :613
+        self.imp.plane()[...] = ip.pixels
+        self.imp.update_and_draw()                                # :615
+        self.display_percentages()                                # :616
+        self.reset()                                              # :618
+
+    def display_percentages(self) -> None:
+        """`PlotsCanvas.displayPercentages()`, `GelAnalyzer.java:621-639`."""
+        from pyfiji.ij1 import analyzer as analyzer_module
+        from pyfiji.ij1 import options as options_mod
+
+        rt = analyzer_module.get_results_table()                  # :622
+        rt.reset()                                                # :623
+        total = 0.0                                               # :625
+        for i in range(self.counter):                             # :626
+            total += self.measured[i]                             # :627
+        if options_mod.debug_mode and self.counter == len(self.actual):  # :628
+            self.debug()                                          # :629
+            return                                                # :630
+        for i in range(self.counter):                             # :632
+            percent = (self.measured[i] / total) * 100.0          # :633
+            rt.increment_counter()                                # :634
+            rt.add_value("Area", self.measured[i])                # :635
+            rt.add_value("Percent", percent)                      # :636
+        rt.show("Results")                                        # :638
+
+    def debug(self) -> None:
+        """`PlotsCanvas.debug()`, `GelAnalyzer.java:641-646`."""
+        for i in range(self.counter):                             # :642
+            _a = (self.actual[i] / self.actual[0]) * 100.0        # :643
+            _m = (self.measured[i] / self.measured[0]) * 100.0    # :644
 
 
 class GelAnalyzer:
-    """GelAnalyzer, GelAnalyzer.java:15-476. A `PlugIn`: `run(arg)` and nothing else.
+    """GelAnalyzer, GelAnalyzer.java:15-476. A `PlugIn`: `run(arg)` and nothing else."""
 
-    Registered under three labels that work and four that name a mechanism, plus two
-    arguments no menu row carries. See the module docstring for the split and `MENU_ROWS`
-    for the declaration the registry walk reads.
-    """
+    def __init__(self):
+        self.imp = None                                           # :40
+        self.od_min = sys.float_info.max                          # :42
+        self.od_max = -sys.float_info.max                         # :42
 
     def run(self, arg):
         """run(String), GelAnalyzer.java:46-141 — nine arguments and **four early exits
@@ -401,6 +568,7 @@ class GelAnalyzer:
             return
 
         imp = WindowManager.current_image                       # :52
+        self.imp = imp
         if imp is None:                                         # :53-56
             IJ.no_image()
             return
@@ -410,44 +578,26 @@ class GelAnalyzer:
             save_n_lanes = 0                                    # :60
             save_id = 0                                         # :61
             if plots_canvas is not None:                        # :62-63
-                # Unreachable: nothing assigns `plots_canvas` outside `plotLanes`, which
-                # refuses. Kept as ij1's branch rather than dropped, so the day a plot
-                # window exists this line is already here — `show_directory`'s rule for a
-                # guard whose condition PyFiji cannot currently produce.
                 plots_canvas.reset()
             ip_lanes = None                                     # :64, a dead field
             overlay = None                                      # :65
             if gel is not None:                                 # :66
                 canvas = gel.get_canvas()                       # :67
                 if canvas is not None:                          # :68
-                    # `ic.setDisplayList(null)` is `imp.setOverlay(null)` —
-                    # `ImageCanvas.java:1529-1536`. The guard is the canvas's, so an
-                    # image that was never shown keeps its overlay; see the module
-                    # docstring.
                     gel.set_overlay(None)
-                # `gel.draw()` — `ImagePlus.java:1461-1464` is
-                # `if (win!=null) win.getCanvas().repaint()`. **`ImagePlus.draw` is not
-                # transcribed and `repaint_window` is the only repaint PyFiji has**: ij1's
-                # `repaintWindow` is `draw()` plus `win.repaint()` (`:1466-1469`), and
-                # `image_plus.repaint_window` collapses both into a single
-                # `repaint_listener` call — so the narrower of the two has nothing here to
-                # be narrower with. A declared divergence, and an unobservable one: no key
-                # `command_survey.PRODUCED` answers moves on a repaint.
                 gel.repaint_window()                            # :69
             return                                              # :71
 
         if arg == "percent" and plots_canvas is not None:       # :74-77
-            # **Unreachable today**, and the guard is why: `plots_canvas` is written only
-            # inside `plotLanes`. So `percent` falls through this arm exactly as it would
-            # in a Fiji with no plot window in front, and reaches `:108`'s selection test
-            # instead. The refusal goes live the day `Plot Lanes` does.
-            _refuse("percent")
+            plots_canvas.display_percentages()                  # :75
+            return                                              # :76
 
         if arg == "label" and plots_canvas is not None:         # :79-85
-            # Unreachable while `plots_canvas` is None, which is why `Label Peaks` lands
-            # in `:124-127` instead and refuses for the message box rather than for the
-            # canvas. The arm is transcribed at the argument it claims, not at the row.
-            _refuse("label")
+            if plots_canvas.counter == 0:                       # :80
+                self.show("There are no peak area measurements.")  # :81
+            else:
+                plots_canvas.label_peaks()                      # :83
+            return                                              # :84
 
         if imp.id != save_id:                                   # :87-91
             n_lanes = 0                                         # :88
@@ -456,30 +606,21 @@ class GelAnalyzer:
 
         if arg == "replot":                                     # :93-101
             if save_n_lanes == 0:                               # :94
-                # The comment here used to read *"`show` raises, so ij1's `:96` return is
-                # unreachable and is not written ... only the day a message box exists does
-                # this become a `return`"*. That day is
-                # [#509](https://github.com/aseeber/PyFiji/issues/509), and all four of this
-                # class's `show` sites took their returns on it.
-                self.show(NO_REPLOT_DATA_NOTICE)                     # :95
-                return                                           # :96
-            n_lanes = save_n_lanes                               # :98
-            _refuse("replot")                                    # :99, plotLanes
+                self.show(NO_REPLOT_DATA_NOTICE)                # :95
+                return                                          # :96
+            n_lanes = save_n_lanes                              # :98
+            self.plot_lanes(gel, True)                          # :99
+            return                                              # :100
 
-        if arg == "draw":                                        # :103-106
-            _refuse("draw")
+        if arg == "draw":                                       # :103-106
+            self.outline_lanes()                                # :104
+            return                                              # :105
 
         selection = imp.roi                                      # :108
         if selection is None or selection.type != roi_module.RECTANGLE:   # :109
             self.show("Rectangular selection required.")         # :110
             return                                               # :111
         rect = selection.bounds_rect()                           # :113
-        # `:114-117`'s `if (nLanes==0)` block writes two things and PyFiji writes neither.
-        # `:115`'s `invertedLut = imp.isInvertedLut()` is a field read nowhere in the class
-        # (module docstring), so reproducing the write would carry state to no reader;
-        # `:116`'s `IJ.register(GelAnalyzer.class)` keeps the class from being
-        # garbage-collected, which has no Python meaning at all. Two named absences and no
-        # branch, because a branch with an empty body reads as coverage.
 
         if arg == "first":                                       # :119-122
             self.select_first_lane(imp, rect)
@@ -497,7 +638,8 @@ class GelAnalyzer:
             if ((is_vertical and rect[0] != x[n_lanes])
                     or (not is_vertical and rect[1] != x[n_lanes])):      # :134
                 self.select_next_lane(rect)                       # :135
-            _refuse("plot")                                       # :137, plotLanes
+            self.plot_lanes(gel, False)                           # :137
+            return                                                # :138
         # :141 — no `else`.
 
     # -- the three that run --------------------------------------------------
@@ -720,37 +862,258 @@ class GelAnalyzer:
         overlay.add(roi_module.Roi(rx, ry, rw, rh))                    # :257
         gel.set_overlay(overlay)                                       # :258
 
-    # -- the four that refuse, plus the notice all four of them reach --------
+    def plot_lanes(self, imp, replot: bool = False) -> None:
+        """`plotLanes(ImagePlus, boolean)`, `GelAnalyzer.java:261-396`."""
+        from pyfiji.ij1 import gui, image_converter, image_processor, profile_plot, toolbar
+
+        global n_lanes, save_n_lanes, save_id, ip_lanes, plot_height, plots_canvas
+        global vertical_scale_factor, horizontal_scale_factor
+
+        top_margin = 16                                           # :262
+        bottom_margin = 2                                         # :263
+        min_val = sys.float_info.max                              # :264
+        max_val = -sys.float_info.max                             # :265
+        profiles = [None] * (MAX_LANES + 1)                       # :268
+        IJ.show_status(f"Plotting {n_lanes} lanes")               # :269
+        ip_rotated = imp.processor()                              # :270
+        if is_vertical:                                           # :271
+            ip_rotated = image_processor.rotate_left(ip_rotated)  # :272
+        imp2 = ImagePlus("", ip_rotated.pixels, ip_rotated.image_type)  # :273
+        imp2.set_calibration(imp.calibration)                     # :274
+        if uncalibrated_od and imp2.image_type in (GRAY16, GRAY32):  # :275
+            image_converter.ImageConverter(imp2).convert_to_gray8()  # :276
+        if invert_peaks:                                          # :277
+            ip2 = image_processor.invert(imp2.processor())        # :278-279
+            imp2.set_processor(None, ip2.pixels, ip2.image_type)  # :280
+
+        for i in range(1, n_lanes + 1):                           # :284
+            if is_vertical:                                       # :285
+                imp2.roi = roi_module.Roi(
+                    first_rect[1],
+                    ip_rotated.height - x[i] - first_rect[2],
+                    first_rect[3], first_rect[2],
+                )                                                 # :286-288
+            else:
+                imp2.roi = roi_module.Roi(
+                    first_rect[0], x[i], first_rect[2], first_rect[3],
+                )                                                 # :290
+            pp = profile_plot.ProfilePlot(imp2)                   # :291
+            profiles[i] = np.array(pp.get_profile(), dtype=np.float64)  # :292
+            if pp.get_min() < min_val:                            # :293
+                min_val = pp.get_min()                            # :294
+            if pp.get_max() > max_val:                            # :295
+                max_val = pp.get_max()                            # :296
+            if uncalibrated_od:                                   # :297
+                profiles[i] = self.od(profiles[i])                # :298
+        if uncalibrated_od:                                       # :300
+            min_val = self.od_min                                 # :301
+            max_val = self.od_max                                 # :302
+
+        if is_vertical:                                           # :305
+            plot_width = first_rect[3]                            # :306
+        else:
+            plot_width = first_rect[2]                            # :308
+        if plot_width < 650:                                      # :309
+            plot_width = 650                                      # :310
+        if is_vertical:                                           # :311
+            if plot_width > 4 * first_rect[3]:                    # :312
+                plot_width = 4 * first_rect[3]                    # :313
+        else:
+            if plot_width > 4 * first_rect[2]:                    # :315
+                plot_width = 4 * first_rect[2]                    # :316
+
+        if vertical_scale_factor == 0.0:                          # :319
+            vertical_scale_factor = 1.0
+        if horizontal_scale_factor == 0.0:                        # :320
+            horizontal_scale_factor = 1.0
+        if gui.screen_bounds_listener is not None:                # :321-323
+            _, _, screen_w, _ = gui.screen_bounds()
+            if screen_w > 0 and plot_width > screen_w - screen_w // 6:
+                plot_width = screen_w - screen_w // 6
+        plot_width = int(plot_width * horizontal_scale_factor)    # :324
+        plot_height = plot_width // 2                             # :325
+        if plot_height < 250:                                     # :326
+            plot_height = 250
+        plot_height = int(plot_height * vertical_scale_factor)    # :328
+        h = top_margin + n_lanes * plot_height + bottom_margin    # :329
+        ip = image_processor.Plane(
+            np.full((h, plot_width), 255, dtype=np.uint8), GRAY8,
+        )                                                         # :329-331
+        pen = image_processor._Pen(ip, 0, 1)                      # :332
+        pen.move_to(0, 0)                                         # :335
+        pen.line_to(plot_width - 1, 0)                            # :336
+        pen.line_to(plot_width - 1, h - 1)                        # :337
+        pen.line_to(0, h - 1)                                     # :338
+        pen.line_to(0, 0)                                         # :339
+        pen.move_to(0, h - 2)                                     # :340
+        pen.line_to(plot_width - 1, h - 2)                        # :341
+        s = imp.title + "; "                                      # :342
+        cal = imp.calibration                                     # :343
+        if cal.calibrated():                                      # :344
+            s += cal.value_unit                                   # :345
+        elif uncalibrated_od:                                     # :346
+            s += "Uncalibrated OD"                                # :347
+        else:
+            s += "Uncalibrated"                                   # :349
+        ip = ip.like(pen.pixels)
+        ip, _ = image_processor.draw_string(
+            ip, s, 5, top_margin, 12, color=(0, 0, 0),
+        )                                                         # :350-351
+        pen = image_processor._Pen(ip, 0, 1)
+        x_scale = float(plot_width) / len(profiles[1])            # :352
+        if (max_val - min_val) == 0.0:                            # :354
+            y_scale = 1.0                                         # :355
+        else:
+            y_scale = plot_height / (max_val - min_val)           # :357
+        for i in range(1, n_lanes + 1):                           # :358
+            profile = profiles[i]                                 # :359
+            top = (i - 1) * plot_height + top_margin              # :360
+            base = top + plot_height                              # :361
+            pen.move_to(0, base)                                  # :362
+            pen.line_to(int(len(profile) * x_scale), base)        # :363
+            pen.move_to(0, base - int((profile[0] - min_val) * y_scale))  # :364
+            for j in range(1, len(profile)):                      # :365
+                pen.line_to(
+                    int(j * x_scale + 0.5),
+                    base - int((profile[j] - min_val) * y_scale + 0.5),
+                )                                                 # :366
+        ip = ip.like(pen.pixels)
+        roi_module.line_width = 1                                 # :368
+        plots = Plots()                                           # :369
+        plots.set_processor("Plots of " + imp.short_title(), ip.pixels, ip.image_type)  # :370
+        plots.changes = True                                      # :371
+        plots.set_threshold(0.0, 0.0, image_processor.NO_LUT_UPDATE)  # :372
+        if cal.calibrated():                                      # :373
+            pixels_averaged = float(first_rect[2] if is_vertical else first_rect[3])  # :374
+            scale = math.sqrt((x_scale * y_scale) / pixels_averaged)  # :375
+            plots_cal = plots.calibration                         # :376
+            plots_cal.set_unit("unit")                            # :377
+            plots_cal.pixel_width = 1.0 / scale                   # :378
+            plots_cal.pixel_height = 1.0 / scale                  # :379
+        plots.show()                                              # :381
+        save_n_lanes = n_lanes                                    # :382
+        n_lanes = 0                                               # :383
+        save_id = 0                                               # :384
+        ip_lanes = None                                           # :386
+        toolbar.set_foreground_color((0, 0, 0))                   # :388
+        toolbar.set_tool(toolbar.LINE)                            # :389
+        win = WindowManager.current_window                        # :390
+        canvas = (
+            win.get_canvas()
+            if (win is not None and hasattr(win, "get_canvas"))
+            else plots.get_canvas()
+        )                                                         # :391
+        if isinstance(canvas, PlotsCanvas):                       # :392
+            plots_canvas = canvas                                 # :393
+        else:
+            plots_canvas = None                                   # :395
+
+    def od(self, profile):
+        """`od(double[])`, `GelAnalyzer.java:398-408`."""
+        for i in range(len(profile)):                             # :400
+            v = 0.434294481 * math.log(255.0 / (255.0 - profile[i]))  # :401
+            if v < self.od_min:                                   # :403
+                self.od_min = v
+            if v > self.od_max:                                   # :404
+                self.od_max = v
+            profile[i] = v                                        # :405
+        return profile                                            # :407
+
+    def outline_lanes(self) -> None:
+        """`outlineLanes()`, `GelAnalyzer.java:410-447`."""
+        from pyfiji.ij1 import image_processor, lut as lut_module
+
+        if gel is None or overlay is None:                        # :411
+            self.show("Data needed to outline lanes is no longer available.")  # :412
+            return                                                # :413
+        canvas = gel.get_canvas()                                 # :415
+        mag = canvas.get_magnification() if canvas is not None else 1.0
+        line_width = int(1.0 / mag)                               # :415
+        if line_width < 1:                                        # :416
+            line_width = 1                                        # :417
+        font_family = "Helvetica"                                 # :418
+        font_size = 12 * line_width                               # :418
+        ip = gel.processor()                                      # :419
+        ip_lanes_local = ip                                       # :420
+        if ip_lanes_local.image_type != GRAY8:                    # :421
+            ip_lanes_local = image_processor.convert_to_byte(ip_lanes_local, True)  # :422
+        ip_lanes_local = self.set_custom_lut(ip_lanes_local)      # :425
+        lanes = ImagePlus("Lanes of " + gel.short_title(),
+                          ip_lanes_local.pixels, ip_lanes_local.image_type)  # :426
+        if ip_lanes_local.palette is not None:
+            image_processor.set_color_model(lanes, lut_module.Lut(ip_lanes_local.palette))
+        lanes.changes = True                                      # :427
+        lanes.roi = gel.roi                                       # :428
+        gel.delete_roi()                                          # :429
+        for i in range(overlay.size()):                           # :430
+            roi = overlay.get(i)                                  # :431
+            r = roi.bounds_rect()                                 # :432
+            ip_lanes_local = image_processor.draw_rect(
+                ip_lanes_local, r[0], r[1], r[2], r[3], 1.0, line_width=line_width,
+            )                                                     # :433
+            s = str(i + 1)                                        # :434
+            sw = image_processor.get_string_width(
+                ip_lanes_local, s, font_size, "PLAIN",
+            )
+            if is_vertical:                                       # :435
+                yloc = r[1]                                       # :436
+                if yloc < line_width * 12:                        # :437
+                    yloc += line_width * 14
+                ip_lanes_local, _ = image_processor.draw_string(
+                    ip_lanes_local, s, r[0] + r[2] // 2 - sw // 2, yloc,
+                    font_size, "PLAIN", color=(255, 0, 0), family=font_family,
+                )                                                 # :438
+            else:
+                xloc = r[0] - sw - 2                              # :440
+                if xloc < line_width * 10:                        # :441
+                    xloc = r[0] + 2
+                ip_lanes_local, _ = image_processor.draw_string(
+                    ip_lanes_local, s, xloc, r[1] + r[3] // 2 + 6,
+                    font_size, "PLAIN", color=(255, 0, 0), family=font_family,
+                )                                                 # :442
+        lanes.plane()[...] = ip_lanes_local.pixels
+        lanes.delete_roi()                                        # :445
+        lanes.show()                                              # :446
+
+    @staticmethod
+    def set_custom_lut(ip):
+        """`setCustomLut(ImageProcessor)`, `GelAnalyzer.java:449-466`."""
+        from pyfiji.ij1 import lut as lut_module
+
+        if ip.palette is not None:                                # :450-456
+            palette = np.array(ip.palette, dtype=np.uint8, copy=True)
+        else:
+            palette = lut_module._grayscale_palette()
+        palette[1] = (255, 0, 0)                                  # :457-459
+        pixels = np.array(ip.pixels, copy=True)                   # :461
+        pixels[pixels == 1] = 0                                   # :462-464
+        return ip.like(pixels, palette=palette)                   # :460
+
+    @staticmethod
+    def get_gel_image():
+        """`getGelImage()`, `GelAnalyzer.java:472-474`."""
+        return gel
+
+    # -- notice helper -------------------------------------------------------
     @staticmethod
     def show(msg):
-        """show, GelAnalyzer.java:468-470 — `IJ.showMessage("Gel Analyzer", msg)`.
-
-        **One method, six call sites, four rows.** `:81`, `:95`, `:110`, `:125`, `:224` and
-        `:412` all funnel here, and the four rows this ticket leaves unbuilt each land on one
-        of them from the state the reference measured — which is the finding in the module
-        docstring, expressed as the fact that this three-line method is the whole gap.
-        (`PlotsCanvas` has two more `show(` calls at `:561` and `:638` and neither is this
-        method: they are `ResultsTable.show("Results")`, which is the *other* mechanism
-        `Label Peaks` waits on. Counting the name rather than the method finds eight.)
-
-        **Built by [#509](https://github.com/aseeber/PyFiji/issues/509), and the argument
-        against routing it to `IJ.error` is why it had to be built rather than redirected.**
-        That argument is `simple_commands.about_plugins_help`'s and it is not cosmetic:
-        `ij.error` records and logs so that an undrawable error is not swallowed, and it also
-        aborts a running macro (`Macro.abort`). `showMessage` does neither, and a notice that
-        cancelled the caller's macro would be a different application. The method that *does*
-        do neither is `ij.show_message`, whose `ij==null` arm is `System.out.println(msg)`
-        (`IJ.java:816-817`) — no store, no log, no abort, which is exactly the three absences
-        the old refusal was protecting.
-
-        Reached with a **title** ij1 supplies and `:817` drops, so `"Gel Analyzer"` is written
-        once here and is not in what a headless run prints. One statement, six call sites, and
-        the four rows that used to end here now split: `Select Next Lane` runs, and
-        `Plot Lanes`, `Re-plot Lanes` and `Label Peaks` go on refusing one and two statements
-        later for `ij.gui.ProfilePlot` and for the canvas — which is this module's original
-        finding read back after the box landed, and it held.
-        """
+        """show, GelAnalyzer.java:468-470 — `IJ.showMessage("Gel Analyzer", msg)`."""
         IJ.show_message(NOTICE_TITLE, msg)                             # :469
+
+
+def plot_lanes(imp, replot: bool = False) -> None:
+    """Module-level entry for `GelAnalyzer.plot_lanes`."""
+    GelAnalyzer().plot_lanes(imp, replot)
+
+
+def outline_lanes() -> None:
+    """Module-level entry for `GelAnalyzer.outline_lanes`."""
+    GelAnalyzer().outline_lanes()
+
+
+def set_custom_lut(ip):
+    """Module-level entry for `GelAnalyzer.set_custom_lut`."""
+    return GelAnalyzer.set_custom_lut(ip)
 
 
 #: `:174-179`'s message, transcribed rather than dropped, because it is the whole of the
