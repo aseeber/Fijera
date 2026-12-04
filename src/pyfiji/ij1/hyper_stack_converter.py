@@ -86,27 +86,9 @@ NOT TRANSCRIBED, each named where it is
 =======================================
 * ~~**`convertStackToHS` (`:164-246`) whole**~~ and ~~**`shuffle` (`:251-294`)**~~ — both
   **built by #580**, in `convert_stack_to_hs` and `shuffle`.
-* **`toHyperStack` (`:33-97`), the four-overload public static** — and **both halves of what
-  this bullet used to say were wrong**, which is the finding #580 took out of it.
-
-  ~~*"it reads the LUT accessor at `:87` — an `ImagePlus` member no file of this tree
-  holds"*~~: `ImagePlus.get_luts` arrived with the row, so the member is here.
-  ~~*"It has no caller here: nothing in ij1 calls it either"*~~: **`Projector.java:220`
-  does**, with the five-argument overload, and `ij1/projector.py` has carried a refusal
-  naming this method since [#376](https://github.com/aseeber/PyFiji/issues/376) — *while
-  quoting this bullet's reason approvingly*. So a
-  sentence that was false about ij1's own call graph on the day it was written was read,
-  cited and built on by a module three tickets later, and nothing in this repo could have
-  caught it: `claim_audit` reads **which class a sentence names** and has nothing to say
-  about whether its explanation is true, which is the hazard
-  [#572](https://github.com/aseeber/PyFiji/issues/572) named for refusal messages arriving
-  here on a *docstring* instead.
-
-  What is actually left is `:56-97` — the order-string lookup at `:65-73`, the two
-  `IllegalArgumentException` guards, and the assembly of parts this landing built
-  (`set_dimensions`, `shuffle`, `new_composite`, `get_luts`/`set_luts`, the overlay and the
-  flag). It stays out because its one caller in this tree is a refusal with a ticket of its
-  own; `projector.TO_HYPERSTACK_ABSENT` is where it is owed from.
+* ~~**`toHyperStack` (`:33-97`), the four-overload public static**~~ — **built in
+  `to_hyper_stack`** (with `HyperStackConverter.to_hyper_stack` as a staticmethod
+  alias), and `projector.do_hyperstack_projections` now calls it directly.
 * ~~**`shuffleVirtual`/`reorderVirtualStack` (`:107-160`)**~~ — **built by
   [#581](https://github.com/aseeber/PyFiji/issues/581)**, which built
   `ij1/virtual_stack.py` and with it `VirtualStack.setIndexes`, the one thing this pair
@@ -211,9 +193,60 @@ def to_stack(imp) -> None:
         imp.repaint_window()                                  # :103, `imp.draw()`
 
 
+def to_hyper_stack(imp, c: int, z: int, t: int,
+                   order: str | None = "xyczt",
+                   mode: str | None = "composite"):
+    """toHyperStack, HyperStackConverter.java:33-97 — static overloads merged.
+
+    Converts the specified stack into a hyperstack with ``c`` channels, ``z`` slices, and
+    ``t`` frames. Defaults ``order="xyczt"`` and ``mode="composite"`` match the 4- and
+    5-argument overloads at ``:33-42``.
+    """
+    n = imp.stack_size()                                      # :57
+    if n == 1:                                                # :58
+        raise ValueError("Stack required")                    # :59
+    if (imp.bit_depth() == 24                                 # :60
+            and mode is not None and mode.lower() == "composite"):
+        mode = "color"                                        # :61
+    if c * z * t != n:                                        # :62
+        raise ValueError("C*Z*T not equal stack size")        # :63
+    imp.set_dimensions(c, z, t)                               # :64
+    if order is None or order == "default" or order == "xyczt":   # :65
+        order = ORDERS[0]                                     # :66
+    int_order = CZT                                           # :67
+    for i, label in enumerate(ORDERS):                        # :68-73
+        if order == label:
+            int_order = i
+            break
+    converter = HyperStackConverter()
+    if int_order != CZT and imp.planes.is_virtual():          # :74
+        converter.reorder_virtual_stack(imp, int_order)       # :75
+    else:                                                     # :76
+        converter.shuffle(imp, int_order)                     # :77
+    imp2 = imp                                                # :78
+    int_mode = composite_image.COMPOSITE                      # :79
+    if mode is not None:                                      # :80
+        low = mode.lower()
+        if low == "color":                                    # :81
+            int_mode = composite_image.COLOR                  # :82
+        elif low == "grayscale":                              # :83
+            int_mode = composite_image.GRAYSCALE              # :84
+    if c > 1:                                                 # :86
+        luts = imp.get_luts()                                 # :87
+        if luts is not None and len(luts) < c:                # :88
+            luts = None                                       # :89
+        imp2 = composite_image.new_composite(imp, int_mode)   # :90
+        if luts is not None:                                  # :91
+            composite_image.set_luts(imp2, luts)              # :92
+    imp2.open_as_hyperstack = True                            # :94
+    imp2.set_overlay(imp.overlay)                             # :95
+    return imp2                                               # :96
+
+
 class HyperStackConverter:
-    """HyperStackConverter, HyperStackConverter.java:14-324. A `PlugIn`: `run(arg)` and five
-    methods, of which one is a row that runs and one is a row that refuses.
+    """HyperStackConverter, HyperStackConverter.java:14-324. A `PlugIn`: `run(arg)` and
+    methods including `to_hyper_stack` (`:33-97`), `convert_stack_to_hs`, and
+    `convert_hs_to_stack`.
 
     ij1's class comment names **three** commands — *"Stack to HyperStack", "RGB to HyperStack"
     and "HyperStack to Stack"* — and the middle one has no props entry in 1.54p:
@@ -222,6 +255,8 @@ class HyperStackConverter:
     The comment is one release behind its own table; `ij.plugin.CompositeConverter` is what
     `Image ▸ Color ▸ Make Composite` reaches now.
     """
+
+    to_hyper_stack = staticmethod(to_hyper_stack)
 
     #: `:18`, `static int ordering = CZT` — **a static the dialog writes on every click**
     #: (`:187`), and `docs/wayfinder/static-writers.tsv:24` has no row for it while it does
