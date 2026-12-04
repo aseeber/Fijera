@@ -271,9 +271,9 @@ def test_translate_moves_selected_or_all_and_preserves_type_and_properties():
     assert rm.get_roi(2).ys == (6, 6, 16)
     assert len(draws) == 2
 
-    # Fractional offset hits Roi.translate's NotTranscribed arm.
-    with pytest.raises(NotTranscribed):
-        rm.translate(0.5, 1.0)
+    # Fractional offset now runs via subpixel `Roi.translate` (`B32-4`).
+    rm.translate(0.5, 1.0)
+    assert rm.get_roi(0).float_bounds()[0] == pytest.approx(13.5)
 
 
 def test_macro_roi_manager_styling_and_options():

@@ -1211,7 +1211,7 @@ def test_to_hyperstack_has_exactly_one_caller_in_ij1_and_it_is_a_row_of_this_por
     docstring a second module quoted). So the claim is pinned against ij1's source: the
     caller set, and the absence of the retired sentence from the refusal that borrowed it.
     """
-    from pyfiji.ij1 import projector
+    from pyfiji.ij1 import hyper_stack_converter, projector
 
     callers = []
     for path in sorted(IJ1SRC.rglob("*.java")):
@@ -1224,9 +1224,8 @@ def test_to_hyperstack_has_exactly_one_caller_in_ij1_and_it_is_a_row_of_this_por
         "one caller in the whole tree, and #317's bullet said there were none")
     assert [n for _f, n in declarations] == [33, 34, 40, 41, 56], "the four overloads"
 
-    assert "no accessor" not in projector.TO_HYPERSTACK_ABSENT
-    assert "an accessor no file of this tree holds" not in projector.TO_HYPERSTACK_ABSENT, (
-        "ImagePlus.get_luts landed with this row, so that reason expired")
+    assert not hasattr(projector, "TO_HYPERSTACK_ABSENT")
+    assert hasattr(hyper_stack_converter, "to_hyper_stack")
     assert hasattr(ImagePlus, "get_luts")
 
 

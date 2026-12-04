@@ -57,7 +57,7 @@ def _isolated_state():
     saved_clip = functions_module._STRING_CLIPBOARD
     saved_clip_local = functions_module._STRING_CLIPBOARD_LOCAL
     saved_sys_clip = clipboard.system_clipboard
-    saved_redirect = getattr(IJ, "redirect_error_messages", False)
+    saved_redirect = IJ.redirecting_error_messages()
     saved_err = IJ.last_error_message
     saved_debug = options.debug_mode
     saved_scaling = image_converter.get_do_scaling()
@@ -93,7 +93,7 @@ def _isolated_state():
         functions_module._STRING_CLIPBOARD = saved_clip
         functions_module._STRING_CLIPBOARD_LOCAL = saved_clip_local
         clipboard.system_clipboard = saved_sys_clip
-        IJ.redirect_error_messages = saved_redirect
+        IJ.redirect_error_messages(saved_redirect)
         IJ.last_error_message = saved_err
         options.debug_mode = saved_debug
         image_converter.set_do_scaling(saved_scaling)
@@ -189,9 +189,9 @@ def test_ij_rename_results_one_and_two_arg_and_redirect_error_messages():
 
     # IJ.redirectErrorMessages clears last_error_message and sets redirect flag.
     IJ.last_error_message = "stale error"
-    IJ.redirect_error_messages = False
+    IJ.redirect_error_messages(False)
     _run_macro("IJ.redirectErrorMessages();")
-    assert IJ.redirect_error_messages is True
+    assert IJ.redirecting_error_messages() is True
     assert IJ.last_error_message is None
 
 

@@ -25,10 +25,10 @@ def _clean_env():
     macro.set_options(None)
     macro.reset_abort()
     IJ.set_macro_running(False)
-    IJ.error_message = None
+    IJ.last_error_message = None
     yield
     IJ.set_macro_running(False)
-    IJ.error_message = None
+    IJ.last_error_message = None
     macro.set_options(None)
     macro.reset_abort()
     interpreter.Interpreter.instance = None
@@ -162,13 +162,13 @@ def test_roi_manager_tables_emptied_and_boolean_commands():
     rm.add_roi(Roi(8, 8, 16, 16))
     rm.and_()
     assert "More than one item" in (IJ.get_error_message() or "")
-    IJ.error_message = None
+    IJ.last_error_message = None
     rm.xor()
     assert "More than one item" in (IJ.get_error_message() or "")
-    IJ.error_message = None
+    IJ.last_error_message = None
     rm.combine()
     assert "More than one item" in (IJ.get_error_message() or "")
-    IJ.error_message = None
+    IJ.last_error_message = None
     macro.reset_abort()
 
     # Add 2nd overlapping ROI and 3rd disjoint ROI

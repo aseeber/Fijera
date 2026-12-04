@@ -754,17 +754,21 @@ def test_the_global_read_is_the_constant_false_and_the_call_graph_says_why():
                                "ScaleDialog.java:113"]
 
 
-def test_the_global_arm_of_the_apply_refuses_and_the_default_arm_does_not():
-    """`:197`. `setGlobalCalibration(null)` is faithfully nothing in a runtime with no global
-    calibration to clear, so the default arm is complete and only the ticked one is not."""
+def test_the_global_arm_of_the_apply_sets_global_calibration():
+    """`:197` (`setGlobalCalibration`) now sets and clears global calibration (`B32-4`)."""
+    from pyfiji.ij1 import image_plus
+
     imp = specimen_a()
     cal = imp.calibration
     answers = _default_answers(imp)
-    with pytest.raises(NotTranscribed) as caught:
+    try:
         image_properties.apply_properties(imp, cal, cal.copy(), answers[:-1] + [True])
-    assert "setGlobalCalibration" in str(caught.value)
-    assert image_properties.apply_properties(imp, cal, cal.copy(), answers) == (
-        False, False, False)
+        assert image_plus.get_global_calibration() is not None
+        assert image_properties.apply_properties(imp, cal, cal.copy(), answers) == (
+            False, False, False)
+        assert image_plus.get_global_calibration() is None
+    finally:
+        image_plus.set_global_calibration(None)
 
 
 # ------------------------------------------- Properties...: the seeds the dialog shows

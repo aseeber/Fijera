@@ -246,12 +246,17 @@ def test_calibrator_signed_16bit_and_validate_x_and_errors(monkeypatch):
     assert c.do_curve_fitting([-1.0, 2.0], [1.0, 2.0], curve_fitter.LOG) is None
     assert c.curve_fit_error is not None
 
-    # global2 still refuses with GLOBAL_CALIBRATION_ABSENT
+    # global2 sets global calibration (`B32-4`), and we clear it + _x_text/_y_text afterward
     c_glob = calibrator.Calibrator()
     c_glob.choice_index = c_glob.inverter_index()
     c_glob.global2 = True
-    with pytest.raises(NotTranscribed, match="setGlobalCalibration"):
+    try:
         c_glob.calibrate(ImagePlus("g", np.zeros((1, 1, 1, 2, 2), dtype=np.uint8), GRAY8))
+        assert ImagePlus.get_global_calibration() is not None
+    finally:
+        ImagePlus.set_global_calibration(None)
+        calibrator._x_text = ""
+        calibrator._y_text = ""
 
 
 def test_calibrator_run_custom_index_and_display_range_reset(monkeypatch):

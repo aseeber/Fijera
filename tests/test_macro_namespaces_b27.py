@@ -355,8 +355,7 @@ def test_roi_manager_namespace():
 
     _assert_macro_error("RoiManager.setGroup(300);", "Group out of range")
     _assert_macro_error("RoiManager.nope();", "Unrecognized RoiManager function")
-    with pytest.raises(NotTranscribed):
-        _run('RoiManager.multiCrop("dir", "tif");')
+    _run('RoiManager.multiCrop("unused", "show");')
 
 
 # ---------------------------------------------------------------------------

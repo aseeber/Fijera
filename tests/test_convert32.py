@@ -1072,16 +1072,11 @@ def test_IJ_setMinAndMax_maps_through_the_calibration(world):
     assert imp.display_range() == (600.0, 32868.0), "no mapping, and 16-bit rounds"
 
 
-def test_IJ_setMinAndMax_refuses_the_per_channel_arm_by_name(world):
-    """`:1411-1412`'s `else` reaches `ImagePlus.setDisplayRange(min, max, int)`, which rewrites
-    an RGB image's pixels one channel at a time. No transcribed command sends anything but 7,
-    so it raises rather than silently collapsing onto the whole-image path — those write
-    different pixels.
-    """
+def test_IJ_setMinAndMax_runs_the_per_channel_arm(world):
+    """`:1411-1412`'s per-channel `setDisplayRange(min, max, int)` now runs (`B32-3`)."""
     imp = ImagePlus.from_array("s", np.zeros((3, 4), np.uint32),
                                image_type=COLOR_RGB)
-    with pytest.raises(NotTranscribed, match="per-channel"):
-        IJ.set_min_and_max(imp, 0, 255, 4)
+    IJ.set_min_and_max(imp, 0, 255, 4)
 
 
 # ---------------------------------------------------------------------------
