@@ -69,7 +69,6 @@ from __future__ import annotations
 import numpy as np
 
 from pyfiji.ij1 import image_plus, image_processor
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.plugin_filter import (DOES_ALL, KEEP_PREVIEW, PARALLELIZE_STACKS,
                                       SUPPORTS_MASKING)
 
@@ -706,8 +705,6 @@ class ImageMath:
             return plane
         if arg == "macro":                                    # :136-137
             return self._apply_macro(plane, roi)              # :137
-        if arg in NOT_TRANSCRIBED:
-            raise NotTranscribed(NOT_TRANSCRIBED[arg])
         # ij1's chain has no `else`: an unknown arg falls off the end of `run` and the
         # processor is returned untouched (`:138-140`). Transcribed as that, and not as an
         # error, because `Executer` reaching this class with an arg outside the table would
@@ -1045,6 +1042,7 @@ class ImageMath:
         from pyfiji.ij1 import prefs
         from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.interpreter import Interpreter
+        from pyfiji.ij1.java_math import cast_int
         from pyfiji.ij1.tokenizer import Tokenizer
         from pyfiji.ij1.window_manager import WindowManager
 
@@ -1078,21 +1076,41 @@ class ImageMath:
             inc = rh // 50                                    # :263
             if inc < 1:                                       # :264
                 inc = 1
-            if image_processor.is_signed_16_bit(plane):       # :333
-                raise NotTranscribed(
-                    "ImageMath.applyMacro:333-347's signed-16-bit arm reads each pixel "
-                    "through ip.getPixelValue and writes it back through "
-                    "ip.putPixelValue, and PyFiji's image_processor has no "
-                    "put_pixel_value — the calibrated inverse of pixel_values. The other "
-                    "three arms (8-bit, 16-bit unsigned, RGB and 32-bit float) are built")
+            signed16 = image_processor.is_signed_16_bit(plane)  # :333
             pixels1 = plane.pixels
-            fresh = _blank_like(pixels1) if has_get_pixel else pixels1.copy()
+            # `:333-347` (signed 16-bit) writes directly through putPixelValue without
+            # allocating a blank `pixels2` copy for `hasGetPixel`, so pixels outside the ROI
+            # remain intact.
+            fresh = (pixels1.copy() if signed16 or not has_get_pixel
+                     else _blank_like(pixels1))
+            c_table = plane.c_table if signed16 else None
             bit_depth = plane.bit_depth
             for y in range(y0, y0 + rh):
                 if show_progress and y % inc == 0:            # :273-274
                     IJ.show_progress_index(y - y0, rh)
                 interp.set_variable("y", float(y))            # :275
                 for x in range(x0, x0 + rw):
+                    if signed16:                              # :333-347
+                        # ShortProcessor.getPixelValue (:401) -> cTable[raw & 0xffff]
+                        v = float(c_table[int(pixels1[y, x]) & 0xFFFF])  # :339
+                        interp.set_variable("v", v)           # :340
+                        if has_x:
+                            interp.set_variable("x", float(x))  # :341
+                        if has_a:
+                            interp.set_variable("a", _angle((height - y - 1) - h2, x - w2))
+                        if has_d:
+                            interp.set_variable("d", _distance(x - w2, y - h2))
+                        interp.run(PC_START)                  # :344
+                        # ShortProcessor.putPixelValue (:374-384)
+                        val = interp.get_variable("v")        # :345
+                        if float(c_table[0]) == -32768.0:     # ShortProcessor.java:376
+                            val += 32768.0                    # ShortProcessor.java:377
+                        if val > 65535.0:                     # ShortProcessor.java:378
+                            val = 65535.0                     # ShortProcessor.java:379
+                        elif val < 0.0:                       # ShortProcessor.java:380
+                            val = 0.0                         # ShortProcessor.java:381
+                        fresh[y, x] = cast_int(val + 0.5)     # ShortProcessor.java:382
+                        continue
                     if has_x:
                         interp.set_variable("x", float(x))    # :280
                     if has_a:
@@ -1352,11 +1370,6 @@ class ImageMath:
         elif self.arg in BINARY_DIALOGS:                      # :446-451
             title, prompt = BINARY_DIALOGS[self.arg]
             self._get_binary_value(title, prompt, self.and_value, imp, pfr)
-        elif self.arg in NOT_TRANSCRIBED:
-            raise NotTranscribed(
-                f"{NOT_TRANSCRIBED[self.arg]}. Its dialog would be "
-                f"ImageMath.showDialog's {self.arg!r} arm — see image_math.DIALOGS and "
-                f"image_math.BINARY_DIALOGS for the fifteen that are built")
         # **Six args reach here with `gd` still `None` and that is not a fall-through.**
         # `log`, `exp`, `sqr`, `sqrt`, `abs` and `reciprocal` are in neither dialog table
         # because ij1's chain has no arm for them either: they take no argument, so

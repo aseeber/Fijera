@@ -116,24 +116,23 @@ writes it, and `apply_scale`'s own docstring is where the arm is argued.
 NOT TRANSCRIBED, each named where it is: `gd.setSmartRecording` (`:83`, `:85`), whose flag
 has had three readers since [#597](https://github.com/aseeber/PyFiji/issues/597) and whose
 absence is why `tests/test_recorder.py` files `Set Scale...` under `DIFFERS` — this port
-records `pixel=1` where ij1 leaves it out; the `IJ.recording()` block of `actionPerformed`
+records `pixel=1` where ij1 leaves it out; and the `IJ.recording()` block of `actionPerformed`
 (`:195-201`), unbuilt rather than unreachable now that `IJ.recording()` answers an open
-Recorder window; and
-`ImagePlus.setGlobalCalibration` with the two statements behind the same checkbox —
-`GLOBAL_CALIBRATION_ABSENT` below, which is `ij1/image_properties.py`'s absence reached by
-the second of the three writers that could set it.
+Recorder window. `ImagePlus.setGlobalCalibration` (`:113`), `WindowManager.repaintImageWindows`
+(`:115`), `FileOpener.setShowConflictMessage` (`:119`), and `Line.getRawLength` (`:41`)
+are all transcribed.
 """
 from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import generic_dialog
+from pyfiji.ij1 import file_opener, generic_dialog, image_plus
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import URL2, d2s
 from pyfiji.ij1.image_plus import java_double_string
 from pyfiji.ij1.plugin_filter import DOES_ALL, NO_CHANGES
 from pyfiji.ij1.roi import LINE, RECTANGLE
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 #: `IJ.angstromSymbol`, `IJ.java:58` — `'Å'`, LATIN CAPITAL LETTER A WITH RING ABOVE.
 #: A field of `ij.IJ` and not of this class, kept here because `apply_scale:87` is the only
@@ -177,43 +176,6 @@ SCALE_PLACEHOLDER = "Scale: 12345.789 pixels per centimeter"
 #: button says what clicking it does, which is why it is 136 px wide and why the panel it
 #: sits in is what sets this dialog's minimum width above its own fields.
 UNSCALE_LABEL = "Click to Remove Scale"
-
-#: What the *Global* checkbox's three statements wait on. **Not a `MENU_GAPS` entry and
-#: therefore not a `command_survey.MECHANISM_NAMES` name**: the committed cell's click does
-#: not reach it — both of ADR 0014's specimens are uncalibrated, so `global1` is false, the
-#: box opens clear and `getNextBoolean` answers false — and a second name in the queue with
-#: no row behind it is dead vocabulary. `RAW_LENGTH_ABSENT`'s rule, one constant down.
-#:
-#: **It is reachable by a gesture as of [#553](https://github.com/aseeber/PyFiji/issues/553)
-#: and that is the honest difference from the three other absences this module names**: a
-#: user who ticks *Global* and presses OK gets this raise where ij1 would have set a static.
-#: `ij1/image_properties.py` has had exactly that shape since
-#: [#525](https://github.com/aseeber/PyFiji/issues/525) — same checkbox, same three
-#: statements, same raise on the true arm — and this row is the second of the three writers
-#: ij1 has. `run`'s own docstring carries the call graph that makes the absence a fact rather
-#: than a gap.
-GLOBAL_CALIBRATION_ABSENT = (
-    "ImagePlus.setGlobalCalibration (ImagePlus.java:2753-2760), the static that makes one "
-    "calibration answer for every open image (:113). ADR 0007 section 7 moved it to "
-    "application state and nothing built the accessor, so ImagePlus.getGlobalCalibration is "
-    "permanently null here and :29's global1 is the constant False. The two statements "
-    "behind the same checkbox go with it: WindowManager.repaintImageWindows (:115), which "
-    "this package has no repaint of any kind for, and FileOpener.setShowConflictMessage "
-    "(:119) -- which ij1/file_opener.py does have, and which is therefore the one of the "
-    "three that is declined for its neighbours rather than for itself")
-
-
-#: `seed_from_roi`'s line arm, `:40-42`. **Not a `MENU_GAPS` entry and therefore not a
-#: `command_survey.MECHANISM_NAMES` name**: no click of this row reaches it — ADR 0014's
-#: precondition is a rectangle and the dialog above refuses before any selection type
-#: matters — and a second name in the queue with no row behind it is dead vocabulary.
-#: `batch_converter.CONVERSION_ABSENT`'s rule.
-RAW_LENGTH_ABSENT = (
-    "ij.gui.Line.getRawLength (Line.java:439-441), the uncalibrated hypotenuse of the two "
-    "endpoints. ADR 0007 keeps the selection's shape as a type field on one Roi class, so "
-    "there is no Line subclass to hold x1,y1,x2,y2 and no method to measure between them -- "
-    "ij1/roi.py counts a LINE selection as two coordinates (:684) and stores neither. "
-    "Only a line selection reaches it")
 
 
 def get_decimal_places(n: float) -> int:
@@ -342,7 +304,8 @@ def seed_from_roi(roi):
     length = "0.00"                                               # :34
     if roi is not None:                                           # :39
         if roi.type == LINE:                                      # :40
-            raise NotTranscribed(f"PyFiji has no {RAW_LENGTH_ABSENT}")   # :41
+            measured = roi.get_raw_length()                       # :41
+            length = d2s(measured, 2)                             # :42
         if roi.type == RECTANGLE:                                 # :43
             _x, _y, width, height = roi.float_bounds()            # :44
             measured = max(width, height)                         # :45
@@ -646,35 +609,10 @@ class ScaleDialog:
         None of the four parameters is read: `NO_CHANGES` is set and this class writes a
         calibration, never a pixel.
 
-        `:29`'s `boolean global1 = imp.getGlobalCalibration()!=null;` is transcribed as the
-        constant `False`, which is `straightener.py:30-37`'s reading of a test whose subject
-        has no door. ADR 0007 §7 moved ij1's `static globalCalibration` to application state
-        and nothing built the accessor, and the reason that is a fact rather than a gap is
-        the call graph: ij1 has exactly **three** writers that can make it non-null —
-        `ScaleDialog:113`, `Calibrator:199` and `ImageProperties:197` — and they are this
-        row, `Analyze ▸ Calibrate...` (which refuses too, one widget later) and
-        `Image ▸ Properties...`. Every other site in ij1 (`FileOpener:500`, `Analyzer:486`,
-        `Slicer:103`) clears it or restores what it just cleared. So no PyFiji gesture can
-        produce a non-null global calibration, and the two rows that *read* one are two of
-        the three that could have set it.
-
-        **This sentence said `Image ▸ Properties...` "has no module in this package at all"
-        until [#319](https://github.com/aseeber/PyFiji/issues/319), and that half went
-        false while the reading it supports stayed true.** `ij1/image_properties.py` exists
-        now and its `GLOBAL_CALIBRATION_ABSENT` points back here rather than re-deriving the
-        call graph; what makes the conclusion survive is that the new module refuses too —
-        one widget *earlier* than this one. The third writer being built would have ended
-        the argument, and a reader who found the module and not this correction would have
-        had no way to tell which.
-
-        `imp.getCalibration()` is `self.imp.calibration` for the same reason: ij1's accessor
-        (`ImagePlus.java:2736-2745`) returns a copy of the global one when there is one and
-        the image's own otherwise, and only the second arm is reachable here.
+        `:29`'s `boolean global1 = imp.getGlobalCalibration()!=null;` reads the
+        application-wide global calibration (`image_plus.get_global_calibration()`).
         """
-        # :29 — see the docstring. The constant, with the call graph behind it. It had a
-        # `noqa: F841` until #553 and does not need one now: `:73` reads it, which is the
-        # *Global* checkbox's initial state and the one use ij1 has for it before `:114`.
-        global1 = False
+        global1 = image_plus.get_global_calibration() is not None  # :29
         cal = self.imp.calibration                                # :31
         cal_orig = cal.copy()                                     # :32
         is_calibrated = cal.scaled()                              # :33
@@ -729,20 +667,25 @@ class ScaleDialog:
         if not cal.equals(cal_orig):                              # :109
             self.imp.set_calibration(cal)                         # :110
             self.imp.changes = True                               # :111
-        if global2:                                               # :113
-            raise NotTranscribed(f"PyFiji has no {GLOBAL_CALIBRATION_ABSENT} yet")
-        # `:113`'s `imp.setGlobalCalibration(global2?cal:null)` on the false arm is
-        # `setGlobalCalibration(null)`, which is faithfully nothing in a runtime that has
-        # no global calibration to clear. `ij1/image_properties.py:730` is the same pair of
-        # lines on the other row that could write one.
-        #
-        # `:114`'s `global2 || global2!=global1` is therefore `False || False!=False`: both
-        # disjuncts are false, so this row always takes the `else` and repaints its own
-        # window. `WindowManager.repaintImageWindows` (`:115`) is named above with the
-        # static it goes with rather than here, because the two cannot come apart.
-        self.imp.repaint_window()                                 # :117
-        # `:118-119` — `FileOpener.setShowConflictMessage(true)`, guarded by
-        # `global2 && global2!=global1`, which is false for the same reason.
+        image_plus.set_global_calibration(cal if global2 else None)  # :113
+        if global2 or global2 != global1:                         # :114
+            ids = WindowManager.get_id_list()                     # :115
+            if ids is None:
+                self.imp.repaint_window()
+            else:
+                seen = False
+                for image_id in ids:
+                    imp2 = WindowManager.get_image(image_id)
+                    if imp2 is not None:
+                        imp2.repaint_window()
+                        if imp2 is self.imp:
+                            seen = True
+                if not seen:
+                    self.imp.repaint_window()
+        else:                                                     # :116
+            self.imp.repaint_window()                             # :117
+        if global2 and global2 != global1:                        # :118
+            file_opener.set_show_conflict_message(True)           # :119
 
 
 # ---------------------------------------------------------------------------

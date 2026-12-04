@@ -122,7 +122,7 @@ object ij1 built on the way.
 WHAT IS STILL NOT TRANSCRIBED
 =============================
 In ij1's order, and all of it reachable only from a widget or macro arm not yet built:
-`multiMeasure:1100-1207`; `multiCrop:1338-1378`;
+`multiMeasure:1100-1207`; `multiCrop:1338-1378` (the dialog; `multiCrop(String, String)` at `:1380-1421` is transcribed);
 `options:1918-1959` with its `Prefs.showAllSliceOnly` and `useNamesAsLabels` writes;
 `scale:2407-2425`, `rotate:2437-2469` and `translate:2491-2507`; and the remaining popup dialogs.
 
@@ -1029,16 +1029,11 @@ class RoiManager:
             else if (altKeyDown) addRoi(true);
             else addRoi(false);
 
-        **`addAndDraw` is not built** and the shift arm therefore refuses by name:
-        `:537-549` adds and then runs `Edit ▸ Draw` over the image inside an `Undo` bracket,
-        which is a second row's worth of work. The alt arm reaches `promptForName`, which is
-        `BUTTON_REFUSALS["Rename..."]`'s dialog by another door.
+        The shift arm delegates to `add_and_draw` (`:537-549`); the alt arm reaches
+        `promptForName`, which is `BUTTON_REFUSALS["Rename..."]`'s dialog by another door.
         """
         if shift_key_down:                                        # :349
-            raise NotTranscribed(                                 # :350
-                "PyFiji has no RoiManager.addAndDraw, which adds the selection and then "
-                "runs Edit > Draw over the image inside an Undo.COMPOUND_FILTER bracket "
-                "(RoiManager.java:537-549) yet")
+            return self.add_and_draw(alt_key_down)                # :350
         if alt_key_down:                                          # :351
             return self.add_roi_prompting(True)                   # :352
         return self.add_roi_prompting(False)                      # :354
@@ -3135,6 +3130,86 @@ class RoiManager:
         if imp is not None:                                       # :2515
             imp.draw()                                            # :2516
 
+    def multi_crop(self, directory: str, options: str = ""):
+        """`multiCrop(String, String)`, `RoiManager.java:1380-1421`."""
+        import os
+        import numpy as np
+        from pyfiji.ij1 import ij as ij_module  # noqa: PLC0415
+        from pyfiji.ij1 import image_stack, overlay as overlay_module  # noqa: PLC0415
+
+        imp = self.get_image()                                    # :1381
+        if imp is None:                                           # :1382-1383
+            return
+        roi_orig = imp.roi                                        # :1384
+        rois = self.get_selected_rois_as_array()                  # :1385
+        # `ImagePlus.crop(Roi[], "slice")`, `ImagePlus.java:2593-2621`
+        images = []
+        n_rois = len(rois)
+        for i in range(n_rois):
+            crop_roi = rois[i]
+            name = crop_roi.name
+            if imp.stack_size() > 1:
+                pos = crop_roi.position
+                if 1 <= pos <= imp.stack_size():
+                    imp.set_slice(pos)
+            imp.set_roi(crop_roi)
+            cropped = imp.crop()
+            if crop_roi.type != roi_module.RECTANGLE:
+                crop_roi2 = crop_roi.clone()
+                crop_roi2.set_location(0, 0)
+                cropped.set_roi(crop_roi2)
+            name2 = f"{i + 1:03d}_{imp.title}"
+            cropped.set_title(name if name is not None else name2)
+            cropped.set_overlay(None)
+            images.append(cropped)
+        if options is None:                                       # :1387
+            options = ""
+        if "show" in options:                                     # :1388
+            if images:
+                w = max(im.width for im in images)                # ImageStack.java:664-669
+                h = max(im.height for im in images)
+                first = images[0]
+                first_plane = first.plane()
+                planes = []
+                for im in images:
+                    p = im.plane()
+                    if p.shape != (h, w):
+                        padded = np.zeros((h, w), dtype=first_plane.dtype)
+                        ph, pw = p.shape[:2]
+                        padded[:ph, :pw] = p
+                        p = padded
+                    planes.append(p)
+                cm = first.color_model
+                lo, hi = first.processor().range()
+                stack = image_stack.Stack(
+                    w, h, first.image_type, planes, lo, hi,
+                    None if cm is None else cm.palette,
+                )
+                if first.bit_depth() in (16, 32):                 # ImageStack.java:675-679
+                    stack.dmin, stack.dmax = image_stack.DOUBLE_MAX, 0.0
+                img_stack = image_stack.image_of(
+                    "CROPPED_" + self.get_title(), stack)         # :1390
+                ov = overlay_module.Overlay.create_stack_overlay(rois)  # :1391
+                img_stack.set_overlay(ov)                         # :1392
+                img_stack.show()                                  # :1393
+            if roi_orig is None:                                  # :1394-1395
+                imp.delete_roi()
+        if "save" in options:                                     # :1397
+            fmt = "tif"                                           # :1398
+            if "png" in options:                                  # :1399
+                fmt = "png"
+            if "jpg" in options:                                  # :1400
+                fmt = "jpg"
+            out_dir = "" if directory is None else os.fspath(directory)
+            if out_dir:
+                out_dir = ij_module.add_separator(out_dir)
+                os.makedirs(out_dir, exist_ok=True)
+            for i, im in enumerate(images):                       # :1401
+                bx, by, _bw, _bh = rois[i].bounds_rect()          # :1402
+                title = f"{_pad_zeros(bx, 4)}-{_pad_zeros(by, 4)}"  # :1403
+                path = f"{out_dir}{title}.{fmt}"                  # :1404
+                IJ.save_as(im, fmt, path)                         # :1405
+
     @staticmethod
     def _refuse_verb(cmd):
         """One of `_RUN_COMMAND_LADDER`'s verbs, named by the method it stops on.
@@ -3222,6 +3297,14 @@ class RoiManager:
                 "GenericDialog, whose OK and Cancel labels are swapped to Discard and Save "
                 "as Overlay (RoiManager.java:2672-2679) yet")
         imp.draw()                                                # :2682
+
+
+def _pad_zeros(n: int, digits: int) -> str:
+    """`IJ.pad(int, int)` — zero-pad `n` on the left to at least `digits` characters."""
+    s = str(int(n))
+    if len(s) < digits:
+        return "0" * (digits - len(s)) + s
+    return s
 
 
 def multi_measure(imp, rois, append_results=False):

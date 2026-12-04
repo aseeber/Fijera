@@ -53,9 +53,9 @@ WHAT IS REFUSED, AND WHY EACH REFUSAL IS NARROW
   than anything this port draws. So the branch is still always None here and there is still
   nothing to refuse — for a different reason, and the reason is the half of `ij.gui.Plot`
   that is about serialisation rather than about pixels.
-* **`ij.process.FHT`** — `setupFFTSave` (`:137-150`), reached only when the image has an
-  `FHT` property *and* the path contains `"FFT of "`. Both conditions are unreachable
-  without an FFT.
+* ~~**`ij.process.FHT`**~~ — `setup_fft_save` (`:137-150`) is now transcribed,
+  unwrapping the `"FHT"` property into a 32-bit `ImagePlus` when saving an `"FFT of "`
+  path via TIFF or ZIP.
 * **The other ten formats — the *path* arms, and since
   [#449](https://github.com/aseeber/PyFiji/issues/449) only those.** `saveAsGif(path)`,
   `saveAsJpeg(path)`, `saveAsZip(path)`, `saveAsRaw(path)`, `saveAsText(path)`,
@@ -207,8 +207,8 @@ class FileSaver:
         if self.fi.n_images > 1:                                   # :90-93, :99-100
             return self.save_as_tiff_stack(path)
 
+        self.setup_fft_save(path)                                  # :101-102
         imp, fi = self.imp, self.fi
-        self._refuse_fft(path)                                     # :101-102
         fi.info = imp.info if imp.info else None                   # :103
         # `:104-108`. `hasImageStack()` is `stack!=null` (`ImagePlus.java:3509-3511`) — a
         # lazily built field, so this is a question about the session and not about the
@@ -249,20 +249,27 @@ class FileSaver:
         if fi.n_images == 1:                                       # :182-185
             IJ.error("FileSaver", "This is not a stack")
             return False
-        if imp.planes.is_virtual():                                # :186-188
-            raise NotTranscribed(
-                "FileSaver.saveAsTiffStack on a virtual stack (FileSaver.java:186-207): "
-                "ij1 sets fi.virtualStack, refuses to save in place (:193-196) and fills "
-                "the slice labels from a separate loop that stops at the first null "
-                "(:199-206). PyFiji's two lazy plane sources -- image_plus.FilePlanes "
-                "and ij1/virtual_stack.py -- are the nearest thing and "
-                "ij1/image_writer.py refuses the four write*VirtualStack arms; building "
-                "either half without the save-in-place refusal could overwrite the file "
-                "being read")
+        virtual_stack = imp.planes.is_virtual()                    # :186
         fi.info = imp.info if imp.info else None                   # :189
         fi.description = self.get_description_string()             # :190
-        fi.slice_labels = tuple(imp.slice_label(n)                 # :209
-                                for n in range(1, fi.n_images + 1))
+        if virtual_stack:                                          # :191
+            ofi = imp.original_file_info()                         # :192
+            if path is not None and ofi is not None:               # :193
+                ofi_path = (ofi.directory or "") + (ofi.file_name or "")
+                same_path = (
+                    bool(ofi.file_name)
+                    and (path == ofi_path
+                         or os.path.normcase(os.path.abspath(path))
+                         == os.path.normcase(os.path.abspath(
+                             os.path.join(ofi.directory or "", ofi.file_name)))))
+                if same_path:
+                    self._error("TIFF virtual stacks cannot be saved in place.")  # :194
+                    return False                                   # :195
+            fi.slice_labels = self._virtual_slice_labels(imp, fi)  # :197-207
+            self._ensure_virtual_pixels(imp, fi)
+        else:
+            fi.slice_labels = tuple(imp.slice_label(n)             # :209
+                                    for n in range(1, fi.n_images + 1))
         self._save_roi_and_overlay()                               # :210-211
         fi.properties = imp.properties_as_array()                  # :212
         if imp.composite:                                          # :213
@@ -473,17 +480,17 @@ class FileSaver:
         `hasImageStack()` and `saveAsTiffStack` fills a loop. ij1 asks `imp.getStack()`,
         which *builds* the stack if there is none, so the array always exists here.
 
-        NOT TRANSCRIBED, both shared with `save_as_tiff` and neither reachable:
-        `:309-312`'s `Plot.PROPERTY_KEY` block, which wants `ij.gui.Plot`; and
-        `:317-318`'s `fi.virtualStack`, which is `save_as_tiff_stack`'s refusal one
-        statement on — a virtual stack reaches the same `FilePlanes` guard here.
+        NOT TRANSCRIBED: `:309-312`'s `Plot.PROPERTY_KEY` `toByteArray()` block
+        (same `ObjectOutputStream` omission noted in the module docstring). Both the
+        `"FFT of "` FHT unwrap (`:296-297`) and virtual-stack encoding (`:317-318`) are
+        transcribed.
         """
         if path is None:                                           # :287
             path = self.get_path("TIFF/ZIP", ".zip")
             if path is None:                                       # a cancel: ij1's own
                 return False
+        self.setup_fft_save(path)                                  # :296-297
         imp, fi = self.imp, self.fi
-        self._refuse_fft(path)                                     # :296-297
         if not path.endswith(".zip"):                              # :298-299
             path = path + ".zip"
         name = self.name                                           # :300-301
@@ -497,16 +504,19 @@ class FileSaver:
         fi.info = imp.info if imp.info else None                   # :307
         fi.properties = imp.properties_as_array()                  # :308
         self._save_roi_and_overlay()                               # :313-314
-        fi.slice_labels = tuple(imp.slice_label(n)                 # :315
-                                for n in range(1, fi.n_images + 1))
+        if imp.planes.is_virtual():                                # :317-318
+            has_get_label = hasattr(imp.planes, "get_slice_label")
+            fi.slice_labels = tuple(
+                (imp.planes.get_slice_label(n) if has_get_label else None)
+                or imp.slice_label(n)
+                for n in range(1, fi.n_images + 1))
+            if fi.n_images > 1:
+                self._ensure_virtual_pixels(imp, fi)
+        else:
+            fi.slice_labels = tuple(imp.slice_label(n)             # :315
+                                    for n in range(1, fi.n_images + 1))
         if imp.composite:                                          # :316
             self.save_display_ranges_and_luts(imp, fi)
-        if fi.n_images > 1 and imp.planes.is_virtual():
-            raise NotTranscribed(                                  # :317-318
-                "FileSaver.saveAsZip of a virtual stack (FileSaver.java:317-318) sets "
-                "fi.virtualStack, which sends TiffEncoder down the arm "
-                "ij1/image_writer.py refuses: the four write*VirtualStack arms are not "
-                "transcribed. The same absence stops saveAsTiffStack at FileSaver.java:186")
         try:                                                       # :320-334
             self._encode_zip_to(path, fi, name)
         except OSError as e:
@@ -969,21 +979,66 @@ class FileSaver:
             return None
         return tuple(roi_encoder.save_as_byte_array(roi) for roi in overlay)
 
-    def _refuse_fft(self, path) -> None:
-        """`:101-102` — `setupFFTSave` when the image is an FHT and the path says so.
+    def setup_fft_save(self, path: str | None = None) -> None:
+        """FileSaver.setupFFTSave, FileSaver.java:137-150 — unwrap FHT for saving.
 
-            if (imp.getProperty("FHT")!=null && path.contains("FFT of "))
-                setupFFTSave();
-
-        Both conditions, so a path containing `FFT of ` on an ordinary image does
-        nothing. PyFiji has no `ij.process.FHT` and no property map to hold one, so this
-        can only fire the day one arrives — which is what the check is for, rather than
-        an unreachable branch nobody notices going live.
+        When ``path`` is provided, checks ``"FFT of " in path`` (matching the guards at
+        ``:101-102`` and ``:296-297``); when omitted, runs unconditionally as ij1's private
+        method does. Rebuilds ``self.imp`` and ``self.fi`` from ``imp.get_property("FHT")``
+        (or ``imp.fht``).
         """
-        if getattr(self.imp, "fht", None) is not None and "FFT of " in path:
-            raise NotTranscribed(
-                "FileSaver.setupFFTSave (FileSaver.java:137-150) rebuilds the ImagePlus "
-                "from its FHT property before writing; ij.process.FHT is not transcribed")
+        from pyfiji.ij1 import fht as fht_mod, image_plus, lut as lut_mod
+
+        if path is not None and "FFT of " not in path:              # :101, :296
+            return
+        obj = self.imp.get_property("FHT")                          # :138
+        if obj is None:
+            obj = getattr(self.imp, "fht", None)
+        if obj is None:                                             # :139
+            return
+        fht = obj if isinstance(obj, fht_mod.FHT) else None         # :140
+        if fht is None:                                             # :141
+            return
+        imp2 = image_plus.ImagePlus.from_array(                     # :144
+            self.imp.title, fht.plane.pixels,
+            image_type=fht.plane.image_type)
+        if fht.original_color_model is not None and fht.original_bit_depth != 24:  # :142-143
+            cm = fht.original_color_model
+            imp2.color_model = (cm if isinstance(cm, lut_mod.Lut)
+                                else lut_mod.Lut(cm))
+        imp2.set_property("Info", self.imp.get_property("Info"))    # :145
+        imp2.set_properties(self.imp.properties_as_array())         # :146
+        imp2.set_calibration(self.imp.calibration)                  # :147
+        self.imp = imp2                                             # :148
+        self.fi = self.imp.get_file_info()                          # :149
+
+    @staticmethod
+    def _virtual_slice_labels(imp, fi):
+        """FileSaver.java:197-207 — virtual slice labels, stopping if slice 1 is null."""
+        labels = None                                               # :197
+        n_slices = fi.n_images                                      # :198
+        has_get_label = hasattr(imp.planes, "get_slice_label")
+        for i in range(1, n_slices + 1):                            # :199
+            label = (imp.planes.get_slice_label(i)
+                     if has_get_label else imp.slice_label(i))      # :200
+            if i == 1 and label is None:                            # :201-202
+                break
+            if labels is None:                                      # :203-204
+                labels = [None] * n_slices
+            labels[i - 1] = label                                   # :205
+        return tuple(labels) if labels is not None else None        # :207
+
+    @staticmethod
+    def _ensure_virtual_pixels(imp, fi) -> None:
+        """Populate ``fi.pixels`` via ``get_processor(i)`` / ``plane`` for TiffEncoder."""
+        if fi.pixels is not None:
+            return
+        if hasattr(imp.planes, "get_processor"):
+            fi.pixels = [imp.planes.get_processor(i).pixels
+                         for i in range(1, fi.n_images + 1)]
+        else:
+            fi.pixels = [imp.plane(*imp.position_from_index(i))
+                         for i in range(1, fi.n_images + 1)]
 
     # -- plumbing ----------------------------------------------------------
     def _encode_to(self, path, fi) -> None:
