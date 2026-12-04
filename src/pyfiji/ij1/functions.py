@@ -1903,38 +1903,40 @@ class Functions:
         `Font.BOLD` is 1 and `Font.ITALIC` is 2; a third flag at the same bit would
         double-count.
 
-        NOT TRANSCRIBED: `:3184-3189`'s `"user"` arm, which reads
-        `TextRoi.getDefaultFontName/Size/Style` and `TextRoi.isAntialiased` — four static
-        preferences `ij1/text_roi.py` does not carry (it is sizing, not state).
+        `:3184-3189`'s `"user"` arm reads `TextRoi.getDefaultFontName/Size/Style` and
+        `TextRoi.isAntialiased` from `ij1/text_roi.py`.
         """
+        from pyfiji.ij1 import text_roi
         from pyfiji.ij1.interpreter import _to_lower_us
 
         name = self.get_first_string()                            # :3181
+        size = 0                                                  # :3182
         style = 0                                                 # :3183
         if name == "user":                                        # :3184
-            raise NotTranscribed(
-                "TextRoi.getDefaultFontName/getDefaultFontSize/getDefaultFontStyle and "
-                "isAntialiased (TextRoi.java:332-369), the four statics setFont(\"user\") "
-                "reads (Functions.java:3185-3188) — ij1/text_roi.py is the sizing half "
-                "and holds no defaults")
-        size = _jint(self.get_next_arg())                         # :3191
-        # `:3192`, grouped as Java groups it — see the docstring. ADR 0001 is Windows, so
-        # `IJ.isMacOSX()` is false and the ternary's false arm is what runs.
-        self.antialiasedText = size >= 14                         # :3192
-        if self.interp.next_token() == ord(','):                  # :3193
-            styles = _to_lower_us(self.get_last_string())         # :3194
-            if "bold" in styles:                                  # :3195
-                style += 1                                        # Font.BOLD
-            if "italic" in styles:                                # :3196
-                style += 2                                        # Font.ITALIC
-            if "nonscal" in styles:                               # :3197
-                self.nonScalableText = True
-            if "anti" in styles:                                  # :3198
-                self.antialiasedText = True
-            if "non-" in styles or "no-" in styles:               # :3199
-                self.antialiasedText = False
-        else:
-            self.interp.get_right_paren()                         # :3201
+            name = text_roi.get_default_font_name()               # :3185
+            size = text_roi.get_default_font_size()               # :3186
+            style = text_roi.get_default_font_style()             # :3187
+            self.antialiasedText = text_roi.is_antialiased()      # :3188
+            self.interp.get_right_paren()                         # :3189
+        else:                                                     # :3190
+            size = _jint(self.get_next_arg())                     # :3191
+            # `:3192`, grouped as Java groups it — see the docstring. ADR 0001 is Windows, so
+            # `IJ.isMacOSX()` is false and the ternary's false arm is what runs.
+            self.antialiasedText = size >= 14                     # :3192
+            if self.interp.next_token() == ord(','):              # :3193
+                styles = _to_lower_us(self.get_last_string())     # :3194
+                if "bold" in styles:                              # :3195
+                    style += 1                                    # Font.BOLD
+                if "italic" in styles:                            # :3196
+                    style += 2                                    # Font.ITALIC
+                if "nonscal" in styles:                           # :3197
+                    self.nonScalableText = True
+                if "anti" in styles:                              # :3198
+                    self.antialiasedText = True
+                if "non-" in styles or "no-" in styles:           # :3199
+                    self.antialiasedText = False
+            else:
+                self.interp.get_right_paren()                     # :3201
         self.font = (name, style, size)                           # :3203
         self.fontSet = False                                      # :3204
 

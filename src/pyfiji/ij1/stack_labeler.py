@@ -118,11 +118,11 @@ from __future__ import annotations
 import math
 
 from pyfiji.ij1 import (image_processor, image_statistics, image_stack, macro, measurements,
-                        plugin_filter, prefs, rank_filters, toolbar)
+                        plugin_filter, prefs, rank_filters, text_roi, toolbar)
 from pyfiji.ij1.image_plus import java_int_cast
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, URL2, d2s
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.overlay import Overlay
 
 #: `java.awt.Font`'s style bits as `fonts.py` spells them, which is the seam ADR 0007 puts
 #: between `new Font(name, style, size)` and a table keyed on a triple. `roi_decoder._FONT_STYLE`
@@ -235,37 +235,8 @@ def reset() -> None:
 #: been read — and **neither is a `MENU_ROWS` gap**, because no click on a resident stack
 #: reaches either: `:220`'s arm needs *Use overlay* ticked and `:150`'s needs *Use text tool
 #: font*, and `:65-66` clears both on every macro-driven click.
-NOT_TRANSCRIBED = {
-    "overlay": (
-        "ij.gui.TextRoi's four-argument constructor, which StackLabeler.drawLabel:233 uses "
-        "on the arm :220 takes when Use overlay is ticked -- with setNonScalable(true) at "
-        ":235, which ij1/roi.py has no field for and which text_roi.draw_text names as an "
-        "absence with no producer. ij1/text_roi.py is the measuring half, the seven statics "
-        "and -- since #636 -- the drawing half, and none of those is a four-argument "
-        "constructor. Below :201 and unreachable from a click"),
-    "font": (
-        "TextRoi.getDefaultFontName and getDefaultFontStyle, which "
-        "StackLabeler.dialogItemChanged:151 reads on the Use_text tool font arm. "
-        "~~ij1/text_roi.py carries neither~~ -- it has carried both since #623, and #636 "
-        "re-read this sentence and found it stale rather than wrong-headed: what is left "
-        "undecided is whether a style this port has measured no glyphs for should reach "
-        "fonts.java_font_metrics at all, which is Label...'s own call and not this "
-        "landing's. The arm is false on every macro-driven click because :66 forces the "
-        "static off, so nothing measured reaches it either way"),
-}
-
-
-def _refuse(key: str, detail: str = ""):
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `z_axis_profiler._refuse`'s contract, repeated for its reason: `MENU_GAPS` hands its value
-    to `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second spelling
-    inside a method body is how the two drift. `detail` is appended rather than spliced, so
-    the mechanism's sentence is a prefix of every message and `mechanism_named` matches it
-    wherever it is raised.
-    """
-    tail = f". {detail}" if detail else ""
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet{tail}")
+#: All arms of `StackLabeler` are now transcribed (`font` and `overlay` retired).
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 # --------------------------------------------------------------------------- ij.util.Tools
@@ -599,7 +570,8 @@ class StackLabeler:
         if gd.invalid_number:                                    # :149
             return False
         if use_text_tool_font:                                   # :150-151
-            _refuse("font")
+            self.font = (text_roi.get_default_font_name(),
+                         text_roi.get_default_font_style(), font_size)
         else:                                                    # :152-153
             self.font = ("SansSerif", 0, font_size)
         if y < font_size:                                        # :154
@@ -798,17 +770,27 @@ class StackLabeler:
                 frame = pos[1]
         if use_overlay:                                           # :220
             if image == 1:                                        # :221
-                self.overlay = []                                 # :222
+                self.overlay = Overlay()                          # :222
                 if self.base_overlay is not None:                 # :223
                     for roi in list(self.base_overlay):           # :224-225
-                        self.overlay.append(roi)
-                roi = getattr(self.imp, "roi", None)              # :226
-                bounds = roi.bounds() if roi is not None else None   # :227
-                self.yoffset = bounds[3] if bounds is not None else font_size   # :228
-            if self.first_frame <= frame <= self.last_frame:      # :230
-                _refuse("overlay", f"The label it was placing is {s!r} on slice {image}")
-            # `:241-242` — `if (image==imp.getStackSize()||previewing) imp.setOverlay(overlay)`.
-            # Below the refusal on every path that reaches the loop at all.
+                        self.overlay.add(roi)
+                roi = getattr(self.imp, "roi", None)              # :227
+                bounds = roi.bounds() if roi is not None else None   # :228
+                self.yoffset = bounds[3] if bounds is not None else font_size   # :229
+            if self.first_frame <= frame <= self.last_frame:      # :231
+                xloc = x if label_format() == LABEL else x + self.max_width - text_width   # :232
+                roi = text_roi.create(                            # :233
+                    xloc, y - self.yoffset, s,
+                    (self.font[0], style, self.font[2]))
+                roi.stroke_color = self.color                     # :234
+                roi.set_non_scalable(True)                        # :235
+                if self.imp.is_hyperstack():                      # :236
+                    roi.set_position(pos[0], pos[1], pos[2])      # :237
+                else:                                             # :238
+                    roi.set_position(image)                       # :239
+                self.overlay.add(roi)                             # :240
+            if image == self.imp.stack_size() or self.previewing:   # :242
+                self.imp.set_overlay(self.overlay)                # :243
         elif self.first_frame <= frame <= self.last_frame:        # :244
             # `:245` — `ip.setColor(color)`. `draw_string` takes the ink as an argument.
             antialiased = image_processor.antialiased_text(       # :246
