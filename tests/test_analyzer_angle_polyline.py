@@ -220,14 +220,16 @@ def test_analyzer_measure_polyline_and_freeline(roi_type):
 
 
 def test_analyzer_wide_polyline_still_refuses():
+    """Batch 33 (`B33-2`) built `Analyzer.measure_length`, so wide polylines now measure cleanly."""
     imp = image_plus.ImagePlus("wide", np.zeros((16, 16), dtype=np.uint8), image_plus.GRAY8)
     imp.roi = roi_module.Roi(
         1, 1, 6, 6, type=roi_module.POLYLINE, stroke_width=2.0,
         xs=[1, 7, 7], ys=[1, 1, 7],
     )
-    analyzer.set_results_table(results_table.ResultsTable())
-    with pytest.raises(NotTranscribed):
-        analyzer.Analyzer(imp).measure()
+    rt = results_table.ResultsTable()
+    analyzer.set_results_table(rt)
+    analyzer.Analyzer(imp).measure()
+    assert rt.size() == 1
 
 
 def test_macro_make_line_polyline_measure_and_profile():

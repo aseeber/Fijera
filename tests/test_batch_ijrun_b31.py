@@ -276,8 +276,6 @@ def test_batch_processor_folder_virtual_stack_and_run_test(tmp_path, monkeypatch
     assert int(out_b.plane()[0, 0]) == 205
 
     # Virtual stack mode saves padded slices, then invokes Image Sequence... ("use" virtual stack).
-    from pyfiji.ij1.shortfall import NotTranscribed
-
     vs_out = tmp_path / "vs_out"
     vs_out.mkdir()
     stack_arr = np.stack([np.full((4, 4), 5, dtype=np.uint8),
@@ -286,8 +284,8 @@ def test_batch_processor_folder_virtual_stack_and_run_test(tmp_path, monkeypatch
     bp_vs.virtual_stack = ImagePlus.from_array("vstack", stack_arr)
     bp_vs.macro = 'run("Invert");'
     bp_vs.format = "TIFF"
-    with pytest.raises(NotTranscribed, match="virtual stack"):
-        bp_vs.process("", str(vs_out))
+    # Batch 33 (`B33-4`) built directory-backed VirtualStack in FolderOpener (`use`), so this runs cleanly.
+    bp_vs.process("", str(vs_out))
     assert (vs_out / "00001.tif").exists()
     assert (vs_out / "00002.tif").exists()
     assert int(IJ.open_image(str(vs_out / "00001.tif")).plane()[0, 0]) == 250

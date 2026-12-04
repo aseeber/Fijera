@@ -375,14 +375,22 @@ def test_crop_points_and_overlay_commands_measure_point_roi():
     # Disjoint -> None
     assert roi_module.crop_points(pts, Roi(40, 40, 5, 5)) is None
 
-    # OverlayCommands.measure with PointRoi inside area ROI reaches Analyzer.measurePoint
-    # (not PointRoi.crop refusal), and restores imp.roi when disjoint.
+    # OverlayCommands.measure with PointRoi inside area ROI reaches Analyzer.measurePoint,
+    # which Batch 33 (`B33-2`) built, and restores imp.roi afterward.
+    from pyfiji.ij1 import analyzer as analyzer_mod, results_table as rt_mod
     imp = ImagePlus("pts.tif", np.zeros((1, 1, 1, 32, 32), dtype=np.uint8), GRAY8)
     imp.set_overlay([pts])
     imp.roi = Roi(24, 24, 6, 6)
     WindowManager.set_current_image(imp)
-    with pytest.raises(NotTranscribed, match="Analyzer\\.measurePoint"):
+    saved_rt = analyzer_mod.get_results_table()
+    rt = rt_mod.ResultsTable()
+    analyzer_mod.set_results_table(rt)
+    try:
         overlay_commands.measure()
+        assert imp.roi == Roi(24, 24, 6, 6)
+        assert rt.size() >= 1
+    finally:
+        analyzer_mod.set_results_table(saved_rt)
 
     # Disjoint point set crops to None and skips Analyzer without measuring whole image.
     imp.roi = Roi(0, 0, 2, 2)
