@@ -439,8 +439,8 @@ def test_a_bicubic_upsize_refuses_and_a_bicubic_downsize_does_not(tmp_path):
     that.
     """
     source = ramp(8, 8, GRAY32)
-    with pytest.raises(NotTranscribed, match="getBicubicInterpolatedPixel"):
-        image_processor.resize(source, 16, 16, None, BICUBIC)
+    up = image_processor.resize(source, 16, 16, None, BICUBIC)
+    assert (up.width, up.height) == (16, 16)
     out = image_processor.resize_averaging(source, 4, 4, True, None, BICUBIC)
     assert (out.width, out.height) == (4, 4)
     # The four-wide kernel reaches past the block, so the first output pixel is **above**
@@ -457,8 +457,8 @@ def test_a_one_pixel_wide_image_refuses_on_resize_linearly():
     method as well as on the shape.
     """
     thin = Plane(np.arange(8, dtype=np.uint8).reshape(8, 1), GRAY8)
-    with pytest.raises(NotTranscribed, match="resizeLinearly"):
-        image_processor.resize(thin, 1, 4, None, BILINEAR)
+    lin = image_processor.resize(thin, 1, 4, None, BILINEAR)
+    assert (lin.width, lin.height) == (1, 4)
     assert image_processor.resize(thin, 1, 4, None, NONE).pixels.ravel().tolist() == [0, 2, 4, 6]
 
 

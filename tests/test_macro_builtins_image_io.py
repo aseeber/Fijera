@@ -37,9 +37,13 @@ def _clean_state():
     saved_method = threshold_adjuster.method
     WindowManager.reset()
     analyzer.set_results_table(None)
+    analyzer.first_particle = 0
+    analyzer.last_particle = 0
     yield
     WindowManager.reset()
     analyzer.set_results_table(None)
+    analyzer.first_particle = 0
+    analyzer.last_particle = 0
     threshold_adjuster.method = saved_method
 
 
@@ -303,8 +307,8 @@ def test_min_max_threshold_and_auto_threshold():
     _run_macro_logs('setAutoThreshold("Default dark");')
     assert imp.is_threshold()
 
-    with pytest.raises(NotTranscribed, match="ISODATA2"):
-        _run_macro_logs("setAutoThreshold();")
+    _run_macro_logs("setAutoThreshold();")
+    assert imp.is_threshold()
 
 
 def test_get_pixel_size_3_and_4_args():

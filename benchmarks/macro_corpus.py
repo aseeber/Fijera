@@ -306,6 +306,7 @@ def reset_pyfiji_state() -> None:
         fractal_box_counter as fbc,
         functions as functions_mod,
         image_converter,
+        image_plus,
         image_processor,
         interpreter,
         macro,
@@ -328,6 +329,9 @@ def reset_pyfiji_state() -> None:
     IJ.set_text_panel(None)
     IJ.redirect_error_messages(False)
     IJ.last_error_message = None
+    calibrator._x_text = ""
+    calibrator._y_text = ""
+    image_plus.set_global_calibration(None)
 
     interpreter.Interpreter.set_batch_mode(False)
     macro.set_options(None)

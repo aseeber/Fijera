@@ -45,6 +45,8 @@ def _reset_global_state():
     prev_slice_only = prefs.show_all_slice_only
     prev_conflict = file_opener.show_conflict_message
     image_plus.set_global_calibration(None)
+    calibrator._x_text = ""
+    calibrator._y_text = ""
     prefs.set(prefs.SHOW_ALL_SLICE_ONLY, True)
     macro.set_options(None)
     WindowManager.reset()
@@ -52,6 +54,8 @@ def _reset_global_state():
         yield
     finally:
         image_plus.set_global_calibration(prev_global)
+        calibrator._x_text = ""
+        calibrator._y_text = ""
         prefs.set(prefs.SHOW_ALL_SLICE_ONLY, prev_slice_only)
         file_opener.set_show_conflict_message(prev_conflict)
         macro.set_options(None)
@@ -139,6 +143,7 @@ def test_calibrator_sets_and_clears_global_calibration():
     plugin2.setup("", imp1)
     plugin2.global1 = image_plus.get_global_calibration() is not None
     assert plugin2.global1 is True
+    plugin2.old_function = imp1.calibration.function
     plugin2.global2 = False
     plugin2.choice_index = 0
     plugin2.unit = "Gray Value"

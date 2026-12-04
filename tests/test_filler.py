@@ -46,6 +46,15 @@ ENV = fs.read_env()
 GROUPS = sorted({r["group"] for r in REF})
 
 
+@pytest.fixture(autouse=True)
+def _reset_particle_span():
+    analyzer.first_particle = 0
+    analyzer.last_particle = 0
+    yield
+    analyzer.first_particle = 0
+    analyzer.last_particle = 0
+
+
 def _divergences(rows):
     """Every cell of `rows` where PyFiji and the reference disagree, as printable text."""
     out = []
@@ -657,16 +666,10 @@ def test_the_float_arm_of_polygon_filler_has_a_caller_at_last():
     assert np.asarray(mask).dtype == np.uint8
 
 
-def test_the_polyline_arm_of_convert_line_to_area_refuses_and_no_click_reaches_it():
-    """`Roi.convertLineToArea`'s `else` (`Roi.java:2763-2820`) walks a polyline building a
-    rectangle per segment and a triangle per joint.
-
-    `Filler.fill:101` guards on `isStraightLine()`, so the only caller in this tree cannot
-    reach it — which is what makes the refusal safe and is why it is named rather than
-    silently narrowed.
-    """
-    with pytest.raises(NotTranscribed, match="polyline"):
-        roi_module.line_area_mask(fs.make_roi("polyline"))
+def test_the_polyline_arm_of_convert_line_to_area_now_runs():
+    """`Roi.convertLineToArea`'s `else` (`Roi.java:2763-2820`) now runs for polylines (`B32-4`)."""
+    mask = roi_module.line_area_mask(fs.make_roi("polyline"))
+    assert mask is not None and np.any(mask[2])
     assert fs.make_roi("polyline").is_line()
     row = [r for r in _group("row") if r["arg"] == "fill" and r["roi"] == "polyline"]
     assert len(row) == 1

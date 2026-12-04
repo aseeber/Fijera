@@ -241,14 +241,14 @@ def test_transformer_uses_float_half_center_unlike_rotator():
     assert roi.line_ends(imp_r.overlay[0]) == pytest.approx((14.0, 5.0, 14.0, 15.0), abs=1e-4)
 
 
-def test_transformer_subpixel_and_fractional_shift_reach_roi_translate_refusal():
-    # Overlay.rotate runs cleanly; Overlay.translate_double downstream meets Roi.translate:295-298
+def test_transformer_subpixel_and_fractional_shift_run_via_roi_translate():
+    # Overlay.rotate runs and Overlay.translate_double completes via Roi.translate (`B32-4`)
     imp_rect = ImagePlus.from_array("rect_t.tif", np.zeros((20, 20), np.uint8))
     imp_rect.overlay = Overlay([Roi(4, 4, 6, 6)])
     plugin_rect = transformer.Transformer()
     plugin_rect.setup("right", imp_rect)
-    with pytest.raises(NotTranscribed, match=r"Roi\.translate:295-298"):
-        plugin_rect.run(image_processor.Plane(imp_rect.plane(), GRAY8))
+    plugin_rect.run(image_processor.Plane(imp_rect.plane(), GRAY8))
+    assert len(imp_rect.overlay) == 1
 
     # 21 x 20 -> diff1 = 0.5, diff2 = -0.5 (fractional shift) on a non-subpixel LINE
     imp_frac = ImagePlus.from_array("frac_t.tif", np.zeros((20, 21), np.uint8))
@@ -257,5 +257,5 @@ def test_transformer_subpixel_and_fractional_shift_reach_roi_translate_refusal()
     ])
     plugin_frac = transformer.Transformer()
     plugin_frac.setup("right", imp_frac)
-    with pytest.raises(NotTranscribed, match=r"Roi\.translate:295-298"):
-        plugin_frac.run(image_processor.Plane(imp_frac.plane(), GRAY8))
+    plugin_frac.run(image_processor.Plane(imp_frac.plane(), GRAY8))
+    assert len(imp_frac.overlay) == 1

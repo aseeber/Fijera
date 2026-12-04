@@ -170,7 +170,11 @@ jobs:
             tests/test_fft_complete_b31.py \
             tests/test_calibrator_stats_b31.py \
             tests/test_batch_ijrun_b31.py \
-            tests/test_roi_geometry_zaxis_b31.py
+            tests/test_roi_geometry_zaxis_b31.py \
+            tests/test_bicubic_maxfinder_b32.py \
+            tests/test_stacks_projector_saver_b32.py \
+            tests/test_ij_macros_rm_corpus_b32.py \
+            tests/test_globalcal_overlay_roi_b32.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

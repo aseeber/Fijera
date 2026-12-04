@@ -89,6 +89,8 @@ class _StubTextWindow:
 
 @pytest.fixture(autouse=True)
 def _clean_b32_state():
+    from pyfiji.ij1 import calibrator, image_plus
+
     saved_tw = text_window.show_listener
     saved_od = open_dialog.show_listener
     saved_gd = generic_dialog.show_listener
@@ -105,6 +107,9 @@ def _clean_b32_state():
     IJ.set_text_panel(None)
     IJ.last_error_message = None
     IJ.redirect_error_messages(False)
+    calibrator._x_text = ""
+    calibrator._y_text = ""
+    image_plus.set_global_calibration(None)
     analyzer.get_results_table().reset()
     analyzer.set_measurements(M.AREA | M.MEAN | M.MIN_MAX)
     rm = rm_mod.get_roi_manager()
@@ -125,7 +130,11 @@ def _clean_b32_state():
     open_dialog.reset()
     arr_tbl.clear_named_tables()
     IJ.set_text_panel(None)
+    IJ.last_error_message = None
     IJ.redirect_error_messages(False)
+    calibrator._x_text = ""
+    calibrator._y_text = ""
+    image_plus.set_global_calibration(None)
     analyzer.get_results_table().reset()
     Interpreter.set_batch_mode(False)
 

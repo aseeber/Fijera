@@ -2866,7 +2866,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **344 -> 341 with Batch 28 (2026-12-01, B28)**: net -3 refusing defs (`ZProjector`, `CurveFitter.get_plot`, `RoiManager.set_properties` vs `macro_builtins_ui_misc` / `macro_builtins_image_io`).
     # **330 -> 316 with Batch 30 (2026-12-03, B30)**: -14 net refusing defs (`CurveFitter`, `LineGraphAnalyzer`, `ImageConverter`/`StackConverter`, `macro_builtins_roi_color`).
     # **316 -> 295 with Batch 31 (2026-12-03, B31)**: -21 net refusing defs across FFT, calibration/stats, batch/`IJ.run`/3D filters/rotator/splitter, and ROI/Z-axis modules.
-    assert port_barrier.REFUSING_DEFS == 295
+    # **295 -> 264 with Batch 32 (2026-12-03, B32)**: -31 net refusing defs across bicubic/`MaximumFinder`, `ImageCalculator`/`Projector`/`ImageMath`/`FileSaver`, `IJ`/`RoiManager`, and global-cal/`OverlayCommands`/`Roi`.
+    assert port_barrier.REFUSING_DEFS == 264
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit

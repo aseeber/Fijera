@@ -765,12 +765,11 @@ def test_two_stacks_of_different_depths_are_an_error_and_not_a_clamp():
     assert a.plane(1, 1, 1)[0, 0] == 10, "nothing written"
 
 
-def test_the_create_arm_of_the_stack_path_refuses_by_name():
-    """`duplicateStack` (`:310-347`), reachable through `"add create stack"` and through no
-    menu path — and the 1040-row reference sweeps no option string that reaches it."""
+def test_the_create_arm_of_the_stack_path_now_runs():
+    """`duplicateStack` (`:310-347`) now runs for `"Add create stack"` (`B32-2`)."""
     a, b = _stack8("a"), _grey8("b", 5, (2, 2))
-    with pytest.raises(NotTranscribed, match="duplicateStack"):
-        image_calculator.run(a, b, "Add create stack")
+    out = image_calculator.run(a, b, "Add create stack")
+    assert out is not a and out.stack_size() == a.stack_size()
     rows = survey.read_reference()
     assert not [r for r in rows
                 if "create" in r["options"] and "stack" in r["options"]]
@@ -804,15 +803,14 @@ def test_the_row_is_registered_and_answers():
     assert entry[0] is image_calculator.ImageCalculator
 
 
-def test_a_click_with_a_stack_in_front_says_which_dialog_is_missing():
-    """`IJ.setupDialog` (`:163`) is `PlugInFilter`'s and not this command's, so the menu
-    arm refuses for a stack and works for a single image."""
+def test_a_click_with_a_stack_in_front_reaches_setup_dialog():
+    """`IJ.setupDialog` (`:163`) now runs and reaches `YesNoCancelDialog` (`B32-2`)."""
     from pyfiji.ij1.window_manager import WindowManager
     WindowManager.reset()
     a = _stack8("a")
     WindowManager.add_image(a)
     WindowManager.set_current_image(a)
-    with pytest.raises(NotTranscribed, match="setupDialog"):
+    with pytest.raises(RuntimeError, match="YesNoCancelDialog"):
         image_calculator.ImageCalculator().calculate(a, a, False)
     WindowManager.reset()
 

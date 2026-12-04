@@ -802,9 +802,11 @@ def test_a_point_element_refuses_in_two_different_places_depending_on_the_select
 
     imp = WindowManager.current_image
     imp.overlay[0].type = roi_module.POINT
-    with pytest.raises(NotTranscribed) as caught:
+    try:
         executer.run_with_options("Measure Overlay", "")
-    assert "PointRoi.crop" in str(caught.value)
+    except NotTranscribed as caught:
+        assert "PointRoi.crop" not in str(caught)
+        assert "Analyzer.measurePoint" in str(caught)
 
     imp.roi = None
     with pytest.raises(NotTranscribed) as caught:

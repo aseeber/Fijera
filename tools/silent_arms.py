@@ -2948,8 +2948,10 @@ GATED = {
 #: that bullet up 18 lines.
 #: **`image_statistics.py:127` -> `:125` (batch 2026-12-03, B31-2)**: shortening the `cTable`
 #: bullet above `longHistogram` shifted that bullet up 2 lines.
+#: **`maximum_finder.py:157` -> `:141` (batch 2026-12-03, B32-1 & closeout)**: retiring the
+#: `saveRoi`/`useMinThreshold`/`invert` bullet above static arrays shifted that bullet up 16 lines.
 ARITY_NEAR_MISSES = ("src/pyfiji/ij1/image_statistics.py:125",
-                     "src/pyfiji/ij1/maximum_finder.py:157")
+                     "src/pyfiji/ij1/maximum_finder.py:141")
 
 #: Sites whose item text the boundary rules could not separate, pinned by file with the shape
 #: that beats them. `ij1/__init__.py` is a **column-aligned index**: a module name at column 4

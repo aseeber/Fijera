@@ -133,13 +133,6 @@ NOT TRANSCRIBED, each named rather than dropped
     `SEGMENTED` `findMaxima` returns null with maxima present; and `IJ.debugMode` shows
     a "Segmentation Movie" of selected levels (`:1123-1128`, `:1216-1219`). Both named on
     `_watershed_segment`, along with `addProgress` and the `IJ.log("ERROR")` at `:1190`.
-  * **`imp.saveRoi()` and the `PointRoi` (`:200-202`, `:778-786`), `useMinThreshold`
-    (`:209`), and `ip.invert()` for 16-bit, 32-bit and RGB (`:213-215`) are all
-    transcribed.** `POINT_SELECTION` calls `imp.save_roi()` and installs a `roi.POINT`
-    selection (the visual `PointRoi.setSize(3/4)` sizing at `:781-784` has no field on
-    PyFiji's `Roi`); `USE_MIN_THRESHOLD` reads `imp.min_threshold` when `imp.is_threshold()`
-    holds; and `_inverted_copy` delegates to `image_processor.invert` across all four pixel
-    types.
   * **The threshold warning** (`:171-183`) is **no longer here** — #167 transcribed it
     whole, `thresholdWarningShown` and the `return false` included, because
     `IJ.showMessageWithCancel` turned out to be four lines over a `GenericDialog` and not

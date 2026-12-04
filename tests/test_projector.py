@@ -462,7 +462,7 @@ MUTANTS = (
     (pj, "_idiv", _idiv_that_answers_zero, 2),
     (pj, "_z_extent", _z_extent_like_the_other_two_arms, 7),
     (pj, "_processor_roi", _roi_ignoring_is_area, 5),
-    (pj, "_first_frame", _frame_repaired, 2),
+    (pj, "_first_frame", _frame_repaired, 4),
     (pj, "_round_half_up", _round_as_math_round, 2),
     (pj, "_byte", _clamping_byte, 0),
     (pj, "_short", _identity_short, 0),

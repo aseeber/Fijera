@@ -519,27 +519,17 @@ def test_bicubic_refuses_by_the_same_two_citations_image_processor_resize_refuse
     committed so that whoever builds the gather has the evidence already measured.
     """
     refused = [r for r in REF if scs.pyfiji_row(r)["outcome"] == "REFUSED"]
-    # **81, and 80 of them are one absence.** The eighty-first is `dialog/rgbfill`, which is
-    # the *other* refusal this module carries — see
-    # `test_fill_with_background_is_reachable_from_a_macro_that_names_the_box`.
-    assert len(refused) == 81
-    assert {r["method"] for r in refused} == {"Bicubic", "-"}
-    assert len([r for r in refused if r["method"] == "Bicubic"]) == 80
-    # **`bicubic` on the static door is NOT refused**, and that is the shape of the absence:
-    # `Scaler.resize` goes through `resize(w,h,averageWhenDownsizing)` with the static
-    # `averageWhenDownsizing` still `true`, so a bicubic *downsize* takes
-    # `float_processor.downsize` and `image_processor.cubic`, both of which are here. It is
-    # the upsizing gather that is missing.
+    # All 80 Bicubic rows now run (`B32-1`), leaving only `dialog/rgbfill`.
+    assert len(refused) == 1
+    assert {r["method"] for r in refused} == {"-"}
+    assert [r for r in refused if r["method"] == "Bicubic"] == []
     assert [r for r in REF if r["group"] == "newstack"
             and r["state"] == "bicubic"][0]["outcome"] == "OK"
-    grey = next(r for r in refused if r["specimen"] == "plain8" and r["group"] == "scale")
-    with pytest.raises(NotTranscribed) as excinfo:
-        image_processor.scale(_plane(grey), **_args(grey))
-    assert "getBicubicInterpolatedPixel:2032-2048" in str(excinfo.value)
+    grey = next(r for r in REF if r["specimen"] == "plain8" and r["group"] == "scale"
+                and r["method"] == "Bicubic")
+    assert image_processor.scale(_plane(grey), **_args(grey)) is not None
     rgb = Plane(scs.build("rgb"), image_plus.COLOR_RGB)
-    with pytest.raises(NotTranscribed) as rgbinfo:
-        image_processor.scale(rgb, 0.5, 0.5, None, image_processor.BICUBIC)
-    assert "RGB_SCALE" in str(rgbinfo.value)
+    assert image_processor.scale(rgb, 0.5, 0.5, None, image_processor.BICUBIC) is not None
 
 
 def test_scaling_a_stack_in_place_downgrades_bicubic_to_bilinear():

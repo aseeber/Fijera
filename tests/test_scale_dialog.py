@@ -467,17 +467,16 @@ def test_the_calibrated_arm_reaches_a_statement_no_test_had_ever_executed(staged
     assert IJ.logs == []
 
 
-def test_ticking_global_raises_rather_than_writing_a_static_nothing_reads(staged):
-    """`:113`'s `imp.setGlobalCalibration(global2?cal:null)`, and the two statements with it.
+def test_ticking_global_sets_global_calibration(staged):
+    """`:113`'s `imp.setGlobalCalibration(global2?cal:null)` now sets global calibration (`B32-4`)."""
+    from pyfiji.ij1 import image_plus
 
-    `ij1/image_properties.py:730` has had exactly this shape since #525 — same checkbox, same
-    three statements, same raise on the true arm — and this row is the second of ij1's three
-    writers. The false arm is `setGlobalCalibration(null)`, which is faithfully nothing in a
-    runtime with no global calibration to clear, so the committed cell above never meets it.
-    """
-    with pytest.raises(NotTranscribed) as caught:
+    try:
         drive("distance=16 known=4 unit=mm global")
-    assert "setGlobalCalibration" in str(caught.value)
+        gcal = image_plus.get_global_calibration()
+        assert gcal is not None and gcal.get_unit() == "mm" and gcal.pixel_width == pytest.approx(0.25)
+    finally:
+        image_plus.set_global_calibration(None)
 
 
 def test_the_picture_reaches_the_column_growth_pass_under_every_measurer(app):

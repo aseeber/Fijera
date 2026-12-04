@@ -164,10 +164,8 @@ def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     # different stopping points* is now **four rows and no stopping point that is a queue
     # entry**, which is the end state a submenu ticket is supposed to reach and the first
     # time one in this file has.
-    named = {"Calibrate...": calibrator.GLOBAL_CALIBRATION_ABSENT}
-    assert "ImagePlus.setGlobalCalibration" in named["Calibrate..."]
+    assert not hasattr(calibrator, "GLOBAL_CALIBRATION_ABSENT")
     assert "Distribution..." not in MECHANISM_GAPS
-    assert len(set(named.values())) == 1
     assert "Set Scale..." not in MECHANISM_GAPS
     assert "Calibrate..." not in MECHANISM_GAPS
     assert "Analyze Particles..." not in MECHANISM_GAPS
@@ -243,16 +241,6 @@ def test_a_refusal_sentence_never_quotes_another_refusals_name():
     # stops being a forbidden term on the one that remains, for the reason `addPanel` and
     # `addTextAreas` each did — a retired name cannot be quoted from a vocabulary it is no
     # longer in, and `ij.gui.HistogramWindow` left `MECHANISM_NAMES` on the same commit.
-    others = {"Calibrate...": ("addCheckboxGroup",)}
-    for label, forbidden in others.items():
-        # `Calibrate...` stopped being a gap entry at #562, so its sentence is not
-        # answerable to the disjointness rule at all -- `live_refusals` never sees it. It is
-        # read off its module.
-        sentence = {"Calibrate...": calibrator.GLOBAL_CALIBRATION_ABSENT}.get(
-            label) or MECHANISM_GAPS[label]
-        for name in forbidden:
-            assert name not in sentence, (label, name)
-        assert cs.mechanism_named(sentence) is None, label
     for arm, sentence in particle_analyzer.NOT_TRANSCRIBED.items():
         assert cs.mechanism_named(sentence) is None, arm
 
@@ -299,12 +287,14 @@ def test_a_selection_that_is_neither_a_line_nor_a_rectangle_seeds_nothing():
     assert scale_dialog.seed_from_roi(Roi(x=1, y=2, width=8, height=9, type=OVAL)) == (0.0, "0.00")
 
 
-def test_the_line_arm_refuses_by_name_because_ADR_0007_has_no_Line_subclass():
+def test_the_line_arm_computes_raw_length_via_roi():
     from pyfiji.ij1.roi import LINE
 
-    with pytest.raises(NotTranscribed) as caught:
-        scale_dialog.seed_from_roi(Roi(x=0, y=0, width=4, height=4, type=LINE))
-    assert "getRawLength" in str(caught.value)
+    measured, formatted = scale_dialog.seed_from_roi(
+        Roi(x=0, y=0, width=3, height=4, type=LINE, bounds=(0.0, 0.0, 3.0, 4.0))
+    )
+    assert measured == pytest.approx(5.0)
+    assert formatted == "5.00"
 
 
 def test_the_defaults_are_a_fixed_point_of_apply_scale():
@@ -492,6 +482,10 @@ def test_the_row_runs_and_the_state_pending_stood_in_for_is_what_the_dialog_read
             pass
 
     saved = threading.current_thread().name
+    saved_x, saved_y = calibrator._x_text, calibrator._y_text
+    calibrator._x_text = ""
+    calibrator._y_text = ""
+    saved = threading.current_thread().name
     threading.current_thread().name = "Run$_test_analyze_rows"
     macro.set_options("pyfiji-suppresses-the-dialog")
     try:
@@ -501,6 +495,7 @@ def test_the_row_runs_and_the_state_pending_stood_in_for_is_what_the_dialog_read
     finally:
         macro.set_options(None)
         threading.current_thread().name = saved
+        calibrator._x_text, calibrator._y_text = saved_x, saved_y
 
     functions, choice, unit, x_text, y_text = plugin.pending
     assert functions == calibrator.function_list(False)
@@ -512,10 +507,9 @@ def test_the_row_runs_and_the_state_pending_stood_in_for_is_what_the_dialog_read
     assert plugin.global2 is False and plugin.show_plot_flag is False
 
 
-def test_a_ticked_global_calibration_box_is_the_one_refusal_left_below_the_dialog():
-    """`calibrate:199` and ADR 0007 §7. The box is clear on every macro, so this is the
-    arm a *hand* click reaches and the reference never did — which is why the row runs and
-    the sentence survives."""
+def test_a_ticked_global_calibration_box_sets_global_calibration():
+    """`calibrate:199` and ADR 0007 §7 now run (`B32-4`)."""
+    from pyfiji.ij1 import image_plus
     from pyfiji.ij1.image_plus import GRAY8
 
     class Img:
@@ -536,10 +530,11 @@ def test_a_ticked_global_calibration_box_is_the_one_refusal_left_below_the_dialo
     plugin = calibrator.Calibrator()
     plugin.setup("", Img())
     plugin.global2 = True
-    with pytest.raises(NotTranscribed) as caught:
+    try:
         plugin.calibrate(plugin.imp)
-    assert "setGlobalCalibration" in str(caught.value)
-    assert "ADR 0007" in str(caught.value) or "section 7" in str(caught.value)
+        assert image_plus.get_global_calibration() is not None
+    finally:
+        image_plus.set_global_calibration(None)
 
 
 def test_get_data_deletes_every_character_but_ten_and_says_nothing():
@@ -576,7 +571,7 @@ def test_the_refusal_and_the_dialog_method_are_one_object_and_not_two_equal_stri
     # second spelling to drift from.
     assert not hasattr(GenericDialog, "TEXT_AREAS_ABSENT")
     assert "Calibrate..." not in MECHANISM_GAPS
-    assert calibrator.GLOBAL_CALIBRATION_ABSENT not in MECHANISM_GAPS.values()
+    assert not hasattr(calibrator, "GLOBAL_CALIBRATION_ABSENT")
     assert not hasattr(calibrator, "CALIBRATE_ABSENT")
 
 
