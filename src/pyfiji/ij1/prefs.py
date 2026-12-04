@@ -1105,6 +1105,8 @@ def get(key: Key) -> Any:
     Records the read, so `load` can refuse to arrive afterwards.
     """
     _read.append(key.name)
+    if key is SHOW_ALL_SLICE_ONLY:
+        return show_all_slice_only
     if key.name in _session:
         return _session[key.name]
     if key.read_from_file:
@@ -1125,6 +1127,9 @@ def set(key: Key, value: Any) -> None:      # noqa: A001 — ij1's name is setVa
     `savePreferences`' delegates owns it (ADR 0022 section 3), which is why the two
     doors are still two doors after this port gained a file."""
     _session[key.name] = value
+    if key is SHOW_ALL_SLICE_ONLY:
+        global show_all_slice_only
+        show_all_slice_only = bool(value)
 
 
 def set_string(key: str, text: str | None) -> None:
@@ -1387,8 +1392,20 @@ auto_live_plots: bool = False
 #: `Prefs.showAllSliceOnly` (`Prefs.java:104`, `public static boolean showAllSliceOnly = true;`).
 #: `SHOW_ALL_SLICE_ONLY_BIT` below has `loaded=False` because its load line (`:570`) is
 #: commented out in ij1, so a session starts at `true` regardless of `IJ_Prefs.txt` and
-#: `RoiManager.runCommand("associate", ...)` (`RoiManager.java:2376-2379`) updates it in memory.
+#: `RoiManager.runCommand("associate", ...)` (`RoiManager.java:2376-2379`) and
+#: `OverlayCommands.toRoiManager` (`OverlayCommands.java:381`) update it in memory.
 show_all_slice_only: bool = True
+
+#: Typed `Key` for `Prefs.showAllSliceOnly` (`Prefs.java:104`, saved in `saveOptions` at
+#: `:612`; load at `:570` is commented out). Kept in sync with `show_all_slice_only` by
+#: `get`/`set`/`reset` and excluded from `REGISTRY` because it is not read at startup.
+SHOW_ALL_SLICE_ONLY = Key(
+    "showAllSliceOnly", True,
+    save="Prefs.java:612 saveOptions",
+    note="Prefs.java:104 (`public static boolean showAllSliceOnly = true;`). "
+         "Load at :570 is commented out; updated in memory via `set(SHOW_ALL_SLICE_ONLY, ...)` "
+         "and `prefs.show_all_slice_only`.",
+)
 
 #: `Prefs.useNamesAsLabels` (`Prefs.java:146`, `public static boolean useNamesAsLabels;`).
 #: Plain `public static boolean` with no load line, no save line and no bit in either options

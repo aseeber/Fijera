@@ -38,13 +38,9 @@ rather than struck. Read it there, never here: this module borrows it precisely 
 two cannot drift, and the paragraph above is the one thing this file says about it that the
 constant does not.
 
-**Two statements later this dialog asks for a second absent widget**, `gd.addPanel` at
-`:100` — the *Open...* / *Save...* button pair — and that one is already in the vocabulary
-(`channel_arranger.PANEL_ABSENT`, #335). So this row waits on two, and the sentence names
-the one it reaches first. `GLOBAL_CALIBRATION_ABSENT` cannot say so in that mechanism's own
-spelling: `command_survey.mechanism_named` takes the first pattern that matches and the
-patterns are asserted disjoint, so a refusal's sentence may not quote another refusal's
-name (`GenericDialog.SAME_ROW_ABSENT`'s note, #314). The pair is recorded here instead.
+**Two statements later this dialog asks for a second widget**, `gd.addPanel` at
+`:100` — the *Open...* / *Save...* button pair — which is built alongside
+`Global calibration` (`ImagePlus.setGlobalCalibration`, `Calibrator.java:199`).
 
 **[#553](https://github.com/aseeber/PyFiji/issues/553) paid the second of the two and this
 row did not move**, which is the cleanest confirmation that the order in this paragraph was
@@ -79,10 +75,10 @@ arm and keeps its own unit instead of the class's remembered one. Transcribed as
 identity test, because Python's `is` on two equal literals is not reliable either and the
 condition PyFiji can state truthfully is *the field still holds the module constant*.
 
-NOT TRANSCRIBED: `ImagePlus.setGlobalCalibration` on the ticked-box arm of `calibrate:199`
-(`GLOBAL_CALIBRATION_ABSENT`, ADR 0007 §7). The curve-fitting arms, inverter and
-uncalibrated-OD arms, `validate_x_values`, `do_curve_fitting`, `show_plot`, `draw_label`,
-display-range reset, and `Fitter.plot` are all transcribed.
+NOT TRANSCRIBED: nothing; `ImagePlus.setGlobalCalibration` on `calibrate:199`, the
+curve-fitting arms, inverter and uncalibrated-OD arms, `validate_x_values`,
+`do_curve_fitting`, `show_plot`, `draw_label`, display-range reset, and `Fitter.plot`
+are all transcribed.
 
 `getData` **is** transcribed as of [#562](https://github.com/aseeber/PyFiji/issues/562), for
 `save` rather than for the fitting: that method writes the two columns through it, so the
@@ -97,9 +93,11 @@ import numpy as np
 from pyfiji.ij1 import analyzer
 from pyfiji.ij1 import calibration as cal_module
 from pyfiji.ij1 import curve_fitter
+from pyfiji.ij1 import file_opener
 from pyfiji.ij1 import fitter as fitter_mod
 from pyfiji.ij1 import generic_dialog
 from pyfiji.ij1 import ij as ij_module
+from pyfiji.ij1 import image_plus
 from pyfiji.ij1 import minimizer
 from pyfiji.ij1 import options as options_mod
 from pyfiji.ij1 import plot as plot_mod
@@ -111,8 +109,8 @@ from pyfiji.ij1.measurements import MAX_STANDARDS
 from pyfiji.ij1.open_dialog import OpenDialog
 from pyfiji.ij1.plugin_filter import DOES_ALL, DOES_RGB, NO_CHANGES
 from pyfiji.ij1.save_dialog import SaveDialog
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.text_reader import TextReader, default_charset
+from pyfiji.ij1.window_manager import WindowManager
 
 #: `Calibrator.java:19-22` — the four choice labels this class owns, as opposed to the
 #: fourteen it borrows from `curve_fitter.FIT_LIST`.
@@ -128,41 +126,6 @@ CUSTOM = "Custom"
 #: function id and has no arm above `EXP_RECOVERY`. `curve_fitter.FIT_LIST`'s note is the
 #: other half: the list is held whole and sliced here, so the fourteen are ij1's fourteen.
 N_FITS = cal_module.EXP_RECOVERY + 1
-
-#: The mechanism this row waits on. One sentence, for `tests/test_command_registry.py`'s
-#: disjointness rule — the reading about the other absences is in this module's docstring,
-#: never inside the refusal.
-#:
-#: ~~`= GenericDialog.TEXT_AREAS_ABSENT`~~ — **re-pointed by
-#: [#562](https://github.com/aseeber/PyFiji/issues/562)**, which built that widget and the
-#: two buttons beside it and then drove the row to find the next wall rather than guessing
-#: at it. It is **`ImagePlus.setGlobalCalibration`** (`Calibrator.java:197`), and three
-#: things are worth reading off that:
-#:
-#: * **It is below the dialog, not in it.** The whole of `showDialog:69-120` runs, both
-#:   text areas and both buttons included, and so does `calibrate:137-196`. A click gets
-#:   twenty-seven statements further than it did and still refuses.
-#: * **It is an ADR decision and not a transcription.** ADR 0007 §7 ruled that ij1's
-#:   `private static Calibration globalCalibration` *"becomes application state rather than
-#:   class state, because `Analyze ▸ Set Scale`'s Global checkbox makes it user-visible"*.
-#:   Nothing has built that state, so the setter has nowhere to put its argument, and
-#:   writing a module global here would be the class state the ADR declined. #564's and
-#:   this ticket's instruction is the same: state the conflict and leave the ruling.
-#: * **The refusal is on the `true` arm only**, which is `ij1/scale_dialog.py`'s shape and
-#:   its reason: `setGlobalCalibration(null)` is faithfully nothing in a runtime with no
-#:   global calibration to clear, so the row runs for every click that leaves the box
-#:   clear — which under ADR 0014's macro arm is every click, because `:101` passes
-#:   `IJ.isMacro()?false:global1`. **That is why this label still refuses and the cell is
-#:   still reproduced**: the macro arm never ticks the box, so `command-effects.tsv:355`'s
-#:   `-` on both specimens is driven end to end and the refusal is strictly above it.
-#:   `tests/test_analyze_rows.py` asserts both halves.
-GLOBAL_CALIBRATION_ABSENT = (
-    "ImagePlus.setGlobalCalibration (ImagePlus.java:2753-2759), which Calibrator.java:197 "
-    "calls with the dialog's Global calibration checkbox. ADR 0007 section 7 ruled ij1's "
-    "private static Calibration globalCalibration into application state rather than class "
-    "state and nothing has built that state, so there is nowhere for the argument to go; "
-    "the null arm is faithfully nothing and is taken, so what refuses is a ticked box and "
-    "not the row. ij1/scale_dialog.py and ij1/image_properties.py are the other two writers")
 
 
 def function_list(custom: bool) -> list[str]:
@@ -487,20 +450,11 @@ class Calibrator:
             else if (imp.getType()==ImagePlus.GRAY32) { ... }
             else calibrate(imp);
 
-        `:54` is transcribed as the constant `False` for `ij1/scale_dialog.py`'s reason,
-        stated there in full: ADR 0007 §7 moved ij1's `static globalCalibration` to
-        application state, nothing built the accessor, and the three ij1 sites that could
-        make it non-null are this row, `Analyze ▸ Set Scale...` and `Image ▸ Properties...`
-        — two refusals and a class with no module. So the two readers of the global
-        calibration are two of its three writers.
-
         **The 32-bit arm at `:60-64` is an error message and not a calculation**: a float
         image accepts a unit change and refuses every function, because a 32-bit pixel is
-        already its own value. Unreachable from here — the dialog above refuses first — and
-        named rather than transcribed for that reason.
+        already its own value.
         """
-        # :54 — see the docstring, and `scale_dialog.ScaleDialog.run` for the call graph.
-        self.global1 = False
+        self.global1 = image_plus.get_global_calibration() is not None  # :54
         if not self.show_dialog(self.imp):                        # :55
             return                                                # :56
         if self.choice_index == self.custom_index():              # :57
@@ -553,8 +507,7 @@ class Calibrator:
         gd.add_panel(self.make_button_panel(gd))                  # :100
         # `:101-102`'s `IJ.isMacro()?false:…` is the one place this dialog treats a scripted
         # click differently from a hand-driven one, and it is **two** boxes: a macro opens
-        # with both clear whatever the last click left. That is also why this row's refusal
-        # is unreachable from the reference — see `GLOBAL_CALIBRATION_ABSENT`.
+        # with both clear whatever the last click left.
         is_macro = IJ.is_macro()                                  # :101
         gd.add_checkbox(GLOBAL_LABEL, False if is_macro else self.global1)         # :101
         gd.add_checkbox(SHOW_PLOT_LABEL,                          # :102
@@ -741,8 +694,8 @@ class Calibrator:
         the default the two calibrations compare equal and `setCalibration` is never
         called. The row runs, writes nothing, and `command-effects.tsv:355` says `-`.
 
-        **`imp.setGlobalCalibration(global2?cal:null)` at `:199` is where a *ticked* box
-        stops**, and `GLOBAL_CALIBRATION_ABSENT` is the reason.
+        **`imp.setGlobalCalibration(global2?cal:null)` at `:199`** installs or clears the
+        application-wide global calibration (`image_plus.set_global_calibration`).
         """
         cal = imp.calibration                                     # :138
         cal_orig = cal.copy()                                     # :139
@@ -797,11 +750,7 @@ class Calibrator:
             imp.set_calibration(cal)                              # :197
         bit_depth = (imp.bit_depth() if hasattr(imp, "bit_depth")  # :198
                      else imp.get_bit_depth())
-        if self.global2:                                          # :199
-            raise NotTranscribed(f"PyFiji has no {GLOBAL_CALIBRATION_ABSENT}")
-        # `:199`'s false arm is `setGlobalCalibration(null)`, faithfully nothing in a
-        # runtime with no global calibration to clear — `ij1/scale_dialog.py:113` is the
-        # same pair of lines on the other row that could write one.
+        image_plus.set_global_calibration(cal if self.global2 else None)  # :199
         if (function != cal_module.NONE and bit_depth != 8        # :200
                 and imp.n_channels == 1
                 and not (bit_depth == 16 and prefs.get(prefs.DEFAULT_16BIT_RANGE) > 0)):
@@ -810,9 +759,24 @@ class Calibrator:
             if dmin < stats.min or dmax > stats.max:              # :202
                 imp.reset_display_range()                         # :203
                 imp.update_and_draw()                             # :204
-        # `:207-210`'s `global2 || global2!=global1` is `False || False!=False`, so this row
-        # always takes the `else` and repaints its own window.
-        imp.repaint_window()                                      # :210
+        if self.global2 or self.global2 != self.global1:          # :207
+            ids = WindowManager.get_id_list()                     # :208
+            if ids is None:
+                imp.repaint_window()
+            else:
+                seen = False
+                for image_id in ids:
+                    imp2 = WindowManager.get_image(image_id)
+                    if imp2 is not None:
+                        imp2.repaint_window()
+                        if imp2 is imp:
+                            seen = True
+                if not seen:
+                    imp.repaint_window()
+        else:                                                     # :209
+            imp.repaint_window()                                  # :210
+        if self.global2 and self.global2 != self.global1:         # :211
+            file_opener.set_show_conflict_message(True)           # :212
         if function != cal_module.NONE and self.show_plot_flag:   # :213
             if self.curve_fitter is not None:                     # :214
                 fitter_mod.plot(self.curve_fitter, bit_depth == 8)  # :215
@@ -916,20 +880,8 @@ class Calibrator:
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: The one row, and it **runs** as of [#562](https://github.com/aseeber/PyFiji/issues/562).
-#:
-#: ~~*"**No `MENU_ROWS` and no `MENU_COMMAND`**: `_register_module` reads that as a module
-#: which registers a refusal and no command. The value is
-#: `generic_dialog.GenericDialog.TEXT_AREAS_ABSENT` by way of `GLOBAL_CALIBRATION_ABSENT`
-#: above — shared with the method that raises it, which is `roi_enlarger.py`'s arrangement
-#: and for its reason: the widget is the dialog's, not this class's, so the sentence lives
-#: where the widget does."*~~ — the sharing was right and it is what let the whole entry go
-#: in one edit when the widget landed.
-#:
-#: **What is left of that sentence is `GLOBAL_CALIBRATION_ABSENT`, and it is not a gap** —
-#: it stands on `calibrate:199`'s `true` arm, which a click reaches only by ticking *Global
-#: calibration*, and `:101` clears that box for every macro. `ij1/scale_dialog.py` is the
-#: precedent with the same checkbox and the same ADR 0007 §7 conflict, two rows apart.
+#: The one row, and it **runs** as of [#562](https://github.com/aseeber/PyFiji/issues/562);
+#: global calibration (`calibrate:199`) is also wired.
 #:
 #: **No `BUILT_LABELS`** — `executer.is_built`'s `built is None` fallthrough.
 MENU_ROWS = {

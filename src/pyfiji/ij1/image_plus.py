@@ -77,6 +77,20 @@ _listeners: list = []
 #: command's own thread.
 show_listener = None
 
+#: `ImagePlus.java:85` — `private static Calibration globalCalibration;` (ADR 0007 §7).
+_GLOBAL_CALIBRATION = None
+
+
+def get_global_calibration():
+    """ImagePlus.getGlobalCalibration / getStaticGlobalCalibration, ImagePlus.java:2762-2769."""
+    return _GLOBAL_CALIBRATION
+
+
+def set_global_calibration(cal):
+    """ImagePlus.setGlobalCalibration, ImagePlus.java:2753-2759."""
+    global _GLOBAL_CALIBRATION
+    _GLOBAL_CALIBRATION = None if cal is None else cal.copy()
+
 
 def new_window(imp):
     """`new StackWindow(imp)` / `new ImageWindow(imp)` **as a statement of its own**, which
@@ -923,8 +937,9 @@ class ImagePlus:
         #: installs one colour model and both read it — and they diverge only once
         #: `composite_image.setup_luts` gives each channel its own.
         self._color_model = Lut(self.luts[0].palette)
-        self.calibration = calibration if calibration is not None else \
-            Calibration(bit_depth=BIT_DEPTH[image_type])
+        self._calibration = calibration
+        self.ignore_global_calibration = False
+        self._in_global_cal_set_image = False
         self.composite = composite
         #: `CompositeImage.java:33` — `int mode = COLOR`, one of `composite_image`'s
         #: three. **`None` until something wraps the image**, where ij1's field exists
@@ -3945,6 +3960,63 @@ class ImagePlus:
             self.reset_threshold()
 
     # -- calibration -------------------------------------------------------
+    @staticmethod
+    def get_global_calibration():
+        """ImagePlus.getGlobalCalibration, ImagePlus.java:2762-2764."""
+        return _GLOBAL_CALIBRATION
+
+    @staticmethod
+    def set_global_calibration(cal):
+        """ImagePlus.setGlobalCalibration, ImagePlus.java:2753-2759."""
+        set_global_calibration(cal)
+
+    @staticmethod
+    def get_static_global_calibration():
+        """ImagePlus.getStaticGlobalCalibration, ImagePlus.java:2767-2769."""
+        return _GLOBAL_CALIBRATION
+
+    @property
+    def calibration(self):
+        """ImagePlus.getCalibration, ImagePlus.java:2729-2740.
+
+        Returns a copy of `_GLOBAL_CALIBRATION` bound to `self` when a global
+        calibration is active and `ignore_global_calibration` is false; otherwise
+        returns this image's local calibration, creating a default if `None`.
+        """
+        if (_GLOBAL_CALIBRATION is not None
+                and not self.ignore_global_calibration
+                and not self._in_global_cal_set_image):       # :2731
+            gc = _GLOBAL_CALIBRATION.copy()                   # :2732
+            self._in_global_cal_set_image = True
+            try:
+                gc.set_image(self)                            # :2733
+            finally:
+                self._in_global_cal_set_image = False
+            return gc                                         # :2734
+        if self._calibration is None:                         # :2736
+            self._calibration = Calibration(                  # :2737
+                bit_depth=BIT_DEPTH[self.image_type])
+        return self._calibration                              # :2738
+
+    @calibration.setter
+    def calibration(self, cal):
+        self._calibration = cal
+
+    def get_calibration(self):
+        """ImagePlus.getCalibration, ImagePlus.java:2729-2740."""
+        return self.calibration
+
+    def get_local_calibration(self):
+        """ImagePlus.getLocalCalibration, ImagePlus.java:2773-2777."""
+        if self._calibration is None:                         # :2774
+            self._calibration = Calibration(                  # :2775
+                bit_depth=BIT_DEPTH[self.image_type])
+        return self._calibration                              # :2776
+
+    def set_ignore_global_calibration(self, ignore):
+        """ImagePlus.setIgnoreGlobalCalibration, ImagePlus.java:2779-2781."""
+        self.ignore_global_calibration = bool(ignore)         # :2780
+
     def set_calibration(self, cal):
         """ImagePlus.setCalibration, ImagePlus.java:2743-2750.
 
@@ -3961,17 +4033,14 @@ class ImagePlus:
         the copy is of a cleared calibration, and `setImage` clears it again. Two routes to
         the same state, and the reference's `live` group measures both.
 
-        `cal=None` sets the field to `None`, which is ij1's own behaviour and not a
-        defensive branch — `getCalibration` rebuilds a default one on the next read
-        (`:2736-2737`). PyFiji's callers all read `self.calibration` as an attribute, so a
-        `None` here would be visible; nothing transcribed passes one, and the branch is
-        reproduced rather than dropped because `setCalibration(null)` is public API.
+        `cal=None` sets the local field to `None`, and the next read via `calibration`
+        rebuilds a default one (`:2736-2737`) when no global calibration is active.
         """
         if cal is None:                                       # :2744-2745
-            self.calibration = None
+            self._calibration = None
             return
-        self.calibration = cal.copy()                         # :2747
-        self.calibration.set_image(self)                      # :2748
+        self._calibration = cal.copy()                        # :2747
+        self._calibration.set_image(self)                     # :2748
 
     # -- Duplicate..., and the two wrappers the plugin calls (#94) -----------
     def duplicate(self):
@@ -4259,13 +4328,8 @@ class ImagePlus:
 
             if (imp!=null && globalCalibration==null)
                 setCalibration(imp.getCalibration());
-
-        `globalCalibration` is `Analyze ▸ Set Scale...`'s *Global* box, a static ij1 has
-        and PyFiji has not — `slicer.py:370` is the only place in this port that names it,
-        and it names it as a constant `false`. So the guard reads one way here and the
-        reason is written down rather than the branch being dropped.
         """
-        if imp is not None:                                    # :2691
+        if imp is not None and _GLOBAL_CALIBRATION is None:    # :2691
             self.set_calibration(imp.calibration)              # :2692
 
     def set_point_scale(self, roi2, overlay2):
@@ -4371,6 +4435,74 @@ class ImagePlus:
         imp3.set_property("Info", self.get_property("Info"))   # :3240
         imp3.set_properties(self.properties_as_array())        # :3241
         return imp3
+
+    def flatten_stack(self):
+        """ImagePlus.flattenStack, ImagePlus.java:3252-3290 — flatten all slices of a stack
+        or HyperStack in place onto an RGB stack.
+        """
+        from pyfiji.ij1.image_converter import ImageConverter
+
+        composite = self.composite                             # :3254
+        if self.bit_depth() != 24:                             # :3255
+            ImageConverter(self).convert_to_rgb()              # :3256
+        overlay1 = self.overlay                                # :3257
+        roi_manager_overlay = None                             # :3258
+        roi_manager_show_all_mode = not prefs.get(prefs.SHOW_ALL_SLICE_ONLY)  # :3259
+        ic = self.get_canvas()                                 # :3260
+        if ic is not None:                                     # :3261
+            roi_manager_overlay = ic.show_all_list             # :3262
+        self.set_overlay(None)                                 # :3263
+        if roi_manager_overlay is not None:                    # :3264
+            from pyfiji.ij1 import roi_manager
+
+            rm = roi_manager.get_instance()                    # :3265
+            if rm is not None:                                 # :3266
+                rm.run_command("show none")                    # :3267
+        overlay2 = overlay1 if overlay1 is not None else roi_manager_overlay  # :3269
+        if composite and overlay2 is None:                     # :3270
+            return                                             # :3271
+        if overlay2 is None or len(overlay2) == 0:             # :3272
+            raise RuntimeError("A non-empty overlay is required")  # :3273
+        out_arr = np.empty(self.planes.shape, dtype=DTYPE[COLOR_RGB])  # :3274
+        show_all = False if overlay1 is not None else roi_manager_show_all_mode  # :3275
+        if self.is_hyperstack():                               # :3276
+            z_count = self.n_slices                            # :3277
+            for z in range(1, z_count + 1):                    # :3278
+                for t in range(1, self.n_frames + 1):          # :3279
+                    self._flatten_image(out_arr, t - 1, z - 1,
+                                        z + (t - 1) * z_count,
+                                        overlay2, show_all, z=z, t=t)  # :3280-3281
+        else:                                                  # :3284
+            for s in range(1, self.stack_size() + 1):          # :3285
+                t_idx, z_idx = divmod(s - 1, max(self.n_slices, 1))
+                self._flatten_image(out_arr, t_idx, z_idx, s,
+                                    overlay2, show_all)        # :3286
+        self.set_stack(None, ArrayPlanes(out_arr), COLOR_RGB)  # :3289
+
+    def _flatten_image(self, out_arr, t_idx, z_idx, slice_num, overlay, show_all,
+                       *, z=None, t=None):
+        """ImagePlus.flattenImage, ImagePlus.java:3295-3331 — flatten overlay on one slice."""
+        slice_2d = np.asarray(self.planes.plane(t_idx, z_idx, 0))  # :3296
+        imp1 = ImagePlus("temp", ArrayPlanes(slice_2d[None, None, None, :, :]), COLOR_RGB)  # :3297
+        w = imp1.width                                         # :3298
+        h = imp1.height                                        # :3299
+        ovl_copy = [r.clone() for r in overlay]
+        for r in ovl_copy:                                     # :3300-3301
+            if z is None:
+                roi_position = r.position                      # :3302
+                if not (roi_position == 0 or roi_position == slice_num or show_all):  # :3304
+                    r.set_location_double(float(w), float(h))  # :3305
+            else:
+                c_pos = r.c_position()                         # :3322
+                z_pos = r.z_position()                         # :3323
+                t_pos = r.t_position()                         # :3324
+                if not (((c_pos == 1 or c_pos == 0)
+                         and (z_pos == z or z_pos == 0)
+                         and (t_pos == t or t_pos == 0)) or show_all):  # :3325
+                    r.set_location_double(float(w), float(h))  # :3326
+        imp1.set_overlay(ovl_copy)                             # :3307
+        imp2 = imp1.flatten()                                  # :3308
+        out_arr[t_idx, z_idx, 0, :, :] = imp2.planes.plane(0, 0, 0)  # :3309
 
     def display_argb(self):
         """`g.drawImage(getImage(), 0, 0, null)` into a `TYPE_INT_ARGB` buffer — the one
@@ -5114,7 +5246,7 @@ class ImagePlus:
             # the global one. `Menus.updateMenus()` at `:1416` is guarded by `win!=null` and
             # is what moves the check mark in `Image ▸ Type`; `Converter.convert` calls it
             # again unconditionally at `:145`, so nothing here is owed it.
-            self.calibration.set_image(self)
+            self.get_local_calibration().set_image(self)     # :1417
         nC = self.planes.shape[2]
         while len(self.luts) < nC:
             self.luts.append(grayscale())

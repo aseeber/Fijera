@@ -2171,24 +2171,21 @@ class Roi:
         `set_location` above is what *sets* that flag in ij1's float overload (`:290`) — so
         one float move makes every later move a float one.
 
-        The float arm is refused rather than approximated, because `setLocation(double,double)`
-        (`:272-291`) is a different method from the one this port has: it recomputes `width`
-        and `height` by `Math.ceil` of the float bounds' far corner, installs a `bounds`
-        rectangle where there was none, and sets `subPixel` — four effects `set_location`
-        above has no field for.
+        The float arm calls `set_location_double` (`Roi.setLocation(double,double)`,
+        `:272-291`) to update `bounds`, `sub_pixel`, and float/polygon/line coordinates.
         """
         from pyfiji.ij1.float_processor import java_int               # Java's `(int)`
 
         int_args = (java_int(dx) == dx and java_int(dy) == dy)        # :294
-        if self.sub_pixel or not int_args:                            # :295
-            raise NotTranscribed(
-                "Roi.translate:295-298 sends a subpixel selection, or any fractional "
-                "offset, through Roi.setLocation(double,double):272-291 -- which ceils the "
-                "float bounds' far corner into width and height, installs a bounds "
-                "rectangle where there was none and sets the subPixel flag. PyFiji's "
-                "Roi.set_location is the int overload at :255-270 and carries none of the "
-                "four. The int arm at :299-301 is the one every caller in this tree reaches")
-        bx, by = self.x, self.y                                       # :300, `getBounds()`
+        if self.sub_pixel_resolution() or not int_args:               # :295
+            if self.type == LINE:
+                x1d, y1d, x2d, y2d = line_ends(self)
+                rx, ry = min(x1d, x2d), min(y1d, y2d)
+            else:
+                rx, ry, _rw, _rh = self.float_bounds()                # :296
+            self.set_location_double(rx + dx, ry + dy)                # :297
+            return
+        bx, by = self.x, self.y                                       # :299, `getBounds()`
         self.set_location(bx + java_int(dx), by + java_int(dy))       # :300
 
     def set_position(self, *args):
@@ -3570,26 +3567,26 @@ def line_area_mask(roi):
     a different selection from ij1's, and one that grew a float vertex pair would move a
     class `roi_encoder` and `roi_decoder` round-trip byte for byte.
 
-    **Only the `Roi.LINE` arm is here.** The `else` is the polyline arm, which walks the
-    segments building a rectangle per segment and a triangle per joint
-    (`Roi.java:2763-2820`), fills them through `PolygonFiller` into a `ByteProcessor` and
-    traces the union back out with a `Wand` — PyFiji has all three parts and not the
-    assembly. `Filler.fill:101` guards on `isStraightLine()`, so no `Edit > Fill` click
-    reaches it; named rather than silently narrowed.
+    For `roi.type != LINE` (`POLYLINE`/`FREELINE`/`ANGLE`), `convert_line_to_area(roi)`
+    builds the union of segment rectangles and joint triangles via `PolygonFiller` and
+    `ThresholdToSelection`, and this helper returns `(area_roi.x, area_roi.y, mask)`.
     """
-    from pyfiji.ij1 import shortfall
     from pyfiji.ij1.polygon_filler import PolygonFiller
 
     if roi is None or not roi.is_line():
         raise ValueError("Line selection required")           # `Roi.java:2753`
     line_width = max(roi.stroke_width, 1.0)                   # `:2754-2756`
     if roi.type != LINE:                                      # `:2757`, and its `else`
-        raise shortfall.NotTranscribed(
-            "Roi.convertLineToArea on a polyline (Roi.java:2763-2820) builds a composite "
-            "out of one rectangle per segment and one triangle per joint, fills them "
-            "through PolygonFiller into a ByteProcessor and traces the union back out "
-            "with a Wand; PyFiji has all three parts and not the assembly. "
-            "Filler.fill:101 guards on isStraightLine(), so no Edit > Fill click reaches it")
+        area_roi = convert_line_to_area(roi)
+        if area_roi is None:
+            return roi.x, roi.y, np.zeros((0, 0), dtype=np.uint8)
+        mask = get_mask(area_roi)
+        if mask is None:
+            mask = np.full(
+                (max(area_roi.height, 0), max(area_roi.width, 0)),
+                255, dtype=np.uint8,
+            )
+        return area_roi.x, area_roi.y, mask
     x1, y1, x2, y2 = line_ends(roi)
     # `RotatedRectRoi.makeRectangle`, RotatedRectRoi.java:81-98 — four float vertices, half
     # the width perpendicular to the line at each end. `wsa`/`wca` are ij1's own names, and
@@ -4222,6 +4219,40 @@ def convert_line_to_area(line_roi: Roi) -> Roi | None:
     roi2.stroke_color = line_roi.stroke_color                     # :2846, transferProperties
     roi2.set_stroke_width(0.0)                                    # :2847
     return roi2                                                   # :2851
+
+
+def crop_points(point_roi: Roi, area_roi: Roi) -> Roi | None:
+    """`PointRoi.crop(Roi)`, `PointRoi.java:990-999` — retain points inside `area_roi`."""
+    if point_roi is None or point_roi.type != POINT or area_roi is None:
+        return None
+    if not point_roi.xs or not point_roi.ys:
+        return None
+    px, py = point_roi.polygon()                                  # :992
+    mask = get_mask(area_roi) if area_roi.is_area() else None
+    kept_x = []
+    kept_y = []
+    for i, (ix, iy) in enumerate(zip(px, py)):                    # :993
+        if not area_roi.contains(ix, iy):                         # :994
+            continue
+        if mask is not None:
+            mx, my = ix - area_roi.x, iy - area_roi.y
+            if not (0 <= my < mask.shape[0] and 0 <= mx < mask.shape[1] and mask[my, mx]):
+                continue
+        kept_x.append(point_roi.xs[i])
+        kept_y.append(point_roi.ys[i])
+    if not kept_x:
+        return None
+    cropped = polygon_roi_from_points(
+        kept_x, kept_y, POINT, sub_pixel=point_roi.sub_pixel
+    )
+    cropped.copy_attributes(point_roi)
+    cropped.position = point_roi.position
+    cropped.channel = point_roi.channel
+    cropped.slice = point_roi.slice
+    cropped.frame = point_roi.frame
+    cropped.hyperstack_position = point_roi.hyperstack_position
+    cropped.properties = point_roi.properties
+    return cropped
 
 
 # ---------------------------------------------------------------------------
