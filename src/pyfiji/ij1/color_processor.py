@@ -352,13 +352,18 @@ def ramp(minimum: float, maximum: float) -> np.ndarray:
     moves every pixel. With `-0.5`/`254.5` the numerator subtracts `0` and the divisor is
     `255.0`; using the truncated pair would divide by `254` instead and shift 254 values.
 
-    `(int)` on a Java double truncates toward zero, so `int(...)` on a non-negative quotient
-    is right — and `v` can only be negative before the clamp, where the clamp takes over.
+    `(int)` on a Java double truncates toward zero — and when `max == min` (`0.0, 0.0` or
+    `100.0, 100.0`), `256.0 * v / 0.0` yields `NaN` (cast to `0`) or `±Infinity` (saturated
+    to `Integer.MAX_VALUE`/`MIN_VALUE` and clamped to `255`/`0`), which `java_int` reproduces.
     """
-    lo = int(minimum)                                       # :168 — `(int)`, not round
-    v = np.arange(TABLE_SIZE, dtype=np.float64) - lo        # :172
-    v = (256.0 * v / (maximum - minimum)).astype(np.int64)  # :174 — the *doubles* divide
-    return np.clip(v, 0, 255).astype(np.uint32)             # :175-178
+    from pyfiji.ij1 import float_processor
+
+    lo = int(float_processor.java_int(float(minimum)))         # :168 — `(int)`, not round
+    v = np.arange(TABLE_SIZE, dtype=np.float64) - lo           # :172
+    with np.errstate(divide="ignore", invalid="ignore"):
+        scaled = 256.0 * v / (float(maximum) - float(minimum))  # :174 — the *doubles* divide
+    v_int = float_processor.java_int(scaled)
+    return np.clip(v_int, 0, 255).astype(np.uint32)            # :175-178
 
 
 def apply_table(pixels: np.ndarray, table: np.ndarray) -> np.ndarray:
@@ -456,8 +461,13 @@ def multiply(pixels: np.ndarray, value: float) -> np.ndarray:
     return process(pixels, image_processor.MULT, value)
 
 
-def set_min_and_max(imp, minimum: float, maximum: float) -> None:
+def set_min_and_max(imp_or_plane, minimum: float, maximum: float):
     """`ColorProcessor.setMinAndMax(double, double)`, `ColorProcessor.java:161-186`.
+
+    Accepts either an `ImagePlus` (mutating its display range and front plane in place and
+    returning `None`, as `DICOM` and `Concatenator` call it) or an `image_processor.Plane`
+    (returning a new `Plane` with truncated `dmin`/`dmax` and remapped `0xFFrrggbb` pixels,
+    as `image_processor.set_min_and_max` dispatches it).
 
     Both halves in one call, because ij1 has them in one method and splitting them is how a
     caller ends up storing a range it never applied. The order is ij1's: the range is stored
@@ -481,10 +491,27 @@ def set_min_and_max(imp, minimum: float, maximum: float) -> None:
 
     **`if (max<min) return`** (`:166`) is the only guard here. Note what is *absent*:
     `ShortProcessor.java:268-271`'s `(0,0)` reset sentinel, which PyFiji's
-    `ImagePlus.set_display_range` applies to every type. That divergence predates this module
-    and stays: `DICOM` reaches this only under `windowWidth>0.0` (`DICOM.java:144`), which
-    makes `max` strictly greater than `min`, so no transcribed caller can pass `0,0`.
+    `ImagePlus.set_display_range` applies to every type. On a `Plane` directly, `(0, 0)`
+    likewise runs the `ColorProcessor` ramp (`lut[0]=0`, `lut[1..255]=255`) rather than
+    resetting.
     """
+    from pyfiji.ij1 import float_processor
+
+    if isinstance(imp_or_plane, image_processor.Plane):
+        plane = imp_or_plane
+        if plane.image_type != image_plus.COLOR_RGB:
+            raise ValueError(f"ColorProcessor.setMinAndMax on image type {plane.image_type}; "
+                             "ij1 dispatches this per processor class and the other three "
+                             "are byte_processor/short_processor's")
+        if maximum < minimum:                               # :166
+            return plane
+        lo = float(int(float_processor.java_int(float(minimum))))  # :168
+        hi = float(int(float_processor.java_int(float(maximum))))  # :169
+        table = ramp(minimum, maximum)                      # :168-179
+        remapped = apply_table(np.asarray(plane.pixels, dtype=np.uint32), table)  # :183
+        return plane.like(remapped, dmin=lo, dmax=hi)
+
+    imp = imp_or_plane
     if imp.image_type != image_plus.COLOR_RGB:
         raise ValueError(f"ColorProcessor.setMinAndMax on image type {imp.image_type}; "
                          "ij1 dispatches this per processor class and the other three "
@@ -671,50 +698,48 @@ def convolve3x3(pixels, kernel, roi=None):
 #: switches, two vocabularies, one class — so a value handed to the wrong one is a plausible
 #: operation rather than an error, which is why both sets are named rather than inlined.
 #:
-#: Two of the twelve are transcribed, and they are the two
-#: [#427](https://github.com/aseeber/PyFiji/issues/427) needs: `RGB_NOISE` for
-#: `Process ▸ Noise ▸ Add Noise` and `Add Specified Noise...`, `RGB_FIND_EDGES` for
-#: `Process ▸ Find Edges`.
+#: Four of the twelve are transcribed: `RGB_NOISE` for `Process ▸ Noise ▸ Add Noise` and
+#: `Add Specified Noise...`, `RGB_FIND_EDGES` for `Process ▸ Find Edges`, `RGB_SCALE` for
+#: `ColorProcessor.scale` when bicubic, and `RGB_RESIZE` for `ColorProcessor.resize` when
+#: bicubic.
 RGB_NOISE, RGB_MEDIAN, RGB_FIND_EDGES = 0, 1, 2
 RGB_ERODE, RGB_DILATE, RGB_THRESHOLD, RGB_ROTATE = 3, 4, 5, 6
 RGB_SCALE, RGB_RESIZE, RGB_TRANSLATE, RGB_MIN, RGB_MAX = 7, 8, 9, 10, 11
 
-#: The ten `filterRGB` arms this class has not read, by the sentence each would need. Every
-#: one of them is a `ByteProcessor` method applied three times, so none needs new
-#: arithmetic — what each needs is a menu row whose reference reaches it, and none has one.
+#: The eight `filterRGB` arms this class has not wired into `filter_rgb`, by the sentence
+#: each would need (`RGB_ROTATE` and `RGB_TRANSLATE` live in `image_processor` directly).
 _UNREAD_RGB_ARMS = {
     RGB_MEDIAN: "Process > Noise > Despeckle's 3x3 median",
     RGB_ERODE: "ByteProcessor.erode()'s no-argument arm",
     RGB_DILATE: "ByteProcessor.dilate()'s no-argument arm",
     RGB_THRESHOLD: "ByteProcessor.autoThreshold()",
     RGB_ROTATE: "ByteProcessor.rotate(double)",
-    RGB_SCALE: "ByteProcessor.scale(double,double)",
-    RGB_RESIZE: "ByteProcessor.resize(int,int), which returns a new processor",
     RGB_TRANSLATE: "ByteProcessor.translate(double,double)",
     RGB_MIN: "ByteProcessor.filter(MIN)",
     RGB_MAX: "ByteProcessor.filter(MAX)",
 }
 
 
-def filter_rgb(pixels, rgb_type, arg=0.0, roi=None):
-    """`filterRGB(int,double,double)`, ColorProcessor.java:699-812 — **split, filter thrice,
+def filter_rgb(pixels, rgb_type, arg=0.0, roi=None, arg2=0.0, method=None,
+               background=None):
+    """`filterRGB(int,double,double)`, ColorProcessor.java:699-810 — **split, filter thrice,
     recombine**, and every one of those three steps loses or moves something.
 
         byte[] R,G,B = new byte[width*height]; getRGB(R, G, B);        :701-704
         Rectangle roi = new Rectangle(roiX, roiY, roiWidth, roiHeight);
         ByteProcessor r = new ByteProcessor(width, height, R, null); r.setRoi(roi);
-        …                                                              :706-713
-        case RGB_NOISE:       r.noise(arg); g.noise(arg); b.noise(arg);     :721-725
-        case RGB_FIND_EDGES:  r.findEdges(); g.findEdges(); b.findEdges();  :731-735
-        R = r.getPixels(); …; setRGB(R, G, B);                         :801-806
+        …                                                              :706-718
+        case RGB_NOISE:       r.noise(arg); g.noise(arg); b.noise(arg);     :722-726
+        case RGB_FIND_EDGES:  r.findEdges(); g.findEdges(); b.findEdges();  :732-736
+        case RGB_SCALE:       r.scale(arg, arg2); ...                       :760-767
+        case RGB_RESIZE:      r2 = r.resize(w, h); ... return ip2;          :768-782
+        R = r.getPixels(); …; setRGB(R, G, B);                         :803-807
 
     **The alpha byte does not survive**, and it is lost twice over: `getRGB` reads three
     channels (`:531-533`) and `setRGB` writes `0xff000000 | …` (`:575-579`). So an RGB
-    `Find Edges` or `Add Noise` returns an opaque image **over the whole plane**, selection
-    or not — the split and the recombine ignore the roi entirely and only the three
-    `ByteProcessor`s honour it. A transparent pixel outside the selection is therefore
-    changed by a row that was asked to leave it alone, which is `set_channel`'s asymmetry
-    reached from the third side.
+    `Find Edges`, `Add Noise`, bicubic `Scale` or bicubic `Resize` returns an opaque image
+    **over the whole plane**, selection or not — the split and the recombine ignore the roi
+    entirely and only the three `ByteProcessor`s honour it.
 
     **`RGB_NOISE` draws red, then green, then blue, from one generator.**
     `ImageProcessor.rnd` is `protected static` (`:117`) and `seed` beside it, and
@@ -732,47 +757,58 @@ def filter_rgb(pixels, rgb_type, arg=0.0, roi=None):
     `filter` directly — and a one-pixel-wide RGB image therefore comes back from
     `Process ▸ Find Edges` untouched.
 
-    That is worth saying twice because the class *looks* like it says the opposite:
-    `ColorProcessor.findEdges` (`:820-822`) overrides `ImageProcessor`'s and **drops** the
-    guard, which reads as a deliberate exemption for RGB. It is cancelled one level down by
-    the three calls this method makes, and the two readings differ on exactly the specimen
-    `filters-reference.tsv` calls `columnRGB`. The transcription had it the other way round
-    until that row disagreed.
-
     **`setBackgroundValue` and `setInterpolationMethod` are set on all three planes
-    (`:715-721`) and neither arm here reads them.** They are for `RGB_ROTATE`, `RGB_SCALE`,
-    `RGB_RESIZE` and `RGB_TRANSLATE`, which are `_UNREAD_RGB_ARMS`; `bgColor`'s three-way
-    split into `(bgColor&0xff0000)>>16` and its siblings is transcribed nowhere here because
-    no reachable arm consults it.
+    (`:713-718`)** before the switch: `(bgColor&0xff0000)>>16`, `(bgColor&0xff00)>>8`,
+    `bgColor&0xff`, and `interpolationMethod` (`BICUBIC` by default when reached from
+    `ColorProcessor.scale`/`resize`). `RGB_SCALE` and `RGB_RESIZE` both read them through
+    `ByteProcessor.getBicubicInterpolatedPixel`'s edge arm.
 
     `showProgress` at `:700`, `:720`, and once per plane, is left out for `convolve3x3`'s
     reason.
 
-    Returns the packed plane. `RGB_RESIZE` is the one arm of the twelve that returns a *new*
-    processor instead (`:781`), which is why ij1's signature is `ImageProcessor` and returns
-    `null` everywhere else; it is on the unread list, so this returns pixels.
+    Returns the packed plane (`RGB_RESIZE` builds a `(h, w)` plane rather than `(height,
+    width)`).
     """
     from pyfiji.ij1 import byte_processor, shortfall
 
-    if rgb_type not in (RGB_NOISE, RGB_FIND_EDGES):
+    if rgb_type not in (RGB_NOISE, RGB_FIND_EDGES, RGB_SCALE, RGB_RESIZE):
         raise shortfall.NotTranscribed(
             "PyFiji has no " + _UNREAD_RGB_ARMS[rgb_type] + " behind ColorProcessor"
-            ".filterRGB (:699-812), so RGB operation " + str(rgb_type) + " has no arm")
+            ".filterRGB (:699-810), so RGB operation " + str(rgb_type) + " has no arm")
     packed = np.asarray(pixels, dtype=np.uint32)
     plane = image_processor.Plane(pixels=packed, image_type=image_plus.COLOR_RGB)
     planes = list(get_rgb(plane))                                       # :704
+    bg_color = image_processor.RGB_BACKGROUND if background is None else int(background)
+    interp = image_processor.BICUBIC if method is None else method
     for index, channel in enumerate(planes):
-        if rgb_type == RGB_NOISE:                                       # :721-725
+        ch_bg = float((bg_color >> (16 - 8 * index)) & 0xFF)            # :713-715
+        if rgb_type == RGB_NOISE:                                       # :722-726
             planes[index] = byte_processor.noise(channel, arg, roi=roi)
-        elif channel.shape[1] > 1:                                      # :731-735
-            # `r.findEdges()` and not `r.filter(FIND_EDGES)` — `ImageProcessor.java:1649`'s
-            # guard, which the docstring above is about. The three planes have this image's
-            # width, so the test is the same for all three.
-            planes[index] = byte_processor.filter_(
-                channel, image_processor.FIND_EDGES, roi=roi)
-    # `:801-806` runs whatever the switch did — so `getRGB`/`setRGB` round-trip even when
-    # every plane was left alone by the guard above, and the alpha byte is still replaced.
-    return set_rgb(*planes)                                             # :805
+        elif rgb_type == RGB_FIND_EDGES:                                # :732-736
+            if channel.shape[1] > 1:
+                # `r.findEdges()` and not `r.filter(FIND_EDGES)` — `ImageProcessor.java:1649`'s
+                # guard, which the docstring above is about.
+                planes[index] = byte_processor.filter_(
+                    channel, image_processor.FIND_EDGES, roi=roi)
+        elif rgb_type == RGB_SCALE:                                     # :760-767
+            ch_plane = image_processor.Plane(channel, image_plus.GRAY8)
+            planes[index] = image_processor.scale(
+                ch_plane, arg, arg2, rect=roi, method=interp, background=ch_bg).pixels
+        elif rgb_type == RGB_RESIZE:                                    # :768-782
+            ch_plane = image_processor.Plane(channel, image_plus.GRAY8)
+            planes[index] = image_processor.resize(
+                ch_plane, int(arg), int(arg2), rect=roi, method=interp,
+                background=ch_bg).pixels
+    # `:803-807` / `:779-782` — `setRGB` sets `0xff000000` over the whole array.
+    return set_rgb(*planes)                                             # :807
+
+
+def scale_rgb_bicubic(plane: image_processor.Plane, x_scale: float, y_scale: float,
+                      rect=None, background: float | None = None) -> image_processor.Plane:
+    """`ColorProcessor.scale` with `BICUBIC` (`ColorProcessor.java:841-844`, `filterRGB(RGB_SCALE):760-767`)."""
+    packed = filter_rgb(plane.pixels, RGB_SCALE, x_scale, roi=rect, arg2=y_scale,
+                        method=image_processor.BICUBIC, background=background)
+    return plane.like(packed)
 
 
 def blur_more(pixels, roi=None):

@@ -1116,14 +1116,68 @@ def put_column(plane: Plane, x: int, y: int, data, length: int) -> Plane:
     return plane
 
 
+def resize_linearly(plane: Plane, dst_width: int, dst_height: int) -> Plane:
+    """`ImageProcessor.resizeLinearly(int,int)`, `ImageProcessor.java:2346-2382` — and
+    `ColorProcessor.resize:978-985`'s three-channel delegation.
+
+    Resizes a one-pixel-wide or one-pixel-high image with linear interpolation by rotating
+    a 1×N column left (`rotateLeft`), converting to float32, linearly resampling row 0 to
+    `width2` and replicating it across `height2` rows, converting back (`convertToByte(false)`
+    or `convertToShort(false)`), and rotating right (`rotateRight`) if rotated.
+
+    **Ignores `roi`**, matching ij1 (`:2348-2363` reads `width1 = ip1.getWidth()` and row 0
+    across the whole plane). For `COLOR_RGB`, `ColorProcessor.resize:978-985` splits channels
+    1..3, calls `resizeLinearly` on each `ByteProcessor`, and installs them via `setChannel`
+    into a fresh `ColorProcessor` whose alpha byte stays 0.
+    """
+    from pyfiji.ij1 import color_processor, float_processor
+
+    if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:978-985
+        out = np.zeros((dst_height, dst_width), dtype=np.uint32)
+        for ch in (1, 2, 3):
+            ch_plane = Plane(color_processor.get_channel(plane, ch), GRAY8)
+            resized = resize_linearly(ch_plane, dst_width, dst_height)
+            out = color_processor.set_channel(out, ch, resized.pixels)
+        return Plane(out, COLOR_RGB)
+
+    bit_depth = plane.bit_depth                                 # :2347
+    ip1 = plane                                                 # :2348
+    rotate_flag = plane.width == 1                              # :2349
+    w2, h2 = dst_width, dst_height
+    if rotate_flag:                                             # :2350-2355
+        ip1 = ip1.like(np.ascontiguousarray(np.rot90(ip1.pixels, k=1)))
+        w2, h2 = h2, w2
+    ip1 = convert_to_float(ip1)                                 # :2356
+    width1 = ip1.width                                          # :2357
+    ip2 = ip1.create_processor(w2, h2)                          # :2359
+    row1 = ip1.pixels[0, :].astype(np.float64)                  # :2363
+    with np.errstate(divide="ignore", invalid="ignore"):
+        scale_f = np.float64(width1 - 1) / np.float64(w2 - 1)   # :2360
+        xs = np.arange(w2, dtype=np.float64)
+        prod = xs * scale_f
+        x1 = float_processor.java_int(prod)                     # :2366
+        x2 = np.where(x1 + 1 == width1, width1 - 1, x1 + 1)     # :2367-2368
+        fraction = prod - x1                                    # :2369
+        data2 = float_processor.java_float(                     # :2371
+            (1.0 - fraction) * row1[x1] + fraction * row1[x2])
+    ip2.pixels[:, :] = data2[None, :]                           # :2373-2374
+    if bit_depth == 8:                                          # :2375-2376
+        ip2 = convert_to_byte(ip2, False)
+    elif bit_depth == 16:                                       # :2377-2378
+        ip2 = convert_to_short(ip2, False)
+    if rotate_flag:                                             # :2379-2380
+        ip2 = ip2.like(np.ascontiguousarray(np.rot90(ip2.pixels, k=-1)))
+    return ip2
+
+
 def resize(plane: Plane, dst_width: int, dst_height: int, rect=None,
-           method: int = NONE) -> Plane:
+           method: int = NONE, background: float | None = None) -> Plane:
     """`resize(int,int)`, the abstract declared at `:2300` and **four overrides**.
 
-        ByteProcessor.java:990-1049    `(byte)((int)(v+0.5)&255)` — masked, never clamped
-        ShortProcessor.java:907-965    `(short)(v+0.5)`           — likewise
+        ByteProcessor.java:990-1049    `(byte)((int)(v+0.5)&255)` on bilinear, clamped 0..255 on bicubic
+        ShortProcessor.java:907-965    `(short)(v+0.5)` on bilinear, clamped 0..65535 on bicubic
         FloatProcessor.java:897-952    `(float)v`
-        ColorProcessor.java:975-1027   the packing above, and **no bicubic of its own**
+        ColorProcessor.java:975-1027   `filterRGB(RGB_RESIZE)` on bicubic, `resizeLinearly` per channel on 1×N/N×1
 
     One function over `Plane` rather than four, on `crop`'s reason: three of the bodies are
     the same eleven lines with a different cast at the end, and the fourth is spelled
@@ -1142,57 +1196,22 @@ def resize(plane: Plane, dst_width: int, dst_height: int, rect=None,
     nudge, because `dstWidth != width`; resizing the *whole* 16-wide image to 16 px does
     not. Same numbers, different answer, decided by a term that is not in the arithmetic.
 
-    **`ColorProcessor` tests `==BILINEAR` where the other three test `!=NONE`** (`:996`).
-    The two agree only because its bicubic arm has already returned at `:987`; transcribed
-    as ij1 wrote it, because that is the line that would be wrong first if a fourth method
-    were ever added.
-
-    NOT TRANSCRIBED, and both are raises rather than approximations
-    ===============================================================
-    * **`resizeLinearly`** (`:2346-2382`), taken when the image is one pixel wide or one
-      pixel high and the method is not `NONE`. It rotates, converts to float, interpolates
-      one row and converts back, through `rotateLeft`/`rotateRight`/`getRow`/`putRow` —
-      four methods PyFiji has no spelling for.
-    * **the `BICUBIC` gather** (`getBicubicInterpolatedPixel`, `:2032-2048`, and
-      `ColorProcessor.filterRGB(RGB_RESIZE)`). It needs a second interpolator for its edges
-      (`getBilinearInterpolatedPixel`, `:2050-2059`, which reads `getBackgroundValue()` —
-      a processor field ADR 0007's `Plane` does not carry) and, for RGB, a different loop
-      again. `cubic` itself is here and `downsize_table` uses it, so a **bicubic averaging
-      downsize** in both directions does run; it is the upsizing gather that refuses.
-
-      **And since [#431](https://github.com/aseeber/PyFiji/issues/431) the arithmetic is
-      here too** — `get_bicubic_interpolated_pixel` is the gather, and it takes the
-      background as a *parameter*. What is still missing from **this** door is the
-      parameter: `resize(plane, dstWidth, dstHeight, rect, method)` has no background to
-      hand it and `ByteProcessor.java:925` reads one off the processor. So the absence
-      narrowed from *"nobody has written the gather"* to *"this signature cannot supply its
-      edge value"*, which is a smaller thing and a different ticket's — `Resizer`'s, with
-      the RGB detour beside it. The refusal below is left naming the method, because the
-      method is still what a reader of `resize` will go looking for.
-
-    Neither is reachable from either row this class backs at its recorded defaults:
-    `Image ▸ Crop` forces `NONE` (`Resizer.java:74`) and the dialog's own default is
-    `BILINEAR` (`:19`).
+    **`ColorProcessor` tests `==BILINEAR` where the other three test `!=NONE`** (`:996`),
+    and delegates `BICUBIC` to `filterRGB(RGB_RESIZE)` (`:986-987`), which runs three
+    `ByteProcessor.resize` calls and repacks with forced `0xff000000` alpha (`:779-782`).
     """
     x, y, roi_width, roi_height = set_roi(plane, rect)
     if roi_width == dst_width and roi_height == dst_height:     # :898-899 and its three twins
         return crop(plane, rect)
     if (plane.width == 1 or plane.height == 1) and method != NONE:              # :900-901
-        raise shortfall.NotTranscribed(
-            "ImageProcessor.resizeLinearly:2346-2382 resizes a one-pixel-wide or "
-            "one-pixel-high image by rotating it, converting to float and interpolating a "
-            "single row, through ImageProcessor.rotateLeft, rotateRight, getRow and putRow "
-            "-- four methods PyFiji has no spelling for. Only a 1xN or Nx1 image with an "
-            "interpolation method other than None reaches it")
-    if method == BICUBIC:
-        raise shortfall.NotTranscribed(
-            "ImageProcessor.getBicubicInterpolatedPixel:2032-2048 is the bicubic gather, "
-            "and its edge arm is getBilinearInterpolatedPixel:2050-2059 reading "
-            "getBackgroundValue -- a processor field ADR 0007's Plane does not carry; "
-            "ColorProcessor takes a different route again through "
-            "filterRGB(RGB_RESIZE):987. image_processor.cubic and downsize_table are here, "
-            "so a bicubic downsize with averaging in both directions does run -- this is "
-            "the upsizing gather")
+        return resize_linearly(plane, dst_width, dst_height)
+    if plane.image_type == COLOR_RGB and method == BICUBIC:     # ColorProcessor.java:986-987
+        from pyfiji.ij1 import color_processor
+        packed = color_processor.filter_rgb(
+            plane.pixels, color_processor.RGB_RESIZE, dst_width,
+            roi=(x, y, roi_width, roi_height), arg2=dst_height,
+            method=BICUBIC, background=background)
+        return Plane(packed, COLOR_RGB)
     src_center_x = x + roi_width / 2.0                          # :902-903
     src_center_y = y + roi_height / 2.0
     dst_center_x = dst_width / 2.0                              # :904-905
@@ -1210,6 +1229,11 @@ def resize(plane: Plane, dst_width: int, dst_height: int, rect=None,
     out = plane.create_processor(dst_width, dst_height)          # :913
     xs = (np.arange(dst_width, dtype=np.float64) - dst_center_x) / x_scale + src_center_x
     ys = (np.arange(dst_height, dtype=np.float64) - dst_center_y) / y_scale + src_center_y
+    if method == BICUBIC:                                       # ByteProcessor:1010-1023
+        values = get_bicubic_interpolated_pixel(
+            plane, xs[None, :], ys[:, None], background_value(plane, background))
+        out.pixels[:, :] = _rotate_bicubic_cast(plane, values).astype(out.pixels.dtype)
+        return out
     if method == BILINEAR:                                      # :933-943
         x_limit, x_limit2 = plane.width - 1.0, plane.width - 1.001
         y_limit, y_limit2 = plane.height - 1.0, plane.height - 1.001
@@ -1346,23 +1370,16 @@ def scale(plane: Plane, x_scale: float, y_scale: float, rect=None,
     sets it, so the inverted-LUT rule is dead from this row and reachable only from a
     script. `background=None` here is the unset field; passing a number is the setter.
 
-    NOT TRANSCRIBED, and it is `resize`'s absence arriving at a second door
-    =======================================================================
-    `BICUBIC` refuses, by the same two citations `resize` refuses on: the grey arms need
-    `getBicubicInterpolatedPixel` (`:2032-2048`) and its edge interpolator's
-    `getBackgroundValue`, and `ColorProcessor` leaves at `:841-844` into
-    `filterRGB(RGB_SCALE)` (`:760`), which is a third loop again. Neither is reachable
-    from this row's recorded arm, which is `NONE`, nor from its click default, which is
-    `BILINEAR` (`Scaler.java:23`).
-
-    **This door is one parameter short of not refusing, and `resize` is one short of two.**
-    [#431](https://github.com/aseeber/PyFiji/issues/431) built the gather —
-    `get_bicubic_interpolated_pixel` — for `rotate`, which takes a background. `scale`
-    *also* takes one, so the grey arms here could be wired the day somebody measures them;
-    what has not been measured is the loop this method's bicubic branch runs
-    (`ByteProcessor.java:930-942` is not `rotate`'s), and an untested wiring of a measured
-    gather into an unmeasured loop is the shortcut ADR 0005 exists to refuse. The RGB arm
-    is genuinely a third loop and stays absent either way.
+    THE BICUBIC ARM
+    ===============
+    `BICUBIC` runs `getBicubicInterpolatedPixel` (`:2032-2048`) over every destination pixel
+    in `[xmin..xmax, ymin..ymax]` without the `checkCoordinates` background shortcut; pixels
+    outside `[-1, width) × [-1, height)` fall through `getBilinearInterpolatedPixel`
+    (`:2050-2059`) to `ip2.getBackgroundValue()`. Only `ByteProcessor.scale:925` sets
+    `ip2.setBackgroundValue(getBackgroundValue())` — `ShortProcessor.scale:846` and
+    `FloatProcessor.scale:805` leave `ip2`'s edge background at `0.0`. `ColorProcessor`
+    takes `filterRGB(RGB_SCALE)` (`:841-844`, `:760-767`), which delegates to three
+    `ByteProcessor`s and repacks with forced `0xff000000` alpha.
 
     WHAT THE LOOP DOES THAT ITS STATEMENTS DO NOT SAY
     =================================================
@@ -1396,17 +1413,12 @@ def scale(plane: Plane, x_scale: float, y_scale: float, rect=None,
     before. `Plane` is frozen, so the copy here is the returned array and the source is
     the plane that came in.
     """
-    from pyfiji.ij1 import float_processor, rank_filters
+    from pyfiji.ij1 import color_processor, float_processor, rank_filters
 
     x, y, roi_width, roi_height = set_roi(plane, rect)
     if plane.image_type == COLOR_RGB and method == BICUBIC:     # ColorProcessor.java:841
-        raise shortfall.NotTranscribed(
-            "ColorProcessor.filterRGB(RGB_SCALE):760 is where an RGB scale goes when the "
-            "interpolation method is Bicubic -- a third loop over three ByteProcessor "
-            "channels, each given the background value out of bgColor:713-715, and "
-            "ImageProcessor.getBicubicInterpolatedPixel:2032-2048 under it; "
-            "image_processor.cubic is here and the upsizing gather is not, which is the "
-            "same absence resize:2300 names")
+        return color_processor.scale_rgb_bicubic(
+            plane, x_scale, y_scale, (x, y, roi_width, roi_height), background)
     x_center = x + roi_width / 2.0                              # :900
     y_center = y + roi_height / 2.0                             # :901
     bg_color = background
@@ -1429,14 +1441,6 @@ def scale(plane: Plane, x_scale: float, y_scale: float, rect=None,
     else:                                                       # :915-920
         xmin, xmax = x, x + roi_width - 1
         ymin, ymax = y, y + roi_height - 1
-    if method == BICUBIC:                                       # :923, :930
-        raise shortfall.NotTranscribed(
-            "ImageProcessor.getBicubicInterpolatedPixel:2032-2048 is the bicubic gather "
-            "scale:930-942 reaches, and its edge arm is "
-            "getBilinearInterpolatedPixel:2050-2059 reading getBackgroundValue -- a "
-            "processor field ADR 0007's Plane does not carry. image_processor.cubic and "
-            "downsize_table are here, so a bicubic averaging downsize does run; this is "
-            "the same upsizing gather image_processor.resize names")
     out_pixels = plane.pixels.copy()             # `pixels`, which ij1 writes in place
     if xmax < xmin or ymax < ymin:
         # A selection wholly outside the image is `0,0,0,0` (`set_roi`), so `xmax` is
@@ -1445,6 +1449,13 @@ def scale(plane: Plane, x_scale: float, y_scale: float, rect=None,
         return plane.like(out_pixels)
     ys = (np.arange(ymin, ymax + 1, dtype=np.float64) - y_center) / y_scale + y_center
     xs = (np.arange(xmin, xmax + 1, dtype=np.float64) - x_center) / x_scale + x_center
+    if method == BICUBIC:                                       # :930-942
+        edge_bg = (float(BYTE_BACKGROUND if bg_color is None else bg_color)
+                   if plane.image_type in (GRAY8, COLOR_256) else 0.0)
+        values = get_bicubic_interpolated_pixel(plane, xs[None, :], ys[:, None], edge_bg)
+        out_pixels[ymin:ymax + 1, xmin:xmax + 1] = _rotate_bicubic_cast(
+            plane, values).astype(out_pixels.dtype)
+        return plane.like(out_pixels)
     ysi = np.trunc(ys).astype(np.int64)                         # :948, before the clamp
     xsi = np.trunc(xs).astype(np.int64)                         # :955, never clamped
     x_limit, x_limit2 = plane.width - 1.0, plane.width - 1.001         # :944
@@ -1754,6 +1765,8 @@ def get_bilinear_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray
     `set_background_value` above is where the number comes from.
     """
     inside = (xs >= -1) & (xs < plane.width) & (ys >= -1) & (ys < plane.height)   # :2051
+    if not inside.any():
+        return np.full(np.broadcast(xs, ys).shape, float(background), dtype=np.float64)
     # `getInterpolatedPixel(x,y)`'s else arm — `ByteProcessor.java:289-292` and its three
     # twins, the same four clamps `resize` applies. Applied to every coordinate and then
     # masked, because the read below must be in bounds even where ij1 never evaluates it.
@@ -1786,16 +1799,9 @@ def get_bicubic_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
         }
         return q;
 
-    **`resize` and `scale` have named this method an absence since
-    [#94](https://github.com/aseeber/PyFiji/issues/94), and what was missing was never the
-    arithmetic.** Both of their refusals say so in as many words: the edge arm *"reads
-    `getBackgroundValue` — a processor field ADR 0007's `Plane` does not carry"*. That is a
-    fact about `resize(plane, w, h, rect, method)` and `scale(plane, sx, sy, rect, method,
-    background)`, not about this expression — and `rotate` below is the first door in this
-    port whose **caller** sets the background, because `Rotator.run:70-73` sets it on every
-    click. So the gather arrives with the field as a parameter, and the two older doors keep
-    their refusals: `resize`'s signature still has nowhere to take one from. See their
-    docstrings, which now say which half of the absence each one still is.
+    **`resize`, `scale` and `rotate` all reach this gather**, supplying `background`
+    explicitly (`background_value(plane, background)` for `resize`; `BYTE_BACKGROUND` /
+    `bgColor` for 8-bit `scale` and `0.0` for 16-bit/32-bit `scale`).
 
     **`Math.floor`, not a cast**, and the comment at `:2033` says why — *"use floor to handle
     negative coordinates too"*. A rotation puts source coordinates outside the image on every
@@ -1818,6 +1824,8 @@ def get_bicubic_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
     low = _BICUBIC_EDGE_LOW
     edge = ((u0 <= low) | (u0 >= plane.width - 2)               # :2035
             | (v0 <= low) | (v0 >= plane.height - 2))
+    if plane.width < 4 or plane.height < 4 or edge.all():
+        return get_bilinear_interpolated_pixel(plane, xs, ys, background)
     values = _gather_samples(plane)
     # Where `edge` is true ij1 has already returned and these indices are never formed; the
     # clip keeps the gather in bounds so the whole window can be read at once and thrown away.
@@ -4041,7 +4049,8 @@ def set_min_and_max(plane: Plane, minimum: float, maximum: float) -> Plane:
 
     Two asymmetries, both load-bearing on this path:
 
-      * **Only `ByteProcessor` has the `max<min` guard**, and it has no zero case.
+      * **Only `ByteProcessor` and `ColorProcessor` have the `max<min` guard**, and
+        neither has a zero case (`ColorProcessor` delegates to `color_processor.set_min_and_max`).
       * **Only `ShortProcessor` and `FloatProcessor` treat (0, 0) as a request to
         rescan**, which is not a range at all. `zero32` is the specimen: an all-zero
         float image blurs to all zeros, `getMin()`/`getMax()` are both 0, and
@@ -4060,21 +4069,18 @@ def set_min_and_max(plane: Plane, minimum: float, maximum: float) -> Plane:
         return plane.like(plane.pixels,
                           dmin=float(image_plus.java_round_to_int(minimum)),
                           dmax=float(image_plus.java_round_to_int(maximum)))
+    if plane.image_type == COLOR_RGB:                   # ColorProcessor.java:161-186
+        from pyfiji.ij1 import color_processor
+        return color_processor.set_min_and_max(plane, minimum, maximum)
     if minimum == 0.0 and maximum == 0.0:               # :268-270 / :120-123
         return reset_min_and_max(plane)
     if plane.image_type == GRAY16:
         return plane.like(plane.pixels,
                           dmin=float(image_plus.java_round_to_int(minimum)),
                           dmax=float(image_plus.java_round_to_int(maximum)))
-    if plane.image_type == GRAY32:
-        from pyfiji.ij1 import float_processor
-        lo, hi = (float(v) for v in float_processor.java_float([minimum, maximum]))
-        return plane.like(plane.pixels, dmin=lo, dmax=hi)
-    from pyfiji.ij1 import color_processor, gaussian_blur
-    raise gaussian_blur.NotTranscribed(
-        "ColorProcessor.setMinAndMax rescales the pixels themselves — "
-        f"color_processor.{color_processor.set_min_and_max.__name__} is that method, "
-        "and it takes an ImagePlus")
+    from pyfiji.ij1 import float_processor
+    lo, hi = (float(v) for v in float_processor.java_float([minimum, maximum]))
+    return plane.like(plane.pixels, dmin=lo, dmax=hi)
 
 
 def max_value(image_type: int) -> float:
