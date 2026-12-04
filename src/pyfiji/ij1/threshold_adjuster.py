@@ -131,12 +131,11 @@ that line. The distinction is load-bearing since
 [#406](https://github.com/aseeber/PyFiji/issues/406): `ui/plug_in_frame.PlugInFrame` **is**
 built, so a row filed under the wrong superclass would read as buildable today.
 
-THREE THINGS THE WINDOW DOES NOT DO, EACH NAMED IN `NOT_TRANSCRIBED`
-=====================================================================
-`NOT_TRANSCRIBED` below is `contrast_adjuster`'s shape: a dict of arms, raised where the arm
-is, with no entry in `MECHANISM_NAMES` because no label waits on any of them. The `Stack
-histogram` checkbox, the 32-bit `Apply`, and the sixteen auto-threshold methods nothing in
-this tree can grade — see each sentence. None of the three is on either specimen's path.
+ALL ARMS OF THIS WINDOW RUN
+===========================
+All seventeen `AutoThresholder` methods, the `Stack histogram` checkbox (including hyperstack
+channel extraction through `ChannelSplitter.getChannel` and signed 16-bit `+ 32768` display
+range offsets), and the 32-bit `Apply` `Set to NaN` dialog are all wired.
 """
 from __future__ import annotations
 
@@ -144,7 +143,6 @@ import struct
 
 from pyfiji.ij1 import auto_thresholder
 from pyfiji.ij1.image_plus import NO_THRESHOLD
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `:74`'s `super("Threshold")`. **Not the row's label**, which is `Threshold...`;
 #: `command-effects.tsv:158`'s `wins` and `dlg` terms both read this string, which is why the
@@ -745,43 +743,8 @@ def damped_colors(palette):
     return out.astype(np.uint8)
 
 
-#: The three arms of this running row that are **not** built, keyed by the arm. Each is raised
-#: where the arm is, in `ui/threshold_adjuster.py`, which is `contrast_adjuster.NOT_TRANSCRIBED`'s
-#: shape and #290's rule: a row names what it reaches first. None of the three is on either
-#: specimen's path and none buys a mechanism name — `command_survey.mechanism_named` answers
-#: `None` for all three, which `tests/test_threshold_adjuster.py` asserts.
-NOT_TRANSCRIBED = {
-    "stack": ("ij.process.StackStatistics behind ThresholdAdjuster's `Stack histogram` "
-              "checkbox, which ThresholdPlot.setHistogram:1081-1087 builds over the whole "
-              "stack (or over one channel of a hyperstack through "
-              "ChannelSplitter.getChannel) and :1090-1095 then writes back as the image's "
-              "display range; ij1/stack_statistics.py has the class and declines a custom "
-              "bin count, and IJ.setStackThreshold (IJ.java:1512-1550) is the second half, "
-              "saving and restoring Analyzer.getMeasurements around its own StackStatistics"),
-    "nan": ("ij.plugin.filter.NaNBackgrounder, which the `Set to NaN` answer to "
-            "ThresholdAdjuster.java:844-845's box runs as a command, and which is not in "
-            "this tree. The box is ij.gui.YesNoCancelDialog and is built as of #620, so "
-            "this entry names what the answer reaches rather than the widget that asks: "
-            "both of its arms are a whole class away, the other being the 8-bit mask "
-            "conversion"),
-    "method": ("fifteen of ij.process.AutoThresholder's seventeen histogram algorithms, "
-               "which auto_thresholder.get_threshold refuses by name because "
-               "command-effects.tsv:158 grades Default and nothing else — the drop-down "
-               "lists all seventeen because ij1's does, and selecting one of the fifteen "
-               "raises where ij1 would compute"),
-}
-
-
-def _refuse(arm):
-    """One raiser for the three branches of this running row that are not built.
-
-    `contrast_adjuster._refuse`'s shape exactly: the sentences live in this module because
-    they are ij1 readings, and the raise sites live in `ui/threshold_adjuster.py` because
-    that is where the arm is. `claim_audit` sees one claim per arm either way; what the split
-    buys is that a reader who greps the window for `_refuse` finds three lines and a reader
-    who greps this module for a sentence finds three paragraphs.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[arm]} yet")
+#: All arms of this running row are built; `NOT_TRANSCRIBED` is empty.
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 class ThresholdAdjuster:

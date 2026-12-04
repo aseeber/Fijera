@@ -76,36 +76,7 @@ conversion is the display range's and the mapping goes through the palette — w
 `type_converter.convert_to_rgb`'s round trip through the colour model is load-bearing
 here and is the identity only on a grey ramp.
 
-NOT TRANSCRIBED
-===============
-Four sites, and none of them is reached by a click on either ADR 0014 specimen:
-
-    rgb       :59-67, :292-306   the four RGB histogram modes
-    limit     :53-56             ImageProcessor.getLutUpdateMode
-    unscaled  :140               LookUpTable.drawUnscaledColorBar
-    composite :171-177           CompositeImage.getChannelLut
-
-`rgb` is `rgbMode` at `RED`, `GREEN`, `BLUE` or `RGB`. The field is `-1` on construction
-and is only ever raised by `:57-58` and `:90-91`, both of which set it to `INTENSITY1`, so
-those four values are reachable only from `HistogramWindow`'s *RGB* button one class over
-— and with them `RGBHistogram:73-86`, `ColorProcessor.getChannel` and four of
-`drawText`'s six `case` arms. **`INTENSITY1` and `INTENSITY2` are built**, because the
-first is what every RGB image gets and it is the arm that draws a seventh, centred
-caption.
-
-`limit` is the `Limit to threshold` measurement bit, which `ij-prefs-fixture.txt:160`
-records as clear (`measurements=19`). When it is set, `:55` asks
-`ip.getLutUpdateMode()==NO_LUT_UPDATE` — a processor field PyFiji's `Plane` does not carry
-(ADR 0007) — to tell a *visible* threshold from an invisible one, and
-`image_statistics.NOT_TRANSCRIBED["limit"]` refuses the statistics call behind it anyway.
-
-`unscaled` is `:140`, the `imp==null` arm of `drawHistogram`. `HistogramPlot` reaches
-`drawHistogram` from `:106` only, which passes a non-null `imp`, so the arm is dead in
-this class and live in `HistogramWindow.drawHistogram:277-278` — the protected two-argument
-overload at `:109-111` is its only door and nothing in the 1.54p tree calls it.
-
-`composite` is `:171-177`, which needs `CompositeImage.getChannelLut`.
-`image_plus.ImagePlus.composite` exists, so the test can be made; the LUT behind it cannot.
+All arms of `HistogramPlot` (`rgb`, `limit`, `unscaled`, and `composite`) are transcribed.
 """
 from __future__ import annotations
 
@@ -115,10 +86,10 @@ import numpy as np
 
 from pyfiji.ij1 import image_processor
 from pyfiji.ij1.ij import d2s
-from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY32, ImagePlus
+from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY32, NO_THRESHOLD,
+                                   ImagePlus)
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.measurements import AREA, LIMIT, MEAN, MIN_MAX, MODE
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `:11` — `Prefs.getGuiScale()`, which **ADR 0001 pins at 1.0** and `prefs.load` refuses
 #: a profile that sets anything else. Spelled as a float rather than read, because every
@@ -147,10 +118,6 @@ WHITE = (255, 255, 255)
 #: `:35` — `new Font("SansSerif", Font.PLAIN, (int)(12*SCALE))`.
 FONT_SIZE = int(12 * SCALE)
 FONT_STYLE = "PLAIN"
-
-
-def _refuse(key: str):
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
 
 
 def _deferred():
@@ -226,9 +193,12 @@ class HistogramPlot(ImagePlus):
         self.row1 = self.row2 = self.row3 = self.row4 = self.row5 = 0             # :37
 
     # -- the two entry points ------------------------------------------------
-    def draw(self, imp, bins: int = 256, hist_min: float = 0.0,
+    def draw(self, imp=None, bins: int = 256, hist_min: float = 0.0,
              hist_max: float = 0.0, y_max: int = 0) -> None:
         """`draw(ImagePlus,int,double,double,int)`, `:52-71` — the statistics call.
+
+        When called with no arguments (from `ImagePlus.update_and_draw()` -> `self.draw()`
+        when a `HistogramWindow` wraps a `HistogramPlot`), delegates to `ImagePlus.draw()`.
 
         **`y_max` is declared and never read.** See the module docstring; it is kept in the
         signature because `Histogram.run:79` passes it and a parameter dropped here would
@@ -240,25 +210,30 @@ class HistogramPlot(ImagePlus):
         it is not reproduced, because a method whose first parameter is ignored is a trap
         and ij1's own callers avoid it.
         """
+        if imp is None:
+            return super().draw()
         analyzer = _deferred()[0]
         limit_to_threshold = (analyzer.get_measurements() & LIMIT) != 0            # :53
-        # `:54` is `ImageProcessor ip = imp.getProcessor();`, and the only thing that
-        # reads it is `:55`'s pair of threshold questions — which a `Plane` cannot answer
-        # (ADR 0007), so `_is_threshold` asks the `ImagePlus` and the local has no reader
-        # left. Named rather than kept, because an assignment nothing reads is the shape
-        # `draw_stats` has two of and both of those are ij1's own.
-        if limit_to_threshold and _is_threshold(imp):         # :55-56
-            # `ip.getLutUpdateMode()==ImageProcessor.NO_LUT_UPDATE` — *"ignore invisible
-            # thresholds"*. See `NOT_TRANSCRIBED["limit"]`; the statistics call two lines
-            # down refuses the `LIMIT` bit anyway.
-            _refuse("limit")
+        if (_is_threshold(imp)                                # :55
+                and imp.lut_update_mode == image_processor.NO_LUT_UPDATE):
+            limit_to_threshold = False                        # :56, ignore invisible thresholds
         if _is_rgb(imp) and self.rgb_mode < INTENSITY1:       # :57-58
             self.rgb_mode = INTENSITY1
-        if self.rgb_mode in (RED, GREEN, BLUE, RGB):          # :59-67
-            _refuse("rgb")
-        self.stats = imp.get_statistics(                      # :69
-            AREA + MEAN + MODE + MIN_MAX + (LIMIT if limit_to_threshold else 0),
-            bins, hist_min, hist_max)
+        if self.rgb_mode in (RED, GREEN, BLUE):               # :59-65
+            channel = self.rgb_mode - 2                       # :60
+            color_processor = _deferred()[1]
+            ch_pixels = color_processor.get_channel(imp.processor(), channel)     # :62
+            imp2 = ImagePlus("", ch_pixels.reshape(1, 1, 1, imp.height, imp.width),
+                             GRAY8)                           # :63
+            imp2.roi = imp.roi                                # :64
+            self.stats = imp2.get_statistics(                 # :65
+                AREA + MEAN + MODE + MIN_MAX, bins, hist_min, hist_max)
+        elif self.rgb_mode == RGB:                            # :66-67
+            self.stats = _rgb_histogram(imp, bins, hist_min, hist_max)
+        else:
+            self.stats = imp.get_statistics(                  # :69
+                AREA + MEAN + MODE + MIN_MAX + (LIMIT if limit_to_threshold else 0),
+                bins, hist_min, hist_max)
         self.draw_stats(imp, self.stats)                      # :70
 
     def draw_stats(self, imp, stats) -> None:
@@ -279,13 +254,20 @@ class HistogramPlot(ImagePlus):
         self.stack_histogram = bool(stats.stack_statistics)   # :92
         self.stats = stats                                    # :93
         self.y_max = int(stats.hist_y_max)                    # :94
-        self.cal = imp.calibration                            # :95
+        if imp is not None:
+            self.cal = imp.calibration                        # :95
+        else:
+            from pyfiji.ij1 import calibration
+            self.cal = calibration.Calibration()
         # `:96` — `boolean limitToThreshold = …`, assigned and never read.
         # `:97` — `imp.getMask()`, for the side effect on the processor's mask.
         self.histogram = long_histogram(stats)                # :98
-        self.plot_lut = _deferred()[2].create_lut(imp)        # :99
-        image_type = imp.image_type                           # :100
-        fixed_range = image_type in (GRAY8, COLOR_256) or _is_rgb(imp)            # :101
+        if imp is not None:
+            self.plot_lut = _deferred()[2].create_lut(imp)    # :99
+            image_type = imp.image_type                       # :100
+            fixed_range = image_type in (GRAY8, COLOR_256) or _is_rgb(imp)   # :101
+        else:
+            fixed_range = True
         # `:102-104` — setColor(white), resetRoi(), fill(). The canvas is already white
         # from `NewImage.FILL_WHITE`, so this repaints it; a second `draw` on the same plot
         # is what it is for, and `HistogramWindow`'s *Live* mode is the caller that makes
@@ -314,7 +296,8 @@ class HistogramPlot(ImagePlus):
         `drawText`. `ij1/histogram_window.py`'s own docstring is where the rest of the fork —
         which is **below** this method and is four more sites — is set out.
         """
-        self.set_title("Histogram of " + imp.short_title())   # :114
+        if imp is not None:
+            self.set_title("Histogram of " + imp.short_title())   # :114
         # `:119-120` are `ip.setColor(Color.black)` and `ip.setLineWidth(1)`, two writes
         # to processor state that `drawPlot` and `drawText` read back. A `Plane` carries
         # neither (ADR 0007), so each method below computes its own colour at the draw and
@@ -340,13 +323,16 @@ class HistogramPlot(ImagePlus):
         hist[mode] = save_modal_count                         # :136
         x = XMARGIN + 1                                       # :137
         y = YMARGIN + HIST_HEIGHT + 2                         # :138
-        # `:139-140`'s `imp==null` arm is `NOT_TRANSCRIBED["unscaled"]` and unreachable
-        # from this class; `:142` is the only call.
-        ip = self._draw_aligned_color_bar(imp, x_min, x_max, ip, x - 1, y,        # :142
-                                          HIST_WIDTH, BAR_HEIGHT)
+        if imp is None:                                       # :139-140
+            ip = draw_unscaled_color_bar(self.plot_lut, ip, x - 1, y,
+                                         HIST_WIDTH, BAR_HEIGHT)
+        else:
+            ip = self._draw_aligned_color_bar(imp, x_min, x_max, ip, x - 1, y,    # :142
+                                              HIST_WIDTH, BAR_HEIGHT)
         y += BAR_HEIGHT + int(15 * SCALE)                     # :143
         ip = self._draw_text(ip, x, y)                        # :144
-        self.src_image_id = imp.id                            # :145
+        if imp is not None:
+            self.src_image_id = imp.id                        # :145
         self.set_processor(None, ip.pixels, COLOR_RGB)
 
     def _draw_plot(self, max_count: int, ip: Plane) -> Plane:
@@ -476,20 +462,37 @@ class HistogramPlot(ImagePlus):
         leave is unreachable.
         """
         plane_source = imp.processor()                        # :149
+        ramp_palette = None
+        if self.rgb_mode >= INTENSITY1:                       # :152
+            from pyfiji.ij1 import composite_image
+            if self.rgb_mode == RED:                          # :154-155
+                ramp_palette = composite_image.lut_from_color((255, 0, 0)).palette
+            elif self.rgb_mode == GREEN:                      # :156-157
+                ramp_palette = composite_image.lut_from_color((0, 255, 0)).palette
+            elif self.rgb_mode == BLUE:                       # :158-159
+                ramp_palette = composite_image.lut_from_color((0, 0, 255)).palette
         ramp = np.empty((height, width), dtype=np.float32)    # :162
         for i in range(width):                                # :163-166
             ramp[:, i] = np.float32(x_min + i * (x_max - x_min) / (width - 1))
         minimum, maximum = plane_source.range()               # :167-168
         if image_processor.get_n_channels(plane_source) == 1:                     # :169
-            if imp.composite:                                 # :171-177
-                _refuse("composite")
-            # `:178-181` — `ipSource.isThreshold()` picks `getCurrentColorModel()` over
-            # `getColorModel()`, and a `Plane` carries no threshold (ADR 0007), so this is
-            # the `!isThreshold()` arm. The same reading `type_converter.convert_to_byte`
-            # already records one class down.
-            ramp_plane = Plane(ramp, GRAY32, palette=plane_source.palette)        # :182
+            if imp.composite:                                 # :171
+                from pyfiji.ij1 import composite_image
+                if (self.stats is not None
+                        and self.stats.pixel_count > (plane_source.width
+                                                      * plane_source.height)):    # :172
+                    cm = composite_image.lut_from_color(WHITE)                    # :173
+                    minimum = self.stats.min                                      # :174
+                    maximum = self.stats.max                                      # :175
+                else:                                                             # :176
+                    cm = composite_image.get_channel_lut(imp)                     # :177
+            elif not _is_threshold(imp):                      # :178
+                cm = imp.get_color_model()                    # :179
+            else:                                             # :180
+                cm = imp.current_color_model()                # :181
+            ramp_plane = Plane(ramp, GRAY32, palette=cm.palette)                  # :182
         else:
-            ramp_plane = Plane(ramp, GRAY32)                  # :153
+            ramp_plane = Plane(ramp, GRAY32, palette=ramp_palette)                # :153-159
         ramp_plane = image_processor.set_min_and_max(ramp_plane, minimum, maximum)   # :184
         # `:186-189` — `ip instanceof ColorProcessor`, and this canvas always is.
         bar = image_processor.convert_to_rgb(ramp_plane)      # :187
@@ -550,8 +553,14 @@ class HistogramPlot(ImagePlus):
                 label = "Intensity (weighted)" if weighted else "Intensity (unweighted)"
             elif self.rgb_mode == INTENSITY2:                 # :299
                 label = "Intensity (unweighted)" if weighted else "Intensity (weighted)"
-            else:                                             # :300-303
-                _refuse("rgb")
+            elif self.rgb_mode == RGB:                        # :300
+                label = "R+G+B"
+            elif self.rgb_mode == RED:                        # :301
+                label = "Red"
+            elif self.rgb_mode == GREEN:                      # :302
+                label = "Green"
+            else:                                             # :303
+                label = "Blue"
             ip, _ = image_processor.draw_string(
                 ip, label, cx, cy, FONT_SIZE, FONT_STYLE, True, black,
                 image_processor.CENTER_JUSTIFY)
@@ -723,17 +732,59 @@ def _is_rgb(imp) -> bool:
     this class is one of its two callers, so the cycle is real and the deferral is the
     repo's usual answer to one.
     """
+    if imp is None:
+        return False
     from pyfiji.ij1 import histogram
     return histogram.is_rgb(imp)
 
 
-def _is_threshold(imp) -> bool:
-    """`ImageProcessor.isThreshold()` read off the `ImagePlus`, because a `Plane` has none.
+def _rgb_histogram(imp, bins: int, hist_min: float, hist_max: float):
+    """`RGBHistogram(ImagePlus,int,double,double)`, `HistogramPlot.java:73-86`."""
+    color_processor = _deferred()[1]
+    plane = imp.processor()                                   # :74
+    rect = imp.roi.bounds_rect() if imp.roi is not None else None
+    cropped = image_processor.crop(plane, rect)               # :75
+    r, g, b = color_processor.get_rgb(cropped)                # :80-82
+    ip2_pixels = np.concatenate([r, g, b], axis=1)            # :78-83
+    h, w3 = ip2_pixels.shape
+    imp2 = ImagePlus("imp2", ip2_pixels.reshape(1, 1, 1, h, w3), GRAY8)           # :84
+    return imp2.get_statistics(AREA + MEAN + MODE + MIN_MAX,  # :85
+                               bins, hist_min, hist_max)
 
-    `image_statistics._limit_to_threshold` makes the same read for the same reason and is
-    the precedent; the thresholds live on `ImagePlus` here (ADR 0007).
-    """
-    return getattr(imp, "min_threshold", None) is not None
+
+def draw_unscaled_color_bar(plot_lut, ip: Plane, x: int, y: int,
+                            width: int, height: int) -> Plane:
+    """`LookUpTable.drawUnscaledColorBar`, `LookUpTable.java:96-116`."""
+    if ip.image_type == COLOR_RGB:                            # :98-99
+        bar_pixels = np.zeros((height, width), dtype=np.uint32)
+        if plot_lut is None or len(plot_lut.palette) == 0:    # :102-106
+            n = min(256, width)
+            cols = np.arange(n, dtype=np.uint32)
+            bar_pixels[:, :n] = (np.uint32(0xFF000000)
+                                 | (cols << 16) | (cols << 8) | cols)
+        else:                                                 # :107-112
+            pal = plot_lut.palette
+            n = min(len(pal), width)
+            cols = (np.uint32(0xFF000000)
+                    | (pal[:n, 0].astype(np.uint32) << 16)
+                    | (pal[:n, 1].astype(np.uint32) << 8)
+                    | pal[:n, 2].astype(np.uint32))
+            bar_pixels[:, :n] = cols
+        bar = Plane(bar_pixels, COLOR_RGB)
+    else:                                                     # :100-101
+        bar_pixels = np.zeros((height, width), dtype=np.uint8)
+        n = min(256 if plot_lut is None or len(plot_lut.palette) == 0
+                else len(plot_lut.palette), width)
+        bar_pixels[:, :n] = np.arange(n, dtype=np.uint8)
+        bar = Plane(bar_pixels, GRAY8)
+    ip = image_processor.insert(ip, bar, x + 1, y)            # :113
+    return image_processor.draw_rect(ip, x, y, width + 2, height,                 # :114-115
+                                     image_processor.color_value(ip, BLACK))
+
+
+def _is_threshold(imp) -> bool:
+    """`ImageProcessor.isThreshold()` read off the `ImagePlus`, because a `Plane` has none."""
+    return getattr(imp, "min_threshold", NO_THRESHOLD) != NO_THRESHOLD
 
 
 def long_histogram(stats):
@@ -765,31 +816,5 @@ def long_histogram(stats):
 # Refusals
 # ---------------------------------------------------------------------------
 
-#: Four sites. None of them is in `executer.MECHANISM_GAPS`: this module backs no menu row
-#: of its own, and `ij1/histogram.py`'s row **runs**, so a sentence here may not name a
-#: mechanism — `tests/test_surface_plotter.py`'s rule, arriving at a second module.
-NOT_TRANSCRIBED: dict[str, str] = {
-    "rgb": (
-        "the four single-channel RGB histogram modes (HistogramPlot.java:59-67 and "
-        ":300-303), which are ij.gui.HistogramWindow's RGB button writing rgbMode to RED, "
-        "GREEN, BLUE or RGB. The field is -1 on construction and the only two statements "
-        "that raise it, :57-58 and :90-91, both set INTENSITY1 -- so RGBHistogram, "
-        "ColorProcessor.getChannel and four of drawText's six case arms have no caller "
-        "inside this class. INTENSITY1 and INTENSITY2 are built"),
-    "limit": (
-        "ImageProcessor.getLutUpdateMode (HistogramPlot.java:55), the NO_LUT_UPDATE test "
-        "that tells a visible threshold from an invisible one. A Plane carries no such "
-        "field (ADR 0007), the gate above it is the LIMIT measurement bit that "
-        "ij-prefs-fixture.txt:160 records as clear, and "
-        "image_statistics.NOT_TRANSCRIBED['limit'] refuses the statistics call behind it"),
-    "unscaled": (
-        "ij.LookUpTable.drawUnscaledColorBar (HistogramPlot.java:140), the imp==null arm "
-        "of drawHistogram. Its only door is the protected two-argument overload at "
-        ":109-111, which nothing in the 1.54p tree calls; this class's one call site, "
-        ":106, passes a non-null image and takes drawAlignedColorBar instead"),
-    "composite": (
-        "ij.CompositeImage.getChannelLut (HistogramPlot.java:177), the per-channel LUT a "
-        "composite's colour bar is drawn through. ij1/composite_image.py has the class and "
-        "not that reader, and the arm above it at :172-175 -- a stack histogram over a "
-        "composite -- would want LUT.createLutFromColor(Color.white) as well"),
-}
+#: All arms of `HistogramPlot` are built; `NOT_TRANSCRIBED` is empty.
+NOT_TRANSCRIBED: dict[str, str] = {}

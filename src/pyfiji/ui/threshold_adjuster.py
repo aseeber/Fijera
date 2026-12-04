@@ -175,11 +175,10 @@ class ThresholdPlot(QWidget):
         4. the bar colours (`:1134-1156`), from `ip.getColorModel()` — `baseCM` and not the
            painted one, so the bars keep the image's own LUT while the band is red.
 
-        **It returns `null` on three paths and every one of them stops `setup`** (`:463-464`):
-        a colour model that is not indexed, a palette that is not 256 entries, and the
-        `StackStatistics` the stack arm needs. PyFiji's `Lut` is always a 256-entry indexed
-        palette, so the first two are unreachable here and are transcribed as the guards they
-        are rather than dropped.
+        **It returns `null` on two paths and both stop `setup`** (`:463-464`):
+        a colour model that is not indexed and a palette that is not 256 entries. PyFiji's
+        `Lut` is always a 256-entry indexed palette, so both are unreachable here and are
+        transcribed as the guards they are rather than dropped.
 
         `:1106-1112`'s three `IJ.showStatus` lines report the display range in the status bar
         and are the only output of this method a user reads in words.
@@ -194,18 +193,31 @@ class ThresholdPlot(QWidget):
         cm = imp.get_color_model()                                 # :1079
         self.stats = None                                          # :1080
         if entire_stack:                                           # :1081
-            threshold_adjuster._refuse("stack")                    # :1082-1086
+            from pyfiji.ij1 import channel_splitter, image_stack
+            if imp.is_hyperstack():                                # :1082
+                stack = channel_splitter.get_channel(              # :1083
+                    imp, imp.position[0])
+                imp_stats = image_statistics.stack_statistics(     # :1084
+                    image_stack.image_of("", stack))
+            else:                                                  # :1085
+                imp_stats = image_statistics.stack_statistics(imp)  # :1086
         if imp.image_type not in (GRAY8, COLOR_256):               # :1088
-            # `:1089-1095`'s stack arm is behind the same refusal; `:1096-1102` is the
-            # single-slice arm, whose `resetMinAndMax` fires only when the *previous* call
-            # was a stack one — so it is unreachable while `entire_stack` always refuses.
-            self.stack_min = self.stack_max = 0.0                  # :1097
-            if self.entire_stack2:                                 # :1098-1101
-                imp.reset_min_and_max()
-                imp.update_and_draw()
+            if entire_stack:                                       # :1089
+                if imp.get_local_calibration().is_signed_16bit():   # :1090
+                    imp_stats.min += 32768                         # :1091
+                    imp_stats.max += 32768
+                self.stack_min = imp_stats.min                     # :1092
+                self.stack_max = imp_stats.max                     # :1093
+                imp.set_display_range(self.stack_min, self.stack_max)  # :1094
+                imp.update_and_draw()                              # :1095
+            else:                                                  # :1096
+                self.stack_min = self.stack_max = 0.0              # :1097
+                if self.entire_stack2:                             # :1098-1101
+                    imp.reset_min_and_max()
+                    imp.update_and_draw()
             self._show_range(imp, raw_values)                      # :1103-1113
             from pyfiji.ij1.image_processor import convert_to_byte
-            plane = convert_to_byte(plane, True)                   # :1114
+            plane = convert_to_byte(imp.processor(), True)         # :1114
             # `:1115`'s `ip.setColorModel(ip.getDefaultColorModel())` is on the **converted**
             # processor, which this port throws away after the statistics; the palette the
             # bars are drawn in comes from `cm` above, read before the conversion.
@@ -1333,10 +1345,23 @@ class ThresholdAdjusterWindow(PlugInDialog):
         if imp.min_threshold == NO_THRESHOLD:                      # :838
             IJ.error("Thresholder", "Threshold is not set")        # :839
             return                                                 # :840
+        from pyfiji.ij1 import recorder, yes_no_cancel_dialog
         from pyfiji.ij1.shortfall import NotTranscribed
-        try:
+        try:                                                       # :842
             if imp.bit_depth() == 32:                              # :843
-                threshold_adjuster._refuse("nan")                  # :844-853
+                d = yes_no_cancel_dialog.YesNoCancelDialog(        # :844-845
+                    None, "Thresholder",
+                    "Convert to 8-bit mask or set background pixels to NaN?",
+                    "Convert to Mask", "Set to NaN")
+                if d.cancel_pressed:                               # :846
+                    return                                         # :847
+                elif not d.yes_pressed:                            # :848
+                    recorder.record_in_macros = True               # :849
+                    try:
+                        IJ.run("NaN Background")                   # :850
+                    finally:
+                        recorder.record_in_macros = False          # :851
+                    return                                         # :852
             self._run_threshold_command()                          # :855
         except NotTranscribed:
             raise

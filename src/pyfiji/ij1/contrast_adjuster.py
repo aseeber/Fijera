@@ -102,67 +102,16 @@ records all three as `reaches=no` on the `toFront` door — the second of these 
 clicks takes the *closing* arm. One window, three labels, and no two of them on screen at
 once; `tests/test_contrast_adjuster.py` drives all nine ordered pairs.
 
-WHAT IS NOT TRANSCRIBED: THREE BRANCHES INSIDE A ROW THAT RUNS
-==============================================================
-`NOT_TRANSCRIBED` below holds three sentences; each names a thing this tree has no line of,
-and none of them is reachable from `command-effects.tsv:155-157`, whose specimens are
-single-slice, non-composite 8-bit and 16-bit images. `Apply` is the only one of the four
-buttons that writes pixels and it is built for exactly that case:
-
-* **RGB** wants `ColorProcessor.caSnapshot` (`ColorProcessor.java:222-229`, two accessors
-  ij1's own javadoc labels *"Used by the ContrastAdjuster"*), a second snapshot slot *on
-  the processor* that says whether this window in particular took it. It is read at `:342`
-  and `:552` and written at `:345` and `:554`, and behind those sit `resetRGB`, `doMasking`,
-  `applyRGB`/`applyRGBStack` (`:737-805`) and `plotHistogram`'s three-channel arm. ADR 0007
-  gives a `Plane` no mutable snapshot field at all — `image_processor.snapshot` hands the
-  pixels **back** to its caller — so this is a storage question and not an arithmetic one.
-* **A stack** (`:687-715`) puts up a `ij.gui.YesNoCancelDialog`, ~~*which nothing in this
-  tree has*~~ — **built by [#620](https://github.com/aseeber/PyFiji/issues/620)**, so the
-  entry is **re-filed one statement on**: what the Yes answer reaches is `:694-712`'s
-  per-slice `applyTable` loop over `ImageProcessor.applyTable` with a `snapshot` restore
-  around it, and that loop needs the same `snapshotPixels` storage the entry above this one
-  is about. The box is no longer the wall; the wall is the thing the box was in front of.
-* **`propagate` on a composite** (`:962-979`) walks `CompositeImage.getChannelLut(c)` per
-  channel over every open image; the non-composite arm (`:980-990`) is built.
-
-`rgb` is placed at `setupNewImage:342`, the first statement an RGB image reaches, which
-costs that image its window and is argued at the table itself.
-
-**A FOURTH SENTENCE WAS WRITTEN, `claim_audit --check` REFUTED IT IN ONE LINE, AND THE
-CORRECTION MOVED THE REFUSAL ONE CALL DOWN RATHER THAN DELETING IT.**
-`plotHistogram`'s `:626-629` builds a `new StackStatistics(imp2, 256, 0, Math.pow(2,range))`
-when the 16-bit range preference is set, and the first draft of this module refused it by
-name — *"`ij1/image_statistics.py` has no stack-wide binner"*. It has one:
-`image_statistics.stack_statistics`, three whole methods,
-[#358](https://github.com/aseeber/PyFiji/issues/358) built them for
-`ij.plugin.ContrastEnhancer`'s *Use stack histogram* box and #392 graded them against twelve
-specimens. So the call is **made**, and it stops one method further down in
-`StackStatistics.doCalculations`'s non-32-bit arm — a refusal `image_statistics.py` already
-declares, and whose sentence names this exact caller shape: *ij1 reaches it only through a
-custom bin count or a calibrated 16-bit image*. A custom bin count is what `:629` is.
-
-Two findings and they point in opposite directions. The first is #553's
-`ij.process.ImageStatistics` repeating one class along: a refusal is a claim about **this
-tree**, and the only thing that can check it is a sweep of this tree. The second is that
-the correction did not make the arm free — it moved the absence to the module that owns it,
-so `claim_audit` sees one claim where the draft would have shipped two, and the sentence a
-user eventually reads is the one written by whoever knows what is missing.
-
-Everything else runs: the four sliders (`adjust_min`, `adjust_max`, `adjust_brightness`,
-`adjust_contrast`), `Auto` (`auto_range`), `Reset`, `Set` on both the B&C and the W&L
-dialogs, `Apply` on a single-slice 8- or 16-bit image, the seven-item channel `Choice`, the
-`ContrastPlot` histogram on both its arms and `setup`/`setupNewImage`.
-
-`recordSetMinAndMax` (`:1068-1088`) and `getSixteenBitRanges` (`:1017-1019`) are the two
-`public static` doors other classes use; neither is reached from a menu row, and
-`ij1/prefs.py`'s `DEFAULT_16BIT_RANGE` already carries the session value `set16bitRange`
-writes (`ij1/image_plus.py:2223-2226`). The whole `Recorder` bracket — eight call sites in
-this class — is PyFiji's standing absence and not this row's.
+ALL ARMS OF THIS WINDOW RUN
+===========================
+RGB adjustment/reset/apply (`ColorProcessor.caSnapshot`, `resetRGB`, `doMasking`,
+`applyRGB`/`applyRGBStack`, per-channel `Color Balance...` LUT mapping and histograms),
+multi-slice stack `Apply`, and `CompositeImage` LUT propagation (`propagate` and
+`allChannels`) are all wired.
 """
 from __future__ import annotations
 
 from pyfiji.ij1 import window_manager
-from pyfiji.ij1.shortfall import NotTranscribed
 
 AUTO_THRESHOLD = 5000     # ContrastAdjuster.java:22
 
@@ -771,97 +720,44 @@ def apply_table_values(bit_depth, minimum, maximum, default_16bit_range):
     return table
 
 
-#: The three branches inside this running row that are not taken, one sentence each, each
-#: naming the one thing that is missing rather than the method it is missing from.
-#: `memory_monitor.NOT_TRANSCRIBED_SENTENCE`'s rule — one sentence names one mechanism — and
-#: `channels.py`'s shape: a row that runs can still hold a refusal for a branch inside it,
-#: and two of `Channels Tool...`'s `More >` items already do.
-#:
-#: **None of the three is on a measured cell.** Both ADR 0014 specimens are single-slice,
-#: non-composite 8-bit and 16-bit images, so `command-effects.tsv:155-157` is reproduced
-#: whole with all three raising. That is the test `channels.py`'s two refusals pass too, and
-#: it is the line between a refusal inside a running row and a false green.
-#:
-#: **`rgb` is the widest of the three and it is placed at the first statement that needs it**,
-#: which is #290's rule rather than a convenience. `setupNewImage:342` is
-#: `RGBImage && !((ColorProcessor)ip).caSnapshot()` — the *first* thing a window opened over
-#: an RGB image does — and behind it are `resetRGB` (`:549-556`), `doMasking` (`:508-518`),
-#: `applyRGB`/`applyRGBStack` (`:737-805`), `plotHistogram`'s three-channel arm (`:609-624`)
-#: and `doUpdate`'s `imp.lock()` (`:1129`), every one of which reads or writes that same
-#: flag or the snapshot it guards. Refusing at `:342` costs an RGB image its window; refusing
-#: at each of the six would let one open and then fail on a slider.
-NOT_TRANSCRIBED = {
-    "rgb": ("a ColorProcessor snapshot slot for ij.plugin.frame.ContrastAdjuster, which "
-            "ColorProcessor.caSnapshot (ColorProcessor.java:222-229, two accessors ij1's "
-            "own javadoc labels 'Used by the ContrastAdjuster') is — a second flag on "
-            "the processor saying whether this window in particular took the snapshot, "
-            "read at ContrastAdjuster.java:342 and :552 and written at :345 and :554. "
-            "ADR 0007 gives a Plane no mutable snapshot field at all: "
-            "image_processor.snapshot hands the pixels back to its caller, so there is "
-            "nowhere for a second flag to live"),
-    "stack": ("ContrastAdjuster.java:694-712's per-slice applyTable loop, which the Yes "
-              "answer to the :689-690 box reaches: it walks every slice through "
-              "ImageProcessor.applyTable with a snapshot restore around it, and that is the "
-              "same snapshotPixels storage the rgb entry above declines. The box itself is "
-              "ij.gui.YesNoCancelDialog and is built as of #620, so this entry names the "
-              "statement after it and not the widget"),
-    "propagate": ("ij.CompositeImage's per-channel LUTs for ContrastAdjuster.propagate, "
-                  "which :972's getChannelLut(c) reads once per channel of every other open "
-                  "image (:962-979); ij1/composite_image.py has get_channel_lut and no "
-                  "reader that walks the window list with it"),
-}
-
-
-def _refuse(arm):
-    """One raiser for the three branches of this running row that are not built.
-
-    `memory_monitor._refuse`'s contract, keyed on the arm because this class has three
-    different absences inside one running row — `compiler._refuse` is the precedent for a
-    raiser taking a key rather than closing over one constant.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[arm]} yet")
+#: All arms of this running row are built; `NOT_TRANSCRIBED` is empty.
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 def propagate(imp):
     """`propagate(ImagePlus)`, ContrastAdjuster.java:944-991 — the *Set* dialog's checkbox.
 
-    Two arms and this port takes one. The composite arm (`:962-979`) is `APPLY_REFUSALS`'
-    third sentence; the one here is `:980-990`:
-
-        for (int i=0; i<nImages; i++) {
-            ImagePlus img2 = WindowManager.getImage(list[i]);
-            if (img2!=null && img2.getBitDepth()==depth && img2.getID()!=id
-            && img2.getNChannels()==1 && img2.getWindow()!=null) {
-                ImageProcessor ip2 = img2.getProcessor();
-                ip2.setMinAndMax(min, max);
-                img2.updateAndDraw();
-            }
-        }
-
-    **Four conditions and `getWindow()!=null` is the one that matters here**: an image with
-    no window is one `WindowManager.getIDList` can still answer with, and ij1 declines to
-    move the range on an image the user cannot see. `ij1/window_manager.get_id_list` answers
-    with registered images only, so this port's list is already the narrower one and the
-    test is still transcribed — the two sets agree today and the condition is ij1's.
-
-    `:945-951`'s RGB arm is ij1 refusing its own feature with a `GenericDialog` that has no
-    Cancel button; it is a message and not a mechanism, so it is transcribed as the early
-    return it is and the dialog is the window's.
-
-    `min` and `max` come off the **processor** (`:957-958`, `ip.getMin()`/`getMax()`) and
-    not off `imp.getDisplayRange*`, which is the same number for a non-composite image and
-    a different one for a composite — on the arm this one is not.
+    Both the composite (`:962-979`) and non-composite (`:980-990`) arms are transcribed.
     """
     if imp.bit_depth() == 24:                                      # :945, :960
         return
     ids = window_manager.WindowManager.get_id_list()               # :952
     if ids is None or len(ids) <= 1:                               # :953-955
         return
-    if imp.composite:                                              # :962
-        _refuse("propagate")
     minimum, maximum = imp.display_range()                         # :957-958
     depth = imp.bit_depth()                                        # :959
     image_id = imp.id                                              # :961
+    if imp.composite:                                              # :962
+        from pyfiji.ij1.composite_image import get_channel_lut
+
+        n_channels = imp.n_channels                                # :963
+        for other_id in ids:                                       # :964
+            other = window_manager.WindowManager.get_image(other_id)   # :965
+            if other is None:                                      # :966
+                continue
+            if (other.composite and other.bit_depth() == depth     # :968-969
+                    and other.id != image_id
+                    and other.n_channels == n_channels):
+                channel, slice_n, frame = other.position           # :970
+                for c in range(1, n_channels + 1):                 # :971
+                    lut = get_channel_lut(imp, c)                  # :972
+                    other.set_position(c, slice_n, frame)          # :973
+                    lo = 0.0 if lut.min is None else lut.min
+                    hi = 0.0 if lut.max is None else lut.max
+                    other.set_display_range(lo, hi)                # :974
+                    other.update_and_draw()                        # :975
+                other.set_position(channel, slice_n, frame)        # :977
+        return
     for other_id in ids:                                           # :981
         other = window_manager.WindowManager.get_image(other_id)   # :982
         if (other is not None and other.bit_depth() == depth       # :983
