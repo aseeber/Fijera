@@ -118,9 +118,7 @@ above `showDialog` (`:73`), which is where every write in this method sits behin
 than worked around, because a transcription that skipped `addCheckboxGroup` to reach the
 writes would be inventing the widget order `getNextBoolean` reads positionally.
 
-`:109-110` is `Recorder.recordString`, guarded by `!Recorder.scriptMode()`. PyFiji has no macro
-recorder — `concatenator.py` and `clipboard.py` carry the same absence — and it is below the
-refusal twice over.
+`:109-110` is `Recorder.recordString`, guarded by `!Recorder.scriptMode()`.
 
 ONE THING THE CLASS DOES THAT IS EASY TO READ AS A BUG AND IS NOT
 =================================================================
@@ -136,7 +134,7 @@ live-plot arm wrong when it lands.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import plot, plot_window, prefs, profile_plot, roi as roi_module
+from pyfiji.ij1 import plot, plot_window, prefs, profile_plot, recorder, roi as roi_module
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, URL2
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -391,10 +389,7 @@ class Profiler:
         is `:50`'s snapshot of the state `plot_defaults_dialog` computed, which is why that
         helper returns the pair it read rather than re-deriving it here.
 
-        **`Recorder.recordString` at `:110-111` is a named absence** and not a gap of this
-        row: PyFiji has no `Recorder`, which `generic_dialog.save_label` and
-        `fft.run`'s `:111-116` already carry. What it would record is `setOption` for one of
-        the eleven, which is a macro PyFiji cannot replay either.
+        `:109-110` records `setOption("InterpolateLines", ...)` when not in script mode.
         """
         gd, ymin, ymax = plot_defaults_dialog()                     # :47-68
         was_fixed_scale = ymin != 0.0 or ymax != 0.0                # :49-50
@@ -433,7 +428,10 @@ class Profiler:
         elif ymin > ymax:                                           # :107
             ymin, ymax = ymax, ymin                                 # :108-110
         profile_plot.set_min_and_max(ymin, ymax)                    # :109
-        # `:110-111` — `Recorder.recordString`, the docstring's named absence.
+        if not recorder.script_mode():                              # :109
+            interp = "true" if plot_window.interpolate else "false"
+            recorder.record_string(                                 # :110
+                f'setOption("InterpolateLines", {interp});\n')
 
 
 # ---------------------------------------------------------------------------

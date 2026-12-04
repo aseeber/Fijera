@@ -5,10 +5,9 @@ all seven built.
 
 FOUR SETTINGS IN `Conversions...`, AND UNREAD STATICS ELSEWHERE
 ==============================================================
-Three of `Conversions...`'s four settings are read elsewhere (`ImageConverter.doScaling`,
-`Prefs.calibrateConversions`, `Prefs.fullRange16bitInversions`); the fourth
-(`ColorProcessor` weighting factors) is stored faithfully while `TypeConverter.convertRGBToByte`
-still hard-codes thirds (`NOT_TRANSCRIBED["weights"]`).
+All four of `Conversions...`'s settings are now read elsewhere (`ImageConverter.doScaling`,
+`Prefs.calibrateConversions`, `Prefs.fullRange16bitInversions`, and
+`ColorProcessor.getWeightingFactors` in `TypeConverter.convertRGBToByte` / `convertRGBToFloat`).
 
 The other six arms follow the same rule: settings whose readers exist (`Line.setWidth`,
 `FloatBlitter.divideByZeroValue`, `IJ.hideProcessStackDialog`, `FileSaver.jpegQuality`,
@@ -58,16 +57,8 @@ open_dicoms_as_float = False
 debug_mode = False
 reset_preferences = False
 
-#: Shortfalls left behind inside built arms. `weights` is the one entry here:
-#: `TypeConverter.convertRGBToByte` still hard-codes thirds while `Conversions...`
-#: stores custom weights faithfully.
-NOT_TRANSCRIBED = {
-    "weights": "TypeConverter.convertRGBToByte (TypeConverter.java:95-117), whose "
-               "weights come from ColorProcessor.getWeightingFactors while PyFiji's "
-               "type_converter.RGB_WEIGHTS is a literal. So PyFiji stores the weighted "
-               "triple faithfully and no conversion here reads it yet; "
-               "ij.plugin.Converter's RGB rows are where that closes",
-}
+#: All shortfalls in `Options` are retired (`weights` is now read by `TypeConverter`).
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 #: Every label `ij.plugin.Options` answers, keyed to the argument the command table sends.
 #: Read off `docs/wayfinder/command-inventory.tsv`, where the argument is the props value —

@@ -121,31 +121,15 @@ def convert_short_to_byte(pixels16, dmin, dmax, do_scaling=True):
 
 #: `ColorProcessor.java:26` — `private static double rWeight=1d/3d, gWeight=1d/3d,
 #: bWeight=1d/3d`. Unweighted is the default and `ColorProcessor.setWeightingFactors` is
-#: the only thing that moves it.
-#:
-#: **This used to say *"nothing PyFiji builds calls it"*, and that stopped being true**
-#: when [#224](https://github.com/aseeber/PyFiji/issues/224) built
-#: `Edit ▸ Options ▸ Conversions...`: its *Weighted RGB conversions* checkbox writes
-#: `color_processor.set_weighting_factors`, so the live factors can now be
-#: 0.299/0.587/0.114 while this constant goes on being thirds. That is a **shortfall with a
-#: name and not a stale comment**: ij1 reads `rWeight`/`gWeight`/`bWeight` here
-#: (`TypeConverter.java:95-117`, whose weights come from `ColorProcessor.getWeightingFactors`
-#: at `:103`, with a per-processor `getRGBWeights` override at `:104-105`),
-#: PyFiji reads a literal, and every RGB-to-grey conversion
-#: is wrong for a user who ticked that box.
-#:
-#: Not fixed here, because it is one line of code and a reference nobody has taken —
-#: `docs/wayfinder/open-samples-digests.tsv`'s RGB rows were all measured with the factors
-#: at their default, so switching to the live values would move committed pixels with
-#: nothing to check them against. `options.NOT_TRANSCRIBED['weights']` is where the row
-#: that stores the setting names this, and reading
-#: `color_processor.weighting_factors()` is what closes it.
+#: the only thing that moves it; `convert_rgb_to_byte` and `convert_rgb_to_float` read
+#: `color_processor.weighting_factors()` (`TypeConverter.java:103`, `:125`).
 RGB_WEIGHTS = (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
 
 
 def convert_rgb_to_byte(packed):
     """TypeConverter.convertRGBToByte, TypeConverter.java:95-117 — the weighted loop.
 
+        double[] w = ColorProcessor.getWeightingFactors();
         double rw=w[0], gw=w[1], bw=w[2];
         for (int i=0; i < width*height; i++) {
             c = pixels32[i];
@@ -178,15 +162,16 @@ def convert_rgb_to_byte(packed):
     `Dot Blot`, `TEM Filter` and `Centipede Drawing (45KB)` each come back at the
     reference's own `img.px`.
     """
+    from pyfiji.ij1 import color_processor
+
     a = np.asarray(packed)
-    rw, gw, bw = RGB_WEIGHTS
+    rw, gw, bw = color_processor.weighting_factors()             # :103
     r = ((a >> 16) & 0xFF).astype(np.float64)
     g = ((a >> 8) & 0xFF).astype(np.float64)
     b = (a & 0xFF).astype(np.float64)
     # `(byte)` of a double is `(int)` — truncation toward zero — and then the low eight
-    # bits. Nothing here exceeds 255.5, so the mask cannot fire and `astype(np.uint8)`
-    # after a truncation is the same operation.
-    return (r * rw + g * gw + b * bw + 0.5).astype(np.int64).astype(np.uint8)
+    # bits (`:114`).
+    return (float_processor.java_int(r * rw + g * gw + b * bw + 0.5) & 0xFF).astype(np.uint8)
 
 
 def convert_float_to_byte(plane, do_scaling=True):
@@ -246,8 +231,10 @@ def convert_rgb_to_float(packed):
     `52/3` narrowed to float32 — the byte path gives 17 there and the difference is the
     missing half.
     """
+    from pyfiji.ij1 import color_processor
+
     a = np.asarray(packed)
-    rw, gw, bw = RGB_WEIGHTS
+    rw, gw, bw = color_processor.weighting_factors()             # :125
     r = ((a >> 16) & 0xFF).astype(np.float64)
     g = ((a >> 8) & 0xFF).astype(np.float64)
     b = (a & 0xFF).astype(np.float64)

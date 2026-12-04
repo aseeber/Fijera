@@ -126,10 +126,9 @@ Under ADR 0007's #650 addendum (Ruling R2, #646), `imp.overlay` is now an
 `drawOutline:1031-1034` constructs `Overlay()`, calls `draw_labels(True)`,
 `set_label_font(("SansSerif", "PLAIN", DEFAULT_FONT_SIZE))`, and `set_draggable(False)`.
 
-What *is* still refused is one colour. `Show: Overlay Masks` fills each outline from
-`Glasbey.lut` (`getMaskColor:1080-1096`), and `NOT_TRANSCRIBED["glasbey"]` declines it for
-`roi.get_group_color`'s recorded reason — not a missing method, but ADR 0017's line between
-the install and this repository.
+What *is* transcribed for `Show: Overlay Masks`: `get_mask_color` (`:1080-1096`)
+loads `Glasbey.lut` / `glasbey.lut` via `LutLoader.openLut` and falls back to `CYAN`
+with an `IJ.log` notice when the file is absent on disk.
 """
 from __future__ import annotations
 
@@ -139,22 +138,21 @@ import numpy as np
 
 from pyfiji.ij1 import analyzer as analyzer_module
 from pyfiji.ij1 import (
-    image_processor, image_stack, image_statistics, lut as lut_module, macro,
-    measurements as measurements_module, prefs, recorder as recorder_module,
-    roi as roi_module, undo,
+    image_processor, image_stack, image_statistics, lut as lut_module,
+    lut_loader, macro, measurements as measurements_module, prefs,
+    recorder as recorder_module, roi as roi_module, undo,
 )
 from pyfiji.ij1 import plugin_filter
 from pyfiji.ij1.flood_filler import FloodFiller
 from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ, URL2, d2s
+from pyfiji.ij1.ij import IJ, URL2, d2s, get_directory
 from pyfiji.ij1 import shape_roi, threshold_to_selection
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, NO_THRESHOLD, UPDATED
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus, NO_THRESHOLD, UPDATED
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.polygon_filler import traced_polygon_mask
 from pyfiji.ij1.results_table import ResultsTable, d2s as rt_d2s
 from pyfiji.ij1.roi import ANGLE, FREELINE, FREEROI, POLYGON, POLYLINE, TRACED_ROI, Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.wand import Wand
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -292,63 +290,35 @@ def set_summary_table(rt: ResultsTable | None) -> None:
     _static_summary_table = rt
 
 
-#: Every arm of this class that a checkbox or a choice can reach and nothing here can
-#: serve. One entry per arm, read by `_refuse`, and **none of them is a `MECHANISM_NAMES`
-#: name**: a queue entry means a label waiting on it and all of these sit inside a row that
-#: runs (`threshold_adjuster.NOT_TRANSCRIBED`'s contract, and `contrast_adjuster`'s shape).
-#: `tests/test_particle_analyzer.py` drives each one.
-NOT_TRANSCRIBED = {
-    # **PAID BY B26-1**: raster `show=` outputs (`Outlines`, `Bare Outlines`, `Ellipses`,
-    # `Masks`, `Count Masks`) now run via `draw_filled_particle`, `draw_outline`,
-    # `draw_ellipse`, `draw_roi_filled_particle`, `_make_custom_lut`, and `show_results`.
-    # **A SECOND SITE OF `roi.get_group_color`'s RULING, AND THE RULING IS THE REASON.**
-    # `getMaskColor:1080-1096` and `Roi.getGroupColor:1904-1915` are the same four
-    # statements in two classes — cache a static, `openLut("noerror:"+IJ.getDir("luts")+
-    # "Glasbey.lut")`, retry the lower-case spelling, log *LUT not found*, take one entry.
-    # `lut_loader.open_lut` and `ij.get_directory("luts")` are both built (#372, #70), so
-    # the absence is **not** a missing method, and a sentence that said so would name
-    # something this tree has. What is left is where the palette comes from: ADR 0017's
-    # line between *the install* and *this repository*, which `roi.get_group_color` is
-    # already refused on. One colour per particle out of somebody's `Fiji.app/luts/` would
-    # be the only number in the tree read from there.
-    "glasbey": (
-        "the colour ParticleAnalyzer.getMaskColor:1080-1096 fills each Show: Overlay Masks "
-        "outline with, which is entry index+5 of Glasbey.lut -- ij1's own skip past the "
-        "white and black entries -- read out of IJ.getDir(\"luts\") through "
-        "LutLoader.openLut. Both of those are built here; what is not is the static that "
-        "caches the palette, the \"LUT not found\" log and LUT.getRGB, and they are unbuilt "
-        "for Roi.getGroupColor's recorded reason rather than for want of a method: the "
-        "palette would come out of the install rather than out of this repository. The "
-        "Show: Overlay arm beside it strokes Color.cyan (:1037) and runs"),
-    # **PAID BY B5-2** — Add to Manager now runs via `add_to_roi_manager`, `RoiManager.add_at`,
-    # and `RoiManager.set_edit_mode`.
-    # **PAID BY B4-6**, and struck rather than reworded for the reason `composite` and
-    # `display` are: every clause was true when written and the Summarize arm now runs via
-    # `ResultsTable.get_default_heading`, `update_slice_summary`, `add_means`, and `add_mean`.
-    # ~~"summary": ResultsTable.getColumn(int) and ResultsTable.getDefaultHeading(int)...~~
-    # **PAID AT [#621](https://github.com/aseeber/PyFiji/issues/621)** — composite ROIs
-    # run via `ij1/threshold_to_selection.py` and `shape_roi.try_simplify`.
-    # **PAID BY B26-1** — `circularity` filter (`:923-928`) and `saveResults` `:967-970`
-    # rewrite now run via `roi.get_length()`.
-    # **`redirect` left with Batch 15 (`B15-4`)**: `analyzer.get_redirect_image`
-    # (`Analyzer.java:346-364`) and `ParticleAnalyzer.analyze`'s `:504-512` / `:561` /
-    # `:864-873` / `:878` now resolve the redirected image or matching stack slice.
-    "rgb": (
-        "ParticleAnalyzer's RGB arm — run:275-279 reads a thresholded ByteProcessor out "
-        "of the image's \"Mask\" property and analyze:513-518 reads the unthresholded "
-        "original out of \"OriginalImage\", both of which only "
-        "ij.plugin.frame.ColorThresholder writes. ij1/color_thresholder.py has no path "
-        "that sets either"),
-    # **PAID BY THE DISPLAY-RESULTS TICKET** — `ResultsTable.add_results` and `update_results`.
-    # **PAID BY B26-1** — `in_situ` (`IN_SITU_SHOW`, `:524-525`, `:1138-1145`) and `four`
-    # (`Wand.FOUR_CONNECTED`, `:218-221`, `:303-304`, `:429-430`, `:879`) now run.
-}
+#: All previously refused `ParticleAnalyzer` arms are now transcribed.
+NOT_TRANSCRIBED: dict[str, str] = {}
+
+#: `:1083`, `private static LUT glasbeyLut` — cached once by `get_mask_color`.
+_glasbey_lut: lut_module.Lut | None = None
 
 
-def _refuse(key):
-    """One raiser, so a reader finds every arm in `NOT_TRANSCRIBED` and a test can drive it
-    by name. `threshold_adjuster._refuse`'s contract; see `gel_analyzer.NOT_TRANSCRIBED`."""
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+def get_mask_color(index: int) -> tuple[int, int, int]:
+    """`getMaskColor(int)`, `ParticleAnalyzer.java:1080-1096`."""
+    global _glasbey_lut
+
+    color = CYAN                                                  # :1081
+    if index < 0:                                                 # :1082
+        index = 0
+    if _glasbey_lut is None:                                      # :1083
+        luts_dir = get_directory("luts")                          # :1084
+        luts_prefix = "null" if luts_dir is None else luts_dir
+        path = luts_prefix + "Glasbey.lut"                        # :1084
+        _glasbey_lut = lut_loader.open_lut("noerror:" + path)     # :1085
+        if _glasbey_lut is None:                                  # :1086
+            path = luts_prefix + "glasbey.lut"                    # :1087
+            _glasbey_lut = lut_loader.open_lut("noerror:" + path)  # :1088
+        if _glasbey_lut is None:                                  # :1090
+            IJ.log("LUT not found: " + path)                      # :1091
+    if _glasbey_lut is not None:                                  # :1093
+        entry = (index + 5) % len(_glasbey_lut.palette)           # :1094
+        rgb = _glasbey_lut.palette[entry]
+        color = (int(rgb[0]), int(rgb[1]), int(rgb[2]))
+    return color                                                  # :1095
 
 
 def static_options() -> int:
@@ -671,6 +641,7 @@ class ParticleAnalyzer:
         #: is only reachable from a script; kept because the guard is what makes it so.
         self.r = None                                             # :147
         self.mask = None                                          # :148
+        self._rgb_mask_threshold: tuple[float, float] | None = None
         if options is not None:                                   # :206-221
             if options & SHOW_ROI_MASKS:
                 self.show_choice = ROI_MASKS
@@ -777,10 +748,8 @@ class ParticleAnalyzer:
         reading order at `:368-369` is conditional too. Both ADR 0014 specimens are
         uncalibrated, so the measured dialog has nine.
 
-        `setSmartRecording` is called three times (`:366`, `:384`, `:403`) and PyFiji has no
-        `Recorder`, so all three are named here rather than stubbed: what each one does is
-        suppress the recording of a field the user left at its default, which is a fact
-        about the macro a click writes and not about the dialog.
+        `setSmartRecording` (`:366`, `:384`, `:403`, `:405`) suppresses recording of fields
+        left at their default values.
         """
         global _static_min_size, _static_max_size
         global _static_min_circularity, _static_max_circularity, _static_show_choice
@@ -839,7 +808,8 @@ class ParticleAnalyzer:
         gd.show_dialog()                                          # :362
         if gd.was_canceled:                                       # :363
             return False                                          # :364
-        # `:366`, `:384` and `:403` are `gd.setSmartRecording(...)`; see the docstring.
+        gd.set_smart_recording(self.min_size == 0.0                 # :366
+                               and self.max_size == DEFAULT_MAX_SIZE)
         size = gd.get_next_string()                               # :367
         if scaled:                                                # :368
             _pixel_units = gd.get_next_boolean()                  # :369
@@ -859,6 +829,8 @@ class ParticleAnalyzer:
         _static_min_size = self.min_size                          # :381
         _static_max_size = self.max_size                          # :382
 
+        gd.set_smart_recording(self.min_circularity == 0.0          # :384
+                               and self.max_circularity == 1.0)
         min_and_max = _split_size(gd.get_next_string())           # :385
         minc = _parse_double(min_and_max[0]) if len(min_and_max) >= 1 else 0.0   # :386
         maxc = _parse_double(min_and_max[1]) if len(min_and_max) == 2 else math.nan  # :387
@@ -885,7 +857,9 @@ class ParticleAnalyzer:
             IJ.error("Bins invalid.")                             # :399
             self.canceled = True                                  # :400
             return False                                          # :401
+        gd.set_smart_recording(self.show_choice == 0)             # :403
         self.show_choice = SHOW_STRING_ORDER[gd.get_next_choice_index()]      # :404
+        gd.set_smart_recording(False)                             # :405
         _static_show_choice = self.show_choice                    # :406
         options = self.options
         for bit in CHECKBOX_BITS:                                 # :407-424
@@ -934,9 +908,18 @@ class ParticleAnalyzer:
             # the analysis to the window's position in the stack.
             self.imp.set_slice(self.slice)                        # :274
         if self.imp.image_type == COLOR_RGB:                      # :275
-            _refuse("rgb")                                        # :276-278
-        if not self.analyze(self.imp, plane, rect=roi, mask=mask):            # :280
-            self.canceled = True                                  # :281
+            mask_ip = self.imp.get_property("Mask")               # :276
+            if not isinstance(mask_ip, Plane):
+                return None
+            plane = mask_ip
+            # `:277` sets threshold (255, 255) on the Mask ByteProcessor; `:278` sets
+            # imp.getRoi(), which PlugInFilterRunner already passes via roi/mask.
+            self._rgb_mask_threshold = (255.0, 255.0)
+        try:
+            if not self.analyze(self.imp, plane, rect=roi, mask=mask):        # :280
+                self.canceled = True                              # :281
+        finally:
+            self._rgb_mask_threshold = None
         if restores_selection(self.slice, self.imp.stack_size()):             # :282
             self.imp.update_and_draw()                            # :283
             if self.save_roi is not None:                         # :284
@@ -1035,7 +1018,12 @@ class ParticleAnalyzer:
             else:                                                 # :511-512
                 self.redirect_ip = self.redirect_imp.processor()
         elif imp.image_type == COLOR_RGB:                         # :513
-            _refuse("rgb")                                        # :514-518
+            original = imp.get_property("OriginalImage")          # :514
+            if (isinstance(original, ImagePlus)                   # :515
+                    and original.width == imp.width
+                    and original.height == imp.height):
+                self.redirect_imp = original                      # :516
+                self.redirect_ip = original.processor()           # :517
         if not self.set_threshold_levels(imp, wip):               # :520
             return False                                          # :521
         width = wip.width                                         # :522
@@ -1216,8 +1204,15 @@ class ParticleAnalyzer:
         different thresholds, which ij1 cannot represent either: `ImagePlus.setSlice` copies
         the processor's threshold forward.
         """
-        t1 = imp.min_threshold                                    # :809
-        t2 = imp.max_threshold                                    # :810
+        if self._rgb_mask_threshold is not None:
+            t1, t2 = self._rgb_mask_threshold
+        elif (imp.image_type == COLOR_RGB
+              and imp.min_threshold == NO_THRESHOLD
+              and plane is imp.get_property("Mask")):
+            t1, t2 = 255.0, 255.0
+        else:
+            t1 = imp.min_threshold                                # :809
+            t2 = imp.max_threshold                                # :810
         inverted_lut = imp.is_inverted_lut()                      # :811
         if plane.image_type == GRAY16:                            # :813-814
             self.image_type = SHORT
@@ -1680,7 +1675,7 @@ class ParticleAnalyzer:
             if DEFAULT_LINE_WIDTH != 1:                           # :1038
                 roi2.set_stroke_width(DEFAULT_LINE_WIDTH)         # :1039
             if self.show_choice == OVERLAY_MASKS:                 # :1040
-                _refuse("glasbey")                                # :1041
+                roi2.set_fill_color(get_mask_color(count - 1))    # :1041
             if self.process_stack or self.imp.stack_size() > 1:   # :1042
                 current_slice = self.slice                        # :1043
                 if not self.process_stack:                        # :1044
@@ -1936,19 +1931,12 @@ def _fill_rect(work, r, mask, value):
 
 
 def _is_thresholded_rgb(imp):
-    """isThresholdedRGB, ParticleAnalyzer.java:434-440 — the RGB guard's second conjunct.
-
-        ImageProcessor mask = (ImageProcessor)imp.getProperty("Mask");
-        ... return mask is a ByteProcessor of the image's size ...
-
-    An RGB image is analysable only if something put a binary mask on it as an image
-    property, and the only thing that does is `ij.plugin.frame.ColorThresholder`. PyFiji's
-    `ij1/color_thresholder.py` refuses every non-RGB image at `:96-98` and has no path that
-    sets this property, so the answer here is **False** for every RGB image this
-    application can produce — the constant with a citation, which is
-    `straightener.py:30-37`'s reading of a test whose subject has no door.
-    """
-    return False
+    """isThresholdedRGB, ParticleAnalyzer.java:434-440 — the RGB guard's second conjunct."""
+    get_prop = getattr(imp, "get_property", None)                 # :435
+    obj = get_prop("Mask") if get_prop is not None else None      # :435
+    if not isinstance(obj, Plane):                                # :436-437
+        return False
+    return obj.width == imp.width and obj.height == imp.height    # :438-439
 
 
 # ---------------------------------------------------------------------------

@@ -124,11 +124,10 @@ them needs both.
 NOT TRANSCRIBED, each named rather than dropped
 ===============================================
 
-  * **`measurePoint`, wide `measureLength` and `savePoints`**
-    (`:383-426`, `:489-491`, `:747-800`) — the remaining unbuilt measuring arms behind
-    `NOT_TRANSCRIBED["point"]` and `["length"]`. `measureAngle` (`:428-441`) and 1px
-    irregular `measureLength` (`POLYLINE`/`FREELINE`) are transcribed. `ij.gui.ProfilePlot`
-    is outside this class.
+  * ~~**`measurePoint`, wide `measureLength` and `savePoints`**
+    (`:383-426`, `:489-491`, `:747-800`)~~ — transcribed (`measure_point`,
+    `save_points`, and wide-line `measure_length` via `roi.line_area_mask`).
+    `measure_angle` (`:428-441`) and `measure_length` (`:443-530`) are transcribed.
   * ~~**`doSetDialog` and `setOptions`** (`:149-255`)~~ — transcribed, and the
     `NOT_TRANSCRIBED["set"]` sentence that named them is gone. `setOptions` is still only
     ever called from that dialog, so it has no second door.
@@ -210,7 +209,6 @@ from .measurements import (
 )
 from .plugin_filter import DOES_ALL, DONE, NO_CHANGES
 from .results_table import COLUMN_NOT_FOUND, LAST_HEADING, ResultsTable
-from .shortfall import NotTranscribed
 
 #: All measurement bits in `Analyzer.save_results` are now served (`FERET` via
 #: `Roi.get_feret_values`, `LIMIT` via `image_statistics.get_statistics(..., threshold=...)`).
@@ -317,46 +315,8 @@ _show_angle = True
 # What each unbuilt arm is waiting on
 # ---------------------------------------------------------------------------
 
-#: `argument -> the mechanism that arm stops on`, read by `MENU_GAPS` for the two that are
-#: menu rows and raised by `run`/`setup` for a macro or a direct call, so a click and a call
-#: get the same words — `gel_analyzer.NOT_TRANSCRIBED`'s contract.
-#:
-#: **Phrased as the mechanism and never as this class**, which matters more here than
-#: usual: half of this class is transcribed, so *"ij1 answers this row with
-#: ij.plugin.filter.Analyzer"* would send a reader to a file that is already open in front
-#: of them.
-#:
-#: **Neither sentence names `ij.process.ImageStatistics`, and that is the ticket's
-#: finding rather than an omission.** It is the second gate behind `Measure` and the first
-#: is two methods above it — the header has the reading.
-NOT_TRANSCRIBED = {
-    "point": ("ij.gui.PointRoi, which Analyzer.measurePoint and savePoints read six "
-              "methods of (Analyzer.java:383-440, :747-800) -- getContainedFloatPoints, "
-              "getCounter, getPointPosition and the rest. ij1/roi.py has the POINT type "
-              "constant and no subclass under it, so a point selection has no counter and "
-              "no per-point position to write a row from"),
-    "length": ("Roi.convertLineToArea and ij.plugin.Straightener "
-               "which Analyzer.measureLength needs for wide lines "
-               "(Analyzer.java:443-530)"),
-    # `"angle"` was here until `Roi.get_angle` added the `ANGLE` arm and
-    # `measure_angle` transcribed `Analyzer.java:428-441`, deleted per #573's rule.
-    # `"overlay"` was here until Ruling R2 (#650) added label properties to
-    # `ij1.overlay.Overlay`: `add_roi_to_overlay` now transcribes `Analyzer.java:119-147`
-    # directly, so the sentence is deleted per #573's rule.
-    # `"update"` was here until [#596](https://github.com/aseeber/PyFiji/issues/596), which
-    # built `ResultsTable.update` because `macros/MeasureStack.txt` is the first row that
-    # reaches it. The sentence is deleted rather than struck through (#573's rule) and it
-    # is worth recording what it got wrong on the way out: it cited
-    # `ResultsTable.java:1445-1527` and called the method *eighty lines*, and the method is
-    # `:1135-1172` and thirty-eight — `:1445` is `toString` and `:1453` the start of
-    # `applyMacro`. **A line range in prose about a class this port does not transcribe has
-    # no oracle anywhere**, and this one was wrong in two of its three figures from the day
-    # it was written.
-    #
-    # `"set"` was here until `Set Measurements...` was built: `do_set_dialog` and
-    # `set_options` transcribe `:149-255` whole, and the sentence is deleted for the same
-    # rule.
-}
+#: All previously unbuilt `Analyzer` arms (`point`, `length`) are now transcribed.
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 def _roi_module():
@@ -375,18 +335,6 @@ def _roi_module():
     from . import roi
 
     return roi
-
-
-def _refuse(key):
-    """The mechanism sentence for one argument, raised.
-
-    A function rather than an inline `raise` at each site, so `NOT_TRANSCRIBED` is the one
-    place a mechanism is named and `tests/test_analyzer.py` can walk it —
-    `commands._refuse`'s reason and the same shape. The wording is
-    `executer.NeedsMechanism.run`'s, so the class door and the row door are one string
-    apart rather than two sentences apart.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
 
 
 # ---------------------------------------------------------------------------
@@ -890,10 +838,8 @@ class Analyzer:
         written here on every measurement. Not carried: nothing in this port reads them,
         and the class that does is not here.
 
-        **One selection arm still refuses (`POINT`) and three run.** A point selection
-        refuses via `NOT_TRANSCRIBED["point"]`, while `ANGLE` reaches `measure_angle`
-        (`:269-272`) and `LINE`/`POLYLINE`/`FREELINE` (1px) reach `measure_length`
-        (`:273-276`). A rectangle, an oval and no selection at all reach `:282`'s
+        **All four selection arms (`POINT`, `ANGLE`, `LINE`/`POLYLINE`/`FREELINE`) run.**
+        A rectangle, an oval and no selection at all reach `:282`'s
         statistics, which is the arm `command-effects.tsv:347` measured.
 
         `:283-284` resets the table when there is no Results window **and** there is an
@@ -908,7 +854,8 @@ class Analyzer:
                 return
         roi = None if self.imp is None else self.imp.roi     # :264
         if roi is not None and roi.type == _roi_module().POINT:          # :265-268
-            _refuse("point")
+            self.measure_point(roi)
+            return
         if roi is not None and roi.type == _roi_module().ANGLE:          # :269-272
             self.measure_angle(roi)
             return
@@ -962,6 +909,65 @@ class Analyzer:
             threshold=threshold,
         )
 
+    def measure_point(self, roi) -> None:
+        """`measurePoint(Roi)`, `Analyzer.java:380-426`."""
+        from . import image_plus, image_stack, image_statistics
+
+        if self.rt.size() > 0:                               # :380
+            if not IJ.is_results_window():                   # :381
+                self.reset()                                 # :382
+            index = self.rt.get_column_index("X")            # :383
+            if ((index < 0 or not self.rt.column_exists(index))
+                    and self.rt.get_last_column() < LAST_HEADING):       # :384
+                self.clear_summary()                         # :385
+                self.rt.update(self.measurements, self.imp, roi)         # :386
+        roi_mod = _roi_module()
+        if roi.xs:                                           # :389
+            px, py = roi.float_polygon()
+        else:
+            px, py = [float(roi.x)], [float(roi.y)]
+        imp2 = self._get_redirect_image_or_stack(self.imp) if is_redirect_image() else None  # :390
+        if imp2 is None:                                     # :391
+            imp2 = self.imp
+        stack = image_stack.stack_of(imp2) if imp2.stack_size() > 1 else None  # :392-394
+        threshold = (
+            (imp2.min_threshold, imp2.max_threshold)
+            if ((self.measurements & LIMIT) and imp2.is_threshold()) else None
+        )
+        npoints = len(px)
+        for i in range(npoints):                             # :396
+            position = 0                                     # :397
+            if npoints > 1:                                  # :398
+                if hasattr(roi, "get_point_position"):
+                    position = int(roi.get_point_position(i))  # :399
+                elif getattr(roi, "point_positions", None) is not None and i < len(roi.point_positions):
+                    position = int(roi.point_positions[i])
+            if stack is not None and 0 < position <= stack.size():       # :401
+                ip = stack.get_processor(position)           # :402
+            else:
+                ip = imp2.processor()                        # :404
+            rx = int(image_plus.java_round_to_int(px[i]))
+            ry = int(image_plus.java_round_to_int(py[i]))
+            stats = image_statistics.get_statistics(
+                ip, self.measurements, imp2.calibration,
+                rect=(rx, ry, 1, 1), threshold=threshold,
+            )                                                # :405-406
+            stats.x_center_of_mass = float(px[i])            # :407
+            stats.y_center_of_mass = float(py[i])            # :408
+            point = roi_mod.polygon_roi_from_points(
+                [float(px[i])], [float(py[i])], roi_mod.POINT, sub_pixel=True,
+            )                                                # :409
+            point.set_position(position)                     # :410
+            if hasattr(roi, "get_n_counters") and roi.get_n_counters() > 1:  # :411
+                counters = roi.get_counters()                # :412
+                if counters is not None and i < len(counters):           # :413
+                    counter = int(counters[i]) & 0xFF        # :414
+                    count = int(roi.get_count(counter))      # :415
+                    point.counter_info = (counter, count)    # :416-419
+            self.save_results(stats, point)                  # :422
+            if self.rt is _system_rt:                        # :423
+                self.display_results()                       # :424
+
     def measure_angle(self, roi) -> None:
         """`measureAngle(Roi)`, `Analyzer.java:428-441`."""
         from . import image_statistics
@@ -986,23 +992,20 @@ class Analyzer:
         else:                                                # :447-448
             imp2 = self.imp
         roi_mod = _roi_module()
-        width = int(round(roi.stroke_width))                 # :476
-        if width > 1:
-            _refuse("length")
-        if self.rt.size() > 0:
-            if not IJ.is_results_window():
+        if self.rt.size() > 0:                               # :449
+            if not IJ.is_results_window():                   # :450
                 self.reset()
-            update = False
-            if self.rt.get_column_index("Length") == COLUMN_NOT_FOUND:
+            update = False                                   # :451
+            if self.rt.get_column_index("Length") == COLUMN_NOT_FOUND:   # :452-454
                 update = True
-            if roi.type == roi_mod.LINE and _show_angle:
+            if roi.type == roi_mod.LINE:                     # :455-458
                 if self.rt.get_column_index("Angle") == COLUMN_NOT_FOUND:
                     update = True
-            if update:
+            if update:                                       # :459-462
                 self.clear_summary()
                 self.rt.update(self.measurements, imp2, roi)
         measure_bits = AREA | MEAN | STD_DEV | MODE | MIN_MAX | CENTROID | MEDIAN
-        if (self.measurements & measure_bits) == 0:
+        if (self.measurements & measure_bits) == 0:          # :464-474
             self.clear_summary()
             self.increment_counter()
             cal = None if imp2 is None else imp2.calibration
@@ -1014,35 +1017,45 @@ class Analyzer:
             return
         from pyfiji.ij1 import image_plus, image_processor, image_statistics
         from pyfiji.ij1.profile_plot import ProfilePlot
-        plot = ProfilePlot(imp2)
-        values = plot.get_profile()
-        if values is None:
-            return
-        ip2 = image_processor.Plane(
-            np.asarray(values, dtype=np.float32).reshape(1, len(values)),
-            image_plus.GRAY32,
-        )
-        ip2 = self._convert_to_original_depth(imp2, ip2)
-        limit = LIMIT if (self.measurements & LIMIT) != 0 else 0
-        # Gate MEDIAN on self.measurements so Analyzer stays compatible until image_statistics adds MEDIAN
+
+        width = image_plus.java_round_to_int(roi.stroke_width)  # :476
+        limit = LIMIT if (self.measurements & LIMIT) != 0 else 0  # :480
         stats_word = (
             AREA | MEAN | STD_DEV | MODE | MIN_MAX
             | (MEDIAN if (self.measurements & MEDIAN) else 0)
             | limit
-        )
+        )                                                    # :512
         threshold = (
             (imp2.min_threshold, imp2.max_threshold)
             if (limit and imp2.is_threshold()) else None
-        )
-        stats = image_statistics.get_statistics(
-            ip2, stats_word, imp2.calibration, threshold=threshold,
-        )
-        if roi.type == roi_mod.LINE:
+        )                                                    # :510-511
+        if width > 1:                                        # :489-491
+            ip2 = imp2.processor()                           # :477
+            ax, ay, area_mask = roi_mod.line_area_mask(roi)  # :491
+            rect = (ax, ay, int(area_mask.shape[1]), int(area_mask.shape[0]))
+            stats = image_statistics.get_statistics(
+                ip2, stats_word, imp2.calibration,
+                rect=rect, mask=area_mask, threshold=threshold,
+            )                                                # :512
+        else:                                                # :502-509
+            plot = ProfilePlot(imp2)                         # :503
+            values = plot.get_profile()                      # :504
+            if values is None:                               # :505
+                return
+            ip2 = image_processor.Plane(
+                np.asarray(values, dtype=np.float32).reshape(1, len(values)),
+                image_plus.GRAY32,
+            )                                                # :506
+            ip2 = self._convert_to_original_depth(imp2, ip2)  # :508
+            stats = image_statistics.get_statistics(
+                ip2, stats_word, imp2.calibration, threshold=threshold,
+            )                                                # :512
+        if roi.type == roi_mod.LINE:                         # :515-524
             x1d, y1d, x2d, y2d = roi_mod.line_ends(roi)
             cal = imp2.calibration
             stats.x_centroid = cal.get_x((x1d + x2d) / 2.0)
             stats.y_centroid = cal.get_y_with_height((y1d + y2d) / 2.0, imp2.height)
-        self.save_results(stats, roi)
+        self.save_results(stats, roi)                        # :525
 
     def _convert_to_original_depth(self, imp, ip):
         """`convertToOriginalDepth(ImagePlus, FloatProcessor)`, `Analyzer.java:532-538`."""
@@ -1435,8 +1448,6 @@ class Analyzer:
         if self.measurements & STACK_POSITION:               # :659-690
             self._save_stack_position(roi)
         # `:687-700` — the angle, line and point arms, keyed off the selection's type.
-        # `POINT` still refuses in `measure`; `ANGLE` writes `"Angle"` (honouring
-        # `Prefs.reflexAngle`) and 1px lines write `"Length"` (plus `"Angle"` for `LINE`).
         if roi is not None and roi.type == _roi_module().ANGLE:   # :688-691
             cal = None if self.imp is None else self.imp.calibration
             angle = roi.get_angle(cal)
@@ -1448,6 +1459,8 @@ class Analyzer:
             self.rt.add_value("Length", roi.get_length(cal))
             if roi.type == _roi_module().LINE and _show_angle:
                 self.rt.add_value("Angle", roi.get_angle(cal))
+        elif roi is not None and roi.type == _roi_module().POINT:  # :698-699
+            self.save_points(roi)                                  # :699
         if ((self.measurements & LIMIT)                      # :701-704
                 and self.imp is not None and self.imp.bit_depth() != 24):
             self.rt.add_value(ResultsTable.MIN_THRESHOLD, stats.lower_threshold)
@@ -1515,6 +1528,68 @@ class Analyzer:
             iminus1 = n - 1 if i == 0 else i - 1
             carea += (xs[i] + xs[iminus1]) * (ys[i] - ys[iminus1])
         return abs(carea / 2.0)
+
+    def save_points(self, roi) -> None:
+        """`savePoints(PointRoi)`, `Analyzer.java:746-809`."""
+        from . import image_processor, toolbar
+
+        if self.imp is None:                                 # :747-751
+            self.rt.add_value("X", 0.0)
+            self.rt.add_value("Y", 0.0)
+            return
+        if self.measurements & AREA:                         # :752-753
+            self.rt.add_value(ResultsTable.AREA, 0)
+        if roi.xs:                                           # :754
+            px, py = roi.float_polygon()
+        else:
+            px, py = [float(roi.x)], [float(roi.y)]
+        cal = self.imp.calibration                           # :756
+        x = float(px[0])                                     # :757
+        y = float(py[0])                                     # :758
+        ix, iy = int(x), int(y)                              # :759
+        if mark_width > 0 and not prefs.bit(prefs.MULTI_POINT_MODE_BIT):  # :761
+            plane = self.imp.processor()
+            val = float(image_processor.color_value(plane, toolbar.get_foreground_color()))
+            drawn = image_processor.draw_line(
+                plane, ix, iy, ix, iy, val, line_width=mark_width,
+            )                                                # :762-765
+            self.imp.plane()[...] = drawn.pixels
+            self.imp.update_and_draw()                       # :766
+        self.rt.add_value("X", cal.get_x(x))                 # :769
+        self.rt.add_value("Y", cal.get_y_with_height(y, self.imp.height))  # :770
+        position = roi.get_position() if hasattr(roi, "get_position") else roi.position  # :771
+        if self.imp.is_hyperstack() or self.imp.composite:   # :772
+            channel, slice_, frame = self.imp.position       # :773-775
+            if position > 0:                                 # :776
+                channel, slice_, frame = self.imp.position_from_index(position)  # :777-780
+            if self.imp.n_channels > 1:                      # :782
+                self.rt.add_value("Ch", channel)             # :783
+            if self.imp.n_slices > 1:                        # :784
+                self.rt.add_value("Slice", slice_)           # :785
+            if self.imp.n_frames > 1:                        # :786
+                self.rt.add_value("Frame", frame)            # :787
+        elif self.imp.stack_size() > 1:                      # :788
+            if position == 0:                                # :789
+                position = self.imp.current_slice            # :790
+            self.rt.add_value("Slice", position)             # :791
+        info = (roi.get_counter_info() if hasattr(roi, "get_counter_info")
+                else getattr(roi, "counter_info", None))     # :793
+        if info is not None:                                 # :794
+            self.rt.add_value("Counter", info[0])            # :795
+            self.rt.add_value("Count", info[1])              # :796
+        if self.imp.get_property("FHT") is not None:         # :798
+            center = self.imp.width / 2.0                    # :799
+            y_fht = self.imp.height - y - 1                  # :800
+            r = math.sqrt((x - center) * (x - center)
+                          + (y_fht - center) * (y_fht - center))         # :801
+            if r < 1.0:                                      # :802
+                r = 1.0
+            theta = math.atan2(y_fht - center, x - center)   # :803
+            theta = theta * 180.0 / math.pi                  # :804
+            if theta < 0.0:                                  # :805
+                theta = 360.0 + theta
+            self.rt.add_value("R", (self.imp.width / r) * cal.pixel_width)  # :806
+            self.rt.add_value("Theta", theta)                # :807
 
     def display_results(self) -> None:
         """`displayResults()`, `:845-863` — ij1's own *"Writes the last row in the system

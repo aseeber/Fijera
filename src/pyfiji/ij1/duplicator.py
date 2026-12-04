@@ -129,9 +129,7 @@ WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS NAMED
   reproducing it needs the geometry library PyFiji does not have. So a non-rectangular
   selection that needs clipping **refuses by name**, and the survey's `NOT_ANSWERABLE` names
   it rather than the rows quietly vanishing.
-* **`Recorder`** — `recordCrop` (`:118-137`) and the four `Recorder.recordCall` sites. The
-  macro Recorder is fog on the map; `IJ.recording()` is false, so every one is a guarded
-  branch that does nothing, and the guards are transcribed.
+* ~~**`Recorder`** — `recordCrop` (`:118-137`) and the four `Recorder.recordCall` sites.~~ Wired.
 * **`ImagePlus.getWindow()`** at `:585` — `IJ.wait(50)` under a macro when the output got a
   window. PyFiji's `show` hands the window to a listener and `win` is opaque
   (`image_plus.__init__`), so the wait has nothing to wait for.
@@ -149,7 +147,7 @@ import copy
 import math
 
 from pyfiji.ij1 import (composite_image, generic_dialog, image_plus, image_processor,
-                        image_stack, macro, overlay as overlay_mod, prefs)
+                        image_stack, macro, overlay as overlay_mod, prefs, recorder)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, ImagePlus
@@ -456,8 +454,11 @@ class Duplicator:
             imp2.open_as_hyperstack = True
         if imp.overlay is not None and not imp.get_hide_overlay():  # :279-281
             imp2.set_overlay(overlay_mod.crop_rect(imp.overlay, rect))
-        # :282-287 — `Recorder.recordCall`, guarded by `IJ.recording()`. See the module
-        # docstring; the guard is here and the body is the named absence.
+        if IJ.recording():                                         # :282
+            if imp.roi is None or self.ignore_selection:           # :283
+                recorder.record_call("imp = imp.duplicate();")     # :284
+            else:                                                  # :285
+                recorder.record_call('imp = imp.crop("stack");')   # :286
         return imp2                                                # :288
 
     def crop(self, imp):
@@ -606,7 +607,9 @@ class Duplicator:
             overlay2 = overlay_mod.crop_rect(imp.overlay, rect)    # :391
             overlay_mod.crop_slices(overlay2, first_slice, last_slice)   # :392
             imp2.set_overlay(overlay2)                             # :393
-        # :395-396 — `Recorder.recordCall`, guarded by `IJ.recording()`.
+        if IJ.recording():                                         # :395
+            recorder.record_call(                                  # :396
+                f'imp = imp.crop("{first_slice}-{last_slice}");')
         return imp2                                                # :397
 
     def run_hyperstack(self, imp, first_c, last_c, first_z, last_z, first_t, last_t):
@@ -702,7 +705,10 @@ class Duplicator:
                 overlay_mod.crop_czt(overlay2, first_c, last_c, first_z, last_z,
                                      first_t, last_t)              # :465
             imp2.set_overlay(overlay2)                             # :466
-        # :468-469 — `Recorder.recordCall`, guarded by `IJ.recording()`.
+        if IJ.recording():                                         # :468
+            recorder.record_call(                                  # :469
+                f"imp = new Duplicator().run(imp, {first_c}, {last_c}, "
+                f"{first_z}, {last_z}, {first_t}, {last_t});")
         return imp2                                                # :470
 
     # -- the funnel ---------------------------------------------------------
@@ -840,10 +846,10 @@ class Duplicator:
             imp2 = self.run_range(imp, self.first, self.last)      # :83
         elif self.duplicate_stack or imp.stack_size() == 1:        # :84
             imp2 = self.run_image(imp)                             # :85
-            # :86 — `recordCrop(imp)` for a single image; see the module docstring.
+            self.record_crop(imp)                                  # :86
         else:                                                      # :87
             imp2 = self.crop(imp)                                  # :88
-            # :89 — `recordCrop(imp)`.
+            self.record_crop(imp)                                  # :89
         if self.ignore_selection and roi is not None:              # :91
             imp.roi = roi                                          # :92
             if not roi_outside:                                    # :93
@@ -983,6 +989,7 @@ class Duplicator:
                 # so the listeners are transcribed and the wiring lives at the UI layer.
                 gd.text_listener = self.text_value_changed
                 gd.item_listener = self.item_state_changed
+        gd.set_smart_recording(True)                               # :501
         gd.show_dialog()                                           # :502
         if gd.was_canceled:                                      # :503-504
             return None
@@ -1012,7 +1019,30 @@ class Duplicator:
                          ignore=(None if ignore_next_selection
                                  else self.ignore_selection))      # :528-529
         _set_statics(next_selection=False)                          # :531
+        if (IJ.recording() and self.title_field is not None        # :532
+                and self.title_field.text == self.slice_label):
+            recorder.record_option("use")                          # :533
         return title                                               # :534
+
+    def record_crop(self, imp):
+        """`recordCrop`, Duplicator.java:118-137."""
+        if not recorder.recording:                                 # :119-120
+            return
+        if imp.stack_size() == 1:                                  # :121
+            if imp.roi is None or self.ignore_selection:           # :122
+                recorder.record_call("imp = imp.duplicate();")     # :123
+            else:                                                  # :124
+                recorder.record_call("imp = imp.crop();")          # :125
+        elif imp.roi is None or self.ignore_selection:             # :126
+            if self.duplicate_stack:                               # :127
+                recorder.record_call("imp = imp.duplicate();")     # :128
+            else:                                                  # :129
+                recorder.record_call('imp = imp.crop("whole-slice");')  # :130
+        else:                                                      # :131
+            if self.duplicate_stack:                               # :132
+                recorder.record_call("imp = imp.crop();")          # :133
+            else:                                                  # :134
+                recorder.record_call('imp = imp.crop("slice");')   # :135
 
     def get_new_title(self):
         """`getNewTitle`, Duplicator.java:537-552 — **and it can answer `None`.**
@@ -1109,6 +1139,7 @@ class Duplicator:
             self.range_field = (gd.string_field[1] if n_range_fields else None)
             gd.text_listener = self.text_value_changed
             gd.item_listener = self.item_state_changed
+        gd.set_smart_recording(True)                               # :626
         gd.show_dialog()                                           # :627
         if gd.was_canceled:                                      # :628-629
             return None

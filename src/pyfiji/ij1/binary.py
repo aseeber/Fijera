@@ -355,9 +355,7 @@ class Binary:
 
         **`setSmartRecording` brackets the EDM choice alone** (`:98-100`), and the condition
         is *the output type is currently Overwrite* — ij1's way of keeping a default-valued
-        choice out of a recorded macro. PyFiji records no macros (ADR 0008), so the bracket
-        has nothing to switch and the `EDM.setOutputType` between the two is the whole of
-        the statement that survives.
+        choice out of a recorded macro.
         """
         global _iterations, _count
         _iterations = int(gd.get_next_number())                   # :91
@@ -367,7 +365,9 @@ class Binary:
         if prefs.black_background() != bb:                        # :95-96
             threshold_adjuster.update()
         prefs.pad_edges = gd.get_next_boolean()                   # :97
+        gd.set_smart_recording(edm.get_output_type() == 0)        # :98
         edm.set_output_type(gd.get_next_choice_index())           # :99
+        gd.set_smart_recording(False)                             # :100
         is_invalid = gd.invalid_number                            # :101
         if _iterations < 1:                                       # :102
             _iterations, is_invalid = 1, True
