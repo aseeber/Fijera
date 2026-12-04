@@ -80,6 +80,7 @@ WHAT IS NOT HERE, each named at its site
 """
 from __future__ import annotations
 
+import copy
 import os
 import re
 import time
@@ -88,12 +89,15 @@ from functools import cmp_to_key
 
 import numpy as np
 
-from pyfiji.ij1 import generic_dialog, macro, opener, prefs
+from pyfiji.ij1 import generic_dialog, image_processor, macro, opener, prefs
 from pyfiji.ij1.calibration import Calibration
+from pyfiji.ij1.file_info_virtual_stack import FileInfoVirtualStack
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import FILE_SEPARATOR, FONT10, IJ
 from pyfiji.ij1.shortfall import NotTranscribed
-from pyfiji.ij1.image_plus import GRAY16, GRAY32, ArrayPlanes, ImagePlus
+from pyfiji.ij1.image_plus import GRAY16, GRAY32, ArrayPlanes, ImagePlus, Lut
+from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.virtual_stack import VirtualStack
 
 #: `types`, FolderOpener.java:20 — the `Type:` choice, in order.
 TYPES = ("default", "16-bit", "32-bit", "RGB")
@@ -529,6 +533,7 @@ class FolderOpener:
         self._calibration = Calibration()
         self._all_same_calibration = True                    # :191
         self._info1 = None
+        self._fi = None
 
     # -- the dialog ---------------------------------------------------------
     def show_dialog(self):
@@ -788,7 +793,11 @@ class FolderOpener:
 
         # -- the loop that does, :237-372 ----------------------------------
         planes, labels = self._read_planes(file_list, title)
-        if not planes:
+        empty = (planes is None
+                 or (planes.get_size() == 0
+                     if hasattr(planes, "get_size")
+                     else len(planes) == 0))
+        if empty:
             # `stack!=null && stack.size()>0` (`:376`) — nothing built, nothing
             # shown, and no error either. A folder whose every file failed to open
             # after the first one succeeded exits silently.
@@ -841,71 +850,56 @@ class FolderOpener:
         # guards are in front of it because nothing in the loop is observable
         # before the first branch is reached, and a folder half-read and then
         # refused is worse than a folder refused.
-        if self.open_as_virtual_stack:                         # :266-280
-            forced = " — forced on by `Open as separate images` (:636-637)" \
-                if self.open_as_separate_images else ""
-            raise NotTranscribed(
-                f"`Use virtual stack` is ticked{forced}, and FolderOpener answers "
-                "it with a VirtualStack.getProcessor over a directory of names "
-                "(FolderOpener.java:266-280, openAsFileInfoStack at :525-551). "
-                "ij1/virtual_stack.py has that class's flat half as of #581 and "
-                "refuses that method by name, because a folder is one path per plane "
-                "where a TIFF virtual stack is one path at many offsets")
         if self.open_as_separate_images:                       # :433-444
             raise NotTranscribed(
                 "`Open as separate images` opens one window per slice "
                 "(FolderOpener.openAsSeparateImages, FolderOpener.java:507-519), "
-                f"with a confirmation over {MAX_SEPARATE} of them (:435-441). It "
-                "reads the stack back through a VirtualStack's own file names, so "
-                "it needs the branch above first")
-        if self.scale < 100.0:                                 # :281-282, :361-362
-            raise NotTranscribed(
-                f"`Scale` is {self.scale}, and FolderOpener resizes every plane "
-                "with ImageProcessor.resize (FolderOpener.java:281-282,361-362). "
-                "That is bilinear interpolation plus a separate averaging pass when "
-                "downsizing (ImageProcessor.java:1638-1717), which is its own "
-                "transcription with its own reference and has neither")
-        # `Type:` gets **no guard here**, and the first live run of this method is
-        # what showed why: `stack.setBitDepth(bitDepth)` (`:283-284`) is guarded by
-        # `bitDepth!=0`, and the dimension loop has already made it non-zero for
-        # every import — so it fires on `default` too and marks nothing. The state
-        # a `Type:` other than the file's own actually produces is the
-        # `bitDepth2!=bitDepth` case in the slice loop below, which is where the
-        # refusal is. `default_bit_depth` is the field that distinguishes the two,
-        # and only the Recorder reads it.
+                f"with a confirmation over {MAX_SEPARATE} of them (:435-441)")
 
         width = height = 0
-        stack_started = False                                  # ij1's `stack==null`
-        planes = []
+        stack = None                                           # ij1's `stack==null`
+        file_info_stack = False
+        imp = None
+        stack_size = 1
         labels = []
         count = 0
         counter = 0
-        for i in range(self.start - 1, len(file_list)):         # :237
-            if (counter % self.step) != 0:                     # :238-239
+        for i in range(self.start - 1, len(file_list)):         # :242
+            if (counter % self.step) != 0:                     # :243-244
                 counter += 1
                 continue
             counter += 1
             name = file_list[i]
-            if name == "RoiSet.zip":                           # :244-246
-                raise NotTranscribed(
-                    "a file called exactly `RoiSet.zip` is opened as ROIs through "
-                    "IJ.open rather than added to the stack "
-                    "(FolderOpener.java:244-246), and ADR 0012 has no ROI reader")
-            imp = self._open(name)
-            stack_size = imp.stack_size() if imp is not None else 1  # :249-250
-            if imp is not None and not stack_started:          # :252-286
-                stack_started = True
+            if name == "RoiSet.zip":                           # :248-250
+                IJ.open(self.directory + name)
+                continue
+            if not self.open_as_virtual_stack or stack is None:  # :251-254
+                imp = self._open(name)
+                stack_size = imp.stack_size() if imp is not None else 1
+            if imp is not None and stack is None:              # :256-288
                 width = imp.width                              # :257-258
                 height = imp.height
                 if self.bit_depth == 0:                        # :263-264
                     self.bit_depth = imp.bit_depth()
-                lo, hi = imp.display_range()                   # :267-269
+                self._fi = imp.original_file_info()            # :265
+                lo, hi = imp.display_range()                   # :267-268
                 self._min, self._max = float(lo), float(hi)
-                self._calibration = imp.calibration            # :270
-                self._info1 = imp.info                         # :285
-            if imp is None:                                    # :288-289
+                self._calibration = imp.calibration            # :269
+                cm = imp.lut.palette if imp.lut is not None else None  # :270
+                if self.open_as_virtual_stack:                 # :271-280
+                    if stack_size > 1:                         # :272-274
+                        stack = FileInfoVirtualStack()
+                        file_info_stack = True
+                    else:                                      # :275-280
+                        stack = VirtualStack(width, height, cm, self.directory)
+                    if self.bit_depth != 0:                    # :285-286
+                        stack.set_bit_depth(self.bit_depth)
+                else:
+                    stack = []                                 # :281-284
+                self._info1 = imp.info                         # :287
+            if imp is None:                                    # :289-290
                 continue
-            if imp.width != width or imp.height != height:     # :290-302
+            if imp.width != width or imp.height != height:     # :291-303
                 # :300 — the only record that this happened. A stack one slice
                 # short and a log line, and nothing else.
                 IJ.log(f"{name}: wrong size; {width}x{height} expected, "
@@ -924,67 +918,66 @@ class FolderOpener:
             if abs(imp.calibration.pixel_width
                    - self._calibration.pixel_width) > 0.0000000001:   # :316-317
                 self._all_same_calibration = False
-            if imp.overlay is not None:                        # :320-331
+            if imp.overlay is not None and not self.open_as_virtual_stack:  # :320-331
                 raise NotTranscribed(
                     f"{name} carries an Overlay, which FolderOpener merges into "
                     "the stack's own, repositioning any Roi at position 0 to this "
                     "slice (FolderOpener.java:320-331). `ImagePlus.overlay` here "
                     "is a list of Roi and nothing constructs one")
-            for slice_n in range(1, stack_size + 1):           # :339-370
-                label2 = label
-                if stack_size > 1:                             # :343-349
-                    slice_label = _slice_label(imp, slice_n)
-                    # `<=15` and not `<15`, and the else arm needs a *non-empty*
-                    # label2 — so a file whose own label was blanked above gets
-                    # neither the label nor the `:n`.
-                    if slice_label is not None and len(slice_label) <= 15:
-                        label2 += ":" + slice_label
-                    elif label2 is not None and label2 != "":
-                        label2 += ":" + str(slice_n)
-                if imp.bit_depth() != self.bit_depth:          # :351-360
-                    # ij1 does **nothing** here unless the folder is DICOM: the
-                    # plane is added at its own depth into a stack declared at
-                    # another, and `ImageStack.getProcessor` dispatches on the
-                    # pixel array's runtime type (`ImageStack.java:262-288`), so
-                    # `setBitDepth` never took effect. Measured: `bitdepth=32`
-                    # gives an ImagePlus reporting 32-bit over 17 unconverted
-                    # 16-bit planes (`import-sequence.tsv`). Two ways in — a
-                    # `Type:` other than the files' own depth, and a folder of
-                    # mixed depths under `default`. ADR 0007 makes that state
-                    # unrepresentable and #41 chose to refuse over weakening the
-                    # check.
-                    raise NotTranscribed(
-                        f"{name} is {imp.bit_depth()}-bit where the stack is "
-                        f"{self.bit_depth}-bit"
-                        + (f" because `Type:` asked for "
-                           f"{bit_depth_to_type(self.bit_depth)}"
-                           if self.default_bit_depth == 0
-                           else " because an earlier file was")
-                        + ". FolderOpener converts neither (FolderOpener.java:"
-                        "351-360 does nothing outside its DICOM arm) and builds a "
-                        "stack whose declared depth contradicts its pixels, because "
-                        "ImageStack.getProcessor dispatches on the pixel array's "
-                        "runtime type (ImageStack.java:262-288) and setBitDepth is "
-                        "therefore advisory")
-                c, z, t = imp.position_from_index(slice_n)
-                plane = imp.plane(c, z, t)
-                # :364-365 — the running min/max, over every slice of every file.
-                # This is what makes the imported display range global and not
-                # slice 1's: measured 244..2966 across 17 planes, and 245..2966
-                # when `count=5` stops it early (`import-sequence.tsv`).
-                self._min = min(self._min, float(plane.min()))
-                self._max = max(self._max, float(plane.max()))
-                planes.append(plane)
-                labels.append(label2)
-            count += 1                                         # :367
-            IJ.show_status(f"!{count}/{self.n_files}")         # :368
-            IJ.show_progress_index(count, self.n_files)        # :369
-            if count >= self.n_files:                          # :370-371
+            if self.open_as_virtual_stack:                     # :331-335
+                if file_info_stack:                            # :332-333
+                    _open_as_file_info_stack(stack, self.directory + name, self._fi)
+                else:                                          # :334-335
+                    stack.add_slice(name)
+            else:                                              # :336-370
+                for slice_n in range(1, stack_size + 1):       # :337-369
+                    label2 = label
+                    if stack_size > 1:                         # :341-347
+                        slice_label = _slice_label(imp, slice_n)
+                        # `<=15` and not `<15`, and the else arm needs a *non-empty*
+                        # label2 — so a file whose own label was blanked above gets
+                        # neither the label nor the `:n`.
+                        if slice_label is not None and len(slice_label) <= 15:
+                            label2 += ":" + slice_label
+                        elif label2 is not None and label2 != "":
+                            label2 += ":" + str(slice_n)
+                    if imp.bit_depth() != self.bit_depth:      # :349-363
+                        raise NotTranscribed(
+                            f"{name} is {imp.bit_depth()}-bit where the stack is "
+                            f"{self.bit_depth}-bit"
+                            + (f" because `Type:` asked for "
+                               f"{bit_depth_to_type(self.bit_depth)}"
+                               if self.default_bit_depth == 0
+                               else " because an earlier file was")
+                            + ". FolderOpener converts neither (FolderOpener.java:"
+                            "349-363 does nothing outside its DICOM arm) and builds a "
+                            "stack whose declared depth contradicts its pixels, because "
+                            "ImageStack.getProcessor dispatches on the pixel array's "
+                            "runtime type (ImageStack.java:262-288) and setBitDepth is "
+                            "therefore advisory")
+                    c, z, t = imp.position_from_index(slice_n)
+                    plane = imp.plane(c, z, t)
+                    if self.scale < 100.0:                     # :364-365
+                        dst_w = int(width * self.scale / 100.0)
+                        dst_h = int(height * self.scale / 100.0)
+                        palette = imp.lut.palette if imp.lut is not None else None
+                        plane = image_processor.resize(
+                            Plane(plane, imp.image_type, palette=palette),
+                            dst_w, dst_h).pixels
+                    # :366-367 — the running min/max, over every slice of every file.
+                    self._min = min(self._min, float(plane.min()))
+                    self._max = max(self._max, float(plane.max()))
+                    stack.append(plane)
+                    labels.append(label2)
+            count += 1                                         # :371
+            IJ.show_status(f"!{count}/{self.n_files}")         # :372
+            IJ.show_progress_index(count, self.n_files)        # :373
+            if count >= self.n_files:                          # :374-375
                 break
-            if IJ.escape_pressed():                            # :372
+            if IJ.escape_pressed():                            # :376
                 IJ.beep()
                 break
-        return planes, labels
+        return stack, labels
 
     def _finish(self, planes, labels, title, file_list, arg, t0):
         """The assembly, FolderOpener.java:376-455 — and then `show`.
@@ -1006,18 +999,30 @@ class FolderOpener:
         distinction being that ij1 *has* a FileInfo it then blanks, and here the
         `ImagePlus` never had one to blank.
         """
-        arr = np.stack(planes)                                 # :376-377
-        imp2 = ImagePlus(title, ArrayPlanes(arr))
-        if imp2.image_type in (GRAY16, GRAY32):                # :378-379
+        is_virtual = isinstance(planes, VirtualStack)
+        if is_virtual:
+            ip1 = planes.get_processor(1)                      # ImagePlus.java:846
+            planes._derived_type = ip1.image_type
+            luts = None if ip1.palette is None else [Lut(ip1.palette)]
+            imp2 = ImagePlus(title, planes, ip1.image_type, luts=luts)  # :385
+            imp2.is_virtual = lambda: imp2.planes.is_virtual()
+            props = planes.get_properties()                    # :395-399
+            if props is not None and props.get("FHT") is not None:
+                imp2.set_property("FHT", props.get("FHT"))
+        else:
+            arr = np.stack(planes)                             # :384-385
+            imp2 = ImagePlus(title, ArrayPlanes(arr))
+            imp2.slice_labels = labels
+        if imp2.image_type in (GRAY16, GRAY32):                # :386-387
             imp2.set_display_range(self._min, self._max)
         else:
             imp2.reset_display_range()
-        imp2.slice_labels = labels
         if self._all_same_calibration:                         # :400-409
             cal = replace(self._calibration)
-            # :405-407 — a calibrated width with an uncalibrated depth adopts the
-            # width. The scale term above it is unreachable while scale<100 raises.
-            if cal.pixel_width != 1.0 and cal.pixel_depth == 1.0:
+            if self.scale != 100.0 and cal.scaled():           # :402-405
+                cal.pixel_width /= self.scale / 100.0
+                cal.pixel_height /= self.scale / 100.0
+            if cal.pixel_width != 1.0 and cal.pixel_depth == 1.0:  # :406-407
                 cal.pixel_depth = cal.pixel_width
             imp2.calibration = cal
         if self._info1 is not None and self._info1.rfind("7FE0,0010") > 0:
@@ -1035,21 +1040,52 @@ class FolderOpener:
             imp2.slice_label_prop = file_list[idx]
             if self._info1 is not None:
                 imp2.info = self._info1
-        if arg is None:                                        # :432-450
-            # `(System.currentTimeMillis()-t0)/1000.0 + " seconds"` (`:433-434`).
+        if arg is None:                                        # :433-450
+            # `(System.currentTimeMillis()-t0)/1000.0 + " seconds"` (`:434`).
             # Two details make the string ij1's rather than merely similar: the
             # elapsed time is **integer milliseconds** before the divide, so the
             # value has at most three decimals; and Java's `Double.toString` prints
             # the shortest form that round-trips, which is what Python's `str` of a
             # float does too — so `0.49 seconds`, not `0.490 seconds`.
             ms = int((time.monotonic() - t0) * 1000)
-            imp2.show(f"{ms / 1000.0} seconds")                # :433-434, :445
-        IJ.show_progress(1.0)                                  # :453
-        # `:454-484` records the call for the macro recorder. PyFiji has no
+            imp2.show(f"{ms / 1000.0} seconds")                # :434, :444
+            if is_virtual and getattr(planes, "_last_overlay", None) is not None:  # :445-449
+                imp2.set_overlay(planes._last_overlay)
+        IJ.show_progress(1.0)                                  # :454
+        # `:455-484` records the call for the macro recorder. PyFiji has no
         # Recorder (ADR 0008), so the whole block is absent — including the
         # `bitDepth!=defaultBitDepth` test that `defaultBitDepth` exists for.
         self.image = imp2
         return imp2
+
+
+def _open_as_file_info_stack(stack: FileInfoVirtualStack, path: str, first_fi=None) -> None:
+    """openAsFileInfoStack, FolderOpener.java:525-550."""
+    from pyfiji.ij1 import file_info as fi_module          # noqa: PLC0415
+
+    d = os.path.dirname(path)
+    name = os.path.basename(path)
+    info = opener.get_tiff_info(d, name)                   # :526
+    if not info:                                           # :527-528
+        return
+    n = info[0].n_images                                   # :529
+    if len(info) == 1 and n > 1:                           # :530
+        base = first_fi if first_fi is not None else info[0]
+        size = base.width * base.height * base.bytes_per_pixel()  # :531
+        for i in range(n):                                 # :532
+            fi = copy.copy(info[0])                        # :533
+            fi.n_images = 1                                # :534
+            fi.long_offset = fi.get_offset() + i * (size + fi.get_gap())  # :535
+            stack.add_image(fi)                            # :536
+    else:                                                  # :538
+        for fi in info:                                    # :539
+            if fi.file_type == fi_module.RGB48:            # :540
+                for slice_n in range(1, 4):                # :541
+                    fi2 = copy.copy(fi)                    # :542
+                    fi2.slice_number = slice_n             # :543
+                    stack.add_image(fi2)                   # :544
+            else:
+                stack.add_image(fi)                        # :547
 
 
 def use_info(info):

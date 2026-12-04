@@ -65,10 +65,11 @@ except at the two `is_virtual()` readers, which is why those two are the ones mo
 from __future__ import annotations
 
 import copy
+import pathlib
 
 import numpy as np
 
-from pyfiji.ij1.image_plus import BIT_DEPTH, DTYPE, PlaneSource
+from pyfiji.ij1.image_plus import BIT_DEPTH, COLOR_RGB, DTYPE, GRAY8, GRAY16, GRAY32, PlaneSource
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `VirtualStack.java:14` — `private static final int INITIAL_SIZE = 100`. The length of
@@ -119,17 +120,26 @@ class VirtualStack(PlaneSource):
     they set is the one that is refused.
     """
 
-    def __init__(self, width: int = 0, height: int = 0):
+    def __init__(self, width: int = 0, height: int = 0, color_model=None,
+                 path: str | None = None):
         #: `ImageStack.java:17-18`'s `width`/`height`, through `super(width, height)` at
         #: `:30`. Read by `get_width`/`get_height`, which `FileInfoVirtualStack` overrides.
         self.width = int(width)
         self.height = int(height)
+        self.color_model = color_model
         #: `:15` — the directory the names are relative to, and the discriminator
-        #: `getProcessor:150` branches on. Always `None` here; see the module docstring.
-        self.path = None                                      # :15
-        self.n_slices = 0                                     # :16
-        self.names = None                                     # :17
-        self.labels = None                                    # :18
+        #: `getProcessor:150` branches on.
+        if path is not None:                                       # :41-47
+            from pyfiji.ij1.ij import add_separator
+
+            self.path = add_separator(path)                        # :43-44
+            self.names = []                                        # :45
+            self.labels = []                                       # :46
+        else:
+            self.path = None                                       # :15
+            self.names = None                                      # :17
+            self.labels = None                                     # :18
+        self.n_slices = 0                                          # :16
         #: `:19`'s `private int bitDepth`, and **0 is its initial value and a real
         #: state**: `getBitDepth`'s javadoc is *"or 0 if the bit depth is not known"*.
         #: ADR 0007 carries the type tag instead and `None` is the same state, which is
@@ -156,6 +166,7 @@ class VirtualStack(PlaneSource):
         #: Not ij1's either, and the only thing this class remembers — a *type tag*, never
         #: a plane. See `image_type_tag`, which is where the one read happens and why.
         self._derived_type = None
+        self._last_overlay = None
 
     # -- the PlaneSource contract -----------------------------------------
 
@@ -283,15 +294,95 @@ class VirtualStack(PlaneSource):
         nothing in this port calls an `addSlice` on a plane source at all.
         """
 
-    def get_processor(self, n: int):
-        """getProcessor(int), VirtualStack.java:149-232 — **NOT transcribed**, both arms.
+    def add_slice(self, file_name: str) -> None:
+        """addSlice(String), VirtualStack.java:77-94 — append a filename to the stack."""
+        if file_name is None:                                 # :78-79
+            raise ValueError("'fileName' is null!")
+        if file_name.startswith("."):                         # :80-81
+            return
+        if self.names is None:                                # :82-83
+            raise ValueError("VirtualStack(w,h,cm,path) constructor not used")
+        self.n_slices += 1                                    # :84
+        self.names.append(file_name)                          # :93
+        self.labels.append(None)                              # :46, :90
 
-        `FileInfoVirtualStack` overrides this method whole and `File ▸ Import ▸ TIFF
-        Virtual Stack...` therefore never reaches it. What is here is the address, so that
-        the three sites which *do* want it have a method to name rather than a class — see
-        `GET_PROCESSOR_SENTENCE` and the module docstring.
+    def delete_slice(self, n: int) -> None:
+        """deleteSlice(int), VirtualStack.java:109-118."""
+        if self.n_slices == 0:                                # :110-111
+            return
+        if n < 1 or n > self.n_slices:                        # :112-113
+            raise ValueError(f"Argument out of range: {n}")
+        del self.names[n - 1]                                 # :114-116
+        if self.labels is not None:
+            del self.labels[n - 1]
+        self.n_slices -= 1                                    # :117
+
+    def get_processor(self, n: int):
+        """getProcessor(int), VirtualStack.java:149-232 — directory-backed slice load.
+
+        When `self.path is None` (the `Terabyte VirtualStack` generator arm at `:150-180`),
+        still refuses via `GET_PROCESSOR_SENTENCE`. When `self.path is not None`, opens
+        `names[n-1]` from `path` via `Opener.openTempImage`, updates `labels[n-1]`,
+        coerces to `bitDepth` if set, and pads to `(width, height)`.
         """
-        raise NotTranscribed(f"PyFiji has no {GET_PROCESSOR_SENTENCE} yet")
+        if self.path is None:                                 # :150
+            raise NotTranscribed(f"PyFiji has no {GET_PROCESSOR_SENTENCE} yet")
+
+        from pyfiji.ij1 import (folder_opener, image_processor,  # noqa: PLC0415
+                              opener as opener_module, type_converter)
+
+        n = self.translate(n)                                 # :181
+        imp = opener_module.open_temp_image(                  # :182-186
+            self.path, self.names[n - 1], silent_mode=True)
+        ip = None
+        depth_this_image = 0
+        if imp is not None:                                   # :189
+            info = imp.info                                   # :194
+            if info is not None:                              # :195
+                if folder_opener.use_info(info):              # :196
+                    self.labels[n - 1] = info                 # :197
+            else:                                             # :198
+                slice_label = folder_opener._slice_label(imp, 1)  # :199
+                if folder_opener.use_info(slice_label):       # :200
+                    self.labels[n - 1] = "Label: " + slice_label  # :201
+            depth_this_image = imp.bit_depth()                # :203
+            ip = imp.processor()                              # :204
+            self._last_overlay = getattr(imp, "overlay", None)  # :205
+            self.properties = (getattr(imp, "properties", None)
+                               if imp.get_property("FHT") is not None else None)  # :206
+        else:                                                 # :207
+            f = (pathlib.Path(self.path) / self.names[n - 1]  # :208
+                 if self.path else pathlib.Path(self.names[n - 1]))
+            msg = "Error opening " if f.exists() else "File not found: "  # :209
+            ip = image_processor.Plane(                       # :210-211
+                np.full((self.height, self.width), 255, dtype=np.uint8), GRAY8)
+            ip = self._label(ip, msg + self.names[n - 1], (0, 0, 0))  # :212
+            depth_this_image = 8                              # :213
+        target_type = self.image_type
+        if target_type is not None and depth_this_image != BIT_DEPTH.get(target_type, 0):  # :215
+            if target_type == GRAY8:                          # :217
+                ip = type_converter.convert_to_byte(ip, True)
+            elif target_type == GRAY16:                       # :218
+                ip = type_converter.convert_to_short(ip, True)
+            elif target_type == COLOR_RGB:                    # :219
+                ip = type_converter.convert_to_rgb(ip)
+            elif target_type == GRAY32:                       # :220
+                ip = type_converter.convert_to_float(ip)
+        if ip.width != self.width or ip.height != self.height:  # :223
+            ip2 = ip.create_processor(self.width, self.height)  # :224
+            ip = image_processor.insert(ip2, ip, 0, 0)        # :225
+        return ip                                             # :231
+
+    def _label(self, ip, msg: str, color):
+        """label(ImageProcessor, String, Color), VirtualStack.java:234-242."""
+        from pyfiji.ij1 import image_processor                # noqa: PLC0415
+
+        size = self.get_height() // 20                        # :235
+        if size < 9:                                          # :236
+            size = 9
+        ip, _cy = image_processor.draw_string(                # :237-241
+            ip, msg, size, size * 2, size, "PLAIN", True, color)
+        return ip
 
     def save_changes(self, n: int) -> int:
         """saveChanges, VirtualStack.java:245-247 — *"Currently not implemented"*, `-1`.
