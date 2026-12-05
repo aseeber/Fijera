@@ -85,12 +85,9 @@ reference measures both doors on the same specimens for that reason.
 WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS NAMED
 ==================================================
 
-* **`straightenRotatedRect` (`:152-225`) and the whole `RotatedRectRoi` fork.** PyFiji has no
-  `RotatedRectRoi` — ADR 0007 §6 draws the rectangle and nothing else — so `isRotatedRect` at
-  `:43` can never be true and the three places that read it are unreachable. It also needs
-  `ImageStack.crop` (`Overlay.clear` landed in `ij1/overlay.py` in Batch 23 / #650). One arm
-  no PyFiji gesture can reach, and the flag is transcribed as a constant `False` so the arms
-  are visible.
+* **`straighten_rotated_rect` (`:152-225`) and the `RotatedRectRoi` fork** are now transcribed
+  using `canvas_resizer.CanvasResizer.expand_stack`, `image_processor.rotate`,
+  `image_processor.translate`, and `image_processor.crop`.
 
   **The background setters left this list at
   [#612](https://github.com/aseeber/PyFiji/issues/612)**, which built
@@ -146,8 +143,9 @@ from __future__ import annotations
 import copy
 import math
 
-from pyfiji.ij1 import (composite_image, generic_dialog, image_plus, image_processor,
-                        image_stack, macro, overlay as overlay_mod, prefs, recorder)
+from pyfiji.ij1 import (canvas_resizer, composite_image, generic_dialog, image_plus,
+                        image_processor, image_stack, macro, overlay as overlay_mod,
+                        prefs, recorder, roi_decoder, toolbar)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, ImagePlus
@@ -767,6 +765,69 @@ class Duplicator:
             raise ValueError("Selection is outside the image")
         return roi                                                 # :691
 
+    def straighten_rotated_rect(self, imp_a, roi_a, imp_b) -> None:
+        """`Duplicator.straightenRotatedRect`, `Duplicator.java:152-225`."""
+        imp_b.delete_roi()                                        # :153
+        color_back = toolbar.get_background_color()               # :154
+        IJ.set_background_color(0, 0, 0)                          # :155
+        title = imp_b.title                                       # :156
+        if imp_b.overlay:                                         # :157-158
+            imp_b.overlay = ()
+        bound_left, bound_top, bound_width, bound_height = roi_a.bounds_rect()  # :159-162
+        xx, yy = roi_a.float_polygon()                            # :164-165
+        dx1 = xx[1] - xx[0]                                       # :167
+        dy1 = yy[1] - yy[0]                                       # :168
+        dx2 = xx[2] - xx[1]                                       # :169
+        dy2 = yy[2] - yy[1]                                       # :170
+        rr_width = math.hypot(dx1, dy1)                           # :172
+        rr_height = math.hypot(dx2, dy2)                          # :173
+        rr_dia = math.hypot(rr_width, rr_height)                  # :174
+        phi1 = -math.atan2(dy1, dx1)                              # :176
+        phi0 = phi1 * 180.0 / math.pi                             # :177
+        used_l = max(bound_left, 0)                               # :179
+        used_r = min(bound_left + bound_width, imp_a.width)       # :180
+        used_t = max(bound_top, 0)                                # :181
+        used_b = min(bound_top + bound_height, imp_a.height)      # :182
+        used_cx = (used_l + used_r) / 2.0                         # :183
+        used_cy = (used_t + used_b) / 2.0                         # :184
+        bounds_cx = bound_left + bound_width // 2                 # :186
+        bounds_cy = bound_top + bound_height // 2                 # :187
+        dx3 = bounds_cx - used_cx                                 # :189
+        dy3 = bounds_cy - used_cy                                 # :190
+        rad3 = math.hypot(dx3, dy3)                               # :191
+        phi3 = math.atan2(dy3, dx3)                               # :192
+        phi4 = phi3 + phi1                                        # :193
+        dx4 = -rad3 * math.cos(phi4)                              # :194
+        dy4 = -rad3 * math.sin(phi4)                              # :195
+        stack_old = image_stack.stack_of(imp_b)                   # :198
+        current_slice = imp_b.current_slice                       # :199
+        x_off = (rr_dia - (used_r - used_l)) / 2.0                # :200
+        y_off = (rr_dia - (used_b - used_t)) / 2.0                # :201
+        stack_new = canvas_resizer.CanvasResizer().expand_stack(
+            stack_old, int(rr_dia), int(rr_dia), int(x_off), int(y_off)
+        )                                                         # :203
+        crop_w = max(int(rr_width), 1)
+        crop_h = max(int(rr_height), 1)
+        x = (stack_new.width - crop_w) // 2                       # :215
+        y = (stack_new.height - crop_h) // 2                      # :216
+        cropped_planes = []
+        for slc in range(1, stack_new.size() + 1):                # :209-213, :218
+            plane = stack_new.get_processor(slc)
+            p_rot = image_processor.rotate(
+                plane, phi0, method=image_processor.BILINEAR, background=0.0
+            )
+            p_tr = image_processor.translate(
+                p_rot, dx4, dy4, method=image_processor.BILINEAR
+            )
+            p_crop = image_processor.crop(p_tr, (x, y, crop_w, crop_h))
+            cropped_planes.append(p_crop.pixels)
+        imp_b.set_stack(title, cropped_planes, image_type=imp_b.image_type)  # :218
+        imp_b.set_slice(current_slice)                            # :219
+        imp_b.set_title(title)                                    # :220
+        imp_b.show()                                              # :221
+        imp_a.set_roi(roi_a)                                      # :223
+        toolbar.set_background_color(color_back)                  # :224
+
     # -- the menu row -------------------------------------------------------
     def run_command(self, arg):
         """`run(String)`, Duplicator.java:39-116 — the menu row.
@@ -796,13 +857,12 @@ class Duplicator:
         if imp is None:
             return
         roi_a = imp.roi                                            # :41
-        # :43 — `roiA instanceof RotatedRectRoi`, which PyFiji has no class for. A constant so
-        # the three arms that read it stay visible; see the module docstring.
-        is_rotated_rect = False
+        is_rotated_rect = (
+            roi_a is not None
+            and roi_a.subtype == roi_decoder.SUBTYPE_ROTATED_RECT
+        )                                                          # :43
         if is_rotated_rect:                                        # :44-47
-            raise NotTranscribed(
-                "Duplicator.straightenRotatedRect (Duplicator.java:152-225) — a "
-                "RotatedRectRoi selection, which PyFiji has no Roi subclass for")
+            imp.set_roi_rect(*roi_a.bounds_rect())
         roi_outside = False                                        # :48
         if roi_a is not None:                                      # :49
             rx, ry, rw, rh = roi_a.bounds_rect()                   # :50
@@ -835,9 +895,13 @@ class Duplicator:
                 if roi_outside:                                    # :64-65
                     imp.delete_roi()
                 self.duplicate_hyperstack(imp, new_title)          # :66
+                if is_rotated_rect:                                # :67-68
+                    self.straighten_rotated_rect(imp, roi_a, IJ.get_image())
                 return                                            # :69
             new_title = self.show_dialog(imp, "Duplicate...", "Title: ")   # :71
         if new_title is None:                                      # :73-77
+            if is_rotated_rect:
+                imp.set_roi(roi_a)
             return
         roi = imp.roi                                              # :79
         if self.ignore_selection and roi is not None:              # :80-81
@@ -873,6 +937,8 @@ class Duplicator:
         imp2.show()                                                # :111
         if stack_size > 1 and imp2.stack_size() == stack_size:     # :112
             imp2.set_slice(imp.current_slice)                    # :113
+        if is_rotated_rect:                                        # :114-115
+            self.straighten_rotated_rect(imp, roi_a, imp2)
         return imp2
 
     def duplicate_hyperstack(self, imp, new_title):
