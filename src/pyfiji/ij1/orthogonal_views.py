@@ -135,9 +135,10 @@ stops; `exec:734-747`'s cache test, which only that arm can reach; `:121-125`'s
 side; `:126-128`'s worker thread, whose absence `run` argues from Qt's own rule about
 widgets; `updateCrosses:812`'s `ImagePlus.getLocationAsString:2823-2842`, the one cell of
 the reference that stays gated; `:634`'s `setResizable(true)`, which restores a state
-nothing here set; and the eleven static accessors at `:945-1020` (`getImage`, `getImageIDs`,
-`stop`, `start`, `isOrthoViewsImage`, `getCrossLoc`, `setCrossLoc` and four more), which no
-row and no built class in this tree calls.
+nothing here set. The eleven static/instance accessors at `:945-1020` (`getImage`,
+`getImageID`, `getImageIDs`, `stop`, `start`, `isOrthoViewsImage`, `getInstance`,
+`getCrossLoc`, `setCrossLoc`, `getXZImage`, `getYZImage`) are transcribed on
+`Orthogonal_Views`.
 """
 from __future__ import annotations
 
@@ -1852,6 +1853,87 @@ class Orthogonal_Views:                                           # noqa: N801
     def focus_lost(self, e):
         """focusLost, `:941-943` — `arrangeWindows(sticky)`."""
         self.arrange_windows(Orthogonal_Views.sticky)             # :942
+
+    @staticmethod
+    def get_image():
+        """`Orthogonal_Views.getImage()`, Orthogonal_Views.java:945-950."""
+        if Orthogonal_Views.instance is not None:                 # :946
+            return Orthogonal_Views.instance.imp                  # :947
+        return None                                               # :949
+
+    @staticmethod
+    def get_image_id() -> int:
+        """`Orthogonal_Views.getImageID()`, Orthogonal_Views.java:952-955."""
+        img = Orthogonal_Views.get_image()                        # :953
+        return img.id if img is not None else 0                   # :954
+
+    @staticmethod
+    def get_image_ids() -> list[int]:
+        """`Orthogonal_Views.getImageIDs()`, Orthogonal_Views.java:958-967."""
+        ids = [0, 0, 0]                                           # :959
+        inst = Orthogonal_Views.get_instance()                    # :960
+        if inst is None:                                          # :961
+            return ids                                            # :962
+        ids[0] = inst.imp.id if inst.imp is not None else 0       # :963
+        ids[1] = inst.yz_image.id if inst.yz_image is not None else 0  # :964
+        ids[2] = inst.xz_image.id if inst.xz_image is not None else 0  # :965
+        return ids                                                # :966
+
+    @staticmethod
+    def stop() -> None:
+        """`Orthogonal_Views.stop()`, Orthogonal_Views.java:969-972."""
+        if Orthogonal_Views.instance is not None:                 # :970
+            Orthogonal_Views.instance.dispose()                   # :971
+
+    @staticmethod
+    def start() -> None:
+        """`Orthogonal_Views.start()`, Orthogonal_Views.java:974-977."""
+        if Orthogonal_Views.instance is None:                     # :975
+            IJ.run("Orthogonal Views")                            # :976
+
+    @staticmethod
+    def is_ortho_views_image(imp) -> bool:
+        """`Orthogonal_Views.isOrthoViewsImage(ImagePlus)`, Orthogonal_Views.java:979-984."""
+        inst = Orthogonal_Views.instance
+        if imp is None or inst is None:                           # :980
+            return False                                          # :981
+        return imp is inst.imp or imp is inst.xz_image or imp is inst.yz_image  # :983
+
+    @staticmethod
+    def get_instance():
+        """`Orthogonal_Views.getInstance()`, Orthogonal_Views.java:986-988."""
+        return Orthogonal_Views.instance                          # :987
+
+    def get_cross_loc(self) -> list[int]:
+        """`Orthogonal_Views.getCrossLoc()`, Orthogonal_Views.java:990-996."""
+        return [
+            int(self.cross_loc[0]),                               # :992
+            int(self.cross_loc[1]),                               # :993
+            int(self.imp.current_slice) - 1,                      # :994
+        ]
+
+    def set_cross_loc(self, x: int, y: int, z: int) -> None:
+        """`Orthogonal_Views.setCrossLoc(int, int, int)`, Orthogonal_Views.java:998-1012."""
+        self.cross_loc = [int(x), int(y)]                         # :999
+        slc = int(z) + 1                                          # :1000
+        if slc != self.imp.current_slice:                         # :1001
+            if self.hyperstack:                                   # :1002
+                self.imp.set_position(
+                    self.imp.position[0], slc, self.imp.position[2]
+                )                                                 # :1003
+            else:                                                 # :1004
+                self.imp.set_slice(slc)                           # :1005
+            self.slice_set = True                                 # :1006
+        if self.initialized:                                      # :1008-1011
+            self.update()
+
+    def get_xz_image(self):
+        """`Orthogonal_Views.getXZImage()`, Orthogonal_Views.java:1014-1016."""
+        return self.xz_image                                      # :1015
+
+    def get_yz_image(self):
+        """`Orthogonal_Views.getYZImage()`, Orthogonal_Views.java:1018-1020."""
+        return self.yz_image                                      # :1019
 
 
 # ---------------------------------------------------------------------------

@@ -110,13 +110,9 @@ restating it. The two that need saying here:
 
 NOT TRANSCRIBED, and each because the thing named is absent rather than skipped:
 
-* **`showSystemClipboard`'s text arm** (`:134-141`). ij1 opens an `Editor` for a text
-  clipboard; PyFiji has no script editor and no text window, which is the gap
-  `executer.LADDER_GAPS` names for 140 other rows. `show_system_clipboard` refuses there by
-  name and runs its other three arms, which is `gel_analyzer.BUILT_LABELS`' rule — *what
-  puts a label in `BUILT_LABELS` is that the click the reference recorded completes* — read
-  against a row whose recorded click is ruled unassertable. #211 left this decision to the
-  build ticket in as many words and this is it.
+* ~~**`showSystemClipboard`'s text arm** (`:134-141`).~~ **BUILT IN B34-3**: opens a
+  600x300 `editor.open_editor()` titled `"Clipboard"` with the clipboard text and clears
+  the status bar (`Clipboard.java:138-141`).
 * ~~**`ImagePlus.paste`**, above.~~ **BUILT WHOLE AT
   [#642](https://github.com/aseeber/PyFiji/issues/642)**; what is left is one refusal a
   statement further down, in `Roi.start_paste`, and it names the canvas rather than the
@@ -149,11 +145,15 @@ from pyfiji.ij1.window_manager import WindowManager
 #: is a JDK call it can make from anywhere. `setup()` below is that line, and the seam is
 #: what it resolves to.
 #:
-#: THE PROTOCOL, which is two methods and is `Transferable` turned the right way up:
+#: THE PROTOCOL, which is two required methods (plus optional `publish_text`) and is
+#: `Transferable` turned the right way up:
 #:
 #:   * ``publish(rgb)`` — take a `(h, w)` array of packed `0xAARRGGBB` `uint32` **by value**
 #:     and put it on the OS clipboard. By value is the eagerness ruling: `QMimeData.
 #:     setImageData` copies, so every later reader gets the image the row copied.
+#:   * ``publish_text(text)`` (optional) — put a string on the OS clipboard. When
+#:     `system_clipboard` is unset or omits `publish_text`, `copy_text`/`paste_text` use
+#:     `_text_clipboard`.
 #:   * ``contents()`` — one of `("image", rgb)`, `("image", None)`, `("text", str)` or
 #:     `None`, which is exactly the shape `:117-143` branches on. `("image", None)` is the
 #:     flavour-offered-but-would-not-decode state that keeps `:121-124` reachable — #211
@@ -163,6 +163,30 @@ from pyfiji.ij1.window_manager import WindowManager
 #: **The tests install a fake and never touch the operator's clipboard**, which is #156's
 #: refusal of a harness that writes it, kept.
 system_clipboard = None
+
+#: In-process text clipboard backing `String.copy` / `String.paste` / `String.copyResults`
+#: when no `system_clipboard` provider (or one without `publish_text`) is installed.
+_text_clipboard: str | None = None
+
+
+def copy_text(text: str) -> None:
+    """Put `text` on the text clipboard (and `system_clipboard.publish_text` if present)."""
+    global _text_clipboard
+    s = "" if text is None else str(text)
+    _text_clipboard = s
+    if system_clipboard is not None and hasattr(system_clipboard, "publish_text"):
+        system_clipboard.publish_text(s)
+
+
+def paste_text() -> str:
+    """Read text from `system_clipboard` if available, else `_text_clipboard`."""
+    if system_clipboard is not None:
+        contents = system_clipboard.contents()
+        if contents is not None:
+            if contents[0] == "text":
+                return "" if contents[1] is None else str(contents[1])
+            return str(contents[0])
+    return "" if _text_clipboard is None else _text_clipboard
 
 
 def setup():
@@ -311,12 +335,14 @@ def copy_to_system(imp=None):
 
     `Recorder.recordCall` (`:108-109`) is not transcribed; see the module docstring.
     """
+    global _text_clipboard
     if imp is None:                                            # :103
         imp = WindowManager.current_image
     board = setup()                                            # :104
     rgb = transfer_data(imp)                                   # rendered once — #211
     try:                                                       # :105-107
         board.publish(rgb)                                     # :106
+        _text_clipboard = None
     except NotTranscribed:
         raise
     except Exception:                                          # `catch (Throwable t) {}`
@@ -378,11 +404,15 @@ def show_system_clipboard():
         imp.show()
         return
     if flavour == "text":                                      # :134-141
-        raise NotTranscribed(
-            "PyFiji has no text editor for a text system clipboard: ij1 opens a 600x300 "
-            "ij.plugin.frame.Editor titled \"Clipboard\" (Clipboard.java:138-140), which "
-            "is the same non-image top-level window executer.LADDER_GAPS names for the "
-            "macro and example rows. The image arms of this row run")
+        from pyfiji.ij1 import editor
+
+        text = "" if contents[1] is None else str(contents[1])
+        # `IJ.isMacintosh()` (`:136-137`) omitted per ADR 0001 (Windows pinned).
+        ed = editor.open_editor()                              # :138
+        ed.set_size(600, 300)                                  # :139
+        ed.create("Clipboard", text)                           # :140
+        IJ.show_status("")                                     # :141
+        return
     IJ.error(NO_IMAGE_ON_CLIPBOARD)                            # :142-143
 
 
