@@ -57,52 +57,22 @@ the foreground value and not the background one. On a 16-bit montage that value 
 bars of `s16`'s bordered montage come out at **6383** — the display maximum of slice 1 — and
 not at 65535.
 
-WHAT IS NOT TRANSCRIBED, each named rather than dropped
-=======================================================
+All arms are transcribed, including `drawLabel` (`:267-280`, using
+`image_processor.get_string_width` and `image_processor.draw_string`) and the
+composite arm of `run` (`:37-59`, rendering each channel through
+`composite_image.get_image_rgb`).
 
-  * **`drawLabel`** (`:267-280`), which is `getStringWidth` and `drawString` and nothing else.
-    That is [#335](https://github.com/aseeber/PyFiji/issues/335)'s mechanism — `java.awt.
-    Graphics2D`'s own rasterisation — and this is the eighth refusal to end at it. The
-    truncation loop above it (`:268-272`) is arithmetic PyFiji *could* do, and is not done
-    here: `ij1/fonts.advances` would answer a width for `SansSerif` 12, but a label whose
-    width was computed and whose ink was refused would be a half-drawn montage rather than a
-    refusal, and ADR 0018 wants the row to say what it cannot do. `LABEL_ABSENT` is the
-    sentence.
-  * **The composite arm of `run`** (`:37-59`), which reads each channel back through
-    `ImagePlus.getImage()` — a `java.awt.Image` rendered by the canvas — and wraps it in a
-    `ColorProcessor`. `COMPOSITE_ABSENT` is the sentence and `image_plus.display_image` is
-    where the mechanism would land.
-  * **`IJ.register`** (`:63`), which is `ij.register` and is a no-op wherever there is no
-    class loader to pin — `ij1/ij.py` has it and it is called.
-
-`gd.setSmartRecording(true)` (`:115`) is wired in `make_montage`.
+`IJ.register` (`:63`) is `ij.register`, and `gd.setSmartRecording(true)` (`:115`) is wired
+in `make_montage`.
 """
 from __future__ import annotations
 
 import math
 
 from pyfiji.ij1 import (channel_splitter, generic_dialog, image_plus, image_processor,
-                        image_stack, macro, measurements, rgb_stack_merge, shortfall,
-                        toolbar)
+                        image_stack, macro, measurements, rgb_stack_merge, toolbar)
 from pyfiji.ij1.image_statistics import get_statistics
 from pyfiji.ij1.ij import IJ
-
-#: `:267-280` — the whole of what this row waits on, as one sentence.
-#:
-#: **Not a `MENU_GAPS` value**: the row is registered and runs, and this string is raised from
-#: inside `draw_label` rather than from the registry. `command_survey.MECHANISM_NAMES` is the
-#: vocabulary for a row that refuses at the *door* and this one does not — the label checkbox
-#: is unticked in the shipped defaults (`:15`, and `:91` forces it under a macro), so the
-#: click `docs/wayfinder/command-effects.tsv:184` measured never reaches this.
-LABEL_ABSENT = ("ImageProcessor.drawString, which MontageMaker.drawLabel:279 calls once per "
-                "cell after getStringWidth:268-275 has truncated the label to fit -- the "
-                "java.awt.Graphics2D rasterisation #335 named, and the same absence "
-                "filler.Filler._draw_label and hyper_stack_maker name")
-
-#: `:37-59`, the arm a `CompositeImage` in `IJ.COMPOSITE` mode takes before any montage is made.
-COMPOSITE_ABSENT = ("ImagePlus.getImage, which MontageMaker.run:48 reads once per channel to "
-                    "build a ColorProcessor from what the canvas would have painted -- a "
-                    "java.awt.Image PyFiji renders in ui/ and ij1/ cannot ask for")
 
 #: `private static final int defaultFontSize = 12`, `:19`. The only field of the twelve with an
 #: initialiser that is not Java's own zero, and `:143` is what puts `FONT_SIZE` back to it.
@@ -253,7 +223,25 @@ class MontageMaker:
             return
         channels = imp.n_channels                            # :36
         if not self.hyperstack and imp.composite and channels > 1:          # :37-59
-            raise shortfall.NotTranscribed(f"PyFiji has no {COMPOSITE_ABSENT} yet")
+            from pyfiji.ij1 import composite_image
+
+            orig_c, orig_z, orig_t = imp.position            # :38, :45
+            mode = imp.display_mode                          # :40
+            stack = image_stack.Stack(                       # :43
+                imp.width, imp.height, image_processor.COLOR_RGB)
+            try:
+                if mode == composite_image.COMPOSITE:        # :41-42
+                    composite_image.set_mode(imp, composite_image.COLOR)
+                for c in range(1, channels + 1):             # :44
+                    imp.set_position(c, orig_z, orig_t)      # :45
+                    stack.add_slice(composite_image.get_image_rgb(imp))     # :46-47
+            finally:
+                if imp.display_mode != mode and mode is not None:           # :49-50
+                    composite_image.set_mode(imp, mode)
+                imp.set_position(orig_c, orig_z, orig_t)     # :51
+            cal = imp.calibration                            # :52
+            imp = image_stack.image_of(imp.title, stack)     # :53
+            imp.set_calibration(cal)                         # :54
         self.make_montage(imp)                                 # :60
         # `:61`'s `imp.updateImage()` is `ImagePlus.java:446-453`: with no window it nulls the
         # cached `java.awt.Image` and returns, and with one it rebuilds that image from the
@@ -437,12 +425,12 @@ class MontageMaker:
         montage = image_processor.fill(montage, None, ground)  # :195
         if math.isnan(toolbar.FOREGROUND_VALUE):               # :196-199
             pen = image_processor.color_value(montage, fg_color)
+            label_color = fg_color
         else:
             pen = image_processor.global_foreground_value(montage)
+            label_color = (0, 0, 0)
         # `:200-201`'s `setFont(new Font("SansSerif", PLAIN, fontSize))` and
-        # `setAntialiasedText(true)` are two fields on the processor that only `drawString`
-        # reads, and `draw_label` below refuses before it would have. A `Plane` carries
-        # neither, so there is nothing to set and nothing is stubbed.
+        # `setAntialiasedText(true)` are forwarded directly to `draw_label` on `FONT_SIZE`.
 
         stack = image_stack.stack_of(imp)                      # :202
         x = 0                                                  # :203
@@ -460,7 +448,9 @@ class MontageMaker:
             montage = image_processor.insert(montage, a_slice, x, y)        # :214
             label = stack.get_short_slice_label(slice_)        # :215
             if labels:                                         # :216-217
-                self.draw_label(montage, slice_, label, x, y, width, height, border_width)
+                montage = self.draw_label(
+                    montage, slice_, label, x, y, width, height, border_width,
+                    label_color)
             x += width + border_width                          # :218
             if x >= montage_width:                             # :219-224
                 x = 0
@@ -521,21 +511,35 @@ class MontageMaker:
         montage.title = "Montage"                              # :259
         return montage                                         # :260
 
-    def draw_label(self, montage, slice_, label, x, y, width, height, border_width):
-        """drawLabel, MontageMaker.java:267-280 — **and it is two calls and no arithmetic here**.
+    def draw_label(self, montage, slice_, label, x, y, width, height, border_width,
+                   label_color=(0, 0, 0)):
+        """drawLabel, MontageMaker.java:267-280.
 
-            if (label!=null && !label.equals("") && montage.getStringWidth(label)>=width) {
-                do { label = label.substring(0, label.length()-1); }
-                while (label.length()>1 && montage.getStringWidth(label)>=width);
-            }
-
-        The truncation loop, the `""+slice` fallback and the centring at `:275-278` are all
-        arithmetic over one number PyFiji cannot produce for a *processor*: `getStringWidth` is
-        `getFontMetrics().stringWidth(s)` over the font `:200` set on it, and both that and
-        `drawString` are `java.awt.Graphics2D`. Refused whole rather than computed to the last
-        statement, for the reason the module docstring gives.
+        Truncates `label` to fit `width` using `image_processor.get_string_width`, falls
+        back to `str(slice_)` when empty/None, centres horizontally in the tile, and draws
+        through `image_processor.draw_string` with `SansSerif` PLAIN at `FONT_SIZE` and
+        antialiased text requested (`:200-201`). Returns the updated `Plane`.
         """
-        raise shortfall.NotTranscribed(f"PyFiji has no {LABEL_ABSENT} yet")
+        aa = image_processor.antialiased_text(montage, FONT_SIZE, requested=True)
+        if (label is not None and label != ""
+                and image_processor.get_string_width(
+                    montage, label, FONT_SIZE, "PLAIN", aa) >= width):   # :268
+            while True:                                                    # :269-271
+                label = label[:-1]
+                if not (len(label) > 1
+                        and image_processor.get_string_width(
+                            montage, label, FONT_SIZE, "PLAIN", aa) >= width):
+                    break
+        if label is None or label == "":                                   # :272-273
+            label = str(slice_)
+        swidth = image_processor.get_string_width(
+            montage, label, FONT_SIZE, "PLAIN", aa)                        # :274
+        xcenter = x + int(width / 2)                                       # :275
+        out, _ = image_processor.draw_string(                              # :279
+            montage, label, xcenter - int(swidth / 2),
+            y + height - int(border_width / 2),
+            FONT_SIZE, "PLAIN", antialiased=aa, color=label_color)
+        return out
 
     def set_font_size(self, font_size):
         """setFontSize, MontageMaker.java:282-284 — `this.fontSize = fontSize` on a **static**.

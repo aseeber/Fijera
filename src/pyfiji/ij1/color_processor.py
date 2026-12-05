@@ -798,26 +798,14 @@ def convolve3x3(pixels, kernel, roi=None):
 #: switches, two vocabularies, one class — so a value handed to the wrong one is a plausible
 #: operation rather than an error, which is why both sets are named rather than inlined.
 #:
-#: Four of the twelve are transcribed: `RGB_NOISE` for `Process ▸ Noise ▸ Add Noise` and
-#: `Add Specified Noise...`, `RGB_FIND_EDGES` for `Process ▸ Find Edges`, `RGB_SCALE` for
-#: `ColorProcessor.scale` when bicubic, and `RGB_RESIZE` for `ColorProcessor.resize` when
-#: bicubic.
+#: All twelve `filterRGB` operations (`:699-810`) are transcribed in `filter_rgb`.
 RGB_NOISE, RGB_MEDIAN, RGB_FIND_EDGES = 0, 1, 2
 RGB_ERODE, RGB_DILATE, RGB_THRESHOLD, RGB_ROTATE = 3, 4, 5, 6
 RGB_SCALE, RGB_RESIZE, RGB_TRANSLATE, RGB_MIN, RGB_MAX = 7, 8, 9, 10, 11
 
-#: The eight `filterRGB` arms this class has not wired into `filter_rgb`, by the sentence
-#: each would need (`RGB_ROTATE` and `RGB_TRANSLATE` live in `image_processor` directly).
-_UNREAD_RGB_ARMS = {
-    RGB_MEDIAN: "Process > Noise > Despeckle's 3x3 median",
-    RGB_ERODE: "ByteProcessor.erode()'s no-argument arm",
-    RGB_DILATE: "ByteProcessor.dilate()'s no-argument arm",
-    RGB_THRESHOLD: "ByteProcessor.autoThreshold()",
-    RGB_ROTATE: "ByteProcessor.rotate(double)",
-    RGB_TRANSLATE: "ByteProcessor.translate(double,double)",
-    RGB_MIN: "ByteProcessor.filter(MIN)",
-    RGB_MAX: "ByteProcessor.filter(MAX)",
-}
+#: Empty as of B34-1: all twelve `filterRGB` arms are now wired into `filter_rgb`.
+#: Kept as an empty dict for API stability.
+_UNREAD_RGB_ARMS = {}
 
 
 def filter_rgb(pixels, rgb_type, arg=0.0, roi=None, arg2=0.0, method=None,
@@ -869,12 +857,8 @@ def filter_rgb(pixels, rgb_type, arg=0.0, roi=None, arg2=0.0, method=None,
     Returns the packed plane (`RGB_RESIZE` builds a `(h, w)` plane rather than `(height,
     width)`).
     """
-    from pyfiji.ij1 import byte_processor, shortfall
+    from pyfiji.ij1 import byte_processor
 
-    if rgb_type not in (RGB_NOISE, RGB_FIND_EDGES, RGB_SCALE, RGB_RESIZE):
-        raise shortfall.NotTranscribed(
-            "PyFiji has no " + _UNREAD_RGB_ARMS[rgb_type] + " behind ColorProcessor"
-            ".filterRGB (:699-810), so RGB operation " + str(rgb_type) + " has no arm")
     packed = np.asarray(pixels, dtype=np.uint32)
     plane = image_processor.Plane(pixels=packed, image_type=image_plus.COLOR_RGB)
     planes = list(get_rgb(plane))                                       # :704
@@ -884,12 +868,24 @@ def filter_rgb(pixels, rgb_type, arg=0.0, roi=None, arg2=0.0, method=None,
         ch_bg = float((bg_color >> (16 - 8 * index)) & 0xFF)            # :713-715
         if rgb_type == RGB_NOISE:                                       # :722-726
             planes[index] = byte_processor.noise(channel, arg, roi=roi)
+        elif rgb_type == RGB_MEDIAN:                                    # :727-731
+            planes[index] = byte_processor.median_filter(channel, roi=roi)
         elif rgb_type == RGB_FIND_EDGES:                                # :732-736
             if channel.shape[1] > 1:
                 # `r.findEdges()` and not `r.filter(FIND_EDGES)` — `ImageProcessor.java:1649`'s
                 # guard, which the docstring above is about.
                 planes[index] = byte_processor.filter_(
                     channel, image_processor.FIND_EDGES, roi=roi)
+        elif rgb_type == RGB_THRESHOLD:                                 # :737-740
+            planes[index] = byte_processor.auto_threshold(channel, roi=roi)
+        elif rgb_type == RGB_ERODE:                                     # :741-745
+            planes[index] = byte_processor.erode(channel, roi=roi)
+        elif rgb_type == RGB_DILATE:                                    # :746-750
+            planes[index] = byte_processor.dilate(channel, roi=roi)
+        elif rgb_type == RGB_ROTATE:                                    # :751-759
+            ch_plane = image_processor.Plane(channel, image_plus.GRAY8)
+            planes[index] = image_processor.rotate(
+                ch_plane, arg, rect=roi, method=interp, background=ch_bg).pixels
         elif rgb_type == RGB_SCALE:                                     # :760-767
             ch_plane = image_processor.Plane(channel, image_plus.GRAY8)
             planes[index] = image_processor.scale(
@@ -899,6 +895,16 @@ def filter_rgb(pixels, rgb_type, arg=0.0, roi=None, arg2=0.0, method=None,
             planes[index] = image_processor.resize(
                 ch_plane, int(arg), int(arg2), rect=roi, method=interp,
                 background=ch_bg).pixels
+        elif rgb_type == RGB_TRANSLATE:                                 # :783-789
+            ch_plane = image_processor.Plane(channel, image_plus.GRAY8)
+            planes[index] = image_processor.translate(
+                ch_plane, arg, arg2, rect=roi, method=interp).pixels
+        elif rgb_type == RGB_MIN:                                       # :790-794
+            planes[index] = byte_processor.filter_(
+                channel, image_processor.MIN, roi=roi)
+        elif rgb_type == RGB_MAX:                                       # :795-799
+            planes[index] = byte_processor.filter_(
+                channel, image_processor.MAX, roi=roi)
     # `:803-807` / `:779-782` — `setRGB` sets `0xff000000` over the whole array.
     return set_rgb(*planes)                                             # :807
 

@@ -2229,7 +2229,12 @@ class RoiManager:
         if previous_roi is None:                                  # :2583
             self.select_on(None, index)                           # :2584
             return
-        raise NotTranscribed("Roi.update(boolean, boolean) (Roi.java:2513-2539)")
+        from pyfiji.ij1 import roi as roi_module
+
+        roi_module.set_previous_roi(previous_roi)                 # :2587
+        roi = self.rois[index] if 0 <= index < len(self.rois) else None  # :2588
+        if roi is not None:                                       # :2589
+            roi.update(shift_key_down, alt_key_down, imp=imp)     # :2591
 
     def select_on(self, imp, index):
         """select(ImagePlus, int), RoiManager.java:2559-2568 — ij1's *"Assigns the ROI at the
@@ -3275,11 +3280,10 @@ class RoiManager:
         than the function, on ADR 0022's clause that each geometry key arrives with the
         window that writes it.
 
-        **The guard is why this is buildable at all** (`:2665-2666`): with *Show All*
-        unticked, or under a macro, the method returns four statements in. The arm below it
-        asks whether to keep the manager's ROIs as an overlay, in a `GenericDialog` whose OK
-        and Cancel labels are **swapped** — `setOKLabel("Discard")`,
-        `setCancelLabel("Save as Overlay")` — and that dialog is what this refuses on.
+        **The guard (`:2665-2666`)**: with *Show All* unticked, or under a macro, the method
+        returns four statements in. When displayed ROIs remain, the arm below prompts whether
+        to discard or save them as an overlay (`GenericDialog` with `Discard` OK and
+        `Save as Overlay` Cancel, `:2672-2680`).
         """
         global instance
 
@@ -3292,11 +3296,19 @@ class RoiManager:
                            and imp.get_canvas().show_all_list is None):   # :2669
             return                                                # :2670
         if n > 0:                                                 # :2671
-            raise NotTranscribed(                                 # :2672-2679
-                "PyFiji has no RoiManager.close's Save the N displayed ROIs as an overlay? "
-                "GenericDialog, whose OK and Cancel labels are swapped to Discard and Save "
-                "as Overlay (RoiManager.java:2672-2679) yet")
-        imp.draw()                                                # :2682
+            from pyfiji.ij1.generic_dialog import GenericDialog
+
+            gd = GenericDialog("ROI Manager")                     # :2672
+            gd.add_message(f"Save the {n} displayed ROIs as an overlay?")  # :2673
+            gd.set_ok_label("Discard")                            # :2674
+            gd.set_cancel_label("Save as Overlay")                # :2675
+            gd.show_dialog()                                      # :2676
+            if gd.was_canceled:                                   # :2677
+                self.move_rois_to_overlay(imp)                    # :2678
+            else:                                                 # :2679
+                self._remove_overlay(imp)                         # :2680
+        else:
+            imp.draw()                                            # :2682
 
 
 def _pad_zeros(n: int, digits: int) -> str:

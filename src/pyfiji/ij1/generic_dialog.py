@@ -1699,6 +1699,7 @@ class GenericDialog:
         #: `None` until `enable_yes_no_cancel` moves them, which is the only writer —
         #: ij1 builds `okay` with `"  OK  "` at `:1517` and leaves `no` null.
         self.ok_label = OK_LABEL
+        self.cancel_label = CANCEL_LABEL
         self.no_label = None
         self.error_message = None
         self._was_canceled = False      # :55
@@ -2438,12 +2439,15 @@ class GenericDialog:
         callers for different reasons and folding them would make the three-button dialog
         look like a relabelled two-button one.
 
-        `setCancelLabel` (`:1106-1108`) and `setHelpLabel` (`:1111-1113`) are the same
-        statement on the other two buttons and are **not** built: no caller in this tree
-        reaches either, and `GenericDialog`'s own rule is that a widget method lands when a
-        row needs it.
+        `setHelpLabel` (`:1111-1113`) is the same statement on the Help button and is **not**
+        built yet: no caller in this tree reaches it, and `GenericDialog`'s own rule is that
+        a widget method lands when a row needs it.
         """
         self.ok_label = label                                        # :1102
+
+    def set_cancel_label(self, label):
+        """setCancelLabel, GenericDialog.java:1106-1108 — `cancel.setLabel(label)`."""
+        self.cancel_label = label                                    # :1107
 
     def enable_yes_no_cancel(self, yes_label=" Yes ", no_label=" No "):
         """enableYesNoCancel, GenericDialog.java:1121-1145 — **both overloads.**
@@ -3295,7 +3299,7 @@ class GenericDialog:
         if self.no_label is not None:                                # :1522-1525
             labels.append(self.no_label)
         if not self.hide_cancel_button:                              # :1536, :1542
-            labels.append(CANCEL_LABEL)
+            labels.append(self.cancel_label)
         if self.help_url is not None:                                # :1528, :1537
             labels.append(HELP_LABEL)
         panel = Cell("Panel", gridx=gridx, gridy=self._gridy,

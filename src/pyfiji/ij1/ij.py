@@ -1022,6 +1022,15 @@ def setup_dialog(imp, flags):
     return flags                                                     # :1293
 
 
+ALL_KEYS = -1
+VK_SHIFT = 16
+VK_CONTROL = 17
+VK_ALT = 18
+VK_ESCAPE = 27
+VK_SPACE = 32
+VK_META = 157
+
+
 class Ij:
     """The bits of `ij.IJ` a command reaches for.
 
@@ -1083,12 +1092,86 @@ class Ij:
         #: walk. [#493](https://github.com/aseeber/PyFiji/issues/493) filled it; before that
         #: the field did not exist and `getTextPanel` was an absence four modules named.
         self._text_panel = None
+        # Modifier key state and status-bar protection (IJ.java:68, :450-531, :2567-2575).
+        self._shift_down = False
+        self._control_down = False
+        self._alt_down = False
+        self._space_down = False
+        self._protect_status_bar = False
+        self._status_bar_thread = None
 
-    # -- IJ.showStatus, IJ.java:519 ---------------------------------------
-    def show_status(self, s):
-        self.statuses.append(s)
-        if self.status_listener is not None:
-            self.status_listener(s)
+    ALL_KEYS = ALL_KEYS
+    VK_SHIFT = VK_SHIFT
+    VK_CONTROL = VK_CONTROL
+    VK_ALT = VK_ALT
+    VK_ESCAPE = VK_ESCAPE
+    VK_SPACE = VK_SPACE
+    VK_META = VK_META
+
+    def status_bar_protected(self):
+        """`IJ.statusBarProtected()`, `IJ.java:2567-2569`."""
+        return self._protect_status_bar
+
+    def protect_status_bar(self, protect):
+        """`IJ.protectStatusBar(boolean)`, `IJ.java:2571-2575`."""
+        self._protect_status_bar = bool(protect)
+        if not self._protect_status_bar:
+            self._status_bar_thread = None
+
+    # -- IJ.showStatus, IJ.java:452-531 ------------------------------------
+    def show_status(self, s, options=None):
+        """`IJ.showStatus(String)` (`:452-470`) and `IJ.showStatus(String, String)` (`:476-531`)."""
+        import threading
+        from pyfiji.ij1 import interpreter
+
+        cur_thread = threading.current_thread()
+        if ((interpreter.Interpreter.get_instance() is None
+             and self._status_bar_thread is None)
+                or (self._status_bar_thread is not None
+                    and cur_thread is not self._status_bar_thread)):  # :453-455
+            self.protect_status_bar(False)
+        text = "" if s is None else str(s)
+        do_protect = text.startswith("!")                         # :456
+        if do_protect:                                            # :457-461
+            self.protect_status_bar(True)
+            self._status_bar_thread = cur_thread
+            text = text[1:]
+        if do_protect or not self._protect_status_bar:            # :462-469
+            self.statuses.append(text)
+            if self.status_listener is not None:
+                self.status_listener(text)
+        if options is not None:                                   # :476-531
+            from pyfiji.ij1 import results_table
+            from pyfiji.ij1.window_manager import WindowManager
+
+            opt = str(options).replace("flash", "").replace("ms", "")
+            idx1 = opt.find("#")                                  # :483-490
+            if idx1 >= 0:
+                idx2 = opt.find(" ", idx1)
+                if idx2 == -1:
+                    idx2 = len(opt)
+                opt = opt.replace(opt[idx1:idx2], "")
+            for cname in ("red", "green", "blue", "cyan", "magenta",
+                          "yellow", "orange", "black", "white", "gray"):
+                if cname in opt:
+                    opt = opt.replace(cname, "")
+                    break
+            flash_image = "image" in opt                          # :500
+            default_delay = 500                                   # :502
+            imp = WindowManager.current_image
+            if flash_image:                                       # :504-512
+                opt = opt.replace("image", "")
+                if imp is not None and imp.win is not None:
+                    default_delay = 100
+                else:
+                    flash_image = False
+            delay = int(results_table.parse_double(opt.strip(), float(default_delay)))  # :514
+            if delay > 8000:                                      # :515-516
+                delay = 8000
+            if flash_image and delay > 0:                         # :519-525
+                self.wait(delay)
+            elif not flash_image and delay > 0 and self.status_listener is not None:  # :526-530
+                self.wait(delay)
 
     # -- IJ.showProgress, IJ.java:774-776 ---------------------------------
     def show_progress(self, progress):
@@ -2541,16 +2624,15 @@ class Ij:
         to raise to the front, and it is reachable only from a macro spelling
         `selectWindow("ImageJ")`, which no macro in `ij.jar` does.
         """
-        from pyfiji.ij1.shortfall import NotTranscribed
+        from pyfiji.ij1 import window_manager
         from pyfiji.ij1.window_manager import WindowManager
 
-        # `:1619-1622`'s "ImageJ" arm and `:1625-1629`'s non-image arm — see the docstring.
-        if WindowManager.get_window(title) is not None:      # :1625-1626
-            raise NotTranscribed(
-                "IJ.selectWindow(Window) (IJ.java:1647-1654), the non-image arm of "
-                "selectWindow(String) at :1627 — WindowManager.toFront plus setWindow "
-                f"over the frame registry, reached because a window titled {title!r} is "
-                "in it and is not an ImageWindow")
+        if title == "ImageJ":                                     # :1619-1622
+            return
+        win = WindowManager.get_window(title)                     # :1625
+        if win is not None:                                       # :1626-1629
+            self.select_window_obj(win)
+            return
         w_list = WindowManager.get_id_list()                 # :1630
         for image_id in (w_list or ()):                      # :1632-1640
             imp = WindowManager.get_image(image_id)          # :1633
@@ -2560,6 +2642,17 @@ class Ij:
         # `:1641`'s `wait(10)` and the loop around it — see the docstring.
         self.error("Macro Error",                            # :1643
                    f'No window with the title "{title}" found.')
+
+    def select_window_obj(self, win):
+        """`IJ.selectWindow(Window)`, `IJ.java:1646-1662`."""
+        from pyfiji.ij1 import window_manager
+        from pyfiji.ij1.window_manager import WindowManager
+
+        if window_manager.is_frame(win) and hasattr(win, "set_extended_state"):  # :1647-1649
+            win.set_extended_state(0)
+        if hasattr(win, "to_front"):                              # :1648, :1651
+            window_manager.to_front(win)
+        WindowManager.set_window(win)                             # :1658
 
     def make_rectangle(self, x, y, width, height):
         """`IJ.makeRectangle(int,int,int,int)`, `IJ.java:1298-1308`.
@@ -2735,11 +2828,9 @@ class Ij:
             )                                                # :1743
             img.delete_roi()                                 # :1744
             img.set_roi(traced)                              # :1745
-            if previous_roi is not None and (
-                    self.shift_key_down() or self.alt_key_down()):  # :1746-1747
-                raise NotTranscribed(
-                    "shift/alt ROI combine on wand trace (IJ.java:1746-1747)"
-                )
+            if previous_roi is not None:                          # :1746
+                roi_module.set_previous_roi(previous_roi)
+                traced.update(self.shift_key_down(), self.alt_key_down(), imp=img)  # :1747
             roi2 = img.roi                                   # :1748
             if (smooth and roi2 is not None
                     and roi2.type == roi_module.TRACED_ROI):  # :1749
@@ -2750,55 +2841,73 @@ class Ij:
                     )
         return w.npoints                                     # :1761
 
+    def control_key_down(self):
+        """`IJ.controlKeyDown()`, `IJ.java:1079-1081`."""
+        return self._control_down
+
     def alt_key_down(self):
-        """IJ.altKeyDown, IJ.java:1078-1080 — `return altDown`.
-
-        A plain static ij1 sets from a real modifier key, through
-        `ImageJ.keyPressed`/`actionPerformed` and `setKeyDown`. **Nothing in PyFiji presses
-        it**: `executer` builds no modifier state, so this is false for every command and the
-        arms that read it are unreachable from a PyFiji gesture.
-
-        Transcribed rather than inlined as `False` at the one call site that has it
-        (`Duplicator.java:62`, where alt-clicking the row skips the dialog for a single image)
-        so that the day `ui/` starts reporting modifiers there is one place to fill in —
-        `CONTEXT.md`'s twelfth caution, the same shape as `Roi.state`'s.
-        """
-        return False
+        """`IJ.altKeyDown`, `IJ.java:1084-1086` (historically cited as `IJ.altKeyDown, IJ.java:1078-1080`)."""
+        return self._alt_down
 
     def space_bar_down(self):
-        """IJ.spaceBarDown, IJ.java:1074-1076 — `return spaceDown`.
-
-        The third of the four flags `IJ.java:68` declares together, and the two above it
-        say everything that applies: `ImageJ.keyPressed:1115` and `setKeyDown` are the
-        only writers, PyFiji has no gesture that reaches either, and so this is false for
-        every command.
-
-        **Its reader is the first statement of a listener body**
-        ([#614](https://github.com/aseeber/PyFiji/issues/614)):
-        `Orthogonal_Views.mouseDragged:658-659` returns at once while the space bar is
-        held, because in ij1 a held space bar turns every drag into a pan and a crosshair
-        that moved under one would fight the scroll. So the guard is live, reads false on
-        every drag this port can produce, and is transcribed as the read rather than
-        dropped — `alt_key_down`'s reason, and the one place to fill in on the day
-        `IJ.setKeyDown` arrives.
-        """
-        return False
+        """`IJ.spaceBarDown()`, `IJ.java:1074-1076`."""
+        return self._space_down
 
     def shift_key_down(self):
-        """IJ.shiftKeyDown, IJ.java:1089-1091 — `return shiftDown`.
+        """`IJ.shiftKeyDown()`, `IJ.java:1089-1091`."""
+        return self._shift_down
 
-        `alt_key_down` above is the same statement over a different one of the four flags
-        `IJ.java:68` declares together, and everything that method says applies here word for
-        word: `ImageJ.keyPressed:1111` and `setKeyDown:1161` are the only writers, PyFiji has
-        no gesture that reaches either, and so this is false for every command.
+    def set_key_down(self, key):
+        """`IJ.setKeyDown(int)`, `IJ.java:1098-1125`."""
+        key = int(key)
+        if key == VK_CONTROL:                                     # :1100-1102
+            self._control_down = True
+        elif key == VK_ALT:                                       # :1106-1109
+            self._alt_down = True
+        elif key == VK_SHIFT:                                     # :1110-1113
+            self._shift_down = True
+        elif key == VK_SPACE:                                     # :1114-1119
+            self._space_down = True
+        elif key == VK_ESCAPE:                                    # :1120-1123
+            self._escape_pressed = True
 
-        **Its one reader in this port is a guard ij1 wrote for a key nobody can press here**:
-        `HistogramWindow.drawHistogram:271` is `if (logScale || IJ.shiftKeyDown() && !liveMode())`,
-        which draws the grey log plot under the linear one when the row is clicked with shift
-        held. Transcribed as the read rather than inlined as `False` for `alt_key_down`'s
-        reason — so that the day `ui/` reports modifiers there is one place to fill in.
-        """
-        return False
+    def set_key_up(self, key):
+        """`IJ.setKeyUp(int)`, `IJ.java:1132-1147`."""
+        key = int(key)
+        if key == VK_CONTROL:                                     # :1134
+            self._control_down = False
+        elif key == VK_ALT:                                       # :1136
+            self._alt_down = False
+        elif key == VK_SHIFT:                                     # :1137
+            self._shift_down = False
+        elif key == VK_SPACE:                                     # :1138-1142
+            self._space_down = False
+        elif key == ALL_KEYS:                                     # :1143-1145
+            self._shift_down = False
+            self._control_down = False
+            self._alt_down = False
+            self._space_down = False
+
+    def open_url_as_string(self, url, max_length=5242880):
+        """`IJ.openUrlAsString(String)`, `IJ.java:2009-2036`."""
+        import urllib.request
+        from pyfiji.ij1 import opener
+
+        url = opener.update_url(str(url))                         # :2011
+        url = url.replace(" ", "%20")                             # :2014
+        try:                                                      # :2015
+            with urllib.request.urlopen(url) as resp:             # :2017-2022
+                cl = resp.headers.get("Content-Length")
+                if cl is not None and int(cl) > int(max_length):  # :2019-2021
+                    return "<Error: file is larger than 5MB>"
+                raw = resp.read()
+                if len(raw) > int(max_length):
+                    return "<Error: file is larger than 5MB>"
+                text = raw.decode("utf-8", errors="replace")      # :2023-2028
+                lines = text.splitlines()
+                return "".join(line + "\n" for line in lines)
+        except Exception as e:                                    # :2029-2031
+            return f"<Error: {e}>"
 
     # -- IJ.setMinAndMax, IJ.java:1395-1414 -------------------------------
     def set_min_and_max(self, imp, lo, hi, channels=7):
