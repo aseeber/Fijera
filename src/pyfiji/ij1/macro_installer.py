@@ -95,7 +95,6 @@ import re
 
 from pyfiji.ij1 import menus, toolbar
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `MacroInstaller.MACROS_MENU_COMMANDS`, `:22` — *"number of commands in Plugins>Macros
 #: submenu"*. **Exactly the size of `IJ_Props.txt`'s `macros` family**: `macros01` through
@@ -574,6 +573,36 @@ def install(text, macros_menu=None, installer=None):
         macros_menu = menus.macros_menu()                            # :229
     elif macros_menu is NO_MENU:
         macros_menu = None                                           # :302
+
+    from pyfiji.ij1 import macro_constants as mc
+    from pyfiji.ij1.interpreter import Interpreter
+    from pyfiji.ij1.tokenizer import Tokenizer
+
+    pgm = Tokenizer().tokenize(text)                                 # :73-74
+    installer.pgm = pgm
+    installer.macro_names_list = []
+    installer.macro_starts = []
+    installer.auto_run_and_hide_count = 0
+
+    if pgm.hasVars and pgm.macroCount > 0 and pgm.globals is None:   # :91-92
+        save_instance = Interpreter.instance
+        try:
+            Interpreter().save_globals2(pgm)
+        finally:
+            Interpreter.instance = save_instance
+
+    code = pgm.code                                                  # :78
+    symbol_table = pgm.get_symbol_table()                            # :79
+    for i in range(len(code) - 1):                                   # :94
+        token = code[i] & mc.TOK_MASK                                # :95
+        if token == mc.MACRO:                                        # :96
+            next_token = code[i + 1] & mc.TOK_MASK                   # :97
+            if next_token == mc.STRING_CONSTANT:                     # :98
+                address = code[i + 1] >> mc.TOK_SHIFT                # :99
+                mname = symbol_table[address].str                    # :100-101
+                installer.macro_names_list.append(mname)             # :106
+                installer.macro_starts.append(i + 2)                 # :107
+
     # `:87-89` — `isPluginsMacrosMenu = macrosMenu==Menus.getMacrosMenu()`. The only other
     # value ij1 has for it is the Script Editor's own Macros menu, which this port has no
     # caller for, so the flag is `macrosMenu is not None` in every reachable case; it is
@@ -584,14 +613,10 @@ def install(text, macros_menu=None, installer=None):
     count = 0
     tools = []                                                       # :93
     menu_reset = False
-    # `:91-92` — `if (pgm.hasVars() && pgm.macroCount()>0 && pgm.getGlobals()==null)
-    # new Interpreter().saveGlobals(pgm)`, which is what fills `Program.menus` by
-    # *evaluating* the file's `newMenu(...)` calls. PyFiji scans for them instead; the
-    # divergence is `menu_declarations`', and it is read once here rather than per name so
-    # the guard order below stays ij1's.
+    auto_run_count = 0
     declarations = menu_declarations(text)
     installer.declarations = declarations                            # :90-91, the globals
-    for name in macro_names(text):                                   # :94-101
+    for name in installer.macro_names_list:                          # :94-101
         if not is_tool(name) and "Tool Options" not in name:
             count += 1                                               # :103-104
         menus.macro_names().append(name)                              # :106
@@ -601,9 +626,14 @@ def install(text, macros_menu=None, installer=None):
             tools.append(name)                                       # :109-110
             continue
         if name.startswith("AutoRun"):                               # :111
-            # `:112-124` — `new MacroRunner(...)` runs it, on this thread or another.
-            # PyFiji has no interpreter, so nothing runs; `count--` still happens,
-            # because it is what keeps `AutoRun` out of `nMacros`.
+            if (
+                auto_run_count == 0
+                and not installer.opening_startup_macros_in_editor
+                and not IJ.is_macro()
+                and name == "AutoRunAndHide"
+            ):
+                installer.auto_run_and_hide_count += 1               # :120-121
+            auto_run_count += 1                                      # :123
             count -= 1                                               # :124
             continue
         if name == "Popup Menu":                                     # :125
@@ -909,6 +939,26 @@ class MacroInstaller:
         self.install_tools = True                                # :40
         self.declarations = {}
         self.n_macros = 0                                        # :27
+        self.pgm = None                                          # :26
+        self.macro_names_list: list[str] = []                    # :29
+        self.macro_starts: list[int] = []                        # :30
+        self.auto_run_and_hide_count = 0                         # :36
+        self.opening_startup_macros_in_editor = False            # :41
+        self.file_name: str | None = None                        # :38
+        self.macro_tool_thread = None                            # :37
+
+    def get_program(self):
+        """`MacroInstaller.getProgram()`, `MacroInstaller.java:530-532`."""
+        return self.pgm                                          # :531
+
+    def is_auto_run_and_hide(self) -> bool:
+        """`MacroInstaller.isAutoRunAndHide()`, `MacroInstaller.java:536-538`."""
+        return self.auto_run_and_hide_count > 0                  # :537
+
+    def set_file_name(self, file_name: str) -> None:
+        """`MacroInstaller.setFileName(String)`, `MacroInstaller.java:540-543`."""
+        self.file_name = file_name                               # :541
+        self.opening_startup_macros_in_editor = file_name.startswith("StartupMacros")  # :542
 
     def get_menus(self):
         """`getProgram().getMenus()` as one accessor — see `toolbar.install_menu` for why
@@ -932,41 +982,22 @@ class MacroInstaller:
         return len(menus.macro_names())                          # :527
 
     def run_macro_tool(self, name):
-        """`MacroInstaller.runMacroTool(String)`, `:439-450` — a click on a tool slot.
-
-            for (int i=0; i<macroNames.size(); i++)
-                if (macroNames.get(i).startsWith(name)) {
-                    if (macroToolThread!=null && …isAlive()) return false;
-                    MacroRunner mw = new MacroRunner(pgm, macroStarts.get(i), name, null);
-                    macroToolThread = mw.getThread();
-                    return true;
-                }
-
-        The lookup is `startsWith` and not equality, because `Toolbar.names[]` holds the
-        **stripped** name and `macroNames` holds the declaration with its icon — the same
-        asymmetry `toolbar.add_tool`'s slot search relies on.
-
-        `macroStarts` is the one half of ij1's pair this port does not keep: it is the
-        token address the macro's body begins at, which only a tokeniser can produce.
-        """
-        raise NotTranscribed(
-            "PyFiji has no ij.macro.MacroRunner (MacroInstaller.java:445-447), the Thread "
-            "that runs a tokenised Program from the address macroStarts holds — and no "
-            "macroStarts, because macro_names scans text where ij1 walks a token array")
+        """`MacroInstaller.runMacroTool(String)`, `:439-450` — a click on a tool slot."""
+        for i, mname in enumerate(self.macro_names_list):        # :440
+            if mname.startswith(name):                           # :441
+                if self.pgm is not None and i < len(self.macro_starts):
+                    _run_macro_at(self.pgm, self.macro_starts[i], mname, None)  # :444
+                return True                                      # :446
+        return False                                             # :449
 
     def run_menu_tool(self, name, command):
-        """`MacroInstaller.runMenuTool(String, String)`, `:452-463` — a row of a
-        `… Menu Tool`'s popup.
-
-        The same loop as `run_macro_tool` with two differences: it sets
-        `Recorder.recordInMacros = true` first (`:458`), and it passes the clicked row's
-        label to the `MacroRunner` as the macro's argument, which is how one macro body
-        serves twenty-four menu rows — `MagicMontageTools.txt:27-29`'s `macro "Popup Menu"
-        { runCommand(); }` is that idiom at its smallest.
-        """
-        raise NotTranscribed(
-            "PyFiji has no ij.macro.MacroRunner (MacroInstaller.java:459), which is what "
-            "runs a Menu Tool's clicked row with the label as the macro's argument")
+        """`MacroInstaller.runMenuTool(String, String)`, `:452-463`."""
+        for i, mname in enumerate(self.macro_names_list):        # :454
+            if mname.startswith(name):                           # :456
+                if self.pgm is not None and i < len(self.macro_starts):
+                    _run_macro_at(self.pgm, self.macro_starts[i], mname, command)  # :458
+                return True                                      # :459
+        return False                                             # :462
 
     def open_from_ij_jar(self, path):
         """`MacroInstaller.openFromIJJar(String)`, `MacroInstaller.java:421-437` — read a
@@ -1179,6 +1210,36 @@ class MacroInstaller:
         text = open_file(path)                                       # :57
         if text is not None:                                         # :58
             install(text)                                            # :66
+
+
+def _run_macro_at(pgm, macro_loc, macro_name, argument=None):
+    """Run a tokenized `Program` from `macro_loc` (`Interpreter.runMacro`, `Interpreter.java:175-192`)."""
+    from pyfiji.ij1.functions import Functions
+    from pyfiji.ij1.interpreter import Interpreter
+
+    interp = Interpreter()
+    interp.argument = argument
+    interp.calledMacro = True                                    # :176
+    interp.pgm = pgm                                             # :177
+    interp.macroName = macro_name                                # :178
+    interp.pc = macro_loc - 1                                    # :179
+    save_instance = Interpreter.instance                         # :180
+    Interpreter.instance = interp                                # :181
+    try:
+        interp.push_globals()                                    # :182
+        if interp.func is None:                                  # :183
+            interp.func = Functions(interp, pgm)                 # :184
+        else:
+            interp.func.pgm = pgm
+        interp.done = False
+        interp.errorMessage = None
+        if macro_loc == 0:                                       # :186
+            interp.do_statements()                               # :187
+        else:
+            interp.do_block()                                    # :189
+        interp.finish_up()                                       # :190
+    finally:
+        Interpreter.instance = save_instance
 
 
 # ---------------------------------------------------------------------------

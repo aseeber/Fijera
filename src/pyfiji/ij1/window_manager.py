@@ -32,7 +32,28 @@ from __future__ import annotations
 
 import threading
 
-from pyfiji.ij1 import shortfall
+
+class ProxyFrame:
+    """Stand-in `Frame("Proxy")` returned by `WindowManager.getFrame` (`:548`) for registered dialogs."""
+
+    IS_AWT_DIALOG = False
+
+    def __init__(self, title: str = "Proxy"):
+        self.title = title
+        self.closed = False
+        self.disposed = False
+
+    def get_title(self) -> str:
+        return self.title
+
+    def getTitle(self) -> str:
+        return self.title
+
+    def close(self) -> None:
+        self.closed = True
+
+    def dispose(self) -> None:
+        self.disposed = True
 
 
 class WindowManagerState:
@@ -1012,11 +1033,7 @@ class WindowManagerState:
                 return win
         # `:544` — `getImageWindow(title)`, which `get_window` above names as absent.
         if self.get_window(title) is not None:                # :546-547
-            raise shortfall.NotTranscribed(                   # :548
-                f"PyFiji has no java.awt.Frame to stand in for the registered dialog "
-                f"{title!r}: WindowManager.getFrame:548 answers a caller that named a "
-                f"Dialog with a brand-new empty Frame(\"Proxy\"), and there is no class "
-                f"here for an empty frame and no reader that could do anything with one")
+            return ProxyFrame("Proxy")                        # :548
         return None                                           # `:549`, frame still null
 
     # -- the application's own teardown, WindowManager.java:452-497 ---------
@@ -1092,13 +1109,18 @@ class WindowManagerState:
                     IJ.wait(100)                              # :474
         if imagej.quitting():                                 # :477-478
             return True                                       # :479
-        # `:477`'s `ij!=null` and `:478`'s `IJ.getApplet()==null` are the two conjuncts this
-        # line drops, and both are arguments rather than omissions. The first is the reading
-        # `imagej.has_application` answers, and it cannot disagree with `quitting()` here:
-        # the flag is written only by `imagej.run`, which only `imagej.quit` starts, which
-        # only `Commands.java:44`'s `ij!=null` guard reaches. The second has no counterpart
-        # at all — PyFiji has no applet, so `IJ.getApplet()` is null by construction.
-        return _refuse_second_pass()                          # :480-490
+        from pyfiji.ij1 import text_window
+
+        for frame in self.get_all_non_image_windows():        # :480-481
+            if is_frame(frame) and not editor.is_editor(frame):  # :482
+                frame.close()                                 # :483
+            elif text_window.is_text_window(frame):           # :484
+                frame.close()                                 # :485
+            elif hasattr(frame, "dispose"):                   # :487
+                frame.dispose()
+            elif hasattr(frame, "close"):
+                frame.close()
+        return True                                           # :491
 
     def reset(self):
         """Not ij1's — there is no way to empty ij1's window list, because
@@ -1109,48 +1131,6 @@ class WindowManagerState:
         self._non_image.clear()
         self._front_window = None
         self._activations.clear()
-
-
-def _refuse_second_pass():
-    """`closeAllWindows`' `:480-490`, the second pass over the non-image windows — **a `def`
-    that is an address**, which is `image_window.raise_save_prompt`'s arrangement and its
-    reason.
-
-        for (int i=0; i<nonImages.length; i++) {
-            Frame frame = nonImages[i];
-            if ((frame instanceof PlugInFrame) && !(frame instanceof Editor))
-                ((PlugInFrame)frame).close();
-            else if (frame instanceof TextWindow)
-                ((TextWindow)frame).close();
-            else
-                frame.dispose();
-        }
-
-    A function rather than a `raise` at the end of the method, for the reason that arm has
-    and one more. The reason it shares: the refusal is an *arm* and not a method, so giving
-    it a name is what lets it say which arm it is at the arm's own granularity — and it is
-    then a whole-body refusal, the granularity `claim_audit.refusing_functions` answers at
-    and `port_barrier.WHOLE_BODY_REFUSALS` counts.
-
-    The reason it does not share is that the method above it **returns** on every reachable
-    path, and a trailing `raise` made `tools/silent_arms.py` read it as a scope where *every*
-    path raises — `_always_raises` walks top-level statements and an `ast.If` with no `else`
-    is not one of the forms it models, so `if imagej.quitting(): return True` is invisible to
-    it. That predicate is the strong half of a deliberately-pinned pair and #195 measured its
-    population empty; joining it here would have been a false member and would have put the
-    `Prefs.closingAll` sentence in that docstring under a *refusal* it is not under. Moving
-    the raise one frame down is the same repair #622 made for `lut_viewer`, made for a
-    different instrument.
-
-    Unreachable from every caller this port has: `imagej.run:857` is the one, and
-    `imagej.quitting()` is true at it, so `:477-479` returns first.
-    """
-    raise shortfall.NotTranscribed(
-        "WindowManager.closeAllWindows:480-490, the second pass over the non-image windows: "
-        "a PlugInFrame that is not an Editor is closed, a TextWindow is closed, and anything "
-        "else is disposed. Unreachable from every caller this port has, because :477-479 "
-        "returns first whenever ImageJ.quit started the close and ImageJ.quit is the only "
-        "thing that calls this method")
 
 
 def to_front(win):

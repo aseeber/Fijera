@@ -102,7 +102,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QLabe
                                QLineEdit, QPlainTextEdit, QPushButton, QRadioButton,
                                QWidget)
 
-from pyfiji.ij1 import browser_launcher, generic_dialog, gui, open_dialog
+from pyfiji.ij1 import browser_launcher, generic_dialog, gui, html_dialog, open_dialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
@@ -566,17 +566,18 @@ class Ij1Dialog(QDialog):
         and ij1's caller ignores it — `call(...)` discards its result. Ignored here too, and
         `ij1/outside.HANDOFFS` is where the request is visible either way.
 
-        The `<html>` branch — a URL starting `<html>` builds an `HTMLDialog` instead of
-        launching anything (`:1918-1923`) — is refused by name; no built dialog passes one.
+        The `<html>` branch builds an `ij.gui.HTMLDialog` (`:1918-1923`).
         """
         url = self.gd.help_url
         if url is None or url == "":
             return                       # ij1's documented do-nothing case (`:1911`)
         if url.startswith("<html>"):
-            raise generic_dialog.NotTranscribed(
-                "GenericDialog.showHelp's <html> branch (GenericDialog.java:1918-1923) "
-                "renders the string in an ij.gui.HTMLDialog rather than launching a "
-                "browser; PyFiji has no HTMLDialog")
+            title = f"{self.gd.title} {generic_dialog.HELP_LABEL}"   # :1919
+            if not self.gd.modal:                                    # :1920
+                html_dialog.HTMLDialog(title, url, False)            # :1921
+            else:
+                html_dialog.HTMLDialog(self.gd, title, url)          # :1923
+            return
         browser_launcher.BrowserLauncher.open(url)
 
     # -- actionPerformed, GenericDialog.java:1702-1723 ----------------------

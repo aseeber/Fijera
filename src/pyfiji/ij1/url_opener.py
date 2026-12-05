@@ -5,13 +5,11 @@ one of `IJ_Props.txt`'s thirty `open<NN>` rows, `Cache Sample Images ` from
 `Menus.java:116`, and six of Fiji's own with an absolute URL in place of a name (#47).
 It is also `File ▸ Import ▸ URL...` (`import08`).
 
-**Three of its four arguments are built.** `"cache"` is `Cache Sample Images `
-(`:28-29`), a **sample name** is the other 36 rows (`:32-60`, see `open_sample`), and
+**All four arguments are built.** `"cache"` is `Cache Sample Images `
+(`:28-29`), a **sample name** is the other 36 rows (`:32-60`, see `open_sample`),
 `""` — as of #56 — is `File ▸ Import ▸ URL...`: a *"Enter a URL"* dialog (`:64-67`) and
-then a five-way dispatch on what was typed (`:75-104`), of which **one arm opens an
-image** and four name what PyFiji has not built. The fourth argument, a path ending
-`StartupMacros.txt`, still raises: it installs macros through `MacroInstaller` and
-PyFiji has no interpreter.
+then a five-way dispatch on what was typed (`:75-104`), and a path ending
+`StartupMacros.txt` installs macros through `MacroInstaller`.
 
 **The two halves are not the same code with a different argument**, which is the cheapest
 thing to get wrong here. `:83-103` is `:32-60` minus `convertGrayJpegTo8Bits` and minus
@@ -78,10 +76,10 @@ paths look interchangeable until you need one of them to be.
 from __future__ import annotations
 
 import os
+import urllib.request
 
 from pyfiji.ij1 import menus, opener, plugin_installer, prefs
 from pyfiji.ij1.ij import IJ, URL2, get_directory
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import ImagePlus
 
 #: The submenu whose rows are the sample list — `Menus.getImageJMenu("File>Open
@@ -671,9 +669,7 @@ class URLOpener:
             if arg == "cache":                          # :28
                 cache_sample_images()                   # :29
             elif arg.endswith("StartupMacros.txt"):     # :30
-                raise NotTranscribed(
-                    "URLOpener.openTextFile's macro install (URLOpener.java:124-150) "
-                    "needs ij.plugin.MacroInstaller, and PyFiji has no interpreter")
+                self.open_text_file(arg, True)          # :31
             else:
                 open_sample(arg)                        # :32-60
             return                                      # :61
@@ -695,29 +691,53 @@ class URLOpener:
         if "://" not in url:                            # :73
             url = "http://" + url                       # :74
         if url.endswith("/"):                           # :75
-            raise NotTranscribed(
-                "a URL ending in `/` launches ij.plugin.BrowserLauncher on it minus the "
-                f"slash ({url[:-1]!r}, URLOpener.java:75-76), and PyFiji opens no browser")
+            from pyfiji.ij1.browser_launcher import BrowserLauncher
+
+            BrowserLauncher().run(url[:-1])             # :76
+            return None
         if (url.endswith((".html", ".htm", ".pdf"))     # :77
                 or url.find(".html#") > 0 or no_extension(url)):
-            raise NotTranscribed(
-                f"{url!r} is a web page to ij1 — ij.plugin.BrowserLauncher "
-                "(URLOpener.java:77-78), and PyFiji opens no browser")
+            from pyfiji.ij1.browser_launcher import BrowserLauncher
+
+            BrowserLauncher().run(url)                  # :78
+            return None
         if url.endswith((".txt", ".ijm", ".js", ".java")):        # :79
-            raise NotTranscribed(
-                "a text URL opens an ij.plugin.frame.Editor window titled with the last "
-                "path segment (URLOpener.java:79-80 into openTextFile, :124-150), and "
-                "PyFiji has no editor window")
+            self.open_text_file(url, False)             # :80
+            return None
         if url.endswith((".jar", ".class")):            # :81
-            raise NotTranscribed(
-                f"`IJ.open({url!r})` on a jar or class installs a plugin (URLOpener.java"
-                ":81-82) through ij.io.Opener.open's text/plugin arms, which PyFiji has "
-                "not transcribed")
+            IJ.open(url)                                # :82
+            return None
         return open_url_image(url)                      # :83-104
         # `:105`'s `IJ.register(URLOpener.class)` is **not transcribed**: its whole purpose
         # is ij1's own comment — *"keeps this class from being GC'd"* — and Python's module
         # object already holds this class for the process's life. A no-op with a citation
         # would be a line that cannot be wrong.
+
+    def open_text_file(self, url_string: str, install: bool) -> None:
+        """`URLOpener.openTextFile(String, boolean)`, `URLOpener.java:124-150`."""
+        text = None
+        try:                                            # :126
+            with urllib.request.urlopen(url_string, timeout=30) as resp:  # :127-128
+                raw = resp.read().decode("utf-8", errors="replace")
+            lines = raw.splitlines()
+            text = "\n".join(lines) + ("\n" if lines or raw else "")      # :131-133
+        except (OSError, ValueError) as exc:            # :135
+            if not (install and url_string.endswith("StartupMacros.txt")):  # :136
+                IJ.error("URL Opener", str(exc))        # :137
+            text = None                                 # :138
+        if text is not None:                            # :140
+            if install:                                 # :141
+                from pyfiji.ij1.macro_installer import MacroInstaller
+
+                MacroInstaller().install(text)          # :142
+            else:                                       # :143
+                from pyfiji.ij1 import editor
+
+                index = url_string.rfind("/")           # :144
+                title = (url_string[index + 1:]         # :145-146
+                         if index != -1 and index <= len(url_string) - 1
+                         else url_string)
+                editor.open_editor().create(title, text)  # :147
 
 #: The two rows this class answers **outside** `File ▸ Open Samples`, whose 36 are registered by
 #: `executer.register_open_samples` off the command table rather than from a list.
