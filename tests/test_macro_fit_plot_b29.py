@@ -365,36 +365,12 @@ def test_plot_unbuilt_refusals_and_errors():
     )
 
     unbuilt_calls = [
-        ("setLogScaleX", "Plot.setLogScaleX(true);"),
-        ("setLogScaleY", "Plot.setLogScaleY(true);"),
-        ("addLegend", 'Plot.addLegend("a\\tb");'),
-        ("setLegend", 'Plot.setLegend("a\\tb");'),
-        ("freeze", "Plot.freeze(true);"),
         ("makeHighResolution", 'Plot.makeHighResolution("Hi", 2.0);'),
-        ("useTemplate", 'Plot.useTemplate("other");'),
-        ("addFromPlot", 'Plot.addFromPlot("other", 0);'),
-        ("drawVectors", "a = newArray(0); Plot.drawVectors(a, a, a, a);"),
-        ("drawShapes", 'a = newArray(0); Plot.drawShapes("rectangles", a, a, a, a);'),
-        ("setBackgroundColor", 'Plot.setBackgroundColor("white");'),
-        ("setFontSize", "Plot.setFontSize(12);"),
-        ("setAxisLabelSize", "Plot.setAxisLabelSize(12);"),
-        ("setFormatFlags", 'Plot.setFormatFlags("1111");'),
-        ("setOptions", 'Plot.setOptions("xinterval=1");'),
-        ("removeNaNs", "Plot.removeNaNs();"),
-        ("replace", 'a = newArray(0); Plot.replace(0, "line", a, a);'),
         ("enableLive", "Plot.enableLive(true);"),
-        ("drawGrid", "Plot.drawGrid();"),
-        ("addHistogram", "a = newArray(1, 2); Plot.addHistogram(a, 1);"),
-        ("appendToStack", "Plot.appendToStack();"),
     ]
     for name, stmt in unbuilt_calls:
         with pytest.raises(NotTranscribed, match=f"Plot\\.{name}"):
             _run(f'Plot.create("P", "X", "Y"); {stmt}')
-
-    with pytest.raises(NotTranscribed):
-        _run('x = newArray(0, 1); y = newArray(1, 2); Plot.create("P", "X", "Y", x, y); Plot.add("error bars", newArray(0.1, 0.2));')
-    with pytest.raises(NotTranscribed):
-        _run('x = newArray(0, 1); y = newArray(1, 2); Plot.create("P", "X", "Y", x, y); Plot.add("xerror bars", newArray(0.1, 0.2));')
 
 
 # ---------------------------------------------------------------------------

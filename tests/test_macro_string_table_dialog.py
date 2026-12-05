@@ -88,7 +88,6 @@ def test_inventories_emptied_and_remaining_options_absent():
         "disablepopupmenu",
         "openusingplugins",
         "queuemacros",
-        "savebatchoutput",
         "monospaced",
     )
     assert "show all" not in Functions.OPTIONS_ABSENT
@@ -100,7 +99,7 @@ def test_inventories_emptied_and_remaining_options_absent():
     imp = ImagePlus("opt.tif", np.zeros((8, 8), dtype=np.uint8), GRAY8)
     WindowManager.set_current_image(imp)
     for opt in Functions.OPTIONS_ABSENT:
-        with pytest.raises(NotTranscribed, match="thirty-six arms"):
+        with pytest.raises(NotTranscribed, match="thirty-seven arms"):
             Interpreter().run_with_argument(f'setOption("{opt}", true);', None)
 
     for bad_macro in (

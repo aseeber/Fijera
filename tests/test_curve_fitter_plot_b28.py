@@ -149,24 +149,22 @@ def test_plot_clipped_diamond_and_lines_and_labels_match_ij1():
 
 def test_plot_not_transcribed_keeps_genuinely_unbuilt_arms():
     assert "bigmarker" not in plot_mod.NOT_TRANSCRIBED
-    expected_keys = {
-        "shapes", "legend", "log", "categories", "superscript",
-        "smallfont", "scale", "stack", "frozen",
-    }
+    expected_keys = {"smallfont", "scale"}
     assert set(plot_mod.NOT_TRANSCRIBED) == expected_keys
-    assert "~~" not in plot_mod.NOT_TRANSCRIBED["shapes"]
 
     for shape in (plot_mod.CUSTOM, plot_mod.BAR, plot_mod.SEPARATED_BAR, plot_mod.FILLED):
         p = plot_mod.Plot("t", "X", "Y")
         p.add_points([1.0, 2.0, 3.0], [2.0, 4.0, 6.0], None, shape)
-        with pytest.raises(shortfall.NotTranscribed):
-            p.get_processor()
+        ip = p.get_processor()
+        assert ip is not None
 
-    for obj_type in (plot_mod.PlotObject.ARROWS, plot_mod.PlotObject.SHAPES):
-        p = plot_mod.Plot("t", "X", "Y", [0.0, 1.0], [0.0, 1.0])
-        p.all_plot_objects.append(plot_mod.PlotObject(obj_type))
-        with pytest.raises(shortfall.NotTranscribed):
-            p.get_processor()
+    p_vec = plot_mod.Plot("t", "X", "Y", [0.0, 1.0], [0.0, 1.0])
+    p_vec.draw_vectors([0.0], [0.0], [1.0], [1.0])
+    assert p_vec.get_processor() is not None
+
+    p_shp = plot_mod.Plot("t", "X", "Y", [0.0, 1.0], [0.0, 1.0])
+    p_shp.draw_shapes("rectangles", [(0.2, 0.2, 0.8, 0.8)])
+    assert p_shp.get_processor() is not None
 
 
 def test_curve_fitter_get_plot_normal_256_and_init_failure_match_ij1():

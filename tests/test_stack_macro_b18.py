@@ -57,8 +57,8 @@ def _clean_wm():
 def test_stack_members_inventory_and_absent_refusals():
     built = set(Functions.STACK_MEMBERS)
     absent = set(Functions.STACK_MEMBERS_ABSENT)
-    assert len(Functions.STACK_MEMBERS) == 27
-    assert len(Functions.STACK_MEMBERS_ABSENT) == 6
+    assert len(Functions.STACK_MEMBERS) == 33
+    assert len(Functions.STACK_MEMBERS_ABSENT) == 0
     assert not (built & absent)
     expected_new = {
         "setDimensions", "setDisplayMode", "getDisplayMode",

@@ -74,6 +74,11 @@ def _reset_b34_3_state():
     saved_batch_save = batch_processor.BatchProcessor.save_output
     saved_session = dict(prefs._session)
     saved_read = list(prefs._read)
+    IJ.set_key_up(IJ.ALL_KEYS)
+    IJ.protect_status_bar(False)
+    IJ._status_bar_thread = None
+    IJ.statuses.clear()
+    macro.reset_abort()
     try:
         yield
     finally:

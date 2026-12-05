@@ -114,10 +114,11 @@ def test_stack_calibration_and_units_roundtrip_on_stack_and_single_slice():
         "setTUnit", "setXUnit", "setYUnit", "setZUnit", "getUnits", "setUnits",
     }
     assert expected_10 <= set(Functions.STACK_MEMBERS)
-    assert Functions.STACK_MEMBERS_ABSENT == (
+    assert Functions.STACK_MEMBERS_ABSENT == ()
+    assert {
         "stopOrthoViews", "startOrthoViews", "getOrthoViewsID",
         "getOrthoViewsIDs", "setOrthoViews", "getOrthoViews",
-    )
+    } <= set(Functions.STACK_MEMBERS)
 
     for slices in (3, 1):
         imp = _make_stack(slices=slices, title=f"s{slices}.tif")
