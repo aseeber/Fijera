@@ -504,7 +504,9 @@ def test_the_arity_near_misses_still_exist_and_are_still_taken_by_the_earlier_ga
             f"caught it either and it is no longer a near miss")
     # Batch 33 (`B33-4`) retired `text_roi.draw_text`'s `Functions.setFont(..., "nonscaled")`
     # cross-class collision, moving `GATED["arity"]` from 3 to 2.
-    assert sa.GATED["arity"] == 2
+    # Batch 34 (`B34-3`) retired `Functions.drawString`'s 4-arg absence bullet, moving
+    # `GATED["arity"]` from 2 to 1.
+    assert sa.GATED["arity"] == 1
 
 
 def _def_arities(path):

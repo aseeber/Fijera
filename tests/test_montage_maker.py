@@ -174,7 +174,7 @@ def test_the_whole_table_agrees_and_the_only_gate_is_a_named_absence():
         if row["outcome"] == "OK" and not ms.agrees(ms.unescape(row["value"]), got):
             disagree.append((row["group"], row["params"], row["field"]))
     assert disagree == []
-    assert gated == 52
+    assert gated == 0
     assert len(REFERENCE) == 1908
     assert len(CASE_KEYS) == 83
 
@@ -310,15 +310,14 @@ def test_the_info_property_is_the_two_keys_stack_maker_reads_back():
 
 
 def test_the_label_arm_refuses_by_name_and_the_montage_is_not_half_drawn():
-    """`drawLabel` (`:267-280`), the one absence a click could reach — and cannot.
+    """`drawLabel` (`:267-280`), now transcribed (Batch 34, `B34-1`).
 
-    `label` is unticked at `:15` and forced false under a macro at `:91`, so the refusal is
-    reachable only from a scripted caller or from a macro that names the key. The sentence
-    names `ImageProcessor.drawString` because that is where ij1 makes the call.
+    `label` is unticked at `:15` and forced false under a macro at `:91`, so the label arm is
+    reached by a scripted caller or a macro that sets `label`. `FONT_SIZE` 12 draws slice
+    labels via `image_processor.draw_string` without refusing.
     """
-    with pytest.raises(NotTranscribed, match="ImageProcessor.drawString") as raised:
-        mm.MontageMaker().make_montage2(stack_of("s17"), 5, 4, 1.0, 1, 17, 1, 0, True)
-    assert "getStringWidth" in str(raised.value)
+    out = mm.MontageMaker().make_montage2(stack_of("s17"), 5, 4, 1.0, 1, 17, 1, 0, True)
+    assert out is not None and out.width > 0
     assert mm.LABEL is False, "`:15`'s shipped default, which no click here has moved"
 
 
@@ -396,19 +395,13 @@ def test_the_font_size_setter_writes_a_static_through_an_instance_qualifier():
 
 
 def test_the_module_refuses_exactly_two_things_and_both_are_named():
-    """Two `NotTranscribed`s, and neither is on the path of a shipped default.
-
-    `drawLabel` is `java.awt.Graphics2D`'s rasterisation and `run`'s composite arm is
-    `ImagePlus.getImage`. Counted from the module's own source so that a third one added later
-    has to be argued for here.
+    """Both `drawLabel` and composite `run` now run (Batch 34, `B34-1`); `montage_maker.py`
+    contains zero `NotTranscribed` raises.
     """
     ours = io.open(mm.__file__, encoding="utf-8", newline="").read()
-    assert ours.count("raise shortfall.NotTranscribed") == 2
-    assert "ImageProcessor.drawString" in mm.LABEL_ABSENT
-    assert "ImagePlus.getImage" in mm.COMPOSITE_ABSENT
-    for sentence in (mm.LABEL_ABSENT, mm.COMPOSITE_ABSENT):
-        assert sentence and not sentence.endswith("."), (
-            "both are read as *PyFiji has no {…} yet*, so both are bare noun phrases")
+    assert ours.count("raise shortfall.NotTranscribed") == 0
+    assert not hasattr(mm, "LABEL_ABSENT")
+    assert not hasattr(mm, "COMPOSITE_ABSENT")
 
 
 def test_the_two_refusals_of_run_are_about_a_size_and_a_shape():

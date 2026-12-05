@@ -561,45 +561,36 @@ def test_the_snapshot_a_runner_hands_this_filter_equals_the_pixels_it_is_given()
 
 
 def test_the_three_filter_types_this_ticket_did_not_read_still_refuse_by_name():
-    """`byte_processor._UNREAD_ARMS` — five before #427 and three after it.
-
-    `BLUR_MORE` and `FIND_EDGES` left the list because this ticket's reference reaches them.
-    The three that stay have no `ij.plugin.filter.Filters` row behind them: `MEDIAN_FILTER`
-    is `Process ▸ Noise ▸ Despeckle`'s and `MIN`/`MAX` are the **no-argument** `erode()` and
-    `dilate()` pair, which `Process ▸ Binary` does not use.
+    """`byte_processor._UNREAD_ARMS` — empty as of Batch 34 (`B34-1`); `MEDIAN_FILTER`,
+    `MIN`, and `MAX` are now transcribed alongside `BLUR_MORE` and `FIND_EDGES`.
     """
-    assert set(byte_processor._UNREAD_ARMS) == {
-        byte_processor.MEDIAN_FILTER, byte_processor.MIN, byte_processor.MAX}
+    assert byte_processor._UNREAD_ARMS == {}
     pixels = fs.build("plain8")
-    for arm in byte_processor._UNREAD_ARMS:
-        with pytest.raises(NotTranscribed) as caught:
-            byte_processor.filter_(pixels, arm)
-        assert byte_processor._UNREAD_ARMS[arm] in str(caught.value)
-    # The two `filter3x3` classes have three cases where this one has seven, so their
-    # refusal is about a case ij1 does not have rather than about one PyFiji has not read.
-    for module, pixel_source in ((short_processor, fs.build("imp16")),
-                                 (float_processor, fs.build("f32"))):
-        with pytest.raises(NotTranscribed) as caught:
-            module.filter_(pixel_source, byte_processor.MEDIAN_FILTER)
-        assert "three cases" in str(caught.value)
+    for arm in (byte_processor.MEDIAN_FILTER, byte_processor.MIN, byte_processor.MAX):
+        out = byte_processor.filter_(pixels, arm)
+        assert out.shape == pixels.shape and out.dtype == pixels.dtype
+    # `ShortProcessor.filter3x3` still has only three cases; `FloatProcessor.filter3x3` now
+    # returns a copy for unrecognised filter types (no-op, matching `FloatProcessor.java`).
+    with pytest.raises(NotTranscribed) as caught:
+        short_processor.filter_(fs.build("imp16"), byte_processor.MEDIAN_FILTER)
+    assert "three cases" in str(caught.value)
+    f_in = fs.build("f32")
+    assert np.array_equal(float_processor.filter_(f_in, byte_processor.MEDIAN_FILTER), f_in)
 
 
 def test_ten_of_the_twelve_filterRGB_operations_refuse_and_the_two_that_do_not_are_this_rows():
-    """`color_processor._UNREAD_RGB_ARMS`, and the numbering that makes it necessary.
-
-    `RGB_NOISE=0` where `BLUR_MORE=0` and `RGB_FIND_EDGES=2` where `MEDIAN_FILTER=2`: two
-    switches on one class with two vocabularies, so a value handed to the wrong one is a
-    plausible operation rather than an error. Both sets are named, and the ten that have no
-    row behind them raise.
+    """`color_processor._UNREAD_RGB_ARMS` — empty as of Batch 34 (`B34-1`); all 12
+    `filter_rgb` operations (0..11) are now wired.
     """
-    assert len(color_processor._UNREAD_RGB_ARMS) == 10
-    assert set(color_processor._UNREAD_RGB_ARMS) | {
-        color_processor.RGB_NOISE, color_processor.RGB_FIND_EDGES} == set(range(12))
+    assert color_processor._UNREAD_RGB_ARMS == {}
     pixels = fs.build("rgb")
-    for arm in color_processor._UNREAD_RGB_ARMS:
-        with pytest.raises(NotTranscribed) as caught:
-            color_processor.filter_rgb(pixels, arm)
-        assert color_processor._UNREAD_RGB_ARMS[arm] in str(caught.value)
+    for arm in range(12):
+        kwargs = {"arg2": 2.0} if arm == color_processor.RGB_SCALE else {}
+        if arm == color_processor.RGB_RESIZE:
+            out = color_processor.filter_rgb(pixels, arm, arg=float(pixels.shape[1]), arg2=float(pixels.shape[0]))
+        else:
+            out = color_processor.filter_rgb(pixels, arm, arg=1.0, **kwargs)
+        assert out.shape == pixels.shape and out.dtype == pixels.dtype
 
 
 def test_color_processors_filter_refuses_the_fall_through_ij1_would_smooth():

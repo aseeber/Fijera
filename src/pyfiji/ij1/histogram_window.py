@@ -1033,7 +1033,7 @@ class HistogramWindow:
 
     def copy_to_clipboard(self) -> str:
         """`copyToClipboard()`, `HistogramWindow.java:531-547`."""
-        from pyfiji.ij1 import results_table
+        from pyfiji.ij1 import clipboard, results_table
 
         IJ.show_status("Copying histogram values...")               # :537
         n = int(self.stats.n_bins)                                  # :540
@@ -1045,6 +1045,8 @@ class HistogramWindow:
                 f"{results_table.d2s(val, self.digits)}\t{int(self.histogram[i])}\n")
         text = "".join(lines)                                       # :542
         self.last_copied_text = text
+        if clipboard.system_clipboard is not None:
+            clipboard.copy_text(text)                               # :544-545
         if copy_text_listener is not None:                          # :545
             copy_text_listener(text)
         IJ.show_status(f"{len(text)} characters copied to Clipboard")  # :546

@@ -1177,26 +1177,40 @@ def test_neither_flavour_is_the_other_error(staged):
 
 @pytest.mark.parametrize("staged", ["a"], indirect=True)
 def test_a_text_clipboard_names_the_editor_and_the_row_is_still_built(staged):
-    """**#211 left this decision to the build ticket in as many words, and this is it.**
-
-    *"`Clipboard.java:134-141` opens an `Editor` for a text clipboard, and PyFiji has no script
-    editor ... Whether `showsys` refuses through it or shows the text some other way is the
-    build ticket's."* The ruling is: **refuse by naming the editor, and keep the row built.**
-
-    The alternative was to put the whole row in `MENU_GAPS`, and it loses because it withdraws
-    the image arms — which are the row's purpose, are fully buildable, and are what #211 spent a
-    ticket ruling on. `gel_analyzer.BUILT_LABELS`' second rule is the precedent: two of its
-    three built rows carry a refusal inside them.
-
-    The sentence deliberately reuses the words `executer.LADDER_GAPS` uses for the same gap on
-    140 other rows, so the survey reads one mechanism rather than two spellings of one — the
-    same rule `script_gap` follows for `.ijm`.
+    """`Clipboard.java:134-141` opens a 600x300 `Editor` titled `"Clipboard"` on a text
+    system clipboard (now built in Batch 34, `B34-3`).
     """
+    from pyfiji.ij1 import editor
+
+    opened = []
+
+    class _FakeEditor:
+        def __init__(self, rows, cols, font_size, options):
+            self.size = None
+            self.created = None
+
+        def set_size(self, w, h):
+            self.size = (w, h)
+
+        def create(self, title, text):
+            self.created = (title, text)
+
+    saved_listener = editor.show_listener
+
+    def fake_open(rows, cols, font_size, options):
+        ed = _FakeEditor(rows, cols, font_size, options)
+        opened.append(ed)
+        return ed
+
     _board(("text", "some text somebody copied"))
-    with pytest.raises(NotTranscribed, match="text editor"):
+    editor.show_listener = fake_open
+    try:
         executer.run("System Clipboard")
-    assert cs.mechanism_named(clipboard.show_system_clipboard.__doc__ or "") is None, (
-        "the docstring is prose; the sentence is in the raise")
+    finally:
+        editor.show_listener = saved_listener
+    assert len(opened) == 1
+    assert opened[0].size == (600, 300)
+    assert opened[0].created == ("Clipboard", "some text somebody copied")
 
 
 def test_the_reader_rows_committed_cell_is_not_an_assertion_target_and_the_table_says_so():

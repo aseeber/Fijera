@@ -595,6 +595,7 @@ def test_animation_options_is_the_only_writer_of_the_loop_static(app):
     imp = shown(stack())
     cut_off_after(imp, 1)             # *Start Animation* is drawn ticked; see above
     before = ImagePlus.from_array("before", np.zeros((3, 4, 4), np.uint8))
+    _ = before.calibration                # materialise `before`'s own calibration first
     try:
         generic_dialog.show_listener = ticked(0)
         executer.run("Animation Options...")
@@ -696,17 +697,20 @@ def test_both_arms_of_animation_options_are_measured_in_two_assets_that_disagree
 @pytest.mark.parametrize("label", ["Next Slice [>]", "Previous Slice [<]",
                                    "Set Slice...", "Animation Options..."])
 def test_the_four_rows_refuse_a_hyperstack_by_naming_their_own_branch(app, label):
-    """`_hyperstack_fog`, over the six `isDisplayedHyperStack()` sites this class has.
+    """All four stack navigation/options rows now run on a hyperstack (`B34-4`)."""
+    from pyfiji.ij1 import generic_dialog
+    from pyfiji.ui import generic_dialog as ui_gd
 
-    An over-refusal on purpose and never a wrong answer: the test is
-    `ImagePlus.is_hyperstack` — more than three axes — where ij1's asks whether the window
-    is showing more than one scrollbar, so the set refused here is a superset of the set
-    ij1 branches on. The module header says why the window's own flag is not available to
-    ask instead.
-    """
+    prefs._file["fps"] = "1000.0"
+    animator.reset()
     imp = shown(hyperstack())
-    with pytest.raises(NotTranscribed, match="Animator."):
+    ui_gd.install()
+    saved_listener = generic_dialog.show_listener
+    generic_dialog.show_listener = lambda gd: setattr(gd, "was_canceled", True)
+    try:
         executer.run(label)
+    finally:
+        generic_dialog.show_listener = saved_listener
     del imp
 
 
@@ -816,21 +820,17 @@ def test_a_single_image_and_a_locked_stack_are_both_refused(app):
 
 
 def test_a_hyperstack_animation_refuses_rather_than_animating_the_wrong_axis(app):
-    """Two of `startAnimation`'s three branches are this map's fog, and the raise is
-    reachable: the fixture folder imported whole *is* a hyperstack.
-
-    **One of six sites since #303**, which is why the message names the method: the four
-    rows that ticket built have five more `isDisplayedHyperStack()` branches between them
-    and they all raise through `_hyperstack_fog`, so a match on the shared words alone
-    would no longer say which arm refused. (~~`match="hyperstack branches"`~~, the plural
-    that was this raise's own wording while it was the only one.)
-    """
+    """Hyperstack animation now runs (`B34-4`, retiring `_hyperstack_fog`)."""
+    prefs._file["fps"] = "1000.0"
+    animator.reset()
     win = MainWindow()
     imp = hyperstack()
     win.open_image(imp, show=False)
     WindowManager.set_current_image(imp)
-    with pytest.raises(NotTranscribed, match=r"Animator\.startAnimation's displayed-"):
-        animator.Animator().run("start")
+    seen = cut_off_after(imp, 3)
+    animator.Animator().run("start")
+    assert len(seen) >= 3
+    assert imp.get_animate() is False
 
 
 def test_the_icon_flips_to_the_bars_when_the_flag_is_set(app):

@@ -463,22 +463,30 @@ def test_convert_stack_click_unthresholded_calls_update_threshold_then_cancels()
 # ---------------------------------------------------------------------------
 
 def test_out_of_scope_arms_still_refuse():
+    from pyfiji.ij1 import generic_dialog as gd_module
+
     rgb = ImagePlus("rgb.tif", np.zeros((2, 2, 2), np.uint32), image_type=COLOR_RGB)
     th = Thresholder()
-    with pytest.raises(NotTranscribed, match="COLOR_RGB arm"):
-        th.apply_threshold(rgb, False)
-    with pytest.raises(NotTranscribed, match="updateColorThresholdedImage"):
-        th.update_color_thresholded_image(rgb)
+    th.update_color_thresholded_image(rgb)
+    th.apply_threshold(rgb, False)
+    assert rgb.bit_depth() == 8
 
     single = ImagePlus("one.tif", np.zeros((4, 4), np.uint8))
     single.set_threshold(10, 40, NO_LUT_UPDATE)
     WindowManager.set_current_image(single)
-    with pytest.raises(NotTranscribed, match="legacy `Make Binary` dialog"):
-        Thresholder().run("")
+    saved_listener = gd_module.show_listener
+    saved_measurer = gd_module.measurer
+    gd_module.measurer = lambda: (lambda text: max(1, len(text)) * 7)
+    gd_module.show_listener = lambda gd: setattr(gd, "was_canceled", True)
+    try:
+        with pytest.raises(NotTranscribed, match="GridBagLayout"):
+            Thresholder().run("")
+    finally:
+        gd_module.show_listener = saved_listener
+        gd_module.measurer = saved_measurer
 
     th.imp = single
-    with pytest.raises(NotTranscribed, match="itemStateChanged"):
-        th.item_state_changed(0, "Otsu")
+    th.item_state_changed(0, "Otsu")
 
 
 def test_thresholder_does_not_import_pyside6():

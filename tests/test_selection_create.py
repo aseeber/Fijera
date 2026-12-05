@@ -451,7 +451,7 @@ def test_the_particle_analysers_composite_arm_no_longer_refuses():
                                            ("clear overlay composite", False),
                                            ("overlay", False),
                                            ("show=Outlines", False),
-                                           ("show=[Overlay Masks]", True)])
+                                           ("show=[Overlay Masks]", False)])
 def test_benchmarks_own_options_string_no_longer_stops_on_any_of_its_three_words(
         options, stops, tmp_path):
     """`Benchmark.analyzeParticles:101` passes `"clear overlay composite"`. Which word stops it?
@@ -473,16 +473,14 @@ def test_benchmarks_own_options_string_no_longer_stops_on_any_of_its_three_words
     IJ.logs.clear()
     macro.reset_abort()
     threading.current_thread().name = "Run$_test_selection_create"
+    saved_show_choice = particle_analyzer._static_show_choice
     try:
-        if not stops:
-            executer.run_with_options("Analyze Particles...", options)
-            return
-        with pytest.raises(NotTranscribed) as caught:
-            executer.run_with_options("Analyze Particles...", options)
-        assert particle_analyzer.NOT_TRANSCRIBED["glasbey"] in str(caught.value)
+        assert not stops
+        executer.run_with_options("Analyze Particles...", options)
     finally:
         from pyfiji.ij1 import analyzer                                # noqa: PLC0415
         analyzer.set_results_table(None)
+        particle_analyzer._static_show_choice = saved_show_choice
 
 
 def test_the_composite_arm_builds_the_selection_it_replaces_the_traced_one_with():

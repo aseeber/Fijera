@@ -504,18 +504,7 @@ def test_the_sentences_name_one_mechanism_each_or_none():
     for key, sentence in histogram.NOT_TRANSCRIBED.items():
         resolved[key] = [name for name, pattern in cs.MECHANISM_NAMES
                          if re.search(pattern, sentence)]
-    assert "plot" not in histogram.NOT_TRANSCRIBED
-    # ~~`resolved["modal"] == ["a modal message box"]`~~ -- the entry and the name both left
-    # on [#620](https://github.com/aseeber/PyFiji/issues/620), which built the box and
-    # transcribed `:170-181` whole. Asserted as an absence so the pair cannot come back
-    # half-way: a `modal` entry with no live mechanism would pass the loop below in silence.
-    assert "modal" not in histogram.NOT_TRANSCRIBED
-    assert resolved["record"] == []
-    assert resolved["alt"] == []
-    assert resolved["range16"] == []
-    # The site sentences still name their classes, so a reader finds the door; what they do
-    # not do is claim a queue position the label already has through `plot`.
-    assert "ij.plugin.frame.Recorder" in histogram.NOT_TRANSCRIBED["record"]
+    assert histogram.NOT_TRANSCRIBED == {}
 
 
 def test_the_field_the_row_waits_on_has_exactly_two_touchers_in_the_tree():
@@ -1131,15 +1120,15 @@ def test_the_list_button_runs_and_the_other_four_raise_by_their_own_names(app):
     assert window.get_results_table().get_column_headings() == "value	count"
     assert window.get_results_table().size() == 256
 
-    # Batch 33 (`B33-1`): `Log` and `RGB` now run; only `Copy` and `Live` refuse.
+    # Batch 33 (`B33-1`) wired `Log` and `RGB`; Batch 34 (`B34-2`) wired `Copy` and `Live`.
     window.action_performed("Log")
     window.action_performed("RGB")
-
-    seen = set()
-    for label in ("Copy", "Live"):
-        with pytest.raises(shortfall.NotTranscribed) as exc:
-            window.action_performed(label)
-        seen.add(str(exc.value))
-    assert len(seen) == 2, "two remaining unbuilt buttons, two sentences"
-    assert "list" not in histogram_window.NOT_TRANSCRIBED
-    assert set(histogram_window.NOT_TRANSCRIBED) == {"copy", "live"}
+    window.action_performed("Copy")
+    assert len(window.last_copied_text) > 0
+    window.action_performed("Live")
+    try:
+        assert window.live_mode() is True
+    finally:
+        window.remove_listeners()
+    assert window.live_mode() is False
+    assert histogram_window.NOT_TRANSCRIBED == {}

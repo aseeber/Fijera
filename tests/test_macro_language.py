@@ -854,13 +854,15 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
                   "scaleconversions", "copyhead", "waitforcompletion",
                   "interpolatelines", "flipfitsimages", "fullrange",
                   "opengrayscale", "calibrate",
-                  "supportmacroundo", "mousewheel", "setijmenubar"):
+                  "supportmacroundo", "mousewheel", "setijmenubar",
+                  "savebatchoutput"):
         assert built not in Functions.OPTIONS_ABSENT, (built, "a built arm, declared absent")
         assert f'"{built}"' in chain, built
-    # **Forty-one arms, thirty-six built and five declined** (Batch 23 built `show all` and `show`;
-    # Batch 30 built `supportmacroundo`, `mousewheel`, `setijmenubar`), counted off ij1's own chain.
-    assert len(re.findall(r"if \(arg1", chain)) == 41 == 36 + 5
-    assert len(Functions.OPTIONS_ABSENT) == 5
+    # **Forty-one arms, thirty-seven built and four declined** (Batch 23 built `show all` and `show`;
+    # Batch 30 built `supportmacroundo`, `mousewheel`, `setijmenubar`; Batch 34 built `savebatchoutput`),
+    # counted off ij1's own chain.
+    assert len(re.findall(r"if \(arg1", chain)) == 41 == 37 + 4
+    assert len(Functions.OPTIONS_ABSENT) == 4
 
     def arm_for(text):
         interp = Interpreter()
@@ -932,7 +934,8 @@ def _drive_every_set_option_arm(Functions, arm_for):
                   "scaleconversions", "CopyHeaders", "waitforcompletion",
                   "interpolatelines", "flipfitsimages", "FullRange16bit",
                   "opengrayscale", "calibrate", "show all", "show",
-                  "supportmacroundo", "mousewheel", "setijmenubar"):
+                  "supportmacroundo", "mousewheel", "setijmenubar",
+                  "savebatchoutput"):
         Interpreter().run_with_argument(f'setOption("{built}", true);', None)
     for arm in Functions.OPTIONS_ABSENT:
         # `"points"` reaches its arm by `indexOf`; every other entry is the literal a macro writes.
@@ -1209,10 +1212,10 @@ def test_save_and_restore_settings_are_one_pair_and_cannot_be_half_built():
 
     func = Functions(Interpreter(), program_module.Program())
     fields = [name for name, _read, _write in func._settings_pairs()]
-    assert len(fields) == len(set(fields)) == 15
-    # Seventeen named absent, and none of them is also claimed as built — the half of the
+    assert len(fields) == len(set(fields)) == 26
+    # Six named absent, and none of them is also claimed as built — the half of the
     # declaration that an "is it in the list" check cannot make.
-    assert len(Functions.SETTINGS_ABSENT) == 17
+    assert len(Functions.SETTINGS_ABSENT) == 6
     assert not {n.split(".")[-1] for n in Functions.SETTINGS_ABSENT} & set(fields)
 
 
