@@ -2251,8 +2251,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **(67, 52) -> (67, 54) with Batch 6**, two new macro built-in modules (`macro_builtins_str_math`, `macro_builtins_image_io`) mention `Interpreter`.
     # **(67, 54) -> (68, 58) by Batch 25 (2026-11-27)**, one `Recorder` module and four `Interpreter` modules joined.
     # **(68, 58) -> (67, 58) by Batch 32 (2026-12-03, B32-2)**: `projector.py` retired its `Recorder` refusal docstrings.
-    # **(67, 58) -> (66, 61) by Batch 33 (2026-12-04, B33)**: retired `Recorder` refusal docstrings minus later modules.
-    assert (before, before_interp) == (66, 61)
+    # **(67, 58) -> (63, 59) by Batch 33 (2026-12-04, B33)**: retired `Recorder` and `Interpreter` refusal docstrings.
+    assert (before, before_interp) == (63, 59)
     assert recorder_hits > interpreter_hits
 
 

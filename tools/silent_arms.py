@@ -2645,7 +2645,7 @@ POPULATION_FLOOR = 482
 #: PR #660 (#652): `Threads` left `MECHANISM_GAPS` under ADR 0018 R1 and joined exposed rows (`DROPPED` / not-transcribed docstring section) -> 248 -> 249.
 #: Batch 2026-12-01 (B27-4): `Straightener` retired `SPLINE_ABSENT` as wide-line straightening landed -> 249 -> 248.
 #: Batch 2026-12-03 (B31): `Calibrator` (`CALIBRATE_ABSENT`), `FFTCustomFilter`/`ZAxisProfiler` (`NOT_TRANSCRIBED`), `Filters3D`, `BatchProcessor`/`BatchMeasure`, `ChannelSplitter`, `RoiEnlarger` retired absent pins -> 248 -> 247.
-#: Batch 2026-12-04 (B33): `ThresholdAdjuster`, `ContrastAdjuster`, `HistogramPlot`, `GelAnalyzer`, `Analyzer`, `ParticleAnalyzer`, `ProfilePlot`, `StackLabeler`, `SurfacePlotter`, `Clipboard`, `Concatenator`, `FolderOpener` retired named-absence pins -> 247 -> 239 (543 named absences over 177 files).
+#: Batch 2026-12-04 (B33): `ThresholdAdjuster`, `ContrastAdjuster`, `HistogramPlot`, `GelAnalyzer`, `Analyzer`, `ParticleAnalyzer`, `ProfilePlot`, `StackLabeler`, `SurfacePlotter`, `Clipboard`, `Concatenator`, `FolderOpener` retired named-absence pins -> 247 -> 239 (543 absences over 177 files).
 ROW_EXPOSURE = 239
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
