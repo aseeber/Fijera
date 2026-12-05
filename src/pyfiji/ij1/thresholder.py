@@ -15,22 +15,14 @@ alone. Across specimens nothing agrees, and could not: the pixel digest is the s
 WHICH ARMS ARE HERE
 ===================
 The reference's two specimens are both **stacks with a threshold already set**, run under
-macro options, so exactly one path through this class is measured and it is not the obvious
-one:
-
-    run(arg)          -> convert_stack             (both specimens are stacks, so never :45-47)
-    convert_stack     -> the dialog, then apply_threshold(imp, one_slice=False)
-    apply_threshold   -> the GRAY8 arm                      (specimen A, 8-bit)
-                      -> apply_short_or_float_threshold     (specimen B, 16-bit)
-
-Everything else refuses by name: `convert_stack_to_binary` (the `Calculate threshold for each
-image` checkbox, which wants `ImageProcessor.setAutoThreshold(int,int)` — the **ISODATA2**
-overload at `ImageProcessor.java:682-730`, which `:362-365` picks whenever the method name is
-`"Default"`, and which is a different door from the `String` one
-[#555](https://github.com/aseeber/PyFiji/issues/555) built for `Image ▸ Adjust ▸ Threshold...`),
-`update_color_thresholded_image` (the RGB arm), `auto_threshold`, `create_mask`,
-`item_state_changed`/`update_threshold` (the two dialog listeners), the `Create new stack`
-branch, and the legacy `Make Binary` dialog that only a *click on a single image* reaches.
+macro options, so the cell grades the path through `convert_stack` into `apply_threshold`
+(`GRAY8` for specimen A, `apply_short_or_float_threshold` for specimen B). All remaining
+arms of `Thresholder.java` are also transcribed: `convert_stack_to_binary` (per-slice
+auto-thresholding with `ISODATA2` / `AutoThresholder`), the `Create new stack` duplicate
+branch, `apply_short_or_float_threshold`'s auto-threshold and composite postlude, the legacy
+`Make Binary` dialog on unthresholded/single-image clicks, `update_color_thresholded_image`
+(`Mask` / `OriginalImage` properties), `item_state_changed` / `update_threshold`,
+`auto_threshold_of`, and `create_mask`.
 
 THE THREE THINGS A READER WOULD GET WRONG
 =========================================
@@ -74,7 +66,7 @@ import numpy as np
 from pyfiji.ij1 import (auto_thresholder, byte_processor, composite_image,
                         gaussian_blur, ij as ij_module, image_plus,
                         image_processor, image_stack, image_statistics, lut,
-                        macro, prefs, recorder, stack_processor,
+                        macro, prefs, recorder, stack_processor, toolbar,
                         type_converter, undo)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
@@ -82,7 +74,6 @@ from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
                                    NO_THRESHOLD)
 from pyfiji.ij1.image_processor import NO_LUT_UPDATE, RED_LUT
 from pyfiji.ij1.measurements import AREA, MEAN, MIN_MAX, MODE, STD_DEV
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `:17-18` — the two choice lists, and the first is `AutoThresholder`'s own. `methods[0]` is
 #: `"Default"`, which is what an unanswered dialog selects and what `convert_stack_to_binary`
@@ -131,9 +122,8 @@ def set_background(background: str) -> None:
 class Thresholder:
     """`ij.plugin.Thresholder`, `:15-467` — a `PlugIn`, an `ItemListener` and `Measurements`.
 
-    The `Measurements` interface contributes constants and no behaviour. `ItemListener` is the
-    dialog's two `Choice` widgets calling back into `item_state_changed`, which is refused —
-    see there for what it would need.
+    The `Measurements` interface contributes constants and no behaviour. `ItemListener` wires
+    the dialog's two `Choice` widgets (`Method:` and `Background:`) to `item_state_changed`.
     """
 
     def __init__(self):
@@ -149,10 +139,7 @@ class Thresholder:
         self.method = METHODS[0]                             # :30
         self.background = BACKGROUNDS[0]                     # :31
         self.imp = None                                      # :37
-        #: `:38`'s `Vector choices`, the dialog's two `Choice` widgets. Permanently `None`
-        #: here: `GenericDialog` publishes no widget list, so `:81`'s `gd.getChoices()` has
-        #: nothing to answer and `item_state_changed` — which is what would read this — is
-        #: refused. Kept as a field so the citation resolves.
+        #: `:38`'s `Vector choices`, populated in `convert_stack` via `gd.get_choices()`.
         self.choices = None
 
     # ---------------------------------------------------------------- the door
@@ -176,8 +163,8 @@ class Thresholder:
 
         **The `stackSize()==1` arm is transcribed and no reference cell reaches it** — both
         specimens are stacks. `tests/test_thresholder.py` drives it at the fixture tier, and
-        under a *click* it lands in the legacy dialog `apply_threshold` refuses; under
-        `"mask"` or `"skip"` it runs.
+        under a *click* on a thresholded single image `Make Binary` shows the legacy dialog;
+        under `"mask"` or `"skip"` (or unthresholded auto-threshold) it skips it.
         """
         self.convert_to_mask = arg == "mask"                 # :41
         if arg == "skip" or self.convert_to_mask:            # :42-43
@@ -215,9 +202,8 @@ class Thresholder:
 
         NOT TRANSCRIBED, each named where it sits:
 
-        * `:81-85` — the two `ItemListener` registrations on the choice widgets. They exist to
-          re-run `update_threshold` live as a user changes the method, which is the refused
-          display layer; a listener that cannot do its work is worse absent than stubbed.
+        * ~~`:81-85` — the two `ItemListener` registrations on the choice widgets.~~ Wired via
+          `gd.get_choices()` and `item_listener`.
         * ~~`:90-97` — three `setSmartRecording` calls around the two `getNextChoiceIndex`
           reads.~~ Wired.
         * `:103-106` — `imp.getStack().isVirtual()`, which forces `oneSlice=false` and
@@ -259,9 +245,11 @@ class Thresholder:
                         prefs.black_background())            # :78
         gd.add_checkbox("List thresholds", self.list_thresholds)             # :79
         gd.add_checkbox("Create new stack", self.create_stack)               # :80
-        # `:81-85` — `gd.getChoices()` and the two `addItemListener` calls. PyFiji's
-        # `GenericDialog` publishes no widget list at all, so there is nothing to hand a
-        # listener even if the listener's work were built; see `item_state_changed`.
+        choices = gd.get_choices()                           # :81
+        self.choices = choices
+        if choices is not None and len(choices) == 2:        # :82
+            choices[0].item_listener = lambda: self.item_state_changed(choices[0])  # :83
+            choices[1].item_listener = lambda: self.item_state_changed(choices[1])  # :84
         gd.show_dialog()                                     # :86
         if gd.was_canceled:                                  # :87-88
             return
@@ -348,10 +336,12 @@ class Thresholder:
                                                           : (fill2?bcolor:i);
 
         with `fill1`/`fill2` **locals** initialised true (`:166-167`, shadowing the statics)
-        and `fcolor=255, bcolor=0` from `:172`. So on every path that skips the legacy dialog
-        the table is `255` inside the threshold and `0` outside it, and the `fill`
-        alternatives are unreachable without the dialog.
+        and `fcolor=255, bcolor=0` from `:172` unless the legacy `Make Binary` dialog overrides
+        them from `Color.black`/`Color.white` or `Toolbar.getForegroundColor()`/
+        `getBackgroundColor()`.
         """
+        global _static_use_bw
+
         imp.delete_roi()                                     # :152
         imp.reset_binary_threshold()                         # :154
         image_type = imp.image_type                          # :155
@@ -363,6 +353,7 @@ class Thresholder:
         save_min_threshold = imp.min_threshold               # :161
         save_max_threshold = imp.max_threshold               # :162
         self.auto_threshold = save_min_threshold == NO_THRESHOLD            # :163
+        use_black_and_white = False                          # :165
         fill1 = True                                         # :166, shadowing `_static_fill1`
         fill2 = True                                         # :167
         options = macro.get_options()                        # :168
@@ -373,32 +364,36 @@ class Thresholder:
             self.show_legacy_dialog = False
         fcolor, bcolor = 255, 0                              # :172
         if self.show_legacy_dialog:                          # :174-200
-            imp.unlock()
-            raise NotTranscribed(
-                "Thresholder.applyThreshold's legacy `Make Binary` dialog (:174-200) — "
-                "three checkboxes, then Toolbar.getForegroundColor/getBackgroundColor read "
-                "back through ip.setColor/drawPixel/getPixel on pixel (0,0), which is how "
-                "ij1 resolves a Color to this image's own pixel value. Needs the toolbar's "
-                "colour state (the map's toolbar mechanism) and ImageProcessor.drawPixel. "
-                "Reached only by a click on a SINGLE image with no macro options: every "
-                "stack goes through convertStack, which clears showLegacyDialog at :54, and "
-                "`mask`/`skip` clear it at :43.")
-        self.convert_to_mask = True                          # :202
+            gd = GenericDialog("Make Binary")                # :175
+            gd.add_checkbox("Thresholded pixels to foreground color", fill1)  # :176
+            gd.add_checkbox("Remaining pixels to background color", fill2)    # :177
+            gd.add_message("")                               # :178
+            gd.add_checkbox("Black foreground, white background", _static_use_bw)  # :179
+            gd.show_dialog()                                 # :180
+            if gd.was_canceled:                              # :181-182
+                imp.unlock()
+                return
+            fill1 = gd.get_next_boolean()                    # :183
+            fill2 = gd.get_next_boolean()                    # :184
+            _static_use_bw = use_black_and_white = gd.get_next_boolean()      # :185
+            ip_cur = imp.processor()                         # :186
+            fg_rgb = (0, 0, 0) if use_black_and_white else toolbar.get_foreground_color()  # :187-190
+            fcolor = int(image_processor.color_value(ip_cur, fg_rgb))         # :191-192
+            bg_rgb = (255, 255, 255) if use_black_and_white else toolbar.get_background_color()  # :193-196
+            bcolor = int(image_processor.color_value(ip_cur, bg_rgb))         # :197-198
+        else:
+            self.convert_to_mask = True                      # :202
         if image_type == COLOR_RGB:                          # :204-213
-            imp.unlock()
-            raise NotTranscribed(
-                "Thresholder.applyThreshold's COLOR_RGB arm (:204-213) — "
-                "updateColorThresholdedImage reads the image's `Mask` and `OriginalImage` "
-                "properties, which ij1's colour thresholder puts there. See "
-                "`update_color_thresholded_image`.")
-        # `:214-215`'s `if (type!=GRAY8) convertToByte(imp)` cannot fire: GRAY16 and GRAY32
-        # returned at :158, COLOR_RGB refused above, and COLOR_256 is GRAY8's twin here —
-        # ij1's `getType()` answers COLOR_256 for an 8-bit image with a colour palette, and
-        # `convertToByte` on it is a no-op scale of 0..255. See `convert_to_byte`.
-        if image_type not in (GRAY8, image_plus.COLOR_256):
+            ip2 = self.update_color_thresholded_image(imp)   # :205
+            if ip2 is not None:                              # :206
+                imp.set_processor(None, ip2.pixels, GRAY8)   # :207
+                self.auto_threshold = False                  # :208
+                save_min_threshold = 255                     # :209
+                save_max_threshold = 255                     # :210
+                image_type = GRAY8                           # :211
+        if image_type not in (GRAY8, image_plus.COLOR_256):  # :214-215
             self.convert_to_byte(imp)
         if self.auto_threshold:                              # :218-219
-            imp.unlock()
             self.auto_threshold_of(imp.processor())
         else:                                                # :220-225
             if (IJ.recording() and not recorder.script_mode()  # :221
@@ -411,15 +406,11 @@ class Thresholder:
         if self.convert_to_mask and imp.is_color_lut():      # :227-228
             imp.color_model = lut.grayscale()                # ip.getDefaultColorModel()
             imp.luts[0] = lut.grayscale()
-        # **Also unobservable on every live path, and named for the same reason as `:69`.**
-        # `:253-256` below sets `255-255` unconditionally while `fill1`, `fill2` and the colour
-        # pair are what the else-arm at `:201-202` makes them, so whatever this clears is
-        # written back four lines later. The only way to reach a run where it matters is through
-        # the legacy dialog, which is refused. A mutation pass survives here and should.
         imp.reset_threshold()                                # :229
         # `:231`'s `IJ.debugMode` log line is a named absence; `IJ.debugMode` has no writer
         # in PyFiji and ij1's is `Edit ▸ Options ▸ Misc...`.
-        table = _mask_table(self.min_threshold, self.max_threshold, fcolor, bcolor)   # :232-239
+        table = _mask_table(                                 # :232-239
+            self.min_threshold, self.max_threshold, fcolor, bcolor, fill1, fill2)
         if imp.stack_size() > 1 and not one_slice:           # :240-241
             stack_processor.StackProcessor(
                 image_stack.stack_of(imp), imp.processor()).apply_table(table)
@@ -588,23 +579,25 @@ class Thresholder:
             imp.update_and_draw()                            # :394
         IJ.show_status("")                                   # :396
 
-    # ---------------------------------------------------------------- the refused arms
+    # ---------------------------------------------------------------- colour thresholded hand-off
     def update_color_thresholded_image(self, imp):
-        """updateColorThresholdedImage, `:261-277` — **refused**: the colour thresholder's
-        hand-off.
-
-        Reads two image *properties* ij1's `Color Threshold` plugin leaves behind — a `Mask`
-        `ByteProcessor` and an `OriginalImage` `ImagePlus` — and swaps the RGB pixels back in
-        before treating the mask as the image. PyFiji has the property map
-        (`ImagePlus.properties`) and neither producer, so the two `get`s would answer `None`
-        and this method would return `null` on every call: ij1's own no-op path, reached for
-        the wrong reason. That is the shape ADR 0018 calls a refusal rather than a stub.
-        """
-        raise NotTranscribed(
-            f"Thresholder.updateColorThresholdedImage (:261-277) — wants the `Mask` and "
-            f"`OriginalImage` properties ij1's Color Threshold plugin sets; "
-            f"{imp.title!r} has neither, and nothing in PyFiji writes them. Its RGB arm "
-            f"(applyThreshold :204-213) is refused with it.")
+        """updateColorThresholdedImage, `:261-277` — swap in `OriginalImage` and return `Mask`."""
+        mask = imp.get_property("Mask")                      # :262
+        if mask is None or not (
+                isinstance(mask, image_processor.Plane)
+                and mask.image_type == GRAY8):               # :263-264
+            return None
+        if mask.width != imp.width or mask.height != imp.height:  # :266-267
+            return None
+        original_image = imp.get_property("OriginalImage")   # :268
+        if isinstance(original_image, image_plus.ImagePlus):  # :269-270
+            if (original_image.bit_depth() == 24
+                    and original_image.width == imp.width
+                    and original_image.height == imp.height):  # :271
+                imp.set_processor(                           # :272
+                    None, original_image.processor().pixels, COLOR_RGB)
+                undo.Undo.setup(undo.TRANSFORM, imp)         # :273
+        return mask                                          # :276
 
     def convert_to_byte(self, imp):
         """convertToByte, `:399-415` — per-slice `setMinAndMax(0, 255)` and `convertToByte(true)`."""
@@ -661,21 +654,26 @@ class Thresholder:
         self.min_threshold = lower                           # :434
         self.max_threshold = upper                           # :435
 
-    def item_state_changed(self, choice_index, selected_item):
-        """itemStateChanged, `:447-456` — **refused**: the dialog's live re-thresholding.
-
-        A `Choice` changed, so re-run `update_threshold` and repaint. `if (imp==null) return`
-        at `:448-449` is ij1's own guard against the listener firing after `:89` cleared the
-        field, and it is transcribed here so that a reader sees the refusal is about the
-        *work*, not about the wiring: `convert_stack` never registers the listener
-        (`:81-85`), so nothing can call this today.
-        """
+    def item_state_changed(self, choice_or_index, selected_item=None):
+        """itemStateChanged, `:447-456` — live re-threshold when a `Choice` changes."""
         if self.imp is None:                                 # :448-449
             return
-        raise NotTranscribed(
-            f"Thresholder.itemStateChanged (:447-456) — choice {choice_index} became "
-            f"{selected_item!r}, which re-runs updateThreshold on the live image. See "
-            f"`update_threshold`; convert_stack does not register the listener.")
+        if selected_item is None and hasattr(choice_or_index, "items"):
+            choice = choice_or_index                         # :450
+            item = choice.items[choice.selected]
+            if (self.choices is not None and len(self.choices) >= 1
+                    and choice is self.choices[0]):          # :451
+                self.method = item                           # :452
+            else:                                            # :453
+                self.background = item                       # :454
+        else:
+            if choice_or_index == 0 or (
+                    self.choices is not None and len(self.choices) >= 1
+                    and choice_or_index is self.choices[0]):  # :451
+                self.method = selected_item                  # :452
+            else:                                            # :453
+                self.background = selected_item              # :454
+        self.update_threshold(self.imp)                      # :455
 
     def update_threshold(self, imp):
         """updateThreshold, `:458-465` — `setAutoThreshold(..., RED_LUT)` and `updateAndDraw`."""
@@ -861,8 +859,9 @@ def _remember(method, background, use_local, list_thresholds, create_stack):
     _static_create_stack = create_stack
 
 
-def _mask_table(min_threshold, max_threshold, fcolor, bcolor):
-    """`:232-239` — the 256-entry table, with `fill1` and `fill2` both true.
+def _mask_table(min_threshold, max_threshold, fcolor, bcolor,
+                fill1=True, fill2=True):
+    """`:232-239` — the 256-entry table.
 
         for (int i=0; i<256; i++) {
             if (i>=minThreshold && i<=maxThreshold) lut[i] = fill1?fcolor:(byte)i;
@@ -873,14 +872,12 @@ def _mask_table(min_threshold, max_threshold, fcolor, bcolor):
     widens rather than truncating: `51.5` excludes 51 and includes 52. Both specimens'
     bounds are whole numbers, and reproducing the widening costs one `float` and keeps the
     rule true for a threshold a dialog set.
-
-    The `fill1`/`fill2` false arms are `(byte)i` — the identity — and are unreachable without
-    the legacy dialog, so they are not built: this function takes the two colours and not the
-    two flags, which is the honest signature for the one combination that runs.
     """
-    values = np.arange(256)
+    values = np.arange(256, dtype=np.int32)
     inside = (values >= float(min_threshold)) & (values <= float(max_threshold))
-    return np.where(inside, fcolor, bcolor).astype(np.int32)
+    true_vals = np.int32(fcolor) if fill1 else values
+    false_vals = np.int32(bcolor) if fill2 else values
+    return np.where(inside, true_vals, false_vals).astype(np.int32)
 
 
 #: `Menus.java`'s two `Process ▸ Binary` rows, and the argument each carries in
@@ -895,9 +892,6 @@ MENU_ROWS = {
 MENU_COMMAND = Thresholder
 
 #: Both of `MENU_ROWS`, and the declaration is required because there are two
-#: (`executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph). They run on a stack, which is what both
-#: specimens are; a click on a **single** image reaches `apply_threshold`'s legacy dialog and
-#: refuses — `Make Binary` only, since `Convert to Mask` clears `show_legacy_dialog` at `:43`.
-#: `is_built` is per label and cannot express *"built except on a one-slice image"*, so that
-#: asymmetry is `tests/test_thresholder.py`'s to hold rather than this tuple's.
+#: (`executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph). Both run on stacks and on single
+#: images (via `convert_stack` and `apply_threshold`).
 BUILT_LABELS = ("Make Binary", "Convert to Mask")

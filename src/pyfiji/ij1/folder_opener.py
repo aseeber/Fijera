@@ -59,16 +59,13 @@ the fixture's own 2-page TIFF shows the other branch. See `_read_planes`.
 WHAT IS NOT HERE, each named at its site
 ========================================
 
-  * **Four dialog answers**, each refused where ij1 branches and each naming what it
-    would need: `Use virtual stack`, `Open as separate images`, `Scale` below 100 and
-    `Type:` other than `default`. See `_read_planes`' guards.
+  * **Mixed bit-depth stacks** (`:349-363` outside the DICOM arm) — refused in
+    `_read_planes`.
   * **DICOM**, twice — the unconditional re-sort at `:224-225` and `DicomTools.sort`
     on the finished stack at `:410-424`. ADR 0012 has no DICOM reader, so nothing can
     reach either with real files; the *branches* are reachable through an `Info`
     property alone, which is why they raise rather than being absent.
   * **`sortByMetaData`**, which reads each file's TIFF description. Only DICOM uses it.
-  * **An `Overlay` on any opened file** (`:320-331`), and `RoiSet.zip` by name
-    (`:244-246`).
   * **The macro Recorder** (`:454-484`), which is what `defaultBitDepth` exists for.
   * **`textValueChanged`** (`:788-802`) — the live Count update as a path or filter is
     typed. It relists the directory on every keystroke and the count it maintains is
@@ -97,6 +94,7 @@ from pyfiji.ij1.ij import FILE_SEPARATOR, FONT10, IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import GRAY16, GRAY32, ArrayPlanes, ImagePlus, Lut
 from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.virtual_stack import VirtualStack
 
 #: `types`, FolderOpener.java:20 — the `Type:` choice, in order.
@@ -534,6 +532,7 @@ class FolderOpener:
         self._all_same_calibration = True                    # :191
         self._info1 = None
         self._fi = None
+        self._overlay = None
 
     # -- the dialog ---------------------------------------------------------
     def show_dialog(self):
@@ -846,16 +845,8 @@ class FolderOpener:
         folder shows the other branch — `stackSize>1` never reaches the
         replacement and its labels come back `…tif:1` and `…tif:2`.
         """
-        # ij1 branches on these inside the loop, at `:266-283` and `:361-362`. The
-        # guards are in front of it because nothing in the loop is observable
-        # before the first branch is reached, and a folder half-read and then
-        # refused is worse than a folder refused.
-        if self.open_as_separate_images:                       # :433-444
-            raise NotTranscribed(
-                "`Open as separate images` opens one window per slice "
-                "(FolderOpener.openAsSeparateImages, FolderOpener.java:507-519), "
-                f"with a confirmation over {MAX_SEPARATE} of them (:435-441)")
-
+        self._overlay = None
+        virtual_stack = self.open_as_virtual_stack or self.open_as_separate_images
         width = height = 0
         stack = None                                           # ij1's `stack==null`
         file_info_stack = False
@@ -873,7 +864,7 @@ class FolderOpener:
             if name == "RoiSet.zip":                           # :248-250
                 IJ.open(self.directory + name)
                 continue
-            if not self.open_as_virtual_stack or stack is None:  # :251-254
+            if not virtual_stack or stack is None:             # :251-254
                 imp = self._open(name)
                 stack_size = imp.stack_size() if imp is not None else 1
             if imp is not None and stack is None:              # :256-288
@@ -886,7 +877,7 @@ class FolderOpener:
                 self._min, self._max = float(lo), float(hi)
                 self._calibration = imp.calibration            # :269
                 cm = imp.lut.palette if imp.lut is not None else None  # :270
-                if self.open_as_virtual_stack:                 # :271-280
+                if virtual_stack:                              # :271-280
                     if stack_size > 1:                         # :272-274
                         stack = FileInfoVirtualStack()
                         file_info_stack = True
@@ -918,13 +909,16 @@ class FolderOpener:
             if abs(imp.calibration.pixel_width
                    - self._calibration.pixel_width) > 0.0000000001:   # :316-317
                 self._all_same_calibration = False
-            if imp.overlay is not None and not self.open_as_virtual_stack:  # :320-331
-                raise NotTranscribed(
-                    f"{name} carries an Overlay, which FolderOpener merges into "
-                    "the stack's own, repositioning any Roi at position 0 to this "
-                    "slice (FolderOpener.java:320-331). `ImagePlus.overlay` here "
-                    "is a list of Roi and nothing constructs one")
-            if self.open_as_virtual_stack:                     # :331-335
+            overlay2 = imp.overlay                             # :319
+            if overlay2 is not None and not virtual_stack:     # :320
+                if self._overlay is None:                      # :321
+                    self._overlay = Overlay()                  # :322
+                for j in range(len(overlay2)):                 # :323
+                    roi = overlay2[j].clone()                  # :324
+                    if roi.position == 0:                      # :325-326
+                        roi.set_position(count + 1)            # :327
+                    self._overlay.add(roi)                     # :328
+            if virtual_stack:                                  # :331-335
                 if file_info_stack:                            # :332-333
                     _open_as_file_info_stack(stack, self.directory + name, self._fi)
                 else:                                          # :334-335
@@ -1003,7 +997,11 @@ class FolderOpener:
         if is_virtual:
             ip1 = planes.get_processor(1)                      # ImagePlus.java:846
             planes._derived_type = ip1.image_type
-            luts = None if ip1.palette is None else [Lut(ip1.palette)]
+            luts = (
+                None
+                if ip1.palette is None
+                else [ip1.palette if isinstance(ip1.palette, Lut) else Lut(ip1.palette)]
+            )
             imp2 = ImagePlus(title, planes, ip1.image_type, luts=luts)  # :385
             imp2.is_virtual = lambda: imp2.planes.is_virtual()
             props = planes.get_properties()                    # :395-399
@@ -1013,6 +1011,7 @@ class FolderOpener:
             arr = np.stack(planes)                             # :384-385
             imp2 = ImagePlus(title, ArrayPlanes(arr))
             imp2.slice_labels = labels
+        imp2.set_overlay(self._overlay)                        # :394
         if imp2.image_type in (GRAY16, GRAY32):                # :386-387
             imp2.set_display_range(self._min, self._max)
         else:
@@ -1048,7 +1047,20 @@ class FolderOpener:
             # the shortest form that round-trips, which is what Python's `str` of a
             # float does too — so `0.49 seconds`, not `0.490 seconds`.
             ms = int((time.monotonic() - t0) * 1000)
-            imp2.show(f"{ms / 1000.0} seconds")                # :434, :444
+            time_str = f"{ms / 1000.0} seconds"                # :434
+            if self.open_as_separate_images:                   # :435
+                if imp2.stack_size() > MAX_SEPARATE and not IJ.is_macro():  # :436
+                    ok = IJ.show_message_with_cancel(          # :437-439
+                        "Import>Image Sequence",
+                        f"Are you sure you want to open {imp2.stack_size()} "
+                        "separate windows?\nThis may cause the system to become "
+                        "very slow or stall.",
+                    )
+                    if not ok:                                 # :440
+                        return None
+                self._open_as_separate_images(imp2)            # :442
+            else:
+                imp2.show(time_str)                            # :444
             if is_virtual and getattr(planes, "_last_overlay", None) is not None:  # :445-449
                 imp2.set_overlay(planes._last_overlay)
         IJ.show_progress(1.0)                                  # :454
@@ -1057,6 +1069,20 @@ class FolderOpener:
         # `bitDepth!=defaultBitDepth` test that `defaultBitDepth` exists for.
         self.image = imp2
         return imp2
+
+    def _open_as_separate_images(self, imp):
+        """openAsSeparateImages, FolderOpener.java:507-519."""
+        stack = imp.planes                                     # :508
+        directory = stack.get_directory()                      # :509
+        skip = 0                                               # :510
+        for n in range(1, stack.size() + 1):                   # :511
+            imp2 = IJ.open_image(directory + stack.get_file_name(n))  # :512
+            if skip <= 0:                                      # :513
+                if imp2 is not None:
+                    imp2.show()                                # :514
+                    skip = imp2.stack_size() - 1               # :515
+            else:                                              # :516
+                skip -= 1                                      # :517
 
 
 def _open_as_file_info_stack(stack: FileInfoVirtualStack, path: str, first_fi=None) -> None:

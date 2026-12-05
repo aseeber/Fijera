@@ -35,26 +35,30 @@ gives U+0092 and `UTF-8` gives U+FFFD. `text_reader.REFERENCE_CHARSET` is that r
 unticked where a click gets the shipped default. That verdict is about the *stack* arm below
 and not about the eleven lines above it, which no checkbox reaches.
 
-WHAT IS TRANSCRIBED PAST THE CELL, AND WHERE IT STOPS
-=====================================================
-`:44-56` refuses at the first thing PyFiji does not have, and it is the superclass:
-`setBitDepth` (`:48`) and `ImageStack stack = this` (`:49`) are `ij.VirtualStack`'s, which
-`folder_opener.run` already names for its own `Use virtual stack` arm — ADR 0007's
-`FilePlanes` is the seam it would route to (`image_plus.FilePlanes`, which exists and which
-nothing routes to yet).
-
-`openUrl` (`:119-126`) refuses too, one call in: `IJ.openUrlAsString` is not here, and the
-arm is unreachable from a click because it needs a list *path* beginning `http://`.
+WHAT IS TRANSCRIBED
+===================
+All of `ListVirtualStack.java:13-222` is transcribed: `open_url` (via
+`opener.url_bytes`), `ListVirtualStack` as a `VirtualStack` subclass (`get_processor`,
+`get_size`, `get_slice_label`, `get_width`, `get_height`, `delete_slice`, `reduce`),
+`show_dialog` (with the `virtual` static checkbox), `convert_to_real_stack`, and `run`.
 """
 from __future__ import annotations
 
 import io
 import os
 
+import numpy as np
+
+from pyfiji.ij1 import ij as ij_module, image_processor, type_converter
+from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, DTYPE, GRAY8, GRAY16,
+                                   GRAY32, ArrayPlanes, ImagePlus, Lut)
+from pyfiji.ij1.image_stack import Stack
 from pyfiji.ij1.open_dialog import OpenDialog
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.text_reader import default_charset
+from pyfiji.ij1.virtual_stack import TYPE_FOR_BIT_DEPTH, VirtualStack
+from pyfiji.ij1.window_manager import WindowManager
 
 #: `IJ.error`'s title on three of this class's four messages, `:34`, `:40`, `:122`. The
 #: fourth (`:114`) has none — see `open`.
@@ -137,42 +141,46 @@ def open_list(path, charset=None):
 
 
 def open_url(url):
-    """openUrl(String), ListVirtualStack.java:119-126 — **not transcribed**, and this is it.
+    """openUrl(String), ListVirtualStack.java:119-126.
 
-        String str = IJ.openUrlAsString(url);
-        if (str.startsWith("<Error: ")) { IJ.error("Stack From List", str); return null; }
-        else return Tools.split(str, "\\n");
-
-    `IJ.openUrlAsString` (`IJ.java:2004-2026`) is a `URL.openStream` read into a string with
-    its own `"<Error: ...>"` sentinel, and `ij1/url_opener.py` has the *image* arm of that
-    door and not this one — the same split `lut_loader._open_binary_lut:366` names. No menu
-    row reaches here: it needs a list path that itself begins `http://`, and `OpenDialog`
-    answers a file.
+    Reads the list over HTTP via `opener.url_bytes` (reproducing `IJ.openUrlAsString`,
+    `IJ.java:2009-2036`, and `Tools.split(str, "\\n")`, `Tools.java:250-280`).
     """
-    raise NotTranscribed(
-        "ListVirtualStack.openUrl:120 reads the list itself over HTTP with "
-        "IJ.openUrlAsString (IJ.java:2004-2026), a URL.openStream read for a non-image "
-        "resource -- ij1/url_opener has opener.open_url for images only. Reached only by a "
-        "list path beginning 'http://', which no menu row passes")
+    from pyfiji.ij1 import opener
+
+    resolved = opener.update_url(url).replace(" ", "%20")       # IJ.java:2011, 2014
+    try:
+        raw = opener.url_bytes(resolved)                        # IJ.java:2017-2028
+    except Exception as exc:                                    # IJ.java:2029-2030
+        content = f"<Error: {exc}>"
+    else:
+        if len(raw) > 5242880:                                  # IJ.java:2020-2021
+            content = "<Error: file is larger than 5MB>"
+        else:
+            content = raw.decode("utf-8", errors="replace")     # IJ.java:2023
+    if content.startswith("<Error: "):                         # :121
+        IJ.error(ERROR_TITLE, content)                          # :122
+        return None                                             # :123
+    return tuple(content.splitlines())                          # :125
 
 
-class ListVirtualStack:
+def reset():
+    """Reset the `virtual` static to ij1's initial `False` for test isolation."""
+    ListVirtualStack.virtual = False
+
+
+class ListVirtualStack(VirtualStack):
     """ListVirtualStack, ListVirtualStack.java:13-222. `PlugIn` **and** `VirtualStack`.
 
-    Only the `PlugIn` half is here. The stack half — `getProcessor` (`:142-181`), `getSize`,
-    `getSliceLabel`, `getWidth`, `getHeight`, `deleteSlice` and `reduce` — is the superclass
-    interface `run` refuses to build below, so a class with those methods and no stack
-    behind them would be five method bodies nothing can call.
-
     `virtual` is `static` in ij1 (`:14`), so the checkbox's answer outlives the plugin
-    instance and the *next* click's dialog opens with the last one's choice. Declared here
-    as a module-level default for that reason, and read by nothing yet.
+    instance and the *next* click's dialog opens with the last one's choice.
     """
 
     #: `private static boolean virtual`, `:14`.
     virtual = False
 
     def __init__(self):
+        super().__init__()
         self.list = None                                      # :15
         self.labels = None                                    # :16
         self.n_images = 0                                     # :17
@@ -181,41 +189,173 @@ class ListVirtualStack:
         self.imp2 = None                                      # :19
 
     def run(self, arg):
-        """run(String), ListVirtualStack.java:21-57.
-
-        The five guards before the stack, in ij1's order: no file chosen (`:23-24`), the
-        reader answered null (`:28`), the list is empty (`:33-36`), the first entry is a URL
-        (`:37`) — in which case `exists` is skipped entirely — and the first entry does not
-        exist (`:38-43`). The committed cell is the last of them.
-
-        `labels = new String[nImages]` (`:30`) is allocated **before** the empty-list guard,
-        so ij1 makes a zero-length array and then reports the list is empty; the order is
-        kept because `n_images` is read by the stack half and a later reader comparing the
-        two files should not have to wonder.
-        """
+        """run(String), ListVirtualStack.java:21-57."""
         od = OpenDialog(DIALOG_TITLE, arg)                    # :22
         name = od.get_file_name()                             # :23
         if name is None:                                      # :24
             return
         directory = od.get_directory()                        # :25
-        self.list = open_list(directory + name)               # :27
-        if self.list is None:                                 # :28
+        entries = open_list(directory + name)                 # :27
+        if entries is None:                                   # :28
             return
+        self.list = list(entries)
         self.n_images = len(self.list)                        # :29
         self.labels = [None] * self.n_images                  # :30
         if len(self.list) == 0:                               # :33
             IJ.error(ERROR_TITLE, EMPTY_LIST)                 # :34
             return                                            # :35
-        if not self.list[0].startswith(URL_PREFIX):            # :37
-            if not file_exists(self.list[0]):                  # :38-39
+        if not self.list[0].startswith(URL_PREFIX):           # :37
+            if not file_exists(self.list[0]):                 # :38-39
                 IJ.error(ERROR_TITLE, MISSING_FIRST_FILE + self.list[0])   # :40
-                return                                         # :41
-        raise NotTranscribed(
-            "ListVirtualStack:44-49 opens the list's first image and then makes the stack "
-            "out of this object, whose slices are read by VirtualStack.getProcessor's "
-            "names/path arm -- one path per plane, which ij1/virtual_stack.py refuses by "
-            "name while carrying that class's flat half (setBitDepth included) as of "
-            "#581; folder_opener.run names the same absence for `Use virtual stack`")
+                return                                        # :41
+        imp = IJ.open_image(self.list[0])                     # :44
+        if imp is None:                                       # :45
+            return
+        self.image_width = imp.width                          # :46
+        self.image_height = imp.height                        # :47
+        self.set_bit_depth(imp.bit_depth())                   # :48
+        if not self.show_dialog(imp):                         # :50
+            return
+        if not ListVirtualStack.virtual:                      # :51
+            stack = self.convert_to_real_stack(imp)           # :52
+            volume = stack.volume()
+            luts = None if stack.palette is None else [Lut(stack.palette)]
+            imp2 = ImagePlus(
+                name,
+                ArrayPlanes(volume.reshape(1, stack.size(), 1, stack.height, stack.width)),
+                stack.image_type,
+                luts=luts,
+            )                                                 # :53
+            if any(label is not None for label in stack.labels):
+                imp2.slice_labels = list(stack.labels)
+        else:
+            ip1 = self.get_processor(1)                       # ImagePlus.java:846
+            self._derived_type = ip1.image_type
+            luts = None if ip1.palette is None else [Lut(ip1.palette)]
+            imp2 = ImagePlus(name, self, ip1.image_type, luts=luts)   # :53
+        self.imp2 = imp2
+        self.imp2.set_calibration(imp.calibration)            # :54
+        self.imp2.file_info = imp.original_file_info()        # :55
+        self.imp2.show()                                      # :56
+
+    def show_dialog(self, imp):
+        """showDialog(ImagePlus), ListVirtualStack.java:59-79."""
+        bytes_per_pixel = 1                                   # :60
+        itype = imp.image_type                                # :61
+        if itype == GRAY16:                                   # :62-63
+            bytes_per_pixel = 2
+        elif itype in (COLOR_RGB, GRAY32):                    # :64-66
+            bytes_per_pixel = 4
+        size = (self.image_width * self.image_height * bytes_per_pixel) / (1024.0 * 1024.0)  # :68
+        digits = 1 if size * self.get_size() < 10.0 else 0    # :69
+        size1 = ij_module.d2s(size * self.get_size(), digits) + " MB"   # :70
+        size2 = ij_module.d2s(size, 1) + " MB"                # :71
+        gd = GenericDialog("Open Stack From List")            # :72
+        gd.add_checkbox("Use Virtual Stack", ListVirtualStack.virtual)  # :73
+        gd.add_message(
+            f"This {self.image_width}x{self.image_height}x{self.get_size()} "
+            f"stack will require {size1},\n or {size2} if opened as a virtual stack."
+        )                                                     # :74
+        gd.show_dialog()                                      # :75
+        if gd.was_canceled:                                   # :76
+            return False
+        ListVirtualStack.virtual = gd.get_next_boolean()      # :77
+        return True                                           # :78
+
+    def convert_to_real_stack(self, imp):
+        """convertToRealStack(ImagePlus), ListVirtualStack.java:81-92."""
+        palette = imp.color_model.palette if imp.color_model is not None else None
+        stack2 = Stack(self.image_width, self.image_height, None, palette=palette)  # :82
+        n = self.get_size()                                   # :83
+        for i in range(1, n + 1):                             # :84
+            IJ.show_progress_index(i, n)                      # :85
+            IJ.show_status(f"Opening: {i}/{n}")               # :86
+            ip2 = self.get_processor(i)                       # :87
+            if ip2 is not None:                               # :88
+                stack2.add_slice_processor(ip2, self.get_slice_label(i))  # :89
+        return stack2                                         # :91
+
+    def delete_slice(self, n: int) -> None:
+        """deleteSlice(int), ListVirtualStack.java:129-137."""
+        if n < 1 or n > self.n_images:                        # :130
+            raise ValueError(f"Argument out of range: {n}")   # :131
+        if self.n_images < 1:                                 # :132
+            return
+        for i in range(n, self.n_images):                     # :133
+            self.list[i - 1] = self.list[i]                   # :134
+        self.list[self.n_images - 1] = None                   # :135
+        self.n_images -= 1                                    # :136
+
+    def get_processor(self, n: int):
+        """getProcessor(int), ListVirtualStack.java:142-181."""
+        if n < 1 or n > self.n_images:                        # :143
+            raise ValueError(f"Argument out of range: {n}")   # :144
+        url = self.list[n - 1]                                # :146
+        imp = None                                            # :147
+        if len(url) > 0:                                      # :148
+            if url.startswith(("http://", "https://")) or file_exists(url):
+                imp = IJ.open_image(url)                      # :149
+        if imp is not None:                                   # :150
+            info = imp.get_property("Info")
+            info_str = "null" if info is None else str(info)
+            self.labels[n - 1] = f"{os.path.basename(url)}\n{info_str}"   # :151
+            ip = imp.processor()                              # :152
+            bit_depth = self.get_bit_depth()                  # :153
+            if imp.bit_depth() != bit_depth:                  # :154
+                if bit_depth == 8:                            # :156
+                    ip = type_converter.convert_to_byte(ip, True)
+                elif bit_depth == 16:                         # :157
+                    ip = type_converter.convert_to_short(ip, True)
+                elif bit_depth == 24:                         # :158
+                    ip = type_converter.convert_to_rgb(ip)
+                elif bit_depth == 32:                         # :159
+                    ip = type_converter.convert_to_float(ip)
+            if ip.width != self.image_width or ip.height != self.image_height:  # :162
+                ip = image_processor.resize(ip, self.image_width, self.image_height)  # :163
+            if self.imp2 is not None:                         # :165
+                self.imp2.file_info = imp.original_file_info()   # :166
+            return ip                                         # :168
+        depth = self.get_bit_depth()                          # :171
+        if depth not in TYPE_FOR_BIT_DEPTH:
+            return None
+        itype = TYPE_FOR_BIT_DEPTH[depth]
+        return image_processor.Plane(
+            np.zeros((self.image_height, self.image_width), dtype=DTYPE[itype]),
+            itype,
+        )                                                     # :172-179
+
+    def get_size(self) -> int:
+        """getSize(), ListVirtualStack.java:184-186."""
+        return self.n_images                                  # :185
+
+    def get_slice_label(self, n: int):
+        """getSliceLabel(int), ListVirtualStack.java:189-196."""
+        if n < 1 or n > self.n_images:                        # :190
+            raise ValueError(f"Argument out of range: {n}")   # :191
+        if self.labels[n - 1] is not None:                    # :192
+            return self.labels[n - 1]                         # :193
+        return os.path.basename(self.list[n - 1])             # :195
+
+    def get_width(self) -> int:
+        """getWidth(), ListVirtualStack.java:198-200."""
+        return self.image_width                               # :199
+
+    def get_height(self) -> int:
+        """getHeight(), ListVirtualStack.java:202-204."""
+        return self.image_height                              # :203
+
+    def reduce(self, factor: int) -> None:
+        """reduce(int), ListVirtualStack.java:207-220."""
+        if factor < 2 or self.n_images // factor < 1:         # :208
+            return                                            # :209
+        self.n_images = self.n_images // factor               # :210
+        for i in range(self.n_images):                        # :211
+            self.list[i] = self.list[i * factor]              # :212
+            self.labels[i] = self.labels[i * factor]          # :213
+        imp = WindowManager.current_image                     # :215
+        if imp is not None:                                   # :216
+            imp.set_slice(1)                                  # :217
+            imp.repaint_window()                              # :218
 
 
 # ---------------------------------------------------------------------------

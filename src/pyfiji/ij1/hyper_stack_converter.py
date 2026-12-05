@@ -99,10 +99,11 @@ NOT TRANSCRIBED, each named where it is
   commit, and `shuffle_virtual` is six lines because ij1's `indexes2` is never written —
   `indexes1[dst] = indexes2[src]` is `shuffle`'s own source vector, spelt twice in ij1 and
   once here.
-* **`newHyperStack` (`:320-322`)**, `IJ.runMacroFile("ij.jar:HyperStackMaker", "")` — the
-  `"new"` argument, which **is not a menu row**: `IJ_Props.txt` sends both hyperstack-maker
-  rows straight to `ij.plugin.HyperStackMaker` (`:26`, `:185`, and `ij1/hyper_stack_maker.py`
-  is that class). So the argument is reachable from a script and from nothing a user can click.
+* ~~**`newHyperStack` (`:320-322`)**~~ — **built by B34-4**, in `new_hyper_stack`, calling
+  `hyper_stack_maker.HyperStackMaker().run("")` directly rather than going through
+  `IJ.runMacroFile("ij.jar:HyperStackMaker", "")`. The `"new"` argument **is not a menu
+  row**: `IJ_Props.txt` sends both hyperstack-maker rows straight to
+  `ij.plugin.HyperStackMaker` (`:26`, `:185`, and `ij1/hyper_stack_maker.py` is that class).
 """
 
 from __future__ import annotations
@@ -114,7 +115,6 @@ from pyfiji.ij1 import (composite_converter, composite_image, duplicator, image_
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, java_int_cast
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `:15`'s six ordering constants and `:17`'s labels, in ij1's order.
@@ -705,34 +705,10 @@ class HyperStackConverter:
             imp.hide()                                        # :314
 
     def new_hyper_stack(self):
-        """newHyperStack, HyperStackConverter.java:320-322 — **NOT transcribed, and not a row**.
+        """newHyperStack, HyperStackConverter.java:320-322 — opens the `HyperStackMaker` dialog."""
+        from pyfiji.ij1 import hyper_stack_maker                  # noqa: PLC0415
 
-            void newHyperStack() {
-                IJ.runMacroFile("ij.jar:HyperStackMaker", "");
-            }
-
-        One statement, and it runs a **macro** out of the jar rather than calling the class of
-        the same name: `IJ.runMacroFile` hands the text to `ij.macro.Interpreter`
-        (`IJ.java:307-320`), which is the mechanism `ij1/macro.py` says this tree has none of.
-
-        **Nothing can click it.** The `"new"` argument has no `IJ_Props.txt` entry — the two
-        rows that make a hyperstack, `File ▸ New ▸ Hyperstack...` and
-        `Image ▸ Hyperstacks ▸ New Hyperstack...`, both carry `ij.plugin.HyperStackMaker` with
-        an empty argument (`:26`, `:185`) and reach `ij1/hyper_stack_maker.py` directly. So
-        this is a third door onto that dialog, open only to a script, and it goes the long way
-        round through a macro that ij1 ships beside the class.
-
-        It raises rather than being absent because `run` dispatches to it: an argument that
-        reached no callable would drop out of the chain silently and `executer.is_built` would
-        be none the wiser — `stack_editor.convert_stack_to_images`' rule.
-        """
-        raise NotTranscribed(
-            "ij.macro.Interpreter, which IJ.runMacroFile(\"ij.jar:HyperStackMaker\", \"\") "
-            "needs to read the macro HyperStackConverter.newHyperStack runs at :321. The "
-            "dialog that macro opens is ij1/hyper_stack_maker.py's, reached from "
-            "File > New > Hyperstack... and Image > Hyperstacks > New Hyperstack... with no "
-            "interpreter in the way (IJ_Props.txt:26, :185), so this argument is a third "
-            "door onto a built class and not a row")
+        hyper_stack_maker.HyperStackMaker().run("")               # :321
 
 
 # ---------------------------------------------------------------------------
