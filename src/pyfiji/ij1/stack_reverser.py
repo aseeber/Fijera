@@ -80,47 +80,14 @@ in `run`/`flipStack` that can end the call are ungraded by any committed cell:
 * **`:26-27`, `flipStack`'s own `n==1` early return**, which `run` has already made
   unreachable through the row and which a Fiji plugin calling `flipStack` directly has not.
 
-The fourth is `:38-41`, and it is **refused**: see `COMPOSITE_SETUP_ABSENT`.
-
-NOT TRANSCRIBED, named where it is: `CompositeImage.reset` at `:39` and the
-`updateAndDraw` that follows it, in `COMPOSITE_SETUP_ABSENT`. Nothing else — the class has
-no other method, no field, and no dialog.
+The fourth is `:38-41`, which resets a composite image via
+:func:`pyfiji.ij1.composite_image.reset` and calls ``imp.update_and_draw()``.
+Nothing else — the class has no other method, no field, and no dialog.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import image_stack
+from pyfiji.ij1 import composite_image, image_stack
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
-
-#: What `flipStack:38-41` refuses with, and it is a **refusal at the arm** rather than a
-#: `MENU_GAPS` entry at the row — `straightener.SPLINE_ABSENT`'s reading of the same shape.
-#: Both rows are built: their measured clicks complete, at `:42`, and a mechanism name here
-#: would put an entry in `command_survey.MECHANISM_NAMES`' queue with no refused row behind
-#: it. The raise is what a caller gets, so there is no other arm to describe.
-#:
-#: **And the branch is unreachable from either row today, twice over.** `run:16-18` turns
-#: away every hyperstack before `flipStack` is called, so the only composite that can arrive
-#: is one with a **single channel** — `isComposite()` asks `nChannels>=1`
-#: (`ImagePlus.java:3107-3109`) where `isHyperStack()` asks `getNDimensions()>3`
-#: (`:1296-1308`), and those two agree on every image but that one. `composite_image.wrap`
-#: has **eight** call sites here and not one of them can produce that image: five gate on a
-#: channel count above one (`opener.make_composite` at `Opener.java:1103-1104`,
-#: `ij.create_image` at `:2347`, `ij.create_hyper_stack` at `:2367`, `concatenator.concat` at
-#: `Concatenator.java:296` and `duplicator.run`'s `last_c > first_c` at `Duplicator.java:428`);
-#: one copies the dimensions of a source that is **already** composite
-#: (`Duplicator.java:271-272`), so it closes the property rather than introducing it; and
-#: `composite_converter`'s two are RGB-only — its multi-slice arm sets three channels
-#: (`CompositeConverter.java:116`) and its single-slice arm wraps an RGB image, which
-#: `isComposite()` excludes outright. So the arm is refused rather than built because
-#: nothing can reach it, and this sentence is what a reader meets the day that changes.
-COMPOSITE_SETUP_ABSENT = (
-    "a counterpart for CompositeImage.setup (CompositeImage.java:130-145), which "
-    "CompositeImage.reset calls at :634 and which fills cip[] -- ij1's array of per-channel "
-    "processors, one pulled out of the stack per channel and given that channel's LUT. "
-    "ADR 0007 makes the plane source the cache, so ij1/composite_image.py records in three "
-    "places that cip[] has no counterpart here; what reset would have left observable is "
-    "setupLuts and a setPosition to slice 1, and neither is worth a second class's method "
-    "on an arm no measured cell reaches")
 
 
 class StackReverser:
@@ -240,8 +207,8 @@ class StackReverser:
         stack2.palette = stack.palette
         image_stack.set_stack(imp, stack2)                       # :37
         if imp.composite:                                        # :38
-            # `:39-40` — `((CompositeImage)imp).reset()` and the repaint that follows it.
-            raise NotTranscribed(f"PyFiji has no {COMPOSITE_SETUP_ABSENT}")
+            composite_image.reset(imp)                           # :39
+            imp.update_and_draw()                                # :40
         IJ.set_min_and_max(imp, minimum, maximum)                # :42
 
 

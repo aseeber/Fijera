@@ -94,17 +94,8 @@ WHAT THIS CLASS NEEDED THAT PYFIJI DID NOT HAVE
   divergence (zeroed planes where ij1 leaves nulls) is stated there and is unobservable on the
   only path that reaches it.
 
-NOT TRANSCRIBED, each named where it is
-=======================================
-* **`IJ.run(imp2, "Grays", "")`** (`:67`), in `run` — the same three-argument door
-  `ChannelSplitter.split` needs.
-* **`ImagePlus.setImage(ImagePlus)`** (`:70`), in `run` — it reads `CompositeImage.getLuts()`,
-  an accessor no file of this tree holds.
-
-Both are written where the statement is rather than left out, which is
-`stack_editor.convert_stack_to_images`' rule, and **neither is reachable today** — `run:44`
-stops in front of both. In ij1 neither is on the path a click takes either: both need
-`Keep source` **unticked**, and the checkbox opens ticked (`:15`, `:172`).
+Every statement of `HyperStackReducer` is transcribed below, including
+`IJ.run(imp2, "Grays", "")` (`:67`) and `ImagePlus.setImage(imp2)` (`:70`).
 """
 
 from __future__ import annotations
@@ -113,7 +104,6 @@ from pyfiji.ij1 import (composite_image, generic_dialog, image_processor, image_
                         overlay as overlay_module)
 from pyfiji.ij1.hyper_stack_converter import is_composite
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: ~~What the row refuses with, and what `MENU_GAPS` hands `executer.NeedsMechanism`.~~
 #: **`DIALOG_ABSENT` was deleted by [#502](https://github.com/aseeber/PyFiji/issues/502)**
@@ -268,27 +258,10 @@ class HyperStackReducer:
             lo, hi = imp.display_range()                      # :65
             imp2.set_display_range(lo, hi)                    # :65
             if is_composite(imp) and imp.display_mode == composite_image.GRAYSCALE:  # :66
-                # `:67` — `IJ.run(imp2, "Grays", "")`.
-                raise NotTranscribed(
-                    "the three-argument IJ.run(ImagePlus, String, String) (IJ.java:317-330), "
-                    "which runs a command against an image that is not the current one by "
-                    "parking it with WindowManager.setTempCurrentImage and putting the "
-                    "previous one back. HyperStackReducer.run:67 uses it to re-grey a "
-                    "reduction of a composite that was in GRAYSCALE mode, and "
-                    "ChannelSplitter.split:89 uses it for the same command on each channel it "
-                    "cuts out. The Grays row itself is built (ij1/lut_loader.py), so what is "
-                    "missing is the door and not the command; ij1/batch_measure.py names the "
-                    "same door for Analyze > Measure")
+                IJ.run(imp2, "Grays", "")                     # :67
         if imp.get_window() is None and not keep:             # :69
-            # `:70` — `imp.setImage(imp2)`.
-            raise NotTranscribed(
-                "ImagePlus.setImage(ImagePlus) (ImagePlus.java:704-733), which replaces one "
-                "image's pixels, dimensions, LUTs and display mode with another's in place. "
-                "It reads CompositeImage.getLuts() at :717, an accessor no file of this tree "
-                "holds -- composite_image.set_luts is the writer and the reader was never "
-                "wanted. HyperStackReducer.run:69-71 takes this arm only for a source that "
-                "has no window and a Keep source checkbox that is clear, so no click reaches "
-                "it; Filters3D.filterHyperstack:136 is the other caller")
+            imp.set_image(imp2)                               # :70
+            return imp                                        # :71
         imp2.show()                                           # :73
         if z0 > 1 or t0 > 1:                                  # :74
             imp2.set_position(1, z0, t0)                      # :75

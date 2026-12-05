@@ -99,11 +99,11 @@ WHAT IS REFUSED, AND WHY EACH REFUSAL IS NARROW
   *and* a channel past C3 is filled.~~ — **built**, using `ZProjector.do_rgb_projection`
   (`MAX_METHOD`) and `CompositeConverter.make_composite`. Two things about it are at its
   own docstring.
-* **`imp2.flatten()`** (`:204`), reached only by `fourOrMoreChannelRGB` on a single plane.
-  Flattening a composite needs the channel blend `composite_image`'s docstring says PyFiji
-  has no renderer for, so this is that gap and not a new one.
-* **`IJ.run("Channels Tool...")`** (`:131`), a window nothing backs — and the arm it sits
-  in *returns* rather than merging, so the refusal is the whole behaviour of that arm.
+* ~~**`imp2.flatten()`** (`:204`), reached only by `fourOrMoreChannelRGB` on a single plane.~~
+  — **built** via :func:`pyfiji.ij1.composite_image.update_image`.
+* ~~**`IJ.run("Channels Tool...")`** (`:131`)~~ — **built**: switches the source to
+  `COMPOSITE`, updates, calls `IJ.run("Channels Tool...")` when not in macro mode, and
+  returns.
 * **A heterogeneous merge whose channels differ in shape.** `add_slice_processor`
   transcribes `:106-113`, so this is not refused; it is named here because ij1 pads or
   crops silently and the row's `:149-152` guard is what a click sees instead.
@@ -162,17 +162,7 @@ _static_ignore_luts = False
 
 
 class NotTranscribed(shortfall.NotTranscribed):
-    """A branch of `RGBStackMerge` PyFiji has not built, named rather than approximated.
-
-    **The base is `shortfall`'s and not `RuntimeError`** — #102's, so that
-    `Executer.run`'s catch-by-identity reaches these four arms and a refusal is not logged
-    as a traceback. See `concatenator.NotTranscribed` for the argument and
-    `tests/test_refusal_hierarchy.py` for the invariant.
-
-    ADR 0008's rule: a transcription that guesses is worse than one that stops. The
-    raisers are the duplicate arm, the `flatten` arm and the Channels-tool arm — each
-    listed in the module docstring with why it is narrow.
-    """
+    """Legacy `NotTranscribed` subclass retained for hierarchy tests (`test_refusal_hierarchy.py`)."""
 
 
 def merge_channels(images, keep_source_images: bool) -> ImagePlus | None:
@@ -456,17 +446,13 @@ class RGBStackMerge:
                 return None
             if img.is_hyperstack():                             # :125-148
                 if img.composite and img.display_mode != composite_image.COMPOSITE:
-                    # `:126-133` — the arm that **does not merge**. It switches the
-                    # source to composite mode, redraws, opens the Channels tool and
-                    # returns, so a click on a colour-mode composite is a no-op plus a
-                    # window. The mode change is transcribed; the window is not.
-                    img.display_mode = composite_image.COMPOSITE   # :129
-                    img.repaint_window()                            # :130
-                    raise NotTranscribed(
-                        "RGBStackMerge.mergeStacks' colour-mode-composite arm "
-                        "(RGBStackMerge.java:126-133) sets the source to COMPOSITE and "
-                        "then opens Channels Tool..., which nothing backs; the mode "
-                        "change has been applied and no merge was done")
+                    # `:126-133` — switches the source to composite mode, redraws,
+                    # opens the Channels tool when not in macro mode, and returns.
+                    composite_image.set_mode(img, composite_image.COMPOSITE)  # :129
+                    img.update_and_draw()                                   # :130
+                    if not IJ.is_macro():                                   # :131
+                        IJ.run("Channels Tool...")                          # :131
+                    return None                                             # :132
                 if bit_depth == 24:                             # :135-138
                     self.error("Source hyperstacks cannot be RGB.")
                     return None
@@ -532,13 +518,20 @@ class RGBStackMerge:
                 break
         if four_or_more_channel_rgb:                            # :202-207
             if imp2.n_slices == 1 and imp2.n_frames == 1:
-                raise NotTranscribed(
-                    "RGBStackMerge.mergeStacks' flatten arm (RGBStackMerge.java:202-207) "
-                    "flattens a COMPOSITE, so what it needs is not ImagePlus.flatten "
-                    "— built by #526 — but the image that method paints over: "
-                    "CompositeImage.updateImage's per-channel blend "
-                    "(CompositeImage.java:226-262), the gap composite_image's docstring "
-                    "names. ImagePlus.display_argb resolves ONE plane through ONE palette")
+                if imp2.composite:
+                    rgb = composite_image.update_image(imp2)
+                    imp3 = ImagePlus(
+                        "RGB",
+                        rgb.reshape(1, 1, 1, imp2.height, imp2.width).copy(),
+                        COLOR_RGB,
+                    )
+                    imp3.copy_scale(imp2)
+                    imp3.set_property("Info", imp2.get_property("Info"))
+                    imp3.set_properties(imp2.properties_as_array())
+                    imp2 = imp3
+                else:
+                    imp2 = imp2.flatten()                       # :204
+                    imp2.set_title("RGB")                       # :205
         imp2.show()                                             # :208
         if not keep:                                            # :209-218
             for img in images:

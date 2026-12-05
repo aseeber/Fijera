@@ -261,31 +261,30 @@ class StackProcessor:
         `self.ip` is therefore recorded and not read, which is the honest shape: the
         argument exists in ij1's signature and decides nothing PyFiji can currently see.
 
-        **8-bit only, and the other three processors are a different table.**
-        `ByteProcessor.applyTable` indexes 256 entries by `pixels[i]&0xff`;
-        `ShortProcessor`'s takes 65536 and `ColorProcessor`'s applies one table to three
-        channels. `Thresholder` reaches this method only on its GRAY8 arm, so the rest
-        refuse by name.
+        Dispatches per slice pixel type: `ByteProcessor` (256 entries), `ShortProcessor`
+        (65536 entries, throwing `ValueError("lut.length!=65536")` on mismatch),
+        `ColorProcessor` (256-entry LUT applied across RGB channels), and `FloatProcessor`
+        (a no-op in `FloatProcessor.java:444`).
         """
-        from pyfiji.ij1.image_plus import COLOR_256, GRAY8
-        from pyfiji.ij1.shortfall import NotTranscribed
-        from pyfiji.ij1 import byte_processor
+        import numpy as np
 
-        if self.stack.image_type not in (GRAY8, COLOR_256):
-            raise NotTranscribed(
-                f"StackProcessor.applyTable over a {self.stack.bit_depth}-bit stack — "
-                f"ij1 dispatches to the slice processor's own applyTable, and "
-                f"ShortProcessor's (65536 entries) and ColorProcessor's (one table over "
-                f"three channels) are different methods from ByteProcessor's :504-512. "
-                f"Thresholder reaches this only on its GRAY8 arm.")
+        from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
+        from pyfiji.ij1 import byte_processor, color_processor, short_processor
+
+        img_type = self.stack.image_type
+        table_u32 = np.asarray(table, dtype=np.uint32) if img_type == COLOR_RGB else None
         for i in range(1, self.n_slices + 1):                # :55
             IJ.show_status(f"Apply: {i}/{self.n_slices}")     # :56, showStatus(:208-210)
-            # `ip2.setPixels(stack.getPixels(i))` then the table. `get_pixels` hands back
-            # the slice's own array — a view into the image's plane source when the stack
-            # came through `image_stack.stack_of` — so the write lands in the image exactly
-            # as ij1's does through the shared `byte[]`.
             pixels = self.stack.get_pixels(i)                # :57
-            pixels[...] = byte_processor.apply_table(pixels, table)      # :63
+            if img_type in (GRAY8, COLOR_256):
+                pixels[...] = byte_processor.apply_table(pixels, table)      # :63
+            elif img_type == GRAY16:
+                mapped, _ = short_processor.apply_table(pixels, table)       # :63
+                pixels[...] = mapped
+            elif img_type == COLOR_RGB:
+                pixels[...] = color_processor.apply_table(pixels, table_u32) # :63
+            elif img_type == GRAY32:
+                pass                                         # FloatProcessor.java:444
             IJ.show_progress(i / self.n_slices)              # :66
         IJ.show_progress(1.0)                                # :68
 
