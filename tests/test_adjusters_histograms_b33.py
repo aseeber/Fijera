@@ -164,7 +164,7 @@ def test_not_transcribed_registries_cleared_except_copy_live():
     assert threshold_adjuster.NOT_TRANSCRIBED == {}
     assert contrast_adjuster.NOT_TRANSCRIBED == {}
     assert histogram_plot.NOT_TRANSCRIBED == {}
-    assert set(histogram_window.NOT_TRANSCRIBED) == {"copy", "live"}
+    assert histogram_window.NOT_TRANSCRIBED == {}
 
 
 # ---------------------------------------------------------------------------

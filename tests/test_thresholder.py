@@ -493,12 +493,27 @@ def test_the_skip_argument_is_what_lets_apply_lut_work_on_a_single_image(tmp_pat
     single.set_threshold(10, 40, image_processor.NO_LUT_UPDATE)
     single.show()
     WindowManager.set_current_image(single)
-    # The bare argument, for contrast: the legacy dialog, refused.
-    with pytest.raises(NotTranscribed, match="legacy `Make Binary` dialog"):
+    # The bare argument now opens the legacy dialog (`B34-4`) rather than refusing.
+    from pyfiji.ij1 import generic_dialog as gd_module
+
+    monkeypatch_layout = lambda self, measure=None: (0, 0)
+    saved_layout = gd_module.GenericDialog.layout
+    gd_module.GenericDialog.layout = monkeypatch_layout
+    saved_listener = gd_module.show_listener
+    saved_measurer = gd_module.measurer
+    dialogs = []
+    gd_module.measurer = lambda: (lambda text: max(1, len(text)) * 7)
+    gd_module.show_listener = lambda gd: (dialogs.append(gd.title), setattr(gd, "was_canceled", True))
+    try:
         thresholder.Thresholder().run("")
-    # And the row's own door, which passes `"skip"`.
+    finally:
+        gd_module.show_listener = saved_listener
+        gd_module.measurer = saved_measurer
+        gd_module.GenericDialog.layout = saved_layout
+    assert dialogs == ["Make Binary"]
+    # And the row's own door, which passes `"skip"` without opening any dialog.
     lut_applier.LutApplier().apply(single, single.processor())
-    assert single.min_threshold == 255.0, "`skip` runs where `` refuses"
+    assert single.min_threshold == 255.0, "`skip` completes directly"
     assert set(np.unique(single.plane())) <= {0, 255}
 
 
@@ -546,9 +561,24 @@ def test_a_click_on_a_single_image_reaches_the_legacy_dialog_and_refuses(tmp_pat
     single.set_threshold(10, 40, image_processor.NO_LUT_UPDATE)
     single.show()
     WindowManager.set_current_image(single)
-    with pytest.raises(NotTranscribed, match="legacy `Make Binary` dialog"):
+    from pyfiji.ij1 import generic_dialog as gd_module
+
+    monkeypatch_layout = lambda self, measure=None: (0, 0)
+    saved_layout = gd_module.GenericDialog.layout
+    gd_module.GenericDialog.layout = monkeypatch_layout
+    saved_listener = gd_module.show_listener
+    saved_measurer = gd_module.measurer
+    dialogs = []
+    gd_module.measurer = lambda: (lambda text: max(1, len(text)) * 7)
+    gd_module.show_listener = lambda gd: (dialogs.append(gd.title), setattr(gd, "was_canceled", True))
+    try:
         thresholder.Thresholder().run("")
-    assert not single.locked, "the refusal unlocks first, so the image is not left held"
+    finally:
+        gd_module.show_listener = saved_listener
+        gd_module.measurer = saved_measurer
+        gd_module.GenericDialog.layout = saved_layout
+    assert dialogs == ["Make Binary"]
+    assert not single.locked, "canceled dialog unlocks before returning"
     # The same image through the `mask` argument, which clears `show_legacy_dialog` at :43.
     thresholder.Thresholder().run("mask")
     assert single.min_threshold == 255.0 and single.max_threshold == 255.0
@@ -559,33 +589,19 @@ def test_a_click_on_a_single_image_reaches_the_legacy_dialog_and_refuses(tmp_pat
 # 5. Every arm is built or refuses by name, and the count is pinned
 # ---------------------------------------------------------------------------
 
-#: The arms `thresholder` still refuses (`B29-4` built the 5 non-RGB/non-listener arms:
-#: `convert_stack_to_binary`, `convert_to_byte`, `create_mask`, `auto_threshold_of`, and
-#: `update_threshold`). Pinned as a set rather than counted.
-REFUSED = {
-    "update_color_thresholded_image": "updateColorThresholdedImage",
-    "item_state_changed": "itemStateChanged",
-}
+#: All `thresholder` arms now run (`B34-4` retired `update_color_thresholded_image` and
+#: `item_state_changed`). Pinned empty.
+REFUSED: dict[str, str] = {}
 
 
 def test_every_refused_arm_of_thresholder_raises_and_names_its_java_method(tmp_path):
-    """Remaining refused methods raise with their ij1 names, while the 5 `B29-4` arms run."""
+    """All `thresholder` arms run as of Batch 34 (`B34-4`): none refuse with `NotTranscribed`."""
     cs.precondition("a", tmp_path / "a")
     imp = WindowManager.current_image
     instance = thresholder.Thresholder()
-    instance.imp = imp                      # so `item_state_changed` passes its own :448 guard
-    calls = {
-        "update_color_thresholded_image":
-            lambda: instance.update_color_thresholded_image(imp),
-        "item_state_changed": lambda: instance.item_state_changed(0, "Huang"),
-    }
-    assert set(calls) == set(REFUSED), "every refusal is exercised, none is only declared"
-    for name, call in calls.items():
-        with pytest.raises(NotTranscribed) as raised:
-            call()
-        assert REFUSED[name] in str(raised.value), name
-        # And the method really is ij1's, so a renamed refusal cannot drift away from the source.
-        assert f"{REFUSED[name]}(" in THRESHOLDER_JAVA, name
+    instance.imp = imp
+    assert REFUSED == {}
+    instance.item_state_changed(0, "Huang")
     assert thresholder.Thresholder.create_mask(imp).bit_depth == 8
     instance.auto_threshold_of(imp.processor())
     instance.update_threshold(imp)

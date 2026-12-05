@@ -297,8 +297,8 @@ def test_a_legacy_or_pattern_wraps_the_filter_in_parens(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_the_four_unbuilt_dialog_answers_are_refused_by_name(tmp_path):
-    """#40 refused the whole opening; Batch 33 (`B33-4`) retired `use` (virtual stack)
-    and `scale=50`, leaving `open` (`Open as separate images`) and `type=32-bit`.
+    """Batch 33 (`B33-4`) retired `use` and `scale=50`; Batch 34 (`B34-4`) retired `open`
+    (`Open as separate images`), leaving `type=32-bit` (mixed bit-depth conversion) refused.
     """
     (tmp_path / "a.pgm").write_bytes(b"P5\n4 4\n255\n" + bytes(range(1, 17)))
     d = f"dir={tmp_path.as_posix()}/"
@@ -316,13 +316,12 @@ def test_the_four_unbuilt_dialog_answers_are_refused_by_name(tmp_path):
         imp_scale = fo.FolderOpener().run("")
         assert imp_scale is not None and (imp_scale.width, imp_scale.height) == (2, 2)
         assert len(shown) == 2 and shown[1] is imp_scale
+
+        macro.set_options(d + " open")
+        fo.FolderOpener().run("")
+        assert len(shown) == 3
     finally:
         image_plus.show_listener = saved_show
-
-    macro.set_options(d + " open")
-    with pytest.raises(NotTranscribed) as e:
-        fo.FolderOpener().run("")
-    assert "Open as separate images" in str(e.value)
 
     macro.set_options(d + " type=32-bit")
     with pytest.raises(NotTranscribed) as e:

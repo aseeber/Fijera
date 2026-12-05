@@ -483,18 +483,19 @@ def test_every_named_absence_raises_by_its_own_name():
         with pytest.raises(shortfall.NotTranscribed):
             profile_plot._refuse(key)
 
-    # Wide POLYLINE now builds cleanly via Straightener (`B27-4`); test live Plot refusal below.
+    # Wide POLYLINE (`B27-4`), `ProfilePlot.get_plot_size()` (`B33-2`), and `Plot`
+    # superscript `^^`/`!!` (`B34-2`) all build cleanly; `smallfont`/`scale` remain refused.
+    assert set(plot_module.NOT_TRANSCRIBED) == {"smallfont", "scale"}
     imp = specimen("a")
     imp.roi = roi_module.Roi(
         0, 0, 8, 8, type=roi_module.POLYLINE, xs=(0, 4, 8), ys=(0, 4, 8), stroke_width=3.0,
     )
     assert profile_plot.ProfilePlot(imp).get_profile() is not None
-    with pytest.raises(shortfall.NotTranscribed, match=r"GUI\.getMaxWindowBounds"):
-        profile_plot.ProfilePlot(specimen("a")).get_plot_size()
+    w, h = profile_plot.ProfilePlot(specimen("a")).get_plot_size()
+    assert w > 0 and h > 0
     p = plot_module.Plot("t", "x^^2", "y", np.arange(4, dtype=np.float32),
                          np.arange(4, dtype=np.float32))
-    with pytest.raises(shortfall.NotTranscribed, match=r"stringToPixels"):
-        p.get_processor()
+    assert p.get_processor().width > 0
 
 
 def test_the_shape_dispatch_refuses_by_the_number_ij1_would_have_dispatched_on():
@@ -510,17 +511,11 @@ def test_the_shape_dispatch_refuses_by_the_number_ij1_would_have_dispatched_on()
     `Image ▸ Stacks ▸ Plot Z-axis Profile` reaches and no more — `fill_shape`'s switch has
     the same five labels ij1's has and three of them are refused inside it.
     """
-    # Batch 28 (`B28-1`) built `X_MARKER`, `BOX`, `TRIANGLE`, `CROSS`, and `DOT`;
-    # `BAR`, `SEPARATED_BAR`, and `FILLED` still raise.
-    for shape in (plot_module.BAR, plot_module.SEPARATED_BAR, plot_module.FILLED):
-        p = plot_module.Plot("t", "x", "y")
-        p.add_points(np.arange(4, dtype=np.float32), np.arange(4, dtype=np.float32),
-                     shape=shape)
-        with pytest.raises(shortfall.NotTranscribed, match=r"ij\.gui\.Plot"):
-            p.get_processor()
+    # Batch 34 (`B34-2`) completed `BAR`, `SEPARATED_BAR`, and `FILLED` alongside the rest.
     for shape in (plot_module.LINE, plot_module.CIRCLE, plot_module.CONNECTED_CIRCLES,
                   plot_module.X_MARKER, plot_module.BOX, plot_module.TRIANGLE,
-                  plot_module.CROSS, plot_module.DOT):
+                  plot_module.CROSS, plot_module.DOT,
+                  plot_module.BAR, plot_module.SEPARATED_BAR, plot_module.FILLED):
         p = plot_module.Plot("t", "x", "y")
         p.set_color((0, 0, 0), (128, 128, 128))
         p.add_points(np.arange(4, dtype=np.float32), np.arange(4, dtype=np.float32),

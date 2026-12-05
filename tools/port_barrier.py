@@ -4164,8 +4164,9 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-12-03 (B32): `REFUSING_DEFS` 295 -> 264 (-31 net across `ImageProcessor`/`ColorProcessor`/`MaximumFinder`, `ImageCalculator`/`HyperStackConverter`/`Projector`/`ImageMath`/`FileSaver`, `IJ`/`TextWindow`/`RoiManager`/`Functions`/`macro_builtins_*`, `ImagePlus`/`Calibrator`/`ScaleDialog`/`ImageProperties`/`OverlayCommands`/`Roi`); `WHOLE_BODY_REFUSALS` flat at 49; barrier census 1069/1595/7 (2671) -> 1077/1600/7 (2684).
 MODULES = 350               # .py files under src/pyfiji that parse
 # Batch 2026-12-04 (B33): `REFUSING_DEFS` 264 -> 248 (-16 net across B33-1..4); `WHOLE_BODY_REFUSALS` 49 -> 40; barrier census 1077/1600/7 (2684) -> 1082/1611/7 (2700).
-REFUSING_DEFS = 248         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 40    # of those, the ones `claim_audit.refusing_functions` also sees
+# Batch 2026-12-05 (B34): `REFUSING_DEFS` 248 -> 212 (-36 net across B34-1..4); `WHOLE_BODY_REFUSALS` 40 -> 32; barrier census 1082/1611/7 (2700) -> 1136/1651/7 (2794).
+REFUSING_DEFS = 212         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 32    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

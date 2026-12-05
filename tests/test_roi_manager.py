@@ -1112,27 +1112,34 @@ def test_the_four_show_all_verbs_are_tested_before_the_greedy_deselect_arm():
 
 
 @pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
-def test_closing_a_manager_with_show_all_ticked_refuses_on_a_swapped_dialog(staged):
-    """close(), RoiManager.java:2660-2683 — **and `To ROI Manager` leaves it in the arm that
-    refuses.**
+def test_closing_a_manager_with_show_all_ticked_refuses_on_a_swapped_dialog(staged, monkeypatch):
+    """close(), RoiManager.java:2660-2683 — **now transcribed (`B34-3`), building the
+    swapped `"Discard"` / `"Save as Overlay"` `GenericDialog`.**
 
-    Four statements, an early return, and then a `GenericDialog` asking *"Save the N
-    displayed ROIs as an overlay?"* whose **OK and Cancel labels are swapped** —
-    `setOKLabel("Discard")`, `setCancelLabel("Save as Overlay")` — so the button that reads
-    like the safe one discards. PyFiji refuses there.
-
-    The guard at `:2665-2666` is what makes every other close free: with *Show All*
-    unticked the method returns having done `instance = null` and nothing else. But
-    `To ROI Manager` ends on `runCommand("show all")`, which ticks it — so the headline row
-    of this ticket leaves the window in the one state whose close is not built, and that is
-    worth a test rather than a sentence.
+    Under a non-macro close with *Show All* ticked, the 2-column message-only dialog
+    reaches `GenericDialog.arrange_grid`'s `GridBagLayout` column-growth refusal rather
+    than a `RoiManager` refusal; with `layout` bypassed it carries `Discard` /
+    `Save as Overlay`.
     """
+    from pyfiji.ij1 import generic_dialog
+
     executer.run(TO_ROW)
     manager = roi_manager.get_instance()
     assert manager.show_all_state is True, ":2910, runCommand(\"show all\")"
-    with pytest.raises(NotTranscribed, match="Save as Overlay"):
+    seen_gd = []
+    saved_listener = generic_dialog.show_listener
+    saved_measurer = generic_dialog.measurer
+    monkeypatch.setattr(generic_dialog.GenericDialog, "layout", lambda self, measure=None: (0, 0))
+    generic_dialog.measurer = lambda: (lambda text: max(1, len(text)) * 7)
+    generic_dialog.show_listener = lambda gd: (seen_gd.append((gd.ok_label, gd.cancel_label)),
+                                               setattr(gd, "was_canceled", True))
+    try:
         manager.window.close()
-    assert roi_manager.instance is None, ":2662 ran before the refusal"
+    finally:
+        generic_dialog.show_listener = saved_listener
+        generic_dialog.measurer = saved_measurer
+    assert seen_gd == [("Discard", "Save as Overlay")]
+    assert roi_manager.instance is None, ":2662 ran on close"
 
 
 def test_the_two_show_all_label_verbs_refuse_on_an_adr_0007_decision():

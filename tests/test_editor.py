@@ -2868,7 +2868,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **316 -> 295 with Batch 31 (2026-12-03, B31)**: -21 net refusing defs across FFT, calibration/stats, batch/`IJ.run`/3D filters/rotator/splitter, and ROI/Z-axis modules.
     # **295 -> 264 with Batch 32 (2026-12-03, B32)**: -31 net refusing defs across bicubic/`MaximumFinder`, `ImageCalculator`/`Projector`/`ImageMath`/`FileSaver`, `IJ`/`RoiManager`, and global-cal/`OverlayCommands`/`Roi`.
     # **264 -> 248 with Batch 33 (2026-12-04, B33)**: -16 net refusing defs across `ThresholdAdjuster`/`ContrastAdjuster`/`HistogramPlot`/`HistogramWindow`, `GelAnalyzer`/`Analyzer`/`ParticleAnalyzer`/`ProfilePlot`, `Recorder`/`Concatenator`, and `StackLabeler`/`SurfacePlotter`/`Functions`/`Clipboard`/`FolderOpener`.
-    assert port_barrier.REFUSING_DEFS == 248
+    # **248 -> 212 with Batch 34 (2026-12-05, B34)**: -36 net refusing defs across `Filler`/`MontageMaker`/`ByteProcessor`/`FloatProcessor`, `Plot`/`Plot.*`/`HistogramWindow`, `Clipboard`/`Functions`/`Roi`/`RoiManager`/`Selection`/`ImagePlus`/`IJ`, and `FolderOpener`/`ListVirtualStack`/`Thresholder`/`HyperStackConverter`/`Animator`.
+    assert port_barrier.REFUSING_DEFS == 212
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3189,7 +3190,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **62 -> 61 with Batch 30 (2026-12-03, B30)**: -1 whole-body refusal (`LineGraphAnalyzer.analyze`).
     # **61 -> 49 with Batch 31 (2026-12-03, B31)**: -12 whole-body refusals retired across B31-1..B31-4.
     # **49 -> 40 with Batch 33 (2026-12-04, B33)**: -9 whole-body refusals retired across B33-1..B33-4.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 40
+    # **40 -> 32 with Batch 34 (2026-12-05, B34)**: -8 whole-body refusals retired across B34-1..B34-4.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 32
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3673,7 +3675,8 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # while `runMacro` / `getInfo` / `makeSelection` / `RoiManager` updates shifted exposed rows net -1.
     # **248 -> 247 with Batch 31 (`B31-1..4`)**: retired `CALIBRATE_ABSENT`, `PROCESSING_ABSENT`, `MEASURE_ABSENT`, `SPLIT_GREYS_ABSENT`, `DISTANCE_MAP_ABSENT`, `NOT_TRANSCRIBED` pins.
     # **247 -> 239 with Batch 33 (`B33-1..4`)**: retired named-absence pins across adjusters, histograms, gel/particle/profile, labeler, surface plotter, clipboard, and folder opener.
-    assert silent_arms.ROW_EXPOSURE == 239
+    # **239 -> 238 with Batch 34 (`B34-1..4`)**: retired docstring named-absence pins across `Filler`, `Histogram`, `MontageMaker`, and `Selection`.
+    assert silent_arms.ROW_EXPOSURE == 238
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

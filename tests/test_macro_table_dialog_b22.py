@@ -116,11 +116,11 @@ def test_b22_inventories_and_remaining_absences():
     assert {"createNonBlocking", "addImage"} <= set(Functions.DIALOG_MEMBERS)
     assert not (set(Functions.DIALOG_MEMBERS) & set(Functions.DIALOG_MEMBERS_ABSENT))
 
-    assert len(Functions.OPTIONS_ABSENT) == 5
+    assert len(Functions.OPTIONS_ABSENT) == 4
     for newly_built in (
         "wand", "points", "jfilechooser", "auto", "antialiasedtext",
         "flipfitsimages", "opengrayscale", "calibrate", "show all", "show",
-        "supportmacroundo", "mousewheel", "setijmenubar",
+        "supportmacroundo", "mousewheel", "setijmenubar", "savebatchoutput",
     ):
         assert newly_built not in Functions.OPTIONS_ABSENT
 

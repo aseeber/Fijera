@@ -485,37 +485,38 @@ def test_the_one_throw_is_ij1s_own_and_it_is_declared():
 
 
 def test_the_five_methods_that_end_at_draw_string_all_refuse_and_name_it(monkeypatch):
-    """Seven of this ticket's nine new refusals reach one absent mechanism.
-
-    `ImageProcessor.drawString` rasterises through a `BufferedImage` under a `Graphics2D`
-    with `Java2.setAntialiasedText` (`:1439-1467`) — what
-    [#335](https://github.com/aseeber/PyFiji/issues/335) named and
-    `hyper_stack_maker.label_hyperstack` already refuses on. Measuring the string is not the
-    missing half; `fonts.java_string_bounds_width` does that already.
-
-    Asserted as a set so a future rasteriser retires them together rather than one at a time.
+    """All five `Filler` drawing/labeling methods previously stopped at `drawString` now run
+    (Batch 34, `B34-1`): `_draw_label`, `_draw_particle_labels`, and both `_label` macro arms.
     """
+    from pyfiji.ij1 import results_table
+
     f = filler.Filler()
-    f.arg, f.imp, f.roi = "label", None, None
-    with pytest.raises(NotTranscribed, match="drawString"):
-        f._draw_label(fs._plane("plain8"))
-    with pytest.raises(NotTranscribed, match="drawString"):
-        f._draw_particle_labels(fs._plane("plain8"))
-    # `_label`'s two macro arms, past the two refusals that normally return first: the
-    # click test at `:124` and the counter test at `:128`. Both have to be got out of the
-    # way, and they are the two ij1 puts in front of the drawing.
-    monkeypatch.setattr(analyzer, "get_counter", lambda: 3)
+    f.arg, f.imp = "label", None
+    f.roi = roi_module.Roi(4, 4, 8, 8)
+    plane = fs._plane("plain8")
+    monkeypatch.setattr(analyzer, "get_counter", lambda: 1)
+    assert f._draw_label(plane) is not None
+
+    rt = results_table.ResultsTable()
+    rt.increment_counter()
+    rt.set_value("X", 0, 8.0)
+    rt.set_value("Y", 0, 8.0)
+    rt.add_value("X", 8.0)
+    rt.set_value(results_table.ResultsTable.X_CENTROID, 0, 8.0)
+    rt.set_value(results_table.ResultsTable.Y_CENTROID, 0, 8.0)
+    saved_rt = analyzer.get_results_table()
+    analyzer.set_results_table(rt)
     IJ.set_macro_running(True)
     try:
+        assert f._draw_particle_labels(plane) is not None
         analyzer.first_particle = analyzer.last_particle = 0
-        with pytest.raises(NotTranscribed, match="drawString"):
-            f._label(fs._plane("plain8"))
-        analyzer.first_particle, analyzer.last_particle = 0, 2
-        with pytest.raises(NotTranscribed, match="drawString"):
-            f._label(fs._plane("plain8"))
+        assert f._label(plane) is not None
+        analyzer.first_particle, analyzer.last_particle = 0, 0
+        assert f._label(plane) is not None
     finally:
         IJ.set_macro_running(False)
         analyzer.first_particle = analyzer.last_particle = 0
+        analyzer.set_results_table(saved_rt)
 
 
 def test_the_text_and_arrow_selections_refuse_by_name_where_ij1_would_have_drawn():

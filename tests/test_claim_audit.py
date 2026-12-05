@@ -664,8 +664,8 @@ def test_a_def_that_only_raises_is_not_a_transcription():
     > keeps `AutoThresholder` and moves its split from the *method* to the *arm*:
     > `getThreshold` is transcribed now and `Otsu` is one of the fifteen that are not.
     """
-    assert "_refuse" in ca.refusing_functions("ij1/threshold_adjuster.py")
-    assert "scale_down" not in ca.refusing_functions("ij1/threshold_adjuster.py")
+    assert "_refuse" in ca.refusing_functions("ij1/plot.py")
+    assert "to_shape" not in ca.refusing_functions("ij1/plot.py")
     assert "get_threshold" not in ca.refusing_functions("ij1/auto_thresholder.py")
     assert ca.transcribes("AutoThresholder", "getThreshold")
     assert ca.transcribes("AutoThresholder", "getMethods")

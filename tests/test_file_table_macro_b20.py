@@ -61,12 +61,12 @@ def _clean_b20_state():
 
 def test_file_and_table_partitions_and_remaining_absences():
     assert not (set(Functions.FILE_MEMBERS) & set(Functions.FILE_MEMBERS_ABSENT))
-    assert Functions.FILE_MEMBERS_ABSENT == ("openUrlAsString", "openDialog")
+    assert Functions.FILE_MEMBERS_ABSENT == ()
     assert Functions.FILE_PREFIXES == ("setDefaultDir", "getDefaultDir")
     assert Functions.FILE_PREFIXES_ABSENT == ()
     assert Functions.FILE_MEMBERS_ABSENT2 == ()
     assert Functions.FILE_PREFIXES_ABSENT2 == ()
-    assert Functions.FILE_ABSENT_COUNT == 2
+    assert Functions.FILE_ABSENT_COUNT == 0
 
     assert not (set(Functions.TABLE_MEMBERS) & set(Functions.TABLE_MEMBERS_ABSENT))
     assert Functions.TABLE_PREFIXES_ABSENT == ()
@@ -94,13 +94,9 @@ def test_file_and_table_partitions_and_remaining_absences():
             assert f'"{m}"' in table_chain, m
 
     # Batch 23 (`B23-2`): `Table.setLocAndSize` and `Table.setLocationAndSize` landed.
+    # Batch 34 (`B34-3`): `File.openUrlAsString` and `File.openDialog` landed.
     assert Functions.TABLE_MEMBERS_ABSENT == ()
-    for src, expected in (
-        ('s = File.openUrlAsString("http://example.com");', "File.openUrlAsString"),
-        ('s = File.openDialog("Pick");', "File.openDialog"),
-    ):
-        with pytest.raises(NotTranscribed, match=expected):
-            Interpreter().run_with_argument(src, None)
+    assert Functions.FILE_MEMBERS_ABSENT == ()
 
     for bad_src in ('s = File.noSuchMember("x");', "Table.noSuchMember();"):
         with pytest.raises(MacroError) as caught:

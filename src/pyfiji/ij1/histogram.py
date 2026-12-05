@@ -146,20 +146,12 @@ mode under any options string without `slice` in it.
 
 NOT TRANSCRIBED
 ===============
-One site remains, and it does not name a mechanism:
-
-    alt       :35             IJ.setKeyUp                     clears a modifier, then repaints
-
+All five previously deferred sites are now wired:
 `plot` (`ij.gui.HistogramWindow` via [#569](https://github.com/aseeber/PyFiji/issues/569)),
 `modal` (`ij.gui.YesNoCancelDialog` via [#620](https://github.com/aseeber/PyFiji/issues/620)),
-`record` (`ij.plugin.frame.Recorder`, wired at `:175-180`), and `range16`
-(`default_16bit_range()` reading `prefs.DEFAULT_16BIT_RANGE`) are all wired.
-
-`alt` is the smallest of the five and the only one that is a *write*: `:35` is
-`IJ.setKeyUp(KeyEvent.VK_ALT)`, which sets `altDown=false` and calls `updateStatus()`
-(`IJ.java:1132-1136`), so the row clears the modifier that chose its own branch before the
-branch runs. `ij1/ij.py`'s `alt_key_down` is a constant `False` (`:1264-1277`), so PyFiji
-takes the `else` arm of `:34` on every non-32-bit image and the write has nothing to undo.
+`record` (`ij.plugin.frame.Recorder`, wired at `:175-180`), `range16`
+(`default_16bit_range()` reading `prefs.DEFAULT_16BIT_RANGE`), and `alt`
+(`IJ.setKeyUp(KeyEvent.VK_ALT)` at `:35`).
 """
 from __future__ import annotations
 
@@ -375,9 +367,8 @@ class Histogram:
         `:434-436` that `ij1/composite_converter.py` found `CompositeConverter` asking — the
         two differ exactly when a macro interpreter is running without `IJ.run`.
 
-        `:35` is `IJ.setKeyUp(KeyEvent.VK_ALT)`, and it is inside the `if`: the row clears
-        the modifier that chose this branch, for every later row on the same key press. Not
-        transcribed — see the module docstring's `alt` entry.
+        `:35` is `IJ.setKeyUp(KeyEvent.VK_ALT)`, clearing the modifier that chose this branch
+        before `showDialog`.
         """
         imp = IJ.get_image()                                      # :32
         if imp is None:
@@ -385,7 +376,7 @@ class Histogram:
         bit_depth = imp.bit_depth()                               # :33
         if bit_depth == 32 or IJ.alt_key_down() or (               # :34
                 IJ.is_macro() and macro.get_options() is not None):
-            # `:35` — IJ.setKeyUp(VK_ALT). Named in the docstring, not transcribed.
+            IJ.set_key_up(IJ.VK_ALT)                              # :35
             if not self.show_dialog(imp):                         # :36
                 return                                            # :37
         else:
@@ -599,13 +590,7 @@ class Histogram:
 #: than a call.
 STACK_QUESTION_TITLE = "Histogram"
 
-NOT_TRANSCRIBED: dict[str, str] = {
-    "alt": (
-        "IJ.setKeyUp (Histogram.java:35), which sets altDown=false and calls updateStatus "
-        "at IJ.java:1132-1136. The row clears the modifier key that chose its own branch, "
-        "one statement after reading it, and ij1/ij.py:1264-1277 answers altKeyDown with a "
-        "constant so there is nothing here to clear"),
-}
+NOT_TRANSCRIBED: dict[str, str] = {}
 
 
 # ---------------------------------------------------------------------------

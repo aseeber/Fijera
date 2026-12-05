@@ -178,7 +178,11 @@ jobs:
             tests/test_adjusters_histograms_b33.py \
             tests/test_gel_analyzer_particle_profile_b33.py \
             tests/test_recorder_fidelity_b33.py \
-            tests/test_labeler_surface_clipboard_vstack_b33.py
+            tests/test_labeler_surface_clipboard_vstack_b33.py \
+            tests/test_drawing_processors_b34.py \
+            tests/test_plot_histogram_b34.py \
+            tests/test_macro_roi_clipboard_b34.py \
+            tests/test_stacks_thresholder_animator_b34.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})
