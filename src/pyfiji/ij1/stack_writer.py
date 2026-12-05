@@ -126,7 +126,6 @@ import pathlib
 from pyfiji.ij1 import generic_dialog, prefs
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import FONT10, IJ, add_separator
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `private static final String DIR_KEY`, `:18` — the preference this row remembers its
 #: output folder in, and the key whose *default* refused until
@@ -229,18 +228,6 @@ NOT_TRANSCRIBED_SENTENCE = (
     "on one, so this sentence spells the one just ONE of the two stops at. No "
     "committed cell reaches either of them: the "
     "reference's folder does not exist, so :80's IJ.error returns three statements earlier")
-
-
-def _refuse():
-    """One raiser, so the write loop says one sentence.
-
-    `avi_reader._refuse`'s contract, with one difference worth naming: that module's
-    sentence is a *live* refusal and this one is not. `MENU_GAPS` is empty here since
-    [#500](https://github.com/aseeber/PyFiji/issues/500), so nothing hands this string to
-    `NeedsMechanism` and nothing in `command_survey` counts it — it is reached only by a
-    click on a machine where the folder exists.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
 
 
 #: `IJ.error`'s title at `:49`, which is the class's own name where `:80`'s is a menu path.

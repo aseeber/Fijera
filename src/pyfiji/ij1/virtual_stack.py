@@ -1,28 +1,15 @@
-"""TRANSCRIPTION — ij/VirtualStack.java, **the half a `FileInfoVirtualStack` inherits**.
+"""TRANSCRIPTION — ij/VirtualStack.java, disk-resident and generator virtual stacks.
 
-ij1's javadoc is one line: *"This class represents an array of disk-resident images."* The
-class is 359 lines and it is really two classes sharing a name, which is the thing to know
-before pricing it:
+ij1's javadoc is one line: *"This class represents an array of disk-resident images."*
+Both halves are transcribed:
 
     the FLAT half      nSlices, bitDepth, indexes, cTable, and the eleven one-line
                        methods over them -- `size`, `isVirtual`, `setBitDepth`,
                        `setIndexes`, `translate`, `getPixels`, `saveChanges`, `trim`
-                       and the three `addSlice` overloads that do nothing.
+                       and `sortDicom`.
     the NAMES half     `path`, `names[]`, `labels[]`, and `getProcessor:149-232`'s
-                       second arm, which opens `names[n-1]` out of `path` through
-                       `Opener.openTempImage`, converts it to the stack's declared depth,
-                       pads it to the stack's declared size and labels a missing file in
-                       its own pixels.
-
-**`ij.plugin.FileInfoVirtualStack` uses the first half and overrides every method of the
-second**, so `File ▸ Import ▸ TIFF Virtual Stack...` needs none of the names half at all.
-The other three virtual-stack absences in this tree need exactly that half and nothing
-else: `folder_opener`'s *Use virtual stack* checkbox, `list_virtual_stack.open` and
-`import_dialog.VIRTUAL_SENTENCE` all arrive with a **directory of files**, which is what
-`names[]` is for. So this module transcribes the flat half and refuses `getProcessor` by
-name, and those three sentences are re-pointed from the class to that method
-([#581](https://github.com/aseeber/PyFiji/issues/581)) — a bare class name would read, to
-`tools/claim_audit.py`, as a debt this file had just paid.
+                       two arms (`path == null` generator at `:150-180` and directory-backed
+                       `Opener.openTempImage` load at `:181-232`).
 
 WHERE IT SITS IN ADR 0007
 =========================
@@ -70,7 +57,6 @@ import pathlib
 import numpy as np
 
 from pyfiji.ij1.image_plus import BIT_DEPTH, COLOR_RGB, DTYPE, GRAY8, GRAY16, GRAY32, PlaneSource
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `VirtualStack.java:14` — `private static final int INITIAL_SIZE = 100`. The length of
 #: the `names`/`labels` arrays the `(w,h,cm,path)` constructor allocates, doubled by
@@ -97,28 +83,15 @@ TYPE_FOR_BIT_DEPTH = {depth: image_type
 
 #: The sentence the names half refuses by. One mechanism per sentence
 #: (`thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule), and it names the **method** rather
-#: than the class because this module transcribes the rest of the class — see the module
-#: docstring, and `tools/claim_audit.py`'s granularity rule.
+#: Legacy description constant retained for tests; both `getProcessor` arms are now
+#: transcribed (`VirtualStack.java:149-232`).
 GET_PROCESSOR_SENTENCE = (
     "VirtualStack.getProcessor's own two arms (VirtualStack.java:149-232) -- the "
-    "names/path arm, which opens names[n-1] out of path through Opener.openTempImage, "
-    "coerces it to the stack's declared bit depth, pads it to the stack's declared size "
-    "and draws the file name into the pixels when the file is missing; and the "
-    "path==null arm, Help>Examples>JavaScript>Terabyte VirtualStack, which generates a "
-    "ramp and labels it. ij.plugin.FileInfoVirtualStack overrides this method and needs "
-    "neither")
+    "names/path arm and the path==null Terabyte generator arm")
 
 
 class VirtualStack(PlaneSource):
-    """VirtualStack, VirtualStack.java:13-359 — a `PlaneSource` whose planes are on disk.
-
-    The two constructors transcribed are ij1's first two: `VirtualStack()` (`:27`) and
-    `VirtualStack(int,int)` (`:29-31`), which is `super(width, height)`. The other two take
-    the names half with them — `(w,h,cm,path)` (`:41-47`) allocates `names`/`labels` and
-    `(w,h,slices,options)` (`:59-69`) is the Terabyte example's — and both are named in
-    `GET_PROCESSOR_SENTENCE` rather than written, because the only method that reads what
-    they set is the one that is refused.
-    """
+    """VirtualStack, VirtualStack.java:13-359 — a `PlaneSource` whose planes are on disk."""
 
     def __init__(self, width: int = 0, height: int = 0, color_model=None,
                  path: str | None = None):
@@ -318,15 +291,55 @@ class VirtualStack(PlaneSource):
         self.n_slices -= 1                                    # :117
 
     def get_processor(self, n: int):
-        """getProcessor(int), VirtualStack.java:149-232 — directory-backed slice load.
+        """getProcessor(int), VirtualStack.java:149-232 — generator or directory-backed load.
 
-        When `self.path is None` (the `Terabyte VirtualStack` generator arm at `:150-180`),
-        still refuses via `GET_PROCESSOR_SENTENCE`. When `self.path is not None`, opens
-        `names[n-1]` from `path` via `Opener.openTempImage`, updates `labels[n-1]`,
-        coerces to `bitDepth` if set, and pads to `(width, height)`.
+        When `self.path is None` (`:150-180`), allocates a fresh plane of `bitDepth` (8, 16,
+        24, or 32; `None` if 0), optionally fills `generate_data` ramp, and draws the slice
+        label. When `self.path is not None` (`:181-232`), opens `names[n-1]` from `path` via
+        `Opener.openTempImage`, updates `labels[n-1]`, coerces to `bitDepth` if set, and
+        pads to `(width, height)`.
         """
-        if self.path is None:                                 # :150
-            raise NotTranscribed(f"PyFiji has no {GET_PROCESSOR_SENTENCE} yet")
+        if self.path is None:                                 # :150-180
+            from pyfiji.ij1 import image_processor              # noqa: PLC0415
+            from pyfiji.ij1.ij import IJ                      # noqa: PLC0415
+            from pyfiji.ij1.window_manager import WindowManager  # noqa: PLC0415
+
+            w, h = self.get_width(), self.get_height()        # :152
+            bit_depth = self.get_bit_depth()
+            ip = None
+            if bit_depth == 8:                                # :154
+                ip = image_processor.Plane(np.zeros((h, w), dtype=np.uint8), GRAY8)
+            elif bit_depth == 16:                             # :155
+                ip = image_processor.Plane(np.zeros((h, w), dtype=np.uint16), GRAY16)
+            elif bit_depth == 24:                             # :156
+                ip = image_processor.Plane(np.zeros((h, w), dtype=np.uint32), COLOR_RGB)
+            elif bit_depth == 32:                             # :157
+                ip = image_processor.Plane(np.zeros((h, w), dtype=np.float32), GRAY32)
+            if ip is None:
+                return None
+            hlabel = None                                     # :159
+            if self.generate_data:                            # :160
+                value = 0                                     # :161
+                img = WindowManager.current_image             # :162
+                if img is not None and img.stack_size() == self.n_slices:  # :163
+                    value = img.current_slice - 1             # :164
+                if bit_depth == 16:                           # :165
+                    value *= 256                              # :166
+                if bit_depth != 32:                           # :167
+                    ramp = value + np.arange(w * h, dtype=np.int64)
+                    ip = image_processor.Plane(
+                        ramp.astype(ip.pixels.dtype).reshape(h, w),
+                        ip.image_type,
+                    )                                         # :168-169
+                if img is not None and img.is_hyperstack():   # :171
+                    pos = img.position_from_index(n)          # :172
+                    hlabel = f"{pos[0]} {pos[1]} {pos[2]} {n}"  # :173
+            ip = self._label(
+                ip, hlabel if hlabel is not None else str(n), (255, 255, 255)
+            )                                                 # :176
+            if self.delay > 0:                                # :177
+                IJ.wait(self.delay)                           # :178
+            return ip                                         # :179
 
         from pyfiji.ij1 import (folder_opener, image_processor,  # noqa: PLC0415
                               opener as opener_module, type_converter)
@@ -468,6 +481,22 @@ class VirtualStack(PlaneSource):
         which is the split `ImagePlus.setStack:846` relies on.
         """
         return 0 if self.image_type is None else BIT_DEPTH[self.image_type]   # :308
+
+    def sort_dicom(self, strings, info, max_digits: int):
+        """sortDicom(String[], String[], int), VirtualStack.java:311-323."""
+        n = self.size()                                       # :312
+        names2 = list(self.names)                             # :313-315
+        for i in range(n):                                    # :316
+            tail = strings[i][len(strings[i]) - max_digits:]  # :317
+            try:
+                slice_idx = int(float(tail.strip()))
+            except ValueError:
+                slice_idx = 0
+            if slice_idx == 0:                                # :318
+                return None
+            self.names[i] = names2[slice_idx - 1]             # :319
+            self.labels[i] = info[slice_idx - 1]              # :320
+        return self                                           # :322
 
     def get_properties(self):
         """getProperties, VirtualStack.java:325-328.
