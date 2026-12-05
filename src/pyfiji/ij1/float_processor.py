@@ -254,8 +254,8 @@ def convolve3x3(pixels, kernel, roi=None):
 BLUR_MORE_SCALE = np.float32(0.11111111)
 
 
-def filter_(pixels, filter_type, roi=None):
-    """`filter(int)` -> `filter3x3(type, null)`, FloatProcessor.java:576-578 and :616-641.
+def filter_(pixels, filter_type, roi=None, kernel=None):
+    """`filter(int)` -> `filter3x3(type, kernel)`, FloatProcessor.java:576-578 and :581-661.
 
         case BLUR_MORE:                                                   :616-628
             pixels[p] = (v1+v2+v3+v4+v5+v6+v7+v8+v9)*0.11111111f;         :627
@@ -263,34 +263,22 @@ def filter_(pixels, filter_type, roi=None):
             float sum1 = v1 + 2*v2 + v3 - v7 - 2*v8 - v9;                 :638
             float sum2 = v1 + 2*v4 + v7 - v3 - 2*v6 - v9;                 :639
             pixels[p] = (float)Math.sqrt(sum1*sum1 + sum2*sum2);          :640
+        case CONVOLVE:                                                    :642-657
+            delegates to `convolve3x3(pixels, kernel, roi=roi)`
 
-    **Both arms are float32 left to right and neither is clamped**, which is two divergences
-    from the integer classes in three lines:
-
-    * `BLUR_MORE` **multiplies by a literal** where `ByteProcessor.java:600` and
-      `ShortProcessor.java:698` write `(sum+4)/9` in `int`. `BLUR_MORE_SCALE` above is why
-      that is not a rewriting of the same arithmetic. The eight adds are rounded to single
-      precision one at a time, so the accumulation order is part of the answer.
-    * `FIND_EDGES` has **no `if (result>...)` line**. The byte arm clamps at 255 and the
-      short arm at 65535; this one writes an infinity if the sums produce one. The `sqrt`
-      itself is Java's `Math.sqrt(double)`, so the float32 sum of squares is widened, the
-      root taken at double precision and the answer narrowed once — `2 * v2` is an `int`
-      times a `float` and stays `float`, which is why the widening happens exactly at the
-      call and not before it.
-
-    There is no `filterEdge` here and no `width==1` short circuit, for the reasons
-    `short_processor.filter_` gives: `filter3x3`'s window clamps at the plane's edge and
-    `ImageProcessor.smooth`/`findEdges` hold the width test one level up.
+    Other `filter_type` values are no-ops matching `FloatProcessor.filter3x3`'s switch
+    having no `default` write (`:616-658`).
     """
-    from pyfiji.ij1 import image_processor, shortfall
+    from pyfiji.ij1 import image_processor
 
-    if filter_type not in (image_processor.BLUR_MORE, image_processor.FIND_EDGES):
-        raise shortfall.NotTranscribed(
-            f"FloatProcessor.filter3x3 (:585-661) has three cases and PyFiji reaches "
-            f"CONVOLVE through convolve3x3; filter type {filter_type} is not one of "
-            f"BLUR_MORE or FIND_EDGES and this class has no arm for it")
+    if filter_type == image_processor.CONVOLVE:
+        if kernel is None:
+            return np.array(java_float(pixels), dtype=np.float32, copy=True)
+        return convolve3x3(pixels, kernel, roi=roi)
     src = java_float(pixels)
     out = np.array(src, dtype=np.float32, copy=True)
+    if filter_type not in (image_processor.BLUR_MORE, image_processor.FIND_EDGES):
+        return out
     window, (rx, ry, rw, rh) = image_processor.neighbourhood_3x3(src, roi)
     if rw <= 0 or rh <= 0:
         return out
@@ -370,7 +358,7 @@ def multiply(pixels, value):
         return java_float(np.asarray(pixels, dtype=np.float32) * c)   # :470
 
 
-def process(pixels, op, value, dmin=0.0, dmax=0.0):
+def process(pixels, op, value, dmin=0.0, dmax=0.0, fill_color=None):
     """`process(int,double)`, FloatProcessor.java:446-514 — **float32, and no clamp at all**.
 
         float c = (float)value;
@@ -424,15 +412,8 @@ def process(pixels, op, value, dmin=0.0, dmax=0.0):
     at single — one line, two widths, and the same shape the other three implementations use.
     """
     # Local, because `image_processor` reaches *this* module from four of its own functions
-    # and a module-scope import here would close the cycle. `shortfall` imports nothing
-    # (#118) and could be at the top; it is beside its partner so the pair reads as one.
-    from pyfiji.ij1 import image_processor, shortfall
-
-    if op not in image_processor.TABLE_OPS and op != image_processor.ABS:
-        raise shortfall.NotTranscribed(
-            f"FloatProcessor.process's op {op} (:446-514): FILL (:459-461) has no caller "
-            f"in PyFiji. GAMMA (:472-477) was named beside it until #556, which built it "
-            f"for Process > Math > Gamma...")
+    # and a module-scope import here would close the cycle.
+    from pyfiji.ij1 import image_processor
 
     # `errstate` and not a special case, for `java_float`'s reason: an overflow to infinity,
     # an invalid `0*inf` and a `log(0)` are all Java's answers, and only the warning is
@@ -451,6 +432,9 @@ def process(pixels, op, value, dmin=0.0, dmax=0.0):
             min2 = java_float(dmin)                             # :450
             max2 = java_float(dmax)                             # :451
             v2 = java_float(max2 - java_float(v1 - min2))       # :457
+        elif op == image_processor.FILL:                        # :459-461
+            fill_val = c if fill_color is None else java_float(fill_color)
+            v2 = np.full(v1.shape, fill_val, dtype=np.float32)
         elif op == image_processor.SET:                         # :465
             v2 = np.full(v1.shape, c, dtype=np.float32)
         elif op == image_processor.ADD:                         # :467
@@ -494,8 +478,10 @@ def process(pixels, op, value, dmin=0.0, dmax=0.0):
             v2 = java_float(np.abs(wide))
         elif op == image_processor.MINIMUM:                     # :498-502
             v2 = np.where(v1 < float(value), c, v1)
-        else:                                                   # MAXIMUM, :503-508
+        elif op == image_processor.MAXIMUM:                     # :503-508
             v2 = np.where(v1 > float(value), c, v1)
+        else:                                                   # default, :509-510
+            v2 = v1
 
         return java_float(v2)                                   # :510
 

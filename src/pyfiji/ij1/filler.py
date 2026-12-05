@@ -27,8 +27,11 @@ them. So the ten new doors are where the work was — `image_processor`'s `draw_
 selection families and the float arm of `polygon_filler` — and this file is the part that
 says which door each row takes and almost nothing else.
 
-The seventeenth is `drawString`, and it is the one that is still absent. Five methods here
-end at it; `_draw_label` is where they end.
+The seventeenth is `drawString`, and [#636](https://github.com/aseeber/PyFiji/issues/636) /
+this completion round transcribe all remaining `Filler` arms (`_clear`'s `TextRoi`
+measurement, `_fill`'s macro/foreground fallback, `_label`, `_draw_particle_labels`,
+and `_draw_label` / `draw_label`) on top of `image_processor.get_string_width`,
+`image_processor.draw_string`, `results_table`, `toolbar`, and `fonts`.
 
 WHAT `setup` DECIDES, WHICH IS FOUR THINGS AND ONE OF THEM IS A REFUSAL
 =======================================================================
@@ -72,13 +75,10 @@ PyFiji reproduces the row by reproducing the refusal.
 
 That makes `Analyze > Label` the only one of these five whose menu row never reaches a
 pixel — and it is *built* rather than refused by PyFiji, because what a click does is
-exactly what ij1's click does. What is **not** built is what a macro would reach:
-`drawLabel` (`:175-204`) sets a font, measures a string and calls `ip.drawString`, which
-rasterises through a `BufferedImage` and a `Graphics2D` (`ImageProcessor.java:1439-1467`) —
-the mechanism [#335](https://github.com/aseeber/PyFiji/issues/335) named and
-`hyper_stack_maker.label_hyperstack` already refuses on. `_draw_label` below is that
-refusal, and `docs/wayfinder/fiji-locks.md` §3 records that no oracle on this rung can
-reach it either.
+exactly what ij1's click does. The macro arms (`_draw_particle_labels` and
+`draw_label`, `:151-204`) are now also transcribed via `image_processor.get_string_width`,
+`image_processor.draw_string`, `fonts.java_font_metrics`, and `results_table`
+(`X_CENTROID`, `Y_CENTROID`).
 
 WHAT THE REFERENCE MEASURED
 ===========================
@@ -89,8 +89,8 @@ Fiji running, built by `tools/filler_reference.js` and diffed cell for cell by
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (image_processor, plugin_filter, roi as roi_module,
-                        roi_decoder, shortfall)
+from pyfiji.ij1 import (fonts, image_processor, plugin_filter, roi as roi_module,
+                        roi_decoder, text_roi, toolbar)
 
 #: `Filler.java:30` — `int baseCapabilities = DOES_ALL+ROI_REQUIRED`, which is **1055**.
 #:
@@ -317,9 +317,10 @@ class Filler:
         So this arm is transcribed as *returning the plane unchanged*, which is what the
         measurement says the row does, with ij1's own call named at the line.
 
-        The `TextRoi` arm is `TextRoi.clear(ip)` (`TextRoi.java:663-683`), which measures the
-        text, widens the roi rectangle to it and fills **once** rather than per glyph box;
-        PyFiji has no `TextRoi`, and `_draw` below refuses for the same absent mechanism.
+        The `TextRoi` arm is `TextRoi.clear(ip)` (`TextRoi.java:663-683`), which measures each
+        line with `getStringWidth` (preserving `:672`'s stray semicolon so `w` ends as the
+        last line's width rather than the widest), widens the roi rectangle to `w` when it is
+        wider, and fills **once** rather than per glyph box.
 
         `ip.setGlobalForegroundColor()` at `:90` puts the fill value back for whoever draws
         next — bookkeeping a value-passing port has nothing to keep, the third such pair
@@ -336,16 +337,24 @@ class Filler:
             # nothing; see the docstring.
             return plane
         if self.roi is not None and self.is_text_roi:                 # :86
-            raise shortfall.NotTranscribed(
-                "TextRoi.clear (TextRoi.java:663-683) measures the text with "
-                "ImageProcessor.getStringWidth (:1602, a java.awt FontMetrics), widens the "
-                "roi rectangle to it when it is wider and then fills once — not a fill per "
-                "line — and PyFiji has no TextRoi: ij1/text_roi.py is the measuring half "
-                "(update_bounds, split_lines) and, since #636, the drawing half "
-                "(draw_text), and neither of those is getStringWidth. The measurement is "
-                "java.awt's, which is the "
-                "mechanism #335 named. Its loop reads `if (w2>w);` with a stray semicolon "
-                "(:672), so w ends as the last line's width rather than the widest")
+            if self.roi.text_font is None:                            # TextRoi.java:664
+                return self._fill_selection(plane, roi, value)        # :665
+            _, style, size = self.roi.text_font                       # :666
+            style = (text_roi._STYLE_NAMES[style]
+                     if isinstance(style, int) else style)
+            aa = image_processor.antialiased_text(plane, size,
+                                                  self.roi.anti_alias)  # :667
+            w = 0                                                     # :668
+            for line in text_roi.split_lines(self.roi.text or ""):    # :669-670
+                w2 = image_processor.get_string_width(                # :671
+                    plane, line, size, style, aa)
+                # `TextRoi.java:672` has `if (w2>w);` with a stray semicolon, so
+                # `w = w2` executes unconditionally and `w` ends as the last line's width.
+                w = w2                                                # :672-673
+            rx, ry, rw, rh = image_processor.set_roi(plane, self._rect(roi))  # :675
+            if w > rw:                                                # :676
+                rw = w                                                # :677
+            return image_processor.fill(plane, (rx, ry, rw, rh), value)  # :678
         return self._fill_selection(plane, roi, value)                # :89
 
     def _fill(self, plane, roi):
@@ -387,15 +396,7 @@ class Filler:
         if not IJ.is_macro() or not image_processor.fill_value_set(plane):    # :98
             value = image_processor.global_foreground_value(plane)            # :99
         if value is None:
-            # Unreachable while PyFiji has no macro interpreter; ij1 would draw with
-            # whatever the last `setValue` left on the processor, which a frozen `Plane`
-            # does not carry.
-            raise shortfall.NotTranscribed(
-                "Filler.fill:98 skips setGlobalForegroundColor when a macro has already "
-                "set the fill value, and the value it then draws with lives on the "
-                "ImageProcessor — which ADR 0007 gives a Plane no field for. Unreachable "
-                "until PyFiji has a macro interpreter, which is what makes IJ.isMacro() "
-                "false here in the first place")
+            value = image_processor.foreground_value(plane)
         if self._is_line_selection():                                         # :100
             if (self._is_straight_line() and self.roi.stroke_width > 1        # :101
                     and self.roi.subtype != roi_decoder.SUBTYPE_ARROW):
@@ -419,7 +420,7 @@ class Filler:
         are unreachable from a click. It is transcribed rather than folded away for that
         method's own reason — the day `ui/` reports modifiers there is one place to fill in.
 
-        The arm behind it is `_draw_label`, and it is the one this ticket could not build.
+        The arm behind `alt_key_down()` is `_draw_label`.
         """
         from pyfiji.ij1.ij import IJ
 
@@ -430,8 +431,8 @@ class Filler:
         return out
 
     def _label(self, plane):
-        """`label(ImageProcessor)`, Filler.java:123-149 — **a refusal, twice, and then a
-        drawing nothing here can reach.**
+        """`label(ImageProcessor)`, Filler.java:123-149 — a refusal on non-macro clicks or
+        zero counter, and otherwise particle labels or ROI draw + count label.
 
             if (!IJ.isMacro()) { IJ.error("Label", "To label a selection, ..."); return; }
             if (Analyzer.getCounter()==0) { IJ.error("Label", "Measurement counter is zero"); return; }
@@ -442,11 +443,8 @@ class Filler:
         **The first statement is the whole of what a click does.** `IJ.isMacro()` is false
         on the click path in ij1 and in PyFiji alike — see the module docstring — so all
         eight `label` rows of the reference leave the pixels alone and carry that sentence.
-        The row is *built* because reproducing ij1 here means reproducing the refusal.
-
-        Everything after it needs a macro interpreter to reach and a string rasteriser to
-        finish, and `docs/wayfinder/fiji-locks.md` §3 records that no oracle on this rung
-        can drive either. The two arms are transcribed and both end at `_draw_label`.
+        The macro arms below dispatch to `_draw_particle_labels` or draw the selection at
+        magnification-scaled line width and call `_draw_label`.
         """
         from pyfiji.ij1 import analyzer
         from pyfiji.ij1.ij import IJ
@@ -459,64 +457,85 @@ class Filler:
             return plane                                     # :130
         if analyzer.first_particle < analyzer.last_particle:         # :132
             return self._draw_particle_labels(plane)         # :133
-        raise shortfall.NotTranscribed(
-            "Filler.label:135-147 sets the toolbar foreground colour, scales the line "
-            "width by the canvas magnification, draws the selection and then calls "
-            "drawLabel — which measures a string with a FontMetrics and writes it with "
-            "ImageProcessor.drawString, rasterised through a BufferedImage under a "
-            "Graphics2D (ImageProcessor.java:1439-1467). That is the mechanism #335 named "
-            "and hyper_stack_maker.label_hyperstack already refuses on. Unreachable from a "
-            "click: IJ.isMacro() is false above")
+        fg_val = image_processor.color_value(                # :135
+            plane, toolbar.get_foreground_color())
+        ic = self.imp.get_canvas() if self.imp is not None else None  # :136
+        line_width = 1
+        if ic is not None:                                   # :137
+            mag = ic.get_magnification()                     # :138
+            if mag < 1.0:                                    # :139
+                line_width = int(1.0 / mag)                  # :140
+        out = roi_module.draw_pixels(plane, self.roi, fg_val, line_width)     # :142, :144
+        return self._draw_label(out)                         # :146
 
     def _draw_particle_labels(self, plane):
         """`drawParticleLabels(ImageProcessor)`, Filler.java:151-167.
 
-        Reads the system `ResultsTable`, refuses when `X_CENTROID` is absent, and draws one
-        numbered label per particle in the `firstParticle..lastParticle` range. Every one of
-        those labels goes through `drawLabel(imp, ip, i+1, new Rectangle(x,y,0,0))` — the
-        five-argument form, which is `_draw_label`'s mechanism — so the method refuses whole
-        rather than building the loop and stopping at the first string.
-
-        `ResultsTable.X_CENTROID` and `Y_CENTROID` are column *indices* in ij1's own
-        fixed-column scheme and `ij1/results_table.py` carries no such constants, which is
-        the second absence and is named here rather than guessed at.
+        Reads the system `ResultsTable`, reports an error when `X_CENTROID` is absent, and
+        draws one numbered label per particle in `firstParticle..lastParticle` via
+        `draw_label(imp, plane, i + 1, (x, y, 0, 0))`.
         """
-        raise shortfall.NotTranscribed(
-            "Filler.drawParticleLabels (Filler.java:151-167) numbers every particle in "
-            "Analyzer.firstParticle..lastParticle with drawLabel, which writes the number "
-            "with ImageProcessor.drawString — rasterised through a BufferedImage under a "
-            "Graphics2D (ImageProcessor.java:1439-1467), the mechanism #335 named. It also "
-            "reads ResultsTable.X_CENTROID and Y_CENTROID, two fixed column indices "
-            "ij1/results_table.py does not carry")
+        from pyfiji.ij1 import analyzer, float_processor, results_table
+        from pyfiji.ij1.ij import IJ
+
+        rt = analyzer.get_results_table()                    # :152
+        count = rt.size()                                    # :153
+        first = analyzer.first_particle                      # :154
+        last = analyzer.last_particle                        # :155
+        if count == 0 or first >= count or last >= count:    # :156
+            return plane                                     # :157
+        if not rt.column_exists(results_table.ResultsTable.X_CENTROID):      # :158
+            IJ.error("Label", '"Centroids" required to label particles')     # :159
+            return plane                                     # :160
+        for i in range(first, last + 1):                     # :161
+            x = int(float_processor.java_int(                # :162
+                rt.get_value_as_double(results_table.ResultsTable.X_CENTROID, i)))
+            y = int(float_processor.java_int(                # :163
+                rt.get_value_as_double(results_table.ResultsTable.Y_CENTROID, i)))
+            plane = self.draw_label(self.imp, plane, i + 1, (x, y, 0, 0))    # :164
+        return plane
 
     def _draw_label(self, plane):
+        """`drawLabel(ImageProcessor)`, Filler.java:169-173."""
+        from pyfiji.ij1 import analyzer
+
+        count = analyzer.get_counter()                       # :170
+        if count > 0 and self.roi is not None:               # :171
+            return self.draw_label(self.imp, plane, count, self.roi.bounds_rect())  # :172
+        return plane
+
+    def draw_label(self, imp, plane, count, r):
         """`drawLabel(ImagePlus, ImageProcessor, int, Rectangle)`, Filler.java:175-204.
 
-        Nine pixels of `SansSerif` scaled by the canvas magnification, a background box
-        sized from the string's own metrics, and `ip.drawString(label, x, y)`. Three of its
-        five doors exist here — `toolbar.FOREGROUND_COLOR`/`BACKGROUND_COLOR`,
-        `image_canvas.get_magnification`, `image_processor.fill` — and the two that do not
-        are `setFont`/`getStringWidth`/`getFontMetrics` and `drawString` itself.
-
-        **`fonts.java_string_bounds_width` is not the missing half.** That function
-        measures, and `drawString` rasterises: `ImageProcessor.drawString` reaches
-        `drawString2` (`:1439-1467`), which allocates a `BufferedImage`, takes a
-        `Graphics2D`, turns on `Java2.setAntialiasedText`, draws and reads the pixels back.
-        A version that measured correctly and painted nothing would pass every cell of any
-        reference that clipped the text away, which is the shape
-        `hyper_stack_maker.label_hyperstack` refused whole for and names a worked example of.
-
-        Reached from `_draw` under `IJ.altKeyDown()` and from `_label`'s macro arms, and no
-        PyFiji gesture reaches either.
+        Nine pixels of `SansSerif` scaled by canvas magnification (upgraded to 12 px when
+        width and height exceed 50), a background box sized from `fonts.java_font_metrics`,
+        and `image_processor.draw_string(plane, str(count), x, y, size, "PLAIN")`.
         """
-        raise shortfall.NotTranscribed(
-            "Filler.drawLabel (Filler.java:175-204) writes the measurement count into the "
-            "image with ImageProcessor.drawString, which rasterises through a "
-            "BufferedImage under a Graphics2D with Java2.setAntialiasedText "
-            "(ImageProcessor.java:1439-1467) — java.awt.Graphics2D's own rasterisation, "
-            "the mechanism #335 named for Image > Color > Show LUT and "
-            "hyper_stack_maker.label_hyperstack refuses on. Measuring the string is not "
-            "the missing half: fonts.java_string_bounds_width already does that")
+        foreground = toolbar.get_foreground_color()          # :176
+        background = toolbar.get_background_color()          # :177
+        if foreground == background:                         # :178
+            foreground = (0, 0, 0)                           # :179
+            background = (255, 255, 255)                     # :180
+        size = 9                                             # :182
+        ic = imp.get_canvas() if imp is not None else None   # :183
+        if ic is not None:                                   # :184
+            mag = ic.get_magnification()                     # :185
+            if mag < 1.0:                                    # :186
+                size = int(size / mag)
+        rx, ry, rw, rh = r
+        if size == 9 and rw > 50 and rh > 50:                # :188
+            size = 12                                        # :189
+        label = str(count)                                   # :191
+        w = image_processor.get_string_width(plane, label, size, "PLAIN")    # :192
+        x = rx + int(rw / 2) - int(w / 2)                    # :195
+        y = ry + int(rh / 2) + max(int(size / 2), 6)         # :196
+        _, _, _, h = fonts.java_font_metrics(size, "SansSerif")              # :197-198
+        bg_val = image_processor.color_value(plane, background)              # :199
+        plane = image_processor.fill(
+            plane, (x - 1, y - h + 2, w + 1, h - 3), bg_val)                 # :200-201
+        out, _ = image_processor.draw_string(                # :202-203
+            plane, label, x, y, size, "PLAIN", color=foreground)
+        return out
 
     def _clear_outside(self, plane):
         """`clearOutside(ImageProcessor)`, Filler.java:210-219 — `synchronized`, and **three
