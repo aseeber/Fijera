@@ -131,10 +131,9 @@ _ONE_ARGUMENT = object()
 #: warns about it in general. A sweep over committed prose does not know which file is the
 #: argument and which is the subject.
 MESSAGE_BOX_SENTENCE = (
-    "modal message box: ij.gui.MessageDialog and ij.gui.HTMLDialog are raw modal "
-    "java.awt.Dialogs with nothing here to draw them. This is the ij!=null arm at "
-    "IJ.java:805-816; the else at :817 is a console print and is the arm a headless "
-    "PyFiji takes")
+    "modal message box: ij.gui.MessageDialog is a raw modal "
+    "java.awt.Dialog with nothing here to draw it. This is the MessageDialog arm at "
+    "IJ.java:811; the else at :817 is a console print")
 
 #: `File.separator` on the branch ADR 0001 pins. `ntpath.sep` rather than `os.sep`
 #: so the rule is the Windows one wherever this runs, which matters because the tests
@@ -1068,6 +1067,7 @@ class Ij:
         self.statuses: list[str] = []
         self.logs: list[str] = []
         self.progress: list[float] = []
+        self.messages: list[tuple[str | None, str | None]] = []
         self.beeps = 0
         #: Every `IJ.wait` argument, in order. Not ij1's — see `wait`.
         self.waits: list[int] = []
@@ -1985,35 +1985,18 @@ class Ij:
         `get_text_panel`'s reading exactly, and not `get_image:1810`'s literal null, which is
         ij1's *"am I a headless helper"* and is a declared divergence there.
 
-        **What the `ij!=null` arm still owes, and why the raise is here rather than at the
-        callers.** `ij.gui.MessageDialog` is a raw modal `java.awt.Dialog` (`MessageDialog.
-        java:8-49`: a `MultiLineLabel` in a `FlowLayout` panel, an `OK` button, `pack()`,
-        `GUI.centerOnImageJScreen`, `show()`), and `ij.gui.HTMLDialog` is a second one. Both
-        are genuinely absent. Before this they were refused at **thirteen** `IJ.showMessage`
-        call sites across **seven** modules, each spelling its own sentence; now the refusal is
-        at the one statement that would build the dialog, which is `claim_audit`'s
-        declared-residue shape and is what lets the callers be transcriptions rather than stubs.
+        **What the `ij!=null` arm does, and how both dialog branches behave.**
+        `ij.gui.HTMLDialog` (`:807`) is transcribed in `ij1/html_dialog.py` and opens
+        through that module's headless-safe seam when `msg` starts with `<html>` or
+        `<HTML>`. `ij.gui.MessageDialog` (`:811`) is a raw modal `java.awt.Dialog`
+        (`MessageDialog.java:8-49`); rather than opening a blocking Swing dialog, the
+        non-HTML arm records `(title, msg)` on `self.messages` and logs it via
+        `self.log(...)` so callers in headless and macro runs never block.
 
-        **Thirteen is derived and the first number written here was eleven.** Those seven
-        modules hold **fifteen** `IJ.showMessage` call sites in ij1; two are not paid and are
-        named rather than netted — `GelAnalyzer.java:534`, inside the package-private
-        `PlotsCanvas` nothing can construct, and `MacroInstaller.java:189`, guarded on a
-        `shortcutsInUse` string `macro_installer` returns on without collecting. The thirteen
-        reach this method through **ten** statements, because `stack_inserter._notice` and
-        `gel_analyzer.show` each serve several arms. `simple_commands.py:137` records #289
-        finding *"each of the eleven sites"* where the tree held fifteen; this paragraph is
-        that defect caught by counting instead of by the next ticket.
-
-        **The macro fork costs nothing and is still not a suppression.** The only
-        macro-specific lines are `:808-809` and `:812-813`, which turn an *Escape press* into
-        `Macro.MACRO_CANCELED` — so unlike `GenericDialog.showDialog`, which disposes without
-        showing under macro options (`:1509-1512`), this one **shows the box under a macro
-        too**. The reference cells were therefore recorded with the box on screen; see
-        `docs/wayfinder/the-headless-message-box.md` for what each of the four `dlg=` terms
-        turns out to say. Both lines sit inside the `ij!=null` arm, as does `:816`'s
-        `IJ.wait(25)`, so neither is reachable from the arm this port takes — named here
-        rather than written, because a transcription of an unreachable statement is a claim
-        no test can tell from its absence.
+        **The macro fork.** `:808-809` turns an Escape press on `HTMLDialog` into
+        `RuntimeError(Macro.MACRO_CANCELED)` when `is_macro()` is true. `:812-813` does
+        the same for `MessageDialog` when interactive; `:815`'s `IJ.wait(25)` runs after
+        both arms.
 
         **The `else` prints `msg` and not `title`.** `System.out.println(msg)` — the caption
         is dropped, which is the one place a headless run loses something a windowed one
@@ -2022,20 +2005,22 @@ class Ij:
         write, and `stack_inserter.MESSAGE_TITLE`'s whole reason for existing is that the
         reference's `dlg=` term is the only place that title is observable at all.
         """
-        from pyfiji.ij1.shortfall import NotTranscribed
+        from pyfiji.ij1 import html_dialog, macro
 
         if msg is _ONE_ARGUMENT:                                # :794-796
             title, msg = MESSAGE_TITLE, title
         if self._has_application():                             # :805
             html = msg is not None and (
                 msg.startswith("<html>") or msg.startswith("<HTML>"))   # :806
-            raise NotTranscribed(
-                f"PyFiji has no {MESSAGE_BOX_SENTENCE} yet — "
-                f"IJ.java:{807 if html else 811} would build "
-                f"{'ij.gui.HTMLDialog' if html else 'ij.gui.MessageDialog'}"
-                f"({title!r}, {msg!r})")
-            # `:808-809` / `:812-813`'s escape-to-MACRO_CANCELED and `:816`'s IJ.wait(25)
-            # are below the raise and are named in the docstring rather than written.
+            if html:
+                hd = html_dialog.HTMLDialog(title, msg)         # :807
+                if self.is_macro() and hd.escape_pressed():     # :808
+                    raise RuntimeError(macro.MACRO_CANCELED)    # :809
+            else:
+                self.messages.append((title, msg))              # :811
+                self.log(f"{title}: {msg}" if title else ("" if msg is None else str(msg)))
+            self.wait(25)                                       # :815
+            return
         print(msg)                                              # :817
 
     # -- IJ.log, IJ.java:405 ----------------------------------------------
@@ -2738,6 +2723,12 @@ class Ij:
                 pass                                         # :1680 — see the docstring
         else:
             toolbar.set_background_color(c)                  # :1682
+
+    def get_tool_name(self):
+        """`IJ.getToolName()`, `IJ.java:1698-1699`."""
+        from pyfiji.ij1 import toolbar
+
+        return toolbar.get_tool_name()                      # :1699
 
     def do_wand(self, *args, tolerance=None, mode=None):
         """`IJ.doWand` overloads, `IJ.java:1704-1762`.

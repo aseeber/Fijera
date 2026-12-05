@@ -19,7 +19,6 @@ import time
 
 from pyfiji.ij1 import java_math
 from pyfiji.ij1 import macro_constants as mc
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.variable import Variable
 
 
@@ -734,9 +733,9 @@ def show_text(func) -> None:
         ed.set_size(350, 300)                                     # :4830
         ed.create(title, text)                                    # :4831
     if title == "Untitled" and "Test Action Tool" in text:        # :4833
-        raise NotTranscribed(                                     # :4834
-            "MacroInstaller.installSingleTool (Functions.java:4833-4834)"
-        )
+        from pyfiji.ij1.macro_installer import MacroInstaller
+
+        MacroInstaller().install_single_tool(text)                # :4834
 
 
 def show_string(func) -> None:

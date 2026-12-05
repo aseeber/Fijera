@@ -70,12 +70,7 @@ WHAT IS NOT TRANSCRIBED
 * **`IJ.debugMode`'s log (`:59-62`).** `ij1/ij.py` has no `debugMode`, so there is no flag
   to be false — `directory_chooser.py:112-113` states it in those words. `IJ.getScreenSize()`
   inside it is unreached for the same reason.
-* **`Toolbar.setForegroundColor` (`:103`).** The one arm of `dialogItemChanged` that
-  refuses, and it refuses by a sentence `color_picker.py:49-57` wrote two years of tickets
-  ago: `toolbar.FOREGROUND_COLOR` is a module constant read once out of `IJ_Prefs.txt` and
-  ij1's setter's tail is a toolbar repaint, a `ColorPicker.update()`, `setRoiColor` and two
-  `IJEventListener` notifications. Reading the choice and then not storing it would be a
-  control that does nothing, which ADR 0018 §3 is about.
+* **`Toolbar.setForegroundColor` (`:103`).** Wired via `toolbar.set_foreground_color`.
 * **the instance half of `TextRoi` (`:33`, `:37-47`, `:92`, `:111-116`).** `roi.py:1001-1003`
   is the ruling: PyFiji's one `Roi` has no text subclass to be an instance of and
   `roi_decoder` refuses the subtype on the way in. So `roi instanceof TextRoi` can only
@@ -109,7 +104,6 @@ import threading
 
 from pyfiji.ij1 import gui, roi_defaults_dialog, text_roi, toolbar
 from pyfiji.ij1.images_to_stack import decode
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `Text.java:10` — `private static final String LOC_KEY = "fonts.loc";`
 #:
@@ -252,19 +246,6 @@ def get_colors(*more_colors):
             names.append(arg)                                    # :272
     names.extend(roi_defaults_dialog.COLORS2)                    # :274-275
     return names                                                 # :276
-
-
-#: `Toolbar.setForegroundColor` (`Toolbar.java:937-952`), as a sentence. The same absence
-#: `color_picker.py:49-57` names and the same reason: `toolbar.FOREGROUND_COLOR` is a module
-#: constant with no setter, and ij1's has a tail — the icon repaint, `ColorPicker.update()`,
-#: `setRoiColor` and two `IJEventListener` notifications — that is the real bill.
-TOOLBAR_SETTER_ABSENT = (
-    "ij.gui.Toolbar.setForegroundColor, which Text.dialogItemChanged:103 calls to store "
-    "the colour the Color: choice names (Toolbar.java:937-952). toolbar.FOREGROUND_COLOR "
-    "is a module constant read once out of IJ_Prefs.txt and this port has no setter for "
-    "it; ij1's writes the field and then repaints every toolbar icon whose macro string "
-    "contains C123, calls ColorPicker.update(), setRoiColor and two IJEventListener "
-    "notifications")
 
 
 class Text:
@@ -427,10 +408,9 @@ class Text:
         self.angle = int(dialog.get_next_number())               # :99
         self.antialiased = dialog.get_next_boolean()             # :100
         if self.color_name is not None and color_name2 != self.color_name:   # :101
-            decode(color_name2, None)                            # :102
-            raise NotTranscribed(                                # :103
-                f"PyFiji has no {TOOLBAR_SETTER_ABSENT}, so {color_name2!r} is a colour "
-                f"this dialog can read and cannot store")
+            color = decode(color_name2, None)                    # :102
+            toolbar.set_foreground_color(color)                  # :103
+            self.color_name = color_name2                        # :104
         text_roi.set_font(self.font, self.font_size, self.style, self.antialiased)   # :106
         text_roi.set_global_justification(self.justification)    # :107
         fill_color = decode(fillc, None)                         # :108

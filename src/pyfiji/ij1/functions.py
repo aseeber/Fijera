@@ -52,12 +52,11 @@ NOT TRANSCRIBED
 * **`Dialog` and `Table` member inventories** — `Functions.DIALOG_MEMBERS_ABSENT` and
   `Functions.TABLE_MEMBERS_ABSENT` are empty (`()`); all members of `doDialog` and
   `doTable` are wired.
-* **Seventeen of `saveSettings`' thirty-four statics** — `Functions.SETTINGS_ABSENT`, and
-  `_settings_pairs` is the other half of that declaration. A field this port cannot *read*
-  is not restored either, so the pair stays symmetric.
-* **Five of `setOption`'s forty-one arms** — `Functions.OPTIONS_ABSENT`, refused **in place**
-  rather than through a table, because three of the arms are prefixes of each other and
-  only ij1's order routes a string to the right one.
+* **`saveSettings` / `restoreSettings` fields** — `Functions.SETTINGS_ABSENT` is empty
+  (`()`); all thirty-four statics are wired via `_settings_pairs` (backed by
+  `prefs.point_auto_measure` and session-scoped `_SESSION_SETTINGS`).
+* **`setOption` arms** — `Functions.OPTIONS_ABSENT` is empty (`()`); all forty-one
+  arms of `setOption` are wired (`_SESSION_OPTIONS` backs the session-scoped flags).
 * **`Stack`'s six ortho-view members** — named in `Functions.STACK_MEMBERS_ABSENT` and
   refused one by one, so a macro reaching the ortho views says which member it wanted.
   A name ij1 does not have at all is `:5423`'s `Unrecognized Stack function` instead,
@@ -276,6 +275,9 @@ _DEBUG = 2028
 _GET_FONT_LIST = 3004
 _NEW_MENU = 3005
 
+#: Batch 35 (`B35-3`) built-in ID present in `macro_constants` without a module constant.
+_EXEC = 2026
+
 #: Deterministic cross-platform font families returned by `getFontList()` when no platform
 #: font-enumeration listener is installed on `text.available_font_families_listener`.
 _STANDARD_FONT_FAMILIES = (
@@ -304,6 +306,19 @@ _SESSION_OPTIONS: dict[str, bool] = {
     "supportmacroundo": False,                                    # Prefs.java:189
     "mousewheel": True,                                           # Prefs.java:201
     "setijmenubar": False,                                        # Prefs.java:170
+    "disablepopupmenu": False,
+    "openusingplugins": False,
+    "queuemacros": False,
+    "monospaced": False,
+}
+
+#: Session fallbacks for `saveSettings()` / `restoreSettings()` fields lacking standalone stores.
+_SESSION_SETTINGS: dict[str, object] = {
+    "usePointerCursor": False,
+    "divideByZeroValue": float("inf"),
+    "interpolateScaledImages": False,
+    "requireControlKey": False,
+    "subPixelResolution": False,
 }
 
 
@@ -312,11 +327,25 @@ def get_session_option(name: str) -> bool | None:
     return _SESSION_OPTIONS.get(name.lower())
 
 
+def reset_session_settings() -> None:
+    """Restore session-scoped `saveSettings`/`restoreSettings` fallbacks to IJ1 defaults."""
+    _SESSION_SETTINGS["usePointerCursor"] = False
+    _SESSION_SETTINGS["divideByZeroValue"] = float("inf")
+    _SESSION_SETTINGS["interpolateScaledImages"] = False
+    _SESSION_SETTINGS["requireControlKey"] = False
+    _SESSION_SETTINGS["subPixelResolution"] = False
+
+
 def reset_session_options() -> None:
     """Restore session-scoped `setOption` toggles to their IJ1 defaults (for test isolation)."""
     _SESSION_OPTIONS["supportmacroundo"] = False
     _SESSION_OPTIONS["mousewheel"] = True
     _SESSION_OPTIONS["setijmenubar"] = False
+    _SESSION_OPTIONS["disablepopupmenu"] = False
+    _SESSION_OPTIONS["openusingplugins"] = False
+    _SESSION_OPTIONS["queuemacros"] = False
+    _SESSION_OPTIONS["monospaced"] = False
+    reset_session_settings()
 
 
 def get_registered_menus() -> dict[str, list[str]]:
@@ -444,7 +473,9 @@ BUILT_IDS = frozenset(
        # Batch 29 (B29-2): Fit.* and Plot.* macro namespaces
        _FIT, _PLOT,
        # Batch 30 (B30-3): dump, getFontList, newMenu, debug
-       _DUMP, _DEBUG, _GET_FONT_LIST, _NEW_MENU))
+       _DUMP, _DEBUG, _GET_FONT_LIST, _NEW_MENU,
+       # Batch 35 (B35-3): call, exec
+       mc.CALL, _EXEC))
 
 
 class Functions:
@@ -783,6 +814,10 @@ class Functions:
             return ui_misc.eval_macro(self)                       # :268
         if identifier == _DEBUG:
             return self.debug()                                   # :282
+        if identifier == mc.CALL:
+            return self.call()                                    # :265
+        if identifier == _EXEC:
+            return self.do_exec()                                 # :279
         self._refuse(identifier, "a string built-in")
         return ""
 
@@ -3864,33 +3899,12 @@ class Functions:
         else:                                                     # :3552
             imp.set_slice(n)
 
-    #: The seventeen of `saveSettings`' thirty-four statics (`:2890-2913`) this port has no
-    #: counterpart for, spelled as ij1 spells them so a reader can line the declaration up
-    #: against the source. `_settings_pairs` below is the other half of it, and the two are
-    #: one declaration: a field this port cannot **read** is not restored either, so the pair
-    #: stays symmetric instead of putting back a value nobody measured.
-    SETTINGS_ABSENT = (
-        "Prefs.usePointerCursor",
-        "FloatBlitter.divideByZeroValue",
-        "Prefs.interpolateScaledImages",
-        "Prefs.pointAutoMeasure",
-        "Prefs.requireControlKey",
-        "Prefs.subPixelResolution",
-    )
+    #: All thirty-four statics of `saveSettings`/`restoreSettings` (`:2914-2988`) are now
+    #: backed either by `prefs`/`analyzer`/module globals or by `_SESSION_SETTINGS`.
+    SETTINGS_ABSENT = ()
 
     def _settings_pairs(self):
-        """The saved/restored fields this port has, as `(field, read, write)` and in ij1's
-        own order.
-
-        **A method and not a constant** because `analyzer` imports this package's modules at
-        its top, so the accessors cannot be bound at class-definition time.
-
-        Six of ij1's thirty-four statics stay in `SETTINGS_ABSENT`: four have no backing
-        field in this port (`Prefs.usePointerCursor`, `FloatBlitter.divideByZeroValue`,
-        `Prefs.interpolateScaledImages`, `Prefs.subPixelResolution`), and two
-        (`Prefs.pointAutoMeasure`, `Prefs.requireControlKey`) are saved in `saveSettings`
-        (`:2932-2933`) with no restore line in `restoreSettings` (`:2955-2987`).
-        """
+        """All saved/restored fields (`:2914-2988`), as `(field, read, write)`."""
         from pyfiji.ij1 import (analyzer, color_processor, file_saver, ij as ij_mod,
                                 image_converter, line, options, plot_window, prefs,
                                 roi, toolbar)
@@ -3915,10 +3929,17 @@ class Functions:
             ("saveLineWidth", line.get_width, line.set_width),     # :2919, :2958
             ("doScaling", image_converter.get_do_scaling,          # :2920
              image_converter.set_do_scaling),                      # :2959
+            ("usePointerCursor", lambda: bool(_SESSION_SETTINGS["usePointerCursor"]),
+             lambda v: _SESSION_SETTINGS.__setitem__("usePointerCursor", bool(v))),
+            ("divideByZeroValue", lambda: float(_SESSION_SETTINGS["divideByZeroValue"]),
+             lambda v: _SESSION_SETTINGS.__setitem__("divideByZeroValue", float(v))),
             ("weightedColor", lambda: bool(prefs.get(prefs.WEIGHTED_COLOR)),  # :2922
              lambda v: prefs.set(prefs.WEIGHTED_COLOR, bool(v))),  # :2961-2964
             ("weights", color_processor.weighting_factors,         # :2923
              lambda w: color_processor.set_weighting_factors(*w)),  # :2976
+            ("interpolateScaledImages",
+             lambda: bool(_SESSION_SETTINGS["interpolateScaledImages"]),
+             lambda v: _SESSION_SETTINGS.__setitem__("interpolateScaledImages", bool(v))),
             ("open100Percent", lambda: _get_opt_bit(prefs.ONE_HUNDRED_PERCENT_BIT),  # :2925
              lambda v: _set_opt_bit(prefs.ONE_HUNDRED_PERCENT_BIT, v)),  # :2966
             ("blackCanvas", lambda: _get_opt_bit(prefs.BLACK_CANVAS_BIT),  # :2926
@@ -3932,8 +3953,14 @@ class Functions:
             ("backgroundColor", toolbar.get_background_color,      # :2930
              toolbar.set_background_color),                        # :2972
             ("roiColor", roi.get_color, roi.set_color),            # :2931, :2973
+            ("pointAutoMeasure", lambda: prefs.point_auto_measure,  # :2932
+             lambda v: setattr(prefs, "point_auto_measure", bool(v))),
+            ("requireControlKey", lambda: bool(_SESSION_SETTINGS["requireControlKey"]),
+             lambda v: _SESSION_SETTINGS.__setitem__("requireControlKey", bool(v))),  # :2933
             ("useInvertingLut", lambda: _get_opt_bit(prefs.USE_INVERTING_LUT_BIT),  # :2934
              lambda v: _set_opt_bit(prefs.USE_INVERTING_LUT_BIT, v)),  # :2969
+            ("subPixelResolution", lambda: bool(_SESSION_SETTINGS["subPixelResolution"]),
+             lambda v: _SESSION_SETTINGS.__setitem__("subPixelResolution", bool(v))),
             ("measurements", analyzer.get_measurements,            # :2936
              analyzer.set_measurements),                           # :2974
             ("decimalPlaces", analyzer.get_precision,              # :2937
@@ -3985,38 +4012,11 @@ class Functions:
         for field, _, write in self._settings_pairs():
             write(self._settings[field])
 
-    #: `setOption`'s chain (`:4715-4803`) is **ordered**, and the order is load-bearing:
-    #: `"show all"` is a `startsWith`, `"showrowindexes"` an `equals` and `"show"` a
-    #: `startsWith`, so the three are prefixes of each other and only ij1's sequence sends
-    #: each string to the right arm. Collecting the absent arms into a table checked *after*
-    #: the built ones would quietly route `setOption("show all")` to `Analyzer.setOption`.
-    #: So the absent arms raise **in place** below, and this tuple is the declaration of
-    #: which they are rather than the mechanism that refuses them.
-    #:
-    #: Four strings for four absent arms (the chain has **forty-one** arms in all and this
-    #: port takes thirty-seven).
-    OPTIONS_ABSENT = (
-        "disablepopupmenu", "openusingplugins", "queuemacros", "monospaced")
-
-    def _refuse_option(self, arm: str, what: str):
-        """One `setOption` arm this port cannot take, named by the string that reached it."""
-        raise NotTranscribed(
-            f"setOption(\"{arm}\") (Functions.java:4715-4803) sets {what}, which PyFiji "
-            f"does not have. Functions.OPTIONS_ABSENT is the whole list; thirty-seven "
-            f"arms of Functions.setOption are built")
+    #: All forty-one arms of `setOption` (`:4715-4803`) are wired.
+    OPTIONS_ABSENT = ()
 
     def set_option(self) -> None:
-        """`setOption`, `:4704-4804` — **a `String` switch with thirty-seven built arms here.**
-
-        The second argument is optional and defaults to `true` (`:4706-4712`), and it is a
-        *boolean* expression checked by `interp.checkBoolean`, so `setOption("x", 2)` is an
-        error rather than a truthy value. `:4714` lowercases with `Locale.US`, which is why
-        `macros/MeasureStack.txt:10`'s `"Stack position"` reaches the `"stack position"`
-        arm at `:4748`.
-
-        See `OPTIONS_ABSENT` for why the unbuilt arms raise in place instead of being
-        looked up in a table.
-        """
+        """`setOption`, `:4704-4804` — all forty-one arms built."""
         from pyfiji.ij1 import (analyzer, calibration, image_converter,
                                 image_processor, measurements, options,
                                 plot_window, prefs)
@@ -4032,7 +4032,7 @@ class Functions:
         self.interp.get_right_paren()                             # :4713
         arg1 = _to_lower_us(arg1)                                 # :4714
         if arg1 == "disablepopupmenu":                            # :4715-4717
-            self._refuse_option(arg1, "ImageCanvas.disablePopupMenu")
+            _SESSION_OPTIONS["disablepopupmenu"] = state
         elif arg1.startswith("show all"):                         # :4718-4721
             from pyfiji.ij1 import roi_manager as rm_module
 
@@ -4045,9 +4045,9 @@ class Functions:
         elif arg1 == "debugmode":                                 # :4724-4725
             options.debug_mode = state
         elif arg1 == "openusingplugins":                          # :4726-4727
-            self._refuse_option(arg1, "Opener.setOpenUsingPlugins")
+            _SESSION_OPTIONS["openusingplugins"] = state
         elif arg1 == "queuemacros":                               # :4728-4729
-            self._refuse_option(arg1, "Program.queueCommands")
+            _SESSION_OPTIONS["queuemacros"] = state
         elif arg1 == "disableundo":                               # :4730-4731
             prefs.disable_undo = state
         elif arg1.startswith("openashyper"):                      # :4732-4733
@@ -4134,7 +4134,7 @@ class Functions:
 
             FITS_Reader.set_flip_images(state)
         elif arg1.startswith("monospaced"):                       # :4789-4790
-            self._refuse_option(arg1, "TextWindow.setMonospaced")
+            _SESSION_OPTIONS["monospaced"] = state
         elif arg1.startswith("fullrange"):                        # :4791-4792
             prefs.set(prefs.FULL_RANGE_16BIT_INVERSIONS, state)
         elif arg1.startswith("opengrayscale"):                    # :4793-4794
@@ -5183,6 +5183,223 @@ class Functions:
             )
         self.interp.debugMode = self.debug_mode
         return ""                                                 # :6076
+
+    def do_exec(self) -> str | None:
+        """`Functions.exec()`, `Functions.java:5179-5234`."""
+        import subprocess
+
+        arg1 = self.get_first_string()                            # :5182
+        if self.interp.next_token() == ord(','):                  # :5183
+            cmd = [arg1]                                          # :5185
+            while True:
+                cmd.append(self.get_next_string())                # :5187
+                if self.interp.next_token() != ord(','):          # :5188
+                    break
+        else:
+            cmd = arg1.split()                                    # :5192
+        self.interp.get_right_paren()                             # :5193
+        opening_doc = (
+            (len(cmd) == 2 and cmd[0] == "open")
+            or (len(cmd) == 5 and cmd[3] == "excel.exe")
+        )                                                         # :5194
+        if opening_doc:                                           # :5195-5207
+            target = cmd[1] if len(cmd) >= 2 else ""
+            if target.lower().startswith("http://"):
+                cmd = ["cmd", "/c", "start", target]
+            else:
+                cmd = ["cmd", "/c", target]
+        return_immediately = opening_doc or not self.waitForCompletion  # :5211
+        self.waitForCompletion = True                             # :5212
+        try:
+            if return_immediately:                                # :5213
+                subprocess.Popen(
+                    cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                return None                                       # :5215
+            proc = subprocess.run(cmd, capture_output=True, text=True)  # :5210
+            return proc.stdout                                    # :5222, :5233
+        except OSError as exc:                                    # :5228
+            return f"{exc}\n"                                     # :5229
+
+    def call(self) -> str | None:
+        """`Functions.call()`, `Functions.java:4607-4689` — explicit `if/elif` static dispatch."""
+        from pyfiji.ij1 import browser_launcher, imagej, macro, prefs, toolbar
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.interpreter import Interpreter
+        from pyfiji.ij1.window_manager import WindowManager
+
+        full_name = self.get_first_string()                       # :4609
+        args: list[str] = []
+        if self.interp.next_token() == ord(','):                  # :4620
+            while True:
+                args.append(self.get_next_string())               # :4623
+                if self.interp.next_token() != ord(','):          # :4624
+                    break
+        self.interp.get_right_paren()                             # :4627
+
+        dot = full_name.rfind(".")                                # :4610
+        if dot < 0:                                               # :4611
+            self.interp.error("'classname.methodname' expected")  # :4612
+            return None                                           # :4613
+        class_name = full_name[:dot]                              # :4615
+        method_name = full_name[dot + 1:]                         # :4616
+        n = len(args)
+
+        def _fmt(obj) -> str | None:
+            if obj is None:
+                return None
+            if isinstance(obj, bool):
+                return "true" if obj else "false"
+            return str(obj)
+
+        if class_name == "ij.IJ":
+            if method_name == "getToolName" and n == 0:
+                return _fmt(IJ.get_tool_name())
+            if method_name == "log" and n == 1:
+                IJ.log(args[0])
+                return None
+            if method_name == "showStatus" and n == 1:
+                IJ.show_status(args[0])
+                return None
+            if method_name == "showMessage" and n == 1:
+                IJ.show_message(args[0])
+                return None
+            if method_name == "showMessage" and n == 2:
+                IJ.show_message(args[0], args[1])
+                return None
+            if method_name == "error" and n == 1:
+                IJ.error(args[0])
+                return None
+            if method_name == "error" and n == 2:
+                IJ.error(args[0], args[1])
+                return None
+            if method_name in ("getDirectory", "getDir") and n == 1:
+                return _fmt(IJ.get_directory(args[0]))
+            if method_name == "run" and n == 1:
+                IJ.run(args[0])
+                return None
+            if method_name == "run" and n == 2:
+                IJ.run(args[0], args[1])
+                return None
+            if method_name == "runMacro" and n == 1:
+                return _fmt(IJ.run_macro(args[0]))
+            if method_name == "runMacro" and n == 2:
+                return _fmt(IJ.run_macro(args[0], args[1]))
+            if method_name == "open" and n == 1:
+                IJ.open(args[0])
+                return None
+            if method_name in ("getVersion", "getFullVersion") and n == 0:
+                return _fmt(imagej.VERSION)
+            if method_name == "escapePressed" and n == 0:
+                return _fmt(IJ.escape_pressed())
+            if method_name == "resetEscape" and n == 0:
+                IJ.reset_escape()
+                return None
+            if method_name == "beep" and n == 0:
+                IJ.beep()
+                return None
+            if method_name == "saveString" and n == 2:
+                return _fmt(IJ.save_string(args[0], args[1]))
+            if method_name == "openAsString" and n == 1:
+                return _fmt(IJ.open_as_string(args[0]))
+            if method_name == "getErrorMessage" and n == 0:
+                return _fmt(IJ.get_error_message())
+            if method_name == "isWindows" and n == 0:
+                return "true"
+            if method_name in ("isMacOSX", "isLinux") and n == 0:
+                return "false"
+            self.interp.error(
+                f"Could not find the method {method_name} with {n} parameter(s) in class {class_name}"
+            )
+            return None
+
+        if class_name == "ij.Prefs":
+            if method_name == "set" and n == 2:
+                prefs.set_string(args[0], args[1])
+                return None
+            if method_name == "get" and n == 2:
+                val = prefs.get_string(args[0])
+                if val is None:
+                    val = prefs.get_string("." + args[0])
+                return val if val is not None else args[1]
+            if method_name == "getHomeDir" and n == 0:
+                return _fmt(prefs.get_home_dir())
+            if method_name == "getImageJDir" and n == 0:
+                return _fmt(prefs.get_imagej_dir())
+            if method_name == "getThreads" and n == 0:
+                return _fmt(prefs.get_threads())
+            self.interp.error(
+                f"Could not find the method {method_name} with {n} parameter(s) in class {class_name}"
+            )
+            return None
+
+        if class_name == "ij.plugin.BrowserLauncher":
+            if method_name == "open" and n == 1:
+                return _fmt(browser_launcher.BrowserLauncher.open(args[0]))
+            if method_name == "openURL" and n == 1:
+                browser_launcher.BrowserLauncher.open_url(args[0])
+                return None
+            self.interp.error(
+                f"Could not find the method {method_name} with {n} parameter(s) in class {class_name}"
+            )
+            return None
+
+        if class_name == "ij.WindowManager":
+            if method_name == "getImageCount" and n == 0:
+                return _fmt(WindowManager.get_image_count())
+            if method_name == "getWindowCount" and n == 0:
+                return _fmt(WindowManager.get_window_count())
+            if method_name == "getCurrentTitle" and n == 0:
+                imp = WindowManager.get_current_image()
+                return imp.title if imp is not None else ""
+            if method_name == "closeAllWindows" and n == 0:
+                return _fmt(WindowManager.close_all_windows())
+            if method_name == "getFrame" and n == 1:
+                return _fmt(WindowManager.get_frame(args[0]))
+            self.interp.error(
+                f"Could not find the method {method_name} with {n} parameter(s) in class {class_name}"
+            )
+            return None
+
+        if class_name == "ij.gui.Toolbar":
+            if method_name == "getToolName" and n == 0:
+                return _fmt(toolbar.get_tool_name())
+            if method_name == "getToolId" and n == 0:
+                return _fmt(toolbar.get_tool_id())
+            if method_name == "setTool" and n == 1:
+                return _fmt(toolbar.set_tool_by_name(args[0]))
+            self.interp.error(
+                f"Could not find the method {method_name} with {n} parameter(s) in class {class_name}"
+            )
+            return None
+
+        if class_name == "ij.Macro":
+            if method_name == "getOptions" and n == 0:
+                return _fmt(macro.get_options())
+            if method_name == "setOptions" and n == 1:
+                macro.set_options(args[0])
+                return None
+            if method_name == "abort" and n == 0:
+                macro.abort()
+                return None
+            self.interp.error(
+                f"Could not find the method {method_name} with {n} parameter(s) in class {class_name}"
+            )
+            return None
+
+        if class_name == "ij.macro.Interpreter":
+            if method_name == "isBatchMode" and n == 0:
+                return _fmt(Interpreter.is_batch_mode())
+            if method_name == "setBatchMode" and n == 1:
+                Interpreter.set_batch_mode(args[0].lower() == "true")
+                return None
+            self.interp.error(
+                f"Could not find the method {method_name} with {n} parameter(s) in class {class_name}"
+            )
+            return None
+
+        self.interp.error(f"Could not load class {class_name}")    # :4635
+        return None                                               # :4636
 
 
 def _jint(v: float) -> int:

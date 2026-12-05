@@ -71,39 +71,20 @@ WHAT IS NOT HERE, AND EVERY ITEM IS BELOW A STATEMENT NO COMMITTED CELL REACHES
 The block `tools/silent_arms.py` counts as this class's exposure. `NOT_TRANSCRIBED` below is
 the machine-readable half; this is the reading.
 
-* **`ij.macro.Interpreter`'s remaining menu and debugger arms** — `evaluateLine:633-652`
-  and the whole `Debugger` interface (`debug:1706-1776`), each reached from an item of
-  the **Macros** or **Debug** menu `create:291-321` builds. #495's own body ruled it:
-  *"Running a macro from the editor goes through `ij.macro.Interpreter`, which is its own
-  named mechanism; refuse it by that name rather than building an interpreter here."*
-  The mechanism arrived at #578 and `Editor`'s own door to it opened at
-  [#607](https://github.com/aseeber/PyFiji/issues/607), so **`runMacro:1139-1217` is built**,
-  and `runMacro(boolean):483-520` / `evaluateMacro:551-556` now run via the Run bar button
-  and `Editor.run_macro_text` / `Editor.evaluate_macro`; what is left here is `evaluateLine`
-  and the Debug menu.
-
-  Three details of the old entry were wrong and are corrected rather than dropped. It cited
-  `runMacro:1139-**1218**`, which is one past the method (`:1218` is blank and `:1219` is
-  `changeExtension`). It cited `enterInteractiveMode:1227-**1245**`, one past that method
-  too, and listed it as an Interpreter caller when #578 had already established it builds no
-  interpreter at all — a correction made in `simple_commands.py` and not copied here. And
-  every account of the door named `keyPressed:1135`; `keyPressed` is `:1086-1088` and its
-  body is a commented-out line, while `:1135` is inside **`keyReleased:1126-1137`**. See
-  `ui/editor.Editor.key_released` for why the two are not interchangeable.
+* **`ij.macro.Interpreter`'s Debugger interface** (`debug:1706-1776`), reached from
+  `Editor.run_macro_text(debug=True)` and the Debug menu (`:311-321`). `runMacro:1139-1217`,
+  `runMacro(boolean):483-520`, `evaluateMacro:551-556`, and `evaluateLine:633-652` are built.
 * **`ij.plugin.JavaScriptEvaluator`** (`evaluateJavaScript:558-591`) and the BeanShell arm
   behind `evaluateScript:592-625`, which end in `Macro_Runner.downloadJar` — a network
   fetch of a jar, which is `Update ImageJ...`' shape and ADR 0018's named absence rather
   than a gap. The Python (`.py`) arm of `evaluateScript:592-625` runs in-process via
   `Macro_Runner.run_python`.
-* **`ij.plugin.MacroInstaller`** (`installMacros:366-388`). Reached from `create:334-339`
-  only when the text starts `//@AutoInstall`, which none of the four shipped templates and
-  neither of the two empty-text rows does — measured rather than assumed, see
-  `tests/test_editor.py` §3.
+* **`ij.plugin.MacroInstaller`** (`installMacros:366-388`) is built on `ui/editor.py`.
 * **the compiler** (`compileAndRun:471-522`), which is `ij1/compiler.py`'s `javac` sentence
   and below no row of this install.
-* **printing** (`print:654-738`), `java.awt.PrintJob` — no counterpart at all here.
-* **the clipboard's editor half** (`cut:769-778`, `paste:795-813`, `copyToInfo:827-842`),
-  which `ij1/clipboard.py` already rules on for the image half.
+* **printing** (`print:654-738`) and **text clipboard** (`copy:757-767`, `cut:769-777`,
+  `paste:795-811`, `copyToInfo:827-841`) are built on `ui/editor.py` (`detabLine` here,
+  clipboard text via `ij1/clipboard.py`, printing via `QPrinter`/`QPainter`).
 * **`ij.plugin.frame.Functions`' `FunctionFinder`** (`showMacroFunctions:996-1060`), a second
   window this class opens and this ticket does not build.
 * **`Menus.getExamplesMenu(this)`** (`:258`), the fifth menu of the bar. `ij1/menus.py` builds
@@ -451,10 +432,11 @@ def reset():
     that matters across files: `ij1/compiler.open` seeds it through `set_default_directory`
     and a test that asserted the seed would otherwise read the previous test's pick.
     """
-    global _default_dir, _instance, _xoffset, _yoffset, _n_windows
+    global _default_dir, _instance, _current_macro_editor, _xoffset, _yoffset, _n_windows
     global _search_string, _case_sensitive, _line_number, _whole_words
     _default_dir = None                                           # :95
     _instance = None                                              # :106
+    _current_macro_editor = None                                  # :107
     _xoffset = _yoffset = _n_windows = 0                          # :81-82
     _search_string = ""                                           # :78
     _case_sensitive = DEFAULT_CASE_SENSITIVE                      # :79
@@ -610,6 +592,27 @@ def window_closed():
     _n_windows -= 1                                               # :1307
 
 
+_current_macro_editor = None
+
+
+def get_current_macro_editor():
+    """Return `Editor.currentMacroEditor` (`Editor.java:107, 385`)."""
+    return _current_macro_editor
+
+
+def set_current_macro_editor(ed) -> None:
+    """Set `Editor.currentMacroEditor` (`Editor.java:385`)."""
+    global _current_macro_editor
+    _current_macro_editor = ed
+
+
+def detab_line(s: str) -> str:
+    """`Editor.detabLine(String)`, `Editor.java:722-737` — expand tabs to 4 spaces."""
+    if "\t" not in s:                                             # :723
+        return s                                                  # :724
+    return s.replace("\t", "    ")                                # :725-736
+
+
 # ---------------------------------------------------------------------------
 # What is not transcribed — `tools/silent_arms.py` counts this block
 # ---------------------------------------------------------------------------
@@ -623,35 +626,14 @@ def window_closed():
 #: rather than below a row. `tools/silent_arms.py`'s `ROW_EXPOSURE` is where that difference
 #: is counted.
 NOT_TRANSCRIBED = {
-    # The sentence under this key was rewritten by
-    # [#607](https://github.com/aseeber/PyFiji/issues/607) and it is **narrower**, not
-    # merely re-worded. It read *"ij.macro.Interpreter, which Editor.runMacro:1139-1218
-    # hands the text area's contents to and which evaluateMacro:551, evaluateLine:633 and
-    # enterInteractiveMode:1227 each reach by their own route"* -- and `runMacro` is now
-    # built, `enterInteractiveMode` reaches no interpreter (#578's finding, never copied
-    # here), and `:1218` was one line past the method. What is left is the menus.
-    "interpreter": ("ij.macro.Interpreter's Evaluate Line and Debugger arms: "
-                    "evaluateLine:633 and the Debug menu at :311-321 over the Debugger "
-                    "interface (debug:1706-1776). Editor.runMacro:1139-1217 "
-                    "(keyReleased:1135), runMacro(boolean):483-520, and "
-                    "evaluateMacro:551-556 are built"),
     "javascript": ("ij.plugin.JavaScriptEvaluator, which Editor.evaluateJavaScript:558-591 "
                    "builds by reflection and hands getJSPrefix(arg)+code to; the BeanShell "
                    "arm behind evaluateScript:592-625 ends in Macro_Runner.downloadJar, a "
                    "network fetch of a jar (the Python arm runs in-process via "
                    "Macro_Runner.run_python)"),
-    "installer": ("ij.plugin.MacroInstaller, which Editor.installMacros:366-388 builds to "
-                  "install the text into the Macros menu and the toolbar; create:334-339 "
-                  "reaches it only for text starting //@AutoInstall, which none of the four "
-                  "shipped templates carries"),
     "functions": ("ij.plugin.frame.Functions' FunctionFinder, a second top-level window "
                   "Editor.showMacroFunctions:996-1060 opens over a list of macro functions "
                   "read out of ij.jar"),
-    "print": ("java.awt.PrintJob, which Editor.print:654-738 asks the toolkit for and then "
-              "paints the text into line by line (printString:667-738)"),
-    "clipboard": ("the system clipboard's text half: Editor.cut:769-778 and paste:795-813 "
-                  "go through java.awt.datatransfer, which ij1/clipboard.py rules on for "
-                  "images and which no arm of this port carries for text"),
 }
 
 # ~~`"save"`~~ — **removed by [#528](https://github.com/aseeber/PyFiji/issues/528)**, which

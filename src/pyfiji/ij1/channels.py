@@ -85,27 +85,48 @@ In ij1's order:
 * `:115` — `GUI.scalePopupMenu(pm)`, the popup's font. `GUI.scale` is `ui/`'s font call and
   this is the menu-shaped sibling of it.
 * `:192-198` — the `GenericDialog` that offers to convert a non-composite image, and
-  `:200`'s `IJ.error`. Both are built; what is **not** is `:198`'s `IJ.doCommand("Make
-  Composite")`, which is a live row of this very submenu and is reached through
+  `:200`'s `IJ.error`. `:198`'s `IJ.doCommand("Make Composite")` is reached through
   `executer.do_command` like every other dispatch here.
-* `:225` — `IJ.runMacroFile("ij.jar:InvertAllLuts", null)`, which is `ij.macro.Interpreter`
-  and a macro **inside the jar**; `needs_lut_inversion` below is the condition, built and
-  graded, and the arm it guards refuses by name.
+* `:225` — `IJ.runMacroFile("ij.jar:InvertAllLuts", null)`, wired through
+  `IJ.run_macro_file("ij.jar:InvertAllLuts", None)` and the vendored
+  `ij1/macros/InvertAllLuts.txt`.
 * `:228-248` and `:256-272` — every `Recorder` statement, which is `ij.plugin.frame.Recorder`
   and absent from this project entire.
-* `:284` — `new HTMLDialog("Channels", help, false)`, the *Help* button's window. A third
-  window class in a file about a window, and `help` (`:18-42`) is the 24 lines of HTML it
-  shows. `grep -rn "Channels.help" ij/` in the pinned tree answers with nothing at all, so the
-  one part of this class another class *could* read is read by none and its only reader is the
-  button. Named here and not transcribed: a string with no reader was not a mechanism while
-  the window refused, and now that the button exists the string is one statement behind a
-  dialog class nothing else in the tree needs.
+* `:284` — `new HTMLDialog("Channels", help, false)` (`ui/channels.ChannelsWindow._help`)
+  uses `HELP_HTML` (`:18-42`) and `ij1/html_dialog.HTMLDialog`.
 * `:298-301` — `getInstance()`, ij1's own *"Obsolete; always returns null"*. Not built,
   because a method whose javadoc says it answers nothing has nothing to port.
 """
 from __future__ import annotations
 
-from pyfiji.ij1.shortfall import NotTranscribed
+#: `:18-42` — `Channels.help`, shown non-modally by the `Help` button (`:284`).
+HELP_HTML = (
+    "<html>"
+    "<h1>Composite Display Modes</h1>"
+    "<font size=+1>"
+    "<ul>"
+    "<li> <u>Composite</u> -  Effectively creates an RGB image for each channel, based on its LUT, and then adds the red, green and blue values to create the displayed image. The values are clipped at 255, which can cause saturation. For an example, open the \"Neuron (5 channel)\" sample image and compare the <i>Composite</i> and <i>Composite Max</i> display modes. This is the original ImageJ composite mode.<br>"
+    "<li> <u>Composite Max</u> - Similar to <i>Composite</i>, except uses the maximum of the red, green and blue values across all channels.<br>"
+    "<li> <u>Composite Min</u> - Similar to <i>Composite</i>, except uses the minimum of the red, green and blue values across all channels. This mode, and <i>Composite Invert</i>, require that the channels have inverting (white background) LUTs. Linear non-inverting LUTs that use a single color are automatically inverted.<br>"
+    "<li> <u>Composite Invert</u> - Similar to <i>Composite</i>, except the red, green and blue values are effectively subracted from 255. The values are clipped at 0, which can cause saturation.<br>"
+    "</ul>"
+    "<h1>More" + "\u00bb" + "Commands</h1>"
+    "<font size=+1>"
+    "<ul>"
+    "<li> <u>Make Composite</u> - Converts an RGB image into a three channel composite image.<br>"
+    "<li> <u>Create RGB image</u> - Creates an RGB version of a multichannel image.<br>"
+    "<li> <u>Split Channels</u> - Splits a multichannel image into separate images.<br>"
+    "<li> <u>Merge Channels</u> - Combines multiple images into a single multichannel image.<br>"
+    "<li> <u>Show LUT</u> - Displays a plot of the current channel's LUT. Click \"List\" to create a table of the RGB values for each of the LUT's 256 entries.<br>"
+    "<li> <u>Invert LUTs</u> - Inverts the LUTs of all the channels of a composite image. Black background LUTs with ascending RGB values are converted to inverting LUTs (descending RGB values) with white backgrounds, or vis versa. Does nothing if the LUT is not linear or it uses more than one color. This command runs the macro at http://wsr.imagej.net/macros/Invert_All_LUTs.txt.<br>"
+    "<li> <u>Red, Green, Blue, Cyan, Magenta, Yellow, Grays</u> - Updates the current channel's LUT so that it uses the selected color.<br>"
+    "</ul>"
+    "<br>"
+    "The <i>\"Channels & Colors\"</i> chapter of Pete Bankhead's \"<i>Introduction to Bioimage Analysis</i>\" (https://bioimagebook.github.io) is a good introduction to multichannel images and LUTs.<br>"
+    "<br>"
+    "The macro at http://wsr.imagej.net/macros/CompositeProjection.ijm uses the \"Invert LUTs\", \"RGB Stack\", \"Z Project\" and \"Invert\" commands to reproduce the four composite display modes.<br>"
+    "</font>"
+)
 
 #: `:53`'s `super("Channels")`. **The label and the title agree here**, which is worth
 #: saying only because `ij1/color_picker.py`'s do not: that row draws `Color Picker...` and
@@ -177,29 +198,6 @@ instance = None
 #: rather than handed in — which is `frame_commands.show_listener`'s one difference from this
 #: one.
 show_listener = None
-
-#: The *Help* button's absence, `:284`. A declared sentence rather than a `raise` in
-#: `ui/channels.py`, because `_refuse` below is this module's one raiser and a window that
-#: spelled its own `NotTranscribed` would give a reader two places to look for one class's
-#: absences — and would be the only `ui/` file in the tree that raised where its `ij1/`
-#: sibling already had a raiser.
-#:
-#: `grep -rn "Channels.help" ij/` in the pinned tree answers with nothing at all, so the
-#: 24-line HTML string at `:18-42` has exactly one reader and it is this button.
-HTML_DIALOG_SENTENCE = (
-    "ij.gui.HTMLDialog, the non-modal window Channels.actionPerformed builds at "
-    "Channels.java:284 to show this class's 24-line help string (Channels.java:18-42) — a "
-    "third window class in a file about a window, and the only reader that string has")
-
-
-def _refuse(sentence):
-    """One raiser, so every absence this module names says it the same way.
-
-    `roi_manager`'s contract rather than `profiler._refuse`'s, because this module no
-    longer has one absence to name: the class door runs and the sentences left are a macro's
-    and a dialog class's.
-    """
-    raise NotTranscribed(f"PyFiji has no {sentence} yet")
 
 
 def get_image():
@@ -438,11 +436,9 @@ def choice_selected(index):
     if should_set_prop(cstr, ci.get_prop(PROJECTION_PROP)):            # :220
         ci.set_prop(PROJECTION_PROP, cstr)                             # :221
     if needs_lut_inversion(cmode, cstr, ci.is_inverted_lut()):         # :223-224
-        _refuse(                                                       # :225
-            "ij.macro.Interpreter, which Channels.itemStateChanged needs for the "
-            "IJ.runMacroFile(\"ij.jar:InvertAllLuts\", null) at Channels.java:225 that "
-            "re-inverts every channel's LUT when a composite mode and the image's LUT "
-            "disagree about which way round white is")
+        from pyfiji.ij1.ij import IJ
+
+        IJ.run_macro_file("ij.jar:InvertAllLuts", None)                # :225
     composite_image.set_mode(ci, cmode)                                # :226
     _refresh_composite(ci)
     ci.update_and_draw()                                               # :227

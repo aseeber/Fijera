@@ -47,7 +47,7 @@ selects that channel (`:266`).
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QMenu,
                                QPushButton, QWidget)
 
-from pyfiji.ij1 import channels, gui, imagej
+from pyfiji.ij1 import channels, gui, html_dialog, imagej
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.generic_dialog import _imagej_screen
@@ -326,16 +326,8 @@ class ChannelsWindow(PlugInDialog):
         return False                                          # :204
 
     def _help(self):
-        """`:283-285` — the `Help` button, which refuses.
-
-            new HTMLDialog("Channels", help, false);
-
-        `ij.gui.HTMLDialog` is a third window class in a file about a window and the 24-line
-        `help` string (`:18-42`) is what it shows; `channels.HTML_DIALOG_SENTENCE` names both,
-        and the raise goes through `channels._refuse` rather than being spelled here for that
-        constant's reason.
-        """
-        channels._refuse(channels.HTML_DIALOG_SENTENCE)       # :284
+        """`:283-285` — the `Help` button opens `HTMLDialog("Channels", help, false)`."""
+        html_dialog.HTMLDialog(channels.WINDOW_TITLE, channels.HELP_HTML, False)  # :284
 
     def _more(self):
         """`:289-291` — the `More »` button pops the menu at its own location.
