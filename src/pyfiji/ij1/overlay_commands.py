@@ -477,27 +477,20 @@ def _delete_after_add(roi) -> bool:
       `prefs.keep_arrow_selections` is the other half and is `False` here for the reason its
       own note gives: ij1's declared value, with `Edit > Options > Arrow Tool...` the only
       writer and PyFiji not building it.
-    * **`brushRoi`** is the one that cannot be answered, and it **raises** rather than
-      guessing. Its three conjuncts are a `COMPOSITE` ROI, the oval tool selected, and a
-      brush size above zero -- and PyFiji's `ij1/toolbar.py` is a painter with no selected
-      tool and no brush size, so the last two are unreadable. The first is readable and is
-      the gate: for any ROI that is not `COMPOSITE` the conjunction is false whatever the
-      toolbar says, so only a composite selection reaches the raise. That is
-      `CONTEXT.md`'s hundred-and-thirteenth caution taken at the narrowest place it can be
-      taken -- an absence that decides an observable gets a refusal, and one that cannot gets
-      the arm named in prose.
+    * **`brushRoi`** (`:156`) checks `roi.type == COMPOSITE`, `toolbar.get_tool_id() ==
+      toolbar.OVAL`, and `toolbar.oval_type == toolbar.BRUSH_ROI` (whose `brush_size` is
+      nonzero whenever selected).
     """
+    from pyfiji.ij1 import toolbar                             # noqa: PLC0415
+
     points = roi.type == roi_module.POINT and len(roi.xs) > 1  # :136
-    if roi.type == roi_module.COMPOSITE:                       # :156, brushRoi's first term
-        raise NotTranscribed(
-            "PyFiji has no toolbar selection state for OverlayCommands' brushRoi test "
-            "(OverlayCommands.java:156): a COMPOSITE selection is deleted after being added "
-            "to the overlay when the oval tool is current and its brush size is above zero, "
-            "and ij1/toolbar.py draws the toolbar without holding either. A non-composite "
-            "selection cannot satisfy the first conjunct, so this is the only ROI the "
-            "absence decides")
+    brush_roi = (                                              # :156
+        roi.type == roi_module.COMPOSITE
+        and toolbar.get_tool_id() == toolbar.OVAL
+        and getattr(toolbar, "oval_type", 0) == toolbar.BRUSH_ROI
+    )
     arrow = roi.subtype == roi_decoder.SUBTYPE_ARROW           # :157
-    return (points or image_roi.is_image_roi(roi)              # :157
+    return (points or brush_roi or image_roi.is_image_roi(roi)  # :157
             or (arrow and not prefs.keep_arrow_selections))
 
 

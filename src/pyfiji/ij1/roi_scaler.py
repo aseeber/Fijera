@@ -60,44 +60,23 @@ Transcribed as written, with `tests/test_resizer.py` pinning that a five-point r
 still comes back `POLYGON`, so a reader who "fixes" the order breaks a test rather than a
 row.
 
-WHAT IS REFUSED, AND WHY EACH ONE IS A DIFFERENT CLASS
-======================================================
-`scale`'s first three lines dispatch to three private methods, one per `Roi` subclass, and
-**the three refuse for three different reasons now that two of the subclasses exist**:
-`scaleShape` for a `ShapeRoi` (the class is built — `ij1/shape_roi.py`, #548 — and the
-`java.awt.geom.AffineTransform` it scales the path with is not), `scaleText` for a `TextRoi`
-(`Font.deriveFont`), `scaleImage` for an `ImageRoi` (a processor inside a selection). Below
-them, the `LINE` and `POINT` arms build a `Line`/`Arrow`/`PointRoi`, which
-are constructors and not geometry — a PyFiji `Roi` carries a `type` where ij1 carries a
-class, so the geometry is transcribable and the construction is not.
-
-And one refusal that is not about a class: **`centered`**. It needs
-`ImageStatistics.getStatistics(ip, CENTROID, null)` over the selection's mask, and
-`image_statistics` names the centroid as one of its own absences. `Overlay.scale` passes
-`false` (`Overlay.java:348`), so no row PyFiji shows reaches it.
-
-FLOAT VERTICES ARE THE ONE PLACE THIS STOPS SHORT OF ij1
-=========================================================
-`new PolygonRoi(float[], float[], n, type)` calls `enableSubPixelResolution()` (`:64`), so
-**every** ROI ij1 scales holds float vertices. PyFiji's `Roi.xs`/`ys` are integers by
-contract and `roi_decoder` already refuses a sub-pixel polygon for that reason (its
-`SUB_PIXEL_RESOLUTION` arm). So a scale whose factors leave every vertex integral is built
-and one that does not raises rather than rounding the outline silently.
-
-**The rule is about the product and not about the factor, and this paragraph used to name
-the factor.** It said the built cases were *"every factor of 1 and every integer factor on
-an integer box, the measured case included"*, and the measured case is neither of those:
-`Edit ▸ Selection ▸ Scale... ` defaults to **1.5**, and on the precondition's rectangle
-that is `32*1.5 = 48` and `48*1.5 = 72`, integral because the outline's coordinates are
-even. So the sentence named a sufficient condition and called it the population. The
-predicate in the code always asked the vertices; only the prose was narrower than it.
+WHAT IS REFUSED
+===============
+Only `scaleText` (`:144-153`, `Font.deriveFont`) raises `NotTranscribed` (#18 / ADR 0003).
+`scale_shape`, `centered` centroid scaling (`image_statistics.get_statistics`), `LINE` /
+`Arrow` / `POINT` scaling, `scale_image`, and non-integral sub-pixel polygon outputs are
+transcribed below.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import float_processor, roi as roi_module
+import math
+
+from pyfiji.ij1 import float_processor, image_processor, image_roi, image_statistics, roi as roi_module, shape_roi
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.measurements import CENTROID
 from pyfiji.ij1.roi import (COMPOSITE, FREEROI, LINE, OVAL, POINT, POLYGON, RECTANGLE,
                             TRACED_ROI)
-from pyfiji.ij1.roi_decoder import SUBTYPE_TEXT
+from pyfiji.ij1.roi_decoder import SUBTYPE_IMAGE, SUBTYPE_TEXT
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `Float.MIN_VALUE`, the smallest **positive** float — and `FloatPolygon.calculateBounds`
@@ -133,76 +112,125 @@ def _float_bounds(xs, ys):
     return min_x, min_y, max_x - min_x, max_y - min_y
 
 
+def _scale_shape(roi, xscale: float, yscale: float, centered: bool):
+    """`RoiScaler.scaleShape`, `RoiScaler.java:123-142`."""
+    rx, ry, rw, rh = roi.bounds_rect()                          # :124
+    new_path = shape_roi.Path(winding=roi.shape.winding)        # :125-131
+    tx = 0.0 if centered else float(rx)
+    ty = 0.0 if centered else float(ry)
+    for seg in roi.shape.segments:
+        op = seg[0]
+        if op == "Z":
+            new_path.close_path()
+            continue
+        coords = []
+        for i in range(1, len(seg), 2):
+            coords.append((seg[i] + tx) * xscale)
+            coords.append((seg[i + 1] + ty) * yscale)
+        if op == "M":
+            new_path.move_to(coords[0], coords[1])
+        elif op == "L":
+            new_path.line_to(coords[0], coords[1])
+        elif op == "Q":
+            new_path.quad_to(coords[0], coords[1], coords[2], coords[3])
+        elif op == "C":
+            new_path.curve_to(coords[0], coords[1], coords[2], coords[3], coords[4], coords[5])
+    roi2 = shape_roi.new(new_path)                              # :131
+    if centered:                                                # :132-136
+        xbase = int(rx - (rw * xscale - rw) / 2.0)
+        ybase = int(ry - (rh * yscale - rh) / 2.0)
+        roi2.set_location(xbase, ybase)
+    roi2.copy_attributes(roi)                                   # :137
+    if roi.stroke_width != 0:                                   # :138-140
+        roi2.set_stroke_width(roi.stroke_width * xscale)
+    return roi2
+
+
+def _scale_image(roi, xscale: float, yscale: float, centered: bool):
+    """`RoiScaler.scaleImage`, `RoiScaler.java:155-169`."""
+    roi2 = image_roi.clone(roi)                                 # :156
+    ip2 = image_roi.get_processor(roi2)                         # :157
+    new_w = max(int(math.floor(ip2.width * xscale + 0.5)), 1)   # :159
+    new_h = max(int(math.floor(ip2.height * yscale + 0.5)), 1)  # :160
+    ip2 = image_processor.resize(ip2, new_w, new_h)             # :161
+    image_roi.set_processor(roi2, ip2)                          # :162
+    bx, by, _, _ = roi2.bounds_rect()                           # :163
+    roi2.set_location(int(math.floor(bx * xscale + 0.5)),
+                      int(math.floor(by * yscale + 0.5)))       # :164-166
+    roi2.copy_attributes(roi)                                   # :167
+    return roi2
+
+
 def scale(roi, xscale: float, yscale: float, centered: bool):
-    """`RoiScaler.scale(Roi,double,double,boolean)`, RoiScaler.java:55-121 — public static.
-
-    Returns a **new** `Roi`; the argument is not touched, which is what lets
-    `Overlay.scale` keep the source overlay intact.
-
-    The arithmetic is two multiplications per vertex (`:95-96`), each cast back to `float`:
-
-        poly.xpoints[i] = (float)(poly.xpoints[i]*xscale);
-
-    so the product is computed in `double` and stored in single precision, and the outline is
-    scaled **about the origin** rather than about the selection's own box — a rectangle at
-    `(4,4,8,8)` scaled by 2 lands at `(8,8,16,16)`, not at `(4,4,16,16)`. That is why
-    `Resizer`'s non-crop arm can hand it the raw `newWidth/origWidth` and get an overlay in
-    the resized image's coordinates.
-    """
+    """`RoiScaler.scale(Roi,double,double,boolean)`, `RoiScaler.java:55-121`."""
     if roi.type == COMPOSITE:                                   # :56-57
-        raise NotTranscribed(
-            "RoiScaler.scaleShape:123-142 scales a ij.gui.ShapeRoi with a "
-            "java.awt.geom.AffineTransform over its java.awt.Shape, and PyFiji has no "
-            "general affine transform -- shape_roi.Path.translated is the translate the "
-            "constructor needs and nothing else, so a scale would have to invent the "
-            "narrowing. The class itself has been built since #548; only a COMPOSITE "
-            "selection reaches this")
+        return _scale_shape(roi, xscale, yscale, centered)
     if roi.subtype == SUBTYPE_TEXT:                             # :58-59
         raise NotTranscribed(
             "RoiScaler.scaleText:144-153 scales a ij.gui.TextRoi by deriving a new "
             "java.awt.Font at font.getSize()*yscale, and PyFiji has no TextRoi and no "
             "deriveFont -- text_roi carries the box and the string. Only a text selection "
             "reaches it")
-    if centered:                                                # :75-89
-        raise NotTranscribed(
-            "RoiScaler.scale:75-89 scales about the selection's centroid, from "
-            "ij.process.ImageStatistics.getStatistics(ip, CENTROID, null) over its mask "
-            "-- and image_statistics:477 refuses CENTROID as one of the options nothing "
-            "computes. Overlay.scale:348 passes centered=false, so no row PyFiji shows "
-            "reaches it")
-    if roi.type in (LINE, POINT):                               # :64-73, :100-106
-        raise NotTranscribed(
-            "RoiScaler.scale:100-106 rebuilds a scaled line as a ij.gui.Line or "
-            "ij.gui.Arrow and a scaled point as a ij.gui.PointRoi -- three constructors "
-            "where PyFiji's Roi carries a type. Only a line or point selection reaches it")
-    xs, ys = roi.float_polygon()                                # :62, and its overrides
+    if roi.subtype == SUBTYPE_IMAGE:                            # :60-61
+        return _scale_image(roi, xscale, yscale, centered)
     kind = roi.type                                             # :63
-    xs = [float(float_processor.java_float(v * xscale)) for v in xs]            # :95
-    ys = [float(float_processor.java_float(v * yscale)) for v in ys]            # :96
-    if kind == RECTANGLE:                                       # :108-109
-        kind = POLYGON
-    if kind == RECTANGLE and len(xs) > 4:                       # :110-111, and unreachable
-        kind = FREEROI
-    if kind in (OVAL, TRACED_ROI):                              # :112-113
-        kind = FREEROI
-    integral = all(float(v).is_integer() for v in xs + ys)
-    if not integral:
-        raise NotTranscribed(
-            f"PolygonRoi(float[],float[],{len(xs)},{kind}) enables sub-pixel resolution "
-            f"(PolygonRoi.java:64), and these factors ({xscale}, {yscale}) leave "
-            f"non-integral vertices -- PyFiji's Roi.xs/ys are integer image pixels and "
-            f"roi_decoder refuses a sub-pixel polygon for the same reason. An integral "
-            f"scale of an integer outline is built")
-    # `new PolygonRoi(...)`'s `init2`/`makePolygonRelative` (`PolygonRoi.java:55-69`,
-    # `:555-568`): the float bounds are the outline's envelope and `setIntBounds` encloses
-    # them. `roi.int_bounds`' line-convention arm is for open lines and points, both of
-    # which refused above, so `False` is the whole of the choice here.
-    fx, fy, fw, fh = _float_bounds(xs, ys)
-    x, y, width, height = roi_module.int_bounds(fx, fy, fw, fh, False)
-    out = roi_module.Roi(int(x), int(y), int(width), int(height), type=kind,
-                         xs=tuple(int(v) for v in xs), ys=tuple(int(v) for v in ys),
-                         # `enableSubPixelResolution()` (`:64`), which sets both fields.
-                         sub_pixel=True, bounds=(fx, fy, fw, fh))
+    if kind == LINE:                                            # :64-73
+        x1, y1, x2, y2 = roi_module.line_ends(roi)
+        xs = [float(x1), float(x2)]
+        ys = [float(y1), float(y2)]
+    else:
+        xs, ys = roi.float_polygon()                            # :62
+    x_centroid = y_centroid = 0.0
+    if centered:                                                # :75-89
+        bx, by, bw, bh = roi.bounds_rect()
+        imp_tmp = IJ.create_image(
+            "Untitled", "8-bit black", max(int(bx + bw), 1), max(int(by + bh), 1), 1
+        )
+        mask = roi_module.get_mask(roi)
+        stats = image_statistics.get_statistics(
+            imp_tmp.processor(), CENTROID, None, rect=(bx, by, bw, bh), mask=mask
+        )
+        x_centroid = stats.x_centroid
+        y_centroid = stats.y_centroid
+        if roi.is_line():                                       # :84-88
+            x_centroid = bx + int(math.floor(bw / 2.0 + 0.5))
+            y_centroid = by + int(math.floor(bh / 2.0 + 0.5))
+    if centered:                                                # :90-98
+        xs = [float(float_processor.java_float(math.floor((v - x_centroid) * xscale + x_centroid + 0.5))) for v in xs]
+        ys = [float(float_processor.java_float(math.floor((v - y_centroid) * yscale + y_centroid + 0.5))) for v in ys]
+    else:
+        xs = [float(float_processor.java_float(v * xscale)) for v in xs]
+        ys = [float(float_processor.java_float(v * yscale)) for v in ys]
+    if kind == LINE:                                            # :100-104
+        if roi.is_arrow:
+            out = roi_module.make_arrow_roi(
+                xs[0], ys[0], xs[1], ys[1],
+                style=roi.arrow_style, head_size=roi.head_size,
+                stroke_width=roi.stroke_width if roi.stroke_width > 0 else 2.0,
+                double_headed=roi.double_headed, outline=roi.outline,
+            )
+        else:
+            out = roi_module.line_roi(xs[0], ys[0], xs[1], ys[1])
+    elif kind == POINT:                                         # :105-106
+        out = roi_module.make_point_roi(
+            xs, ys, point_type=roi.point_type,
+            point_size=roi.point_size, show_labels=roi.show_labels,
+        )
+    else:
+        if kind == RECTANGLE:                                   # :108-109
+            kind = POLYGON
+        if kind == RECTANGLE and len(xs) > 4:                   # :110-111, and unreachable
+            kind = FREEROI
+        if kind in (OVAL, TRACED_ROI):                          # :112-113
+            kind = FREEROI
+        integral = all(float(v).is_integer() for v in xs + ys)
+        fx, fy, fw, fh = _float_bounds(xs, ys)
+        x, y, width, height = roi_module.int_bounds(fx, fy, fw, fh, False)
+        pts_x = tuple(int(v) for v in xs) if integral else tuple(xs)
+        pts_y = tuple(int(v) for v in ys) if integral else tuple(ys)
+        out = roi_module.Roi(int(x), int(y), int(width), int(height), type=kind,
+                             xs=pts_x, ys=pts_y,
+                             sub_pixel=True, bounds=(fx, fy, fw, fh))
     out.copy_attributes(roi)                                    # :116
     width_of_stroke = roi.stroke_width                          # :117
     if width_of_stroke != 0:                                    # :118-119

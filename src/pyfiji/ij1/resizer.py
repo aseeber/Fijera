@@ -78,10 +78,8 @@ NOT TRANSCRIBED
 ===============
 Four arms, and none of them is on the route either row's recorded click takes.
 
-* **The out-of-bounds selection arm** (`:48-64`). A selection hanging off the image is
-  intersected with it through `ShapeRoi.and`, which ADR 0007 declines. Reached only by a
-  ROI whose bounds leave the image, which `ImagePlus.setRoi` already clips for every ROI a
-  gesture can make.
+* **The out-of-bounds selection arm** (`:48-64`) is transcribed via `shape_roi.and_`
+  between the image rectangle and the selection.
 * **`textValueChanged`, `updateFields` and `itemStateChanged`** (`:367-405`), the three
   listener bodies that keep the width and height fields in the constrained ratio *while the
   user types*. What they need is an AWT `TextListener`/`ItemListener` and a dialog that
@@ -127,13 +125,12 @@ THREE PLACES A CAREFUL READER WOULD WRITE SOMETHING ELSE
 from __future__ import annotations
 
 from pyfiji.ij1 import (duplicator, generic_dialog, image_processor, image_stack, overlay
-                        as overlay_module, roi as roi_module)
+                        as overlay_module, roi as roi_module, shape_roi)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import java_round
 from pyfiji.ij1.image_processor import BILINEAR, INTERPOLATION_METHODS, NONE
 from pyfiji.ij1.macro import get_options
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.stack_processor import StackProcessor
 from pyfiji.ij1.undo import TRANSFORM, TYPE_CONVERSION, Undo
 
@@ -241,12 +238,20 @@ class Resizer:
         if roi is not None:                                     # :48
             bx, by, bw, bh = roi.bounds_rect()                  # :49
             if bx < 0 or by < 0 or bx + bw > ip.width or by + bh > ip.height:   # :52
-                imp.unlock()
-                raise NotTranscribed(
-                    "Resizer.run:52-63 intersects a selection that leaves the image with "
-                    "the image, through ij.gui.ShapeRoi.and -- a java.awt.geom.Area "
-                    "operation ADR 0007 declines. ImagePlus.setRoi clips every selection a "
-                    "gesture can make, so only a scripted setRoi reaches it")
+                clipped = shape_roi.and_(
+                    roi_module.Roi(0, 0, ip.width, ip.height), roi
+                )                                               # :53-55
+                if clipped is None:
+                    clipped = roi_module.Roi(0, 0, 0, 0, type=roi_module.COMPOSITE)
+                roi = clipped
+                if roi.width == 0 or roi.height == 0:           # :56
+                    if IJ.is_macro():                           # :57-58
+                        IJ.log("Selection is outside image")
+                    else:                                       # :59-60
+                        imp.unlock()
+                        raise ValueError("Selection is outside image")
+                if restore_roi:                                 # :62
+                    imp.set_roi(roi)
         stack_size = imp.stack_size()                           # :65
         z1 = imp.stack_size()                                   # :66
         t1 = 0                                                  # :67

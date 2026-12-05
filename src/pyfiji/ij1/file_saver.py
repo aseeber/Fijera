@@ -99,6 +99,7 @@ unescaping it); this is the other end of it.
 """
 from __future__ import annotations
 
+import io
 import os
 
 import numpy as np
@@ -112,7 +113,6 @@ from pyfiji.ij1.calibration import CUSTOM
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_stack import stack_of
 from pyfiji.ij1.measurements import SCIENTIFIC_NOTATION
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
                                    java_double_string)
 
@@ -281,6 +281,28 @@ class FileSaver:
             return False
         self._update_imp(fi, fi_mod.TIFF)                          # :227
         return True
+
+    def serialize(self) -> bytes | None:
+        """FileSaver.serialize, FileSaver.java:233-261 — TIFF-encoded byte array."""
+        imp, fi = self.imp, self.fi
+        if imp.planes.is_virtual():                                # :234-235
+            return None
+        fi.info = imp.info if imp.info else None                   # :236
+        self.save_name = True                                      # :237
+        fi.description = self.get_description_string()             # :238
+        self.save_name = False                                     # :239
+        stack = stack_of(imp)                                      # :240
+        fi.slice_labels = tuple(stack.labels)
+        self._save_roi_and_overlay()                               # :245-246
+        if imp.composite:                                          # :247
+            self.save_display_ranges_and_luts(imp, fi)
+        buf = io.BytesIO()                                         # :248-259
+        try:
+            encoder = tiff_encoder.TiffEncoder(fi)                 # :250
+            encoder.write(buf)                                     # :252
+        except OSError:                                            # :254-255
+            return None
+        return buf.getvalue()                                      # :260
 
     # -- the description ---------------------------------------------------
     def get_description_string(self) -> str:
@@ -869,23 +891,7 @@ class FileSaver:
         self._update_imp(self.fi, fi_mod.RAW)                      # :523, :570
         return True                                                # :524, :571
 
-    # -- refusals ----------------------------------------------------------
-    def _refuse_format(self, method) -> bool:
-        """The path arm of one of the ten, refused by the class it needs.
-
-        `Converter`'s pattern, and the reason it is a call rather than ten generated
-        methods since [#449](https://github.com/aseeber/PyFiji/issues/449): each of the ten
-        now has a **dialog** arm that is transcribed, so the refusal had to move from being
-        the whole method to being its last statement. A caller who passes a path still gets
-        the writer's name; a caller who passes none gets `get_path`'s, because that is the
-        one a click reaches first.
-        """
-        ij_name, lines, needs = _OTHER_FORMATS[method]
-        raise NotTranscribed(
-            f"FileSaver.{ij_name} (FileSaver.java{lines}) needs {needs}. #89 built the "
-            "TIFF arm alone, which is the one File ▸ Save As ▸ Tiff... and "
-            "smFRETanalyzer's twelve call sites reach")
-
+    # -- helpers -----------------------------------------------------------
     def _error(self, msg) -> None:
         """FileSaver.error, FileSaver.java:710-712 — `IJ.error("FileSaver", msg)`.
 
@@ -1283,9 +1289,9 @@ class FileSaver:
 #: the encoder. `javax.imageio` is on the arm the row does *not* take.
 #:
 #: **`ZIP...` was the only one of the four that was really about the container, and it left
-#: this table at [#546](https://github.com/aseeber/PyFiji/issues/546)** — three entries now,
-#: four counting `serialize`. `save_as_zip` above is the method; `_ZIP_MEASURED` below is the
-#: measurement that stood in for it, kept as the tombstone.
+#: this table at [#546](https://github.com/aseeber/PyFiji/issues/546)** — `save_as_zip`
+#: above is the method and `_ZIP_MEASURED` below is the measurement that stood in for it,
+#: kept as the tombstone.
 #:
 #: **And then `ImagePlus.flatten` was built and the two rows moved one statement on**
 #: ([#526](https://github.com/aseeber/PyFiji/issues/526)). #517's reading survives intact —
@@ -1298,13 +1304,13 @@ class FileSaver:
 #: #517 was raised to settle arriving at last, one ticket later than it looked.
 #:
 #: **And `PNG...` left at [#572](https://github.com/aseeber/PyFiji/issues/572), which found
-#: that the subsystem was never the difficulty** — two entries now, three counting
-#: `serialize`. One JDK encoder subsystem does serve both rows, and the sentence that said so
+#: that the subsystem was never the difficulty** — `save_as_png` above is the method that
+#: replaced it. One JDK encoder subsystem does serve both rows, and the sentence that said so
 #: was right and shallow: PNG's writer has four free choices and all four were measurable in
 #: one `jjs` round over 115 designed cases, where JPEG's is a DCT and a quantisation table
 #: and `:62-76` additionally spends a **quality** on its `ImageWriteParam` — a lossy
 #: parameter PNG has no counterpart for. So the pair shared a package and never shared a
-#: difficulty, and `save_as_png` above is the method that replaced this entry.
+#: difficulty.
 #:
 #: **And `Gif...` left at [#606](https://github.com/aseeber/PyFiji/issues/606), which makes
 #: the sentence above half right a second time.** That entry named `ij.plugin.GifWriter`, and
@@ -1374,41 +1380,7 @@ class FileSaver:
 #: float decides one way and an integer the other. The reading was accurate about libjpeg and
 #: libjpeg is not the whole of what runs; see `jpeg_image_writer`'s own docstring, and
 #: `docs/wayfinder/save-as-writers.md` §9.
-_OTHER_FORMATS = {
-    "serialize": ("serialize", ":233-261",
-                  "nothing new — but it sets saveName, so the description gains a "
-                  "name= line the two path arms never write"),
-}
-
-#: The one of the twelve with **no dialog arm to transcribe**, so it stays generated.
-#: `serialize` is reached from no menu row at all. Everything else in `_OTHER_FORMATS` is now
-#: the last statement of a method above.
-#:
-#: **It was two until [#494](https://github.com/aseeber/PyFiji/issues/494).** `saveAsRawStack`
-#: was the other, and it was here for the same reason — reached only from `saveAsRaw()`'s
-#: post-chooser dispatch (`:487`) — but that reason was about the *door* and not about the
-#: bytes: #494 built the method, and its written form is above, where `save_as_raw`'s dialog
-#: arm now calls it by name.
-_GENERATED = ("serialize",)
-
-
-def _make_refusal(method, ij_name, lines, needs):
-    def refuse(self, *args, **kwargs):
-        raise NotTranscribed(
-            f"FileSaver.{ij_name} (FileSaver.java{lines}) needs {needs}. #89 built the "
-            "TIFF arm alone, which is the one File ▸ Save As ▸ Tiff... and "
-            "smFRETanalyzer's twelve call sites reach")
-    refuse.__name__ = method
-    refuse.__qualname__ = f"FileSaver.{method}"
-    refuse.__doc__ = (f"FileSaver.{ij_name}, FileSaver.java{lines} — refused by name; "
-                      f"needs {needs}.")
-    return refuse
-
-
-for _method in _GENERATED:
-    _ij_name, _lines, _needs = _OTHER_FORMATS[_method]
-    setattr(FileSaver, _method, _make_refusal(_method, _ij_name, _lines, _needs))
-del _method, _ij_name, _lines, _needs
+#: `serialize` above replaced the last entry that used to live in `_OTHER_FORMATS` here.
 
 
 #: What [#517](https://github.com/aseeber/PyFiji/issues/517) measured about `ZIP...`, kept
@@ -1488,9 +1460,7 @@ def gif_writer_save(imp, path):
     """`GifWriter.save(ImagePlus, String)`, GifWriter.java:19-30 — `IJ.saveAs`'s gif arm.
 
     `jpeg_writer_save`'s arrangement, its reason and its three guards; ij1's two statics
-    differ only in the extension and in `quality`. The refusal that comes back names
-    `ij.plugin.GifWriter` because the arm both committed specimens take is
-    `AnimatedGifEncoder2` and not `ImageIO` — see `_OTHER_FORMATS`.
+    differ only in the extension and in `quality`.
     """
     if imp is None:                                               # :20-21
         imp = IJ.get_image()

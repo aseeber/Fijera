@@ -7,9 +7,8 @@ type (`Hybrid`, `Cross`, `Dot`, `Circle`), selection colour, marker size
 selection (in multi-point mode).
 
 Initializes `".point.type"` (`0`) and `".point.size"` (`1`) lazily matching
-`PointRoi`'s static initializer (`PointRoi.java:61-64`). When a `POINT` ROI is active
-under macro mode or label update, mutating `PointRoi`-specific attributes raises
-`NotTranscribed` naming `PointRoi` (as `roi_properties.py` does).
+`PointRoi`'s static initializer (`PointRoi.java:61-64`), and updates active/overlay
+`PointRoi` type, size, stroke color, and `show_labels` via `ij1/roi.py`.
 """
 from __future__ import annotations
 
@@ -234,7 +233,6 @@ class PointToolOptions:
         global point_add_to_overlay, point_add_to_manager
 
         from pyfiji.ij1 import colors, prefs, roi as roi_module, toolbar
-        from pyfiji.ij1.shortfall import NotTranscribed
         from pyfiji.ij1.window_manager import WindowManager
 
         redraw = False                                                             # :92
@@ -280,26 +278,26 @@ class PointToolOptions:
         if self.is_macro:                                                          # :142
             roi = self._get_point_roi()                                            # :143
             if roi is not None:                                                    # :144
-                raise NotTranscribed(                                              # :145-148
-                    "PointRoi.setPointType/setSize is not transcribed on ij1/roi.py "
-                    "(PointToolOptions.java:145-148)")
+                roi.set_point_type(type_index)                                     # :145
+                roi.stroke_color = sc                                              # :146
+                roi.set_size(size_index)                                           # :147
+                redraw = True                                                      # :148
         if redraw:                                                                 # :151
             imp = None                                                             # :152
             imp_has_point_roi = False                                              # :153
             roi = self._get_point_roi()                                            # :154
             if roi is not None:                                                    # :155
-                raise NotTranscribed(                                              # :156-158
-                    "PointRoi.setShowLabels is not transcribed on ij1/roi.py "
-                    "(PointToolOptions.java:156)")
+                roi.set_show_labels(not _get_no_point_labels())                    # :156
+                imp = WindowManager.current_image                                  # :157
+                imp_has_point_roi = True                                           # :158
             if update_labels:                                                      # :160
                 imp = WindowManager.current_image                                  # :161
                 overlay = imp.overlay if imp is not None else None                 # :162
                 if overlay is not None:                                            # :163
                     for r in overlay:                                              # :164-165
                         if r is not None and r.type == roi_module.POINT:           # :166
-                            raise NotTranscribed(                                  # :167-169
-                                "PointRoi.setShowLabels is not transcribed on "
-                                "ij1/roi.py (PointToolOptions.java:168)")
+                            r.set_show_labels(not _get_no_point_labels())          # :168
+                            imp_has_point_roi = True                               # :169
             if imp is not None and imp_has_point_roi:                              # :174
                 imp.draw()                                                         # :175
         return True                                                                # :177
