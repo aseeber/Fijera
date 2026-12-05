@@ -952,6 +952,22 @@ def _no_leaked_clipboard_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_b35_state():
+    """Reset lightweight Batch 35 session slots and IJ status-bar protection around every test."""
+    from pyfiji.ij1 import functions, html_dialog, image_window
+    from pyfiji.ij1.ij import IJ
+
+    IJ.protect_status_bar(False)
+    try:
+        yield
+    finally:
+        IJ.protect_status_bar(False)
+        html_dialog.reset()
+        image_window.clear_next_location()
+        functions.reset_session_options()
+
+
+@pytest.fixture(autouse=True)
 def _no_leaked_event_listeners():
     """Empty ij1's four listener registries after every test
     ([#538](https://github.com/aseeber/PyFiji/issues/538)).

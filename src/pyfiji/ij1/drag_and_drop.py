@@ -172,6 +172,7 @@ from pyfiji.ij1 import ij as ij_module
 from pyfiji.ij1 import open_dialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 #: The two status strings, verbatim from `:123`, `:136` and `:138` — angle brackets
 #: included. Round-tripped through Fiji's own status bar to confirm nothing in the

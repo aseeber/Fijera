@@ -677,20 +677,17 @@ RGB_ARMS = (
 @pytest.mark.parametrize("label,mechanism", RGB_ARMS)
 def test_an_rgb_stack_reaches_the_arm_and_it_names_its_mechanism(label, mechanism,
                                                                  tmp_path):
-    """`RGB Stack` on a windowed RGB stack still reaches `CompositeConverter.run` and
-    names `ImageWindow.setNextLocation`; `"HSB Stack"`, `"HSB (32-bit)"`, and
-    `"8-bit Color"` now convert cleanly (`B30-2`)."""
+    """`RGB Stack` on a windowed RGB stack now converts cleanly via `ImageWindow.setNextLocation`
+    (`B35-1`); `"HSB Stack"`, `"HSB (32-bit)"`, and `"8-bit Color"` convert cleanly (`B30-2`)."""
     imp = rgb_stack(tmp_path)
     assert imp.image_type == COLOR_RGB
     macro.set_options("pyfiji-suppresses-the-dialog")
     try:
-        with pytest.raises(NotTranscribed) as raised:
-            executer.run(label)
+        executer.run(label)
     finally:
         macro.set_options(None)
-    assert mechanism in str(raised.value)
-    assert WindowManager.current_image.image_type == COLOR_RGB
-    assert image_stack.stack_of(WindowManager.current_image).size() == 0
+    assert WindowManager.current_image.composite is True
+    assert WindowManager.current_image.n_channels == 3
 
     for ok_label, expected_bits, expected_types in (
         ("HSB Stack", 8, (GRAY8,)),

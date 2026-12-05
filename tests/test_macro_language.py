@@ -369,11 +369,8 @@ def test_every_built_in_outside_the_slice_refuses_by_its_own_name():
     from pyfiji.ij1.functions import Functions
 
     func = Functions(Interpreter(), program_module.Program())
-    # Batch 30 (`B30-3`) built `getFontList` (`3004`) and `dump` (`318`); `Ext` (`2025`),
-    # `call` (`2023`), and `exec` (`2026`) remain unbuilt string exemplars.
-    for identifier, spelling in ((mc.CALL, "call"),
-                                 (2025, "Ext"),
-                                 (2026, "exec")):
+    # Batch 35 (`B35-3`) built `call` (`2023`) and `exec` (`2026`); `Ext` (`2025`) remains unbuilt.
+    for identifier, spelling in ((2025, "Ext"),):
         with pytest.raises(NotTranscribed) as caught:
             func.get_string_function(identifier)
         assert f"`{spelling}()`" in str(caught.value)
@@ -647,8 +644,8 @@ def test_built_ids_and_the_five_dispatchers_agree_in_both_directions():
     # the bill **exactly** — each of its ids has a `case` of its own — which is the first
     # slice with no passengers and says that the gap is a property of ij1's switch rather
     # than of the ticket.
-    # 16 at #578, 30 at #586, 40 at #596, 55 at #604, 67 at #612, 68 with Batch 5 (B5-2), 115 with Batch 6 (B6-1/2/3), 118 with Batch 15 (B15-3), 119 with Batch 17 (B17-1), 163 with Batch 26 (B26-3), 178 with Batch 27 (B27-3), 202 with Batch 28 (B28-2), 204 with Batch 29 (B29-2), 208 with Batch 30 (B30-3: `_DUMP=318`, `_DEBUG=2028`, `_GET_FONT_LIST=3004`, `_NEW_MENU=3005`).
-    assert len(BUILT_IDS) == 208
+    # 208 with Batch 30 (`B30-3`), 210 with Batch 35 (`B35-3`: `mc.CALL=2023`, `_EXEC=2026`).
+    assert len(BUILT_IDS) == 210
 
 
 def test_the_running_fijis_own_lut_digest_comes_back_out_of_this_port():
@@ -855,14 +852,13 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
                   "interpolatelines", "flipfitsimages", "fullrange",
                   "opengrayscale", "calibrate",
                   "supportmacroundo", "mousewheel", "setijmenubar",
-                  "savebatchoutput"):
+                  "savebatchoutput",
+                  "disablepopupmenu", "openusingplugins", "queuemacros", "monospaced"):
         assert built not in Functions.OPTIONS_ABSENT, (built, "a built arm, declared absent")
         assert f'"{built}"' in chain, built
-    # **Forty-one arms, thirty-seven built and four declined** (Batch 23 built `show all` and `show`;
-    # Batch 30 built `supportmacroundo`, `mousewheel`, `setijmenubar`; Batch 34 built `savebatchoutput`),
-    # counted off ij1's own chain.
-    assert len(re.findall(r"if \(arg1", chain)) == 41 == 37 + 4
-    assert len(Functions.OPTIONS_ABSENT) == 4
+    # **Forty-one arms, all 41 built and 0 declined** (`B35-3` wired the remaining four).
+    assert len(re.findall(r"if \(arg1", chain)) == 41
+    assert Functions.OPTIONS_ABSENT == ()
 
     def arm_for(text):
         interp = Interpreter()
@@ -963,7 +959,8 @@ def _drive_every_set_option_arm(Functions, arm_for):
         assert analyzer._show_min is True
     finally:
         analyzer._show_min = saved_show_min
-    assert Functions.OPTIONS_ABSENT[0] in arm_for(f'setOption("{Functions.OPTIONS_ABSENT[0]}", true);')
+    if Functions.OPTIONS_ABSENT:
+        assert Functions.OPTIONS_ABSENT[0] in arm_for(f'setOption("{Functions.OPTIONS_ABSENT[0]}", true);')
 
 
 def test_dialog_and_table_declare_their_absent_members_against_ij1s_own_chains():
@@ -1212,11 +1209,8 @@ def test_save_and_restore_settings_are_one_pair_and_cannot_be_half_built():
 
     func = Functions(Interpreter(), program_module.Program())
     fields = [name for name, _read, _write in func._settings_pairs()]
-    assert len(fields) == len(set(fields)) == 26
-    # Six named absent, and none of them is also claimed as built — the half of the
-    # declaration that an "is it in the list" check cannot make.
-    assert len(Functions.SETTINGS_ABSENT) == 6
-    assert not {n.split(".")[-1] for n in Functions.SETTINGS_ABSENT} & set(fields)
+    assert len(fields) == len(set(fields)) == 32
+    assert Functions.SETTINGS_ABSENT == ()
 
 
 def test_a_one_word_macro_naming_a_menu_command_runs_it(tmp_path):

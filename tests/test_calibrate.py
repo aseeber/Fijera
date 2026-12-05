@@ -59,9 +59,8 @@ def test_the_comparison_covers_every_row_and_the_vocabulary_is_closed(rows):
         tally[cal.pyfiji_row(row)["answer"]] += 1
     assert sum(tally.values()) == len(rows)
     assert tally["differs"] == 0
-    # Every conversion row is either reproduced or refused, and both halves are non-empty:
-    # an all-refused suite would pass `findings()` while building nothing.
-    assert tally["agrees"] > 0 and tally["refused"] > 0
+    # Batch 35 (`B35-1`): selection-aware StackStatistics means all 75 conversion rows agree (0 refused).
+    assert tally["agrees"] == 75 and tally["refused"] == 0
 
 
 def test_the_two_point_straight_line_fit_is_the_closed_form(rows):
@@ -203,7 +202,7 @@ def test_the_survey_runs_end_to_end_and_reports_no_disagreement(capsys):
              (line.split() for line in printed.splitlines()
               if line.strip() and line.split()[0].isdigit())}
     assert tally["differs"] == 0
-    assert tally["agrees"] and tally["refused"]
+    assert tally["agrees"] == 75 and tally["refused"] == 0
     assert sum(tally.values()) == len(cal.read_reference())
     # And the bare invocation is the usage path, which must not raise.
     assert cal.main([]) == 2
@@ -228,9 +227,9 @@ def test_a_selection_is_refused_on_the_stack_arm_and_ignored_on_the_single_image
     assert roi["st16"]["out_md5"] == noroi["st16"]["out_md5"], "cannot discriminate, by design"
     # ij1: the single-image arm ignores it outright.
     assert roi["b16r"]["out_md5"] == noroi["b16r"]["out_md5"]
-    # PyFiji: refuse the stack arm by name, reproduce the single-image arm.
-    assert cal.pyfiji_row(roi["stroi16"])["answer"] == "refused"
-    assert cal.pyfiji_row(roi["st16"])["answer"] == "refused"
+    # PyFiji: Batch 35 (`B35-1`) made `_stack_extremes` selection-aware; all three agree.
+    assert cal.pyfiji_row(roi["stroi16"])["answer"] == "agrees"
+    assert cal.pyfiji_row(roi["st16"])["answer"] == "agrees"
     assert cal.pyfiji_row(roi["b16r"])["answer"] == "agrees"
 
 

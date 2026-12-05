@@ -613,9 +613,7 @@ def test_file_open_url_dialog_set_option_save_settings_and_kept_refusals(tmp_pat
     batch_processor.BatchProcessor.save_output_option(True)
     Interpreter().run_with_argument('setOption("SaveBatchOutput", false);', None)
     assert batch_processor.BatchProcessor.save_output is False
-    assert Functions.OPTIONS_ABSENT == (
-        "disablepopupmenu", "openusingplugins", "queuemacros", "monospaced"
-    )
+    assert Functions.OPTIONS_ABSENT == ()
 
     ij_mod.hide_process_stack_dialog = False
     options.debug_mode = False
@@ -667,17 +665,9 @@ def test_file_open_url_dialog_set_option_save_settings_and_kept_refusals(tmp_pat
     assert toolbar.get_background_color() == (4, 5, 6)
     assert color_processor.weighting_factors() == pytest.approx((1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0))
 
-    assert Functions.SETTINGS_ABSENT == (
-        "Prefs.usePointerCursor",
-        "FloatBlitter.divideByZeroValue",
-        "Prefs.interpolateScaledImages",
-        "Prefs.pointAutoMeasure",
-        "Prefs.requireControlKey",
-        "Prefs.subPixelResolution",
-    )
+    assert Functions.SETTINGS_ABSENT == ()
 
     with pytest.raises(NotTranscribed):
         Interpreter().run_with_argument('is("caps lock");', None)
     editor.show_listener = lambda rows, cols, font_sz, opts: _FakeEditor()
-    with pytest.raises(NotTranscribed):
-        Interpreter().run_with_argument('showText("Test Action Tool");', None)
+    Interpreter().run_with_argument('showText("Test Action Tool");', None)

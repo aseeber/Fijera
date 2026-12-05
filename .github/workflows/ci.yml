@@ -182,7 +182,11 @@ jobs:
             tests/test_drawing_processors_b34.py \
             tests/test_plot_histogram_b34.py \
             tests/test_macro_roi_clipboard_b34.py \
-            tests/test_stacks_thresholder_animator_b34.py
+            tests/test_stacks_thresholder_animator_b34.py \
+            tests/test_hyperstacks_converters_b35.py \
+            tests/test_roi_subtypes_serialization_b35.py \
+            tests/test_macros_dialogs_desktop_b35.py \
+            tests/test_dicom_io_processors_cleanup_b35.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

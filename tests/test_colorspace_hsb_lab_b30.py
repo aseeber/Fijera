@@ -355,12 +355,12 @@ def test_image_converter_guards_and_roi_refusal_intact():
     with pytest.raises(UnsupportedConversion, match="3-slice 32-bit stack required"):
         ImageConverter(grey).convert_lab_to_rgb()
 
-    # ROI refusal in `_stack_extremes` stays intact
+    # Batch 35 (`B35-1`): selection-aware `_stack_extremes` now converts stack with ROI cleanly
     st16 = ImagePlus.from_array("st16", np.zeros((2, 3, 3), dtype=np.uint16))
     st16.roi = Roi(0, 0, 1, 1)
     prefs.set(prefs.CALIBRATE_CONVERSIONS, True)
-    with pytest.raises(NotTranscribed, match="StackStatistics"):
-        ImageConverter(st16).convert_to_gray8()
+    ImageConverter(st16).convert_to_gray8()
+    assert st16.image_type == GRAY8
 
 
 # ---------------------------------------------------------------------------

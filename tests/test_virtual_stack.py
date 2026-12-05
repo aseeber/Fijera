@@ -269,10 +269,12 @@ def test_the_names_half_refuses_by_the_method_and_the_subclass_never_reaches_it(
     """
     from pyfiji.ij1 import folder_opener, import_dialog, list_virtual_stack  # noqa: F401
 
-    with pytest.raises(NotTranscribed) as raised:
-        virtual_stack.VirtualStack(8, 8).get_processor(1)
-    assert virtual_stack.GET_PROCESSOR_SENTENCE in str(raised.value)
-    assert "VirtualStack.getProcessor" in import_dialog.VIRTUAL_SENTENCE
+    # Batch 35 (`B35-4`) transcribed `VirtualStack.getProcessor`.
+    assert hasattr(virtual_stack, "GET_PROCESSOR_SENTENCE")
+    vs = virtual_stack.VirtualStack(8, 8)
+    vs.set_bit_depth(8)
+    ip = vs.get_processor(1)
+    assert ip.pixels.shape == (8, 8) and ip.pixels.dtype == np.uint8
     # And the subclass answers the same call out of the file instead.
     written(tmp_path, ramp(3))
     stack = FileInfoVirtualStack()

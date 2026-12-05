@@ -678,30 +678,12 @@ def test_the_other_four_formats_refuse_by_name_when_a_path_is_supplied():
         "paid at #606; the encoder behind it was ij1's own and not the JDK's")
     assert "save_as_jpeg" not in needles, (
         "paid at #628; the encoder behind it was the JDK's and took one jjs round")
-    assert set(needles) | {"serialize"} == set(file_saver._OTHER_FORMATS), (
-        "_OTHER_FORMATS moved and this list did not")
-    for method, needle in needles.items():
-        with pytest.raises(NotTranscribed, match=needle):
-            getattr(saver, method)("/nowhere/x.dat")
-    # `serialize` has no dialog arm at all, so it is the one still generated and the only one
-    # that takes no path here. `saveAsRawStack` was the other until #494 wrote it: its reason
-    # for being generated was the missing *door*, and #494's reference measured the bytes.
-    assert file_saver._GENERATED == ("serialize",)
-    with pytest.raises(NotTranscribed, match="name= line"):
-        saver.serialize()
-    # ~~`save()` is still refused whole, and two tickets have narrowed its sentence rather
-    # than paying it: #482 built the chooser under `saveAsTiff()`, and
-    # [#507](https://github.com/aseeber/PyFiji/issues/507) took `:55`'s two-line `addMessage`
-    # out of it. What is left is `IJ.saveAs` at `:63`.~~ — **paid by
-    # [#517](https://github.com/aseeber/PyFiji/issues/517)**, which built the dispatcher and
-    # with it the whole method. Two tickets of narrowing and then a landing, which is the
-    # ordinary life of a sentence here.
-    #
-    # **What it refuses now is the arm #507 proved the reference never drove**: this image
-    # has no original `FileInfo`, so `:45`'s `validName` is false and the method takes `:68`'s
-    # `saveAsTiff()` -- the *dialog* arm, which reaches the chooser with nothing installed.
-    # So the refusal moved from a mechanism to a widget that is deliberately absent under
-    # test, and the assertion is that the sentence names the chooser rather than any encoder.
+    # Batch 35 (`B35-2`) transcribed `FileSaver.serialize` and retired `_OTHER_FORMATS`/`_GENERATED`.
+    assert not hasattr(file_saver, "_OTHER_FORMATS")
+    assert not hasattr(file_saver, "_GENERATED")
+    data = saver.serialize()
+    assert isinstance(data, (bytes, bytearray)) and len(data) > 0
+    # `save()` on an image with no original `FileInfo` still stops at `save_dialog`:
     with pytest.raises(NotTranscribed, match="save_dialog") as raised:
         saver.save()
     assert "IJ." + "saveAs" not in str(raised.value), (
@@ -710,16 +692,24 @@ def test_the_other_four_formats_refuse_by_name_when_a_path_is_supplied():
 
 
 def test_a_virtual_stack_is_refused_at_both_ends():
-    """`FileSaver.saveAsTiffStack`'s virtual branch and `ImageWriter`'s four arms.
+    """`ImageWriter.write` now reads virtual stacks through `virtual_stack.get_processor` (B35-4)."""
+    from pyfiji.ij1.image_processor import GRAY8, Plane
 
-    Refused together because the dangerous half is `FileSaver.java:193-196` — the refusal
-    to save a virtual stack **in place**. A writer with the pixel arms and not that guard
-    could overwrite the file it is reading from.
-    """
+    class _MemVStack:
+        def __init__(self, n, h, w):
+            self.n = n
+            self.h = h
+            self.w = w
+
+        def get_processor(self, idx):
+            return Plane(np.full((self.h, self.w), idx, dtype=np.uint8), GRAY8)
+
     fi = _image(n=3).get_file_info()
-    fi.virtual_stack = object()
-    with pytest.raises(NotTranscribed, match="write.*VirtualStack"):
-        image_writer.write(io.BytesIO(), fi)
+    fi.pixels = None
+    fi.virtual_stack = _MemVStack(3, fi.height, fi.width)
+    buf = io.BytesIO()
+    image_writer.write(buf, fi)
+    assert len(buf.getvalue()) == 3 * fi.width * fi.height
 
 
 # ---------------------------------------------------------------------------

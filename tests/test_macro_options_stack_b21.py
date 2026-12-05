@@ -266,12 +266,11 @@ def test_ten_new_set_option_arms_and_prefix_ordering():
     imp = _make_stack(slices=1, title="opt.tif")
     WindowManager.set_current_image(imp)
 
-    # First ensure boolean validation and still-absent option refusal hold.
-    # Batch 23 (`B23-2`): `setOption("show all", ...)` and `setOption("show", ...)` now run.
+    # First ensure boolean validation holds; `disablePopupMenu` now runs too (B35-3).
     with pytest.raises(MacroError):
         Interpreter().run_with_argument('setOption("waitForCompletion", 2);', None)
-    with pytest.raises(NotTranscribed, match="disablePopupMenu"):
-        Interpreter().run_with_argument('setOption("disablePopupMenu", true);', None)
+    assert "disablepopupmenu" not in Functions.OPTIONS_ABSENT
+    Interpreter().run_with_argument('setOption("disablePopupMenu", true);', None)
 
     prefs.set(prefs.CALIBRATE_CONVERSIONS, True)
     _run_macro(

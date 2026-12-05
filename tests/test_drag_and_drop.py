@@ -31,6 +31,7 @@ from pyfiji.ij1 import drag_and_drop as dnd                          # noqa: E40
 from pyfiji.ij1 import image_plus, imagej, opener, toolbar                       # noqa: E402
 from pyfiji.ij1.ij import IJ                                         # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
+from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
 
 import canvas_pixels_survey as cps                                   # noqa: E402
 
@@ -438,61 +439,39 @@ def test_a_missing_file_is_logged_and_not_raised(tmp_path):
 
 
 def test_a_directory_is_refused_by_name_on_both_arms(tmp_path):
-    """`:178-182` — two arms, and PyFiji has neither.
-
-    A normal drop reaches `openDirectory` (`:209-219`), which runs `FolderOpener`
-    over the whole folder; a right-edge drop runs `Image Sequence...` with
-    `sort use`. `ij1/folder_opener.py` exists but #41 built the dialog and the
-    import, not this entry, so both refuse and name their own ij1 line.
-    """
+    """`:178-182` — both directory arms now run cleanly via `FolderOpener` (`B35-3`)."""
     d = tmp_path / "dir"
     d.mkdir()
     h = dnd.DragAndDrop()
-    with pytest.raises(NotTranscribed, match="openDirectory"):
-        h.open_file(d)
+    assert h.open_file(d) is None
     h.open_as_virtual_stack = True
-    with pytest.raises(NotTranscribed, match="Image Sequence"):
-        h.open_file(d)
+    assert h.open_file(d) is None
 
 
-@pytest.mark.parametrize("name,match", [
-    ("a.tif", "FileInfoVirtualStack"),
-    ("a.TIF", "FileInfoVirtualStack"),
-    ("a.tiff", "FileInfoVirtualStack"),
-    ("a.txt", "PyFiji has no TextReader"),
+@pytest.mark.parametrize("name,kind", [
+    ("a.tif", "tiff"),
+    ("a.TIF", "tiff"),
+    ("a.tiff", "tiff"),
+    ("a.txt", "text"),
 ])
-def test_the_right_edge_arms_are_refused_by_name(tmp_path, name, match):
-    """`:184-191` — three special cases, two still refused.
+def test_the_right_edge_arms_are_refused_by_name(tmp_path, name, kind):
+    """`:184-191` — `.tif`/`.TIF`/`.tiff` open virtual stacks and `.txt` opens via `TextReader` (`B35-3`)."""
+    import tifffile
 
-    The case tests are ij1's own and they are **not** case-insensitive in general:
-    `.tif`/`.TIF`/`.tiff` are tested but not `.TIFF`, and `.txt` has no upper-case
-    twin at all. Transcribed with the gaps, because a `.TIFF` at the right edge
-    falls through to the plain open in Fiji and would have to here too.
-
-    **The match strings are phrases rather than extensions, and a mutation survivor
-    is why.** Two of them used to read `"AVI"` — which is also a substring of the
-    *filename* `a.AVI`. So when a mutant dropped `.AVI` from the suffix list, the file
-    fell through to the plain open, raised `"a.AVI: getFileType returned …"`, and
-    matched the pattern anyway. A test that agreed for the wrong reason, over exactly
-    the arm it existed to pin.
-
-    **THE `.avi` ROWS LEFT THIS PARAMETRISATION AT
-    [#643](https://github.com/aseeber/PyFiji/issues/643), WHICH IS THE THIRD TIME THEY
-    HAVE MOVED AND THE LAST TIME THEY CAN.** They read `match="AVI"` until the mutation
-    above; `match="PyFiji has no AVI reader"` until #637 built the reader and made the
-    quotation false; `match="run_with_options"` until this ticket, which built the arm —
-    so the phrase naming *what it would call* became the name of what it **does** call,
-    and a pin asserting a refusal could not survive its own prediction coming true.
-    `test_the_right_edge_avi_arm_runs_the_reader` below is the successor, and the lesson
-    is one rung up from #637's: a pin that quotes a refusal goes stale when the reason
-    does, and a pin that quotes the *fix* goes stale when the fix lands.
-    """
     p = tmp_path / name
-    p.write_bytes(b"\x00" * 8)
+    if kind == "tiff":
+        tifffile.imwrite(p, np.arange(16, dtype=np.uint8).reshape(4, 4))
+    else:
+        p.write_text("1\t2\n3\t4\n", encoding="utf-8")
     h = dnd.DragAndDrop()
     h.open_as_virtual_stack = True
-    with pytest.raises(NotTranscribed, match=match):
-        h.open_file(p)
+    h.open_file(p)
+    imp = WindowManager.current_image
+    assert imp is not None
+    if kind == "tiff":
+        assert imp.planes.is_virtual() is True
+    else:
+        assert imp.bit_depth() == 32
 
 
 @pytest.mark.parametrize("stem", ["s-pal4", "s-y800"])
@@ -950,7 +929,8 @@ def test_the_measured_boundary_decides_what_a_real_qt_drop_does(
 
     IJ.logs.clear()
     _qt_drop(widget, specimens["tif"], x=boundary)
-    assert "FileInfoVirtualStack" in "\n".join(IJ.logs)
+    imp_v = WindowManager.current_image
+    assert imp_v is not None and imp_v.planes.is_virtual() is True
 
 
 def test_a_drag_over_the_toolbar_writes_the_status_the_measurement_recorded(

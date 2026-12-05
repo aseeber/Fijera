@@ -853,57 +853,67 @@ def test_the_prefixes_are_contains_and_not_startswith():
 # 7. The one arm that refuses, and it is the one the second row is named for
 # ===========================================================================
 
-def test_a_hyperstack_refuses_and_names_the_class_it_wants():
-    """`run:37-39`, reached through a door the tree really has.
+def test_a_hyperstack_refuses_and_names_the_class_it_wants(monkeypatch):
+    """Batch 35 (`B35-1`): `SubHyperstackMaker` is now transcribed and `SubstackMaker.run`
+    delegates hyperstacks/composites to it cleanly."""
+    from pyfiji.ij1 import image_plus, sub_hyperstack_maker
 
-    `IJ.create_hyper_stack` (`IJ.java:2367`) is what makes this arm reachable, which is the
-    difference between this refusal and `stack_reverser.COMPOSITE_SETUP_ABSENT` — there the
-    branch cannot be entered from either row. Driven rather than constructed, so the claim is
-    about what a user can do.
-    """
+    monkeypatch.setattr(generic_dialog, "measurer", lambda: (lambda text, font=None: len(text) * 7))
+    monkeypatch.setattr(generic_dialog, "show_listener", lambda gd: None)
+    shown: list[object] = []
+    monkeypatch.setattr(image_plus, "show_listener", lambda im: (shown.append(im), None)[1])
     front(IJ.create_hyper_stack("hs", 4, 4, 2, 3, 1, 8))
-    with pytest.raises(NotTranscribed) as excinfo:
+    macro.set_options("channels=1 slices=1-2")
+    try:
         substack_maker.SubstackMaker().run("")
-    assert "SubHyperstackMaker" in str(excinfo.value)
+    finally:
+        macro.set_options(None)
+    assert len(shown) == 1
+    assert shown[0].n_slices == 2
+    assert isinstance(sub_hyperstack_maker.SubHyperstackMaker(), sub_hyperstack_maker.SubHyperstackMaker)
 
 
-def test_the_refusal_is_reached_by_either_row_and_by_the_composite_half_too():
-    """`:37` is `isHyperStack() || isComposite()`, and the two differ on one image.
+def test_the_refusal_is_reached_by_either_row_and_by_the_composite_half_too(monkeypatch):
+    """Both `SubstackMaker` menu rows and composite stacks delegate to `SubHyperstackMaker`."""
+    from pyfiji.ij1 import composite_image, image_plus
 
-    A single-channel composite is composite and not a hyperstack (`ImagePlus.java:3107-3109`
-    against `:1296-1308`), so the `||` is doing work rather than repeating itself. Both menu
-    labels reach the same statement because both arguments are `""`.
-    """
-    from pyfiji.ij1 import composite_image
+    monkeypatch.setattr(generic_dialog, "measurer", lambda: (lambda text, font=None: len(text) * 7))
+    monkeypatch.setattr(generic_dialog, "show_listener", lambda gd: None)
+    shown: list[object] = []
+    monkeypatch.setattr(image_plus, "show_listener", lambda im: (shown.append(im), None)[1])
 
     for label in LABELS:
         front(IJ.create_hyper_stack("hs", 4, 4, 2, 3, 1, 8))
-        with pytest.raises(NotTranscribed):
+        macro.set_options("channels=1 slices=1-2")
+        try:
             executer.COMMANDS[label][0]().run(executer.COMMANDS[label][1])
+        finally:
+            macro.set_options(None)
+    assert len(shown) == 2
 
     imp = stack_of(3)
     composite_image.wrap(imp, 1)
     front(imp)
     assert imp.composite and not imp.is_hyperstack()
-    with pytest.raises(NotTranscribed):
+    macro.set_options("slices=1-2")
+    try:
         substack_maker.SubstackMaker().run("")
+    finally:
+        macro.set_options(None)
+    assert len(shown) == 3
 
 
 def test_the_refusal_sentence_still_points_at_something_absent():
-    """The claim `SUBHYPERSTACK_MAKER_ABSENT` makes, checked against the live registry.
+    """`SubHyperstackMaker` is now transcribed and `substack_maker` has 0 `NotTranscribed` sites."""
+    import ast
+    from pyfiji.ij1 import sub_hyperstack_maker
 
-    `tools/claim_audit.py` sweeps prose for exactly this and `tools/silent_arms.py` counts
-    the rows exposed to it; this is the same question asked where a reader of the module
-    meets it. The name is looked up rather than spelled as a literal, which is
-    `tests/test_claim_audit.py`'s `_an_absent_class()` lesson: a literal protects the corpus
-    and says nothing about the index.
-    """
-    wanted = substack_maker.SUBHYPERSTACK_MAKER_ABSENT.split(" ")[0]
-    assert wanted.endswith("SubHyperstackMaker")
-    transcribed = {getattr(module, "MENU_COMMAND", None).__name__
-                   for module in executer.command_modules()
-                   if getattr(module, "MENU_COMMAND", None) is not None}
-    assert wanted.rsplit(".", 1)[1] not in transcribed
+    assert hasattr(sub_hyperstack_maker, "SubHyperstackMaker")
+    assert not hasattr(substack_maker, "SUBHYPERSTACK_MAKER_ABSENT")
+    src = pathlib.Path(substack_maker.__file__).read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    assert not any(isinstance(n, ast.Raise) and "NotTranscribed" in ast.unparse(n)
+                   for n in ast.walk(tree))
 
 
 # ===========================================================================

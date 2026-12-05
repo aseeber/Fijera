@@ -359,11 +359,11 @@ def test_thresholded_image_still_delegates_to_thresholder():
 
 
 def test_rgb_still_refuses_on_ca_snapshot_and_32bit_is_rejected():
-    """`COLOR_RGB` refuses on `caSnapshot` (`:52`); 32-bit lacks `DOES_32` (`:19`)."""
-    rgb = ImagePlus("rgb", np.zeros((2, 2), dtype=np.uint32), image_type=COLOR_RGB)
-    rgb.luts[0].min, rgb.luts[0].max = 10.0, 200.0
-    with pytest.raises(NotTranscribed, match="caSnapshot"):
-        lut_applier.LutApplier().apply(rgb, rgb.processor())
+    """Batch 35 (`B35-1`): `COLOR_RGB` applies display-range LUT cleanly; 32-bit lacks `DOES_32`."""
+    rgb = ImagePlus("rgb", np.full((2, 2), 0xFF808080, dtype=np.uint32), image_type=COLOR_RGB)
+    rgb.luts[0].min, rgb.luts[0].max = 0.0, 255.0
+    lut_applier.LutApplier().apply(rgb, rgb.processor())
+    assert rgb.plane().dtype == np.uint32
 
     f32 = ImagePlus("f32", np.zeros((2, 2), dtype=np.float32), image_type=GRAY32)
     WindowManager.set_temp_current_image(f32)

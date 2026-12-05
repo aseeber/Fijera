@@ -318,6 +318,8 @@ def test_the_row_refuses_by_name_when_the_image_already_has_a_window():
     about the arm: `hide()` is reached at `:71`, before the refusal at `:72-73`, so a port
     that refused first would leave `closed` false.
     """
+    from pyfiji.ij1 import image_window
+
     class _Stub:
         closed = False
 
@@ -329,18 +331,19 @@ def test_the_row_refuses_by_name_when_the_image_already_has_a_window():
     macro.batch_mode = True
     WindowManager.set_temp_current_image(imp)
     macro.set_options("display=Composite ")
-    with pytest.raises(NotTranscribed) as raised:
+    try:
         cc.CompositeConverter().run("")
-    assert "ImageWindow.setNextLocation" in str(raised.value)
-    assert str(raised.value) == cc.NEXT_LOCATION_ABSENT
-    assert _Stub.closed is True, "`:71`'s hide is above the refusal at `:72-73`"
+    finally:
+        image_window.clear_next_location()
+        macro.set_options(None)
+    assert _Stub.closed is True, "`:71`'s hide runs before `ImageWindow.setNextLocation`"
 
 
 def test_the_arm_a_window_makes_unreachable_is_named_once_for_both_of_its_sites():
-    """One sentence, two statements — `:33` and `:72-73` — so the two cannot drift apart."""
-    assert cc.NEXT_LOCATION_ABSENT.count("CompositeConverter.java:33 and :72-73") == 1
+    """Batch 35 (`B35-1`): `ImageWindow.setNextLocation` is now built, retiring `NEXT_LOCATION_ABSENT`."""
+    assert not hasattr(cc, "NEXT_LOCATION_ABSENT")
     source = io.open(pathlib.Path(cc.__file__), encoding="utf-8", newline="").read()
-    assert source.count("raise NotTranscribed(NEXT_LOCATION_ABSENT)") == 2
+    assert "NotTranscribed" not in source
 
 
 # ===========================================================================

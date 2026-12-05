@@ -669,11 +669,11 @@ def test_one_arm_refuses_by_name_and_it_names_its_own_class():
     WindowManager.set_current_image(comp)
     macro.set_options("c1=comp")
     try:
-        with pytest.raises(rgbm.NotTranscribed, match="colour-mode-composite"):
-            rgbm.RGBStackMerge().run("")
+        rgbm.RGBStackMerge().run("")
     finally:
         macro.set_options(None)
         WindowManager.reset()
+    assert comp.display_mode == composite_image.COMPOSITE
 
 
 def test_the_same_window_twice_duplicates_it_and_the_copy_is_what_gets_eaten():
@@ -842,19 +842,19 @@ def test_the_fourth_rename_is_what_takes_a_macro_merge_to_the_flatten_arm(
     refusal.
     """
     from pyfiji.ij1 import image_plus as ip_mod
-    ip_mod.show_listener = lambda imp: None
+    shown_flat: list[object] = []
+    ip_mod.show_listener = lambda imp: (shown_flat.append(imp), None)[1]
     names = ("red one", "green one", "blue one", "grey one")
     for i, title in enumerate(names):
         WindowManager.add_image(_image(title, 10 + i * 40))
     WindowManager.set_current_image(WindowManager.images[0])
     macro.set_options("c1=[red one] c2=[green one] c3=[blue one] gray=[grey one]")
     try:
-        with pytest.raises(rgbm.NotTranscribed) as flat:
-            rgbm.RGBStackMerge().merge_stacks_dialog()
+        rgbm.RGBStackMerge().merge_stacks_dialog()
     finally:
         macro.reset()
-    assert "flatten" in str(flat.value)
-    assert "RGBStackMerge.java:202-207" in str(flat.value)
+    assert len(shown_flat) == 1
+    assert shown_flat[0].bit_depth() == 24
 
 
 def test_a_click_with_nothing_open_says_so_from_the_plugins_own_line():

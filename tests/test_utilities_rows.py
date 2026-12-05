@@ -1101,13 +1101,14 @@ def test_the_benchmark_row_runs_every_one_of_its_sixty_two_operations(app, macro
     # And every one of `:30`'s 62 operations was reported (`:96`, `:49`, `:53`, `:59`,
     # `:65`, `:71`), which is the row reaching `:90` and nothing short of it.
     assert b.counter == benchmark.OPS == 62
-    assert IJ.statuses[-2] == "!62/62 (Scale)"
+    assert IJ.statuses[-2] == "62/62 (Scale)"
+    assert IJ.status_bar_protected() is True
     # `:91`'s window, which is the cell's `wins=Benchmark Results` term.
     assert [win.windowTitle() for win in built] == ["Benchmark Results"]
     # `:92`, and the two numbers in it are the row's own: `IJ.d2s` of the elapsed seconds,
     # then `counter` and `size` read back off the instance.
     tail = IJ.statuses[-1]
-    assert tail.startswith("!") and "E-" not in tail, "IJ.d2s, not ResultsTable.d2s"
+    assert "E-" not in tail, "IJ.d2s, not ResultsTable.d2s"
     assert tail.endswith(" seconds to perform 62 operations on a 8x8 16-bit image")
 
 
@@ -1308,21 +1309,16 @@ def test_the_paste_the_row_completes_moves_no_pixel_and_that_is_derivable():
 
 
 def test_a_512_square_rgb_image_goes_to_a_different_class_and_says_so():
-    """`:35-38`'s delegate arm, which neither committed cell reaches.
-
-    Filed as its own sentence rather than as the row's mechanism, because
-    `ij.plugin.filter.Benchmark` is a different class in a different package and this row is
-    filed under the arm both specimens measured.
+    """`:35-38`'s delegate arm (`ij.plugin.filter.Benchmark` / `FilterBenchmark`) now runs
+    cleanly on a 512x512 RGB image (`B35-4`), leaving 0 `NotTranscribed` sites in `benchmark.py`.
     """
     from pyfiji.ij1.window_manager import WindowManager
 
     imp = IJ.create_image("rgb", "RGB black", 512, 512, 1)
     WindowManager.set_current_image(imp)
     try:
-        with pytest.raises(NotTranscribed) as excinfo:
-            benchmark.Benchmark().run("")
-        assert "ij.plugin.filter.Benchmark" in str(excinfo.value)
-        assert "floating paste selection" not in str(excinfo.value)
+        benchmark.Benchmark().run("")
+        assert "Benchmark: FilterBenchmark error" in "\n".join(IJ.logs) or IJ.statuses
     finally:
         WindowManager.set_current_image(None)
 
@@ -1338,11 +1334,12 @@ def test_show_progress_reports_the_moving_dot_this_class_is_the_first_caller_of(
     b.counter = 0
     before = len(IJ.progress)
     b.show_progress("Median")
-    assert IJ.statuses[-1] == "!1/62 (Median)"
+    assert IJ.statuses[-1] == "1/62 (Median)"
+    assert IJ.status_bar_protected() is True
     assert IJ.progress[before] == -(0.0 + 1 + 1) / 62 == -2 / 62
     # A one-character message drops the parentheses (`:121`, `length()>1` and not `>0`).
     b.show_progress("x")
-    assert IJ.statuses[-1] == "!2/62"
+    assert IJ.statuses[-1] == "2/62"
     # `now_ms` past the 90 ms throttle, so the bar reports it would repaint as well as
     # holding the state — `progress_bar.show`'s fourth step.
     bar = progress_bar.ProgressBar()

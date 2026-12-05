@@ -116,16 +116,17 @@ def test_b22_inventories_and_remaining_absences():
     assert {"createNonBlocking", "addImage"} <= set(Functions.DIALOG_MEMBERS)
     assert not (set(Functions.DIALOG_MEMBERS) & set(Functions.DIALOG_MEMBERS_ABSENT))
 
-    assert len(Functions.OPTIONS_ABSENT) == 4
+    # Batch 35 (`B35-3`): wired remaining `OPTIONS_ABSENT` arms, emptying `OPTIONS_ABSENT`.
+    assert Functions.OPTIONS_ABSENT == ()
     for newly_built in (
         "wand", "points", "jfilechooser", "auto", "antialiasedtext",
         "flipfitsimages", "opengrayscale", "calibrate", "show all", "show",
         "supportmacroundo", "mousewheel", "setijmenubar", "savebatchoutput",
+        "disablepopupmenu", "openusingplugins", "queuemacros", "monospaced",
     ):
         assert newly_built not in Functions.OPTIONS_ABSENT
 
-    with pytest.raises(NotTranscribed, match="disablePopupMenu"):
-        Interpreter().run_with_argument('setOption("disablePopupMenu", true);', None)
+    Interpreter().run_with_argument('setOption("disablePopupMenu", true);', None)
 
 
 # -- 2. Table.getSelectionStart / Table.getSelectionEnd / Table.setSelection --------------

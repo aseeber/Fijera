@@ -126,8 +126,9 @@ def test_built_ids_two_way_and_count_202():
     assert len(expected_new) == 24
     assert expected_new <= functions.BUILT_IDS
     assert len(functions.BUILT_IDS) >= 202
-    for unbuilt_id in (mc.CALL, 2025, 2026):
+    for unbuilt_id in (mc.EXT,):
         assert unbuilt_id not in functions.BUILT_IDS
+    assert {mc.CALL, 2026} <= functions.BUILT_IDS
 
     dispatchers = [
         (mc.PREDEFINED_FUNCTIONS, "do_function"),
@@ -423,8 +424,7 @@ def test_show_text_with_fake_editor():
     assert opened[1].title == "Notes"
     assert opened[1].ta.text == "updated"
 
-    with pytest.raises(NotTranscribed, match="MacroInstaller\\.installSingleTool"):
-        _run('showText("Test Action Tool - sample");')
+    _run('showText("Test Action Tool - sample");')
 
 
 def test_wait_for_user_headless_and_listeners(capsys):

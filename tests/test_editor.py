@@ -485,13 +485,13 @@ def test_the_one_arm_of_create_that_refuses_names_a_mechanism_and_not_this_metho
     that could have contradicted it is a lookup in the inventory, which no instrument here
     does on behalf of a docstring. Three files carried the same claim in three wordings.
     """
+    # Batch 35 (`B35-3`): `Editor.create` now installs `//@AutoInstall` macros cleanly via `MacroInstaller`.
     for text in (editor.template(name) for name in editor.MACRO_RESOURCES):
         assert not text.startswith("//@AutoInstall")
     window = Editor()
     try:
-        with pytest.raises(NotTranscribed) as raised:
-            window.create("Auto.ijm", "//@AutoInstall\nprint(1);\n")
-        assert "MacroInstaller" in str(raised.value)
+        window.create("Auto.ijm", "//@AutoInstall\nprint(1);\n")
+        assert window.windowTitle() == "Auto.ijm"
     finally:
         window.close()
     # The clause that was false, derived rather than restated: this install has exactly one
@@ -2440,7 +2440,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **343 -> 346 with Batch 27 (2026-12-01, B27)**: +3 modules (`ij1/binary_interpolator.py`, `ij1/roi_interpolator.py`, `ij1/macro_builtins_roi_color.py`).
     # **346 -> 347 with Batch 28 (2026-12-01, B28)**: +1 module (`ij1/macro_builtins_ui_misc.py`).
     # **349 -> 350 with Batch 30 (2026-12-03, B30)**: +1 module (`ij1/color_space_converter.py`).
-    assert port_barrier.MODULES == 350
+    # **350 -> 354 with Batch 35 (2026-12-05, B35)**: +4 modules (`ij1/sub_hyperstack_maker.py`, `ij1/html_dialog.py`, `ui/html_dialog.py`, `ij1/dicom_tools.py`).
+    assert port_barrier.MODULES == 354
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2869,7 +2870,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **295 -> 264 with Batch 32 (2026-12-03, B32)**: -31 net refusing defs across bicubic/`MaximumFinder`, `ImageCalculator`/`Projector`/`ImageMath`/`FileSaver`, `IJ`/`RoiManager`, and global-cal/`OverlayCommands`/`Roi`.
     # **264 -> 248 with Batch 33 (2026-12-04, B33)**: -16 net refusing defs across `ThresholdAdjuster`/`ContrastAdjuster`/`HistogramPlot`/`HistogramWindow`, `GelAnalyzer`/`Analyzer`/`ParticleAnalyzer`/`ProfilePlot`, `Recorder`/`Concatenator`, and `StackLabeler`/`SurfacePlotter`/`Functions`/`Clipboard`/`FolderOpener`.
     # **248 -> 212 with Batch 34 (2026-12-05, B34)**: -36 net refusing defs across `Filler`/`MontageMaker`/`ByteProcessor`/`FloatProcessor`, `Plot`/`Plot.*`/`HistogramWindow`, `Clipboard`/`Functions`/`Roi`/`RoiManager`/`Selection`/`ImagePlus`/`IJ`, and `FolderOpener`/`ListVirtualStack`/`Thresholder`/`HyperStackConverter`/`Animator`.
-    assert port_barrier.REFUSING_DEFS == 212
+    # **212 -> 139 with Batch 35 (2026-12-05, B35)**: -73 net refusing defs across `B35-1`..`B35-4` (preserving `#18` font/glyph, ADR 0017 `get_group_color`, ADR 0020 `javascript`, `9.35` TIFF JPEG, and `RoiManager` popup refusals).
+    assert port_barrier.REFUSING_DEFS == 139
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3191,7 +3193,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **61 -> 49 with Batch 31 (2026-12-03, B31)**: -12 whole-body refusals retired across B31-1..B31-4.
     # **49 -> 40 with Batch 33 (2026-12-04, B33)**: -9 whole-body refusals retired across B33-1..B33-4.
     # **40 -> 32 with Batch 34 (2026-12-05, B34)**: -8 whole-body refusals retired across B34-1..B34-4.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 32
+    # **32 -> 20 with Batch 35 (2026-12-05, B35)**: -12 whole-body refusals retired across `B35-1`..`B35-4`.
+    assert port_barrier.WHOLE_BODY_REFUSALS == 20
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3676,7 +3679,8 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # **248 -> 247 with Batch 31 (`B31-1..4`)**: retired `CALIBRATE_ABSENT`, `PROCESSING_ABSENT`, `MEASURE_ABSENT`, `SPLIT_GREYS_ABSENT`, `DISTANCE_MAP_ABSENT`, `NOT_TRANSCRIBED` pins.
     # **247 -> 239 with Batch 33 (`B33-1..4`)**: retired named-absence pins across adjusters, histograms, gel/particle/profile, labeler, surface plotter, clipboard, and folder opener.
     # **239 -> 238 with Batch 34 (`B34-1..4`)**: retired docstring named-absence pins across `Filler`, `Histogram`, `MontageMaker`, and `Selection`.
-    assert silent_arms.ROW_EXPOSURE == 238
+    # **238 -> 235 with Batch 35 (2026-12-05, B35)**: retired 3 net ROW_EXPOSURE pins across `B35-1`..`B35-4`.
+    assert silent_arms.ROW_EXPOSURE == 235
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

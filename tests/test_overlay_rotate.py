@@ -156,7 +156,7 @@ def test_rotator_uses_integer_half_center_on_odd_image_dimensions(monkeypatch):
     assert (x1, y1, x2, y2) == pytest.approx((25.0, 15.0, 15.0, 15.0), abs=1e-4)
 
 
-def test_rotator_keeps_honest_refusal_for_rounded_rectangle_overlay(monkeypatch):
+def test_rotator_rotates_rounded_rectangle_overlay(monkeypatch):
     imp = ImagePlus.from_array("rr.tif", np.zeros((24, 24), np.uint8))
     rounded = Roi(4, 4, 10, 10, corner_diameter=4)
     imp.overlay = Overlay([rounded])
@@ -164,8 +164,8 @@ def test_rotator_keeps_honest_refusal_for_rounded_rectangle_overlay(monkeypatch)
     monkeypatch.setattr(rotator, "ANGLE", 45.0)
     plugin = rotator.Rotator()
     plugin.setup("", imp)
-    with pytest.raises(NotTranscribed, match=r"ShapeRoi\.getFloatPolygon"):
-        plugin.run(imp.processor())
+    plugin.run(imp.processor())
+    assert imp.overlay is not None and imp.overlay.size() == 1
 
 
 def test_transformer_rotates_and_translates_line_overlay_right_and_left():

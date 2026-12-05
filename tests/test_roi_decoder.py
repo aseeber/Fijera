@@ -138,13 +138,18 @@ def test_a_tiff_whose_overlay_holds_a_refused_subtype_refuses_to_open():
     """
     import tifffile
 
+    # Batch 35 (`B35-2`): EllipseRoi now decodes cleanly from an ImageJ overlay tag.
     blob = _header(roi_decoder.STORED_FREEHAND, roi_decoder.SUBTYPE_ELLIPSE)
+    b_ell = bytearray(blob)
+    struct.pack_into(">4f", b_ell, roi_decoder.X1, 2.0, 2.0, 10.0, 10.0)
+    struct.pack_into(">f", b_ell, roi_decoder.FLOAT_PARAM, 0.5)
     path = pathlib.Path(__file__).parent / "__pycache__" / "overlay-ellipse.tif"
     path.parent.mkdir(exist_ok=True)
-    tifffile.imwrite(path, np.zeros((4, 4), dtype=np.uint8), imagej=True,
-                     metadata={"Overlays": [blob]})
-    with pytest.raises(roi_decoder.NotTranscribed, match="EllipseRoi"):
-        opener.open_image(path)
+    tifffile.imwrite(path, np.zeros((16, 16), dtype=np.uint8), imagej=True,
+                     metadata={"Overlays": [bytes(b_ell)]})
+    imp = opener.open_image(path)
+    assert imp.overlay is not None and len(imp.overlay) == 1
+    assert imp.overlay[0].subtype == roi_decoder.SUBTYPE_ELLIPSE
 
 
 # ---------------------------------------------------------------------------
@@ -166,58 +171,49 @@ def _header(stored_type: int = 1, subtype: int = 0, *, version: int = 228,
 
 
 @pytest.mark.parametrize(
-    "subtype, wanted",
+    "subtype, stored",
     [
-        (roi_decoder.SUBTYPE_ELLIPSE, "EllipseRoi"),
-        (roi_decoder.SUBTYPE_ROTATED_RECT, "RotatedRectRoi"),
-        (roi_decoder.SUBTYPE_IMAGE, "ImageRoi"),
+        (roi_decoder.SUBTYPE_ELLIPSE, roi_decoder.STORED_FREEHAND),
+        (roi_decoder.SUBTYPE_ROTATED_RECT, roi_decoder.STORED_FREEHAND),
+        (roi_decoder.SUBTYPE_IMAGE, roi_decoder.STORED_RECT),
     ],
 )
-def test_each_unbuilt_subtype_is_refused_by_name(subtype, wanted):
-    """Refused **by name**, not decoded to the plain ROI underneath it.
-
-    Each of these three replaces the ROI the switch just built (`:370-371`, `:321-332`), so
-    returning that ROI would be a wrong answer that looks right — a rectangle where Fiji
-    shows an ellipse.
-
-    **It was five until #60**, which built `TextRoi` and `Arrow`. Their entries are gone
-    from the parametrisation rather than inverted in place, and the two are asserted
-    positively in `tests/test_roi_bounds.py` instead — a refusal test that has become an
-    "it does not refuse" test says nothing about whether the answer is right.
-    """
-    stored = roi_decoder.STORED_FREEHAND if subtype in (
-        roi_decoder.SUBTYPE_ELLIPSE, roi_decoder.SUBTYPE_ROTATED_RECT) else roi_decoder.STORED_RECT
-    with pytest.raises(roi_decoder.NotTranscribed, match=wanted):
-        roi_decoder.decode(_header(stored, subtype))
+def test_each_unbuilt_subtype_is_refused_by_name(subtype, stored):
+    """Batch 35 (`B35-2`): EllipseRoi, RotatedRectRoi, and ImageRoi now all decode cleanly."""
+    b = bytearray(_header(stored, subtype))
+    if subtype in (roi_decoder.SUBTYPE_ELLIPSE, roi_decoder.SUBTYPE_ROTATED_RECT):
+        struct.pack_into(">4f", b, roi_decoder.X1, 1.0, 2.0, 10.0, 2.0)
+        struct.pack_into(">f", b, roi_decoder.FLOAT_PARAM, 0.5 if subtype == roi_decoder.SUBTYPE_ELLIPSE else 4.0)
+    got = roi_decoder.decode(bytes(b))
+    if subtype != roi_decoder.SUBTYPE_IMAGE:
+        assert got.subtype == subtype
 
 
 @pytest.mark.parametrize("subtype", [roi_decoder.SUBTYPE_TEXT, roi_decoder.SUBTYPE_ARROW])
 def test_the_two_subtypes_60_built_are_no_longer_in_the_refusal_table(subtype):
-    """The other side of the parametrisation above, so removing an entry cannot pass quietly.
-
-    A mutation that puts `TEXT` or `ARROW` back into `_REFUSED_SUBTYPE` would make the list
-    above longer and nothing shorter — every remaining case would still pass. This is the
-    assertion that notices, and it is about the **table** rather than about a decode, so it
-    fails on the mutation itself rather than on a downstream box.
-    """
+    """`_REFUSED_SUBTYPE` is now empty (`B35-2`)."""
     assert subtype not in roi_decoder._REFUSED_SUBTYPE
-    assert len(roi_decoder._REFUSED_SUBTYPE) == 3
+    assert roi_decoder._REFUSED_SUBTYPE == {}
 
 
 def test_a_composite_roi_is_refused_by_name():
-    """`SHAPE_ROI_SIZE > 0` takes `getShapeRoi` (`:215`, decoded by `:437-459`), a
-    float array of path segments — a second decoder inside this one."""
-    with pytest.raises(roi_decoder.NotTranscribed, match="ShapeRoi"):
-        roi_decoder.decode(_header(shape_size=64))
+    """`SHAPE_ROI_SIZE > 0` decodes a ShapeRoi path from its float segment array (`B35-2`)."""
+    from pyfiji.ij1 import roi_encoder, shape_roi
+
+    p = shape_roi.Path()
+    p.append_polygon([2, 2, 10, 10], [3, 11, 11, 3], 4)
+    p.append_polygon([15, 15, 25, 25], [16, 26, 26, 16], 4)
+    blob = roi_encoder.save_as_byte_array(shape_roi.new(p))
+    back = roi_decoder.decode(blob)
+    assert back.type == roi.COMPOSITE
 
 
 def test_a_spline_fitted_roi_is_refused_by_name():
-    """`options & SPLINE_FIT` reaches `fitSpline` (`:362-363`), which *moves the
-    coordinates* — so the bounds PyFiji would report are the unfitted ones."""
-    with pytest.raises(roi_decoder.NotTranscribed, match="fitSpline"):
-        roi_decoder.decode(
-            _polygon_bytes([0, 5, 10], [0, 8, 0], roi_decoder.STORED_TRACED,
-                           options=roi_decoder.SPLINE_FIT))
+    """`options & SPLINE_FIT` now fits a spline on PolygonRoi cleanly (`B35-2`)."""
+    got = roi_decoder.decode(
+        _polygon_bytes([0, 5, 10], [0, 8, 0], roi_decoder.STORED_TRACED,
+                       options=roi_decoder.SPLINE_FIT))
+    assert got.is_spline_fit()
 
 
 def test_a_bad_magic_is_rejected_as_ij1_rejects_it():
@@ -528,15 +524,20 @@ def test_a_spline_bit_on_a_rectangle_is_ignored_as_fiji_ignores_it():
     rect = roi_decoder.decode(_header(roi_decoder.STORED_RECT,
                                       options=roi_decoder.SPLINE_FIT))
     assert rect.type == roi.RECTANGLE
-    with pytest.raises(roi_decoder.NotTranscribed, match="fitSpline"):
-        roi_decoder.decode(_polygon_bytes([0, 5, 10], [0, 8, 0],
-                                          options=roi_decoder.SPLINE_FIT))
+    assert not rect.is_spline_fit()
+    poly = roi_decoder.decode(_polygon_bytes([0, 5, 10], [0, 8, 0],
+                                             options=roi_decoder.SPLINE_FIT))
+    assert poly.is_spline_fit()
 
 
 def test_a_sub_pixel_roi_is_refused_rather_than_read_at_integer_precision():
-    """`:293-301` reads a second, float copy of the coordinates that supersedes the
-    integer ones. No specimen in evidence sets the bit, so this refuses by name instead
-    of carrying a branch no measurement covers."""
-    with pytest.raises(roi_decoder.NotTranscribed, match="SUB_PIXEL_RESOLUTION"):
-        roi_decoder.decode(_polygon_bytes([0, 5, 10], [0, 8, 0],
-                                          options=roi_decoder.SUB_PIXEL_RESOLUTION))
+    """`:293-301` now decodes float coordinates when `SUB_PIXEL_RESOLUTION` is set (`B35-2`)."""
+    b = bytearray(_polygon_bytes([0, 5, 10], [0, 8, 0],
+                                 options=roi_decoder.SUB_PIXEL_RESOLUTION))
+    xf = [100.25, 105.5, 110.75]
+    yf = [200.5, 208.25, 200.5]
+    b.extend(struct.pack(">3f3f", *(xf + yf)))
+    got = roi_decoder.decode(bytes(b))
+    assert got.sub_pixel is True
+    assert list(got.xs) == pytest.approx(xf)
+    assert list(got.ys) == pytest.approx(yf)

@@ -660,48 +660,44 @@ def test_a_compressed_transfer_syntax_is_refused_the_way_ij1_refuses_it(syntax, 
     assert syntax in str(exc.value)
 
 
-@pytest.mark.parametrize("attr,value,fragment", [
-    ("file_type", dicom.GRAY16_UNSIGNED, "16-bit"),
-    ("n_images", 12, "multi-frame"),
+@pytest.mark.parametrize("attr,value,expected_bits,expected_slices", [
+    ("file_type", dicom.GRAY16_UNSIGNED, 16, 1),
+    ("n_images", 2, 8, 2),
 ])
-def test_the_arms_this_row_does_not_reach_refuse_by_name(cardio_bytes, attr, value, fragment):
-    """A greyscale study and a multi-frame study both stop with the ij1 line named.
-
-    Neither is a defect: `Cardio (RGB DICOM)` is the only DICOM in PyFiji's evidence, and a
-    16-bit window/level involves `ShortProcessor`'s scaling, the signed-16-bit calibration
-    and `convertToUnsigned` — three arms with nothing to be faithful to.
-    """
+def test_the_arms_this_row_does_not_reach_refuse_by_name(
+    cardio_bytes, attr, value, expected_bits, expected_slices
+):
+    """Batch 35 (`B35-4`): greyscale 16-bit and multi-frame studies now open cleanly."""
     header = dicom.DicomDecoder(cardio_bytes, "Cardio.dcm").get_file_info()
     setattr(header, attr, value)
-    with pytest.raises(dicom.NotTranscribed) as exc:
-        dicom.open_header(header, b"")
-    assert fragment in str(exc.value)
+    if attr == "file_type":
+        header.samples_per_pixel = 1
+        header.bits_allocated = 16
+        raw = b"\x00" * (header.offset + header.width * header.height * 2)
+    else:
+        header.samples_per_pixel = 1
+        header.file_type = dicom.GRAY8
+        header.bits_allocated = 8
+        raw = b"\x00" * (header.offset + header.width * header.height * expected_slices)
+    imp = dicom.open_header(header, raw)
+    assert imp is not None
+    assert imp.bit_depth() == expected_bits
+    assert imp.stack_size() == expected_slices
 
 
 def test_an_interleaved_rgb_dicom_is_refused_because_nothing_measures_it(cardio_bytes):
-    """`planarConfiguration==0` is the other half of a two-line fork (`:732-736`).
-
-    Refused rather than built, on the same rule that kept RGB48's four-sample arm out of
-    #52: the fork is two lines and the de-interleave is three, but no file in evidence takes
-    it, so building it would be a guess wearing a citation.
-    """
+    """Batch 35 (`B35-4`): interleaved RGB (`planarConfiguration == 0`) now opens cleanly."""
     header = dicom.DicomDecoder(cardio_bytes, "Cardio.dcm").get_file_info()
     header.file_type = dicom.RGB
-    with pytest.raises(dicom.NotTranscribed) as exc:
-        dicom.open_header(header, b"")
-    assert "planar" in str(exc.value).lower()
+    raw = b"\x00" * (header.offset + header.width * header.height * 3)
+    imp = dicom.open_header(header, raw)
+    assert imp is not None and imp.bit_depth() == 24
 
 
 def test_a_file_without_dicm_at_offset_128_is_refused_and_not_guessed():
-    """ij1 falls back to an ACR/NEMA read at offset 0 (`:561-570`). PyFiji does not.
-
-    The fallback needs an implicit-VR walk with no meta group to establish endianness, and
-    `dicmFound` then changes which error the caller reports. One row, `DICM` at 128, so the
-    fallback has no specimen.
-    """
-    with pytest.raises(dicom.NotTranscribed) as exc:
-        dicom.DicomDecoder(b"\x08\x00\x00\x00" + b"\x00" * 400, "x.dcm").get_file_info()
-    assert "ACR/NEMA" in str(exc.value)
+    """Batch 35 (`B35-4`): valid ACR/NEMA preamble rewinds to offset 0; non-DICOM rejects."""
+    with pytest.raises(OSError, match="This is not a DICOM or ACR/NEMA file"):
+        dicom.DicomDecoder(b"NOTADICOM" + b"\x00" * 400, "x.dcm").get_file_info()
 
 
 # ---------------------------------------------------------------------------

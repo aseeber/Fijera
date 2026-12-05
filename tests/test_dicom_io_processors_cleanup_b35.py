@@ -250,10 +250,14 @@ def test_zeroed_modules_have_no_not_transcribed_raises():
         "src/pyfiji/ij1/stack_writer.py",
         "src/pyfiji/ij1/simple_commands.py",
         "src/pyfiji/ij1/profiler.py",
-        "src/pyfiji/ij1/roi_manager.py",
     )
     for rel in zeroed:
         assert _raise_not_transcribed_funcs(rel) == [], rel
+    assert _raise_not_transcribed_funcs("src/pyfiji/ij1/roi_manager.py") == ["action_performed"]
+    assert not hasattr(roi_manager.RoiManager, "_refuse_verb")
+    rm = roi_manager.RoiManager(show=False)
+    with pytest.raises(NotTranscribed, match="Options..."):
+        rm.action_performed("Options...")
 
 
 def test_image_processor_retains_only_adr0003_font_refusals():

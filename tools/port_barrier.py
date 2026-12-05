@@ -4162,11 +4162,12 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-12-03 (B30): `MODULES` 349 -> 350 (+1: `color_space_converter`); `REFUSING_DEFS` 330 -> 316 (-14 net across `CurveFitter`, `LineGraphAnalyzer`, `ImageConverter`, `StackConverter`, `macro_builtins_roi_color`); `WHOLE_BODY_REFUSALS` 62 -> 61; barrier census 1050/1557/7 (2614) -> 1055/1586/7 (2648).
 # Batch 2026-12-03 (B31): `REFUSING_DEFS` 316 -> 295 (-21 net across `FFT`/`FFTFilter`/`FFTCustomFilter`, `Calibrator`/`ImageStatistics`, `IJ`/`Interpreter`/`Batch*`/`Binner`/`Filters3D`/`Rotator`/`ChannelSplitter`, `RoiEnlarger`/`EllipseFitter`/`Selection`/`ZAxisProfiler`); `WHOLE_BODY_REFUSALS` 61 -> 49; barrier census 1055/1586/7 (2648) -> 1069/1595/7 (2671).
 # Batch 2026-12-03 (B32): `REFUSING_DEFS` 295 -> 264 (-31 net across `ImageProcessor`/`ColorProcessor`/`MaximumFinder`, `ImageCalculator`/`HyperStackConverter`/`Projector`/`ImageMath`/`FileSaver`, `IJ`/`TextWindow`/`RoiManager`/`Functions`/`macro_builtins_*`, `ImagePlus`/`Calibrator`/`ScaleDialog`/`ImageProperties`/`OverlayCommands`/`Roi`); `WHOLE_BODY_REFUSALS` flat at 49; barrier census 1069/1595/7 (2671) -> 1077/1600/7 (2684).
-MODULES = 350               # .py files under src/pyfiji that parse
+MODULES = 354               # .py files under src/pyfiji that parse
 # Batch 2026-12-04 (B33): `REFUSING_DEFS` 264 -> 248 (-16 net across B33-1..4); `WHOLE_BODY_REFUSALS` 49 -> 40; barrier census 1077/1600/7 (2684) -> 1082/1611/7 (2700).
 # Batch 2026-12-05 (B34): `REFUSING_DEFS` 248 -> 212 (-36 net across B34-1..4); `WHOLE_BODY_REFUSALS` 40 -> 32; barrier census 1082/1611/7 (2700) -> 1136/1651/7 (2794).
-REFUSING_DEFS = 212         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 32    # of those, the ones `claim_audit.refusing_functions` also sees
+# Batch 2026-12-05 (B35): `MODULES` 350 -> 354; `REFUSING_DEFS` 212 -> 139 (-73 net across B35-1..4); `WHOLE_BODY_REFUSALS` 32 -> 20; barrier census 1136/1651/7 (2794) -> 1174/1663/7 (2844).
+REFUSING_DEFS = 139         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 20    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
