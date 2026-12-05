@@ -233,6 +233,11 @@ group_names: list[str] | None = None
 #: `Roi.groupNamesChanged` (`:83`). Read by `get_group_names` and cleared there.
 group_names_changed = False
 
+#: `Roi.java:59`'s modification states for Shift/Alt selection combine (`Roi.update`).
+NO_MODS = 0
+ADD_TO_ROI = 1
+SUBTRACT_FROM_ROI = 2
+
 #: `Roi.previousRoi` (`Roi.java:86`) — **one slot for the whole application**, which is
 #: `undo.py`'s shape and not a coincidence: both are ij1 statics that survive switching
 #: windows, and `undo.py`'s own docstring warns that `Undo.ROI` and this are *"easy to
@@ -1001,6 +1006,19 @@ class Roi:
 
     #: `RotatedRectRoi.rectWidth` (`RotatedRectRoi.java:14`), preserved across `getParams`.
     rect_width: float | None = field(default=None, compare=False, repr=False)
+
+    #: `Roi.java:66` (`modState`) and `Roi.java:112` (`flattenScale`).
+    mod_state: int = field(default=NO_MODS, compare=False, repr=False)
+    flatten_scale: float = field(default=1.0, compare=False, repr=False)
+
+    #: `PointRoi.java` counter/position arrays and delete-prompt state.
+    point_counters: tuple[int, ...] | None = field(default=None, compare=False, repr=False)
+    point_positions: tuple[int, ...] | None = field(default=None, compare=False, repr=False)
+    point_counter: int = field(default=0, compare=False, repr=False)
+    n_point_counters: int = field(default=1, compare=False, repr=False)
+    prompt_before_deleting_flag: bool = field(default=False, compare=False, repr=False)
+    prompt_before_deleting_called: bool = field(default=False, compare=False, repr=False)
+    n_markers: int = field(default=0, compare=False, repr=False)
 
     def update_wide_line(self, width):
         """`Roi.updateWideLine(float)`, Roi.java:2045-2054 — what the Line Width slider does
@@ -2643,6 +2661,174 @@ class Roi:
                     continue
                 s1 = shape_roi.xor_(s1, s2)                       # :2914
         return shape_roi.try_simplify(s1) if s1 is not None else None  # :2917
+
+    def set_flatten_scale(self, scale):
+        """`Roi.setFlattenScale(double)`, `Roi.java:2878-2879`."""
+        self.flatten_scale = float(scale)
+
+    def get_n_counters(self):
+        """`PointRoi.getNCounters()`, `PointRoi.java:451-457`."""
+        if self.point_counters is None:
+            return 1 if len(self.xs) > 0 else 0
+        n_ctrs = max(self.n_point_counters, max(self.point_counters, default=0) + 1)
+        n = 0
+        for c in range(n_ctrs):
+            if any(pc == c for pc in self.point_counters):
+                n += 1
+        return n
+
+    def prompt_before_deleting(self, prompt=None, imp=None):
+        """`PointRoi.promptBeforeDeleting()`, `PointRoi.java:637-647`."""
+        if prompt is not None:                                    # :644-647
+            self.prompt_before_deleting_flag = bool(prompt)
+            self.prompt_before_deleting_called = True
+            return None
+        if self.prompt_before_deleting_called and self.get_n_counters() == 1:  # :638-639
+            return self.prompt_before_deleting_flag
+        if imp is None:
+            from pyfiji.ij1.window_manager import WindowManager
+
+            imp = WindowManager.current_image
+        return (
+            (self.n_markers > 8 or self.get_n_counters() > 1)
+            and imp is not None
+            and imp.win is not None
+        )                                                         # :641
+
+    def add_point(self, imp, ox, oy):
+        """`PointRoi.addPoint(ImagePlus, double, double)`, `PointRoi.java:342-365`."""
+        fxs = tuple(_f32(v) for v in self.xs) + (_f32(ox),)
+        fys = tuple(_f32(v) for v in self.ys) + (_f32(oy),)
+        bx, by = min(fxs), min(fys)
+        bw, bh = max(fxs) - bx, max(fys) - by
+        ix, iy, iw, ih = int_bounds(bx, by, bw, bh, True)
+        self.xs = fxs
+        self.ys = fys
+        self.sub_pixel = True
+        self.x, self.y, self.width, self.height = ix, iy, iw, ih
+        self.bounds = (float(bx), float(by), float(bw), float(bh))
+        is_stack = imp is not None and imp.stack_size() > 1
+        if self.point_counter != 0 or is_stack or self.point_counters is not None:
+            ctrs = list(self.point_counters) if self.point_counters is not None else [0] * (len(fxs) - 1)
+            poss = list(self.point_positions) if self.point_positions is not None else [0] * (len(fxs) - 1)
+            ctrs.append(int(self.point_counter))
+            poss.append(imp.current_slice if is_stack else 0)
+            self.point_counters = tuple(ctrs)
+            self.point_positions = tuple(poss)
+            if self.point_counter + 1 > self.n_point_counters:
+                self.n_point_counters = self.point_counter + 1
+        return self
+
+    def contains_point(self, px, py):
+        """`Roi.containsPoint(double, double)`, `Roi.java:1537-1551`."""
+        if not self.is_area():
+            return False
+        if self.type == RECTANGLE:
+            if self.bounds is not None:
+                bx, by, bw, bh = self.bounds
+                ok = bx <= px < bx + bw and by <= py < by + bh
+            else:
+                ok = self.x <= px < self.x + self.width and self.y <= py < self.y + self.height
+            if not ok or self.corner_diameter <= 0:
+                return ok
+            rx = self.corner_diameter / 2.0
+            if rx <= 0:
+                return ok
+            cx0 = self.x + rx
+            cx1 = self.x + self.width - rx
+            cy0 = self.y + rx
+            cy1 = self.y + self.height - rx
+            if px < cx0 and py < cy0:
+                return ((px - cx0) ** 2 + (py - cy0) ** 2) <= rx * rx
+            if px > cx1 and py < cy0:
+                return ((px - cx1) ** 2 + (py - cy0) ** 2) <= rx * rx
+            if px < cx0 and py > cy1:
+                return ((px - cx0) ** 2 + (py - cy1) ** 2) <= rx * rx
+            if px > cx1 and py > cy1:
+                return ((px - cx1) ** 2 + (py - cy1) ** 2) <= rx * rx
+            return True
+        if not (self.x <= px < self.x + self.width and self.y <= py < self.y + self.height):
+            return False
+        mask = get_mask(self)
+        if mask is None:
+            return True
+        mx = int(math.floor(px)) - self.x
+        my = int(math.floor(py)) - self.y
+        if 0 <= my < mask.shape[0] and 0 <= mx < mask.shape[1]:
+            return bool(mask[my, mx])
+        return False
+
+    def subtract_points(self, area_roi):
+        """`PointRoi.subtractPoints(Roi)`, `PointRoi.java:477-503`."""
+        if area_roi is None or not area_roi.is_area():
+            return None
+        kept_x = []
+        kept_y = []
+        for px, py in zip(self.xs, self.ys):
+            if not area_roi.contains_point(px, py):
+                kept_x.append(px)
+                kept_y.append(py)
+        if not kept_x:
+            return None
+        roi2 = polygon_roi_from_points(kept_x, kept_y, POINT, sub_pixel=True)
+        roi2.copy_attributes(self)
+        return roi2
+
+    def update(self, add, subtract, imp=None):
+        """`Roi.update(boolean, boolean)`, `Roi.java:1701-1711`."""
+        if previous_roi is None:                                  # :1702
+            return
+        if add:                                                   # :1703-1705
+            previous_roi.mod_state = ADD_TO_ROI
+            self.modify_roi(imp=imp)
+        elif subtract:                                            # :1706-1708
+            previous_roi.mod_state = SUBTRACT_FROM_ROI
+            self.modify_roi(imp=imp)
+        else:                                                     # :1709-1710
+            previous_roi.mod_state = NO_MODS
+
+    def modify_roi(self, imp=None):
+        """`Roi.modifyRoi()`, `Roi.java:1633-1673`."""
+        from pyfiji.ij1 import roi_manager, shape_roi
+        from pyfiji.ij1.window_manager import WindowManager
+
+        if imp is None:
+            imp = WindowManager.current_image
+        if previous_roi is None or previous_roi.mod_state == NO_MODS or imp is None:  # :1634
+            return
+        if self.type == POINT or previous_roi.type == POINT:      # :1636
+            if self.type == POINT and previous_roi.type == POINT:  # :1637-1638
+                previous_roi.mod_state = NO_MODS                  # :1681
+                if self.xs and self.ys:
+                    previous_roi.add_point(imp, self.xs[0], self.ys[0])  # :1684
+                imp.set_roi(previous_roi)                         # :1685
+            elif (self.is_area() and previous_roi.type == POINT
+                  and previous_roi.mod_state == SUBTRACT_FROM_ROI):  # :1639-1640
+                previous_roi.mod_state = NO_MODS                  # :1689
+                p2 = previous_roi.subtract_points(self)           # :1691
+                if p2 is not None:                                # :1692-1693
+                    imp.set_roi(p2)
+                else:                                             # :1694-1695
+                    imp.delete_roi()
+            return
+        original_roi = previous_roi.clone()                       # :1643
+        previous = previous_roi.clone()                           # :1644
+        previous.mod_state = NO_MODS                              # :1645
+        if previous_roi.mod_state == ADD_TO_ROI:                  # :1656-1657
+            roi2 = shape_roi.or_(previous_roi, self)
+        else:                                                     # :1658-1659
+            roi2 = shape_roi.not_(previous_roi, self)
+        previous_roi.mod_state = NO_MODS                          # :1660
+        if roi2 is None:                                          # :1662
+            return
+        roi2.copy_attributes(previous_roi)                        # :1664
+        imp.set_roi(roi2)                                         # :1665
+        rm = roi_manager.get_raw_instance()                       # :1666
+        if rm is not None and rm.get_count() > 0:                 # :1667
+            rois = rm.get_selected_rois_as_array()                # :1668
+            if rois is not None and len(rois) == 1 and rois[0] == original_roi:  # :1669
+                rm.run_command("update")                          # :1670
+        set_previous_roi(previous)                                # :1672
 
 
 def of_doubles(x, y, width, height, corner_diameter=0):

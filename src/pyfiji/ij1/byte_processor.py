@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import float_processor, image_plus, image_processor, shortfall
+from pyfiji.ij1 import float_processor, image_plus, image_processor
 
 
 def ramp(dmin, dmax):
@@ -452,24 +452,16 @@ CONVOLVE = image_processor.CONVOLVE
 #: binary arms of the switch have no `ImageProcessor`-level name.
 ERODE, DILATE = 10, 11
 
-#: The `filter` arms this class has not read. **It was five until
-#: [#427](https://github.com/aseeber/PyFiji/issues/427) and it is three**: `BLUR_MORE` and
-#: `FIND_EDGES` are `Process ▸ Smooth` and `Process ▸ Find Edges`, whose evidence is
-#: `docs/wayfinder/filters-reference.tsv`, and they are transcribed below. The three that
-#: remain have no menu row of `ij.plugin.filter.Filters` behind them — `MEDIAN_FILTER` is
-#: `Process ▸ Noise ▸ Despeckle`'s and `MIN`/`MAX` are `ByteProcessor.erode()`/`dilate()`'s,
-#: which are the **no-argument** pair `Process ▸ Binary` does not use (#412 took the
-#: `erode(count,background)` pair instead). Named here so that `filter_` refuses by arm
-#: rather than silently computing the wrong thing.
-_UNREAD_ARMS = {
-    MEDIAN_FILTER: "the 3x3 median findMedian(int[]) selects",
-    MIN: "the 3x3 minimum ByteProcessor.erode() reaches on a normal LUT",
-    MAX: "the 3x3 maximum ByteProcessor.dilate() reaches on a normal LUT",
-}
+#: Empty as of B34-1: all five non-binary `filter` arms (`BLUR_MORE`, `FIND_EDGES`,
+#: `MEDIAN_FILTER`, `MIN`, `MAX`) are now transcribed. Kept as an empty dict for API
+#: stability.
+_UNREAD_ARMS = {}
 
-#: The arms `filter_` and `filter_edge` compute, as opposed to the binary pair that reaches
-#: `_binary_step` and the three above that refuse. Two of them, and they are one ticket's.
-_READ_ARMS = (BLUR_MORE, FIND_EDGES)
+#: All five non-binary filter arms `filter_` computes. `filter_edge` computes
+#: `BLUR_MORE`, `FIND_EDGES`, `MIN`, and `MAX` (plus binary `ERODE`/`DILATE`), while
+#: `MEDIAN_FILTER` (and any unknown filter type) writes `0` on the 1-pixel edge ring per
+#: `ByteProcessor.java:686, 706-776`.
+_READ_ARMS = (BLUR_MORE, FIND_EDGES, MEDIAN_FILTER, MIN, MAX)
 
 
 def _blur_more(p):
@@ -518,6 +510,21 @@ def _find_edges(p):
     total = float_processor.java_int(np.sqrt(np.asarray(
         sum1 * sum1 + sum2 * sum2, dtype=np.float64)))            # :605
     return np.minimum(total, 255)                                 # :606
+
+
+def _median(p):
+    """`findMedian(int[])`, ByteProcessor.java:846-863 — 5th largest of 9 neighbours."""
+    return np.partition(np.stack(p, axis=0), 4, axis=0)[4]
+
+
+def _min(p):
+    """`case MIN`, ByteProcessor.java:611-621 — 3x3 minimum."""
+    return np.minimum.reduce(p)
+
+
+def _max(p):
+    """`case MAX`, ByteProcessor.java:622-632 — 3x3 maximum."""
+    return np.maximum.reduce(p)
 
 
 def _roi_bounds(pixels, roi):
@@ -640,15 +647,16 @@ def filter_edge(pixels, pixels2, filter_type, n, x, y, xinc, yinc,
             value = int(_blur_more(p))
         elif filter_type == FIND_EDGES:                       # :711-716
             value = int(_find_edges(p))
+        elif filter_type == MIN:                              # :716-726
+            value = int(min(p))
+        elif filter_type == MAX:                              # :727-737
+            value = int(max(p))
         elif filter_type == ERODE:                            # :738-756
             value = _binary_step(p, bg, fg, binary_count)
         elif filter_type == DILATE:                           # :757-775
             value = _binary_step(p, fg, bg, binary_count)
-        else:
-            raise shortfall.NotTranscribed(
-                "PyFiji has no " + _UNREAD_ARMS[filter_type] + " yet, so "
-                "ByteProcessor.filterEdge cannot answer filter type "
-                + str(filter_type))
+        else:                                                 # :686 (MEDIAN_FILTER / default)
+            value = 0
         pixels[y, x] = value                                  # :777
         x += xinc                                             # :778
         y += yinc
@@ -672,11 +680,10 @@ def filter_(pixels, filter_type, roi=None, binary_count=1, binary_background=0,
     `tests/test_binary_rows.py` §2 asserts that premise rather than assuming it, and this
     parameter is where a caller holding a *stale* snapshot would have to say so.
 
-    **Four of the seven arms are transcribed and three are `_UNREAD_ARMS`.** #412 took the
-    two binary ones; [#427](https://github.com/aseeber/PyFiji/issues/427) took `BLUR_MORE`
-    and `FIND_EDGES`, which are `Process ▸ Smooth` and `Process ▸ Find Edges` on an 8-bit
-    image. `MEDIAN_FILTER`, `MIN` and `MAX` still raise by name, because computing them here
-    on a guess would be building three more rows' answers out of this ticket's evidence.
+    **All seven filter arms are transcribed**: binary `ERODE`/`DILATE`, `BLUR_MORE`,
+    `FIND_EDGES`, `MEDIAN_FILTER` (`:608-610`, writing `0` on the border ring in
+    `filter_edge` because `:706-776` has no `MEDIAN_FILTER` case), `MIN`, and `MAX`. Any
+    unknown filter type writes `0` in both interior and edge loops (`:575`, `:686`).
 
     **Sharpen is not here at all and that is the asymmetry worth knowing.**
     `ImageProcessor.sharpen()` (`:1639-1646`) is a nine-integer kernel and
@@ -685,11 +692,6 @@ def filter_(pixels, filter_type, roi=None, binary_count=1, binary_background=0,
     goes through `convolve3x3`'s replicated window, and the two disagree about the border of
     a 1-pixel-wide image. `docs/wayfinder/filters-rows.md` §3 is that comparison.
     """
-    if filter_type not in _READ_ARMS + (ERODE, DILATE):
-        raise shortfall.NotTranscribed(
-            "PyFiji has no " + _UNREAD_ARMS[filter_type] + " yet, so "
-            "ByteProcessor.filter has nothing to answer filter type "
-            + str(filter_type) + " with")
     src = (np.array(pixels, dtype=np.uint8, copy=True) if pixels2 is None
            else np.asarray(pixels2, dtype=np.uint8))          # :570
     out = np.array(pixels, dtype=np.uint8, copy=True)
@@ -711,16 +713,21 @@ def filter_(pixels, filter_type, roi=None, binary_count=1, binary_background=0,
                for dy in (0, 1, 2) for dx in (0, 1, 2)]
         if filter_type in _READ_ARMS:
             # **The interior is `xMin..xMax` and every neighbour of it is in bounds**, which
-            # is what `_roi_bounds` computes and why these two arms need no clamp here: the
-            # ring where a neighbour would fall off the array is `filter_edge`'s, below.
-            # The nine views are `int64` because both arms are `int` expressions over
-            # `p&0xff` terms, and nine bytes of at most 255 cannot reach `Integer.MAX_VALUE`
-            # in either of them — so `java_int_sum` is absent here where `convolve3x3` needs
-            # it, because there the coefficients are the caller's and here there are none.
-            p = [w.astype(np.int64) for w in win]
-            arm = _blur_more if filter_type == BLUR_MORE else _find_edges
-            out[y_min:y_max + 1, x_min:x_max + 1] = arm(p).astype(np.uint8)  # :675
-        else:
+            # is what `_roi_bounds` computes and why these arms need no clamp here: the ring
+            # where a neighbour would fall off the array is `filter_edge`'s, below.
+            if filter_type == BLUR_MORE:
+                out[y_min:y_max + 1, x_min:x_max + 1] = _blur_more(
+                    [w.astype(np.int64) for w in win]).astype(np.uint8)       # :675
+            elif filter_type == FIND_EDGES:
+                out[y_min:y_max + 1, x_min:x_max + 1] = _find_edges(
+                    [w.astype(np.int64) for w in win]).astype(np.uint8)       # :675
+            elif filter_type == MEDIAN_FILTER:
+                out[y_min:y_max + 1, x_min:x_max + 1] = _median(win)          # :608-610
+            elif filter_type == MIN:
+                out[y_min:y_max + 1, x_min:x_max + 1] = _min(win)             # :611-621
+            else:
+                out[y_min:y_max + 1, x_min:x_max + 1] = _max(win)             # :622-632
+        elif filter_type in (ERODE, DILATE):
             centre_is, other_is = ((bg, fg) if filter_type == ERODE else (fg, bg))
             count = np.zeros(win[4].shape, dtype=np.int16)
             for i in (0, 1, 2, 3, 5, 6, 7, 8):                # :639-647 / :658-666
@@ -728,6 +735,8 @@ def filter_(pixels, filter_type, roi=None, binary_count=1, binary_background=0,
             keep = win[4] == centre_is                        # :636 / :655
             taken = np.where(count >= binary_count, centre_is, other_is)  # :648-651/:667-670
             out[y_min:y_max + 1, x_min:x_max + 1] = np.where(keep, centre_is, taken)
+        else:
+            out[y_min:y_max + 1, x_min:x_max + 1] = 0         # :575, sum stays 0
     # `:678-681`. The first two start at the **roi's** corner and not at the image's, so a
     # roi whose left edge is column 1 has that column written twice — once by the interior
     # loop above and once here, with the edge rule winning. Transcribed as ij1 has it.
@@ -746,34 +755,58 @@ def filter_(pixels, filter_type, roi=None, binary_count=1, binary_background=0,
     return out
 
 
-def erode(pixels, count, background, roi=None, pad_edges=False, pixels2=None):
-    """`erode(int count, int background)`, ByteProcessor.java:818-822.
+def erode(pixels, count=None, background=None, roi=None, pad_edges=False,
+          pixels2=None, *, inverted_lut=False):
+    """`erode()` (`:804-809`) and `erode(int count, int background)` (`:818-822`).
 
-        binaryCount = count;
-        binaryBackground = background;
-        filter(ERODE);
-
-    Three statements, and the two fields are what carry the arguments into `filter`'s
-    switch. **`binaryForeground` is not among them** — `filter` derives it as
-    `255 - binaryBackground` (`:580`) — so a caller names the background and never the
-    foreground, and the pair is always complementary. `Binary.run:120-121` computes exactly
-    that complement one class up and passes only the background down.
-
-    **Not the no-argument `erode()` at `:804-809`**, which is a *greyscale* morphological
-    erode: `filter(isInvertedLut() ? MIN : MAX)`. The naming looks inverted and is not —
-    with a normal LUT high values are white, and eroding the dark objects means taking the
-    maximum. Nothing in `Process ▸ Binary` calls it.
+    When called with `count` and `background` (`erode(pixels, count, background, ...)`),
+    runs binary `filter_(ERODE)`. When called without them (or with `inverted_lut=True/False`
+    or `(pixels, roi)`), runs the greyscale 3x3 morphological erode
+    `filter(isInvertedLut() ? MIN : MAX)`.
     """
+    if background is None:
+        if isinstance(count, bool):
+            inverted_lut = count
+        elif count is not None and roi is None:
+            roi = count
+        return filter_(pixels, MIN if inverted_lut else MAX, roi)             # :805-808
     return filter_(pixels, ERODE, roi, count, background, pad_edges, pixels2)   # :819-821
 
 
-def dilate(pixels, count, background, roi=None, pad_edges=False, pixels2=None):
-    """`dilate(int count, int background)`, ByteProcessor.java:824-828 — `erode`'s mirror.
+def dilate(pixels, count=None, background=None, roi=None, pad_edges=False,
+           pixels2=None, *, inverted_lut=False):
+    """`dilate()` (`:811-816`) and `dilate(int count, int background)` (`:824-828`).
 
-    The no-argument `dilate()` at `:811-816` is `filter(isInvertedLut() ? MAX : MIN)`, the
-    greyscale counterpart, and is likewise unreached from this submenu.
+    When called with `count` and `background`, runs binary `filter_(DILATE)`. Otherwise runs
+    the greyscale 3x3 morphological dilate `filter(isInvertedLut() ? MAX : MIN)`.
     """
+    if background is None:
+        if isinstance(count, bool):
+            inverted_lut = count
+        elif count is not None and roi is None:
+            roi = count
+        return filter_(pixels, MAX if inverted_lut else MIN, roi)             # :812-815
     return filter_(pixels, DILATE, roi, count, background, pad_edges, pixels2)  # :825-827
+
+
+def median_filter(pixels, roi=None):
+    """`medianFilter()`, ByteProcessor.java:865-867 — `filter(MEDIAN_FILTER)`."""
+    return filter_(pixels, MEDIAN_FILTER, roi)
+
+
+def auto_threshold(pixels, roi=None):
+    """`autoThreshold()`, ImageProcessor.java:2574-2582.
+
+    Computes the 256-bin histogram via `image_statistics.get_histogram`, passes it to
+    `auto_thresholder.ij_iso_data`, and returns `threshold(pixels, level)`.
+    """
+    from pyfiji.ij1 import auto_thresholder, image_statistics
+
+    arr = np.asarray(pixels, dtype=np.uint8)
+    plane = image_processor.Plane(arr, image_processor.GRAY8, None, None, None)
+    hist = image_statistics.get_histogram(plane, rect=roi).tolist()
+    level = auto_thresholder.ij_iso_data(hist)
+    return threshold(arr, level)
 
 
 def outline(pixels, inverted_lut, roi=None):

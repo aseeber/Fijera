@@ -5,7 +5,8 @@ Batch 29 (`B29-2`) and Batch 30 (`B30-1`) transcription of `Functions.fit()`
 together with the `Plot` helpers for `Plot.showValues`/`showValuesWithLabels`
 (`Plot.java:3823-4015`, `PlotWindow.java:767-775`).
 
-Unbuilt `Plot.*` subcommands raise `NotTranscribed` honestly by name.
+All `Plot.*` macro subcommands are wired except `makeHighResolution` (fractional font
+scaling refused per `#18`) and `enableLive` (requires live `PlotWindow` re-plotting).
 """
 from __future__ import annotations
 
@@ -230,18 +231,33 @@ def do_plot(func) -> float:
         func.interp.get_parens()                                  # :2217
         current_plot.set_limits_to_fit(True)                      # :2218
         return float("nan")                                       # :2219
-    if name == "setLogScaleX":                                    # :2220
-        _refuse_plot_member("setLogScaleX", "Plot.setAxisXLog, Plot.java / Functions.java:2220-2227")
-    if name == "setLogScaleY":                                    # :2228
-        _refuse_plot_member("setLogScaleY", "Plot.setAxisYLog, Plot.java / Functions.java:2228-2235")
+    if name == "setLogScaleX":                                    # :2220-2227
+        if func.interp.next_next_token() == ord(')'):
+            func.interp.get_parens()
+            current_plot.set_axis_x_log(True)
+        else:
+            current_plot.set_axis_x_log(func.interp.get_boolean())
+        current_plot.update_image()
+        return float("nan")
+    if name == "setLogScaleY":                                    # :2228-2235
+        if func.interp.next_next_token() == ord(')'):
+            func.interp.get_parens()
+            current_plot.set_axis_y_log(True)
+        else:
+            current_plot.set_axis_y_log(func.interp.get_boolean())
+        current_plot.update_image()
+        return float("nan")
     if name == "getLimits":                                       # :2236
         return _get_plot_limits(func, current_plot)               # :2237
-    if name == "freeze":                                          # :2238
-        _refuse_plot_member("freeze", "Plot.setFrozen, Plot.java / Functions.java:2238-2240")
-    if name == "removeNaNs":                                      # :2241
-        _refuse_plot_member("removeNaNs", "Plot.removeNaNs, Plot.java / Functions.java:2241-2244")
-    if name in ("addLegend", "setLegend"):                        # :2245
-        _refuse_plot_member(name, "Plot.addLegend, Plot.java / Functions.java:2245-2246")
+    if name == "freeze":                                          # :2238-2240
+        current_plot.set_frozen(func.interp.get_boolean())
+        return float("nan")
+    if name == "removeNaNs":                                      # :2241-2244
+        func.interp.get_parens()
+        current_plot.remove_nans()
+        return float("nan")
+    if name in ("addLegend", "setLegend"):                        # :2245-2246
+        return _add_plot_legend(func, current_plot)
     if name == "setStyle":                                        # :2247
         index = _jint(func.get_first_arg())                       # :2248
         if index < 0 or index >= len(current_plot.all_plot_objects):  # :2249
@@ -257,38 +273,26 @@ def do_plot(func) -> float:
         )
     if name == "setColor":                                        # :2257
         return _set_plot_color(func, current_plot)                # :2258
-    if name == "setBackgroundColor":                              # :2259
-        _refuse_plot_member(
-            "setBackgroundColor",
-            "Plot.setBackgroundColor, Plot.java / Functions.java:2259-2260",
-        )
-    if name == "setFontSize":                                     # :2261
-        _refuse_plot_member("setFontSize", "Plot.setFont, Plot.java / Functions.java:2261-2262")
-    if name == "setAxisLabelSize":                                # :2263
-        _refuse_plot_member(
-            "setAxisLabelSize",
-            "Plot.setAxisLabelFont, Plot.java / Functions.java:2263-2264",
-        )
+    if name == "setBackgroundColor":                              # :2259-2260
+        return _set_plot_background_color(func, current_plot)
+    if name == "setFontSize":                                     # :2261-2262
+        return _set_plot_font_size(func, current_plot, False)
+    if name == "setAxisLabelSize":                                # :2263-2264
+        return _set_plot_font_size(func, current_plot, True)
     if name == "setXYLabels":                                     # :2265
         current_plot.set_xy_labels(
             func.get_first_string(), func.get_last_string()
         )                                                         # :2266
         current_plot.update_image()                               # :2267
         return float("nan")                                       # :2268
-    if name == "setFormatFlags":                                  # :2269
-        _refuse_plot_member(
-            "setFormatFlags",
-            "Plot.setFormatFlags, Plot.java / Functions.java:2269-2270",
-        )
-    if name == "useTemplate":                                     # :2271
-        _refuse_plot_member("useTemplate", "Plot.useTemplate, Plot.java / Functions.java:2271-2272")
-    if name == "setOptions":                                      # :2273
-        _refuse_plot_member("setOptions", "Plot.setOptions, Plot.java / Functions.java:2273-2274")
-    if name == "addFromPlot":                                     # :2275
-        _refuse_plot_member(
-            "addFromPlot",
-            "Plot.addObjectFromPlot, Plot.java / Functions.java:2275-2276",
-        )
+    if name == "setFormatFlags":                                  # :2269-2270
+        return _set_plot_format_flags(func, current_plot)
+    if name == "useTemplate":                                     # :2271-2272
+        return _from_plot(func, current_plot, "t")
+    if name == "setOptions":                                      # :2273-2274
+        return _set_plot_options(func, current_plot)
+    if name == "addFromPlot":                                     # :2275-2276
+        return _from_plot(func, current_plot, "a")
     if name == "getFrameBounds":                                  # :2277
         return _get_plot_frame_bounds(func, current_plot)         # :2278
     if name in ("objectCount", "getNumObjects"):                  # :2279
@@ -296,8 +300,8 @@ def do_plot(func) -> float:
         return float(len(current_plot.all_plot_objects))          # :2280
     if name == "add":                                             # :2281
         return _add_to_plot(func, current_plot)                   # :2282
-    if name == "replace":                                         # :2283
-        _refuse_plot_member("replace", "Plot.replace, Plot.java / Functions.java:2283-2284")
+    if name == "replace":                                         # :2283-2284
+        return _replace_plot(func, current_plot)
     if name in ("addText", "drawLabel"):                          # :2285
         return _add_plot_text(func, current_plot)                 # :2286
     if name == "enableLive":                                      # :2287
@@ -315,31 +319,39 @@ def do_plot(func) -> float:
         return _draw_plot_line(func, False)                       # :2298
     if name == "drawNormalizedLine":                              # :2299
         return _draw_plot_line(func, True)                        # :2300
-    if name == "drawVectors":                                     # :2301
-        _refuse_plot_member("drawVectors", "Plot.drawVectors, Plot.java / Functions.java:2301-2302")
-    if name == "drawShapes":                                      # :2303
-        _refuse_plot_member("drawShapes", "Plot.drawShapes, Plot.java / Functions.java:2303-2304")
-    if name == "drawGrid":                                        # :2305
-        _refuse_plot_member(
-            "drawGrid",
-            "Plot.drawShapes(\"redraw_grid\"), Plot.java / Functions.java:2305-2308",
-        )
+    if name == "drawVectors":                                     # :2301-2302
+        return _draw_plot_vectors(func)
+    if name == "drawShapes":                                      # :2303-2304
+        return _draw_plot_shapes(func)
+    if name == "drawGrid":                                        # :2305-2308
+        func.interp.get_parens()
+        func.plot.draw_shapes("redraw_grid", [])
+        return float("nan")
     if name.startswith("setLineWidth"):                           # :2309
         func.plot.set_line_width(float(np.float32(func.get_arg())))  # :2310
         return float("nan")                                       # :2311
     if name.startswith("setJustification"):                       # :2312
         func.set_justification()                                  # :2313
         return float("nan")                                       # :2314
-    if name == "addHistogram":                                    # :2315
-        _refuse_plot_member(
-            "addHistogram",
-            "Plot.addHistogram, Plot.java / Functions.java:2315-2332",
-        )
-    if name == "appendToStack":                                   # :2333
-        _refuse_plot_member(
-            "appendToStack",
-            "Plot.appendToStack, Plot.java / Functions.java:2333-2335",
-        )
+    if name == "addHistogram":                                    # :2315-2332
+        func.interp.get_left_paren()
+        arr_v = func.get_array()
+        func.interp.get_comma()
+        bin_width = func.interp.get_expression()
+        bin_center = 0.0
+        func.interp.get_token()
+        if func.interp.token == ord(','):
+            bin_center = func.interp.get_expression()
+        else:
+            func.interp.put_token_back()
+        func.interp.get_right_paren()
+        arr_d = [float(v.get_value()) for v in arr_v]
+        func.plot.add_histogram(arr_d, bin_width, bin_center)
+        return float("nan")
+    if name == "appendToStack":                                   # :2333-2335
+        func.interp.get_parens()
+        func.plot.append_to_stack()
+        return float("nan")
     func.interp.error("Unrecognized plot function")               # :2337
     return float("nan")                                           # :2338
 
@@ -568,8 +580,10 @@ def _add_to_plot(func, current_plot) -> float:
             else:                                                 # :2699
                 label = func.get_string()                         # :2700
     func.interp.get_right_paren()                                 # :2703
-    if what in (-1, -2):                                          # :2704-2707
-        plot_mod._refuse("shapes")
+    if what == -1:                                                # :2704-2705
+        current_plot.add_error_bars(y)
+    elif what == -2:                                              # :2706-2707
+        current_plot.add_horizontal_error_bars(y)
     elif error_bars is not None:                                  # :2708
         current_plot.add_points(x, y, error_bars, what)           # :2709
     else:                                                         # :2710
@@ -578,6 +592,162 @@ def _add_to_plot(func, current_plot) -> float:
     if label is not None:                                         # :2712
         current_plot.set_label(-1, label)                         # :2713
     return float("nan")                                           # :2714
+
+
+def _set_plot_options(func, plot_obj) -> float:                   # :2341-2346
+    """`Functions.setPlotOptions(Plot)`, `Functions.java:2341-2346`."""
+    plot_obj.set_options(func.get_string_arg())
+    plot_obj.update_image()
+    return float("nan")
+
+
+def _draw_plot_vectors(func) -> float:                            # :2486-2493
+    """`Functions.drawPlotVectors()`, `Functions.java:2486-2493`."""
+    x1 = func.get_first_array()
+    y1 = func.get_next_array()
+    x2 = func.get_next_array()
+    y2 = func.get_last_array()
+    func.plot.draw_vectors(x1, y1, x2, y2)
+    return float("nan")
+
+
+def _draw_plot_shapes(func) -> float:                             # :2497-2550
+    """`Functions.drawShapes()`, `Functions.java:2497-2550`."""
+    type_str = func.get_first_string().lower()
+    if "rectangles" in type_str:
+        n_coords = 4
+    elif "boxes" in type_str:
+        n_coords = 6
+    else:
+        func.interp.error("Must contain 'rectangles' or 'boxes'")
+        return float("nan")
+    arr2d = None
+    n_boxes = 0
+    for jj in range(n_coords):
+        func.interp.get_token()
+        if func.interp.token == ord(','):
+            if not func.is_array_arg():
+                func.interp.put_token_back()
+                arr = [func.get_next_arg()]
+            else:
+                func.interp.put_token_back()
+                arr = func.get_next_array()
+            n_boxes = len(arr)
+            if jj > 0 and len(arr2d[0]) != n_boxes:
+                func.interp.error(f"Arrays must have same length ({n_boxes})")
+                return float("nan")
+            if arr2d is None:
+                arr2d = [[0.0] * n_boxes for _ in range(n_coords)]
+            arr2d[jj] = list(arr)
+    func.interp.get_right_paren()
+    shape_data = []
+    if arr2d is not None:
+        for box in range(n_boxes):
+            shape_data.append([float(arr2d[coord][box]) for coord in range(n_coords)])
+    func.plot.draw_shapes(type_str, shape_data)
+    return float("nan")
+
+
+def _set_plot_background_color(func, plot_obj) -> float:          # :2565-2571
+    """`Functions.setPlotBackgroundColor(Plot)`, `Functions.java:2565-2571`."""
+    func.interp.get_left_paren()
+    color = func.get_color()
+    func.interp.get_right_paren()
+    plot_obj.set_background_color(color)
+    return float("nan")
+
+
+def _set_plot_font_size(func, plot_obj, for_axis_labels: bool) -> float:  # :2573-2591
+    """`Functions.setPlotFontSize(Plot, boolean)`, `Functions.java:2573-2591`."""
+    size = float(np.float32(func.get_first_arg()))
+    style = -1
+    if func.interp.next_token() != ord(')'):
+        options = func.get_next_string().lower()
+        style = 0
+        if "bold" in options:
+            style |= 1
+        if "ital" in options:
+            style |= 2
+    func.interp.get_right_paren()
+    if for_axis_labels:
+        plot_obj.set_axis_label_font(style, size)
+    else:
+        plot_obj.set_font(style, size)
+    plot_obj.update_image()
+    return float("nan")
+
+
+def _set_plot_format_flags(func, plot_obj) -> float:              # :2593-2603
+    """`Functions.setPlotFormatFlags(Plot)`, `Functions.java:2593-2603`."""
+    flag_str = func.get_string_arg()
+    try:
+        flags = int(flag_str, 2)
+    except ValueError:
+        func.interp.error("Plot format flags not binary")
+        return float("nan")
+    plot_obj.set_format_flags(flags)
+    plot_obj.update_image()
+    return float("nan")
+
+
+def _from_plot(func, plot_obj, typ: str) -> float:                # :2606-2633
+    """`Functions.fromPlot(Plot, char)`, `Functions.java:2606-2633`."""
+    from pyfiji.ij1 import plot as plot_mod
+    from pyfiji.ij1.window_manager import WindowManager
+
+    func.interp.get_left_paren()
+    if func.is_string_arg():
+        title = func.get_string()
+        source_imp = WindowManager.get_image_by_title(title)
+        if source_imp is None:
+            func.interp.error(f'Image "{title}" not found')
+    else:
+        img_id = _jint(func.interp.get_expression())
+        source_imp = WindowManager.get_image(img_id)
+        if source_imp is None:
+            func.interp.error(f"Image ID={img_id} not found")
+    source_plot = source_imp.get_property(plot_mod.PROPERTY_KEY)
+    if source_plot is None:
+        source_plot = source_imp.get_plot()
+    if source_plot is None:
+        func.interp.error(f"No plot: {source_imp.title}")
+    if typ == "a":
+        obj_index = _jint(func.get_next_arg())
+        if obj_index < 0 or obj_index >= len(source_plot.all_plot_objects):
+            func.interp.error(
+                f"Plot {source_imp.title} has {len(source_plot.all_plot_objects)} items, "
+                f"no number {obj_index}"
+            )
+        plot_obj.add_object_from_plot(source_plot, obj_index)
+        plot_obj.update_image()
+    else:
+        plot_obj.use_template(source_plot)
+    func.interp.get_right_paren()
+    return float("nan")
+
+
+def _add_plot_legend(func, plot_obj) -> float:                    # :2635-2646
+    """`Functions.addPlotLegend(Plot)`, `Functions.java:2635-2646`."""
+    labels = func.get_first_string()
+    options = "auto"
+    if func.interp.next_token() != ord(')'):
+        options = func.get_last_string()
+    else:
+        func.interp.get_right_paren()
+    plot_obj.set_color((0, 0, 0))
+    plot_obj.set_line_width(1)
+    plot_obj.add_legend(labels, options)
+    return float("nan")
+
+
+def _replace_plot(func, plot_obj) -> float:                       # :2717-2724
+    """`Functions.replacePlot(Plot)`, `Functions.java:2717-2724`."""
+    index = _jint(func.get_first_arg())
+    shape = func.get_next_string()
+    x = func.get_next_array()
+    y = func.get_last_array()
+    plot_obj.replace(index, shape, x, y)
+    return float("nan")
 
 
 # ---------------------------------------------------------------------------

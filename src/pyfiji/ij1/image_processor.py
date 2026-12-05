@@ -4919,7 +4919,9 @@ def _stencil(width: int, height: int, placed, baseline: int) -> np.ndarray:
 def draw_string(plane: Plane, text: str, x: int, y: int, size: int, style: str = "PLAIN",
                 antialiased: bool | None = None, color=(0, 0, 0),
                 justification: int = LEFT_JUSTIFY,
-                family: str = "SansSerif") -> tuple[Plane, int]:
+                family: str = "SansSerif",
+                background=None,
+                raw_value: float | None = None) -> tuple[Plane, int]:
     """`drawString(String)` after a `moveTo(x, y)` — ImageProcessor.java:1425-1435.
 
         if (s==null || s.equals("")) return;
@@ -4959,15 +4961,36 @@ def draw_string(plane: Plane, text: str, x: int, y: int, size: int, style: str =
         antialiased = antialiased_text(plane, size)
     cy = int(y)
     lines = text.split("\n") if "\n" in text else [text]           # :1428-1433
+    if background is not None:                                     # :1530-1558
+        from pyfiji.ij1 import fonts
+
+        ascent, descent, _leading, line_h = fonts.java_font_metrics(size, family)
+        h = ascent + descent                                       # :1534
+        y2 = cy                                                    # :1535
+        if len(lines) > 1 or "\n" in text:                         # :1536-1544
+            w = max((get_string_width(plane, ln, size, style, antialiased) for ln in lines), default=0)
+            y2 += line_h * (len(lines) - 1)
+            h += line_h * (len(lines) - 1)
+        else:                                                      # :1546
+            w = get_string_width(plane, text, size, style, antialiased)
+        x2 = int(x)                                                # :1547
+        if justification == CENTER_JUSTIFY:                        # :1548-1549
+            x2 -= w // 2
+        elif justification == RIGHT_JUSTIFY:                       # :1550-1551
+            x2 -= w
+        if w > 0 and h > 0:
+            bg_rect = set_roi(plane, (x2, y2 - h, w, h))           # :1553
+            plane = fill(plane, bg_rect, color_value(plane, background))  # :1552, :1554
     for line in lines:
         plane, cy = _draw_string2(plane, line, int(x), cy, size, style, antialiased,
-                                  color, justification, family)
+                                  color, justification, family, raw_value=raw_value)
     return plane, cy
 
 
 def _draw_string2(plane: Plane, text: str, cx: int, cy: int, size: int, style: str,
                   antialiased: bool, color, justification: int,
-                  family: str = "SansSerif") -> tuple[Plane, int]:
+                  family: str = "SansSerif",
+                  raw_value: float | None = None) -> tuple[Plane, int]:
     """One line of it — ImageProcessor.java:1439-1498, both arms.
 
     The arms are chosen by `antialiasedText && cxx>=0 && cy-h>=0` (`:1455`), so a string
@@ -5066,7 +5089,9 @@ def _draw_string2(plane: Plane, text: str, cx: int, cy: int, size: int, style: s
     if cxx < plane.width and cy - h < plane.height:                  # :1491
         rect = set_roi(plane, (cxx, cy - h, w, h))                   # :1493
         clipped = set_roi_mask(plane, (cxx, cy - h, w, h), mask.astype(np.uint8))
-        plane = fill(plane, rect, color_value(plane, color), clipped)   # :1492-1494
+        ink = (fill_value(plane, raw_value)
+               if raw_value is not None else color_value(plane, color))
+        plane = fill(plane, rect, ink, clipped)                      # :1492-1494
     return plane, cy + h                                             # :1497
 
 

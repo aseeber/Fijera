@@ -1,4 +1,4 @@
-"""TRANSCRIPTION — ij/plugin/Animator.java, the plain-stack branch.
+"""TRANSCRIPTION — ij/plugin/Animator.java, plain-stack and displayed-hyperstack branches.
 
 What the play-pause icon on a stack window's selector does when clicked, and the
 reason #38 built it rather than drawing an inert control: in Fiji that icon *does*
@@ -7,30 +7,16 @@ transcription. `CONTEXT.md`'s fifteenth caution covers a widget **measured** ine
 (the task monitor, [#15](https://github.com/aseeber/PyFiji/issues/15)); this one was
 measured live.
 
-**All six arguments are built**, as of [#303](https://github.com/aseeber/PyFiji/issues/303).
+**All six arguments and all six `isDisplayedHyperStack()` branches are built.**
 `Animator` backs six menu rows — `next`, `previous`, `set` from `IJ_Props.txt`
 (`stacks03`-`stacks05`), and `start`, `stop`, `options` from the `Animation ` submenu ij1
-adds in code (`Menus.java:177`). (~~*"Only `start` and `stop` are here. The other four raise
-`NotTranscribed`"*~~ — that was #38's shape and it was ADR 0008's: a class named after a file
-is only as transcribed as the branch you reach.)
-
-**Hyperstacks are still the fog, and they are the fog in six more places.** ij1 asks
-`isDisplayedHyperStack()` in `startAnimation` (`:109,141`), `doOptions` (`:217,235,248`),
+adds in code (`Menus.java:177`). `startAnimation` (`:109,141`), `doOptions` (`:217,235,248`),
 `nextSlice` (`:267`), `previousSlice` (`:296`), `changeSlice` (`:325`) and `setSlice`
-(`:362`), and every one of those branches raises here. `_hyperstack_fog` is the one raise
-they share, and what it tests is **`ImagePlus.is_hyperstack`, which is not the same
-question**: ij1's asks whether the image is *in a `StackWindow` showing more than one
-scrollbar* (`ImagePlus.java:1311-1313`), and this one asks whether the data has more than
-three axes (`:1296-1298`). The two differ in exactly one direction — an image whose shape is
-a hyperstack but which was opened as a plain stack takes ij1's plain branch and is refused
-here — so this is an **over**-refusal and never a silent wrong answer. It is #38's reading,
-kept because the alternative is `StackWindow.hyperStack`, a flag `ij1/image_window.py`
-computes inside `scrollbar_axes` and does not return.
+(`:362`) all dispatch on `_is_displayed_hyperstack(imp)` (matching `ImagePlus.java:1311-1313`
+and `StackWindow.java:56-68, 290-292`).
 
-**Three branches of `startAnimation`, and the third is the one that runs.** ij1 has one loop
-for a hyperstack's frames (`:109-139`), one for its slices (`:141-171`), and one for a plain
-stack (`:173-211`). The raise is reachable, not decorative: `ImagePlus.is_hyperstack` is true
-for the fixture folder imported whole.
+**Three branches of `startAnimation`**: one loop for a displayed hyperstack's frames
+(`:109-139`), one for its slices (`:141-171`), and one for a plain stack (`:173-211`).
 
 **The rate is a preference, and the team's is not ij1's.** `animationRate` is seeded
 by `Prefs.getDouble(Prefs.FPS, 7.0)` in a static initialiser (`:12`); the team's file
@@ -67,7 +53,6 @@ import time
 
 from pyfiji.ij1 import calibration, generic_dialog, image_window, prefs
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `Animator.animationRate`, `Animator.java:12` — `private static double`, seeded from
@@ -118,6 +103,38 @@ def reset():
     global _animation_rate, _first_frame, _last_frame
     _animation_rate = None
     _first_frame = _last_frame = 0
+
+
+def _control_key_down() -> bool:
+    """`IJ.controlKeyDown()` (`IJ.java:1079-1081`) — False while `ij.py` has no modifier state."""
+    return False
+
+
+def _is_displayed_hyperstack(imp) -> bool:
+    """`ImagePlus.isDisplayedHyperStack()`, `ImagePlus.java:1311-1313`."""
+    if imp.win is None or imp.stack_size() < 2:
+        return False
+    hyper = bool(imp.open_as_hyperstack)                       # StackWindow.java:56
+    n_dimensions = imp.n_dimensions()                          # StackWindow.java:59
+    if n_dimensions <= 3 and imp.n_channels != imp.stack_size():  # StackWindow.java:60-61
+        hyper = False
+    if hyper:
+        if imp.n_slices == imp.stack_size():                   # StackWindow.java:67
+            hyper = False
+        if imp.n_channels * imp.n_slices * imp.n_frames != imp.stack_size():  # StackWindow.java:68
+            hyper = False
+    axes = image_window.scrollbar_axes(
+        imp.stack_size(), imp.n_channels, imp.n_slices, imp.n_frames,
+        imp.open_as_hyperstack, imp.composite)
+    return hyper and len(axes) > 0                             # StackWindow.java:291
+
+
+def _set_hyperstack_position(imp, c: int, z: int, t: int) -> None:
+    """`StackWindow.setPosition(c, z, t)` (`StackWindow.java:294-318`), updating slice if changed."""
+    prev = imp.current_slice
+    imp.set_position(c, z, t)
+    if imp.current_slice != prev:                              # StackWindow.java:315
+        imp.set_slice(imp.current_slice)                       # StackWindow.java:316
 
 
 class Animator:
@@ -210,16 +227,6 @@ class Animator:
         # of the last `if` and returns. `executer` cannot hand one over, because
         # `MENU_ROWS` below is where the arguments come from.
 
-    def _hyperstack_fog(self, method, sites):
-        """The one raise the six `isDisplayedHyperStack()` branches share.
-
-        Tested on `ImagePlus.is_hyperstack`, which asks a different question and answers
-        `True` strictly more often — the module header says which way that leans and why the
-        window's own flag is not available to ask instead.
-        """
-        raise NotTranscribed(
-            f"Animator.{method}'s displayed-hyperstack branch (Animator.java:{sites})")
-
     def stop_animation(self, imp):
         """Animator.stopAnimation, Animator.java:84-87.
 
@@ -233,7 +240,7 @@ class Animator:
         IJ.wait(500 + int(1000.0 / frame_rate()))          # :86
 
     def start_animation(self, imp):
-        """Animator.startAnimation, Animator.java:89-212 — the plain-stack loop.
+        """Animator.startAnimation, Animator.java:89-212 — hyperstack frames/slices or plain stack.
 
         Clicking a *running* animation stops it (`:93-94`), which is why one command
         and one icon suffice for both directions and why `Stop Animation` is a
@@ -249,9 +256,47 @@ class Animator:
         imp.set_animate(True)                              # :95
         cal = imp.calibration
         rate = self._rate_for(cal)
-        if imp.is_hyperstack():                            # :109,141
-            self._hyperstack_fog("startAnimation", "109-171")
+        frames = imp.n_frames                              # :106
+        slices = imp.n_slices                              # :107
+        displayed_hs = _is_displayed_hyperstack(imp)
+        if displayed_hs and frames > 1:                    # :109-139
+            self._hyperstack_loop(imp, cal, rate, frames, axis="t")
+            return
+        if displayed_hs and slices > 1:                    # :141-171
+            self._hyperstack_loop(imp, cal, rate, slices, axis="z")
+            return
         self._loop(imp, cal, rate, first, last)
+
+    def _hyperstack_loop(self, imp, cal, rate, count_max, axis):
+        """Animator.java:109-171 — displayed hyperstack animation over frames (`t`) or slices (`z`)."""
+        pos = imp.position[2] if axis == "t" else imp.position[1]  # :110, :142
+        first, last = 1, count_max                         # :111-112, :143-144
+        increment = 1                                      # :98
+        next_time = time.monotonic() * 1000.0              # :96
+        while imp.get_animate():                           # :113, :145
+            now = time.monotonic() * 1000.0                # :114, :146
+            if now < next_time:                            # :115-116, :147-148
+                IJ.wait(int(next_time - now))
+            next_time += int(1000.0 / rate)                # :119, :151
+            pos += increment                               # :120, :152
+            if pos < first:                                # :121-124, :153-156
+                pos = first + 1
+                increment = 1
+            if pos > last:                                 # :125-133, :157-165
+                if cal.loop:
+                    pos = last - 1
+                    increment = -1
+                else:
+                    pos = first
+                    increment = 1
+            if imp.locked:                                 # :134, :166
+                return
+            c, z, t = imp.position
+            if axis == "t":
+                _set_hyperstack_position(imp, c, z, pos)   # :135
+            else:
+                _set_hyperstack_position(imp, c, pos, t)   # :167
+            # :136, :168 — `imp.updateStatusbarValue()`, the cursor absence the header names.
 
     def _rate_for(self, cal):
         """Animator.java:99-105 — the calibration overrides the preference.
@@ -360,11 +405,18 @@ class Animator:
         """
         global _animation_rate, _first_frame, _last_frame
 
+        displayed_hs = _is_displayed_hyperstack(imp)
         if not (1 <= _first_frame <= n_slices                 # :215-216
                 and 1 <= _last_frame <= n_slices):
             _first_frame, _last_frame = 1, n_slices
-        if imp.is_hyperstack():                              # :217-225
-            self._hyperstack_fog("doOptions", "217-225,235-238,248-251")
+        if displayed_hs:                                      # :217-225
+            frames = imp.n_frames                             # :218
+            slices = imp.n_slices                             # :219
+            _first_frame = 1                                  # :220
+            if frames > 1:                                    # :221
+                _last_frame = frames                          # :222
+            elif slices > 1:                                  # :223
+                _last_frame = slices                          # :224
         start = imp.win is not None and not imp.get_animate()  # :226
         cal = imp.calibration                                 # :227
         rate = frame_rate()                                   # the static, read lazily
@@ -375,8 +427,9 @@ class Animator:
         decimal_places = 0 if int(rate) == rate else 3        # :232
         gd = generic_dialog.GenericDialog("Animation Options")   # :233
         gd.add_numeric_field("Speed (0.1-1000 fps):", rate, decimal_places)   # :234
-        gd.add_numeric_field("First Frame:", _first_frame, 0)     # :235-236
-        gd.add_numeric_field("Last Frame:", _last_frame, 0)       # :237
+        if not displayed_hs:                                  # :235-238
+            gd.add_numeric_field("First Frame:", _first_frame, 0)
+            gd.add_numeric_field("Last Frame:", _last_frame, 0)
         gd.add_checkbox("Loop Back and Forth", cal.loop)      # :239
         gd.add_checkbox("Start Animation", start)             # :240
         gd.show_dialog()                                      # :241
@@ -385,8 +438,9 @@ class Animator:
                 _first_frame = _last_frame = 0
             return                                            # :245
         speed = gd.get_next_number()                          # :247
-        _first_frame = int(gd.get_next_number())              # :248-249
-        _last_frame = int(gd.get_next_number())               # :250
+        if not displayed_hs:                                  # :248-251
+            _first_frame = int(gd.get_next_number())
+            _last_frame = int(gd.get_next_number())
         if _first_frame == 1 and _last_frame == n_slices:     # :252-253
             _first_frame = _last_frame = 0
         cal.loop = gd.get_next_boolean()                      # :254
@@ -402,103 +456,120 @@ class Animator:
             self.start_animation(imp)                         # :263
 
     def next_slice(self, imp, n_slices, slice_no):
-        """Animator.nextSlice, Animator.java:266-293 — the plain-stack arm at `:283-291`.
-
-        **The clamp pins rather than wrapping** (`:288-289`), which is the difference
-        between this row and the animation loop it shares a class with: `start` at the last
-        slice goes back to `first` (`:198-205`) and `Next Slice [>]` stays where it is.
-
-        The `alt` decade step (`:284-285`) is transcribed rather than inlined, for
-        `IJ.alt_key_down`'s stated reason — nothing in PyFiji presses a modifier, so the
-        arm is unreachable from a gesture and is one place to fill in the day `ui/` reports
-        them. It is also the only reason this method is not two lines.
-        """
-        if imp.is_hyperstack():                               # :267-282
-            self._hyperstack_fog("nextSlice", "267-282")
-        slice_no += 10 if IJ.alt_key_down() else 1            # :284-287
-        if slice_no > n_slices:                               # :288-289
-            slice_no = n_slices
-        image_window.show_slice(imp, slice_no)                # :290
+        """Animator.nextSlice, Animator.java:266-293 — displayed hyperstack or plain stack."""
+        hyperstack = _is_displayed_hyperstack(imp)            # :267
+        channels = imp.n_channels                             # :268
+        slices = imp.n_slices                                 # :269
+        frames = imp.n_frames                                 # :270
+        c, z, t = imp.position
+        if (hyperstack and channels > 1                       # :271
+                and not ((slices > 1 or frames > 1)
+                         and (_control_key_down() or IJ.space_bar_down()
+                              or IJ.alt_key_down()))):
+            c = min(c + 1, channels)                          # :272-273
+            _set_hyperstack_position(imp, c, z, t)            # :274
+        elif (hyperstack and slices > 1                       # :275
+              and not (frames > 1 and IJ.alt_key_down())):
+            z = min(z + 1, slices)                            # :276-277
+            _set_hyperstack_position(imp, c, z, t)            # :278
+        elif hyperstack and frames > 1:                       # :279
+            t = min(t + 1, frames)                            # :280-281
+            _set_hyperstack_position(imp, c, z, t)            # :282
+        else:
+            slice_no += 10 if IJ.alt_key_down() else 1        # :284-287
+            if slice_no > n_slices:                           # :288-289
+                slice_no = n_slices
+            image_window.show_slice(imp, slice_no)            # :290
         # :292 — `imp.updateStatusbarValue()`, the cursor absence the header names.
 
     def previous_slice(self, imp, n_slices, slice_no):
-        """Animator.previousSlice, Animator.java:295-322 — the plain-stack arm at `:312-320`.
-
-        `docs/wayfinder/empty-cells.tsv`'s account of this row's empty cell is this method
-        read backwards: the fixture's `prefs.options2=2` leaves `Prefs.reverseNextPreviousOrder`
-        false, so `previous` takes this and not `changeSlice`, and at slice 1 the decrement
-        to 0 is clamped back to 1 at `:317-318` before `swin.showSlice(1)` — a write of the
-        value already there, which is why `img.slice` and `img.pos` were watching and moved
-        nothing.
-        """
-        if imp.is_hyperstack():                               # :296-311
-            self._hyperstack_fog("previousSlice", "296-311")
-        slice_no -= 10 if IJ.alt_key_down() else 1            # :313-316
-        if slice_no < 1:                                      # :317-318
-            slice_no = 1
-        image_window.show_slice(imp, slice_no)                # :319
+        """Animator.previousSlice, Animator.java:295-322 — displayed hyperstack or plain stack."""
+        hyperstack = _is_displayed_hyperstack(imp)            # :296
+        channels = imp.n_channels                             # :297
+        slices = imp.n_slices                                 # :298
+        frames = imp.n_frames                                 # :299
+        c, z, t = imp.position
+        if (hyperstack and channels > 1                       # :300
+                and not ((slices > 1 or frames > 1)
+                         and (_control_key_down() or IJ.space_bar_down()
+                              or IJ.alt_key_down()))):
+            c = max(c - 1, 1)                                 # :301-302
+            _set_hyperstack_position(imp, c, z, t)            # :303
+        elif (hyperstack and slices > 1                       # :304
+              and not (frames > 1 and IJ.alt_key_down())):
+            z = max(z - 1, 1)                                 # :305-306
+            _set_hyperstack_position(imp, c, z, t)            # :307
+        elif hyperstack and frames > 1:                       # :308
+            t = max(t - 1, 1)                                 # :309-310
+            _set_hyperstack_position(imp, c, z, t)            # :311
+        else:
+            slice_no -= 10 if IJ.alt_key_down() else 1        # :313-316
+            if slice_no < 1:                                  # :317-318
+                slice_no = 1
+            image_window.show_slice(imp, slice_no)            # :319
         # :321 — `imp.updateStatusbarValue()`, as above.
 
     def change_slice(self, imp, n_slices, slice_no, pn):
-        """Animator.changeSlice, Animator.java:324-359 — the arm behind the preference.
-
-        Reached only when `Prefs.reverseNextPreviousOrder` is set, which the team's install
-        does not have: `prefs.options2=2` is `USE_FILE_CHOOSER` alone, so the reference
-        measured `nextSlice`/`previousSlice` and this method has no cell of its own. It is
-        built rather than refused because the preference is one checkbox away
-        (`Options.java:44`) and because the difference on a plain stack is real and is not
-        the step:
-
-            if (swin.getAnimate() && (channels*slices*frames==Math.max(...)))
-                {stopAnimation(); return;}   // :329-330
-
-        **A running animation is stopped instead of stepped**, and the product test is what
-        makes that the plain stack's case: `1*17*1` equals `max(1,17,1)` exactly when only
-        one axis is longer than 1. So with the preference set, `>` under a running animation
-        is a pause; with it clear, `nextSlice` steps the slice out from under the loop and
-        the loop keeps going from there.
-
-        The clamp is at **both** ends here (`:352-355`) where the two sibling methods clamp
-        at one each, because one method serves both directions.
-        """
-        if imp.get_animate() and (imp.n_channels * imp.n_slices * imp.n_frames    # :329
-                                  == max(imp.n_channels, imp.n_slices, imp.n_frames)):
+        """Animator.changeSlice, Animator.java:324-359 — displayed hyperstack or plain stack."""
+        hyperstack = _is_displayed_hyperstack(imp)            # :325
+        channels = imp.n_channels                             # :326
+        slices = imp.n_slices                                 # :327
+        frames = imp.n_frames                                 # :328
+        if imp.get_animate() and (channels * slices * frames  # :329
+                                  == max(channels, slices, frames)):
             self.stop_animation(imp)                          # :330
             return
-        if imp.is_hyperstack():                               # :331-346
-            self._hyperstack_fog("changeSlice", "331-346")
-        slice_no += pn * 10 if IJ.alt_key_down() else pn      # :348-351
-        if slice_no > n_slices:                               # :352-353
-            slice_no = n_slices
-        if slice_no < 1:                                      # :354-355
-            slice_no = 1
-        image_window.show_slice(imp, slice_no)                # :356
+        if hyperstack:                                        # :331
+            c, z, t = imp.position                            # :332
+            animating = imp.get_animate()
+            if (frames > 1                                    # :333
+                    and not ((slices > 1 or channels > 1)
+                             and (_control_key_down() or IJ.space_bar_down()
+                                  or IJ.alt_key_down())
+                             or animating)):
+                t = min(max(t + pn, 1), frames)               # :334-336
+            elif (slices > 1                                  # :337
+                  and not (channels > 1
+                           and (IJ.alt_key_down() or IJ.space_bar_down())
+                           or ((animating or _control_key_down())
+                               and frames == 1))):
+                z = min(max(z + pn, 1), slices)               # :338-340
+            elif channels > 1:                                # :341
+                c = min(max(c + pn, 1), channels)             # :342-344
+            _set_hyperstack_position(imp, c, z, t)            # :346
+        else:                                                 # :347-357
+            slice_no += pn * 10 if IJ.alt_key_down() else pn  # :348-351
+            if slice_no > n_slices:                           # :352-353
+                slice_no = n_slices
+            if slice_no < 1:                                  # :354-355
+                slice_no = 1
+            image_window.show_slice(imp, slice_no)            # :356
         # :358 — `imp.updateStatusbarValue()`, as above.
 
     def set_slice(self, imp, n_slices, slice_no):
-        """Animator.setSlice, Animator.java:361-391 — `Set Slice...`, the plain-stack arm.
-
-        One numeric field, and **the range is in the label rather than in a check**
-        (`:384`): *"Slice (1-17):"* is a caption, so a 99 typed here reaches
-        `ImagePlus.setSlice(99)` and is dropped by that method's own guard at
-        `ImagePlus.java:1971` — the row neither clamps nor complains.
-
-        The default is `slice`, which `run` set from `getCurrentSlice()` at `:41`, and that
-        is the whole of why the measured cell is empty: the sweep's options string carries
-        no `slice=` term, `Macro.getValue` at `GenericDialog.java:1197` falls back to the
-        field's own text, and `setSlice(1)` writes the value already there.
-        `docs/wayfinder/empty-cells.tsv` says exactly that and this is the code it describes.
-
-        `:377-381`'s `IJ.recording()` block belongs to the hyperstack arm alone, so PyFiji's
-        absent `Recorder` is not this row's gap.
-        """
-        if imp.is_hyperstack():                               # :362-381
-            self._hyperstack_fog("setSlice", "362-381")
-        gd = generic_dialog.GenericDialog("Set Slice")        # :383
-        gd.add_numeric_field(f"Slice (1-{n_slices}):", slice_no, 0)   # :384
-        gd.show_dialog()                                      # :385
-        if not gd.was_canceled:                               # :386
-            imp.set_slice(int(gd.get_next_number()))          # :387-388
+        """Animator.setSlice, Animator.java:361-391 — `Set Slice...` or `Set Position`."""
+        if _is_displayed_hyperstack(imp):                     # :362
+            gd = generic_dialog.GenericDialog("Set Position") # :363
+            c, z, t = imp.position                            # :364-366
+            gd.add_numeric_field("Channel:", c, 0)            # :367
+            gd.add_numeric_field("Slice:", z, 0)              # :368
+            gd.add_numeric_field("Frame:", t, 0)              # :369
+            gd.show_dialog()                                  # :370
+            if not gd.was_canceled:                           # :371
+                c = int(gd.get_next_number())                 # :372
+                z = int(gd.get_next_number())                 # :373
+                t = int(gd.get_next_number())                 # :374
+                cur_c, cur_z, cur_t = imp.position
+                c = cur_c if c <= 0 else c
+                z = cur_z if z <= 0 else z
+                t = cur_t if t <= 0 else t
+                _set_hyperstack_position(imp, c, z, t)        # :375
+        else:                                                 # :382-390
+            gd = generic_dialog.GenericDialog("Set Slice")    # :383
+            gd.add_numeric_field(f"Slice (1-{n_slices}):", slice_no, 0)   # :384
+            gd.show_dialog()                                  # :385
+            if not gd.was_canceled:                           # :386
+                imp.set_slice(int(gd.get_next_number()))      # :387-388
 
 #: All six labels a click runs, which is every label this class is registered under — the
 #: declaration `executer.ROW_DECLARATIONS`' contract requires of every multi-label module, added
@@ -507,14 +578,8 @@ class Animator:
 #: **class**, and `Animator.run` dispatches on the argument (`Animator.java:44-81`), so a class
 #: name cannot say which arm a row takes.
 #:
-#: **It is the full set for the first time, and that is a weaker statement than it looks.**
-#: #141's point was that a class name cannot say which arm a row takes, and a `BUILT_LABELS`
-#: that happens to equal `MENU_ROWS` says nothing different from the class name — it is
-#: `test_every_label_outside_built_labels_refuses_by_name`'s complement going empty for this
-#: module, so nothing here is clicked by that test any more and every one of the six is
-#: asserted by `tests/test_stack_window.py` against a measured cell instead. Four of the six
-#: also keep a **reachable** `NotTranscribed` inside them (`_hyperstack_fog`), which is
-#: exactly the shape #141 was written about: a built label is not a built method.
+#: Nothing here refuses any more: both plain-stack and displayed-hyperstack branches
+#: across all six rows are transcribed.
 BUILT_LABELS = ("Next Slice [>]", "Previous Slice [<]", "Set Slice...",
                 "Start Animation [\\]", "Stop Animation", "Animation Options...")
 

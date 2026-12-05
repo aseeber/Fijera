@@ -15,6 +15,8 @@ which makes its own white canvas and redraws the whole picture. For
     setup(imp)                      five buttons, two labels, pack                 :193-227
     draw_histogram(...)             the window's own copy of the drawing           :252-500
     get_results_table()             the column heading the macro language reads    :502-524
+    copy_to_clipboard()             tab-separated bins to system clipboard          :531-547
+    live_mode() / enable_live_mode() / toggle_live_mode()  live source tracking     :600-725
     open_window / open_stats_window the seam `ij1/` reaches the screen through     not ij1's
 
 **THE CLASS IS A SECOND COPY OF THE PLOT, NOT A VIEW ONTO IT.** `:60-69` copies eleven of
@@ -74,8 +76,7 @@ constructed window and `setup(srcImp)` always runs. It reads as a re-entrancy gu
 is in a constructor; the only path that could have made it non-null is `setup()` itself.
 **`showHistogram:159` is the same guard and there it *can* be false** — `changeChannel:618`
 calls `showHistogram(imp, 256)` on a window that has already been set up — so the two reads
-are kept as one (`self.labels is None`) rather than inlined, and the arm that exercises it
-is the `RGB` button's and is refused.
+are kept as one (`self.labels is None`) rather than inlined.
 
 THE BUTTON ROW IS DECIDED BY THE **SOURCE** IMAGE, NOT BY THE PLOT
 ==================================================================
@@ -91,6 +92,7 @@ part of `setup` that is arithmetic; the widgets are `ui/histogram_window.py`'s.
 from __future__ import annotations
 
 import math
+import threading
 
 from pyfiji.ij1 import image_processor
 from pyfiji.ij1.histogram_plot import (BAR_HEIGHT, BLACK, BLUE, FONT_SIZE, FONT_STYLE,
@@ -101,9 +103,10 @@ from pyfiji.ij1.histogram_plot import (BAR_HEIGHT, BLACK, BLUE, FONT_SIZE, FONT_
                                        long_histogram)
 from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, ImagePlus,
-                                   NO_THRESHOLD, java_int_cast)
+                                   NO_THRESHOLD, add_image_listener, java_int_cast,
+                                   remove_image_listener)
 from pyfiji.ij1.measurements import AREA, LIMIT, MEAN, MIN_MAX, MODE
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.roi import add_roi_listener, remove_roi_listener
 
 #: `:19-26` — every geometry constant is `HistogramPlot`'s, by assignment and not by a
 #: second spelling (`static final int HIST_WIDTH = HistogramPlot.HIST_WIDTH;`). Imported
@@ -145,16 +148,22 @@ n_bins: int = 256                                             # :44
 #: would then have had to learn an `ij1` class name to undo it.
 show_listener = None
 
+#: Callback `(text: str) -> None` installed by `ui/histogram_window` to copy
+#: tab-separated histogram bins to the system clipboard. Headless runs leave it `None`
+#: and inspect `window.last_copied_text`.
+copy_text_listener = None
+
 
 def reset() -> None:
-    """Put `nBins` back where class load leaves it.
+    """Put `nBins` and clipboard listener state back where class load leaves them.
 
     Not ij1's — `histogram.reset`'s contract, and the same reason: a class loaded once has
     no reset and a test suite needs one. `histogram.reset` calls this rather than writing
     the name itself, so there is one writer outside `showDialog`.
     """
-    global n_bins
+    global n_bins, copy_text_listener
     n_bins = 256
+    copy_text_listener = None
 
 
 def _deferred():
@@ -270,6 +279,13 @@ class HistogramWindow:
         #: `list==null`, which `:70` and `:159` both test.
         self.labels = None
         self.gap = 0
+        self.last_copied_text: str | None = None
+        self.live_state_listener = None
+        self._live_active = False
+        self._bg_thread: threading.Thread | None = None
+        self._do_update = False
+        self._stop_event = threading.Event()
+        self._live_cond = threading.Condition()
 
     # -- the two constructors with a caller ----------------------------------
     @classmethod
@@ -857,20 +873,10 @@ class HistogramWindow:
         return ip
 
     def live_mode(self) -> bool:
-        """`liveMode()`, `:629-631` — `return live!=null && live.getForeground()==Color.red`.
-
-        **A constant here, and the constant is `False`.** The only two statements in the
-        1.54p tree that make that foreground red or black are `createListeners:711` and
-        `removeListeners:723`, both reached from `enableLiveMode:633-645`, which is
-        `NOT_TRANSCRIBED["live"]`. So the button's colour never changes and this never
-        answers true.
-
-        Written as a method rather than inlined at `drawHistogram:271`, because a guard
-        whose value is a constant **today** is still a guard: the day `Live` is wired this
-        is the one line that has to learn the button's colour, and a `False` spelled into
-        the disjunct would have to be found first.
-        """
-        return False
+        """`liveMode()`, `:629-631` — whether the Live control is active."""
+        return (self.labels is not None
+                and "Live" in self.labels
+                and self._live_active)
 
     # -- the two number formatters -------------------------------------------
     def _d2s(self, d: float) -> str:
@@ -1025,16 +1031,149 @@ class HistogramWindow:
         else:                                                 # :624
             self.show_histogram_bins(imp, 256)                # :625
 
+    def copy_to_clipboard(self) -> str:
+        """`copyToClipboard()`, `HistogramWindow.java:531-547`."""
+        from pyfiji.ij1 import results_table
+
+        IJ.show_status("Copying histogram values...")               # :537
+        n = int(self.stats.n_bins)                                  # :540
+        lines = []
+        for i in range(n):                                          # :540-541
+            val = self.cal.get_c_value(
+                self.stats.hist_min + i * self.stats.bin_size)
+            lines.append(
+                f"{results_table.d2s(val, self.digits)}\t{int(self.histogram[i])}\n")
+        text = "".join(lines)                                       # :542
+        self.last_copied_text = text
+        if copy_text_listener is not None:                          # :545
+            copy_text_listener(text)
+        IJ.show_status(f"{len(text)} characters copied to Clipboard")  # :546
+        return text
+
+    def toggle_live_mode(self) -> None:
+        """`toggleLiveMode()`, `HistogramWindow.java:600-605`."""
+        if self.live_mode():                                        # :601
+            self.remove_listeners()                                 # :602
+        else:
+            self.enable_live_mode()                                 # :604
+
+    def enable_live_mode(self) -> None:
+        """`enableLiveMode()`, `HistogramWindow.java:633-645`."""
+        from pyfiji.ij1.window_manager import WindowManager
+
+        if self._bg_thread is None:                                 # :634
+            self.src_imp = (WindowManager.get_image(self.src_image_id)
+                            or self.src_imp)                        # :635
+            if self.src_imp is None:                                # :636
+                return
+            self._stop_event.clear()
+            self._bg_thread = threading.Thread(                     # :637
+                target=self._run_live, name="Live Histogram", daemon=True)
+            self._bg_thread.start()                                 # :639
+            self.image_updated(self.src_imp)                        # :640
+        self.create_listeners()                                     # :642
+        if self.src_imp is not None:                                # :643
+            self.image_updated(self.src_imp)                        # :644
+
+    def image_opened(self, imp) -> None:
+        """`imageOpened(ImagePlus)`, `HistogramWindow.java:648-649` — unused."""
+
+    def image_updated(self, imp) -> None:
+        """`imageUpdated(ImagePlus)`, `HistogramWindow.java:652-657`."""
+        with self._live_cond:
+            if imp is self.src_imp:                                 # :653
+                self._do_update = True                              # :654
+                self._live_cond.notify_all()                        # :655
+
+    def roi_modified(self, img, event_id: int) -> None:
+        """`roiModified(ImagePlus, int)`, `HistogramWindow.java:659-664`."""
+        with self._live_cond:
+            if img is self.src_imp:                                 # :660
+                self._do_update = True                              # :661
+                self._live_cond.notify_all()                        # :662
+
+    def image_closed(self, imp) -> None:
+        """`imageClosed(ImagePlus)`, `HistogramWindow.java:667-675`."""
+        if imp is self.src_imp or imp is self.imp:                  # :668
+            self.stop_live_mode(clear_source=True)                  # :669-674
+
+    def stop_live_mode(self, clear_source: bool = False) -> None:
+        """Stop the live histogram worker thread and remove listeners cleanly."""
+        self._stop_event.set()
+        with self._live_cond:
+            self._do_update = False
+            self._live_cond.notify_all()
+        thread = self._bg_thread
+        self._bg_thread = None
+        self.remove_listeners()
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=2.0)
+        if clear_source:
+            self.src_imp = None
+
+    def close(self) -> None:
+        """Close the histogram window and clean up any active live thread/listeners."""
+        self.stop_live_mode(clear_source=True)
+
+    def _run_live(self) -> None:
+        """`run()`, `HistogramWindow.java:678-701` — background thread for live plotting."""
+        from pyfiji.ij1 import histogram
+
+        while not self._stop_event.is_set():
+            with self._live_cond:
+                do_update = self._do_update
+                if do_update:
+                    self._do_update = False
+            src = self.src_imp
+            if do_update and src is not None and not self._stop_event.is_set():  # :680
+                if src.roi is not None:                             # :681
+                    self._stop_event.wait(0.05)                     # :682, IJ.wait(50)
+                src = self.src_imp
+                if src is not None and not self._stop_event.is_set():  # :683
+                    range16 = histogram.default_16bit_range()
+                    if src.bit_depth() == 16 and range16 != 0:      # :684
+                        self.show_histogram_bins(                   # :685
+                            src, 256, 0.0, float(2 ** range16 - 1))
+                    else:
+                        self.show_histogram_bins(src, 256)          # :687
+                continue
+            with self._live_cond:
+                if self._stop_event.is_set():
+                    break
+                if not self._do_update:
+                    self._live_cond.wait()                          # :694
+
+    def create_listeners(self) -> None:
+        """`createListeners()`, `HistogramWindow.java:703-713`."""
+        if self.src_imp is None:                                    # :704
+            return
+        add_image_listener(self)                                    # :706
+        add_roi_listener(self)                                      # :707
+        self._live_active = True                                    # :710-711
+        if self.live_state_listener is not None:
+            self.live_state_listener(True)
+
+    def remove_listeners(self) -> None:
+        """`removeListeners()`, `HistogramWindow.java:715-725`."""
+        remove_image_listener(self)                                 # :718
+        remove_roi_listener(self)                                   # :719
+        self._live_active = False                                   # :722-723
+        if self.live_state_listener is not None:
+            self.live_state_listener(False)
+
     def action_performed(self, label: str):
-        """`actionPerformed(ActionEvent)`, `:566-582` — `List`, `Log`, and `RGB` wired."""
-        if label == "List":                                   # :572-573
+        """`actionPerformed(ActionEvent)`, `:566-582` — all five buttons wired."""
+        if label == "Live":                                         # :568-569
+            return self.toggle_live_mode()
+        if label == "RGB":                                          # :570-571
+            return self.change_channel()
+        if label == "List":                                         # :572-573
             return self.show_list()
-        if label == "Log":                                    # :578-581
-            self.log_scale = not self.log_scale               # :579
-            return self.replot()                              # :580
-        if label == "RGB":                                    # :570-571
-            return self.change_channel()                      # :571
-        _refuse({"Copy": "copy", "Live": "live"}.get(label, "copy"))
+        if label == "Copy":                                         # :576-577
+            return self.copy_to_clipboard()
+        if label == "Log":                                          # :578-581
+            self.log_scale = not self.log_scale
+            return self.replot()
 
 
 def _is_rgb(imp) -> bool:
@@ -1105,36 +1244,4 @@ def _show(window):
     return show_listener(window)
 
 
-def _refuse(key: str):
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
-
-
-# ---------------------------------------------------------------------------
-# Refusals
-# ---------------------------------------------------------------------------
-
-#: Four sites, and **no `MENU_ROWS`**: this module backs no menu row. Both rows that reach
-#: this class run (`ij1/histogram.py`'s and `ij1/distribution.py`'s), so none of these may
-#: name a mechanism — `tests/test_surface_plotter.py`'s rule for a named absence inside a
-#: running row.
-#:
-#: **There were six, then five, and `show_histogram` left at
-#: [#598](https://github.com/aseeber/PyFiji/issues/598)** when `Analyze ▸ Distribution...`
-#: made the constructor it named run. The one before it went the other way and is worth
-#: keeping in view: the `List` button's sentence said it wanted `ij.text.TextWindow`
-#: through `ResultsTable.show`, which [#493](https://github.com/aseeber/PyFiji/issues/493)
-#: had already built, and `claim_audit --check` deleted it on its first run over this file.
-#: One of the two was retired by building what it named and one by discovering it had never
-#: been true, and only the first kind leaves anything behind.
-NOT_TRANSCRIBED: dict[str, str] = {
-    "copy": (
-        "the Copy button (HistogramWindow.java:577-578), which is copyToClipboard:531-547: "
-        "a tab-separated value/count pair per bin onto the SYSTEM clipboard through "
-        "getToolkit().getSystemClipboard(), not ij1's internal one. ij1/clipboard.py "
-        "carries the distinction"),
-    "live": (
-        "the Live button (HistogramWindow.java:568-569), which is enableLiveMode:633-645 "
-        "and a background Thread (:48) that re-measures the source image whenever it "
-        "changes. It is the one control that makes this window an ImageListener and a "
-        "RoiListener (:17-18), and ADR 0009 is where a thread that outlives a row belongs"),
-}
+NOT_TRANSCRIBED: dict[str, str] = {}
