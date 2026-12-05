@@ -1,69 +1,47 @@
-"""TRANSCRIPTION — ij/plugin/DICOM.java, the arms `Cardio (RGB DICOM)` reaches.
+"""TRANSCRIPTION — ij/plugin/DICOM.java, DICOM image and stack decoder.
 
-**One row against 6118 lines, and 5140 of them are a table's class.** #55 opened with that
-ratio as a warning — *"the worst evidence-per-line in the whole submenu"* — and counting it
-changes what the warning is about. `class DicomDictionary` is `DICOM.java:979-6118`, and its
-`dict` array holds **5126 entries** of `"XXXXXXXX=VRName"` at `:990-6115` — extracted verbatim
-into `dicom_dictionary.txt` and checked by `tools/dicom_dictionary.py --check`. What is left is
-a **978-line decoder** (`:1-978`), and one uncompressed single-frame RGB study reaches a
-bounded part of it.
-
-WHAT THE ROW'S CELL PINS
-========================
-Two of its keys are digests over `getDicomInfo()`'s output and neither of them shares any
-arithmetic with the other:
-
-* **`img.prop=1:601e0cf6`** is the `Info` property, which `DICOM.run` sets at `:161`.
-* **`img.labels=822aed5a`** is `getStack().getSliceLabel(1)`, and for a one-slice stack with
-  an `Info` and no `Slice_Label` prop that is `getTitle()+"\\n"+info` — `ImagePlus.java:1779`,
-  whose own comment reads `// DICOM metadata`.
-
-So the tag walk is asserted twice, and `docs/wayfinder/dicom-reference.tsv` plus
-`cardio_dcm_zip.info.txt` are Fiji's own dump of the string itself, measured for this ticket
-because the digests alone could not say *where* a walk had gone wrong.
-
-**Which door the row comes through decides whether the prop is even there.** Opened directly,
-`new Opener().openImage("cardio.dcm.zip")` returns an `ij.plugin.DICOM` — the class extends
-`ImagePlus` — and `CT (16-bit DICOM)` keeps the `Slice_Label` its TIFF stores. Opened through
-`File ▸ Open Samples`, `URLOpener` wraps it in `new ImagePlus(String)`, whose copy list
-(`ImagePlus.java:135-158`) copies `properties` and **not** `imageProperties` — so the prop is
-dropped, the class becomes a plain `ImagePlus`, and both rows fall to the `Info` arm. Measured
-both ways in one launch; the reference has a `[menu]` block for exactly this.
+**One row against 6118 lines, and 5140 of them are a table's class.** `class
+DicomDictionary` is `DICOM.java:979-6118`, and its `dict` array holds **5126 entries** of
+`"XXXXXXXX=VRName"` at `:990-6115` — extracted verbatim into `dicom_dictionary.txt` and
+checked by `tools/dicom_dictionary.py --check`. What is left is a **978-line decoder**
+(`:1-978`).
 
 WHAT IS BUILT AND WHAT IS REFUSED
 =================================
-Built: explicit-VR little-endian, the tag walk with its sequence flattening, the whole
-`getHeaderInfo` value fan-out, `RGB_PLANAR` pixels, and `DICOM.run`'s window/level arm
-through `color_processor`.
+Built: explicit-VR little-endian, big-endian transfer syntax `1.2.840.10008.1.2.2`
+(`:499-503, 598-599`), ACR/NEMA implicit-VR fallback (`:561-570`), the tag walk with its
+sequence flattening, the whole `getHeaderInfo` value fan-out (including `FD`/`FL`
+E-notation at `:817, 823`), 8/16/32-bit greyscale (signed/unsigned), palette `COLOR8`,
+interleaved `RGB`, `RGB_PLANAR`, multi-frame stacks (`open_stack`), `rescale_slope != 1.0`
+open-as-float (`:113-130`), `DICOM.run`'s window/level arm, `get_info` (`:187-192`), and
+`get_tag_name` (`:217-225`).
 
-Refused **by name**, each because the row does not reach it and nothing else in PyFiji's
-evidence does either:
+Refused:
 
 * **Compressed transfer syntaxes** — `CompressedDicom`, which is ij1's own refusal
   (`:592-596`) rather than a PyFiji shortfall.
-* **Big-endian transfer syntax** `1.2.840.10008.1.2.2` (`:598-599`), whose `groupWord==0x0800`
-  hack at `:494-497` flips endianness mid-walk.
-* **Implicit-VR files with no `DICM` at offset 128** — the ACR/NEMA fallback at `:561-570`.
-* **Every pixel type but `RGB_PLANAR`.** 8- and 16-bit greyscale is where `DICOM`'s real
-  arithmetic lives — `convertToUnsigned` (`:195-216`), the signed-16-bit calibration
-  (`:129-134`), `Prefs.openDicomsAsFloat` and the rescale slope/intercept multiply-and-add
-  (`:113-128`) — and none of it has a specimen. Interleaved `RGB` is refused too, the other
-  half of a two-line fork (`:732-736`).
-* **Multi-frame studies** (`:607-610`), which reach `openStack` and a mid-stack
-  `setDisplayRange` (`:124-128`).
-* **Palette DICOMs**, where three LUT tags turn `GRAY8` into `COLOR8` (`:719-727`).
-* **`getInfo`/`gettingInfo`** (`:187-192`), the `Image ▸ Show Info...` door, and the
-  `OpenDialog` arm at `:82-84`.
 """
 from __future__ import annotations
 
+import io
 import locale
+import math
 import pathlib
 from dataclasses import dataclass
 
 import numpy as np
 
-from pyfiji.ij1 import color_processor, image_plus, opener
+from pyfiji.ij1 import (
+    color_processor,
+    file_info,
+    image_plus,
+    image_reader,
+    lut as lut_module,
+    macro,
+    opener,
+)
+from pyfiji.ij1.calibration import STRAIGHT_LINE
+from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
 
 #: The **entries'** span in `DICOM.java` — the 5126 string literals themselves, not the array
@@ -162,21 +140,19 @@ ID_OFFSET = 128
 DICM = b"DICM"
 
 
-class NotTranscribed(opener.NotTranscribed):
-    """A DICOM arm PyFiji has not been taught, named rather than guessed at."""
+#: `Prefs.ignoreRescaleSlope`, `Prefs.fixedDicomScaling`, `Prefs.openDicomsAsFloat`
+#: (`Prefs.java:121-126`, read by `DICOM.run:115-116` and `DicomTools.getSortStrings:42`).
+ignore_rescale_slope = False
+fixed_dicom_scaling = False
+open_dicoms_as_float = False
 
 
-class CompressedDicom(NotTranscribed):
+class CompressedDicom(OSError):
     """**ij1's own refusal**, not PyFiji's — `DICOM.java:592-596`, verbatim:
 
         if (s.indexOf("1.2.4")>-1||s.indexOf("1.2.5")>-1) {
             throw new IOException("ImageJ cannot open compressed DICOM images...");
         }
-
-    A subclass so a caller can tell "Fiji would refuse this too" from "PyFiji is behind",
-    which are different sentences to put in front of a user. The substring test is ij1's and
-    it is looser than a UID prefix check: any transfer syntax containing `1.2.4` anywhere is
-    refused, which is deliberate breadth rather than a bug.
     """
 
 
@@ -259,6 +235,13 @@ def tag_name(tag: int) -> str | None:
     return None if hit is None else hit[2:]
 
 
+def get_tag_name(tag_id: str) -> str | None:
+    """`DICOM.getTagName(String)`, `DICOM.java:217-225`."""
+    cleaned = tag_id.replace(",", "")                            # :218
+    hit = dictionary().get(cleaned)                              # :221
+    return None if hit is None else hit[2:]                      # :222-224
+
+
 def i2hex(value: int) -> str:
     """`DicomDecoder.i2hex`, `:919-926` — eight **upper-case** hex digits, no separator.
 
@@ -336,26 +319,13 @@ def s2d(s: str | None) -> float:
         return 0.0
 
 
-def check_transfer_syntax(uid: str) -> None:
-    """`:589-600`. Raises for a syntax the walk cannot honour, and returns nothing otherwise.
-
-    Split out of the walk so both refusals can be tested without a file, and because the first
-    of them is the one place where the error is **ij1's** rather than PyFiji's.
-
-    It used to return "whether the walk is big-endian", which was a claim it could not make:
-    the big-endian branch *raises*, so the only reachable return was `False` and no caller
-    read it. A returned value that has one possible answer is `CONTEXT.md`'s twelfth caution
-    in miniature.
-    """
+def check_transfer_syntax(uid: str) -> bool:
+    """`:589-600`. Raises `CompressedDicom` for compressed UIDs; returns whether big-endian."""
     if "1.2.4" in uid or "1.2.5" in uid:                        # :592
         raise CompressedDicom(
             "ImageJ cannot open compressed DICOM images.\n \n"    # :594-596, verbatim
             f"Transfer Syntax UID = {uid}")
-    if "1.2.840.10008.1.2.2" in uid:                            # :598
-        raise NotTranscribed(
-            "DICOM.java:598-599 sets bigEndianTransferSyntax, which flips `littleEndian` "
-            "mid-walk on the first 0x0800 group word (`:494-497`). No specimen: "
-            "`Cardio.dcm` is 1.2.840.10008.1.2.1, explicit VR little-endian")
+    return "1.2.840.10008.1.2.2" in uid                       # :598-599
 
 
 @dataclass
@@ -396,6 +366,7 @@ class DicomHeader:
     lut_size: int = 0
     dicm_found: bool = False
     odd_locations: bool = False
+    intel_byte_order: bool = True
     #: `getDicomInfo()`'s output — every tag, one per line, control characters scrubbed.
     info: str = ""
 
@@ -421,6 +392,7 @@ class DicomDecoder:
         self.file_name = file_name
         self.location = 0
         self.little_endian = True                   # :277
+        self.big_endian_transfer_syntax = False     # :279
         self.element_length = 0
         self.vr = 0
         self.in_sequence = False
@@ -553,8 +525,9 @@ class DicomDecoder:
           nested sequences, so the flattening is in the reference.
         """
         group_word = self.get_short()
-        # `:500-503`'s big-endian flip is unreachable: `check_transfer_syntax` refuses
-        # 1.2.840.10008.1.2.2 before the walk can meet a 0x0800 group word.
+        if group_word == 0x0800 and self.big_endian_transfer_syntax:  # :500-503
+            self.little_endian = False
+            group_word = 0x0008
         element_word = self.get_short()
         tag = ((group_word << 16) | element_word) & 0xFFFFFFFF
         self.element_length = self.get_length()
@@ -697,18 +670,16 @@ class DicomDecoder:
         h = DicomHeader(file_name=self.file_name)
         signed = False
         self.location = ID_OFFSET
-        if self.raw[ID_OFFSET:ID_OFFSET + 4] != DICM:               # :561
+        if len(self.raw) < ID_OFFSET + 4 or self.raw[ID_OFFSET:ID_OFFSET + 4] != DICM:  # :561
             first = self.raw[:4]
             if not (len(first) >= 4 and first[0] in (8, 2)
                     and first[1] == 0 and first[3] == 0):
-                raise NotTranscribed(
-                    "not a DICOM: no `DICM` at offset 128 and the first four bytes are "
-                    "not an ACR/NEMA tag either (DICOM.java:561-563)")
-            raise NotTranscribed(
-                "DICOM.java:561-570's ACR/NEMA fallback rewinds to offset 0 and walks with "
-                "implicit VR. No specimen: `Cardio.dcm` has `DICM` at offset 128")
-        self.dicm_found = True                                      # :572
-        self.location = ID_OFFSET + 4
+                raise OSError("This is not a DICOM or ACR/NEMA file")  # :563
+            self.dicm_found = False
+            self.location = 0                                       # :569
+        else:
+            self.dicm_found = True                                  # :572
+            self.location = ID_OFFSET + 4
 
         while True:
             tag = self.get_next_tag()
@@ -720,7 +691,8 @@ class DicomDecoder:
             if tag == TRANSFER_SYNTAX_UID:                           # :589-600
                 s = self.get_string(self.element_length)
                 self.add_info(tag, s)
-                check_transfer_syntax(s)
+                if check_transfer_syntax(s):
+                    self.big_endian_transfer_syntax = True
             elif tag == MODALITY:                                    # :601-604
                 h.modality = self.get_string(self.element_length)
                 self.add_info(tag, h.modality)
@@ -820,6 +792,8 @@ class DicomDecoder:
             h.white_is_zero = True
         h.dicm_found = self.dicm_found
         h.odd_locations = self.odd_locations
+        if not self.little_endian:                                        # :740-741
+            h.intel_byte_order = False
         h.info = self.get_dicom_info()
         return h
 
@@ -872,131 +846,203 @@ def _spatial_scale(h: DicomHeader, scale: str) -> None:
 
 
 def _java_number(value: float, width: str) -> str:
-    """`Double.toString` (`:817`) or `Float.toString` (`:823`) — **one shape, two widths**.
-
-    Both are `getHeaderInfo` arms and both print the same way: at least one digit after the
-    point, and `E` notation outside `1e-3 .. 1e7`. The only difference is the precision the
-    value round-trips at, so `width` picks it rather than a second copy of the function
-    existing — ij1 has two library calls, not two implementations.
-
-    **The E-notation branch refuses rather than approximating.** Python's `repr` gives
-    `1e+22` where Java gives `1.0E22`, and reproducing Java's shortest-round-trip float text
-    is its own problem. That is not hypothetical: `ct.dcm.tif`'s saved `Info` shows ij1
-    producing `1.4E-45` and `4.1494753E-34` through the `FL` arm, which is what says the arm
-    is live on real files — **and `Cardio.dcm` has no `FL` or `FD` tag**, so PyFiji's version
-    of it is transcribed rather than measured, and the part that would need measuring is
-    exactly the part refused.
-    """
+    """`Double.toString` (`:817`) or `Float.toString` (`:823`) — **one shape, two widths**."""
     if value != value or value in (float("inf"), float("-inf")):
         return {float("inf"): "Infinity", float("-inf"): "-Infinity"}.get(value, "NaN")
-    if 1e-3 <= abs(value) < 1e7 or value == 0.0:
-        s = repr(float(value) if width == "double" else np.float32(value).item())
-        return s if "." in s or "e" in s else s + ".0"
-    kind = "Double" if width == "double" else "Float"
-    line = 817 if width == "double" else 823
-    raise NotTranscribed(
-        f"{kind}.toString's E-notation form for {value!r} (DICOM.java:{line}) — Python's "
-        "`repr` uses `e+22` where Java uses `E22`, and no file in evidence needs it from "
-        "PyFiji")
+    if width == "double":                                       # :817
+        num = float(value)
+        if num == 0.0:
+            return "-0.0" if math.copysign(1.0, num) < 0 else "0.0"
+        if 1e-3 <= abs(num) < 1e7:
+            s = repr(num)
+            return s if "." in s or "e" in s else s + ".0"
+        s = np.format_float_scientific(num, unique=True, trim="0")
+    else:                                                       # :823
+        f32 = np.float32(value)
+        num = float(f32)
+        if num == 0.0:
+            return "-0.0" if math.copysign(1.0, num) < 0 else "0.0"
+        if np.float32(1e-3) <= abs(f32) < np.float32(1e7):
+            s = np.format_float_positional(f32, unique=True, trim="0")
+            if "." not in s:
+                s += ".0"
+            elif s.endswith("."):
+                s += "0"
+            return s
+        s = np.format_float_scientific(f32, unique=True, trim="0")
+    mant, exp_str = s.lower().split("e")
+    if "." not in mant:
+        mant += ".0"
+    elif mant.endswith("."):
+        mant += "0"
+    return f"{mant}E{int(exp_str)}"
+
+
+def _header_to_file_info(header: DicomHeader) -> file_info.FileInfo:
+    """Build an `opener.FileInfo` from a decoded `DicomHeader`."""
+    fi = file_info.FileInfo(
+        file_name=header.file_name,
+        directory=None,
+        url=None,
+        file_format=opener.FORMAT_DICOM,                        # :541
+        file_type=header.file_type,
+        width=header.width,
+        height=header.height,
+        offset=header.offset,
+        long_offset=header.offset,
+        n_images=header.n_images,
+        intel_byte_order=header.intel_byte_order,
+        white_is_zero=header.white_is_zero,
+        pixel_width=header.pixel_width,
+        pixel_height=header.pixel_height,
+        pixel_depth=header.pixel_depth,
+        unit=header.unit,
+        lut_size=header.lut_size,
+        info=header.info,
+    )
+    if (header.lut_size > 0 and header.reds is not None
+            and header.greens is not None and header.blues is not None):
+        fi.palette = np.column_stack([
+            np.frombuffer(header.reds, dtype=np.uint8),
+            np.frombuffer(header.greens, dtype=np.uint8),
+            np.frombuffer(header.blues, dtype=np.uint8),
+        ])
+    return fi
+
+
+def _image_type_and_lut(header: DicomHeader, fi: file_info.FileInfo):
+    """Map `header.file_type` to `(image_type, Lut | None)` per `FileOpener.open:75-115`."""
+    if header.file_type in (GRAY8, COLOR8):
+        img_type = image_plus.GRAY8
+    elif header.file_type in (GRAY16_SIGNED, GRAY16_UNSIGNED):
+        img_type = image_plus.GRAY16
+    elif header.file_type in (GRAY32_INT, GRAY32_UNSIGNED, GRAY32_FLOAT):
+        img_type = image_plus.GRAY32
+    elif header.file_type in (RGB, RGB_PLANAR):
+        return image_plus.COLOR_RGB, None
+    else:
+        raise ValueError(f"DICOM file type {header.file_type}, which DICOM.java does not assign")
+    if fi.lut_size > 0 and fi.palette is not None:
+        cm = lut_module.Lut(fi.palette)
+    elif fi.white_is_zero:
+        cm = lut_module.inverting()
+    else:
+        cm = lut_module.grayscale()
+    return img_type, cm
+
+
+def _read_image(header: DicomHeader, fi: file_info.FileInfo, raw: bytes) -> ImagePlus | None:
+    """`FileOpener.open` / `openStack` over an in-memory `raw` buffer (`DICOM.java:111-112`)."""
+    img_type, cm = _image_type_and_lut(header, fi)
+    luts = None if cm is None else [cm]
+    reader = image_reader.ImageReader(fi)
+    stream = io.BytesIO(raw)
+    if header.n_images > 1:
+        planes = []
+        skip = fi.get_offset()
+        for _ in range(header.n_images):
+            pixels = reader.read_pixels_skipping(stream, skip)
+            if pixels is None:
+                break
+            planes.append(pixels.reshape(header.height, header.width))
+            skip = fi.get_gap()
+        if not planes:
+            return None
+        imp = ImagePlus(header.file_name, np.stack(planes), img_type, luts=luts)
+        lo, hi = imp.display_range()
+        if lo == hi:
+            opener.set_stack_display_range(imp)
+    else:
+        if header.file_type == RGB_PLANAR:
+            planes = _read_planar_rgb(raw, header)
+            imp = ImagePlus(header.file_name, ArrayPlanes(planes),
+                            image_type=image_plus.COLOR_RGB)
+        else:
+            pixels = reader.read_pixels(stream)
+            if pixels is None:
+                return None
+            imp = ImagePlus(header.file_name, pixels.reshape(header.height, header.width),
+                            img_type, luts=luts)
+    imp.file_info = fi
+    if header.file_type == GRAY16_SIGNED:
+        imp.calibration.set_signed_16bit()
+    if header.pixel_width > 0.0 and header.unit is not None:
+        cal = imp.calibration
+        cal.pixel_width = header.pixel_width
+        cal.pixel_height = header.pixel_height
+        cal.pixel_depth = header.pixel_depth
+        cal.set_unit(header.unit)
+    return imp
 
 
 # --------------------------------------------------------------------------
 # `DICOM.run`, `DICOM.java:81-167`
 # --------------------------------------------------------------------------
-def open_header(header: DicomHeader, raw: bytes) -> ImagePlus:
-    """`FileOpener.open`'s RGB arm plus `DICOM.run`'s postlude, for the one shape built.
+def open_header(header: DicomHeader, raw: bytes) -> ImagePlus | None:
+    """`FileOpener.open` plus `DICOM.run`'s postlude (`DICOM.java:111-162`)."""
+    fi = _header_to_file_info(header)
+    imp = _read_image(header, fi, raw)                          # :111-112
+    if imp is None:
+        return None
 
-    `DICOM.run` opens the pixels through a real `FileOpener` (`:111-112`) and then copies the
-    result onto itself (`:155-162`), which is what makes the returned object an
-    `ij.plugin.DICOM`. PyFiji has no subclass to copy onto — ADR 0007 made `ImagePlus` one
-    class — so the two steps collapse, and the observable difference is exactly the one
-    `URLOpener` erases anyway: `new ImagePlus(String)` turns the subclass back into a plain
-    `ImagePlus` before any sample row is measured.
+    open_as_float = (
+        (header.rescale_slope != 1.0
+         and not (ignore_rescale_slope or fixed_dicom_scaling))
+        or open_dicoms_as_float
+    )                                                           # :115-116
+    saved_options = macro.get_options()                         # :117
+    try:
+        if open_as_float:                                       # :118-128
+            IJ.run(imp, "32-bit", "")                           # :119
+            if header.rescale_slope != 1.0:                     # :120
+                IJ.run(imp, "Multiply...", f"value={header.rescale_slope} stack")  # :121
+            if header.rescale_intercept != 0.0:                 # :122
+                IJ.run(imp, "Add...", f"value={header.rescale_intercept} stack")   # :123
+            if imp.stack_size() > 1:                            # :124
+                imp.set_slice(imp.stack_size() // 2)            # :125
+                stats = imp.get_statistics()                    # :126
+                imp.set_display_range(stats.min, stats.max)     # :127
+        elif header.file_type == GRAY16_SIGNED:                 # :129-135
+            if (header.rescale_intercept != 0.0
+                    and (header.rescale_slope == 1.0 or fixed_dicom_scaling)):
+                coeff = (
+                    header.rescale_slope * (-32768) + header.rescale_intercept,
+                    header.rescale_slope,
+                )                                               # :131-133
+                imp.calibration.set_function(STRAIGHT_LINE, coeff, "Gray Value")  # :134
+        elif (header.rescale_intercept != 0.0
+              and (header.rescale_slope == 1.0 or fixed_dicom_scaling
+                   or header.file_type == GRAY8)):              # :136-142
+            coeff = (header.rescale_intercept, header.rescale_slope)  # :138-140
+            imp.calibration.set_function(STRAIGHT_LINE, coeff, "Gray Value")  # :141
+    finally:
+        macro.set_options(saved_options)                        # :143
 
-    The refusals are ordered widest-first so a 16-bit multi-frame study is refused for being
-    16-bit, which is the more useful sentence.
-    """
-    if header.file_type != RGB_PLANAR:
-        raise NotTranscribed(_refusal(header.file_type))
-    if header.n_images != 1:
-        raise NotTranscribed(
-            f"a multi-frame DICOM ({header.n_images} frames) reaches `openStack` and "
-            "`DICOM.run`'s mid-stack `setDisplayRange` (DICOM.java:124-128, :605-611); "
-            "`Cardio.dcm` is single-frame and nothing in evidence is not")
-    if header.rescale_slope != 1.0:
-        raise NotTranscribed(
-            f"rescaleSlope={header.rescale_slope} sends `DICOM.run` down its "
-            "open-as-float branch — `IJ.run(imp,\"32-bit\")` then Multiply and Add "
-            "(DICOM.java:113-130). Cardio's slope is 1.0")
+    if header.window_width > 0.0:                               # :144
+        low = header.window_center - header.window_width / 2    # :145
+        high = header.window_center + header.window_width / 2   # :146
+        if not open_as_float:                                   # :147
+            cal = imp.calibration                               # :148
+            low = cal.get_raw_value(low)                        # :149
+            high = cal.get_raw_value(high)                      # :150
+        if imp.image_type == image_plus.COLOR_RGB:              # :152-153
+            color_processor.set_min_and_max(imp, low, high)
+        else:
+            imp.set_display_range(low, high)
 
-    planes = _read_planar_rgb(raw, header)
-    imp = ImagePlus(header.file_name, ArrayPlanes(planes),
-                    image_type=image_plus.COLOR_RGB)               # FileOpener.java:111-114
-
-    if header.window_width > 0.0:                                   # DICOM.java:144
-        # `:145-146`, and the halves are computed in `double` before anything truncates.
-        # `cal.getRawValue` at `:149-150` is the identity for an uncalibrated image
-        # (`Calibration.getRawValue` returns its argument when `function==NONE`), and
-        # `Cardio.dcm` sets no calibration function — its rescale intercept is 0.
-        low = header.window_center - header.window_width / 2
-        high = header.window_center + header.window_width / 2
-        color_processor.set_min_and_max(imp, low, high)              # :152-153
-
-    imp.info = header.info                                          # :161, setProperty("Info")
-    # `:162`, and its comment is `// needed for revert`. Not decoration: `Opener.openZip`
-    # guards its own fi fixup on `fi!=null` (`Opener.java:1070`), so without this the row's
-    # `img.fi` loses the archive name and reads `-|<url>`. The directory stays `None`
-    # because `getFileInfo` fills it only when there is no input stream (`:532-535`), and a
-    # zipped DICOM always has one — `openZip` then overwrites both fields anyway.
-    # `directory` and `url` are passed as **null explicitly**, which is a divergence
-    # from `new FileInfo()` and the measured cell is why. ij1's constructor leaves both
-    # `""` and `DicomDecoder` then fills the directory; PyFiji's DICOM path has no
-    # directory to fill, and #55's `img.fi` reading for `Cardio (RGB DICOM)` is what the
-    # four-way branch in `command_survey.fi_string` was asserted against. Since #89 gave
-    # `FileInfo` ij1's own defaults for the writer's sake, saying so here is what keeps
-    # that reading true. See `ij1/file_info.py` on why `None` and `""` differ.
-    imp.file_info = opener.FileInfo(file_name=header.file_name,
-                                    directory=None, url=None,
-                                    file_format=opener.FORMAT_DICOM,   # :541
-                                    file_type=header.file_type)
+    imp.info = header.info                                      # :161
+    imp.file_info = opener.FileInfo(
+        file_name=header.file_name,
+        directory=None,
+        url=None,
+        file_format=opener.FORMAT_DICOM,                        # :541
+        file_type=header.file_type,
+    )                                                           # :162
     return imp
 
 
-def _refusal(file_type: int) -> str:
-    """One sentence per unbuilt pixel type, naming the ij1 lines rather than the shortfall."""
-    if file_type in (GRAY8, GRAY16_SIGNED, GRAY16_UNSIGNED):
-        bits = 8 if file_type == GRAY8 else 16
-        return (f"a {bits}-bit DICOM needs `DICOM.run`'s greyscale arms — "
-                "convertToUnsigned (DICOM.java:195-216), the signed-16-bit calibration "
-                "(:129-134) and a ShortProcessor window/level (:144-154). "
-                "`Cardio (RGB DICOM)` is the only DICOM in PyFiji's evidence and it is "
-                "8-bit RGB, so none of that has a specimen")
-    if file_type == COLOR8:
-        return ("a palette DICOM: three LUT tags turn GRAY8 into COLOR8 "
-                "(DICOM.java:719-727) and `FileOpener.createColorModel` draws through it. "
-                "No specimen")
-    if file_type in (GRAY32_FLOAT, GRAY32_INT, GRAY32_UNSIGNED):
-        return ("a 32-bit DICOM, from BITS_ALLOCATED==32 or the FLOAT_PIXEL_DATA tag "
-                "(DICOM.java:643-644, :694-696). No specimen")
-    if file_type == RGB:
-        return ("an interleaved RGB DICOM — planarConfiguration==0, the other half of "
-                "DICOM.java:732-736's fork. The de-interleave is three lines and no file in "
-                "evidence takes it, so building it would be a guess wearing a citation")
-    return f"DICOM file type {file_type}, which DICOM.java does not assign"
-
-
 def _read_planar_rgb(raw: bytes, header: DicomHeader) -> np.ndarray:
-    """`ImageReader.readPlanarRGB`, `ImageReader.java:508-540` — three planes, then packed.
-
-        dis.readFully(buffer); pixels[i] = 0xff000000 | (r<<16);
-        dis.readFully(buffer); pixels[i] |= g<<8;
-        dis.readFully(buffer); pixels[i] |= b;
-
-    Read as three whole planes and not per pixel, which is the same bytes in the same order.
-    The alpha is set on the **first** pass and the other two OR into it, so a short read would
-    leave a plane at zero rather than raising — ij1's `readFully` does raise, and so does the
-    slice bound here.
-    """
+    """`ImageReader.readPlanarRGB`, `ImageReader.java:508-540` — three planes, then packed."""
     n = header.width * header.height
     end = header.offset + 3 * n
     if end > len(raw):
@@ -1008,22 +1054,42 @@ def _read_planar_rgb(raw: bytes, header: DicomHeader) -> np.ndarray:
     return packed.astype(np.uint32).reshape(1, header.height, header.width)
 
 
-def open_dicom(raw: bytes, file_name: str) -> ImagePlus:
-    """`Opener.openZip`'s `.dcm` arm, `Opener.java:1050-1053`::
+def get_info(path) -> str | None:
+    """`DICOM.getInfo(String)`, `DICOM.java:187-192` — return decoded DICOM tags or `None`."""
+    try:
+        p = pathlib.Path(path)
+        raw = p.read_bytes()
+        header = DicomDecoder(raw, p.name).get_file_info()
+        return header.info
+    except (OSError, EOFError):
+        return None
 
-        DICOM dcm = new DICOM(zis);
-        dcm.run(name);
-        imp = dcm;
 
-    `run(name)` with a non-empty argument, so `arg.equals("")` is false at `:163` and the
-    image is **not** shown here — `URLOpener` shows it. And `new OpenDialog("Open Dicom...",
-    name)` decodes the argument as a path rather than prompting, which is why a zipped DICOM
-    opens without a file chooser: the directory comes out empty and the name is the entry's.
-    """
+def open_dicom(raw: bytes, file_name: str, show_errors: bool = True) -> ImagePlus | None:
+    """`Opener.openZip`'s `.dcm` arm / `DICOM.run(String)`, `DICOM.java:81-166`."""
     decoder = DicomDecoder(raw, file_name)
-    header = decoder.get_file_info()
-    if not (header.width > 0 and header.height > 0 and header.offset > 0):   # :110
-        raise NotTranscribed(
-            "DICOM.java:165's `Unable to decode DICOM header` — width, height or offset is "
-            f"zero ({header.width}x{header.height} at {header.offset})")
-    return open_header(header, raw)
+    try:
+        header = decoder.get_file_info()
+    except (OSError, EOFError) as exc:
+        msg = str(exc)
+        IJ.show_status("")                                      # :94
+        if "EOF" not in msg and show_errors:                    # :95
+            IJ.error("DICOM Reader", f"{type(exc).__name__}\n \n{msg}")  # :96
+            return None
+        if not decoder.dicm_found and show_errors:              # :98
+            IJ.error(
+                "DICOM Reader",
+                "This does not appear to be a valid\n"
+                "DICOM file. It does not have the\n"
+                "characters 'DICM' at offset 128.",
+            )                                                   # :99-103
+            return None
+        return None
+    if not (header.width > 0 and header.height > 0 and header.offset > 0):  # :110
+        if show_errors:                                         # :164
+            IJ.error("DICOM Reader", "Unable to decode DICOM header.")  # :165
+        IJ.show_status("")                                      # :166
+        return None
+    imp = open_header(header, raw)
+    IJ.show_status("")                                          # :166
+    return imp

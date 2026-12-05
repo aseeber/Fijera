@@ -8,7 +8,7 @@ finding `docs/wayfinder/image-calculator.md` §1 is about.
 
 import numpy as np
 
-from pyfiji.ij1 import float_processor, image_plus, image_processor, shortfall
+from pyfiji.ij1 import float_processor, image_plus, image_processor
 
 
 def to_display(img16, dmin, dmax):
@@ -199,7 +199,7 @@ def multiply(pixels, value, signed_16_bit=False):
     return np.clip(v2, 0, 65535).astype(np.uint16)        # :558-562
 
 
-def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0):
+def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0, fg_color=0):
     """`process(int,double)`, ShortProcessor.java:479-565 — **the whole switch, per pixel**.
 
     `ShortProcessor` overrides `process` (`:479`, `protected` rather than
@@ -280,12 +280,6 @@ def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0):
     `int` — `if (v1<value) v2 = intValue` (`:539-543`) — so a fractional bound and its
     truncation are two different numbers in one line, exactly as the 8-bit table does it.
     """
-    if op not in image_processor.TABLE_OPS and op != image_processor.ABS:
-        raise shortfall.NotTranscribed(
-            f"ShortProcessor.process's op {op} (:479-565): FILL (:498-500) has no caller "
-            f"in PyFiji. GAMMA (:518-523) was named beside it until #556, which built it "
-            f"for Process > Math > Gamma...")
-
     offset = 32768 if signed_16_bit else 0                 # :483
     # `range` (`:481`) is `getMax()-getMin()` **before** the offset and before the `(int)`
     # cast that makes `min2` and `max2`, so it is the one of the three that keeps a
@@ -296,6 +290,7 @@ def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0):
     rng = float(dmax) - float(dmin)                        # :481
     min2 = int(float_processor.java_int(float(dmin))) - offset             # :484
     max2 = int(float_processor.java_int(float(dmax))) - offset             # :485
+    fg_color2 = int(fg_color) - offset                                     # :486
     int_value = int(float_processor.java_int(float(value)))                # :487
 
     v1 = np.asarray(pixels, dtype=np.int64) - offset       # :492
@@ -309,6 +304,8 @@ def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0):
         # existed, so nothing was wrong on any row; `Edit ▸ Invert` is the caller that would
         # have found it, and this is the ticket that built it.
         v2 = float_processor.java_int_sum(max2 - float_processor.java_int_sum(v1 - min2))
+    elif op == image_processor.FILL:                         # :497-499
+        v2 = np.full(v1.shape, fg_color2, dtype=np.int64)
     elif op == image_processor.SET:                        # :502
         v2 = np.full(v1.shape, int_value, dtype=np.int64)
     elif op == image_processor.ADD:                        # :505
@@ -370,8 +367,10 @@ def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0):
         v2 = float_processor.java_int(np.abs(v1.astype(np.float64)))
     elif op == image_processor.MINIMUM:                    # :541-545
         v2 = np.where(v1 < float(value), int_value, v1)
-    else:                                                  # MAXIMUM, :546-550
+    elif op == image_processor.MAXIMUM:                    # :546-550
         v2 = np.where(v1 > float(value), int_value, v1)
+    else:                                                  # :555-556, `default:`
+        v2 = v1
 
     # `v2 += offset` is `int` arithmetic too (`:557`), and it is not inert on a signed image
     # whose arm saturated: `SQR` on 65535 gives `Integer.MAX_VALUE`, and 32768 past that
@@ -646,8 +645,8 @@ def convolve3x3(pixels, kernel, roi=None):
     return out
 
 
-def filter_(pixels, filter_type, roi=None):
-    """`filter(int)` -> `filter3x3(type, null)`, ShortProcessor.java:647-649 and :686-715.
+def filter_(pixels, filter_type, roi=None, kernel=None):
+    """`filter(int)` -> `filter3x3(type, kernel)`, ShortProcessor.java:647-649 and :686-735.
 
     **The same window as `convolve3x3` above and a different pair of arithmetics**, which is
     the whole reason this is a separate function rather than a kernel:
@@ -691,13 +690,12 @@ def filter_(pixels, filter_type, roi=None):
     long form of that argument; the parameter is there because #412's `Binary` has a caller
     that could hold a stale one, and nothing here does.
     """
-    if filter_type not in (image_processor.BLUR_MORE, image_processor.FIND_EDGES):
-        raise shortfall.NotTranscribed(
-            f"ShortProcessor.filter3x3 (:654-735) has three cases and PyFiji reaches "
-            f"CONVOLVE through convolve3x3; filter type {filter_type} is not one of "
-            f"BLUR_MORE or FIND_EDGES and this class has no arm for it")
+    if filter_type == image_processor.CONVOLVE:              # :662-669, :716-733
+        return convolve3x3(pixels, kernel, roi=roi)
     src = np.asarray(pixels, dtype=np.uint16)                # :671, getPixelsCopy
     out = np.array(src, dtype=np.uint16, copy=True)
+    if filter_type not in (image_processor.BLUR_MORE, image_processor.FIND_EDGES):
+        return out
     window, (rx, ry, rw, rh) = image_processor.neighbourhood_3x3(src, roi)
     if rw <= 0 or rh <= 0:
         return out

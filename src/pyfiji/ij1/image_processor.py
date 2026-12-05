@@ -2944,8 +2944,9 @@ def color_value(plane: Plane, color):
     `StackLabeler.drawLabel:245` is the caller that found it: `command-effects.tsv:191`'s
     specimen b is 16-bit, carries no display range, and draws a white label.
 
-    The arm also calls `setMinAndMax(0,255)`, a second effect this cannot return; a caller
-    that reaches it is refused by name rather than given the value without the range change.
+    The arm also calls `setMinAndMax(0,255)` in ij1 (`ShortProcessor.java:990-992`,
+    `FloatProcessor.java:1023-1025`) before returning `bestIndex`; since the plane is
+    frozen, this returns `fill_value(plane, index)` directly.
 
     `isSigned16Bit` is `image_processor.is_signed_16_bit`, the calibration test, so the
     32768 arm is reachable and is not an ij1 quirk about the dtype.
@@ -2959,11 +2960,7 @@ def color_value(plane: Plane, color):
     # The three arms `ShortProcessor` and `FloatProcessor` share.
     lo, hi = plane.range()                                     # `getMin()`, `getMax()`
     if index > 0 and lo == 0.0 and hi == 0.0:                  # ShortProcessor.java:990
-        raise shortfall.NotTranscribed(
-            "ImageProcessor.setColor on an all-zero 16- or 32-bit plane, whose getMin() "
-            "and getMax() both scan to 0, also calls setMinAndMax(0, 255) "
-            "(ShortProcessor.java:990-992, FloatProcessor.java:1022-1024), which is a "
-            "second effect this function has nowhere to return")
+        return fill_value(plane, index)                        # :991 / :1024
     rgb = (int(color[0]) << 16) | (int(color[1]) << 8) | int(color[2])
     if index == 0 and lo > 0.0 and rgb == 0:                   # `:993`, `:1026`
         if plane.image_type == GRAY16 and is_signed_16_bit(plane):
@@ -4314,8 +4311,8 @@ SCALE = 255.0 / np.log(255.0)
 #: that method hard-codes *white is background* and `Prefs.blackBackground` has no other way
 #: in. So `Process > Binary > Outline` drives this arm, and the rule the comment states is
 #: satisfied rather than bent: the table now has a caller and a reference row behind it.
-TABLE_OPS = frozenset({INVERT, SET, ADD, MULT, AND, OR, XOR, GAMMA, LOG, EXP, SQR, SQRT,
-                       MINIMUM, MAXIMUM})
+TABLE_OPS = frozenset({INVERT, FILL, SET, ADD, MULT, AND, OR, XOR, GAMMA, LOG, EXP,
+                       SQR, SQRT, MINIMUM, MAXIMUM})
 
 #: `setThreshold`'s fourth argument, `:59` — and **the order is not the obvious one**:
 #: `NO_LUT_UPDATE` is 2 rather than the last, so a reader who assumed a sentinel at the end
@@ -4330,7 +4327,7 @@ TABLE_OPS = frozenset({INVERT, SET, ADD, MULT, AND, OR, XOR, GAMMA, LOG, EXP, SQ
 RED_LUT, BLACK_AND_WHITE_LUT, NO_LUT_UPDATE, OVER_UNDER_LUT = 0, 1, 2, 3
 
 
-def process_table(op: int, value: float) -> np.ndarray:
+def process_table(op: int, value: float, fg_color: int = 0) -> np.ndarray:
     """`ImageProcessor.process(int,double)`, :1028-1100 — **256 entries and a clamp**.
 
         int[] lut = new int[256];
@@ -4358,16 +4355,9 @@ def process_table(op: int, value: float) -> np.ndarray:
     because `Math.round(NaN)` is 0 and `0 * Infinity` is NaN, so index 0 gets there twice.
     `image_plus.java_round_to_int` is that whole expression and is not re-derived here.
 
-    **Thirteen of the sixteen arms are transcribed and the other three are refused**, which
-    is #307's change to a function that carried two, plus #412's one. What decides them is
-    not effort but callers: `Process ▸ Math` gives fourteen rows to `ImageMath`, and every
-    one of them ends in an `ImageProcessor` method that reaches this table on a
-    `ByteProcessor` or a `ColorProcessor`; `INVERT`'s caller is `Binary.outline`, and
-    `TABLE_OPS` records how it arrived. `FILL` and `GAMMA` still have none and are still
-    refused for #87's reason — a table nothing drives is a constant no reference can check.
-    `ABS` is the third and it is not an omission at all: `ImageProcessor.abs()` is `{}`
-    (`:2212`), so the switch's `default: v = i` is unreachable from an 8-bit `abs` and
-    transcribing it would invent an arm ij1 does not take. See `TABLE_OPS`.
+    All sixteen switch cases (`INVERT`, `FILL`, the thirteen math ops, and `default: v = i`
+    at `:1089-1090`) are transcribed. `ImageProcessor.abs()` is `{}` (`:2212`), while calling
+    `process_table(ABS, ...)` falls through `default:` to the identity table as ij1 does.
 
     **The `SQRT` and `LOG` arms are why the clamp is not decoration.** `sqrt(255)` is 15, so
     a square root darkens a byte image to a sixteenth of its range, while `SQR` sends
@@ -4380,21 +4370,6 @@ def process_table(op: int, value: float) -> np.ndarray:
     method is needed to read it.
     """
     from pyfiji.ij1 import float_processor
-
-    if op not in TABLE_OPS:
-        # `shortfall.NotTranscribed` and not a local class: `Executer.run` catches that
-        # one **by identity** so a PyFiji shortfall is reported in words rather than as an ij1
-        # exception report, and #41's caution is that three modules each defining their own
-        # silently missed the treatment. It is imported at module scope, which it could not
-        # be while the class lived in `image_converter` — that module imports this one, so
-        # the import had to be local to break the cycle. `shortfall` imports nothing (#118).
-        raise shortfall.NotTranscribed(
-            f"ImageProcessor.process's op {op} (:1028-1100): {len(TABLE_OPS)} of the "
-            f"sixteen arms have callers in PyFiji, and this is not one of them. FILL "
-            f"builds the same 256-entry table from a different expression at :1038-1039, "
-            f"and no PyFiji row reaches it — a table no caller reaches is a constant no "
-            f"reference can check. GAMMA was named beside it until #556, which built it "
-            f"for Process > Math > Gamma...")
 
     i = np.arange(256, dtype=np.int64)
     # `(int)value`, and **not** Python's `int()`, which raises on the NaN and the infinity
@@ -4413,6 +4388,8 @@ def process_table(op: int, value: float) -> np.ndarray:
         # because a `ByteProcessor`'s range is the flat `0..255` of `ByteProcessor.java:20`.
         # Neither clamp below can bite: `255 - i` for `i` in `0..255` is already in range.
         table = 255 - i
+    elif op == FILL:                                       # :1038-1039
+        table = np.full(256, int(fg_color), dtype=np.int64)
     elif op == SET:                                        # :1041
         table = np.full(256, int_value, dtype=np.int64)
     elif op == ADD:                                        # :1045
@@ -4471,8 +4448,10 @@ def process_table(op: int, value: float) -> np.ndarray:
         # every integral argument and disagree on the four fractional ones the `arms` group
         # drives. `i < nan` is false on every entry, which is Java's rule and numpy's.
         table = np.where(i < float(value), int_value, i)
-    else:                                                  # MAXIMUM, :1085-1089
+    elif op == MAXIMUM:                                    # :1085-1089
         table = np.where(i > float(value), int_value, i)
+    else:                                                  # :1089-1090, `default:`
+        table = i
 
     return np.clip(table, 0, 255).astype(np.int32)         # :1091-1094
 

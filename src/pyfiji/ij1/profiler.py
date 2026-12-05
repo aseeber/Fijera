@@ -137,7 +137,6 @@ from __future__ import annotations
 from pyfiji.ij1 import plot, plot_window, prefs, profile_plot, recorder, roi as roi_module
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, URL2
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `Plot.MIN_FRAMEWIDTH` / `MIN_FRAMEHEIGHT`, `Plot.java:146,148`. ~~and **the only two
 #: members of `ij.gui.Plot` this file needs**, which is why they are here rather than in a
@@ -191,16 +190,6 @@ NOT_TRANSCRIBED = {
     # `do_options`' docstring and `tests/test_profiler.py` still measures it under three
     # measurers, because what was wrong was the filing and not the geometry.
 }
-
-
-def _refuse(key: str):
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `fft._refuse`'s contract, repeated for its reason: `MENU_GAPS` hands its value to
-    `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second spelling
-    inside the method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
 
 
 def plot_defaults_dialog():
