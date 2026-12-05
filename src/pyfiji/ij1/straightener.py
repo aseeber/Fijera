@@ -12,8 +12,8 @@ Full transcription of `Straightener.java:9-260`:
     rotate_composite_line   :252-258  CompositeImage.getImage() RGB -> rotate_line
 
 `SPLINE_ABSENT` was retired in B27-4 now that `PolygonRoi.fit_spline_for_straightening`
-and `Straightener` are transcribed. `run:20-23` keeps the `RotatedRectRoi` refusal
-naming `Duplicator.straightenRotatedRect` (`Duplicator.java:152-225`).
+and `Straightener` are transcribed. `run:20-23` delegates rotated-rectangle
+selections to `IJ.run(imp, "Duplicate...", " ")`.
 """
 from __future__ import annotations
 
@@ -35,7 +35,6 @@ from pyfiji.ij1 import (
     roi_decoder,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.stack_converter import StackConverter
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -83,11 +82,8 @@ class Straightener:
             )                                                     # :17
             return                                                # :18
         if rotated_rectangle:                                     # :20
-            raise NotTranscribed(
-                "Straightener.run:21 hands a RotatedRectRoi to ij.plugin.Duplicator, whose "
-                "straightenRotatedRect (Duplicator.java:152-225) ij1/duplicator.py already "
-                "refuses by name"
-            )                                                     # :21-22
+            IJ.run(imp, "Duplicate...", " ")                      # :21
+            return                                                # :22
         if not imp.lock():                                        # :24
             return
         width = image_plus.java_round_to_int(roi.stroke_width)    # :25

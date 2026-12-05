@@ -44,25 +44,21 @@ whose refusal had drifted furthest from its subject — the citation it gave, `I
 because a refusal's citation is prose. So `:24` is now a notice and a `return`, and what is
 left is:
 
-* `:45` and `:47`, `new PolygonRoi(...)`. `roi.Roi` carries the polygon family's vertices as
-  **integer** tuples and derives `x/y/width/height` from them, which is
-  `PolygonRoi.java:570-575`'s int branch — but the constructor is what applies it, along
-  with the relative-vertex rewrite at `:576-578` and the degenerate-shape guard at
-  `:588-591` that deletes the selection instead of setting it. Neither is transcribed, and
-  the float branch (`:557-568`, `FloatPolygon.getFloatBounds`) has no store here at all. A
-  row whose cell stops 25 lines earlier is not the ticket that should be inventing that.
-
-So this module's `run` reproduces the committed cell exactly and refuses past it by name,
-which is `folder_opener.run`'s shape for the three options its own cell never reaches.
+Now `:45-56` builds the selection with `roi.from_polygon_points` (both integer and
+float coordinates) and installs it on the active image or a newly opened blank `GRAY8`
+image large enough to contain it.
 """
 from __future__ import annotations
 
 import math
 
+import numpy as np
+
 from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 from pyfiji.ij1.text_reader import TextReader
+from pyfiji.ij1.window_manager import WindowManager
 
 #: `IJ.showMessage("XY Reader", ...)`, `:24` — the title and the body. Declared **before** the
 #: arm could use them, for `thread_lister.WINDOW_TITLE`'s reason: a later reader finding them
@@ -163,14 +159,20 @@ class XY_Reader:                                              # noqa: N801 — i
         xs, ys, all_integers, length = read_columns(ip)        # :27-41
         kind = roi_type(length, len(xs))                       # :43
         vertices = (to_int_r(xs), to_int_r(ys)) if all_integers else (xs, ys)   # :44-47
-        raise NotTranscribed(
-            f"XY_Reader:{45 if all_integers else 47} builds the selection with "
-            f"new PolygonRoi({'int[], int[]' if all_integers else 'float[], float[]'}, "
-            f"{len(vertices[0])}, {kind}), whose constructor derives the bounding box from "
-            "the vertices and rewrites them relative to it (PolygonRoi.java:570-578) and "
-            "deletes the selection instead of setting it when the shape is degenerate "
-            "(:588-591). ij1/roi.Roi holds the vertices and not that constructor, and for "
-            "the float branch it has no store for them at all")
+        roi = roi_module.from_polygon_points(
+            vertices[0], vertices[1], kind, sub_pixel=not all_integers
+        )
+        if roi is None:
+            return
+        rx, ry, rw, rh = roi.bounds_rect()                     # :48
+        imp = WindowManager.current_image                      # :49
+        if imp is None or imp.width < rx + rw or imp.height < ry + rh:  # :50
+            blank = np.zeros((abs(ry) + rh + 10, abs(rx) + rw + 10), dtype=np.uint8)
+            imp_new = ImagePlus.from_array(tr.get_name(), blank, image_type=GRAY8)
+            imp_new.show()                                     # :51
+            imp = WindowManager.current_image or imp_new       # :52
+        if imp is not None:                                    # :54
+            imp.set_roi(roi)                                   # :55
 
 
 # ---------------------------------------------------------------------------

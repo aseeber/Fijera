@@ -23,7 +23,6 @@ import shutil
 
 from pyfiji.ij1 import java_math
 from pyfiji.ij1 import macro_constants as mc
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.variable import STRING as VAR_STRING, VALUE as VAR_VALUE, Variable
 
 
@@ -1680,8 +1679,15 @@ def do_file_pre_fold(func, name: str) -> tuple[bool, str | None]:
     if name in ("append", "saveString"):                          # :4388-4395, `IJ.java:2190-2217`
         text = func.get_first_string()
         path = func.get_last_string()
-        if not path:
-            raise NotTranscribed("File.saveString/append with empty path uses SaveDialog")
+        if not path:                                              # IJ.java:2202-2207
+            from pyfiji.ij1.save_dialog import SaveDialog
+
+            msg = "Append String..." if name == "append" else "Save String..."
+            sd = SaveDialog(msg, "Untitled", ".txt")
+            fname = sd.get_file_name()
+            if fname is None:
+                return True, None
+            path = (sd.get_directory() or "") + fname
         payload = (text + "\n") if name == "append" else text
         mode = "a" if name == "append" else "w"
         try:

@@ -177,7 +177,6 @@ class ArrowToolOptions:
     def dialog_item_changed(self, gd, e):
         """`ArrowToolOptions.dialogItemChanged(GenericDialog, AWTEvent)`, `:45-82`."""
         from pyfiji.ij1 import colors, prefs, toolbar
-        from pyfiji.ij1.shortfall import NotTranscribed
         from pyfiji.ij1.window_manager import WindowManager
 
         width2 = gd.get_next_number()                                              # :46
@@ -203,10 +202,12 @@ class ArrowToolOptions:
         if roi is None:                                                            # :66
             return True
         if getattr(roi, "is_arrow", False):                                        # :67
-            raise NotTranscribed(                                                  # :68-75
-                "ij.gui.Arrow instance methods (setHeadSize, setStyle, setOutline, "
-                "setDoubleHeaded) are not transcribed in ij1/arrow.py yet "
-                "(ArrowToolOptions.java:67-75)")
+            roi.set_stroke_width(float(width2))                                    # :68
+            roi.set_head_size(head_size2)                                          # :69
+            roi.set_style(style2)                                                  # :70
+            roi.set_outline(outline2)                                              # :71
+            roi.set_double_headed(double_headed2)                                  # :72
+            imp.draw()                                                             # :73
         prefs.set_string(STYLE_KEY, str(int(style2)))                              # :76
         prefs.set_string(WIDTH_KEY, str(float(width2)))                            # :77
         prefs.set_string(SIZE_KEY, str(float(head_size2)))                         # :78

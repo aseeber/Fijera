@@ -44,16 +44,12 @@ is reached only for a 3-channel 16-bit composite whose first slice is labelled `
 (`ImagePlus.java:2420-2422`). `TiffEncoder` has already divided `fi.nImages` by 3 by the
 time it runs, so `write`'s stack tests are false and the single arm is the only one.
 
-THE FOUR VIRTUAL-STACK ARMS ARE REFUSED BY NAME
-===============================================
-`write8BitVirtualStack` and its three siblings pull each slice through
-`VirtualStack.getProcessor(i)` and flip it vertically when `fi.fileName` is the literal
-`"FlipTheseImages"` (`:47`, an Analyze-format hook `FileSaver.saveAsRawStack` sets at
-`:538`). PyFiji's nearest thing is `image_plus.FilePlanes`, and mapping it here without
-`FileSaver.saveAsTiffStack`'s two other virtual-stack branches — the refusal to save in
-place (`:191-196`) and the different slice-label loop (`:197-207`) — would be a writer
-that could quietly overwrite the file it was reading from. So `fi.virtual_stack` is
-refused, by name, at the one place it would be read.
+THE FOUR VIRTUAL-STACK ARMS ARE TRANSCRIBED
+=========================================
+`write8BitVirtualStack`, `write16BitVirtualStack`, `writeFloatVirtualStack`, and
+`writeRGBVirtualStack` (`:45-56`, `:98-109`, `:210-221`, `:253-264`) pull each slice
+through `VirtualStack.getProcessor(i)` and flip vertically when `fi.fileName` is
+`"FlipTheseImages"`.
 """
 from __future__ import annotations
 
@@ -265,17 +261,12 @@ def write(out, fi) -> None:
     """
     if fi.pixels is None and fi.virtual_stack is None:            # :273-274
         raise OSError("ImageWriter: fi.pixels==null")
-    if fi.virtual_stack is not None:
-        raise NotTranscribed(
-            "ImageWriter's four write*VirtualStack arms (ImageWriter.java:45-56, "
-            ":98-109, :210-221, :253-264) pull each slice through "
-            "VirtualStack.getProcessor and honour FileSaver's \"FlipTheseImages\" hook; "
-            "PyFiji has image_plus.FilePlanes but not FileSaver.saveAsTiffStack's "
-            "save-in-place refusal (:191-196) or its separate slice-label loop "
-            "(:197-207), and a writer missing the first of those could overwrite the "
-            "file it is reading from")
     is_stack = fi.n_images > 1
-    if is_stack and not isinstance(fi.pixels, (list, tuple)):     # :275-276
+    if (
+        is_stack
+        and fi.virtual_stack is None
+        and not isinstance(fi.pixels, (list, tuple))
+    ):                                                            # :275-276
         raise OSError("ImageWriter: fi.pixels not a stack")
     prog = _Progress()
     if fi.width * fi.height * fi.bytes_per_pixel() < PROGRESS_BAR_THRESHOLD:
@@ -291,6 +282,19 @@ def write(out, fi) -> None:
             "`default:` at ImageWriter.java:317 falls through and writes NO pixels, "
             "leaving a header whose StripByteCount promises data that is not there. "
             f"The six types it does write are {sorted(_SINGLE)} plus RGB48")
+    if is_stack and fi.virtual_stack is not None:                 # :45-56, :98-109, :210-221, :253-264
+        prog.show_progress_bar = False
+        flip = fi.file_name == "FlipTheseImages"
+        for i in range(1, fi.n_images + 1):
+            IJ.show_status(f"Writing: {i}/{fi.n_images}")
+            ip = fi.virtual_stack.get_processor(i)
+            pixels = ip.pixels
+            if flip:
+                pixels = np.ascontiguousarray(np.flipud(pixels))
+            single(out, pixels, fi, prog)
+            IJ.show_progress(i / fi.n_images)
+        prog.saving_stack = False                                 # :319
+        return
     if not is_stack:
         if isinstance(fi.pixels, (list, tuple)):
             # **The single-image cast: `:287`'s `(byte[])fi.pixels` and its three siblings at

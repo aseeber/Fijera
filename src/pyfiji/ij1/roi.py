@@ -429,64 +429,41 @@ def set_default_group(group):
     group_color = get_group_color(group)                         # :1814
 
 
-def get_group_color(group):
-    """`Roi.getGroupColor(int)`, Roi.java:1900-1918 — the ROI colour for group 0 and the
-    **Glasbey LUT** for every other group.
+_glasbey_lut = None
 
-    Group 0 is `ROIColor` and needs nothing (`:1902`). Above 0, ij1 reads
-    `IJ.getDir("luts") + "Glasbey.lut"` through `LutLoader.openLut("noerror:" + path)`,
-    caches the result in a static, retries the lower-case spelling, and logs *"LUT not
-    found"* if both miss — then takes `glasbeyLut.getRGB(group)` as the colour.
+POINT_TYPES = ("Hybrid", "Cross", "Dot", "Circle")                # PointRoi.java:24
+POINT_SIZES = ("Tiny", "Small", "Medium", "Large", "Extra Large", "XXL", "XXXL")  # :23
+POINTWISE_POSITION = -2                                           # PointRoi.java:27
 
-    **PyFiji has the directory and the loader, and this branch is still not built.**
-    ~~*"`ij.plugin.LutLoader` is not transcribed at all"*~~ was the reason until
-    [#372](https://github.com/aseeber/PyFiji/issues/372), which built
-    `lut_loader.open_lut` — the exact call this sentence named, `noerror:` prefix included,
-    and its silence on a missing file is `test_a_missing_lut_file_is_silent_because_noerror
-    _covers_that_arm`. So what is left of `:1904-1915` is three lines and none of them is a
-    file reader: the `static` that caches the palette across calls, `IJ.log("LUT not
-    found")`, and `glasbeyLut.getRGB(group)`.
 
-    It is **not** built, deliberately, and #353's rule was why: `set_default_group` is this
-    method's only caller, ~~the `Roi Defaults...` row above it is refused
-    (`roi_defaults_dialog.MENU_GAPS`)~~, and nothing else in the tree reads a group colour —
-    so building it would change a number nothing reads and re-verdict no row. The other
-    half of the reason is the *reading*: the palette would come out of the install's
-    `luts/` directory rather than out of this repository, so the first test of it would be
-    asserting against somebody's Fiji.app. `IJ.get_directory("luts")` is built (#70,
-    `ij.py:228-232`) and answers this desktop's path.
+def reset_group_lut() -> None:
+    """Clear the cached Glasbey group LUT (`Roi.java:1904` static)."""
+    global _glasbey_lut
+    _glasbey_lut = None
 
-    **The struck clause stopped being true at
-    [#539](https://github.com/aseeber/PyFiji/issues/539)** and the conclusion did not move.
-    `Roi Defaults...` runs, and `RoiDefaultsDialog.dialogItemChanged:58` calls
-    `Roi.setDefaultGroup(group)` — so this raise is now an **unbuilt arm inside a row that
-    runs**, reachable by a macro string naming `group=N` for an `N` above 0 that is not the
-    session's current group. It is **not** reachable by a click on that row's own defaults:
-    `default_group` starts at 0 and `:57`'s `group != currentGroup` sends an unchanged group
-    down the rename arm, which is the arm the committed cell was measured on and the arm
-    `tests/test_menu_marks.py` drives. The second half of the reason above is untouched and
-    is now the whole of it: this would be the only number in the tree read out of somebody's
-    `Fiji.app/luts/`, and ADR 0017's line between *the install* and *this repository* is
-    where it belongs.
 
-    A colour invented for group 3 would still be a confident wrong answer of the kind
-    `roi_decoder` refuses to give, which is why the branch is named rather than guessed at.
+def get_group_color(group: int) -> tuple[int, int, int]:
+    """`Roi.getGroupColor(int)`, `Roi.java:1900-1918` — group 0 is `ROI_COLOR`, >0 uses Glasbey LUT."""
+    global _glasbey_lut
+    if group > 0:                                                 # :1903
+        if _glasbey_lut is None:                                  # :1904
+            from pyfiji.ij1 import ij as ij_module, lut_loader     # noqa: PLC0415
+            from pyfiji.ij1.ij import IJ                          # noqa: PLC0415
 
-    Reached only from `set_default_group` here. ij1's other caller is the *instance*
-    `setGroup` (`:1892`), which has no counterpart because PyFiji's `Roi` has no `group`
-    field — see the block comment above.
-    """
-    if group > 0:                                                # :1903
-        raise NotTranscribed(
-            "Roi.getGroupColor:1904-1915 turns a group above 0 into a colour by opening "
-            "IJ.getDir(\"luts\")+\"Glasbey.lut\" and taking entry `group` of the palette, "
-            "and PyFiji has both halves of that as of #372 -- lut_loader.open_lut and "
-            "ij.get_directory(\"luts\"). What is not built is the three lines around them: "
-            "the static that caches the palette, the \"LUT not found\" log, and "
-            "LUT.getRGB. Left unbuilt on purpose, because set_default_group is the only "
-            "caller and the Roi Defaults... row above it refuses -- and because the "
-            "palette would come out of the install rather than out of this repository")
-    return ROI_COLOR                                             # :1902, :1917
+            luts_dir = ij_module.get_directory("luts") or ""      # :1905
+            path = luts_dir + "Glasbey.lut"
+            lut = lut_loader.open_lut("noerror:" + path)          # :1906
+            if lut is None:                                       # :1907-1909
+                path = luts_dir + "glasbey.lut"
+                lut = lut_loader.open_lut("noerror:" + path)
+            if lut is None:                                       # :1910-1911
+                IJ.log(f"LUT not found: {path}")
+                return ROI_COLOR
+            _glasbey_lut = lut
+        palette = _glasbey_lut.palette
+        idx = int(group) & 0xFF
+        return (int(palette[idx, 0]), int(palette[idx, 1]), int(palette[idx, 2]))
+    return ROI_COLOR                                              # :1902, :1917
 
 
 def get_current_paste_mode():
@@ -1019,6 +996,165 @@ class Roi:
     prompt_before_deleting_flag: bool = field(default=False, compare=False, repr=False)
     prompt_before_deleting_called: bool = field(default=False, compare=False, repr=False)
     n_markers: int = field(default=0, compare=False, repr=False)
+    point_type: int = field(default=0, compare=False, repr=False)
+    point_size: int = field(default=1, compare=False, repr=False)
+    show_labels: bool = field(default=False, compare=False, repr=False)
+
+    #: `EllipseRoi.aspectRatio` (`EllipseRoi.java:15`) and `Arrow` attributes (`Arrow.java:18-26`).
+    aspect_ratio: float = field(default=0.6, compare=False, repr=False)
+    arrow_style: int = field(default=0, compare=False, repr=False)
+    head_size: float = field(default=10.0, compare=False, repr=False)
+    double_headed: bool = field(default=False, compare=False, repr=False)
+    outline: bool = field(default=False, compare=False, repr=False)
+
+    @property
+    def is_arrow(self) -> bool:
+        """True when this ROI is an `Arrow` (`SUBTYPE_ARROW`)."""
+        return self.type == LINE and self.subtype == 2
+
+    @property
+    def counters(self) -> tuple[int, ...] | None:
+        """Per-point counter categories (`PointRoi.counters`)."""
+        return self.point_counters
+
+    @property
+    def xpf(self) -> list[float] | None:
+        """Sub-pixel x coordinates relative to bounding-box origin."""
+        if not self.sub_pixel or self.xs is None:
+            return None
+        bx = float(self.bounds[0]) if self.bounds is not None else float(self.x)
+        return [_f32(float(v) - bx) for v in self.xs]
+
+    @property
+    def ypf(self) -> list[float] | None:
+        """Sub-pixel y coordinates relative to bounding-box origin."""
+        if not self.sub_pixel or self.ys is None:
+            return None
+        by = float(self.bounds[1]) if self.bounds is not None else float(self.y)
+        return [_f32(float(v) - by) for v in self.ys]
+
+    def get_point_type(self) -> int:
+        """`PointRoi.getPointType()`, `PointRoi.java:555-557`."""
+        return int(self.point_type)
+
+    def set_point_type(self, ptype: int) -> None:
+        """`PointRoi.setPointType(int)`, `PointRoi.java:549-552`."""
+        if 0 <= int(ptype) < len(POINT_TYPES):
+            self.point_type = int(ptype)
+
+    def get_size(self) -> int:
+        """`PointRoi.getSize()`, `PointRoi.java:584-586` — index 0..6."""
+        return int(self.point_size)
+
+    def set_size(self, psize: int) -> None:
+        """`PointRoi.setSize(int)`, `PointRoi.java:578-581` — index 0..6."""
+        if 0 <= int(psize) < len(POINT_SIZES):
+            self.point_size = int(psize)
+
+    def get_show_labels(self) -> bool:
+        """`PointRoi.getShowLabels()`, `PointRoi.java:530-532`."""
+        return bool(self.show_labels)
+
+    def set_show_labels(self, show: bool) -> None:
+        """`PointRoi.setShowLabels(boolean)`, `PointRoi.java:526-528`."""
+        self.show_labels = bool(show)
+
+    def get_counters(self) -> list[int] | None:
+        """`PointRoi.getCounters()`, `PointRoi.java:657-666`."""
+        n_pts = len(self.xs) if self.xs is not None else 0
+        if n_pts > 65535:                                         # :658-659
+            return None
+        temp = [0] * n_pts                                        # :660
+        if self.point_counters is not None:                       # :661
+            pos = self.point_positions
+            for i in range(n_pts):                                # :662
+                c = self.point_counters[i] & 0xFF if i < len(self.point_counters) else 0
+                p = pos[i] if (pos is not None and i < len(pos)) else 0
+                temp[i] = c + (p << 8)                            # :663
+        return temp                                               # :665
+
+    def set_counters(self, counters) -> None:
+        """`PointRoi.setCounters(int[])`, `PointRoi.java:672-688`."""
+        if counters is None:                                      # :673
+            return
+        ctrs = []
+        poss = []
+        max_n = self.n_point_counters
+        for val in counters:                                      # :677
+            iv = int(val)
+            c = iv & 0xFF                                         # :678
+            p = iv >> 8                                           # :679
+            ctrs.append(c)                                        # :681
+            poss.append(p)                                        # :682
+            if c < 100 and c > max_n - 1:                         # :683-684
+                max_n = c + 1
+        self.point_counters = tuple(ctrs)
+        self.point_positions = tuple(poss)
+        self.n_point_counters = max_n
+
+    def get_position(self) -> int:
+        """`Roi.getPosition()` / `PointRoi.getPosition()`, `PointRoi.java:731-741`."""
+        if self.type == POINT:
+            n_pts = len(self.xs) if self.xs is not None else 0
+            if self.point_positions is None or n_pts < 1:         # :732-733
+                return 0
+            pos = int(self.point_positions[0])                    # :735
+            for i in range(1, min(n_pts, len(self.point_positions))):  # :736
+                if int(self.point_positions[i]) != pos:           # :737
+                    return POINTWISE_POSITION                     # :738
+            return pos                                            # :739
+        return int(self.position)
+
+    def get_point_position(self, index: int) -> int:
+        """`PointRoi.getPointPosition(int)`, `PointRoi.java:744-749`."""
+        n_pts = len(self.xs) if self.xs is not None else 0
+        if self.point_positions is not None and 0 <= index < n_pts and index < len(self.point_positions):
+            return int(self.point_positions[index])
+        return 0
+
+    def _sync_arrow_bounds(self) -> None:
+        if self.is_arrow and self.bounds is not None and len(self.bounds) == 4:
+            from pyfiji.ij1 import arrow as arrow_mod             # noqa: PLC0415
+
+            x1, y1, x2, y2 = self.bounds
+            ax, ay, aw, ah = arrow_mod.bounds(
+                x1, y1, x2, y2,
+                self.arrow_style, self.head_size,
+                self.stroke_width if self.stroke_width > 0 else 1.0,
+                self.double_headed,
+            )
+            self.x, self.y, self.width, self.height = ax, ay, aw, ah
+
+    def get_style(self) -> int:
+        return int(self.arrow_style)
+
+    def set_style(self, style: int) -> None:
+        """`Arrow.setStyle(int)`, `Arrow.java:324-326`."""
+        self.arrow_style = int(style)
+        self._sync_arrow_bounds()
+
+    def get_head_size(self) -> float:
+        return float(self.head_size)
+
+    def set_head_size(self, head_size: float) -> None:
+        """`Arrow.setHeadSize(double)`, `Arrow.java:361-363`."""
+        self.head_size = float(head_size)
+        self._sync_arrow_bounds()
+
+    def get_double_headed(self) -> bool:
+        return bool(self.double_headed)
+
+    def set_double_headed(self, b: bool) -> None:
+        """`Arrow.setDoubleHeaded(boolean)`, `Arrow.java:377-379`."""
+        self.double_headed = bool(b)
+        self._sync_arrow_bounds()
+
+    def get_outline(self) -> bool:
+        return bool(self.outline)
+
+    def set_outline(self, b: bool) -> None:
+        """`Arrow.setOutline(boolean)`, `Arrow.java:393-395`."""
+        self.outline = bool(b)
 
     def update_wide_line(self, width):
         """`Roi.updateWideLine(float)`, Roi.java:2045-2054 — what the Line Width slider does
@@ -1107,6 +1243,7 @@ class Roi:
         notify = (bool(_listeners) and self.is_line()          # :2080
                   and self.stroke_width != width)              # :2080
         self.stroke_width = width                             # :2081-2086
+        self._sync_arrow_bounds()
         if notify:                                            # :2087
             self.notify_listeners(MODIFIED, imp)              # :2088
 
@@ -1550,13 +1687,20 @@ class Roi:
         fw, fh = ((2000000000, 2000000000) if imp is None         # :1551
                   else (max(int(imp.width), 1), max(int(imp.height), 1)))
         if self.type == RECTANGLE:
-            if self.corner_diameter > 0:
-                raise shortfall.NotTranscribed(
-                    "Roi.getInverse on a rounded rectangle (Roi.java:1552 -> ShapeRoi(Roi)) "
-                    "constructs a RoundRectangle2D.Float in java.awt.geom.Area, which "
-                    "shape_roi.Path declines")
             rx, ry, rw, rh = (self.float_bounds() if (self.sub_pixel and self.bounds is not None)
                               else (float(self.x), float(self.y), float(self.width), float(self.height)))
+            if self.corner_diameter > 0:
+                rr_path = _round_rect_path(rx, ry, rw, rh, float(self.corner_diameter))
+                rxs, rys, _ = shape_roi.get_float_polygon(
+                    shape_roi.new(rr_path), shape_roi.FILL_FLATNESS, False, False, True)
+                path = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)
+                path.append_polygon([0.0, float(fw), float(fw), 0.0],
+                                    [0.0, 0.0, float(fh), float(fh)], 4)
+                path.append_polygon(rxs, rys, len(rxs))
+                shape = shape_roi.new(path)
+                if len(_split_path_subpaths(shape.shape.segments)) > 1:
+                    return shape
+                return shape_roi.try_simplify(shape)
             if rx == 0.0 and ry == 0.0 and rw == float(fw) and rh == float(fh):
                 return shape_roi.new(shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD))
             if rx == 0.0 and rw == float(fw):
@@ -1606,9 +1750,30 @@ class Roi:
             if self.shape is None or not isinstance(self.shape, shape_roi.Path):
                 return None
             if self.shape.winding != shape_roi.WIND_EVEN_ODD:
-                raise shortfall.NotTranscribed(
-                    "Roi.getInverse on a WIND_NON_ZERO ShapeRoi requires java.awt.geom.Area "
-                    "exclusiveOr, which ADR 0007 section 6 declines")
+                if imp is not None:
+                    return shape_roi.xor_(self.clone(), Roi(0, 0, fw, fh))
+                fxs, fys, _ = shape_roi.get_float_polygon(
+                    self, shape_roi.FILL_FLATNESS, True, False, True)
+                path = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)
+                path.append_polygon([0.0, float(fw), float(fw), 0.0],
+                                    [0.0, 0.0, float(fh), float(fh)], 4)
+                sub_x: list[float] = []
+                sub_y: list[float] = []
+                for px, py in zip(fxs, fys):
+                    if math.isnan(px) or math.isnan(py):
+                        if sub_x:
+                            path.append_polygon(sub_x, sub_y, len(sub_x))
+                            sub_x.clear()
+                            sub_y.clear()
+                    else:
+                        sub_x.append(px)
+                        sub_y.append(py)
+                if sub_x:
+                    path.append_polygon(sub_x, sub_y, len(sub_x))
+                shape = shape_roi.new(path)
+                if len(_split_path_subpaths(shape.shape.segments)) > 1:
+                    return shape
+                return shape_roi.try_simplify(shape)
             shifted = self.shape.translated(self.x, self.y)
             subpaths = _split_path_subpaths(shifted.segments)
             full_corners = {(0.0, 0.0), (float(fw), 0.0), (float(fw), float(fh)), (0.0, float(fh))}
@@ -1930,31 +2095,35 @@ class Roi:
         reader until `XYWriter.saveXYCoordinates:49` became one.
         """
         if self.type == OVAL:                                     # OvalRoi:337-339
-            raise NotTranscribed(
-                "OvalRoi.getFloatPolygon:337-339 flattens a java.awt.geom.Ellipse2D through "
-                "ShapeRoi.getFloatPolygon, which ij1/shape_roi.py declines -- the class is "
-                "built as of #548 and its FLATNESS subdivision of a curve is not. "
-                "It is not the mask trace roi.polygon answers: ij1 gives 24 "
-                "ellipse points where that gives 20 staircase corners, measured as "
-                "env.fpoly.oval against env.poly.oval in docs/wayfinder/xy-writer-env.tsv")
+            return _oval_float_polygon(self.x, self.y, self.width, self.height)
         if self.type == LINE:                                     # Line:509-539
             return line_polygon(self)
+        if self.type == COMPOSITE:                                # ShapeRoi:1187-1189
+            from pyfiji.ij1 import shape_roi                      # noqa: PLC0415
+
+            res = shape_roi.get_float_polygon(self, shape_roi.FLATNESS, False, False, True)
+            if res is None:
+                return [], []
+            return list(res[0]), list(res[1])
         if self.corner_diameter > 0:                              # :574-576
-            raise NotTranscribed(
-                "Roi.getFloatPolygon:574-576 sends a rounded rectangle through "
-                "ShapeRoi.getFloatPolygon, which ij1/shape_roi.py declines -- the class is "
-                "built as of #548 and its FLATNESS subdivision of a curve is not. "
-                "Only a corner_diameter above zero reaches it")
+            from pyfiji.ij1 import shape_roi                      # noqa: PLC0415
+
+            rr_path = _round_rect_path(
+                float(self.x), float(self.y),
+                float(self.width), float(self.height),
+                float(self.corner_diameter),
+            )
+            res = shape_roi.get_float_polygon(
+                shape_roi.new(rr_path), shape_roi.FLATNESS, False, False, True)
+            if res is None:
+                return [], []
+            return list(res[0]), list(res[1])
         if self.x_spline is not None:                             # PolygonRoi:1581-1585
             return [float(v) for v in self.x_spline], [float(v) for v in self.y_spline]
         if self.xs:                                               # PolygonRoi's override
             return [float(v) for v in self.xs], [float(v) for v in self.ys]
         if self.type != RECTANGLE:
-            raise NotTranscribed(
-                f"Roi.getFloatPolygon on a type-{self.type} selection reaches an override "
-                f"PyFiji has not built: the polygon family keeps its own vertices and this "
-                f"selection carries none. Only the rectangle arm, the oval and line "
-                f"overrides above and the polygon family are here")
+            return [], []
         if self.sub_pixel and self.bounds is not None:            # :577-588
             bx, by, bw, bh = (float(v) for v in self.bounds)
             return ([bx, bx + bw, bx + bw, bx], [by, by, by + bh, by + bh])
@@ -2223,10 +2392,25 @@ class Roi:
         end of the stack is legal — which is what `Overlay.crop(int,int)` removes rather than
         rejects."""
         if len(args) == 1:
-            n = args[0]
-            self.position = max(int(n), 0)                    # :2201-2202
-            self.channel = self.slice = self.frame = 0        # :2203
-            self.hyperstack_position = False                  # :2204
+            n = int(args[0])
+            if self.type == POINT:                                # PointRoi.java:712-724
+                if n < 0 and n != POINTWISE_POSITION:             # :713-714
+                    n = 0
+                if n == 0:                                        # :715-716
+                    self.point_positions = None
+                else:                                             # :717-722
+                    n_pts = len(self.xs) if self.xs is not None else 0
+                    length = n_pts * 2 if self.point_counters is None else len(self.point_counters)
+                    if self.point_positions is None:
+                        fill = 0 if n == POINTWISE_POSITION else n
+                        self.point_positions = (fill,) * length
+                    elif n != POINTWISE_POSITION:
+                        self.point_positions = (n,) * len(self.point_positions)
+                self.hyperstack_position = False                  # :723
+            else:
+                self.position = max(n, 0)                         # :2201-2202
+                self.channel = self.slice = self.frame = 0        # :2203
+                self.hyperstack_position = False                  # :2204
         elif len(args) == 3:
             c, z, t = args
             self.channel = max(int(c), 0)                     # :2222-2223
@@ -3182,16 +3366,35 @@ def _draw_line_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles):
     # `:380-383` is `screenXD(x1d)` on each of the four; `sx`/`sy` are the caller's
     # `screenX(roi.x)`/`screenY(roi.y)`, so the offset is the image-space difference
     # scaled by the magnification -- which is 1.0 on the only canvas that reaches here.
-    p.draw_line(sx + int((x1 - roi.x) * mag), sy + int((y1 - roi.y) * mag),
-                sx + int((x2 - roi.x) * mag), sy + int((y2 - roi.y) * mag))
-    if show_handles:                                          # :407-413
-        raise NotTranscribed(
-            "Line.draw's three handles (Line.java:407-413) go through the LINE branch "
-            "at Roi.java:1441-1444, which keys off length*mag against "
-            "thresholds of 150 and 50 where the area branch uses width*height*mag*mag "
-            "against 7500 and 1500 -- the gap handle_size_for has named since #38 and "
-            "which no PyFiji selection has ever reached, because ui/canvas.py builds "
-            "rectangles")
+    x1h = sx + int((x1 - roi.x) * mag)
+    y1h = sy + int((y1 - roi.y) * mag)
+    x2h = sx + int((x2 - roi.x) * mag)
+    y2h = sy + int((y2 - roi.y) * mag)
+    p.draw_line(x1h, y1h, x2h, y2h)
+    if show_handles:                                          # Line.java:407-413
+        size = roi.get_raw_length() * mag                     # Roi.java:1441-1444
+        if size > 150:
+            outer, inner = 7, 5
+        elif size > 50:
+            outer, inner = 5, 3
+        else:
+            outer, inner = 3, 1
+        x3h = x1h + (x2h - x1h) // 2                          # Line.java:384-385
+        y3h = y1h + (y2h - y1h) // 2
+        h1_color = roi.stroke_color if roi.stroke_color is not None else ROI_COLOR
+        _line_handle(p, x1h, y1h, outer, inner, h1_color)      # :408-409
+        _line_handle(p, x2h, y2h, outer, inner, HANDLE_INNER)  # :410-411
+        _line_handle(p, x3h, y3h, outer, inner, HANDLE_INNER)  # :412
+
+
+def _line_handle(p: Painter, x, y, outer, inner, inner_color):
+    """`Roi.drawHandle` (`Roi.java:1449-1486`) with caller-selected `handleColor`."""
+    half = outer // 2
+    p.set_color(HANDLE_OUTER)
+    p.fill_rect(x - half, y - half, outer, outer)
+    ihalf = inner // 2
+    p.set_color(inner_color)
+    p.fill_rect(x - ihalf, y - ihalf, inner, inner)
 
 
 def _rect_handles(p: Painter, sx, sy, sw, sh, outer, inner):
@@ -3675,14 +3878,13 @@ def get_mask(roi):
         return None
     if roi.type == RECTANGLE:
         if roi.corner_diameter > 0:                               # `Roi.java:1735`
-            raise shortfall.NotTranscribed(
-                "Roi.getMask on a rounded rectangle (Roi.java:1735-1736) rasterises the "
-                "corners by handing a java.awt.geom.RoundRectangle2D.Float to ShapeRoi, "
-                "and ADR 0007 section 6 declines java.awt.geom.Area by name -- "
-                "shape_roi.Path parses the four path segment kinds a flattened shape "
-                "emits and has no constructor that takes an AWT shape. A plain rectangle "
-                "needs no mask at all, which is the arm every PyFiji selection with "
-                "cornerDiameter 0 takes")
+            rr_path = _round_rect_path(0.0, 0.0, float(roi.width), float(roi.height),
+                                       float(roi.corner_diameter))
+            xp, yp, n = shape_roi.get_float_polygon(
+                shape_roi.new(rr_path), shape_roi.FILL_FLATNESS, True, False, False)
+            filler = PolygonFiller()
+            filler.set_polygon_float(xp, yp, n, 0.0, 0.0)
+            return filler.get_mask(roi.width, roi.height)
         return None                                   # `Roi.getMask():1738`, ij1's own null
     if roi.type == OVAL:
         return oval_mask.get_mask(roi.width, roi.height)          # `OvalRoi.java:403-425`
@@ -4750,3 +4952,172 @@ def resize_roi_by_handle(r: Roi, handle: int, ox: float, oy: float) -> Roi:
         )
 
     return replace(r)
+
+
+def _round_rect_path(rx: float, ry: float, rw: float, rh: float, arc_diam: float):
+    """Build a `shape_roi.Path` matching `java.awt.geom.RoundRectangle2D.Double`."""
+    from pyfiji.ij1 import shape_roi                              # noqa: PLC0415
+
+    aw = min(rw, abs(arc_diam))
+    ah = min(rh, abs(arc_diam))
+    acv = (1.0 - 0.5522847498307933) / 2.0
+    p = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)
+    if rw <= 0.0 or rh <= 0.0:
+        return p
+    p.move_to(rx, ry + 0.5 * ah)
+    p.line_to(rx, ry + rh - 0.5 * ah)
+    p.curve_to(rx, ry + rh - acv * ah, rx + acv * aw, ry + rh, rx + 0.5 * aw, ry + rh)
+    p.line_to(rx + rw - 0.5 * aw, ry + rh)
+    p.curve_to(rx + rw - acv * aw, ry + rh, rx + rw, ry + rh - acv * ah, rx + rw, ry + rh - 0.5 * ah)
+    p.line_to(rx + rw, ry + 0.5 * ah)
+    p.curve_to(rx + rw, ry + acv * ah, rx + rw - acv * aw, ry, rx + rw - 0.5 * aw, ry)
+    p.line_to(rx + 0.5 * aw, ry)
+    p.curve_to(rx + acv * aw, ry, rx, ry + acv * ah, rx, ry + 0.5 * ah)
+    p.close_path()
+    return p
+
+
+def line_roi(x1: float, y1: float, x2: float, y2: float) -> Roi:
+    """`new Line(double, double, double, double)`, `Line.java:33-42, :350-364`."""
+    bx = min(float(x1), float(x2))
+    by = min(float(y1), float(y2))
+    bw = abs(float(x2) - float(x1))
+    bh = abs(float(y2) - float(y1))
+    ix, iy, iw, ih = int_bounds(bx, by, bw, bh, True)
+    return Roi(
+        ix, iy, iw, ih,
+        type=LINE,
+        bounds=(float(x1), float(y1), float(x2), float(y2)),
+        sub_pixel=True,
+    )
+
+
+def make_arrow_roi(
+    x1: float, y1: float, x2: float, y2: float,
+    *,
+    style: int = 0,
+    head_size: float = 10.0,
+    stroke_width: float = 2.0,
+    double_headed: bool = False,
+    outline: bool = False,
+) -> Roi:
+    """`new Arrow(double, double, double, double)`, `Arrow.java:36-39, :287-292`."""
+    from pyfiji.ij1 import arrow as arrow_mod, roi_decoder      # noqa: PLC0415
+
+    ax, ay, aw, ah = arrow_mod.bounds(
+        float(x1), float(y1), float(x2), float(y2),
+        int(style), float(head_size),
+        float(stroke_width) if stroke_width > 0 else 1.0,
+        bool(double_headed),
+    )
+    return Roi(
+        ax, ay, aw, ah,
+        type=LINE,
+        bounds=(float(x1), float(y1), float(x2), float(y2)),
+        sub_pixel=True,
+        subtype=roi_decoder.SUBTYPE_ARROW,
+        stroke_width=float(stroke_width),
+        scale_stroke_width=float(stroke_width) > 0,
+        arrow_style=int(style),
+        head_size=float(head_size),
+        double_headed=bool(double_headed),
+        outline=bool(outline),
+    )
+
+
+def make_ellipse_roi(
+    x1: float, y1: float, x2: float, y2: float, aspect_ratio: float = 0.6
+) -> Roi:
+    """`new EllipseRoi(x1, y1, x2, y2, aspectRatio)`, `EllipseRoi.java:18-26, 55-81, 121-132`."""
+    from pyfiji.ij1 import roi_decoder                            # noqa: PLC0415
+
+    ratio = min(max(float(aspect_ratio), 0.0), 1.0)               # :20-21
+    vertices = 72                                                 # :12
+    cx = (float(x1) + float(x2)) / 2.0                            # :56
+    cy = (float(y1) + float(y2)) / 2.0                            # :57
+    dx0 = float(x2) - float(x1)                                   # :58
+    dy0 = float(y2) - float(y1)                                   # :59
+    major = math.hypot(dx0, dy0)                                  # :60
+    minor = major * ratio                                         # :61
+    phi_b = math.atan2(dy0, dx0)                                  # :62
+    alpha = phi_b * 180.0 / math.pi                               # :63
+    fxs: list[float] = []
+    fys: list[float] = []
+    for i in range(vertices):                                     # :65-78
+        degrees = i * 360.0 / vertices
+        beta1 = degrees / 180.0 * math.pi
+        dx = math.cos(beta1) * major / 2.0
+        dy = math.sin(beta1) * minor / 2.0
+        beta2 = math.atan2(dy, dx)
+        rad = math.hypot(dx, dy)
+        beta3 = beta2 + alpha / 180.0 * math.pi
+        fxs.append(_f32(cx + math.cos(beta3) * rad))
+        fys.append(_f32(cy + math.sin(beta3) * rad))
+    ix = math.floor(min(fxs))                                     # FloatPolygon.calculateBounds:102
+    iy = math.floor(min(fys))                                     # :103
+    iw = int(max(fxs) - ix + 0.5)                                 # :104
+    ih = int(max(fys) - iy + 0.5)
+    return Roi(
+        ix, iy, iw, ih,
+        type=FREEROI,
+        xs=tuple(fxs),
+        ys=tuple(fys),
+        sub_pixel=True,
+        bounds=None,                                              # :25
+        subtype=roi_decoder.SUBTYPE_ELLIPSE,
+        aspect_ratio=ratio,
+    )
+
+
+def get_ellipse_params(roi: Roi) -> tuple[float, float, float, float, float]:
+    """`EllipseRoi.getParams()`, `EllipseRoi.java:228-236`."""
+    xs, ys = roi.xs, roi.ys
+    vertices = 72                                                 # :12
+    h0, h2 = 0, vertices // 2                                     # :16
+    return (float(xs[h2]), float(ys[h2]), float(xs[h0]), float(ys[h0]), float(roi.aspect_ratio))
+
+
+def make_point_roi(
+    xs, ys=None,
+    *,
+    point_type: int = 0,
+    point_size: int = 1,
+    show_labels: bool = False,
+) -> Roi:
+    """`new PointRoi(...)`, `PointRoi.java:60-115, :549-586`."""
+    if ys is None:
+        xs, ys = [float(xs[0])], [float(xs[1])]
+    fxs = tuple(_f32(v) for v in xs)
+    fys = tuple(_f32(v) for v in ys)
+    if fxs:
+        bx, by = min(fxs), min(fys)
+        bw, bh = max(fxs) - bx, max(fys) - by
+        ix, iy, iw, ih = int_bounds(bx, by, bw, bh, True)
+        bnds = (float(bx), float(by), float(bw), float(bh))
+    else:
+        ix = iy = iw = ih = 0
+        bnds = None
+    return Roi(
+        ix, iy, iw, ih,
+        type=POINT,
+        xs=fxs,
+        ys=fys,
+        sub_pixel=True,
+        bounds=bnds,
+        point_type=int(point_type),
+        point_size=int(point_size),
+        show_labels=bool(show_labels),
+    )
+
+
+def from_polygon_points(
+    xs, ys, roi_type: int, sub_pixel: bool | None = None
+) -> Roi | None:
+    """`new PolygonRoi(..., type)` + `finishPolygon` degenerate guard (`PolygonRoi.java:585-588`)."""
+    n = len(xs)
+    if n < 2 or (roi_type not in (FREELINE, POLYLINE, ANGLE, POINT) and n < 3):
+        return None
+    out = polygon_roi_from_points(xs, ys, roi_type, sub_pixel=sub_pixel)
+    if roi_type not in (FREELINE, POLYLINE, ANGLE, POINT) and (out.width == 0 or out.height == 0):
+        return None
+    return out

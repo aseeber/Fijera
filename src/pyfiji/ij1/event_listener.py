@@ -87,8 +87,6 @@ WHAT IS NOT TRANSCRIBED
 """
 from __future__ import annotations
 
-from pyfiji.ij1.shortfall import NotTranscribed
-
 #: `ij.IJEventListener`'s five constants, `IJEventListener.java:8-13` — the values ij1's
 #: switch at `:23-48` dispatches on. Declared here because this class is the only member of
 #: the interface PyFiji transcribes, and a reader of the switch needs the names to mean
@@ -344,21 +342,8 @@ class EventListener:
             IJ.log(colour_changed("background",                        # :32
                                   _packed_rgb(toolbar.BACKGROUND_COLOR)))
         elif event_id == TOOL_CHANGED:                                 # :34
-            # `:35`'s `IJ.getToolName()` is `Toolbar.getToolName()` (`IJ.java:1698-1699`),
-            # and neither exists in this port: `ij1/toolbar.py` has `TOOL_NAMES`, which
-            # `tool_changed` below is at pains to say is a *different* list — twelve
-            # capitalised button names against the lower-case answers of `Toolbar.getName`'s
-            # switch (`Toolbar.java:825`), which is what the suffix test reads. So the arm
-            # refuses by name rather than guessing a spelling the `"Tool"` test would
-            # mis-answer. It is also unreachable: the three `IJEventListener` ids with no
-            # publisher here are this one and the two colours, and this is the only one of
-            # the three whose *body* needs something the port lacks.
-            raise NotTranscribed(
-                "IJ.getToolName (IJ.java:1698-1699), which is Toolbar.getToolName and "
-                "answers a built-in tool's name in lower case off Toolbar.getName's switch "
-                "(Toolbar.java:825) — ij1/toolbar.py has the twelve capitalised button "
-                "names of TOOL_NAMES and not that switch, and tool_changed's suffix test "
-                "reads the lower-case spelling")
+            name = IJ.get_tool_name()                                  # :35
+            IJ.log(tool_changed(name))                                 # :36
         elif event_id == COLOR_PICKER_CLOSED:                          # :38
             IJ.log(color_picker_closed())                              # :39
         elif event_id == LOG_WINDOW_CLOSED:                            # :41

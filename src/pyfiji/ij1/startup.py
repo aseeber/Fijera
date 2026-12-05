@@ -5,10 +5,10 @@
 dialog with a code-snippet `Choice`, and if the text changed runs it through
 `Interpreter` and saves it via `IJ.saveString`.
 
-Two branches stop on shared unbuilt mechanisms (matching `batch_processor.py`):
-saving a modified startup macro reaches `IJ.saveString`, which is absent from
-`ij1/ij.py`, and inserting a snippet from `Add code:` reaches `TextArea.insert`
-with `getCaretPosition`, which `generic_dialog.Cell` does not carry.
+One branch stops on a shared unbuilt mechanism (matching `batch_processor.py`):
+inserting a snippet from `Add code:` reaches `TextArea.insert` with `getCaretPosition`,
+which `generic_dialog.Cell` does not carry. Saving a modified startup macro is wired
+through `IJ.save_string`.
 """
 from __future__ import annotations
 
@@ -77,11 +77,11 @@ class Startup:
 
     def _save_startup_macro(self, macro_text):
         """`Startup.saveStartupMacro(String)`, `Startup.java:50-52`."""
-        from pyfiji.ij1.shortfall import NotTranscribed
+        from pyfiji.ij1.ij import IJ, get_directory
 
-        raise NotTranscribed(                                                      # :51
-            "PyFiji has no IJ.saveString(String,String) (IJ.java:2287-2289) yet; "
-            f"Startup.java:51 writes {NAME!r} in IJ.getDirectory(\"macros\")")
+        macros_dir = get_directory("macros")
+        path = ("" if macros_dir is None else macros_dir) + NAME
+        IJ.save_string(macro_text, path)                                           # :51
 
     def _show_dialog(self):
         return self.show_dialog()

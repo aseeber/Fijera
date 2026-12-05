@@ -14,13 +14,8 @@ reads `stroke=`, `width=` (or `font=` / `angle=` / `justification=` / `antialias
 `text1=` for a text ROI), `fill=`, `show` (`Show on all Slices` when the image is a
 stack), and `new` (`New overlay`, which marks `roi.name = "new-overlay"`).
 
-Refuses by name on arms whose underlying PyFiji ROI model has no backing field:
-
-* **`PointRoi` type and size** (`PointRoi.java:44-45`, `RoiProperties.java:142-145`,
-  `:218-221`) — `roi.Roi` holds the `POINT` type constant and no point-marker style or
-  size fields.
-* **`listCoordinates` and `listProperties`** (`RoiProperties.java:305-312`, `:380-420`)
-  — the coordinate/property listing tables requested by `"Prop... "` (trailing space).
+`PointRoi` type and size (`RoiProperties.java:142-145`, `:218-221`), `list_coordinates`
+(`:380-413`), and `list_properties` (`:415-420`) are transcribed below.
 
 A text ROI's `updateBounds` (`TextRoi.java:413, 655, 739`) is also omitted when font
 size, justification, or text changes here, because `text_roi.update_bounds` relies on the
@@ -42,11 +37,11 @@ from pyfiji.ij1 import (
     roi as roi_module,
     roi_decoder,
     text_roi,
+    text_window,
     undo,
 )
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `RoiProperties.java:32` — choice labels indexed by `TextRoi` justification (`0..2`).
@@ -80,7 +75,10 @@ class RoiProperties:
         self.roi = roi                                           # :42
         self.show_name = title.startswith("Prop")                # :43
         self.show_list_coordinates = self.show_name and title.endswith(" ")  # :44
-        self.n_properties = 0                                    # :45
+        if self.show_list_coordinates and roi.properties:        # :45
+            self.n_properties = len([ln for ln in roi.properties.splitlines() if ln.strip()])
+        else:
+            self.n_properties = 0
         self.add_to_overlay = (title == "Add to Overlay")        # :46
         self.overlay_options = (title == "Overlay Options")      # :47
         self.overlay = None
@@ -176,13 +174,13 @@ class RoiProperties:
 
         if not is_line:                                          # :140-150
             if is_point:                                         # :141-145
-                raise NotTranscribed(
-                    "RoiProperties on a PointRoi needs PointRoi.getPointType/setPointType "
-                    "and getSize/setSize (RoiProperties.java:142-145, :218-221); PyFiji's "
-                    "roi.Roi carries only the POINT type constant"
-                )
-            gd.add_message("")                                   # :147
-            gd.add_string_field("Fill color:", fillc)            # :148
+                ptype = roi.get_point_type()
+                gd.add_choice("Point type:", list(POINT_TYPES), POINT_TYPES[ptype])
+                psize = roi.get_size()
+                gd.add_choice("Size:", list(POINT_SIZES), POINT_SIZES[psize])
+            else:
+                gd.add_message("")                               # :147
+                gd.add_string_field("Fill color:", fillc)        # :148
 
         ask_show_on_all_slices = (                               # :151
             self.add_to_overlay and self.imp is not None and self.imp.n_slices > 1
@@ -264,7 +262,11 @@ class RoiProperties:
             justification = gd.get_next_choice_index()           # :214
 
         if not is_line:                                          # :216-224
-            fillc = gd.get_next_string()                         # :223
+            if is_point:                                         # :217-221
+                roi.set_point_type(gd.get_next_choice_index())
+                roi.set_size(gd.get_next_choice_index())
+            else:
+                fillc = gd.get_next_string()                     # :223
 
         if ask_show_on_all_slices:                               # :225-231
             overlay_on_all_slices = gd.get_next_boolean()        # :226
@@ -349,16 +351,51 @@ class RoiProperties:
             self.imp.update_and_draw()
 
         if self.list_coordinates:                                # :305-309
-            raise NotTranscribed(
-                "RoiProperties.listCoordinates (RoiProperties.java:380-413) formats a "
-                "coordinate ResultsTable/TextWindow; not transcribed"
-            )
+            self._list_coordinates(roi)
         if self.list_properties and self.n_properties > 0:       # :311-312
-            raise NotTranscribed(
-                "RoiProperties.listProperties (RoiProperties.java:415-420) displays a "
-                "properties TextWindow; not transcribed"
-            )
+            self._list_properties(roi)
         return True                                              # :313
+
+    def _list_coordinates(self, roi) -> None:
+        """`RoiProperties.listCoordinates(Roi)`, `RoiProperties.java:380-413`."""
+        if roi is None:                                          # :381
+            return
+        all_integers = True                                      # :382
+        fpx, fpy = roi.float_polygon()                           # :383
+        fpx = list(fpx)
+        fpy = list(fpy)
+        imp = self.imp                                           # :384
+        title = "Coordinates"                                    # :385
+        if imp is not None:                                      # :386
+            cal = imp.calibration                                # :387
+            height = imp.height                                  # :388
+            for i in range(len(fpx)):                            # :389-392
+                fpx[i] = float(cal.get_x(fpx[i]))
+                fpy[i] = float(cal.get_y_with_height(fpy[i], height))
+            if cal.pixel_width != 1.0 or cal.pixel_height != 1.0:  # :393-394
+                all_integers = False
+            title = imp.title                                    # :395
+        if all_integers:                                         # :397-404
+            for xv, yv in zip(fpx, fpy):
+                if not float(xv).is_integer() or not float(yv).is_integer():
+                    all_integers = False
+                    break
+        rt = results_table.ResultsTable()                        # :405
+        rt.set_precision(0 if all_integers else analyzer.precision)  # :406
+        for xv, yv in zip(fpx, fpy):                             # :407-411
+            rt.increment_counter()
+            rt.add_value("X", xv)
+            rt.add_value("Y", yv)
+        rt.show(f"XY_{title}")                                   # :412
+
+    @staticmethod
+    def _list_properties(roi) -> None:
+        """`RoiProperties.listProperties(Roi)`, `RoiProperties.java:415-420`."""
+        props = roi.properties                                   # :416
+        if props is None:                                        # :417
+            return
+        props = props.replace(": ", "\t")                        # :418
+        text_window.open_string_window("Properties", "Key\tValue", props, 300, 300)  # :419
 
     def show_image_dialog(self, name):
         """`RoiProperties.showImageDialog(String)`, `RoiProperties.java:356-378`."""

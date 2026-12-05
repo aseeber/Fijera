@@ -61,11 +61,6 @@ WHAT IS NOT HERE, each named at its site
 
   * **Mixed bit-depth stacks** (`:349-363` outside the DICOM arm) — refused in
     `_read_planes`.
-  * **DICOM**, twice — the unconditional re-sort at `:224-225` and `DicomTools.sort`
-    on the finished stack at `:410-424`. ADR 0012 has no DICOM reader, so nothing can
-    reach either with real files; the *branches* are reachable through an `Info`
-    property alone, which is why they raise rather than being absent.
-  * **`sortByMetaData`**, which reads each file's TIFF description. Only DICOM uses it.
   * **The macro Recorder** (`:454-484`), which is what `defaultBitDepth` exists for.
   * **`textValueChanged`** (`:788-802`) — the live Count update as a path or filter is
     typed. It relists the directory on every keystroke and the count it maintains is
@@ -773,15 +768,8 @@ class FolderOpener:
             return None
         IJ.show_status("")                                     # :222
         t0 = time.monotonic()                                  # :223
-        if dicom_images and not self.sort_file_names:           # :224-225
-            raise NotTranscribed(
-                "FolderOpener re-sorts a DICOM folder numerically whatever the "
-                "checkbox says (FolderOpener.java:224-225) and then sorts the "
-                "finished stack by series number through DicomTools.sort "
-                "(:411-412). Neither is transcribed, and neither can be: ADR 0012 "
-                "has no DICOM reader, so nothing can reach this with real DICOM "
-                "files. Named because the *branch* is reachable — an Info property "
-                "containing 7FE0,0010 is all it takes")
+        if dicom_images and not self.sort_file_names:           # :226-227
+            file_list = sort_numerically(file_list)
 
         if self.n_files < 1:                                   # :227-228
             self.n_files = len(file_list)
@@ -1024,12 +1012,33 @@ class FolderOpener:
             if cal.pixel_width != 1.0 and cal.pixel_depth == 1.0:  # :406-407
                 cal.pixel_depth = cal.pixel_width
             imp2.calibration = cal
-        if self._info1 is not None and self._info1.rfind("7FE0,0010") > 0:
-            raise NotTranscribed(                              # :410-424
-                "the first file's Info contains 7FE0,0010, so FolderOpener sorts "
-                "the finished stack with DicomTools.sort and reads a voxel depth "
-                "out of it (FolderOpener.java:410-424). ADR 0012 has no DICOM "
-                "reader")
+        if self._info1 is not None and self._info1.rfind("7FE0,0010") > 0:  # :410-424
+            from pyfiji.ij1 import dicom_tools, image_stack
+
+            if is_virtual:
+                stack = planes
+                if self.sort_by_meta_data:                     # :411-412
+                    stack = dicom_tools.sort(stack)
+                imp2.set_stack(None, stack, imp2.image_type)   # :413
+            else:
+                stack = image_stack.stack_of(imp2)
+                if self.sort_by_meta_data:                     # :411-412
+                    stack = dicom_tools.sort(stack)
+                arr = np.stack(
+                    [stack.get_pixels(i) for i in range(1, stack.size() + 1)]
+                )
+                imp2.set_stack(None, ArrayPlanes(arr), imp2.image_type)  # :413
+                imp2.slice_labels = [
+                    stack.get_slice_label(i) for i in range(1, stack.size() + 1)
+                ]
+            voxel_depth = dicom_tools.get_voxel_depth(stack)   # :414
+            if voxel_depth > 0.0:                              # :415-419
+                cal = imp2.calibration
+                cal.pixel_depth = voxel_depth
+                imp2.calibration = cal
+            if imp2.image_type in (GRAY16, GRAY32):            # :420-423
+                imp2.set_display_range(self._min, self._max)
+                imp2.update_and_draw()
         if imp2.stack_size() == 1:                             # :425-431
             # `list[start-1]`, clamped — the one place the *file name* survives
             # into the result, and only when there is exactly one slice.

@@ -571,27 +571,6 @@ class SimpleCommands:
             IJ.run_macro_file("ij.jar:InvertAllLuts", None)
         # :61 — no `else`.
 
-    @staticmethod
-    def refuse(arg):
-        """The mechanism sentence for one argument, raised.
-
-        A method rather than an inline `raise` at every call site, because `NOT_TRANSCRIBED`
-        is then the single place a mechanism is named and `tests/test_simple_commands.py` can
-        walk it. The four arms below that have a body worth transcribing call this at the line
-        they stop on, so the citation in the sentence is the line and not the arm.
-
-        **This said *"each of the eleven sites"* and there were fifteen on the commit that
-        wrote it** — `beded33`, [#147](https://github.com/aseeber/PyFiji/issues/147). Not
-        drift: never true. `docs/wayfinder/the-claim-and-the-row.md` §2 quotes this very
-        sentence as a specimen of a number whose **noun** is wrong (*"call sites, not
-        entries"*) and reads it as a false positive for a counting rule; the noun was right
-        and the number was not, which is the case that measurement did not consider. So the
-        number is deleted rather than corrected, which is §2's own prescription — *"write
-        'read it off `len()`' and stop"*. Fourteen today, and nothing should have to know
-        that.
-        """
-        raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[arg]} yet")
-
     # -- the four that run --------------------------------------------------
     def rename(self):
         """rename, SimpleCommands.java:106-113 — `Image ▸ Rename...` and the ROI popup's row.

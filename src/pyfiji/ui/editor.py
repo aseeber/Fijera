@@ -137,6 +137,9 @@ class Editor(PlugInFrame):
         #: `:96` — set by `installMacros:386` when the text says `//@AutoInstallAndHide`, read
         #: by `create:351,356`. Always false here: `installMacros` is a named absence.
         self.dont_show_window = False
+        self.installer = None
+        self.reject_macros_msg = None
+        self.macros_menu = None
         #: `:101` — `isMacroWindow`, written by `setIsMacroWindow:1695` and read by
         #: `runMacro:1152`. Kept for the setter's sake; the reader is not built.
         self.is_macro_window = False
@@ -338,8 +341,14 @@ class Editor(PlugInFrame):
         self.language = (editor.language_for(name)                # :327-333
                          if self.run_bar else None)
         if text.startswith("//@AutoInstall") and name.endswith((".ijm", ".txt")):   # :334
-            editor.refuse("installer")                           # :336
-        # `:340-345` — show() and the dontShowWindow dispose. See the module docstring.
+            install_in_plugins = "Tool." not in name              # :335
+            self.install_macros(text, install_in_plugins)         # :336
+            if text.startswith("//@AutoInstallAndHide"):          # :337
+                self.dont_show_window = True                      # :338
+        # `:340-345` — show() and the dontShowWindow dispose.
+        if self.dont_show_window:                                 # :342
+            self.close()                                          # :343
+            self.dont_show_window = False                         # :344
         if name == editor.INTERACTIVE_NAME:                       # :346
             self.enter_interactive_mode()                         # :347
             txt = self.ta.toPlainText()                           # :348
@@ -355,6 +364,31 @@ class Editor(PlugInFrame):
         #: because ij1 sets it here and a reader of `:1063` is owed the write.
         self.check_for_curly_quotes = True                        # :352
         self.changes = False                                      # :353
+
+    def install_macros(self, text, install_in_plugins_menu=False):
+        """`Editor.installMacros(String, boolean)`, `Editor.java:366-386`."""
+        from pyfiji.ij1 import macro_installer, menus
+        from pyfiji.ij1.ij import IJ
+
+        if self.reject_macros_msg is not None:                    # :367
+            if len(self.reject_macros_msg) > 0:                   # :368
+                IJ.show_message("", self.reject_macros_msg)       # :369
+            return                                                # :370
+        installer = macro_installer.MacroInstaller()              # :379
+        self.installer = installer
+        installer.set_file_name(self.get_title())                 # :380
+        if self.macros_menu is not None:
+            rows, count = macro_installer.install(
+                text, macros_menu=self.macros_menu, installer=installer,
+            )                                                     # :381
+            if install_in_plugins_menu or count > 0:              # :382
+                macro_installer.install(text, installer=installer)  # :383
+        else:
+            macro_installer.install(
+                text, macros_menu=menus.macros_menu(), installer=installer,
+            )                                                     # :381
+        self.dont_show_window = installer.is_auto_run_and_hide()  # :384
+        editor.set_current_macro_editor(self)                     # :385
 
     def create_macro(self, name, text):
         """createMacro(String,String), Editor.java:355-357 — `create(name, text)` and nothing else.
@@ -505,14 +539,18 @@ class Editor(PlugInFrame):
         spawning a background `MacroRunner` thread (`:516-519`), so callers and headless Qt
         tests observe the macro's effects immediately without thread races.
 
-        `debug=True` (`:517-518`) calls `editor.refuse("interpreter")` because the `Debugger`
+        `debug=True` (`:517-518`) raises `NotTranscribed` because the `Debugger`
         interface (`debug:1706-1776`) is unbuilt. `:515`'s `doInclude(text)` is not called
         here, matching `Macro_Runner.run_macro_file`.
         """
         from pyfiji.ij1.macro_runner import Macro_Runner
+        from pyfiji.ij1.shortfall import NotTranscribed
 
         if debug:                                                 # :517-518
-            editor.refuse("interpreter")
+            raise NotTranscribed(
+                "PyFiji has no ij.macro.Debugger (Editor.runMacro(true), "
+                "Editor.java:517-518) yet"
+            )
         if self.path is not None:                                 # :484-485
             Macro_Runner.file_path = self.path
         title = self.get_title()
@@ -1194,3 +1232,109 @@ class Editor(PlugInFrame):
             (hint.width(), hint.height()))                         # :264
         if location is not None:                                   # :265-266
             self.move(*location)                                   # :274
+
+    # -- evaluateLine, print, clipboard & Info, :633-841 --------------------
+    def evaluate_line(self):
+        """`Editor.evaluateLine()`, `Editor.java:633-652` — run selection or current line."""
+        from PySide6.QtGui import QTextCursor
+
+        cursor = self.ta.textCursor()
+        start = cursor.selectionStart()                           # :634
+        end = cursor.selectionEnd()                               # :635
+        if end > start:                                           # :636
+            self.run_macro_text(False)                            # :637
+            return
+        text = self.get_text()                                    # :638
+        if not text:
+            return
+        while start > 0:                                          # :639
+            start -= 1                                            # :640
+            if text[start] == "\n":                               # :641
+                start += 1                                        # :642
+                break
+        n = len(text)
+        while end < n:                                            # :644-648
+            if text[end] == "\n":
+                break
+            end += 1
+        cursor.setPosition(start)                                 # :649
+        cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)  # :650
+        self.ta.setTextCursor(cursor)
+        self.run_macro_text(False)                                # :651
+
+    def print_text(self):
+        """`Editor.print()`, `Editor.java:654-665` — print text via Qt `QPrintDialog`/`QPrinter`."""
+        from PySide6.QtGui import QPainter
+        from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+        from pyfiji.ij1.ij import IJ
+
+        qprinter = QPrinter(QPrinter.PrinterMode.ScreenResolution)
+        if not IJ.macro_running():
+            dlg = QPrintDialog(qprinter, self)
+            if dlg.exec() != QPrintDialog.DialogCode.Accepted:
+                return
+        painter = QPainter(qprinter)
+        if painter.isActive():
+            try:
+                self.print_string(qprinter, painter, self.get_text())
+            finally:
+                painter.end()
+
+    def print_string(self, qprinter, painter, text):
+        """`Editor.printString(...)`, `Editor.java:667-720`."""
+        font = ij_font(10)                                        # :686
+        painter.setFont(font)                                     # :687
+        fm = painter.fontMetrics()                                # :688
+        font_height = fm.height()                                 # :689
+        font_descent = fm.descent()                               # :690
+        margin = 30                                               # :671-673
+        page_rect = qprinter.pageLayout().paintRectPixels(qprinter.resolution())
+        page_height = max(font_height + margin, int(page_rect.height()) - margin)  # :685
+        cur_height = margin                                       # :691
+        for line in text.splitlines():                            # :694
+            detabbed = editor.detab_line(line)                    # :696
+            if (cur_height + font_height) > page_height:          # :697
+                qprinter.newPage()                                # :702
+                painter.setFont(font)                             # :704
+                cur_height = margin                               # :705
+            cur_height += font_height                             # :707
+            painter.drawText(margin, cur_height - font_descent, detabbed)  # :709
+
+    def copy(self):
+        """`Editor.copy()`, `Editor.java:757-767`."""
+        from pyfiji.ij1 import clipboard
+
+        cursor = self.ta.textCursor()
+        s = cursor.selectedText().replace("\u2029", "\n")         # :759
+        clipboard.copy_text(s)                                    # :762-763
+        return True                                               # :764
+
+    def cut(self):
+        """`Editor.cut()`, `Editor.java:769-777`."""
+        if self.copy():                                           # :770
+            cursor = self.ta.textCursor()
+            if cursor.hasSelection():                             # :771-773
+                cursor.removeSelectedText()
+                self.ta.setTextCursor(cursor)
+
+    def paste(self):
+        """`Editor.paste()`, `Editor.java:795-811`."""
+        from pyfiji.ij1 import clipboard
+
+        s = clipboard.paste_text()                                # :801
+        cursor = self.ta.textCursor()
+        cursor.insertText(s)                                      # :807
+        self.ta.setTextCursor(cursor)
+        self.check_for_curly_quotes = True                        # :810
+
+    def copy_to_info(self):
+        """`Editor.copyToInfo()`, `Editor.java:827-841`."""
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.window_manager import WindowManager
+
+        imp = WindowManager.current_image                         # :828
+        if imp is None:                                           # :829
+            IJ.no_image()                                         # :830
+            return                                                # :831
+        text = self._selected_or_all_text()                       # :833-839
+        imp.set_property("Info", text)                            # :840

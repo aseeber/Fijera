@@ -107,16 +107,16 @@ own `catch (Throwable)` (`:203-206`) one level *below* where `Executer`'s lives.
 divergences remain and both are ADR 0009's already: **no thread priority** (`:81`
 lowers it and Python exposes none portably) and **daemon**, where ij1's is not.
 
-WHAT IS REFUSED, BY NAME
-========================
-`openFile` (`:172-207`) forks **six** ways and two are built:
+WHAT IS WIRED
+=============
+`openFile` (`:172-207`) forks **six** ways and all six are built:
 
     a plain file, normal drop      Opener.openAndAddToRecent      BUILT (:194)
-    a directory, normal drop       openDirectory -> FolderOpener  refused (:182, :209-219)
-    a directory, right-edge drop   IJ.run("Image Sequence...")    refused (:180)
-    .tif/.TIF/.tiff, right edge    FileInfoVirtualStack           refused (:184-185)
+    a directory, normal drop       openDirectory -> FolderOpener  BUILT (:182, :209-219)
+    a directory, right-edge drop   IJ.run("Image Sequence...")    BUILT (:180)
+    .tif/.TIF/.tiff, right edge    FileInfoVirtualStack           BUILT (:184-185)
     .avi/.AVI, right edge          IJ.run("AVI...")               BUILT (:186-187)
-    .txt, right edge               TextReader                     refused (:188-191)
+    .txt, right edge               TextReader                     BUILT (:188-191)
 
 The extension tests are ij1's own and they are **not** uniformly case-insensitive:
 `.tif`, `.TIF` and `.tiff` are tested but **`.TIFF` is not**, and `.txt` has no
@@ -458,20 +458,30 @@ class DragAndDrop:
                 IJ.log(f"<<PyFiji: {_name_of(item)} is not transcribed — {e}>>")
 
     def open_url(self, url: str | None) -> None:
-        """openURL, DragAndDrop.java:165-169 — `IJ.open(url)` behind a null test.
-
-        **Not built**, and it is a different reader rather than a missing line:
-        `IJ.open(String)` routes a URL through `Opener.openURL`, whose warm-cache half
-        is all `ij1/opener.py` has (ADR 0012). A drop from a browser is the entry
-        point, and it needs the cold path — a socket, a content-type sniff and the
-        extension chain at `Opener.java:455-473`.
-        """
+        """openURL, DragAndDrop.java:165-169 — `IJ.open(url)` behind a null test."""
         if url is None:                                           # :167
             return
-        raise NotTranscribed(
-            f"DragAndDrop.openURL({url!r}) — IJ.open(url) reaches Opener.openURL's "
-            "cold path (Opener.java:455-473), and ij1/opener.py has only the warm "
-            "half (ADR 0012)")
+        IJ.open(url)                                              # :168
+
+    def open_directory(self, path_obj: pathlib.Path, path: str | None):
+        """`DragAndDrop.openDirectory(File, String)`, `DragAndDrop.java:209-219`."""
+        from pyfiji.ij1 import folder_opener
+
+        if path is None:                                          # :210
+            return None
+        dir_path = ij_module.add_separator(path)                  # :211
+        try:
+            raw_names = os.listdir(str(path_obj))                 # :212
+        except OSError:
+            return None
+        names = folder_opener.trim_file_list(raw_names)           # :213
+        if names is None:                                         # :214
+            return None                                           # :215
+        fo = folder_opener.FolderOpener()                         # :216
+        fo.directory = dir_path                                   # :217
+        fo.directory_set = True
+        fo.run("")                                                # :218
+        return WindowManager.current_image
 
     # -- openFile's five arms, :172-207 -----------------------------------
     def open_file(self, f):
@@ -547,16 +557,11 @@ class DragAndDrop:
         is_zarr_store = name.lower().endswith((".ome.zarr", ".zarr"))
         if path.is_dir() and not is_zarr_store:                  # :178
             if self.open_as_virtual_stack:
-                raise NotTranscribed(                             # :180
-                    'DragAndDrop.openFile\'s right-edge directory arm — '
-                    'IJ.run("Image Sequence...", "open=[...] sort use") '
-                    "(DragAndDrop.java:180), which is FolderOpener driven with "
-                    "`use` (a virtual stack) and `sort`; #41 built the dialog and "
-                    "the plain import, neither of those two options")
-            raise NotTranscribed(                                 # :182, :209-219
-                "DragAndDrop.openDirectory (DragAndDrop.java:209-219) — "
-                "trimFileList then FolderOpener.run over the whole folder; #41 "
-                "built FolderOpener's dialog and import but not this entry")
+                executer.run_with_options(                        # :180
+                    "Image Sequence...", f"open=[{resolved}] sort use"
+                )
+                return WindowManager.current_image
+            return self.open_directory(path, resolved)            # :182
         # :184-194 is one `if/else if/else if/else` chain and it is transcribed as one:
         # the final `else` catches both *not a right-edge drop* and *a right-edge drop whose
         # suffix matched none of the three*, which is why the flag is re-tested on each arm
@@ -564,11 +569,10 @@ class DragAndDrop:
         # uneven on purpose — see VIRTUAL_STACK_TIFF_SUFFIXES.
         imp = None
         if self.open_as_virtual_stack and name.endswith(VIRTUAL_STACK_TIFF_SUFFIXES):  # :184
-            raise NotTranscribed(
-                "DragAndDrop.openFile's right-edge TIFF arm — "
-                "FileInfoVirtualStack (DragAndDrop.java:184-185), a stack "
-                "whose planes are read on demand; PyFiji reads every plane "
-                "eagerly (ADR 0007)")
+            from pyfiji.ij1.file_info_virtual_stack import FileInfoVirtualStack
+
+            FileInfoVirtualStack().run(resolved)                  # :185
+            imp = WindowManager.current_image
         elif self.open_as_virtual_stack and name.endswith(VIRTUAL_STACK_AVI_SUFFIXES):  # :186
             # **One statement, and what it reaches is a different arm of `AVI_Reader` from
             # the one `File ▸ Open...` reaches.** `IJ.run(String,String)` sets the macro
@@ -587,10 +591,13 @@ class DragAndDrop:
             executer.run_with_options(                            # :187
                 "AVI...", "open=[" + resolved + "] use")
         elif self.open_as_virtual_stack and name.endswith(VIRTUAL_STACK_TEXT_SUFFIXES):  # :188
-            raise NotTranscribed(
-                "DragAndDrop.openFile's right-edge text arm — TextReader "
-                "(DragAndDrop.java:188-191), which reads a table of numbers "
-                "as pixels; PyFiji has no TextReader")
+            from pyfiji.ij1.image_plus import GRAY32, ImagePlus
+            from pyfiji.ij1.text_reader import TextReader
+
+            ip = TextReader().open_path(resolved)                 # :189
+            if ip is not None:                                    # :190
+                imp = ImagePlus(name, ip, GRAY32)                 # :191
+                imp.show()                                        # :191
         else:                                                     # :192
             imp = self._open_and_add_to_recent(resolved)          # :193-194
         # :196-198 — three setters, after the open and only for a file.
