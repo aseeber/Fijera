@@ -14,29 +14,33 @@ knows nothing about what is below the canvas, so a subclass fills `self.selector
 `set_slider_height` and the base class lays it out. `StackWindow` puts scrollbars there;
 this puts one panel.
 
-FOUR OF THE FIVE BUTTONS ARE BUILT AND NOT WIRED, AND THAT IS THE ROW'S SHAPE
-=============================================================================
+ALL FIVE BUTTONS ARE WIRED
+=========================
 A click on `Analyze ▸ Histogram` or on `Analyze ▸ Distribution...` draws the picture and
-shows the window; of the five controls under it, `List` runs and the other four are four
-separate absences, each named in
-`ij1/histogram_window.NOT_TRANSCRIBED`. They are **built** rather than omitted because
-`setup:196` and `:208-217` decide the row's width from the source image and the stack
-flag, so a window with the buttons left out is a different size and a different picture —
-and `command-effects.tsv:356`'s `img.win=1576,153,326,334` is a committed cell about
-exactly that. Pressing one raises by name through
-`histogram_window.HistogramWindow.action_performed`, which is `ij1/`'s own refusal and not
-a Qt one.
+shows the window; all five controls (`List`, `Copy`, `Log`, `Live`, `RGB`) dispatch through
+`histogram_window.HistogramWindow.action_performed`. `Copy` installs a system clipboard
+listener (`QGuiApplication.clipboard().setText`) on `ij1/histogram_window.copy_text_listener`,
+and `Live` connects a Qt `Signal(bool)` to update the button's bold/red active state on
+the GUI thread while stopping the background thread and listeners on `close()` / `_dispose()`.
 
 `TrimmedButton` is a `QPushButton` here for `ui/channels.py`'s reason, word for word: the
 class subtracts a trim from its minimum width, `setup:198` computes that trim as
 `IJ.isMacOSX()?6:0`, and ADR 0001 pins the platform at Windows — so the trim is 0 and the
 class is an AWT `Button`.
 """
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from pyfiji.ij1 import histogram_window
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ui.image_window import ImageWindow
+
+
+def _copy_to_clipboard(text: str) -> None:
+    """Copy histogram text onto the system clipboard (`HistogramWindow.java:544-545`)."""
+    clipboard = QGuiApplication.clipboard()
+    if clipboard is not None:
+        clipboard.setText(text)
 
 #: `:218-219` — `new Label(" ")` twice, the *value* and *count* readout
 #: `mouseMoved:233-246` writes into. A single space, which is what gives them a height
@@ -74,12 +78,19 @@ class HistogramWindow(ImageWindow):
     #: name is the disjunction's rather than this class's so that a future `ui/plot_window`
     #: sets the same flag instead of adding a second one nothing reads.
     IS_HISTOGRAM_OR_PLOT_WINDOW = True
+    live_state_changed = Signal(bool)
 
     def __init__(self, app, window):
         #: The ij1-layer window: the fields, the drawing and `getResultsTable`. Held
         #: rather than mixed in, so the arithmetic stays importable without Qt.
         self.window = window                                  # :58-72 / :103-107, run
+        self.live_button: QPushButton | None = None
         super().__init__(app, window.imp)                     # super(imp)
+        self._live_connected = True
+        self.live_state_changed.connect(self._update_live_button)
+        self.window.live_state_listener = self.live_state_changed.emit
+        if histogram_window.copy_text_listener is None:
+            histogram_window.copy_text_listener = _copy_to_clipboard
         self._add_buttons()                                   # :71 / :160, setup(srcImp)
         self._place()                                         # :222, pack()
         self.refresh()
@@ -90,8 +101,7 @@ class HistogramWindow(ImageWindow):
         `FlowLayout(FlowLayout.RIGHT, hgap, 0)` is a trailing stretch and a spacing here;
         the two `Label`s at `:218-219` are **not added to the panel** in ij1 — they are
         fields the window draws into through `drawValueAndCount:248`, which paints on the
-        *canvas* and not on a widget. They are built anyway, as ij1 builds them, and they
-        are the one part of this method with no visible effect until `Live` is wired.
+        *canvas* and not on a widget. They are built anyway, as ij1 builds them.
         """
         panel = QWidget(self)                                 # :195
         column = QVBoxLayout(panel)
@@ -108,6 +118,8 @@ class HistogramWindow(ImageWindow):
                 lambda _checked=False, name=label: self._pressed(name))
             row.addWidget(button)
             self.buttons.append(button)
+            if label == "Live":
+                self.live_button = button
         column.addLayout(row)
         self.value = QLabel(BLANK_LABEL, panel)               # :218
         self.count = QLabel(BLANK_LABEL, panel)               # :219
@@ -118,17 +130,36 @@ class HistogramWindow(ImageWindow):
         from pyfiji.ij1 import image_window as iw
         self.set_slider_height(panel.height() + iw.VGAP)
 
-    def _pressed(self, label):
-        """`actionPerformed`, `:566-582` — five buttons, four named absences.
+    def _update_live_button(self, active: bool) -> None:
+        """`createListeners:708-712` / `removeListeners:720-724` — bold + red when live."""
+        if self.live_button is None:
+            return
+        font = self.live_button.font()
+        font.setBold(bool(active))
+        self.live_button.setFont(font)
+        self.live_button.setStyleSheet("color: red;" if active else "color: black;")
 
-        The raise is the ij1-layer class's, so the sentence a user sees is the one
-        `tools/silent_arms.py` and `claim_audit` read out of `ij1/`.
-        """
-        try:
-            self.window.action_performed(label)
-        except NotTranscribed as exc:
-            from pyfiji.ij1.ij import IJ
-            IJ.show_status(str(exc))
+    def _pressed(self, label):
+        """`actionPerformed`, `:566-582` — dispatch button click to ij1 window."""
+        self.window.action_performed(label)
+
+    def close(self):
+        """Stop live tracking and close the histogram window."""
+        self.window.close()
+        return super().close()
+
+    def _dispose(self):
+        """Stop live tracking, disconnect signals, and dispose of the widget."""
+        if getattr(self, "_live_connected", False):
+            self._live_connected = False
+            try:
+                self.live_state_changed.disconnect(self._update_live_button)
+            except (RuntimeError, TypeError):
+                pass
+        if getattr(self, "window", None) is not None:
+            self.window.live_state_listener = None
+            self.window.close()
+        super()._dispose()
 
     def get_results_table(self):
         """`getResultsTable()` — forwarded, because `HistogramPlot.show:373` asks the

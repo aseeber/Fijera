@@ -37,14 +37,39 @@ and puts the baseline at `h - getDescent()`, so the same string in the same pixe
 and `get_string_rect` grew a `family` argument here and why this module passes `FAMILY` at
 every call.
 
-WHAT A DEFAULT PLOT DOES NOT DO, AND IT IS MOST OF THE CLASS
-============================================================
-Legends, bar charts, filled and custom curves, error bars, arrows, boxplots, log axes,
-category axes, scientific notation, high-resolution scaling, freezing, plot stacks and the
-`PlotWindow` button row are all named in `NOT_TRANSCRIBED` and raise by name. Two of the
-four rows this class gates build a line and nothing else: `ProfilePlot.getPlot:132` is
-`new Plot(title, xLabel, yLabel, xValues, yValues)` with no call after it but a conditional
-`setLimits`.
+WHAT A PLOT DRAWS, AND WHAT REMAINS UNTRANSCRIBED
+================================================
+Line curves, all markers (circles, X, boxes, triangles, crosses, diamonds, dots,
+connected circles, custom macro-code symbols), bars, separated bars, filled curves,
+Y and X error bars, arrows/vectors, rectangles, boxplots (`SHAPES`), legends (9-position
+plus auto-placement, bottom-up, transparent), log axes, scientific notation
+(`drawExpString`), category axes (`{a,b,c}`), super-/subscript axis labels (`^^`/`!!`),
+plot stacks (`PlotVirtualStack`), and frozen updates are transcribed.
+
+Only two fractional-font mechanisms remain in `NOT_TRANSCRIBED`: `"smallfont"`
+(`scFontMedium`, 10/12 of font size when tick numbers overflow) and `"scale"`
+(`makeHighResolution` / `scale != 1.0`), per `#18`'s integer glyph-size rule in
+`glyph_pixels.txt` (`9, 12, 14, 15, 18`).
+
+    Plot(title, x_label, y_label, x, y, flags)   :251-259      the one ProfilePlot builds
+    get_default_flags()                          :705-712      and what PlotWindow's two
+                                                               statics take out of it
+    draw()                                       :1694-1701    range, canvas, contents
+    get_blank_processor()                        :1979-2017    the canvas and the margins
+    make_margin_values()                         :2020-2040
+    make_range_get_steps()                       :2043-2139    and it draws the axes
+    draw_axes_ticks_grid_numbers(steps)          :2499-2797
+    string_to_pixels(label)                      :2871-2973    an axis label, rasterised
+    draw_contents(ip)                            :1915-1975    objects, then the frame
+    draw_plot_object(obj, ip)                    :3021-3246    XY_DATA, ARROWS, SHAPES,
+                                                               LINE, LABEL, LEGEND
+    draw_shape / fill_shape                      :3301, :3394  all standard + CUSTOM symbols
+    draw_bar_chart / draw_float_polyline_filled  :3249, :3510
+    draw_legend / legend_rect / auto_legend_pos  :3581-3722
+    set_style(i, style) / set_plot_object_style  :1409-1437    and to_shape :790-823
+    draw_float_polyline(ip, x, y, n)             :3482-3505
+    adjust_calibration(cal)                      :1611-1626
+    get_image_plus() / show() / add_to_stack()   :1559-1689    plus PlotVirtualStack
 
 **The third is one word longer and that word is four more drawing passes.**
 `ZAxisProfiler:108` is `setStyle(0, "black, gray, 1, connected")`, whose fourth item turns
@@ -75,6 +100,7 @@ from pyfiji.ij1 import image_processor, plot_window
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.virtual_stack import VirtualStack
 
 # ---------------------------------------------------------------------------
 # Flags, shapes and the eight constants a margin is built from
@@ -103,9 +129,7 @@ Y_LOG_TICKS = 0x2000                                          # :106
 #: *subtract* from this, they do not add. `get_default_flags` is the only producer.
 DEFAULT_FLAGS = X_NUMBERS + Y_NUMBERS + X_GRID + Y_GRID + X_LOG_TICKS + Y_LOG_TICKS
 
-#: `:43-68` — the shapes. `LINE` is the only one this module draws; the rest are spelled
-#: out so `NOT_TRANSCRIBED["shapes"]`'s refusal is reached by the number ij1 would have
-#: dispatched on rather than by a name this port invented.
+#: `:43-68` — the curve and marker shapes.
 CIRCLE = 0                                                    # :43
 X_MARKER = 1                                                  # :45, ij1's `X`
 LINE = 2                                                      # :47
@@ -120,10 +144,26 @@ FILLED = 10                                                   # :63
 BAR = 11                                                      # :66
 SEPARATED_BAR = 12                                            # :68
 
+SHAPE_NAMES = (                                               # :71-73
+    "Circle", "X", "Line", "Box", "Triangle", "+", "Dot",
+    "Connected Circles", "Diamond", "Custom", "Filled", "Bar",
+    "Separated Bars",
+)
+
 #: `:31` — justification, which is `ImageProcessor`'s three integers under three names.
 LEFT = image_processor.LEFT_JUSTIFY
 CENTER = image_processor.CENTER_JUSTIFY
 RIGHT = image_processor.RIGHT_JUSTIFY
+
+#: `:35-41` — legend positions and flags.
+TOP_LEFT = 0x90                                               # :35
+TOP_RIGHT = 0xA0                                              # :35
+BOTTOM_LEFT = 0xB0                                            # :35
+BOTTOM_RIGHT = 0xC0                                           # :35
+AUTO_POSITION = 0x80                                          # :35
+LEGEND_POSITION_MASK = 0xF0                                   # :37
+LEGEND_BOTTOM_UP = 0x100                                      # :39
+LEGEND_TRANSPARENT = 0x200                                    # :41
 
 LEFT_MARGIN = 65                                              # :135
 RIGHT_MARGIN = 18                                             # :138
@@ -165,38 +205,41 @@ STYLE = "PLAIN"
 MAX_INTERVALS = 12
 TICK_LENGTH = 7
 MINOR_TICK_LENGTH = 3
+LEGEND_PADDING = 4                                            # :156
+LEGEND_LINELENGTH = 20                                        # :157
+RELATIVE_ARROWHEAD_SIZE = 0.2                                 # :159
+MIN_ARROWHEAD_LENGTH = 3                                      # :160
+MAX_ARROWHEAD_LENGTH = 20                                     # :161
+MULTIPLY_SYMBOL = "\u00B7"                                    # :162
+SEPARATED_BAR_WIDTH = 0.5                                     # :209
 
 X_RANGE, Y_RANGE = 0x1, 0x2                                   # :114, :116
+ALL_AXES_RANGE = X_RANGE | Y_RANGE                            # :118
+COPY_SIZE = 0x10                                              # :121
+COPY_LABELS = 0x20                                            # :123
+COPY_LEGEND = 0x40                                            # :125
+COPY_AXIS_STYLE = 0x80                                        # :127
+COPY_CONTENTS_STYLE = 0x100                                   # :129
+COPY_EXTRA_OBJECTS = 0x200                                    # :131
+
+_FLOAT_MIN_VALUE = 1.401298464324817e-45
+_STYLE_INT_TO_NAME = ("PLAIN", "BOLD", "ITALIC", "BOLDITALIC")
+_STYLE_NAME_TO_INT = {name: idx for idx, name in enumerate(_STYLE_INT_TO_NAME)}
+
+
+def _derive_font(font_tuple, style, size):
+    """Derive `(family, style_name, float_size)` from an existing font tuple."""
+    family, cur_style, _cur_size = font_tuple
+    if isinstance(style, str):
+        new_style = style
+    elif int(style) < 0:
+        new_style = cur_style
+    else:
+        new_style = _STYLE_INT_TO_NAME[int(style) & 0x3]
+    return (family, new_style, float(size))
 
 
 NOT_TRANSCRIBED = {
-    "shapes": (
-        "ij.gui.Plot's bar, filled and custom curves, error bars, arrows and shapes -- "
-        "drawShape:3345-3376's CUSTOM arm, drawBarChart:3249-3298, filled curves at "
-        "drawPlotObject:3035-3038, error bars at drawPlotObject:3042-3045, and the "
-        "ARROWS and SHAPES object types at :3078-3205"),
-    "legend": (
-        "ij.gui.Plot's legend -- addLegend:944-1014, drawLegend:3581-3684, legendRect:3685 "
-        "and autoLegendPosition:3702, which measure every curve's label and place a box "
-        "that can be in any of nine positions. pp.legend is null on every plot the three "
-        "profile rows make, so drawContents:1971's guard is false and the arm is unreached "
-        "rather than skipped"),
-    "log": (
-        "ij.gui.Plot's logarithmic axes -- the X_LOG_NUMBERS/Y_LOG_NUMBERS arms of "
-        "make_range_get_steps and of draw_axes_ticks_grid_numbers, plus drawExpString:2825 "
-        "for the mantissa-and-exponent numbers they and the scientific-notation arm share. "
-        "A default plot has neither flag and getDigits returns a non-negative digit count "
-        "for every range the three profile rows produce"),
-    "categories": (
-        "ij.gui.Plot's category axes -- labelsInBraces:2801-2812 and the xCats/yCats arms "
-        "of draw_axes_ticks_grid_numbers, where an axis label of the form {a,b,c} replaces "
-        "the numbers with text and suppresses the axis label itself. Nothing in the 1.54p "
-        "tree writes such a label except a caller of setXYLabels"),
-    "superscript": (
-        "ij.gui.Plot.stringToPixels' second arm, :2910-2972 -- the ^^ and !! markup that "
-        "draws an axis label in two font sizes with a super- or subscript baseline. The "
-        "parse is gated at :2898-2899 and no label the three profile rows build contains "
-        "either marker"),
     "smallfont": (
         "ij.gui.Plot's scFontMedium, :2507 -- scFont derived at ten twelfths of its size, "
         "11.67 px at the default 14, which :2538-2541 and :2659-2664 switch the axis "
@@ -210,15 +253,6 @@ NOT_TRANSCRIBED = {
         "scale!=1 arm of scFont:1892-1895, which derives every font at a fractional size. "
         "ADR 0001 pins the GUI scale at 1.0 and Plot.scale is 1.0f for every plot this "
         "port can build, so sc() is a rounding and scFont is the identity"),
-    "stack": (
-        "ij.gui.PlotVirtualStack, which Plot.addToStack:1671-1678 appends to and "
-        "getStack:1686 hands back. Plot.show:1636-1640 takes a different exit when it is "
-        "non-null and so does getImagePlus:1560-1568; nothing but addToStack writes it"),
-    "frozen": (
-        "ij.gui.Plot's frozen state -- setFrozen:1706-1721, which is PlotWindow's More > "
-        "Freeze item and makes update_image a no-op. pp.is_frozen is false on every plot "
-        "built here and the field is kept so that a reader of update_image's guard sees "
-        "the same two terms ij1 has"),
 }
 
 
@@ -428,6 +462,68 @@ def _java_div(a: float, b: float) -> float:
     return a / b
 
 
+def _java_log10(x: float) -> float:
+    """Java's `Math.log10(double)` — `0.0` is `-inf`, negative/NaN is `NaN`."""
+    if math.isnan(x) or x < 0.0:
+        return float("nan")
+    if x == 0.0:
+        return float("-inf")
+    return math.log10(x)
+
+
+def _get_number_from_list(options: str | None, key: str,
+                          default_value: float = float("nan")) -> float:
+    """`Tools.getNumberFromList(String, String, double)` (`Tools.java:397-417`)."""
+    if not options:
+        return default_value
+    idx = options.find(key)
+    if idx < 0:
+        return default_value
+    if idx > 0 and not (options[idx - 1].isspace() or options[idx - 1] == ","):
+        # Require word/delimiter boundary unless key appears at index 0.
+        pos = options.find(key, idx + 1)
+        while pos >= 0:
+            if options[pos - 1].isspace() or options[pos - 1] == ",":
+                idx = pos
+                break
+            pos = options.find(key, pos + 1)
+        else:
+            return default_value
+    start = idx + len(key)
+    end = start
+    while end < len(options) and not (options[end].isspace() or options[end] == ","):
+        end += 1
+    try:
+        return float(options[start:end])
+    except ValueError:
+        return default_value
+
+
+def _get_string_from_list(options: str | None, key: str,
+                          default_value: str | None = None) -> str | None:
+    """`Tools.getStringFromList(String, String, String)` (`Tools.java:425-455`)."""
+    if not options:
+        return default_value
+    idx = options.find(key)
+    while idx >= 0:
+        if idx == 0 or options[idx - 1].isspace() or options[idx - 1] == ",":
+            break
+        idx = options.find(key, idx + 1)
+    if idx < 0:
+        return default_value
+    pos = idx + len(key)
+    if pos >= len(options):
+        return ""
+    if options[pos] in ("'", '"'):
+        quote = options[pos]
+        end_q = options.find(quote, pos + 1)
+        return options[pos + 1:end_q] if end_q >= 0 else options[pos + 1:]
+    end = pos
+    while end < len(options) and not (options[end].isspace() or options[end] == ","):
+        end += 1
+    return options[pos:end]
+
+
 def get_digits(n1: float, resolution: float, max_digits: int, suggested_digits: int,
                n2=None) -> int:
     """`:2982-3015` — **three overloads sharing one tail**, and the arity picks which.
@@ -494,6 +590,7 @@ class PlotObject:
     NORMALIZED_LINE, DOTTED_LINE = 8, 16                      # :4189
     LABEL, NORMALIZED_LABEL, LEGEND, AXIS_LABEL, FRAME, SHAPES = (
         32, 64, 128, 256, 512, 1024)                          # :4190
+    FONT_STYLE_MASK = 0x0F                                    # :4192
     CONSTRUCTOR_DATA = 0x1000                                 # :4194
     HIDDEN = 0x2000                                           # :4196
 
@@ -506,11 +603,14 @@ class PlotObject:
         self.y_values = y_values
         self.x_e_values = None
         self.y_e_values = None
+        self.shape_data = None
+        self.shape_type = None
         self.shape = shape
         self.line_width = line_width
         self.color = color
         self.color2 = color2
         self.label = label
+        self.macro_code = label if (type_ == PlotObject.XY_DATA and shape == CUSTOM) else None
         #: `:4224-4228` — the four scalars a LINE, NORMALIZED_LINE or DOTTED_LINE object
         #: carries instead of the two arrays, plus the dot spacing only the third reads.
         #: Declared on every object because ij1 declares them on every object: `:3206`'s
@@ -528,6 +628,30 @@ class PlotObject:
         self.font = None
         self.font_size = 0.0
         self.font_family = None
+
+    @classmethod
+    def arrows(cls, x1, y1, x2, y2, line_width, color):
+        """`:4260-4268` — constructor for an `ARROWS` object."""
+        obj = cls(cls.ARROWS, x1, y1, LINE, line_width, color, None, None)
+        obj.x_e_values = x2
+        obj.y_e_values = y2
+        return obj
+
+    @classmethod
+    def shapes(cls, shape_type: str, shape_data, line_width, color, color2):
+        """`:4271-4278` — constructor for a `SHAPES` object."""
+        obj = cls(cls.SHAPES, None, None, LINE, line_width, color, color2, None)
+        obj.shape_type = shape_type
+        obj.shape_data = shape_data
+        return obj
+
+    @classmethod
+    def legend_obj(cls, line_width, font, color, flags):
+        """`:4305-4311` — constructor for a `LEGEND` object."""
+        obj = cls(cls.LEGEND, None, None, LINE, line_width, color, None, None)
+        obj.set_font(font)
+        obj.flags = (obj.flags & cls.FONT_STYLE_MASK) | (int(flags) & ~cls.FONT_STYLE_MASK)
+        return obj
 
     @classmethod
     def label_obj(cls, label, x, y, justification, font, color, type_):
@@ -615,10 +739,45 @@ class PlotObject:
         if font is None:
             self.font_family = None
         else:
-            self.font_family, _style, self.font_size = font
+            self.font_family, style, size = font
+            style_int = (_STYLE_NAME_TO_INT.get(style, 0)
+                         if isinstance(style, str) else int(style))
+            self.flags = (self.flags & ~PlotObject.FONT_STYLE_MASK) | style_int
+            self.font_size = float(size)
 
     def get_font(self):                                       # :4377-4381
         return self.font
+
+    def get_font_size(self) -> float:                         # :4384-4386
+        return self.font_size
+
+    def deep_clone(self) -> PlotObject:                       # :4405-4413
+        clone = PlotObject(
+            self.type,
+            None if self.x_values is None else np.array(self.x_values, copy=True),
+            None if self.y_values is None else np.array(self.y_values, copy=True),
+            self.shape, self.line_width, self.color, self.color2, self.label)
+        clone.flags = self.flags
+        clone.options = self.options
+        clone.x_e_values = (
+            None if self.x_e_values is None else np.array(self.x_e_values, copy=True))
+        clone.y_e_values = (
+            None if self.y_e_values is None else np.array(self.y_e_values, copy=True))
+        clone.shape_type = self.shape_type
+        clone.shape_data = (
+            None if self.shape_data is None
+            else [np.array(arr, copy=True) for arr in self.shape_data])
+        clone.x = self.x
+        clone.y = self.y
+        clone.x_end = self.x_end
+        clone.y_end = self.y_end
+        clone.step = self.step
+        clone.justification = self.justification
+        clone.macro_code = self.macro_code
+        clone.font = self.font
+        clone.font_size = self.font_size
+        clone.font_family = self.font_family
+        return clone
 
 
 class PlotProperties:
@@ -645,6 +804,31 @@ class PlotProperties:
         self.range_min_max = None
         self.antialiased_text = True                          # :4137
         self.is_frozen = False                                # :4138
+
+    def get_plot_object(self, c: str):                        # :4146-4154
+        if c == "x":
+            return self.x_label
+        if c == "y":
+            return self.y_label
+        if c == "f":
+            return self.frame
+        if c == "l":
+            return self.legend
+        return None
+
+    def deep_clone(self) -> PlotProperties:                   # :4166-4174
+        pp2 = PlotProperties()
+        pp2.frame = None if self.frame is None else self.frame.deep_clone()
+        pp2.x_label = None if self.x_label is None else self.x_label.deep_clone()
+        pp2.y_label = None if self.y_label is None else self.y_label.deep_clone()
+        pp2.legend = None if self.legend is None else self.legend.deep_clone()
+        pp2.width = self.width
+        pp2.height = self.height
+        pp2.axis_flags = self.axis_flags
+        pp2.range_min_max = None if self.range_min_max is None else list(self.range_min_max)
+        pp2.antialiased_text = self.antialiased_text
+        pp2.is_frozen = self.is_frozen
+        return pp2
 
 
 class Plot:
@@ -714,6 +898,9 @@ class Plot:
         self.steps = [0.0, 0.0]                                # :210
         self.object_to_replace = -1                            # :211
         self.stack = None                                      # :168
+        self.template_flags = (                                # :187
+            COPY_SIZE | COPY_LABELS | COPY_AXIS_STYLE
+            | COPY_CONTENTS_STYLE | COPY_LEGEND)
         self.set_xy_labels(x_label, y_label)                   # :254
         if y_values is not None and len(y_values) > 0:         # :255-258
             self.add_points(x_values, y_values, None, LINE, None)
@@ -774,6 +961,83 @@ class Plot:
             height += self.top_margin + self.bottom_margin
             self.set_size(width, height)
 
+    def set_options(self, options: str) -> None:              # :434-436
+        self.pp.frame.options = options.lower()
+
+    def set_format_flags(self, flags: int) -> None:           # :627-631
+        unchanged = X_LOG_NUMBERS | Y_LOG_NUMBERS | X_FORCE2GRID | Y_FORCE2GRID
+        flags = int(flags) & (~unchanged)
+        self.pp.axis_flags = (self.pp.axis_flags & unchanged) | flags
+
+    def get_flags(self) -> int:                               # :634-636
+        return self.pp.axis_flags
+
+    def set_axis_x_log(self, axis_x_log: bool) -> None:       # :640-642
+        if axis_x_log:
+            self.pp.axis_flags |= X_LOG_NUMBERS
+        else:
+            self.pp.axis_flags &= ~X_LOG_NUMBERS
+
+    def set_axis_y_log(self, axis_y_log: bool) -> None:       # :646-648
+        if axis_y_log:
+            self.pp.axis_flags |= Y_LOG_NUMBERS
+        else:
+            self.pp.axis_flags &= ~Y_LOG_NUMBERS
+
+    def set_log_scale_x(self, flag: bool = True) -> None:     # :696-698
+        self.set_axis_x_log(bool(flag))
+
+    def set_log_scale_y(self, flag: bool = True) -> None:     # :700-702
+        self.set_axis_y_log(bool(flag))
+
+    def use_template(self, plot_obj, template_flags=None) -> None:  # :525-581
+        if plot_obj is None:
+            return
+        if template_flags is None:
+            template_flags = self.template_flags
+        self.default_font = plot_obj.default_font
+        self.current_font = plot_obj.current_font
+        self.current_line_width = plot_obj.current_line_width
+        self.current_color = plot_obj.current_color
+        if (template_flags & COPY_AXIS_STYLE) != 0:
+            self.pp.axis_flags = plot_obj.pp.axis_flags
+            self.pp.frame = plot_obj.pp.frame.deep_clone()
+        if (template_flags & COPY_LABELS) != 0:
+            self.pp.x_label.label = plot_obj.pp.x_label.label
+            self.pp.y_label.label = plot_obj.pp.y_label.label
+            self.pp.x_label.set_font(plot_obj.pp.x_label.get_font())
+            self.pp.y_label.set_font(plot_obj.pp.y_label.get_font())
+        for i in range(len(self.current_min_max)):
+            if ((template_flags >> (i // 2)) & 0x1) != 0:
+                self.current_min_max[i] = plot_obj.current_min_max[i]
+                if not self.plot_drawn:
+                    self.default_min_max[i] = plot_obj.current_min_max[i]
+        if (template_flags & COPY_LEGEND) != 0 and plot_obj.pp.legend is not None:
+            self.pp.legend = plot_obj.pp.legend.deep_clone()
+        if (template_flags & (COPY_LEGEND | COPY_CONTENTS_STYLE)) != 0:
+            idx = 0
+            tpl_size = len(plot_obj.all_plot_objects)
+            for po in self.all_plot_objects:
+                if po.type == PlotObject.XY_DATA and not po.has_flag(PlotObject.HIDDEN):
+                    while idx < tpl_size and (
+                            plot_obj.all_plot_objects[idx].type != PlotObject.XY_DATA
+                            or plot_obj.all_plot_objects[idx].has_flag(PlotObject.HIDDEN)):
+                        idx += 1
+                    if idx >= tpl_size:
+                        break
+                    if (template_flags & COPY_LEGEND) != 0:
+                        po.label = plot_obj.all_plot_objects[idx].label
+                    if (template_flags & COPY_CONTENTS_STYLE) != 0:
+                        self.set_plot_object_style(
+                            po, self.get_plot_object_style(plot_obj.all_plot_objects[idx]))
+                    idx += 1
+        if (template_flags & COPY_SIZE) != 0:
+            self.set_size(plot_obj.pp.width, plot_obj.pp.height)
+        if (template_flags & COPY_EXTRA_OBJECTS) != 0:
+            for p in range(len(self.all_plot_objects), len(plot_obj.all_plot_objects)):
+                self.all_plot_objects.append(plot_obj.all_plot_objects[p].deep_clone())
+        self.template_flags = template_flags
+
     def set_xy_labels(self, x_label, y_label) -> None:        # :602-605
         self.pp.x_label.label = x_label if x_label is not None else ""
         self.pp.y_label.label = y_label if y_label is not None else ""
@@ -815,10 +1079,10 @@ class Plot:
             x = np.arange(len(y), dtype=np.float32)
         else:
             x = np.asarray(x_values, dtype=np.float32)
-        if y_error_bars is not None:
-            _refuse("shapes")
+        y_err = None if y_error_bars is None else np.asarray(y_error_bars, dtype=np.float32)
         obj = PlotObject(PlotObject.XY_DATA, x, y, shape, self.current_line_width,
                          self.current_color, self.current_color2, label)
+        obj.y_e_values = y_err
         if self.object_to_replace >= 0:                       # :767-770
             self.all_plot_objects[self.object_to_replace] = obj
         else:
@@ -826,6 +1090,243 @@ class Plot:
         self.object_to_replace = -1                           # :771
         if self.plot_drawn:                                   # :772
             self.update_image()
+
+    def add(self, type_str: str, values1, values2=None) -> None:
+        """`:724-750` — add curve/points (`type, x, y` or `type, y`) or error bars."""
+        i_shape = to_shape(type_str)
+        if values2 is None:                                   # :742-750
+            if i_shape == -1:
+                self.add_error_bars(values1)
+            elif i_shape == -2:
+                self.add_horizontal_error_bars(values1)
+            else:
+                lbl = type_str[5:] if i_shape == CUSTOM else None
+                self.add_points(None, values1, None, i_shape, lbl)
+            return
+        lbl = type_str[5:] if i_shape == CUSTOM else None     # :724-727
+        self.add_points(values1, values2, None, i_shape, lbl)
+
+    def replace(self, index: int, type_str: str, x_values, y_values=None) -> None:
+        """`:731-736` — replace plot object `index`."""
+        if 0 <= index < len(self.all_plot_objects):
+            self.object_to_replace = index if len(self.all_plot_objects) > 0 else -1
+            if y_values is None:
+                self.add(type_str, x_values)
+            else:
+                self.add(type_str, x_values, y_values)
+
+    def draw_vectors(self, x1, y1, x2, y2) -> None:           # :862-865
+        self.all_plot_objects.append(PlotObject.arrows(
+            np.asarray(x1, dtype=np.float32), np.asarray(y1, dtype=np.float32),
+            np.asarray(x2, dtype=np.float32), np.asarray(y2, dtype=np.float32),
+            self.current_line_width, self.current_color))
+
+    def draw_shapes(self, shape_type: str, float_coords) -> None:  # :873-875
+        coords = [np.asarray(arr, dtype=np.float32) for arr in float_coords]
+        self.all_plot_objects.append(PlotObject.shapes(
+            shape_type, coords, self.current_line_width,
+            self.current_color, self.current_color2))
+
+    def _get_last_curve_object(self):                         # :3776-3782
+        for obj in reversed(self.all_plot_objects):
+            if obj.type == PlotObject.XY_DATA:
+                return obj
+        return None
+
+    def add_error_bars(self, error_bars) -> None:             # :889-899
+        main_obj = self._get_last_curve_object()
+        if main_obj is None:
+            raise RuntimeError("Plot can't add y error bars without data")
+        main_obj.y_e_values = np.asarray(error_bars, dtype=np.float32)
+
+    def add_horizontal_error_bars(self, x_error_bars) -> None:  # :902-912
+        main_obj = self._get_last_curve_object()
+        if main_obj is None:
+            raise RuntimeError("Plot can't add x error bars without data")
+        main_obj.x_e_values = np.asarray(x_error_bars, dtype=np.float32)
+
+    def add_legend(self, labels=None, options: str = "auto") -> None:  # :944-978
+        flags = 0
+        if options is not None:
+            opt = options.lower()
+            if "top-left" in opt:
+                flags |= TOP_LEFT
+            elif "top-right" in opt:
+                flags |= TOP_RIGHT
+            elif "bottom-left" in opt:
+                flags |= BOTTOM_LEFT
+            elif "bottom-right" in opt:
+                flags |= BOTTOM_RIGHT
+            elif "off" not in opt and "no" not in opt:
+                flags |= AUTO_POSITION
+            if "bottom-to-top" in opt:
+                flags |= LEGEND_BOTTOM_UP
+            if "transparent" in opt:
+                flags |= LEGEND_TRANSPARENT
+        self.set_legend(labels, flags)
+
+    def set_legend(self, labels=None, flags: int = 0) -> None:  # :993-1008
+        import re
+
+        if labels is not None and len(labels) > 0:
+            all_labels = re.split(r"[\n\t]", labels)
+            i_part = 0
+            for po in self.all_plot_objects:
+                if po.type == PlotObject.XY_DATA and not po.has_flag(PlotObject.HIDDEN):
+                    if i_part < len(all_labels):
+                        lbl = all_labels[i_part]
+                        i_part += 1
+                        if lbl is not None and len(lbl) > 0:
+                            po.label = lbl
+        self.pp.legend = PlotObject.legend_obj(
+            1.0 if self.current_line_width == 0 else self.current_line_width,
+            self.current_font,
+            BLACK if self.current_color is None else self.current_color,
+            flags)
+        if self.plot_drawn:
+            self.update_image()
+
+    def remove_nans(self) -> None:                            # :1021-1043
+        for po in self.all_plot_objects:
+            if po is not None and po.x_values is not None and po.y_values is not None:
+                mask = ~np.isnan(po.x_values + po.y_values)
+                if not bool(np.all(mask)):
+                    po.x_values = np.array(po.x_values[mask], dtype=np.float32)
+                    po.y_values = np.array(po.y_values[mask], dtype=np.float32)
+
+    def add_histogram(self, values, bin_width: float = 0.0,
+                      bin_center: float = 0.0) -> None:       # :4031-4107
+        from pyfiji.ij1.ij import IJ
+
+        vals = [float(v) for v in values]
+        clean = []
+        v_min = float("inf")
+        v_max = float("-inf")
+        s1 = 0.0
+        s2 = 0.0
+        for val in vals:
+            if not math.isnan(val):
+                clean.append(val)
+                s1 += val
+                s2 += val * val
+                if val < v_min:
+                    v_min = val
+                if val > v_max:
+                    v_max = val
+        count = len(clean)
+        if bin_width <= 0:
+            std_dev = math.sqrt(((count * s2 - s1 * s1) / count) / count)
+            bin_width = 3.49 * std_dev * math.pow(count, -1.0 / 3.0)
+        mod_center = math.fmod(bin_center, bin_width)
+        mod_min = math.fmod(v_min, bin_width)
+        diff = mod_min - mod_center
+        first_bin = v_min - diff
+        while first_bin - bin_width * 0.499 > v_min:
+            first_bin -= bin_width
+        n_bins = int((v_max - first_bin) / bin_width)
+        last_bin = first_bin + n_bins * bin_width
+        while last_bin + bin_width * 0.499 < v_max:
+            last_bin += bin_width
+        n_bins = _java_round((last_bin - first_bin) / bin_width) + 1
+        if n_bins == 1:
+            n_bins = 2
+        if n_bins > 9999:
+            IJ.error("max bins > 9999")
+            return
+        histo = [0.0] * n_bins
+        x_vals = [first_bin + i * bin_width for i in range(n_bins)]
+        for val in clean:
+            idx = _java_round((val - first_bin) / bin_width)
+            if idx < 0 or idx >= n_bins:
+                IJ.error("index out of range")
+                return
+            histo[idx] += 1.0
+        self.add("bar", x_vals, histo)
+
+    def set_background_color(self, color) -> None:            # :1087-1094
+        if isinstance(color, str):
+            from pyfiji.ij1.images_to_stack import decode
+            color = decode(color, WHITE)
+        self.pp.frame.color2 = color
+
+    def set_font_size(self, size: int) -> None:               # :1130-1132
+        self.set_font(-1, float(size))
+
+    def set_font(self, font_or_style, size=None) -> None:     # :1139-1165, :1218-1222
+        if size is not None:
+            sz = float(size)
+            if sz < 9.0:
+                sz = 9.0
+            if sz > 36.0:
+                sz = 36.0
+            prev = self._non_null_font(self.pp.frame.get_font(), self.current_font)
+            style = prev[1] if (isinstance(font_or_style, int) and font_or_style < 0) else font_or_style
+            self.set_font(_derive_font(prev, style, sz))
+            return
+        if isinstance(font_or_style, str):
+            raise TypeError("set_font(char, font) requires two arguments")
+        font = self.default_font if font_or_style is None else font_or_style
+        self.current_font = font
+        if self.plot_drawn:
+            self.pp.frame.set_font(font)
+            if self.pp.legend is not None:
+                self.pp.legend.set_font(font)
+
+    def set_object_font(self, c: str, font) -> None:          # :1218-1222
+        po = self.pp.get_plot_object(c)
+        if po is not None:
+            po.set_font(font)
+
+    def set_axis_label_font(self, style: int, size: float) -> None:  # :1171-1178
+        sz = float(size)
+        if sz < 9.0:
+            sz = 9.0
+        if sz > 33.0:
+            sz = 33.0
+        self.pp.x_label.set_font(
+            self._non_null_font(self.pp.x_label.get_font(), self.current_font))
+        self.pp.y_label.set_font(
+            self._non_null_font(self.pp.y_label.get_font(), self.current_font))
+        x_font = self.pp.x_label.get_font()
+        y_font = self.pp.y_label.get_font()
+        self.set_x_label_font(_derive_font(x_font, x_font[1] if style < 0 else style, sz))
+        self.set_y_label_font(_derive_font(x_font, y_font[1] if style < 0 else style, sz))
+
+    def set_x_label_font(self, font) -> None:                 # :1183-1185
+        self.pp.x_label.set_font(font)
+
+    def set_y_label_font(self, font) -> None:                 # :1188-1190
+        self.pp.y_label.set_font(font)
+
+    def get_font(self, c: str):                               # :1209-1215
+        po = self.pp.get_plot_object(c)
+        return None if po is None else po.get_font()
+
+    def get_label(self, c: str):                              # :1226-1232
+        po = self.pp.get_plot_object(c)
+        return None if po is None else po.label
+
+    def add_object_from_plot(self, other_plot, i: int) -> int:  # :1362-1368
+        po = other_plot.all_plot_objects[i].deep_clone()
+        po.unset_flag(PlotObject.CONSTRUCTOR_DATA)
+        self.all_plot_objects.append(po)
+        return len(self.all_plot_objects) - 1
+
+    def get_plot_object_style(self, obj_or_index) -> str:     # :1375-1388
+        from pyfiji.ij1 import colors
+
+        po = (self.all_plot_objects[obj_or_index]
+              if isinstance(obj_or_index, int) else obj_or_index)
+        style_str = (
+            f"{colors.color_to_string(po.color)},"
+            f"{colors.color_to_string(po.color2)},"
+            f"{float(po.line_width)}"
+        )
+        if po.type == PlotObject.XY_DATA and 0 <= po.shape < len(SHAPE_NAMES):
+            style_str += "," + SHAPE_NAMES[po.shape]
+        if po.has_flag(PlotObject.HIDDEN):
+            style_str += ",hidden"
+        return style_str
 
     # -- the pen the next object is built with -----------------------------
     def set_color(self, color, color2=MISSING) -> None:
@@ -1052,6 +1553,16 @@ class Plot:
                                          axis_range_flags)
                 if not all_objects:
                     break
+        if (axis_range_flags & X_RANGE) != 0:                 # :2183-2189
+            x_cats = self.labels_in_braces("x")
+            if x_cats is not None:
+                all_min_max[0] = min(all_min_max[0], -0.5)
+                all_min_max[1] = min(all_min_max[1], len(x_cats) + 0.5)
+        if (axis_range_flags & Y_RANGE) != 0:                 # :2190-2196
+            y_cats = self.labels_in_braces("y")
+            if y_cats is not None:
+                all_min_max[2] = min(all_min_max[2], -0.5)
+                all_min_max[3] = min(all_min_max[3], len(y_cats) + 0.5)
         if all_min_max[0] == big and all_min_max[1] == -big:  # :2197-2200
             all_min_max[0] = self.default_min_max[0]
             all_min_max[1] = self.default_min_max[1]
@@ -1062,29 +1573,44 @@ class Plot:
 
     def _get_min_and_max_of(self, all_min_max, enlarge_range, obj,
                             axis_range_flags) -> None:
-        """`:2227-2263`, the `XY_DATA` arm."""
+        """`:2227-2263`, `XY_DATA` and `ARROWS` arms."""
         inverted_x = self.current_min_max[1] < self.current_min_max[0]
         inverted_y = self.current_min_max[3] < self.current_min_max[2]
-        if obj.type != PlotObject.XY_DATA:
-            _refuse("shapes")
-        if (axis_range_flags & X_RANGE) != 0:                 # :2231-2241
-            suggested = 0
-            if obj.shape not in (LINE, FILLED) or obj.y_e_values is not None:
-                suggested = ALWAYS_ENLARGE
-            self._min_max_axis(all_min_max, enlarge_range, suggested, 0, obj.x_values,
-                               obj.x_e_values, inverted_x)
-            if obj.shape in (BAR, SEPARATED_BAR):
-                _refuse("shapes")
-        if (axis_range_flags & Y_RANGE) != 0:                 # :2242-2252
-            suggested = 0
-            if obj.shape == DOT or obj.x_e_values is not None:
-                suggested = ALWAYS_ENLARGE
-            elif obj.shape not in (LINE, FILLED):
-                suggested = USUALLY_ENLARGE
-            self._min_max_axis(all_min_max, enlarge_range, suggested, 2, obj.y_values,
-                               obj.y_e_values, inverted_y)
-            if obj.shape in (BAR, SEPARATED_BAR):
-                _refuse("shapes")
+        if obj.type == PlotObject.XY_DATA:
+            if (axis_range_flags & X_RANGE) != 0:             # :2231-2241
+                suggested = 0
+                if obj.shape not in (LINE, FILLED) or obj.y_e_values is not None:
+                    suggested = ALWAYS_ENLARGE
+                self._min_max_axis(all_min_max, enlarge_range, suggested, 0, obj.x_values,
+                                   obj.x_e_values, inverted_x)
+                if obj.shape in (BAR, SEPARATED_BAR) and len(obj.x_values) > 1:
+                    n = len(obj.x_values)
+                    all_min_max[0] -= 0.5 * abs(float(obj.x_values[1]) - float(obj.x_values[0]))
+                    all_min_max[1] += 0.5 * abs(float(obj.x_values[n - 1]) - float(obj.x_values[n - 2]))
+            if (axis_range_flags & Y_RANGE) != 0:             # :2242-2252
+                suggested = 0
+                if obj.shape == DOT or obj.x_e_values is not None:
+                    suggested = ALWAYS_ENLARGE
+                elif obj.shape not in (LINE, FILLED):
+                    suggested = USUALLY_ENLARGE
+                self._min_max_axis(all_min_max, enlarge_range, suggested, 2, obj.y_values,
+                                   obj.y_e_values, inverted_y)
+                if (obj.shape in (BAR, SEPARATED_BAR)
+                        and all_min_max[2] > 0
+                        and all_min_max[3] / all_min_max[2] >= 2
+                        and not self.log_y_axis):
+                    all_min_max[2] = 0.0
+        elif obj.type == PlotObject.ARROWS:                   # :2253-2262
+            if (axis_range_flags & X_RANGE) != 0:
+                self._min_max_axis(all_min_max, enlarge_range, ALWAYS_ENLARGE, 0,
+                                   obj.x_values, None, inverted_x)
+                self._min_max_axis(all_min_max, enlarge_range, ALWAYS_ENLARGE, 0,
+                                   obj.x_e_values, None, inverted_x)
+            if (axis_range_flags & Y_RANGE) != 0:
+                self._min_max_axis(all_min_max, enlarge_range, ALWAYS_ENLARGE, 2,
+                                   obj.y_values, None, inverted_y)
+                self._min_max_axis(all_min_max, enlarge_range, ALWAYS_ENLARGE, 2,
+                                   obj.y_e_values, None, inverted_y)
 
     @staticmethod
     def _min_max_axis(all_min_max, enlarge_range, suggested_enlarge, axis_index, data,
@@ -1151,19 +1677,23 @@ class Plot:
             return
         for a in range(0, min(len(min_max), len(self.enlarge_range)), 2):
             log_axis = self.log_x_axis if a == 0 else self.log_y_axis
-            if log_axis:
-                _refuse("log")
+            if log_axis:                                      # :2330-2333
+                min_max[a] = _java_log10(min_max[a])
+                min_max[a + 1] = _java_log10(min_max[a + 1])
             rng = min_max[a + 1] - min_max[a]
             tmp_min = min_max[a] - 0.015 * rng
-            if self.enlarge_range[a] == USUALLY_ENLARGE:      # :2336-2337
+            if self.enlarge_range[a] == USUALLY_ENLARGE and not log_axis:  # :2336-2337
                 min_max[a] = 0 if tmp_min * min_max[a] <= 0 else tmp_min
             elif self.enlarge_range[a] == ALWAYS_ENLARGE:     # :2338-2339
                 min_max[a] = tmp_min
             tmp_max = min_max[a + 1] + 0.015 * rng
-            if self.enlarge_range[a + 1] == USUALLY_ENLARGE:  # :2341-2342
+            if self.enlarge_range[a + 1] == USUALLY_ENLARGE and not log_axis:  # :2341-2342
                 min_max[a + 1] = 0 if tmp_max * min_max[a + 1] <= 0 else tmp_max
             elif self.enlarge_range[a + 1] == ALWAYS_ENLARGE:  # :2343-2344
                 min_max[a + 1] = tmp_max
+            if log_axis:                                      # :2345-2348
+                min_max[a] = math.pow(10, min_max[a])
+                min_max[a + 1] = math.pow(10, min_max[a + 1])
 
     def make_range_get_steps(self) -> list:
         """`:2043-2139` — **and its last statement draws the axes.**
@@ -1183,21 +1713,41 @@ class Plot:
             if rng != 0 and relative_range < 1e-4:            # :2054-2057
                 self.current_min_max[i + 1] = mid + 0.5 * rng * 1e-4 / relative_range
                 self.current_min_max[i] = mid - 0.5 * rng * 1e-4 / relative_range
+            if log_axis:                                      # :2059-2069
+                range_ratio = _java_div(self.current_min_max[i + 1], self.current_min_max[i])
+                if (not (range_ratio > MIN_LOG_RATIO or _java_div(1.0, range_ratio) > MIN_LOG_RATIO)
+                        or not (self.current_min_max[i] > 10.0 * _FLOAT_MIN_VALUE)
+                        or not (self.current_min_max[i + 1] > 10.0 * _FLOAT_MIN_VALUE)):
+                    log_axis = False
             if log_axis:
-                _refuse("log")
+                self.current_min_max[i] = _java_log10(self.current_min_max[i])
+                self.current_min_max[i + 1] = _java_log10(self.current_min_max[i + 1])
             if (i == 0 and not self._simple_x_axis()) \
                     or (i == 2 and not self._simple_y_axis()):            # :2071
                 min_gridspacing = MIN_X_GRIDSPACING if i == 0 else MIN_Y_GRIDSPACING
                 frame_size = self.frame_width if i == 0 else self.frame_height
-                # `Tools.getNumberFromList(pp.frame.options, "xinterval=")` is NaN for the
-                # `null` options string every plot here carries, so `:2075-2080`'s
-                # user-interval arm is skipped whole and the automatic one always runs.
-                step = abs((self.current_min_max[i + 1] - self.current_min_max[i])
-                           * max(1.0 / self.max_intervals,
-                                 np.float32(self.sc(min_gridspacing)) / frame_size
-                                 + (0.02 if self.max_intervals > 12 else 0.06)))  # :2082
-                step = nice_number(step)                      # :2084
-                self.steps[i // 2] = step
+                step = _get_number_from_list(
+                    self.pp.frame.options, "xinterval=" if i == 0 else "yinterval=")
+                if not math.isnan(step):                      # :2075-2080
+                    n_steps = _java_cast_int(
+                        _jfloor(_java_div(self.current_min_max[i + 1], step) + 1e-10)
+                        - _jceil(_java_div(self.current_min_max[i], step) - 1e-10))
+                    if n_steps < 1:
+                        step = float("nan")
+                    frame_font = self.pp.frame.get_font()
+                    font_sz = float(frame_font[2]) if frame_font is not None else float(self.dsize)
+                    if ((i == 0 and n_steps * self.sc(min_gridspacing) * 0.5 > frame_size)
+                            or (i != 0 and n_steps * self.sc(font_sz) > frame_size)):
+                        step = float("nan")
+                if math.isnan(step):                          # :2081-2085
+                    step = abs((self.current_min_max[i + 1] - self.current_min_max[i])
+                               * max(1.0 / self.max_intervals,
+                                     np.float32(self.sc(min_gridspacing)) / frame_size
+                                     + (0.02 if self.max_intervals > 12 else 0.06)))
+                    step = nice_number(step)
+                if log_axis and step < 1.0:                   # :2086-2087
+                    step = 1.0
+                self.steps[i // 2] = step                     # :2088
                 if self.has_flag(X_FORCE2GRID if i == 0 else Y_FORCE2GRID) \
                         and not self.ignore_force2_grid:      # :2090
                     i1 = _java_cast_int(_jfloor(_java_div(min(
@@ -1220,6 +1770,9 @@ class Plot:
                 self.y_min = self.current_min_max[i]
                 self.y_max = self.current_min_max[i + 1]
                 self.log_y_axis = log_axis
+            if log_axis:                                      # :2118-2121
+                self.current_min_max[i] = math.pow(10, self.current_min_max[i])
+                self.current_min_max[i + 1] = math.pow(10, self.current_min_max[i + 1])
         self.ignore_force2_grid = False                       # :2124
         self.x_base_pxl = self.left_margin                    # :2127
         self.y_base_pxl = self.top_margin + self.frame_height  # :2128
@@ -1237,6 +1790,10 @@ class Plot:
         self.draw_axes_ticks_grid_numbers(self.steps)         # :2137
         return self.steps
 
+    def redraw_grid(self) -> None:                            # :2141-2147
+        if self.ip is not None:
+            self.draw_axes_ticks_grid_numbers(self.steps)
+
     # -- scaling -----------------------------------------------------------
     def scale_x_to_pxl(self, x: float) -> float:              # :1815-1824
         if self.x_min == self.x_max:
@@ -1244,21 +1801,29 @@ class Plot:
                 return float(self.x_base_pxl)
             return float("inf") if x > self.x_min else float("-inf")
         if self.log_x_axis:
-            _refuse("log")
+            return self.x_base_pxl + (_java_log10(x) - self.x_min) * self.x_scale
         return self.x_base_pxl + (x - self.x_min) * self.x_scale
 
     def scale_y_to_pxl(self, y: float) -> float:              # :1828-1837
         if self.y_min == self.y_max:
             # `:1830` tests `y == xMin` where every other line in the pair tests `yMin`.
-            # Transcribed as written: it is reachable only for a plot whose y range is zero,
-            # which this port cannot build from the three profile rows, and *correcting* it
-            # would be inventing a branch ij1 does not have.
+            # Transcribed as written.
             if y == self.x_min:
                 return float(self.y_base_pxl)
             return float("inf") if y > self.y_min else float("-inf")
         if self.log_y_axis:
-            _refuse("log")
+            return self.y_base_pxl - (_java_log10(y) - self.y_min) * self.y_scale
         return self.y_base_pxl - (y - self.y_min) * self.y_scale
+
+    def scale_x_with_overflow(self, x: float) -> int:         # :1868-1873
+        if not self.log_x_axis or x > 0:
+            return self.scale_x(x)
+        return -1000000 if self.x_scale > 0 else 1000000
+
+    def scale_y_with_overflow(self, y: float) -> int:         # :1877-1882
+        if not self.log_y_axis or y > 0:
+            return self.scale_y(y)
+        return 1000000 if self.y_scale > 0 else -1000000
 
     @staticmethod
     def _pxl_to_int(v: float) -> int:
@@ -1312,10 +1877,10 @@ class Plot:
         font = self._non_null_font(self.pp.frame.get_font(), self.current_font)
         margin_scale = 0.1 + 0.9 * float(font[2]) / 12.0      # :2022
         margin_scale = max(0.7, min(2.0, margin_scale))       # :2023-2024
-        # `Tools.getNumberFromList(options, "addhspace=")` is NaN for a null options string
-        # and `(int)NaN` is 0 in Java, so `:2025-2026`'s user space is zero on every plot
-        # this port builds.
-        add_h_space = add_v_space = 0
+        add_h_space = _java_cast_int(
+            _get_number_from_list(self.pp.frame.options, "addhspace="))
+        add_v_space = _java_cast_int(
+            _get_number_from_list(self.pp.frame.options, "addvspace="))
         self.left_margin = self.sc(LEFT_MARGIN * margin_scale + add_h_space)      # :2027
         self.right_margin = self.sc(RIGHT_MARGIN * margin_scale + add_h_space)    # :2028
         self.top_margin = self.sc(TOP_MARGIN * margin_scale + add_v_space)        # :2029
@@ -1327,13 +1892,12 @@ class Plot:
                 self.bottom_margin += self.sc(extra_height)
                 self.left_margin += self.sc(extra_height)
 
-    @staticmethod
-    def _non_null_font(font1, font2):                         # :2353-2361
+    def _non_null_font(self, font1, font2):                   # :2353-2361
         if font1 is not None:
             return font1
         if font2 is not None:
             return font2
-        return None
+        return self.default_font
 
     def get_blank_processor(self) -> Plane:
         """`:1979-2017` — the canvas, cleared, with the frame rectangle set.
@@ -1490,7 +2054,7 @@ class Plot:
             [self.frame[1], self.frame[1], y2, y2, self.frame[1]],
             value, width)
         if self.pp.legend is not None:                        # :1971-1972
-            _refuse("legend")
+            self.draw_plot_object(self.pp.legend)
         self.plot_drawn = True                                # :1974
 
     def draw_plot_object(self, obj) -> None:
@@ -1561,17 +2125,126 @@ class Plot:
                 self.ip, obj.label or "", xt, yt, int(size), style, True,
                 obj.color, obj.justification, family)
             return
-        if obj.type != PlotObject.XY_DATA:                    # :3078-3205, :3242-3244
-            if obj.type == PlotObject.LEGEND:
-                _refuse("legend")
-            _refuse("shapes")
+        if obj.type == PlotObject.LEGEND:                     # :3242-3244
+            self.draw_legend(obj)
+            return
+        if obj.type == PlotObject.ARROWS:                     # :3078-3098
+            value = image_processor.color_value(self.ip, obj.color)
+            width = self.sc(obj.line_width)
+            n_arr = min(len(obj.x_values), len(obj.y_values),
+                        len(obj.x_e_values), len(obj.y_e_values))
+            for i in range(n_arr):
+                xt1 = self.scale_x(float(obj.x_values[i]))
+                yt1 = self.scale_y(float(obj.y_values[i]))
+                xt2 = self.scale_x(float(obj.x_e_values[i]))
+                yt2 = self.scale_y(float(obj.y_e_values[i]))
+                dist = calculate_distance(xt1, yt1, xt2, yt2)
+                if xt1 == xt2 and yt1 == yt2:
+                    self.ip = image_processor.draw_dot(
+                        self.ip, xt1, yt1, value, width, self.frame)
+                elif dist < self.sc(1.5 * MIN_ARROWHEAD_LENGTH):
+                    self.ip = image_processor.draw_line(
+                        self.ip, xt1, yt1, xt2, yt2, value, width, self.frame)
+                else:
+                    head = _java_int(dist * RELATIVE_ARROWHEAD_SIZE + 0.5)
+                    head = min(head, self.sc(MAX_ARROWHEAD_LENGTH))
+                    head = max(head, self.sc(MIN_ARROWHEAD_LENGTH))
+                    self.draw_arrow(xt1, yt1, xt2, yt2, head, value, width)
+            return
+        if obj.type == PlotObject.SHAPES:                     # :3100-3205
+            sh_type = (obj.shape_type or "").lower()
+            value = image_processor.color_value(self.ip, obj.color)
+            width = self.sc(obj.line_width)
+            if "rectangles" in sh_type:
+                for corners in (obj.shape_data or []):
+                    x1 = self.scale_x(float(corners[0]))
+                    y1 = self.scale_y(float(corners[1]))
+                    x2 = self.scale_x(float(corners[2]))
+                    y2 = self.scale_y(float(corners[3]))
+                    left, right = min(x1, x2), max(x1, x2)
+                    top, bottom = min(y1, y2), max(y1, y2)
+                    c_box = _rect_intersection(self.frame, (left, top, right - left, bottom - top))
+                    if obj.color2 is not None and c_box[2] > 0 and c_box[3] > 0:
+                        self.ip = image_processor.fill_rect(
+                            self.ip, c_box[0], c_box[1], c_box[2], c_box[3],
+                            image_processor.color_value(self.ip, obj.color2))
+                    self.ip = image_processor.draw_rect(
+                        self.ip, c_box[0], c_box[1], c_box[2], c_box[3], value, width)
+                return
+            if sh_type == "redraw_grid":
+                self.redraw_grid()
+                return
+            if "boxes" in sh_type:
+                i_box_width = 20
+                for part in sh_type.split():
+                    if "=" in part:
+                        k, v = part.split("=", 1)
+                        if k == "width":
+                            i_box_width = int(v)
+                horizontal = "boxesx" in sh_type
+                half_w = _java_round(self.sc(i_box_width // 2))
+                for coords in (obj.shape_data or []):
+                    if not horizontal:
+                        x = self.scale_x(float(coords[0]))
+                        y1 = self.scale_y(float(coords[1]))
+                        y2 = self.scale_y(float(coords[2]))
+                        y3 = self.scale_y(float(coords[3]))
+                        y4 = self.scale_y(float(coords[4]))
+                        y5 = self.scale_y(float(coords[5]))
+                        c_box = _rect_intersection(
+                            self.frame, (x - half_w, y4, half_w * 2, y2 - y4))
+                        if y1 != y2 or y4 != y5:
+                            self.ip = image_processor.draw_line(
+                                self.ip, x, y1, x, y5, value, width, self.frame)
+                        if obj.color2 is not None and c_box[2] > 0 and c_box[3] > 0:
+                            self.ip = image_processor.fill_rect(
+                                self.ip, c_box[0], c_box[1], c_box[2], c_box[3],
+                                image_processor.color_value(self.ip, obj.color2))
+                        self.ip = image_processor.draw_rect(
+                            self.ip, c_box[0], c_box[1], c_box[2], c_box[3], value, width)
+                        self.ip = image_processor.draw_line(
+                            self.ip, x - half_w, y3, x + half_w - 1, y3, value, width,
+                            self.frame)
+                    else:
+                        y = self.scale_y(float(coords[0]))
+                        x1 = self.scale_x(float(coords[1]))
+                        x2 = self.scale_x(float(coords[2]))
+                        x3 = self.scale_x(float(coords[3]))
+                        x4 = self.scale_x(float(coords[4]))
+                        x5 = self.scale_x(float(coords[5]))
+                        if x1 != x2 or x4 != x5:
+                            self.ip = image_processor.draw_line(
+                                self.ip, x1, y, x5, y, value, width, self.frame)
+                        c_box = _rect_intersection(
+                            self.frame, (x2, y - half_w, x4 - x2, half_w * 2))
+                        if obj.color2 is not None and c_box[2] > 0 and c_box[3] > 0:
+                            self.ip = image_processor.fill_rect(
+                                self.ip, c_box[0], c_box[1], c_box[2], c_box[3],
+                                image_processor.color_value(self.ip, obj.color2))
+                        self.ip = image_processor.draw_rect(
+                            self.ip, c_box[0], c_box[1], c_box[2], c_box[3], value, width)
+                        self.ip = image_processor.draw_line(
+                            self.ip, x3, y - half_w, x3, y + half_w - 1, value, width,
+                            self.frame)
+                return
+            return
+        if obj.type != PlotObject.XY_DATA:
+            return
         value = image_processor.color_value(self.ip, obj.color)             # :3024
         width = self.sc(obj.line_width)                       # :3025
         n_points = min(len(obj.x_values), len(obj.y_values))  # :3030
-        if obj.shape in (BAR, SEPARATED_BAR, FILLED):         # :3032-3038
-            _refuse("shapes")
-        if obj.y_e_values is not None or obj.x_e_values is not None:        # :3042-3045
-            _refuse("shapes")
+        if obj.shape in (BAR, SEPARATED_BAR):                 # :3032-3033
+            self.draw_bar_chart(obj)
+        if obj.shape == FILLED:                               # :3035-3038
+            fill_val = image_processor.color_value(
+                self.ip, obj.color2 if obj.color2 is not None else obj.color)
+            self.draw_float_polyline_filled(obj.x_values, obj.y_values, n_points, fill_val)
+        if obj.y_e_values is not None:                        # :3042-3043
+            self.draw_vertical_error_bars(
+                obj.x_values, obj.y_values, obj.y_e_values, value, width)
+        if obj.x_e_values is not None:                        # :3044-3045
+            self.draw_horizontal_error_bars(
+                obj.x_values, obj.y_values, obj.x_e_values, value, width)
         if obj.has_filled_marker():                           # :3047-3057
             mark_size = obj.get_marker_size()                 # :3048
             fill = image_processor.color_value(self.ip, obj.color2)         # :3049
@@ -1601,14 +2274,7 @@ class Plot:
                                     obj.shape, mark_size, i, value, width)
 
     def _plottable(self, obj, i: int) -> bool:
-        """`:3052-3053` and `:3068-3069` — the same four terms, spelled twice in ij1.
-
-        A point is drawn when neither coordinate is NaN and, on a log axis, when the
-        coordinate that axis is log of is positive. Both log flags are false for every plot
-        this port draws, so the test reduces to the two NaNs — and it is written whole
-        because the pair of conditions is what decides whether a marker is *missing* or
-        *at zero*, which a reader of a gap in a plot has no other way to tell.
-        """
+        """`:3052-3053` and `:3068-3069` — finite coordinates, positive on log axes."""
         x = float(obj.x_values[i])
         y = float(obj.y_values[i])
         if self.log_x_axis and not x > 0:
@@ -1636,7 +2302,35 @@ class Plot:
         if line_width > 3:                                    # :3311-3314
             line_width = 3
         if shape == CUSTOM:                                   # :3345-3376
-            _refuse("shapes")
+            if obj.macro_code is None or self.frame is None:
+                return
+            if (x < self.frame[0] or y < self.frame[1]
+                    or x >= self.frame[0] + self.frame[2]
+                    or y >= self.frame[1] + self.frame[3]):
+                return
+            drawing_legend = point_index < 0
+            x_val = 0.0 if drawing_legend else float(obj.x_values[point_index])
+            y_val = 0.0 if drawing_legend else float(obj.y_values[point_index])
+            code = (
+                f"x={x};y={y};setColor('{_c2hex(obj.color)}');s={self.sc(1)};"
+                f"i={0 if drawing_legend else point_index};"
+                f"xval={x_val};yval={y_val};{obj.macro_code}"
+            )
+            if not drawing_legend or "d2s" not in code:
+                from pyfiji.ij1 import macro_runner
+                from pyfiji.ij1.window_manager import WindowManager
+
+                imp = ImagePlus("", self.ip.pixels[None, None, None, :, :],
+                                self.ip.image_type)
+                WindowManager.set_temp_current_image(imp)
+                try:
+                    rtn = macro_runner.Macro_Runner().run_macro(code, "")
+                finally:
+                    WindowManager.set_temp_current_image(None)
+                self.ip = imp.processor()
+                if rtn == "[aborted]":
+                    obj.macro_code = None
+            return
         if shape == DOT:                                      # :3342-3344
             self.ip = image_processor.draw_dot(self.ip, x, y, value, line_width, self.frame)
             return
@@ -1778,19 +2472,16 @@ class Plot:
             FAMILY)
 
     def draw_axes_ticks_grid_numbers(self, steps) -> None:
-        """`:2499-2797` — grid lines, ticks, numbers and the two axis labels.
-
-        Three of its five blocks are refused by name and the two that run are the ones a
-        default linear plot takes. The structure is kept whole — the x block, the y block,
-        the simple-axis min/max block and the two label blocks in ij1's order — because the
-        y block's `max_num_width` is read by the *label* block 130 lines later and reordering
-        them would lose it.
-        """
+        """`:2499-2797` — grid lines, ticks, categories, numbers, exponents, and axis labels."""
         if self.ip is None:                                   # :2501-2502
             return
-        if self.pp.x_label.label.startswith("{") or self.pp.y_label.label.startswith("{"):
-            _refuse("categories")                             # :2503-2504
-        sc_font_size = self.sc_font(self.pp.frame.get_font())[2]            # :2506
+        x_cats = self.labels_in_braces("x")                   # :2503
+        y_cats = self.labels_in_braces("y")                   # :2504
+        multiply_symbol = self.get_multiply_symbol()          # :2505
+        frame_font = self.pp.frame.get_font() or self.current_font or self.default_font
+        sc_font = self.sc_font(frame_font)                    # :2506
+        sc_font_size = sc_font[2]
+        sc_font_small = (sc_font[0], sc_font[1], float(sc_font_size) * 9.0 / 12.0)  # :2508
         ascent, _descent, _leading, height = self._font_metrics(sc_font_size)  # :2510-2511
         font_ascent = ascent
         base_size = sc_font_size
@@ -1798,34 +2489,51 @@ class Plot:
         # ---  A l o n g   X   A x i s  ---  :2513-2617
         y_of_x_axis_numbers = (self.top_margin + self.frame_height + height * 5 // 4
                                + self.sc(2))                  # :2514
-        if self.has_flag(X_NUMBERS | (X_LOG_TICKS if not self.log_x_axis
-                                      else (X_TICKS | X_MINOR_TICKS)) + X_GRID):  # :2515
-            major_ticks = self.has_flag(X_TICKS)              # :2517
-            minor_ticks = self.has_flag(X_MINOR_TICKS)        # :2518
+        if self.has_flag(X_NUMBERS | ((X_TICKS | X_MINOR_TICKS) if self.log_x_axis
+                                      else X_LOG_TICKS) + X_GRID):  # :2515
+            major_ticks = (self.has_flag(X_LOG_TICKS) if self.log_x_axis
+                           else self.has_flag(X_TICKS))       # :2517
+            minor_ticks = self.has_flag(X_MINOR_TICKS) and (x_cats is None)  # :2518-2519
             step = steps[0]                                   # :2520
             i1 = _java_cast_int(_jceil(
                 _java_div(min(self.x_min, self.x_max), step) - 1e-10))        # :2521
             i2 = _java_cast_int(_jfloor(
                 _java_div(max(self.x_min, self.x_max), step) + 1e-10))        # :2522
-            digits = get_digits(self.x_min, step, 7, 0, n2=self.x_max)        # :2524
+            suggested_digits = _java_cast_int(
+                _get_number_from_list(self.pp.frame.options, "xdecimals="))   # :2523
+            digits = get_digits(self.x_min, step, 7, suggested_digits,
+                                n2=self.x_max)                # :2524
             y1 = self.top_margin                              # :2525
             y2 = self.top_margin + self.frame_height          # :2526
             if self.x_min == self.x_max:                      # :2527-2532
                 if self.has_flag(X_NUMBERS):
-                    s = _d2s(self.x_min, get_digits(self.x_min, 0.001 * self.x_min, 5, 0))
+                    s = _d2s(self.x_min, get_digits(
+                        self.x_min, 0.001 * self.x_min, 5, suggested_digits))
                     self._draw_string(s, self.x_base_pxl - self._string_width(
                         s, base_size) // 2, y_of_x_axis_numbers, base_size)
             else:
                 if self.has_flag(X_NUMBERS):                  # :2534-2542
-                    w1 = self._string_width(_d2s(self.current_min_max[0], digits),
-                                            base_size)
-                    w2 = self._string_width(_d2s(self.current_min_max[1], digits),
-                                            base_size)
+                    w1 = self._string_width(
+                        _d2s(self.current_min_max[0], -1 if self.log_x_axis else digits),
+                        base_size)
+                    w2 = self._string_width(
+                        _d2s(self.current_min_max[1], -1 if self.log_x_axis else digits),
+                        base_size)
                     if max(w1, w2) > abs(step * self.x_scale) - self.sc(8):
                         _refuse("smallfont")
                 for i in range(0, (i2 - i1) + 1):             # :2544-2582
                     v = (i + i1) * step
                     x = _java_round((v - self.x_min) * self.x_scale) + self.left_margin
+                    if x_cats is not None:                    # :2548-2562
+                        index = _java_cast_int(v)
+                        remainder = abs(v - _java_round(v))
+                        if 0 <= index < len(x_cats) and remainder < 1e-9:
+                            s = x_cats[index]
+                            w = max((self._string_width(p, base_size)
+                                     for p in s.split("\n")), default=0)
+                            self._draw_string(s, x - w // 2, y_of_x_axis_numbers,
+                                              base_size)
+                        continue
                     if self.has_flag(X_GRID):                 # :2564-2568
                         self.ip = image_processor.draw_line(
                             self.ip, x, y1, x, y2,
@@ -1837,16 +2545,25 @@ class Plot:
                         self.ip = image_processor.draw_line(
                             self.ip, x, y2, x, y2 - self.sc(self.tick_length), black)
                     if self.has_flag(X_NUMBERS):              # :2573-2581
-                        if digits < 0:
-                            _refuse("log")
-                        s = _d2s(v, digits)
-                        self._draw_string(s, x - self._string_width(s, base_size) // 2,
-                                          y_of_x_axis_numbers, base_size)
-                if minor_ticks:                               # :2584-2597
+                        if self.log_x_axis or digits < 0:
+                            self.draw_exp_string(
+                                math.pow(10, v) if self.log_x_axis else v,
+                                -1 if self.log_x_axis else -digits,
+                                x, y_of_x_axis_numbers - font_ascent // 2,
+                                CENTER, font_ascent, sc_font, sc_font_small,
+                                multiply_symbol)
+                        else:
+                            s = _d2s(v, digits)
+                            self._draw_string(s, x - self._string_width(s, base_size) // 2,
+                                              y_of_x_axis_numbers, base_size)
+                have_minor_log_numbers = (i2 - i1) < 2        # :2583
+                if minor_ticks and (not self.log_x_axis or step > 1.1):  # :2584-2597
                     mstep = nice_number(step * 0.19)
                     minor_per_major = _java_div(step, mstep)
                     if abs(minor_per_major - _java_round_nan(minor_per_major)) > 1e-10:
                         mstep = step / 4
+                    if self.log_x_axis and mstep < 1:
+                        mstep = 1.0
                     j1 = _java_cast_int(_jceil(
                         _java_div(min(self.x_min, self.x_max), mstep) - 1e-10))
                     j2 = _java_cast_int(_jfloor(
@@ -1859,6 +2576,30 @@ class Plot:
                             self.ip, x, y1, x, y1 + self.sc(self.minor_tick_length), black)
                         self.ip = image_processor.draw_line(
                             self.ip, x, y2, x, y2 - self.sc(self.minor_tick_length), black)
+                elif self.log_x_axis and major_ticks \
+                        and abs(self.x_scale) > self.sc(MIN_X_GRIDSPACING):  # :2598-2615
+                    char0_w = self._string_width("0", sc_font_size)
+                    minor_limit = (_java_cast_int(
+                        0.12 * abs(self.x_scale) / max(1, char0_w + self.sc(2)))
+                        if have_minor_log_numbers else 0)
+                    li1 = _java_cast_int(_jfloor(min(self.x_min, self.x_max) - 1e-10))
+                    li2 = _java_cast_int(_jceil(max(self.x_min, self.x_max) + 1e-10))
+                    black = image_processor.color_value(self.ip, BLACK)
+                    for li in range(li1, li2 + 1):
+                        for m in range(2, 10):
+                            v = li + math.log10(m)
+                            if min(self.x_min, self.x_max) < v < max(self.x_min, self.x_max):
+                                x = _java_round((v - self.x_min) * self.x_scale) + self.left_margin
+                                self.ip = image_processor.draw_line(
+                                    self.ip, x, y1, x, y1 + self.sc(self.minor_tick_length), black)
+                                self.ip = image_processor.draw_line(
+                                    self.ip, x, y2, x, y2 - self.sc(self.minor_tick_length), black)
+                                if m <= minor_limit:
+                                    self.draw_exp_string(
+                                        math.pow(10, v), 0, x,
+                                        y_of_x_axis_numbers - font_ascent // 2,
+                                        CENTER, font_ascent, sc_font, sc_font_small,
+                                        multiply_symbol)
 
         # ---  A l o n g   Y   A x i s  ---  :2618-2744
         max_num_width = 0                                     # :2620
@@ -1867,32 +2608,42 @@ class Plot:
         rect = image_processor.get_string_rect(self.ip, "0169", int(sc_font_size), STYLE,
                                                True, FAMILY)                 # :2622
         y_number_offset = -rect[1] - rect[3] // 2             # :2623
-        base_size = sc_font_size
-        if self.has_flag(Y_NUMBERS | (Y_LOG_TICKS if not self.log_y_axis
-                                      else (Y_TICKS | Y_MINOR_TICKS)) + Y_GRID):  # :2624
-            major_ticks = self.has_flag(Y_TICKS)              # :2627
-            minor_ticks = self.has_flag(Y_MINOR_TICKS)        # :2628
+        if self.has_flag(Y_NUMBERS | ((Y_TICKS | Y_MINOR_TICKS) if self.log_y_axis
+                                      else Y_LOG_TICKS) + Y_GRID):  # :2624
+            major_ticks = (self.has_flag(Y_LOG_TICKS) if self.log_y_axis
+                           else self.has_flag(Y_TICKS))       # :2627
+            minor_ticks = (self.has_flag(Y_LOG_TICKS) if self.log_y_axis
+                           else self.has_flag(Y_MINOR_TICKS))  # :2628
+            minor_ticks = minor_ticks and (y_cats is None)    # :2629
             step = steps[1]                                   # :2630
             i1 = _java_cast_int(_jceil(
                 _java_div(min(self.y_min, self.y_max), step) - 1e-10))        # :2631
             i2 = _java_cast_int(_jfloor(
                 _java_div(max(self.y_min, self.y_max), step) + 1e-10))        # :2632
-            digits = get_digits(self.y_min, step, 5, 0, n2=self.y_max)        # :2634
+            suggested_digits = _java_cast_int(
+                _get_number_from_list(self.pp.frame.options, "ydecimals="))   # :2633
+            digits = get_digits(self.y_min, step, 5, suggested_digits,
+                                n2=self.y_max)                # :2634
             x1 = self.left_margin                             # :2635
             x2 = self.left_margin + self.frame_width          # :2636
             if self.y_min == self.y_max:                      # :2637-2643
                 if self.has_flag(Y_NUMBERS):
-                    s = _d2s(self.y_min, get_digits(self.y_min, 0.001 * self.y_min, 5, 0))
+                    s = _d2s(self.y_min, get_digits(
+                        self.y_min, 0.001 * self.y_min, 5, suggested_digits))
                     max_num_width = self._string_width(s, base_size)
                     self._draw_string(s, x_number_right,
                                       self.y_base_pxl + font_ascent // 2 + self.sc(1),
                                       base_size, RIGHT)
             else:
-                digits_for_width = digits                     # :2645
+                digits_for_width = -1 if self.log_y_axis else digits          # :2645
                 if digits_for_width < 0:                      # :2646-2649
-                    _refuse("log")
+                    digits_for_width -= 1
+                    x_number_right += self.sc(1) + self._string_width("0", base_size) // 4
                 str1 = _d2s(self.current_min_max[2], digits_for_width)       # :2650
                 str2 = _d2s(self.current_min_max[3], digits_for_width)
+                if digits_for_width < 0:
+                    str1 = str1.replace("E", multiply_symbol, 1)
+                    str2 = str2.replace("E", multiply_symbol, 1)
                 w_max = max(self._string_width(str1, base_size),
                             self._string_width(str2, base_size))             # :2656-2658
                 if self.has_flag(Y_NUMBERS):                  # :2659-2664
@@ -1906,6 +2657,16 @@ class Plot:
                     v = self.y_min if step == 0 else i * step
                     y = (self.top_margin + self.frame_height
                          - _java_round((v - self.y_min) * self.y_scale))
+                    if y_cats is not None:                    # :2670-2683
+                        index = _java_cast_int(v)
+                        remainder = abs(v - _java_round(v))
+                        if 0 <= index < len(y_cats) and remainder < 1e-9:
+                            s = y_cats[index]
+                            multi_off = -s.count("\n") * (rect[3] // 2)
+                            self._draw_string(
+                                s, x_number_right, y + y_number_offset + multi_off,
+                                base_size, RIGHT)
+                        continue
                     if self.has_flag(Y_GRID):                 # :2685-2689
                         self.ip = image_processor.draw_line(self.ip, x1, y, x2, y, grid)
                     if major_ticks:                           # :2690-2693
@@ -1914,18 +2675,26 @@ class Plot:
                         self.ip = image_processor.draw_line(
                             self.ip, x2, y, x2 - self.sc(self.tick_length), y, black)
                     if self.has_flag(Y_NUMBERS):              # :2694-2705
-                        if digits < 0:
-                            _refuse("log")
-                        s = _d2s(v, digits)
-                        w = self._string_width(s, base_size)
-                        self._draw_string(s, x_number_right, y + y_number_offset,
-                                          base_size, RIGHT)
+                        if self.log_y_axis or digits < 0:
+                            w = self.draw_exp_string(
+                                math.pow(10, v) if self.log_y_axis else v,
+                                -1 if self.log_y_axis else -digits,
+                                x_number_right, y, RIGHT, font_ascent, sc_font,
+                                sc_font_small, multiply_symbol)
+                        else:
+                            s = _d2s(v, digits)
+                            w = self._string_width(s, base_size)
+                            self._draw_string(s, x_number_right, y + y_number_offset,
+                                              base_size, RIGHT)
                         max_num_width = max(max_num_width, w)
-                if minor_ticks:                               # :2708-2722
+                have_minor_log_numbers = (i2 - i1) < 2        # :2707
+                if minor_ticks and (not self.log_y_axis or step > 1.1):  # :2708-2722
                     mstep = nice_number(step * 0.19)
                     minor_per_major = _java_div(step, mstep)
                     if abs(minor_per_major - _java_round_nan(minor_per_major)) > 1e-10:
                         mstep = step / 4
+                    if self.log_y_axis and mstep < 1:
+                        mstep = 1.0
                     j1 = _java_cast_int(_jceil(
                         _java_div(min(self.y_min, self.y_max), mstep) - 1e-10))
                     j2 = _java_cast_int(_jfloor(
@@ -1938,6 +2707,28 @@ class Plot:
                             self.ip, x1, y, x1 + self.sc(self.minor_tick_length), y, black)
                         self.ip = image_processor.draw_line(
                             self.ip, x2, y, x2 - self.sc(self.minor_tick_length), y, black)
+                if self.log_y_axis and major_ticks \
+                        and abs(self.y_scale) > self.sc(MIN_X_GRIDSPACING):  # :2723-2742
+                    minor_limit = (_java_cast_int(0.4 * abs(self.y_scale) / max(1, height))
+                                   if have_minor_log_numbers else 0)
+                    li1 = _java_cast_int(_jfloor(min(self.y_min, self.y_max) - 1e-10))
+                    li2 = _java_cast_int(_jceil(max(self.y_min, self.y_max) + 1e-10))
+                    for li in range(li1, li2 + 1):
+                        for m in range(2, 10):
+                            v = li + math.log10(m)
+                            if min(self.y_min, self.y_max) < v < max(self.y_min, self.y_max):
+                                y = (self.top_margin + self.frame_height
+                                     - _java_round((v - self.y_min) * self.y_scale))
+                                self.ip = image_processor.draw_line(
+                                    self.ip, x1, y, x1 + self.sc(self.minor_tick_length), y, black)
+                                self.ip = image_processor.draw_line(
+                                    self.ip, x2, y, x2 - self.sc(self.minor_tick_length), y, black)
+                                if m <= minor_limit:
+                                    w = self.draw_exp_string(
+                                        math.pow(10, v), 0, x_number_right, y, RIGHT,
+                                        font_ascent, sc_font, sc_font_small,
+                                        multiply_symbol)
+                                    max_num_width = max(max_num_width, w)
 
         # --- min & max for a plot with no axis format flags --- :2745-2775
         x_label_to_draw = self.pp.x_label.label               # :2748
@@ -1973,40 +2764,373 @@ class Plot:
             y += self.sc(1)
 
         # --- the two axis labels --- :2776-2796
-        x_label_font = self.pp.x_label.get_font()             # :2778
-        label_size = sc_font_size if x_label_font is None else self.sc_font(
-            x_label_font)[2]
-        x_label = self.string_to_pixels(x_label_to_draw, label_size)         # :2779
-        if x_label is not None:                               # :2780-2784
-            xpos = self.left_margin + (self.frame[2] - x_label.width) // 2
-            ypos = y + int(sc_font_size) // 3
-            self.ip = image_processor.insert(self.ip, x_label, xpos, ypos)
-        y_label_font = self.pp.y_label.get_font()             # :2787
-        label_size = sc_font_size if y_label_font is None else self.sc_font(
-            y_label_font)[2]
-        y_label = self.string_to_pixels(y_label_to_draw, label_size)         # :2788
-        if y_label is not None:                               # :2789-2795
-            y_label = image_processor.rotate_left(y_label)
-            x_right_of_y_label = x_number_right - max_num_width - self.sc(2)
-            xpos = x_right_of_y_label - y_label.width - self.sc(2)
-            ypos = self.top_margin + (self.frame[3] - y_label.height) // 2
-            self.ip = image_processor.insert(self.ip, y_label, xpos, ypos)
+        if x_cats is None:                                    # :2777
+            x_label_font = self.pp.x_label.get_font()         # :2778
+            label_size = sc_font_size if x_label_font is None else self.sc_font(
+                x_label_font)[2]
+            x_label = self.string_to_pixels(x_label_to_draw, label_size)     # :2779
+            if x_label is not None:                           # :2780-2784
+                xpos = self.left_margin + (self.frame[2] - x_label.width) // 2
+                ypos = y + int(sc_font_size) // 3
+                self.ip = image_processor.insert(self.ip, x_label, xpos, ypos)
+        if y_cats is None:                                    # :2786
+            y_label_font = self.pp.y_label.get_font()         # :2787
+            label_size = sc_font_size if y_label_font is None else self.sc_font(
+                y_label_font)[2]
+            y_label = self.string_to_pixels(y_label_to_draw, label_size)     # :2788
+            if y_label is not None:                           # :2789-2795
+                y_label = image_processor.rotate_left(y_label)
+                x_right_of_y_label = x_number_right - max_num_width - self.sc(2)
+                xpos = x_right_of_y_label - y_label.width - self.sc(2)
+                ypos = self.top_margin + (self.frame[3] - y_label.height) // 2
+                self.ip = image_processor.insert(self.ip, y_label, xpos, ypos)
+
+    def labels_in_braces(self, label_code: str):              # :2801-2810
+        s = self.get_label(label_code)
+        if s is not None and s.startswith("{") and s.endswith("}"):
+            return s[1:-1].split(",")
+        return None
+
+    def get_multiply_symbol(self) -> str:                     # :2860-2865
+        msym = _get_string_from_list(self.pp.frame.options, "msymbol=")
+        if msym is None:
+            msym = _get_string_from_list(self.pp.frame.options, "multiplysymbol=")
+        return msym if msym is not None else MULTIPLY_SYMBOL
+
+    def draw_exp_string(self, value: float, digits: int, x: int, y: int,
+                        justification: int, font_ascent: int, base_font,
+                        small_font, multiply_symbol: str) -> int:  # :2825-2857
+        base = "10"
+        exponent = None
+        s = _d2s(value, -1 if digits <= 0 else -digits)
+        try:
+            if float(s) == 0.0:
+                s = "0"
+        except ValueError:
+            pass
+        e_pos = s.find("E")
+        if e_pos < 0:
+            base = s
+        else:
+            if digits >= 0:
+                base = s[:e_pos]
+                if digits == 0:
+                    try:
+                        base = str(_java_round(float(base)))
+                    except ValueError:
+                        pass
+                base += multiply_symbol + "10"
+            exponent = s[e_pos + 1:]
+        base_size = base_font[2]
+        width = self._string_width(base, base_size)
+        if exponent is not None:
+            small_size = small_font[2]
+            if small_size != int(small_size):
+                raise NotTranscribed(
+                    f"PyFiji has no fractional font size {small_size} in glyph_pixels.txt (#18)")
+            w_exp = self._string_width(exponent, int(small_size))
+            width += w_exp
+            if justification == CENTER:
+                x += width // 2
+            self._draw_string(exponent, x, y + font_ascent * 3 // 10,
+                              int(small_size), RIGHT)
+            x -= w_exp
+        self._draw_string(base, x, y + font_ascent * 7 // 10, base_size, RIGHT)
+        return width
+
+    def draw_bar_chart(self, obj) -> None:                    # :3249-3298
+        n = min(len(obj.x_values), len(obj.y_values))
+        x_cats = self.labels_in_braces("x")
+        separated = obj.shape == SEPARATED_BAR or x_cats is not None
+        half_bar_w = max(1, self.frame_width // 2 - 2) if n <= 1 else 0
+        if separated and n > 1:
+            half_bar_w = max(1, _java_round(abs(
+                0.5 * (float(obj.x_values[n - 1]) - float(obj.x_values[0])) / (n - 1)
+                * self.x_scale * SEPARATED_BAR_WIDTH)))
+        y0 = self.scale_y_with_overflow(0)
+        y_zero_in_frame = (not self.log_y_axis
+                           and self.frame[1] < self.y_base_pxl < self.frame[1] + self.frame[3])
+        prev_y = y0
+        fg_val = image_processor.color_value(self.ip, obj.color)
+        fill_val = image_processor.color_value(self.ip, obj.color2) if obj.color2 is not None else None
+        width = self.sc(obj.line_width)
+        for i in range(n):
+            if half_bar_w == 0:
+                left = self.scale_x(
+                    0.5 * (float(obj.x_values[i - 1]) + float(obj.x_values[i])) if i > 0
+                    else 1.5 * float(obj.x_values[i]) - 0.5 * float(obj.x_values[i + 1]))
+                right = self.scale_x(
+                    0.5 * (float(obj.x_values[i]) + float(obj.x_values[i + 1])) if i < n - 1
+                    else 1.5 * float(obj.x_values[i]) - 0.5 * float(obj.x_values[i - 1]))
+            else:
+                x = self.scale_x(float(obj.x_values[i]))
+                left = x - half_bar_w
+                right = x + half_bar_w
+            left = max(self.frame[0], min(self.frame[0] + self.frame[2], left))
+            right = max(self.frame[0], min(self.frame[0] + self.frame[2], right))
+            y = self.scale_y_with_overflow(float(obj.y_values[i]))
+            if fill_val is not None:
+                for x2 in range(min(left, right), max(left, right) + 1):
+                    self.ip = image_processor.draw_line(
+                        self.ip, x2, y0, x2, y, fill_val, 1, self.frame)
+            if separated:
+                self.ip = image_processor.draw_line(self.ip, left, y0, left, y, fg_val, width, self.frame)
+                self.ip = image_processor.draw_line(self.ip, left, y, right, y, fg_val, width, self.frame)
+                self.ip = image_processor.draw_line(self.ip, right, y, right, y0, fg_val, width, self.frame)
+                if y_zero_in_frame:
+                    self.ip = image_processor.draw_line(self.ip, left, y0, right, y0, fg_val, width, self.frame)
+            else:
+                self.ip = image_processor.draw_line(self.ip, left, prev_y, left, y, fg_val, width, self.frame)
+                self.ip = image_processor.draw_line(self.ip, left, y, right, y, fg_val, width, self.frame)
+                if i == n - 1:
+                    self.ip = image_processor.draw_line(self.ip, right, y, right, y0, fg_val, width, self.frame)
+                prev_y = y
+
+    def draw_float_polyline_filled(self, x_f, y_f, length: int, fill_val) -> None:  # :3510-3549
+        if x_f is None or length <= 1:
+            return
+        y0 = self.scale_y_with_overflow(0)
+        x2 = self.scale_x(float(x_f[0]))
+        y2 = self.scale_y(float(y_f[0]))
+        is_nan2 = (math.isnan(float(x_f[0])) or math.isnan(float(y_f[0]))
+                   or (self.log_x_axis and float(x_f[0]) <= 0)
+                   or (self.log_y_axis and float(y_f[0]) <= 0))
+        for i in range(1, length):
+            is_nan1 = is_nan2
+            xi_val = float(x_f[i])
+            yi_val = float(y_f[i])
+            is_nan2 = (math.isnan(xi_val) or math.isnan(yi_val)
+                       or (self.log_x_axis and xi_val <= 0)
+                       or (self.log_y_axis and yi_val <= 0))
+            x1, y1 = x2, y2
+            x2 = self.scale_x(xi_val)
+            y2 = self.scale_y(yi_val)
+            if is_nan1 or is_nan2:
+                continue
+            left, right = x1, x2
+            if left < self.frame[0] and right < self.frame[0]:
+                continue
+            if left >= self.frame[0] + self.frame[2] and right >= self.frame[0] + self.frame[2]:
+                continue
+            left = max(self.frame[0], min(self.frame[0] + self.frame[2] - 1, left))
+            right = max(self.frame[0], min(self.frame[0] + self.frame[2] - 1, right))
+            if left != right:
+                for xi in range(min(left, right), max(left, right) + 1):
+                    yi = _java_round(y1 + (y2 - y1) * (xi - x1) / (x2 - x1))
+                    self.ip = image_processor.draw_line(
+                        self.ip, xi, y0, xi, yi, fill_val, 1, self.frame)
+            else:
+                self.ip = image_processor.draw_line(
+                    self.ip, left, y0, left, y2, fill_val, 1, self.frame)
+
+    def draw_vertical_error_bars(self, x, y, e, value, width: int) -> None:  # :3455-3465
+        n_points = min(len(x), len(y), len(e))
+        for i in range(n_points):
+            xv, yv, ev = float(x[i]), float(y[i]), float(e[i])
+            if math.isnan(xv) or math.isnan(yv) or (self.log_x_axis and not (xv > 0)):
+                continue
+            x0 = self.scale_x(xv)
+            y_plus = self.scale_y_with_overflow(yv + ev)
+            y_minus = self.scale_y_with_overflow(yv - ev)
+            self.ip = image_processor.draw_line(
+                self.ip, x0, y_minus, x0, y_plus, value, width, self.frame)
+
+    def draw_horizontal_error_bars(self, x, y, e, value, width: int) -> None:  # :3467-3479
+        n_points = min(len(x), len(y), len(e))
+        for i in range(n_points):
+            xv, yv, ev = float(x[i]), float(y[i]), float(e[i])
+            if math.isnan(xv) or math.isnan(yv) or (self.log_x_axis and not (yv > 0)):
+                continue
+            y0 = self.scale_y(yv)
+            x_plus = self.scale_x_with_overflow(xv + ev)
+            x_minus = self.scale_x_with_overflow(xv - ev)
+            self.ip = image_processor.draw_line(
+                self.ip, x_minus, y0, x_plus, y0, value, width, self.frame)
+
+    def draw_arrow(self, x1: int, y1: int, x2: int, y2: int, size: float,
+                   value=None, width: int = 1) -> None:        # :3438-3453
+        if value is None:
+            value = image_processor.color_value(self.ip, self.current_color)
+        dx = float(x2 - x1)
+        dy = float(y2 - y1)
+        ra = math.sqrt(dx * dx + dy * dy)
+        if ra == 0:
+            return
+        dx /= ra
+        dy /= ra
+        x3 = _java_round(x2 - dx * size)
+        y3 = _java_round(y2 - dy * size)
+        r = 0.3 * size
+        x4 = _java_round(x3 + dy * r)
+        y4 = _java_round(y3 - dx * r)
+        x5 = _java_round(x3 - dy * r)
+        y5 = _java_round(y3 + dx * r)
+        self.ip = image_processor.draw_line(self.ip, x1, y1, x2, y2, value, width, self.frame)
+        self.ip = image_processor.draw_line(self.ip, x4, y4, x2, y2, value, width, self.frame)
+        self.ip = image_processor.draw_line(self.ip, x2, y2, x5, y5, value, width, self.frame)
+
+    def get_indexed_plot_objects(self):                       # :3552-3578
+        with_index = False
+        labels = []
+        for po in self.all_plot_objects:
+            lbl = ""
+            if po.type == PlotObject.XY_DATA and not po.has_flag(PlotObject.HIDDEN) and po.label is not None:
+                idx = po.label.find("__")
+                if 0 <= idx <= 2:
+                    lbl = po.label
+                    with_index = True
+            labels.append(lbl)
+        if not with_index:
+            return None
+        ranks = sorted(range(len(labels)), key=lambda i: labels[i])
+        return [self.all_plot_objects[r] for r in ranks if labels[r] != ""]
+
+    def legend_rect(self, position_code: int, width: int, height: int,
+                    frame_thickness: int) -> tuple[int, int, int, int]:  # :3685-3699
+        left_pos = position_code in (TOP_LEFT, BOTTOM_LEFT)
+        top_pos = position_code in (TOP_LEFT, TOP_RIGHT)
+        x0 = (self.left_margin + self.sc(2 * LEGEND_PADDING) + frame_thickness // 2
+              if left_pos
+              else self.left_margin + self.frame_width - width - self.sc(2 * LEGEND_PADDING) - frame_thickness // 2)
+        y0 = (self.top_margin + self.sc(LEGEND_PADDING) + frame_thickness // 2
+              if top_pos
+              else self.top_margin + self.frame_height - height - self.sc(LEGEND_PADDING) + frame_thickness // 2)
+        if self.has_flag(Y_TICKS):
+            x0 += (1 if left_pos else -1) * self.sc(self.tick_length - LEGEND_PADDING)
+        if self.has_flag(X_TICKS):
+            y0 += (1 if top_pos else -1) * self.sc(self.tick_length - LEGEND_PADDING // 2)
+        return (x0, y0, width, height)
+
+    def auto_legend_position(self, width: int, height: int,
+                             frame_thickness: int) -> int:    # :3702-3722
+        is_rgb = self.ip.image_type == COLOR_RGB
+        bg = 0xFFFFFF if is_rgb else (0 if self.inverted_lut else 0xFF)
+        grid = (((GRID_COLOR[0] << 16) | (GRID_COLOR[1] << 8) | GRID_COLOR[2])
+                if is_rgb else image_processor.best_index(self.ip, GRID_COLOR))
+        best_pos = 0
+        min_covered = _MAX_INT
+        px = self.ip.pixels
+        h_img, w_img = self.ip.height, self.ip.width
+        for pos_code in (TOP_LEFT, TOP_RIGHT, BOTTOM_RIGHT, BOTTOM_LEFT):
+            rx, ry, rw, rh = self.legend_rect(pos_code, width, height, frame_thickness)
+            covered = 0
+            for yy in range(ry - frame_thickness // 2, ry + rh + frame_thickness // 2 + 1):
+                if 0 <= yy < h_img:
+                    for xx in range(rx - frame_thickness // 2, rx + rw + frame_thickness // 2 + 1):
+                        if 0 <= xx < w_img:
+                            pix = int(px[yy, xx]) & 0xFFFFFF
+                            if pix != bg and pix != grid:
+                                covered += 1
+            if covered < min_covered:
+                min_covered = covered
+                best_pos = pos_code
+        return best_pos
+
+    def draw_legend(self, legend_obj) -> None:                # :3581-3682
+        legend_font = self.sc_font(
+            legend_obj.get_font() or self.current_font or self.default_font)
+        legend_family, legend_style, legend_size = legend_font
+        indexed = self.get_indexed_plot_objects()
+        used_objs = indexed if indexed is not None else self.all_plot_objects
+        n_labels = 0
+        max_str_w = 0
+        max_line_w = 0.0
+        for po in used_objs:
+            if po.type == PlotObject.XY_DATA and not po.has_flag(PlotObject.HIDDEN) and po.label is not None:
+                n_labels += 1
+                lbl = po.label
+                if indexed is not None:
+                    lbl = lbl[lbl.find("__") + 2:]
+                w = image_processor.get_string_width(
+                    self.ip, lbl, int(legend_size), legend_style, True)
+                if w > max_str_w:
+                    max_str_w = w
+                if po.line_width > max_line_w:
+                    max_line_w = po.line_width
+        if n_labels == 0:
+            return
+        frame_thickness = self.sc(legend_obj.line_width if legend_obj.line_width > 0 else 1)
+        fm = self._font_metrics(legend_size)
+        line_height = fm[3]
+        height = n_labels * line_height + 2 * self.sc(LEGEND_PADDING)
+        width = max_str_w + self.sc(3 * LEGEND_PADDING + LEGEND_LINELENGTH + max_line_w)
+        pos_code = legend_obj.flags & LEGEND_POSITION_MASK
+        if pos_code == AUTO_POSITION:
+            pos_code = self.auto_legend_position(width, height, frame_thickness)
+        x0, y0, width, height = self.legend_rect(pos_code, width, height, frame_thickness)
+        white_val = image_processor.color_value(self.ip, WHITE)
+        if not legend_obj.has_flag(LEGEND_TRANSPARENT):
+            self.ip = image_processor.fill(
+                self.ip, image_processor.set_roi(self.ip, (x0, y0, width, height)), white_val)
+        elif self.has_flag(X_GRID | Y_GRID):
+            is_rgb = self.ip.image_type == COLOR_RGB
+            grid = (((GRID_COLOR[0] << 16) | (GRID_COLOR[1] << 8) | GRID_COLOR[2])
+                    if is_rgb else image_processor.best_index(self.ip, GRID_COLOR))
+            arr = self.ip.pixels.copy()
+            h_img, w_img = self.ip.height, self.ip.width
+            for yy in range(max(0, y0), min(h_img, y0 + height)):
+                for xx in range(max(0, x0), min(w_img, x0 + width)):
+                    if (int(arr[yy, xx]) & 0xFFFFFF) == grid:
+                        arr[yy, xx] = white_val
+            self.ip = self.ip.like(arr)
+        frame_val = image_processor.color_value(
+            self.ip, BLACK if legend_obj.color is None else legend_obj.color)
+        self.ip = image_processor.draw_rect(
+            self.ip, x0 - frame_thickness // 2, y0 - frame_thickness // 2,
+            width + frame_thickness, height, frame_val, frame_thickness)
+        bottom_up = legend_obj.has_flag(LEGEND_BOTTOM_UP)
+        y = y0 + frame_thickness // 2 + self.sc(LEGEND_PADDING) + line_height // 2
+        if bottom_up:
+            y += (n_labels - 1) * line_height
+        x_text = x0 + frame_thickness // 2 + self.sc(
+            2.0 * LEGEND_PADDING + LEGEND_LINELENGTH + max_line_w)
+        x_marker = x0 + frame_thickness // 2 + self.sc(
+            LEGEND_PADDING + 0.5 * (LEGEND_LINELENGTH + max_line_w))
+        x_line0 = x0 + frame_thickness // 2 + self.sc(LEGEND_PADDING) + 1
+        leg_font_sz = legend_obj.get_font_size() or float(legend_size)
+        for po in used_objs:
+            if po.type == PlotObject.XY_DATA and not po.has_flag(PlotObject.HIDDEN) and po.label is not None:
+                shape = BOX if po.shape == SEPARATED_BAR else po.shape
+                y_shift_line = 0
+                if shape == FILLED or (shape == BAR and po.color2 is not None):
+                    y_shift_line = self.sc(0.1 * leg_font_sz + 0.3 * po.line_width)
+                marker_size = po.get_marker_size()
+                if po.shape == SEPARATED_BAR and marker_size < 0.6 * leg_font_sz:
+                    marker_size = 2 * int(0.3 * leg_font_sz) + 1
+                if po.has_filled_marker() or (po.shape == SEPARATED_BAR and po.color2 is not None):
+                    fill_c = image_processor.color_value(self.ip, po.color2)
+                    self.fill_shape(shape, x_marker, y, marker_size, fill_c)
+                elif y_shift_line != 0:
+                    fill_c = image_processor.color_value(
+                        self.ip, po.color if po.color2 is None else po.color2)
+                    self.ip = image_processor.fill_rect(
+                        self.ip, x_line0, y - y_shift_line,
+                        2 * (x_marker - x_line0) + 1,
+                        y_shift_line + int(0.3 * leg_font_sz), fill_c)
+                lw = max(1, self.sc(po.line_width))
+                if po.has_curve() or po.shape == BAR:
+                    c = (BLACK if po.color2 is None else po.color2) if po.shape == CONNECTED_CIRCLES else po.color
+                    c_val = image_processor.color_value(self.ip, BLACK if c is None else c)
+                    self.ip = image_processor.fill_rect(
+                        self.ip, x_line0, y - lw // 2 - y_shift_line,
+                        2 * (x_marker - x_line0) + 1, lw, c_val)
+                if po.has_marker() or po.shape == SEPARATED_BAR:
+                    po_val = image_processor.color_value(
+                        self.ip, BLACK if po.color is None else po.color)
+                    self.draw_shape(po, x_marker, y, shape, marker_size, -1, po_val, lw)
+                lbl = po.label
+                if indexed is not None:
+                    start = lbl.find("__")
+                    if start >= 0:
+                        lbl = lbl[start + 2:]
+                self.ip, _cy = image_processor.draw_string(
+                    self.ip, lbl, x_text, y + line_height // 2,
+                    int(legend_size), legend_style, True,
+                    BLACK if po.color is None else po.color, LEFT, legend_family)
+                y += -line_height if bottom_up else line_height
 
     def string_to_pixels(self, label, size):
-        """`:2871-2973`, the plain arm — **an axis label is rasterised into its own
-        ByteProcessor and then inserted, not drawn in place.**
-
-        The box is `width*2` by `height*3` with the baseline two heights down, and the crop
-        is the string's own bounds shifted by that baseline, so what comes back is the ink
-        box and nothing else. That matters for the y label, which `:2790` then rotates:
-        rotating the drawn box rather than the ink box would put the label in the wrong
-        column by however much white space the font left above the cap height.
-
-        Returns `None` for a zero-size box (`:2877-2879`), which is what an empty axis
-        label gives and what `:2780` and `:2789` test.
-        """
-        if "^^" in label or "!!" in label:                    # :2898-2899
-            _refuse("superscript")
+        """`:2871-2973` — rasterise an axis label, including `^^`/`!!` markup."""
         rect = image_processor.get_string_rect(self.ip, label, int(size), STYLE, True,
                                                FAMILY)        # :2873
         ww = rect[2] * 2                                      # :2874
@@ -2015,13 +3139,60 @@ class Plot:
         if ww <= 0 or hh <= 0:                                # :2877-2879
             return None
         box = Plane(np.full((hh, ww), np.uint8(255), np.uint8), GRAY8)       # :2880-2883
-        # `:2885-2888`'s `setAntialiasedText(pp.antialiasedText)` and the inverted-LUT arm;
-        # the flag is then set again by `:2889`'s `setFont(bigFont)`, which is where the
-        # `size>=14` rule decides it for every plot at the default size.
-        box, _cy = image_processor.draw_string(box, label, 0, y0, int(size), STYLE, True,
-                                               BLACK, LEFT, FAMILY)          # :2901
-        crop_rect = (rect[0], rect[1] + y0, rect[2], rect[3])  # :2902-2903
-        return image_processor.crop(box, image_processor.set_roi(box, crop_rect))  # :2904-2906
+        do_parse = ("^^" in label or "!!" in label) and (
+            "^^^" not in label and "!!!" not in label)        # :2898-2899
+        if not do_parse:
+            box, _cy = image_processor.draw_string(box, label, 0, y0, int(size), STYLE, True,
+                                                   BLACK, LEFT, FAMILY)      # :2901
+            crop_rect = (rect[0], rect[1] + y0, rect[2], rect[3])            # :2902-2903
+            return image_processor.crop(box, image_processor.set_roi(box, crop_rect))
+
+        ascent, _descent, _leading, height = self._font_metrics(size)        # :2891-2892
+        off_sub = ascent // 6                                 # :2893
+        off_super = _java_int(-ascent / 2)                    # :2894
+        small_size = int(int(size) * 0.7)                     # :2895
+        label_str = label
+        if label_str.endswith("^^") or label_str.endswith("!!"):             # :2910-2912
+            label_str = label_str[:-2]
+        if label_str.startswith("^^") or label_str.startswith("!!"):         # :2913-2915
+            label_str = " " + label_str
+        small_bounds = image_processor.get_string_rect(
+            box, label_str, small_size, STYLE, True, FAMILY)  # :2917-2918
+        upper_bound = y0 + small_bounds[1] + off_super        # :2920
+        lower_bound = y0 + small_bounds[1] + small_bounds[3] + off_sub       # :2921
+        tags = []
+        for jj in range(len(label_str) - 2):                  # :2928-2935
+            pair = label_str[jj:jj + 2]
+            if pair == "^^":
+                tags.append(jj)
+            elif pair == "!!":
+                tags.append(-jj)
+        tags.append(len(label_str))                           # :2936
+        left_index = 0
+        x_right = 0
+        subscript = label_str.startswith("!!")                 # :2943
+        for pp_idx, tag_val in enumerate(tags):               # :2944-2966
+            right_index = abs(tag_val)
+            part = label_str[left_index:right_index]
+            small = (pp_idx % 2) == 1
+            draw_sz = small_size if small else int(size)
+            if small:
+                y2 = y0 + (off_sub if subscript else off_super)
+            else:
+                y2 = y0
+            x_right += 1
+            part_width = image_processor.get_string_width(
+                box, part, draw_sz, STYLE, True)
+            box, _cy = image_processor.draw_string(
+                box, part, x_right, y2, draw_sz, STYLE, True, BLACK, LEFT, FAMILY)
+            left_index = right_index + 2
+            subscript = tag_val < 0
+            x_right += part_width
+        x_right += height // 4                                # :2967
+        if x_right <= 0 or lower_bound <= upper_bound:
+            return None
+        crop_rect = (0, upper_bound, x_right, lower_bound - upper_bound)     # :2968
+        return image_processor.crop(box, image_processor.set_roi(box, crop_rect))
 
     # -- the image ---------------------------------------------------------
     def get_processor(self) -> Plane:                         # :1552-1555
@@ -2122,6 +3293,36 @@ class Plot:
             if self.ip is not None and imp.processor() is not self.ip:
                 imp.set_processor(None, self.ip.pixels, self.ip.image_type)
 
+    def set_frozen(self, frozen: bool) -> None:               # :1706-1721
+        self.pp.is_frozen = bool(frozen)
+        if not self.pp.is_frozen:
+            self.update_image()
+            if self.imp is not None and self.imp.win is not None:
+                self.imp.update_and_draw()
+
+    def is_frozen(self) -> bool:                              # :1723-1725
+        return self.pp.is_frozen
+
+    def add_to_stack(self) -> None:                           # :1671-1678
+        from pyfiji.ij1.ij import IJ
+
+        if self.stack is None:
+            w, h = self.get_size()
+            self.stack = PlotVirtualStack(w, h)
+        self.draw()
+        self.stack.add_plot(self)
+        IJ.show_status(f"addToPlotStack: {self.stack.get_size()}")
+        self.all_plot_objects.clear()
+
+    def append_to_stack(self) -> None:                        # :1681-1683
+        self.add_to_stack()
+
+    def get_stack(self):                                      # :1686-1689
+        from pyfiji.ij1.ij import IJ
+
+        IJ.show_status("")
+        return self.stack
+
     def get_image_plus(self) -> ImagePlus:
         """`:1559-1582` — draws if it has not, **redraws if it has**, then wraps.
 
@@ -2129,8 +3330,12 @@ class Plot:
         asked for a processor from and get the same pixels: `update_image` is
         `get_blank_processor` plus `draw_contents`, and both are idempotent.
         """
-        if self.stack is not None:                            # :1560-1567
-            _refuse("stack")
+        if self.stack is not None:                            # :1560-1568
+            if self.imp is not None:
+                return self.imp
+            self.imp = ImagePlus(self.title, self.stack)
+            self.adjust_calibration(self.imp.calibration)
+            return self.imp
         if self.plot_drawn:                                   # :1569-1572
             self.update_image()
         else:
@@ -2160,8 +3365,10 @@ class Plot:
         from pyfiji.ij1 import macro
         from pyfiji.ij1.window_manager import WindowManager
 
-        if self.stack is not None:                            # :1636-1640
-            _refuse("stack")
+        stack = self.get_stack()                              # :1636
+        if stack is not None:                                 # :1637-1640
+            self.get_image_plus().show()
+            return None
         if macro.is_batch_mode():                             # :1641-1651
             self.imp = self.get_image_plus()
             self.imp.set_plot(self)
@@ -2177,6 +3384,106 @@ class Plot:
                 return win
             self.set_image_plus(None)
         return plot_window.open_window(self)                  # :1660
+
+
+class PlotVirtualStack(VirtualStack):
+    """`ij.gui.PlotVirtualStack` (`PlotVirtualStack.java:8-84`) — virtual stack of plots."""
+
+    def __init__(self, width: int, height: int):
+        super().__init__(int(width), int(height))
+        self.plots: list = []
+        self.set_bit_depth(8)
+
+    def add_plot(self, plot_obj: Plot) -> None:               # :17-21
+        snapshot = {
+            "title": plot_obj.title,
+            "pp": plot_obj.pp.deep_clone(),
+            "objects": [po.deep_clone() for po in plot_obj.all_plot_objects],
+            "current_min_max": list(plot_obj.current_min_max),
+            "default_min_max": list(plot_obj.default_min_max),
+            "saved_min_max": list(plot_obj.saved_min_max),
+            "log_x": plot_obj.log_x_axis,
+            "log_y": plot_obj.log_y_axis,
+            "pref_w": plot_obj.preferred_plot_width,
+            "pref_h": plot_obj.preferred_plot_height,
+            "default_font": plot_obj.default_font,
+            "current_font": plot_obj.current_font,
+            "max_intervals": plot_obj.max_intervals,
+            "tick_length": plot_obj.tick_length,
+            "minor_tick_length": plot_obj.minor_tick_length,
+            "template_flags": plot_obj.template_flags,
+            "colored": plot_obj.is_colored(),
+        }
+        self.plots.append(snapshot)
+        if snapshot["colored"]:
+            self.set_bit_depth(24)
+
+    def get_pixels(self, n: int):                             # :24-30
+        ip = self.get_processor(n)
+        return None if ip is None else ip.pixels
+
+    def get_processor(self, n: int):                          # :34-51
+        if n < 1 or n > len(self.plots):
+            return None
+        snap = self.plots[n - 1]
+        p = Plot(snap["title"], "", "", flags=snap["pp"].axis_flags)
+        p.pp = snap["pp"].deep_clone()
+        p.all_plot_objects = [po.deep_clone() for po in snap["objects"]]
+        p.current_min_max = list(snap["current_min_max"])
+        p.default_min_max = list(snap["default_min_max"])
+        p.saved_min_max = list(snap["saved_min_max"])
+        p.log_x_axis = snap["log_x"]
+        p.log_y_axis = snap["log_y"]
+        p.preferred_plot_width = snap["pref_w"]
+        p.preferred_plot_height = snap["pref_h"]
+        p.default_font = snap["default_font"]
+        p.current_font = snap["current_font"]
+        p.max_intervals = snap["max_intervals"]
+        p.tick_length = snap["tick_length"]
+        p.minor_tick_length = snap["minor_tick_length"]
+        p.template_flags = snap["template_flags"]
+        ip = p.get_processor()
+        bd = self.get_bit_depth()
+        if bd == 24 and ip.image_type != COLOR_RGB:
+            ip = image_processor.convert_to_rgb(ip)
+        elif bd == 8 and ip.image_type != GRAY8:
+            ip = image_processor.convert_to_byte(ip, False)
+        return ip
+
+    def get_size(self) -> int:                                # :54-56
+        return len(self.plots)
+
+    def size(self) -> int:
+        return len(self.plots)
+
+    def get_slice_label(self, n: int):                        # :67-69
+        return None
+
+    def set_pixels(self, pixels, n: int) -> None:             # :71-72
+        pass
+
+    def delete_slice(self, n: int) -> None:                   # :75-81
+        if n < 1 or n > len(self.plots):
+            raise ValueError(f"Argument out of range: {n}")
+        if not self.plots:
+            return
+        self.plots.pop(n - 1)
+
+
+def _c2hex(color) -> str:
+    """`Tools.c2hex(Color)` — hex `#rrggbb` string."""
+    if color is None:
+        return "#000000"
+    return f"#{int(color[0]) & 0xFF:02x}{int(color[1]) & 0xFF:02x}{int(color[2]) & 0xFF:02x}"
+
+
+def _rect_intersection(r1, r2) -> tuple[int, int, int, int]:
+    """`java.awt.Rectangle.intersection(Rectangle)`."""
+    tx1 = max(r1[0], r2[0])
+    ty1 = max(r1[1], r2[1])
+    tx2 = min(r1[0] + r1[2], r2[0] + r2[2])
+    ty2 = min(r1[1] + r1[3], r2[1] + r2[3])
+    return (tx1, ty1, max(0, tx2 - tx1), max(0, ty2 - ty1))
 
 
 def _d2s(n, decimal_places):

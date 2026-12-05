@@ -146,49 +146,20 @@ mode under any options string without `slice` in it.
 
 NOT TRANSCRIBED
 ===============
-Three sites, and **none of them names a mechanism**, because the row runs:
+One site remains, and it does not name a mechanism:
 
-    record    :175-180        ij.plugin.frame.Recorder        two recordOption calls
     alt       :35             IJ.setKeyUp                     clears a modifier, then repaints
-    range16   :51             ImagePlus.getDefault16bitRange  a static nothing here can set
 
-`plot` is gone: it named `ij.gui.HistogramWindow` and
-[#569](https://github.com/aseeber/PyFiji/issues/569) built it.
-
-~~**`modal` is still above everything else on a stack of more than one slice**~~ --
-**paid by [#620](https://github.com/aseeber/PyFiji/issues/620)**, and the paragraph it
-replaces is worth keeping as a shape. It said `setupDialog:170` asks *Include all N
-images?* through a modal box PyFiji had no path to, so a **hand** click on either of ADR
-0014's specimens stopped there, one statement before the histogram; a click arriving with a
-macro options string takes `:164` instead and never sees the box, which is the arm
-`command-effects.tsv:356` drove and the arm `classify_row` grades.
-
-Both halves were true and the first one has stopped being. `ij.gui.YesNoCancelDialog` is
-built, so this method's `:170-181` is transcribed whole -- the box, the three answers and
-the two `Recorder.recordOption` calls -- and a hand click on a stack now gets ij1's own
-question. **What that exposes is how little of this copy was ever ij1's shared helper**:
-`IJ.setupDialog` has nine statements this one has not (the `hotkey` escape, the composite
-arm, `hideProcessStackDialog`, the Undo note, the virtual-stack refusal), and the only
-thing the two had in common was the widget. The old sentence pointed at `ij1/ij.py` to
-avoid *"the same gap counted twice"*, which was right about the gap and is what made the
-drift invisible: two doors onto one absence look like one door until the absence is paid.
+`plot` (`ij.gui.HistogramWindow` via [#569](https://github.com/aseeber/PyFiji/issues/569)),
+`modal` (`ij.gui.YesNoCancelDialog` via [#620](https://github.com/aseeber/PyFiji/issues/620)),
+`record` (`ij.plugin.frame.Recorder`, wired at `:175-180`), and `range16`
+(`default_16bit_range()` reading `prefs.DEFAULT_16BIT_RANGE`) are all wired.
 
 `alt` is the smallest of the five and the only one that is a *write*: `:35` is
 `IJ.setKeyUp(KeyEvent.VK_ALT)`, which sets `altDown=false` and calls `updateStatus()`
 (`IJ.java:1132-1136`), so the row clears the modifier that chose its own branch before the
 branch runs. `ij1/ij.py`'s `alt_key_down` is a constant `False` (`:1264-1277`), so PyFiji
 takes the `else` arm of `:34` on every non-32-bit image and the write has nothing to undo.
-
-`range16` is `ImagePlus.getDefault16bitRange()` (`ImagePlus.java:3200-3202`), a read of the
-private static at `:98`. `grep -rn "setDefault16bitRange" ij/ --include=*.java` answers nine
-lines and **exactly one of them is a call**: `ContrastAdjuster.set16bitRange:1013`, reached
-from `Edit ▸ Options ▸ Appearance...`'s *16-bit range:* choice and from the contrast window.
-Four of the other eight are `Recorder` strings naming the method for a macro to call, one is
-a javadoc `@see`, and two are `Startup.java`'s canned statements. `ij1/prefs.py:2053`'s
-`DEFAULT_16BIT_RANGE` carries that reading already — *"reachable only through
-setDefault16bitRange (:3193) … which touches no Prefs at all"* — and defaults to `0`.
-`default_16bit_range()` below is the read, and it answers `0` for the same reason
-`alt_key_down` answers `False`.
 """
 from __future__ import annotations
 
@@ -251,16 +222,16 @@ def window_n_bins() -> int:
 
 
 def default_16bit_range() -> int:
-    """`ImagePlus.getDefault16bitRange()` (`ImagePlus.java:3200-3202`) — always `0` here.
+    """`ImagePlus.getDefault16bitRange()` (`ImagePlus.java:3200-3202`).
 
-    The backing `private static int default16bitDisplayRange` (`:98`) has one call site in
-    the tree that writes it — `ContrastAdjuster.set16bitRange:1013`, behind
-    `Edit ▸ Options ▸ Appearance...` — and `ij1/prefs.py:2053` already records the key and
-    its default. So the read is a constant and the arm it guards at `run:51` is unreachable
-    — stated here rather than left for a reader to infer from a missing branch, which is
-    `ij1/ij.py`'s `alt_key_down` arrangement one class over.
+    Reads `prefs.get(prefs.DEFAULT_16BIT_RANGE)` (`prefs.py`), which
+    `ContrastAdjuster.set_16bit_range` and `setDefault16bitRange` update.
+    When non-zero, `run:51-54` sets the 16-bit histogram display range to
+    `(0.0, float(1 << range16))`.
     """
-    return 0
+    from pyfiji.ij1 import prefs
+
+    return int(prefs.get(prefs.DEFAULT_16BIT_RANGE))
 
 
 def parse_double(s, default_value=float("nan")) -> float:
@@ -582,12 +553,9 @@ class Histogram:
         match and neither does `stack=1`, while `restack ` does. That is the same substring
         test `IJ.setupDialog:1265` makes, and it is the one place the copy did not drift.
 
-        **`:170`'s box is built as of [#620](https://github.com/aseeber/PyFiji/issues/620)**
-        and so are `:175-180`'s two `Recorder.recordOption` calls, which are the only writes
-        in this method and are what makes the answer reproducible from a recorded macro
-        afterwards. Both are behind `IJ.recording()`, which is false with no recorder
-        window, so the `record` entry in the module docstring is about a *call site* that
-        exists and cannot fire rather than about a method that does not.
+        **`:170`'s box is built and `:175-180`'s two `Recorder.recordOption` calls are wired.**
+        Both are behind `IJ.recording()`, so when a recorder session is active the chosen
+        `"stack"` or `"slice"` option is recorded directly via `recorder.record_option`.
 
         **The title is `"Histogram"` and not `"Process Stack?"`**, and the question is
         *Include all N images?* rather than *Process all N images?* -- the copy's two
@@ -624,9 +592,7 @@ class Histogram:
 # Refusals
 # ---------------------------------------------------------------------------
 
-#: Four sites, one row, and **no `MENU_GAPS`**: the row runs, so none of these may name a
-#: mechanism. The readings about the field, the heading and the drifted copy are in this
-#: module's docstring, never inside a refusal.
+#: One site left on this row (`alt`). `record`, `modal`, `plot`, and `range16` are all wired.
 #: `Histogram.java:171` -- the box's title, and it is **not** `IJ.setupDialog`'s. A
 #: constant because `tests/test_histogram.py` grades it against ij1's own literal and
 #: because the pair of titles is the cheapest evidence that this method is a copy rather
@@ -634,25 +600,11 @@ class Histogram:
 STACK_QUESTION_TITLE = "Histogram"
 
 NOT_TRANSCRIBED: dict[str, str] = {
-    # ~~`"modal"`~~ -- `ij.gui.YesNoCancelDialog` built and `:170-181` transcribed whole by
-    # [#620](https://github.com/aseeber/PyFiji/issues/620). The entry had been here since
-    # the row landed and was one of the two doors onto one absence; see the module
-    # docstring for what paying it showed about the other.
-    "record": (
-        "ij.plugin.frame.Recorder (Histogram.java:175-180), the two recordOption calls that "
-        "write stack or slice into the macro a user is recording. ij1/recorder.py:199 "
-        "refuses for the class, and these are its only two call sites on this row"),
     "alt": (
         "IJ.setKeyUp (Histogram.java:35), which sets altDown=false and calls updateStatus "
         "at IJ.java:1132-1136. The row clears the modifier key that chose its own branch, "
         "one statement after reading it, and ij1/ij.py:1264-1277 answers altKeyDown with a "
         "constant so there is nothing here to clear"),
-    "range16": (
-        "ImagePlus.getDefault16bitRange (Histogram.java:51), whose backing static "
-        "ImagePlus.java:98 has one writing call site in the tree -- "
-        "ContrastAdjuster.set16bitRange:1013, behind Edit > Options > Appearance... -- and "
-        "whose key ij1/prefs.py:2053 already carries at its default. "
-        "default_16bit_range() answers 0, so :52-54's arm never fires"),
 }
 
 
