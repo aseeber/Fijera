@@ -3672,7 +3672,8 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # **249 -> 248 with Batch 27 (`B27-3`, `B27-4`)**: wide-line `ProfilePlot` and `Straightener` built,
     # while `runMacro` / `getInfo` / `makeSelection` / `RoiManager` updates shifted exposed rows net -1.
     # **248 -> 247 with Batch 31 (`B31-1..4`)**: retired `CALIBRATE_ABSENT`, `PROCESSING_ABSENT`, `MEASURE_ABSENT`, `SPLIT_GREYS_ABSENT`, `DISTANCE_MAP_ABSENT`, `NOT_TRANSCRIBED` pins.
-    assert silent_arms.ROW_EXPOSURE == 247
+    # **247 -> 239 with Batch 33 (`B33-1..4`)**: retired named-absence pins across adjusters, histograms, gel/particle/profile, labeler, surface plotter, clipboard, and folder opener.
+    assert silent_arms.ROW_EXPOSURE == 239
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

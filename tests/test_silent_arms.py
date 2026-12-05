@@ -502,7 +502,9 @@ def test_the_arity_near_misses_still_exist_and_are_still_taken_by_the_earlier_ga
         assert defs[hit[0].snake] != hit[0].args, (
             f"{near} spells the same arity the live def takes, so `arity` would not have "
             f"caught it either and it is no longer a near miss")
-    assert sa.GATED["arity"] == 3
+    # Batch 33 (`B33-4`) retired `text_roi.draw_text`'s `Functions.setFont(..., "nonscaled")`
+    # cross-class collision, moving `GATED["arity"]` from 3 to 2.
+    assert sa.GATED["arity"] == 2
 
 
 def _def_arities(path):

@@ -300,7 +300,7 @@ def test_the_four_unbuilt_dialog_answers_are_refused_by_name(tmp_path):
     """#40 refused the whole opening; Batch 33 (`B33-4`) retired `use` (virtual stack)
     and `scale=50`, leaving `open` (`Open as separate images`) and `type=32-bit`.
     """
-    (tmp_path / "a.pgm").write_bytes(b"P5\n2 1\n255\n\x01\x02")
+    (tmp_path / "a.pgm").write_bytes(b"P5\n4 4\n255\n" + bytes(range(1, 17)))
     d = f"dir={tmp_path.as_posix()}/"
 
     shown = []
@@ -308,12 +308,14 @@ def test_the_four_unbuilt_dialog_answers_are_refused_by_name(tmp_path):
     image_plus.show_listener = shown.append
     try:
         macro.set_options(d + " use")
-        assert fo.FolderOpener().run("") is None
-        assert len(shown) == 1 and shown[0].stack.is_virtual()
+        imp_use = fo.FolderOpener().run("")
+        assert imp_use is not None and imp_use.is_virtual()
+        assert len(shown) == 1 and shown[0] is imp_use
 
         macro.set_options(d + " scale=50")
-        assert fo.FolderOpener().run("") is None
-        assert len(shown) == 2
+        imp_scale = fo.FolderOpener().run("")
+        assert imp_scale is not None and (imp_scale.width, imp_scale.height) == (2, 2)
+        assert len(shown) == 2 and shown[1] is imp_scale
     finally:
         image_plus.show_listener = saved_show
 
