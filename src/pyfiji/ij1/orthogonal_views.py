@@ -128,9 +128,7 @@ registry`, both on #614, which is the same arithmetic from the other end.
 WHAT IS DECLARED AND NOT PAID
 ==============================
 
-`getStack:135-163`'s hyperstack arm, which refuses by name on
-`CompositeImage.updateImage`'s channel blend and is the one click of this row that still
-stops; `exec:734-747`'s cache test, which only that arm can reach; `:121-125`'s
+`:121-125`'s
 `setColorModel` on the two projections, an ADR 0007 seam `ui/canvas.py` names from the other
 side; `:126-128`'s worker thread, whose absence `run` argues from Qt's own rule about
 widgets; `updateCrosses:812`'s `ImagePlus.getLocationAsString:2823-2842`, the one cell of
@@ -147,11 +145,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from pyfiji.ij1 import (awt_listener, image_plus, image_processor, image_stack,
-                        shape_roi, window_manager)
+from pyfiji.ij1 import (awt_listener, composite_image, image_plus, image_processor,
+                        image_stack, shape_roi, window_manager)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_processor import Plane
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `:56` — the overlay name all three crosshairs are added under, and the one `dispose:586`
 #: removes. A `final static String` of the class, so it is the class's own spelling and not a
@@ -999,28 +996,40 @@ class Orthogonal_Views:                                           # noqa: N801
     def get_stack(self):
         """getStack, `:134-166` — `imp.getStack()` for a stack, a rebuild for a hyperstack.
 
-        The `else` at `:164-165` is the whole of what a plain stack takes, and it is what
-        both ADR 0014 specimens take. The hyperstack arm reads one Z column out of a
-        five-dimensional image, one slice at a time, and **refuses here**: `:152`'s
-        `new ColorProcessor(imp.getImage())` under `IJ.COMPOSITE` is the same channel blend
-        `run:92` already names — `CompositeImage.updateImage` (`CompositeImage.java:226-262`)
-        — and `:151`'s `setPositionWithoutUpdate` has no spelling in this port either. So
-        the arm is named rather than half-built: a hyperstack reaching here would be a
-        picture made of the wrong channel, which is worse than a refusal under ADR 0018 §2.
-
-        `run:63-64` does **not** keep a hyperstack out: it only forces `isStack` false when
-        there is one Z slice, so `Image ▸ Stacks ▸ Orthogonal Views` on a 5D image with Z>1
-        reaches this. That is the one click of this row that still refuses and it refuses by
-        name.
+        The `else` at `:164-165` is the whole of what a plain stack takes, and the
+        hyperstack arm (`:135-163`) reads one Z column out of a five-dimensional image,
+        blending composite channels via `composite_image.update_image` under
+        `IJ.COMPOSITE` or extracting single-channel slices otherwise.
         """
         if self.imp.is_hyperstack():                              # :135
-            raise NotTranscribed(
-                "CompositeImage.updateImage's channel blend "
-                "(CompositeImage.java:226-262) and ImagePlus.setPositionWithoutUpdate — "
-                "Orthogonal_Views.getStack:135-163 rebuilds a hyperstack's Z column one "
-                "slice at a time, and under IJ.COMPOSITE each slice is new "
-                "ColorProcessor(imp.getImage()), the blend of every displayed channel "
-                "rather than one plane through one palette")
+            slices = self.imp.n_slices                            # :136
+            c, z, t = self.imp.position                           # :137-139
+            mode = self.imp.display_mode if self.imp.composite else -1  # :140
+            self.rgb = mode == composite_image.COMPOSITE          # :141
+            cm = (None if self.rgb
+                  else self.imp.get_color_model().palette)        # :142
+            if cm is not None and self.fp1 is not None and self.fp1.bit_depth != 24:  # :143
+                self.fp1.palette = cm                             # :144
+                if self.fp2 is not None:
+                    self.fp2.palette = cm                         # :145
+            stack = image_stack.stack_of(self.imp)                # :147
+            stack2 = image_stack.Stack(self.imp.width, self.imp.height, None)  # :148
+            for i in range(1, slices + 1):                        # :149
+                if self.rgb:                                      # :150
+                    self.imp.set_position(c, i, t)                # :151
+                    stack2.add_slice_processor(                   # :152
+                        Plane(composite_image.update_image(self.imp),
+                              image_plus.COLOR_RGB)
+                    )
+                else:                                             # :153
+                    index = self.imp.stack_index(c, i, t)         # :154
+                    stack2.add_slice_processor(stack.get_processor(index))  # :155
+            if self.rgb:                                          # :158
+                self.imp.set_position(c, z, t)                    # :159
+            self.current_channel = c                              # :160
+            self.current_frame = t                                # :161
+            self.current_mode = mode                              # :162
+            return stack2                                         # :163
         return image_stack.stack_of(self.imp)                     # :165
 
     def update(self):
@@ -1078,11 +1087,17 @@ class Orthogonal_Views:                                           # noqa: N801
             return                                                # :731
         width = self.imp.width                                    # :732
         height = self.imp.height                                  # :733
-        # `:734-747` — the hyperstack cache test, whose every arm needs the channel, frame
-        # and composite mode `get_stack` caches. Unreachable while `get_stack` refuses on a
-        # hyperstack, so it is named here rather than written as four branches no click can
-        # take: `hyperstack` is false on both ADR 0014 specimens and on every stack this row
-        # runs against.
+        if self.hyperstack:                                       # :734
+            mode = composite_image.COMPOSITE                      # :735
+            if self.imp.composite:                                # :736
+                mode = self.imp.display_mode                      # :737
+                if mode != self.current_mode:                     # :738
+                    self.image_stack = None                       # :739
+            if self.image_stack is not None:                      # :741
+                c, _z, t = self.imp.position                      # :742-743
+                if ((mode != composite_image.COMPOSITE and c != self.current_channel)
+                        or t != self.current_frame):              # :744
+                    self.image_stack = None                       # :745
         if self.image_stack is None:                              # :749
             self.image_stack = self.get_stack()                   # :750
         stack = self.image_stack                                  # :748
@@ -1340,21 +1355,12 @@ class Orthogonal_Views:                                           # noqa: N801
             xz_image = imp.create_image_plus()                    # :89
         self.yz_image, self.xz_image = yz_image, xz_image
         Orthogonal_Views.instance = self                          # :90
-        if imp.composite:                                         # :91-92
-            # `:92`'s COMPOSITE arm is `new ColorProcessor(imp.getImage())` — the *drawn*
-            # image, and ~~`ImagePlus.flatten`'s mechanism by another door~~: #526 built
-            # `flatten` and this arm did not move, because what it needs is one door
-            # further in. `ImagePlus.display_argb` resolves a single plane's palette; a
-            # COMPOSITE's `getImage()` is `CompositeImage.updateImage`'s per-channel blend
-            # (`CompositeImage.java:226-262`), which `composite_image`'s docstring names
-            # and which `rgb_stack_merge` names from its own call site.
-            raise NotTranscribed(
-                "CompositeImage.updateImage's channel blend "
-                "(CompositeImage.java:226-262) — Orthogonal_Views:92 reads the composite's "
-                "drawn image as new ColorProcessor(imp.getImage()) to take its display "
-                "range from, and for a COMPOSITE that image is the blend of every "
-                "displayed channel rather than one plane through one palette")
-        plane = imp.processor()                                   # :92, the other arm
+        mode = imp.display_mode if imp.composite else -1          # :91
+        if mode == composite_image.COMPOSITE:                     # :92
+            plane = Plane(composite_image.update_image(imp),
+                          image_plus.COLOR_RGB)
+        else:
+            plane = imp.processor()
         self.minimum, self.maximum = plane.range()                # :93-94
         self.cal = imp.calibration                                # :95
         self.cal_xz = self.cal.copy()                             # :96

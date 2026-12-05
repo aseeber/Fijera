@@ -20,10 +20,9 @@ and `docs/wayfinder/cell-reproducibility.tsv:201`/`:212` give the two rows **one
 keys the cell names.
 
 `ij.plugin.StackReverser` (#391) is the standing precedent for one class answering two menu
-paths at one argument, and the two differ in exactly one way worth naming: there the two
-labels are *synonyms* for one operation, and here the second label — `Make Subset...`, filed
-under `Image ▸ Hyperstacks` — names the arm this module **refuses**. See
-`SUBHYPERSTACK_MAKER_ABSENT`.
+paths at one argument, and here the second label — `Make Subset...`, filed under
+`Image ▸ Hyperstacks` — delegates to :class:`pyfiji.ij1.sub_hyperstack_maker.SubHyperstackMaker`
+when the front image is a hyperstack or a composite (`SubstackMaker.java:37-39`).
 
 WHAT THE TWO CELLS MEASURE, AND IT IS NOT THE SUBSTACK
 =======================================================
@@ -83,7 +82,6 @@ transcribed anyway, because a *click* writes them and the next click reads them 
 
 NOT TRANSCRIBED, named where each one is:
 
-* **`ij.plugin.SubHyperstackMaker`**, the whole class, at `run:38` — `SUBHYPERSTACK_MAKER_ABSENT`.
 * **`Recorder.recordCall`** at `:175`. `recordCall(String)` returns at
   `Recorder.java:370-371` unless `recordingEnabled() && scriptMode`, and both are false with
   no Recorder frame — the reading `ij1/concatenator.py` and `ij1/coordinates.py` already
@@ -97,9 +95,9 @@ from __future__ import annotations
 from dataclasses import replace
 
 from pyfiji.ij1 import duplicator, generic_dialog, image_processor, image_stack, macro
+from pyfiji.ij1 import sub_hyperstack_maker
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `SubstackMaker.java:29` and `:31` — `private static boolean staticDelete` and
 #: `staticNoCreate`, the two fields that outlive the instance. Module-level here because
@@ -126,35 +124,6 @@ def reset_statics():
 
     _static_delete = False
     _static_no_create = False
-
-
-#: What `run:38` refuses with, and it is a **refusal at the arm** rather than a `MENU_GAPS`
-#: entry at the row — `stack_reverser.COMPOSITE_SETUP_ABSENT`'s shape and
-#: `color_thresholder`'s distance from a user. Both rows are built: their measured clicks
-#: reach `:41` and complete, so a `MENU_GAPS` entry would refuse the very cell this module
-#: reproduces.
-#:
-#: **And this arm is reachable, which is the half worth writing down.** #391's composite
-#: branch was unreachable from either of its rows; this one is entered by any hyperstack or
-#: any composite in front, and PyFiji has doors that make both — `ij.create_hyper_stack`
-#: (`IJ.java:2367`) and the eight `composite_image.wrap` call sites `stack_reverser` already
-#: enumerated. `tests/test_substack_maker.py` §3 derives that rather than asserting it, by
-#: driving the refusal through `Image ▸ Hyperstacks ▸ New Hyperstack...`.
-#:
-#: **So `Make Subset...` refuses on exactly the images its submenu is named for.** That is
-#: the honest reading of this ticket and not a slip: the row's own label describes
-#: `ij.plugin.SubHyperstackMaker`'s dialog, and `ij.plugin.SubstackMaker` is what
-#: `IJ_Props.txt:189` binds the label to. One props entry, two classes, and the second is a
-#: `PlugIn` this port does not hold.
-SUBHYPERSTACK_MAKER_ABSENT = (
-    "ij.plugin.SubHyperstackMaker (SubHyperstackMaker.java:16-185), the class every "
-    "hyperstack and every composite is handed to at SubstackMaker.java:38. It is a second "
-    "PlugIn with its own three-field Subhyperstack Maker dialog (:37-47), its own list "
-    "parser (parseList, :143-183, a different grammar from this class's) and its own "
-    "per-channel LUT and display-range copy (:115-131), so it is "
-    "a class this ticket would have had to transcribe rather than a statement this one "
-    "leaves out -- and no committed cell reaches it, because neither of ADR 0014's two "
-    "specimens is a hyperstack or a composite")
 
 
 class SubstackMaker:
@@ -229,8 +198,8 @@ class SubstackMaker:
         if imp is None:                                      # `get_image`'s divergence
             return
         if imp.is_hyperstack() or imp.composite:             # :37
-            # `:38-39` — `(new SubHyperstackMaker()).run("")` and the return under it.
-            raise NotTranscribed(f"PyFiji has no {SUBHYPERSTACK_MAKER_ABSENT}")
+            sub_hyperstack_maker.SubHyperstackMaker().run("")  # :38
+            return                                            # :39
         stack = image_stack.stack_of(imp)                    # :41
         size1 = stack.size()                                 # :42
         user_input = self.show_dialog()                      # :43
@@ -734,12 +703,6 @@ MENU_ROWS = {
 }
 MENU_COMMAND = SubstackMaker
 
-#: Both rows run. A label in `MENU_ROWS` and not here classifies as `an unbuilt arm` and
-#: stays in the backlog (`command_survey.classify_row`), and with more than one label this
-#: tuple is required rather than optional (`executer.ROW_DECLARATIONS`' note).
-#:
-#: **`Make Subset...` is here even though its submenu's own images refuse**, and that is the
-#: same ruling `Color Threshold...` got in #316: the row's measured cell is reproduced, and
-#: what it refuses it refuses *inside* a built row. A `MENU_GAPS` entry would turn away the
-#: plain stack both committed cells are taken on. See `SUBHYPERSTACK_MAKER_ABSENT`.
+#: Both rows run, including `Make Subset...` on hyperstacks and composite images via
+#: `sub_hyperstack_maker.SubHyperstackMaker`.
 BUILT_LABELS = tuple(MENU_ROWS)
