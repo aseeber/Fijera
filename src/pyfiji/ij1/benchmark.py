@@ -115,14 +115,13 @@ WHAT `ops = 62` IS, WHICH IS A NUMBER WITH SIX SUMMANDS
 and `OPS` is its sum, so the constant is derived here where ij1 types it — a status bar
 reading `1/62` is the only place either number is observable.
 
+NOTE ON THE 512x512 RGB DELEGATE
+===============================
+`:35-38` delegates a 512x512 24-bit current image to `FilterBenchmark`
+(`ij/plugin/filter/Benchmark.java:11-78`) below.
+
 WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
 =============================================
-* `:35-38` — the delegate arm. A current image that is **512x512 and 24-bit** goes to
-  `ij.plugin.filter.Benchmark`, a *different class* in a different package that PyFiji has no
-  line of, and this class returns. Transcribed as a guard that raises by that class's name:
-  neither specimen takes it (`command-effects.tsv:400`'s preconditions are 64x64x17 8-bit and
-  96x64x16 16-bit), so the row is filed under the arm both cells measured —
-  `ij1/printer.py`'s ruling for a class whose two arms refuse in two places.
 * ~~`:98`, `:100` — `IJ.setAutoThreshold(imp, "Default")`, twice.~~ **BUILT AT
   [#555](https://github.com/aseeber/PyFiji/issues/555), by a ticket that never opened this
   file.** `Image ▸ Adjust ▸ Threshold...`'s `autoSetLevels` is
@@ -265,13 +264,127 @@ from __future__ import annotations
 
 import time
 
-from pyfiji.ij1 import image_processor, prefs
+from pyfiji.ij1 import byte_processor, color_processor, image_processor, plugin_filter, prefs
 from pyfiji.ij1.duplicator import split
 from pyfiji.ij1.ij import IJ, d2s
-from pyfiji.ij1.image_plus import java_double_string
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, java_double_string
 from pyfiji.ij1.results_table import ResultsTable
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
+
+
+class FilterBenchmark:
+    """`ij.plugin.filter.Benchmark`, ij/plugin/filter/Benchmark.java:11-78.
+
+    Implements the `Plugins > Utilities > Benchmark` delegate for a 512x512 RGB image:
+    72 operations (`invert` x4, `flipVertical` x4, `flipHorizontal` x2, `smooth` x6,
+    `sharpen` x6, `smooth`, `findEdges`, `invert`, `autoThreshold`, `medianFilter`,
+    24 `rotate` steps by 15 degrees, 8 scale-up steps by 1.5, 12 scale-down steps by
+    1.5, and a final `reset`) with `update_screen` after each.
+    """
+
+    def __init__(self):
+        self.arg = None                                                # :13
+        self.imp = None                                                # :14
+        self.show_updates = True                                       # :15
+        self.counter = 0                                               # :16
+
+    def setup(self, arg: str, imp) -> int:
+        """setup(String, ImagePlus), ij/plugin/filter/Benchmark.java:18-21."""
+        self.arg = arg
+        self.imp = imp                                                 # :19
+        return (plugin_filter.DOES_ALL                                 # :20
+                + plugin_filter.NO_CHANGES
+                + plugin_filter.SNAPSHOT)
+
+    def _commit(self, ip):
+        if self.imp is not None:
+            return write_back(self.imp, ip)
+        return ip
+
+    @staticmethod
+    def _median_filter(ip):
+        if ip.image_type == COLOR_RGB:
+            return ip.like(
+                color_processor.filter_rgb(ip.pixels, color_processor.RGB_MEDIAN)
+            )
+        if ip.image_type in (GRAY8, COLOR_256):
+            return ip.like(byte_processor.median_filter(ip.pixels))
+        return ip
+
+    @staticmethod
+    def _auto_threshold(ip):
+        if ip.image_type == COLOR_RGB:
+            return ip.like(
+                color_processor.filter_rgb(ip.pixels, color_processor.RGB_THRESHOLD)
+            )
+        if ip.image_type in (GRAY8, COLOR_256):
+            return ip.like(byte_processor.auto_threshold(ip.pixels))
+        return ip
+
+    def run(self, ip):
+        """run(ImageProcessor), ij/plugin/filter/Benchmark.java:23-72."""
+        ip, snap = image_processor.snapshot(ip)
+        ip = self._commit(ip)
+        method = image_processor.NEAREST_NEIGHBOR                      # :25
+
+        for _ in range(4):                                             # :26-29
+            ip = self._commit(image_processor.invert(ip))
+            self.update_screen(self.imp)
+        for _ in range(4):                                             # :30-33
+            ip = self._commit(image_processor.flip_vertical(ip))
+            self.update_screen(self.imp)
+        ip = self._commit(image_processor.flip_horizontal(ip))         # :34
+        self.update_screen(self.imp)
+        ip = self._commit(image_processor.flip_horizontal(ip))         # :35
+        self.update_screen(self.imp)
+        for _ in range(6):                                             # :36-39
+            ip = self._commit(image_processor.smooth(ip))
+            self.update_screen(self.imp)
+        ip = self._commit(image_processor.reset(ip, snap))             # :40
+        for _ in range(6):                                             # :41-44
+            ip = self._commit(image_processor.sharpen(ip))
+            self.update_screen(self.imp)
+        ip = self._commit(image_processor.reset(ip, snap))             # :45
+        ip = self._commit(image_processor.smooth(ip))                  # :46
+        self.update_screen(self.imp)
+        ip = self._commit(image_processor.find_edges(ip))              # :47
+        self.update_screen(self.imp)
+        ip = self._commit(image_processor.invert(ip))                  # :48
+        self.update_screen(self.imp)
+        ip = self._commit(self._auto_threshold(ip))                    # :49
+        self.update_screen(self.imp)
+        ip = self._commit(image_processor.reset(ip, snap))             # :50
+        ip = self._commit(self._median_filter(ip))                     # :51
+        self.update_screen(self.imp)
+        for angle in range(0, 360, 15):                                # :52-56
+            ip = self._commit(image_processor.reset(ip, snap))
+            ip = self._commit(image_processor.rotate(ip, angle, method=method))
+            self.update_screen(self.imp)
+        scale = 1.5                                                    # :57
+        for _ in range(8):                                             # :58-63
+            ip = self._commit(image_processor.reset(ip, snap))
+            ip = self._commit(
+                image_processor.scale(ip, scale, scale, method=method)
+            )
+            self.update_screen(self.imp)
+            scale = scale * 1.5
+        for _ in range(12):                                            # :64-69
+            ip = self._commit(image_processor.reset(ip, snap))
+            scale = scale / 1.5
+            ip = self._commit(
+                image_processor.scale(ip, scale, scale, method=method)
+            )
+            self.update_screen(self.imp)
+        ip = self._commit(image_processor.reset(ip, snap))             # :70
+        self.update_screen(self.imp)                                   # :71
+        return ip
+
+    def update_screen(self, imp) -> None:
+        """updateScreen(ImagePlus), ij/plugin/filter/Benchmark.java:74-78."""
+        if self.show_updates and imp is not None:                      # :75-76
+            imp.update_and_draw()
+        IJ.show_status(f"{self.counter}/72")                           # :77
+        self.counter += 1
 
 
 def write_back(imp, out):
@@ -403,15 +516,11 @@ class Benchmark:
         self.counter = 0                                              # :31
 
     def run(self, arg):
-        """run(String), Benchmark.java:33-93 — **all sixty statements but one.**
+        """run(String), Benchmark.java:33-93 — complete transcription.
 
         The argument is ignored in ij1: the props entry is a bare class name.
-
-        **The current-image guard is transcribed and its arm is not.** A 512x512 24-bit image
-        sends the click to `ij.plugin.filter.Benchmark` (`:36`), a different class PyFiji has
-        no line of, so this raises by that class's name rather than by the row's mechanism —
-        the module docstring says why the row is filed under the other arm, and both committed
-        cells are on it.
+        When the front image is 512x512 and 24-bit RGB, delegates to `FilterBenchmark`
+        (`ij/plugin/filter/Benchmark.java`, `:35-38`).
 
         **THE METHOD ENDED AT `:46` UNTIL [#642](https://github.com/aseeber/PyFiji/issues/642)
         AND NOW ENDS AT `:90`.** Everything between is `executer.run_with_options` twice and
@@ -437,11 +546,10 @@ class Benchmark:
         c_imp = WindowManager.current_image                            # :34
         if (c_imp is not None and c_imp.width == 512                  # :35
                 and c_imp.height == 512 and c_imp.bit_depth() == 24):
-            raise NotTranscribed(
-                "PyFiji has no ij.plugin.filter.Benchmark, the PlugInFilter this class "
-                "delegates a 512x512 RGB image to (Benchmark.java:36) — a different class "
-                "in ij/plugin/filter, and neither specimen of command-effects.tsv:400 "
-                "reaches it")                                          # :36-37
+            fb = FilterBenchmark()                                     # :36
+            fb.setup("", c_imp)
+            fb.run(c_imp.processor())
+            return                                                     # :37
         IJ.show_status(f"Creating {self.size}x{self.size} 16-bit image")   # :39
         t0 = time.monotonic()                                          # :40
         image_processor.set_random_seed(RANDOM_SEED)                   # :41

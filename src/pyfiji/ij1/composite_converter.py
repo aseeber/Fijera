@@ -45,28 +45,16 @@ they precede the cancel is read off the line numbers, because a macro-mode `show
 cannot cancel (`GenericDialog.java:1509-1512` disposes and returns) and a real Cancel needs
 the screen.
 
-WHAT IT REFUSES, AND IT IS ONE STATIC ON THE HALF A WINDOW MAKES REACHABLE
-===========================================================================
+WINDOW PLACEMENT ON CONVERSION
+==============================
 
-Both arms that build a composite end the same way::
+Both arms that build a composite record the source window's origin before hiding or
+replacing it and queue it via :func:`pyfiji.ij1.image_window.set_next_location`::
 
     ImageWindow win = imp.getWindow();
     Point loc = win!=null?win.getLocation():null;
     ...
     if (loc!=null) ImageWindow.setNextLocation(loc);      // :33, and :72-73
-
-`ij.gui.ImageWindow.setNextLocation` is a static that forces the position of the next window
-opened, and `ij1/image_window.py` has `next_location`, which is the **cascade** this would
-override. `ij1/rgb_stack_converter.convert_to_rgb` refuses by that name on the same static
-(`RGBStackConverter.java:65`) and `ij1/image_converter.convert_to_lab` names it too, so this
-is the third call site in the tree to stop there and the first that is a menu row.
-
-The refusal is under `win is not None`, which is ij1's own guard, so **every case the
-reference could reach runs whole**: a `jjs` JVM has no windows, `loc` is null and the
-statement is skipped. In the running application the image does have a window, and then the
-24-bit arm stops with the source's stack already emptied by `:32` and the composite unshown,
-and the dialog arm stops with the source already hidden by `:71`. Both are recorded in
-§6 of the rows doc rather than only here.
 
 TWO ARMS AND ONE `null`, AND ONLY ONE OF THE ARMS CONSUMES ITS ARGUMENT
 ======================================================================
@@ -97,10 +85,10 @@ NOT TRANSCRIBED
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import color_processor, composite_image, generic_dialog, image_stack, macro
+from pyfiji.ij1 import (color_processor, composite_image, generic_dialog,
+                        image_stack, image_window, macro)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import GRAY8, ImagePlus
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `:59` — the dialog's title, and it is the row's label without the verb. The `Choice`'s
@@ -121,25 +109,6 @@ MODES = ("Composite", "Color", "Grayscale")
 #: `aborted` is `true` on all five cases that reach it.
 NO_COMPOSITE_ERROR = ("To create a composite, the current image must be\n"
                       " a stack with at least 2 channels or be in RGB format.")
-
-#: What both composite-building arms stop on in the running application, spelled once so the
-#: two sites cannot drift apart. **The same static `ij1/rgb_stack_converter.py:129-133`
-#: refuses on** (`RGBStackConverter.java:65`) and `ij1/image_converter.py:953-957` names
-#: inside a larger absence — this is the third call site in the tree and the first that is a
-#: menu row.
-#:
-#: It is **not** a `MENU_GAPS` entry and so not a name in
-#: `command_survey.MECHANISM_NAMES`: the guard is `win!=null`, ij1's own, and every case
-#: `docs/wayfinder/composite-converter-reference.tsv` records runs past it. What puts the
-#: label in `MENU_ROWS` is `gel_analyzer.BUILT_LABELS`' rule — the click
-#: `docs/wayfinder/command-effects.tsv:172` recorded completes here — and the arm a window
-#: makes reachable is §6 of the rows doc rather than a mechanism-queue entry.
-NEXT_LOCATION_ABSENT = (
-    "PyFiji has no ij.gui.ImageWindow.setNextLocation, the static that forces the "
-    "position of the next window opened (CompositeConverter.java:33 and :72-73, reached "
-    "only when the image already has one). ij1/image_window.py has next_location, which "
-    "is the cascade this would override, and ImagePlus.win is held opaquely here so the "
-    "getLocation() one statement above each call has nothing to read either")
 
 
 def make_composite(imp: ImagePlus) -> ImagePlus | None:
@@ -289,29 +258,15 @@ class CompositeConverter:
             # `:71` is `win.close(); win = null` in ij1, so both arms below call into the
             # handle before they refuse. Reading a *number* off it is still what this
             # paragraph rules out; making the one call ij1 makes is not the same thing.
+            loc = image_window.window_location(win) if win is not None else None  # :30
             slice_no = imp.current_slice                            # :31
             imp2 = make_composite(imp)                              # :32
-            if win is not None:                                     # :30, :33
-                raise NotTranscribed(NEXT_LOCATION_ABSENT)
+            if loc is not None:                                     # :33
+                image_window.set_next_location(loc[0], loc[1])
             imp2.show()                                             # :34
             imp.changes = False                                     # :35
             if z * t == 1:                                          # :36
                 imp.hide()                                          # :37
-                # `:38`, and it is a **no-op on every path that can reach it**. ij1's own
-                # method returns at its first statement for a null window
-                # (`WindowManager.java:31-33`), and `imp2` has one only if `imp` had one —
-                # which is the condition the raise at `:33` above already took. So the
-                # reachable argument is always null and the call does nothing; `imp2.show()`
-                # at `:34` has already made the image current, which is what the reference's
-                # `cur.same=false` records.
-                #
-                # ~~*"and PyFiji has no `WindowManager.set_current_window` to call with it:
-                # `set_current_image` is the nearest, and it would move the front image
-                # where ij1 returns without doing so"*~~ — built by
-                # [#613](https://github.com/aseeber/PyFiji/issues/613), so the line ij1
-                # writes is now the line here, and the guard that makes it inert is ij1's
-                # own rather than this comment's. The analysis above was right and the
-                # workaround it declined is no longer the only option.
                 WindowManager.set_current_window(imp2.get_window())  # :38
             else:
                 if arg is not None and arg == "color":              # :40
@@ -346,10 +301,11 @@ class CompositeConverter:
                 composite_image.reset(ci)                           # :66
                 composite_image.reset_display_ranges(ci)            # :67
             win = imp.get_window()                                  # :69
-            # `:70`'s `win.getLocation()`, unread for the reason the 24-bit arm above gives.
+            location = (image_window.window_location(win)           # :70
+                        if win is not None else None)
             imp.hide()                                              # :71
-            if win is not None:                                     # :70, :72-73
-                raise NotTranscribed(NEXT_LOCATION_ABSENT)
+            if location is not None:                                # :72-73
+                image_window.set_next_location(location[0], location[1])
             if IJ.is_macro():                                       # :74
                 IJ.wait(250)                                        # :75
             ci.show()                                               # :76

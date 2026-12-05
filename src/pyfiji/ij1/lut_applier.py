@@ -13,8 +13,9 @@ click-only 0..255 display-range gate. `:55-107` applies the display-range LUT ra
 non-thresholded 8-bit (`GRAY8`/`COLOR_256`) and 16-bit (`GRAY16`) single images and
 stacks, respecting ROI bounding boxes, non-rectangular ROI masks (`ip.reset(mask)`),
 `getDefault16bitRange()`, `IJ.setupDialog`, `Undo.reset()`, and `ContrastAdjuster.update()`.
-`:43-54` (`COLOR_RGB`) still refuses at `ColorProcessor.caSnapshot(false)` (while
-`apply_rgb_stack` at `:109-128` is built).
+`:43-54` (`COLOR_RGB`) resets any `ContrastAdjuster` preview snapshot, records `Undo.TRANSFORM`,
+and calls `color_processor.set_min_and_max` (or `apply_rgb_stack` when `stack_size > 1`),
+followed by `caSnapshot(false)` and `ContrastAdjuster.update()`.
 
 WHY THIS ROW GOES THROUGH `PlugInFilterRunner` AND WHY THAT DECIDES A CELL
 =========================================================================
@@ -51,7 +52,6 @@ from pyfiji.ij1 import (byte_processor, color_processor, contrast_adjuster,
                         short_processor, undo)
 from pyfiji.ij1.ij import IJ, setup_dialog
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.thresholder import Thresholder
 
 
@@ -177,16 +177,22 @@ class LutApplier:
             IJ.error(ERROR_TITLE, DISPLAY_RANGE_MESSAGE)     # :37-40
             return                                           # :41
         if imp.image_type == COLOR_RGB:                      # :43-54
-            # **`applyRGBStack` is no longer part of what this refuses**, and #194 is why:
-            # `:45-46`'s branch is built and named below. What is left of `:43-54` is the
-            # single-image arm and the two statements that run after either branch, and
-            # those are the mechanism this still waits on.
-            raise NotTranscribed(
-                "LutApplier.apply's COLOR_RGB arm (:43-54) — ip.reset()/Undo.setup/"
-                "setMinAndMax for a single image (:47-50), then "
-                "ColorProcessor.caSnapshot(false) and ContrastAdjuster.update() (:52-53) "
-                "for both arms. Needs the ColorProcessor contrast snapshot and the B&C "
-                "window. The stack branch (:45-46) is `apply_rgb_stack` and is built.")
+            if imp.stack_size() > 1:                         # :44
+                self.apply_rgb_stack(imp)                    # :45
+            else:                                            # :46
+                color_processor.reset(imp)                   # :47
+                undo.Undo.setup(undo.TRANSFORM, imp)         # :48
+                if _from_runner and roi is not None:
+                    roi_rect = roi
+                else:
+                    roi_rect = (
+                        (imp.roi.x, imp.roi.y, imp.roi.width, imp.roi.height)
+                        if imp.roi is not None and imp.roi.is_area() else None)
+                color_processor.set_min_and_max(
+                    imp, self.min, self.max, roi=roi_rect)   # :49
+            color_processor.ca_snapshot(imp, False)          # :51
+            self._reset_contrast_adjuster()                  # :52
+            return                                           # :53
         imp.reset_min_and_max()                              # :55, ip.resetMinAndMax()
         default_range = contrast_adjuster.default_16bit_range()
         value_range = 256                                    # :56
@@ -275,12 +281,8 @@ class LutApplier:
         `GenericDialog.layout` refuses — the same geometry absence `ZProjector.run2` has,
         and now the only thing either row owes.
 
-        **Still unreachable from `apply`, and deliberately.** `:52-53` runs
-        `((ColorProcessor)ip).caSnapshot(false)` and `ContrastAdjuster.update()` after this
-        returns, and both are genuinely absent, so the COLOR_RGB arm refuses one statement
-        later than it used to rather than stopping. A method being complete is not its
-        caller being complete; [#147](https://github.com/aseeber/PyFiji/issues/147)'s rule
-        is that those are two deliverables, and this ticket pays one of them.
+        `apply_rgb_stack` is wired from `apply`'s `COLOR_RGB` stack arm (`:44-45`), followed by
+        `color_processor.ca_snapshot(imp, False)` and `_reset_contrast_adjuster()`.
 
         Its own method rather than folded into `apply` because the **cancel** path is what
         writes `self.canceled`, and that field would otherwise look like dead state.

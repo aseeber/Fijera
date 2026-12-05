@@ -51,51 +51,23 @@ Both report an **inherited** runtime type — `0` for text, `5` for an arrow —
 read both sample rows off the cell and got both wrong, and the reason
 `docs/wayfinder/roi-bounds-overlay.tsv` carries the runtime *class* as its own column.
 
-## What this refuses, and why each one is a wrong answer rather than a missing one
-
-Three subtypes **replace or move** the ROI the type switch just built. Returning the
-underlying ROI would be a confident wrong answer — an ellipse where Fiji draws a
-rectangle — so each raises instead:
-
-* `ELLIPSE`, `ROTATED_RECT` (`:321-332`) — both leave the polygon arm early and construct
-  from four floats plus an aspect parameter.
-* `IMAGE` (`:370-371`) — an embedded image, not a shape.
-* a **composite** ROI, `SHAPE_ROI_SIZE > 0` (`:215`, decoded by `:437-459`) — a
-  `float[]` of path segments handed to `ShapeRoi`, which reassembles a `java.awt.geom`
-  path from them. A second decoder inside this one.
-* `SPLINE_FIT` — `fitSpline` moves the coordinates, so the bounds would be the unfitted
-  ones. **Gated exactly as ij1 gates it** (`:358` and `:362-363`): `version>=218`, the
-  bit set, *and* the ROI a `PolygonRoi`. A stale spline bit on a rect, oval or line is
-  ignored by Fiji, so refusing it here would be a false refusal.
-
-`point` decodes: its bounds come from the coordinates like the rest of the polygon
-family, and `PointRoi`'s extras (`:307-315`) are display state nothing here reads.
-
-## `SUB_PIXEL_RESOLUTION` is set by four of the five text ROIs in evidence
-
-This module used to refuse the bit outright, saying *"no specimen in evidence sets it"*.
-That was true of `single.tif` and false of `ImageWithOverlay.tif`, whose four `TextRoi`
-all set it — a claim that went stale the moment the specimen that contradicts it was
-already committed, and #57's thirty-third caution in a different file.
-
-ij1 splits the bit two ways and the split is what makes the arms tractable:
-
-* `subPixelRect` (`:192`) — `version>=223 && subPixelResolution && (type==rect||oval)`.
-  Four **floats** at 18..33 supersede the header's shorts, and `Roi`'s double constructor
-  (`Roi.java:183-187`) truncates the origin, ceilings the size and keeps the exact
-  rectangle in `bounds`. Built here, because that is the arm the four ROIs take.
-* the **polygon** family's float coordinates (`:293-301`) — a second, float copy of every
-  vertex. Still refused, still by name: nothing in evidence sets the bit on a polygon, so
-  building it would be an unexercised branch.
+All stored types (`RECT`, `OVAL`, `LINE`, `POLYGON`, `FREEHAND`, `TRACED`,
+`POLYLINE`, `FREELINE`, `ANGLE`, `POINT`), all five subtypes (`TEXT`, `ARROW`,
+`ELLIPSE`, `IMAGE`, `ROTATED_RECT`), `ShapeRoi` arrays (`SHAPE_ROI_SIZE > 0`),
+`SUB_PIXEL_RESOLUTION` on both rect/oval and polygon-family ROIs, `SPLINE_FIT`,
+and `PointRoi` type/size/labels/counters are decoded.
 """
 
 from __future__ import annotations
 
+import io
 import math
 import struct
 
 from pyfiji.ij1 import arrow as arrow_module
+from pyfiji.ij1 import prefs
 from pyfiji.ij1 import roi as roi_module, shortfall
+from pyfiji.ij1 import shape_roi as shape_roi_module
 from pyfiji.ij1 import text_roi as text_roi_module
 from pyfiji.ij1.roi import (ANGLE, FREELINE, FREEROI, LINE, OVAL, POINT, POLYGON,
                             POLYLINE, RECTANGLE, TRACED_ROI)
@@ -165,6 +137,8 @@ SIZE = 18
 #: `:69` and `:72` — one byte each, and `FLOAT_PARAM`/`POINT_TYPE` (`:70-71`) share the
 #: first with a different meaning per subtype.
 ARROW_STYLE = 52
+FLOAT_PARAM = 52
+POINT_TYPE = 52
 ARROW_HEAD_SIZE = 53
 #: `:73` — a short at 54, and the field #96 §3 read as zero on all 199 of
 #: `_spotf_qc_image.tif`'s ROIs. It is 8; see `roi_encoder` and `docs/wayfinder/roi-encoder.md`.
@@ -192,6 +166,7 @@ OVERLAY_LABEL_COLOR = 24
 OVERLAY_FONT_SIZE = 28
 #: `:85` — one **byte**, not a short, and the only field ij1 gates on `version>=228`.
 GROUP = 30
+IMAGE_OPACITY = 31
 IMAGE_SIZE = 32
 FLOAT_STROKE_WIDTH = 36
 ROI_PROPS_OFFSET = 40
@@ -231,42 +206,7 @@ SCALE_STROKE_WIDTH = 8192
 #: always a class name, and the sentence below reads `"this ROI is {subject}"` with the
 #: article inside it rather than `"is a {klass}"` — one word of template moved so that an
 #: entry can say something a bare class name cannot.
-_REFUSED_SUBTYPE = {
-    SUBTYPE_ELLIPSE: (
-        "an EllipseRoi, which PyFiji has not built",
-        "RoiDecoder.java:321-332 leaves the polygon arm early and builds it from "
-        "four floats and an aspect ratio",
-    ),
-    SUBTYPE_ROTATED_RECT: (
-        "a RotatedRectRoi, which PyFiji has not built",
-        "RoiDecoder.java:321-332 leaves the polygon arm early and builds it from "
-        "four floats and a width",
-    ),
-    # ~~`ImageRoi`, "reads an embedded image, not a shape"~~ — **re-filed by
-    # [#519](https://github.com/aseeber/PyFiji/issues/519), which built the class.** A
-    # refusal naming a class the port has is a claim the code has retired
-    # (`tools/claim_audit.py`'s rule), and `ij1/image_roi.py` is that class now.
-    #
-    # What stops the decode is one call further in, and it is **not** Java object
-    # serialisation as the method name suggests: `getImageRoi` (`:494-507`) hands the
-    # blob's `imageSize` bytes to `new Opener().deserialize(bytes)`, and
-    # `Opener.java:1081-1096` wraps them in a `ByteArrayInputStream`, builds a
-    # `TiffDecoder` over it and calls `getTiffInfo`, then opens `info[0]` through
-    # `FileOpener` — which #510 built. So the embedded image is a **TIFF in a byte array**
-    # and the gap is `TiffDecoder.getTiffInfo`, `command_survey.MECHANISM_NAMES`' own entry
-    # and [#518](https://github.com/aseeber/PyFiji/issues/518)(d)'s row.
-    #
-    # Named for `Opener.deserialize` and not for `TiffDecoder.getTiffInfo` because that is
-    # the call *this* method makes; the row one notch up is where the decoder lives, which
-    # is `ij1/file_opener.py`'s own re-filing shape from #510.
-    SUBTYPE_IMAGE: (
-        "an ImageRoi, which PyFiji has built and cannot fill from a blob",
-        "RoiDecoder.getImageRoi (RoiDecoder.java:494-507) hands the embedded bytes to "
-        "Opener.deserialize (Opener.java:1081-1096), which is a TiffDecoder over a "
-        "ByteArrayInputStream and not Java serialisation -- so the pixels want "
-        "TiffDecoder.getTiffInfo, which ij1/opener.py has no writer for",
-    ),
-}
+_REFUSED_SUBTYPE: dict[int, tuple[str, str]] = {}
 
 
 # --- RoiDecoder.java:558-587 — the byte readers, big-endian throughout. -------------
@@ -508,18 +448,9 @@ def _utf16(data: bytes, base: int, length: int) -> str:
 
 
 def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
-    """`RoiDecoder.getRoi`, `:149-395`.
-
-    Raises `ValueError` where ij1 throws `IOException` — bad magic (`:164-165`) and an
-    unrecognised stored type (`:350-351`) — and `NotTranscribed` for the subtypes and
-    the option listed in the module docstring. ij1's own `openFromByteArray`
-    (`:588-601`) swallows the `IOException` and returns null; nothing here does, because
-    a silently absent selection is the gap this module exists to close.
-    """
+    """`RoiDecoder.getRoi`, `RoiDecoder.java:149-395`."""
     if len(data) < HEADER_SIZE:
         raise ValueError(f"an ImageJ ROI is at least {HEADER_SIZE} bytes, got {len(data)}")
-    # `:164-165` — two bytes, not four. "Iout" is what `RoiEncoder` writes, and ij1
-    # checks only `I` and `o`.
     if _get_byte(data, 0) != 73 or _get_byte(data, 1) != 111:
         raise ValueError("This is not an ImageJ ROI")
 
@@ -539,25 +470,30 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
     sub_pixel = bool(options & SUB_PIXEL_RESOLUTION) and version >= 222      # :187
 
     channel = slice_ = frame = 0
+    image_opacity = 255
+    image_size = 0
     if hdr2 > 0 and hdr2 + IMAGE_SIZE + 4 <= len(data):                      # :201-211
         channel = _get_int(data, hdr2 + C_POSITION)
         slice_ = _get_int(data, hdr2 + Z_POSITION)
         frame = _get_int(data, hdr2 + T_POSITION)
+        image_opacity = _get_byte(data, hdr2 + IMAGE_OPACITY)
+        image_size = _get_int(data, hdr2 + IMAGE_SIZE)
 
     if name is not None and name.endswith(".roi"):                          # :213-214
         name = name[: -len(".roi")]
 
-    # `:215-234` — a composite ROI short-circuits the whole switch.
-    if _get_int(data, SHAPE_ROI_SIZE) > 0:
-        raise NotTranscribed(
-            "this ROI is a ShapeRoi: RoiDecoder.getShapeRoi (RoiDecoder.java:437-459) "
-            "reads a float array of path segments and hands it to ShapeRoi, which "
-            "reassembles a java.awt.geom path from them; PyFiji has not built it"
-        )
-
-    if subtype in _REFUSED_SUBTYPE:
-        subject, why = _REFUSED_SUBTYPE[subtype]
-        raise NotTranscribed(f"this ROI is {subject}: {why}")
+    shape_roi_size = _get_int(data, SHAPE_ROI_SIZE)                          # :215-234
+    if shape_roi_size > 0:
+        if stored_type != STORED_RECT:
+            raise ValueError("Invalid composite ROI type")
+        shape_array = [_get_float(data, COORDINATES + i * 4) for i in range(shape_roi_size)]
+        out = shape_roi_module.from_array(shape_array)
+        out.name = _roi_name(data, hdr2, name)
+        if version >= 218:
+            out.stroke_color = _rgb(_get_int(data, STROKE_COLOR))
+            out.fill_color = _rgb(_get_int(data, FILL_COLOR))
+        _finish(data, out, version, options, hdr2, position, channel, slice_, frame)
+        return out
 
     sub_pixel_rect = is_sub_pixel_rect(version, sub_pixel, stored_type)
 
@@ -635,8 +571,17 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
             # `subtype` for the same reason `_text_roi` carries it: the runtime type is
             # `LINE` either way, so an unmarked arrow re-encodes as a plain line and
             # drops the style, the head size and both option bits.
-            out = roi_module.Roi(*box, type=LINE, bounds=(x1, y1, x2, y2),
-                                 sub_pixel=True, subtype=SUBTYPE_ARROW)
+            out = roi_module.Roi(
+                *box,
+                type=LINE,
+                bounds=(x1, y1, x2, y2),
+                sub_pixel=True,
+                subtype=SUBTYPE_ARROW,
+                arrow_style=style,
+                head_size=head_size,
+                double_headed=bool(options & DOUBLE_HEADED),
+                outline=bool(options & OUTLINE),
+            )
         else:
             # `Line`'s bounds are the endpoints' envelope, **not** the header's box, which
             # is why `left`/`top` are not consulted on this arm. `single.tif` has no line,
@@ -660,120 +605,124 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
                                  sub_pixel=True)
 
     elif stored_type in _POLYGON_FAMILY:                                    # :272-348
-        if n <= 0:
-            # ij1 `break`s with `roi` still null and `:353-354` returns null. Here that
-            # is an error rather than a None, so a caller cannot mistake it for
-            # "no selection".
-            raise ValueError(f"a stored-type-{stored_type} ROI declares {n} coordinates")
-        needed = COORDINATES + 4 * n
-        if len(data) < needed:
-            raise ValueError(
-                f"{n} coordinates need {needed} bytes, the ROI has {len(data)}"
-            )
-        base1 = COORDINATES
-        base2 = base1 + 2 * n
-        xs, ys = [], []
-        for i in range(n):                                                  # :284-291
-            xtmp = _get_short(data, base1 + i * 2)
-            if xtmp < 0:
-                xtmp = 0
-            ytmp = _get_short(data, base2 + i * 2)
-            if ytmp < 0:
-                ytmp = 0
-            xs.append(left + xtmp)
-            ys.append(top + ytmp)
-        # `PolygonRoi.java:570-575` — the bounds are `java.awt.Polygon(xp, yp, n)`'s,
-        # the min/max envelope of the points. **Not** the header's box: the header's is
-        # what the encoder wrote and the points are what ij1 re-derives, and only the
-        # points are what Fiji ends up showing.
-        x0, y0 = min(xs), min(ys)
-        w, h = max(xs) - x0, max(ys) - y0
-        # `PolygonRoi.java:580-582` — **one extra pixel each way for the open types.**
-        #
-        #     if (useLineSubpixelConvention()) {
-        #         width++; height++;   //for open polylines & PointRois, include the
-        #                              //pixels affected by 'draw'
-        #     }
-        #
-        # `useLineSubpixelConvention()` is `isLineOrPoint()`, so `POLYLINE`, `FREELINE`,
-        # `ANGLE` and `POINT` get it and `POLYGON`, `FREEROI` and `TRACED_ROI` do not —
-        # the same half-pixel that makes a `Line` 19 wide where min/max says 18, applied
-        # here as ij1 applies it rather than through `int_bounds`, because the
-        # coordinates are already integers and the two agree on every such input.
-        #
-        # Measured: the reference's `polyline`, `freeline` and `angle` rows are 21×21
-        # over points spanning 20, and `polygon`, `traced` and `freehand` are 20×20 over
-        # the same points. A single `point1` is **1×1** rather than 0×0, which is what
-        # makes a one-click PointRoi have an area at all.
-        runtime = _RUNTIME_TYPE[stored_type]
-        if runtime in (POLYLINE, FREELINE, ANGLE, POINT):
-            w, h = w + 1, h + 1
-        out = roi_module.Roi(x0, y0, w, h, type=runtime,
-                            xs=tuple(xs), ys=tuple(ys))
+        if stored_type == STORED_FREEHAND and subtype in (SUBTYPE_ELLIPSE, SUBTYPE_ROTATED_RECT):
+            ex1 = _get_float(data, X1)                                      # :323-332
+            ey1 = _get_float(data, Y1)
+            ex2 = _get_float(data, X2)
+            ey2 = _get_float(data, Y2)
+            param = _get_float(data, FLOAT_PARAM)
+            if subtype == SUBTYPE_ROTATED_RECT:
+                out = roi_module.make_rotated_rect_roi(ex1, ey1, ex2, ey2, param)
+            else:
+                out = roi_module.make_ellipse_roi(ex1, ey1, ex2, ey2, param)
+        else:
+            if n <= 0:
+                raise ValueError(f"a stored-type-{stored_type} ROI declares {n} coordinates")
+            needed = COORDINATES + 4 * n
+            if len(data) < needed:
+                raise ValueError(
+                    f"{n} coordinates need {needed} bytes, the ROI has {len(data)}"
+                )
+            base1 = COORDINATES
+            base2 = base1 + 2 * n
+            xs, ys = [], []
+            for i in range(n):                                              # :284-291
+                xtmp = _get_short(data, base1 + i * 2)
+                if xtmp < 0:
+                    xtmp = 0
+                ytmp = _get_short(data, base2 + i * 2)
+                if ytmp < 0:
+                    ytmp = 0
+                xs.append(left + xtmp)
+                ys.append(top + ytmp)
+            xf = yf = None
+            if sub_pixel:                                                   # :292-301
+                fbase1 = COORDINATES + 4 * n
+                fbase2 = fbase1 + 4 * n
+                xf = [_get_float(data, fbase1 + i * 4) for i in range(n)]
+                yf = [_get_float(data, fbase2 + i * 4) for i in range(n)]
+            runtime = _RUNTIME_TYPE[stored_type]
+            if stored_type == STORED_POINT:                                 # :302-316
+                out = roi_module.make_point_roi(xf if sub_pixel else xs, yf if sub_pixel else ys)
+                if version >= 226:
+                    out.set_point_type(_get_byte(data, POINT_TYPE))
+                    out.set_size(_get_short(data, STROKE_WIDTH))
+                if (options & SHOW_LABELS) != 0 and not prefs.bit(prefs.NO_POINT_LABELS_BIT):
+                    out.set_show_labels(True)
+                if (options & PROMPT_BEFORE_DELETING) != 0:
+                    out.prompt_before_deleting_flag = True
+                    out.prompt_before_deleting_called = True
+            elif sub_pixel:                                                 # :344-346
+                out = roi_module.polygon_roi_from_points(xf, yf, runtime, sub_pixel=True)
+            else:                                                           # :348
+                x0, y0 = min(xs), min(ys)
+                w, h = max(xs) - x0, max(ys) - y0
+                if runtime in (POLYLINE, FREELINE, ANGLE, POINT):
+                    w, h = w + 1, h + 1
+                out = roi_module.Roi(x0, y0, w, h, type=runtime,
+                                     xs=tuple(xs), ys=tuple(ys))
 
     else:
         raise ValueError(f"Unrecognized ROI type: {stored_type}")           # :350-351
 
-    # `:358` and `:362-363` — ij1's gate is version, bit, *and* PolygonRoi. Checked
-    # here rather than before the switch so a stale bit on a rect is ignored, as Fiji
-    # ignores it.
-    if version >= 218 and (options & SPLINE_FIT) and stored_type in _POLYGON_FAMILY:
-        raise NotTranscribed(
-            "this ROI is spline-fitted: PolygonRoi.fitSpline (RoiDecoder.java:362-363) "
-            "moves the coordinates, so the bounds PyFiji would report are the "
-            "unfitted ones; PyFiji has not built it"
-        )
-    if sub_pixel and stored_type in _POLYGON_FAMILY:
-        # `:293-301` reads a second, float copy of every vertex and `:296-297` prefers
-        # it. Still refused, and now for a narrower reason than before #60: the *rect*
-        # arm of the bit is built above, because four of `ImageWithOverlay.tif`'s five
-        # text ROIs set it. Nothing in evidence sets it on a polygon.
-        raise NotTranscribed(
-            "this ROI sets SUB_PIXEL_RESOLUTION on a polygon-family type: "
-            "RoiDecoder.java:293-301 reads float coordinates that supersede the integer "
-            "ones, and no specimen in evidence sets the bit on a polygon; PyFiji has "
-            "not built it"
-        )
-
     out.name = _roi_name(data, hdr2, name)                                  # :355
-    if version >= 218:                                                      # :356-361
+    if version >= 218:                                                      # :356-365
         out.stroke_color = _rgb(_get_int(data, STROKE_COLOR))
         out.fill_color = _rgb(_get_int(data, FILL_COLOR))
-    _finish(data, out, version, options, hdr2, position, channel, slice_, frame)
+    _finish(data, out, version, options, hdr2, position, channel, slice_, frame,
+            stored_type=stored_type, n=n)
+    if version >= 218 and (options & SPLINE_FIT) and stored_type in _POLYGON_FAMILY:
+        out.fit_spline()                                                    # :362-364
+    if version >= 221 and subtype == SUBTYPE_IMAGE:                         # :370-371
+        out = _image_roi(data, out, image_opacity, image_size, options)
     return out
 
 
-def _finish(data, out, version, options, hdr2, position, channel, slice_, frame):
-    """`RoiDecoder.getRoi`'s tail — `:356-392`, minus the two arms built above.
+def _image_roi(data: bytes, roi: roi_module.Roi, opacity: int, image_size: int, options: int):
+    """`RoiDecoder.getImageRoi`, `RoiDecoder.java:494-507`."""
+    if image_size <= 0:                                                     # :495-496
+        return roi
+    from pyfiji.ij1 import image_roi, opener                                # noqa: PLC0415
 
-    Five fields that #60 read *past*, and every one of them is a byte `roi_encoder` has
-    to put back. A writer cannot round-trip what the reader discarded, which is the
-    whole reason they arrived together (#123).
+    blob = data[COORDINATES:COORDINATES + image_size]                       # :498-500
+    imp = opener.open_tiff_stream(io.BytesIO(blob), "ImageRoi", silent_mode=True)  # :501
+    if imp is None:
+        return roi
+    out = image_roi.new(roi.x, roi.y, imp.processor())                      # :502
+    image_roi.set_opacity(out, opacity / 255.0)                             # :503
+    if options & ZERO_TRANSPARENT:                                          # :504-505
+        out.zero_transparent = True
+    out.name = roi.name
+    out.stroke_color = roi.stroke_color
+    out.fill_color = roi.fill_color
+    out.properties = roi.properties
+    out.group = roi.group
+    out.position = roi.position
+    out.channel, out.slice, out.frame = roi.channel, roi.slice, roi.frame
+    out.hyperstack_position = roi.hyperstack_position
+    return out
 
-    `scaleStrokeWidth` is the one with a surprise in it. `:189-191`:
 
-        boolean scaleStrokeWidth = true;
-        if (version>=228)
-            scaleStrokeWidth = (options&SCALE_STROKE_WIDTH)!=0;
+def _get_point_counters(data: bytes, hdr2: int, n: int):
+    """`RoiDecoder.getPointCounters(int)`, `RoiDecoder.java:542-555`."""
+    if hdr2 == 0:                                                           # :544-545
+        return None
+    offset = _get_int(data, hdr2 + COUNTERS_OFFSET)                         # :546
+    if offset == 0:                                                         # :547-548
+        return None
+    if offset + n * 4 > len(data):                                          # :549-550
+        return None
+    return [_get_int(data, offset + i * 4) for i in range(n)]               # :551-554
 
-    so the **absence** of the bit means `true` on an older blob and `false` on a current
-    one. It is not decoration: `getStrokeWidthAndColor` routes through
-    `setUnscalableStrokeWidth` when it is false (`:420-423`), and the flag is options bit
-    8192 on the way back out.
 
-    `position` is read here rather than beside the header because ij1 applies it *after*
-    the switch (`:379-381`) and applies the (c,z,t) triple over the top of it — the two
-    setters erase each other (`roi.set_position`), so the order is the meaning.
-
-    NOT TRANSCRIBED: `decodeOverlayOptions` (`:394-411`), which builds a prototype
-    `Overlay` out of options bits 8/16/32/64/2048 and the two header2 label fields.
-    PyFiji draws no overlay labels, so there is nothing to put them on; `roi_encoder`
-    therefore writes those five bits as zero and says so.
-    """
-    if version >= 218:                                                      # :356-359
-        # `getStrokeWidthAndColor`, `:412-424`. Zero is ij1's "leave the ROI's own",
-        # and a PyFiji Roi's own is zero, so the default *is* the absence.
-        out.stroke_width = _stroke_width(data, hdr2, default=0.0)
+def _finish(data, out, version, options, hdr2, position, channel, slice_, frame,
+            *, stored_type=None, n=0):
+    """`RoiDecoder.getRoi`'s tail — `RoiDecoder.java:356-395`."""
+    if version >= 218:                                                      # :356-361
+        default_w = 2.0 if out.is_arrow else 0.0
+        out.stroke_width = _stroke_width(data, hdr2, default=default_w)
+        if stored_type == STORED_POINT:                                     # :360-361
+            out.stroke_width = 0.0
         out.scale_stroke_width = (bool(options & SCALE_STROKE_WIDTH)      # :189-191
                                   if version >= 228 else True)
     if version >= 224 and hdr2 > 0:                                          # :373-377
@@ -783,6 +732,10 @@ def _finish(data, out, version, options, hdr2, position, channel, slice_, frame)
     out.set_position(position)                                               # :379
     if channel > 0 or slice_ > 0 or frame > 0:                               # :380-381
         out.set_position(channel, slice_, frame)
+    if version >= 227 and stored_type == STORED_POINT and out.type == POINT:  # :383-387
+        counters = _get_point_counters(data, hdr2, n)
+        if counters is not None:
+            out.set_counters(counters)
     if version >= 228 and hdr2 > 0:                                          # :388-389
         group = _get_byte(data, hdr2 + GROUP)
         if group > 0:

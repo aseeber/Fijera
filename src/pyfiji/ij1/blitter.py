@@ -37,12 +37,12 @@ destination's dtype, and two consequences follow:
   `ColorProcessor.copyBits` does — but it is still unreachable, because `convertToRGB`
   ran first.
 
-TWO MODES NO CALLER HERE PASSES, AND FOUR DIFFERENT ANSWERS TO THEM
-===================================================================
+ALL FIFTEEN MODES ACROSS ALL FOUR BLITTERS ARE TRANSCRIBED
+==========================================================
 
 `ImageCalculator.getBlitterMode` (`:290-308`) maps its thirteen operators onto thirteen
 of the fifteen constants. `COPY_INVERTED` and `COPY_TRANSPARENT` are the two left over,
-and the four blitters disagree about them in a way worth recording rather than building:
+and all eight cells (`2 modes x 4 blitters`) are transcribed here per IJ1:
 
     ByteBlitter     COPY_INVERTED inverts (`:64-67`); COPY_TRANSPARENT keeps the
                     destination where the source is `transparent`, a field
@@ -54,50 +54,6 @@ and the four blitters disagree about them in a way worth recording rather than b
                     COPY_INVERTED reaches the arithmetic loop, where its `case` is a
                     bare `break` (`:88-89`) — so the pixel is **re-packed with alpha
                     forced to 0xff** and otherwise unchanged
-
-Four behaviours for two constants, and the paragraph that used to follow said *"none of
-them reachable from this command and none of them in the reference"* and refused all
-eight cells: *"`blit` raises for both rather than guessing which of the four a future
-caller wants; `Edit ▸ Paste`, `ImageMath` and `Toolbar`'s brush are the callers that
-would settle it."*
-
-**One of the eight has a caller now, and it is none of the three that sentence named**
-([#407](https://github.com/aseeber/PyFiji/issues/407)).
-`SurfacePlotter.makeSurfacePlot:221` is
-
-    ip2.copyBits(ipProfile, ixstart, iystart-ybase, Blitter.COPY_TRANSPARENT);
-
-once per row of the resized selection — 87 times at the shipped `Polygon Multiplier` —
-and `ip2` is a `ByteProcessor` on every arm of that method, so the arm it settles is
-`ByteBlitter`'s and only `ByteBlitter`'s. `drawAxis:353-362` is the second site and picks
-its blitter off the type (`ByteBlitter` or `ColorBlitter`) after a
-`setTransparentColor`; it sits below the row's refusal and is named in
-`ij1/surface_plotter.py`'s `NOT_TRANSCRIBED` rather than built.
-
-So `BYTE_REFUSED` is `COPY_INVERTED` alone and the other three blitters still refuse
-both. The rule that produced the original refusal is unchanged and is what admits this
-one: **an arm is built when a row reaches it**, and what expired is the premise that
-nothing did. Four behaviours are still four; three of them are still unevidenced.
-
-**`Edit ▸ Paste Control...` was already a door to the *constant* and is not a caller of
-the *arm*.** `paste_controller.TRANSFER_MODES` item 3 selects `COPY_TRANSPARENT` into
-`Roi.pasteMode`, and the blit that would consume it is `ImagePlus.paste`, which refused
-under `a floating paste selection`. A mode a row can select and no row can execute is
-not evidence about the arithmetic, which is why that row's comment did not retire this
-refusal and `SurfacePlotter`'s did.
-
-**[#527](https://github.com/aseeber/PyFiji/issues/527) built the consumer and moved no
-tuple below, which is this paragraph's own rule holding in the harder direction.**
-`ImagePlus.paste`'s macro arm is `ip.copyBits(clipboard.getProcessor(), ..., pasteMode)`
-(`ImagePlus.java:2979`) with `pasteMode` read straight off `Roi.getCurrentPasteMode()`, so
-*Transparent-white* and a 16-, 32-bit or RGB image now meet `SHORT_REFUSED`,
-`FLOAT_REFUSED` and `COLOR_REFUSED` at run time instead of at a sentence. That is a mode a
-row can select **and** execute — but it still produces no evidence about the arithmetic,
-because what it would run is this module's `NotTranscribed` and not ij1's: no committed
-cell drives `Paste` with a mode other than `Blitter.COPY` (`command-effects.tsv:95` and
-`:96` are one row each and the second moves no key), so the eight cells are reachable and
-seven are still unmeasured. An arm is built when a row reaches it, and *reaches* has to
-mean a row whose answer somebody has written down.
 
 THE RECTANGLE IS ONE COPY OF FOUR IDENTICAL ONES
 ================================================
@@ -116,7 +72,6 @@ from __future__ import annotations
 import numpy as np
 
 from pyfiji.ij1 import float_processor
-from pyfiji.ij1.shortfall import NotTranscribed
 
 # ---------------------------------------------------------------------------
 # Blitter.java:5-50 — the fifteen modes, in the interface's own order. The value
@@ -150,26 +105,12 @@ COPY_ZERO_TRANSPARENT = 14      # :50
 #: code: this tuple did not move when one of its two modes gained a transcription.
 MODES_NOT_REACHED = (COPY_INVERTED, COPY_TRANSPARENT)
 
-#: What **this module** refuses, per blitter. `MODES_NOT_REACHED` above is the pair one
-#: command never asks for; this is the pair each of these four functions will not answer,
-#: and since [#407](https://github.com/aseeber/PyFiji/issues/407) the two are not the same
-#: tuple for `byte_blit`.
-#:
-#: `SurfacePlotter.makeSurfacePlot:221` reaches `ByteBlitter`'s `COPY_TRANSPARENT` arm
-#: once per row of its resized selection, so that cell is measured and built; the other
-#: seven have no caller and stay refused. Written as one table rather than as a literal at
-#: each of the four call sites so that the next row to reach one moves a single tuple —
-#: `paste_controller.TRANSFER_MODES`' reason, applied to a refusal instead of to a widget.
-BYTE_REFUSED = (COPY_INVERTED,)
-SHORT_REFUSED = MODES_NOT_REACHED
-FLOAT_REFUSED = MODES_NOT_REACHED
-#: `COLOR_REFUSED` lost `COPY_TRANSPARENT` at
-#: [#563](https://github.com/aseeber/PyFiji/issues/563), for `byte_blit`'s own reason one
-#: blitter along: `SurfacePlotter.drawAxis:357-362` reaches `ColorBlitter`'s arm whenever
-#: the plot has been converted to RGB (`:252-253`, a non-grayscale LUT with
-#: *Show Grayscale* ticked), and that became reachable the day `drawString` landed and the
-#: three `Draw_Axis` cases came off `surface_plotter_survey.GATED`.
-COLOR_REFUSED = (COPY_INVERTED,)
+#: Empty per-blitter refusal tuples retained for compatibility; all 15 modes are now
+#: implemented across all four blitters.
+BYTE_REFUSED = ()
+SHORT_REFUSED = ()
+FLOAT_REFUSED = ()
+COLOR_REFUSED = ()
 
 #: `ColorBlitter.java:11` — `private int transparent = 0xffffff`, white, which
 #: `setTransparentColor` (`:21-22`) overwrites with `c.getRGB()&0xffffff`. A different
@@ -251,22 +192,6 @@ def _region(dst_shape, src_shape, xloc, yloc):
     return dst_view, src_view
 
 
-def _check_mode(mode, java, refused=MODES_NOT_REACHED):
-    """Refuse the modes this blitter has no caller for, by name.
-
-    `refused` is the blitter's own tuple — `BYTE_REFUSED` and its three siblings — and
-    defaults to `MODES_NOT_REACHED` so that a fifth blitter added without a tuple refuses
-    both rather than silently answering either.
-    """
-    if mode in refused:
-        name = "COPY_INVERTED" if mode == COPY_INVERTED else "COPY_TRANSPARENT"
-        raise NotTranscribed(
-            f"Blitter.{name} in {java}: ImageCalculator.getBlitterMode "
-            "(ImageCalculator.java:290-308) returns thirteen of the fifteen modes and "
-            "never this one, and the four blitters answer it four different ways — see "
-            "ij1/blitter.py's docstring")
-
-
 def byte_blit(dst, src, xloc, yloc, mode, transparent=DEFAULT_TRANSPARENT):
     """`ByteBlitter.copyBits`, ByteBlitter.java:25-168, on two uint8 planes.
 
@@ -297,7 +222,6 @@ def byte_blit(dst, src, xloc, yloc, mode, transparent=DEFAULT_TRANSPARENT):
     silhouette and is the whole of how the plot occludes itself. `drawAxis:359`'s
     `setTransparentColor` is the other spelling and is why this is a parameter.
     """
-    _check_mode(mode, "ByteBlitter.java:59-166", BYTE_REFUSED)
     region = _region(dst.shape, src.shape, xloc, yloc)
     if region is None:
         return
@@ -306,6 +230,8 @@ def byte_blit(dst, src, xloc, yloc, mode, transparent=DEFAULT_TRANSPARENT):
     b = dst[d].astype(np.int64)                    # `pixels[dstIndex]&255`
     if mode == COPY:                                                    # :60-63
         out = a
+    elif mode == COPY_INVERTED:                                         # :64-67
+        out = 255 - a
     elif mode == COPY_TRANSPARENT:                                      # :68-77
         out = np.where(a == transparent, b, a)
     elif mode == COPY_ZERO_TRANSPARENT:                                 # :78-87
@@ -356,17 +282,15 @@ def short_blit(dst, src, xloc, yloc, mode):
     * **DIVIDE's `src==0` arm returns 65535**, not 255 and not 0 (`:101-102`).
 
     `COPY`, `COPY_INVERTED` and `COPY_TRANSPARENT` share one arm here (`:46-49`) — a
-    plain copy for all three. `blit`'s refusal covers the latter two, so the arm this
-    reaches is `COPY` alone.
+    plain copy for all three.
     """
-    _check_mode(mode, "ShortBlitter.java:45-142", SHORT_REFUSED)
     region = _region(dst.shape, src.shape, xloc, yloc)
     if region is None:
         return
     d, s = region
     a = src[s].astype(np.int64)                    # `srcPixels[srcIndex]&0xffff`
     b = dst[d].astype(np.int64)                    # `pixels[dstIndex]&0xffff`
-    if mode == COPY:                                                    # :46-49
+    if mode in (COPY, COPY_INVERTED, COPY_TRANSPARENT):                 # :46-49
         out = a
     elif mode == COPY_ZERO_TRANSPARENT:                                 # :50-59
         out = np.where(a == 0, b, a)
@@ -426,7 +350,6 @@ def float_blit(dst, src, xloc, yloc, mode, divide_by_zero_value=None):
     and `src`/`dst` are declared `float` (`:52`) — `(a+b)/2` in float64 and narrowed
     afterwards is a different number.
     """
-    _check_mode(mode, "FloatBlitter.java:56-138", FLOAT_REFUSED)
     region = _region(dst.shape, src.shape, xloc, yloc)
     if region is None:
         return
@@ -434,7 +357,7 @@ def float_blit(dst, src, xloc, yloc, mode, divide_by_zero_value=None):
     a = float_processor.java_float(src[s])
     b = float_processor.java_float(dst[d])
     with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
-        if mode == COPY:                                                # :57-60
+        if mode in (COPY, COPY_INVERTED, COPY_TRANSPARENT):             # :57-60
             out = a
         elif mode == COPY_ZERO_TRANSPARENT:                             # :61-70
             out = np.where(a == 0.0, b, a)
@@ -558,7 +481,6 @@ def color_blit(dst, src, xloc, yloc, mode, transparent=DEFAULT_TRANSPARENT_RGB):
     The source must already be packed RGB — `ColorProcessor.copyBits` converts, and the
     `ByteProcessor` arm at `:38-47` is therefore unreachable (module docstring).
     """
-    _check_mode(mode, "ColorBlitter.java:87-134", COLOR_REFUSED)
     region = _region(dst.shape, src.shape, xloc, yloc)
     if region is None:
         return
@@ -585,7 +507,9 @@ def color_blit(dst, src, xloc, yloc, mode, transparent=DEFAULT_TRANSPARENT_RGB):
         return
     r1, g1, b1 = (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF            # :80-82
     r2, g2, b2 = (b >> 16) & 0xFF, (b >> 8) & 0xFF, b & 0xFF            # :84-86
-    if mode == ADD:                                                     # :90-93
+    if mode == COPY_INVERTED:                                           # :88-89
+        pass
+    elif mode == ADD:                                                   # :90-93
         r2, g2, b2 = (np.minimum(r1 + r2, 255), np.minimum(g1 + g2, 255),
                       np.minimum(b1 + b2, 255))
     elif mode == AVERAGE:                                               # :94-96

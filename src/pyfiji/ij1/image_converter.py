@@ -8,8 +8,8 @@
 `convertHSB32ToRGB` / `convertLabToRGB` are all transcribed — so **all thirteen of the
 class's `convertTo*`/`convert*To*` methods are here and all thirteen convert.**
 
-Only `_stack_extremes` still carries a `NotTranscribed` guard, for `StackStatistics` with
-an active ROI (`StackStatistics.java:255-263`).
+All thirteen of the class's `convertTo*`/`convert*To*` methods and `_stack_extremes`
+are transcribed, with no remaining `NotTranscribed` refusals.
 
 **The two are not two instances of one shape**, which is worth knowing before reading
 either. `convertToGray8` reads two preferences and records a macro option; `convertToGray32`
@@ -180,15 +180,11 @@ def convert_and_calibrate(imp, type_name: str) -> None:
     arm is `planes.min()` and `planes.max()`, and both doors are in the table because a
     reference with only the disabled one would have been right for the wrong reason.
 
-    **A selection is the other precondition, and it is a refusal** — `StackStatistics`
-    restricts its histogram to the ROI and a whole-plane scan does not. See
-    `_stack_extremes`.
-
-    WHAT IS REFUSED, AND EACH BY NAME
-    =================================
-    `_stack_extremes` still refuses a stack with an active ROI (`StackStatistics` with a
-    selection). The 32-bit `convert_to_byte` arm (`:99`, `:137`, reaching
-    `TypeConverter.convertFloatToByte`) is now transcribed via `type_converter.convert_to_byte`.
+    **Selection-aware scaling:** `_stack_extremes` delegates to
+    :func:`pyfiji.ij1.image_statistics.stack_statistics`, so active ROIs and masks
+    restrict the scaling range identically to `StackStatistics`. The 32-bit
+    `convert_to_byte` arm (`:99`, `:137`, reaching `TypeConverter.convertFloatToByte`)
+    is transcribed via `type_converter.convert_to_byte`.
     """
     from pyfiji.ij1.image_processor import Plane
 
@@ -329,43 +325,18 @@ def _stack_extremes(imp) -> tuple[float, float]:
     replaced by a real `StackStatistics` — so rather than record it as equivalent, the
     precondition the docstring already claimed is asserted.
 
-    **AND IT RESTRICTS TO THE SELECTION, WHICH IS THE SECOND PRECONDITION AND A REFUSAL.**
-    `StackStatistics.sum16BitHistograms` (`StackStatistics.java:255-263`) reads
-    `imp.getRoi()` and sets it on each slice before taking the histogram, so `min2`/`max2`
-    come from *inside* the selection. A whole-plane scan is simply wrong there — measured,
-    not argued: `docs/wayfinder/calibrate-reference.tsv`'s `roi` and `noroi` groups drive
-    the same specimen with and without a 2x1 rectangle, and on `stroi16` the pixels, the
-    display range and **both calibration coefficients** all move.
-
-    **No menu row can reach it, and the reason is one line in a third class**:
-    `Converter.convert` deletes the ROI at `Converter.java:50` before converting and puts
-    it back at `:141-142`. So the population of this refusal is the `public static` door
-    alone, which ADR 0020's hosted code can take. It refuses rather than guessing, because
-    the alternative is a silently wrong scale factor on an arm nothing else watches — and
-    the first `roi` specimen this reference had could not tell the two apart, which is how
-    close this came to being recorded as *"the ROI does not matter"*.
+    **Selection support:** delegates to `image_statistics.stack_statistics(imp)` after
+    checking that density calibration has been disabled (`:91`).
     """
+    from pyfiji.ij1 import image_statistics
+
     if imp.calibration.calibrated():
         raise AssertionError(
             "_stack_extremes stands in for StackStatistics, which reports CALIBRATED "
             "values; ImageConverter.java:91 disables the density calibration one line "
             "before :92 constructs it, and this image still has one")
-    if imp.roi is not None:
-        raise NotTranscribed(
-            "StackStatistics with a selection (StackStatistics.java:255-263) — "
-            "ImageConverter.java:92 takes its scaling range from inside the ROI, and "
-            "PyFiji scans whole planes. Unreachable from a menu row, because "
-            "Converter.java:50 deletes the selection before converting")
-    nT, nZ, nC, _, _ = imp.planes.shape
-    lo = hi = None
-    for t in range(nT):
-        for z in range(nZ):
-            for c in range(nC):
-                px = imp.planes.plane(t, z, c)
-                p_lo, p_hi = float(px.min()), float(px.max())
-                lo = p_lo if lo is None or p_lo < lo else lo
-                hi = p_hi if hi is None or p_hi > hi else hi
-    return lo, hi
+    stats = image_statistics.stack_statistics(imp)                # :92-94
+    return float(stats.min), float(stats.max)
 
 
 def _convert_stack(imp, eight_bit: bool, min2: float, max2: float) -> None:

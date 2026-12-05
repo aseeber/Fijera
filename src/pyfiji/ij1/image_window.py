@@ -78,12 +78,70 @@ def take_center_on_screen():
     image opened after `About ImageJ...` for the rest of the session, which is a divergence
     no single cell could show, because every cell records one row.
 
-    `nextLocation` is ij1's other placement static and is not built — `setNextLocation` has
-    no caller in the menu tree — so the `else if` is reached here as a plain `if`.
+    `_NEXT_LOCATION` (`ImageWindow.nextLocation`, `:46`) is ij1's other placement
+    static (`set_next_location` / `take_next_location`), and takes precedence over
+    `_CENTER_ON_SCREEN` when both are set (`:140-143`).
     """
     global _CENTER_ON_SCREEN
     was, _CENTER_ON_SCREEN = _CENTER_ON_SCREEN, False           # :145
     return was
+
+
+#: `ImageWindow.java:46`'s `private static Point nextLocation` — overrides the window
+#: cascade for the next window opened and is cleared by `take_next_location` once read
+#: (`:140-144`).
+_NEXT_LOCATION: tuple[int, int] | None = None
+
+
+def set_next_location(x, y=None):
+    """`ImageWindow.setNextLocation`, `ImageWindow.java:716-722`.
+
+    Accepts `(x, y)` or a `(x, y)` tuple/point; stores it until `take_next_location`
+    consumes it (or `clear_next_location` resets state between runs/tests).
+    """
+    global _NEXT_LOCATION
+    if y is None and isinstance(x, (tuple, list)):
+        _NEXT_LOCATION = (int(x[0]), int(x[1]))                 # :717
+    elif y is None and x is None:
+        _NEXT_LOCATION = None                                    # :721
+    else:
+        _NEXT_LOCATION = (int(x), int(y))                        # :721
+
+
+def get_next_location():
+    """Return the pending `_NEXT_LOCATION` tuple without consuming it."""
+    return _NEXT_LOCATION
+
+
+def take_next_location():
+    """`ImageWindow.java:140-144`'s read — answer `nextLocation` **and clear it**."""
+    global _NEXT_LOCATION
+    loc, _NEXT_LOCATION = _NEXT_LOCATION, None                   # :140-144
+    return loc
+
+
+def clear_next_location():
+    """Clear `_NEXT_LOCATION` (and `_CENTER_ON_SCREEN`) for test isolation."""
+    global _NEXT_LOCATION, _CENTER_ON_SCREEN
+    _NEXT_LOCATION = None
+    _CENTER_ON_SCREEN = False
+
+
+def window_location(win):
+    """Return `(x, y)` from any `ImageWindow` or stub, or `None` if unavailable."""
+    if win is None:
+        return None
+    if hasattr(win, "get_location") and callable(win.get_location):
+        loc = win.get_location()
+        if isinstance(loc, (tuple, list)) and len(loc) >= 2:
+            return (int(loc[0]), int(loc[1]))
+    if hasattr(win, "bounds"):
+        b = win.bounds() if callable(win.bounds) else win.bounds
+        if isinstance(b, (tuple, list)) and len(b) >= 2:
+            return (int(b[0]), int(b[1]))
+    if hasattr(win, "x") and hasattr(win, "y"):
+        return (int(win.x), int(win.y))
+    return None
 
 # ImageWindow.java:79-82 — `if (IJ.isLinux()) setBackground(ImageJ.backgroundColor);
 #                           else setBackground(Color.white);`
@@ -1267,6 +1325,10 @@ class ImageWindow(awt_listener.ListenerRegistries):
         cache would go stale the next time the canvas changed and nothing would say so.
         """
         self.x, self.y = x, y
+
+    def get_location(self):
+        """`java.awt.Component.getLocation()` — return the window's `(x, y)` origin."""
+        return (self.x, self.y)
         self._forced = (width, height)
 
     def set_size(self, width, height):
@@ -1291,6 +1353,10 @@ class ImageWindow(awt_listener.ListenerRegistries):
         it smaller.
         """
         self.x, self.y = x, y
+
+    def get_location(self):
+        """`java.awt.Component.getLocation()` — return the window's `(x, y)` origin."""
+        return (self.x, self.y)
 
     def to_front(self):
         """`java.awt.Window.toFront()` — **counted, because there is nothing else to do**.
@@ -1505,6 +1571,9 @@ def place_window(cascade, img_w, img_h, window_count, main_bounds, max_window,
                       cascade.xbase, cascade.ybase)
     if y + img_h * mag > screen_h:                              # :236
         y = cascade.ybase                                       # :237
+    next_loc = take_next_location()                             # :140-144
+    if next_loc is not None:                                    # :140
+        x, y = next_loc                                         # :141
     return (x, y) + frame_size(img_w, img_h, mag, selector_heights), mag
 
 

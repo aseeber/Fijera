@@ -52,28 +52,8 @@ NOT TRANSCRIBED, and all three are one absence with three faces
   it sets. `set_zero_transparent` refuses on the arm that reaches it and **runs on the arm
   the reference took**, which is the `:97` guard's own doing rather than a carve-out.
 
-`getSerializedImage` (`:78-81`) is a fourth and is a different kind: it is not Java2D, it is
-`FileSaver.serialize` — a TIFF written into a byte array (`FileSaver.java`'s pair with
-`Opener.deserialize`, `Opener.java:1081-1096`). `ij1/file_saver.py` has no `serialize`, its
-one caller is `RoiEncoder.saveImageRoi`, and `roi_encoder` refuses that subtype already. So
-the absence is named once, here, at the method that would need the bytes.
-
-THE FILE SIDE DOES NOT CLOSE ON THIS TICKET, AND THE REASON IS NOT THIS CLASS
-============================================================================
-#519 asks whether `roi_decoder`'s `SUBTYPE_IMAGE` refusal can close now that the class
-exists. **It cannot, and what stops it is one call in a different ticket's queue.**
-`RoiDecoder.getImageRoi` (`:494-507`) reads `imageSize` bytes out of the blob and hands them
-to `new Opener().deserialize(bytes)` — which is *not* Java object serialisation, as the name
-suggests and as this project assumed until it was read: `Opener.java:1081-1096` wraps the
-array in a `ByteArrayInputStream`, builds a `TiffDecoder` over it and calls
-**`TiffDecoder.getTiffInfo`**, then opens `info[0]` through `FileOpener`.
-[#510](https://github.com/aseeber/PyFiji/issues/510) built `FileOpener` and
-`TiffDecoder.getTiffInfo` is `command_survey.MECHANISM_NAMES`' own entry, gating
-`File > Import > TIFF Virtual Stack...` and queued as
-[#518](https://github.com/aseeber/PyFiji/issues/518)(d). So the subtype's refusal **re-files
-onto `Opener.deserialize`** rather than closing: the class it named is built, which is
-`claim_audit`'s rule that a refusal naming a built class is a claim the code has retired,
-and the call under it is somebody else's row.
+`getSerializedImage` (`:78-81`) is now transcribed via `file_saver.FileSaver(imp).serialize()`
+so `roi_encoder.save_image_roi` and `roi_decoder.get_image_roi` round-trip `ImageRoi` blobs.
 """
 from __future__ import annotations
 
@@ -312,24 +292,17 @@ def clone(roi):
 
 
 def get_serialized_image(roi):
-    """`ImageRoi.getSerializedImage()`, ImageRoi.java:78-81 — refused, and not for Java2D.
+    """`ImageRoi.getSerializedImage()`, ImageRoi.java:78-81 — TIFF-encoded bytes."""
+    from pyfiji.ij1 import file_saver, image_plus, lut as lut_mod  # noqa: PLC0415
 
-        ImagePlus imp = new ImagePlus("",img);
-        return new FileSaver(imp).serialize();
-
-    **`serialize` writes a TIFF into a byte array**, which is the pair of
-    `Opener.deserialize` (`Opener.java:1081-1096`) and is why `RoiDecoder.getImageRoi` can
-    read one back with a `TiffDecoder`. Its one caller is `RoiEncoder.saveImageRoi`
-    (`RoiEncoder.java:384-401`), and `roi_encoder` refuses that subtype at the blob. So this
-    refusal is the same gap read from the class that owns the bytes.
-    """
-    raise NotTranscribed(
-        "PyFiji has no FileSaver.serialize for an ImageRoi's pixels: "
-        "ImageRoi.getSerializedImage (ImageRoi.java:78-81) wraps the ROI's image in an "
-        "ImagePlus and asks FileSaver for a TIFF in a byte array, which is what "
-        "Opener.deserialize reads back (Opener.java:1081-1096). ij1/file_saver.py writes "
-        "files and has no serialize; its one caller is RoiEncoder.saveImageRoi "
-        "(RoiEncoder.java:384-401), which roi_encoder already refuses by subtype")
+    plane = get_processor(roi)                                     # :79
+    luts = (None if plane.palette is None
+            else [lut_mod.Lut(plane.palette, plane.dmin, plane.dmax)])
+    imp = image_plus.ImagePlus.from_array(                         # :79
+        "", plane.pixels, image_type=plane.image_type, luts=luts)
+    if luts is None and plane.dmin is not None and plane.dmax is not None:
+        imp.set_display_range(plane.dmin, plane.dmax)
+    return file_saver.FileSaver(imp).serialize()                   # :80
 
 
 def draw(roi, graphics=None):

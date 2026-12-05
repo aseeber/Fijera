@@ -46,11 +46,10 @@ FOUR THINGS ONLY READING THE SOURCE SAYS
 from __future__ import annotations
 
 from pyfiji.ij1 import (composite_image, duplicator, image_converter,
-                        image_processor, image_stack, overlay, undo)
+                        image_processor, image_stack, image_window, overlay, undo)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, java_round_to_int
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `:13`, `private static boolean staticKeep = true` — a class field, so it survives
@@ -78,23 +77,23 @@ def convert_to_rgb(imp):
     (`:88-95`), so **this door always replaces the image and the click never does** —
     the module docstring's second finding.
 
-    `Converter.java:21` reaches it only when `imp.getWindow()==null`, which is the one
-    condition under which both `if (win!=null)` blocks are skipped; the `win!=null` path
-    refuses by name, because `ImageWindow.setNextLocation` is a static that forces the next
-    window's position and `ij1/image_window.py` has a cascade rather than an override.
+    When `imp` already has a window (`:58-67`), preserves its `(x, y)` origin via
+    :func:`pyfiji.ij1.image_window.set_next_location` before hiding and re-showing.
     """
     if not imp.composite:                                          # :53-54
         raise ValueError("Multi-channel image required")
     converter = RGBStackConverter()                                # :55
     win = imp.get_window()                                         # :56
-    if win is not None:                                            # :58-61
-        raise NotTranscribed(
-            "PyFiji has no ij.gui.ImageWindow.setNextLocation, the static that forces the "
-            "position of the next window opened (RGBStackConverter.java:65, reached only "
-            "when the image already has one). ij1/image_window.py has next_location, which "
-            "is the cascade this would override")
+    location = None                                                # :57
+    if win is not None:                                            # :58
+        location = image_window.window_location(win)               # :59
+        imp.hide()                                                 # :60
     converter.image = imp                                          # :62
     converter.run("")                                              # :63
+    if win is not None:                                            # :64
+        if location is not None:
+            image_window.set_next_location(location[0], location[1])  # :65
+        imp.show()                                                 # :66
 
 
 class RGBStackConverter:

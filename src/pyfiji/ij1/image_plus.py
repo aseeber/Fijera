@@ -1624,29 +1624,20 @@ class ImagePlus:
         `Info`. The middle one is why the method is not a lookup — on a stack, the answer
         depends on which slice is showing.
 
-        **The DICOM arm is refused by name.** `ij.util.DicomTools` is a class this port has
-        no line of, and `ij1/folder_opener.py` already refuses another of its members
-        (`DicomTools.sort`) for the same reason `ij1/dicom.py` gives for everything it left
-        out: *the row does not reach it and nothing else in PyFiji's evidence does either*.
-        No row measured here asks for a tag, and `_is_dicom_tag` below is what decides
-        whether one did — nine characters with a comma at index 4 — so a caller that reaches
-        the raise has asked for something this port could not have answered honestly.
+        **The DICOM arm delegates to `ij1/dicom_tools.py`** (`DicomTools.getTag(this, key)`,
+        `ImagePlus.java:1445`), checking the current slice's label (`\n`-delimited tag dump)
+        first when stacked and falling back to `"Info"`.
 
         `ij.plugin.StackMaker` is the first caller (`StackMaker.java:55`), and **two of the
         three sources are statically unreachable from it**: `xMontage` is eight characters,
         and `StackMaker.run:24-26` has just returned on `getStackSize()>1`.
         """
-        from pyfiji.ij1 import image_stack
-        from pyfiji.ij1.shortfall import NotTranscribed
+        from pyfiji.ij1 import dicom_tools, image_stack
 
         if key is None:                                            # :1442-1443
             return None
         if self._is_dicom_tag(key):                                # :1444
-            raise NotTranscribed(
-                "PyFiji has no ij.util.DicomTools, so ImagePlus.getStringProperty cannot "
-                f"answer the DICOM tag {key!r} — ImagePlus.java:1445 is "
-                "DicomTools.getTag(this, key), and folder_opener already names "
-                "DicomTools.sort as the other member of that class nothing here has")
+            return dicom_tools.get_tag(self, key)                  # :1445
         if self.stack_size() > 1:                                  # :1446
             stack2 = image_stack.stack_of(self)                    # :1447
             label = stack2.get_slice_label(self.current_slice)     # :1448

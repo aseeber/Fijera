@@ -1,4 +1,4 @@
-"""TRANSCRIPTION — ij/plugin/PGM_Reader.java, its four greyscale branches.
+"""TRANSCRIPTION — ij/plugin/PGM_Reader.java, all six PxM branches.
 
 `Opener` does not open a PGM itself: it reaches this through
 `IJ.runPlugIn("ij.plugin.PGM_Reader", path)` (`Opener.java:344-345`), which is why
@@ -10,8 +10,8 @@ byte-for-byte on all 68 of the slice's files (#28). Pillow reads the same pixels
 in mode `I`, which is int32 — twice ij1's `short[]` — and would cost 15.1 MB for a
 format that needs nothing.
 
-FOUR BRANCHES BUILT, TWO REFUSED
-================================
+SIX BRANCHES TRANSCRIBED
+========================
 
 `openHeader` recognises six magic numbers and they pair up two ways at once
 (`PGM_Reader.java:212-238`) — ASCII against raw, and three pixel kinds::
@@ -21,11 +21,9 @@ FOUR BRANCHES BUILT, TWO REFUSED
     PGM     P2      P5      8- or 16-bit grey, by `maxval`
     PPM     P3      P6      24- or 48-bit colour, `isColor`
 
-The four greyscale ones are here. **P3 and P6 are recognised and refused by
-name**: ij1 packs colour through `ColorProcessor`'s `(r*255/maxValue)<<16`
-(`:180-187`) and a 48-bit PPM through three `ShortProcessor` slices called red,
-green and blue (`:202-205`) — two arrangements nothing else in PyFiji exercises,
-against which no file the team owns would be a test.
+All six are transcribed: 24-bit P3/P6 pack through `ColorProcessor`'s
+`(r*255/maxValue)<<16` (`:153-173`) and 48-bit P3/P6 produce a three-slice
+`GRAY16` stack labelled `red`, `green`, `blue` (`:175-206`).
 
 THE HEADER EATS EXACTLY ONE WHITESPACE BYTE, AND THAT IS THE FORMAT'S RULE
 =========================================================================
@@ -101,9 +99,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from pyfiji.ij1 import shortfall
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import GRAY8, GRAY16, ArrayPlanes, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ArrayPlanes, ImagePlus
 
 #: PGM_Reader.java:212-238 — (rawBits, isColor, isBlackWhite) per magic number.
 MAGIC = {
@@ -114,15 +111,6 @@ MAGIC = {
     "P3": (False, True, False),
     "P6": (True, True, False),
 }
-
-
-class NotTranscribed(shortfall.NotTranscribed):
-    """A PxM variant ij1 opens and this does not. P3 and P6.
-
-    A subclass rather than a namesake for the reason `opener.NotTranscribed` records:
-    `Executer.run` catches `shortfall.NotTranscribed` by name, and #41 made a
-    reader's refusal reachable from a running command.
-    """
 
 
 @dataclass
@@ -343,9 +331,8 @@ def _expand_bitmap(pixels: np.ndarray) -> np.ndarray:
 def open_file(path) -> tuple[np.ndarray, int, PgmHeader]:
     """PGM_Reader.openFile, PGM_Reader.java:99-210 — pixels, ij1 type, header.
 
-    Returns one 2-D array rather than ij1's one-slice `ImageStack`, because a PxM
-    is always one image: ij1's stack exists so the colour branch can hand back
-    three slices for a 48-bit PPM, and that branch is refused here.
+    Returns a 2-D `(H, W)` array for PBM/PGM/24-bit PPM or a 3-D `(3, H, W)`
+    array for a 48-bit PPM (`red`, `green`, `blue` slices).
 
     The whole file is read into memory. ij1 streams it, and the difference is
     invisible at these sizes — the slice's largest is 24.6 MB and a whole-stack
@@ -353,12 +340,43 @@ def open_file(path) -> tuple[np.ndarray, int, PgmHeader]:
     """
     data = pathlib.Path(path).read_bytes()
     h = open_header(data)
-    if h.is_color:
-        raise NotTranscribed(
-            f"{pathlib.Path(path).name} is {h.magic}, a portable pixmap. ij1 "
-            "opens it (PGM_Reader.java:170-206) and ADR 0012 built the four "
-            "greyscale branches only")
     n = h.width * h.height
+
+    if h.is_color:                                           # :153-206
+        if not h.sixteen_bits:                               # :153-173, 24-bit
+            if h.raw_bits:                                   # :157-158
+                raw = data[h.data_offset:h.data_offset + 3 * n]
+                byte_pixels = np.zeros(3 * n, dtype=np.uint8)
+                byte_pixels[:len(raw)] = np.frombuffer(raw, dtype=np.uint8)
+            else:                                            # :159-160
+                byte_pixels = _ascii_samples(
+                    data, h.data_offset, 3 * n, 0xFF
+                ).astype(np.uint8)
+            rgb = byte_pixels.reshape(n, 3).astype(np.int64)
+            r = ((rgb[:, 0] * 255) // h.max_value) << 16     # :165
+            g = ((rgb[:, 1] * 255) // h.max_value) << 8      # :166
+            b = (rgb[:, 2] * 255) // h.max_value             # :167
+            packed = (0xFF000000 | r | g | b).astype(np.uint32)  # :168
+            return packed.reshape(h.height, h.width), COLOR_RGB, h
+
+        # 16-bit colour (48-bit PPM), :175-206
+        if h.raw_bits:                                       # :179-192
+            raw = data[h.data_offset:h.data_offset + 6 * n]
+            byte_pixels = np.zeros(6 * n, dtype=np.uint8)
+            byte_pixels[:len(raw)] = np.frombuffer(raw, dtype=np.uint8)
+            pairs = byte_pixels.reshape(n, 6).astype(np.uint16)
+            red = (pairs[:, 0] * 256 + pairs[:, 1]).reshape(h.height, h.width)
+            green = (pairs[:, 2] * 256 + pairs[:, 3]).reshape(h.height, h.width)
+            blue = (pairs[:, 4] * 256 + pairs[:, 5]).reshape(h.height, h.width)
+        else:                                                # :193-201
+            samples = _ascii_samples(
+                data, h.data_offset, 3 * n, 0xFFFF
+            ).astype(np.uint16)
+            triplets = samples.reshape(n, 3)
+            red = triplets[:, 0].reshape(h.height, h.width)
+            green = triplets[:, 1].reshape(h.height, h.width)
+            blue = triplets[:, 2].reshape(h.height, h.width)
+        return np.stack([red, green, blue]), GRAY16, h
 
     if h.sixteen_bits:
         if h.raw_bits:
@@ -427,7 +445,10 @@ def run(path):
     does *not* behave this way, which is how the difference was found.
     """
     path = pathlib.Path(path)
-    pixels, image_type, _ = open_file(path)
+    pixels, image_type, h = open_file(path)
     imp = ImagePlus(path.name, ArrayPlanes(pixels), image_type=image_type)
-    imp.slice_labels = [""] * imp.stack_size()               # :118, and three more
+    if h.is_color and h.sixteen_bits:                        # :203-205
+        imp.slice_labels = ["red", "green", "blue"]
+    else:                                                    # :118, :123, :149, :171
+        imp.slice_labels = [""] * imp.stack_size()
     return imp

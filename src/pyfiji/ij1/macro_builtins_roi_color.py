@@ -6,7 +6,7 @@ dispatchers (`Functions.java:7799-8472`) so every receiver in
 `Image`, `Color`) is dispatched in `Functions.get_variable_function`.
 
 Subcommands whose underlying backing field or operation is absent in ADR 0007
-(`Roi.setMinStrokeWidth`, `Roi.getPointPosition`,
+(`Roi.setMinStrokeWidth`,
 `RoiManager.restoreCentered` when no manager instance exists, `Roi.setGroup` /
 `Roi.setDefaultGroup` for non-zero groups) raise `NotTranscribed` honestly by
 name.
@@ -401,11 +401,8 @@ def do_roi(func) -> Variable | None:
     if name == "getPointPosition":                                # :7957
         if r.type != roi_module.POINT:                            # :7958
             func.interp.error("Point selection required")         # :7959
-        _jint(func.get_arg())
-        raise NotTranscribed(
-            "PointRoi.getPointPosition(int) (PointRoi.java:744-749) — "
-            "roi.Roi has no per-point positions[] array"
-        )
+        index = _jint(func.get_arg())                             # :7957
+        return Variable(0, float(r.get_point_position(index)), None)  # :7960
     if name == "setFontSize":                                     # :7961
         size = _jint(func.get_arg())                              # :7963
         if r.subtype == roi_decoder.SUBTYPE_TEXT:                 # :7962

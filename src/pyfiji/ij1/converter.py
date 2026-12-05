@@ -85,8 +85,7 @@ named absence rather than at this file's. One boundary crossed, one refusal move
 row count unchanged — which is what building a *collaborator* rather than a row looks like.
 
 Every remaining absence is one level down, in the method `convert` dispatches to, and each
-names itself: `Converter.convertCompositeToRGBStack` (`:189-201`),
-`ij.plugin.CompositeConverter.run` (#357's row, reached from
+names itself: `ij.plugin.CompositeConverter.run` (#357's row, reached from
 `StackConverter.convertToRGBHyperstack`), `ij.process.MedianCut`,
 `ij.process.ColorSpaceConverter`, and `ColorProcessor.getHSBStack`/`setHSB`. `MedianCut`
 and `ColorSpaceConverter` back **no menu row at all** — `command-effects.tsv` files neither
@@ -100,7 +99,6 @@ from pyfiji.ij1 import float_processor, generic_dialog, macro, menus
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import ImageConverter, UnsupportedConversion
 from pyfiji.ij1.image_plus import COLOR_RGB
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.stack_converter import StackConverter
 from pyfiji.ij1.undo import TYPE_CONVERSION, Undo
 from pyfiji.ij1.window_manager import WindowManager
@@ -271,12 +269,8 @@ class Converter:
         if (imp.composite and imp.n_channels > 1
                 and imp.n_channels == imp.stack_size()
                 and arg == "RGB Stack"):         # :25
-            raise NotTranscribed(
-                "Converter.convertCompositeToRGBStack (Converter.java:189-201) — "
-                "ImagePlus.setDisplayMode(IJ.COLOR) and IJ.run(\"Reduce "
-                "Dimensionality...\", \"channels\") when the channels are not the whole "
-                "stack. ChannelSplitter.split, the third name this refusal used to carry, "
-                "is built (#335)")
+            self._convert_composite_to_rgb_stack(imp)
+            return                               # :25-26
         if imp.lock():                           # :27
             try:
                 self.convert(arg)
@@ -285,6 +279,26 @@ class Converter:
             imp.set_title(imp.title)             # :30, "updates size in Window menu"
         else:
             IJ.log(f"<<Converter: image is locked ({imp!r})>>")   # :32
+
+    def _convert_composite_to_rgb_stack(self, imp):
+        """Converter.convertCompositeToRGBStack, Converter.java:189-201."""
+        from pyfiji.ij1 import (
+            channel_splitter,
+            composite_image,
+            image_processor,
+            image_stack,
+        )
+
+        composite_image.set_mode(imp, composite_image.COLOR)         # :190
+        if imp.n_channels != imp.stack_size():                       # :191
+            IJ.run(imp, "Reduce Dimensionality...", "channels")      # :192
+        channels = channel_splitter.split(imp)                       # :193
+        stack = image_stack.Stack(imp.width, imp.height, None)       # :194
+        for ch in channels:                                          # :195
+            ip = image_processor.convert_to_rgb(ch.processor())      # :196-197
+            stack.add_slice_processor(ip)                            # :198
+        imp.composite = False                                        # ImagePlus.isComposite:3108
+        image_stack.set_stack(imp, stack)                            # :200
 
     def convert(self, item):
         """Converter.convert, Converter.java:41-146 — **all nine labels, both branches**.

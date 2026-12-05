@@ -633,16 +633,8 @@ def _record_2_strings(method, arg1, arg2):
 def _record_4_ints(method, a1, a2, a3, a4):
     """record(String,int,int,int,int), Recorder.java:292-332.
 
-    **The `makeArrow` arm (`:305-329`) refuses and the other two are built.** It reads the
-    live roi's `Arrow` style words, and three of the four things it asks for do not exist in
-    this port: `ij1/arrow.py` has no `Arrow` class and no `styles` table, and nothing here
-    turns a `java.awt.Color` into one of `ij.util.Colors`' names. Transcribing it would have
-    meant writing against four accessors nobody has, which is the one failure mode
-    `CONTEXT.md` calls a fidelity lie that looks like faithfulness.
-
-    It is reached only through `Recorder.record("makeArrow", …)`, which in ij1 is
-    `ij.gui.Arrow`'s own `handleMouseUp` — one of the hundred per-plugin call sites this
-    port does not make, so nothing in this tree can reach it today.
+    `makeArrow` (`:305-329`), `makeRectangle`/`makeOval`/`makeLine`, and the general fallback
+    (`:330`) are all transcribed.
     """
     if not recording_enabled():                                      # :293-294
         return
@@ -657,11 +649,30 @@ def _record_4_ints(method, a1, a2, a3, a4):
             record_string(f"imp.setRoi(new Arrow({a1},{a2},{a3},{a4}));\n")
         return
     if method == "makeArrow":                                        # :305-329
-        raise NotTranscribed(
-            "PyFiji has no ij.gui.Arrow, whose styles table, outline, double-headed and "
-            "head-size state Recorder.record:310-319 turns into the five words of a "
-            "makeArrow line, nor ij.util.Colors.colorToString for the Roi.setStrokeColor "
-            "line under it (:326)")
+        from pyfiji.ij1 import arrow as arrow_module, colors, roi as roi_module
+
+        imp = WindowManager.current_image                            # :306
+        roi = imp.roi if imp is not None else None                   # :307
+        if roi is not None and roi.type == roi_module.LINE:          # :308
+            options = arrow_module.STYLES[roi.arrow_style]           # :310
+            if roi.outline:                                          # :311-312
+                options += " outline"
+            if roi.double_headed:                                    # :313-314
+                options += " double"
+            if roi.head_size <= 5:                                   # :315-316
+                options += " small"
+            elif roi.head_size >= 15:                                # :317-318
+                options += " large"
+            options = options.lower()                                # :319
+            stroke_w = int(roi.stroke_width)                         # :320
+            _append(f'{method}({a1}, {a2}, {a3}, {a4}, "{options}");\n')  # :321
+            if stroke_w != 1:                                        # :322-323
+                _append(f"Roi.setStrokeWidth({stroke_w});\n")
+            if roi.stroke_color is not None:                         # :324-326
+                _append(
+                    f'Roi.setStrokeColor("{colors.color_to_string(roi.stroke_color)}");\n'
+                )
+            return                                                   # :327
     _append(f"{method}({a1}, {a2}, {a3}, {a4});\n")                  # :330
 
 

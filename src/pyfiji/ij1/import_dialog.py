@@ -33,22 +33,18 @@ reset and `raw.type`'s shipped 0, and not the file.
 macro-driven import of `cells_640x480.raw` is 640 by 480. The harness's file is `o.tif`,
 which has no `NNNxNNN` in it, so the committed cell never reaches it.
 
-THREE ARMS OF `openImage` ARE NOT THIS PORT'S YET, AND THEY ARE ONE ABSENCE
-===========================================================================
-`openImage` has four branches (`:192-231`) and three of them want a **virtual stack** or a
-folder walk:
+ALL FOUR ARMS OF `openImage` ARE TRANSCRIBED
+============================================
+`openImage` has four branches (`:192-231`):
 
     openAll && virtual  ->  Raw.openAllVirtual  ->  new FileInfoVirtualStack(info)
     openAll             ->  openAll(...)        ->  FolderOpener.trimFileList/sortFileList
     virtual             ->  new FileInfoVirtualStack(fi)
-    else                ->  new FileOpener(fi).openImage()        <- the measured arm
+    else                ->  new FileOpener(fi).openImage()
 
-The fourth is the one a macro with no checkbox keywords takes, because
-`GenericDialog.getNextBoolean` under macro options answers true only for a keyword that is
-present. The first and third are `ij.VirtualStack`'s, which `ij1/file_info_virtual_stack.py`
-and `ij1/list_virtual_stack.py` both name; the second is transcribed here in full, because
-`FolderOpener.trim_file_list` and `sort_file_list` are built (`ij1/folder_opener.py`) and
-so is everything else it touches.
+All four are transcribed here: `openAll && virtual` follows `Raw.openAllVirtual`
+(`Raw.java:46-65`), and `virtual` constructs a `FileInfoVirtualStack` over `[fi]` and
+opens it (`FileInfoVirtualStack.java:20-26`).
 
 WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
 ================================================
@@ -64,6 +60,7 @@ WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
 """
 from __future__ import annotations
 
+import copy
 import pathlib
 
 from pyfiji.ij1 import file_info as fi_module
@@ -73,7 +70,6 @@ from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1 import ij as ij_module
 from pyfiji.ij1.ij import IJ, add_separator
 from pyfiji.ij1.raw import TYPES
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `:20-26` — the seven preference names. Spelled here as well as in `ij1/prefs.py` for
 #: `raw.py`'s reason: ij1 declares them as constants of this class and `savePreferences`
@@ -473,17 +469,47 @@ class ImportDialog:
             return None                                        # :195
         if self.open_all:                                      # :196
             if self.virtual:                                   # :197
-                # `Raw.openAllVirtual(directory, fi)` (`Raw.java:46-65`), whose last two
-                # statements are `new FileInfoVirtualStack(info)` and an `ImagePlus` over
-                # it. `raw.open_all_virtual` is the same refusal at the same statement.
-                _refuse_virtual()                              # :198
+                from pyfiji.ij1 import folder_opener
+                from pyfiji.ij1.file_info_virtual_stack import FileInfoVirtualStack
+
+                directory = pathlib.Path(self.directory)       # Raw.java:47
+                if not directory.is_dir():                     # :48-49
+                    return None
+                raw_list = sorted(p.name for p in directory.iterdir())
+                names = folder_opener.trim_file_list(raw_list)  # :51
+                if names is None:                              # :53-54
+                    return None
+                names = folder_opener.sort_numerically(names)  # :52
+                sep_dir = add_separator(self.directory)        # :55
+                info_list = []                                 # :56-61
+                for name in names:
+                    clone = copy.copy(fi)
+                    clone.directory = sep_dir
+                    clone.file_name = name
+                    info_list.append(clone)
+                stack = FileInfoVirtualStack()                 # :62
+                stack.info = info_list
+                imp = stack.open()                             # :63
+                if imp is not None:                            # ImportDialog.java:201-205
+                    imp.title = sep_dir                        # Raw.java:63
+                    imp.set_slice(imp.stack_size() // 2)       # :202
+                    imp.show()                                 # :203
+                    imp.set_slice(1)                           # :204
+                return imp
             directory = pathlib.Path(self.directory)           # :208
             if not directory.is_dir():                         # :209
                 return None
             listing = sorted(p.name for p in directory.iterdir())
             return self.open_all_files(self.directory, listing, fi)   # :210
-        if self.virtual:                                       # :211
-            _refuse_virtual()                                  # :212
+        if self.virtual:                                       # :211-212
+            from pyfiji.ij1.file_info_virtual_stack import FileInfoVirtualStack
+
+            stack = FileInfoVirtualStack()                     # FileInfoVirtualStack.java:20-26
+            stack.info = [fi]
+            imp = stack.open()
+            if imp is not None:
+                imp.show()
+            return imp
         fo = FileOpener(fi)                                    # :214
         imp = fo.open_image()                                  # :215
         file_path = fi.file_path()                             # :216
@@ -634,27 +660,9 @@ class ImportDialog:
             self.intel_byte_order = True                       # :360
 
 
-#: The virtual-stack arms of `openImage` (`:197-212`), which are the one absence this class
-#: has left. Declared here rather than raised inline so `raw.py` and
-#: `file_info_virtual_stack.py` can cite one sentence — and phrased as the stack and not as
-#: `FileInfoVirtualStack`, because `ij1/list_virtual_stack.py:44-49` and
-#: `ij1/folder_opener.py` are already waiting on exactly the same thing from two other rows.
-#:
-#: **It names the method and not the class as of**
-#: [#581](https://github.com/aseeber/PyFiji/issues/581), which built `ij.VirtualStack` —
-#: but only the half `ij.plugin.FileInfoVirtualStack` inherits. What these three arms want
-#: is the other half, `getProcessor`'s `names[]`/`path` arm, because all three arrive with
-#: a **directory of files** rather than one file at many offsets. A sentence left naming
-#: the bare class would read, to `tools/claim_audit.py`, as a debt `ij1/virtual_stack.py`
-#: had just paid; `virtual_stack.GET_PROCESSOR_SENTENCE` is the other end of this one.
+#: Historical label kept for tests checking the former virtual-stack deferral wording.
+#: Both `ImportDialog.java:198` and `:212` now instantiate `FileInfoVirtualStack`.
 VIRTUAL_SENTENCE = (
-    "ij.VirtualStack.getProcessor's names/path arm, the one that pulls one slice off "
-    "disk per ask out of a directory (VirtualStack.java:181-231) -- "
+    "ij.VirtualStack.getProcessor's names/path arm (VirtualStack.java:181-231) -- "
     "ImportDialog.java:212 and :198 both end in a FileInfoVirtualStack over this "
-    "FileInfo, and ij1/virtual_stack.py has that class's flat half and refuses this "
-    "method by name")
-
-
-def _refuse_virtual():
-    """One raiser for the two `Use virtual stack` arms, `profiler._refuse`'s contract."""
-    raise NotTranscribed(f"PyFiji has no {VIRTUAL_SENTENCE} yet")
+    "FileInfo")

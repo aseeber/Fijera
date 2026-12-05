@@ -57,11 +57,8 @@ click while X and Y open at whatever was typed last.
 
 WHAT THE ROW CANNOT REACH FROM HERE, EACH NAMED RATHER THAN APPROXIMATED
 ========================================================================
-* **`fillWithBackground`** (`:382-388`) needs `Toolbar.getBackgroundColor():957-959` and, for
-  an 8-bit image, `ImageProcessor.getBestIndex(Color):248-293` — a nearest-entry search
-  over the index colour model. Under macro options the checkbox reads **false**
-  (`docs/wayfinder/the-macro-fork.md`), so `bgValue` is `0.0` and the recorded cell is the
-  arm that does not ask.
+* ~~**`fillWithBackground`** (`:382-388`)~~ — wired via `toolbar.get_background_color()` and
+  `image_processor.best_index` for 8-bit images / packed RGB for 24-bit images.
 * **`textValueChanged`** (`:395-460`) is five `TextField`s keeping each other in step as a
   human types. `GenericDialog.get_string_fields` exists and the listener does not: nothing
   in this port delivers an AWT `TextEvent`, and the method's whole output is other fields'
@@ -77,7 +74,7 @@ Fiji running, built by `tools/scaler_reference.js` and diffed cell for cell by
 from __future__ import annotations
 
 from pyfiji.ij1 import (composite_image, duplicator, image_processor, image_stack,
-                        image_properties, macro, overlay as overlay_module, shortfall)
+                        image_properties, macro, overlay as overlay_module)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import java_round
@@ -86,11 +83,6 @@ from pyfiji.ij1.resizer import Resizer
 from pyfiji.ij1.stack_processor import StackProcessor
 from pyfiji.ij1.undo import FILTER, Undo
 from pyfiji.ij1.window_manager import WindowManager
-
-#: The base, not a narrowing. `tests/test_refusal_hierarchy.py` holds a closed list of the
-#: eleven modules that define their own, and this class's three absences are three different
-#: mechanisms rather than one problem needing its own sentence.
-NotTranscribed = shortfall.NotTranscribed
 
 #: `ImageProcessor.getInterpolationMethods()` (`:1012-1016`), which `:25` reads into an
 #: instance field and the dialog offers at `:313`. Re-exported from `image_processor` rather
@@ -676,14 +668,19 @@ class Scaler:
         gd.set_smart_recording(True)                            # :380
         self.title = gd.get_next_string()                       # :381
         if _fill_with_background:                               # :382
-            raise NotTranscribed(
-                "Scaler.showDialog:382-388 reads the background colour out of "
-                "ij.gui.Toolbar.getBackgroundColor:957-959 and, for an 8-bit image, turns "
-                "it into an index with ImageProcessor.getBestIndex:248-293 -- a nearest-entry "
-                "search over the IndexColorModel. Only the Fill with background color box "
-                "reaches it, and GenericDialog.getNextBoolean reads every checkbox false "
-                "under macro options, so no reference cell can")
-        self.bg_value = 0.0                                     # :389
+            from pyfiji.ij1 import toolbar
+
+            bgc = toolbar.get_background_color()                # :383
+            if bit_depth == 8:                                  # :384
+                self.bg_value = float(image_processor.best_index(ip, bgc))  # :385
+            elif bit_depth == 24:                               # :386
+                r, g, b = int(bgc[0]), int(bgc[1]), int(bgc[2])
+                argb = (0xFF << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF)
+                self.bg_value = float(
+                    argb - 0x100000000 if argb >= 0x80000000 else argb
+                )                                               # :387
+        else:                                                   # :388
+            self.bg_value = 0.0                                 # :389
         if not is_macro:                                        # :390
             _static_interpolation_method = self.interpolation_method                   # :391
         return True                                             # :392
