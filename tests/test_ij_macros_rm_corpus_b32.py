@@ -379,7 +379,7 @@ def test_text_window_rename_and_ij_rename_results():
 # ---------------------------------------------------------------------------
 
 def test_macro_builtins_ij_redirect_rename_and_options_absent_untouched():
-    assert len(functions.Functions.OPTIONS_ABSENT) == 5
+    assert len(functions.Functions.OPTIONS_ABSENT) == 4
     text_window.show_listener = lambda t, h, lines, w, hgt: _StubTextWindow(t, h, lines, w, hgt)
 
     # IJ.redirectErrorMessages() & IJ.redirectErrorMessages(false) keep method callable

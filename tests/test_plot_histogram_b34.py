@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QApplication
 
 from pyfiji.ij1 import (
     analyzer,
+    clipboard,
     contrast_adjuster,
     histogram,
     histogram_window,
@@ -52,11 +53,15 @@ def _reset_b34_state():
     created_ui_windows = []
     saved_show = histogram_window.show_listener
     saved_copy = histogram_window.copy_text_listener
+    saved_clip = clipboard.system_clipboard
+    saved_text_clip = clipboard._text_clipboard
     saved_range16 = prefs.get(prefs.DEFAULT_16BIT_RANGE)
     saved_batch = macro.batch_mode
     saved_precision = analyzer.get_precision()
     saved_measurements = analyzer.get_measurements()
 
+    clipboard.system_clipboard = None
+    clipboard._text_clipboard = None
     plot_window.reset()
     histogram.reset()
     macro_builtins_fit_plot.reset_statics()
@@ -82,6 +87,8 @@ def _reset_b34_state():
             app.processEvents()
         histogram_window.show_listener = saved_show
         histogram_window.copy_text_listener = saved_copy
+        clipboard.system_clipboard = saved_clip
+        clipboard._text_clipboard = saved_text_clip
         prefs.set(prefs.DEFAULT_16BIT_RANGE, saved_range16)
         macro.batch_mode = saved_batch
         analyzer.set_precision(saved_precision)
@@ -303,7 +310,7 @@ def test_macro_plot_builtins_b34():
 
 
 def test_histogram_16bit_range_and_retired_keys():
-    assert set(histogram.NOT_TRANSCRIBED) == {"alt"}
+    assert histogram.NOT_TRANSCRIBED == {}
     assert histogram.default_16bit_range() == 0
 
     contrast_adjuster.set_16bit_range(3)  # index 3 -> 12-bit range (0..4095)

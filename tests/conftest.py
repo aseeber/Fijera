@@ -193,6 +193,11 @@ def pytest_unconfigure(config):
         except Exception:
             pass
 
+    clip_mod = sys.modules.get("pyfiji.ij1.clipboard")
+    if clip_mod is not None:
+        clip_mod.system_clipboard = None
+        clip_mod._text_clipboard = None
+
     # 2. Detach QProxyStyle from child QMenus before deleting widgets, break
     #    MainWindow <-> ImageWindow <-> Canvas reference cycles, and schedule
     #    clean Qt deletion on unparented valid top-level widgets.
@@ -928,6 +933,22 @@ def _no_leaked_printer_door():
     yield
     printer.print_listener = None
     printer.reset()
+
+
+@pytest.fixture(autouse=True)
+def _no_leaked_clipboard_door():
+    """Shut `ij.plugin.Clipboard`'s system-clipboard door after every test (Batch 34).
+
+    `ui/clipboard.install()` installs a `_Board()` bound to `command_thread.marshal()` onto
+    `ij1/clipboard.system_clipboard`; resetting `system_clipboard` and `_text_clipboard` after
+    every test ensures no stale `_Board()` survives when `test_command_marshal.py` resets
+    `command_thread._marshal`.
+    """
+    from pyfiji.ij1 import clipboard
+
+    yield
+    clipboard.system_clipboard = None
+    clipboard._text_clipboard = None
 
 
 @pytest.fixture(autouse=True)
