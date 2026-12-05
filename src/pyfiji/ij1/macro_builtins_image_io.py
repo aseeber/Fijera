@@ -807,19 +807,17 @@ def _rgb_packed_24(rgb: tuple[int, int, int]) -> float:
 
 def _color_value(color: tuple[int, int, int]) -> float:
     """`Functions.getColorValue(Color)`, `Functions.java:5316-5326`."""
-    from pyfiji.ij1 import image_plus
+    from pyfiji.ij1 import image_plus, image_processor
     from pyfiji.ij1.window_manager import WindowManager
 
     imp = WindowManager.current_image                             # :5317
     if imp is None or imp.bit_depth() == 24:                      # :5318
         return _rgb_packed_24(color)                              # :5319
-    if imp.image_type == image_plus.GRAY8:
+    if imp.image_type == image_plus.GRAY8 and imp.processor().palette is None:
         r, g, b = color
         return float(int((r + g + b) / 3.0))
-    raise NotTranscribed(
-        "Functions.getColorValue on 16/32-bit images (Functions.java:5320-5325) — "
-        "requires ImageProcessor.setColor(Color) + drawDot on a 1x1 crop"
-    )
+    val = image_processor.color_value(imp.processor(), color)     # :5323-5325
+    return float(val)
 
 
 def get_value(func) -> float:
@@ -2652,8 +2650,9 @@ def make_selection(func) -> None:
     imp.set_roi(r)                                                # :2177
     if roi_type in (roi_module.POLYGON, roi_module.FREEROI):      # :2178
         r = imp.roi                                               # :2179
-        if previous_roi is not None and r is not None and (func.shiftKeyDown or func.altKeyDown):  # :2180-2181
-            raise NotTranscribed("Roi.update(boolean, boolean) (Roi.java:2513-2539)")
+        if previous_roi is not None and r is not None:            # :2180-2181
+            roi_module.set_previous_roi(previous_roi)
+            r.update(func.shiftKeyDown, func.altKeyDown, imp=imp)
     func.updateNeeded = False                                     # :2183
     func.shiftKeyDown = func.altKeyDown = False                   # :2184
 
@@ -2698,8 +2697,9 @@ def make_ellipse(func) -> None:
         xpf, ypf, roi_module.FREEROI, sub_pixel=True
     )                                                             # :5892, EllipseRoi.java:19
     imp.set_roi(r)                                                # :5893
-    if previous_roi is not None and r is not None and (func.shiftKeyDown or func.altKeyDown):  # :5894-5895
-        raise NotTranscribed("Roi.update(boolean, boolean) (Roi.java:2513-2539)")
+    if previous_roi is not None and r is not None:                # :5894-5895
+        roi_module.set_previous_roi(previous_roi)
+        r.update(func.shiftKeyDown, func.altKeyDown, imp=imp)
     func.reset_image()                                            # :5896
     func.shiftKeyDown = func.altKeyDown = False                   # :5897
 

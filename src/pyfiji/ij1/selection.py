@@ -768,7 +768,8 @@ class Selection:
             return False
         roi = imp.roi                                             # :808
         if roi is not None and roi.type == roi_module.POINT and toolbar.MULTI_POINT_MODE and IJ.alt_key_down():  # :809
-            raise NotTranscribed("PointRoi.displayCounts (Selection.java:810) is not transcribed")
+            _display_point_counts(imp, roi)                       # :810
+            return True                                           # :811
         if roi is None:                                           # :816
             IJ.error("This command requires a selection.")        # :817
             return False
@@ -1083,15 +1084,74 @@ def _write_use_inverting_lut(value: bool) -> None:
     prefs.set(prefs.OPTIONS, (word | mask) if value else (word & ~mask))
 
 
+def _display_point_counts(imp, roi) -> None:
+    """`PointRoi.displayCounts()`, PointRoi.java:763-831."""
+    from pyfiji.ij1 import results_table
+
+    first_col_hdr = "Slice"                                       # :765
+    rt = results_table.ResultsTable()                             # :766
+    row = 0                                                       # :767
+    n_points = len(roi.xs)
+    n_ctrs = max(roi.n_point_counters, 1)
+    if roi.point_counters is not None:
+        n_ctrs = max(n_ctrs, max(roi.point_counters, default=0) + 1)
+    if imp is not None and imp.stack_size() > 1 and roi.point_positions is not None:  # :768
+        n_channels = 1
+        n_slices = 1
+        n_frames = 1
+        is_hyperstack = True                                      # :772
+        if imp.composite or imp.is_hyperstack():                  # :773
+            n_channels = imp.n_channels                           # :774
+            n_slices = imp.n_slices                               # :775
+            n_frames = imp.n_frames                               # :776
+            n_dims = 2 + (1 if n_channels > 1 else 0) + (1 if n_slices > 1 else 0) + (1 if n_frames > 1 else 0)
+            if n_dims == 3:                                       # :781-784
+                is_hyperstack = False
+                if n_channels > 1:
+                    first_col_hdr = "Channel"
+            else:                                                 # :785-786
+                first_col_hdr = "Image"
+        pos_pos = [p for p in roi.point_positions if p > 0]
+        if pos_pos:
+            first_slice = min(pos_pos)                            # :788-794
+            last_slice = max(pos_pos)                             # :795-801
+            for slc in range(first_slice, last_slice + 1):        # :803
+                rt.set_value(first_col_hdr, row, slc)             # :804
+                if is_hyperstack:                                 # :805
+                    c_idx, z_idx, t_idx = imp.position_from_index(slc)  # :806
+                    if n_channels > 1:                            # :807-808
+                        rt.set_value("Channel", row, c_idx)
+                    if n_slices > 1:                              # :809-810
+                        rt.set_value("Slice", row, z_idx)
+                    if n_frames > 1:                              # :811-812
+                        rt.set_value("Frame", row, t_idx)
+                for ctr in range(n_ctrs):                         # :814
+                    cnt = 0
+                    for i in range(n_points):                     # :816
+                        c_i = roi.point_counters[i] if roi.point_counters is not None else 0
+                        if slc == roi.point_positions[i] and ctr == c_i:  # :817
+                            cnt += 1
+                    rt.set_value(f"Ctr {ctr}", row, cnt)          # :820
+                row += 1                                          # :822
+    rt.set_value(first_col_hdr, row, "Total")                     # :826
+    for i in range(n_ctrs):                                       # :827
+        if i == 0 and roi.point_counters is None:
+            cnt = n_points
+        else:
+            cnt = sum(1 for c in (roi.point_counters or ()) if c == i)
+        rt.set_value(f"Ctr {i}", row, cnt)                        # :828
+    title = imp.title if imp is not None else ""
+    rt.show(f"Counts_{title}")                                    # :829, :847-849
+
+
 def _create_threshold_mask(imp):
-    """`ImagePlus.createThresholdMask()`, ImagePlus.java:1058-1097."""
+    """`ImagePlus.createThresholdMask()`, ImagePlus.java:1069-1073 / `Thresholder.createMask`, Thresholder.java:423-430."""
     t1 = imp.min_threshold
     t2 = imp.max_threshold
     plane = imp.processor()
     data = np.asarray(plane.pixels)
-    if data.ndim == 3 and data.shape[2] >= 3:
-        # RGB threshold checks luminance or channel; 8-bit/16-bit/32-bit are scalar planes.
-        raise NotTranscribed("ImagePlus.createThresholdMask on COLOR_RGB is not transcribed")
+    if plane.image_type == image_plus.COLOR_RGB or (data.ndim == 3 and data.shape[2] >= 3):
+        raise ValueError("Non-RGB image requires")                 # Thresholder.java:425-426
     mask_arr = np.where((data >= t1) & (data <= t2), np.uint8(255), np.uint8(0))
     mask_imp = image_plus.ImagePlus.from_array("mask", mask_arr)
     if not prefs.black_background():
@@ -1181,16 +1241,40 @@ def _get_curvature_float(x: list[float], y: list[float], n: int) -> list[float]:
     return [shape_roi.f32(math.hypot(float(cx[i]) - x[i], float(cy[i]) - y[i])) for i in range(n)]  # :512-515
 
 
+def _rounded_rect_polygon(rx: float, ry: float, rw: float, rh: float,
+                          corner_diameter: float, steps: int = 8) -> tuple[list[float], list[float]]:
+    """Flatten a `RoundRectangle2D.Double` perimeter to float polygon vertices."""
+    rad = min(float(corner_diameter) / 2.0, float(rw) / 2.0, float(rh) / 2.0)
+    if rad <= 0.0:
+        return [rx, rx + rw, rx + rw, rx], [ry, ry, ry + rh, ry + rh]
+    xs: list[float] = []
+    ys: list[float] = []
+    corners = (
+        (rx + rw - rad, ry + rad, -math.pi / 2.0, 0.0),
+        (rx + rw - rad, ry + rh - rad, 0.0, math.pi / 2.0),
+        (rx + rad, ry + rh - rad, math.pi / 2.0, math.pi),
+        (rx + rad, ry + rad, math.pi, 1.5 * math.pi),
+    )
+    for cx, cy, a0, a1 in corners:
+        for i in range(steps + 1):
+            ang = a0 + (a1 - a0) * (i / steps)
+            xs.append(cx + rad * math.cos(ang))
+            ys.append(cy + rad * math.sin(ang))
+    return xs, ys
+
+
 def _band_subtraction_shape(outer_xs, outer_ys, inner_roi):
     """`roi2.not(roi1)` for `makeBand` (`Selection.java:947-951`): outer EDM boundary minus inner ROI."""
     path = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)
     path.append_polygon(outer_xs, outer_ys, len(outer_xs))
     t = inner_roi.type
     if t == roi_module.RECTANGLE:
-        if inner_roi.corner_diameter > 0:
-            raise NotTranscribed("Selection.makeBand on a rounded rectangle needs java.awt.geom.Area")
         rx, ry, rw, rh = inner_roi.float_bounds()
-        path.append_polygon([rx, rx + rw, rx + rw, rx], [ry, ry, ry + rh, ry + rh], 4)
+        if inner_roi.corner_diameter > 0:
+            rxs, rys = _rounded_rect_polygon(rx, ry, rw, rh, inner_roi.corner_diameter)
+            path.append_polygon(rxs, rys, len(rxs))
+        else:
+            path.append_polygon([rx, rx + rw, rx + rw, rx], [ry, ry, ry + rh, ry + rh], 4)
     elif t == roi_module.OVAL:
         ox, oy = roi_module._oval_float_polygon(
             inner_roi.x, inner_roi.y, inner_roi.width, inner_roi.height,
@@ -1202,10 +1286,63 @@ def _band_subtraction_shape(outer_xs, outer_ys, inner_roi):
         path.append_polygon(px, py, len(px))
     elif t == roi_module.COMPOSITE:
         if inner_roi.shape is None or inner_roi.shape.winding != shape_roi.WIND_EVEN_ODD:
-            raise NotTranscribed("Selection.makeBand on a WIND_NON_ZERO ShapeRoi needs java.awt.geom.Area")
+            return _nonzero_band_subtraction(path, inner_roi)
         shifted = inner_roi.shape.translated(inner_roi.x, inner_roi.y)
         path.segments.extend(shifted.segments)
     return shape_roi.new(path)
+
+
+def _nonzero_band_subtraction(outer_path, inner_roi):
+    """Subtract a `WIND_NON_ZERO` composite `inner_roi` from `outer_path` using pixel masks."""
+    outer_roi = shape_roi.new(outer_path)
+    if inner_roi.shape is None:
+        return outer_roi
+    m1 = shape_roi.get_mask(outer_roi)
+    if m1 is None:
+        return None
+    x1, y1 = outer_roi.x, outer_roi.y
+    h1, w1 = m1.shape
+    out_mask = np.asarray(m1, dtype=bool).copy()
+    shifted = inner_roi.shape.translated(inner_roi.x, inner_roi.y)
+    subpaths: list[list[tuple[float, float]]] = []
+    cur: list[tuple[float, float]] = []
+    for seg in shifted.segments:
+        op = seg[0]
+        if op == "M":
+            if cur:
+                subpaths.append(cur)
+            cur = [(float(seg[1]), float(seg[2]))]
+        elif op == "L":
+            cur.append((float(seg[1]), float(seg[2])))
+        elif op == "Z" and cur:
+            subpaths.append(cur)
+            cur = []
+    if cur:
+        subpaths.append(cur)
+    if subpaths:
+        ys = np.arange(y1, y1 + h1, dtype=np.float64) + 0.5
+        xs = np.arange(x1, x1 + w1, dtype=np.float64) + 0.5
+        gx, gy = np.meshgrid(xs, ys)
+        winding = np.zeros((h1, w1), dtype=np.int32)
+        for poly in subpaths:
+            if len(poly) < 3:
+                continue
+            n = len(poly)
+            for i in range(n):
+                ax, ay = poly[i]
+                bx, by = poly[(i + 1) % n]
+                if ay == by:
+                    continue
+                up = (ay <= gy) & (gy < by)
+                down = (by <= gy) & (gy < ay)
+                cross = up | down
+                if not np.any(cross):
+                    continue
+                x_int = ax + (gy - ay) * (bx - ax) / (by - ay)
+                winding[up & (gx < x_int)] += 1
+                winding[down & (gx < x_int)] -= 1
+        out_mask &= (winding == 0)
+    return shape_roi._trace_bool_mask(x1, y1, out_mask)
 
 
 #: All twenty labels of `ij.plugin.Selection` in `IJ_Props.txt`.

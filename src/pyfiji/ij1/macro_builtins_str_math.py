@@ -626,18 +626,82 @@ def do_string(func) -> str | None:
     if name == "setFontSize":                                     # :4989-4991
         set_font_size(func)
         return None
-    if name in ("copy", "paste"):                                 # :4967-4968, :4973-4974
-        raise NotTranscribed(
-            f"String.{name} uses java.awt.datatransfer.Clipboard "
-            f"(Functions.java:5059-5075), which PyFiji has no system clipboard adapter for"
-        )
-    if name == "copyResults":                                     # :4969-4970
-        raise NotTranscribed(
-            "String.copyResults calls TextPanel.copySelection "
-            "(Functions.java:5077-5085), which ij1/text_panel.py does not transcribe"
-        )
+    if name == "copy":                                            # :4967-4968, :5059-5065
+        from pyfiji.ij1 import clipboard
+
+        text = func.get_string_arg()                              # :5060
+        clipboard.copy_text("" if text is None else str(text))    # :5061-5063
+        return None                                               # :5064
+    if name == "paste":                                           # :4973-4974, :5067-5075
+        from pyfiji.ij1 import clipboard
+
+        func.interp.get_parens()                                  # :5068
+        return clipboard.paste_text()                             # :5072-5074
+    if name == "copyResults":                                     # :4969-4970, :5077-5085
+        func.interp.get_parens()                                  # :5078
+        if not IJ.is_results_window():                            # :5079
+            func.interp.error("No results")                       # :5080
+        tp = IJ.get_text_panel()                                  # :5081
+        if tp is not None:                                        # :5082
+            _copy_text_panel_selection(tp)                        # :5083
+        return None                                               # :5084
     func.interp.error("Unrecognized String function")             # :4993
     return None
+
+
+def _copy_text_panel_selection(tp) -> int:
+    """`TextPanel.copySelection`, TextPanel.java:768-822 (and `copyAll`, `:814-822`)."""
+    from pyfiji.ij1 import analyzer, clipboard, options, prefs
+
+    def _copy_selected() -> str:
+        rt2 = tp.get_results_table()                              # :774
+        has_row_numbers = rt2 is not None and rt2.show_row_numbers()  # :775
+        copy_headers = bool(prefs.get(prefs.OPTIONS) & options.COPY_HEADERS_MASK)
+        no_row_numbers = bool(prefs.get(prefs.OPTIONS) & options.NO_ROW_NUMBERS_MASK)
+        parts: list[str] = []
+        if (copy_headers and tp.labels is not None                # :776
+                and tp.labels != "" and tp.sel_start == 0
+                and tp.sel_end == tp.row_count - 1):
+            hdr = tp.labels
+            if has_row_numbers and no_row_numbers:                # :777-782
+                idx = hdr.find("\t")
+                if idx != -1:
+                    hdr = hdr[idx + 1:]
+            parts.append(hdr)
+            parts.append("\n")                                    # :785
+        rows = tp.rows or []
+        for i in range(tp.sel_start, tp.sel_end + 1):             # :787
+            s = rows[i] if i < len(rows) else ""                  # :788-789
+            if s.endswith("\t"):                                  # :790-791
+                s = s[:-1]
+            if (has_row_numbers and no_row_numbers                # :792-796
+                    and tp.labels is not None and tp.labels != ""):
+                idx = s.find("\t")
+                if idx != -1:
+                    s = s[idx + 1:]
+            parts.append(s)
+            if i < tp.sel_end or tp.sel_end > tp.sel_start:       # :799
+                parts.append("\n")
+        return "".join(parts)
+
+    if tp.sel_start == -1 or tp.sel_end == -1:                    # :771-772, :814-822
+        tp.select_all()                                           # :815
+        count = tp.sel_end - tp.sel_start + 1                     # :816
+        if count > 0 and tp.sel_start != -1 and tp.sel_end != -1:  # :817
+            text = _copy_selected()                               # :818
+            clipboard.copy_text(text)                             # :805
+            if len(text) > 0:                                     # :806-809
+                IJ.show_status(f"{tp.sel_end - tp.sel_start + 1} lines copied to clipboard")
+        tp.reset_selection()                                      # :819
+        tp.unsaved_lines = False                                  # :820
+        return count                                              # :821
+    text = _copy_selected()                                       # :773-801
+    clipboard.copy_text(text)                                     # :805
+    if len(text) > 0:                                             # :806-809
+        IJ.show_status(f"{tp.sel_end - tp.sel_start + 1} lines copied to clipboard")
+        if tp.parent is IJ:
+            analyzer.set_unsaved_measurements(False)
+    return len(text)                                              # :811
 
 
 def show_text(func) -> None:

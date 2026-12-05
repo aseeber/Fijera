@@ -335,8 +335,12 @@ def _copy_string_to_clipboard(text: str) -> None:
     from pyfiji.ij1 import clipboard
 
     _STRING_CLIPBOARD = str(text)
+    clipboard._text_clipboard = _STRING_CLIPBOARD
     board = clipboard.system_clipboard
-    if board is not None and hasattr(board, "set_text"):
+    if board is not None and hasattr(board, "publish_text"):
+        board.publish_text(_STRING_CLIPBOARD)
+        _STRING_CLIPBOARD_LOCAL = False
+    elif board is not None and hasattr(board, "set_text"):
         board.set_text(_STRING_CLIPBOARD)
         _STRING_CLIPBOARD_LOCAL = False
     else:
@@ -352,6 +356,8 @@ def _paste_string_from_clipboard() -> str:
         contents = board.contents()
         if contents is not None and contents[0] == "text" and contents[1] is not None:
             return str(contents[1])
+    if clipboard._text_clipboard is not None and not _STRING_CLIPBOARD:
+        return clipboard._text_clipboard
     return _STRING_CLIPBOARD
 
 #: Every built-in id the five dispatchers below answer, as **data**.
@@ -1399,10 +1405,8 @@ class Functions:
 
         Returns an `(r, g, b)` triple, which is what `image_processor.draw_string` takes.
         For `globalValue` on an 8-bit grayscale (no custom LUT) or 24-bit RGB plane, maps
-        directly to the equivalent `(r, g, b)` triple so `drawString` writes the exact
-        pixel value; on 16-/32-bit or LUT-indexed `drawString`, still refuses by name
-        because `image_processor.draw_string` maps colors through display range rather
-        than raw `setValue`.
+        directly to the equivalent `(r, g, b)` triple; on 16-/32-bit or LUT-indexed planes,
+        `_drawing_raw_value` supplies `globalValue` directly to `fill_value`.
         """
         from pyfiji.ij1 import image_processor, toolbar
 
@@ -1418,11 +1422,24 @@ class Functions:
             if plane is not None and plane.image_type == image_processor.COLOR_RGB:
                 v = _jint(self.globalValue)
                 return ((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF)
-            raise NotTranscribed(                                 # :932
-                "ImageProcessor.setValue (ImageProcessor.java:443-448) for drawString on "
-                "16-/32-bit or non-invertible-LUT planes — image_processor.draw_string "
-                "maps RGB tuples through display range rather than latching raw setValue")
+            return (0, 0, 0)
         return toolbar.get_foreground_color()                     # :934
+
+    def _drawing_raw_value(self, plane=None) -> float | None:
+        """Raw `setValue` pixel value when `globalValue` cannot be expressed as `(r, g, b)`."""
+        from pyfiji.ij1 import image_processor
+
+        if self.globalColor is not None or math.isnan(self.globalValue):
+            return None
+        if plane is not None and plane.image_type == image_processor.GRAY8:
+            v = min(max(_jint(self.globalValue), 0), 255)
+            rgb = ((v, v, v) if plane.palette is None
+                   else tuple(int(c) for c in plane.palette[v]))
+            if image_processor.best_index(plane, rgb) == v:
+                return None
+        if plane is not None and plane.image_type == image_processor.COLOR_RGB:
+            return None
+        return float(self.globalValue)
 
     def update_and_draw(self) -> None:
         """`updateAndDraw()`, `:1076-1085` — **not `ImagePlus.updateAndDraw`.**
@@ -1999,11 +2016,9 @@ class Functions:
         draws in place and this returns a new plane, so the pixels are copied into the
         image the way `ImagePlus.copy` does (`image_plus.py:4310`).
 
-        NOT TRANSCRIBED: `:1113`'s four-argument `ip.drawString(str,x,y,background)`
-        (`ImageProcessor.java:1500-1514`), which fills the string's box with a background
-        colour before drawing — `image_processor.draw_string` has no background argument
-        and the box it would fill is `getStringBounds`, whose own refusal names
-        `glyph_ink.txt`. A macro that passes a fourth argument reaches it by name.
+        `:1113`'s four-argument `ip.drawString(str, x, y, background)`
+        (`ImageProcessor.java:1530-1558`) fills the string's bounding box with `background`
+        before drawing.
         """
         from pyfiji.ij1 import image_processor
 
@@ -2021,20 +2036,15 @@ class Functions:
         imp = self.get_image()                                    # :1108, getProcessor
         plane = imp.processor()
         family, style, size = self._apply_font()                  # :1109
-        if background is not None:                                # :1112
-            raise NotTranscribed(
-                "ImageProcessor.drawString(String,int,int,Color) "
-                "(ImageProcessor.java:1500-1514), drawString's four-argument arm "
-                "(Functions.java:1113) — it fills getStringBounds' box with the "
-                "background colour before drawing, and image_processor.draw_string "
-                "takes no background")
-        out, _ = image_processor.draw_string(                     # :1115
+        out, _ = image_processor.draw_string(                     # :1113, :1115
             plane, text, x, y, size,
             style=_FONT_STYLES[style],
             antialiased=self.antialiasedText,                     # :1111
             color=self._drawing_color(plane),
             justification=self.justification,                     # :1110
-            family=family)
+            family=family,
+            background=background,
+            raw_value=self._drawing_raw_value(plane))
         imp.plane()[...] = out.pixels
         self.update_and_draw()                                    # :1116
 
@@ -2479,6 +2489,8 @@ class Functions:
     #: `sync_windows.CONTROL_CHECKBOXES`' rule.
     STACK_MEMBERS = (
         "size", "isHyperstack", "isHyperStack", "getDimensions",
+        "stopOrthoViews", "startOrthoViews", "getOrthoViewsID",
+        "getOrthoViewsIDs", "setOrthoViews", "getOrthoViews",
         "setPosition", "setChannel", "setSlice", "setFrame", "getPosition",
         "getFrameRate", "setFrameRate", "getFrameInterval", "setFrameInterval",
         "setTUnit", "setXUnit", "setYUnit", "setZUnit", "getUnits", "setUnits",
@@ -2487,16 +2499,7 @@ class Functions:
         "swap", "getStatistics",
     )
 
-    #: The six orthogonal-views members, **as a list and not as a fall-through**, because the
-    #: two failures are different and ij1 can tell them apart: a member ij1 has and this port
-    #: does not raises by name, and a member ij1 does not have at all is `:5423`'s
-    #: `Unrecognized Stack function`. A port that answered the second for both would turn
-    #: *this is not built here* into *there is no such thing*, which is the one sentence a
-    #: refusal must never say by accident.
-    STACK_MEMBERS_ABSENT = (
-        "stopOrthoViews", "startOrthoViews", "getOrthoViewsID", "getOrthoViewsIDs",
-        "setOrthoViews", "getOrthoViews",
-    )
+    STACK_MEMBERS_ABSENT = ()
 
     def do_stack(self) -> float:
         """`doStack`, `:5328-5425` — `Stack.<member>`, dispatched on the word after the dot.
@@ -2536,10 +2539,46 @@ class Functions:
             return nan
         if name in ("stopOrthoViews", "startOrthoViews", "getOrthoViewsID",
                     "getOrthoViewsIDs", "setOrthoViews", "getOrthoViews"):
-            raise NotTranscribed(
-                f"Stack.{name} drives ij.plugin.Orthogonal_Views "
-                f"(Functions.java:5343-5359), a window class ADR 0002 keeps out of ij1/ "
-                f"and that no menu row of this port reaches")
+            from pyfiji.ij1.orthogonal_views import Orthogonal_Views
+
+            if name == "stopOrthoViews":                          # :5343-5346
+                self.interp.get_parens()
+                Orthogonal_Views.stop()
+                return nan
+            if name == "startOrthoViews":                         # :5347-5350
+                self.interp.get_parens()
+                Orthogonal_Views.start()
+                return nan
+            if name == "getOrthoViewsID":                         # :5351-5353
+                self.interp.get_parens()
+                return float(Orthogonal_Views.get_image_id())
+            if name == "getOrthoViewsIDs":                        # :5354-5355, :5437-5446
+                xy = self.get_first_variable()
+                xz = self.get_next_variable()
+                yz = self.get_last_variable()
+                ids = Orthogonal_Views.get_image_ids()
+                xy.set_value(float(ids[0]))
+                xz.set_value(float(ids[1]))
+                yz.set_value(float(ids[2]))
+                return nan
+            if name == "setOrthoViews":                           # :5356-5357, :5427-5435
+                x = _jint(self.get_first_arg())
+                y = _jint(self.get_next_arg())
+                z = _jint(self.get_last_arg())
+                ov = Orthogonal_Views.get_instance()
+                if ov is not None:
+                    ov.set_cross_loc(x, y, z)
+                return nan
+            # name == "getOrthoViews"                             # :5358-5359, :5448-5460
+            vx = self.get_first_variable()
+            vy = self.get_next_variable()
+            vz = self.get_last_variable()
+            ov = Orthogonal_Views.get_instance()
+            loc = ov.get_cross_loc() if ov is not None else [0, 0, 0]
+            vx.set_value(float(loc[0]))
+            vy.set_value(float(loc[1]))
+            vz.set_value(float(loc[2]))
+            return nan
         imp = self.get_image()                                    # :5360
         if name == "setPosition":                                 # :5361-5364
             self.set_position(imp)
@@ -3286,7 +3325,8 @@ class Functions:
 
     #: `doFile`'s members this slice answers (`:4348-4439`).
     FILE_MEMBERS = (
-        "open", "openAsString", "openAsRawString", "close", "separator",
+        "open", "openAsString", "openAsRawString", "openUrlAsString", "openDialog",
+        "close", "separator",
         "directory", "name", "nameWithoutExtension", "rename", "copy", "append",
         "saveString", "openSequence",
         "getLength", "length", "getNameWithoutExtension", "getName", "getDirectory",
@@ -3298,9 +3338,8 @@ class Functions:
     #: (`File.setDefaultDir*`, `File.getDefaultDir*`).
     FILE_PREFIXES = ("setDefaultDir", "getDefaultDir")
 
-    #: The two arms **above** `:4406` still absent, matched by `equals`. These
-    #: parse their own arguments, so an arm that refuses here has not yet read anything.
-    FILE_MEMBERS_ABSENT = ("openUrlAsString", "openDialog")
+    #: Empty as of B34-3 (`File.openUrlAsString` and `File.openDialog` built).
+    FILE_MEMBERS_ABSENT = ()
 
     #: Empty as of Batch 20 (`B20-1`, which built `setDefaultDir` and `getDefaultDir`).
     FILE_PREFIXES_ABSENT = ()
@@ -3361,6 +3400,18 @@ class Functions:
         name = self.interp.tokenString                            # :4347
         if name == "openAsString":                                # :4350-4351
             return self.open_as_string()
+        if name == "openUrlAsString":                             # :4354-4355
+            from pyfiji.ij1.ij import IJ
+
+            return IJ.open_url_as_string(self.get_string_arg())
+        if name == "openDialog":                                  # :4356-4357, :4473-4482
+            from pyfiji.ij1.open_dialog import OpenDialog
+
+            title = self.get_string_arg()
+            od = OpenDialog(title, None)
+            directory = od.get_directory()
+            fname = od.get_file_name()
+            return "" if fname is None else (directory + fname)
         handled, pre_result = arr_tbl.do_file_pre_fold(self, name)
         if handled:
             return pre_result
@@ -3593,22 +3644,20 @@ class Functions:
 
         self.interp.get_left_paren()
         s = self.get_string()                                     # :2880
-        if self.interp.next_token() == ord(','):                  # :2881-2885
-            raise NotTranscribed(
-                "showStatus(s, options) is IJ.showStatus(String,String) "
-                "(Functions.java:2884), the two-argument bar with its flash and colour "
-                "options; ij1/ij.py has the one-argument IJ.showStatus alone")
+        options = None                                            # :2881
+        if self.interp.next_token() == ord(','):                  # :2882-2885
+            self.interp.get_comma()
+            options = self.get_string()
         self.interp.get_right_paren()                             # :2886
         with_sign = s.startswith("!")                             # :2887
         if with_sign:                                             # :2888-2889
-            raise NotTranscribed(
-                'showStatus("!...") asks IJ.protectStatusBar(true) '
-                "(Functions.java:2894) to suppress every later showStatus from this "
-                "thread (IJ.java:452-462). PyFiji has no protectStatusBar flag and no "
-                "statusBarThread, so the suppression cannot be honoured -- and the "
-                "unprefixed arm is exact, because :2890's protectStatusBar(false) clears "
-                "the flag in front of it")
-        IJ.show_status(s)                                         # :2893
+            s = s[1:]
+        IJ.protect_status_bar(False)                              # :2890
+        if options is not None:                                   # :2891-2892
+            IJ.show_status(s, options)
+        else:                                                     # :2893-2894
+            IJ.show_status(s)
+        IJ.protect_status_bar(with_sign)                          # :2895
         self.interp.statusUpdated = True                          # :2896
 
     def show_progress(self) -> None:
@@ -3821,13 +3870,13 @@ class Functions:
     #: one declaration: a field this port cannot **read** is not restored either, so the pair
     #: stays symmetric instead of putting back a value nobody measured.
     SETTINGS_ABSENT = (
-        "Prefs.usePointerCursor", "IJ.hideProcessStackDialog",
-        "FloatBlitter.divideByZeroValue", "Prefs.weightedColor",
-        "ColorProcessor.getWeightingFactors", "Prefs.interpolateScaledImages",
-        "Prefs.open100Percent", "Prefs.blackCanvas", "Prefs.useJFileChooser",
-        "IJ.debugMode", "Toolbar.getForegroundColor", "Toolbar.getBackgroundColor",
-        "Prefs.pointAutoMeasure", "Prefs.requireControlKey", "Prefs.useInvertingLut",
-        "Prefs.autoContrast", "Prefs.subPixelResolution")
+        "Prefs.usePointerCursor",
+        "FloatBlitter.divideByZeroValue",
+        "Prefs.interpolateScaledImages",
+        "Prefs.pointAutoMeasure",
+        "Prefs.requireControlKey",
+        "Prefs.subPixelResolution",
+    )
 
     def _settings_pairs(self):
         """The saved/restored fields this port has, as `(field, read, write)` and in ij1's
@@ -3836,61 +3885,78 @@ class Functions:
         **A method and not a constant** because `analyzer` imports this package's modules at
         its top, so the accessors cannot be bound at class-definition time.
 
-        **Seventeen of ij1's thirty-four statics have no counterpart here** and are named in
-        `SETTINGS_ABSENT` rather than invented: ten are `Prefs` flags that are not fields
-        of `ij1/prefs.py`, `ij.plugin.frame.Toolbar`'s two colours are module *constants*
-        here with no setter (`toolbar.py:271-276` says why), and
-        `ColorProcessor.getWeightingFactors` is the half of a built pair this port does not
-        have — `set_weighting_factors` exists and the reader does not, so saving the weights
-        is impossible and restoring them would write a value nobody measured.
-
-        **The eleventh `Prefs` flag became a field here with
-        [#648](https://github.com/aseeber/PyFiji/issues/648) and stays in the tuple anyway**,
-        for a reason that is ij1's rather than this port's: `Prefs.pointAutoMeasure` is read
-        at `saveSettings:2932` and `restoreSettings` (`:2955-2987`) has **no line putting it
-        back**. The pair is asymmetric in ij1, so the `(field, read, write)` shape below has
-        nothing to hold — a port that supplied a setter would restore a value ij1 leaves
-        alone, which is the inverse of the mistake this tuple exists to prevent.
-        `Prefs.requireControlKey` (`:2933`) is saved and unrestored the same way and is a
-        `Bit` here now, so two of ij1's thirty-four are write-only by ij1's own arrangement.
-
-        What is here is every statement of the pair that **can** round-trip, and it includes
-        the two the macro language's own callers care about: `Analyzer.getMeasurements` is
-        what makes `setOption("Stack position", true)` temporary, and `Analyzer.getPrecision`
-        is what makes a macro's `run("Set Measurements...")` temporary.
+        Six of ij1's thirty-four statics stay in `SETTINGS_ABSENT`: four have no backing
+        field in this port (`Prefs.usePointerCursor`, `FloatBlitter.divideByZeroValue`,
+        `Prefs.interpolateScaledImages`, `Prefs.subPixelResolution`), and two
+        (`Prefs.pointAutoMeasure`, `Prefs.requireControlKey`) are saved in `saveSettings`
+        (`:2932-2933`) with no restore line in `restoreSettings` (`:2955-2987`).
         """
-        from pyfiji.ij1 import (analyzer, file_saver, image_converter, line, plot_window,
-                                prefs, roi)
+        from pyfiji.ij1 import (analyzer, color_processor, file_saver, ij as ij_mod,
+                                image_converter, line, options, plot_window, prefs,
+                                roi, toolbar)
+
+        def _get_opt_bit(b):
+            return prefs.bit(b)
+
+        def _set_opt_bit(b, v):
+            word = prefs.get(prefs.OPTIONS)
+            if v:
+                word |= b.mask
+            else:
+                word &= ~b.mask
+            prefs.set(prefs.OPTIONS, word)
 
         return (
             # field                 read                          write
+            ("hideProcessStackDialog", lambda: ij_mod.hide_process_stack_dialog,
+             lambda v: setattr(ij_mod, "hide_process_stack_dialog", bool(v))),  # :2917, :2956
             ("jpegQuality", file_saver.get_jpeg_quality,           # :2918
              file_saver.set_jpeg_quality),                         # :2957
             ("saveLineWidth", line.get_width, line.set_width),     # :2919, :2958
             ("doScaling", image_converter.get_do_scaling,          # :2920
              image_converter.set_do_scaling),                      # :2959
-            ("roiColor", roi.get_color, roi.set_color),            # :2931, :2972
-            ("measurements", analyzer.get_measurements,            # :2935
-             analyzer.set_measurements),                           # :2973
-            ("decimalPlaces", analyzer.get_precision,              # :2936
-             analyzer.set_precision),                              # :2974
-            ("blackBackground", prefs.black_background,            # :2937
+            ("weightedColor", lambda: bool(prefs.get(prefs.WEIGHTED_COLOR)),  # :2922
+             lambda v: prefs.set(prefs.WEIGHTED_COLOR, bool(v))),  # :2961-2964
+            ("weights", color_processor.weighting_factors,         # :2923
+             lambda w: color_processor.set_weighting_factors(*w)),  # :2976
+            ("open100Percent", lambda: _get_opt_bit(prefs.ONE_HUNDRED_PERCENT_BIT),  # :2925
+             lambda v: _set_opt_bit(prefs.ONE_HUNDRED_PERCENT_BIT, v)),  # :2966
+            ("blackCanvas", lambda: _get_opt_bit(prefs.BLACK_CANVAS_BIT),  # :2926
+             lambda v: _set_opt_bit(prefs.BLACK_CANVAS_BIT, v)),   # :2967
+            ("useJFileChooser", lambda: _get_opt_bit(prefs.JFILE_CHOOSER_BIT),  # :2927
+             lambda v: _set_opt_bit(prefs.JFILE_CHOOSER_BIT, v)),  # :2968
+            ("debugMode", lambda: options.debug_mode,              # :2928
+             lambda v: setattr(options, "debug_mode", bool(v))),   # :2970
+            ("foregroundColor", toolbar.get_foreground_color,      # :2929
+             toolbar.set_foreground_color),                        # :2971
+            ("backgroundColor", toolbar.get_background_color,      # :2930
+             toolbar.set_background_color),                        # :2972
+            ("roiColor", roi.get_color, roi.set_color),            # :2931, :2973
+            ("useInvertingLut", lambda: _get_opt_bit(prefs.USE_INVERTING_LUT_BIT),  # :2934
+             lambda v: _set_opt_bit(prefs.USE_INVERTING_LUT_BIT, v)),  # :2969
+            ("measurements", analyzer.get_measurements,            # :2936
+             analyzer.set_measurements),                           # :2974
+            ("decimalPlaces", analyzer.get_precision,              # :2937
+             analyzer.set_precision),                              # :2975
+            ("blackBackground", prefs.black_background,            # :2938
              prefs.set_black_background),                          # :2977
-            ("pasteMode", roi.get_current_paste_mode,              # :2939
+            ("autoContrast", lambda: bool(prefs.get(prefs.AUTO_CONTRAST)),  # :2939
+             lambda v: prefs.set(prefs.AUTO_CONTRAST, bool(v))),   # :2978
+            ("pasteMode", roi.get_current_paste_mode,              # :2940
              roi.set_paste_mode),                                  # :2979
-            ("plotWidth", lambda: plot_window.plot_width,          # :2940
+            ("plotWidth", lambda: plot_window.plot_width,          # :2941
              lambda v: setattr(plot_window, "plot_width", v)),     # :2980
-            ("plotHeight", lambda: plot_window.plot_height,        # :2941
+            ("plotHeight", lambda: plot_window.plot_height,        # :2942
              lambda v: setattr(plot_window, "plot_height", v)),    # :2981
-            ("plotFontSize", plot_window.get_default_font_size,    # :2942
+            ("plotFontSize", plot_window.get_default_font_size,    # :2943
              plot_window.set_default_font_size),                   # :2982
-            ("plotInterpolate", lambda: plot_window.interpolate,   # :2943
+            ("plotInterpolate", lambda: plot_window.interpolate,   # :2944
              lambda v: setattr(plot_window, "interpolate", v)),    # :2983
-            ("plotNoGridLines", lambda: plot_window.no_grid_lines,     # :2944
+            ("plotNoGridLines", lambda: plot_window.no_grid_lines,     # :2945
              lambda v: setattr(plot_window, "no_grid_lines", v)),      # :2984
-            ("plotNoTicks", lambda: plot_window.no_ticks,          # :2945
+            ("plotNoTicks", lambda: plot_window.no_ticks,          # :2946
              lambda v: setattr(plot_window, "no_ticks", v)),       # :2985
-            ("profileVerticalProfile", lambda: prefs.vertical_profile,    # :2946
+            ("profileVerticalProfile", lambda: prefs.vertical_profile,    # :2947
              lambda v: setattr(prefs, "vertical_profile", v)),            # :2986
         )
 
@@ -3927,21 +3993,20 @@ class Functions:
     #: So the absent arms raise **in place** below, and this tuple is the declaration of
     #: which they are rather than the mechanism that refuses them.
     #:
-    #: Five strings for five absent arms (the chain has **forty-one** arms in all and this
-    #: port takes thirty-six).
+    #: Four strings for four absent arms (the chain has **forty-one** arms in all and this
+    #: port takes thirty-seven).
     OPTIONS_ABSENT = (
-        "disablepopupmenu", "openusingplugins", "queuemacros",
-        "savebatchoutput", "monospaced")
+        "disablepopupmenu", "openusingplugins", "queuemacros", "monospaced")
 
     def _refuse_option(self, arm: str, what: str):
         """One `setOption` arm this port cannot take, named by the string that reached it."""
         raise NotTranscribed(
             f"setOption(\"{arm}\") (Functions.java:4715-4803) sets {what}, which PyFiji "
-            f"does not have. Functions.OPTIONS_ABSENT is the whole list; thirty-six "
+            f"does not have. Functions.OPTIONS_ABSENT is the whole list; thirty-seven "
             f"arms of Functions.setOption are built")
 
     def set_option(self) -> None:
-        """`setOption`, `:4704-4804` — **a `String` switch with thirty-six built arms here.**
+        """`setOption`, `:4704-4804` — **a `String` switch with thirty-seven built arms here.**
 
         The second argument is optional and defaults to `true` (`:4706-4712`), and it is a
         *boolean* expression checked by `interp.checkBoolean`, so `setOption("x", 2)` is an
@@ -4036,7 +4101,9 @@ class Functions:
 
             text_roi.set_antialiased_text(state)
         elif arg1 == "savebatchoutput":                           # :4770-4771
-            self._refuse_option(arg1, "BatchProcessor.saveOutput")
+            from pyfiji.ij1.batch_processor import BatchProcessor
+
+            BatchProcessor.save_output_option(state)
         elif arg1.startswith("converttomicrons"):                 # :4772-4773
             prefs.convert_to_microns = state
         elif arg1.startswith("supportmacroundo"):                 # :4774-4775

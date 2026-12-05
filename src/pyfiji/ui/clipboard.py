@@ -89,6 +89,12 @@ class _Board:
         marshal().clipboard_write.emit(box)
         _wait(box, "clipboard_write")
 
+    def publish_text(self, text):
+        """`clipboard.setContents(new StringSelection(text), null)` — Functions.java:5061-5063."""
+        box: dict = {"done": threading.Event(), "text": "" if text is None else str(text)}
+        marshal().clipboard_write.emit(box)
+        _wait(box, "clipboard_write")
+
     def contents(self):
         """`clipboard.getContents(null)` and the two flavour tests — `:116-118`."""
         box: dict = {"done": threading.Event(), "read": None}
@@ -137,15 +143,18 @@ def _do_publish(box):
     happened, and it produced nothing.
     """
     try:
-        rgb = box["rgb"]
         board = QGuiApplication.clipboard()
-        if rgb is None:
-            board.clear()
+        if "text" in box:
+            board.setText(box["text"])
         else:
-            rgb = np.ascontiguousarray(rgb, dtype=np.uint32)
-            h, w = rgb.shape
-            image = QImage(rgb.data, w, h, 4 * w, QImage.Format_RGB32).copy()
-            board.setImage(image)
+            rgb = box["rgb"]
+            if rgb is None:
+                board.clear()
+            else:
+                rgb = np.ascontiguousarray(rgb, dtype=np.uint32)
+                h, w = rgb.shape
+                image = QImage(rgb.data, w, h, 4 * w, QImage.Format_RGB32).copy()
+                board.setImage(image)
     finally:
         box["done"].set()
 

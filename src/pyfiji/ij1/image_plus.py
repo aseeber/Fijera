@@ -2966,25 +2966,41 @@ class ImagePlus:
         **The prompt is inverted**: `setOKLabel("Keep")` / `setCancelLabel("Delete")`, so
         *OK* means *do not proceed* and the method returns false. A reader who took
         `wasOKed()` for consent would have the answer backwards.
-
-        `PointRoi.promptBeforeDeleting` (`PointRoi.java:637-642`) is
-        `(nMarkers>8 || getNCounters()>1) && imp!=null && imp.getWindow()!=null` unless the
-        setter has been called with one counter — two fields and a marker count PyFiji's
-        `Roi` does not carry, and the dialog wants `addHelp` and the two label setters as
-        well. So the whole branch raises by name and the `return true` is what every other
-        selection gets.
         """
+        from pyfiji.ij1.generic_dialog import GenericDialog
         from pyfiji.ij1.roi import POINT
 
-        if self.roi is not None and self.roi.type == POINT and self.win is not None:
-            from pyfiji.ij1.shortfall import NotTranscribed
-            raise NotTranscribed(
-                "ImagePlus.okToDeleteRoi:2218-2231 asks before discarding a multi-point "
-                "selection, through ij.gui.PointRoi.promptBeforeDeleting:637-642 "
-                "(nMarkers, nCounters and a settable flag PyFiji's Roi has none of) and a "
-                "GenericDialog with addHelp, setOKLabel and setCancelLabel. Only a point "
-                "selection on an image with a window reaches it")
-        return True                                            # :2232
+        if (self.roi is not None and self.roi.type == POINT
+                and self.win is not None and self.roi.prompt_before_deleting(imp=self)):
+            npoints = len(self.roi.xs)                            # :2220
+            counters = self.roi.get_n_counters()                  # :2221
+            suffix = "s" if counters > 1 else ""
+            msg = (f"Delete this multi-point selection "
+                   f"({npoints} points, {counters} counter{suffix})?")  # :2222
+            gd = GenericDialog("Delete Points?")                  # :2223
+            gd.add_message(
+                msg + "\nRestore using Edit>Selection>Restore Selection.")  # :2224
+            gd.add_help(                                          # :2225, PointToolOptions.java:18-35
+                "<html><h1>Point Tool</h1><font size=+1><ul>"
+                "<li> Click on a point and drag to move it.<br>"
+                "<li> Alt-click, or control-click, on a point to delete it.<br>"
+                "<li> To delete multiple points, create an area<br>selection while holding down the alt key.<br>"
+                "<li> Press 'alt+y' (<i>Edit&gt;Selection&gt;Properties</i> plus<br>alt key) to display the counts in a results table.<br>"
+                "<li> Press 'm' (<i>Analyze&gt;Measure</i>) to list the counter<br>and stack position associated with each point.<br>"
+                "<li> To measure a subset of the points, move them<br>to an overlay, create a selection and then use<br><i>Image&gt;Overlay&gt;Measure Overlay</i>.<br>"
+                "<li> Use <i>File&gt;Save As&gt;Tiff</i> or <i>File&gt;Save As&gt;Selection</i><br>to save the points and counts.<br>"
+                "<li> Press 'F' (<i>Image&gt;Overlay</i>&gt;Flatten</i>) to create an<br>RGB image with embedded markers for export.<br>"
+                "<li> Hold the shift key down and points will be<br>constrained to a horizontal or vertical line.<br>"
+                "<li> Use <i>Edit&gt;Selection&gt;Select None</i> to delete a<br>multi-point selection.<br>"
+                "<li> Switch to the multi-point tool and use<br><i>Edit&gt;Selection&gt;Restore Selection</i> to restore<br>a deleted multi-point selection.<br>"
+                "</ul> <br></font>"
+            )
+            gd.set_ok_label("Keep")                               # :2226
+            gd.set_cancel_label("Delete")                         # :2227
+            gd.show_dialog()                                      # :2228
+            if gd.was_oked:                                       # :2229
+                return False                                      # :2230
+        return True                                               # :2232
 
     def delete_roi(self):
         """ImagePlus.deleteRoi, ImagePlus.java:2189-2204.
@@ -4333,13 +4349,7 @@ class ImagePlus:
             self.set_calibration(imp.calibration)              # :2692
 
     def set_point_scale(self, roi2, overlay2):
-        """ImagePlus.setPointScale, ImagePlus.java:3343-3359 — two early returns.
-
-        Both of them fire for every flatten PyFiji can reach: `getCanvas()` is null unless
-        the image is showing, and the magnification of a shown canvas is 1.0 unless
-        somebody zoomed it. The third statement is `roi2.setFlattenScale(scale)` on a
-        `PointRoi`, which is a field PyFiji's value-object `Roi` does not carry.
-        """
+        """ImagePlus.setPointScale, ImagePlus.java:3343-3359."""
         ic = self.get_canvas()                                 # :3344
         if ic is None:                                         # :3345-3346
             return
@@ -4348,15 +4358,12 @@ class ImagePlus:
             return
         from pyfiji.ij1 import roi as roi_module
 
-        points = [r for r in ([roi2] if roi2 is not None else []) + list(overlay2 or [])
-                  if r is not None and r.type == roi_module.POINT]
-        if points:                                             # :3350-3358
-            raise NotTranscribed(
-                "Roi.setFlattenScale (Roi.java:2878-2880) is a field PyFiji's Roi does "
-                "not carry, and ImagePlus.setPointScale:3350-3358 is its only writer: a "
-                "point selection flattened off a canvas zoomed away from 1:1 draws its "
-                "marker at the canvas's scale rather than the image's. Unreachable until "
-                "a point selection can be drawn at all, which raster_painter refuses")
+        if roi2 is not None and roi2.type == roi_module.POINT:  # :3350-3351
+            roi2.set_flatten_scale(scale)
+        if overlay2 is not None:                               # :3352-3358
+            for r in overlay2:
+                if r is not None and r.type == roi_module.POINT:
+                    r.set_flatten_scale(scale)
 
     def flatten(self):
         """ImagePlus.flatten, ImagePlus.java:3211-3243 — the overlay and the selection,
