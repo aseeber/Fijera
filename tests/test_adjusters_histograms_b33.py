@@ -38,8 +38,10 @@ from pyfiji.ij1 import (
     image_processor,
     image_statistics,
     lut,
+    prefs,
     recorder,
     threshold_adjuster,
+    thresholder,
     yes_no_cancel_dialog,
 )
 from pyfiji.ij1.window_manager import WindowManager
@@ -60,6 +62,56 @@ from pyfiji.ui.threshold_adjuster import ThresholdAdjusterWindow
 
 def _clean_wm():
     WindowManager.reset()
+
+
+def _set_checked(box, state: bool) -> None:
+    blocked = box.blockSignals(True)
+    box.setChecked(state)
+    box.blockSignals(blocked)
+
+
+def _set_text(combo, text: str) -> None:
+    blocked = combo.blockSignals(True)
+    combo.setCurrentText(text)
+    combo.blockSignals(blocked)
+
+
+def _close_window(win) -> None:
+    win.close()
+    if hasattr(win, "_thread") and win._thread.is_alive():
+        win._thread.join(5)
+        assert not win._thread.is_alive()
+
+
+@pytest.fixture(autouse=True)
+def _restore_b33_1_state():
+    saved_method = threshold_adjuster.method
+    saved_mode = threshold_adjuster.mode
+    saved_thresholder = (thresholder._static_method, thresholder._static_background)
+    saved_meas = analyzer.get_measurements()
+    saved_rec_macros = recorder.record_in_macros
+    saved_hist_listener = histogram_window.show_listener
+    saved_ync_listener = yes_no_cancel_dialog.show_listener
+    saved_gd_listener = generic_dialog.show_listener
+    try:
+        yield
+    finally:
+        if threshold_adjuster.instance is not None:
+            _close_window(threshold_adjuster.instance)
+        if contrast_adjuster.instance is not None:
+            _close_window(contrast_adjuster.instance)
+        threshold_adjuster.instance = None
+        contrast_adjuster.instance = None
+        threshold_adjuster.method = saved_method
+        threshold_adjuster.mode = saved_mode
+        (thresholder._static_method, thresholder._static_background) = saved_thresholder
+        analyzer.set_measurements(saved_meas)
+        recorder.record_in_macros = saved_rec_macros
+        histogram_window.show_listener = saved_hist_listener
+        yes_no_cancel_dialog.show_listener = saved_ync_listener
+        generic_dialog.show_listener = saved_gd_listener
+        WindowManager.reset()
+        prefs.reset()
 
 
 def _bimodal_uint8_plane() -> np.ndarray:
@@ -130,12 +182,10 @@ def test_threshold_adjuster_runs_all_17_methods(app):
 
     win = ThresholdAdjusterWindow()
     try:
-        win.dark_background.setChecked(True)
+        _set_checked(win.dark_background, True)
         for idx, method in enumerate(auto_thresholder.METHODS):
             win.worker_idle.clear()
-            blocked = win.method_choice.blockSignals(True)
-            win.method_choice.setCurrentText(method)
-            win.method_choice.blockSignals(blocked)
+            _set_text(win.method_choice, method)
             win._item_state_changed("method")
             assert win.worker_idle.wait(5)
             expected = auto_thresholder.get_threshold(method, hist, subtract_one=True)
@@ -143,18 +193,16 @@ def test_threshold_adjuster_runs_all_17_methods(app):
             assert imp.min_threshold == expected + 1
             assert imp.max_threshold == 255
         # Light background on Otsu keeps 0..expected
-        win.dark_background.setChecked(False)
+        _set_checked(win.dark_background, False)
         win.worker_idle.clear()
-        blocked = win.method_choice.blockSignals(True)
-        win.method_choice.setCurrentText("Otsu")
-        win.method_choice.blockSignals(blocked)
+        _set_text(win.method_choice, "Otsu")
         win._item_state_changed("method")
         assert win.worker_idle.wait(5)
         expected_otsu = auto_thresholder.get_threshold("Otsu", hist, subtract_one=True)
         assert imp.min_threshold == 0
         assert imp.max_threshold == expected_otsu
     finally:
-        win.close()
+        _close_window(win)
         _clean_wm()
 
 
@@ -171,19 +219,17 @@ def test_threshold_stack_histogram_regular_stack_and_hyperstack(app):
     win = ThresholdAdjusterWindow()
     try:
         # Without stack histogram: slice 1 histogram only (min <= 60)
-        win.stack_histogram.setChecked(False)
-        win.dark_background.setChecked(True)
+        _set_checked(win.stack_histogram, False)
+        _set_checked(win.dark_background, True)
         win.worker_idle.clear()
-        blocked = win.method_choice.blockSignals(True)
-        win.method_choice.setCurrentText("Otsu")
-        win.method_choice.blockSignals(blocked)
+        _set_text(win.method_choice, "Otsu")
         win._item_state_changed("method")
         assert win.worker_idle.wait(5)
         single_min = imp.min_threshold
         assert 10 <= single_min <= 60
 
         # With stack histogram: uses both slices so threshold splits ~60 from ~180
-        win.stack_histogram.setChecked(True)
+        _set_checked(win.stack_histogram, True)
         win.worker_idle.clear()
         win._item_state_changed("stack_histogram")
         assert win.worker_idle.wait(5)
@@ -212,7 +258,7 @@ def test_threshold_stack_histogram_regular_stack_and_hyperstack(app):
         # ChannelSplitter isolated channel 1, so ch2's 120s did not affect channel 1 threshold
         assert hs.min_threshold == stack_min
     finally:
-        win.close()
+        _close_window(win)
         _clean_wm()
 
 
@@ -229,10 +275,12 @@ def test_threshold_stack_histogram_signed_16bit(app):
 
     win = ThresholdAdjusterWindow()
     try:
-        win.stack_histogram.setChecked(True)
-        win.dark_background.setChecked(True)
-        win.method_choice.setCurrentText("Otsu")
+        _set_checked(win.stack_histogram, True)
+        _set_checked(win.dark_background, True)
+        _set_text(win.method_choice, "Otsu")
+        win.worker_idle.clear()
         win._item_state_changed("method")
+        assert win.worker_idle.wait(5)
         # ThresholdPlot.set_histogram shifts signed-16bit StackStatistics by +32768
         win.plot.image_id2 = 0
         win.plot.set_histogram(imp, True, False)
@@ -243,7 +291,7 @@ def test_threshold_stack_histogram_signed_16bit(app):
         win._auto_set_levels(imp)
         assert imp.min_threshold != NO_THRESHOLD
     finally:
-        win.close()
+        _close_window(win)
         _clean_wm()
 
 
@@ -291,7 +339,7 @@ def test_threshold_32bit_apply_nan_mask_cancel(app):
     finally:
         yes_no_cancel_dialog.show_listener = saved_ync
         recorder.record_in_macros = False
-        win.close()
+        _close_window(win)
         _clean_wm()
 
 
@@ -377,7 +425,7 @@ def test_contrast_adjuster_rgb_interactive_balance_and_apply(app, monkeypatch):
         assert imp.roi is roi
         assert not np.array_equal(imp.plane()[6:, 6:], arr[6:, 6:])
     finally:
-        win.close()
+        _close_window(win)
         _clean_wm()
 
     # Color Balance channel-specific Apply on 2-slice RGB stack
@@ -392,8 +440,13 @@ def test_contrast_adjuster_rgb_interactive_balance_and_apply(app, monkeypatch):
     bal = ContrastAdjusterWindow("balance")
     try:
         bal.setup()
-        bal.choice.setCurrentText("Red")
+        _set_text(bal.choice, "Red")
+        bal.worker_idle.clear()
         bal._item_state_changed(bal.choice.currentIndex())
+        if not bal.worker_idle.wait(1):
+            with bal._wake:
+                bal._wake.notify()
+            assert bal.worker_idle.wait(5)
         assert bal.channels == 4
         bal._plot_histogram(rgb_stack)
         bal._set_min_and_max(rgb_stack, 60.0, 100.0)
@@ -404,7 +457,7 @@ def test_contrast_adjuster_rgb_interactive_balance_and_apply(app, monkeypatch):
         assert int((s2_after[5, 5] >> 16) & 0xFF) == 0
         assert np.all(((s2_after >> 8) & 0xFF) == 200)
     finally:
-        bal.close()
+        _close_window(bal)
         _clean_wm()
 
 
@@ -466,7 +519,7 @@ def test_contrast_adjuster_multislice_stack_apply_and_virtual_guard(app, monkeyp
         assert all(np.array_equal(imp_virt.planes.plane(0, i, 0), base[i]) for i in range(3))
     finally:
         yes_no_cancel_dialog.show_listener = saved_ync
-        win.close()
+        _close_window(win)
         _clean_wm()
 
 
@@ -533,7 +586,7 @@ def test_contrast_adjuster_composite_all_channels_and_propagate(app, monkeypatch
         assert int(c2_l0.palette[255, 0]) == 255 and int(c2_l1.palette[255, 1]) == 255
     finally:
         generic_dialog.show_listener = saved_gd
-        win.close()
+        _close_window(win)
         _clean_wm()
 
 
