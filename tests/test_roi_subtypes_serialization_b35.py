@@ -57,7 +57,6 @@ def _reset_windows() -> None:
 
 @pytest.fixture(autouse=True)
 def _clean_b35_state():
-    roi_mod.reset_group_lut()
     roi_mod.set_color(roi_mod.ROI_COLOR)
     toolbar.set_tool(toolbar.RECTANGLE)
     toolbar.oval_type = toolbar.OVAL_ROI
@@ -87,7 +86,6 @@ def _clean_b35_state():
     IJ.logs.clear()
     _reset_windows()
     yield
-    roi_mod.reset_group_lut()
     macro.set_options(None)
     macro.reset_abort()
     macro.batch_mode = False
@@ -144,7 +142,7 @@ def _refusing_defs(path: pathlib.Path) -> set[str]:
     [
         ("file_saver.py", set()),
         ("image_roi.py", {"set_zero_transparent", "get_processor", "draw"}),
-        ("roi.py", {"start_paste", "draw_roi", "draw_pixels"}),
+        ("roi.py", {"start_paste", "draw_roi", "draw_pixels", "get_group_color"}),
         ("shape_roi.py", set()),
         ("roi_decoder.py", set()),
         ("roi_encoder.py", set()),
@@ -213,30 +211,10 @@ def test_file_saver_serialize_returns_none_for_virtual_stack(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_get_group_color_reads_glasbey_lut_live_and_logs_if_missing(tmp_path, monkeypatch):
+def test_get_group_color_preserves_adr_0017_refusal():
     assert roi_mod.get_group_color(0) == roi_mod.ROI_COLOR
-
-    luts_dir = tmp_path / "luts"
-    luts_dir.mkdir()
-    lut_bytes = bytearray(768)
-    lut_bytes[3] = 10
-    lut_bytes[256 + 3] = 20
-    lut_bytes[512 + 3] = 30
-    (luts_dir / "Glasbey.lut").write_bytes(bytes(lut_bytes))
-
-    monkeypatch.setattr(ij_mod, "get_directory", lambda k: str(luts_dir) + "/" if k == "luts" else "")
-    roi_mod.reset_group_lut()
-    assert roi_mod.get_group_color(3) == (10, 20, 30)
-
-    # Cached across calls even if file is removed
-    (luts_dir / "Glasbey.lut").unlink()
-    assert roi_mod.get_group_color(3) == (10, 20, 30)
-
-    # Missing file after cache reset logs and falls back
-    monkeypatch.setattr(ij_mod, "get_directory", lambda k: "")
-    roi_mod.reset_group_lut()
-    assert roi_mod.get_group_color(3) == roi_mod.ROI_COLOR
-    assert any("LUT not found" in line for line in IJ.logs)
+    with pytest.raises(NotTranscribed, match="Glasbey"):
+        roi_mod.get_group_color(3)
 
 
 def test_ellipse_arrow_point_and_polygon_factories():

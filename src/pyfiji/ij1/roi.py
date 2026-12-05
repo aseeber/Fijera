@@ -429,41 +429,69 @@ def set_default_group(group):
     group_color = get_group_color(group)                         # :1814
 
 
-_glasbey_lut = None
-
 POINT_TYPES = ("Hybrid", "Cross", "Dot", "Circle")                # PointRoi.java:24
 POINT_SIZES = ("Tiny", "Small", "Medium", "Large", "Extra Large", "XXL", "XXXL")  # :23
 POINTWISE_POSITION = -2                                           # PointRoi.java:27
 
 
-def reset_group_lut() -> None:
-    """Clear the cached Glasbey group LUT (`Roi.java:1904` static)."""
-    global _glasbey_lut
-    _glasbey_lut = None
+def get_group_color(group):
+    """`Roi.getGroupColor(int)`, Roi.java:1900-1918 — the ROI colour for group 0 and the
+    **Glasbey LUT** for every other group.
 
+    Group 0 is `ROIColor` and needs nothing (`:1902`). Above 0, ij1 reads
+    `IJ.getDir("luts") + "Glasbey.lut"` through `LutLoader.openLut("noerror:" + path)`,
+    caches the result in a static, retries the lower-case spelling, and logs *"LUT not
+    found"* if both miss — then takes `glasbeyLut.getRGB(group)` as the colour.
 
-def get_group_color(group: int) -> tuple[int, int, int]:
-    """`Roi.getGroupColor(int)`, `Roi.java:1900-1918` — group 0 is `ROI_COLOR`, >0 uses Glasbey LUT."""
-    global _glasbey_lut
-    if group > 0:                                                 # :1903
-        if _glasbey_lut is None:                                  # :1904
-            from pyfiji.ij1 import ij as ij_module, lut_loader     # noqa: PLC0415
-            from pyfiji.ij1.ij import IJ                          # noqa: PLC0415
+    **PyFiji has the directory and the loader, and this branch is still not built.**
+    ~~*"`ij.plugin.LutLoader` is not transcribed at all"*~~ was the reason until
+    [#372](https://github.com/aseeber/PyFiji/issues/372), which built
+    `lut_loader.open_lut` — the exact call this sentence named, `noerror:` prefix included,
+    and its silence on a missing file is `test_a_missing_lut_file_is_silent_because_noerror
+    _covers_that_arm`. So what is left of `:1904-1915` is three lines and none of them is a
+    file reader: the `static` that caches the palette across calls, `IJ.log("LUT not
+    found")`, and `glasbeyLut.getRGB(group)`.
 
-            luts_dir = ij_module.get_directory("luts") or ""      # :1905
-            path = luts_dir + "Glasbey.lut"
-            lut = lut_loader.open_lut("noerror:" + path)          # :1906
-            if lut is None:                                       # :1907-1909
-                path = luts_dir + "glasbey.lut"
-                lut = lut_loader.open_lut("noerror:" + path)
-            if lut is None:                                       # :1910-1911
-                IJ.log(f"LUT not found: {path}")
-                return ROI_COLOR
-            _glasbey_lut = lut
-        palette = _glasbey_lut.palette
-        idx = int(group) & 0xFF
-        return (int(palette[idx, 0]), int(palette[idx, 1]), int(palette[idx, 2]))
-    return ROI_COLOR                                              # :1902, :1917
+    It is **not** built, deliberately, and #353's rule was why: `set_default_group` is this
+    method's only caller, ~~the `Roi Defaults...` row above it is refused
+    (`roi_defaults_dialog.MENU_GAPS`)~~, and nothing else in the tree reads a group colour —
+    so building it would change a number nothing reads and re-verdict no row. The other
+    half of the reason is the *reading*: the palette would come out of the install's
+    `luts/` directory rather than out of this repository, so the first test of it would be
+    asserting against somebody's Fiji.app. `IJ.get_directory("luts")` is built (#70,
+    `ij.py:228-232`) and answers this desktop's path.
+
+    **The struck clause stopped being true at
+    [#539](https://github.com/aseeber/PyFiji/issues/539)** and the conclusion did not move.
+    `Roi Defaults...` runs, and `RoiDefaultsDialog.dialogItemChanged:58` calls
+    `Roi.setDefaultGroup(group)` — so this raise is now an **unbuilt arm inside a row that
+    runs**, reachable by a macro string naming `group=N` for an `N` above 0 that is not the
+    session's current group. It is **not** reachable by a click on that row's own defaults:
+    `default_group` starts at 0 and `:57`'s `group != currentGroup` sends an unchanged group
+    down the rename arm, which is the arm the committed cell was measured on and the arm
+    `tests/test_menu_marks.py` drives. The second half of the reason above is untouched and
+    is now the whole of it: this would be the only number in the tree read out of somebody's
+    `Fiji.app/luts/`, and ADR 0017's line between *the install* and *this repository* is
+    where it belongs.
+
+    A colour invented for group 3 would still be a confident wrong answer of the kind
+    `roi_decoder` refuses to give, which is why the branch is named rather than guessed at.
+
+    Reached only from `set_default_group` here. ij1's other caller is the *instance*
+    `setGroup` (`:1892`), which has no counterpart because PyFiji's `Roi` has no `group`
+    field — see the block comment above.
+    """
+    if group > 0:                                                # :1903
+        raise NotTranscribed(
+            "Roi.getGroupColor:1904-1915 turns a group above 0 into a colour by opening "
+            "IJ.getDir(\"luts\")+\"Glasbey.lut\" and taking entry `group` of the palette, "
+            "and PyFiji has both halves of that as of #372 -- lut_loader.open_lut and "
+            "ij.get_directory(\"luts\"). What is not built is the three lines around them: "
+            "the static that caches the palette, the \"LUT not found\" log, and "
+            "LUT.getRGB. Left unbuilt on purpose, because set_default_group is the only "
+            "caller and the Roi Defaults... row above it refuses -- and because the "
+            "palette would come out of the install rather than out of this repository")
+    return ROI_COLOR                                             # :1902, :1917
 
 
 def get_current_paste_mode():
@@ -4464,8 +4492,12 @@ def make_rotated_rect_roi(
     from pyfiji.ij1 import roi_decoder                            # noqa: PLC0415
 
     length = math.hypot(x2 - x1, y2 - y1)                         # :82
-    wsa = 0.5 * rect_width * (y2 - y1) / length                   # :83
-    wca = -0.5 * rect_width * (x2 - x1) / length                  # :84
+    if length == 0.0:
+        wsa = 0.0
+        wca = 0.0
+    else:
+        wsa = 0.5 * rect_width * (y2 - y1) / length               # :83
+        wca = -0.5 * rect_width * (x2 - x1) / length              # :84
     xs = (_f32(x1 + wsa), _f32(x2 + wsa), _f32(x2 - wsa), _f32(x1 - wsa))  # :86-93
     ys = (_f32(y1 + wca), _f32(y2 + wca), _f32(y2 - wca), _f32(y1 - wca))
     ix = math.floor(min(xs))                                      # FloatPolygon.calculateBounds:102

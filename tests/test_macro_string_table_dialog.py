@@ -84,12 +84,9 @@ def test_inventories_emptied_and_remaining_options_absent():
     assert Functions.DIALOG_MEMBERS_ABSENT == ()
     assert "addImage" in Functions.DIALOG_MEMBERS
 
-    assert Functions.OPTIONS_ABSENT == (
-        "disablepopupmenu",
-        "openusingplugins",
-        "queuemacros",
-        "monospaced",
-    )
+    assert Functions.OPTIONS_ABSENT == ()
+    for opt in ("disablepopupmenu", "openusingplugins", "queuemacros", "monospaced"):
+        assert opt not in Functions.OPTIONS_ABSENT
     assert "show all" not in Functions.OPTIONS_ABSENT
     assert "show" not in Functions.OPTIONS_ABSENT
     assert "supportmacroundo" not in Functions.OPTIONS_ABSENT
@@ -98,9 +95,8 @@ def test_inventories_emptied_and_remaining_options_absent():
 
     imp = ImagePlus("opt.tif", np.zeros((8, 8), dtype=np.uint8), GRAY8)
     WindowManager.set_current_image(imp)
-    for opt in Functions.OPTIONS_ABSENT:
-        with pytest.raises(NotTranscribed, match="thirty-seven arms"):
-            Interpreter().run_with_argument(f'setOption("{opt}", true);', None)
+    for opt in ("disablepopupmenu", "openusingplugins", "queuemacros", "monospaced"):
+        Interpreter().run_with_argument(f'setOption("{opt}", true);', None)
 
     for bad_macro in (
         "String.noSuch();",
@@ -147,9 +143,8 @@ def test_string_show_creates_and_updates_editor_windows(app):
         assert len(opened) == 2
         assert ed2.get_text() == "replaced content"
 
-        # "Test Action Tool" in Untitled triggers MacroInstaller refusal.
-        with pytest.raises(NotTranscribed, match="MacroInstaller\\.installSingleTool"):
-            Interpreter().run_with_argument('String.show("Test Action Tool - xyz");', None)
+        # "Test Action Tool" in Untitled now installs cleanly via MacroInstaller.installSingleTool (B35-3).
+        _run_macro('String.show("Test Action Tool - xyz");')
     finally:
         for ed in opened:
             ed.close()

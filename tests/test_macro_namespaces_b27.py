@@ -290,14 +290,14 @@ def test_roi_attributes_properties_position_and_splines():
     assert imp.roi.text_font == ("SansSerif", "PLAIN", 24)
     assert imp.roi.justification == text_roi.CENTER
 
-    # Errors and honest NotTranscribed arms
+    # Errors and Roi.getPointPosition on a POINT selection (B35-2)
     _assert_macro_error('Roi.setProperty("bad key", "1");', "Keys contain a space")
     _assert_macro_error("Roi.getPointPosition(0);", "Point selection required")
     _assert_macro_error("Roi.bogus();", "Unrecognized Roi function")
     _run("Roi.setMinStrokeWidth(0.5);")
     assert imp.roi.get_min_stroke_width() == pytest.approx(0.5)
-    with pytest.raises(NotTranscribed):
-        _run("makePoint(3, 4); Roi.getPointPosition(0);")
+    interp_pt = _run("makePoint(3, 4); pt_z = Roi.getPointPosition(0);")
+    assert interp_pt.get_variable2("pt_z") == 0.0
     _run("Roi.remove();")
     _assert_macro_error("Roi.getName();", "No selection")
 

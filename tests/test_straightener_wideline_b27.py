@@ -249,10 +249,13 @@ def test_straightener_run_guards_and_macro_execution():
     straightener.Straightener().run("")
     assert "Line, or rotated rectangle, selection required" in IJ.logs[-1]
 
-    # RotatedRectRoi keeps Duplicator.straightenRotatedRect refusal
+    # RotatedRectRoi straightens cleanly via Duplicator.straightenRotatedRect (B35-2)
     imp.roi = roi_module.make_rotated_rect_roi(10.0, 20.0, 40.0, 20.0, 6.0)
-    with pytest.raises(shortfall.NotTranscribed, match="straightenRotatedRect"):
-        straightener.Straightener().run("")
+    shown_rr: list[object] = []
+    image_plus.show_listener = lambda img: (shown_rr.append(img), object())[1]
+    straightener.Straightener().run("")
+    assert len(shown_rr) == 1
+    assert shown_rr[0].height == 6
 
     # Macro run on FREELINE shows output image via show_listener and copies equal calibration
     shown: list[object] = []

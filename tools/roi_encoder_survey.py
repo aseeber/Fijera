@@ -48,10 +48,11 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from pyfiji.ij1 import roi_decoder, roi_encoder                       # noqa: E402
+from pyfiji.ij1 import roi_decoder, roi_encoder, shape_roi          # noqa: E402
 from pyfiji.ij1.roi import (ANGLE, COMPOSITE, FREELINE, FREEROI, LINE,      # noqa: E402
                             OVAL, POINT, POLYGON, POLYLINE, RECTANGLE, Roi,
-                            TRACED_ROI)
+                            TRACED_ROI, make_ellipse_roi, make_point_roi,
+                            make_rotated_rect_roi)
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 REFERENCE = REPO / "docs" / "wayfinder" / "roi-encoder-reference.tsv"
@@ -70,21 +71,9 @@ RECIPE_COLUMNS = ("in_type", "in_x", "in_y", "in_w", "in_h", "in_subpixel",
                   "in_strokew", "in_position", "in_c", "in_z", "in_t", "in_hyper",
                   "in_group", "in_scalestroke", "in_npoints", "in_xs", "in_ys")
 
-#: Rows PyFiji refuses, and the ij1 method each refusal has to name. The *reason* lives in
-#: `roi_encoder`'s `_REFUSED_SUBTYPE` and its three type guards; this is the list of cases
-#: that must reach one of them, so a refusal that quietly stopped happening fails here.
-REFUSED = {
-    "arrow": "RoiEncoder.java:214-222",
-    "arrow2": "RoiEncoder.java:214-222",
-    "point": "RoiEncoder.java:229-237",
-    "point1": "RoiEncoder.java:229-237",
-    "text": "RoiEncoder.saveTextRoi",
-    "textbold": "RoiEncoder.saveTextRoi",
-    "composite": "RoiEncoder.saveShapeRoi",
-    "ellipse": "RoiEncoder.java:239-253",
-    "rotrect": "RoiEncoder.java:239-253",
-    "splinefit": "RoiEncoder.java:130-144",
-}
+#: Rows PyFiji used to refuse; emptied in Batch 35 (`B35-2`) once Arrow, PointRoi,
+#: TextRoi, Composite/ShapeRoi, EllipseRoi, RotatedRectRoi, and SPLINE_FIT were transcribed.
+REFUSED: dict[str, str] = {}
 
 #: The one row PyFiji answers wrongly on purpose, and by how much.
 HELD = {
@@ -146,23 +135,12 @@ def build(row) -> Roi:
     x, y = int(row["in_x"]), int(row["in_y"])
     width, height = int(row["in_w"]), int(row["in_h"])
 
+    blob = bytes.fromhex(row["hex"])
+    subtype = roi_decoder._get_short(blob, roi_decoder.SUBTYPE)
+    options = roi_decoder._get_short(blob, roi_decoder.OPTIONS)
+    hdr2 = roi_decoder._get_int(blob, roi_decoder.HEADER2_OFFSET)
     bounds = None
     sub_pixel = row["in_subpixel"] == "true"
-    if sub_pixel and rtype in (RECTANGLE, OVAL):
-        # `roi_decoder`'s convention: for a rect or an oval `bounds` is the sub-pixel
-        # box, and ij1 derives the four floats from `getFloatPolygon()`. The reference
-        # does not record them as such, so they are read back out of the blob's own
-        # 18..33 — which is the input to this row and not its answer.
-        blob = bytes.fromhex(row["hex"])
-        bounds = tuple(roi_decoder._get_float(blob, off)
-                       for off in (roi_decoder.XD, roi_decoder.YD,
-                                   roi_decoder.WIDTHD, roi_decoder.HEIGHTD))
-    elif rtype == LINE:
-        # A line's `bounds` is the endpoint pair, ij1's `x1d,y1d,x2d,y2d` at 18..33.
-        blob = bytes.fromhex(row["hex"])
-        bounds = tuple(roi_decoder._get_float(blob, off)
-                       for off in (roi_decoder.X1, roi_decoder.Y1,
-                                   roi_decoder.X2, roi_decoder.Y2))
 
     xs = ys = ()
     if row["in_xs"] != "-":
@@ -171,8 +149,93 @@ def build(row) -> Roi:
         xs = tuple(x + int(v) for v in row["in_xs"].split(","))
         ys = tuple(y + int(v) for v in row["in_ys"].split(","))
 
-    roi = Roi(x, y, width, height, type=rtype, bounds=bounds, xs=xs, ys=ys,
-              sub_pixel=sub_pixel)
+    if rtype == COMPOSITE:
+        shape_size = roi_decoder._get_int(blob, roi_decoder.SHAPE_ROI_SIZE)
+        shape_array = [
+            roi_decoder._get_float(blob, roi_decoder.COORDINATES + i * 4)
+            for i in range(shape_size)
+        ]
+        roi = shape_roi.from_array(shape_array)
+    elif subtype == roi_decoder.SUBTYPE_ROTATED_RECT:
+        rx1 = roi_decoder._get_float(blob, roi_decoder.X1)
+        ry1 = roi_decoder._get_float(blob, roi_decoder.Y1)
+        rx2 = roi_decoder._get_float(blob, roi_decoder.X2)
+        ry2 = roi_decoder._get_float(blob, roi_decoder.Y2)
+        param = roi_decoder._get_float(blob, roi_decoder.FLOAT_PARAM)
+        roi = make_rotated_rect_roi(rx1, ry1, rx2, ry2, param)
+    elif subtype == roi_decoder.SUBTYPE_ELLIPSE:
+        ex1 = roi_decoder._get_float(blob, roi_decoder.X1)
+        ey1 = roi_decoder._get_float(blob, roi_decoder.Y1)
+        ex2 = roi_decoder._get_float(blob, roi_decoder.X2)
+        ey2 = roi_decoder._get_float(blob, roi_decoder.Y2)
+        param = roi_decoder._get_float(blob, roi_decoder.FLOAT_PARAM)
+        roi = make_ellipse_roi(ex1, ey1, ex2, ey2, param)
+    elif rtype == POINT:
+        n = len(xs)
+        if sub_pixel:
+            fbase1 = roi_decoder.COORDINATES + 4 * n
+            fbase2 = fbase1 + 4 * n
+            px = [roi_decoder._get_float(blob, fbase1 + i * 4) for i in range(n)]
+            py = [roi_decoder._get_float(blob, fbase2 + i * 4) for i in range(n)]
+        else:
+            px, py = xs, ys
+        roi = make_point_roi(
+            px, py,
+            point_type=roi_decoder._get_byte(blob, roi_decoder.POINT_TYPE),
+            point_size=roi_decoder._get_short(blob, roi_decoder.STROKE_WIDTH),
+            show_labels=bool(options & roi_decoder.SHOW_LABELS),
+        )
+        if options & roi_decoder.PROMPT_BEFORE_DELETING:
+            roi.prompt_before_deleting_flag = True
+        counters = roi_decoder._get_point_counters(blob, hdr2, n)
+        if counters is not None:
+            roi.set_counters(counters)
+    elif subtype == roi_decoder.SUBTYPE_TEXT:
+        hdr = roi_decoder.HEADER_SIZE
+        size = roi_decoder._get_int(blob, hdr)
+        style_and_just = roi_decoder._get_int(blob, hdr + 4)
+        style_str = roi_decoder._FONT_STYLE.get(style_and_just & 255, "PLAIN")
+        justification = (style_and_just >> 8) & 3
+        name_len = roi_decoder._get_int(blob, hdr + 8)
+        text_len = roi_decoder._get_int(blob, hdr + 12)
+        font_name = roi_decoder._utf16(blob, hdr + 16, name_len)
+        text = roi_decoder._utf16(blob, hdr + 16 + name_len * 2, text_len)
+        angle = roi_decoder._get_float(blob, hdr + 16 + name_len * 2 + text_len * 2)
+        roi = Roi(
+            x, y, width, height, type=RECTANGLE,
+            subtype=roi_decoder.SUBTYPE_TEXT,
+            text=text, text_font=(font_name, style_str, size),
+            justification=justification, angle=angle,
+        )
+    else:
+        if sub_pixel and rtype in (RECTANGLE, OVAL):
+            # `roi_decoder`'s convention: for a rect or an oval `bounds` is the sub-pixel
+            # box, and ij1 derives the four floats from `getFloatPolygon()`. The reference
+            # does not record them as such, so they are read back out of the blob's own
+            # 18..33 — which is the input to this row and not its answer.
+            bounds = tuple(roi_decoder._get_float(blob, off)
+                           for off in (roi_decoder.XD, roi_decoder.YD,
+                                       roi_decoder.WIDTHD, roi_decoder.HEIGHTD))
+        elif rtype == LINE:
+            # A line's `bounds` is the endpoint pair, ij1's `x1d,y1d,x2d,y2d` at 18..33.
+            bounds = tuple(roi_decoder._get_float(blob, off)
+                           for off in (roi_decoder.X1, roi_decoder.Y1,
+                                       roi_decoder.X2, roi_decoder.Y2))
+        if sub_pixel and rtype in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE):
+            n = len(xs)
+            fbase1 = roi_decoder.COORDINATES + 4 * n
+            fbase2 = fbase1 + 4 * n
+            xs = tuple(roi_decoder._get_float(blob, fbase1 + i * 4) for i in range(n))
+            ys = tuple(roi_decoder._get_float(blob, fbase2 + i * 4) for i in range(n))
+        roi = Roi(x, y, width, height, type=rtype, bounds=bounds, xs=xs, ys=ys,
+                  sub_pixel=sub_pixel)
+        if subtype == roi_decoder.SUBTYPE_ARROW:
+            roi.subtype = roi_decoder.SUBTYPE_ARROW
+            roi.arrow_style = roi_decoder._get_byte(blob, roi_decoder.ARROW_STYLE)
+            roi.head_size = float(roi_decoder._get_byte(blob, roi_decoder.ARROW_HEAD_SIZE))
+            roi.double_headed = bool(options & roi_decoder.DOUBLE_HEADED)
+            roi.outline = bool(options & roi_decoder.OUTLINE)
+
     roi.name = None if row["in_name"] == "-" else row["in_name"]
     roi.properties = (None if row["in_props"] == "-"
                       else row["in_props"].replace("\\n", "\n"))
@@ -186,7 +249,9 @@ def build(row) -> Roi:
         roi.set_position(int(row["in_c"]), int(row["in_z"]), int(row["in_t"]))
     else:
         roi.set_position(int(row["in_position"]))
-    roi.subtype = _subtype_of(row)
+    roi.subtype = subtype
+    if (options & roi_decoder.SPLINE_FIT) and rtype in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE):
+        roi.fit_spline()
     return roi
 
 

@@ -172,13 +172,14 @@ def test_shape_roi_get_rois_and_shape_to_rois():
     assert split_rois[0].bounds_rect() == (2, 2, 6, 6)
     assert split_rois[1].type == TRACED_ROI
 
-    # Curved segment refuses via makeShapeFromArray
+    # Curved segment flattens cleanly via makeShapeFromArray + getFloatPolygon (B35-2).
     curved = shape_roi.Path()
     curved.move_to(0, 0)
     curved.curve_to(1, 2, 3, 4, 5, 0)
     curved.close_path()
-    with pytest.raises(NotTranscribed, match="makeShapeFromArray"):
-        shape_roi.get_rois(shape_roi.new(curved))
+    curved_rois = shape_roi.get_rois(shape_roi.new(curved))
+    assert len(curved_rois) == 1
+    assert curved_rois[0].type == roi_module.FREEROI
 
 
 def test_roi_manager_split_python_popup_and_macro():

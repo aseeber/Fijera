@@ -236,6 +236,7 @@ def test_folder_opener_keeps_mixed_bit_depth_and_dicom_refusals(tmp_path, monkey
     with pytest.raises(NotTranscribed, match="8-bit"):
         fo_mixed.run(str(tmp_path))
 
+    # B35-4 transcribed `DicomTools.sort`, so DICOM FolderOpener runs without refusing.
     dicom_imp = ImagePlus.from_array("d1.tif", np.zeros((4, 4), dtype=np.uint8))
     dicom_imp.info = "0002,0000 7FE0,0010 Pixel Data"
     fo_dcm = fo_mod.FolderOpener()
@@ -244,16 +245,14 @@ def test_folder_opener_keeps_mixed_bit_depth_and_dicom_refusals(tmp_path, monkey
     fo_dcm.sort_file_names = False
     monkeypatch.setattr(fo_mod, "_listing", lambda _d: ["d1.tif"])
     monkeypatch.setattr(fo_dcm, "_open", lambda _name: dicom_imp)
-    with pytest.raises(NotTranscribed, match="DicomTools"):
-        fo_dcm.run(str(tmp_path))
+    fo_dcm.run(str(tmp_path))
 
     fo_dcm2 = fo_mod.FolderOpener()
     fo_dcm2.directory = str(tmp_path) + "/"
     fo_dcm2.directory_set = True
     fo_dcm2.sort_file_names = True
     monkeypatch.setattr(fo_dcm2, "_open", lambda _name: dicom_imp)
-    with pytest.raises(NotTranscribed, match="DicomTools"):
-        fo_dcm2.run(str(tmp_path))
+    fo_dcm2.run(str(tmp_path))
 
 
 # ---------------------------------------------------------------------------

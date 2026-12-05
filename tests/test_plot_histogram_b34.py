@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import os
+import sys
 import threading
 import time
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if sys.platform != "win32":
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import numpy as np
 import pytest
@@ -386,8 +388,21 @@ def test_histogram_window_copy_and_live_headless(_reset_b34_state):
     assert not any(t.name == "Live Histogram" and t.is_alive() for t in threading.enumerate())
 
 
-def test_ui_histogram_window_copy_live_and_cleanup(_reset_b34_state):
+def test_ui_histogram_window_copy_live_and_cleanup(_reset_b34_state, monkeypatch):
     from pyfiji.ui.histogram_window import HistogramWindow as UiHistogramWindow
+
+    class _FakeClipboard:
+        def __init__(self) -> None:
+            self._text = ""
+
+        def setText(self, text: str) -> None:
+            self._text = text
+
+        def text(self) -> str:
+            return self._text
+
+    fake_clip = _FakeClipboard()
+    monkeypatch.setattr(QGuiApplication, "clipboard", staticmethod(lambda: fake_clip))
 
     app = _get_qapp()
     arr = np.full((4, 4), 10, dtype=np.uint8)

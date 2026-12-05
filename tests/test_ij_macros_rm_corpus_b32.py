@@ -379,7 +379,7 @@ def test_text_window_rename_and_ij_rename_results():
 # ---------------------------------------------------------------------------
 
 def test_macro_builtins_ij_redirect_rename_and_options_absent_untouched():
-    assert len(functions.Functions.OPTIONS_ABSENT) == 4
+    assert functions.Functions.OPTIONS_ABSENT == ()
     text_window.show_listener = lambda t, h, lines, w, hgt: _StubTextWindow(t, h, lines, w, hgt)
 
     # IJ.redirectErrorMessages() & IJ.redirectErrorMessages(false) keep method callable
@@ -488,7 +488,7 @@ def test_roi_manager_add_and_draw_and_multi_crop(tmp_path):
     assert (png_dir / "0004-0004.png").exists()
     assert (jpg_dir / "0024-0020.jpg").exists()
 
-    # Check macro_builtins_roi_color has exactly 1 NotTranscribed (getPointPosition)
+    # Check macro_builtins_roi_color has 0 NotTranscribed sites (B35-2 built getPointPosition)
     src = (IJ1_DIR / "macro_builtins_roi_color.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
     raises = [
@@ -497,8 +497,7 @@ def test_roi_manager_add_and_draw_and_multi_crop(tmp_path):
         if isinstance(node, ast.Raise) and node.exc is not None
         and "NotTranscribed" in ast.unparse(node.exc)
     ]
-    assert len(raises) == 1
-    assert "getPointPosition" in raises[0]
+    assert raises == []
 
 
 # ---------------------------------------------------------------------------

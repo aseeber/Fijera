@@ -243,11 +243,12 @@ def test_image_converter_calibrated_32bit_to_8bit_matches_ij1_reference(specimen
 
 
 def test_convert_and_calibrate_stack_with_roi_still_refuses():
+    # Batch 35 (`B35-1`) made `_stack_extremes` selection-aware via `stack_statistics(imp)`.
     imp = cal.make_image("stcal16")
     imp.roi = Roi(0, 0, 1, 1)
     prefs.set(prefs.CALIBRATE_CONVERSIONS, True)
-    with pytest.raises(NotTranscribed, match="StackStatistics"):
-        ImageConverter(imp).convert_to_gray8()
+    ImageConverter(imp).convert_to_gray8()
+    assert imp.image_type == GRAY8
 
 
 def test_image_converter_color_processor_arm_bakes_display_range():

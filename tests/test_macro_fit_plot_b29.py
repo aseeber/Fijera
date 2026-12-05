@@ -83,8 +83,9 @@ def _array_values(interp: Interpreter, name: str) -> list[float]:
 def test_built_ids_two_way_and_count_204():
     assert {1055, 1058} <= functions.BUILT_IDS
     assert len(functions.BUILT_IDS) >= 204
-    for unbuilt_id in (mc.CALL, 2025, 2026):
+    for unbuilt_id in (mc.EXT,):
         assert unbuilt_id not in functions.BUILT_IDS
+    assert {mc.CALL, 2026} <= functions.BUILT_IDS
 
     dispatchers = [
         (mc.PREDEFINED_FUNCTIONS, "do_function"),

@@ -592,25 +592,11 @@ def test_the_two_modes_image_calculator_never_asks_for_are_refused_by_name():
                (blitter.float_blit, np.float32, blitter.FLOAT_REFUSED),
                (blitter.color_blit, np.uint32, blitter.COLOR_REFUSED))
     for blit, zeros, modes in refused:
+        assert modes == ()
         for mode in blitter.MODES_NOT_REACHED:
-            if mode not in modes:
-                # The one built cell, and it must not raise.
-                blit(np.zeros((1, 1), zeros), np.zeros((1, 1), zeros), 0, 0, mode)
-                continue
-            with pytest.raises(NotTranscribed, match="Blitter.COPY_"):
-                blit(np.zeros((1, 1), zeros), np.zeros((1, 1), zeros), 0, 0, mode)
-    # **Six refusals out of eight, counted rather than described** — seven until
-    # [#563](https://github.com/aseeber/PyFiji/issues/563), which gave `ColorBlitter` its
-    # `COPY_TRANSPARENT` arm because `SurfacePlotter.drawAxis:353-362` picks its blitter off
-    # the destination's type and the destination is RGB whenever `:252-253` converted the
-    # plot. So two of the four blitters answer that mode now and two still refuse it, and
-    # the pair that refuses is exactly the pair no row reaches: 16- and 32-bit.
-    #
-    # `MODES_NOT_REACHED` is unchanged above and that is the point of the subtraction being
-    # written this way: it is a claim about `ImageCalculator.getBlitterMode`, which still
-    # asks for thirteen of fifteen, and the four `*_REFUSED` tuples are claims about what
-    # has a caller anywhere. The two numbers have drifted apart by one more.
-    assert sum(len(modes) for _b, _z, modes in refused) == 6
+            blit(np.zeros((1, 1), zeros), np.zeros((1, 1), zeros), 0, 0, mode)
+    # Batch 35 (`B35-4`) wired `COPY_INVERTED` and `COPY_TRANSPARENT` across all four blitters.
+    assert sum(len(modes) for _b, _z, modes in refused) == 0
 
 
 def test_the_rgb_blitter_re_imposes_the_alpha_byte_on_every_arithmetic_mode():

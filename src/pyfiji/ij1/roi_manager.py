@@ -185,6 +185,7 @@ from pyfiji.ij1 import macro, window_manager, yes_no_cancel_dialog
 from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.overlay import Overlay
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 _UNSET = object()
@@ -2678,11 +2679,28 @@ class RoiManager:
                 self.list_rois()                                  # :275
             elif label == "Interpolate ROIs":                     # :276
                 self.interpolate_rois()                           # :277
+            elif label in POPUP_ITEMS:
+                raise NotTranscribed(self._popup_refusal(label))
             # `:290-291` — ij1's ladder has no `else`, so a label none of the thirty-four matches
             # does nothing at all. `overlay_commands.OverlayCommands.run` found the same shape and
             # took the same reading: silence is the transcription.
         finally:
             self.allow_recording = False                          # :292
+
+    @staticmethod
+    def _popup_refusal(label):
+        """The sentence for one of the twenty-four `More »` items.
+
+        Six of them are a method of this class and `POPUP_METHODS` names it; the other
+        eighteen reach somewhere else entirely — `ij.plugin.RoiInterpolator`, `IJ.run`, a
+        browser — and are named by the item rather than by a method, because naming a method
+        that is not this class's would make `claim_audit` read the sentence as a claim about a
+        class PyFiji might already have.
+        """
+        if label in POPUP_METHODS:
+            return f"PyFiji has no {POPUP_METHODS[label]} yet"
+        return (f"PyFiji has no ROI Manager More >> {label} item, one of the twenty-four "
+                f"RoiManager.addPopupMenu installs at RoiManager.java:177-200 yet")
 
     def item_state_changed(self, source, state):
         """itemStateChanged(ItemEvent), RoiManager.java:301-340 — the two checkboxes.

@@ -45,7 +45,8 @@ bytes** — the four sub-pixel float32s, the options word and the arc size — w
 agreeing on every field a human would list. That is the failure this module is shaped to
 make impossible: a blob that decodes to the right rectangle and is not the right blob.
 
-All runtime ROI types (`RECTANGLE`, `OVAL`, `LINE`, `POLYGON`, `FREEROI`,
+**PyFiji's `Roi` is one flat value object where ij1 has eleven subclasses**, and
+all runtime ROI types (`RECTANGLE`, `OVAL`, `LINE`, `POLYGON`, `FREEROI`,
 `TRACED_ROI`, `POLYLINE`, `FREELINE`, `ANGLE`, `COMPOSITE`, `POINT`), all five
 subtypes (`TEXT`, `ARROW`, `ELLIPSE`, `IMAGE`, `ROTATED_RECT`), sub-pixel
 polygon coordinates, `SPLINE_FIT`, `PointRoi` type/size/counters, and

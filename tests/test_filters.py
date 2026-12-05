@@ -569,11 +569,10 @@ def test_the_three_filter_types_this_ticket_did_not_read_still_refuse_by_name():
     for arm in (byte_processor.MEDIAN_FILTER, byte_processor.MIN, byte_processor.MAX):
         out = byte_processor.filter_(pixels, arm)
         assert out.shape == pixels.shape and out.dtype == pixels.dtype
-    # `ShortProcessor.filter3x3` still has only three cases; `FloatProcessor.filter3x3` now
-    # returns a copy for unrecognised filter types (no-op, matching `FloatProcessor.java`).
-    with pytest.raises(NotTranscribed) as caught:
-        short_processor.filter_(fs.build("imp16"), byte_processor.MEDIAN_FILTER)
-    assert "three cases" in str(caught.value)
+    # Batch 35 (`B35-4`): `ShortProcessor.filter_` now matches `ShortProcessor.filter3x3`'s
+    # default arm cleanly (no-op copy), alongside `FloatProcessor.filter3x3`.
+    short_in = fs.build("imp16")
+    assert np.array_equal(short_processor.filter_(short_in, byte_processor.MEDIAN_FILTER), short_in)
     f_in = fs.build("f32")
     assert np.array_equal(float_processor.filter_(f_in, byte_processor.MEDIAN_FILTER), f_in)
 

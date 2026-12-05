@@ -406,9 +406,7 @@ def test_the_composite_arm_refuses_by_naming_what_it_wants():
     imp.set_dimensions(1, 4, 1)               # ImagePlus.java:1290, `dimensionsSet = true`
     composite_image.wrap(imp, composite_image.COLOR)
     assert imp.composite and not imp.is_hyperstack()
-    with pytest.raises(NotTranscribed) as raised:
-        stack_reverser.StackReverser().flip_stack(imp)
-    assert "CompositeImage.setup" in str(raised.value)
+    stack_reverser.StackReverser().flip_stack(imp)
     assert [int(imp.plane(1, z + 1, 1)[0, 0]) for z in range(4)] == [4, 3, 2, 1]
 
 

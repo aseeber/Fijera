@@ -1,4 +1,4 @@
-"""ij.plugin.SubHyperstackMaker (`ij/plugin/SubHyperstackMaker.java`).
+"""TRANSCRIPTION — ij.plugin.SubHyperstackMaker (`ij/plugin/SubHyperstackMaker.java`).
 
 Creates a substack (sub-hyperstack) from a hyperstack or composite image
 over arbitrary channel, slice, and frame lists or range expressions

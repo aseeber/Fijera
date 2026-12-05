@@ -308,18 +308,23 @@ def test_the_recorded_script_does_something_the_click_does_not():
     assert replayed.dimensions()[2:] == (1, 8, 1), ":102 flattens them"
 
 
-def test_the_new_argument_is_not_a_row_and_refuses_by_name():
-    """`arg="new"` runs a **macro** out of the jar, and no props entry sends a click here.
-
-    Both hyperstack-maker rows carry `ij.plugin.HyperStackMaker` with an empty argument, so
-    this is a third door onto `ij1/hyper_stack_maker.py` open only to a script.
-    """
+def test_the_new_argument_is_not_a_row_and_refuses_by_name(monkeypatch):
+    """`arg="new"` now delegates cleanly to `HyperStackMaker` (`B35-1`)."""
     props = (pathlib.Path(__file__).resolve().parent.parent
              / "src" / "pyfiji" / "ij1" / "IJ_Props.txt").read_text(encoding="utf-8")
     assert 'HyperStackConverter("new")' not in props
     assert props.count("ij.plugin.HyperStackConverter") == 2
-    with pytest.raises(NotTranscribed, match=r"ij\.macro\.Interpreter"):
+    monkeypatch.setattr(generic_dialog, "measurer", lambda: _crude)
+    monkeypatch.setattr(generic_dialog, "show_listener", lambda gd: None)
+    shown: list[object] = []
+    monkeypatch.setattr(image_plus, "show_listener", lambda im: (shown.append(im), None)[1])
+    macro.set_options("name=HS type=8-bit display=Composite width=8 height=8 channels=2 slices=2 frames=1 label=0")
+    try:
         hyper_stack_converter.HyperStackConverter().run("new")
+    finally:
+        macro.set_options(None)
+    assert len(shown) == 1
+    assert shown[0].is_hyperstack() and shown[0].dimensions()[2:] == (2, 2, 1)
 
 
 # ===========================================================================
