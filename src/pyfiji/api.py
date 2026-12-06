@@ -17,8 +17,17 @@ plugins:
   * `show_overlay`: non-destructive `Roi` / label-mask overlay styling & refresh.
   * `sample_image` / `list_samples`: deterministic offline synthetic bioimaging datasets.
   * `session_info` / `export_report`: QUAREP-LiMi-aligned reproducibility reporting.
-  * `active_image`, `open_image`, `save_ome_tiff`, `save_ome_zarr`, `batch_process`, `run`:
-    high-level session and batch helpers.
+  * `colocalize` / `pearson_r` / `manders_coefficients` / `costes_threshold`: 2D/3D
+    fluorescence colocalization metrics.
+  * `detect_spots` / `link_tracks` / `track_spots`: LoG/DoG spot detection & LAP tracking.
+  * `gaussian_psf` / `airy_psf` / `deconvolve_rl` / `deconvolve_wiener` /
+    `shading_correction`: PSF synthesis, RL/Wiener deconvolution, and shading correction.
+  * `build_qc_montage` / `export_qc_report`: HTML QC contact-sheet reports & BIDS sidecars.
+  * `run_fiji_python` / `macro_to_python` / `register_python_extensions`: Fiji Jython
+    shim, `.ijm`-to-Python translation, and `Ext.*` macro extension registration.
+  * `active_image`, `open_image`, `save_ome_tiff`, `save_ome_zarr`, `save_nifti`,
+    `save_mrc`, `save_nrrd`, `batch_process`, `run`: high-level I/O, session, and
+    batch helpers.
 """
 from __future__ import annotations
 
@@ -93,6 +102,26 @@ __all__ = [
     "analyze_objects_3d",
     "estimate_shift",
     "register_stack",
+    "colocalize",
+    "pearson_r",
+    "manders_coefficients",
+    "costes_threshold",
+    "detect_spots",
+    "link_tracks",
+    "track_spots",
+    "gaussian_psf",
+    "airy_psf",
+    "deconvolve_rl",
+    "deconvolve_wiener",
+    "shading_correction",
+    "save_nifti",
+    "save_mrc",
+    "save_nrrd",
+    "export_qc_report",
+    "build_qc_montage",
+    "run_fiji_python",
+    "macro_to_python",
+    "register_python_extensions",
 ]
 
 
@@ -432,7 +461,12 @@ def open_image(path: str | os.PathLike, *, virtual: bool = False) -> ImagePlus:
     from pyfiji.ext import readers
 
     readers.install()
-    return opener.open_image(os.fspath(path))
+    path_str = os.fspath(path)
+    if not ("://" in path_str or "file:/" in path_str):
+        extra_imp = readers.open_extra(path_str)
+        if extra_imp is not None:
+            return extra_imp
+    return opener.open_image(path_str)
 
 
 def save_ome_tiff(
@@ -1464,3 +1498,386 @@ def register_stack(
         else:
             WindowManager.set_current_image(aligned_imp)
     return aligned_imp, shifts
+
+
+def _unwrap_image_array(obj: Any) -> Any:
+    if obj is None:
+        return None
+    if isinstance(obj, ImagePlus):
+        return to_numpy(obj)
+    return obj
+
+
+def colocalize(
+    ch1: ImagePlus | np.ndarray,
+    ch2: ImagePlus | np.ndarray,
+    *,
+    mask: Any = None,
+    roi: Roi | None = None,
+    threshold1: float | None = None,
+    threshold2: float | None = None,
+    costes_randomizations: int = 0,
+    psf_radius: int | Sequence[int] = 3,
+    seed: int = 0,
+    joint_threshold: bool = False,
+):
+    """Run 2D/3D fluorescence colocalization analysis on two channels."""
+    from pyfiji.ext.colocalization import colocalize as _colocalize
+
+    return _colocalize(
+        ch1,
+        ch2,
+        mask=_unwrap_image_array(mask),
+        roi=roi,
+        threshold1=threshold1,
+        threshold2=threshold2,
+        costes_randomizations=costes_randomizations,
+        psf_radius=psf_radius,
+        seed=seed,
+        joint_threshold=joint_threshold,
+    )
+
+
+def pearson_r(
+    ch1: ImagePlus | np.ndarray,
+    ch2: ImagePlus | np.ndarray,
+    mask: Any = None,
+) -> float:
+    """Compute Pearson's correlation coefficient between `ch1` and `ch2`."""
+    from pyfiji.ext.colocalization import pearson_r as _pearson_r
+
+    return _pearson_r(
+        _unwrap_image_array(ch1),
+        _unwrap_image_array(ch2),
+        mask=_unwrap_image_array(mask),
+    )
+
+
+def manders_coefficients(
+    ch1: ImagePlus | np.ndarray,
+    ch2: ImagePlus | np.ndarray,
+    threshold1: float = 0.0,
+    threshold2: float = 0.0,
+    mask: Any = None,
+    *,
+    joint_threshold: bool = False,
+) -> tuple[float, float]:
+    """Compute Manders' overlap split coefficients `(M1, M2)` (or `(tM1, tM2)`)."""
+    from pyfiji.ext.colocalization import (
+        manders_coefficients as _manders_coefficients,
+    )
+
+    return _manders_coefficients(
+        _unwrap_image_array(ch1),
+        _unwrap_image_array(ch2),
+        threshold1=threshold1,
+        threshold2=threshold2,
+        mask=_unwrap_image_array(mask),
+        joint_threshold=joint_threshold,
+    )
+
+
+def costes_threshold(
+    ch1: ImagePlus | np.ndarray,
+    ch2: ImagePlus | np.ndarray,
+    mask: Any = None,
+) -> tuple[float, float, float, float]:
+    """Estimate Costes (2004) automatic thresholds `(t1, t2, slope, intercept)`."""
+    from pyfiji.ext.colocalization import costes_threshold as _costes_threshold
+
+    return _costes_threshold(
+        _unwrap_image_array(ch1),
+        _unwrap_image_array(ch2),
+        mask=_unwrap_image_array(mask),
+    )
+
+
+def detect_spots(
+    image: np.ndarray | ImagePlus,
+    *,
+    radius: float = 2.0,
+    threshold: float = 0.0,
+    method: str = "log",
+    subpixel: bool = True,
+    min_separation: float | None = None,
+    is_3d: bool = False,
+):
+    """Detect bright 2D/3D spots across an image, volume, or time-lapse stack."""
+    from pyfiji.ext.tracking import detect_spots as _detect_spots
+
+    return _detect_spots(
+        image,
+        radius=radius,
+        threshold=threshold,
+        method=method,
+        subpixel=subpixel,
+        min_separation=min_separation,
+        is_3d=is_3d,
+    )
+
+
+def link_tracks(
+    spots: list[Any],
+    *,
+    max_distance: float = 10.0,
+    max_gap_frames: int = 0,
+    max_gap_distance: float | None = None,
+    min_track_length: int = 1,
+):
+    """Link detected `Spot`s across frames into optimal `Track` trajectories."""
+    from pyfiji.ext.tracking import link_tracks as _link_tracks
+
+    return _link_tracks(
+        spots,
+        max_distance=max_distance,
+        max_gap_frames=max_gap_frames,
+        max_gap_distance=max_gap_distance,
+        min_track_length=min_track_length,
+    )
+
+
+def track_spots(
+    image: np.ndarray | ImagePlus,
+    *,
+    radius: float = 2.0,
+    threshold: float = 0.0,
+    method: str = "log",
+    max_distance: float = 10.0,
+    max_gap_frames: int = 0,
+    min_track_length: int = 2,
+    subpixel: bool = True,
+    is_3d: bool = False,
+):
+    """Detect spots in `image` and link them into tracks in one call."""
+    from pyfiji.ext.tracking import track_spots as _track_spots
+
+    return _track_spots(
+        image,
+        radius=radius,
+        threshold=threshold,
+        method=method,
+        max_distance=max_distance,
+        max_gap_frames=max_gap_frames,
+        min_track_length=min_track_length,
+        subpixel=subpixel,
+        is_3d=is_3d,
+    )
+
+
+def gaussian_psf(
+    shape: tuple[int, ...],
+    sigma: float | tuple[float, ...] | list[float],
+) -> np.ndarray:
+    """Build a centered 2D or 3D `float64` Gaussian PSF normalized to sum `1.0`."""
+    from pyfiji.ext.deconvolution import gaussian_psf as _gaussian_psf
+
+    return _gaussian_psf(shape, sigma)
+
+
+def airy_psf(
+    shape: tuple[int, ...],
+    *,
+    wavelength_nm: float = 520.0,
+    na: float = 1.4,
+    pixel_size_nm: float = 65.0,
+    z_step_nm: float | None = None,
+    ri: float = 1.515,
+) -> np.ndarray:
+    """Build a diffraction-limited 2D Airy or 3D axially defocused PSF."""
+    from pyfiji.ext.deconvolution import airy_psf as _airy_psf
+
+    return _airy_psf(
+        shape,
+        wavelength_nm=wavelength_nm,
+        na=na,
+        pixel_size_nm=pixel_size_nm,
+        z_step_nm=z_step_nm,
+        ri=ri,
+    )
+
+
+def deconvolve_rl(
+    image: np.ndarray | ImagePlus,
+    psf: np.ndarray,
+    *,
+    iterations: int = 15,
+    damping: float = 0.0,
+    tv_weight: float = 0.0,
+    clip_nonneg: bool = True,
+    boundary: str = "reflect",
+) -> np.ndarray | ImagePlus:
+    """Deconvolve a 2D/3D array or `ImagePlus` via Richardson-Lucy iteration."""
+    from pyfiji.ext.deconvolution import deconvolve_rl as _deconvolve_rl
+
+    return _deconvolve_rl(
+        image,
+        psf,
+        iterations=iterations,
+        damping=damping,
+        tv_weight=tv_weight,
+        clip_nonneg=clip_nonneg,
+        boundary=boundary,
+    )
+
+
+def deconvolve_wiener(
+    image: np.ndarray | ImagePlus,
+    psf: np.ndarray,
+    *,
+    balance: float = 0.01,
+    boundary: str = "reflect",
+) -> np.ndarray | ImagePlus:
+    """Deconvolve a 2D/3D array or `ImagePlus` via FFT Wiener filtering."""
+    from pyfiji.ext.deconvolution import deconvolve_wiener as _deconvolve_wiener
+
+    return _deconvolve_wiener(image, psf, balance=balance, boundary=boundary)
+
+
+def shading_correction(
+    image: np.ndarray | ImagePlus,
+    *,
+    flatfield: np.ndarray | None = None,
+    darkfield: np.ndarray | float | int | None = None,
+    poly_order: int | None = 2,
+    preserve_mean: bool = True,
+) -> np.ndarray | ImagePlus:
+    """Correct uneven illumination by darkfield subtraction and flatfield division."""
+    from pyfiji.ext.deconvolution import shading_correction as _shading_correction
+
+    return _shading_correction(
+        image,
+        flatfield=flatfield,
+        darkfield=darkfield,
+        poly_order=poly_order,
+        preserve_mean=preserve_mean,
+    )
+
+
+def save_nifti(
+    imp_or_arr: ImagePlus | np.ndarray,
+    path: str | os.PathLike[str],
+    *,
+    compress: bool | None = None,
+) -> pathlib.Path:
+    """Save an `ImagePlus` or NumPy array as a NIfTI-1 (`.nii` or `.nii.gz`) file."""
+    from pyfiji.ext.writers import save_nifti as _save_nifti
+
+    return _save_nifti(imp_or_arr, path, compress=compress)
+
+
+def save_mrc(
+    imp_or_arr: ImagePlus | np.ndarray,
+    path: str | os.PathLike[str],
+) -> pathlib.Path:
+    """Save an `ImagePlus` or 2D/3D NumPy array as an MRC2014 / CCP4 (`.mrc`, `.map`) map."""
+    from pyfiji.ext.writers import save_mrc as _save_mrc
+
+    return _save_mrc(imp_or_arr, path)
+
+
+def save_nrrd(
+    imp_or_arr: ImagePlus | np.ndarray,
+    path: str | os.PathLike[str],
+    *,
+    encoding: str = "raw",
+) -> pathlib.Path:
+    """Save an `ImagePlus` or NumPy array as an NRRD (`NRRD0004`, `.nrrd`) file."""
+    from pyfiji.ext.writers import save_nrrd as _save_nrrd
+
+    return _save_nrrd(imp_or_arr, path, encoding=encoding)
+
+
+def build_qc_montage(
+    images: Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]],
+    *,
+    cols: int | None = None,
+    tile_size: int | tuple[int, int] = 128,
+    pad: int = 4,
+    normalize: bool = True,
+    bg: int = 24,
+) -> np.ndarray:
+    """Build a `(H, W, 3)` `uint8` RGB contact sheet from `ImagePlus` or NumPy arrays."""
+    from pyfiji.ext.reporting import build_qc_montage as _build_qc_montage
+
+    return _build_qc_montage(
+        images,
+        cols=cols,
+        tile_size=tile_size,
+        pad=pad,
+        normalize=normalize,
+        bg=bg,
+    )
+
+
+def export_qc_report(
+    images_or_summary: (
+        ImagePlus
+        | np.ndarray
+        | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]]
+        | Mapping[str, Any]
+    ),
+    output_path: str | os.PathLike[str],
+    *,
+    title: str = "PyFiji QC Report",
+    include_montage: bool = True,
+    include_histograms: bool = True,
+    include_bids_json: bool = False,
+    images: Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | None = None,
+    metadata: Mapping[str, Any] | None = None,
+) -> pathlib.Path:
+    """Write a self-contained HTML QC report (and optional sibling `.bids.json` sidecar)."""
+    from pyfiji.ext.reporting import export_qc_report as _export_qc_report
+
+    return _export_qc_report(
+        images_or_summary,
+        output_path,
+        title=title,
+        include_montage=include_montage,
+        include_histograms=include_histograms,
+        include_bids_json=include_bids_json,
+        images=images,
+        metadata=metadata,
+    )
+
+
+def run_fiji_python(
+    code: str,
+    *,
+    arg: str = "",
+    extra_globals: Mapping[str, Any] | None = None,
+    params: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Execute a Fiji-style Python/Jython script with an isolated `ij` module shim."""
+    from pyfiji.ext.scripting import run_fiji_python as _run_fiji_python
+
+    return _run_fiji_python(
+        code,
+        arg=arg,
+        extra_globals=extra_globals,
+        params=params,
+    )
+
+
+def macro_to_python(macro_code: str) -> str:
+    """Translate an ImageJ 1.x `.ijm` macro string into executable PyFiji Python code."""
+    from pyfiji.ext.scripting import macro_to_python as _macro_to_python
+
+    return _macro_to_python(macro_code)
+
+
+def register_python_extensions(
+    funcs: Mapping[str, Any] | None = None,
+    *,
+    plugin_name: str = "PythonExtensions",
+    aliases: Sequence[str] = ("Python", "PyFiji", "pyfiji", "PythonExtension"),
+):
+    """Register Python callables as an IJ1 `MacroExtension` plugin (`Ext.install(...)`)."""
+    from pyfiji.ext.scripting import (
+        register_python_extensions as _register_python_extensions,
+    )
+
+    return _register_python_extensions(
+        funcs,
+        plugin_name=plugin_name,
+        aliases=aliases,
+    )
