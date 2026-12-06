@@ -57,6 +57,8 @@ PUBLIC_DISPLAY_FREE_MODULES = (
     "pyfiji.ext.virtual_stack",
     "pyfiji.ext.batch",
     "pyfiji.ext.zarr_writer",
+    "pyfiji.ext.analysis3d",
+    "pyfiji.ext.registration",
     "ij",
 )
 

@@ -67,7 +67,7 @@ from __future__ import annotations
 import os
 import threading
 
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtWidgets import QApplication, QFileDialog
 
 from pyfiji.ij1 import open_dialog
 from pyfiji.ui.command_thread import marshal, marshal_thread_is_current
@@ -82,9 +82,14 @@ _parent = None
 #: object and not a boolean**, for the reason `install` gives.
 _connected_to = None
 
+#: Captured originals so `run_open_multiple` can stay headless-safe when Qt is not
+#: running while still honouring monkeypatched `QFileDialog.getOpenFileNames` in tests.
+_REAL_QFILE_DIALOG = QFileDialog
+_REAL_GET_OPEN_FILE_NAMES = QFileDialog.getOpenFileNames
+
 
 def install(main_window=None):
-    """Point `ij1/open_dialog.show_listener` at this module.
+    """Point `ij1/open_dialog.show_listener` and `open_multiple_listener` at this module.
 
     Called once, by the main window, alongside `Marshal.install_ij` and
     `ui.generic_dialog.install`. A test that wants no dialog on screen simply never
@@ -93,6 +98,7 @@ def install(main_window=None):
     global _parent, _connected_to
     _parent = main_window
     open_dialog.show_listener = _show
+    open_dialog.open_multiple_listener = _marshal_open_multiple
     # **Idempotent per Marshal, and both halves of that were learned by getting it wrong.**
     #
     # A Qt signal keeps every receiver it is given, so calling `install` twice would run
@@ -115,6 +121,22 @@ def install(main_window=None):
     if _connected_to is not current:
         current.file_dialog.connect(_open)
         _connected_to = current
+
+
+def uninstall():
+    """Clear `ij1/open_dialog` listeners installed by `install` and disconnect the Marshal."""
+    global _parent, _connected_to
+    if open_dialog.show_listener is _show:
+        open_dialog.show_listener = None
+    if open_dialog.open_multiple_listener is _marshal_open_multiple:
+        open_dialog.open_multiple_listener = None
+    if _connected_to is not None:
+        try:
+            _connected_to.file_dialog.disconnect(_open)
+        except (RuntimeError, TypeError):
+            pass
+        _connected_to = None
+    _parent = None
 
 
 def _show(title, directory, file_name):
@@ -145,6 +167,42 @@ def _show(title, directory, file_name):
             "this Marshal — see its connection guard")
     box["done"].wait()
     return box["picked"]
+
+
+def _marshal_open_multiple(
+    title: str = "Open...", default_dir: str | None = None
+) -> list[str]:
+    """`Opener.openMultiple()`'s dialog hop over the Marshal. Blocks until dismissed."""
+    if not marshal_thread_is_current() and QApplication.instance() is None:
+        return run_open_multiple(title, default_dir)
+    box: dict = {"done": threading.Event(), "picked": [], "multi": True}
+    marshal().file_dialog.emit((title, default_dir, None, box))
+    if marshal_thread_is_current() and not box["done"].is_set():
+        raise RuntimeError(
+            "Marshal.file_dialog was emitted on its own thread and nothing received it, "
+            "so the dialog can never answer. ui/open_dialog.install has not run against "
+            "this Marshal — see its connection guard")
+    box["done"].wait()
+    return list(box["picked"])
+
+
+def run_open_multiple(
+    title: str = "Open...", default_dir: str | None = None
+) -> list[str]:
+    """Multi-select file chooser backed by `QFileDialog.getOpenFileNames`.
+
+    Headless-safe: returns `[]` when no `QApplication` is running and `getOpenFileNames`
+    has not been substituted by a test.
+    """
+    if (
+        QApplication.instance() is None
+        and QFileDialog is _REAL_QFILE_DIALOG
+        and QFileDialog.getOpenFileNames is _REAL_GET_OPEN_FILE_NAMES
+    ):
+        return []
+    start = default_dir or ""
+    paths, _selected_filter = QFileDialog.getOpenFileNames(_parent, title, start)
+    return [p.replace("/", os.sep) for p in paths if p] if paths else []
 
 
 def run_open(parent, title, directory, file_name):
@@ -180,9 +238,13 @@ def _open(payload):
     """
     title, directory, file_name, box = payload
     try:
-        path = run_open(_parent, title, directory, file_name)
-        if path:
-            box["picked"] = split_picked(path)
+        if box.get("multi"):
+            paths = run_open_multiple(title, directory)
+            box["picked"] = [p.replace("/", os.sep) for p in paths if p] if paths else []
+        else:
+            path = run_open(_parent, title, directory, file_name)
+            if path:
+                box["picked"] = split_picked(path)
     finally:
         box["done"].set()
 

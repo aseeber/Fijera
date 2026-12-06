@@ -125,6 +125,7 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 
 from pyfiji.ij1 import java_math
 from pyfiji.ij1 import macro_constants as mc
@@ -182,6 +183,25 @@ _FONT_STYLES = ("PLAIN", "BOLD", "ITALIC", "BOLDITALIC")
 
 #: `macro_constants.NUMERIC_FUNCTIONS` ("roiManager", 1048).
 _ROI_MANAGER = 1048
+
+#: Test/UI seam for `is("caps lock")` (`Functions.getCapsLockState`, `Functions.java:4908-4914`).
+#: When `None`, Windows queries `GetKeyState(VK_CAPS_LOCK)` (`0x14 & 1`) and non-Windows returns `False`.
+caps_lock_listener = None
+
+
+def _get_caps_lock_state() -> bool:
+    """`Functions.getCapsLockState()`, `Functions.java:4908-4914`."""
+    if caps_lock_listener is not None:
+        return bool(caps_lock_listener())
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            return bool(ctypes.windll.user32.GetKeyState(0x14) & 1)
+        except Exception:
+            return False
+    return False
+
 
 #: Batch 26 (`B26-3`) built-in IDs present in `macro_constants` tables without module constants.
 _INVERT = 301
@@ -2480,10 +2500,7 @@ class Functions:
         if "composite" in arg:
             return 1.0 if self.get_image().composite else 0.0
         if "caps" in arg:
-            raise NotTranscribed(
-                "is(\"caps lock\") reads Toolkit.getLockingKeyState "
-                "(Functions.java:4908-4914), a keyboard state no module of ij1/ asks for "
-                "and that this port has no toolkit to answer")
+            return 1.0 if _get_caps_lock_state() else 0.0
         if "change" in arg:
             return 1.0 if self.get_image().changes else 0.0
         if "binary" in arg:
@@ -3454,30 +3471,11 @@ class Functions:
         handled, pre_result = arr_tbl.do_file_pre_fold(self, name)
         if handled:
             return pre_result
-        if (name in Functions.FILE_MEMBERS_ABSENT                 # :4348-4404
-                or name.startswith(Functions.FILE_PREFIXES_ABSENT)):
-            raise NotTranscribed(
-                f"File.{name} is one of the {Functions.FILE_ABSENT_COUNT} members of "
-                f"Functions.doFile (Functions.java:4348-4440) this port does not have -- "
-                f"IJ.openUrlAsString and OpenDialog file chooser. "
-                f"It is one of the "
-                f"{len(Functions.FILE_MEMBERS_ABSENT) + len(Functions.FILE_PREFIXES_ABSENT)}"
-                f" above :4406's `new File(getStringArg())`, so its argument is unread. "
-                f"The {len(Functions.FILE_MEMBERS) + len(Functions.FILE_PREFIXES)} in "
-                f"Functions.FILE_MEMBERS/FILE_PREFIXES are built")
         # `:4406` — the fold. Every member below here shares this one argument read.
         path = self.get_string_arg()                              # :4406
         handled, post_result = arr_tbl.do_file_post_fold(self, name, path)
         if handled:
             return post_result
-        if (name in Functions.FILE_MEMBERS_ABSENT2                # :4407-4439
-                or name.startswith(Functions.FILE_PREFIXES_ABSENT2)):
-            raise NotTranscribed(
-                f"File.{name} is one of the {Functions.FILE_ABSENT_COUNT} members of "
-                f"Functions.doFile (Functions.java:4348-4440) this port does not have. It "
-                f"is one of the {len(Functions.FILE_MEMBERS_ABSENT2)} below :4406's "
-                f"`new File(getStringArg())`, so it has already consumed its argument. "
-                f"The {len(Functions.FILE_MEMBERS)} in Functions.FILE_MEMBERS are built")
         self.interp.error(f"Unrecognized File function {name}")   # :4440
         return None
 
