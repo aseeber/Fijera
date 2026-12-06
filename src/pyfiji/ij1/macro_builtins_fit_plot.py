@@ -6,7 +6,7 @@ together with the `Plot` helpers for `Plot.showValues`/`showValuesWithLabels`
 (`Plot.java:3823-4015`, `PlotWindow.java:767-775`).
 
 All `Plot.*` macro subcommands are wired except `makeHighResolution` (fractional font
-scaling refused per `#18`) and `enableLive` (requires live `PlotWindow` re-plotting).
+scaling refused per `#18`).
 """
 from __future__ import annotations
 
@@ -305,10 +305,7 @@ def do_plot(func) -> float:
     if name in ("addText", "drawLabel"):                          # :2285
         return _add_plot_text(func, current_plot)                 # :2286
     if name == "enableLive":                                      # :2287
-        _refuse_plot_member(
-            "enableLive",
-            "PlotWindow.enableLivePlot, Plot.java / Functions.java:2287-2288",
-        )
+        return _enable_live_plot(func, current_plot)              # :2288
     if name == "update":                                          # :2289
         return _update_plot(func, current_plot)                   # :2290
     if func.plot is None:                                         # :2293
@@ -748,6 +745,111 @@ def _replace_plot(func, plot_obj) -> float:                       # :2717-2724
     y = func.get_last_array()
     plot_obj.replace(index, shape, x, y)
     return float("nan")
+
+
+class _LivePlotListener:
+    """`PlotWindow` live-plot `ImageListener` & `RoiListener` (`PlotWindow.java:789-893`)."""
+
+    def __init__(self, pw, imp, plot_obj, plot_maker, src_imp):
+        self.pw = pw
+        self.imp = imp
+        self.plot = plot_obj
+        self.plot_maker = plot_maker
+        self.src_imp = src_imp
+        self.active = True
+
+    def _refresh(self) -> None:
+        from pyfiji.ij1 import plot as plot_mod
+
+        if not self.active or self.plot_maker is None:
+            return
+        new_plot = self.plot_maker.get_plot()                     # :881
+        if new_plot is not None and len(new_plot.all_plot_objects) > 0:  # :882
+            flags = (
+                self.plot.template_flags
+                | plot_mod.COPY_SIZE
+                | plot_mod.COPY_LABELS
+                | plot_mod.COPY_AXIS_STYLE
+                | plot_mod.COPY_CONTENTS_STYLE
+                | plot_mod.COPY_LEGEND
+                | plot_mod.COPY_EXTRA_OBJECTS
+            )                                                     # :883-884
+            new_plot.use_template(self.plot, flags)               # :883
+            new_plot.set_plot_maker(self.plot_maker)              # :885
+            self.plot = new_plot
+            self.pw.plot = new_plot                               # :886
+            if hasattr(self.pw, "canvas") and isinstance(self.pw.canvas, plot_mod.Plot):
+                self.pw.canvas = new_plot                         # :887
+            plane = new_plot.get_processor()                      # :888
+            if plane is not None and self.imp is not None:        # :889
+                self.imp.set_processor(None, plane.pixels, plane.image_type)  # :890
+                new_plot.set_image_plus(self.imp)                 # :891
+                self.imp.set_plot(new_plot)
+
+    def roi_modified(self, img, _id: int) -> None:                # :848-854
+        if img is self.src_imp:
+            self._refresh()
+
+    def image_opened(self, _imp) -> None:                         # :857-858
+        pass
+
+    def image_updated(self, imp) -> None:                         # :861-866
+        if imp is self.src_imp:
+            self._refresh()
+
+    def image_closed(self, imp) -> None:                          # :869-875
+        if imp is self.src_imp or imp is self.imp:
+            self.disable()
+            self.src_imp = None
+            self.plot_maker = None
+
+    def disable(self) -> None:                                    # :830-844
+        from pyfiji.ij1 import image_plus, roi as roi_mod
+
+        if not self.active:
+            return
+        self.active = False
+        image_plus.remove_image_listener(self)                    # :837
+        roi_mod.remove_roi_listener(self)                         # :838
+        if getattr(self.pw, "_live_plot_listener", None) is self:
+            self.pw._live_plot_listener = None
+
+
+def _enable_live_plot_on_window(pw, plot_obj, imp, enable: bool) -> None:
+    """`PlotWindow.enableLivePlot(boolean)`, `PlotWindow.java:791-844`."""
+    from pyfiji.ij1 import image_plus, roi as roi_mod
+
+    if plot_obj is None or plot_obj.plot_maker is None:           # :792
+        return
+    existing = getattr(pw, "_live_plot_listener", None)
+    if enable and (existing is None or not existing.active):      # :794-795
+        plot_maker = plot_obj.plot_maker                          # :809-810
+        src_imp = (
+            plot_maker.get_source_image()
+            if hasattr(plot_maker, "get_source_image")
+            else None
+        )                                                         # :812
+        if src_imp is None:                                       # :813-814
+            return
+        listener = _LivePlotListener(pw, imp, plot_obj, plot_maker, src_imp)
+        pw._live_plot_listener = listener
+        image_plus.add_image_listener(listener)                   # :822
+        roi_mod.add_roi_listener(listener)                        # :823
+    elif not enable and existing is not None and existing.active:  # :796-797
+        existing.disable()
+
+
+def _enable_live_plot(func, current_plot) -> float:               # :2726-2733
+    """`Functions.enableLivePlot(Plot)`, `Functions.java:2726-2733`."""
+    b = func.interp.get_boolean()                                 # :2727
+    imp = current_plot.imp if current_plot.imp is not None else current_plot.get_image_plus()  # :2728
+    pw = imp.win if imp is not None else None                     # :2729
+    if pw is not None:                                            # :2730
+        if hasattr(pw, "enable_live_plot"):
+            pw.enable_live_plot(b)                                # :2731
+        else:
+            _enable_live_plot_on_window(pw, current_plot, imp, b)
+    return float("nan")                                           # :2732
 
 
 # ---------------------------------------------------------------------------

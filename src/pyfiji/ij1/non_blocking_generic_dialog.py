@@ -67,12 +67,11 @@ Three of the class's statements are named absences rather than lines:
 * **`instance = this` (`:19`)** — `GenericDialog.instance` (`GenericDialog.java:1854`) is
   a static this port does not keep. `getInstance()` has no caller here, and the subclass's
   only contribution is claiming the field *earlier* than the superclass does.
-* **the image-window listener (`:34-45`, removed at `:77-81`)** — `imp` is written by
-  `GUI.newNonBlockingDialog(String,ImagePlus)` alone (`GUI.java:289`) and
-  `ui/image_window.ImageWindow` carries no `addWindowListener`. `gui
-  .new_non_blocking_dialog` refuses on that statement by `IMAGE_LISTENER_ABSENT`'s name,
-  which is why the **one**-argument door is built end to end and the two-argument one is
-  one statement short of it — and why `imp` below has no writer here.
+* **the image-window listener (`:34-45`, removed at `:77-81`)** — built: `imp` is
+  written by `GUI.newNonBlockingDialog(String,ImagePlus)` (`GUI.java:289`), and
+  `show_dialog` wires both `win.add_window_listener` (for `window_closed`) and
+  `image_plus.add_image_listener` (for `image_closed`) so closing the associated
+  image cancels and disposes the dialog; `dispose` removes both listeners.
 
 ONE STATEMENT THE INVENTORY DESCRIBES AND THIS CLASS DOES NOT HAVE
 ==================================================================
@@ -95,19 +94,48 @@ from __future__ import annotations
 
 import threading
 
-from pyfiji.ij1 import window_manager
+from pyfiji.ij1 import image_plus, window_manager
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 
-#: `:34-45`'s `WindowListener`, as a sentence. Declared here, where the statement it names
-#: belongs, and raised by `gui.new_non_blocking_dialog`, where the field it needs is
-#: written — one sentence, so the two cannot drift.
-IMAGE_LISTENER_ABSENT = (
-    "a java.awt.WindowListener on an image window, which "
-    "NonBlockingGenericDialog.showDialog:38-43 adds so that closing the image cancels "
-    "the dialog (NonBlockingGenericDialog.java:34-45, removed again at :77-81). "
-    "ui/image_window.ImageWindow has no addWindowListener, and this dialog's imp field "
-    "is written only by GUI.newNonBlockingDialog(String,ImagePlus) at GUI.java:289")
+
+class _ImageCloseListener:
+    """`WindowAdapter` / `ImageListener` closing the dialog when `imp` closes (`:38-43`)."""
+
+    def __init__(self, gd: "NonBlockingGenericDialog", imp):
+        self.gd = gd
+        self.imp = imp
+
+    def window_opened(self, _e):
+        pass
+
+    def window_closing(self, _e):
+        pass
+
+    def window_closed(self, _e):                                      # :39
+        self.gd.cancel_dialog_and_close()                             # :40
+
+    def window_iconified(self, _e):
+        pass
+
+    def window_deiconified(self, _e):
+        pass
+
+    def window_activated(self, _e):
+        pass
+
+    def window_deactivated(self, _e):
+        pass
+
+    def image_opened(self, _imp):
+        pass
+
+    def image_updated(self, _imp):
+        pass
+
+    def image_closed(self, closed_imp):
+        if closed_imp is self.imp:
+            self.gd.cancel_dialog_and_close()
 
 
 class NonBlockingGenericDialog(GenericDialog):
@@ -164,7 +192,20 @@ class NonBlockingGenericDialog(GenericDialog):
         super().show_dialog()                                         # :23
         if self.macro:                                                # :24
             return                                                    # :25
+        if self.imp is not None:                                      # :34
+            win = self.imp.win                                        # :35
+            if win is not None:                                       # :36
+                listener = _ImageCloseListener(self, self.imp)        # :38-42
+                self.window_listener = listener
+                if hasattr(win, "add_window_listener"):
+                    win.add_window_listener(listener)                 # :43
+                image_plus.add_image_listener(listener)
         self._dismissed.wait()                                        # :47
+
+    def cancel_dialog_and_close(self):
+        """`cancelDialogAndClose()`, NonBlockingGenericDialog.java:51-54."""
+        self.was_canceled = True                                      # :53
+        self.dismissed()                                              # :53, :59/65/71
 
     def add_to_window_menu(self):
         """`:26-33` — the guard and the `Runnable` it queues, on the event thread.
@@ -244,6 +285,12 @@ class NonBlockingGenericDialog(GenericDialog):
         """
         super().dispose()                                             # :75
         window_manager.WindowManager.remove_window(self)              # :76
+        if self.imp is not None and self.window_listener is not None:  # :77-81
+            win = self.imp.win                                        # :78
+            if win is not None and hasattr(win, "remove_window_listener"):
+                win.remove_window_listener(self.window_listener)      # :80
+            image_plus.remove_image_listener(self.window_listener)
+            self.window_listener = None
 
     # -- windowActivated, :95-100 ------------------------------------------
     def window_activated(self):

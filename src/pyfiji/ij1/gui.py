@@ -240,28 +240,19 @@ def new_non_blocking_dialog(title, imp):
     during `showDialog` (`GenericDialog.java:1854`); the subclass merely claims it
     earlier, and nothing here calls `getInstance()` in between.
 
-    Returns the dialog. **The non-blocking arm now stops one statement in**, at `:289`'s
-    `gd.imp = imp` — [#536](https://github.com/aseeber/PyFiji/issues/536) built the class
-    this arm constructs, so what is left of the refusal is the single field that arm
-    writes and the window listener `showDialog` installs from it. The sentence is
-    `non_blocking_generic_dialog.IMAGE_LISTENER_ABSENT`, declared beside the statement it
-    names. ~~*"PyFiji builds the else-arm's plain GenericDialog"*~~ — true of the whole
-    subclass until #536, and now true of one statement of it. See
-    `docs/wayfinder/non-blocking-dialogs.md`.
+    Returns the dialog (`NonBlockingGenericDialog` with `gd.imp = imp` when
+    `Prefs.nonBlockingFilterDialogs` is true and `imp` has a window; otherwise
+    plain `GenericDialog`).
     """
     from pyfiji.ij1 import non_blocking_generic_dialog as nbgd
     from pyfiji.ij1 import generic_dialog, prefs
-    from pyfiji.ij1.shortfall import NotTranscribed
 
     if (prefs.bit(prefs.NON_BLOCKING_DIALOGS_BIT)                    # :287
             and imp is not None
             and imp.win is not None):
         gd = nbgd.NonBlockingGenericDialog(title)                    # :288
-        raise NotTranscribed(                                        # :289
-            f"PyFiji has no {nbgd.IMAGE_LISTENER_ABSENT}; the dialog GUI.java:288 builds "
-            f"is here and {gd.title!r} is the title it was built with, so clearing "
-            f"Edit > Options > Misc > 'Non-blocking filter dialogs' is what gets this "
-            f"row back to the plain GenericDialog the arm below returns")
+        gd.imp = imp                                                 # :289
+        return gd                                                    # :290
     return generic_dialog.GenericDialog(title)                       # :292
 
 
