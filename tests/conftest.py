@@ -986,6 +986,9 @@ def _no_leaked_b35_state():
         scripting_mod = sys.modules.get("pyfiji.ext.scripting")
         if scripting_mod is not None and hasattr(scripting_mod, "unregister_python_extensions"):
             scripting_mod.unregister_python_extensions()
+        pipeline_mod = sys.modules.get("pyfiji.ext.pipeline")
+        if pipeline_mod is not None and hasattr(pipeline_mod, "clear_custom_steps"):
+            pipeline_mod.clear_custom_steps()
 
 
 @pytest.fixture(autouse=True)
