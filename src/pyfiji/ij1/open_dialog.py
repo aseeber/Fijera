@@ -185,6 +185,11 @@ def reset() -> None:
 #: rather than failing inside Qt — the same seam shape `generic_dialog.show_listener` has.
 show_listener = None
 
+#: `ui/open_dialog.install` points this at the function that puts a multi-select file
+#: dialog on screen (`Opener.openMultiple`, `Opener.java:181-222`). `None` in headless
+#: runs, in which case `open_multiple` returns `[]` without raising.
+open_multiple_listener = None
+
 
 def j_open(title, path, file_name):
     """OpenDialog.jOpen, OpenDialog.java:94-102 — **not built**, and measured unreachable.
@@ -219,24 +224,48 @@ def j_open(title, path, file_name):
         "one. Reproducing JFileChooser's own widgets is a surface, not a branch")
 
 
-def open_multiple():
-    """Opener.openMultiple, Opener.java:181-222 — **not built**, by name.
+def _split_path(path: str) -> tuple[str, str]:
+    """Split a path at its last `/` or `\\`, preserving the trailing separator on directory."""
+    i = max(path.rfind("/"), path.rfind("\\"))
+    if i >= 0:
+        return path[:i + 1], path[i + 1:]
+    return "", path
 
-    `Commands.run`'s `"open"` takes this and not `Opener.open()` when
-    `Prefs.useJFileChooser && !IJ.macroRunning()` (`Commands.java:24-25`), so it is the
-    *first* fork and `OpenDialog`'s is the second. Measured: forcing the flag true put a
-    `JFileChooser` with `isMultiSelectionEnabled()` **true** on screen, which is this
-    method's `:189` and not `jOpen`'s chooser.
 
-    It lives here rather than in `opener.py` because what makes it unbuilt is the
-    chooser, not the opening: `:213-216` is a loop over `Opener.open(path)`, which
-    PyFiji has. Named in the module that owns the dialog question.
+def open_multiple(default_dir: str | None = None, title: str = "Open...") -> list:
+    """Opener.openMultiple, Opener.java:181-222 — multi-select open via `open_multiple_listener`.
+
+    `Commands.run`'s `"open"` takes this when `Prefs.useJFileChooser && !IJ.macroRunning()`
+    (`Commands.java:24-25`). Obtains selected file paths from
+    `open_multiple_listener(title, default_dir or get_default_directory())`; when
+    `open_multiple_listener` is `None` (headless runs without UI installed) or returns an
+    empty/None selection (canceled), returns `[]` without raising `NotTranscribed`.
+
+    For each selected path, updates `_default_directory` (when the path carries a
+    directory), `_last_dir`, and `_last_name`, opens the file via `opener.open(path)`, and
+    returns the list of opened objects.
     """
-    raise NotTranscribed(
-        "Opener.openMultiple (Opener.java:181-222) — the multi-select JFileChooser "
-        "Commands.java:24-25 reaches when Prefs.useJFileChooser is true. #61 measured "
-        "the flag false on the target install, so this is the arm Fiji does not take; "
-        "its opening half is Opener.open(path), which PyFiji has")
+    if open_multiple_listener is None:
+        return []
+    paths = open_multiple_listener(title, default_dir or get_default_directory())
+    if not paths:
+        return []
+    from pyfiji.ij1 import opener
+
+    opened: list = []
+    for raw_path in paths:
+        if not raw_path:
+            continue
+        path_str = str(raw_path)
+        directory, name = _split_path(path_str)
+        if directory:
+            set_default_directory(directory)                      # :212
+        set_last_directory(directory)
+        set_last_name(name)
+        imp = opener.open(path_str)                               # :215
+        if imp is not None:
+            opened.append(imp)
+    return opened
 
 
 class OpenDialog:
