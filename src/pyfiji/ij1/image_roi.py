@@ -57,8 +57,9 @@ so `roi_encoder.save_image_roi` and `roi_decoder.get_image_roi` round-trip `Imag
 """
 from __future__ import annotations
 
+import numpy as np
+
 from pyfiji.ij1 import roi as roi_module, roi_decoder
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `Color.black`, which `ImageRoi`'s two constructors both assign (`:23`, `:31`) and which
 #: `docs/wayfinder/image-census.pristine.a.tsv:123` records as the installed ROI's
@@ -176,60 +177,140 @@ def get_zero_transparent(roi):
     return roi.zero_transparent
 
 
+def new_from_image(x, y, img):
+    """`ImageRoi(int,int,BufferedImage)`, `ImageRoi.java:20-24`."""
+    cp = _image_to_color_processor(img)
+    out = roi_module.Roi(x, y, cp.width, cp.height)                # :21
+    out.image = img                                                # :22
+    out.processor = None
+    out.subtype = roi_decoder.SUBTYPE_IMAGE
+    out.stroke_color = BLACK                                       # :23
+    return out
+
+
+def _image_to_color_processor(img):
+    """Convert a `Plane`, `ImagePlus`, `AwtImage`, or ndarray to a `COLOR_RGB` `Plane`."""
+    from pyfiji.ij1 import (color_processor, image_plus,             # noqa: PLC0415
+                            image_processor, type_converter)
+
+    if isinstance(img, image_processor.Plane):
+        return _ensure_color_processor(img)
+    if isinstance(img, image_plus.ImagePlus):
+        return _ensure_color_processor(img.processor())
+    if hasattr(img, "n_bands") and hasattr(img, "pixels"):
+        imp = image_plus.ImagePlus.from_awt_image("", img)
+        return _ensure_color_processor(imp.processor())
+    arr = np.asarray(img)
+    if arr.ndim == 3 and arr.shape[2] == 3:
+        return image_processor.Plane(
+            color_processor.pack_rgb(arr.astype(np.uint8)),
+            image_plus.COLOR_RGB,
+        )
+    if arr.ndim == 3 and arr.shape[2] == 4:
+        a = arr[..., 3].astype(np.uint32) << 24
+        r = arr[..., 0].astype(np.uint32) << 16
+        g = arr[..., 1].astype(np.uint32) << 8
+        b = arr[..., 2].astype(np.uint32)
+        return image_processor.Plane(a | r | g | b, image_plus.COLOR_RGB)
+    if arr.ndim == 2:
+        if arr.dtype == np.uint32:
+            return image_processor.Plane(arr.copy(), image_plus.COLOR_RGB)
+        if arr.dtype == np.uint16:
+            return _ensure_color_processor(
+                image_processor.Plane(arr, image_plus.GRAY16))
+        return _ensure_color_processor(
+            image_processor.Plane(arr.astype(np.uint8), image_plus.GRAY8))
+    raise TypeError(f"Unsupported image for ImageRoi: {type(img)!r}")
+
+
+def _ensure_color_processor(plane):
+    """Return a `COLOR_RGB` `Plane` copy matching `new ColorProcessor(ip.createImage())`."""
+    from pyfiji.ij1 import (color_processor, image_plus,             # noqa: PLC0415
+                            image_processor, lut as lut_mod, type_converter)
+
+    if plane.image_type == image_plus.COLOR_RGB:
+        return image_processor.Plane(
+            np.asarray(plane.pixels, dtype=np.uint32).copy(),
+            image_plus.COLOR_RGB,
+        )
+    if plane.palette is not None and plane.image_type in (
+            image_plus.GRAY8, image_plus.COLOR_256):
+        palette = np.asarray(plane.palette, dtype=np.uint8)
+        idx = np.asarray(plane.pixels, dtype=np.intp)
+        return image_processor.Plane(
+            color_processor.pack_rgb(palette[idx]),
+            image_plus.COLOR_RGB,
+        )
+    rgb_plane = type_converter.convert_to_rgb(plane)
+    if rgb_plane is plane:
+        return image_processor.Plane(
+            np.asarray(plane.pixels, dtype=np.uint32).copy(),
+            image_plus.COLOR_RGB,
+        )
+    if rgb_plane.image_type == image_plus.COLOR_RGB:
+        return image_processor.Plane(
+            np.asarray(rgb_plane.pixels, dtype=np.uint32).copy(),
+            image_plus.COLOR_RGB,
+        )
+    palette = lut_mod.grayscale().palette
+    idx = np.asarray(rgb_plane.pixels, dtype=np.intp)
+    return image_processor.Plane(
+        color_processor.pack_rgb(np.asarray(palette)[idx]),
+        image_plus.COLOR_RGB,
+    )
+
+
+def _make_zero_transparent(plane, transparent):
+    """`ImageRoi.makeZeroTransparent(ImageProcessor, boolean)`, `ImageRoi.java:108-122`."""
+    from pyfiji.ij1 import color_processor, image_plus, image_processor  # noqa: PLC0415
+
+    cp = _ensure_color_processor(plane)
+    if transparent:                                                # :109
+        packed = np.asarray(cp.pixels, dtype=np.uint32).copy()
+        rw, gw, bw = color_processor.weighting_factors()
+        r = ((packed >> 16) & 0xFF).astype(np.float64)
+        g = ((packed >> 8) & 0xFF).astype(np.float64)
+        b = (packed & 0xFF).astype(np.float64)
+        # `ColorProcessor.getPixelValue(x, y)` returns `(float)(r*rWeight + g*gWeight + b*bWeight)`.
+        v = (r * rw + g * gw + b * bw).astype(np.float32)         # :113
+        opaque = v > 1.0                                           # :114
+        packed = np.where(
+            opaque,
+            packed | np.uint32(0xFF000000),                        # :115
+            packed & np.uint32(0x00FFFFFF),                        # :117
+        ).astype(np.uint32)
+        return image_processor.Plane(packed, image_plus.COLOR_RGB)
+    return cp
+
+
 def set_zero_transparent(roi, zero_transparent):
-    """`ImageRoi.setZeroTransparent(boolean)`, ImageRoi.java:96-102.
-
-        if (this.zeroTransparent!=zeroTransparent) {
-            ip = makeZeroTransparent(new ColorProcessor(img), zeroTransparent);
-            img = ip.createImage();
-        }
-        this.zeroTransparent = zeroTransparent;
-
-    **The guard is the whole of why this runs at all here.** `makeZeroTransparent`
-    (`:108-122`) sets a `DirectColorModel` with an alpha mask and then walks every pixel
-    turning the alpha bits on or off, and ADR 0007 §3 gives a `Plane` a `palette` and no
-    alpha channel — so the body is refused. The guard is ij1's own and it is false whenever
-    the new value equals the old, which is the call `OverlayCommands.addImage:239` makes on
-    every row the effect sweep drove: `zeroTransparent` is pinned false at `:192` under a
-    macro and the field starts false.
-
-    So this is not an arm carved out to make a row pass. It is ij1's test, transcribed,
-    with the body behind it named — the same shape `overlay_commands._delete_after_add`
-    takes on `brushRoi`, where a non-composite selection cannot reach the raise.
-    """
+    """`ImageRoi.setZeroTransparent(boolean)`, `ImageRoi.java:96-102`."""
+    zero_transparent = bool(zero_transparent)
     if roi.zero_transparent != zero_transparent:                   # :97
-        raise NotTranscribed(
-            "PyFiji cannot turn an ImageRoi's zero pixels transparent: "
-            "ImageRoi.makeZeroTransparent (ImageRoi.java:108-122) installs a "
-            "DirectColorModel(32,0x00ff0000,0x0000ff00,0x000000ff,0xff000000) on a "
-            "ColorProcessor and then sets or clears the alpha bits of every pixel, and "
-            "ADR 0007 section 3 gives a Plane a palette and no alpha channel at all. The "
-            "guard at :97 is ij1's: a value equal to the one already held reaches nothing, "
-            "which is every call OverlayCommands.addImage makes under a macro (:192 pins "
-            "it false)")
+        cp = _ensure_color_processor(get_processor(roi))           # :98
+        if zero_transparent:
+            roi.processor = _make_zero_transparent(cp, True)       # :98-99
+        else:
+            roi.processor = cp.like(
+                np.asarray(cp.pixels, dtype=np.uint32) | np.uint32(0xFF000000)
+            )
     roi.zero_transparent = zero_transparent                        # :101
 
 
 def get_processor(roi):
-    """`ImageRoi.getProcessor()`, ImageRoi.java:132-139.
+    """`ImageRoi.getProcessor()`, `ImageRoi.java:132-139`."""
+    if roi.processor is not None:                                  # :133
+        return roi.processor                                       # :134
+    if getattr(roi, "image", None) is not None:                    # :135-137
+        roi.processor = _image_to_color_processor(roi.image)
+        return roi.processor
+    from pyfiji.ij1 import image_plus, image_processor             # noqa: PLC0415
 
-        if (ip!=null) return ip;
-        else { ip = new ColorProcessor(img); return ip; }
-
-    **One arm, and the other is unreachable rather than skipped.** `ip` is null only on a
-    ROI built from the `BufferedImage` constructor (`:20-24`), which nothing in ij1 or in
-    PyFiji calls — `RoiDecoder.getImageRoi:502` and both `addImage` doors use the processor
-    form, which assigns it at `:30`. So the `else` would be rebuilding a processor out of an
-    AWT image this port does not keep, for a ROI it cannot construct.
-    """
-    if roi.processor is None:                                      # :133
-        raise NotTranscribed(
-            "PyFiji has no java.awt.Image for an ImageRoi built without a processor: "
-            "ImageRoi.getProcessor's else arm (ImageRoi.java:136-137) is "
-            "new ColorProcessor(img), and img is set only by the BufferedImage "
-            "constructor (:20-24), which neither RoiDecoder.getImageRoi nor either "
-            "OverlayCommands.addImage door calls")
-    return roi.processor                                           # :134
+    roi.processor = image_processor.Plane(                         # :136-137
+        np.zeros((max(0, int(roi.height)), max(0, int(roi.width))), dtype=np.uint32),
+        image_plus.COLOR_RGB,
+    )
+    return roi.processor
 
 
 def set_processor(roi, processor):
@@ -305,28 +386,111 @@ def get_serialized_image(roi):
     return file_saver.FileSaver(imp).serialize()                   # :80
 
 
-def draw(roi, graphics=None):
-    """`ImageRoi.draw(Graphics)`, ImageRoi.java:34-58 — refused: it is Java2D entire.
+def draw(roi, graphics=None, sx=None, sy=None, sw=None, sh=None, mag=1.0,
+         overlay=False):
+    """`ImageRoi.draw(Graphics)`, `ImageRoi.java:34-58` — SRC_OVER alpha-composited draw."""
+    if graphics is None:
+        raise ValueError("ImageRoi.draw requires a graphics/Painter target")
+    from pyfiji.ij1 import image_processor                         # noqa: PLC0415
 
-    A `Graphics2D` cast, an `AlphaComposite` swapped in and out, a `ColorProcessor.rotate`
-    at `interpolate` for a non-zero angle, and `g.drawImage(img2, …)` scaled between two
-    screen rectangles. `docs/wayfinder/canvas-pixels.md` is this project's surface for that
-    layer. ~~`ImagePlus.flatten` is the mechanism name the four `Image > Overlay > Flatten`
-    family labels wait on~~ — that method is **built** since
-    [#526](https://github.com/aseeber/PyFiji/issues/526) and this absence survived it
-    untouched, which is the sharper reading: `RasterPainter` draws four Java2D primitives
-    exactly and `AlphaComposite` is none of them, so an `ImageRoi` hung on an overlay stops
-    a flatten that a rectangle beside it would not.
+    sx1 = int(roi.x) if sx is None else int(sx)                    # :54
+    sy1 = int(roi.y) if sy is None else int(sy)
+    dw = max(0, int(roi.width * mag)) if sw is None else max(0, int(sw))
+    dh = max(0, int(roi.height * mag)) if sh is None else max(0, int(sh))
+    opacity = max(0.0, min(1.0, float(roi.opacity)))               # :40-43
 
-    `isActiveOverlayRoi()` at `:56` is the second half and is absent for its own reason:
-    `Roi.activeOverlayRoi` occurs exactly twice in all of 1.54p and `ij1/roi.py:end_paste`
-    is where PyFiji records that it has no writer for it.
-    """
-    raise NotTranscribed(
-        "PyFiji has no java.awt.Graphics2D for ImageRoi.draw (ImageRoi.java:34-58): it "
-        "installs an AlphaComposite on the canvas's Graphics2D, rotates a ColorProcessor "
-        "with interpolation when the ROI carries an angle, and scales the result onto the "
-        "screen with g.drawImage. None of the three is a primitive PyFiji draws: "
-        "docs/wayfinder/flatten-reference.tsv measures drawRect, fillRect, an "
-        "axis-aligned drawLine and an odd BasicStroke as reproducible and nothing else, "
-        "and an AlphaComposite is not even a shape")
+    cp = _ensure_color_processor(get_processor(roi))
+    if roi.angle != 0.0:                                           # :45-53
+        cp = image_processor.rotate(
+            cp, roi.angle, method=image_processor.BILINEAR, background=0.0
+        )                                                          # :47-49
+        if roi.zero_transparent:                                   # :50-51
+            cp = _make_zero_transparent(cp, True)
+
+    src_argb = np.asarray(cp.pixels, dtype=np.uint32)
+    if not roi.zero_transparent:
+        # `ColorProcessor.createImage()` uses `DirectColorModel(24, ...)` (no alpha),
+        # so pixels are opaque unless `zeroTransparent` enabled 32-bit alpha.
+        src_argb = src_argb | np.uint32(0xFF000000)
+
+    src_h, src_w = src_argb.shape[:2]
+    if dw > 0 and dh > 0 and src_w > 0 and src_h > 0:
+        if hasattr(graphics, "buffer"):
+            _composite_onto_raster(graphics, src_argb, sx1, sy1, dw, dh, opacity)
+        elif hasattr(graphics, "qp"):
+            _draw_onto_qt(graphics, src_argb, sx1, sy1, dw, dh, opacity)
+        elif hasattr(graphics, "draw_image"):
+            graphics.draw_image(src_argb, sx1, sy1, dw, dh, opacity)
+        elif hasattr(graphics, "ops"):
+            graphics.ops.append(
+                ("draw_image", sx1, sy1, dw, dh, opacity, roi.angle, roi.zero_transparent)
+            )
+    if getattr(roi, "active_overlay_roi", False) and not overlay:  # :56-57
+        plain = roi.clone()
+        plain.subtype = 0
+        roi_module.draw_roi(
+            graphics, sx1, sy1, dw, dh, mag, show_handles=True, roi=plain
+        )
+
+
+def _composite_onto_raster(painter, src_argb: np.ndarray, sx1: int, sy1: int,
+                           dw: int, dh: int, opacity: float) -> None:
+    """Alpha-composite `src_argb` (`0xAARRGGBB`) onto `painter.buffer` with `SRC_OVER`."""
+    buf = painter.buffer
+    buf_h, buf_w = buf.shape[:2]
+    x0 = max(0, sx1)
+    y0 = max(0, sy1)
+    x1 = min(buf_w, sx1 + dw)
+    y1 = min(buf_h, sy1 + dh)
+    if x0 >= x1 or y0 >= y1:
+        return
+    src_h, src_w = src_argb.shape[:2]
+    if dw == src_w and dh == src_h:
+        patch = src_argb[y0 - sy1:y1 - sy1, x0 - sx1:x1 - sx1]
+    else:
+        ys_idx = np.clip(
+            ((np.arange(y0, y1) - sy1) * src_h) // dh, 0, src_h - 1
+        )
+        xs_idx = np.clip(
+            ((np.arange(x0, x1) - sx1) * src_w) // dw, 0, src_w - 1
+        )
+        patch = src_argb[np.ix_(ys_idx, xs_idx)]
+
+    sa_u8 = (patch >> 24) & np.uint32(0xFF)
+    sa = (sa_u8.astype(np.float64) / 255.0) * opacity
+    nonzero = sa > 0.0
+    if not np.any(nonzero):
+        return
+    dst = buf[y0:y1, x0:x1]
+    da = ((dst >> 24) & np.uint32(0xFF)).astype(np.float64) / 255.0
+    inv_sa = 1.0 - sa
+    ao = sa + da * inv_sa
+    safe_ao = np.where(ao > 0.0, ao, 1.0)
+    out = dst.copy()
+    for shift in (16, 8, 0):
+        sc = ((patch >> shift) & np.uint32(0xFF)).astype(np.float64)
+        dc = ((dst >> shift) & np.uint32(0xFF)).astype(np.float64)
+        numer = sc * sa + dc * da * inv_sa
+        oc = np.clip(np.rint(numer / safe_ao), 0, 255).astype(np.uint32)
+        out = (out & ~np.uint32(0xFF << shift)) | (oc << shift)
+    oa = np.clip(np.rint(ao * 255.0), 0, 255).astype(np.uint32)
+    out = (out & np.uint32(0x00FFFFFF)) | (oa << 24)
+    buf[y0:y1, x0:x1] = np.where(nonzero, out, dst).astype(np.uint32)
+
+
+def _draw_onto_qt(painter, src_argb: np.ndarray, sx1: int, sy1: int,
+                  dw: int, dh: int, opacity: float) -> None:
+    """Draw `src_argb` onto `QtPainter.qp` with `opacity`."""
+    from PySide6.QtCore import QRectF                            # noqa: PLC0415
+    from PySide6.QtGui import QImage                             # noqa: PLC0415
+
+    h, w = src_argb.shape[:2]
+    arr = np.ascontiguousarray(src_argb, dtype=np.uint32)
+    qimg = QImage(arr.data, w, h, w * 4, QImage.Format_ARGB32).copy()
+    qp = painter.qp
+    old_opacity = qp.opacity()
+    qp.setOpacity(old_opacity * opacity)
+    try:
+        qp.drawImage(QRectF(sx1, sy1, dw, dh), qimg)
+    finally:
+        qp.setOpacity(old_opacity)
