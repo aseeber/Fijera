@@ -85,7 +85,18 @@ with api.open_image("output.ome.tif", virtual=True) as vimp:
     plane = api.to_numpy(vimp, slice_index=1)
 ```
 
-For eager loading across TIFF, OME-TIFF, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, or optional vendor formats (`pip install "pyfiji[formats]"` for `.nd2`, `.czi`, `.lif`, `.ome.zarr`), call `api.open_image(path)` with `virtual=False` (the default).
+For eager loading across TIFF, OME-TIFF, `.nii`/`.nii.gz`, `.mrc`/`.map`, `.nrrd`, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, or optional vendor formats (`pip install "pyfiji[formats]"` for `.nd2`, `.czi`, `.lif`, `.ome.zarr`), call `api.open_image(path)` with `virtual=False` (the default). Multiscale OME-Zarr stores written with `api.save_ome_zarr(imp, path, levels=3)` can also be inspected at any pyramid level via `pyfiji.ext.readers.open_zarr(path, level=1)`.
+
+Write calibrated 3D/4D bioimaging volumes directly in pure Python (no `nibabel`/`mrcfile`/`pynrrd` required):
+
+```python
+from pyfiji import api
+
+api.save_nifti(imp, "volume.nii.gz")          # NIfTI-1 (.nii or gzipped .nii.gz)
+api.save_mrc(imp, "density.mrc")              # MRC2014 / CCP4 (.mrc / .map)
+api.save_nrrd(imp, "volume.nrrd", encoding="gzip")  # NRRD0004 (raw / gzip / ascii)
+reopened = api.open_image("volume.nii.gz")
+```
 
 ### ROI ↔ Mask, Labels ↔ ROIs & `ResultsTable` ↔ Dicts + Running Commands
 
@@ -141,9 +152,9 @@ truth = sample_ground_truth("blobs")
 print(truth["expected_count"], truth["calibration"])
 ```
 
-### QUAREP-LiMi Reproducibility Reporting (`session_info` / `export_report`)
+### QUAREP-LiMi Reproducibility Reporting (`session_info` / `export_report`) & HTML QC Reports (`export_qc_report` / `build_qc_montage`)
 
-Capture environment provenance, dependency versions, `CITATION.cff` metadata, and image calibration/channel/LUT metadata into a deterministic UTF-8 JSON report:
+Capture environment provenance, dependency versions, `CITATION.cff` metadata, and image calibration/channel/LUT metadata into a deterministic UTF-8 JSON report, or generate self-contained HTML QC contact sheets with embedded PNG montages, SVG intensity histograms, and optional BIDS-Microscopy `.bids.json` sidecars:
 
 ```python
 from pyfiji import api
@@ -156,6 +167,71 @@ report_path = api.export_report(
     images=[blobs, cells],
     extra={"workflow": "nuclei_and_coloc", "threshold_method": "Otsu"},
 )
+
+montage = api.build_qc_montage([blobs, cells], cols=2, tile_size=128)
+qc_html = api.export_qc_report(
+    [("blobs", blobs), ("cells", cells)],
+    "qc_report.html",
+    include_bids_json=True,
+)
+```
+
+### 3D Object Analysis, Registration, Colocalization, Tracking & Deconvolution
+
+Pure-NumPy display-free analysis primitives on `ImagePlus` or `np.ndarray`:
+
+```python
+from pyfiji import api
+from pyfiji.ext.analysis3d import measure_objects_3d
+from pyfiji.ext.registration import apply_shift
+
+# 3D connected components, anisotropic EDT, watershed & object measurements
+labels, n_obj = api.label_objects_3d(mask_3d, connectivity=26)
+edt = api.distance_transform_3d(imp_mask_3d)
+ws_labels, n_ws = api.watershed_3d(imp_mask_3d, min_distance=2.0)
+_, rows = api.analyze_objects_3d(imp_mask_3d, intensity=imp_3d, watershed=True)
+rows_raw = measure_objects_3d(ws_labels, spacing=(1.5, 0.325, 0.325), unit="µm")
+
+# Subpixel translation estimation & stack/hyperstack registration
+dy, dx = api.estimate_shift(ref_2d, mov_2d, upsample_factor=10)
+shifted = apply_shift(mov_2d, (dy, dx))
+aligned_imp, shifts = api.register_stack(drift_imp, reference="first")
+
+# Dual-channel colocalization (Pearson r, Manders M1/M2/tM1/tM2, Costes, Li's ICQ)
+r = api.pearson_r(ch1, ch2)
+m1, m2 = api.manders_coefficients(ch1, ch2, threshold1=10.0, threshold2=10.0)
+t1, t2, slope, intercept = api.costes_threshold(ch1, ch2)
+coloc = api.colocalize(ch1, ch2, costes_randomizations=50, seed=0)
+
+# LoG/DoG spot detection & LAP particle tracking
+spots = api.detect_spots(timelapse_imp, radius=2.0, threshold=5.0, method="log")
+tracks = api.link_tracks(spots, max_distance=8.0, max_gap_frames=1)
+tracks_e2e = api.track_spots(timelapse_imp, radius=2.0, max_distance=8.0, min_track_length=3)
+
+# PSF models, Richardson-Lucy / Wiener deconvolution & illumination shading correction
+psf_g = api.gaussian_psf((15, 15), sigma=1.5)
+psf_a = api.airy_psf((21, 21), wavelength_nm=520.0, na=1.4, pixel_size_nm=65.0)
+deconv_rl = api.deconvolve_rl(imp, psf_g, iterations=15, tv_weight=0.01)
+deconv_w = api.deconvolve_wiener(imp, psf_a, balance=0.01)
+flat = api.shading_correction(imp, poly_order=2)
+```
+
+### Fiji Jython Scripts, Macro Extensions & `.ijm` → Python Translation
+
+Run Fiji-style Python scripts with an isolated `ij` shim and `#@` SciJava parameters, expose Python functions to `.ijm` macros via `Ext.*`, or translate recorded `.ijm` macros to `pyfiji.api` Python code:
+
+```python
+from pyfiji import api
+from pyfiji.ext.scripting import unregister_python_extensions
+
+res = api.run_fiji_python(
+    "#@ int(value=3) scale\n#@output doubled\ndoubled = scale * 2\n"
+)
+py_code = api.macro_to_python('run("Gaussian Blur...", "sigma=1.5");')
+
+api.register_python_extensions({"add_nums": lambda a, b: float(a) + float(b)})
+# Inside .ijm macros: Ext.install("PythonExtensions"); s = Ext.add_nums(2, 3);
+unregister_python_extensions()
 ```
 
 ---

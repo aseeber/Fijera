@@ -59,6 +59,11 @@ PUBLIC_DISPLAY_FREE_MODULES = (
     "pyfiji.ext.zarr_writer",
     "pyfiji.ext.analysis3d",
     "pyfiji.ext.registration",
+    "pyfiji.ext.colocalization",
+    "pyfiji.ext.tracking",
+    "pyfiji.ext.deconvolution",
+    "pyfiji.ext.reporting",
+    "pyfiji.ext.scripting",
     "ij",
 )
 
