@@ -246,41 +246,6 @@ def format_info_text(info: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def format_inspect_text(meta: dict[str, Any]) -> str:
-    """Format `readers.inspect_metadata` output as a concise human-readable report."""
-    shape_val = meta.get("shape")
-    shape_str = "x".join(str(d) for d in shape_val) if shape_val else "-"
-    dims = meta.get("dims") or {}
-    dims_str = (
-        f"X={dims.get('x', '-')} Y={dims.get('y', '-')} "
-        f"Z={dims.get('z', '-')} C={dims.get('c', '-')} T={dims.get('t', '-')}"
-    )
-    voxel = meta.get("voxel_size") or {}
-    voxel_parts = [
-        f"{axis}={voxel[axis]}"
-        for axis in ("x", "y", "z", "t")
-        if voxel.get(axis) is not None
-    ]
-    voxel_str = ", ".join(voxel_parts) if voxel_parts else "(uncalibrated)"
-    channels = meta.get("channels")
-    channels_str = ", ".join(str(c) for c in channels) if channels else "(none)"
-
-    lines = [
-        f"Path: {meta.get('path', '')}",
-        f"Format: {meta.get('format', 'UNKNOWN')}",
-        f"Shape: {shape_str} (axes: {meta.get('axes') or '-'}, dtype: {meta.get('dtype') or '-'})",
-        f"Dims: {dims_str}",
-        f"Voxel size: {voxel_str} (unit: {meta.get('unit') or '-'})",
-        f"Channels: {channels_str}",
-        f"Pyramid levels: {meta.get('pyramid_levels', 1)}",
-    ]
-    if meta.get("ome_zarr_version") is not None:
-        lines.append(
-            f"OME-Zarr: v{meta['ome_zarr_version']} (zarr_format={meta.get('zarr_format')})"
-        )
-    return "\n".join(lines)
-
-
 def format_plugins_text(plugins_info: dict[str, Any]) -> str:
     """Format discovered directory and entry-point plugins as human-readable text."""
     plugins_dir = plugins_info["plugins_dir"]
@@ -410,6 +375,7 @@ def _run_batch_folder(args):
             dry_run=args.dry_run,
             resume=args.resume,
             report_path=args.report,
+            qc_report_path=args.qc_report,
             output_format=args.output_format,
             pyramid_levels=args.pyramid_levels,
             zarr_format=args.zarr_format,
@@ -468,6 +434,8 @@ def main(argv=None):
                     help="skip --batch-folder files whose target output already exists")
     ap.add_argument("--report", metavar="PATH",
                     help="write JSON run summary report for --batch-folder to PATH")
+    ap.add_argument("--qc-report", metavar="PATH",
+                    help="write an HTML QC report for --batch-folder or --inspect to PATH")
     ap.add_argument("--output-format", "--out-format", dest="output_format", metavar="FMT",
                     help="optional export format for --batch-folder (ome-zarr, ome-tiff, tiff, png)")
     ap.add_argument("--pyramid-levels", type=int, default=1, metavar="N",
@@ -490,6 +458,8 @@ def main(argv=None):
         or args.batch_folder is not None
     ):
         ap.error("--json requires --info or --list-plugins (or --inspect / --batch-folder)")
+    if args.qc_report is not None and args.inspect is None and args.batch_folder is None:
+        ap.error("--qc-report requires --batch-folder or --inspect")
     if args.info:
         info = collect_info(ijpath=args.ijpath)
         print(json.dumps(info, indent=2) if args.json else format_info_text(info))
@@ -506,6 +476,38 @@ def main(argv=None):
         except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as exc:
             print(f"pyfiji: error: {exc}", file=sys.stderr)
             return 1
+        if args.qc_report is not None:
+            from pyfiji import api
+            from pyfiji.ext.reporting import export_qc_report
+
+            imp = None
+            try:
+                readers.install()
+                try:
+                    imp = api.open_image(args.inspect, virtual=False)
+                except Exception:
+                    imp = None
+                if imp is None and meta.get("format") in ("OME-ZARR", "ZARR"):
+                    imp = readers.open_zarr(args.inspect, level=0)
+                if imp is not None:
+                    items = [(str(meta.get("name") or imp.title or args.inspect), imp)]
+                else:
+                    items = []
+                export_qc_report(
+                    items,
+                    args.qc_report,
+                    title=f"PyFiji QC Report - {meta.get('name') or args.inspect}",
+                    metadata=meta,
+                )
+            except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as exc:
+                print(f"pyfiji: error: {exc}", file=sys.stderr)
+                return 1
+            finally:
+                if imp is not None:
+                    try:
+                        imp.close()
+                    except Exception:
+                        pass
         print(json.dumps(meta, indent=2) if args.json else format_inspect_text(meta))
         return 0
     if args.batch is not None and args.batch_folder is not None:
