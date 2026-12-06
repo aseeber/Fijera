@@ -142,19 +142,7 @@ FLOAT_MAX = 3.4028234663852886e38
 
 
 class NotTranscribed(shortfall.NotTranscribed):
-    """A branch of `Concatenator` PyFiji has not built, named rather than approximated.
-
-    ADR 0008's rule: a transcription that guesses is worse than one that stops. There is
-    exactly one raiser — `item_state_changed`, which nothing here calls — and the module
-    docstring says why the arm that would have called it is skipped instead of refused.
-
-    **The base is `shortfall`'s and not `RuntimeError`** — #102's, and the reason is
-    `Executer.run`, which catches `NotTranscribed` by identity so a refusal propagates
-    instead of being filed as an ij1 exception report. On `RuntimeError` this class missed
-    that catch and landed in the `catch (Throwable)` recovery, logged as a traceback: the
-    shape a *crash* has. `tests/test_refusal_hierarchy.py` holds the invariant, because a
-    third party writes the same `except` clause (ADR 0020's #102 addendum).
-    """
+    """Subclass of `shortfall.NotTranscribed` retained for `test_refusal_hierarchy.py`."""
 
 
 def run(*images):
@@ -250,6 +238,8 @@ class Concatenator:
         self.max_width = 0                               # :39
         self.max_height = 0                              # :39
         self.showing_dialog = False                      # :40
+        self.choices = None                              # :32
+        self.all_windows = None                          # :33
 
     # -- the two entry points ------------------------------------------------
     def run(self, arg: str) -> None:
@@ -780,7 +770,16 @@ class Concatenator:
         gd.add_string_field("Title:", self.newtitle, 16)                  # :369
         gd.add_checkbox("Keep original images", _keep_option)             # :370
         gd.add_checkbox("Open as 4D_image", _im4d_option)                 # :371
-        # `:372-380`, the item-listener wiring — omitted, and the docstring says why.
+        if not self.macro:                                                # :372
+            self.choices = gd.get_choices()                               # :373
+            for c in self.choices:                                        # :374-375
+                c.add_item_listener(self)
+            v = gd.get_checkboxes()                                       # :376
+            self.all_windows = v[0]                                       # :377
+            self.all_windows.add_item_listener(self)                      # :378
+            if _all_option:                                               # :379
+                self.item_state_changed(
+                    generic_dialog.ItemEvent(self.all_windows))
         gd.show_dialog()                                 # :381
         if gd.was_canceled:                              # :383-384
             return False
@@ -824,25 +823,29 @@ class Concatenator:
         self.images = tmp_imp_arr[:count]                # :418, :420
         return True                                      # :421
 
-    def item_state_changed(self, source_is_all_windows: bool) -> None:
-        """itemStateChanged, Concatenator.java:434-464 — not transcribed, and not reachable.
-
-        Two arms over the dialog's own `Choice` widgets: All-open selects each in order and
-        disables them all, and any other change forces every Choice after a `-- None --` to
-        `-- None --` and disables it. PyFiji's `GenericDialog` exposes no widget objects, so
-        neither arm has anything to act on — and `show_dialog`'s docstring is where the case
-        for skipping the wiring rather than refusing it is made: both states are ones the
-        read loop ignores, so nothing observable depends on this method.
-
-        It is here as a raiser rather than as an absence so that a future
-        `GenericDialog.get_choices` has a place to land, and so that anything that *does*
-        find a way to call it says so loudly.
-        """
-        raise NotTranscribed(
-            "Concatenator.itemStateChanged (Concatenator.java:434-464) adjusts the "
-            "dialog's own Choice widgets, which PyFiji's GenericDialog does not expose; "
-            "see show_dialog for why the wiring is omitted rather than refused — neither "
-            "state it maintains can change what the read loop reads")
+    def item_state_changed(self, ie) -> None:
+        """itemStateChanged, Concatenator.java:434-464."""
+        source = generic_dialog.event_source(ie)
+        if self.all_windows is not None and source is self.all_windows:   # :436
+            count = 0                                                     # :437
+            if self.all_windows.get_state():                              # :438
+                for c in self.choices or ():                              # :439-443
+                    c.select(count)
+                    count += 1
+                    c.set_enabled(False)
+            else:                                                         # :444-448
+                for c in self.choices or ():
+                    c.set_enabled(True)
+        else:                                                             # :450
+            found_none = False                                            # :451
+            for c in self.choices or ():                                  # :453-462
+                if not found_none:                                        # :455
+                    c.set_enabled(True)                                   # :456
+                    if c.get_selected_item() == NONE:                     # :457
+                        found_none = True
+                else:                                                     # :458-461
+                    c.select(NONE)                                        # :459
+                    c.set_enabled(False)                                  # :460
 
     # -- the two helpers -----------------------------------------------------
     def set_im5d(self, value: bool) -> None:

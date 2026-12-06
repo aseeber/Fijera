@@ -136,7 +136,6 @@ from pyfiji.ij1 import file_opener, generic_dialog, image_plus
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.plugin_filter import DOES_ALL, NO_CHANGES
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `ImageProperties.SAME`, `:14` — what the Y and Z unit fields show when they match X.
@@ -218,15 +217,11 @@ def split(s, delimiters):
     right — `" -"` splits on either — which is what lets `validate_interval` insert a space
     and have `"0sec"` and `"0 sec"` take the same path afterwards.
 
-    The `delim.equals("\\n")` arm (`:251-252`) routes to `splitLines`, which also handles
-    `\\r\\n`. Neither caller here passes a newline, so it raises rather than quietly taking
-    the tokenizer's path — a `"\\r\\n"` input would otherwise split into two tokens where ij1
-    gives one line.
+    The `delim.equals("\\n")` arm (`:251-252`) routes to `split_lines`, which handles
+    `\\r`, `\\n`, and `\\r\\n` via Java `BufferedReader.readLine()` semantics.
     """
     if delimiters == "\n":                                            # :251-252
-        raise NotTranscribed(
-            "PyFiji has no Tools.splitLines (Tools.java:265-280), the BufferedReader arm of "
-            "Tools.split; no caller in ij1/image_properties.py passes a newline")
+        return split_lines(s)
     out = []
     token = ""
     for ch in s:                                                      # :253
@@ -239,6 +234,24 @@ def split(s, delimiters):
     if token:
         out.append(token)
     return tuple(out)
+
+
+def split_lines(s):
+    """`Tools.splitLines(String)`, ij/util/Tools.java:265-280 (`BufferedReader.readLine`)."""
+    lines = []
+    i = 0
+    n = len(s)
+    while i < n:
+        start = i
+        while i < n and s[i] not in ("\r", "\n"):
+            i += 1
+        lines.append(s[start:i])
+        if i < n:
+            if s[i] == "\r" and i + 1 < n and s[i + 1] == "\n":
+                i += 2
+            else:
+                i += 1
+    return tuple(lines)
 
 
 def parse_double(s, default_value=math.nan):
@@ -754,6 +767,12 @@ class ImageProperties:
         self.pixel_width_field = None                                 # :24
         self.pixel_height_field = None                                # :24
         self.pixel_depth_field = None                                 # :24
+        self.nfields = None                                           # :25
+        self.sfields = None                                           # :25
+        self.old_unit_index = 0                                       # :18
+        self.old_units_per_cm = 0.0                                   # :19
+        self.duplicate_pixel_width = True                             # :21
+        self.text_changed_count = 0                                   # :20
         self.cal_unit = None                                          # :22
         self.cal_pixel_width = None                                   # :23
         self.cal_pixel_height = None                                  # :23
@@ -831,6 +850,10 @@ class ImageProperties:
         cal_orig = cal.copy()                                         # :47
         old_unit_index = get_unit_index(cal.get_unit())               # :48
         old_units_per_cm = get_units_per_cm(old_unit_index)           # :49
+        self.old_unit_index = old_unit_index
+        self.old_units_per_cm = old_units_per_cm
+        self.duplicate_pixel_width = True
+        self.text_changed_count = 0
         stack_size = imp.stack_size()                                 # :50
         channels = imp.n_channels                                     # :51
         slices = imp.n_slices                                         # :52
@@ -884,10 +907,18 @@ class ImageProperties:
         # `ui/` — so the three references are the whole of what a transcription can keep,
         # and they are kept because a reader of that method has to be able to find them.
         nfields = gd.get_numeric_fields()                             # :99
+        self.nfields = nfields
         if nfields is not None:                                       # :100
             self.pixel_width_field = nfields[3]                       # :101
             self.pixel_height_field = nfields[4]                      # :102
             self.pixel_depth_field = nfields[5]                       # :103
+            for tf in nfields:                                        # :104-105
+                tf.add_text_listener(self)
+        sfields = gd.get_string_fields()                              # :107
+        self.sfields = sfields
+        if sfields is not None:                                       # :108
+            for tf in sfields:                                        # :109-110
+                tf.add_text_listener(self)
         # `:112-115` — the four values `textValueChanged` compares against to decide whether
         # the user has moved a field. Stored for the same reason.
         self.cal_unit = cal.get_unit()                                # :112
@@ -950,26 +981,65 @@ class ImageProperties:
                     recorder.record("Stack.setZUnit", zunit2)
 
     def text_value_changed(self, event):
-        """textValueChanged, ImageProperties.java:294-356 — the live field rewriter.
-
-        **Unreachable in PyFiji, and the reason is not this class's**:
-        `generic_dialog.notify_listeners` is transcribed and nothing in `ui/` calls it, so no
-        PyFiji dialog delivers a text event to anything. The arithmetic is
-        `duplicate_pixel_width` and `rescale_on_unit_change` above, each a function over field
-        texts so that a test can grade a readout nobody can make change —
-        `scale_dialog.scale_string`'s treatment, and `thread_lister.running_threads`' before
-        it.
-
-        The three statements at `:298-300` are not here because there is nothing to put here:
-        they parse three fields into locals nothing reads, off by one against their own names.
-        The module docstring is the ruling.
-        """
-        raise NotTranscribed(
-            "PyFiji has no delivery for java.awt.event.TextListener "
-            "(ImageProperties.java:294-356): generic_dialog.notify_listeners is transcribed "
-            "and nothing in ui/ calls it, so this dialog's live rewriter cannot fire. Its "
-            "arithmetic is image_properties.duplicate_pixel_width and "
-            "image_properties.rescale_on_unit_change")
+        """textValueChanged, ImageProperties.java:294-356 — live field duplication and unit rescaling."""
+        self.text_changed_count += 1                                  # :295
+        source = generic_dialog.event_source(event)                   # :296
+        # `:298-300` parse three fields into unused locals in ij1.
+        new_pixel_width = self.cal_pixel_width                        # :302
+        new_width_text = self.pixel_width_field.text                  # :303
+        if source is self.pixel_width_field:                          # :304
+            new_pixel_width = parse_double(new_width_text, UNPARSEABLE)   # :305
+        new_pixel_height = self.cal_pixel_height                      # :306
+        if source is self.pixel_height_field:                         # :307
+            new_height_text = self.pixel_height_field.text            # :308
+            new_pixel_height = parse_double(new_height_text, UNPARSEABLE)  # :309
+            if new_height_text != new_width_text:                     # :310
+                self.duplicate_pixel_width = False                    # :311
+        new_pixel_depth = self.cal_pixel_depth                        # :313
+        if source is self.pixel_depth_field:                          # :314
+            new_depth_text = self.pixel_depth_field.text              # :315
+            new_pixel_depth = parse_double(new_depth_text, UNPARSEABLE)    # :316
+            if new_depth_text != new_width_text:                      # :317
+                self.duplicate_pixel_width = False                    # :318
+        if self.text_changed_count == 1 and (                         # :320
+                self.cal_pixel_height != 1.0 or self.cal_pixel_depth != 1.0):
+            self.duplicate_pixel_width = False                        # :321
+        if (source is self.pixel_width_field                          # :322
+                and new_pixel_width != UNPARSEABLE
+                and self.duplicate_pixel_width):
+            self.pixel_height_field.text = new_width_text             # :323
+            self.pixel_depth_field.text = new_width_text              # :324
+            new_pixel_height = new_pixel_width                        # AWT setText TextEvent
+            new_pixel_depth = new_pixel_width                         # AWT setText TextEvent
+        self.cal_pixel_width = new_pixel_width                        # :328
+        self.cal_pixel_height = new_pixel_height                      # :329
+        self.cal_pixel_depth = new_pixel_depth                        # :330
+        unit_field = self.sfields[0]                                  # :331
+        new_unit = unit_field.text                                    # :332
+        if new_unit != self.cal_unit:                                 # :333
+            old_x_scale = 1.0 / new_pixel_width if new_pixel_width != 0 else 0  # :334
+            old_y_scale = 1.0 / new_pixel_height if new_pixel_height != 0 else 0  # :335
+            old_z_scale = 1.0 / new_pixel_depth if new_pixel_depth != 0 else 0  # :336
+            new_x_scale = get_new_scale(new_unit, old_x_scale,        # :337
+                                        self.old_unit_index, self.old_units_per_cm)
+            new_y_scale = get_new_scale(new_unit, old_y_scale,        # :338
+                                        self.old_unit_index, self.old_units_per_cm)
+            new_z_scale = get_new_scale(new_unit, old_z_scale,        # :339
+                                        self.old_unit_index, self.old_units_per_cm)
+            if new_x_scale != 0.0:                                    # :340
+                w = 1.0 / new_x_scale                                 # :341
+                h = 1.0 / new_y_scale                                 # :342
+                d = 1.0 / new_z_scale                                 # :343
+                digits = 7 if (w < 1.0 or h < 1.0 or d < 1.0) else 4  # :344
+                self.pixel_width_field.text = d2s(w, digits)          # :345
+                self.pixel_height_field.text = d2s(h, digits)         # :346
+                self.pixel_depth_field.text = d2s(d, digits)          # :347
+                self.cal_pixel_width = w                              # :348
+                self.cal_pixel_height = h                             # :349
+                self.cal_pixel_depth = d                              # :350
+                self.old_unit_index = get_unit_index(new_unit)        # :351
+                self.old_units_per_cm = get_units_per_cm(self.old_unit_index)  # :352
+            self.cal_unit = new_unit                                  # :354
 
 
 # ---------------------------------------------------------------------------

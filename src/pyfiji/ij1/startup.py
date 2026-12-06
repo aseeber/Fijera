@@ -4,11 +4,6 @@
 `<macros>/RunAtStartup.ijm` via `IJ.open_as_string`, displays it in a `Startup Macro`
 dialog with a code-snippet `Choice`, and if the text changed runs it through
 `Interpreter` and saves it via `IJ.saveString`.
-
-One branch stops on a shared unbuilt mechanism (matching `batch_processor.py`):
-inserting a snippet from `Add code:` reaches `TextArea.insert` with `getCaretPosition`,
-which `generic_dialog.Cell` does not carry. Saving a modified startup macro is wired
-through `IJ.save_string`.
 """
 from __future__ import annotations
 
@@ -119,14 +114,14 @@ class Startup:
 
     def item_state_changed(self, choice):
         """`Startup.itemStateChanged(ItemEvent)`, `Startup.java:82-111`."""
-        from pyfiji.ij1.shortfall import NotTranscribed
+        from pyfiji.ij1.generic_dialog import event_source
 
-        item = choice.items[choice.selected]                                       # :84
+        src = event_source(choice)                                                 # :83
+        item = src.items[src.selected]                                             # :84
         statement = SNIPPETS.get(item)                                             # :85-105
         if statement is not None:                                                  # :106
-            raise NotTranscribed(                                                  # :108
-                "PyFiji has no java.awt.TextArea.insert(String,int) and "
-                "getCaretPosition (Startup.java:108) for generic_dialog.Cell")
+            ta = self.gd.get_text_area1()                                          # :107
+            ta.insert(statement, ta.get_caret_position())                          # :108
 
 
 MENU_ROWS = {"Startup...": ""}
