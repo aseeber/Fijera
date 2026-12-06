@@ -1,6 +1,6 @@
 # PyFiji Python API, Headless CLI & Ecosystem Guide
 
-`pyfiji.api` provides a zero-copy NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask and non-destructive overlay helpers, Napari/`xarray`/`pandas` interop, headless folder batch processing, offline synthetic sample datasets, QUAREP-LiMi-aligned reproducibility reporting, and synchronous command execution without launching a JVM or requiring a display.
+`pyfiji.api` provides a zero-copy NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask and non-destructive overlay helpers, Napari/`xarray`/`pandas` interop, 3D morphology, spectral unmixing & FRET/FRAP kinetics, grid stitching & rigid alignment, filament/skeleton analysis, cell segmentation & spatial statistics, declarative headless pipelines, headless folder batch processing, offline synthetic sample datasets, QUAREP-LiMi-aligned reproducibility reporting, and synchronous command execution without launching a JVM or requiring a display.
 
 ---
 
@@ -234,6 +234,71 @@ api.register_python_extensions({"add_nums": lambda a, b: float(a) + float(b)})
 unregister_python_extensions()
 ```
 
+### 3D Morphology, Spectral/FRET/FRAP, Stitching, Filaments & Cell Segmentation
+
+Pure-NumPy display-free image processing, biophysical kinetics, and spatial statistics on `ImagePlus` or `np.ndarray`:
+
+```python
+from pyfiji import api
+
+# 3D morphology, topology cleanup, spatial filtering & surface/shape descriptors
+opened = api.opening_3d(vol_3d, radius=1)
+closed = api.closing_3d(opened, radius=1)
+eroded = api.erode_3d(vol_3d, radius=1)
+dilated = api.dilate_3d(vol_3d, radius=1)
+tophat = api.tophat_3d(vol_3d, radius=2)
+filled = api.fill_holes_3d(mask_3d, connectivity=6)
+interior = api.clear_border_3d(filled, buffer_size=0)
+smoothed = api.gaussian_filter_3d(vol_3d, sigma=(1.0, 1.5, 1.5))
+denoised = api.median_filter_3d(vol_3d, size=3)
+morph_rows = api.analyze_morphology_3d(labels_3d, intensity=vol_3d, voxel_size=(1.5, 0.325, 0.325))
+
+# Spectral unmixing, FRET bleed-through & efficiency, and FRAP / lifetime kinetics
+unmixed, rms = api.unmix_spectral(spectral_stack, mixing_matrix, method="nnls")
+fc = api.correct_bleedthrough(donor, acceptor, fret, donor_bt=0.25, acceptor_bt=0.1)
+eff_map, eff_stats = api.compute_fret_efficiency(donor_pre, donor_post, mode="acceptor_photobleaching")
+frap = api.fit_frap_recovery(times, intensities, pre_bleach=100.0)
+decay = api.fit_exponential_decay(times, decay_curve, components=2)
+
+# 2D grid stitching, affine warping & rigid stack alignment
+stitched = api.stitch_grid([[tile_00, tile_01], [tile_10, tile_11]], overlap=0.15, blend="linear")
+angle_deg, dy, dx, mat_2x3 = api.estimate_rigid_transform(ref_2d, mov_2d)
+warped = api.warp_affine_2d(mov_2d, mat_2x3)
+aligned_imp, transforms = api.register_rigid_stack(stack_imp, reference_index=0)
+
+# Filaments, vesselness, 2D skeleton graph & shortest-path tracing
+vessels = api.frangi_vesselness(img_2d, sigmas=(1.0, 2.0, 3.0))
+tubed = api.tubeness_filter(img_2d, sigma=1.5)
+skel = api.skeletonize_2d(binary_2d)
+graph = api.analyze_skeleton(skel, pixel_size=0.325)
+path, cost = api.trace_filament(img_2d, start=(8, 8), end=(48, 52), ridge_sigma=1.5)
+
+# Cell/nuclei segmentation, translocation ratios, GLCM texture & Ripley's K
+nuc_labels = api.segment_nuclei(dapi_2d, min_distance=5, sigma=1.0, min_area=15)
+cell_labels, cyto_labels = api.segment_cytoplasm(nuc_labels, cyto_2d, max_radius=12.0, method="watershed")
+ratios = api.measure_nuc_cyto_ratio(gfp_2d, nuc_labels, cyto_labels, background=10.0)
+texture = api.glcm_features(dapi_2d, distances=(1, 2), levels=32)
+k_vals, l_minus_r = api.ripley_k(centroids_yx, radii=[5.0, 10.0, 20.0], bounds=(0.0, 256.0, 0.0, 256.0))
+```
+
+### Declarative Headless Pipelines (`load_pipeline` / `validate_pipeline` / `run_pipeline`)
+
+Load, validate, and execute JSON or YAML-subset bioimaging workflows with `${var}` interpolation, `${step_id}` dependency wiring, dynamic `api.<name>` steps, and SHA-256 provenance reports:
+
+```python
+from pyfiji import api
+
+spec = api.load_pipeline("workflow.yaml")
+errors = api.validate_pipeline(spec, variables={"input_path": "nuclei.tif", "out_path": "report.json"})
+assert not errors
+result = api.run_pipeline(
+    spec,
+    variables={"input_path": "nuclei.tif", "out_path": "report.json"},
+    report_path="provenance.json",
+)
+print(result.elapsed_ms, result.artifacts)
+```
+
 ---
 
 ## 2. Running Macros, Scripts, Batch Folders & Diagnostics Headlessly
@@ -256,6 +321,10 @@ python -m pyfiji --no-prefs --batch path/to/analysis.py
 # Batch-process a folder of microscopy files headlessly without Qt
 pyfiji --batch-folder ./raw --macro seg.ijm --pattern "*.ome.tif,*.tif" --out-dir ./out --json
 pyfiji --no-prefs --batch-folder ./raw --eval 'run("Measure");' --recursive --virtual --fail-fast
+
+# Validate or execute a declarative JSON/YAML pipeline headlessly without Qt
+python -m pyfiji --pipeline workflow.yaml --set input_path=raw.tif --report provenance.json --json
+python -m pyfiji --pipeline workflow.yaml --dry-run
 
 # Evaluate an inline macro expression or run a single menu command headlessly
 python -m pyfiji --no-prefs --batch --eval 'run("Blobs (25K)"); getStatistics(area, mean); print(mean);'

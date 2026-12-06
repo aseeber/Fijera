@@ -64,6 +64,12 @@ PUBLIC_DISPLAY_FREE_MODULES = (
     "pyfiji.ext.deconvolution",
     "pyfiji.ext.reporting",
     "pyfiji.ext.scripting",
+    "pyfiji.ext.morphology3d",
+    "pyfiji.ext.spectral",
+    "pyfiji.ext.stitching",
+    "pyfiji.ext.filaments",
+    "pyfiji.ext.segmentation",
+    "pyfiji.ext.pipeline",
     "ij",
 )
 

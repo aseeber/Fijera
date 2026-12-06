@@ -25,6 +25,22 @@ plugins:
   * `build_qc_montage` / `export_qc_report`: HTML QC contact-sheet reports & BIDS sidecars.
   * `run_fiji_python` / `macro_to_python` / `register_python_extensions`: Fiji Jython
     shim, `.ijm`-to-Python translation, and `Ext.*` macro extension registration.
+  * `erode_3d` / `dilate_3d` / `opening_3d` / `closing_3d` / `tophat_3d` /
+    `fill_holes_3d` / `clear_border_3d` / `gaussian_filter_3d` / `median_filter_3d` /
+    `analyze_morphology_3d`: 3D mathematical morphology, spatial filtering, and
+    surface/shape analysis.
+  * `unmix_spectral` / `correct_bleedthrough` / `compute_fret_efficiency` /
+    `fit_frap_recovery` / `fit_exponential_decay`: spectral unmixing, FRET
+    bleed-through/efficiency, and FRAP/lifetime kinetics fitting.
+  * `stitch_grid` / `estimate_rigid_transform` / `warp_affine_2d` /
+    `register_rigid_stack`: 2D grid stitching and rigid/affine image alignment.
+  * `frangi_vesselness` / `tubeness_filter` / `skeletonize_2d` / `analyze_skeleton` /
+    `trace_filament`: multi-scale vesselness, skeleton graph analysis, and filament tracing.
+  * `segment_nuclei` / `segment_cytoplasm` / `measure_nuc_cyto_ratio` /
+    `glcm_features` / `ripley_k`: cell/nuclei segmentation, translocation ratios,
+    GLCM texture, and Ripley's K spatial point-pattern statistics.
+  * `run_pipeline` / `load_pipeline` / `validate_pipeline`: declarative JSON/YAML
+    headless pipeline validation and execution.
   * `active_image`, `open_image`, `save_ome_tiff`, `save_ome_zarr`, `save_nifti`,
     `save_mrc`, `save_nrrd`, `batch_process`, `run`: high-level I/O, session, and
     batch helpers.
@@ -122,6 +138,38 @@ __all__ = [
     "run_fiji_python",
     "macro_to_python",
     "register_python_extensions",
+    "erode_3d",
+    "dilate_3d",
+    "opening_3d",
+    "closing_3d",
+    "tophat_3d",
+    "fill_holes_3d",
+    "clear_border_3d",
+    "gaussian_filter_3d",
+    "median_filter_3d",
+    "analyze_morphology_3d",
+    "unmix_spectral",
+    "correct_bleedthrough",
+    "compute_fret_efficiency",
+    "fit_frap_recovery",
+    "fit_exponential_decay",
+    "stitch_grid",
+    "estimate_rigid_transform",
+    "warp_affine_2d",
+    "register_rigid_stack",
+    "frangi_vesselness",
+    "tubeness_filter",
+    "skeletonize_2d",
+    "analyze_skeleton",
+    "trace_filament",
+    "segment_nuclei",
+    "segment_cytoplasm",
+    "measure_nuc_cyto_ratio",
+    "glcm_features",
+    "ripley_k",
+    "run_pipeline",
+    "load_pipeline",
+    "validate_pipeline",
 ]
 
 
@@ -1881,3 +1929,496 @@ def register_python_extensions(
         plugin_name=plugin_name,
         aliases=aliases,
     )
+
+
+def erode_3d(
+    volume: np.ndarray | ImagePlus,
+    selem: np.ndarray | None = None,
+    *,
+    radius: int = 1,
+    iterations: int = 1,
+) -> np.ndarray | ImagePlus:
+    """3D (or 2D) binary/grayscale morphological erosion."""
+    from pyfiji.ext.morphology3d import erode_3d as _erode_3d
+
+    return _erode_3d(volume, selem, radius=radius, iterations=iterations)
+
+
+def dilate_3d(
+    volume: np.ndarray | ImagePlus,
+    selem: np.ndarray | None = None,
+    *,
+    radius: int = 1,
+    iterations: int = 1,
+) -> np.ndarray | ImagePlus:
+    """3D (or 2D) binary/grayscale morphological dilation."""
+    from pyfiji.ext.morphology3d import dilate_3d as _dilate_3d
+
+    return _dilate_3d(volume, selem, radius=radius, iterations=iterations)
+
+
+def opening_3d(
+    volume: np.ndarray | ImagePlus,
+    selem: np.ndarray | None = None,
+    *,
+    radius: int = 1,
+    iterations: int = 1,
+) -> np.ndarray | ImagePlus:
+    """3D (or 2D) morphological opening (`dilate(erode(volume))`)."""
+    from pyfiji.ext.morphology3d import opening_3d as _opening_3d
+
+    return _opening_3d(volume, selem, radius=radius, iterations=iterations)
+
+
+def closing_3d(
+    volume: np.ndarray | ImagePlus,
+    selem: np.ndarray | None = None,
+    *,
+    radius: int = 1,
+    iterations: int = 1,
+) -> np.ndarray | ImagePlus:
+    """3D (or 2D) morphological closing (`erode(dilate(volume))`)."""
+    from pyfiji.ext.morphology3d import closing_3d as _closing_3d
+
+    return _closing_3d(volume, selem, radius=radius, iterations=iterations)
+
+
+def tophat_3d(
+    volume: np.ndarray | ImagePlus,
+    selem: np.ndarray | None = None,
+    *,
+    radius: int = 1,
+) -> np.ndarray | ImagePlus:
+    """3D white top-hat filter (`volume - opening_3d(volume)`)."""
+    from pyfiji.ext.morphology3d import tophat_3d as _tophat_3d
+
+    return _tophat_3d(volume, selem, radius=radius)
+
+
+def fill_holes_3d(
+    mask: np.ndarray | ImagePlus,
+    *,
+    connectivity: int = 6,
+) -> np.ndarray | ImagePlus:
+    """Fill enclosed interior 3D (or 2D) voids using exterior BFS flood fill."""
+    from pyfiji.ext.morphology3d import fill_holes_3d as _fill_holes_3d
+
+    return _fill_holes_3d(mask, connectivity=connectivity)
+
+
+def clear_border_3d(
+    labels_or_mask: np.ndarray | ImagePlus,
+    *,
+    buffer_size: int = 0,
+) -> np.ndarray | ImagePlus:
+    """Remove objects touching the image/volume border (optionally within `buffer_size` voxels)."""
+    from pyfiji.ext.morphology3d import clear_border_3d as _clear_border_3d
+
+    return _clear_border_3d(labels_or_mask, buffer_size=buffer_size)
+
+
+def gaussian_filter_3d(
+    volume: np.ndarray | ImagePlus,
+    sigma: float | int | tuple[float, ...] | list[float],
+) -> np.ndarray | ImagePlus:
+    """Separable 3D (or 2D) Gaussian smoothing with reflect (`symmetric`) padding."""
+    from pyfiji.ext.morphology3d import gaussian_filter_3d as _gaussian_filter_3d
+
+    return _gaussian_filter_3d(volume, sigma)
+
+
+def median_filter_3d(
+    volume: np.ndarray | ImagePlus,
+    size: int | tuple[int, ...] | list[int] = 3,
+) -> np.ndarray | ImagePlus:
+    """Pure-NumPy 3D (or 2D) sliding-window median filter."""
+    from pyfiji.ext.morphology3d import median_filter_3d as _median_filter_3d
+
+    return _median_filter_3d(volume, size)
+
+
+def analyze_morphology_3d(
+    labels: np.ndarray | ImagePlus,
+    intensity: np.ndarray | ImagePlus | None = None,
+    *,
+    voxel_size: tuple[float, ...] | list[float] = (1.0, 1.0, 1.0),
+):
+    """Compute 3D morphological and intensity descriptors for each positive label."""
+    from pyfiji.ext.morphology3d import (
+        analyze_morphology_3d as _analyze_morphology_3d,
+    )
+
+    return _analyze_morphology_3d(labels, intensity=intensity, voxel_size=voxel_size)
+
+
+def unmix_spectral(
+    stack: np.ndarray | ImagePlus,
+    mixing_matrix: Any,
+    *,
+    method: str = "nnls",
+    background: Any = None,
+    n_iter: int = 200,
+) -> tuple[np.ndarray | ImagePlus, float]:
+    """Linearly unmix a multi-channel stack or `ImagePlus` using mixing matrix `M`."""
+    from pyfiji.ext.spectral import unmix_spectral as _unmix_spectral
+
+    return _unmix_spectral(
+        stack,
+        mixing_matrix,
+        method=method,
+        background=background,
+        n_iter=n_iter,
+    )
+
+
+def correct_bleedthrough(
+    donor: np.ndarray | ImagePlus,
+    acceptor: np.ndarray | ImagePlus,
+    fret: np.ndarray | ImagePlus,
+    *,
+    donor_bt: float,
+    acceptor_bt: float,
+) -> np.ndarray:
+    """Compute sensitized-emission FRET image `Fc = I_fret - alpha * I_donor - beta * I_acceptor`."""
+    from pyfiji.ext.spectral import correct_bleedthrough as _correct_bleedthrough
+
+    return _correct_bleedthrough(
+        donor,
+        acceptor,
+        fret,
+        donor_bt=donor_bt,
+        acceptor_bt=acceptor_bt,
+    )
+
+
+def compute_fret_efficiency(
+    channel_a: np.ndarray | ImagePlus,
+    channel_b: np.ndarray | ImagePlus,
+    *,
+    mode: str = "acceptor_photobleaching",
+    g_factor: float = 1.0,
+    mask: Any = None,
+    epsilon: float = 1e-9,
+) -> tuple[np.ndarray, dict[str, float]]:
+    """Compute pixel-wise FRET efficiency map and summary stats."""
+    from pyfiji.ext.spectral import (
+        compute_fret_efficiency as _compute_fret_efficiency,
+    )
+
+    return _compute_fret_efficiency(
+        channel_a,
+        channel_b,
+        mode=mode,
+        g_factor=g_factor,
+        mask=mask,
+        epsilon=epsilon,
+    )
+
+
+def fit_frap_recovery(
+    times: Sequence[float] | np.ndarray,
+    intensities: Sequence[float] | np.ndarray,
+    *,
+    pre_bleach: float | None = None,
+):
+    """Fit single-exponential FRAP recovery `I(t) = I0 + A * (1 - exp(-t / tau))`."""
+    from pyfiji.ext.spectral import fit_frap_recovery as _fit_frap_recovery
+
+    return _fit_frap_recovery(times, intensities, pre_bleach=pre_bleach)
+
+
+def fit_exponential_decay(
+    times: Sequence[float] | np.ndarray,
+    intensities: Sequence[float] | np.ndarray,
+    *,
+    components: int = 1,
+):
+    """Fit mono- or bi-exponential decay `C + sum_k A_k * exp(-t / tau_k)` via variable projection."""
+    from pyfiji.ext.spectral import fit_exponential_decay as _fit_exponential_decay
+
+    return _fit_exponential_decay(times, intensities, components=components)
+
+
+def stitch_grid(
+    tile_grid: Sequence[Sequence[Any]],
+    *,
+    overlap: float = 0.15,
+    compute_overlap: bool = True,
+    blend: str = "linear",
+    upsample_factor: int = 4,
+):
+    """Stitch a 2D grid `tile_grid[r][c]` of NumPy arrays or `ImagePlus` tiles."""
+    from pyfiji.ext.stitching import stitch_grid as _stitch_grid
+
+    return _stitch_grid(
+        tile_grid,
+        overlap=overlap,
+        compute_overlap=compute_overlap,
+        blend=blend,
+        upsample_factor=upsample_factor,
+    )
+
+
+def estimate_rigid_transform(
+    reference: Any,
+    moving: Any,
+    *,
+    angle_range: tuple[float, float] = (-30.0, 30.0),
+    angle_step: float = 1.0,
+    refine: bool = True,
+) -> tuple[float, float, float, np.ndarray]:
+    """Estimate 2D rigid alignment `(angle_deg, dy, dx, matrix_2x3)` mapping `moving` to `reference`."""
+    from pyfiji.ext.stitching import (
+        estimate_rigid_transform as _estimate_rigid_transform,
+    )
+
+    return _estimate_rigid_transform(
+        reference,
+        moving,
+        angle_range=angle_range,
+        angle_step=angle_step,
+        refine=refine,
+    )
+
+
+def warp_affine_2d(
+    image: np.ndarray,
+    matrix: Any,
+    *,
+    output_shape: tuple[int, int] | None = None,
+    order: int = 1,
+    cval: float = 0.0,
+) -> np.ndarray:
+    """Warp a 2D `(H, W)` or `(H, W, C)` image by a forward `(y, x)` affine matrix."""
+    from pyfiji.ext.stitching import warp_affine_2d as _warp_affine_2d
+
+    return _warp_affine_2d(
+        image,
+        matrix,
+        output_shape=output_shape,
+        order=order,
+        cval=cval,
+    )
+
+
+def register_rigid_stack(
+    stack: Any,
+    *,
+    reference_index: int = 0,
+    angle_range: tuple[float, float] = (-20.0, 20.0),
+    angle_step: float = 1.0,
+) -> tuple[Any, list[tuple[float, float, float]]]:
+    """Rigidly align a `(T, Y, X)` NumPy stack or multi-slice `ImagePlus` onto `reference_index`."""
+    from pyfiji.ext.stitching import register_rigid_stack as _register_rigid_stack
+
+    return _register_rigid_stack(
+        stack,
+        reference_index=reference_index,
+        angle_range=angle_range,
+        angle_step=angle_step,
+    )
+
+
+def frangi_vesselness(
+    image: np.ndarray | ImagePlus,
+    *,
+    sigmas: float | Sequence[float] = (1.0, 2.0, 3.0),
+    alpha: float = 0.5,
+    beta: float = 0.5,
+    gamma: float | None = None,
+    black_ridges: bool = False,
+) -> np.ndarray | ImagePlus:
+    """Compute multi-scale 2D or 3D Frangi vesselness filter taking max response across `sigmas`."""
+    from pyfiji.ext.filaments import frangi_vesselness as _frangi_vesselness
+
+    return _frangi_vesselness(
+        image,
+        sigmas=sigmas,
+        alpha=alpha,
+        beta=beta,
+        gamma=gamma,
+        black_ridges=black_ridges,
+    )
+
+
+def tubeness_filter(
+    image: np.ndarray | ImagePlus,
+    *,
+    sigma: float = 2.0,
+) -> np.ndarray | ImagePlus:
+    """Compute Fiji Tubeness response for a 2D/3D `np.ndarray` or `ImagePlus`."""
+    from pyfiji.ext.filaments import tubeness_filter as _tubeness_filter
+
+    return _tubeness_filter(image, sigma=sigma)
+
+
+def skeletonize_2d(binary_mask: np.ndarray | ImagePlus) -> np.ndarray:
+    """Thin a 2D binary mask to a 1-pixel-thin 8-connected boolean skeleton via Zhang-Suen."""
+    from pyfiji.ext.filaments import skeletonize_2d as _skeletonize_2d
+
+    return _skeletonize_2d(binary_mask)
+
+
+def analyze_skeleton(
+    skeleton_mask: np.ndarray | ImagePlus,
+    *,
+    pixel_size: float = 1.0,
+):
+    """Analyze a 2D 8-connected skeleton into endpoints, junctions, trees, and branches."""
+    from pyfiji.ext.filaments import analyze_skeleton as _analyze_skeleton
+
+    return _analyze_skeleton(skeleton_mask, pixel_size=pixel_size)
+
+
+def trace_filament(
+    image: np.ndarray | ImagePlus,
+    start: tuple[int, int],
+    end: tuple[int, int],
+    *,
+    ridge_sigma: float = 1.5,
+    cost_power: float = 2.0,
+) -> tuple[np.ndarray, float]:
+    """Trace an 8-connected shortest path along a bright filament using `heapq` Dijkstra."""
+    from pyfiji.ext.filaments import trace_filament as _trace_filament
+
+    return _trace_filament(
+        image,
+        start,
+        end,
+        ridge_sigma=ridge_sigma,
+        cost_power=cost_power,
+    )
+
+
+def segment_nuclei(
+    image: ImagePlus | np.ndarray,
+    *,
+    min_distance: int = 5,
+    threshold: float | None = None,
+    sigma: float = 1.0,
+    min_area: int = 10,
+    max_area: int | None = None,
+) -> np.ndarray:
+    """Segment touching 2D nuclei using smoothing, Otsu thresholding, EDT, and watershed."""
+    from pyfiji.ext.segmentation import segment_nuclei as _segment_nuclei
+
+    return _segment_nuclei(
+        image,
+        min_distance=min_distance,
+        threshold=threshold,
+        sigma=sigma,
+        min_area=min_area,
+        max_area=max_area,
+    )
+
+
+def segment_cytoplasm(
+    nuclei_labels: ImagePlus | np.ndarray,
+    cyto_image: ImagePlus | np.ndarray | None = None,
+    *,
+    max_radius: float = 15.0,
+    threshold: float | None = None,
+    method: str = "voronoi",
+) -> tuple[np.ndarray, np.ndarray]:
+    """Partition cytoplasm around segmented nuclei using Voronoi or watershed expansion."""
+    from pyfiji.ext.segmentation import segment_cytoplasm as _segment_cytoplasm
+
+    return _segment_cytoplasm(
+        nuclei_labels,
+        cyto_image=cyto_image,
+        max_radius=max_radius,
+        threshold=threshold,
+        method=method,
+    )
+
+
+def measure_nuc_cyto_ratio(
+    signal_image: ImagePlus | np.ndarray,
+    nuclei_labels: ImagePlus | np.ndarray,
+    cytoplasm_labels: ImagePlus | np.ndarray,
+    *,
+    background: float = 0.0,
+) -> list[dict[str, float]]:
+    """Measure nuclear vs cytoplasmic intensity and translocation ratios per cell."""
+    from pyfiji.ext.segmentation import (
+        measure_nuc_cyto_ratio as _measure_nuc_cyto_ratio,
+    )
+
+    return _measure_nuc_cyto_ratio(
+        signal_image,
+        nuclei_labels,
+        cytoplasm_labels,
+        background=background,
+    )
+
+
+def glcm_features(
+    image: ImagePlus | np.ndarray,
+    *,
+    distances: Sequence[int] = (1,),
+    angles: Sequence[float] = (0.0, 45.0, 90.0, 135.0),
+    levels: int = 32,
+    symmetric: bool = True,
+    mask: ImagePlus | np.ndarray | None = None,
+) -> dict[str, float]:
+    """Compute averaged Gray-Level Co-occurrence Matrix (GLCM) texture descriptors."""
+    from pyfiji.ext.segmentation import glcm_features as _glcm_features
+
+    return _glcm_features(
+        image,
+        distances=distances,
+        angles=angles,
+        levels=levels,
+        symmetric=symmetric,
+        mask=mask,
+    )
+
+
+def ripley_k(
+    points: np.ndarray,
+    radii: Sequence[float] | np.ndarray,
+    *,
+    bounds: tuple[float, float, float, float],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Compute border-corrected Ripley's `K(r)` and Besag's `L(r) - r`."""
+    from pyfiji.ext.segmentation import ripley_k as _ripley_k
+
+    return _ripley_k(points, radii, bounds=bounds)
+
+
+def run_pipeline(
+    spec: str | os.PathLike[str] | Mapping[str, Any],
+    *,
+    variables: Mapping[str, Any] | None = None,
+    dry_run: bool = False,
+    report_path: str | os.PathLike[str] | None = None,
+):
+    """Validate and execute a declarative pipeline headlessly."""
+    from pyfiji.ext.pipeline import run_pipeline as _run_pipeline
+
+    return _run_pipeline(
+        spec,
+        variables=variables,
+        dry_run=dry_run,
+        report_path=report_path,
+    )
+
+
+def load_pipeline(
+    path_or_dict: str | os.PathLike[str] | Mapping[str, Any],
+) -> dict[str, Any]:
+    """Load a pipeline specification from a dict, `.json` file, or `.yaml`/`.yml` file."""
+    from pyfiji.ext.pipeline import load_pipeline as _load_pipeline
+
+    return _load_pipeline(path_or_dict)
+
+
+def validate_pipeline(
+    spec: str | os.PathLike[str] | Mapping[str, Any],
+    *,
+    variables: Mapping[str, Any] | None = None,
+) -> list[str]:
+    """Validate a pipeline spec and return a list of problem descriptions (empty if valid)."""
+    from pyfiji.ext.pipeline import validate_pipeline as _validate_pipeline
+
+    return _validate_pipeline(spec, variables=variables)
