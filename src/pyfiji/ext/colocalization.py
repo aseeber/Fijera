@@ -1,0 +1,752 @@
+"""NOT A TRANSCRIPTION — cleanroom Layer-B 2D/3D fluorescence colocalization suite.
+
+Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PySide6):
+  * `ColocResult`: summary dataclass of intensity-correlation, Manders, and Costes metrics.
+  * `pearson_r`: zero-variance-safe Pearson correlation coefficient in `[-1.0, 1.0]`.
+  * `manders_coefficients`: Manders M1/M2 (unthresholded and thresholded `tM1`/`tM2`,
+    supporting both standard Coloc 2 single-channel gating and joint-threshold gating).
+  * `li_icq`: Li's Intensity Correlation Quotient in `[-0.5, 0.5]`.
+  * `costes_threshold`: orthogonal/Deming (TLS) regression + bisection along the regression
+    line to separate correlated signal from uncorrelated background (`r_below <= 0`).
+  * `costes_significance`: Costes spatial PSF-sized block-shuffling significance test in
+    2D and 3D using deterministic `np.random.default_rng(seed)`.
+  * `cytofluorogram`: 2D joint intensity histogram `(hist2d, ch1_edges, ch2_edges)`.
+  * `colocalize`: high-level entry point accepting 2D/3D `np.ndarray` or `ImagePlus` plus
+    optional boolean `mask` and/or ImageJ `Roi`.
+  * `coloc_to_results_table`: exports `ColocResult` metrics into an ImageJ `ResultsTable`.
+"""
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+import math
+from typing import Any
+
+import numpy as np
+
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.results_table import ResultsTable
+from pyfiji.ij1.roi import Roi
+
+__all__ = [
+    "ColocResult",
+    "pearson_r",
+    "manders_coefficients",
+    "li_icq",
+    "costes_threshold",
+    "costes_significance",
+    "cytofluorogram",
+    "colocalize",
+    "coloc_to_results_table",
+]
+
+
+@dataclass
+class ColocResult:
+    """Summary of colocalization metrics computed by :func:`colocalize`."""
+
+    pearson_r: float
+    pearson_above_threshold: float
+    manders_m1: float
+    manders_m2: float
+    manders_tM1: float
+    manders_tM2: float
+    li_icq: float
+    costes_threshold_ch1: float
+    costes_threshold_ch2: float
+    costes_slope: float
+    costes_intercept: float
+    costes_p_value: float | None
+    costes_n_randomizations: int
+    n_pixels: int
+    mask_pixels: int
+
+
+def _extract_masked_vectors(
+    ch1: Any,
+    ch2: Any,
+    mask: Any = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Validate matching shapes and extract 1D `float64` vectors within `mask`."""
+    arr1 = np.asarray(ch1, dtype=np.float64)
+    arr2 = np.asarray(ch2, dtype=np.float64)
+    if arr1.shape != arr2.shape:
+        raise ValueError(
+            f"ch1 shape {arr1.shape} does not match ch2 shape {arr2.shape}"
+        )
+    if mask is None:
+        return arr1.ravel(), arr2.ravel()
+    m = np.asarray(mask, dtype=bool)
+    if m.shape != arr1.shape:
+        raise ValueError(
+            f"mask shape {m.shape} does not match image shape {arr1.shape}"
+        )
+    return arr1[m], arr2[m]
+
+
+def _pearson_1d(x: np.ndarray, y: np.ndarray) -> float:
+    """Compute Pearson correlation on 1D `float64` vectors, returning `0.0` on degenerate inputs."""
+    n = x.size
+    if n < 2:
+        return 0.0
+    dx = x - float(np.mean(x))
+    dy = y - float(np.mean(y))
+    sxx = float(np.dot(dx, dx))
+    syy = float(np.dot(dy, dy))
+    if sxx <= 0.0 or syy <= 0.0:
+        return 0.0
+    denom = math.sqrt(sxx * syy)
+    if denom <= 0.0 or not math.isfinite(denom):
+        return 0.0
+    r = float(np.dot(dx, dy)) / denom
+    if not math.isfinite(r):
+        return 0.0
+    if r > 1.0:
+        return 1.0
+    if r < -1.0:
+        return -1.0
+    return r
+
+
+def pearson_r(
+    ch1: Any,
+    ch2: Any,
+    mask: Any = None,
+) -> float:
+    """Compute Pearson's correlation coefficient between `ch1` and `ch2`.
+
+    Returns `0.0` cleanly when fewer than 2 pixels are selected or when either
+    channel has zero variance within `mask`.
+    """
+    x, y = _extract_masked_vectors(ch1, ch2, mask=mask)
+    return _pearson_1d(x, y)
+
+
+def manders_coefficients(
+    ch1: Any,
+    ch2: Any,
+    threshold1: float = 0.0,
+    threshold2: float = 0.0,
+    mask: Any = None,
+    *,
+    joint_threshold: bool = False,
+) -> tuple[float, float]:
+    """Compute Manders' overlap split coefficients `(M1, M2)` (or `(tM1, tM2)`).
+
+    With `joint_threshold=False` (default, matching Fiji Coloc 2):
+      * `M1 = sum(ch1 where ch1 > 0 and ch2 > threshold2) / sum(ch1 where ch1 > 0)`
+      * `M2 = sum(ch2 where ch2 > 0 and ch1 > threshold1) / sum(ch2 where ch2 > 0)`
+
+    With `joint_threshold=True` (strict dual-channel gating above both thresholds):
+      * `tM1 = sum(ch1 where ch1 > threshold1 and ch2 > threshold2 and ch1 > 0) / sum(ch1 where ch1 > 0)`
+      * `tM2 = sum(ch2 where ch1 > threshold1 and ch2 > threshold2 and ch2 > 0) / sum(ch2 where ch2 > 0)`
+
+    When `threshold1 == 0.0` and `threshold2 == 0.0`, both modes produce the same
+    unthresholded Manders M1/M2 values. Returns `0.0` for a channel whose positive
+    intensity sum within `mask` is `<= 0.0`.
+    """
+    x, y = _extract_masked_vectors(ch1, ch2, mask=mask)
+    if x.size == 0:
+        return (0.0, 0.0)
+
+    t1 = float(threshold1)
+    t2 = float(threshold2)
+    pos1 = x > 0.0
+    pos2 = y > 0.0
+    denom1 = float(np.sum(x[pos1]))
+    denom2 = float(np.sum(y[pos2]))
+
+    if joint_threshold:
+        both = (x > t1) & (y > t2)
+        m1 = float(np.sum(x[both & pos1])) / denom1 if denom1 > 0.0 else 0.0
+        m2 = float(np.sum(y[both & pos2])) / denom2 if denom2 > 0.0 else 0.0
+    else:
+        m1 = float(np.sum(x[pos1 & (y > t2)])) / denom1 if denom1 > 0.0 else 0.0
+        m2 = float(np.sum(y[pos2 & (x > t1)])) / denom2 if denom2 > 0.0 else 0.0
+
+    return (
+        max(0.0, min(1.0, m1)),
+        max(0.0, min(1.0, m2)),
+    )
+
+
+def li_icq(
+    ch1: Any,
+    ch2: Any,
+    mask: Any = None,
+) -> float:
+    """Compute Li's Intensity Correlation Quotient (ICQ) in `[-0.5, 0.5]`.
+
+    Computed as `count((ch1 - mean1) * (ch2 - mean2) > 0) / N - 0.5` over pixels
+    in `mask`. Returns `0.0` when `mask` is empty or either channel has zero variance.
+    """
+    x, y = _extract_masked_vectors(ch1, ch2, mask=mask)
+    n = x.size
+    if n == 0:
+        return 0.0
+    dx = x - float(np.mean(x))
+    dy = y - float(np.mean(y))
+    if not np.any(dx != 0.0) or not np.any(dy != 0.0):
+        return 0.0
+    positive_pdm = int(np.count_nonzero((dx * dy) > 0.0))
+    return float(positive_pdm) / float(n) - 0.5
+
+
+def _tls_regression(x: np.ndarray, y: np.ndarray) -> tuple[float, float, float, float, float]:
+    """Compute orthogonal / Deming (lambda=1) linear regression `y = slope * x + intercept`.
+
+    Returns `(slope, intercept, s_xx, s_yy, s_xy)`.
+    """
+    mean_x = float(np.mean(x))
+    mean_y = float(np.mean(y))
+    dx = x - mean_x
+    dy = y - mean_y
+    s_xx = float(np.dot(dx, dx))
+    s_yy = float(np.dot(dy, dy))
+    s_xy = float(np.dot(dx, dy))
+
+    if s_xx <= 0.0 and s_yy <= 0.0:
+        return (1.0, mean_y - mean_x, s_xx, s_yy, s_xy)
+    if s_xx <= 0.0 or s_yy <= 0.0:
+        return (1.0, mean_y - mean_x, s_xx, s_yy, s_xy)
+    if s_xy == 0.0:
+        return (0.0, mean_y, s_xx, s_yy, s_xy)
+
+    diff = s_yy - s_xx
+    disc = math.hypot(diff, 2.0 * s_xy)
+    if diff >= 0.0:
+        slope = (diff + disc) / (2.0 * s_xy)
+    else:
+        slope = (2.0 * s_xy) / (disc - diff)
+    intercept = mean_y - slope * mean_x
+    return (slope, intercept, s_xx, s_yy, s_xy)
+
+
+def costes_threshold(
+    ch1: Any,
+    ch2: Any,
+    mask: Any = None,
+) -> tuple[float, float, float, float]:
+    """Estimate automatic Costes (2004) intensity thresholds `(t1, t2, slope, intercept)`.
+
+    Fits orthogonal (Total Least Squares / Deming) regression `ch2 = slope * ch1 + intercept`
+    on signal pixels within `mask`, then bisects `t1` along the regression line to find the
+    highest threshold pair `(t1, slope * t1 + intercept)` for which pixels below threshold
+    (`(ch1 <= t1) | (ch2 <= t2)`) have Pearson `r <= 0.0`.
+
+    Handles degenerate, flat, and negatively correlated inputs safely without raising.
+    """
+    x, y = _extract_masked_vectors(ch1, ch2, mask=mask)
+    n = x.size
+    if n == 0:
+        return (0.0, 0.0, 1.0, 0.0)
+
+    x_min = float(np.min(x))
+    x_max = float(np.max(x))
+    y_min = float(np.min(y))
+    y_max = float(np.max(y))
+
+    if n < 2 or x_min == x_max or y_min == y_max:
+        return (x_min, y_min, 1.0, y_min - x_min)
+
+    # Prefer positive-signal pixels when non-negative images contain exact zero background,
+    # provided the nonzero subset itself has positive variance in both channels.
+    reg_x, reg_y = x, y
+    if x_min >= 0.0 and y_min >= 0.0:
+        nz = (x > 0.0) | (y > 0.0)
+        nz_count = int(np.count_nonzero(nz))
+        if 2 <= nz_count < n:
+            cand_x = x[nz]
+            cand_y = y[nz]
+            if float(np.min(cand_x)) < float(np.max(cand_x)) and float(np.min(cand_y)) < float(np.max(cand_y)):
+                reg_x, reg_y = cand_x, cand_y
+
+    slope, intercept, _, _, s_xy = _tls_regression(reg_x, reg_y)
+
+    # If signal has no positive correlation (or overall correlation is non-positive),
+    # Costes cannot walk down a positive-slope line; place thresholds at the upper bound.
+    if not math.isfinite(slope) or slope <= 0.0 or s_xy <= 0.0 or _pearson_1d(x, y) <= 0.0:
+        return (x_max, y_max, float(slope), float(intercept))
+
+    def _r_below(t1_val: float) -> float:
+        t2_val = slope * t1_val + intercept
+        below = (x <= t1_val) | (y <= t2_val)
+        return _pearson_1d(x[below], y[below])
+
+    lo = x_min
+    hi = x_max
+
+    if _r_below(hi) <= 0.0:
+        return (hi, slope * hi + intercept, float(slope), float(intercept))
+
+    if _r_below(lo) > 0.0:
+        lo = min(x_min, (y_min - intercept) / slope) - 1e-9 * max(1.0, abs(x_min))
+
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if _r_below(mid) <= 0.0:
+            lo = mid
+        else:
+            hi = mid
+
+    t1 = float(lo)
+    t2 = float(slope * t1 + intercept)
+    return (t1, t2, float(slope), float(intercept))
+
+
+def _resolve_block_shape(
+    shape: tuple[int, ...],
+    psf_radius: int | Sequence[int],
+) -> tuple[int, ...]:
+    """Normalize `psf_radius` into per-axis block sizes clamped to `shape`."""
+    if isinstance(psf_radius, (int, np.integer)):
+        raw = (int(psf_radius),) * len(shape)
+    else:
+        raw = tuple(int(v) for v in psf_radius)
+        if len(raw) != len(shape):
+            raise ValueError(
+                f"psf_radius length {len(raw)} does not match image ndim {len(shape)}"
+            )
+    for v in raw:
+        if v < 1:
+            raise ValueError(f"psf_radius entries must be >= 1; got {psf_radius!r}")
+    return tuple(min(v, dim) for v, dim in zip(raw, shape))
+
+
+def _shuffle_ch2_blocks_unmasked(
+    arr2: np.ndarray,
+    block_shape: tuple[int, ...],
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Shuffle `arr2` in PSF-sized spatial blocks (plus remainder voxels) without a mask."""
+    ndim = arr2.ndim
+    counts = tuple(dim // b for dim, b in zip(arr2.shape, block_shape))
+    n_blocks = 1
+    for c in counts:
+        n_blocks *= c
+
+    # If the block grid has fewer than 2 blocks, shrink block_shape down toward 1 until >= 2 blocks.
+    eff_b = list(block_shape)
+    while n_blocks < 2 and any(b > 1 for b in eff_b):
+        max_axis = max(range(ndim), key=lambda ax: eff_b[ax])
+        eff_b[max_axis] = max(1, eff_b[max_axis] // 2)
+        counts = tuple(dim // b for dim, b in zip(arr2.shape, eff_b))
+        n_blocks = 1
+        for c in counts:
+            n_blocks *= c
+
+    if n_blocks < 2:
+        return rng.permutation(arr2.ravel()).reshape(arr2.shape)
+
+    core_slices = tuple(slice(0, c * b) for c, b in zip(counts, eff_b))
+    out = arr2.copy()
+
+    if ndim == 2:
+        ny, nx = counts
+        by, bx = eff_b
+        blocks = out[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(n_blocks, by, bx)
+        perm = rng.permutation(n_blocks)
+        out[core_slices] = blocks[perm].reshape(ny, nx, by, bx).transpose(0, 2, 1, 3).reshape(ny * by, nx * bx)
+    else:
+        nz, ny, nx = counts
+        bz, by, bx = eff_b
+        blocks = (
+            out[core_slices]
+            .reshape(nz, bz, ny, by, nx, bx)
+            .transpose(0, 2, 4, 1, 3, 5)
+            .reshape(n_blocks, bz, by, bx)
+        )
+        perm = rng.permutation(n_blocks)
+        out[core_slices] = (
+            blocks[perm]
+            .reshape(nz, ny, nx, bz, by, bx)
+            .transpose(0, 3, 1, 4, 2, 5)
+            .reshape(nz * bz, ny * by, nx * bx)
+        )
+
+    # Shuffle any edge remainder voxels outside the full-block core so all pixels randomize.
+    if any(c * b < dim for c, b, dim in zip(counts, eff_b, arr2.shape)):
+        rem_mask = np.ones(arr2.shape, dtype=bool)
+        rem_mask[core_slices] = False
+        rem_vals = out[rem_mask]
+        if rem_vals.size > 1:
+            out[rem_mask] = rng.permutation(rem_vals)
+
+    return out
+
+
+def _shuffle_ch2_blocks_masked(
+    arr2: np.ndarray,
+    mask: np.ndarray,
+    block_shape: tuple[int, ...],
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Shuffle `arr2[mask]` in PSF-sized interior blocks while keeping values strictly inside `mask`."""
+    ndim = arr2.ndim
+    counts = tuple(dim // b for dim, b in zip(arr2.shape, block_shape))
+    eff_b = list(block_shape)
+    if any(c == 0 for c in counts):
+        eff_b = [min(b, dim) for b, dim in zip(eff_b, arr2.shape)]
+        counts = tuple(dim // b for dim, b in zip(arr2.shape, eff_b))
+
+    core_slices = tuple(slice(0, c * b) for c, b in zip(counts, eff_b))
+    full_block_indices: np.ndarray | None = None
+
+    if all(c >= 1 for c in counts):
+        if ndim == 2:
+            ny, nx = counts
+            by, bx = eff_b
+            m_blocks = mask[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(ny * nx, by * bx)
+        else:
+            nz, ny, nx = counts
+            bz, by, bx = eff_b
+            m_blocks = (
+                mask[core_slices]
+                .reshape(nz, bz, ny, by, nx, bx)
+                .transpose(0, 2, 4, 1, 3, 5)
+                .reshape(nz * ny * nx, bz * by * bx)
+            )
+        full_flags = np.all(m_blocks, axis=1)
+        cand = np.flatnonzero(full_flags)
+        if cand.size >= 2:
+            full_block_indices = cand
+
+    if full_block_indices is None:
+        # Small or thin ROI fallback: shuffle masked values in PSF-sized 1D chunks or pixels.
+        vals = arr2[mask]
+        n_vals = vals.size
+        if n_vals < 2:
+            return vals
+        chunk = max(1, min(int(np.prod(eff_b)), n_vals // 2))
+        n_chunks = n_vals // chunk
+        if n_chunks >= 2:
+            core_n = n_chunks * chunk
+            out_vals = vals.copy()
+            blocks_1d = out_vals[:core_n].reshape(n_chunks, chunk)
+            out_vals[:core_n] = blocks_1d[rng.permutation(n_chunks)].ravel()
+            if core_n < n_vals:
+                out_vals[core_n:] = rng.permutation(out_vals[core_n:])
+            return out_vals
+        return rng.permutation(vals)
+
+    out = arr2.copy()
+    n_tot_blocks = int(np.prod(counts))
+    perm = rng.permutation(full_block_indices)
+
+    if ndim == 2:
+        ny, nx = counts
+        by, bx = eff_b
+        v_blocks = out[core_slices].reshape(ny, by, nx, bx).transpose(0, 2, 1, 3).reshape(n_tot_blocks, by, bx)
+        v_blocks[full_block_indices] = v_blocks[perm]
+        out[core_slices] = v_blocks.reshape(ny, nx, by, bx).transpose(0, 2, 1, 3).reshape(ny * by, nx * bx)
+        covered = np.zeros(arr2.shape, dtype=bool)
+        c_blocks = np.zeros((n_tot_blocks, by, bx), dtype=bool)
+        c_blocks[full_block_indices] = True
+        covered[core_slices] = c_blocks.reshape(ny, nx, by, bx).transpose(0, 2, 1, 3).reshape(ny * by, nx * bx)
+    else:
+        nz, ny, nx = counts
+        bz, by, bx = eff_b
+        v_blocks = (
+            out[core_slices]
+            .reshape(nz, bz, ny, by, nx, bx)
+            .transpose(0, 2, 4, 1, 3, 5)
+            .reshape(n_tot_blocks, bz, by, bx)
+        )
+        v_blocks[full_block_indices] = v_blocks[perm]
+        out[core_slices] = (
+            v_blocks.reshape(nz, ny, nx, bz, by, bx)
+            .transpose(0, 3, 1, 4, 2, 5)
+            .reshape(nz * bz, ny * by, nx * bx)
+        )
+        covered = np.zeros(arr2.shape, dtype=bool)
+        c_blocks = np.zeros((n_tot_blocks, bz, by, bx), dtype=bool)
+        c_blocks[full_block_indices] = True
+        covered[core_slices] = (
+            c_blocks.reshape(nz, ny, nx, bz, by, bx)
+            .transpose(0, 3, 1, 4, 2, 5)
+            .reshape(nz * bz, ny * by, nx * bx)
+        )
+
+    rem_mask = mask & (~covered)
+    if np.any(rem_mask):
+        rem_vals = out[rem_mask]
+        if rem_vals.size > 1:
+            out[rem_mask] = rng.permutation(rem_vals)
+
+    return out[mask]
+
+
+def costes_significance(
+    ch1: Any,
+    ch2: Any,
+    psf_radius: int | Sequence[int] = 3,
+    n_randomizations: int = 50,
+    mask: Any = None,
+    seed: int = 0,
+) -> float:
+    """Test Pearson correlation significance by spatial PSF-block shuffling of `ch2`.
+
+    Supports 2D `(H, W)` and 3D `(Z, H, W)` images. Uses `np.random.default_rng(seed)`
+    to shuffle `ch2` in PSF-sized spatial blocks within `mask` (or across the full
+    spatial grid when `mask is None`) and returns the Costes P-value: the fraction of
+    randomizations with `r_rand < r_obs` in `[0.0, 1.0]`.
+    """
+    arr1 = np.asarray(ch1, dtype=np.float64)
+    arr2 = np.asarray(ch2, dtype=np.float64)
+    if arr1.ndim not in (2, 3):
+        raise ValueError(f"Expected 2-D or 3-D arrays; got shape {arr1.shape}")
+    if arr1.shape != arr2.shape:
+        raise ValueError(
+            f"ch1 shape {arr1.shape} does not match ch2 shape {arr2.shape}"
+        )
+    n_rand = int(n_randomizations)
+    if n_rand < 1:
+        raise ValueError(f"n_randomizations must be >= 1; got {n_randomizations!r}")
+
+    block_shape = _resolve_block_shape(arr1.shape, psf_radius)
+
+    mask_bool: np.ndarray | None = None
+    if mask is not None:
+        mask_bool = np.asarray(mask, dtype=bool)
+        if mask_bool.shape != arr1.shape:
+            raise ValueError(
+                f"mask shape {mask_bool.shape} does not match image shape {arr1.shape}"
+            )
+        x_obs = arr1[mask_bool]
+        y_obs = arr2[mask_bool]
+    else:
+        x_obs = arr1.ravel()
+        y_obs = arr2.ravel()
+
+    if x_obs.size < 2:
+        return 0.0
+
+    dx = x_obs - float(np.mean(x_obs))
+    dy = y_obs - float(np.mean(y_obs))
+    sxx = float(np.dot(dx, dx))
+    syy = float(np.dot(dy, dy))
+    if sxx <= 0.0 or syy <= 0.0:
+        return 0.0
+
+    r_obs = _pearson_1d(x_obs, y_obs)
+    rng = np.random.default_rng(seed)
+
+    # Shuffling preserves the exact multiset of y values, so mean(y) and syy are invariant.
+    mean_y = float(np.mean(y_obs))
+    denom = math.sqrt(sxx * syy)
+    below_count = 0
+    for _ in range(n_rand):
+        if mask_bool is None:
+            y_shuf = _shuffle_ch2_blocks_unmasked(arr2, block_shape, rng).ravel()
+        else:
+            y_shuf = _shuffle_ch2_blocks_masked(arr2, mask_bool, block_shape, rng)
+        r_rand = float(np.dot(dx, y_shuf - mean_y)) / denom
+        if r_rand < r_obs:
+            below_count += 1
+
+    return float(below_count) / float(n_rand)
+
+
+def cytofluorogram(
+    ch1: Any,
+    ch2: Any,
+    bins: int | tuple[int, int] = 256,
+    mask: Any = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute a 2D cytofluorogram intensity histogram `(hist2d, ch1_edges, ch2_edges)`."""
+    if isinstance(bins, (int, np.integer)):
+        if int(bins) < 1:
+            raise ValueError(f"bins must be >= 1; got {bins!r}")
+        bins_arg: int | tuple[int, int] = int(bins)
+    elif isinstance(bins, Sequence) and len(bins) == 2:
+        b1, b2 = int(bins[0]), int(bins[1])
+        if b1 < 1 or b2 < 1:
+            raise ValueError(f"bins entries must be >= 1; got {bins!r}")
+        bins_arg = (b1, b2)
+    else:
+        raise ValueError(f"bins must be a positive int or 2-tuple; got {bins!r}")
+
+    x, y = _extract_masked_vectors(ch1, ch2, mask=mask)
+    if x.size == 0:
+        hist, e1, e2 = np.histogram2d(x, y, bins=bins_arg, range=((0.0, 1.0), (0.0, 1.0)))
+    else:
+        hist, e1, e2 = np.histogram2d(x, y, bins=bins_arg)
+    return hist.astype(np.int64), e1.astype(np.float64), e2.astype(np.float64)
+
+
+def _to_channel_array(ch: Any, name: str) -> np.ndarray:
+    """Convert an `ImagePlus` or array-like channel into a 2D/3D NumPy array."""
+    if isinstance(ch, ImagePlus):
+        from pyfiji.api import to_numpy
+
+        arr = to_numpy(ch)
+    else:
+        arr = np.asarray(ch)
+    if arr.ndim not in (2, 3):
+        raise ValueError(
+            f"{name} must be a 2-D (H, W) or 3-D (Z, H, W) grayscale image; got shape {arr.shape}"
+        )
+    return arr
+
+
+def _resolve_effective_mask(
+    shape: tuple[int, ...],
+    mask: Any,
+    roi: Roi | None,
+) -> tuple[np.ndarray | None, int]:
+    """Resolve optional `mask` and/or 2D `Roi` into a boolean mask matching `shape`."""
+    total_pixels = int(np.prod(shape))
+    eff: np.ndarray | None = None
+
+    if mask is not None:
+        m = np.asarray(mask, dtype=bool)
+        if m.shape == shape:
+            eff = m
+        elif len(shape) == 3 and m.shape == shape[1:]:
+            eff = np.broadcast_to(m[np.newaxis, :, :], shape)
+        else:
+            raise ValueError(
+                f"mask shape {m.shape} does not match image shape {shape}"
+            )
+
+    if roi is not None:
+        if not isinstance(roi, Roi):
+            raise TypeError(f"roi must be an ImageJ Roi or None; got {type(roi).__name__}")
+        from pyfiji.api import roi_to_mask
+
+        roi_2d = roi_to_mask(roi, (shape[-2], shape[-1]))
+        roi_nd = (
+            np.broadcast_to(roi_2d[np.newaxis, :, :], shape)
+            if len(shape) == 3
+            else roi_2d
+        )
+        eff = roi_nd if eff is None else (eff & roi_nd)
+
+    if eff is None:
+        return None, total_pixels
+    return eff, int(np.count_nonzero(eff))
+
+
+def colocalize(
+    ch1: ImagePlus | np.ndarray,
+    ch2: ImagePlus | np.ndarray,
+    *,
+    mask: Any = None,
+    roi: Roi | None = None,
+    threshold1: float | None = None,
+    threshold2: float | None = None,
+    costes_randomizations: int = 0,
+    psf_radius: int | Sequence[int] = 3,
+    seed: int = 0,
+    joint_threshold: bool = False,
+) -> ColocResult:
+    """Run full Coloc 2 / JACoP-style colocalization analysis on two 2D or 3D channels.
+
+    Accepts `np.ndarray` or `ImagePlus` channels, an optional boolean `mask` and/or
+    ImageJ `Roi`, optional explicit thresholds (defaulting to Costes automatic
+    thresholds when `None`), and optional Costes spatial block-shuffling significance
+    testing (`costes_randomizations > 0`).
+    """
+    arr1 = _to_channel_array(ch1, "ch1")
+    arr2 = _to_channel_array(ch2, "ch2")
+    if arr1.shape != arr2.shape:
+        raise ValueError(
+            f"ch1 shape {arr1.shape} does not match ch2 shape {arr2.shape}"
+        )
+
+    n_rand = int(costes_randomizations)
+    if n_rand < 0:
+        raise ValueError(
+            f"costes_randomizations must be >= 0; got {costes_randomizations!r}"
+        )
+
+    eff_mask, mask_pixels = _resolve_effective_mask(arr1.shape, mask=mask, roi=roi)
+    n_pixels = int(arr1.size)
+
+    f1 = np.asarray(arr1, dtype=np.float64)
+    f2 = np.asarray(arr2, dtype=np.float64)
+
+    r_all = pearson_r(f1, f2, mask=eff_mask)
+    c_t1, c_t2, c_slope, c_intercept = costes_threshold(f1, f2, mask=eff_mask)
+
+    t1 = c_t1 if threshold1 is None else float(threshold1)
+    t2 = c_t2 if threshold2 is None else float(threshold2)
+
+    above_mask = (f1 > t1) & (f2 > t2)
+    if eff_mask is not None:
+        above_mask = above_mask & eff_mask
+    r_above = pearson_r(f1, f2, mask=above_mask)
+
+    m1, m2 = manders_coefficients(f1, f2, threshold1=0.0, threshold2=0.0, mask=eff_mask)
+    tm1, tm2 = manders_coefficients(
+        f1,
+        f2,
+        threshold1=t1,
+        threshold2=t2,
+        mask=eff_mask,
+        joint_threshold=joint_threshold,
+    )
+    icq = li_icq(f1, f2, mask=eff_mask)
+
+    p_val: float | None = None
+    if n_rand > 0:
+        p_val = costes_significance(
+            f1,
+            f2,
+            psf_radius=psf_radius,
+            n_randomizations=n_rand,
+            mask=eff_mask,
+            seed=seed,
+        )
+
+    return ColocResult(
+        pearson_r=r_all,
+        pearson_above_threshold=r_above,
+        manders_m1=m1,
+        manders_m2=m2,
+        manders_tM1=tm1,
+        manders_tM2=tm2,
+        li_icq=icq,
+        costes_threshold_ch1=c_t1,
+        costes_threshold_ch2=c_t2,
+        costes_slope=c_slope,
+        costes_intercept=c_intercept,
+        costes_p_value=p_val,
+        costes_n_randomizations=n_rand,
+        n_pixels=n_pixels,
+        mask_pixels=mask_pixels,
+    )
+
+
+def coloc_to_results_table(
+    result: ColocResult,
+    rt: ResultsTable | None = None,
+    label: str | None = None,
+) -> ResultsTable:
+    """Append a :class:`ColocResult` row to an ImageJ `ResultsTable` (creating one if `None`)."""
+    table = ResultsTable() if rt is None else rt
+    if rt is None:
+        table.title = "Results"
+    table.increment_counter()
+    if label is not None:
+        table.add_label(str(label))
+
+    table.add_value("pearson_r", float(result.pearson_r))
+    table.add_value("pearson_above_threshold", float(result.pearson_above_threshold))
+    table.add_value("manders_m1", float(result.manders_m1))
+    table.add_value("manders_m2", float(result.manders_m2))
+    table.add_value("manders_tM1", float(result.manders_tM1))
+    table.add_value("manders_tM2", float(result.manders_tM2))
+    table.add_value("li_icq", float(result.li_icq))
+    table.add_value("costes_threshold_ch1", float(result.costes_threshold_ch1))
+    table.add_value("costes_threshold_ch2", float(result.costes_threshold_ch2))
+    table.add_value("costes_slope", float(result.costes_slope))
+    table.add_value("costes_intercept", float(result.costes_intercept))
+    table.add_value(
+        "costes_p_value",
+        math.nan if result.costes_p_value is None else float(result.costes_p_value),
+    )
+    table.add_value("costes_n_randomizations", float(result.costes_n_randomizations))
+    table.add_value("n_pixels", float(result.n_pixels))
+    table.add_value("mask_pixels", float(result.mask_pixels))
+    return table
