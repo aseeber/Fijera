@@ -202,7 +202,15 @@ jobs:
             tests/test_functions_open_multiple_b37.py \
             tests/test_analysis3d_registration_b37.py \
             tests/test_multiscale_zarr_batch_cli_b37.py \
-            tests/test_macro_corpus_b37.py
+            tests/test_macro_corpus_b37.py \
+            tests/test_colocalization_b38.py \
+            tests/test_tracking_b38.py \
+            tests/test_deconvolution_b38.py \
+            tests/test_volume_formats_b38.py \
+            tests/test_qc_reporting_b38.py \
+            tests/test_scripting_ext_b38.py \
+            tests/test_api_b38_parity.py \
+            tests/test_macro_corpus_b38.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

@@ -1903,7 +1903,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1651 -> 1663 (batch 2026-12-05, B35): +12 net (`1174/1663/7` over `2844` methods across B35-1..B35-4).
     # 1663 -> 1710 (batch 2026-12-06, B36): +47 net (`1194/1710/7` over `2911` methods across B36-1..B36-8).
     # 1710 -> 1744 (batch 2026-12-06, B37): +34 net (`1213/1744/10` over `2967` methods across B37-1..B37-8).
-    assert census["refuses"] == 1744, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1744 -> 1796 (batch 2026-12-06, B38): +52 net (`1161/1796/10` over `2967` methods via `ext/scripting` proxy `by-name` widening).
+    assert census["refuses"] == 1796, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -2520,7 +2521,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1136 -> 1174 (batch 2026-12-05, B35): +38 built (`port_barrier` census `1174/1663/7` over `2844`).
     # 1174 -> 1194 (batch 2026-12-06, B36): +20 built (`port_barrier` census `1194/1710/7` over `2911`).
     # 1194 -> 1213 (batch 2026-12-06, B37): +19 built (`port_barrier` census `1213/1744/10` over `2967`).
-    assert census["built"] == 1213, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 1213 -> 1161 (batch 2026-12-06, B38): -52 built (`port_barrier` census `1161/1796/10` over `2967` via `ext/scripting` proxy `by-name` widening).
+    assert census["built"] == 1161, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "

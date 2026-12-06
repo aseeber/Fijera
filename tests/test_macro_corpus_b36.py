@@ -84,9 +84,9 @@ def _isolate_macro_corpus_b36_module():
 
 
 def test_corpus_expanded_to_140_unique_macros():
-    assert len(MACROS) == 160
+    assert len(MACROS) == 180
     ids = [m.id for m in MACROS]
-    assert len(set(ids)) == 160
+    assert len(set(ids)) == 180
     assert {m.category for m in MACROS} == EXPECTED_CATEGORIES
     assert sum(1 for m in MACROS if m.fiji_compatible) == 14
 
@@ -107,9 +107,9 @@ def test_full_140_macro_corpus_passes_and_formats_summary():
     results = run_corpus(MACROS, measure_memory=False)
     failed = [(r.macro_id, r.detail, r.errors) for r in results if not r.passed]
     assert failed == [], f"Failed corpus macros: {failed}"
-    assert len(results) == 160
+    assert len(results) == 180
     md = format_markdown_summary(results)
-    assert "**Total:** 160/160 passed" in md
+    assert "**Total:** 180/180 passed" in md
 
 
 def test_cli_filter_b36_custom_fit(capsys):

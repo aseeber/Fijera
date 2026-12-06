@@ -240,6 +240,8 @@ out_img = cur
 def test_run_fiji_python_restores_sys_state_on_success_and_exception():
     sentinel_mod = types.ModuleType("ij")
     sentinel_mod.marker = "host"
+    prior_ij_root = sys.modules.get("ij")
+    prior_ij_sub = {k: v for k, v in sys.modules.items() if k.startswith("ij.")}
     saved_meta = list(sys.meta_path)
     sys.modules["ij"] = sentinel_mod
     try:
@@ -249,7 +251,7 @@ def test_run_fiji_python_restores_sys_state_on_success_and_exception():
         assert out["val"] == 1
         assert sys.meta_path == saved_meta
         assert sys.modules.get("ij") is sentinel_mod
-        assert not any(k.startswith("ij.") for k in sys.modules)
+        assert {k: v for k, v in sys.modules.items() if k.startswith("ij.")} == prior_ij_sub
 
         with pytest.raises(RuntimeError, match="boom"):
             run_fiji_python(
@@ -257,14 +259,17 @@ def test_run_fiji_python_restores_sys_state_on_success_and_exception():
             )
         assert sys.meta_path == saved_meta
         assert sys.modules.get("ij") is sentinel_mod
-        assert not any(k.startswith("ij.") for k in sys.modules)
+        assert {k: v for k, v in sys.modules.items() if k.startswith("ij.")} == prior_ij_sub
     finally:
-        sys.modules.pop("ij", None)
+        if prior_ij_root is not None:
+            sys.modules["ij"] = prior_ij_root
+        else:
+            sys.modules.pop("ij", None)
 
 
-def test_run_fiji_python_no_host_ij_residue():
+def test_run_fiji_python_no_host_ij_residue(monkeypatch: pytest.MonkeyPatch):
     for k in [k for k in sys.modules if k == "ij" or k.startswith("ij.")]:
-        sys.modules.pop(k, None)
+        monkeypatch.delitem(sys.modules, k, raising=False)
     meta_before = list(sys.meta_path)
 
     with pytest.raises(ZeroDivisionError):
