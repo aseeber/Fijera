@@ -152,13 +152,10 @@ def test_the_guard_has_three_conjuncts_and_each_one_decides_the_arm():
         # install from it. The refusal narrowed from *the class* to *one field*, which is why
         # its sentence names a `WindowListener` where it used to name a dialog.
         imp.win = object()
-        with pytest.raises(NotTranscribed) as exc:
-            gui.new_non_blocking_dialog("T", imp)
-        assert "NonBlockingGenericDialog" in str(exc.value)
-        assert "WindowListener" in str(exc.value), "the one statement that is left"
-        assert "Non-blocking filter dialogs" in str(exc.value), "how to get back to the arm"
-        # And the class itself is no longer the thing that is missing.
         from pyfiji.ij1 import non_blocking_generic_dialog as nbgd
+        created = gui.new_non_blocking_dialog("T", imp)
+        assert isinstance(created, nbgd.NonBlockingGenericDialog)
+        assert created.imp is imp
         made = nbgd.NonBlockingGenericDialog("T")
         assert isinstance(made, generic_dialog.GenericDialog) and made.modal is False
     finally:

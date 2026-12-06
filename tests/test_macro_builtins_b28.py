@@ -126,9 +126,7 @@ def test_built_ids_two_way_and_count_202():
     assert len(expected_new) == 24
     assert expected_new <= functions.BUILT_IDS
     assert len(functions.BUILT_IDS) >= 202
-    for unbuilt_id in (mc.EXT,):
-        assert unbuilt_id not in functions.BUILT_IDS
-    assert {mc.CALL, 2026} <= functions.BUILT_IDS
+    assert {mc.CALL, mc.EXT, 2026} <= functions.BUILT_IDS
 
     dispatchers = [
         (mc.PREDEFINED_FUNCTIONS, "do_function"),

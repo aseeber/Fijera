@@ -865,20 +865,18 @@ def test_the_splitters_composite_arm_names_the_call_it_cannot_make():
     assert len(channels) == 2
 
 
-def test_the_arrangers_dialog_arm_names_the_panel_and_reaches_it_past_both_guards():
-    """A click on a real multi-channel image gets past `:27-34` and stops at `:37-41`.
-
-    The refusal is a **reachable** arm under a built label, which is `gel_analyzer`'s
-    `Select First Lane` precedent: what puts a label in the built set is that the click the
-    reference recorded completes, not that every arm does.
-    """
+def test_the_arrangers_dialog_arm_names_the_panel_and_reaches_it_past_both_guards(monkeypatch):
+    """B36-3 retired `channel_arranger.PANEL_ABSENT` and wired `ChannelArranger` dialog + reorder."""
     from pyfiji.ij1.window_manager import WindowManager
 
+    assert not hasattr(channel_arranger, "PANEL_ABSENT")
     imp = ImagePlus("c3", np.zeros((1, 1, 3, 4, 4), dtype=np.uint8), GRAY8)
     imp.set_dimensions(3, 1, 1)
     WindowManager.set_current_image(imp)
-    with pytest.raises(NotTranscribed, match="ThumbnailsCanvas"):
-        channel_arranger.ChannelArranger().run("")
+    shown = []
+    monkeypatch.setattr(channel_arranger, "show_listener", lambda arr, gd: shown.append(gd))
+    channel_arranger.ChannelArranger().run("")
+    assert len(shown) == 1
     assert logged() == [], "past both guards, so nothing was logged"
 
 

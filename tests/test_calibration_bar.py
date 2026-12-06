@@ -1223,12 +1223,11 @@ def test_the_selection_door_still_refuses_and_says_which_statements_it_wants():
     """
     from pyfiji.ij1 import roi as roi_module
 
+    p = _painter()
     label = _label()
-    with pytest.raises(NotTranscribed) as excinfo:
-        roi_module.draw_roi(_painter(), 4, 10, 30, 18, 1.0,
-                            show_handles=True, roi=label)
-    assert "TextRoi.java:245-268" in str(excinfo.value)
-    assert "g.setClip" in str(excinfo.value)
+    # B36-4 transcribed `TextRoi` drawing under `show_handles=True` selection door.
+    roi_module.draw_roi(p, 4, 10, 30, 18, 1.0, show_handles=True, roi=label)
+    assert bool(np.any(p.buffer))
 
 
 def test_unticking_antialiased_text_reaches_an_arm_that_called_itself_unreachable():

@@ -221,11 +221,15 @@ def test_no_window_in_this_port_reaches_the_save_prompt_and_the_constant_says_wh
 
 
 def test_the_prompt_refuses_by_name_and_names_the_two_things_it_needs():
-    with pytest.raises(NotTranscribed) as raised:
-        image_window.raise_save_prompt(_changed())
-    said = str(raised.value)
-    assert "YesNoCancelDialog" in said and "FileSaver.save" in said
-    assert "ImageWindow.close:428-445" in said
+    """B36-6 transcribed `raise_save_prompt` via `YesNoCancelDialog` + `FileSaver.save`."""
+    from pyfiji.ij1 import yes_no_cancel_dialog
+
+    saved = yes_no_cancel_dialog.show_listener
+    yes_no_cancel_dialog.show_listener = lambda dlg: setattr(dlg, "cancel_pressed", True)
+    try:
+        assert image_window.raise_save_prompt(_changed()) is False
+    finally:
+        yes_no_cancel_dialog.show_listener = saved
 
 
 def test_the_location_write_is_unreachable_for_every_macro_driven_row():

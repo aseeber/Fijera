@@ -304,11 +304,10 @@ def test_macro_plot_builtins_b34():
     """
     assert _run_macro(from_script, "") is None
 
-    # makeHighResolution and enableLive remain refused
+    # makeHighResolution remains refused; enableLive now runs cleanly (`B36-6`)
     with pytest.raises(NotTranscribed):
         _run_macro('Plot.create("R","x","y",newArray(0,1),newArray(0,1)); Plot.makeHighResolution("HR", 2.0);', "")
-    with pytest.raises(NotTranscribed):
-        _run_macro('Plot.create("R","x","y",newArray(0,1),newArray(0,1)); Plot.enableLive(true);', "")
+    assert _run_macro('Plot.create("R","x","y",newArray(0,1),newArray(0,1)); Plot.enableLive(true);', "") is None
 
 
 def test_histogram_16bit_range_and_retired_keys():

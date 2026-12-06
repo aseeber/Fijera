@@ -357,8 +357,11 @@ def reset_pyfiji_state() -> None:
     toolbar.set_tool(toolbar.RECTANGLE)
     toolbar.set_foreground_color((0, 0, 0))
     toolbar.set_background_color((255, 255, 255))
-    roi_mod.set_color(roi_mod.ROI_COLOR)
+    roi_mod.set_color(prefs.get(prefs.ROICOLOR))
     roi_mod.set_default_stroke_width(0.0)
+    from pyfiji.ij1 import overlay_commands
+    overlay_commands.default_roi = roi_mod.Roi(0, 0, 1, 1)
+    overlay_commands.default_roi.set_position(1)
 
     for title in list(WindowManager.get_image_titles()):
         imp = WindowManager.get_image_by_title(title)

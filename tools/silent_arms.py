@@ -2648,7 +2648,8 @@ POPULATION_FLOOR = 482
 #: Batch 2026-12-04 (B33): `ThresholdAdjuster`, `ContrastAdjuster`, `HistogramPlot`, `GelAnalyzer`, `Analyzer`, `ParticleAnalyzer`, `ProfilePlot`, `StackLabeler`, `SurfacePlotter`, `Clipboard`, `Concatenator`, `FolderOpener` retired named-absence pins -> 247 -> 239 (543 absences over 177 files).
 #: Batch 2026-12-05 (B34): `Filler`, `Histogram` (now `{}`), `MontageMaker`, `Selection` retired docstring pins -> 239 -> 238 (537 absences over 174 files).
 #: Batch 2026-12-05 (B35): retired 3 net ROW_EXPOSURE pins across `B35-1`..`B35-4` -> 238 -> 235 (529 absences over 170 files).
-ROW_EXPOSURE = 235
+#: Batch 2026-12-06 (B36): retired 3 net ROW_EXPOSURE pins across `B36-1`..`B36-8` -> 235 -> 232 (507 absences over 166 files).
+ROW_EXPOSURE = 232
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

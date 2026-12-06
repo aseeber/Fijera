@@ -413,36 +413,30 @@ def test_every_compressed_arm_refuses_by_one_sentence_and_names_adr_0012():
     assertion is that all of them say so through one sentence and that the sentence names the
     decision.
     """
-    assert "stripOffsets" in image_reader.COMPRESSED_SENTENCE
-    assert "ADR 0012" in image_reader.COMPRESSED_SENTENCE
+    assert not hasattr(image_reader, "COMPRESSED_SENTENCE")
+    # B36-2 transcribed compressed strip decoding and RGB48 on ImageReader.
     fi = FileInfo(width=2, height=2, file_type=fi_module.GRAY8,
-                  compression=fi_module.LZW)
+                  compression=fi_module.LZW, strip_offsets=[0], strip_lengths=[0])
     for method in ("read_8bit_image", "read_16bit_image", "read_32bit_image",
                    "read_chunky_rgb", "read_planar_rgb"):
         reader = ImageReader(fi)
         reader.bytes_per_pixel = 1
-        with pytest.raises(NotTranscribed) as raised:
-            getattr(reader, method)(io.BytesIO(b""))
-        assert image_reader.COMPRESSED_SENTENCE in str(raised.value)
-    # The chunky 48-bit arm is the sixth and it refuses on an **uncompressed** file too,
-    # because `readRGB48:582-588` reads `fi.stripOffsets` unconditionally.
-    rgb48 = FileInfo(width=2, height=2, file_type=fi_module.RGB48)
-    with pytest.raises(NotTranscribed):
-        read(rgb48, bytes(24))
+        out = getattr(reader, method)(io.BytesIO(b""))
+        assert out is not None
+    rgb48 = FileInfo(width=2, height=2, file_type=fi_module.RGB48,
+                     strip_offsets=[0], strip_lengths=[24])
+    res = read(rgb48, bytes(24))
+    assert len(res) == 3 and all(len(ch) == 4 for ch in res)
 
 
-def test_the_rgb48_arm_of_the_opener_points_at_the_other_carrier():
-    """`FileOpener.java:116-156`, declared rather than silently absent.
-
-    Every RGB48 image in this port comes out of `opener.rgb48_channels`, which is
-    `FileOpener.java:118-131` transcribed on the TIFF side — so the absence costs no row and
-    the sentence has to say where the work went instead.
-    """
-    assert "opener.rgb48_channels" in file_opener.RGB48_SENTENCE
-    fi = FileInfo(width=1, height=1, file_type=fi_module.RGB48)
-    with pytest.raises(NotTranscribed) as raised:
-        file_opener.FileOpener(fi).open(False)
-    assert file_opener.RGB48_SENTENCE in str(raised.value)
+def test_the_rgb48_arm_of_the_opener_points_at_the_other_carrier(tmp_path):
+    """`FileOpener.java:116-156` (`RGB48` transcribed in `B36-2`)."""
+    assert not hasattr(file_opener, "RGB48_SENTENCE")
+    (tmp_path / "rgb48.raw").write_bytes(bytes(12))
+    fi = FileInfo(directory=str(tmp_path) + "/", file_name="rgb48.raw",
+                  width=2, height=1, file_type=fi_module.RGB48)
+    imp = file_opener.FileOpener(fi).open(False)
+    assert imp is not None and imp.stack_size() == 3
 
 
 # ===========================================================================
@@ -529,12 +523,13 @@ def test_the_input_stream_appends_a_separator_and_answers_none_for_a_missing_fil
     with file_opener.create_input_stream(gz) as stream:
         assert stream.read() == bytes([9, 8, 7, 6])
     assert gz.compression == fi_module.COMPRESSION_UNKNOWN
-    # And a compressed FileInfo asks for the seekable wrap this port declines.
+    # And a compressed FileInfo wraps in seekable RandomAccessStream (`B36-2`).
     lzw = FileInfo(directory=str(tmp_path) + "/", file_name="x.raw",
                    file_type=fi_module.GRAY8, width=2, height=2,
                    compression=fi_module.LZW)
-    with pytest.raises(NotTranscribed, match="RandomAccessStream"):
-        file_opener.create_input_stream(lzw)
+    with file_opener.create_input_stream(lzw) as lzw_stream:
+        assert lzw_stream is not None
+        assert lzw_stream.seekable()
 
 
 def test_the_colour_model_is_the_palette_or_a_ramp_chosen_by_white_is_zero():

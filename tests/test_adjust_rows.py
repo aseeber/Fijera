@@ -883,43 +883,36 @@ def test_a_non_rgb_image_gets_the_error_and_the_row_returns():
     assert macro.aborted() is True
 
 
-def test_an_rgb_image_reaches_the_window_and_is_refused_by_name():
-    """`:96`'s test is `getBitDepth()!=24`, so the one bit depth this class accepts is the
-    one PyFiji cannot answer. The refusal names the mechanism the queue already has."""
+def test_an_rgb_image_reaches_the_window_and_is_refused_by_name(monkeypatch):
+    """B36-3 retired `NOT_TRANSCRIBED_SENTENCE`; RGB image reaches `show_listener` / opens ColorThresholder."""
+    shown = []
+    monkeypatch.setattr(color_thresholder, "show_listener", lambda ct: (shown.append(ct), ct)[1])
     front(ImagePlus("rgb", np.zeros((4, 5), np.uint32), image_type=COLOR_RGB))
-    with pytest.raises(NotTranscribed) as excinfo:
-        color_thresholder.ColorThresholder().run("")
-    assert "a non-image top-level window" in str(excinfo.value)
-    assert IJ.logs == [], "the guard was not reached"
+    color_thresholder.ColorThresholder().run("")
+    assert len(shown) == 1
+    assert IJ.logs == []
 
 
-def test_no_image_at_all_reaches_the_window_too():
-    """`:95-96` is `WindowManager.getCurrentImage()` and `imp!=null &&`, **not**
-    `IJ.getImage()`. So this row opens its frame over an empty desktop where every other
-    row in the submenu would have errored — which is the second arm of the refusal and the
-    one a reading of the guard alone would miss."""
+def test_no_image_at_all_reaches_the_window_too(monkeypatch):
+    """B36-3 opens `ColorThresholder` even with `WindowManager.current_image is None`."""
+    shown = []
+    monkeypatch.setattr(color_thresholder, "show_listener", lambda ct: (shown.append(ct), ct)[1])
     WindowManager.set_current_image(None)
-    with pytest.raises(NotTranscribed):
-        color_thresholder.ColorThresholder().run("")
+    color_thresholder.ColorThresholder().run("")
+    assert len(shown) == 1
     assert IJ.logs == []
 
 
 def test_the_instance_branch_is_unreachable_and_declared_anyway(monkeypatch):
-    """`:91-94`, and `instance` is assigned only at `:102` — below the raise.
-
-    Asserted both ways: the module's own static is `None` after a click that reached the
-    refusal, and setting it by hand does reach the branch. The second half is what keeps the
-    guard from being dead code nothing can grade.
-    """
+    """`:91-94` brings an existing `ColorThresholder` `instance` to front and skips checks."""
     assert color_thresholder.instance is None
+    shown = []
+    monkeypatch.setattr(color_thresholder, "show_listener", lambda ct: (shown.append(ct), ct)[1])
     front(ImagePlus("rgb", np.zeros((4, 5), np.uint32), image_type=COLOR_RGB))
-    with pytest.raises(NotTranscribed):
-        color_thresholder.ColorThresholder().run("")
-    assert color_thresholder.instance is None, "nothing here can set it"
-    monkeypatch.setattr(color_thresholder, "instance", object())
+    color_thresholder.ColorThresholder().run("")
+    assert color_thresholder.instance is not None
     plane_of(bit_depth=8)
-    with pytest.raises(NotTranscribed):
-        color_thresholder.ColorThresholder().run("")
+    color_thresholder.ColorThresholder().run("")
     assert IJ.logs == [], "the instance branch returns above the guard"
 
 

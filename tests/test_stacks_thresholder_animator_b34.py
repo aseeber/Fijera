@@ -233,8 +233,10 @@ def test_folder_opener_keeps_mixed_bit_depth_and_dicom_refusals(tmp_path, monkey
     fo_mixed.n_files = 2
     monkeypatch.setattr(fo_mod, "_listing", lambda _d: ["a.tif", "b.tif"])
     monkeypatch.setattr(fo_mixed, "_open", lambda name: p8 if name == "a.tif" else p16)
-    with pytest.raises(NotTranscribed, match="8-bit"):
-        fo_mixed.run(str(tmp_path))
+    # B36-2 transcribed mixed bit-depth conversion in FolderOpener._read_planes.
+    mixed_imp = fo_mixed.run(str(tmp_path))
+    assert mixed_imp is not None
+    assert mixed_imp.stack_size() == 2
 
     # B35-4 transcribed `DicomTools.sort`, so DICOM FolderOpener runs without refusing.
     dicom_imp = ImagePlus.from_array("d1.tif", np.zeros((4, 4), dtype=np.uint8))

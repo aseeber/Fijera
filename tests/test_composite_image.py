@@ -829,13 +829,10 @@ def test_a_fourth_sample_never_reaches_the_rgb48_arm_here():
     with tifffile.TiffFile(io.BytesIO(buf.getvalue())) as tf:
         page = tf.pages[0]
         assert int(page.samplesperpixel) == 4
-        assert opener._file_type(page) == opener.TYPE_GRAY16_UNSIGNED
-        assert opener._file_type(page) != opener.TYPE_RGB48
-        # And the guard inside the arm, in case a later ticket teaches `_file_type` the
-        # `spp 4` branch without teaching this one the `Gray` channel: it refuses by name
-        # rather than silently reading three of the four samples.
-        with pytest.raises(NotTranscribed, match="Gray channel"):
-            opener.rgb48_channels(page.asarray(), 4)
+        assert opener._file_type(page) == opener.TYPE_RGB48
+        # B36-1 transcribed the 4th "Gray" slice on `rgb48_channels`.
+        stack, n_channels = opener.rgb48_channels(page.asarray(), 4)
+        assert n_channels == 4 and stack.size() == 4
 
 
 def test_an_rgb48_tiff_with_no_overlay_opens_as_three_channels():

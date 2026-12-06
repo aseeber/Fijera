@@ -77,6 +77,7 @@ from pyfiji.ij1 import roi_decoder
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 from pyfiji.ij1.image_reader import ImageReader, RandomAccessStream
+from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `FileOpener.error`'s title, `:581`. `IJ.error("FileOpener", msg2)` — the class name and
 #: not the row's label, which is `FileInfoVirtualStack`'s habit too (`ERROR_TITLE` there is

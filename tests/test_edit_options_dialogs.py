@@ -391,14 +391,19 @@ def test_startup_modified_macro_executes_and_refuses_save_string(monkeypatch, tm
     macros_dir = tmp_path / "macros"
     macros_dir.mkdir()
     monkeypatch.setattr(menus, "macros_path", lambda: str(macros_dir) + "\\")
-    with pytest.raises(NotTranscribed, match=r"IJ\.saveString"):
-        _run_macro("Startup...", "text1=[x = 1 + 2;] ")
+    _run_macro("Startup...", "text1=[x = 1 + 2;] ")
+    assert (macros_dir / startup.NAME).read_text(encoding="utf-8") == "x = 1 + 2;"
 
 
 def test_startup_snippet_choice_refuses_text_area_insert():
+    from pyfiji.ij1 import generic_dialog
+
     s = Startup()
+    gd = generic_dialog.GenericDialog("Startup Macros")
+    gd.add_text_areas("", None, 10, 40)
+    s.gd = gd
     choice = type("C", (), {"items": list(startup.CODE), "selected": 0})()
     s.item_state_changed(choice)  # [Select from list] is a no-op (:106)
     choice.selected = 1
-    with pytest.raises(NotTranscribed, match=r"TextArea\.insert"):
-        s.item_state_changed(choice)
+    s.item_state_changed(choice)
+    assert gd.get_text_area1().text != ""

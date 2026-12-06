@@ -83,9 +83,7 @@ def _array_values(interp: Interpreter, name: str) -> list[float]:
 def test_built_ids_two_way_and_count_204():
     assert {1055, 1058} <= functions.BUILT_IDS
     assert len(functions.BUILT_IDS) >= 204
-    for unbuilt_id in (mc.EXT,):
-        assert unbuilt_id not in functions.BUILT_IDS
-    assert {mc.CALL, 2026} <= functions.BUILT_IDS
+    assert {mc.CALL, mc.EXT, 2026} <= functions.BUILT_IDS
 
     dispatchers = [
         (mc.PREDEFINED_FUNCTIONS, "do_function"),
@@ -367,11 +365,11 @@ def test_plot_unbuilt_refusals_and_errors():
 
     unbuilt_calls = [
         ("makeHighResolution", 'Plot.makeHighResolution("Hi", 2.0);'),
-        ("enableLive", "Plot.enableLive(true);"),
     ]
     for name, stmt in unbuilt_calls:
         with pytest.raises(NotTranscribed, match=f"Plot\\.{name}"):
             _run(f'Plot.create("P", "X", "Y"); {stmt}')
+    assert _run('Plot.create("P", "X", "Y"); Plot.enableLive(true);') is not None
 
 
 # ---------------------------------------------------------------------------

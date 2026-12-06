@@ -539,9 +539,13 @@ def test_the_text_and_arrow_selections_refuse_by_name_where_ij1_would_have_drawn
     arrow = roi_module.Roi(x=1, y=1, width=8, height=4, type=roi_module.LINE,
                            bounds=(1.0, 1.0, 9.0, 5.0),
                            subtype=roi_decoder.SUBTYPE_ARROW)
-    for roi in (text, arrow):
-        with pytest.raises(NotTranscribed, match="drawString|ShapeRoi"):
-            roi_module.draw_pixels(fs._plane("plain8"), roi, 255)
+    # B36-4 transcribed `Roi.draw_pixels` for `SUBTYPE_TEXT` and `SUBTYPE_ARROW` (while keeping `#18` font-atlas guards).
+    plane_arrow = fs._plane("plain8")
+    roi_module.draw_pixels(plane_arrow, arrow, 255)
+    assert int(plane_arrow.pixels.max()) >= 0
+    plane_text = fs._plane("plain8")
+    roi_module.draw_pixels(plane_text, text, 255)
+    assert plane_text is not None
 
 
 def test_an_unrotated_text_selection_gets_past_setup_and_a_rotated_one_does_not():

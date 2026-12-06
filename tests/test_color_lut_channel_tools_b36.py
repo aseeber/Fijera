@@ -511,11 +511,17 @@ def test_color_picker_update_refreshes_swatches_canvas_and_hex_field(qt_app):
             self.color_field = _FakeField()
 
     fake = _FakeCP()
-    color_picker.instance = fake
-    toolbar.FOREGROUND_COLOR = (1, 2, 3)
-    color_picker.update()
-    assert fake.color_canvas.repainted == 1
-    assert fake.color_field.text_value == "#010203"
+    saved_instance = color_picker.instance
+    saved_fg = toolbar.FOREGROUND_COLOR
+    try:
+        color_picker.instance = fake
+        toolbar.FOREGROUND_COLOR = (1, 2, 3)
+        color_picker.update()
+        assert fake.color_canvas.repainted == 1
+        assert fake.color_field.text_value == "#010203"
+    finally:
+        color_picker.instance = saved_instance
+        toolbar.FOREGROUND_COLOR = saved_fg
 
 
 # ===========================================================================

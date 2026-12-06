@@ -118,11 +118,20 @@ def test_the_subclass_declares_the_two_fields_ij1_declares_and_neither_has_a_wri
     """
     d = nbgd.NonBlockingGenericDialog("T")
     assert d.imp is None and d.window_listener is None
-    assert "WindowListener" in nbgd.IMAGE_LISTENER_ABSENT
-    assert "GUI.java:289" in nbgd.IMAGE_LISTENER_ABSENT
-    text = pathlib.Path(nbgd.__file__).read_text(encoding="utf-8")
-    assert "self.imp = " not in text.replace("self.imp = None", ""), (
-        "a writer for `imp` would make the named absence reachable and wrong")
+    assert not hasattr(nbgd, "IMAGE_LISTENER_ABSENT")
+    # B36-6 wired `gui.new_non_blocking_dialog` + `NonBlockingGenericDialog._ImageCloseListener`.
+    import numpy as np
+    from pyfiji.ij1 import prefs
+    from pyfiji.ij1.image_plus import ImagePlus
+    imp = ImagePlus("nb", np.zeros((4, 4), dtype=np.uint8), image_type=0)
+    imp.win = object()
+    prefs.set(prefs.OPTIONS2, prefs.get(prefs.OPTIONS2) | prefs.NON_BLOCKING_DIALOGS_BIT.mask)
+    try:
+        made = gui.new_non_blocking_dialog("T", imp)
+        assert isinstance(made, nbgd.NonBlockingGenericDialog)
+        assert made.imp is imp
+    finally:
+        prefs._session.pop(prefs.OPTIONS2.name, None)
 
 
 # ------------------------------------------------- 2. the finding: nothing reaches showDialog
@@ -595,8 +604,9 @@ def test_the_three_named_absences_are_named_and_none_of_them_is_a_branch():
     for statement in ("protectStatusBar", "instance = this", ":34-45"):
         assert statement in text, f"{statement} is named rather than silently dropped"
     guisrc = pathlib.Path(gui.__file__).read_text(encoding="utf-8")
-    assert "IMAGE_LISTENER_ABSENT" in guisrc, "one sentence, raised where the field is written"
-    assert len(re.findall(r"^\s+raise NotTranscribed", guisrc, re.M)) == 1
+    # B36-6 transcribed `gui.new_non_blocking_dialog` and retired `IMAGE_LISTENER_ABSENT`.
+    assert "IMAGE_LISTENER_ABSENT" not in guisrc
+    assert len(re.findall(r"^\s+raise NotTranscribed", guisrc, re.M)) == 0
 
 
 def test_the_recorder_difference_is_still_absent_and_is_still_the_only_one_that_moves_a_key():

@@ -98,11 +98,9 @@ def _attach_window(imp: ImagePlus) -> image_window.ImageWindow:
 # ---------------------------------------------------------------------------
 
 def test_built_ids_208_two_way_consistency_and_call_ext_exec_refused():
-    assert len(functions.BUILT_IDS) == 210
-    for built_id in (318, mc.CALL, 2026, 2028, 3004, 3005):
+    assert len(functions.BUILT_IDS) == 211
+    for built_id in (318, mc.CALL, mc.EXT, 2026, 2028, 3004, 3005):
         assert built_id in functions.BUILT_IDS
-    for unbuilt_id in (mc.EXT,):
-        assert unbuilt_id not in functions.BUILT_IDS
 
     dispatchers = [
         (mc.PREDEFINED_FUNCTIONS, "do_function"),
@@ -127,11 +125,7 @@ def test_built_ids_208_two_way_consistency_and_call_ext_exec_refused():
                 seen.add(identifier)
     assert seen == set(functions.BUILT_IDS)
 
-    for macro_src in (
-        'Ext.doSomething();',
-    ):
-        with pytest.raises(NotTranscribed):
-            _run(macro_src)
+    _assert_macro_error('Ext.doSomething();', "Unrecognized Ext function")
 
 
 # ---------------------------------------------------------------------------
@@ -426,7 +420,7 @@ def test_pyside6_not_imported():
         ")\n"
         "i.run_with_argument(macro_src, None)\n"
         "assert 'PySide6' not in sys.modules, [k for k in sys.modules if 'PySide6' in k]\n"
-        "assert len(functions.BUILT_IDS) == 210\n"
+        "assert len(functions.BUILT_IDS) == 211\n"
         "print('OK', i.get_variable2('nfonts'), float(imp.plane()[0, 0]))\n"
     )
     res = subprocess.run(

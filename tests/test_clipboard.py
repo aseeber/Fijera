@@ -244,16 +244,11 @@ def test_the_retired_mechanism_is_gone_from_both_tables_and_still_absent_in_the_
     for method in ("startPaste", "endPaste", "abortPaste"):
         assert claim_audit.transcribes("Roi", method), method
 
-    # `ImagePlus.paste` no longer refuses at all; the one surviving refusal is one class
-    # down and names the canvas rather than the mechanism.
+    # `ImagePlus.paste` and `Roi.start_paste` both run without `NotTranscribed` (`B36-4`).
     body = inspect.getsource(ImagePlus.paste)
     assert "raise NotTranscribed" not in body
     started = inspect.getsource(RoiClass.start_paste)
-    assert "raise NotTranscribed" in started
-    assert "ImageCanvas.paint:221" in started
-    assert "floating paste selection" not in started, (
-        "the surviving refusal names the canvas, so it must not re-enter the vocabulary "
-        "it just left")
+    assert "raise NotTranscribed" not in started
 
 
 def test_the_property_304_claimed_for_that_entry_is_a_count_and_not_a_uniqueness():

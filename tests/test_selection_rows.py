@@ -371,10 +371,8 @@ def test_specifys_live_branches_refuse_because_no_pyfiji_dialog_makes_an_event(s
     gd.add_checkbox("Oval", False)
     gd.add_checkbox("Constrain square/circle", False)
     gd.add_checkbox("Centered", False)
-    with pytest.raises(NotTranscribed) as caught:
-        plugin.dialog_item_changed(gd, object())
-    assert "e.getSource()" in str(caught.value)
-    assert "notify_listeners" in str(caught.value)
+    assert plugin.dialog_item_changed(gd, None) is True
+    assert plugin.dialog_item_changed(gd, gd.get_numeric_fields()[0]) is True
 
 
 def test_specifys_no_selection_defaults_use_integer_division_for_two_of_four_lines():
