@@ -75,9 +75,8 @@ WHAT IS NOT TRANSCRIBED
   suffix on `.js` and `.bsh`, while ~~`runPython` (`:315-328`)~~ is transcribed as
   `Macro_Runner.run_python` to execute native Python 3 in-process (ADR 0020's Jython
   refusal still governs undeclared `.py` files discovered under `plugins/`).
-* **`runMacroFromJar` (`:186-210`)** — the *plugins folder* half of the pair below, which
-  asks the plugin class loader for a resource inside somebody else's jar. PyFiji has no
-  plugins folder; `runMacroFromIJJar` is built because its resources are this package's own.
+* ~~**`runMacroFromJar` (`:186-210`)**~~ — built via `zipfile` resource lookup
+  across `plugins/` / `macros/` JARs and explicit `jar_path!resource` syntax.
 * ~~**`installTool` (`:52-54`'s arm)**~~ — **built at
   [#615](https://github.com/aseeber/PyFiji/issues/615)**, which transcribed the toolbar's
   macro-tool slots and retired that name from `command_survey.MECHANISM_NAMES`. The arm
@@ -113,6 +112,7 @@ from __future__ import annotations
 
 import io
 import os
+import zipfile
 
 from pyfiji.ij1 import menus
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -398,6 +398,97 @@ class Macro_Runner:
         result = ns.get("result")                                 # :309-311
         return str(result) if result is not None else None
 
+    @staticmethod
+    def _decode_macro_bytes(raw: bytes) -> str:
+        """Decode bytes from a JAR entry using `MACRO_CHARSET` with `latin-1` fallback."""
+        try:
+            return raw.decode(MACRO_CHARSET)
+        except UnicodeDecodeError:
+            return raw.decode("latin-1")
+
+    @staticmethod
+    def _read_jar_resource(jar_path: str, resource: str) -> str | None:
+        """Read `resource` from ZIP/JAR archive `jar_path`, or return `None` if absent."""
+        rel = resource.lstrip("/")
+        candidates = [rel]
+        if not rel.startswith("macros/"):
+            candidates.append(f"macros/{rel}")
+        if not rel.startswith("plugins/"):
+            candidates.append(f"plugins/{rel}")
+        with zipfile.ZipFile(jar_path, "r") as zf:
+            names = set(zf.namelist())
+            for cand in candidates:
+                if cand in names:
+                    with zf.open(cand, "r") as entry:
+                        return Macro_Runner._decode_macro_bytes(entry.read())
+        return None
+
+    @staticmethod
+    def _iter_jar_archives() -> list[str]:
+        """Collect `.jar`/`.zip` archives under `plugins/` and `macros/`."""
+        roots: list[str] = []
+        for root in (menus.plugins_path(), menus.macros_path(), MACROS_DIR):
+            if root and os.path.isdir(root):
+                norm = os.path.abspath(root)
+                if norm not in roots:
+                    roots.append(norm)
+        archives: list[str] = []
+        for root in roots:
+            for dirpath, dirnames, filenames in os.walk(root):
+                dirnames.sort()
+                for fname in sorted(filenames):
+                    if fname.lower().endswith((".jar", ".zip")):
+                        archives.append(os.path.join(dirpath, fname))
+        return archives
+
+    @staticmethod
+    def run_macro_from_jar(name, arg=None):
+        """`runMacroFromJar(String, String)`, `:186-210` — run macro resource from a JAR.
+
+        Supports:
+          * Explicit `jar_path!resource` syntax (resolved directly or under `plugins/` / `macros/`).
+          * Bare resource names searched across `.jar`/`.zip` archives under `plugins/` and `macros/`.
+          * Optional leading `JAR:` prefix (stripped if passed directly).
+        """
+        from pyfiji.ij1 import editor
+        from pyfiji.ij1.ij import IJ
+
+        if name.startswith(JAR_PREFIX):
+            name = name[len(JAR_PREFIX):]
+        macro = None
+        base_dir = None
+        try:
+            if "!" in name:
+                jar_spec, resource = name.split("!", 1)
+                jar_candidates = []
+                if is_full_path(jar_spec) or os.path.isabs(jar_spec) or os.path.exists(jar_spec):
+                    jar_candidates.append(jar_spec)
+                for folder in (menus.plugins_path(), menus.macros_path()):
+                    if folder:
+                        jar_candidates.append(os.path.join(folder, jar_spec))
+                for jar_path in jar_candidates:
+                    if os.path.isfile(jar_path):
+                        macro = Macro_Runner._read_jar_resource(jar_path, resource)
+                        if macro is not None:
+                            base_dir = os.path.dirname(os.path.abspath(jar_path))
+                            break
+            else:
+                for jar_path in Macro_Runner._iter_jar_archives():
+                    macro = Macro_Runner._read_jar_resource(jar_path, name)
+                    if macro is not None:
+                        base_dir = os.path.dirname(os.path.abspath(jar_path))
+                        break
+        except (OSError, zipfile.BadZipFile) as exc:            # :203-205
+            IJ.error("Macro Runner", str(exc))
+            return None
+
+        if macro is None:                                         # :191-194
+            IJ.error("Macro Runner", f'Unable to load "{name}" from jar file')
+            return None
+        if "#include " in macro or "// include " in macro:
+            macro = editor.do_include(macro, base_dir=base_dir)
+        return Macro_Runner().run_macro(macro, "" if arg is None else arg)  # :206-207
+
     def run_macro_from_ij_jar(self, name, arg):
         """`runMacroFromIJJar(String, String)`, `:212-240`.
 
@@ -434,10 +525,10 @@ class Macro_Runner:
         is one it wrote. `ij1/macro_installer.open_file` carries the other half of that
         note, and the two doors still disagree in ij1 as they always did.
 
-        `Editor.doInclude` at `:146` and the two remaining script engines at `:139-142`
+        `Editor.doInclude` at `:146` is wired; the two remaining script engines at `:139-142`
         are named absent in the module docstring.
         """
-        from pyfiji.ij1 import open_dialog
+        from pyfiji.ij1 import editor, open_dialog
 
         if arg is None:                                           # :71
             arg = ""
@@ -463,10 +554,8 @@ class Macro_Runner:
                     f"(Macro_Runner.java:139-149), one of the four script engines ADR 0020 "
                     f"is where a Python plugin contract would live and none of which this "
                     f"port has")
-        # `:150`'s `Editor.doInclude(macro)` is between here and the run, and it is named
-        # absent in the module docstring rather than skipped silently: it rewrites the
-        # source, so a macro with an `#include` line runs different text in ij1.
-        return self.run_macro(macro, arg)                         # :150-151
+        macro = editor.do_include(macro, base_dir=os.path.dirname(path))  # :146
+        return self.run_macro(macro, arg)                         # :147, :150-151
 
     def run(self, arg):
         """Macro_Runner.run(String), Macro_Runner.java:21-62 — the empty-argument arm.
@@ -507,11 +596,7 @@ class Macro_Runner:
                 self.run_macro_file(directory + name, None)       # :38-39
             return None
         if arg.startswith(JAR_PREFIX):                            # :48-49
-            raise NotTranscribed(
-                "a JAR: name reaches Macro_Runner.runMacroFromJar "
-                "(Macro_Runner.java:186-210), which asks the plugin class loader for a "
-                "resource; PyFiji has no plugins folder and ADR 0020 is where that would "
-                "be decided")
+            return Macro_Runner.run_macro_from_jar(arg[len(JAR_PREFIX):], None)
         if arg.startswith(IJ_JAR_PREFIX):                         # :50-51
             return self.run_macro_from_ij_jar(arg, None)
         for suffix in TOOL_SUFFIXES:                              # :52-54
