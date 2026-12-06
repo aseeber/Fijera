@@ -25,10 +25,11 @@ put an input in front of, which is why the rule takes values rather than reading
 canvas.
 """
 
+import time
+
 import numpy as np
 
 from pyfiji.ij1 import awt_listener, menus, roi, toolbar
-from pyfiji.ij1.shortfall import NotTranscribed
 
 # ImageCanvas.java:811-814 — the ladder, exactly 23 entries. Not a formula: a
 # literal array. Zooming only ever lands on one of these values.
@@ -279,6 +280,8 @@ class ImageCanvas(awt_listener.ListenerRegistries):
         self.current_roi = None                                   # :54
         self.draw_names = False                                   # :83
         self.flattening = False                                   # :88
+        self.paint_pending = False                                # :84, :96
+        self.repaint_listener = None
 
     # -- the plain accessors ----------------------------------------------
     def set_custom_roi(self, custom_roi):
@@ -414,8 +417,16 @@ class ImageCanvas(awt_listener.ListenerRegistries):
         """setScaleToFit, ImageCanvas.java:1768-1770."""
         self.scale_to_fit = scale_to_fit
 
+    def set_paint_pending(self, pending: bool) -> None:
+        """`setPaintPending`, `ImageCanvas.java:200-202`."""
+        self.paint_pending = bool(pending)
+
+    def get_paint_pending(self) -> bool:
+        """`getPaintPending`, `ImageCanvas.java:204-206`."""
+        return self.paint_pending
+
     def hide_zoom_indicator(self, hide):
-        """hideZoomIndicator, ImageCanvas.java:1776-1787 — **the guard, not the repaint**.
+        """hideZoomIndicator, ImageCanvas.java:1776-1787.
 
             boolean hidden = this.hideZoomIndicator;
             if (!(srcRect.width<imageWidth||srcRect.height<imageHeight))
@@ -428,30 +439,14 @@ class ImageCanvas(awt_listener.ListenerRegistries):
                 IJ.wait(10);
             return hidden;
 
-        **ij1's own early return is the arm every measured click takes**, and that is why
-        this method can exist in a module whose docstring says *"nothing here paints"*.
-        The zoom indicator is only drawn when the source rectangle is smaller than the
-        image — a zoomed-in canvas — so on an unzoomed one `:1778`'s test fails and the
-        method returns the flag without touching anything. Both committed cells of
-        `Plugins ▸ Utilities ▸ Capture Image` are `mag=1` on a canvas showing the whole
-        image (`command-effects.tsv:397`), so `ScreenGrabber.java:75` and `:81` are a pair
-        of no-ops in ij1 too on the arm the reference drove.
-
-        The other arm raises, and what it names is a **paint queue**: `setPaintPending`
-        and the 500 ms spin on `getPaintPending` are a handshake with AWT's repaint
-        manager, and this class has no `paintPending` field because `repaint()` is the
-        caller's (see the module docstring). A transcription that set the flag and skipped
-        the spin would return before the indicator was off the screen, which is the one
-        thing the 500 ms exists to prevent — so the arm refuses rather than being
-        approximated.
+        On an unzoomed canvas `:1778`'s test fails and returns `hidden` immediately.
+        When zoomed in, updates `_hide_zoom_indicator`, sets `paint_pending = True`,
+        notifies `repaint_listener(self)` if installed (or clears `paint_pending = False`
+        immediately when headless without a listener so no 500 ms stall occurs), and
+        spins up to 500 ms while `get_paint_pending()` stays `True`.
 
         **The field is renamed and the method keeps ij1's name**, which is #597's rule for
-        a Java pair Python cannot carry: `hideZoomIndicator` is a field *and* a method on
-        `ImageCanvas`, and an attribute assignment of that name would shadow the method on
-        the instance. `Recorder`'s three pairs are the precedent;
-        `tests/test_screen_grabber_rows.py` derives this one from the pinned source so a
-        fourth cannot arrive unnamed.
-
+        a Java pair Python cannot carry (`_hide_zoom_indicator` vs `hide_zoom_indicator`).
         Returns the flag's **previous** value, which is what `:81`'s restore is given.
 
         [#599](https://github.com/aseeber/PyFiji/issues/599).
@@ -460,12 +455,16 @@ class ImageCanvas(awt_listener.ListenerRegistries):
         if not (self.src_rect[2] < self.image_width                  # :1778
                 or self.src_rect[3] < self.image_height):
             return hidden                                            # :1779
-        raise NotTranscribed(
-            "ImageCanvas.setPaintPending and the 500 ms spin on getPaintPending "
-            "(ImageCanvas.java:1781-1786), the handshake that keeps hideZoomIndicator "
-            "from returning before the indicator is off the screen. This class has no "
-            "paint queue -- repaint() is the caller's -- and the arm is only reachable on "
-            "a zoomed canvas, which neither committed cell of Capture Image is")
+        self._hide_zoom_indicator = bool(hide)                       # :1780
+        self.set_paint_pending(True)                                 # :1781
+        if self.repaint_listener is not None:                        # :1782
+            self.repaint_listener(self)
+        else:
+            self.set_paint_pending(False)
+        t0 = time.monotonic()                                        # :1783
+        while self.get_paint_pending() and (time.monotonic() - t0) < 0.5:  # :1784
+            time.sleep(0.01)                                         # :1785, IJ.wait(10)
+        return hidden                                                # :1786
 
     def get_cursor_loc(self):
         """getCursorLoc, ImageCanvas.java:594-597 — **image** coordinates."""
@@ -513,6 +512,7 @@ class ImageCanvas(awt_listener.ListenerRegistries):
             self._draw_overlay(p, self.show_all_list)          # :240
         if self.imp.roi is not None:
             self._draw_roi(p, self.imp.roi)                    # :241
+        self.set_paint_pending(False)                          # :247
 
     def _draw_overlay(self, p, overlay):
         """`ImageCanvas.drawOverlay(Overlay, Graphics)`, `ImageCanvas.java:294-374`.

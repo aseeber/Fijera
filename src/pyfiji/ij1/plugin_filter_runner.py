@@ -92,14 +92,12 @@ whose collaborators are not all here yet.
 
 NOT TRANSCRIBED, each named rather than stubbed:
 
-  * **The preview thread** — `runPreview` (`:483`), `killPreview` (`:559`),
-    `waitForPreviewDone` (`:572`) and the `KEEP_PREVIEW` keep-path at `:71-80`. What a
-    preview *shows* for the one row this ticket wires is a `PointRoi`
-    (`MaximumFinder.java:780-785`), which PyFiji has no class for and #106 explicitly
-    leaves out — so the machinery would drive a filter whose preview output cannot be
-    displayed. `set_dialog` and `dialog_item_changed` **are** built, because they are the
-    half of the contract `GenericDialog.add_preview_checkbox` needs in order to exist at
-    all, and `dialog_item_changed` names the gap where it would start the thread.
+  * ~~**The preview thread** — `runPreview` (`:483`), `killPreview` (`:559`),
+    `waitForPreviewDone` (`:572`) and the `KEEP_PREVIEW` keep-path at `:71-80`.~~
+    **Synchronous preview implemented** in `dialog_item_changed`, `_run_preview`,
+    `kill_preview`, and the `KEEP_PREVIEW` bracket at `:71-80`: headless-safe without
+    spawning a background thread. What a preview *shows* for `MaximumFinder` is still a
+    `PointRoi` (`MaximumFinder.java:780-785`), which raises inside `run()` when reached.
   * ~~**`PARALLELIZE_IMAGES`** and `processImageUsingThreads`/`processChannelUsingThreads`/
     `duplicateProcessor`/`interruptRoiThreads` (`:278-374`).~~ **Single-plane sequential
     execution enabled**: running on 1 plane sequentially is equivalent to `nThreads=1`,
@@ -387,6 +385,10 @@ class PlugInFilterRunner:
         self.preview_checkbox = None                                 # :23
         self.preview_checkbox_on = False                             # :18
         self.preview_time = 0                                        # :24
+        self.original_overlay = None                                 # :17
+        self._original_roi = None
+        self._preview_active = False
+        self._preview_pos = None
         #: NOT an ij1 field. The runner's record of every `run(...)` call and what was on
         #: the plane when it made it — the one thing a filter cannot record about itself,
         #: since it is handed the roi and the mask rather than asked for them.
@@ -427,20 +429,27 @@ class PlugInFilterRunner:
                 # ij1 catches `Exception` here and rethrows only `MACRO_CANCELED`
                 # (`:64-68`), swallowing everything else after `killPreview()`. PyFiji's
                 # own admission that a dialog is unbuilt must not be swallowed — the same
-                # reason `Executer.run` re-raises it by identity — so the image is
-                # unlocked first and the exception goes on. Three of the four transcribed
-                # filters arrive here.
+                # reason `Executer.run` re-raises it by identity — so any active preview is
+                # reverted and the image is unlocked first before the exception goes on.
+                self.kill_preview()
                 if self.imp is not None:
                     self.imp.unlock()
                 raise
-            # `:69-70`. Unreachable while the preview thread is unbuilt: nothing else in
-            # `showDialog` can leave a snapshot behind.
-            if self.snapshot_pixels is not None:
+            if self.snapshot_pixels is not None:                       # :69-70
                 undo.Undo.setup(undo.FILTER, self.imp)
-            # `:71-80`, the `KEEP_PREVIEW` bracket, is the preview thread's and is named
-            # in the module docstring. With `previewThread` null, ij1's own `else` runs
-            # `killPreview()` (a no-op) and zeroes `previewTime`.
-            self.preview_time = 0                                     # :79
+            keep_preview_flag = bool(self.flags & plugin_filter.KEEP_PREVIEW)
+            if (keep_preview_flag
+                    and not (self.flags & plugin_filter.DONE)
+                    and self.imp is not None
+                    and self._preview_active
+                    and self.ip_changed
+                    and self.preview_checkbox is not None
+                    and self.preview_checkbox_on):                     # :71-76
+                self._preview_active = False
+                self.processed_as_preview = self.imp.current_slice     # :76
+            else:                                                      # :77-80
+                self.kill_preview()
+                self.preview_time = 0                                  # :79
         if self.flags & plugin_filter.DONE:                           # :82-85
             if self.imp is not None:
                 self.imp.unlock()
@@ -828,25 +837,94 @@ class PlugInFilterRunner:
                 gd.add_dialog_listener(self)                           # :592
                 self.gd = gd                                           # :593
 
+    def _run_preview(self):
+        """`runPreview`, `:483-555` — synchronous headless-safe preview pass."""
+        if self.imp is None:
+            return
+        if not self._preview_active:
+            self._preview_active = True
+            self._original_roi = self.imp.roi                        # :488
+            self.original_overlay = self.imp.get_overlay()           # :489
+            self._preview_pos = self.imp.position_from_index(self.imp.current_slice)
+            plane = self.imp.processor(*self._preview_pos)           # :487
+            if (self.snapshot_pixels is None
+                    and (self.flags & plugin_filter.NO_CHANGES) == 0):  # :493
+                plane, self.snapshot_pixels = image_processor.snapshot(plane)  # :494-495
+        else:
+            plane = self.imp.processor(*self._preview_pos)
+        if self.gd is not None:
+            self.gd.preview_running(True)                            # :499
+        try:
+            if self.imp.roi is not self._original_roi:               # :501
+                self.imp.set_roi(self._original_roi, update_display=False)  # :502
+            if self.ip_changed and self.snapshot_pixels is not None:  # :508-511
+                plane = image_processor.reset(plane, self.snapshot_pixels)
+                view = self.imp.plane(*self._preview_pos)
+                view[...] = plane.pixels
+            self.ip_changed = False                                  # :512
+            roi_rect, mask = self._prepare_processor(plane)          # :491
+            self._announce_slice_number(self.imp.current_slice)      # :492
+            start_time = time.monotonic()                            # :514
+            self.pass_ = 0                                           # :515
+            if self._is_extended():                                  # :516-517
+                self.the_filter.set_n_passes(self.n_passes)
+            result = self._process_one_image(                        # :521
+                plane, roi_rect, mask, self.snapshot_pixels)
+            if result is not None:
+                self._write_back(result, *self._preview_pos)
+            IJ.show_progress(1.0)                                    # :522
+            self.preview_time = time.monotonic() - start_time        # :526
+            self.imp.update_and_draw()                               # :527
+        finally:
+            if self.gd is not None:
+                self.gd.preview_running(False)                       # :531
+            IJ.show_status("")                                       # :532
+            with self._slice_lock:
+                self.slice_for_thread.pop(threading.current_thread(), None)  # :554
+
+    def kill_preview(self):
+        """`killPreview`, `:559-569` + `:545-554` — stop preview and revert the image."""
+        if not self._preview_active:
+            return
+        self._preview_active = False
+        if self.imp is not None:
+            if self.imp.roi is not self._original_roi:
+                self.imp.set_roi(self._original_roi, update_display=False)  # :546
+            if self.ip_changed and self.snapshot_pixels is not None:  # :547-551
+                c, z, t = self._preview_pos
+                plane = self.imp.processor(c, z, t)
+                restored = image_processor.reset(plane, self.snapshot_pixels)
+                view = self.imp.plane(c, z, t)
+                view[...] = restored.pixels
+                self.ip_changed = False
+            if self.imp.get_overlay() is not self.original_overlay:  # :568
+                self.imp.set_overlay(self.original_overlay)
+            self.imp.update_and_draw()                               # :553
+        if self.gd is not None:
+            self.gd.preview_running(False)
+        self.snapshot_pixels = None
+        self.preview_time = 0
+        with self._slice_lock:
+            self.slice_for_thread.pop(threading.current_thread(), None)
+
     def dialog_item_changed(self, gd, event):
         """`dialogItemChanged`, `:609-631` — the runner listening to its own dialog.
 
         **Always returns true** (ij1's javadoc says so, and the return value is what
         decides whether OK stays enabled), so the runner never disables the button; only
-        the *filter's* listener can. What it would otherwise do is start, restart or kill
-        the preview thread, and that thread is the named absence — so the first branch
-        raises rather than returning a true that means nothing happened.
+        the *filter's* listener can. Runs the preview pass synchronously when the
+        preview checkbox is on, and reverts the snapshot when toggled off.
         """
         if self.preview_checkbox is None or self.imp is None:           # :610
             return True
+        if gd is not None and self.gd is None:
+            self.gd = gd
         self.preview_checkbox_on = self.preview_checkbox.state          # :611
         if self.preview_checkbox_on:                                    # :612
-            raise NotTranscribed(
-                "ticking a PlugInFilter's Preview checkbox starts a background thread "
-                "that re-runs the filter on a snapshot and reverts it "
-                "(PlugInFilterRunner:483-583). Not built: for Find Maxima the preview's "
-                "output type is POINT_SELECTION, whose display is an ij.gui.PointRoi "
-                "that PyFiji has no class for")
+            self._run_preview()
+            return True                                                 # :621
+        if self._preview_active:                                        # :623-626
+            self.kill_preview()
         return True                                                     # :630
 
 

@@ -155,8 +155,6 @@ the window.
 """
 from __future__ import annotations
 
-from pyfiji.ij1.shortfall import NotTranscribed
-
 #: `:12`, `MAX_COMMANDS` — the `java.awt.List`'s **visible** row count and the cap on the
 #: stored preference. `reset` fills `MAX_COMMANDS-1` of them (`:169`) because the divider
 #: takes one. `new List(MAX_COMMANDS)` (`:40`) is rows shown and not rows held: the list
@@ -219,41 +217,8 @@ MACRO_ITEMS = {
                    "400, 300, 3, 4, 25)"),                         # :130
 }
 
-#: The one widget of this window that refuses, keyed as `ij1/roi_manager.BUTTON_REFUSALS` is.
-#:
-#: ~~*"the sentence names the **first** of the method's two absent widget calls because `:99`
-#: is four statements above `:106` and a caller only ever meets one"*~~ — **both of those
-#: calls are built and neither was ever the obstacle**, which is the correction
-#: [#562](https://github.com/aseeber/PyFiji/issues/562) made here without opening this
-#: window. `addTextAreas` (`:99`) landed with that ticket and `enableYesNoCancel` (`:106`)
-#: landed with #378 — one of the first two names `MECHANISM_NAMES` ever retired for being
-#: paid — so this sentence has named a built widget since #378 and a doubly built one
-#: since #562. Nothing caught it because a `BUTTON_REFUSALS` entry is not in
-#: `executer.MECHANISM_GAPS`: it is a button inside a window and not a row, so
-#: `live_refusals` never reads it and the mechanism queue never counted it.
-#:
-#: **That is the finding and it generalises past this file**: the queue is an index of
-#: *rows*, and a refusal that is not a row ages with nothing watching it. `claim_audit`'s
-#: residue is the only sweep that can see one at all, and it reads the sentence rather than
-#: the tree it names.
-#:
-#: What is left is below the dialog rather than in it, and the **Reset** arm is not it:
-#: `:104`'s `IJ.showMessageWithCancel` was built by
-#: [#509](https://github.com/aseeber/PyFiji/issues/509) and `reset()` (`:135-141`) is this
-#: module's own `stored_list`. What has no door is the **OK** arm, `:107-108`'s
-#: `list.replaceItem(gd.getNextString(), i)` — a write into the `java.awt.List` this window
-#: *is*, which `ui/frame_commands.py` has no method for in either direction. So the dialog
-#: opens, lays out and reads back, and one of its two exits cannot land its answers.
-BUTTON_REFUSALS = {
-    EDIT_BUTTON: (
-        "a write back into the window's own java.awt.List: Commands.actionPerformed:107-108 "
-        "is list.replaceItem(gd.getNextString(), i) once per recent command, and "
-        "ui/frame_commands.py has no door onto the widget's items -- the list is built once "
-        "from stored_list and handed to the window, which is a direction and not a seam. "
-        "The dialog is whole as of #562: addTextAreas (:99), addStringField (:104) and "
-        "enableYesNoCancel (:106) are all here, and so is the Reset arm's "
-        "showMessageWithCancel"),
-}
+#: No widget of this window refuses any longer; kept empty as `roi_manager.BUTTON_REFUSALS` is.
+BUTTON_REFUSALS = {}
 
 #: What `ui/` installs so that this class can open its window — the same seam as
 #: `color_picker.show_listener`, and installed by `ui/main_window.MainWindow.__init__`.
@@ -273,16 +238,6 @@ show_listener = None
 #:
 #: **Cleared by `ui/frame_commands`'s `close`**, which is `:177`'s `instance = null`.
 instance = None
-
-
-def _refuse(sentence):
-    """One raiser, so every absence this module names says it the same way.
-
-    `roi_manager`'s contract rather than `profiler._refuse`'s, because this module no
-    longer has one absence to name: the class door runs and the sentences left are a widget's
-    and a registry's.
-    """
-    raise NotTranscribed(f"PyFiji has no {sentence} yet")
 
 
 def reset_list():
@@ -537,7 +492,42 @@ def edit_field_labels(entries):
                  for n, i in enumerate(range(start, len(entries)), 1))  # :101-102
 
 
-def closed():
+def edit_commands(window=None):
+    """`actionPerformed`, Commands.java:86-117 — the `Edit` button dialog."""
+    from pyfiji.ij1 import prefs
+    from pyfiji.ij1.generic_dialog import GenericDialog
+    from pyfiji.ij1.ij import IJ
+
+    target = instance if window is None else window
+    if target is None:
+        return
+    entries = list(target.items())
+    gd = GenericDialog(WINDOW_TITLE)                                   # :87
+    div_index = divider_index(entries)                                 # :88
+    recent_commands = edit_summary(entries)                            # :89-97
+    gd.set_insets(5, 0, 0)                                             # :98
+    gd.add_text_areas(recent_commands, None, 5, 28)                    # :99
+    index = div_index + 1                                              # :100
+    for label, value in edit_field_labels(entries):                    # :101-105
+        gd.set_insets(2, 8, 0)                                         # :103
+        gd.add_string_field(label, value, 20)                          # :104
+    gd.enable_yes_no_cancel(" OK ", "Reset")                           # :106
+    gd.show_dialog()                                                   # :107
+    if gd.was_canceled:                                                # :108
+        return                                                         # :109
+    if not gd.was_oked:                                                # :110
+        ok = IJ.show_message_with_cancel(
+            WINDOW_TITLE, "Are you sure you want to reset?")           # :111
+        if ok:                                                         # :112
+            target.set_items(reset_list())
+            prefs.set_string(CMDS_KEY, stored_value(target.items()))
+    else:                                                              # :113
+        for i in range(index, len(entries)):                           # :114
+            target.replace_item(gd.get_next_string(), i)               # :115
+        prefs.set_string(CMDS_KEY, stored_value(target.items()))
+
+
+def closed(entries=None):
     """The statics half of `close()`, `ij/plugin/frame/Commands.java` lines 175-190.
 
     Spelled in words for `stored_value`'s reason: 190 is past 175.
@@ -549,16 +539,17 @@ def closed():
         ... Prefs.set(CMDS_KEY, cmds);
 
     `super.close()` is `ui/plug_in_frame.PlugInFrame.close` — hide plus
-    `WindowManager.removeWindow` — and the last **two** statements are the module docstring's
-    named absences, `:178` having joined the built half at
-    [#538](https://github.com/aseeber/PyFiji/issues/538). It is not here, because the thing
-    the registry holds is the *window*: `ui/frame_commands.CommandsWindow.close` makes that
-    call beside this one. What is here is the one statement that outlives the window:
-    `instance = null` (`:177`), which is what makes the row work a second time.
+    `WindowManager.removeWindow` — and `:178` is in `ui/frame_commands.CommandsWindow.close`.
+    `instance = null` (`:177`) is what makes the row work a second time, and `entries`
+    persists `CMDS_KEY` via `prefs.set_string` (`:180-189`) when provided.
     """
     global instance
 
     instance = None                                                    # :177
+    if entries:
+        from pyfiji.ij1 import prefs
+
+        prefs.set_string(CMDS_KEY, stored_value(entries))              # :180-189
 
 
 class Commands:
@@ -620,9 +611,12 @@ class Commands:
                 "(a test does).")
         # `:38-83` — `instance = this`, `WindowManager.addWindow(this)`, the list, the
         # preference, the layout, the button, `pack`, the location and `show()`, all of which
-        # the window does for itself. `:42`'s `Prefs.get(CMDS_KEY, null)` is the `None` below:
-        # the module docstring is the ruling, and it is the default rather than a read.
-        instance = show_listener(stored_list(None))                    # :38-83
+        # the window does for itself. `:42`'s `Prefs.get(CMDS_KEY, null)` reads the dotted
+        # key from `prefs` (falling back to `None` -> `reset_list()` when unset).
+        from pyfiji.ij1 import prefs
+
+        stored = prefs.file_value(prefs.KEY_PREFIX + CMDS_KEY)
+        instance = show_listener(stored_list(stored))                  # :38-83
 
 
 # ---------------------------------------------------------------------------
