@@ -28,6 +28,7 @@ import gc
 import os
 import pathlib
 import re
+import sys
 import threading
 
 import pytest
@@ -982,6 +983,9 @@ def _no_leaked_b35_state():
         overlay_commands.default_roi = roi_mod.Roi(0, 0, 1, 1)
         overlay_commands.default_roi.set_position(1)
         roi_mod.set_color(saved_roi_color)
+        scripting_mod = sys.modules.get("pyfiji.ext.scripting")
+        if scripting_mod is not None and hasattr(scripting_mod, "unregister_python_extensions"):
+            scripting_mod.unregister_python_extensions()
 
 
 @pytest.fixture(autouse=True)
