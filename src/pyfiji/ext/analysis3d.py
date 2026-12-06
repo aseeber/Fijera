@@ -1,0 +1,755 @@
+"""NOT A TRANSCRIPTION — cleanroom Layer-B 3D object segmentation, EDT, watershed, and measurement.
+
+Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PySide6):
+  * `label_objects_3d`: run-length union-find 3D connected components (6, 18, and 26 connectivity).
+  * `distance_transform_3d`: exact anisotropic Euclidean distance transform via Felzenszwalb &
+    Huttenlocher 1D squared-distance parabolic lower envelope passes over Z, Y, X axes.
+  * `watershed_3d`: local-maxima seed detection inside `EDT >= min_distance` followed by a
+    seeded priority-queue watershed inside `mask`.
+  * `measure_objects_3d`: voxel count, physical volume, spacing-weighted exposed face surface area,
+    centroids, intensity-weighted centroids, bounding boxes, and intensity summary statistics.
+  * `objects_3d_to_results_table`: converts `measure_objects_3d` output into an ImageJ `ResultsTable`.
+"""
+from __future__ import annotations
+
+import heapq
+import itertools
+import math
+from typing import Any
+
+import numpy as np
+
+from pyfiji.ij1 import analyzer
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.results_table import ResultsTable
+
+__all__ = [
+    "label_objects_3d",
+    "distance_transform_3d",
+    "watershed_3d",
+    "measure_objects_3d",
+    "objects_3d_to_results_table",
+]
+
+_VALID_CONNECTIVITIES = (6, 18, 26)
+
+
+def _as_3d_bool(mask: np.ndarray) -> tuple[np.ndarray, bool]:
+    """Normalize a 2D or 3D mask to `(Z, Y, X)` boolean array and track whether it was 2D."""
+    arr = np.asarray(mask)
+    if arr.ndim == 2:
+        return (arr != 0)[np.newaxis, :, :], True
+    if arr.ndim == 3:
+        return (arr != 0), False
+    raise ValueError(f"Expected a 2-D or 3-D mask; got shape {arr.shape}")
+
+
+def _normalize_spacing(
+    spacing: tuple[float, ...] | list[float],
+    *,
+    is_2d: bool,
+) -> tuple[float, float, float]:
+    """Validate and normalize voxel spacing to `(sz, sy, sx)`."""
+    if len(spacing) == 2 and is_2d:
+        sz, sy, sx = 1.0, float(spacing[0]), float(spacing[1])
+    elif len(spacing) == 3:
+        sz, sy, sx = float(spacing[0]), float(spacing[1]), float(spacing[2])
+    else:
+        raise ValueError(
+            f"spacing must have 3 elements (or 2 for 2-D inputs); got {spacing!r}"
+        )
+    for val, name in ((sz, "sz"), (sy, "sy"), (sx, "sx")):
+        if not math.isfinite(val) or val <= 0.0:
+            raise ValueError(f"spacing {name} must be finite and > 0; got {val!r}")
+    return (sz, sy, sx)
+
+
+def _validate_connectivity(connectivity: int) -> int:
+    conn = int(connectivity)
+    if conn not in _VALID_CONNECTIVITIES:
+        raise ValueError(
+            f"connectivity must be one of {_VALID_CONNECTIVITIES}; got {connectivity!r}"
+        )
+    return conn
+
+
+def _neighbor_offsets_3d(connectivity: int) -> tuple[tuple[int, int, int], ...]:
+    """Return all 3D `(dz, dy, dx)` offsets for 6, 18, or 26 connectivity."""
+    conn = _validate_connectivity(connectivity)
+    max_l1 = 1 if conn == 6 else (2 if conn == 18 else 3)
+    offsets: list[tuple[int, int, int]] = []
+    for dz in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                l1 = abs(dz) + abs(dy) + abs(dx)
+                if 0 < l1 <= max_l1:
+                    offsets.append((dz, dy, dx))
+    return tuple(offsets)
+
+
+def label_objects_3d(
+    mask: np.ndarray,
+    connectivity: int = 26,
+) -> tuple[np.ndarray, int]:
+    """Label connected foreground objects in a 2D or 3D binary mask.
+
+    Parameters
+    ----------
+    mask:
+        2D `(Y, X)` or 3D `(Z, Y, X)` boolean or numeric mask (`!= 0` is foreground).
+    connectivity:
+        3D neighborhood connectivity: `6`, `18`, or `26` (default `26`).
+        For 2D masks, `6` corresponds to 4-connectivity and `18`/`26` to 8-connectivity.
+
+    Returns
+    -------
+    labels:
+        `int32` array matching `mask.shape` with `0` for background and `1..n_objects`.
+    n_objects:
+        Number of connected components found.
+    """
+    conn = _validate_connectivity(connectivity)
+    fg, is_2d = _as_3d_bool(mask)
+    Z, Y, X = fg.shape
+    if Z == 0 or Y == 0 or X == 0 or not np.any(fg):
+        out_shape = mask.shape if hasattr(mask, "shape") else fg.shape
+        out = np.zeros((Y, X) if is_2d else (Z, Y, X), dtype=np.int32)
+        return out, 0
+
+    # Extract maximal X-runs `[xs, xe)` per `(z, y)` row in raster order.
+    padded = np.pad(fg, ((0, 0), (0, 0), (1, 1)), mode="constant", constant_values=False)
+    diffs = np.diff(padded.view(np.int8), axis=2)
+    starts = np.argwhere(diffs == 1)
+    ends = np.argwhere(diffs == -1)
+
+    z_arr = starts[:, 0]
+    y_arr = starts[:, 1]
+    xs_arr = starts[:, 2]
+    xe_arr = ends[:, 2]
+    n_runs = len(z_arr)
+
+    z_list = z_arr.tolist()
+    y_list = y_arr.tolist()
+    xs_list = xs_arr.tolist()
+    xe_list = xe_arr.tolist()
+
+    # Build row index table `row_bounds[r] = (start_idx, end_idx)` for `r = z * Y + y`.
+    n_rows = Z * Y
+    row_start = [-1] * n_rows
+    row_end = [0] * n_rows
+    prev_r = -1
+    for i in range(n_runs):
+        r = z_list[i] * Y + y_list[i]
+        if r != prev_r:
+            if prev_r >= 0:
+                row_end[prev_r] = i
+            row_start[r] = i
+            prev_r = r
+    if prev_r >= 0:
+        row_end[prev_r] = n_runs
+
+    # Disjoint-set union-find over runs.
+    parent = list(range(n_runs))
+
+    def _find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def _union(a: int, b: int) -> None:
+        ra = _find(a)
+        rb = _find(b)
+        if ra != rb:
+            if ra < rb:
+                parent[rb] = ra
+            else:
+                parent[ra] = rb
+
+    # Backward half-neighborhood `(dz, dy, allow_corner_touch)`.
+    if conn == 6:
+        nbr_rules = ((-1, 0, False), (0, -1, False))
+    elif conn == 18:
+        nbr_rules = ((-1, 0, True), (0, -1, True), (-1, -1, False), (-1, 1, False))
+    else:  # 26
+        nbr_rules = ((-1, 0, True), (0, -1, True), (-1, -1, True), (-1, 1, True))
+
+    for z in range(Z):
+        z_base = z * Y
+        for y in range(Y):
+            r = z_base + y
+            s1 = row_start[r]
+            if s1 < 0:
+                continue
+            e1 = row_end[r]
+
+            for dz, dy, touch in nbr_rules:
+                nz = z + dz
+                ny = y + dy
+                if nz < 0 or ny < 0 or ny >= Y:
+                    continue
+                nr = nz * Y + ny
+                s2 = row_start[nr]
+                if s2 < 0:
+                    continue
+                e2 = row_end[nr]
+
+                i = s1
+                j = s2
+                if touch:
+                    # Two half-open runs `[xs1, xe1)` and `[xs2, xe2)` are 1-adjacent iff
+                    # `xs1 <= xe2` and `xs2 <= xe1`.
+                    while i < e1 and j < e2:
+                        xs1, xe1 = xs_list[i], xe_list[i]
+                        xs2, xe2 = xs_list[j], xe_list[j]
+                        if xs1 <= xe2 and xs2 <= xe1:
+                            _union(i, j)
+                        if xe1 < xe2:
+                            i += 1
+                        else:
+                            j += 1
+                else:
+                    # Strict X overlap: `xs1 < xe2` and `xs2 < xe1`.
+                    while i < e1 and j < e2:
+                        xs1, xe1 = xs_list[i], xe_list[i]
+                        xs2, xe2 = xs_list[j], xe_list[j]
+                        if xs1 < xe2 and xs2 < xe1:
+                            _union(i, j)
+                        if xe1 <= xe2:
+                            i += 1
+                        else:
+                            j += 1
+
+    # Assign canonical 1..n_objects labels in raster order of first appearance.
+    root_to_label: dict[int, int] = {}
+    run_labels = [0] * n_runs
+    next_label = 0
+    for i in range(n_runs):
+        root = _find(i)
+        lbl = root_to_label.get(root)
+        if lbl is None:
+            next_label += 1
+            lbl = next_label
+            root_to_label[root] = lbl
+        run_labels[i] = lbl
+
+    # Paint all runs into `(Z, Y, X)` via a single vectorized X prefix sum.
+    run_lbl_arr = np.asarray(run_labels, dtype=np.int32)
+    delta = np.zeros((Z, Y, X + 1), dtype=np.int32)
+    delta[z_arr, y_arr, xs_arr] = run_lbl_arr
+    delta[z_arr, y_arr, xe_arr] = -run_lbl_arr
+    labels_3d = np.cumsum(delta[:, :, :X], axis=2, dtype=np.int32)
+    out = labels_3d[0] if is_2d else labels_3d
+    return out, next_label
+
+
+def _fh_1d_line(
+    f: list[float],
+    n: int,
+    h2: float,
+    two_h2: float,
+    q2_h2: list[float],
+    inf_val: float,
+    v: list[int],
+    z: list[float],
+) -> list[float] | None:
+    """Felzenszwalb & Huttenlocher 1D squared distance transform on one line.
+
+    Returns `None` if no finite entry exists on the line.
+    """
+    k = -1
+    for q in range(n):
+        fq = f[q]
+        if fq >= inf_val:
+            continue
+        fq_plus = fq + q2_h2[q]
+        if k < 0:
+            k = 0
+            v[0] = q
+            z[0] = -inf_val
+            z[1] = inf_val
+            continue
+        while True:
+            r = v[k]
+            s = (fq_plus - (f[r] + q2_h2[r])) / (two_h2 * (q - r))
+            if s <= z[k]:
+                k -= 1
+            else:
+                break
+        k += 1
+        v[k] = q
+        z[k] = s
+        z[k + 1] = inf_val
+
+    if k < 0:
+        return None
+
+    out = [0.0] * n
+    k = 0
+    for p in range(n):
+        while z[k + 1] < p:
+            k += 1
+        vk = v[k]
+        dp = p - vk
+        out[p] = h2 * dp * dp + f[vk]
+    return out
+
+
+def _fh_pass_axis0(arr: np.ndarray, h: float, inf_val: float) -> np.ndarray:
+    """Apply the 1D Felzenszwalb & Huttenlocher squared EDT along axis 0 of `(N, M)`."""
+    n, m = arr.shape
+    if n <= 1:
+        return arr
+    h2 = h * h
+    two_h2 = 2.0 * h2
+    q2_h2 = [h2 * q * q for q in range(n)]
+    v = [0] * n
+    z = [0.0] * (n + 1)
+
+    out = arr.copy()
+    cols = arr.T.tolist()
+    out_cols = [None] * m
+    for j in range(m):
+        col = cols[j]
+        # Fast skips for uniform zero or all-infinite lines.
+        if max(col) == 0.0:
+            continue
+        if min(col) >= inf_val:
+            continue
+        res = _fh_1d_line(col, n, h2, two_h2, q2_h2, inf_val, v, z)
+        if res is not None:
+            out_cols[j] = res
+
+    for j, res in enumerate(out_cols):
+        if res is not None:
+            out[:, j] = res
+    return out
+
+
+def distance_transform_3d(
+    mask: np.ndarray,
+    spacing: tuple[float, ...] = (1.0, 1.0, 1.0),
+) -> np.ndarray:
+    """Compute exact anisotropic Euclidean distance transform of foreground in `mask`.
+
+    Uses Felzenszwalb & Huttenlocher 1D squared-distance parabolic lower envelope passes
+    sequentially along Z, Y, and X axes.
+
+    Parameters
+    ----------
+    mask:
+        2D `(Y, X)` or 3D `(Z, Y, X)` mask (`!= 0` foreground, `0` background).
+    spacing:
+        Voxel spacing `(sz, sy, sx)` (or `(sy, sx)` for 2D inputs).
+
+    Returns
+    -------
+    edt:
+        `float32` array of Euclidean distances from each foreground voxel to the nearest
+        background (`0`) voxel (`0.0` at background voxels; `+inf` if no background exists).
+    """
+    fg, is_2d = _as_3d_bool(mask)
+    sz, sy, sx = _normalize_spacing(spacing, is_2d=is_2d)
+    Z, Y, X = fg.shape
+    if Z == 0 or Y == 0 or X == 0:
+        return np.zeros((Y, X) if is_2d else (Z, Y, X), dtype=np.float32)
+    if not np.any(fg):
+        return np.zeros((Y, X) if is_2d else (Z, Y, X), dtype=np.float32)
+    if np.all(fg):
+        return np.full((Y, X) if is_2d else (Z, Y, X), np.inf, dtype=np.float32)
+
+    max_dist_sq = (Z * sz) ** 2 + (Y * sy) ** 2 + (X * sx) ** 2
+    inf_val = max(1e20, 1e6 * max_dist_sq)
+
+    sq = np.where(fg, inf_val, 0.0).astype(np.float64)
+
+    # Pass 1: Z axis -> reshape `(Z, Y * X)`
+    if Z > 1:
+        sq = _fh_pass_axis0(sq.reshape(Z, Y * X), sz, inf_val).reshape(Z, Y, X)
+
+    # Pass 2: Y axis -> transpose `(Y, Z * X)`
+    if Y > 1:
+        sq_y = np.transpose(sq, (1, 0, 2)).reshape(Y, Z * X)
+        sq_y = _fh_pass_axis0(sq_y, sy, inf_val).reshape(Y, Z, X)
+        sq = np.transpose(sq_y, (1, 0, 2))
+
+    # Pass 3: X axis -> transpose `(X, Z * Y)`
+    if X > 1:
+        sq_x = np.transpose(sq, (2, 0, 1)).reshape(X, Z * Y)
+        sq_x = _fh_pass_axis0(sq_x, sx, inf_val).reshape(X, Z, Y)
+        sq = np.transpose(sq_x, (1, 2, 0))
+
+    edt = np.sqrt(np.maximum(sq, 0.0)).astype(np.float32)
+    return edt[0] if is_2d else edt
+
+
+def _local_maxima_mask_3d(edt: np.ndarray, fg: np.ndarray, min_distance: float) -> np.ndarray:
+    """Return boolean mask of 26-neighborhood local maxima in `edt` inside `fg`."""
+    Z, Y, X = edt.shape
+    padded = np.pad(edt, 1, mode="constant", constant_values=-np.inf)
+    max_nb = np.full_like(edt, -np.inf)
+    for dz in (-1, 0, 1):
+        z_sl = slice(1 + dz, 1 + dz + Z)
+        for dy in (-1, 0, 1):
+            y_sl = slice(1 + dy, 1 + dy + Y)
+            for dx in (-1, 0, 1):
+                x_sl = slice(1 + dx, 1 + dx + X)
+                max_nb = np.maximum(max_nb, padded[z_sl, y_sl, x_sl])
+
+    thresh = float(min_distance) if min_distance > 0.0 else 0.0
+    if min_distance > 0.0:
+        return fg & (edt >= thresh) & (edt >= max_nb)
+    return fg & (edt > 0.0) & (edt >= max_nb)
+
+
+def _select_separated_seeds(
+    cand_mask: np.ndarray,
+    edt: np.ndarray,
+    spacing: tuple[float, float, float],
+    min_distance: float,
+) -> np.ndarray:
+    """Group candidate plateau maxima and enforce `min_distance` physical peak separation."""
+    peak_labels, n_peaks = label_objects_3d(cand_mask, connectivity=26)
+    if n_peaks == 0:
+        return peak_labels
+
+    sz, sy, sx = spacing
+    zs, ys, xs = np.nonzero(peak_labels)
+    lbls = peak_labels[zs, ys, xs]
+    vals = edt[zs, ys, xs]
+
+    # Accumulate peak height and centroid per plateau component.
+    counts = np.bincount(lbls, minlength=n_peaks + 1)
+    sum_z = np.bincount(lbls, weights=zs, minlength=n_peaks + 1)
+    sum_y = np.bincount(lbls, weights=ys, minlength=n_peaks + 1)
+    sum_x = np.bincount(lbls, weights=xs, minlength=n_peaks + 1)
+
+    max_val = np.zeros(n_peaks + 1, dtype=np.float64)
+    np.maximum.at(max_val, lbls, vals)
+
+    # Order peaks by descending EDT height, tie-breaking by original label order.
+    order = sorted(range(1, n_peaks + 1), key=lambda pid: (-max_val[pid], pid))
+
+    accepted_coords: list[tuple[float, float, float]] = []
+    remap = np.zeros(n_peaks + 1, dtype=np.int32)
+    min_d2 = float(min_distance) ** 2 if min_distance > 0.0 else 0.0
+    next_id = 0
+
+    for pid in order:
+        c = float(counts[pid])
+        if c <= 0.0:
+            continue
+        pz = (sum_z[pid] / c) * sz
+        py = (sum_y[pid] / c) * sy
+        px = (sum_x[pid] / c) * sx
+        if min_d2 > 0.0:
+            too_close = False
+            for az, ay, ax in accepted_coords:
+                d2 = (pz - az) ** 2 + (py - ay) ** 2 + (px - ax) ** 2
+                if d2 < min_d2:
+                    too_close = True
+                    break
+            if too_close:
+                continue
+        next_id += 1
+        remap[pid] = next_id
+        accepted_coords.append((pz, py, px))
+
+    return remap[peak_labels]
+
+
+def watershed_3d(
+    mask: np.ndarray,
+    min_distance: float = 2.0,
+    spacing: tuple[float, ...] = (1.0, 1.0, 1.0),
+    connectivity: int = 6,
+) -> tuple[np.ndarray, int]:
+    """Separate touching 3D objects in `mask` using distance-transform seeded watershed.
+
+    Parameters
+    ----------
+    mask:
+        2D `(Y, X)` or 3D `(Z, Y, X)` foreground mask.
+    min_distance:
+        Minimum EDT value and minimum physical distance between distinct peak seeds.
+    spacing:
+        Voxel spacing `(sz, sy, sx)` (or `(sy, sx)` for 2D inputs).
+    connectivity:
+        Watershed flood connectivity: `6`, `18`, or `26` (default `6`).
+
+    Returns
+    -------
+    labels:
+        `int32` array matching `mask.shape` with `0` for background and `1..n_objects`.
+    n_objects:
+        Number of segmented objects.
+    """
+    conn = _validate_connectivity(connectivity)
+    if not math.isfinite(float(min_distance)) or float(min_distance) < 0.0:
+        raise ValueError(f"min_distance must be finite and >= 0; got {min_distance!r}")
+
+    fg, is_2d = _as_3d_bool(mask)
+    spacing_3d = _normalize_spacing(spacing, is_2d=is_2d)
+    Z, Y, X = fg.shape
+    if Z == 0 or Y == 0 or X == 0 or not np.any(fg):
+        out = np.zeros((Y, X) if is_2d else (Z, Y, X), dtype=np.int32)
+        return out, 0
+
+    if np.all(fg):
+        out = np.ones((Y, X) if is_2d else (Z, Y, X), dtype=np.int32)
+        return out, 1
+
+    edt = distance_transform_3d(fg, spacing=spacing_3d)
+    cand_mask = _local_maxima_mask_3d(edt, fg, float(min_distance))
+    seeds = _select_separated_seeds(cand_mask, edt, spacing_3d, float(min_distance))
+    n_objects = int(seeds.max())
+    if n_objects == 0:
+        out = np.zeros((Y, X) if is_2d else (Z, Y, X), dtype=np.int32)
+        return out, 0
+
+    # Pad arrays by 1 voxel on all faces so inner watershed loop needs no bounds checks.
+    pz, py, px = Z + 2, Y + 2, X + 2
+    sy_p = px
+    sz_p = py * px
+
+    fg_pad = np.pad(fg, 1, mode="constant", constant_values=False).ravel().tolist()
+    edt_pad = np.pad(edt, 1, mode="constant", constant_values=0.0).ravel().tolist()
+    lbl_pad = np.pad(seeds, 1, mode="constant", constant_values=0).ravel().tolist()
+    queued = [bool(v) for v in lbl_pad]
+
+    deltas = tuple(
+        dz * sz_p + dy * sy_p + dx for dz, dy, dx in _neighbor_offsets_3d(conn)
+    )
+
+    heap: list[tuple[float, int, int, int]] = []
+    counter = itertools.count()
+
+    seed_zs, seed_ys, seed_xs = np.nonzero(seeds)
+    for sz_i, sy_i, sx_i in zip(seed_zs.tolist(), seed_ys.tolist(), seed_xs.tolist()):
+        s_idx = (sz_i + 1) * sz_p + (sy_i + 1) * sy_p + (sx_i + 1)
+        s_lbl = lbl_pad[s_idx]
+        for d in deltas:
+            n_idx = s_idx + d
+            if fg_pad[n_idx] and not queued[n_idx]:
+                queued[n_idx] = True
+                heapq.heappush(heap, (-edt_pad[n_idx], next(counter), n_idx, s_lbl))
+
+    heappop = heapq.heappop
+    heappush = heapq.heappush
+    while heap:
+        _, _, idx, lbl = heappop(heap)
+        if lbl_pad[idx] != 0:
+            continue
+        lbl_pad[idx] = lbl
+        for d in deltas:
+            n_idx = idx + d
+            if fg_pad[n_idx] and not queued[n_idx]:
+                queued[n_idx] = True
+                heappush(heap, (-edt_pad[n_idx], next(counter), n_idx, lbl))
+
+    labels_3d = np.asarray(lbl_pad, dtype=np.int32).reshape(pz, py, px)[1:-1, 1:-1, 1:-1]
+    out = labels_3d[0] if is_2d else labels_3d
+    return out, n_objects
+
+
+def measure_objects_3d(
+    labels: np.ndarray,
+    intensity: np.ndarray | None = None,
+    spacing: tuple[float, ...] = (1.0, 1.0, 1.0),
+    unit: str = "pixel",
+) -> list[dict[str, Any]]:
+    """Measure morphological and intensity properties of labeled 3D (or 2D) objects.
+
+    Parameters
+    ----------
+    labels:
+        2D `(Y, X)` or 3D `(Z, Y, X)` integer label image (`0` = background, `> 0` = objects).
+    intensity:
+        Optional intensity image matching `labels.shape`.
+    spacing:
+        Voxel spacing `(sz, sy, sx)` (or `(sy, sx)` for 2D inputs).
+    unit:
+        Spatial unit label stored alongside measurements (default `"pixel"`).
+
+    Returns
+    -------
+    rows:
+        List of per-object dicts sorted by ascending `label`.
+    """
+    raw_lbl = np.asarray(labels)
+    if raw_lbl.ndim == 2:
+        lbl3d = raw_lbl[np.newaxis, :, :]
+        is_2d = True
+    elif raw_lbl.ndim == 3:
+        lbl3d = raw_lbl
+        is_2d = False
+    else:
+        raise ValueError(f"labels must be 2-D or 3-D; got shape {raw_lbl.shape}")
+
+    if not np.issubdtype(lbl3d.dtype, np.integer):
+        raise ValueError(f"labels must have an integer dtype; got {lbl3d.dtype}")
+
+    sz, sy, sx = _normalize_spacing(spacing, is_2d=is_2d)
+
+    int3d: np.ndarray | None = None
+    if intensity is not None:
+        raw_int = np.asarray(intensity)
+        if raw_int.shape != raw_lbl.shape:
+            raise ValueError(
+                f"intensity shape {raw_int.shape} does not match labels shape {raw_lbl.shape}"
+            )
+        int3d = (raw_int[np.newaxis, :, :] if is_2d else raw_int).astype(np.float64, copy=False)
+
+    fg_mask = lbl3d > 0
+    if not np.any(fg_mask):
+        return []
+
+    zs, ys, xs = np.nonzero(fg_mask)
+    fg_labels = lbl3d[zs, ys, xs]
+    unique_labels, inv = np.unique(fg_labels, return_inverse=True)
+    n_obj = len(unique_labels)
+
+    counts = np.bincount(inv, minlength=n_obj)
+    sum_z = np.bincount(inv, weights=zs, minlength=n_obj)
+    sum_y = np.bincount(inv, weights=ys, minlength=n_obj)
+    sum_x = np.bincount(inv, weights=xs, minlength=n_obj)
+
+    min_z = np.full(n_obj, lbl3d.shape[0], dtype=np.int64)
+    max_z = np.full(n_obj, -1, dtype=np.int64)
+    min_y = np.full(n_obj, lbl3d.shape[1], dtype=np.int64)
+    max_y = np.full(n_obj, -1, dtype=np.int64)
+    min_x = np.full(n_obj, lbl3d.shape[2], dtype=np.int64)
+    max_x = np.full(n_obj, -1, dtype=np.int64)
+
+    np.minimum.at(min_z, inv, zs)
+    np.maximum.at(max_z, inv, zs)
+    np.minimum.at(min_y, inv, ys)
+    np.maximum.at(max_y, inv, ys)
+    np.minimum.at(min_x, inv, xs)
+    np.maximum.at(max_x, inv, xs)
+
+    # Exposed voxel face areas weighted by spacing.
+    pad = np.pad(lbl3d, 1, mode="constant", constant_values=0)
+    center = pad[1:-1, 1:-1, 1:-1]
+    inv_vol = np.full(lbl3d.shape, -1, dtype=np.intp)
+    inv_vol[zs, ys, xs] = inv
+
+    area_z = sy * sx
+    area_y = sz * sx
+    area_x = sz * sy
+
+    faces_z = np.zeros(n_obj, dtype=np.int64)
+    faces_y = np.zeros(n_obj, dtype=np.int64)
+    faces_x = np.zeros(n_obj, dtype=np.int64)
+
+    for diff_mask, acc in (
+        (fg_mask & (center != pad[:-2, 1:-1, 1:-1]), faces_z),
+        (fg_mask & (center != pad[2:, 1:-1, 1:-1]), faces_z),
+        (fg_mask & (center != pad[1:-1, :-2, 1:-1]), faces_y),
+        (fg_mask & (center != pad[1:-1, 2:, 1:-1]), faces_y),
+        (fg_mask & (center != pad[1:-1, 1:-1, :-2]), faces_x),
+        (fg_mask & (center != pad[1:-1, 1:-1, 2:]), faces_x),
+    ):
+        if np.any(diff_mask):
+            acc += np.bincount(inv_vol[diff_mask], minlength=n_obj)
+
+    surface_areas = (
+        faces_z.astype(np.float64) * area_z
+        + faces_y.astype(np.float64) * area_y
+        + faces_x.astype(np.float64) * area_x
+    )
+
+    if int3d is not None:
+        vals = int3d[zs, ys, xs]
+        val_sum = np.bincount(inv, weights=vals, minlength=n_obj)
+        val_sq_sum = np.bincount(inv, weights=vals * vals, minlength=n_obj)
+        val_min = np.full(n_obj, np.inf, dtype=np.float64)
+        val_max = np.full(n_obj, -np.inf, dtype=np.float64)
+        np.minimum.at(val_min, inv, vals)
+        np.maximum.at(val_max, inv, vals)
+        wsum_z = np.bincount(inv, weights=vals * zs, minlength=n_obj)
+        wsum_y = np.bincount(inv, weights=vals * ys, minlength=n_obj)
+        wsum_x = np.bincount(inv, weights=vals * xs, minlength=n_obj)
+
+    voxel_vol = sz * sy * sx
+    rows: list[dict[str, Any]] = []
+    for idx in range(n_obj):
+        vc = int(counts[idx])
+        cz = float(sum_z[idx] / vc)
+        cy = float(sum_y[idx] / vc)
+        cx = float(sum_x[idx] / vc)
+        row: dict[str, Any] = {
+            "label": int(unique_labels[idx]),
+            "voxel_count": vc,
+            "volume": float(vc * voxel_vol),
+            "surface_area": float(surface_areas[idx]),
+            "centroid_z": cz,
+            "centroid_y": cy,
+            "centroid_x": cx,
+            "bbox": (
+                int(min_z[idx]),
+                int(min_y[idx]),
+                int(min_x[idx]),
+                int(max_z[idx]) + 1,
+                int(max_y[idx]) + 1,
+                int(max_x[idx]) + 1,
+            ),
+            "unit": str(unit),
+        }
+        if int3d is not None:
+            s1 = float(val_sum[idx])
+            mean_v = s1 / vc
+            var_v = max(0.0, float(val_sq_sum[idx]) / vc - mean_v * mean_v)
+            if s1 != 0.0:
+                wcz = float(wsum_z[idx] / s1)
+                wcy = float(wsum_y[idx] / s1)
+                wcx = float(wsum_x[idx] / s1)
+            else:
+                wcz, wcy, wcx = cz, cy, cx
+            row.update(
+                {
+                    "mean": float(mean_v),
+                    "std": float(math.sqrt(var_v)),
+                    "min": float(val_min[idx]),
+                    "max": float(val_max[idx]),
+                    "integrated_density": s1,
+                    "weighted_centroid_z": wcz,
+                    "weighted_centroid_y": wcy,
+                    "weighted_centroid_x": wcx,
+                }
+            )
+        rows.append(row)
+
+    return rows
+
+
+def objects_3d_to_results_table(
+    rows: list[dict[str, Any]],
+    show: bool = False,
+) -> ResultsTable:
+    """Convert `measure_objects_3d` output dicts into an ImageJ `ResultsTable`."""
+    rt = ResultsTable()
+    rt.title = "Results"
+    for row in rows:
+        rt.increment_counter()
+        for key, val in row.items():
+            if key == "bbox" and isinstance(val, (tuple, list)) and len(val) == 6:
+                for b_name, b_val in zip(
+                    ("bbox_z0", "bbox_y0", "bbox_x0", "bbox_z1", "bbox_y1", "bbox_x1"),
+                    val,
+                ):
+                    rt.add_value(b_name, float(b_val))
+            elif val is None:
+                rt.add_value(str(key), math.nan)
+            elif isinstance(val, str):
+                rt.add_value(str(key), val)
+            else:
+                rt.add_value(str(key), float(val))
+
+    if show:
+        if IJ.get_text_panel() is None:
+            rt.show("Results")
+            analyzer.set_results_table(rt)
+        else:
+            rt.show("Results")
+    return rt
