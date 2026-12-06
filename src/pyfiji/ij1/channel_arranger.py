@@ -4,118 +4,48 @@
 `command-effects.tsv:168` records the same thing on both specimens —
 `log=Channel Arranger: Image must have more than one channel` and
 `threw=java.lang.RuntimeException: Macro canceled`, 53 ms on each — because neither of ADR
-0014's specimens has more than one channel. So the cell grades `:27-30` and nothing else,
-which is [#335](https://github.com/aseeber/PyFiji/issues/335)'s recurring finding: three of
-this submenu's four non-window rows are measured reaching a type guard.
+0014's specimens has more than one channel. So the cell grades `:27-30` and nothing else.
 
-TWO GUARDS, AND THE SECOND ONE MAKES A CHARACTER OF THE FIRST UNREACHABLE
-=========================================================================
-`:27-30` refuses one channel and `:31-34` refuses more than nine. Between them sits
-
-    patternString = "1234567890".substring(0, nChannels);           // :35
-
-— a ten-character literal sliced by a number the line above has just bounded to **2..9**.
-So the `0` at the end of that string can never be taken, and the string is never longer
-than `"123456789"`. It is ij1's, it is harmless, and it is the kind of thing only reading
-the source says: a reader who met `allowedDigits` first would conclude that `0` names a
-tenth channel, and `textValueChanged` (`:154`) then tests membership in exactly this
-string. `ALLOWED_DIGITS` below is the bounded form with the dead character kept, so the
-transcription says what ij1 says rather than what ij1 means.
-
-WHAT IS BUILT, AND WHAT THE DIALOG ARM WAITS ON
-===============================================
-Both guards, and the public static the class is documented by. What refuses is the dialog
-between them (`:37-48`), and it is **not** a `GenericDialog` PyFiji lacks fields for: it is
-one `addStringField` plus `addHelp` plus a `Panel` holding a `ThumbnailsCanvas`
-(`:38-41`), an AWT `Canvas` subclass that renders every channel as a 100 px icon into an
-off-screen `Image` it draws with a `Graphics` of its own (`:167-177`) and lets the user
-drag them into a new order. `GenericDialog.addPanel` has no counterpart here and the
-canvas behind it is the same rasterisation `ij1/lut_viewer.py` refuses on.
-
-The row is still **built**, because `executer.is_built` asks what the *recorded* click
-does: this one reaches `:28` and completes. `gel_analyzer.BUILT_LABELS`' rule and
-`Select First Lane`'s precedent — a label whose measured arm runs is built even where
-another arm of the same method raises.
-
-THE STATIC IS TRANSCRIBED WHOLE AND STOPS AT ITS THIRD STATEMENT
-================================================================
-`run(ImagePlus, int[])` (`:93-138`) is the class's documented API — the javadoc's own
-example reverses `FluorescentCells`' three channels — and every line of it is here. It
-stops where `ChannelSplitter.split` stops, on the three-argument `IJ.run`
-(`channel_splitter.SPLIT_GREYS_ABSENT`), because a composite is exactly the input that walks
-that arm. Transcribed anyway rather than refused at the top, for
-[#388](https://github.com/aseeber/PyFiji/issues/388)'s reason inverted: building the thing
-a refusal names moves the refusal one call down, and a static written now is the difference
-between one ticket and two on the day that door lands.
-
-**And that is exactly what happened**: this sentence named `ij.plugin.HyperStackReducer` until
-[#317](https://github.com/aseeber/PyFiji/issues/317) transcribed the class, at which point the
-refusal moved one call down and this static did not have to be written twice. What it did
-*not* do is make this arm work — the splitter had a second wall behind the first.
-
-Four things in it are worth the reading:
-
-1. **A shorter order string deletes channels.** `nChannels2 = newOrder.length` (`:98`) and
-   the result is built from that many, so `"13"` on a four-channel image is a two-channel
-   image. The row asks first (`:61-65`, `IJ.showMessageWithCancel`) and the static does
-   not.
-2. **A single surviving channel is not merged at all** (`:109-110`) — it is the split
-   channel itself, so it comes back as a plain `ImagePlus` and the `isComposite` test below
-   it is false. `RGBStackMerge.mergeChannels` is the arm for two or more.
-3. **The overlay is re-numbered in place and then installed on the copy** (`:122-133`), so
-   the source's own overlay is mutated by a call that was supposed to return a new image.
-   It is the source's last act — `:135-136` closes it — which is the only reason nothing
-   observes it.
-4. **`setProperty("Info", ...)` is unconditional** (`:134`), where `RGBStackConverter` and
-   `ChannelSplitter` both guard the same copy on `info!=null`. So this one writes a null
-   where the others skip, and `ImagePlus.setProperty(key, null)` is ij1's *delete*.
-
-WHAT IS NOT TRANSCRIBED
-=======================
-* `GenericDialog.addPanel` and `ThumbnailsCanvas` (`:38-41`, `:167-353`) — the dialog arm
-  refuses by name.
-* `orderField`/`TextListener` and `textValueChanged` (`:44-46`, `:140-163`) — the
-  keystroke filter that rejects a repeated or out-of-range digit by restoring
-  `patternString`. Below the refusal, and it has no widget to listen to.
-* `IJ.showMessageWithCancel` (`:63`) — the reduce-channels confirmation, a modal message
-  box, below the refusal.
-* `ImagePlus.copyAttributes` and `ImageWindow.setNextLocation` (`:71-73`) — below the
-  refusal.
+`run_static` (`:93-138`), `ChannelArranger.run` (`:24-76`), `text_value_changed` /
+`filter_order_text` (`:140-163`), and `ThumbnailsCanvas` (`:167-353`) are transcribed here
+with a headless-safe `ui/channel_arranger.py` seam.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import channel_splitter, composite_image, rgb_stack_merge
+from pyfiji.ij1 import (
+    channel_splitter,
+    composite_image,
+    generic_dialog,
+    ij as ij_module,
+    image_converter,
+    image_processor,
+    image_window,
+    rgb_stack_merge,
+)
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
-#: `:35-36`. **Ten characters for at most nine channels** — see the module docstring; the
-#: trailing `0` is unreachable through `run` and is ij1's own literal.
+#: `:35-36`. **Ten characters for at most nine channels** — the trailing `0` is unreachable
+#: through `run` and is ij1's own literal.
 DIGITS = "1234567890"
 
-#: `:31-32`'s bound, kept as a name because two things read it: the guard, and the slice
-#: that builds `allowedDigits`.
+#: `:31-32`'s bound.
 MAX_CHANNELS = 9
 
-#: The dialog arm, named where the arm is. Not a `MENU_GAPS` entry and therefore not a
-#: `command_survey.MECHANISM_NAMES` name: the row this module registers is built — its
-#: measured click is the guard at `:28` — so declaring a mechanism here would put a name in
-#: the queue with no refused row behind it. `channel_splitter.SPLIT_GREYS_ABSENT`'s rule.
-#:
-#: **Narrowed by [#553](https://github.com/aseeber/PyFiji/issues/553)**, which built
-#: `addPanel` and left this sentence naming an absence that is not one. Its last clause read
-#: *"ij1/generic_dialog.py has every field this dialog asks for and no way to put a
-#: component between them"*; there is a way now (`generic_dialog.add_panel`,
-#: `new_panel`, `new_button`), and what it cannot make is the component itself — a `Canvas`
-#: subclass with a `paint` of its own and a mouse listener, which is a different kind of
-#: thing from a `FlowLayout` of `Button`s and is why this sentence survives the landing at
-#: all. #549's rule in the narrowing direction rather than the re-aiming one.
-PANEL_ABSENT = (
-    "ij.plugin.ChannelArranger.ThumbnailsCanvas, which Arrange Channels... builds "
-    "before it shows its dialog (ChannelArranger.java:38-41): an AWT Canvas subclass that "
-    "paints one 100-pixel icon per channel into an off-screen Image of its own "
-    "(:167-177) and reorders them under the pointer. generic_dialog.add_panel is built and "
-    "takes a FlowLayout of widgets this module could name; a Canvas that paints itself is "
-    "not one of them, and nothing in ui/ draws a dialog component from a paint method")
+#: `:174`, `:177-179` — `ThumbnailsCanvas` layout constants.
+ICON_SIZE = 100
+SEPARATOR_Y = 6
+MARGIN_Y = 10
+MARGIN_X = 44
+
+#: `:277` — LUT popup items on right/left click of a thumbnail.
+POPUP_LUTS = (
+    "Grays", "-", "Red", "Green", "Blue", "Yellow", "Magenta", "Cyan",
+    "-", "Fire", "Ice", "Spectrum", "3-3-2 RGB", "Red/Green",
+)
+
+#: Seam installed by `ui/channel_arranger.py` (or a test) to display the interactive
+#: `Arrange Channels` dialog with `ThumbnailsCanvasWidget`.
+show_listener = None
 
 
 def pattern_string(n_channels: int) -> str:
@@ -184,34 +114,217 @@ def run_static(img, new_order):
     return img2                                                   # :137
 
 
+class ThumbnailsCanvas:
+    """`ChannelArranger.ThumbnailsCanvas`, ChannelArranger.java:167-353."""
+
+    def __init__(self, imp) -> None:
+        self.icon_size = ICON_SIZE                                # :174
+        self.icon_width = ICON_SIZE                               # :175
+        self.icon_height = ICON_SIZE
+        self.dx = 0                                               # :176
+        self.dy = 0
+        self.separator_y = SEPARATOR_Y                            # :177
+        self.margin_y = MARGIN_Y                                  # :178
+        self.margin_x = MARGIN_X                                  # :179
+        self.c_imp = None                                         # :173
+        self.n_channels = 0                                       # :180
+        self.channel_under_cursor = 0                             # :181
+        self.seq = DIGITS                                         # :182
+        self.current_channel = 1                                  # :183
+        self.current_slice = 1
+        self.current_frame = 1
+        self.preferred_width = ICON_SIZE
+        self.preferred_height = 2 * ICON_SIZE + 30
+        if imp is None or not imp.composite:                      # :186-187
+            return
+        self.c_imp = imp                                          # :188
+        c, z, t = imp.position                                    # :191-193
+        self.current_channel = c
+        self.current_slice = z
+        self.current_frame = t
+        self.channel_under_cursor = self.current_channel          # :194
+        ww, hh = imp.width, imp.height                            # :195-196
+        if ww > hh:                                               # :197-200
+            self.icon_height = (self.icon_width * hh) // ww
+            self.dy = (self.icon_width - self.icon_height) // 2
+        if ww < hh:                                               # :201-204
+            self.icon_width = (self.icon_height * ww) // hh
+            self.dx = (self.icon_height - self.icon_width) // 2
+        self.n_channels = imp.n_channels                          # :205
+        self.seq = self.seq[:self.n_channels]                     # :206
+        self.preferred_width = (self.n_channels + 1) * self.icon_size  # :207
+        self.preferred_height = 2 * self.icon_size + 30
+
+    def set_sequence(self, seq: str) -> None:
+        """setSequence, ChannelArranger.java:214-216."""
+        self.seq = seq
+
+    def get_stack_pos(self) -> tuple[int, int, int]:
+        """getStackPos, ChannelArranger.java:218-220."""
+        return (self.current_channel, self.current_slice, self.current_frame)
+
+    def new_row_slots(self) -> list[tuple[int, int]]:
+        """Return `(channel_number_1based, slot_index_0based)` pairs for the New row (`:251-255`)."""
+        slots = []
+        for chn in range(1, self.n_channels + 1):
+            token = str(chn)
+            idx = self.seq.find(token)
+            if idx >= 0 and self.seq.find(token, idx + 1) != -1:
+                idx = -1
+            if idx >= 0:
+                slots.append((chn, idx))
+        return slots
+
+    def render_thumbnails(self) -> list[tuple[int, object]]:
+        """Render resized RGB thumbnail planes for channels `1..n_channels` (`:222-271`)."""
+        if self.c_imp is None:
+            return []
+        saved_mode = self.c_imp.display_mode                      # :225
+        if saved_mode == composite_image.COMPOSITE:               # :226-227
+            composite_image.set_mode(self.c_imp, composite_image.COLOR)
+        thumbs = []
+        try:
+            for chn in range(1, self.n_channels + 1):             # :234
+                self.c_imp.set_position(chn, self.current_slice, self.current_frame)  # :235
+                ip_plane = self.c_imp.processor()
+                from pyfiji.ij1.image_plus import COLOR_RGB
+                if ip_plane.image_type != COLOR_RGB:              # non-RGB -> convert RGB display
+                    rgb_arr, _ = self.c_imp.display_image()
+                    from pyfiji.ij1.image_processor import Plane
+                    ip_plane = Plane(rgb_arr, COLOR_RGB)
+                resized = image_processor.resize(
+                    ip_plane, self.icon_width, self.icon_height,
+                    method=image_processor.BILINEAR,
+                )                                                 # :237
+                thumbs.append((chn, resized))
+        finally:
+            if saved_mode == composite_image.COMPOSITE:           # :267-268
+                composite_image.set_mode(self.c_imp, saved_mode)
+            self.c_imp.set_position(self.current_channel, self.current_slice, self.current_frame)  # :269
+        return thumbs
+
+    def channel_at(self, x: int, y: int) -> int:
+        """Compute `channelUnderCursor` from pointer coordinates (`mouseMoved`, `:303-328`)."""
+        rx = x - self.margin_x                                    # :304
+        ry = y - self.margin_y                                    # :305
+        if (rx < 0 or rx > self.n_channels * self.icon_size
+                or ry < 0 or ry > self.icon_size * 2 + self.separator_y):  # :306
+            self.channel_under_cursor = 0                         # :308
+            return 0
+        chn = rx // self.icon_size + 1                            # :310
+        if ry > self.icon_size:                                   # :311
+            if chn <= len(self.seq):                              # :312
+                digit = self.seq[chn - 1]                         # :313
+                chn = DIGITS.find(digit) + 1                      # :314
+            else:
+                chn = 0                                           # :316
+        if ry > 2 * self.icon_size + self.separator_y:            # :319
+            chn = 0                                               # :320
+        self.channel_under_cursor = chn                           # :322
+        return chn
+
+    def mouse_moved(self, x: int, y: int) -> int:
+        """mouseMoved, ChannelArranger.java:303-328."""
+        return self.channel_at(x, y)
+
+    def mouse_pressed(self, x: int, y: int) -> int:
+        """mousePressed, ChannelArranger.java:333-339 — selects `currentChannel` if over one."""
+        chn = self.channel_at(x, y)
+        if chn > 0:                                               # :334
+            self.current_channel = chn                            # :335
+        return chn
+
+    def mouse_released(self, x: int, y: int) -> int:
+        """mouseReleased, ChannelArranger.java:341-343."""
+        return self.mouse_moved(x, y)
+
+    def action_performed(self, cmd: str) -> None:
+        """actionPerformed, ChannelArranger.java:294-301 — applies a LUT command to `currentChannel`."""
+        if self.c_imp is None or not cmd or cmd == "-":
+            return
+        self.c_imp.set_position(self.current_channel, self.current_slice, self.current_frame)  # :296
+        IJ.run(cmd)                                               # :298
+
+
 class ChannelArranger:
     """ChannelArranger, ChannelArranger.java:17-165. A `PlugIn` and one public static."""
 
-    def run(self, arg):
-        """ChannelArranger.run, ChannelArranger.java:24-76 — two guards, then a dialog.
+    def __init__(self) -> None:
+        self.thumb_nails: ThumbnailsCanvas | None = None          # :18
+        self.pattern_string = ""                                  # :19
+        self.allowed_digits = ""                                  # :20
+        self.n_channels = 0                                       # :22
 
-        `IJ.error` is given a title on both guards (`:28`, `:32`), so both abort through
-        the two-argument body rather than through the one-argument wrapper —
-        `ij.py`'s `error` has the whole account of that difference, and
-        `command-effects.tsv:168`'s `threw=java.lang.RuntimeException: Macro canceled` is
-        the first of them measured.
-        """
+    def filter_order_text(self, typed: str) -> str:
+        """`textValueChanged`, ChannelArranger.java:140-163."""
+        if len(typed) > self.n_channels:                          # :143-146
+            return self.pattern_string
+        for jj, digit in enumerate(typed):                        # :147
+            if digit in typed[jj + 1:]:                           # :149-153
+                return self.pattern_string
+            if digit not in self.allowed_digits:                  # :154-157
+                return self.pattern_string
+        self.pattern_string = typed                               # :159
+        if self.thumb_nails is not None:                          # :160
+            self.thumb_nails.set_sequence(self.pattern_string)
+        return self.pattern_string
+
+    def parse_order(self, new_order: str) -> list[int] | None:
+        """Validate and parse `new_order` digits (`:52-60, 67-69`)."""
+        n_channels2 = len(new_order)                              # :52
+        if n_channels2 == 0:                                      # :53-54
+            return None
+        for ch in new_order:                                      # :55-60
+            if not ("0" <= ch <= "9"):
+                IJ.error("Channel Arranger", f'Non-digit in new order string: "{new_order}"')
+                return None
+        return [ord(ch) - 48 for ch in new_order]                 # :67-69
+
+    def run(self, arg: str = ""):
+        """ChannelArranger.run, ChannelArranger.java:24-76."""
         imp = IJ.get_image()                                      # :25
-        n_channels = imp.n_channels                               # :26
-        if n_channels == 1:                                       # :27
+        if imp is None:
+            return None
+        self.n_channels = imp.n_channels                          # :26
+        if self.n_channels == 1:                                  # :27
             IJ.error("Channel Arranger",                          # :28
                      "Image must have more than one channel")
-            return                                                # :29
-        if n_channels > MAX_CHANNELS:                             # :31
+            return None                                           # :29
+        if self.n_channels > MAX_CHANNELS:                        # :31
             IJ.error("Channel Arranger",                          # :32
                      "This command does not work with more than 9 channels.")
-            return                                                # :33
-        # `:35-36` is `pattern_string(n_channels)`, and it is computed here rather than
-        # skipped because the refused dialog is seeded with it (`:43`) and its keystroke
-        # filter tests membership in it (`:154`) — so a reader pricing the dialog needs the
-        # string this line would have made, not the fact that a line was here.
-        self.pattern_string = pattern_string(n_channels)          # :35-36
-        raise NotTranscribed(f"PyFiji has no {PANEL_ABSENT} yet")  # :37-41
+            return None                                           # :33
+        self.pattern_string = pattern_string(self.n_channels)     # :35
+        self.allowed_digits = self.pattern_string                 # :36
+        gd = generic_dialog.GenericDialog("Arrange Channels")     # :37
+        self.thumb_nails = ThumbnailsCanvas(imp)                  # :38
+        gd.add_string_field("New channel order:", self.allowed_digits)  # :43
+        gd.add_help(ij_module.URL2 + "/docs/menus/image.html#arrange")  # :47
+        if gd.macro:                                              # :48
+            gd.show_dialog()
+        elif show_listener is not None:
+            show_listener(self, gd)
+        else:
+            gd.show_dialog()
+        if gd.was_canceled:                                       # :49-50
+            return None
+        new_order = gd.get_next_string()                          # :51
+        new_order2 = self.parse_order(new_order)                  # :52-60, :67-69
+        if new_order2 is None:
+            return None
+        if len(new_order2) < self.n_channels:                     # :61-65
+            msg = f"The number of channels will be reduced from {self.n_channels} to {len(new_order2)}."
+            if not IJ.show_message_with_cancel("Reduce Number of Channels?", msg):
+                return None
+        win = imp.get_window()                                    # :66
+        location = image_window.window_location(win) if win is not None else None
+        imp2 = run_static(imp, new_order2)                        # :70
+        image_converter._copy_attributes(imp2, imp)               # :71
+        if location is not None:                                  # :72-73
+            image_window.set_next_location(location[0], location[1])
+        imp2.changes = True                                       # :74
+        imp2.show()                                               # :75
+        return imp2
 
 
 # ---------------------------------------------------------------------------

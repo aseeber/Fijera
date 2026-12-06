@@ -14,7 +14,6 @@ import os
 from pyfiji.ij1 import prefs
 from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1.imagej import BACKGROUND
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.painter import Painter
 
 # --------------------------------------------------------------------------
@@ -108,6 +107,14 @@ MAX_TOOLS = NUM_TOOLS + MAX_EXTRA_TOOLS                         # :59
 #: `Toolbar.TOOL_KEY`, `Toolbar.java:68` — the prefix of the seven `toolbar.tool0N` keys
 #: `installStartupTools` reads and `setPrefs` writes.
 TOOL_KEY = "toolbar.tool"
+
+#: `Toolbar.builtInTools` / `builtInTools2`, `Toolbar.java:52-55`.
+BUILT_IN_TOOLS = (
+    "Arrow", "Brush", "Command Finder", "Developer Menu", "Flood Filler",
+    "Label Maker", "LUT Menu", "Overlay Brush", "Pencil", "Pixel Inspector",
+    "Selection Rotator", "Spray Can", "Stacks Menu", "ROI Menu",
+)
+BUILT_IN_TOOLS2 = ("Pixel Inspection Tool", "Paintbrush Tool", "Flood Fill Tool")
 
 #: `Toolbar.toolID(int x)`'s switch, `Toolbar.java:1110-1123`, as a table: strip index
 #: to tool id. ij1 spells it as a `switch` over `x/buttonWidth` and the inverse,
@@ -487,6 +494,9 @@ _current = RECTANGLE
 #: `Toolbar.previousTool` (`:73`), `disableRecording` (`:100`), and sub-mode fields (`:106-112`).
 _previous_tool = RECTANGLE                                      # :73
 _disable_recording = False                                      # :100
+do_not_save_prefs = False                                       # :88
+installing_startup_tool = False                                 # :87
+ps = (TOOLBAR_W, TOOLBAR_H)                                     # :70
 oval_type = OVAL_ROI                                            # :106
 rect_type = RECT_ROI                                            # :107
 arrow_mode = False                                              # :109
@@ -594,7 +604,7 @@ def add_tool(tool_tip, adding_single_tool=False):
     writer is `add_macro_tool`'s single-tool overload bracketing this one call
     (`:1865-1867`) — a field whose lifetime is one statement is an argument.
     """
-    global legacy_mode, n_extra_tools
+    global legacy_mode, n_extra_tools, ps
 
     index = tool_tip.find("-")                                  # :1744
     has_icon = index >= 0 and (len(tool_tip) - index) > 4       # :1745
@@ -606,16 +616,20 @@ def add_tool(tool_tip, adding_single_tool=False):
     if tool == CUSTOM1:                                         # :1753
         legacy_mode = tool_tip.startswith("Select and Transform Tool")   # :1754
     if tool == -1 and n_extra_tools < MAX_EXTRA_TOOLS:          # :1755
-        # `:1756-1763` — the strip grows by one button, the More-Tools slot moves up one
-        # id, and `IJ.getInstance().pack()` re-lays the main window out around the wider
-        # toolbar. Unreachable from any row this port runs — `MagicMontageTools.txt`
-        # declares exactly seven tools and `CUSTOM1..CUSTOM7` is exactly seven slots — and
-        # refused rather than half-written, because the arithmetic without the `pack()`
-        # would draw eight buttons into a 609 px strip.
-        raise NotTranscribed(
-            "ij.ImageJ.pack(), the main window re-laying itself out around a toolbar "
-            "that has grown an eighth custom slot (Toolbar.java:1755-1764) — "
-            "`ps` is recomputed there and `TOOLBAR_W` here is a constant")
+        n_extra_tools += 1                                      # :1756
+        n = get_num_tools()
+        names[n - 1] = names[n - 2]                             # :1757
+        icons[n - 1] = icons[n - 2]                             # :1758
+        names[n - 2] = None                                     # :1759
+        icons[n - 2] = None                                     # :1760
+        tool_runners[n - 2] = None
+        ps = (
+            BUTTON_WIDTH * NUM_BUTTONS - (BUTTON_WIDTH - GAP_SIZE)
+            + n_extra_tools * BUTTON_WIDTH,
+            BUTTON_HEIGHT,
+        )                                                       # :1761
+        tool = n - 2                                            # :1763
+        repaint_toolbar()                                       # :1762 pack/repaint
     if tool == -1:                                              # :1765
         if adding_single_tool:                                  # :1766
             tool = get_num_tools() - 2                          # :1767
@@ -1084,6 +1098,7 @@ def reset_slots():
     reason: a JVM is one session and a pytest process is not.
     """
     global n_extra_tools, legacy_mode, _current, _previous_tool, _disable_recording
+    global do_not_save_prefs, installing_startup_tool, ps
     global oval_type, rect_type, arrow_mode, line_type
 
     n_extra_tools = 0
@@ -1091,6 +1106,9 @@ def reset_slots():
     _current = RECTANGLE
     _previous_tool = RECTANGLE
     _disable_recording = False
+    do_not_save_prefs = False
+    installing_startup_tool = False
+    ps = (TOOLBAR_W, TOOLBAR_H)
     oval_type = OVAL_ROI
     rect_type = RECT_ROI
     arrow_mode = False
@@ -1110,31 +1128,8 @@ def reset_slots():
 def add_macro_tool(name, installer, id=None):
     """`Toolbar.addMacroTool`, both overloads — `Toolbar.java:1825-1849` (a **set**, with
     the tool's index in it) and `:1861-1882` (a **single** tool).
-
-        if (id==0) { resetTools(); if (name.startsWith("Unused")) return; }
-        if (name.endsWith(" Built-in Tool")) { … installBuiltinTool(name) … return; }
-        this.macroInstaller = macroInstaller;
-        int tool = addTool(name);
-        this.macroInstaller = null;
-        if (tool!=-1) tools[tool] = new MacroToolRunner(macroInstaller);
-
-    **`id==0` is what makes installing a toolset replace one rather than add to it**, and
-    it is the whole of the difference between clicking `Magic Montage Tools` once and
-    clicking it twice: the first tool of every set wipes `CUSTOM1`..`getNumTools()-1` and
-    the other six then land in the slots it cleared.
-
-    The single-tool overload is `id=None` here and does four things the set form does not:
-    it sets `addingSingleTool` so a full strip takes the last slot instead of failing, it
-    *selects* the tool it just installed unless a startup install is in progress, it
-    empties any popup left in the slot, and it writes the tool's name back to
-    `toolbar.tool0N` through `setPrefs`. Only the last is declined — PyFiji writes no
-    preferences — and it is declined in the one place ij1 itself declines it, behind
-    `doNotSavePrefs`.
-
-    `installingStartupTool` (`:1874-1877`) has no writer here, because its one writer is
-    `installStartupTools`, which `seed_slots` above stands in for.
     """
-    global macro_installer
+    global macro_installer, do_not_save_prefs
 
     custom1_name = names[CUSTOM1]                               # :1863
     if id == 0:                                                 # :1827
@@ -1142,16 +1137,19 @@ def add_macro_tool(name, installer, id=None):
         if name.startswith("Unused"):                           # :1829-1830
             return
     if name.endswith(" Built-in Tool"):                         # :1832
-        # `:1833-1842` — the name loses its fourteen-character suffix and
-        # `installBuiltinTool` constructs one of eleven `ij.plugin.tool.*` classes, with
-        # `IJ.run(name)` as the fallback for a tool that is a plugin instead. This is the
-        # arm `StartupMacros.fiji.ijm`'s four macros take and **not** the one
-        # `MagicMontageTools.txt` takes — see `macro_installer.is_tool`, whose note that
-        # the hyphen in `Built-in` is not an icon separator is what puts them here.
-        raise NotTranscribed(
-            "Toolbar.installBuiltinTool (Toolbar.java:2022-2076), which constructs one of "
-            "eleven ij.plugin.tool.PlugInTool subclasses — ArrowTool, OverlayBrushTool, "
-            "PixelInspectionTool, BrushTool and the rest — none of which this port has")
+        short_name = name[:-14]                                 # :1833
+        do_not_save_prefs = True                                # :1834
+        try:
+            ok = install_builtin_tool(short_name)               # :1835
+            if not ok:                                          # :1836
+                from pyfiji.ij1 import menus
+                commands = menus.get_commands()                 # :1837
+                if commands is not None and short_name in commands:  # :1838
+                    from pyfiji.ij1.ij import IJ
+                    IJ.run(short_name)                          # :1839
+        finally:
+            do_not_save_prefs = False                           # :1841
+        return                                                  # :1842
     macro_installer = installer                                 # :1844, :1864
     try:
         tool = add_tool(name, adding_single_tool=id is None)    # :1845, :1866
@@ -1167,18 +1165,348 @@ def add_macro_tool(name, installer, id=None):
     if " Menu Tool" not in name:                                # :1871
         if tool_menus[tool] is not None:                        # :1872-1873
             tool_menus[tool].remove_all()
-        set_tool(tool)                                          # :1875
+        if not installing_startup_tool:                         # :1874
+            set_tool(tool)                                      # :1875
     if (tool - CUSTOM1) > 0 or custom1_name is None:            # :1879
-        # `:1880` — `setPrefs(tool)`, which writes `toolbar.tool0N` so the next session's
-        # `installStartupTools` can find this tool again. ADR 0011 leaves PyFiji writing
-        # no preferences, and this is the one caller: the **set** overload above never
-        # reaches it, so `Magic Montage Tools` does not want it and nothing that runs here
-        # does. Named rather than written, which is `simple_commands.open_control_panel`'s
-        # ruling for the two `Prefs.set` calls behind `Open as Panel`.
-        raise NotTranscribed(
-            "Toolbar.setPrefs (Toolbar.java:1884-1900), the write of toolbar.tool0N that "
-            "lets installStartupTools find a single installed tool next session — a "
-            "preference write ADR 0011 leaves to its own ruling")
+        set_prefs(tool)                                         # :1880
+
+
+def set_prefs(tool_id):
+    """`Toolbar.setPrefs(int)`, `Toolbar.java:1884-1900` — persist tool name to `toolbar.tool0N`."""
+    if do_not_save_prefs:                                       # :1885
+        return
+    name = names[tool_id]
+    ok = is_built_in_tool(name)                                 # :1887
+    prefs_name = name                                           # :1888
+    if not ok and name is not None:                             # :1889
+        i = name.find(" (")                                     # :1891
+        if i > 0:                                               # :1892
+            prefs_name = name[:i]                               # :1893-1894
+    index = tool_id - CUSTOM1                                   # :1897
+    key = f"{TOOL_KEY}{(index // 10) % 10}{index % 10}"         # :1898
+    prefs.set_string(key, prefs_name)                           # :1899
+
+
+def is_built_in_tool(name):
+    """`Toolbar.isBuiltInTool(String)`, `Toolbar.java:1902-1912`."""
+    if name is None:
+        return False
+    for tool in BUILT_IN_TOOLS2:                                # :1903-1906
+        if name == tool:
+            return True
+    for tool in BUILT_IN_TOOLS:                                 # :1907-1910
+        if name.startswith(tool):
+            return True
+    return False                                                # :1911
+
+
+class PlugInTool:
+    """`ij.plugin.tool.PlugInTool`, `PlugInTool.java:8-56`."""
+
+    def run(self, arg=""):                                      # :10-12
+        add_plug_in_tool(self)
+
+    def get_tool_name(self):                                    # :31-33
+        return type(self).__name__.replace("_", " ")
+
+    def get_tool_icon(self):                                    # :39-46
+        letter = self.get_tool_name()
+        ch = letter[0] if letter else "P"
+        return "C037T5f16" + ch
+
+    def show_options_dialog(self):                              # :48-49
+        pass
+
+    def run_macro_tool(self, name):                             # :52
+        pass
+
+    def run_menu_tool(self, name, command):                     # :53
+        pass
+
+    def get_macro_program(self):                                # :54
+        return None
+
+
+class ArrowTool(PlugInTool):
+    """`ij.plugin.tool.ArrowTool`, `ArrowTool.java:55-66`."""
+
+    def show_options_dialog(self):
+        from pyfiji.ij1.ij import IJ
+        IJ.do_command("Arrow Tool...")
+
+    def get_tool_icon(self):
+        return "C037L0ff0L74f0Lb8f0L74b8"
+
+    def get_tool_name(self):
+        return "Arrow Tool"
+
+
+class OverlayBrushTool(PlugInTool):
+    """`ij.plugin.tool.OverlayBrushTool`, `OverlayBrushTool.java:152-158`."""
+
+    def get_tool_name(self):
+        return "Overlay Brush Tool"
+
+    def get_tool_icon(self):
+        return "C037La077Ld098L6859L4a2fL2f4fL3f99L5e9bL9b98L6888L5e8dL888cC123P2f7f9ebdcaf70"
+
+
+class PixelInspectionTool(PlugInTool):
+    """`ij.plugin.tool.PixelInspectionTool`, `PixelInspectionTool.java:99-105`."""
+
+    def get_tool_name(self):
+        return "Pixel Inspection Tool"
+
+    def get_tool_icon(self):
+        return "Cb00T3b09PT8b09xC037L2e0cL0c02L0220L20d0Pd0f2fcde2e0BccP125665210"
+
+
+class BrushTool(PlugInTool):
+    """`ij.plugin.tool.BrushTool`, `BrushTool.java:38-46,223-236`."""
+
+    def __init__(self):
+        self.is_pencil = False
+
+    def run(self, arg=""):
+        self.is_pencil = (arg == "pencil")
+        add_plug_in_tool(self)
+
+    def get_tool_name(self):
+        return "Pencil Tool" if self.is_pencil else "Paintbrush Tool"
+
+    def get_tool_icon(self):
+        if self.is_pencil:
+            return "C037L4990L90b0Lc1c3L82a4Lb58bL7c4fDb4L494fC123L5a5dL6b6cD7b"
+        return "N02 C123H2i2g3e5c6b9b9e8g6h4i2i0 C037Lc07aLf09b P2i3e5c6b9b9e8g6h4i2i0"
+
+
+class RoiRotationTool(PlugInTool):
+    """`ij.plugin.tool.RoiRotationTool`, `RoiRotationTool.java:80-90`."""
+
+    def show_options_dialog(self):
+        from pyfiji.ij1.ij import IJ
+        IJ.log("PlugInTool MouseRoiRotator Peter Haub dipsystems.de 10'2015")
+
+    def get_tool_name(self):
+        return "Selection Rotator (press alt or shift to move)"
+
+    def get_tool_icon(self):
+        return (
+            "C037D06D15D16D24D25D26D27D28D29D2aD33D34D35D36D37D3bD3cD42D43D44D45D46"
+            "D47D48D4cD4dDb1Db2Db6Db7Db8Db9DbaDbbDbcDc2Dc3Dc7Dc8Dc9DcaDcbDd4Dd5Dd6"
+            "Dd7Dd8Dd9DdaDe8De9Df8CabcD05D14D17D18D19D1aD23D2bD2cD32D3dD41D51D52D53"
+            "D54D55D56D57D58Da6Da7Da8Da9DaaDabDacDadDbdDc1DccDd2Dd3DdbDe4De5De6De7"
+            "DeaDf9"
+        )
+
+
+#: Built-in `/macros/*Tool.txt` texts from `build/ij1src/ImageJ-1.54p/macros/`
+#: for `Toolbar.installMacroFromJar` (`:2050-2065`, `:2078-2083`).
+_BUILTIN_TOOL_MACROS = {
+    "/macros/FloodFillTool.txt": (
+        'var floodType = call("ij.Prefs.get", "tool.flood", "8-connected");\n'
+        'var alt = 8;\n'
+        'macro "Flood Fill Tool -C037B21P085373b75d0L4d1aL3135L4050L6166D57D77D68D09D94Da7C123Da5La9abLb6bc" {\n'
+        '    setupUndo();\n'
+        '    getCursorLoc(x, y, z, flags);\n'
+        '    if (flags&alt!=0) setColor(getValue("color.background"));\n'
+        '    floodFill(x, y, floodType);\n'
+        '}\n'
+    ),
+    "/macros/SprayCanTool.txt": (
+        'var width=100, dotSize=1, rate=6;\n'
+        "macro 'Spray Can Tool - C123D20D22D24D41D43D62D82Da2C037L93b3D84Dc4L75d5L757f Ld5dfLa7d7LabdbLa9d9LacdcLa7ac' {\n"
+        '    setLineWidth(dotSize);\n'
+        '}\n'
+    ),
+    "/macros/DeveloperMenuTool.txt": (
+        'var dCmds = newMenu("Developer Menu Tool",\n'
+        '   newArray("Record...", "Capture Screen ", "Monitor Memory...", "Find Commands...",\n'
+        '   "Search...", "ImageJ Properties", "List Elements", "Debug Mode", "ImageJ Website...",\n'
+        '   "-", "Image...", "Hyperstack...", "Macro", "Open...",\n'
+        '   "-", "Blobs", "Fly Brain", "HeLa Cells (48-bit RGB)", "Image with Overlay",\n'
+        '   "Mitosis (5D stack)", "T1 Head (16-bits)"));\n'
+        'macro "Developer Menu Tool - C037T0b14DT9b12eTfb12v" {\n'
+        '    cmd = getArgument();\n'
+        '    if (cmd=="Debug Mode") setOption("DebugMode", true);\n'
+        '    else if (cmd!="-") run(cmd);\n'
+        '}\n'
+    ),
+    "/macros/StacksMenuTool.txt": (
+        'var sCmds = newMenu("Stacks Menu Tool",\n'
+        '  newArray("Add Slice", "Delete Slice", "Set Slice...",\n'
+        '  "-", "3D Project...", "Grouped Z Project...", "Z Project...", "Orthogonal Views", "Plot Z-axis Profile", "Reslice [/]...",\n'
+        '  "-", "Images to Stack", "Stack to Images", "Make Montage...",\n'
+        '  "-", "Make Substack...", "Stack to Hyperstack...",\n'
+        '  "-", "Combine...", "Concatenate...", "Flip Z", "Label...", "Animation Options...",\n'
+        '  "-", "T1 Head (2.4M, 16-bits)"));\n'
+        'macro "Stacks Menu Tool - C037T0b11ST8b09tTcb09k" {\n'
+        '    cmd = getArgument();\n'
+        '    if (cmd=="Images to Stack") run(cmd, " ");\n'
+        '    else if (cmd!="-") run(cmd);\n'
+        '}\n'
+    ),
+    "/macros/LUTMenuTool.txt": (
+        'var lutdir = getDirectory("startup")+"luts"+File.separator;\n'
+        'var luts = getLutMenu();\n'
+        'var lCmds = newMenu("LUT Menu Tool", luts);\n'
+        'macro "LUT Menu Tool - C037T0b10LT6b10UTeb10T" {\n'
+        '    cmd = getArgument();\n'
+        '    if (cmd!="-") run(cmd);\n'
+        '}\n'
+        'function getLutMenu() {\n'
+        '    list = getList("LUTs");\n'
+        '    menu = newArray(3+list.length);\n'
+        '    menu[0] = "Invert LUT";\n'
+        '    menu[1] = "Apply LUT";\n'
+        '    menu[2] = "-";\n'
+        '    for (i=0; i<list.length; i++) menu[i+3] = list[i];\n'
+        '    return menu;\n'
+        '}\n'
+    ),
+    "/macros/CommandFinderTool.txt": (
+        'macro "Command Finder Action Tool - C037T0e17CTce17F" {\n'
+        '    run("Find Commands...");\n'
+        '}\n'
+    ),
+    "/macros/RoiMenuTool.txt": (
+        'var rCmds = newMenu("ROI Menu Tool",\n'
+        '    newArray("Set Default Group...", "Set Default Stroke Width...", "-",\n'
+        '    "Set Group of Selected ROIs", "Select Group", "-", "Properties...", "Install Keypad Shortcuts"));\n'
+        'macro "ROI Menu Tool - C037T0d15RT8c12oTfc12i" {\n'
+        '    cmd = getArgument();\n'
+        '    if (cmd=="Properties...") run("Properties... ");\n'
+        '}\n'
+    ),
+    "/macros/Label_Tool.txt": (
+        'macro "Label Tool (double click for options) - C037o0d55L3d65L65f5T830ca" {\n'
+        '    run("Select None");\n'
+        '}\n'
+    ),
+}
+
+
+def add_plug_in_tool(tool):
+    """`Toolbar.addPlugInTool(PlugInTool)`, `Toolbar.java:1925-1942`."""
+    global installing_startup_tool
+
+    name_and_icon = f"{tool.get_tool_name()} - {tool.get_tool_icon()}"  # :1927
+    id_ = add_tool(name_and_icon, adding_single_tool=True)      # :1928-1930
+    if id_ != -1:                                               # :1931
+        tool_runners[id_] = tool                                # :1932
+        if tool_menus[id_] is not None:                         # :1933
+            tool_menus[id_].remove_all()                        # :1934
+        repaint_tool(id_)                                       # :1935
+        if not installing_startup_tool:                         # :1936
+            set_tool(id_)                                       # :1937
+        else:
+            installing_startup_tool = False                     # :1939
+        set_prefs(id_)                                          # :1940
+    return id_
+
+
+def get_plug_in_tool():
+    """`Toolbar.getPlugInTool()`, `Toolbar.java:1944-1953`."""
+    from pyfiji.ij1 import macro_tool_runner
+
+    tool = None
+    if _current < len(tool_runners):
+        tool = tool_runners[_current]
+    if tool is not None and isinstance(tool, macro_tool_runner.MacroToolRunner):
+        tool = None
+    return tool
+
+
+def show_source(name):
+    """`Toolbar.showSource(String)`, `Toolbar.java:2071-2076`."""
+    from pyfiji.ij1.ij import IJ
+
+    if IJ.shift_key_down():                                     # :2072
+        IJ.run_plug_in(
+            "ij.plugin.BrowserLauncher",
+            f"{IJ.URL2}/source/ij/plugin/tool/{name}Tool.java",
+        )                                                       # :2073
+        IJ.set_key_up(IJ.VK_SHIFT)                              # :2074
+
+
+def show_code(title, code):
+    """`Toolbar.showCode(String, String)`, `Toolbar.java:2085-2090`."""
+    from pyfiji.ij1 import editor
+    from pyfiji.ij1.ij import IJ
+
+    ed = editor.Editor()                                        # :2086
+    ed.set_size(550, 450)                                       # :2087
+    ed.create(title, code)                                      # :2088
+    IJ.set_key_up(IJ.VK_SHIFT)                                  # :2089
+
+
+def install_macro_from_jar(path):
+    """`Toolbar.installMacroFromJar(String)`, `Toolbar.java:2078-2083`."""
+    from pyfiji.ij1 import macro_installer
+    from pyfiji.ij1.ij import IJ
+
+    mi = macro_installer.MacroInstaller()
+    if IJ.shift_key_down():                                     # :2079
+        text = mi.open_from_ij_jar(path) or _BUILTIN_TOOL_MACROS.get(path)
+        if text is not None:
+            show_code(path, text)                               # :2080
+        return
+    if mi.open_from_ij_jar(path) is not None:
+        mi.install_from_ij_jar(path)                            # :2082
+    elif path in _BUILTIN_TOOL_MACROS:
+        text = _BUILTIN_TOOL_MACROS[path]
+        if "Tools" in path or path.endswith("MenuTool.txt+"):
+            mi.install(text)
+        else:
+            mi.install_single_tool(text)
+
+
+def install_builtin_tool(label):
+    """`Toolbar.installBuiltinTool(String)`, `Toolbar.java:2022-2069`."""
+    ok = True                                                   # :2024
+    if label.startswith("Arrow"):                               # :2026
+        tool = ArrowTool()                                      # :2027
+        tool.run("")                                            # :2028
+        show_source("Arrow")                                    # :2029
+    elif label.startswith("Overlay Brush"):                     # :2030
+        tool = OverlayBrushTool()                               # :2031
+        tool.run("")                                            # :2032
+        show_source("OverlayBrush")                             # :2033
+    elif label.startswith("Pixel Inspect"):                     # :2034
+        tool = PixelInspectionTool()                            # :2035
+        tool.run("")                                            # :2036
+        show_source("PixelInspection")                          # :2037
+    elif label.startswith("Brush") or label.startswith("Paintbrush"):  # :2038
+        tool = BrushTool()                                      # :2039
+        tool.run("")                                            # :2040
+        show_source("Brush")                                    # :2041
+    elif label.startswith("Pencil"):                            # :2042
+        tool = BrushTool()                                      # :2043
+        tool.run("pencil")                                      # :2044
+        show_source("Brush")                                    # :2045
+    elif label.startswith("Selection Rotator"):                 # :2046
+        tool = RoiRotationTool()                                # :2047
+        tool.run("")                                            # :2048
+        show_source("RoiRotation")                              # :2049
+    elif label.startswith("Flood Fill"):                        # :2050
+        install_macro_from_jar("/macros/FloodFillTool.txt")     # :2051
+    elif label.startswith("Spray Can"):                         # :2052
+        install_macro_from_jar("/macros/SprayCanTool.txt")      # :2053
+    elif label.startswith("Developer Menu"):                    # :2054
+        install_macro_from_jar("/macros/DeveloperMenuTool.txt") # :2055
+    elif label.startswith("Stacks Menu"):                       # :2056
+        install_macro_from_jar("/macros/StacksMenuTool.txt")    # :2057
+    elif label.startswith("LUT Menu"):                          # :2058
+        install_macro_from_jar("/macros/LUTMenuTool.txt")       # :2059
+    elif label.startswith("Command Finder"):                    # :2060
+        install_macro_from_jar("/macros/CommandFinderTool.txt") # :2061
+    elif label.startswith("ROI"):                               # :2062
+        install_macro_from_jar("/macros/RoiMenuTool.txt")       # :2063
+    elif label.startswith("Label"):                             # :2064
+        install_macro_from_jar("/macros/Label_Tool.txt")        # :2065
+    else:
+        ok = False                                              # :2067
+    return ok                                                   # :2068
 
 
 def repaint_toolbar():
@@ -1526,16 +1854,19 @@ def draw_toolbar(p: Painter, current_tool=0, fg=None, bg=None,
         fg = FOREGROUND_COLOR
     if bg is None:
         bg = BACKGROUND_COLOR
+    width = TOOLBAR_W + n_extra_tools * BUTTON_WIDTH
+    num_buttons = NUM_BUTTONS + n_extra_tools
+    more_idx = MORE_TOOLS_INDEX + n_extra_tools
     p.set_antialias(False)
     p.set_color(BACKGROUND)
-    p.fill_rect(0, 0, TOOLBAR_W, TOOLBAR_H)
-    for index in range(NUM_BUTTONS):
+    p.fill_rect(0, 0, width, TOOLBAR_H)
+    for index in range(num_buttons):
         if index == GAP_INDEX:
             continue
         _bevel(p, button_x(index), 1, BUTTON_WIDTH, BUTTON_HEIGHT - 1,
                raised=(index != current_tool))
     p.set_antialias(True)
-    for index in range(NUM_BUTTONS):
+    for index in range(num_buttons):
         if index == GAP_INDEX:
             continue
         ox = (index * BUTTON_WIDTH + OFFSET
@@ -1544,7 +1875,7 @@ def draw_toolbar(p: Painter, current_tool=0, fg=None, bg=None,
         if index == current_tool:          # Toolbar.java:349 — if (down[tool]) { x++; y++;}
             ox += 1
             oy += 1
-        if index == MORE_TOOLS_INDEX:
+        if index == more_idx:
             # Not a special case in ij1 and no longer one here: Toolbar.java:351-354
             # sends every tool from CUSTOM1 up through drawIcon at x+1, y+1, and
             # this slot is tool 22. Drawing it by hand at ox,oy put both glyphs a

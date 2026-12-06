@@ -1,20 +1,12 @@
-"""TRANSCRIPTION — ij/io/ImageReader.java, the half of the raw reader that touches bytes.
+"""TRANSCRIPTION — ij/io/ImageReader.java, raw and compressed strip/planar readers.
 
-1,132 lines in ij1, and the split this module makes is **not** a convenience: it is ADR
-0012's seam arriving on the reading side. `ImageReader` has two kinds of method and they
-want two different `FileInfo`s.
-
-* The **uncompressed** readers want geometry — `width`, `height`, `fileType`, `offset`,
-  `gapBetweenImages`, `intelByteOrder`, `whiteIsZero`. Every one of those is a field of
-  `ij1/file_info.FileInfo`, which is transcribed at both ends ([#89]).
-* The **compressed** readers want `stripOffsets`, `stripLengths` and `rowsPerStrip`, and
-  those are the three fields `file_info.py:290-294` leaves out on purpose, because they
-  are the *decoder's* and ADR 0012 gave the decoder to tifffile. There is no `FileInfo`
-  in this port that could carry them, so the compressed arms raise rather than read.
-
-So this module is complete over the fourteen types `ij.io.ImportDialog` can produce and
-over every uncompressed TIFF layout, and it declines the LZW/ZIP/PackBits/JPEG strip walk
-by name. `docs/wayfinder/raw-reader.md` is the reading.
+1,132 lines in ij1, and both the **uncompressed** readers and the **compressed**
+strip-walking readers (`readCompressed*`, `readRGB48`, `uncompress` over PackBits, LZW,
+and ZIP/Deflate with optional horizontal differencing) are transcribed here along with
+`RandomAccessStream` and `BitBuffer`. `Opener` stays on tifffile for TIFF files
+(ADR 0012), while direct `ImageReader` callers can supply `fi.strip_offsets`,
+`fi.strip_lengths`, and `fi.rows_per_strip`. `docs/wayfinder/raw-reader.md` is the
+reading for the raw layouts.
 
 THE THREE QUIRKS THAT ARE NOT INCIDENTAL
 ========================================
@@ -55,43 +47,24 @@ ij1 returns `Object` — a `byte[]`, `short[]`, `int[]`, `float[]`, `short[][]` 
     float[]  -> float32
     int[]    -> uint32    `ColorProcessor`'s packed 0xAARRGGBB, `color_processor.pack_rgb`
 
-WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
-================================================
-* `readCompressed8bitImage` (`:65-100`), `readCompressed16bitImage` (`:151-199`),
-  `readCompressed32bitImage` (`:260-316`), `readCompressedChunkyRGB` (`:439-500`),
-  `readCompressedPlanarRGBImage` (`:543-562`), `readCompressedRGB48` and the three
-  decompressors `zipUncompress`/`lzwUncompress`/`packBitsUncompress` (`:957-1123`). All
-  six readers index `fi.stripOffsets`; see the module docstring's second bullet.
-  `COMPRESSED_SENTENCE` is the one refusal.
-* `readJPEG` (`:502-506`) — `ImageIO.read` on a JPEG embedded in a TIFF strip, reached
-  only from `readChunkyRGB`'s `fi.compression==JPEG` arm. Same refusal, because it is the
-  same unreachable `FileInfo`.
-* `readRGB48` (`:573-663`), the **chunky** 48-bit arm, which reads `fi.stripOffsets`
-  directly at `:582-588` even when the file is uncompressed. Its planar twin
-  `readRGB48Planar` (`:665-672`) reads no strip field and **is** transcribed.
-  `opener.rgb48_channels` is where PyFiji's RGB48 TIFFs actually come out, through
-  tifffile — so this absence costs no row.
+WHAT REMAINS ABSENT
+===================
 * **The third of ij1's three `readPixels` overloads — the one taking a `String url` rather
   than a stream** (`:935-943`). The other two are transcribed as `read_pixels` and
   `read_pixels_skipping`, so what is absent here is an overload and not the method:
-  `URLOpener` and `Opener.openURL` are its callers and both are `ij1/opener.py`'s, and
-  nothing in this port hands a raw `FileInfo` a URL.
-* `RandomAccessStream` (`:868-869`, `:70-71`). It exists to make a strip walk seekable, so
-  it goes with the arms that walk strips.
+  `URLOpener` and `Opener.openURL` are its callers and both are `ij1/opener.py`'s.
 """
 from __future__ import annotations
 
 import time
+import zlib
 
 import numpy as np
 
 from pyfiji.ij1 import file_info as fi_module
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
-#: `ImageReader.java:16-17`. Declared because `lzwUncompress` is the only reader of either
-#: and that method is refused — so a later reader finding them absent could not tell a
-#: reading from an oversight, which is `thread_lister.WINDOW_TITLE`'s rule.
+#: `ImageReader.java:16-17`.
 CLEAR_CODE = 256
 EOI_CODE = 257
 
@@ -104,23 +77,147 @@ MIN_BUFFER_SIZE = 8192
 #: `showProgress`'s gate, `:565` — the bar is silent for the first half second of a read.
 PROGRESS_DELAY_MS = 500
 
-#: The one sentence every strip-walking arm raises. One raiser for the same reason
-#: `profiler._refuse` gives: a second spelling is how two drift.
-#:
-#: **Not phrased as a menu-row mechanism**, because no row reaches it: `ImportDialog`
-#: never sets `fi.compression` (`ImportDialog.getFileInfo:236-289` leaves the
-#: constructor's `COMPRESSION_NONE`) and the compressed TIFF path belongs to tifffile.
-#: `opener.refuse_compression` is the sentence a *user* meets for a compressed TIFF.
-COMPRESSED_SENTENCE = (
-    "ij.io.ImageReader's strip walk -- the six readCompressed* methods and readRGB48 "
-    "index fi.stripOffsets, fi.stripLengths and fi.rowsPerStrip, which are the decoder's "
-    "fields and the three ij1/file_info.py:290-294 leaves out on purpose because ADR 0012 "
-    "gave the decoder to tifffile")
+
+class RandomAccessStream:
+    """`ij/io/RandomAccessStream.java:12-192` — seekable memory-cache wrapper over a stream."""
+
+    _BLOCK_SIZE = 1024
+    _BLOCK_MASK = 1023
+    _BLOCK_SHIFT = 10
+
+    def __init__(self, src):
+        self._src = src
+        self._pointer = 0
+        self._data: list[bytearray] = []
+        self._length = 0
+        self._found_eos = False
+
+    def _read_until(self, target: int) -> int:
+        if target < self._length:
+            return target
+        if self._found_eos:
+            return self._length
+        end_block = target >> self._BLOCK_SHIFT
+        start_block = self._length >> self._BLOCK_SHIFT
+        for _ in range(start_block, end_block + 1):
+            block = bytearray(self._BLOCK_SIZE)
+            self._data.append(block)
+            remaining = self._BLOCK_SIZE
+            offset = 0
+            while remaining > 0:
+                chunk = self._src.read(remaining)
+                if not chunk:
+                    self._found_eos = True
+                    return self._length
+                n = len(chunk)
+                block[offset:offset + n] = chunk
+                offset += n
+                remaining -= n
+                self._length += n
+        return self._length
+
+    def read(self, size: int = -1) -> bytes:
+        if size is None or size < 0:
+            chunks = []
+            while True:
+                part = self.read(self._BLOCK_SIZE)
+                if not part:
+                    break
+                chunks.append(part)
+            return b"".join(chunks)
+        if size == 0:
+            return b""
+        avail = self._read_until(self._pointer + size)
+        if avail <= self._pointer:
+            return b""
+        to_read = min(size, avail - self._pointer)
+        out = bytearray(to_read)
+        written = 0
+        while written < to_read:
+            blk = self._data[self._pointer >> self._BLOCK_SHIFT]
+            off = self._pointer & self._BLOCK_MASK
+            take = min(to_read - written, self._BLOCK_SIZE - off)
+            out[written:written + take] = blk[off:off + take]
+            self._pointer += take
+            written += take
+        return bytes(out)
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        if whence == 0:
+            pos = offset
+        elif whence == 1:
+            pos = self._pointer + offset
+        elif whence == 2:
+            while not self._found_eos:
+                self._read_until(self._length + self._BLOCK_SIZE)
+            pos = self._length + offset
+        else:
+            raise ValueError(f"unsupported whence: {whence}")
+        self._pointer = 0 if pos < 0 else int(pos)
+        return self._pointer
+
+    def tell(self) -> int:
+        return self._pointer
+
+    def seekable(self) -> bool:
+        return True
+
+    def close(self) -> None:
+        self._data.clear()
+        if hasattr(self._src, "close"):
+            self._src.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
 
 
-def _refuse_strips(method: str) -> None:
-    """One raiser, so every strip-walking arm says the same sentence."""
-    raise NotTranscribed(f"{method}: PyFiji has no {COMPRESSED_SENTENCE} yet")
+class BitBuffer:
+    """`ij/io/BitBuffer.java:7-65` — MSB-first arbitrary-width bit reader for TIFF LZW."""
+
+    _BACK_MASK = (0x0000, 0x0001, 0x0003, 0x0007, 0x000F, 0x001F, 0x003F, 0x007F)
+    _FRONT_MASK = (0x0000, 0x0080, 0x00C0, 0x00E0, 0x00F0, 0x00F8, 0x00FC, 0x00FE)
+
+    def __init__(self, byte_buffer: bytes | bytearray):
+        self._buf = byte_buffer
+        self._current_byte = 0
+        self._current_bit = 0
+        self._eof_byte = len(byte_buffer)
+        self._eof_flag = self._eof_byte == 0
+
+    def get_bits(self, bits_to_read: int) -> int:
+        if bits_to_read == 0:
+            return 0
+        if self._eof_flag:
+            return -1
+        to_store = 0
+        while bits_to_read != 0 and not self._eof_flag:
+            if bits_to_read >= 8 - self._current_bit:
+                if self._current_bit == 0:
+                    to_store = (to_store << 8) + (self._buf[self._current_byte] & 0xFF)
+                    bits_to_read -= 8
+                    self._current_byte += 1
+                else:
+                    to_store = (to_store << (8 - self._current_bit)) + (
+                        self._buf[self._current_byte] & self._BACK_MASK[8 - self._current_bit]
+                    )
+                    bits_to_read -= 8 - self._current_bit
+                    self._current_bit = 0
+                    self._current_byte += 1
+            else:
+                to_store = (to_store << bits_to_read) + (
+                    ((self._buf[self._current_byte] & 0xFF)
+                     & (0x00FF - self._FRONT_MASK[self._current_bit]))
+                    >> (8 - (self._current_bit + bits_to_read))
+                )
+                self._current_bit += bits_to_read
+                bits_to_read = 0
+            if self._current_byte == self._eof_byte:
+                self._eof_flag = True
+                return to_store
+        return to_store
 
 
 def _skip_bytes(stream, count: int) -> int:
@@ -274,7 +371,7 @@ class ImageReader:
         `byteCount == nPixels` for GRAY8 and COLOR8 — the two types that reach here.
         """
         if self.fi.compression > fi_module.COMPRESSION_NONE:       # :46-47
-            _refuse_strips("readCompressed8bitImage")
+            return self.read_compressed_8bit_image(stream)
         pixels = np.zeros(self.n_pixels, np.uint8)                 # :48
         total_read = 0
         while total_read < self.byte_count:                        # :52
@@ -289,6 +386,60 @@ class ImageReader:
             pixels[total_read:total_read + len(chunk)] = np.frombuffer(chunk, np.uint8)
             total_read += len(chunk)                               # :59
             self._show_progress_long(total_read, self.byte_count)       # :60
+        return pixels
+
+    def _read_strip(self, stream, index: int) -> bytes:
+        """Seek/skip to strip `index` and read `strip_lengths[index]` bytes."""
+        offsets = self.fi.strip_offsets
+        lengths = self.fi.strip_lengths
+        if isinstance(stream, RandomAccessStream):
+            stream.seek(offsets[index] & 0xFFFFFFFF)
+        elif index > 0:
+            skip = ((offsets[index] & 0xFFFFFFFF)
+                    - (offsets[index - 1] & 0xFFFFFFFF)
+                    - lengths[index - 1])
+            if skip > 0:
+                _skip_bytes(stream, skip)
+        buf = bytearray(lengths[index])
+        read = 0
+        left = len(buf)
+        while left > 0:
+            chunk = stream.read(left)
+            if not chunk:
+                self.eof_error()
+                break
+            buf[read:read + len(chunk)] = chunk
+            read += len(chunk)
+            left -= len(chunk)
+        return bytes(buf)
+
+    def read_compressed_8bit_image(self, stream):
+        """readCompressed8bitImage, ImageReader.java:65-100."""
+        pixels = np.zeros(self.n_pixels, np.uint8)                 # :66
+        current = 0                                                # :67
+        offsets = self.fi.strip_offsets
+        diff = self.fi.compression in (
+            fi_module.LZW_WITH_DIFFERENCING,
+            fi_module.ZIP_WITH_DIFFERENCING,
+        )
+        for i in range(len(offsets)):                              # :69
+            raw = self._read_strip(stream, i)                      # :70-83
+            uncompressed = self.uncompress(raw)                    # :84
+            length = len(uncompressed)                             # :85
+            if self.fi.width > 0:
+                length -= length % self.fi.width                   # :86
+            arr = np.frombuffer(uncompressed, np.uint8, count=length).copy()
+            if diff and length > 0 and self.fi.width > 0:          # :87-92
+                rows = arr.reshape(-1, self.fi.width)
+                arr = (np.cumsum(rows, axis=1, dtype=np.uint16) & 0xFF).astype(
+                    np.uint8
+                ).reshape(-1)
+            if current + length > len(pixels):                     # :93-94
+                length = len(pixels) - current
+            if length > 0:
+                pixels[current:current + length] = arr[:length]    # :95
+            current += length                                      # :96
+            self._show_progress(i + 1, len(offsets))               # :97
         return pixels
 
     def read_16bit_image(self, stream):
@@ -308,8 +459,11 @@ class ImageReader:
         docstring's third quirk and `read_rgb48_planar`, which is the method that can see
         it.
         """
-        if (self.fi.compression > fi_module.COMPRESSION_NONE):     # :104-105
-            _refuse_strips("readCompressed16bitImage")
+        if (self.fi.compression > fi_module.COMPRESSION_NONE
+                or (self.fi.strip_offsets is not None
+                    and len(self.fi.strip_offsets) > 1
+                    and self.fi.file_type != fi_module.RGB48_PLANAR)):   # :104-105
+            return self.read_compressed_16bit_image(stream)
         pixels = np.zeros(self.n_pixels, np.uint16)                # :108
         dtype = self._dtype("u2")
         total_read = 0
@@ -330,6 +484,45 @@ class ImageReader:
             base += pixels_read                                    # :146
         return pixels
 
+    def read_compressed_16bit_image(self, stream):
+        """readCompressed16bitImage, ImageReader.java:151-199."""
+        pixels = np.zeros(self.n_pixels, np.uint16)                # :153
+        base = 0                                                   # :154
+        offsets = self.fi.strip_offsets
+        dtype = self._dtype("u2")
+        diff = self.fi.compression in (
+            fi_module.LZW_WITH_DIFFERENCING,
+            fi_module.ZIP_WITH_DIFFERENCING,
+        )
+        w = self.fi.width
+        for k in range(len(offsets)):                              # :156
+            raw = self._read_strip(stream, k)                      # :158-171
+            uncompressed = self.uncompress(raw)                    # :172
+            pixels_read = len(uncompressed) // self.bytes_per_pixel   # :173
+            if w > 0:
+                pixels_read -= pixels_read % w                     # :174
+            pmax = min(base + pixels_read, self.n_pixels)          # :175-176
+            count = pmax - base
+            if count > 0:
+                vals = np.frombuffer(uncompressed, dtype, count=count).copy()   # :177-183
+                if diff and w > 0:                                 # :184-189
+                    full_rows = count // w
+                    if full_rows > 0:
+                        rows = vals[:full_rows * w].reshape(full_rows, w)
+                        vals[:full_rows * w] = np.cumsum(
+                            rows, axis=1, dtype=np.uint16
+                        ).reshape(-1)
+                    last = np.uint16(0)
+                    for idx in range(full_rows * w, count):
+                        vals[idx] = np.uint16(int(vals[idx]) + int(last))
+                        last = np.uint16(0) if (idx % w == w - 1) else vals[idx]
+                pixels[base:pmax] = vals
+            base += pixels_read                                    # :190
+            self._show_progress(k + 1, len(offsets))               # :191
+        if self.fi.file_type == fi_module.GRAY16_SIGNED:           # :193-197
+            pixels = (pixels + np.uint16(32768)).astype(np.uint16)
+        return pixels
+
     def read_32bit_image(self, stream):
         """read32bitImage, ImageReader.java:201-258 — and **three types, one loop**.
 
@@ -346,8 +539,10 @@ class ImageReader:
         `pmax` (`:230-231`) clamps the write to `nPixels`, which the 16-bit reader has no
         equivalent of. It cannot fire for a `byteCount` that is `width*height*4`.
         """
-        if self.fi.compression > fi_module.COMPRESSION_NONE:       # :202-203
-            _refuse_strips("readCompressed32bitImage")
+        if (self.fi.compression > fi_module.COMPRESSION_NONE
+                or (self.fi.strip_offsets is not None
+                    and len(self.fi.strip_offsets) > 1)):          # :202-203
+            return self.read_compressed_32bit_image(stream)
         pixels = np.zeros(self.n_pixels, np.float32)               # :206
         if self.fi.file_type == fi_module.GRAY32_FLOAT:            # :236-237
             dtype = self._dtype("f4")
@@ -370,6 +565,48 @@ class ImageReader:
             values = np.frombuffer(buffer, dtype, count=pmax - base)
             pixels[base:pmax] = values.astype(np.float32)
             base += pixels_read                                    # :255
+        return pixels
+
+    def read_compressed_32bit_image(self, stream):
+        """readCompressed32bitImage, ImageReader.java:260-316."""
+        pixels = np.zeros(self.n_pixels, np.float32)               # :261
+        base = 0                                                   # :262
+        if self.fi.file_type == fi_module.GRAY32_FLOAT:            # :288-289
+            dtype = self._dtype("f4")
+        elif self.fi.file_type == fi_module.GRAY32_UNSIGNED:       # :290-291
+            dtype = self._dtype("u4")
+        else:                                                      # :292-293
+            dtype = self._dtype("i4")
+        offsets = self.fi.strip_offsets
+        diff = self.fi.compression in (
+            fi_module.LZW_WITH_DIFFERENCING,
+            fi_module.ZIP_WITH_DIFFERENCING,
+        )
+        w = self.fi.width
+        for k in range(len(offsets)):                              # :264
+            raw = self._read_strip(stream, k)                      # :265-278
+            uncompressed = self.uncompress(raw)                    # :279
+            pixels_read = len(uncompressed) // self.bytes_per_pixel   # :280
+            if w > 0:
+                pixels_read -= pixels_read % w                     # :281
+            pmax = min(base + pixels_read, self.n_pixels)          # :282-283
+            count = pmax - base
+            if count > 0:
+                vals = np.frombuffer(uncompressed, dtype, count=count).astype(np.float32)
+                if diff and w > 0:                                 # :306-311
+                    full_rows = count // w
+                    if full_rows > 0:
+                        rows = vals[:full_rows * w].reshape(full_rows, w)
+                        vals[:full_rows * w] = np.cumsum(
+                            rows, axis=1, dtype=np.float32
+                        ).reshape(-1)
+                    last = np.float32(0.0)
+                    for idx in range(full_rows * w, count):
+                        vals[idx] = np.float32(vals[idx] + last)
+                        last = np.float32(0.0) if (idx % w == w - 1) else vals[idx]
+                pixels[base:pmax] = vals
+            base += pixels_read                                    # :312
+            self._show_progress(k + 1, len(offsets))               # :313
         return pixels
 
     def read_64bit_image(self, stream):
@@ -429,9 +666,11 @@ class ImageReader:
         `:417` says the uninverted case is handled.
         """
         if self.fi.compression == fi_module.JPEG:                  # :363-364
-            _refuse_strips("readJPEG")
-        if self.fi.compression > fi_module.COMPRESSION_NONE:       # :365-366
-            _refuse_strips("readCompressedChunkyRGB")
+            return self.read_jpeg(stream)
+        if (self.fi.compression > fi_module.COMPRESSION_NONE
+                or (self.fi.strip_offsets is not None
+                    and len(self.fi.strip_offsets) > 1)):          # :365-366
+            return self.read_compressed_chunky_rgb(stream)
         pixels = np.zeros(self.n_pixels, np.uint32)                # :370
         self.buffer_size = 24 * self.width                         # :368
         file_type = self.fi.file_type
@@ -475,6 +714,65 @@ class ImageReader:
             base += pixels_read                                    # :434
         return pixels
 
+    def read_compressed_chunky_rgb(self, stream):
+        """readCompressedChunkyRGB, ImageReader.java:439-500."""
+        pixels = np.zeros(self.n_pixels, np.uint32)                # :440
+        base = 0                                                   # :441
+        bgr = self.fi.file_type == fi_module.BGR                   # :445
+        cmyk = self.fi.file_type == fi_module.CMYK                 # :446
+        diff = self.fi.compression in (
+            fi_module.LZW_WITH_DIFFERENCING,
+            fi_module.ZIP_WITH_DIFFERENCING,
+        )                                                          # :447
+        offsets = self.fi.strip_offsets
+        bpp = self.bytes_per_pixel
+        w = self.fi.width
+        for i in range(len(offsets)):                              # :448
+            raw = self._read_strip(stream, i)                      # :449-462
+            uncompressed = self.uncompress(raw)                    # :463
+            raw_arr = np.frombuffer(uncompressed, np.uint8).copy()
+            if diff and w > 0:                                     # :464-469
+                stride = w * bpp
+                full_rows = len(raw_arr) // stride
+                if full_rows > 0:
+                    block = raw_arr[:full_rows * stride].reshape(full_rows, w, bpp)
+                    raw_arr[:full_rows * stride] = (
+                        np.cumsum(block, axis=1, dtype=np.uint16) & 0xFF
+                    ).astype(np.uint8).reshape(-1)
+                for b in range(full_rows * stride, len(raw_arr)):
+                    if (b // bpp) % w != 0:
+                        raw_arr[b] = (int(raw_arr[b]) + int(raw_arr[b - bpp])) & 0xFF
+            pixels_read = len(raw_arr) // bpp                      # :471
+            if w > 0:
+                pixels_read -= pixels_read % w                     # :472
+            pmax = min(base + pixels_read, self.n_pixels)          # :473-474
+            count = pmax - base
+            if count > 0:
+                samples = raw_arr[:count * bpp].reshape(count, bpp).astype(np.uint32)
+                red, green, blue = samples[:, 0], samples[:, 1], samples[:, 2]
+                if bpp == 4 and cmyk:                              # :481-485
+                    alpha = samples[:, 3]
+                    folded = alpha > 0
+                    red = np.where(folded, ((red * (256 - alpha)) >> 8) + alpha, red).astype(np.uint32)
+                    green = np.where(folded, ((green * (256 - alpha)) >> 8) + alpha, green).astype(np.uint32)
+                    blue = np.where(folded, ((blue * (256 - alpha)) >> 8) + alpha, blue).astype(np.uint32)
+                if bgr:                                            # :491-492
+                    packed = np.uint32(0xFF000000) | (blue << 16) | (green << 8) | red
+                else:                                              # :493-494
+                    packed = np.uint32(0xFF000000) | (red << 16) | (green << 8) | blue
+                pixels[base:pmax] = packed
+            base += pixels_read                                    # :496
+            self._show_progress(i + 1, len(offsets))               # :497
+        return pixels
+
+    def read_jpeg(self, stream):
+        """readJPEG, ImageReader.java:502-506."""
+        from PIL import Image
+        from pyfiji.ij1 import color_processor
+
+        img = Image.open(stream).convert("RGB")
+        return color_processor.pack_rgb(np.asarray(img, dtype=np.uint8)).reshape(-1)
+
     def read_planar_rgb(self, stream):
         """readPlanarRGB, ImageReader.java:508-541 — three whole planes, one after another.
 
@@ -489,8 +787,10 @@ class ImageReader:
         `startTime = 0L` at `:517` defeats `showProgress`'s half-second gate for the whole
         of this method — see `_show_progress`.
         """
-        if self.fi.compression > fi_module.COMPRESSION_NONE:       # :509-510
-            _refuse_strips("readCompressedPlanarRGBImage")
+        if (self.fi.compression > fi_module.COMPRESSION_NONE
+                or (self.fi.strip_offsets is not None
+                    and len(self.fi.strip_offsets) > 1)):          # :509-510
+            return self.read_compressed_planar_rgb(stream)
         plane_size = self.n_pixels                                 # :512
         pixels = np.zeros(self.n_pixels, np.uint32)                # :514
         self.start_time = 0.0                                      # :517
@@ -502,6 +802,113 @@ class ImageReader:
         pixels |= _read_plane(stream, plane_size)                  # :533-537
         self._show_progress(90, 100)                               # :539
         return pixels
+
+    def read_compressed_planar_rgb(self, stream):
+        """readCompressedPlanarRGBImage, ImageReader.java:543-562."""
+        self.n_pixels *= 3                                         # :546
+        buffer = self.read_compressed_8bit_image(stream)           # :547
+        self.n_pixels //= 3                                        # :548
+        r = buffer[:self.n_pixels].astype(np.uint32)               # :549-552
+        g = buffer[self.n_pixels:2 * self.n_pixels].astype(np.uint32)       # :553-556
+        b = buffer[2 * self.n_pixels:3 * self.n_pixels].astype(np.uint32)   # :557-560
+        return np.uint32(0xFF000000) | (r << 16) | (g << 8) | b
+
+    read_compressed_planar_rgb_image = read_compressed_planar_rgb
+
+    def _unpack_rgb48_strip(self, buffer: bytes, stack: list[np.ndarray],
+                            pixel: int, channels: int,
+                            min_val: int, max_val: int) -> tuple[int, int, int]:
+        """Interleave one decoded RGB48 strip into `stack`, updating min/max."""
+        n_samples = len(buffer) // 2
+        if n_samples == 0:
+            return pixel, min_val, max_val
+        vals = np.frombuffer(buffer, self._dtype("u2"), count=n_samples)
+        max_samples = (self.n_pixels - pixel) * channels
+        if len(vals) > max_samples:
+            vals = vals[:max_samples]
+        if len(vals) == 0:
+            return pixel, min_val, max_val
+        min_val = min(min_val, int(vals.min()))
+        max_val = max(max_val, int(vals.max()))
+        full_pixels = len(vals) // channels
+        if full_pixels > 0:
+            block = vals[:full_pixels * channels].reshape(full_pixels, channels)
+            for c in range(channels):
+                stack[c][pixel:pixel + full_pixels] = block[:, c]
+            pixel += full_pixels
+        rem = len(vals) - full_pixels * channels
+        for c in range(rem):
+            stack[c][pixel] = vals[full_pixels * channels + c]
+        return pixel, min_val, max_val
+
+    def read_rgb48(self, stream):
+        """readRGB48, ImageReader.java:573-619."""
+        if self.fi.compression > fi_module.COMPRESSION_NONE:       # :574-575
+            return self.read_compressed_rgb48(stream)
+        if self.fi.strip_offsets is None:
+            raise ValueError("ImageReader.readRGB48 requires fi.strip_offsets")
+        channels = self.fi.samples_per_pixel                       # :576
+        if channels == 1:                                          # :577
+            channels = 3
+        stack = [np.zeros(self.n_pixels, np.uint16) for _ in range(channels)]   # :578
+        pixel = 0                                                  # :580
+        min_val, max_val = 65535, 0                                # :581
+        offsets = self.fi.strip_offsets
+        if self.fi.strip_lengths is None:                          # :582-585
+            self.fi.strip_lengths = [0] * len(offsets)
+            self.fi.strip_lengths[0] = self.width * self.height * self.bytes_per_pixel
+        lengths = self.fi.strip_lengths
+        for i in range(len(offsets)):                              # :586
+            if i > 0:                                              # :587-590
+                skip = ((offsets[i] & 0xFFFFFFFF)
+                        - (offsets[i - 1] & 0xFFFFFFFF)
+                        - lengths[i - 1])
+                if skip > 0:
+                    _skip_bytes(stream, skip)
+            length = lengths[i]                                    # :591
+            bytes_to_go = (self.n_pixels - pixel) * channels * 2   # :592
+            if length > bytes_to_go:                               # :593
+                length = bytes_to_go
+            buffer = _read_fully_bytes(stream, length)             # :594-595
+            pixel, min_val, max_val = self._unpack_rgb48_strip(
+                buffer, stack, pixel, channels, min_val, max_val
+            )
+            self._show_progress(i + 1, len(offsets))               # :615
+        self.min = float(min_val)                                  # :617
+        self.max = float(max_val)
+        return tuple(stack)                                        # :618
+
+    def read_compressed_rgb48(self, stream):
+        """readCompressedRGB48, ImageReader.java:621-663."""
+        if self.fi.compression in (
+            fi_module.LZW_WITH_DIFFERENCING,
+            fi_module.ZIP_WITH_DIFFERENCING,
+        ):                                                         # :622-623
+            raise OSError("ImageJ cannot open 48-bit compressed TIFFs with predictors")
+        channels = 3                                               # :624
+        stack = [np.zeros(self.n_pixels, np.uint16) for _ in range(channels)]   # :625
+        pixel = 0                                                  # :627
+        min_val, max_val = 65535, 0                                # :628
+        offsets = self.fi.strip_offsets
+        lengths = self.fi.strip_lengths
+        for i in range(len(offsets)):                              # :629
+            if i > 0:                                              # :630-633
+                skip = ((offsets[i] & 0xFFFFFFFF)
+                        - (offsets[i - 1] & 0xFFFFFFFF)
+                        - lengths[i - 1])
+                if skip > 0:
+                    _skip_bytes(stream, skip)
+            buffer = _read_fully_bytes(stream, lengths[i])         # :634-636
+            buffer = self.uncompress(buffer)                       # :637
+            if len(buffer) % 2 != 0:                               # :639
+                buffer = buffer[:-1]
+            pixel, min_val, max_val = self._unpack_rgb48_strip(
+                buffer, stack, pixel, channels, min_val, max_val
+            )
+            self._show_progress(i + 1, len(offsets))               # :659
+        self.min = float(min_val)                                  # :661
+        self.max = float(max_val)
+        return tuple(stack)                                        # :662
 
     def read_rgb48_planar(self, stream):
         """readRGB48Planar, ImageReader.java:665-672 — three 16-bit reads on one reader.
@@ -749,6 +1156,11 @@ class ImageReader:
                 self.skip(stream)                                  # :864
                 pixels = self.read_chunky_rgb(stream)              # :865
             elif file_type in self._BYTES_PER_PIXEL:
+                if (file_type == fi_module.RGB_PLANAR
+                        and not isinstance(stream, RandomAccessStream)
+                        and self.fi.strip_offsets is not None
+                        and len(self.fi.strip_offsets) > 1):       # :868-869
+                    stream = RandomAccessStream(stream)
                 self.bytes_per_pixel = self._BYTES_PER_PIXEL[file_type]
                 self.skip(stream)
                 pixels = self._READERS[file_type](self, stream)
@@ -795,6 +1207,102 @@ class ImageReader:
             return None
         return pixels                                              # :928
 
+    def uncompress(self, data: bytes) -> bytes:
+        """uncompress, ImageReader.java:945-954."""
+        comp = self.fi.compression
+        if comp == fi_module.PACK_BITS:                            # :946-947
+            return self.pack_bits_uncompress(
+                data, self.fi.rows_per_strip * self.fi.width * self.fi.bytes_per_pixel()
+            )
+        if comp in (fi_module.LZW, fi_module.LZW_WITH_DIFFERENCING):   # :948-949
+            return self.lzw_uncompress(data)
+        if comp in (fi_module.ZIP, fi_module.ZIP_WITH_DIFFERENCING):   # :950-951
+            return self.zip_uncompress(data)
+        return data                                                # :953
+
+    def zip_uncompress(self, data: bytes) -> bytes:
+        """zipUncompress, ImageReader.java:957-972."""
+        decompressor = zlib.decompressobj()                        # :960
+        out = bytearray()
+        try:
+            out.extend(decompressor.decompress(data))              # :963-966
+            out.extend(decompressor.flush())
+        except zlib.error as exc:                                  # :967-969
+            IJ.log(str(exc))
+        return bytes(out)                                          # :971
+
+    def lzw_uncompress(self, data: bytes) -> bytes:
+        """lzwUncompress, ImageReader.java:980-1037."""
+        if not data:                                               # :981-982
+            return data
+        symbol_table: list[bytes] = [b""] * 16384                  # :983
+        bits_to_read = 9                                           # :984
+        next_symbol = 258                                          # :985
+        old_code = -1                                              # :987
+        out = bytearray()                                          # :988
+        bb = BitBuffer(data)                                       # :989
+
+        while len(out) < self.byte_count:                          # :993
+            code = bb.get_bits(bits_to_read)                       # :994
+            if code == EOI_CODE or code == -1:                     # :995-996
+                break
+            if code == CLEAR_CODE:                                 # :997
+                for i in range(256):                               # :999-1000
+                    symbol_table[i] = bytes((i,))
+                next_symbol = 258                                  # :1001
+                bits_to_read = 9                                   # :1002
+                code = bb.get_bits(bits_to_read)                   # :1003
+                if code == EOI_CODE or code == -1:                 # :1004-1005
+                    break
+                out.extend(symbol_table[code])                     # :1006
+                old_code = code                                    # :1007
+            else:
+                if old_code == -1:                                 # :1009
+                    old_code = 0
+                if code < next_symbol:                             # :1010
+                    entry = symbol_table[code]
+                    out.extend(entry)                              # :1012
+                    symbol_table[next_symbol] = symbol_table[old_code] + entry[:1]   # :1014-1017
+                    old_code = code                                # :1018
+                    next_symbol += 1                               # :1019
+                else:
+                    prev = symbol_table[old_code]
+                    out_string = prev + prev[:1]                   # :1022-1025
+                    out.extend(out_string)                         # :1026
+                    symbol_table[next_symbol] = out_string         # :1027
+                    old_code = code                                # :1028
+                    next_symbol += 1                               # :1029
+                if next_symbol == 511:                             # :1031
+                    bits_to_read = 10
+                if next_symbol == 1023:                            # :1032
+                    bits_to_read = 11
+                if next_symbol == 2047:                            # :1033
+                    bits_to_read = 12
+        return bytes(out)                                          # :1036
+
+    def pack_bits_uncompress(self, data: bytes, expected: int) -> bytes:
+        """packBitsUncompress, ImageReader.java:1040-1059."""
+        if expected == 0:                                          # :1041
+            expected = 0x7FFFFFFF
+        output = bytearray()                                       # :1042
+        index = 0                                                  # :1043
+        length = len(data)
+        while len(output) < expected and index < length:           # :1044
+            n = data[index]                                        # :1045
+            if n >= 128:
+                n -= 256
+            index += 1
+            if n >= 0:                                             # :1046
+                count = n + 1
+                output.extend(data[index:index + count])           # :1047-1050
+                index += count
+            elif n != -128:                                        # :1052
+                run_len = -n + 1                                   # :1053
+                inp = data[index]                                  # :1054
+                index += 1
+                output.extend(bytes((inp,)) * run_len)             # :1055
+        return bytes(output)                                       # :1058
+
 
 #: `readPixels`' switch, continued — the reader each type dispatches to. Separate from
 #: `_BYTES_PER_PIXEL` because the chunky-RGB arm shares one reader across six types with a
@@ -810,7 +1318,7 @@ ImageReader._READERS = {
     fi_module.GRAY64_FLOAT: ImageReader.read_64bit_image,
     fi_module.RGB_PLANAR: ImageReader.read_planar_rgb,
     fi_module.BITMAP: ImageReader.read_1bit_image,
-    fi_module.RGB48: lambda self, stream: _refuse_strips("readRGB48"),
+    fi_module.RGB48: ImageReader.read_rgb48,
     fi_module.RGB48_PLANAR: ImageReader.read_rgb48_planar,
 }
 

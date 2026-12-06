@@ -90,11 +90,6 @@ true of a re-drive and no longer true of a comparison.
 
 NOT TRANSCRIBED, and each is a `NotTranscribed` below rather than a silence:
 
-* **`STORED`**. `ZipOutputStream` has a `setMethod`, and an entry stored rather than deflated
-  has a different local header (`version 10`, no data descriptor, sizes known in front).
-  Nothing in ij1 asks for it — `saveAsZip` constructs a bare `ZipEntry` and never touches
-  `setMethod` — so there is no ij1 behaviour here to be faithful to and a guess would be a
-  format nobody graded.
 * **Zip64**. An entry at or past 4 GiB needs the zip64 extra field and a different end record.
   `TiffEncoder` can produce one; what it cannot do is produce one this tree has a reference
   for.
@@ -132,8 +127,8 @@ HAS_DATA_DESCRIPTOR = 0x0008
 #: UTF-8 coder, which is JDK 8's default, says so about every name whether or not it had to.
 EFS = 0x0800
 
-#: The two `version` shorts, both 20 in every measured archive: 2.0, which is the version that
-#: introduced DEFLATE. `STORED` would be 10 and is refused.
+#: The two `version` shorts: 10 (1.0) for `STORED` and 20 (2.0) for `DEFLATED`.
+VERSION_STORED = 10
 VERSION_DEFLATED = 20
 
 #: `ZipEntry.DOSTIME_BEFORE_1980` — 1 January 1980, 00:00:00, the earliest a DOS timestamp can
@@ -244,6 +239,12 @@ class ZipOutputStream:
         #: `ZipOutputStream.method`, the default for an entry that names none.
         self.method = DEFLATED
 
+    def set_method(self, method: int) -> None:
+        """`ZipOutputStream.setMethod(int)` — default compression method for entries."""
+        if method not in (STORED, DEFLATED):
+            raise ValueError("invalid compression method")
+        self.method = method
+
     # -- the entry ---------------------------------------------------------
     def put_next_entry(self, entry) -> None:
         """`ZipOutputStream.putNextEntry(ZipEntry)` — close the open entry, stamp the clock,
@@ -260,23 +261,33 @@ class ZipOutputStream:
         if entry.method == -1:
             entry.method = self.method
         if entry.method == STORED:
+            if entry.size == -1:
+                entry.size = entry.csize
+            elif entry.csize == -1:
+                entry.csize = entry.size
+            elif entry.size != entry.csize:
+                raise ValueError(
+                    f"invalid entry size (expected {entry.size} but got {entry.csize} bytes)"
+                )
+            if entry.size == -1 or entry.crc == -1:
+                raise ValueError("STORED entry missing size, compressed size, or crc-32")
+            if entry.size > ZIP64_MAGICVAL or entry.csize > ZIP64_MAGICVAL:
+                self._refuse_zip64(entry)
+            entry.flag = EFS
+            self._deflater = None
+        elif entry.method == DEFLATED:
+            entry.flag = 0
+            if entry.size == -1 or entry.csize == -1 or entry.crc == -1:
+                entry.flag = HAS_DATA_DESCRIPTOR
+            entry.flag |= EFS
+            self._deflater = zlib.compressobj(zlib.Z_DEFAULT_COMPRESSION, zlib.DEFLATED, -15)
+        else:
             raise NotTranscribed(
-                "java.util.zip.ZipOutputStream with method STORED: the local header carries "
-                "version 10 and the sizes in front, with no data descriptor. "
-                "FileSaver.saveAsZip (FileSaver.java:321-323) never calls setMethod, so "
-                "nothing in ij1 reaches this shape and no reference in this tree grades it")
-        if entry.method != DEFLATED:
-            raise NotTranscribed(
-                "java.util.zip.ZipOutputStream with method %r: only DEFLATED is "
-                "transcribed" % (entry.method,))
-        entry.flag = 0
-        if entry.size == -1 or entry.csize == -1 or entry.crc == -1:
-            entry.flag = HAS_DATA_DESCRIPTOR
-        entry.flag |= EFS
+                "java.util.zip.ZipOutputStream with method %r: only STORED and DEFLATED "
+                "are transcribed" % (entry.method,))
         offset = self.written
         self._write_loc(entry)
         self.current = (entry, offset)
-        self._deflater = zlib.compressobj(zlib.Z_DEFAULT_COMPRESSION, zlib.DEFLATED, -15)
         self._crc = 0
         self._uncompressed = 0
         self._compressed = 0
@@ -287,29 +298,46 @@ class ZipOutputStream:
         hands it `bytes` and `numpy` arrays both."""
         if self.current is None:
             raise ValueError("no current ZIP entry")
+        entry, _offset = self.current
         view = data if isinstance(data, (bytes, bytearray)) else bytes(data)
         self._crc = zlib.crc32(view, self._crc)
         self._uncompressed += len(view)
-        chunk = self._deflater.compress(view)
-        if chunk:
-            self._emit(chunk)
-            self._compressed += len(chunk)
+        if entry.method == STORED:
+            self._emit(view)
+            self._compressed += len(view)
+        else:
+            chunk = self._deflater.compress(view)
+            if chunk:
+                self._emit(chunk)
+                self._compressed += len(chunk)
 
     def close_entry(self) -> None:
-        """`ZipOutputStream.closeEntry` — finish the deflate stream, fill the entry's three
-        sizes in, write the data descriptor."""
+        """`ZipOutputStream.closeEntry` — finish the stream, validate/fill sizes,
+        and write the data descriptor when `HAS_DATA_DESCRIPTOR` is set."""
         if self.current is None:
             return
         entry, _offset = self.current
-        tail = self._deflater.flush()
-        if tail:
-            self._emit(tail)
-            self._compressed += len(tail)
-        entry.crc = self._crc & 0xFFFFFFFF
-        entry.size = self._uncompressed
-        entry.csize = self._compressed
-        self._refuse_zip64(entry)
-        self._write_ext(entry)
+        if entry.method == STORED:
+            if self._uncompressed != entry.size:
+                raise ValueError(
+                    f"invalid entry size (expected {entry.size} but got {self._uncompressed} bytes)"
+                )
+            if (self._crc & 0xFFFFFFFF) != (entry.crc & 0xFFFFFFFF):
+                raise ValueError(
+                    f"invalid entry crc-32 (expected {entry.crc:#x} "
+                    f"but got {self._crc & 0xFFFFFFFF:#x})"
+                )
+            self._refuse_zip64(entry)
+        else:
+            tail = self._deflater.flush()
+            if tail:
+                self._emit(tail)
+                self._compressed += len(tail)
+            entry.crc = self._crc & 0xFFFFFFFF
+            entry.size = self._uncompressed
+            entry.csize = self._compressed
+            self._refuse_zip64(entry)
+            self._write_ext(entry)
         self.entries.append(self.current)
         self.current = None
         self._deflater = None
@@ -343,8 +371,9 @@ class ZipOutputStream:
 
     def _write_loc(self, entry) -> None:
         name = self._name_bytes(entry)
+        version = VERSION_STORED if entry.method == STORED else VERSION_DEFLATED
         self._emit(struct.pack(
-            "<IHHHIIIIHH", LOCSIG, VERSION_DEFLATED, entry.flag, entry.method,
+            "<IHHHIIIIHH", LOCSIG, version, entry.flag, entry.method,
             entry.xdostime & 0xFFFFFFFF,
             0 if entry.flag & HAS_DATA_DESCRIPTOR else entry.crc,
             0 if entry.flag & HAS_DATA_DESCRIPTOR else entry.csize,
@@ -359,8 +388,9 @@ class ZipOutputStream:
 
     def _write_cen(self, entry, local_offset) -> None:
         name = self._name_bytes(entry)
+        version = VERSION_STORED if entry.method == STORED else VERSION_DEFLATED
         self._emit(struct.pack(
-            "<IHHHHIIIIHHHHHII", CENSIG, VERSION_DEFLATED, VERSION_DEFLATED,
+            "<IHHHHIIIIHHHHHII", CENSIG, version, version,
             entry.flag, entry.method, entry.xdostime & 0xFFFFFFFF,
             entry.crc, entry.csize, entry.size,
             len(name), 0, 0, 0, 0, 0, local_offset))

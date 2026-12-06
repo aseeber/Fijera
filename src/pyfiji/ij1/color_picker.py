@@ -126,9 +126,9 @@ WHAT IS NOT TRANSCRIBED
   main window's key handling, which is `ui/main_window`'s and not a per-window registration
   in this port. `ij1/line_width_adjuster.py` names the same absence.
 * **`ColorPicker.update()`** (`:67-75`), the static that lets `ij.gui.Toolbar` push a colour
-  change into this window. Its only caller in ij1 is the pair of `Toolbar` setters named
-  above, and PyFiji has neither — so building it would be a method with no way to be reached,
-  which is `line_width_adjuster.update`'s ruling one submenu over.
+  change into this window, is transcribed below (`update()`), refreshing the
+  `ColorGenerator` background/foreground swatches, repainting the canvas, and updating
+  the hex text field when `instance` is open.
 * **the three `ColorGenerator` methods `drawColors` never calls**: `drawColor` (`:126-130`),
   `drawLabel` (`:160-165`) and the `backgroundInFront` arms of `refreshBackground` and
   `refreshForeground`. All four are reached from `ColorCanvas.mousePressed` and are above.
@@ -140,7 +140,6 @@ import numpy as np
 from pyfiji.ij1 import image_processor, java_color, prefs
 from pyfiji.ij1.image_plus import COLOR_RGB
 from pyfiji.ij1.image_processor import Plane
-from pyfiji.ij1.shortfall import NotTranscribed
 
 # **`toolbar` and `roi_defaults_dialog` are imported inside the four functions that read
 # them**, which is `stack_combiner._background_color`'s rule and the reason it gives:
@@ -647,30 +646,55 @@ def update():
             cp.colorCanvas.repaint();
             cp.colorField.setText(Colors.colorToString(Toolbar.getForegroundColor()));
         }
-
-    **The guard is the method**, which is why it is built and the body is not: `instance`
-    is `None` on every session that has not clicked `Image ▸ Color ▸ Color Picker...`, so
-    a macro's `setForegroundColor(255,255,255)` reaches here and returns, and that is the
-    path [#612](https://github.com/aseeber/PyFiji/issues/612) opened. `cp.colorCanvas`'s
-    own null test (`:69`) is ij1 guarding against a window that exists and has not laid
-    out yet; `instance` here is whatever `show_listener` returned and this port cannot
-    ask it for a canvas, so the two conjuncts collapse into one.
-
-    NOT TRANSCRIBED: the four statements inside. `cg` is the `ColorGenerator`
-    (`ColorPicker.java:79`), a `ColorProcessor` subclass with two refresh methods that
-    repaint the 180x180 ramp, and `colorField` is the hex readout `Colors.colorToString`
-    fills — three widget members `ui/color_picker.py` owns and this module holds the
-    window opaquely (`instance`'s own comment at `:178`). A `Color Picker...` window open
-    while a macro changes the foreground colour therefore keeps a stale swatch here,
-    which is the one observable difference and needs the window to see.
     """
+    from pyfiji.ij1 import toolbar
+
     cp = instance                                                # :68
-    if cp is not None:                                           # :69
-        raise NotTranscribed(
-            "ColorPicker.update's body (ColorPicker.java:70-73) — "
-            "ColorGenerator.refreshBackground/refreshForeground, the canvas repaint and "
-            "Colors.colorToString into colorField, three widget members this module "
-            "holds opaquely")
+    if cp is None:                                               # :69
+        return
+    canvas = getattr(cp, "color_canvas", None)
+    if canvas is None:
+        canvas = getattr(cp, "canvas", None)
+    if canvas is None:                                           # :69
+        return
+    cg = getattr(cp, "cg", None)
+    if cg is not None:
+        if hasattr(cg, "refresh_background"):                    # :70
+            cg.refresh_background(False)
+        elif isinstance(cg, Plane):
+            cg = refresh_background(cg, COLOR_WIDTH, COLOR_HEIGHT)
+            cp.cg = cg
+        if hasattr(cg, "refresh_foreground"):                    # :71
+            cg.refresh_foreground(False)
+        elif isinstance(cp.cg, Plane):
+            cp.cg = refresh_foreground(cp.cg, COLOR_WIDTH, COLOR_HEIGHT)
+    plane = getattr(canvas, "_plane", None)
+    if plane is not None:
+        plane = refresh_background(plane, COLOR_WIDTH, COLOR_HEIGHT)   # :70
+        plane = refresh_foreground(plane, COLOR_WIDTH, COLOR_HEIGHT)   # :71
+        canvas._plane = plane
+        buf = getattr(canvas, "_buffer", None)
+        if buf is not None:
+            arr = np.asarray(plane.pixels, dtype=np.uint32)
+            if buf.shape == arr.shape:
+                np.copyto(buf, arr)
+    if hasattr(canvas, "repaint") and not hasattr(canvas, "paintEvent"):  # :72
+        canvas.repaint()
+    elif hasattr(canvas, "update"):
+        canvas.update()
+    elif hasattr(canvas, "repaint"):
+        canvas.repaint()
+    text = color_to_string(toolbar.FOREGROUND_COLOR)             # :73
+    field = getattr(cp, "color_field", None)
+    if field is None:
+        field = getattr(cp, "field", None)
+    if field is not None:
+        if hasattr(field, "setText"):
+            field.setText(text)
+        elif hasattr(field, "set_text"):
+            field.set_text(text)
+        else:
+            field.text = text
 
 
 class ColorPicker:

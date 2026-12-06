@@ -117,7 +117,6 @@ from pyfiji.ij1 import (animator, byte_processor, image_converter,
                         overlay as overlay_mod, prefs)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.save_dialog import SaveDialog
-from pyfiji.ij1.shortfall import NotTranscribed
 
 
 # ======================================================================== ij.plugin.GifWriter
@@ -404,20 +403,29 @@ class AnimatedGifEncoder2:
         return True                                               # :310
 
     def transparent_index(self, color_tab):
-        """GifWriter.java:317-336 — `TransparentIndex`, capitalised in ij1.
-
-        `:318`'s guard returns on everything this row can produce: `autotransparent` is
-        false and `GCTsetTransparent` is false, so `!GCTsetTransparent` is true. Everything
-        past that guard is refused in place, by the message below rather than by a sentence
-        here — `silent_arms`' #195 caution, which says a prose absence inside a scope whose
-        remaining paths all raise is the same claim written twice.
-        """
+        """GifWriter.java:317-336 — `TransparentIndex`, capitalised in ij1."""
         if self.autotransparent or not self.gct_set_transparent:  # :318
             return
-        raise NotTranscribed(
-            "GifWriter.java:319-335's transparency override — findClosest:798-815 and the "
-            "three GCToveride arms. Reached only when GCTsetTransparent is set, which "
-            "setoptions:363 clears on every path and nothing in 1.54p sets")
+        if color_tab is None:                                     # :319
+            raise ValueError("Color Table not loaded.")
+        length = len(color_tab)                                   # :320
+        self.set_transparent(True)                                # :321
+        if not (self.gct_overide_color or self.gct_overide_index):  # :322
+            self.trans_index = self.gct_cindex                    # :323
+            return                                                # :324
+        if self.gct_overide_index:                                # :326
+            self.gct_cindex = self.find_closest(                  # :327
+                color_tab, self.gct_red, self.gct_grn, self.gct_bl)
+        self.trans_index = self.gct_cindex                        # :329
+        pindex = 3 * self.gct_cindex                              # :330
+        if pindex < 0:
+            raise IndexError(pindex)
+        if pindex > (length - 3):                                 # :331
+            raise ValueError(
+                f"Index ({self.trans_index}) too large for Color Lookup table.")
+        color_tab[pindex] = self.gct_red & 0xFF                   # :333
+        color_tab[pindex + 1] = self.gct_grn & 0xFF               # :334
+        color_tab[pindex + 2] = self.gct_bl & 0xFF                # :335
 
     def setoptions(self) -> bool:
         """GifWriter.java:340-403 — the dialog that asks nothing. See the module docstring.
@@ -500,56 +508,50 @@ class AnimatedGifEncoder2:
         return True                                               # :402
 
     def process_8bit_clt(self, image):
-        """GifWriter.java:408-455 — the indexed arm: take the pixels and the palette as they are.
+        """GifWriter.java:408-455 — the indexed arm: take the pixels and the palette.
 
-        ij1 writes `new ByteProcessor(image.getImage())` (`:411`), and on a `ByteProcessor`
-        that round trip is the identity: `createImage` wraps the raster and `cm` in a
-        `BufferedImage` (`ByteProcessor.java:102-120`) and `PixelGrabber(…, false)` hands
-        both straight back (`ByteProcessor.java:24-47`). So the GIF stores the processor's
-        **raw** index array against the processor's **own** colour model.
-
-        **That is not PyFiji's `display_image()`, and the difference would be in the file.**
-        ij1 folds an 8-bit display window into `cm` — `ByteProcessor.setMinAndMax` rewrites
-        the palette and leaves the pixels alone — while ADR 0007 keeps the window beside an
-        unramped palette and `display_image` folds it into the *pixels*. Both render the same
-        picture and they would write different GIFs: same colours, different indices,
-        different palette. So this reads `color_model`, which is ij1's `cm` and not its
-        rendering, and **refuses by name** when the window is not the whole 8-bit range,
-        which is the only case where the two stores disagree. Both committed specimens
-        arrive at `0..255` — `convertRGBtoIndexedColor` installs a fresh `ByteProcessor`
-        whose `min`/`max` are 0 and 255 (`ByteProcessor.java:19`) — so the refusal is a
-        statement with a false guard here, and a reader who reaches it is told what to build.
-
-        `:418-422`'s `autotransparent` arm and `:425-445`'s `gctused` arms are false on
-        every path; the `if`s are transcribed and the bodies are the module's second named
-        absence.
+        ij1 writes `new ByteProcessor(image.getImage())` (`:411`), which keeps the raw
+        8-bit pixel indices and folds any non-`0..255` display window into the
+        `IndexColorModel` palette via `ByteProcessor.setMinAndMax` (`byte_processor.ramp`).
         """
         self.color_depth = 8                                      # :409
         self.set_transparent(False)                               # :410
         plane = image.plane()                                     # :411
+        cm_obj = image.get_color_model()                          # :412
+        palette = np.asarray(cm_obj.palette, dtype=np.uint8)      # :412-417
         lo, hi = image.display_range()
-        if (lo, hi) != (0.0, 255.0):
-            raise NotTranscribed(
-                f"GifWriter.Process8bitCLT:411-417 on an 8-bit image whose display window "
-                f"is {lo}..{hi} rather than 0..255. ij1 keeps that window inside the "
-                f"processor's IndexColorModel (ByteProcessor.setMinAndMax rewrites the "
-                f"palette, not the pixels) and ADR 0007 keeps it beside an unramped "
-                f"palette, so the two stores disagree exactly here. Paying it is composing "
-                f"byte_processor.ramp onto the palette; nothing on this row reaches it, "
-                f"because convertRGBtoIndexedColor installs a fresh ByteProcessor")
-        palette = np.asarray(image.get_color_model().palette)     # :412-417
+        if (lo, hi) != (0.0, 255.0) and hi >= lo:                 # :411, ByteProcessor.setMinAndMax
+            if len(palette) < 256:
+                padded = np.zeros((256, 3), dtype=np.uint8)
+                padded[:len(palette)] = palette
+                palette = padded
+            palette = palette[byte_processor.ramp(lo, hi)]
         self.indexed_pixels = np.asarray(plane, dtype=np.uint8).reshape(-1)   # :414
         if self.autotransparent:                                  # :418
-            raise NotTranscribed(
-                "GifWriter.java:419-421's IndexColorModel.getTransparentPixel arm. "
-                "autotransparent is set only by setoptions:369, whose setTrans can never "
-                "be 1 because :353 has just cleared the four flags it reads")
+            trans_pixel = getattr(cm_obj, "transparent_pixel", -1)
+            self.trans_index = -1 if trans_pixel is None else int(trans_pixel)  # :419
+            if -1 < self.trans_index < 256:                       # :420
+                self.set_transparent(True)
+            else:
+                self.trans_index = 0                              # :421
         map_size = len(palette)                                   # :423
         if self.gctused and self.gct is None:                     # :425
-            raise NotTranscribed(
-                "GifWriter.java:426-443's global colour table seed. Nothing in 1.54p sets "
-                "gctused: setoptions:399 clears it and loadGCT8bit/extractGCTrgb/setGCT "
-                "have no caller")
+            self.gct = bytearray(map_size * 3)                    # :426
+            # :429-431 — ij1 writes into `colorTab[k]` rather than `gct[k]`, which throws
+            # NullPointerException if `colorTab` is null and otherwise writes into the
+            # previous `colorTab` before `:435` reassigns `colorTab = gct`.
+            if self.color_tab is None:
+                raise ValueError("color_tab is None (GifWriter.java:429)")
+            for i in range(map_size):                             # :427
+                k = i * 3                                         # :428
+                self.color_tab[k] = int(palette[i][0])            # :429
+                self.color_tab[k + 1] = int(palette[i][1])        # :430
+                self.color_tab[k + 2] = int(palette[i][2])        # :431
+            if not self.gct_loaded_external:                      # :434
+                self.color_tab = self.gct                         # :435
+                self.write_palette()                              # :436
+                if self.repeat >= 0:                              # :437
+                    self.write_netscape_ext()                     # :438
         if self.gctused:                                          # :444
             self.color_tab = self.gct                             # :445
         else:
@@ -652,18 +654,27 @@ class AnimatedGifEncoder2:
     def analyze_pixels(self):
         """GifWriter.java:721-790 — quantise an RGB frame and index it.
 
-        Three blocks guarded by `gctused`; only `:743-760` runs here. The BGR->RGB swap at
-        `:747-751` is on the **colour table**, not the pixels, and it happens before `map`
-        is called — which is safe only because `map` reads `NeuQuant.network` and never
-        `colorTab`.
+        The BGR->RGB swap at `:747-751` (and `:730-737`) is on the **colour table**, not
+        the pixels, and it happens before `map` is called — which is safe only because `map`
+        reads `NeuQuant.network` and never `colorTab`.
         """
         length = len(self.pixels)                                 # :722
         n_pix = length // 3                                       # :723
         self.indexed_pixels = np.zeros(n_pix, dtype=np.uint8)     # :724
         if self.gctused and self.gct is None:                     # :725
-            raise NotTranscribed(
-                "GifWriter.java:726-741's global colour table seed in analyzePixels. "
-                "Nothing in 1.54p sets gctused; see process_8bit_clt's twin of this")
+            nq = NeuQuant(self.pixels, length, self.sample)       # :726
+            color_tab = bytearray(nq.process())                   # :727
+            gct = bytearray(len(color_tab))                       # :728
+            for i in range(0, len(color_tab), 3):                 # :730
+                color_tab[i], color_tab[i + 2] = color_tab[i + 2], color_tab[i]  # :731-733
+                gct[i] = color_tab[i]                             # :734
+                gct[i + 1] = color_tab[i + 1]                     # :735
+                gct[i + 2] = color_tab[i + 2]                     # :736
+            self.color_tab = color_tab
+            self.gct = gct
+            if self.gct_extracted:                                # :738
+                self.indexed_pixels = None                        # :739
+                return                                            # :740
         if not self.gctused:                                      # :743
             nq = NeuQuant(self.pixels, length, self.sample)       # :744
             color_tab = bytearray(nq.process())                   # :745
@@ -677,9 +688,40 @@ class AnimatedGifEncoder2:
             self.color_depth = 8                                  # :758
             self.lct_size = 7                                     # :759
         if self.gctused:                                          # :761
-            raise NotTranscribed(
-                "GifWriter.java:762-789's linear nearest-colour search against a global "
-                "colour table. Its own comment calls it 'real slow'; nothing reaches it")
+            self.color_tab = self.gct                             # :763
+            n_colors = len(self.color_tab) // 3
+            if n_colors > 0 and n_pix > 0:
+                pix_bgr = np.asarray(self.pixels, dtype=np.int32)[:n_pix * 3].reshape(n_pix, 3)
+                ct_rgb = np.asarray(self.color_tab, dtype=np.int32)[:n_colors * 3].reshape(n_colors, 3)
+                for start in range(0, n_pix, 4096):
+                    chunk = pix_bgr[start:start + 4096]
+                    dr = chunk[:, 2:3] - ct_rgb[:, 0:1].T         # :774
+                    dg = chunk[:, 1:2] - ct_rgb[:, 1:2].T         # :775
+                    db = chunk[:, 0:1] - ct_rgb[:, 2:3].T         # :776
+                    d = dr * dr + dg * dg + db * db               # :777
+                    self.indexed_pixels[start:start + len(chunk)] = (
+                        np.argmin(d, axis=1) & 0xFF               # :778-784
+                    ).astype(np.uint8)
+            self.pixels = None                                    # :786
+            self.color_depth = 8                                  # :787
+            self.lct_size = 7                                     # :788
+
+    def find_closest(self, color_tab, r: int, g: int, b: int) -> int:
+        """GifWriter.java:798-815 — returns index of palette color closest to `(r, g, b)`."""
+        if color_tab is None:                                     # :799
+            return -1
+        minpos = 0                                                # :800
+        dmin = 256 * 256 * 256                                    # :801
+        length = len(color_tab)                                   # :802
+        for i in range(0, length - 2, 3):                         # :803
+            dr = r - (color_tab[i] & 0xFF)                        # :804
+            dg = g - (color_tab[i + 1] & 0xFF)                    # :805
+            db = b - (color_tab[i + 2] & 0xFF)                    # :806
+            d = dr * dr + dg * dg + db * db                       # :807
+            if d < dmin:                                          # :808
+                dmin = d                                          # :809
+                minpos = i // 3                                   # :810
+        return minpos                                             # :814
 
     # ------------------------------------------------------------------ the byte stream
     def write_graphic_ctrl_ext(self):

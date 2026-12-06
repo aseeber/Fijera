@@ -243,41 +243,37 @@ def prompts_before_closing(imp, has_application, batch_mode, macro_running):
     return bool(imp.changes)                              # :422
 
 
-def raise_save_prompt(imp):
-    """ImageWindow.close's `if (changes)` block, ImageWindow.java:428-445 — **refused by
-    name, on an arm nothing in this tree reaches.**
+def raise_save_prompt(imp, parent=None) -> bool:
+    """ImageWindow.close's `if (changes)` block, ImageWindow.java:428-445.
 
-    Criterion 5 rather than a silence: `prompts_before_closing` above is `False` at every
-    call site today, so this is dead code — and the day `HAS_APPLICATION` becomes true it is
-    the difference between a user being asked and a changed image being discarded without a
-    word. `ImagePlus.ok_to_delete_roi` is the same arrangement one class over, and it is the
-    same `GenericDialog`-shaped absence: a message built from the title, a warning line when
-    the image is locked, and three buttons.
-
-    ~~*`ij.gui.YesNoCancelDialog` (`:438`) is a modal form this port has none of — which is
-    why `a modal message box` is a `command_survey.MECHANISM_NAMES` entry in its own
-    right*~~ — **built by [#620](https://github.com/aseeber/PyFiji/issues/620)**, and the
-    name retired with its last label on the same commit. So the refusal is **re-filed onto
-    what is left**, which is the half the sentence after it already named: `ij.io.FileSaver
-    .save` (`:442-443`) is built, and what `close()` has no way to do is **report a
-    cancel** — ij1's `close()` returns `false` and every caller up the stack tests it, where
-    `ui/image_window`'s Qt `closeEvent` has no return value and nothing here reads one.
-
-    That re-filing changes nothing a click can see, because `HAS_APPLICATION` is `False` and
-    the arm is unreachable either way. It is made anyway, for the reason #598 gives about
-    statements above a refusal: an arm that is dead *and* misdescribed is an arm nobody will
-    re-read when it stops being dead.
+    Prompts with `YesNoCancelDialog(this, "ImageJ", msg)` (`:438`) and saves
+    via `FileSaver(imp).save()` (`:442-443`) when Yes is pressed. Returns `True`
+    to proceed with closing, or `False` when cancelled (`:439-440`) or when
+    `FileSaver.save()` returns `False` (`:443`).
     """
-    from pyfiji.ij1.shortfall import NotTranscribed
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.yes_no_cancel_dialog import YesNoCancelDialog
 
-    raise NotTranscribed(
-        "a cancellable close: ImageWindow.close:428-445 asks before closing an image with "
-        "unsaved changes and returns false when the answer is Cancel (:439-440), which "
-        "every caller up the stack tests — and ui/image_window's Qt closeEvent has no "
-        "return value and no reader for one. The box itself (ij.gui.YesNoCancelDialog, "
-        ":438) and the save behind it (ij.io.FileSaver.save, :442) are both built. Only a "
-        "window belonging to an ij.ImageJ instance reaches any of it; "
-        "image_window.HAS_APPLICATION says why this port has none")
+    name = imp.title                                      # :430
+    if len(name) > 22:                                    # :431
+        msg = f'Save changes to\n"{name}"?'               # :432
+    else:
+        msg = f'Save changes to "{name}"?'                # :434
+    if imp.locked:                                        # :435
+        msg += (
+            "\nWARNING: This image is locked.\n"
+            "Probably, processing is unfinished (slow or still previewing)."
+        )                                                 # :436
+    if parent is not None and hasattr(parent, "to_front"):
+        parent.to_front()                                 # :437
+    d = YesNoCancelDialog(parent, "ImageJ", msg)          # :438
+    if d.cancel_pressed:                                  # :439
+        return False                                      # :440
+    if d.yes_pressed:                                     # :441
+        fs = FileSaver(imp)                               # :442
+        if not fs.save():                                 # :443
+            return False
+    return True
 
 
 def save_location_reached(bounds, screen_width, screen_height, macro_running):
@@ -1443,7 +1439,8 @@ class ImageWindow(awt_listener.ListenerRegistries):
             IJ.wait(500)
         if prompts_before_closing(imp, HAS_APPLICATION,   # :422-428
                                   macro.is_batch_mode(), IJ.macro_running()):
-            raise_save_prompt(imp)                        # :429-445
+            if not raise_save_prompt(imp, self):          # :429-445
+                return False
         self.closed = True                                # :446
         # `:447-450` — the cascade reset. See the docstring.
         WindowManager.remove_image(imp)                   # :451, the ImageWindow arm

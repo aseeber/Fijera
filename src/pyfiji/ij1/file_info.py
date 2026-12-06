@@ -12,7 +12,9 @@ writer's fields, and there is one `FileInfo` in PyFiji as there is one in ij1.
 
 `opener.TiffHeader` is still separate and still says *"this is not `FileInfo`"*, which
 is also still true: that is what a *decoder* hands `FileOpener`, and PyFiji's decoder is
-tifffile. What follows is the object the two writers share with `ImagePlus`.
+tifffile (ADR 0012). `strip_offsets`, `strip_lengths` and `rows_per_strip` are declared as
+optional fields so direct `ImageReader` callers can run strip walks while `Opener` stays
+on tifffile. What follows is the object the writers and `ImageReader` share with `ImagePlus`.
 
 The field list is not everything ij1 declares. It is what the readers already needed,
 plus everything `TiffEncoder`, `ImageWriter` and `FileSaver` read, plus what `toString`
@@ -286,12 +288,16 @@ class FileInfo:
     #: branch ij1 has.
     long_offset: int = 0
     long_gap: int = 0
+    #: `fi.stripOffsets`, `fi.stripLengths`, `fi.rowsPerStrip` (`FileInfo.java:114-116`).
+    #: `Opener` stays on `tifffile` (ADR 0012), while direct `ImageReader` callers
+    #: (compressed strip walks and `readRGB48`) can supply strip metadata here.
+    strip_offsets: list[int] | None = None
+    strip_lengths: list[int] | None = None
+    rows_per_strip: int = 0
 
-    # `fi.debugInfo`, `fi.inputStream`, `fi.stripOffsets`, `fi.stripLengths`,
-    # `fi.rowsPerStrip` and `fi.sliceNumber` are the DECODER's fields, and
-    # `opener.TiffHeader` is where PyFiji keeps that side (ADR 0012). Absent
-    # deliberately: neither writer reads any of them, and adding them here would stand
-    # up a second decoder transport beside the one that decision chose.
+    # `fi.debugInfo`, `fi.inputStream` and `fi.sliceNumber` remain absent:
+    # neither writer nor `ImageReader` reads any of them (`Opener` stays on tifffile
+    # under ADR 0012).
 
     # -- accessors ---------------------------------------------------------
     def bytes_per_pixel(self) -> int:

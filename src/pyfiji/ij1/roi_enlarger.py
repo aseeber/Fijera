@@ -104,7 +104,6 @@ from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.image_plus import GRAY8, GRAY32, java_round_to_int
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.roi import OVAL, RECTANGLE
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `DISTANCE_KEY` and `USE_PIXELS_KEY` (`:14-15`) — ij1 spells them undotted and
 #: `Prefs.get`/`Prefs.set` add the `"."` (`Prefs.java:41`, `:232`), which is why the
@@ -119,22 +118,6 @@ USE_PIXELS_KEY = "enlarger.pixels"
 #: module names the one colour *it* has a caller for, and this is the only row in the tree
 #: that asks for red.
 RED = (255, 0, 0)
-
-#: What `dialog_item_changed`'s live branch refuses with. **Not a `MENU_GAPS` entry**:
-#: `Enlarge...` runs, and declaring a mechanism here would put a name in
-#: `command_survey.MECHANISM_NAMES`' queue with no row behind it —
-#: `specify_roi.NO_EVENT_SOURCE`'s rule, and the sentence is deliberately its sibling
-#: rather than a second spelling of the same fact: the two refuse the same absence at two
-#: different widgets, and `mechanism_named` never sees either.
-NO_EVENT_SOURCE = (
-    "a dialog event with a source. RoiEnlarger.dialogItemChanged:102-116 is one branch "
-    "guarded on e.getSource()==usePixelsCbx, and it rewrites the Enlarge by field between "
-    "pixels and calibrated units when the box is ticked. ij.gui.GenericDialog delivers that "
-    "event from AWT's own itemStateChanged (GenericDialog.java:1808-1827); "
-    "generic_dialog.notify_listeners is transcribed and has no caller in ui/, so no PyFiji "
-    "dialog produces an event at all and the only listener call there is is "
-    "finalize_recording's, with None. rescaled_field below is the arithmetic the branch "
-    "would run, tested on its own")
 
 
 def rescaled_field(pixel_width: float, number: float, use_pixels: bool):
@@ -582,38 +565,24 @@ class RoiEnlarger:
         return pixels                                             # :94
 
     def dialog_item_changed(self, gd, e):
-        """dialogItemChanged, RoiEnlarger.java:97-118 — the live field rewriter.
-
-        **Both readers run on every call and only the rewrite is conditional**, which is
-        ij1's own comment at `:101`: *"getNextBoolean also needed for macro recorded"*. The
-        counters have to be walked whether or not the event came from the checkbox, because
-        `GenericDialog.dispose` runs this once with a null event (`:1580`) and a listener
-        that read nothing would leave `nfIndex` at 0 for `showDialog:88`.
-
-        `getCheckboxes()` is `null` on an uncalibrated image — there is no *Pixel units* box
-        to add — so `:98-99` is a null test and not a convenience, and
-        `generic_dialog.get_checkboxes` returns `None` for exactly this caller.
-
-        **`:102-116` is refused by name rather than written as dead code**, which is
-        `ij1/specify_roi.py`'s treatment of the same shape: the branch is guarded on
-        `e.getSource()` and PyFiji produces no event with a source at all, so writing it
-        would be writing thirteen statements nothing can execute and nothing can grade.
-        `NO_EVENT_SOURCE` below is the sentence; `rescaled_field` above the class is the
-        arithmetic inside the branch, lifted out and tested on its own, which is what
-        `image_properties.duplicate_pixel_width` does with the same problem.
-
-        Returns `not gd.invalid_number`, so a field holding `"abc"` disables OK. ij1 writes
-        `!gd.invalidNumber()`, whose method *clears* the flag as it reads it; PyFiji reads
-        the attribute and leaves it set, which is this package's standing treatment of that
-        pair (`maximum_finder.dialog_item_changed:714` and eleven other call sites).
-        """
+        """dialogItemChanged, RoiEnlarger.java:97-118 — the live field rewriter."""
         checkboxes = gd.get_checkboxes()                          # :98
-        _use_pixels_cbx = None if checkboxes is None else checkboxes[0]   # :99
-        _n = gd.get_next_number()                                 # :100
-        if self.cal.scaled():                                     # :101
-            gd.get_next_boolean()
-        if e is not None:                                         # :102
-            raise NotTranscribed(f"PyFiji has no {NO_EVENT_SOURCE}")
+        use_pixels_cbx = None if checkboxes is None else checkboxes[0]   # :99
+        n = gd.get_next_number()                                  # :100
+        use_pixels = gd.get_next_boolean() if self.cal.scaled() else True  # :101
+        source = generic_dialog.event_source(e)
+        if e is not None and use_pixels_cbx is not None and source is use_pixels_cbx:  # :102
+            pixel_width = self.cal.pixel_width                    # :103
+            text, _decimal_places = rescaled_field(pixel_width, n, use_pixels)  # :104-109, :112
+            number_field = gd.get_numeric_fields()[0]             # :111
+            number_field.text = text                              # :112
+            if self.units_label is not None:                      # :113
+                self.units_label.text = (
+                    "pixels" if use_pixels else self.cal.get_units())
+            xy_scale_different = (
+                self.cal.scaled() and self.cal.pixel_width != self.cal.pixel_height)  # :114
+            if xy_scale_different and use_pixels_cbx is not None:  # :115
+                self.update_warning(gd)
         return not gd.invalid_number                              # :117
 
     def update_warning(self, gd):
