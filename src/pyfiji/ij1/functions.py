@@ -475,7 +475,9 @@ BUILT_IDS = frozenset(
        # Batch 30 (B30-3): dump, getFontList, newMenu, debug
        _DUMP, _DEBUG, _GET_FONT_LIST, _NEW_MENU,
        # Batch 35 (B35-3): call, exec
-       mc.CALL, _EXEC))
+       mc.CALL, _EXEC,
+       # Batch 36 (B36-6): Ext.* macro extensions
+       mc.EXT))
 
 
 class Functions:
@@ -816,6 +818,8 @@ class Functions:
             return self.debug()                                   # :282
         if identifier == mc.CALL:
             return self.call()                                    # :265
+        if identifier == mc.EXT:
+            return self.do_ext()                                  # :279
         if identifier == _EXEC:
             return self.do_exec()                                 # :279
         self._refuse(identifier, "a string built-in")
@@ -5400,6 +5404,324 @@ class Functions:
 
         self.interp.error(f"Could not load class {class_name}")    # :4635
         return None                                               # :4636
+
+    @staticmethod
+    def register_extensions(extensions: "MacroExtension") -> None:
+        """`Functions.registerExtensions(MacroExtension)`, `Functions.java:5122-5135`."""
+        from pyfiji.ij1 import options
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.interpreter import Interpreter
+
+        if options.debug_mode:                                    # :5123
+            IJ.log("registerExtensions")
+        interp = Interpreter.get_instance()                       # :5124
+        if interp is None:                                        # :5125
+            IJ.error("Macro must be running to install macro extensions")  # :5126
+            return                                                # :5127
+        interp.pgm.extensionRegistry = {}                         # :5129
+        get_fns = getattr(extensions, "get_extension_functions", None)
+        if get_fns is None or (
+            getattr(type(extensions), "get_extension_functions", None)
+            is MacroExtension.get_extension_functions
+            and hasattr(extensions, "getExtensionFunctions")
+        ):
+            get_fns = extensions.getExtensionFunctions
+        descriptors = get_fns()                                   # :5130
+        for i, desc in enumerate(descriptors):                    # :5131
+            interp.pgm.extensionRegistry[desc.name] = desc        # :5132
+            if options.debug_mode:                                # :5133
+                IJ.log(f"  {i} {desc.name}")
+
+    def do_ext(self) -> str | None:
+        """`Functions.doExt()`, `Functions.java:5137-5158` — `Ext.<member>(...)`."""
+        from pyfiji.ij1.ij import IJ
+
+        self.interp.get_token()                                   # :5138
+        if self.interp.token != ord('.'):                         # :5139
+            self.interp.error("'.' expected")                     # :5140
+        self.interp.get_token()                                   # :5141
+        if self.interp.token not in (
+            mc.WORD, mc.STRING_FUNCTION, mc.NUMERIC_FUNCTION, mc.PREDEFINED_FUNCTION,
+        ):                                                        # :5142
+            self.interp.error("Function name expected: ")         # :5143
+        name = self.interp.tokenString                            # :5144
+        if name == "install":                                     # :5145
+            plugin = IJ.run_plug_in(self.get_string_arg(), "")    # :5146
+            if plugin is None:                                    # :5147
+                self.interp.error("Plugin not found")
+            return None                                           # :5148
+        registry = getattr(self.pgm, "extensionRegistry", None)   # :5150-5151
+        desc = registry.get(name) if registry is not None else None  # :5152
+        if desc is None:                                          # :5153
+            self.interp.error("Unrecognized Ext function")        # :5154
+            return None                                           # :5155
+        return desc.dispatch(self)                                # :5157
+
+
+class MacroExtension:
+    """`ij.macro.MacroExtension`, `MacroExtension.java:3-14`."""
+
+    ARG_STRING = 0x01                                             # :4
+    ARG_NUMBER = 0x02                                             # :5
+    ARG_ARRAY = 0x04                                              # :6
+    ARG_OUTPUT = 0x10                                             # :8
+    ARG_OPTIONAL = 0x20                                           # :9
+
+    def handle_extension(self, name: str, args: list | None) -> str | None:
+        """`handleExtension(String, Object[])`, `MacroExtension.java:11`."""
+        raise NotImplementedError
+
+    def get_extension_functions(self) -> list["ExtensionDescriptor"]:
+        """`getExtensionFunctions()`, `MacroExtension.java:13`."""
+        raise NotImplementedError
+
+
+class ExtensionDescriptor:
+    """`ij.macro.ExtensionDescriptor`, `ExtensionDescriptor.java:5-298`."""
+
+    def __init__(self, the_name: str, the_arg_types: list[int], the_handler: MacroExtension):
+        self.name = the_name                                      # :11
+        self.arg_types = list(the_arg_types)                      # :12
+        self.handler = the_handler                                # :13
+
+    @property
+    def argTypes(self) -> list[int]:
+        return self.arg_types
+
+    @classmethod
+    def new_descriptor(cls, the_name: str, the_handler: MacroExtension, *types) -> "ExtensionDescriptor":
+        """`ExtensionDescriptor.newDescriptor`, `ExtensionDescriptor.java:16-52`."""
+        if len(types) == 1 and isinstance(types[0], (list, tuple)):
+            arg_types = [int(t) for t in types[0]]                # :17-20, :46-49
+        else:
+            arg_types = [int(t) for t in types]                   # :25-43
+        return cls(the_name, arg_types, the_handler)              # :22
+
+    @staticmethod
+    def is_optional_arg(arg_type: int) -> bool:
+        """`isOptionalArg(int)`, `ExtensionDescriptor.java:54-56`."""
+        return (arg_type & MacroExtension.ARG_OPTIONAL) == MacroExtension.ARG_OPTIONAL
+
+    @staticmethod
+    def is_output_arg(arg_type: int) -> bool:
+        """`isOutputArg(int)`, `ExtensionDescriptor.java:58-60`."""
+        return (arg_type & MacroExtension.ARG_OUTPUT) == MacroExtension.ARG_OUTPUT
+
+    @staticmethod
+    def get_raw_type(arg_type: int) -> int:
+        """`getRawType(int)`, `ExtensionDescriptor.java:62-64`."""
+        return arg_type & ~(MacroExtension.ARG_OUTPUT | MacroExtension.ARG_OPTIONAL)
+
+    def check_arguments(self, args: list | tuple) -> bool:
+        """`checkArguments(Object[])`, `ExtensionDescriptor.java:66-95`."""
+        for i, arg_type in enumerate(self.arg_types):             # :67
+            optional = self.is_optional_arg(arg_type)             # :68
+            output = self.is_output_arg(arg_type)                 # :69
+            raw_type = self.get_raw_type(arg_type)                # :71
+            if i >= len(args):                                    # :73
+                return optional                                   # :74
+            val = args[i]
+            if raw_type == MacroExtension.ARG_STRING:             # :77
+                if output:
+                    if not (isinstance(val, list) and len(val) > 0 and isinstance(val[0], str)):
+                        return False
+                elif not isinstance(val, str):
+                    return False
+            elif raw_type == MacroExtension.ARG_NUMBER:           # :83
+                if output:
+                    if not (isinstance(val, list) and len(val) > 0 and isinstance(val[0], (int, float))):
+                        return False
+                elif not isinstance(val, (int, float)) or isinstance(val, bool):
+                    return False
+            elif raw_type == MacroExtension.ARG_ARRAY:            # :89
+                if not isinstance(val, list):
+                    return False
+        return True                                               # :94
+
+    @staticmethod
+    def get_type_name(arg_type: int) -> str:
+        """`getTypeName(int)`, `ExtensionDescriptor.java:97-108`."""
+        raw = ExtensionDescriptor.get_raw_type(arg_type)
+        if raw == MacroExtension.ARG_STRING:
+            return "string"
+        if raw == MacroExtension.ARG_NUMBER:
+            return "number"
+        if raw == MacroExtension.ARG_ARRAY:
+            return "array"
+        return "unknown"
+
+    @staticmethod
+    def _get_variable_typename(var_type: int) -> str:
+        """`getVariableTypename(int)`, `ExtensionDescriptor.java:110-121`."""
+        from pyfiji.ij1 import variable as variable_module
+
+        if var_type == variable_module.STRING:
+            return "string"
+        if var_type == variable_module.VALUE:
+            return "number"
+        if var_type == variable_module.ARRAY:
+            return "array"
+        return "unknown"
+
+    @staticmethod
+    def _convert_array(array: list[Variable]) -> list:
+        """`convertArray(Variable[])`, `ExtensionDescriptor.java:124-143`."""
+        from pyfiji.ij1 import variable as variable_module
+
+        out = []                                                  # :125
+        for elem in array:                                        # :126
+            t = elem.get_type()                                   # :127
+            if t == variable_module.STRING:                       # :128
+                out.append(elem.get_string())                     # :129
+            elif t == variable_module.VALUE:                      # :131
+                out.append(float(elem.get_value()))               # :132
+            elif t == variable_module.ARRAY:                      # :134
+                out.append(ExtensionDescriptor._convert_array(elem.get_array()))  # :135
+            else:
+                out.append(None)                                  # :138
+        return out                                                # :142
+
+    def parse_argument_list(self, func: Functions) -> list[Variable] | None:
+        """`parseArgumentList(Functions)`, `ExtensionDescriptor.java:145-187`."""
+        interp = func.interp                                      # :146
+        v_list: list[Variable] = []                               # :148
+        i = 0                                                     # :149
+        while True:
+            if i >= len(self.arg_types):                          # :151
+                interp.error(f"too many arguments (expected {len(self.arg_types)})")  # :152
+                return None                                       # :153
+            output = self.is_output_arg(self.arg_types[i])        # :155
+            if output:                                            # :158
+                v = func.get_variable()                           # :159
+            else:
+                v = Variable()                                    # :161
+                raw = self.get_raw_type(self.arg_types[i])        # :162
+                if raw == MacroExtension.ARG_STRING:              # :163
+                    v.set_string(func.get_string())               # :164
+                elif raw == MacroExtension.ARG_NUMBER:            # :166
+                    v.set_value(interp.get_expression())          # :167
+                elif raw == MacroExtension.ARG_ARRAY:             # :169
+                    v.set_array(func.get_array())                 # :170
+            v_list.append(v)                                      # :174
+            i += 1                                                # :175
+            interp.get_token()                                    # :176
+            if interp.token != ord(','):                          # :177
+                break
+        if interp.token != ord(')'):                              # :179
+            interp.error("')' expected")                          # :180
+        if i < len(self.arg_types) and not self.is_optional_arg(self.arg_types[i]):  # :182
+            interp.error(f"too few arguments, expected {len(self.arg_types)} but found {i}")  # :183
+        return v_list                                             # :186
+
+    @staticmethod
+    def convert_variable(interp, raw_type: int, var: Variable | None):
+        """`convertVariable(Interpreter, int, Variable)`, `ExtensionDescriptor.java:190-230`."""
+        from pyfiji.ij1 import variable as variable_module
+
+        if var is None:                                           # :194
+            return None                                           # :195
+        typ = ExtensionDescriptor.get_raw_type(raw_type)          # :191
+        output = ExtensionDescriptor.is_output_arg(raw_type)      # :192
+        vtype = var.get_type()
+        if typ == MacroExtension.ARG_STRING:                      # :198
+            if not output and vtype != variable_module.STRING:    # :199
+                interp.error(
+                    "Expected string, but variable type is "
+                    + ExtensionDescriptor._get_variable_typename(vtype)
+                )                                                 # :200
+                return None                                       # :201
+            if output:                                            # :203
+                s = var.get_string()                              # :204
+                if s is None:                                     # :205
+                    s = ""
+                return [s]                                        # :206
+            return var.get_string()                               # :208
+        if typ == MacroExtension.ARG_NUMBER:                      # :210
+            if vtype != variable_module.VALUE:                    # :211
+                interp.error(
+                    "Expected number, but variable type is "
+                    + ExtensionDescriptor._get_variable_typename(vtype)
+                )                                                 # :212
+                return None                                       # :213
+            if output:                                            # :215
+                return [float(var.get_value())]                   # :216
+            return float(var.get_value())                         # :218
+        if typ == MacroExtension.ARG_ARRAY:                       # :220
+            if vtype != variable_module.ARRAY:                    # :221
+                interp.error(
+                    "Expected array, but variable type is "
+                    + ExtensionDescriptor._get_variable_typename(vtype)
+                )                                                 # :222
+                return None                                       # :223
+            return ExtensionDescriptor._convert_array(var.get_array())  # :225
+        interp.error(f"Unknown descriptor type {typ} ({raw_type})")  # :227
+        return None                                               # :228
+
+    @staticmethod
+    def convert_output_type(variable: Variable, obj, arg_type: int | None = None) -> None:
+        """`convertOutputType(Variable, Object)`, `ExtensionDescriptor.java:232-248`."""
+        raw = ExtensionDescriptor.get_raw_type(arg_type) if arg_type is not None else None
+        if raw == MacroExtension.ARG_STRING or (
+            raw is None and isinstance(obj, list) and len(obj) == 1 and isinstance(obj[0], str)
+        ):                                                        # :233-235
+            variable.set_string(obj[0])
+        elif raw == MacroExtension.ARG_NUMBER or (
+            raw is None and isinstance(obj, list) and len(obj) == 1
+            and isinstance(obj[0], (int, float)) and not isinstance(obj[0], bool)
+        ):                                                        # :236-238
+            variable.set_value(float(obj[0]))
+        elif isinstance(obj, str):
+            variable.set_string(obj)
+        elif isinstance(obj, (int, float)) and not isinstance(obj, bool):
+            variable.set_value(float(obj))
+        elif isinstance(obj, list):                               # :239-247
+            v_arr = []
+            for item in obj:
+                elem = Variable()
+                ExtensionDescriptor.convert_output_type(elem, item)
+                v_arr.append(elem)
+            variable.set_array(v_arr)
+
+    def dispatch(self, func: Functions) -> str | None:
+        """`ExtensionDescriptor.dispatch(Functions)`, `ExtensionDescriptor.java:250-297`."""
+        interp = func.interp                                      # :251
+        handle = getattr(self.handler, "handle_extension", None)
+        if handle is None or (
+            getattr(type(self.handler), "handle_extension", None)
+            is MacroExtension.handle_extension
+            and hasattr(self.handler, "handleExtension")
+        ):
+            handle = self.handler.handleExtension
+
+        if len(self.arg_types) == 0:                              # :253
+            interp.get_parens()                                   # :254
+            return handle(self.name, None)                        # :255
+        interp.get_left_paren()                                   # :257
+        v_args = None                                             # :259
+        nxt = interp.next_token()                                 # :260
+        if nxt != ord(')'):                                       # :261
+            v_args = self.parse_argument_list(func)               # :262
+        args = [None] * len(self.arg_types)                       # :270
+        if v_args is None and len(self.arg_types) > 0:            # :271
+            interp.error("Argument expected")                     # :272
+            return None                                           # :273
+        for i, arg_type in enumerate(self.arg_types):             # :276
+            if i >= len(v_args):                                  # :277
+                if not self.is_optional_arg(arg_type):            # :278
+                    interp.error(
+                        f"Expected argument {i + 1} of type "
+                        + ExtensionDescriptor.get_type_name(arg_type)
+                    )                                             # :279
+                    return None                                   # :280
+                break                                             # :282
+            args[i] = ExtensionDescriptor.convert_variable(interp, arg_type, v_args[i])  # :285
+        ret_val = handle(self.name, args)                         # :288
+        for i, arg_type in enumerate(self.arg_types):             # :289
+            if i >= len(v_args):                                  # :290
+                break
+            if self.is_output_arg(arg_type):                      # :291
+                ExtensionDescriptor.convert_output_type(v_args[i], args[i], arg_type)  # :292
+        return ret_val                                            # :296
 
 
 def _jint(v: float) -> int:

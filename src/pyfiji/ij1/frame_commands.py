@@ -473,22 +473,22 @@ def item_selected(entries, index):
     `index<0` (`:123-124`) returns before the assignment, so a deselect leaves the field
     alone.
 
-    The two `MACRO_ITEMS` arms raise, which is `ij.macro.Interpreter`; `IJ.doCommand` is
-    `executer.do_command`, the threaded door a menu click uses (ADR 0009), and the thread is
-    returned for nothing to wait on exactly as `command_finder` returns it.
+    The two `MACRO_ITEMS` arms run through `IJ.run_macro` (`Macro_Runner` /
+    `Interpreter`); `IJ.doCommand` is `executer.do_command`, the threaded door a menu
+    click uses (ADR 0009), and the thread is returned for nothing to wait on exactly as
+    `command_finder` returns it.
     """
     from pyfiji.ij1 import executer
+    from pyfiji.ij1.ij import IJ
 
     if index < 0:                                                      # :123
         return None                                                    # :124
     command = entries[index]                                           # :125
     if command != DIVIDER:                                             # :126
         if command in MACRO_ITEMS:                                     # :127, :129
-            _refuse(                                                   # :128, :130
-                "ij.macro.Interpreter, which Commands.itemStateChanged needs for the "
-                f"IJ.runMacro({MACRO_ITEMS[command]!r}) at Commands.java:"
-                f"{128 if command == 'Debug Mode' else 130} that the {command!r} row is")
-        executer.do_command(command)                                   # :132
+            IJ.run_macro(MACRO_ITEMS[command])                         # :128, :130
+        else:
+            executer.do_command(command)                               # :132
     return command                                                     # :125
 
 
