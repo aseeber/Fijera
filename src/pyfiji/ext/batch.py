@@ -27,6 +27,81 @@ __all__ = [
 
 _TEMP_SUFFIXES: tuple[str, ...] = (".tmp", ".part", ".swp", ".crdownload")
 _ZARR_SUFFIXES: tuple[str, ...] = (".ome.zarr", ".zarr")
+_COMPOUND_SUFFIXES: tuple[str, ...] = (".ome.tiff", ".ome.tif", ".ome.zarr", ".fits.gz", ".fts.gz")
+
+_OUTPUT_FORMAT_ALIASES: dict[str, str] = {
+    "ome-zarr": "ome-zarr",
+    "ome_zarr": "ome-zarr",
+    "zarr": "ome-zarr",
+    ".ome.zarr": "ome-zarr",
+    ".zarr": "ome-zarr",
+    "ome-tiff": "ome-tiff",
+    "ome_tiff": "ome-tiff",
+    "ome-tif": "ome-tiff",
+    "ome_tif": "ome-tiff",
+    ".ome.tif": "ome-tiff",
+    ".ome.tiff": "ome-tiff",
+    "tiff": "tiff",
+    "tif": "tiff",
+    ".tif": "tiff",
+    ".tiff": "tiff",
+    "png": "png",
+    ".png": "png",
+}
+
+_OUTPUT_FORMAT_EXT: dict[str, str] = {
+    "ome-zarr": ".ome.zarr",
+    "ome-tiff": ".ome.tif",
+    "tiff": ".tif",
+    "png": ".png",
+}
+
+
+def _normalize_output_format(output_format: str | None) -> str | None:
+    if output_format is None:
+        return None
+    if not isinstance(output_format, str):
+        raise ValueError(f"Unsupported output_format: {output_format!r}")
+    key = output_format.strip().lower()
+    if not key:
+        return None
+    if key not in _OUTPUT_FORMAT_ALIASES:
+        raise ValueError(
+            f"Unsupported output_format: {output_format!r}. "
+            "Expected one of: ome-zarr, ome-tiff, tiff, png."
+        )
+    return _OUTPUT_FORMAT_ALIASES[key]
+
+
+def _strip_image_suffix(name: str) -> str:
+    lower = name.lower()
+    for compound in _COMPOUND_SUFFIXES:
+        if lower.endswith(compound):
+            return name[: -len(compound)]
+    return pathlib.Path(name).stem
+
+
+def _plan_target_output(
+    file_path: pathlib.Path,
+    resolved_input: pathlib.Path,
+    resolved_out: pathlib.Path | None,
+    norm_format: str | None,
+) -> pathlib.Path | None:
+    if resolved_out is None:
+        return None
+    try:
+        rel = file_path.relative_to(resolved_input)
+    except ValueError:
+        rel = pathlib.Path(file_path.name)
+    if norm_format is None:
+        target_name = file_path.name
+    else:
+        stem = _strip_image_suffix(file_path.name)
+        target_name = f"{stem}{_OUTPUT_FORMAT_EXT[norm_format]}"
+    parent_rel = rel.parent
+    if str(parent_rel) in ("", "."):
+        return resolved_out / target_name
+    return resolved_out / parent_rel / target_name
 
 
 def _is_hidden_or_temp(rel_path: pathlib.Path) -> bool:
@@ -179,21 +254,40 @@ def run_batch_folder(
     virtual: bool = False,
     continue_on_error: bool = True,
     write_summary: bool = False,
+    dry_run: bool = False,
+    resume: bool = False,
+    report_path: str | os.PathLike[str] | None = None,
+    output_format: str | None = None,
+    pyramid_levels: int = 1,
+    zarr_format: int = 2,
+    downsample_mode: str = "mean",
 ) -> dict[str, Any]:
     """Run a macro, `--eval` snippet, `.py` script, or command across `input_dir` headlessly.
 
     Returns a JSON-serializable summary dict with overall counts, elapsed timing, and
     per-file metadata, results row counts, captured logs, and errors.
     """
+    norm_format = _normalize_output_format(output_format)
+    pyr_int = int(pyramid_levels)
+    if pyr_int < 1:
+        raise ValueError(f"pyramid_levels must be >= 1; got {pyramid_levels!r}")
+    zarr_fmt_int = int(zarr_format)
+    if zarr_fmt_int not in (2, 3):
+        raise ValueError(f"zarr_format must be 2 or 3; got {zarr_format!r}")
+
     if (
         macro_path is None
         and eval_code is None
         and script_path is None
         and run_command is None
+        and norm_format is None
+        and not dry_run
     ):
         raise ValueError(
-            "At least one of macro_path, eval_code, script_path, or run_command must be provided"
+            "At least one of macro_path, eval_code, script_path, run_command, or output_format must be provided"
         )
+    if norm_format is not None and out_dir is None:
+        raise ValueError("out_dir must be provided when output_format is specified")
 
     resolved_input = pathlib.Path(input_dir)
     files = discover_files(resolved_input, pattern=pattern, recursive=recursive)
@@ -201,7 +295,8 @@ def run_batch_folder(
     resolved_out: pathlib.Path | None = None
     if out_dir is not None:
         resolved_out = pathlib.Path(out_dir)
-        resolved_out.mkdir(parents=True, exist_ok=True)
+        if not dry_run:
+            resolved_out.mkdir(parents=True, exist_ok=True)
 
     ijm_text: str | None = None
     resolved_macro: pathlib.Path | None = None
@@ -222,147 +317,230 @@ def run_batch_folder(
         if not py_script_path.is_file():
             raise FileNotFoundError(f"Python script file not found: {py_script_path}")
 
-    if py_script_path is not None:
+    if py_script_path is not None and not dry_run:
         py_source = py_script_path.read_text(encoding=MACRO_CHARSET)
         py_code_obj = compile(py_source, str(py_script_path), "exec")
-
-    ext.install(None)
-
-    prev_batch_mode = macro.batch_mode
-    prev_temp_show_mode = macro.temp_show_mode
-    prev_log_listener = IJ.log_listener
-    prev_file_path = Macro_Runner.file_path
-    prev_env_input = os.environ.get("PYFIJI_INPUT_FILE")
-    prev_env_output = os.environ.get("PYFIJI_OUTPUT_DIR")
 
     batch_start = time.perf_counter()
     file_entries: list[dict[str, Any]] = []
     succeeded = 0
     failed = 0
+    skipped = 0
+    planned = 0
 
-    try:
-        IJ.log_listener = None
+    if dry_run:
         for file_path in files:
-            item_start = time.perf_counter()
-            imp = None
-            title: str | None = None
-            shape: list[int] | None = None
-            error_msg: str | None = None
-            status = "ok"
-
-            _reset_item_state()
-            macro.batch_mode = True
-            arg_str = _build_macro_arg(file_path, resolved_out, macro_arg)
-            os.environ["PYFIJI_INPUT_FILE"] = str(file_path)
-            os.environ["PYFIJI_OUTPUT_DIR"] = (
-                str(resolved_out) if resolved_out is not None else ""
+            target_out = _plan_target_output(file_path, resolved_input, resolved_out, norm_format)
+            if resume and target_out is not None and target_out.exists():
+                item_status = "skipped"
+                skipped += 1
+            else:
+                item_status = "planned"
+                planned += 1
+            file_entries.append(
+                {
+                    "path": str(file_path),
+                    "output_path": str(target_out) if target_out is not None else None,
+                    "status": item_status,
+                    "elapsed_ms": 0.0,
+                    "title": None,
+                    "shape": None,
+                    "results_rows": 0,
+                    "logs": [],
+                    "error": None,
+                }
             )
+    else:
+        ext.install(None)
 
-            try:
-                imp = api.open_image(file_path, virtual=virtual)
-                WindowManager.set_current_image(imp)
-                title = imp.title
-                shape = [int(dim) for dim in imp.planes.shape]
+        prev_batch_mode = macro.batch_mode
+        prev_temp_show_mode = macro.temp_show_mode
+        prev_log_listener = IJ.log_listener
+        prev_file_path = Macro_Runner.file_path
+        prev_env_input = os.environ.get("PYFIJI_INPUT_FILE")
+        prev_env_output = os.environ.get("PYFIJI_OUTPUT_DIR")
 
-                if ijm_text is not None and resolved_macro is not None:
-                    Macro_Runner.file_path = str(resolved_macro)
-                    _run_ijm_code(ijm_text, arg_str)
-                    _check_ij_abort_or_error()
+        try:
+            IJ.log_listener = None
+            for file_path in files:
+                target_out = _plan_target_output(file_path, resolved_input, resolved_out, norm_format)
+                if resume and target_out is not None and target_out.exists():
+                    skipped += 1
+                    file_entries.append(
+                        {
+                            "path": str(file_path),
+                            "output_path": str(target_out),
+                            "status": "skipped",
+                            "elapsed_ms": 0.0,
+                            "title": None,
+                            "shape": None,
+                            "results_rows": 0,
+                            "logs": [],
+                            "error": None,
+                        }
+                    )
+                    continue
 
-                if py_code_obj is not None and py_script_path is not None:
-                    Macro_Runner.file_path = str(py_script_path)
-                    py_ns: dict[str, Any] = {
-                        "__name__": "__main__",
-                        "__file__": str(py_script_path),
-                        "imp": imp,
-                        "input_path": file_path,
-                        "output_dir": resolved_out,
-                        "api": api,
-                        "IJ": IJ,
-                        "getArgument": (lambda a=arg_str: a),
-                    }
-                    exec(py_code_obj, py_ns)
-                    _check_ij_abort_or_error()
+                item_start = time.perf_counter()
+                imp = None
+                title: str | None = None
+                shape: list[int] | None = None
+                error_msg: str | None = None
+                status = "ok"
 
-                if eval_code is not None:
-                    _run_ijm_code(eval_code, arg_str)
-                    _check_ij_abort_or_error()
-
-                if run_command is not None:
-                    executer.run(run_command)
-                    _check_ij_abort_or_error()
-
-                succeeded += 1
-            except Exception as exc:
-                status = "error"
-                error_msg = str(exc) or type(exc).__name__
-                failed += 1
-            finally:
-                logs_snapshot = [str(entry) for entry in IJ.logs]
-                results_rows = int(analyzer.get_counter())
-                item_elapsed_ms = round((time.perf_counter() - item_start) * 1000.0, 3)
-
-                _close_all_session_images(imp)
                 _reset_item_state()
-
-                file_entries.append(
-                    {
-                        "path": str(file_path),
-                        "status": status,
-                        "elapsed_ms": item_elapsed_ms,
-                        "title": title,
-                        "shape": shape,
-                        "results_rows": results_rows,
-                        "logs": logs_snapshot,
-                        "error": error_msg,
-                    }
+                macro.batch_mode = True
+                arg_str = _build_macro_arg(file_path, resolved_out, macro_arg)
+                os.environ["PYFIJI_INPUT_FILE"] = str(file_path)
+                os.environ["PYFIJI_OUTPUT_DIR"] = (
+                    str(resolved_out) if resolved_out is not None else ""
                 )
 
-            if status == "error" and not continue_on_error:
-                break
-    finally:
-        if prev_env_input is None:
-            os.environ.pop("PYFIJI_INPUT_FILE", None)
-        else:
-            os.environ["PYFIJI_INPUT_FILE"] = prev_env_input
+                try:
+                    imp = api.open_image(file_path, virtual=virtual)
+                    WindowManager.set_current_image(imp)
+                    title = imp.title
+                    shape = [int(dim) for dim in imp.planes.shape]
 
-        if prev_env_output is None:
-            os.environ.pop("PYFIJI_OUTPUT_DIR", None)
-        else:
-            os.environ["PYFIJI_OUTPUT_DIR"] = prev_env_output
+                    if ijm_text is not None and resolved_macro is not None:
+                        Macro_Runner.file_path = str(resolved_macro)
+                        _run_ijm_code(ijm_text, arg_str)
+                        _check_ij_abort_or_error()
 
-        Macro_Runner.file_path = prev_file_path
-        IJ.log_listener = prev_log_listener
-        macro.batch_mode = prev_batch_mode
-        macro.temp_show_mode = prev_temp_show_mode
+                    if py_code_obj is not None and py_script_path is not None:
+                        Macro_Runner.file_path = str(py_script_path)
+                        py_ns: dict[str, Any] = {
+                            "__name__": "__main__",
+                            "__file__": str(py_script_path),
+                            "imp": imp,
+                            "input_path": file_path,
+                            "output_dir": resolved_out,
+                            "output_path": target_out,
+                            "pyramid_levels": pyr_int,
+                            "zarr_format": zarr_fmt_int,
+                            "api": api,
+                            "IJ": IJ,
+                            "getArgument": (lambda a=arg_str: a),
+                        }
+                        exec(py_code_obj, py_ns)
+                        _check_ij_abort_or_error()
+
+                    if eval_code is not None:
+                        _run_ijm_code(eval_code, arg_str)
+                        _check_ij_abort_or_error()
+
+                    if run_command is not None:
+                        executer.run(run_command)
+                        _check_ij_abort_or_error()
+
+                    if norm_format is not None and target_out is not None:
+                        out_imp = WindowManager.current_image or imp
+                        target_out.parent.mkdir(parents=True, exist_ok=True)
+                        if norm_format == "ome-zarr":
+                            from pyfiji.ext.zarr_writer import save_ome_zarr
+
+                            save_ome_zarr(
+                                out_imp,
+                                target_out,
+                                pyramid_levels=pyr_int,
+                                downsample_mode=downsample_mode,
+                                zarr_format=zarr_fmt_int,
+                                overwrite=True,
+                            )
+                        elif norm_format == "ome-tiff":
+                            api.save_ome_tiff(out_imp, target_out)
+                        elif norm_format == "tiff":
+                            IJ.save_as(out_imp, "Tiff", str(target_out))
+                        elif norm_format == "png":
+                            IJ.save_as(out_imp, "PNG", str(target_out))
+
+                    succeeded += 1
+                except Exception as exc:
+                    status = "error"
+                    error_msg = str(exc) or type(exc).__name__
+                    failed += 1
+                finally:
+                    logs_snapshot = [str(entry) for entry in IJ.logs]
+                    results_rows = int(analyzer.get_counter())
+                    item_elapsed_ms = round((time.perf_counter() - item_start) * 1000.0, 3)
+
+                    _close_all_session_images(imp)
+                    _reset_item_state()
+
+                    file_entries.append(
+                        {
+                            "path": str(file_path),
+                            "output_path": str(target_out) if target_out is not None else None,
+                            "status": status,
+                            "elapsed_ms": item_elapsed_ms,
+                            "title": title,
+                            "shape": shape,
+                            "results_rows": results_rows,
+                            "logs": logs_snapshot,
+                            "error": error_msg,
+                        }
+                    )
+
+                if status == "error" and not continue_on_error:
+                    break
+        finally:
+            if prev_env_input is None:
+                os.environ.pop("PYFIJI_INPUT_FILE", None)
+            else:
+                os.environ["PYFIJI_INPUT_FILE"] = prev_env_input
+
+            if prev_env_output is None:
+                os.environ.pop("PYFIJI_OUTPUT_DIR", None)
+            else:
+                os.environ["PYFIJI_OUTPUT_DIR"] = prev_env_output
+
+            Macro_Runner.file_path = prev_file_path
+            IJ.log_listener = prev_log_listener
+            macro.batch_mode = prev_batch_mode
+            macro.temp_show_mode = prev_temp_show_mode
 
     total_elapsed_ms = round((time.perf_counter() - batch_start) * 1000.0, 3)
     summary: dict[str, Any] = {
         "input_dir": str(resolved_input),
         "output_dir": str(resolved_out) if resolved_out is not None else None,
         "pattern": pattern,
+        "output_format": norm_format,
+        "dry_run": bool(dry_run),
+        "resume": bool(resume),
         "total": len(files),
         "succeeded": succeeded,
+        "skipped": skipped,
+        "planned": planned,
         "failed": failed,
         "elapsed_ms": total_elapsed_ms,
         "files": file_entries,
     }
 
-    if write_summary and resolved_out is not None:
+    if write_summary and not dry_run and resolved_out is not None:
         summary_file = resolved_out / "batch_summary.json"
         summary_file.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+
+    if report_path is not None:
+        resolved_report = pathlib.Path(report_path)
+        resolved_report.parent.mkdir(parents=True, exist_ok=True)
+        resolved_report.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
     return summary
 
 
 def format_batch_text(summary: dict[str, Any]) -> str:
     """Format a `run_batch_folder` summary dict as a crisp human-readable table."""
+    extra_counts = ""
+    if summary.get("skipped"):
+        extra_counts += f" skipped={summary['skipped']}"
+    if summary.get("planned"):
+        extra_counts += f" planned={summary['planned']}"
     lines = [
         f"Batch input: {summary['input_dir']} (pattern: {summary['pattern']})",
         f"Output dir: {summary['output_dir'] or '(none)'}",
         (
             f"Summary: total={summary['total']} succeeded={summary['succeeded']} "
-            f"failed={summary['failed']} elapsed={summary['elapsed_ms']:.1f} ms"
+            f"failed={summary['failed']}{extra_counts} elapsed={summary['elapsed_ms']:.1f} ms"
         ),
     ]
     files = summary.get("files") or []
