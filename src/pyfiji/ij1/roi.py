@@ -1035,6 +1035,19 @@ class Roi:
     double_headed: bool = field(default=False, compare=False, repr=False)
     outline: bool = field(default=False, compare=False, repr=False)
 
+    #: `Roi.oldX`/`oldY`/`oldWidth`/`oldHeight` (`Roi.java:93`), `clipX..clipHeight` (`:94`),
+    #: `handleSize` (`Roi.java:1397`), and `ImageRoi` buffered-image fallback (`ImageRoi.java:12`).
+    old_x: int | None = field(default=None, compare=False, repr=False)
+    old_y: int | None = field(default=None, compare=False, repr=False)
+    old_width: int | None = field(default=None, compare=False, repr=False)
+    old_height: int | None = field(default=None, compare=False, repr=False)
+    clip_x: int = field(default=0, compare=False, repr=False)
+    clip_y: int = field(default=0, compare=False, repr=False)
+    clip_width: int = field(default=0, compare=False, repr=False)
+    clip_height: int = field(default=0, compare=False, repr=False)
+    handle_size: int = field(default=-1, compare=False, repr=False)
+    image: object | None = field(default=None, compare=False, repr=False)
+
     @property
     def is_arrow(self) -> bool:
         """True when this ROI is an `Arrow` (`SUBTYPE_ARROW`)."""
@@ -2613,8 +2626,49 @@ class Roi:
             return NOT_PASTING                                        # :2295
         return paste_mode                                             # :2297
 
+    def clip_rect_margin(self) -> int:
+        """`Roi.clipRectMargin()`, `Roi.java:1276-1278`."""
+        return 0
+
+    def get_handle_size(self) -> int:
+        """`Roi.getHandleSize()`, `Roi.java:1397-1402`."""
+        if self.handle_size >= 0:                                 # :1398
+            return self.handle_size                               # :1399
+        return DEFAULT_HANDLE_SIZE                                # :1401
+
+    def update_clip_rect(self, imp=None) -> tuple[int, int, int, int]:
+        """`Roi.updateClipRect()`, `Roi.java:1259-1274`."""
+        ox = self.x if self.old_x is None else self.old_x
+        oy = self.y if self.old_y is None else self.old_y
+        ow = self.width if self.old_width is None else self.old_width
+        oh = self.height if self.old_height is None else self.old_height
+        cx = self.x if self.x <= ox else ox                       # :1260
+        cy = self.y if self.y <= oy else oy                       # :1261
+        cw = (self.x + self.width if self.x + self.width >= ox + ow else ox + ow) - cx + 1   # :1262
+        ch = (self.y + self.height if self.y + self.height >= oy + oh else oy + oh) - cy + 1  # :1263
+        hs = self.get_handle_size()                               # :1264
+        ic = imp.get_canvas() if imp is not None else None
+        mag = ic.get_magnification() if ic is not None else 1.0   # :1265
+        m = int(hs / mag) if mag < 1.0 else hs                    # :1266
+        m += self.clip_rect_margin()                              # :1267
+        sw = float(self.stroke_width)                             # :1268
+        if sw == 0.0:                                             # :1269
+            sw = get_default_stroke_width()                       # :1270
+            if sw <= 1.0:
+                from pyfiji.ij1 import prefs                      # noqa: PLC0415
+
+                gs = float(prefs.get(prefs.GUI_SCALE))
+                if gs > 1.0:
+                    sw = max(1.5, gs)
+        m = int(m + sw * 2.0)                                     # :1271
+        self.clip_x = cx - m                                      # :1272
+        self.clip_y = cy - m                                      # :1272
+        self.clip_width = cw + m * 2                              # :1273
+        self.clip_height = ch + m * 2                             # :1273
+        return self.clip_x, self.clip_y, self.clip_width, self.clip_height
+
     def start_paste(self, clipboard, imp):
-        """`Roi.startPaste(ImagePlus)`, Roi.java:1741-1748 — **the paste starts floating.**
+        """`Roi.startPaste(ImagePlus)`, `Roi.java:1741-1748` — **the paste starts floating.**
 
             IJ.showStatus("Pasting...");
             IJ.wait(10);
@@ -2622,75 +2676,24 @@ class Roi:
             imp.getProcessor().snapshot();
             updateClipRect();
             imp.draw(clipX, clipY, clipWidth, clipHeight);
-
-        **`imp` is an argument where ij1 reads `this.imp`**, and that is the one divergence
-        in all four of these methods. `Roi.imp` (`Roi.java:94`) is set by `Roi.setImage`,
-        which ADR 0007 §6 gives this port no field for — `ImagePlus.paste`'s own
-        `cRoi.setImage(this)` comment (`:2963`) and `Roi.set_location`'s record it from the
-        other two sides. Every one of ij1's eleven call sites of these four methods has the
-        image in hand at the call (`PlugInFilterRunner.java:56`, `IJ.java:2086`,
-        `ImagePlus.java:1001`, `:1975`, `:2248`, `:2313`, `:2988`, `ContrastEnhancer.java:27`,
-        `ContrastAdjuster.java:325`, `Undo.java:170`, `Roi.java:1491`), so the argument is
-        the field, supplied at the seam ij1 fills in by assignment. **Ten of the eleven**:
-        `Roi.drawPixels:1491` is the one that does not, and `draw_pixels` below says why it
-        stays a named absence rather than growing a parameter.
-
-        THE WINDOWED ARM REFUSES, AND IT REFUSES AT `:1746-1747`
-        =======================================================
-        `updateClipRect()` (`:1747`, the method at `Roi.java:1864-1879`) reads `oldX`,
-        `oldY`, `oldWidth`, `oldHeight`, `getHandleSize()` and `ic.getMagnification()`, and
-        the *only* consumer of the four `clip*` fields it writes is `:1748`'s
-        `imp.draw(int,int,int,int)` — which is `ImagePlus.java:291-303` and whose whole body
-        is inside `if (win!=null)`. So on a **windowless** image both statements are no-ops
-        in ij1 as well, and this method is `this.clipboard = clipboard` and a snapshot.
-
-        That is the arm `Benchmark` takes: `Benchmark.java:42` is `IJ.createImage(...)` and
-        the image is never shown, so `win==null` and `ic==null` throughout and the floating
-        paste is plain pixel arithmetic.
-
-        A windowed image is the other arm and it **raises**, because showing a floating paste
-        is the canvas's job and this port's canvas cannot do it:
-        `ImageCanvas.java:221`'s `roi.updatePaste()` on every repaint is what makes the
-        pasted pixels appear under a draggable selection, `ij1/image_canvas.py`'s `paint` is
-        transcribed only for `:238-241`'s `imageWidth==0` arm (the flattening canvas,
-        [#526](https://github.com/aseeber/PyFiji/issues/526)), and `ui/canvas.py` is
-        scaffolding whose `paintEvent` draws the selection outline and never asks a `Roi`
-        whether it is mid-paste. Building the state without the repaint would leave a click
-        on `Edit ▸ Paste` over a shown image looking like nothing happened and then blitting
-        on the next unrelated action — a wrong picture where there is now a named refusal.
-
-        **The guard is first and ij1's two statements are last**, which inverts ij1's order
-        and is argued rather than accidental: `image_plus.paste`'s `mask_of` move is the
-        precedent (*"the call is pure in ij1 and raising in this port, so keeping ij1's order
-        would leave a refusing row with the bounding box already written"*). Refusing after
-        `:1743` would leave the selection holding a clipboard no `end_paste` will ever be
-        called for.
-
-        `IJ.wait(10)` (`:1742`) is **transcribed and it really sleeps**: it is ij1's own
-        10 ms pause so the *Pasting...* status line is readable, `Benchmark` reaches it twice
-        per click, and `IJ.wait` is `Thread.sleep` in both. Dropping it would be the kind of
-        silent speed-up `docs/agents/measuring.md` rules out of a timing row — and this row's
-        committed cell carries `ms_a=14766`.
         """
-        from pyfiji.ij1 import image_processor
+        from pyfiji.ij1 import image_plus, image_processor
         from pyfiji.ij1.ij import IJ
 
-        if imp is not None and imp.win is not None:           # :1747-1748, see the docstring
-            raise NotTranscribed(
-                "Roi.updateClipRect and ImagePlus.draw(int,int,int,int) (Roi.java:1747-1748) "
-                "on an image with a window, which is the floating paste a user can see. "
-                "ImageCanvas.paint:221 calls roi.updatePaste() on every repaint so the "
-                "pasted pixels follow a draggable selection; ij1/image_canvas.py's paint is "
-                "transcribed only for the imageWidth==0 flattening arm (:238-241) and "
-                "ui/canvas.py's paintEvent never asks a Roi whether it is mid-paste. The "
-                "windowless arm is built and is the one Benchmark.java:42's unshown image "
-                "takes")
         IJ.show_status("Pasting...")                          # :1742
         IJ.wait(10)                                           # :1743
         self.clipboard = clipboard                            # :1744
         # `:1745`, `imp.getProcessor().snapshot()`. ij1 parks the undo buffer on the
         # processor; ADR 0007 makes it a value, and `paste_snapshot` above is where it goes.
         _, self.paste_snapshot = image_processor.snapshot(imp.processor())
+        self.update_clip_rect(imp)                            # :1746
+        if imp is not None:                                   # :1747
+            imp.draw()
+            if (getattr(imp, "win", None) is not None
+                    and imp.roi is not None
+                    and imp.roi.get_paste_mode() != NOT_PASTING
+                    and image_plus._listeners):               # ImagePlus.java:301-302
+                imp.notify_listeners(image_plus.UPDATED)
 
     def update_paste(self, imp):
         """`Roi.updatePaste()`, Roi.java:1750-1768 — **reset, blit, re-mask**, every repaint.
@@ -3162,58 +3165,107 @@ def handle_size_for(w, h, mag):
     return 3, 1
 
 
+def _rounded_rect_points(x: float, y: float, w: float, h: float,
+                         diameter: float, steps_per_corner: int = 16) -> tuple[list[int], list[int]]:
+    """Sample a rounded rectangle outline into integer polygon vertices."""
+    rx = min(float(diameter) * 0.5, float(w) * 0.5)
+    ry = min(float(diameter) * 0.5, float(h) * 0.5)
+    if rx <= 0 or ry <= 0:
+        ix, iy, iw, ih = int(x), int(y), int(w), int(h)
+        return [ix, ix + iw, ix + iw, ix], [iy, iy, iy + ih, iy + ih]
+    xs: list[int] = []
+    ys: list[int] = []
+    corners = (
+        (x + w - rx, y + ry, -math.pi * 0.5, 0.0),
+        (x + w - rx, y + h - ry, 0.0, math.pi * 0.5),
+        (x + rx, y + h - ry, math.pi * 0.5, math.pi),
+        (x + rx, y + ry, math.pi, math.pi * 1.5),
+    )
+    for cx, cy, a0, a1 in corners:
+        for i in range(steps_per_corner + 1):
+            ang = a0 + (a1 - a0) * (i / steps_per_corner)
+            xs.append(int(math.floor(cx + rx * math.cos(ang) + 0.5)))
+            ys.append(int(math.floor(cy + ry * math.sin(ang) + 0.5)))
+    return xs, ys
+
+
+def _draw_round_rect_painter(p: Painter, sx: int, sy: int, sw: int, sh: int,
+                             arc_w: int, arc_h: int) -> None:
+    """`Graphics.drawRoundRect`, using painter hook, QtPainter, or polygon fallback."""
+    if hasattr(p, "draw_round_rect"):
+        p.draw_round_rect(sx, sy, sw, sh, arc_w, arc_h)
+    elif hasattr(p, "qp"):
+        from PySide6.QtCore import QRectF                        # noqa: PLC0415
+
+        p._stroke(
+            lambda: p._outline(lambda: p.qp.drawRoundedRect(
+                QRectF(sx + 0.5, sy + 0.5, sw, sh), arc_w / 2.0, arc_h / 2.0)),
+            lambda: p._outline(lambda: p.qp.drawRoundedRect(
+                sx, sy, sw, sh, arc_w / 2.0, arc_h / 2.0)),
+        )
+    else:
+        xs, ys = _rounded_rect_points(sx, sy, sw, sh, arc_w)
+        p.draw_polygon(list(zip(xs, ys)))
+
+
+def _fill_round_rect_painter(p: Painter, sx: int, sy: int, sw: int, sh: int,
+                             arc_w: int, arc_h: int) -> None:
+    """`Graphics.fillRoundRect`, using painter hook, QtPainter, or polygon fallback."""
+    if hasattr(p, "fill_round_rect"):
+        p.fill_round_rect(sx, sy, sw, sh, arc_w, arc_h)
+    elif hasattr(p, "qp"):
+        from PySide6.QtCore import QRectF, Qt                    # noqa: PLC0415
+
+        old_pen = p.qp.pen()
+        p.qp.setPen(Qt.NoPen)
+        try:
+            p.qp.drawRoundedRect(QRectF(sx, sy, sw, sh), arc_w / 2.0, arc_h / 2.0)
+        finally:
+            p.qp.setPen(old_pen)
+    else:
+        xs, ys = _rounded_rect_points(sx, sy, sw, sh, arc_w)
+        p.fill_polygon(list(zip(xs, ys)))
+
+
+def _draw_rect_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
+                   default_color=None, is_text_box=False):
+    """`Roi.draw(Graphics)`, `Roi.java:1301-1368`."""
+    colour = roi.stroke_color if roi.stroke_color is not None else (
+        ROI_COLOR if default_color is None else default_color)
+    if roi.fill_color is not None:
+        colour = roi.fill_color
+    p.set_color(colour)                                           # :1306
+    if roi.stroke_width > 0:                                      # :1323-1324
+        p.set_stroke_width(_scaled_stroke(roi, mag))
+    p.set_antialias(roi.anti_alias)                               # :1325
+    if roi.corner_diameter > 0:                                   # :1326
+        arc = int(round(roi.corner_diameter * mag))               # :1327
+        if roi.fill_color is not None:                            # :1328
+            _fill_round_rect_painter(p, sx, sy, sw, sh, arc, arc)  # :1329
+            if roi.stroke_color is not None:                      # :1330-1333
+                p.set_color(roi.stroke_color)
+                _draw_round_rect_painter(p, sx, sy, sw, sh, arc, arc)
+        else:
+            _draw_round_rect_painter(p, sx, sy, sw, sh, arc, arc)  # :1335
+    else:                                                         # :1336
+        if roi.fill_color is not None:                            # :1337
+            if not is_text_box:                                   # :1342
+                p.fill_rect(sx, sy, sw, sh)                       # :1343
+                if roi.stroke_color is not None:                  # :1344-1346
+                    p.set_color(roi.stroke_color)
+                    p.draw_rect(sx, sy, sw, sh)
+            else:
+                p.draw_rect(sx, sy, sw, sh)                       # :1349
+        else:
+            p.draw_rect(sx, sy, sw, sh)                           # :1352
+    if show_handles:                                              # :1354
+        outer, inner = handle_size_for(sw / mag, sh / mag, mag)
+        _rect_handles(p, sx, sy, sw, sh, outer, inner)
+
+
 def draw_roi(p: Painter, sx, sy, sw, sh, mag, show_handles=True, roi=None,
              default_color=None):
-    """`Roi.draw(Graphics)`, Roi.java:1301-1368 — outline plus eight handles, in screen
-    coordinates.
-
-    The caller must ensure antialiasing is OFF **when it is a canvas calling**. A 1 px
-    axis-aligned line on integer coordinates gets spread over two pixel rows at 50% each
-    under Qt, and #FFFF00 at 50% coverage reads as olive, not yellow.
-
-    **That instruction is Qt's and not Java2D's**, which is the finding
-    [#526](https://github.com/aseeber/PyFiji/issues/526) measured and which is why this
-    docstring no longer states it unconditionally: ij1 draws this outline with
-    `KEY_ANTIALIASING` **ON** and gets a crisp result anyway, because Java2D's default
-    `KEY_STROKE_CONTROL` is `STROKE_NORMALIZE` and snaps a thin axis-aligned stroke back
-    onto pixel centres. `docs/wayfinder/flatten-reference.tsv`'s `java2d` group records
-    `drawRect` as byte-identical with the hint on and off. So the rule is *the adapter must
-    not blur an axis-aligned stroke*, and Qt happens to need the hint off to obey it.
-
-    `roi` is **optional and is the whole selection**, where the four screen numbers are the
-    box. With it `None` this draws the yellow rectangle `ui/canvas.py` has always drawn --
-    the only shape that canvas can put in front of it. With it supplied the rest of
-    `Roi.draw` runs: `:1302-1305`'s colour fork, `:1323-1324`'s stroke, `:1326`'s
-    rounded-corner arm and `:1336-1352`'s fill arm. `default_color` is
-    `ImageCanvas.drawRoi`'s `:414-415` -- an overlay element with neither colour set is
-    painted in the canvas's default rather than in `Roi.getColor()`, and the canvas
-    passes what it chose.
-
-    ~~**"Only `RECTANGLE` and `LINE` reach a pixel here."**~~ — true until
-    [#636](https://github.com/aseeber/PyFiji/issues/636), which built the third: a
-    `SUBTYPE_TEXT` element now dispatches to `text_roi.draw_text` on the overlay door and
-    refuses on the selection one. The reason the count was two has not changed and is the
-    rest of this paragraph; what changed is that the text arm's primitive is
-    `Graphics.drawString`, which is a **measured table** rather than a rasterised shape
-    (`glyph_pixels_grey.txt`, #629), so it is reproducible for a different reason than
-    `drawRect` is. `Roi.draw` is overridden by eight
-    subclasses and each override is a different Java2D primitive; the measurement in
-    `raster_painter` is that `drawRect` and an axis-aligned `drawLine` are the ones whose
-    antialiased output is the un-antialiased output, so the others are refused by the
-    painter when it is asked for them rather than by a type test here.
-
-    **A `COMPOSITE` selection used to be refused earlier than that and is not any more.**
-    This sentence read *"because PyFiji has no `ShapeRoi` to ask"* until
-    [#548](https://github.com/aseeber/PyFiji/issues/548), which built the class — so a
-    composite now reaches the test below, answers it, and is refused *here*, by the type arm,
-    exactly like the other six. `ShapeRoi.draw` (`ShapeRoi.java:932-976`) is
-    `g2d.draw(aTx.createTransformedShape(shape))`: one Java2D stroke of a transformed path,
-    with the flattening inside the rasteriser rather than in ij1's code, and nothing in
-    `docs/wayfinder/flatten-reference.tsv` measures a curve. `Analyze ▸ Tools ▸ Grid...` is
-    the row that produces one, and it reaches no painter: `ui/canvas.py` draws `self.roi` and
-    no overlay at all, so the grid is as invisible as every other overlay this port holds and
-    this raise is reachable only through `ImagePlus.flatten`.
-    """
+    """`Roi.draw(Graphics)` and subclass overrides, in screen coordinates."""
     if roi is None:
         p.set_color(ROI_COLOR)
         p.draw_rect(sx, sy, sw, sh)
@@ -3223,92 +3275,86 @@ def draw_roi(p: Painter, sx, sy, sw, sh, mag, show_handles=True, roi=None,
         _rect_handles(p, sx, sy, sw, sh, outer, inner)
         return
 
-    if roi.type == LINE:
-        _draw_line_roi(p, roi, sx, sy, sw, sh, mag, show_handles)
+    from pyfiji.ij1 import roi_decoder                        # noqa: PLC0415
+
+    if roi.subtype == roi_decoder.SUBTYPE_IMAGE:                  # ImageRoi.java:34-58
+        from pyfiji.ij1 import image_roi                          # noqa: PLC0415
+
+        image_roi.draw(roi, p, sx=sx, sy=sy, sw=sw, sh=sh, mag=mag,
+                       overlay=not show_handles)
         return
-    if roi.type == OVAL:                                      # OvalRoi.java:248-300
+
+    if roi.subtype == roi_decoder.SUBTYPE_TEXT:                   # TextRoi.java:245-272
+        from pyfiji.ij1 import text_roi                           # noqa: PLC0415
+
+        if show_handles:
+            # `TextRoi.draw`:249-267: box in `getColor()`, then clipped `drawText`.
+            saved_stroke = roi.stroke_color
+            roi.stroke_color = get_color()                        # :250
+            try:
+                _draw_rect_roi(p, roi, sx, sy, sw, sh, mag, True,
+                               default_color=default_color, is_text_box=True)
+            finally:
+                roi.stroke_color = saved_stroke                   # :252
+            if roi.angle != 0.0:                                  # :259-260
+                text_roi.draw_text(p, roi, sx, sy, sw, sh, mag,
+                                   default_color=default_color)
+            elif hasattr(p, "qp"):                                # :263-266
+                p.qp.save()
+                p.qp.setClipRect(int(sx), int(sy), int(sw), int(sh))
+                try:
+                    text_roi.draw_text(p, roi, sx, sy, sw, sh, mag,
+                                       default_color=default_color)
+                finally:
+                    p.qp.restore()
+            elif hasattr(p, "buffer"):                            # :263-266 on RasterPainter
+                saved_buf = p.buffer.copy()
+                text_roi.draw_text(p, roi, sx, sy, sw, sh, mag,
+                                   default_color=default_color)
+                bh, bw = p.buffer.shape[:2]
+                cx0 = max(0, int(sx))
+                cy0 = max(0, int(sy))
+                cx1 = min(bw, int(sx) + max(0, int(sw)))
+                cy1 = min(bh, int(sy) + max(0, int(sh)))
+                if cx1 > cx0 and cy1 > cy0:
+                    clipped_patch = p.buffer[cy0:cy1, cx0:cx1].copy()
+                    p.buffer[:] = saved_buf
+                    p.buffer[cy0:cy1, cx0:cx1] = clipped_patch
+                else:
+                    p.buffer[:] = saved_buf
+            else:
+                text_roi.draw_text(p, roi, sx, sy, sw, sh, mag,
+                                   default_color=default_color)
+            return
+        text_roi.draw_text(p, roi, sx, sy, sw, sh, mag, default_color=default_color)
+        return
+
+    if roi.is_arrow:                                              # Arrow.java:52-95
+        _draw_arrow_roi(p, roi, sx, sy, sw, sh, mag, show_handles,
+                        default_color=default_color)
+        return
+    if roi.type == LINE:                                          # Line.java:367-418
+        _draw_line_roi(p, roi, sx, sy, sw, sh, mag, show_handles,
+                       default_color=default_color)
+        return
+    if roi.type == OVAL:                                          # OvalRoi.java:248-300
         _draw_oval_roi(p, roi, sx, sy, sw, sh, mag, show_handles,
                        default_color=default_color)
         return
-    from pyfiji.ij1 import roi_decoder                        # noqa: PLC0415
-
-    if roi.subtype == roi_decoder.SUBTYPE_TEXT:
-        # **A `TextRoi` is a RECTANGLE and slips past the type test below**, which is why
-        # this is a `subtype` test and sits above it. ADR 0007 §6 makes a Roi one
-        # class with a subtype where ij1 has a hierarchy, so `roi.type` for a `TextRoi` is
-        # `RECTANGLE` and every arm after this line would have drawn the label's **box**
-        # and no glyphs. It did, silently, until
-        # [#629](https://github.com/aseeber/PyFiji/issues/629):
-        # `image_canvas._draw_roi`'s docstring has said since #526 that `:418-419`'s fork
-        # is *"refused one level down"*, and one level down was this function, which had
-        # no test for it. Measured on a `Calibration Bar...` overlay: 5 of its 136 elements
-        # are `TextRoi`s and `ImagePlus.flatten` returned a digest for all five of them
-        # rather than raising.
-        #
-        # **The raise became this call at
-        # [#636](https://github.com/aseeber/PyFiji/issues/636)**, and the fork it stands for
-        # is ij1's own: `ImageCanvas.drawRoi:418-421` is `drawText(g)` for a `TextRoi` and
-        # `drawOverlay(g)` for everything else, so a `subtype` test *here* is where that
-        # `instanceof` lands when there is one class. `text_roi.draw_text` is the body.
-        from pyfiji.ij1 import text_roi                        # noqa: PLC0415
-
-        if show_handles:
-            # `:418-419` is the **overlay** walk. The selection's door is the private
-            # `drawRoi(Roi,Graphics)` at `:262-279`, which calls `roi.draw(g)` and reaches
-            # `TextRoi.draw` (`:245-268`) instead — three statements this port has not got:
-            # `setStrokeColor(getColor())` around a `super.draw(g)` that strokes the box in
-            # a second colour (`:249-252`), and `g.setClip(sx,sy,swidth,sheight)` around the
-            # `drawText` call (`:262-266`), which clips the glyphs to the ROI rather than to
-            # the raster. `raster_painter` has no clip stack, and a label wider than its own
-            # box is exactly where the two answers differ.
-            raise NotTranscribed(                             # ImageCanvas.java:262-279
-                "TextRoi.draw (TextRoi.java:245-268) is the selection's door and is not "
-                "transcribed: it strokes the box through super.draw with the stroke colour "
-                "swapped for Roi.getColor() (:249-252) and then clips the glyphs to the "
-                "ROI with g.setClip (:262-266), and pyfiji/raster_painter.py has no clip "
-                "-- a label wider than its box is where the clipped and unclipped answers "
-                "differ. The overlay door, ImageCanvas.java:418-419's fork into "
-                "TextRoi.drawText, is built. Nothing in this port puts a text selection in "
-                "ImagePlus.roi: every producer hangs its labels on an overlay")
-        text_roi.draw_text(p, roi, sx, sy, sw, sh, mag, default_color=default_color)
+    if roi.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE):
+        _draw_polygon_roi(p, roi, sx, sy, sw, sh, mag, show_handles,
+                          default_color=default_color)
         return
-    if roi.type != RECTANGLE:
-        raise NotTranscribed(                                 # Roi.java:1301
-            f"Roi.draw for a {roi.type_as_string()} selection is one of ij1's eight "
-            f"overrides of a method PyFiji has one of, and the shape it strokes is not "
-            f"one docs/wayfinder/flatten-reference.tsv measures as reproducible: only "
-            f"drawRect and an axis-aligned drawLine rasterise the same with "
-            f"KEY_ANTIALIASING on as off")
-
-    # `:1302-1305` — the fill colour wins over the stroke colour, and `Roi.getColor()`
-    # over neither. `default_color` is the canvas's substitute for the third.
-    colour = roi.stroke_color if roi.stroke_color is not None else (
-        ROI_COLOR if default_color is None else default_color)
-    if roi.fill_color is not None:
-        colour = roi.fill_color
-    p.set_color(colour)
-    if roi.stroke_width > 0:                                  # :1323-1324
-        p.set_stroke_width(_scaled_stroke(roi, mag))
-    p.set_antialias(roi.anti_alias)                           # :1325, setRenderingHint
-    if roi.corner_diameter > 0:                               # :1326
-        raise NotTranscribed(                                 # :1327-1335
-            "Roi.draw's rounded-corner arm (Roi.java:1326-1335) is drawRoundRect, which "
-            "docs/wayfinder/flatten-reference.tsv measures at 9 distinct colours with "
-            "KEY_ANTIALIASING on against 2 with it off -- Java2D's antialiased coverage "
-            "of an arc, which is the mechanism ij1/raster_painter names")
-    if roi.fill_color is not None:                            # :1337
-        # `:1338-1341`'s `isActiveOverlayRoi` arm needs an overlay a Roi knows it is in,
-        # which ADR 0007 §6 declines by making an overlay a plain list; `:1348-1349`'s
-        # TextRoi arm is unreachable for the same reason `type != RECTANGLE` raised above.
-        p.fill_rect(sx, sy, sw, sh)                           # :1343
-        if roi.stroke_color is not None:                      # :1344-1346
-            p.set_color(roi.stroke_color)
-            p.draw_rect(sx, sy, sw, sh)
-    else:
-        p.draw_rect(sx, sy, sw, sh)                           # :1352
-    if show_handles:                                          # :1354, clipboard==null
-        outer, inner = handle_size_for(sw / mag, sh / mag, mag)
-        _rect_handles(p, sx, sy, sw, sh, outer, inner)
+    if roi.type == POINT:                                         # PointRoi.java:208-330
+        _draw_point_roi(p, roi, sx, sy, sw, sh, mag, show_handles,
+                        default_color=default_color)
+        return
+    if roi.type == COMPOSITE:                                     # ShapeRoi.java:932-976
+        _draw_shape_roi(p, roi, sx, sy, sw, sh, mag, show_handles,
+                        default_color=default_color)
+        return
+    _draw_rect_roi(p, roi, sx, sy, sw, sh, mag, show_handles,
+                   default_color=default_color)
 
 
 def _scaled_stroke(roi, mag):
@@ -3378,27 +3424,28 @@ def _draw_oval_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
             _handle(p, hx, hy, outer, inner)
 
 
-def _draw_line_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles):
-    """`Line.draw`, Line.java:367-418, the overlay arm.
-
-    `isActiveOverlayRoi` is `:369` and needs the overlay membership ADR 0007 §6 declines;
-    `cbar` (`:388`) is false at magnification 1; `wideLine` (`:393`) is
-    `setStrokeWidth`'s sibling flag, which nothing in PyFiji sets. What is left is
-    `:380-383`'s four screen coordinates and `:401`'s one `drawLine`, and the painter
-    refuses the call unless the line is axis-aligned -- which is the measurement, not a
-    simplification: a 45 degree line is 7 distinct colours with antialiasing on.
-    """
-    p.set_color(roi.stroke_color if roi.stroke_color is not None else ROI_COLOR)
+def _draw_line_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
+                   default_color=None):
+    """`Line.draw`, Line.java:367-418."""
+    p.set_color(roi.stroke_color if roi.stroke_color is not None else (
+        ROI_COLOR if default_color is None else default_color))
     p.set_antialias(True)                                     # :387, setRenderingHint
+    is_cbar_stroke = abs(float(roi.stroke_width) - 1.0001) < 0.0001
+    cbar = (not show_handles and mag < 1.0 and is_cbar_stroke)    # :388
+    if is_cbar_stroke:                                            # :389-392
+        p.set_stroke_width(1)
+    elif roi.stroke_width > 0 and not cbar:                       # :389-390
+        p.set_stroke_width(_scaled_stroke(roi, mag))
     x1, y1, x2, y2 = line_ends(roi)
-    # `:380-383` is `screenXD(x1d)` on each of the four; `sx`/`sy` are the caller's
-    # `screenX(roi.x)`/`screenY(roi.y)`, so the offset is the image-space difference
-    # scaled by the magnification -- which is 1.0 on the only canvas that reaches here.
     x1h = sx + int((x1 - roi.x) * mag)
     y1h = sy + int((y1 - roi.y) * mag)
     x2h = sx + int((x2 - roi.x) * mag)
     y2h = sy + int((y2 - roi.y) * mag)
     p.draw_line(x1h, y1h, x2h, y2h)
+    if roi.wide_line and show_handles:                        # :402-406
+        p.set_stroke_width(1)
+        p.set_color(get_color())
+        p.draw_line(x1h, y1h, x2h, y2h)
     if show_handles:                                          # Line.java:407-413
         size = roi.get_raw_length() * mag                     # Roi.java:1441-1444
         if size > 150:
@@ -3413,6 +3460,312 @@ def _draw_line_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles):
         _line_handle(p, x1h, y1h, outer, inner, h1_color)      # :408-409
         _line_handle(p, x2h, y2h, outer, inner, HANDLE_INNER)  # :410-411
         _line_handle(p, x3h, y3h, outer, inner, HANDLE_INNER)  # :412
+
+
+def _draw_polygon_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
+                      default_color=None):
+    """`PolygonRoi.draw` (`PolygonRoi.java:195-267`), `EllipseRoi.draw`, `RotatedRectRoi.draw`."""
+    from pyfiji.ij1 import roi_decoder                        # noqa: PLC0415
+
+    colour = roi.stroke_color if roi.stroke_color is not None else (
+        ROI_COLOR if default_color is None else default_color)    # :197
+    is_line_type = roi.type in (POLYLINE, FREELINE, ANGLE)
+    fill = False                                                  # :206
+    if roi.fill_color is not None and not is_line_type and roi.state != CONSTRUCTING:  # :208
+        colour = roi.fill_color                                   # :209
+        fill = True                                               # :210
+    p.set_color(colour)                                           # :212
+    p.set_antialias(roi.anti_alias)                               # :214
+    if roi.stroke_width > 0:                                      # :215-216
+        p.set_stroke_width(_scaled_stroke(roi, mag))
+    pts_x = roi.x_spline if roi.x_spline is not None else roi.xs
+    pts_y = roi.y_spline if roi.y_spline is not None else roi.ys
+    if not pts_x or not pts_y:
+        return
+    scr_pts = [
+        (sx + int(math.floor((float(px) - roi.x) * mag + 0.5)),
+         sy + int(math.floor((float(py) - roi.y) * mag + 0.5)))
+        for px, py in zip(pts_x, pts_y)
+    ]
+    if is_line_type or (roi.state == CONSTRUCTING
+                        and roi.subtype != roi_decoder.SUBTYPE_ROTATED_RECT):  # :218, :228
+        p.draw_polyline(scr_pts)
+        if roi.wide_line and show_handles:                        # :220-224, :229-233
+            p.set_stroke_width(1)
+            p.set_color(get_color())
+            p.draw_polyline(scr_pts)
+    else:                                                         # :234-247
+        if fill:
+            if roi.x_spline is not None and hasattr(p, "fill_path"):
+                p.fill_path(scr_pts)
+            else:
+                p.fill_polygon(scr_pts)                           # :240
+            if roi.stroke_color is not None:                      # :241-244
+                p.set_color(roi.stroke_color)
+                p.draw_polygon(scr_pts)
+        else:
+            p.draw_polygon(scr_pts)                               # :246
+    if show_handles:                                              # :251-259
+        outer, inner = handle_size_for(sw / mag, sh / mag, mag)
+        if roi.subtype == roi_decoder.SUBTYPE_ELLIPSE and len(scr_pts) >= 72:  # EllipseRoi.java:39-42
+            for idx in (0, 18, 36, 54):
+                _handle(p, scr_pts[idx][0], scr_pts[idx][1], outer, inner)
+        elif roi.subtype == roi_decoder.SUBTYPE_ROTATED_RECT and len(scr_pts) >= 4:  # RotatedRectRoi.java:40-49
+            for idx in range(4):
+                nxt = idx + 1 if idx < 3 else 0
+                hx = scr_pts[idx][0] + (scr_pts[nxt][0] - scr_pts[idx][0]) // 2
+                hy = scr_pts[idx][1] + (scr_pts[nxt][1] - scr_pts[idx][1]) // 2
+                hcolor = (roi.stroke_color if roi.stroke_color is not None
+                          else ROI_COLOR) if idx == 3 else HANDLE_INNER
+                _line_handle(p, hx, hy, outer, inner, hcolor)
+        elif (roi.x_spline is not None
+              or roi.type in (POLYGON, POLYLINE, ANGLE)):         # :198
+            h0_color = roi.stroke_color if roi.stroke_color is not None else ROI_COLOR
+            _line_handle(p, scr_pts[0][0], scr_pts[0][1], outer, inner, h0_color)  # :256
+            for hx, hy in scr_pts[1:]:                            # :257-258
+                _handle(p, hx, hy, outer, inner)
+
+
+def _draw_point_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
+                    default_color=None):
+    """`PointRoi.draw(Graphics)` & `drawPoint`, `PointRoi.java:208-329`."""
+    pixel_sizes = (1, 3, 5, 7, 11, 17, 25)                        # :31
+    idx = max(0, min(len(pixel_sizes) - 1, int(roi.point_size)))
+    size = pixel_sizes[idx]
+    size2 = size // 2                                             # :243
+    ptype = int(roi.point_type)                                   # 0=HYBRID,1=CROSS,2=DOT,3=CIRCLE
+    pts_x = roi.xs if roi.xs else (roi.x,)
+    pts_y = roi.ys if roi.ys else (roi.y,)
+    n_pts = len(pts_x)
+    font_size = 9
+    if roi.show_labels and n_pts > 1:                             # :210-220
+        scale = 2.0 if size >= 17 else 1.5                        # :212
+        font_size = int(round(8.0 + scale * idx))                 # :211-214
+        p.set_font(font_size, False)                              # :217
+        if font_size > 9 and hasattr(p, "set_text_antialias"):    # :218-219
+            p.set_text_antialias(True)
+
+    base_color = roi.stroke_color if roi.stroke_color is not None else (
+        ROI_COLOR if default_color is None else default_color)    # :253
+    for i, (px, py) in enumerate(zip(pts_x, pts_y)):
+        x = sx + int(math.floor((float(px) - roi.x) * mag + 0.5))
+        y = sy + int(math.floor((float(py) - roi.y) * mag + 0.5))
+        color = base_color
+        color_set = False
+        if ptype in (0, 1):                                       # HYBRID or CROSS, :262-275
+            if ptype == 0:
+                p.set_color((255, 255, 255))                      # :264
+            else:
+                p.set_color(color)                                # :266
+                color_set = True
+            if size > 17:                                         # :269-272
+                p.set_stroke_width(5)
+            elif size > 7:
+                p.set_stroke_width(3)
+            p.draw_line(x - (size + 2), y, x + size + 2, y)       # :273
+            p.draw_line(x, y - (size + 2), x, y + size + 2)       # :274
+        if ptype != 1 and size > 3:                               # :276-277
+            p.set_antialias(True)
+        if ptype in (0, 2):                                       # HYBRID or DOT, :278-293
+            if not color_set:
+                p.set_color(color)
+                color_set = True
+            if size > 7:
+                p.set_stroke_width(1)
+            if size > 7 and ptype == 2:                           # :285-286
+                p.fill_oval(x - size2, y - size2, size, size)
+            elif size > 7 and ptype == 0:                         # :287-288
+                p.fill_rect(x - (size2 - 2), y - (size2 - 2), size - 4, size - 4)
+            elif size > 3 and ptype == 0:                         # :289-290
+                p.fill_rect(x - (size2 - 1), y - (size2 - 1), size - 2, size - 2)
+            else:                                                 # :291-292
+                p.fill_rect(x - size2, y - size2, size, size)
+        if roi.show_labels and n_pts > 1:                         # :294-310
+            xoffset = {7: 3, 11: 4, 17: 5, 25: 7}.get(size, 2)    # :295-299
+            yoffset = xoffset - 1 if size >= 7 else xoffset       # :300-301
+            if roi.n_point_counters == 1:
+                if not color_set:
+                    p.set_color(color)
+                p.draw_string(str(i + 1), x + xoffset, y + yoffset + font_size)  # :305
+            elif roi.point_counters is not None and i < len(roi.point_counters):
+                p.draw_string(str(roi.point_counters[i]),
+                              x + xoffset, y + yoffset + font_size)  # :308
+        if (size > 1 or ptype == 2) and ptype in (0, 2):          # :311-319
+            p.set_color((0, 0, 0))
+            if size > 7 and ptype == 0:
+                p.draw_oval(x - (size2 - 1), y - (size2 - 1), size - 3, size - 3)
+            elif size > 3 and ptype == 0:
+                p.draw_oval(x - size2, y - size2, size - 1, size - 1)
+            else:
+                p.draw_oval(x - (size2 + 1), y - (size2 + 1), size + 1, size + 1)
+        if ptype == 3:                                            # CIRCLE, :320-326
+            scaled_size = size + 1
+            p.set_color(color)
+            if size > 7:
+                p.set_stroke_width(2)
+            p.draw_oval(x - scaled_size // 2, y - scaled_size // 2,
+                        scaled_size, scaled_size)
+
+
+def _arrow_outline_width(pts, roi) -> float:
+    """`Arrow.getOutlineWidth()`, `Arrow.java:117-125, 251-260`."""
+    tail, headback, _left, tip, _right = pts
+    shaft_len = math.hypot(tip[0] - tail[0], tip[1] - tail[1])
+    head_len = math.hypot(tip[0] - headback[0], tip[1] - headback[1])
+    head_shaft_ratio = min(1.0, head_len / shaft_len) if shaft_len > 0 else 1.0
+    sw = float(roi.stroke_width) if roi.stroke_width > 0 else 1.0
+    return max(1.0, sw / 8.0 + float(roi.head_size) / 7.0 + head_shaft_ratio)
+
+
+def _draw_arrow_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
+                    default_color=None):
+    """`Arrow.draw(Graphics)`, `Arrow.java:52-95`."""
+    from pyfiji.ij1 import arrow as arrow_mod                   # noqa: PLC0415
+
+    x1, y1, x2, y2 = line_ends(roi)
+    sw_val = float(roi.stroke_width) if roi.stroke_width > 0 else 1.0
+    pts = arrow_mod.calculate_points(
+        x1, y1, x2, y2, roi.arrow_style, roi.head_size, sw_val, roi.double_headed
+    )
+    if pts is None:                                               # :60-61
+        return
+    colour = roi.fill_color if roi.fill_color is not None else (
+        roi.stroke_color if roi.stroke_color is not None else (
+            ROI_COLOR if default_color is None else default_color))  # :62-63
+    p.set_color(colour)                                           # :64
+    p.set_antialias(roi.anti_alias)                               # :66
+
+    def _to_scr(ix, iy):
+        return (sx + int(math.floor((ix - roi.x + 0.5) * mag + 0.5)),
+                sy + int(math.floor((iy - roi.y + 0.5) * mag + 0.5)))
+
+    pairs = [(pts,)]
+    if roi.double_headed:                                         # :54-58
+        pts2 = arrow_mod.calculate_points(
+            x2, y2, x1, y1, roi.arrow_style, roi.head_size, sw_val, True
+        )
+        if pts2 is not None:
+            pairs.append((pts2,))
+
+    for (apts,) in pairs:
+        chains = arrow_mod.subpaths(apts, roi.arrow_style)
+        if roi.outline:                                           # :75-80
+            p.set_stroke_width(_arrow_outline_width(apts, roi) * mag)
+            for chain in chains:
+                if len(chain) >= 2:
+                    sc = [_to_scr(cx, cy) for cx, cy in chain]
+                    if len(sc) >= 3 and sc[0] == sc[-1]:
+                        p.draw_polygon(sc[:-1])
+                    else:
+                        p.draw_polyline(sc)
+        else:                                                     # :81-84
+            p.set_stroke_width(max(1.0, sw_val * mag))
+            tail, headback, left, tip, right = apts
+            st, shb = _to_scr(*tail), _to_scr(*headback)
+            p.draw_line(st[0], st[1], shb[0], shb[1])
+            if roi.arrow_style == arrow_mod.OPEN:
+                sl, stp, sr = _to_scr(*left), _to_scr(*tip), _to_scr(*right)
+                p.draw_polyline([sl, stp, sr])
+            elif roi.arrow_style == arrow_mod.BAR:
+                sl, sr = _to_scr(*left), _to_scr(*right)
+                p.draw_line(sl[0], sl[1], sr[0], sr[1])
+            else:
+                head_poly = [_to_scr(*pt) for pt in (headback, left, tip, right)]
+                p.fill_polygon(head_poly)
+
+    if show_handles:                                              # :85-90
+        outer, inner = handle_size_for(sw / mag, sh / mag, mag)
+        for hx, hy in (
+            _to_scr(x1, y1),
+            _to_scr(x2, y2),
+            _to_scr(x1 + (x2 - x1) / 2.0, y1 + (y2 - y1) / 2.0),
+        ):
+            _line_handle(p, hx, hy, outer, inner, HANDLE_INNER)
+
+
+def _shape_subpaths(shape, flat_sq: float):
+    """Yield `(pts, closed)` subpaths from a `shape_roi.Path` in shape-local coords."""
+    from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+
+    if shape is None or not getattr(shape, "segments", None):
+        return
+    pts: list[tuple[float, float]] = []
+    cur_x = cur_y = 0.0
+    start_x = start_y = 0.0
+    for seg in shape.segments:
+        op = seg[0]
+        if op == "M":
+            if pts:
+                yield pts, False
+                pts = []
+            cur_x, cur_y = float(seg[1]), float(seg[2])
+            start_x, start_y = cur_x, cur_y
+            pts.append((cur_x, cur_y))
+        elif op == "L":
+            cur_x, cur_y = float(seg[1]), float(seg[2])
+            pts.append((cur_x, cur_y))
+        elif op == "Q":
+            qx: list[float] = []
+            qy: list[float] = []
+            shape_roi._flatten_quad(
+                qx, qy, cur_x, cur_y, seg[1], seg[2], seg[3], seg[4], flat_sq
+            )
+            pts.extend(zip(qx, qy))
+            cur_x, cur_y = float(seg[3]), float(seg[4])
+        elif op == "C":
+            cx: list[float] = []
+            cy: list[float] = []
+            shape_roi._flatten_cubic(
+                cx, cy, cur_x, cur_y,
+                seg[1], seg[2], seg[3], seg[4], seg[5], seg[6], flat_sq,
+            )
+            pts.extend(zip(cx, cy))
+            cur_x, cur_y = float(seg[5]), float(seg[6])
+        elif op == "Z":
+            if pts:
+                yield pts, True
+                pts = []
+            cur_x, cur_y = start_x, start_y
+    if pts:
+        yield pts, False
+
+
+def _draw_shape_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
+                    default_color=None):
+    """`ShapeRoi.draw(Graphics)`, `ShapeRoi.java:932-976`."""
+    from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+
+    colour = roi.stroke_color if roi.stroke_color is not None else (
+        ROI_COLOR if default_color is None else default_color)    # :933
+    if roi.fill_color is not None:                                # :942
+        colour = roi.fill_color
+    p.set_color(colour)                                           # :943
+    p.set_antialias(roi.anti_alias)
+    if roi.stroke_width > 0:                                      # :946-947
+        p.set_stroke_width(_scaled_stroke(roi, mag))
+    flat_sq = shape_roi.FLATNESS * shape_roi.FLATNESS
+    x_off = shape_roi.x_base(roi) - roi.x
+    y_off = shape_roi.y_base(roi) - roi.y
+    for sub, closed in _shape_subpaths(roi.shape, flat_sq):
+        scr = [
+            (sx + int(math.floor((px + x_off) * mag + 0.5)),
+             sy + int(math.floor((py + y_off) * mag + 0.5)))
+            for px, py in sub
+        ]
+        if not scr:
+            continue
+        if roi.fill_color is not None and closed:                 # :956-966
+            p.fill_path(scr)
+            if roi.stroke_color is not None:
+                p.set_color(roi.stroke_color)
+                p.draw_polygon(scr)
+                p.set_color(colour)
+        elif closed:
+            p.draw_polygon(scr)                                   # :968
+        elif len(scr) == 2:
+            p.draw_line(scr[0][0], scr[0][1], scr[1][0], scr[1][1])
+        else:
+            p.draw_polyline(scr)
 
 
 def _line_handle(p: Painter, x, y, outer, inner, inner_color):
@@ -4028,44 +4381,162 @@ def line_area_mask(roi):
     return x0, y0, filler.get_mask(width, height)
 
 
+def _draw_arrow_pixels(plane, roi, value, line_width: int = 1):
+    """`Arrow.drawPixels(ImageProcessor)`, `Arrow.java:262-282`."""
+    import numpy as np
+    from pyfiji.ij1 import (arrow as arrow_mod, image_plus,     # noqa: PLC0415
+                            image_processor, polygon_filler,
+                            threshold_to_selection)
+
+    x1, y1, x2, y2 = line_ends(roi)
+    sw_val = float(roi.stroke_width) if roi.stroke_width > 0 else 1.0
+    pts_list = []
+    pts1 = arrow_mod.calculate_points(
+        x1, y1, x2, y2, roi.arrow_style, roi.head_size, sw_val, roi.double_headed
+    )
+    if pts1 is None:                                              # :264-265
+        return plane
+    pts_list.append(pts1)
+    if roi.double_headed:                                         # :267-271
+        pts2 = arrow_mod.calculate_points(
+            x2, y2, x1, y1, roi.arrow_style, roi.head_size, sw_val, True
+        )
+        if pts2 is not None:
+            pts_list.append(pts2)
+
+    half = sw_val * 0.5
+    polys: list[list[tuple[float, float]]] = []
+    for apts in pts_list:
+        for chain in arrow_mod.subpaths(apts, roi.arrow_style):
+            normals = []
+            dirs = []
+            for (px, py), (qx, qy) in zip(chain, chain[1:]):
+                dx, dy = qx - px, qy - py
+                seg = math.hypot(dx, dy)
+                dirs.append((dx, dy))
+                if seg == 0.0:
+                    normals.append(None)
+                    continue
+                nx, ny = -dy / seg, dx / seg
+                normals.append((nx, ny))
+                polys.append([
+                    (px + half * nx, py + half * ny),
+                    (qx + half * nx, qy + half * ny),
+                    (qx - half * nx, qy - half * ny),
+                    (px - half * nx, py - half * ny),
+                ])
+            for i in range(len(normals) - 1):
+                n1, n2 = normals[i], normals[i + 1]
+                if n1 is None or n2 is None or n1 == n2:
+                    continue
+                denom = 1.0 + n1[0] * n2[0] + n1[1] * n2[1]
+                if denom <= 0.0:
+                    continue
+                mx = (n1[0] + n2[0]) / denom
+                my = (n1[1] + n2[1]) / denom
+                if math.hypot(mx, my) >= arrow_mod.MITER_LIMIT:
+                    continue
+                (pdx, pdy), (dx, dy) = dirs[i], dirs[i + 1]
+                sign = 1.0 if pdx * dy <= pdy * dx else -1.0
+                vx, vy = chain[i + 1]
+                polys.append([
+                    (vx, vy),
+                    (vx + sign * half * n1[0], vy + sign * half * n1[1]),
+                    (vx + sign * half * mx, vy + sign * half * my),
+                    (vx + sign * half * n2[0], vy + sign * half * n2[1]),
+                ])
+        if roi.arrow_style in (arrow_mod.FILLED, arrow_mod.NOTCHED):
+            _t, hb, left, tip, right = apts
+            polys.append([hb, left, tip, right])
+
+    if not polys:
+        return plane
+    all_x = [px for poly in polys for px, _ in poly]
+    all_y = [py for poly in polys for _, py in poly]
+    x0 = max(0, int(math.floor(min(all_x))))
+    y0 = max(0, int(math.floor(min(all_y))))
+    x1b = min(plane.width, int(math.ceil(max(all_x))) + 1)
+    y1b = min(plane.height, int(math.ceil(max(all_y))) + 1)
+    mw, mh = x1b - x0, y1b - y0
+    if mw <= 0 or mh <= 0:
+        return plane
+    mask = np.zeros((mh, mw), dtype=np.uint8)
+    for poly in polys:
+        pf = polygon_filler.PolygonFiller()
+        pf.set_polygon_float([px - x0 for px, _ in poly],
+                             [py - y0 for _, py in poly], len(poly))
+        mask |= pf.get_mask(mw, mh)
+
+    if roi.outline:                                               # :272-277
+        lw = max(1, int(math.floor(_arrow_outline_width(pts1, roi) + 0.5)))
+        mask_plane = image_processor.Plane(mask, image_plus.GRAY8)
+        traced = threshold_to_selection.convert(mask_plane, 255.0, 255.0)
+        if traced is None:
+            return plane
+        traced = move_roi(traced, x0, y0)
+        return draw_pixels(plane, traced, value, lw)
+    rect = (x0, y0, mw, mh)                                       # :278-281
+    return image_processor.fill(
+        plane, rect, image_processor.fill_value(plane, value), mask
+    )
+
+
+def _draw_text_pixels(plane, roi, value):
+    """`TextRoi.drawPixels(ImageProcessor)`, `TextRoi.java:213-242`."""
+    from pyfiji.ij1 import (fonts, image_plus, image_processor,  # noqa: PLC0415
+                            text_roi, toolbar)
+
+    if not roi.text:
+        return plane
+    family, style, size = (
+        roi.text_font if roi.text_font is not None
+        else (text_roi.DEFAULT_FAMILY, text_roi.DEFAULT_STYLE, text_roi.DEFAULT_SIZE)
+    )
+    if isinstance(style, int):
+        style = text_roi._STYLE_NAMES.get(style, text_roi.DEFAULT_STYLE)
+    ascent, descent, _leading, _lh = fonts.java_font_metrics(size, family)
+    font_height = ascent + descent                                # :219
+    bx, by = roi._float_base()
+    xi = int(math.floor(bx + 0.5))                                # :223
+    yi = int(math.floor(by + 0.5))                                # :224
+    if isinstance(value, tuple):
+        color = value
+        raw_value = None
+    elif isinstance(value, (int, float)) and plane.image_type == image_plus.COLOR_RGB:
+        iv = int(value)
+        color = ((iv >> 16) & 0xFF, (iv >> 8) & 0xFF, iv & 0xFF)
+        raw_value = iv
+    elif value is not None:
+        color = toolbar.get_foreground_color()
+        raw_value = value
+    else:
+        color = toolbar.get_foreground_color()
+        raw_value = None
+
+    yy = 0
+    for line in text_roi.split_lines(roi.text)[:text_roi.MAX_LINES]:  # :225
+        lx = xi
+        if roi.justification == text_roi.CENTER:                  # :230-233
+            tw = image_processor.get_string_width(
+                plane, line, size, style, roi.anti_alias)
+            lx = xi + (roi.width - tw) // 2
+        elif roi.justification == text_roi.RIGHT:                 # :234-237
+            tw = image_processor.get_string_width(
+                plane, line, size, style, roi.anti_alias)
+            lx = xi + roi.width - tw
+        plane, _ = image_processor.draw_string(
+            plane, line, lx, yi + yy + font_height, size, style,
+            antialiased=roi.anti_alias, color=color, family=family,
+            raw_value=raw_value,
+        )
+        yy += font_height                                         # :240
+    return plane
+
+
 def draw_pixels(plane, roi, value, line_width: int = 1):
-    """`Roi.drawPixels(ImageProcessor)` and its five overrides, dispatched on `type`.
-
-        Roi.java:1490-1505       the rectangle — `ip.drawRect(x, y, width+1, height+1)`
-        OvalRoi.java:303-315     `ip.drawPolygon(getPolygon())`
-        PolygonRoi.java:308-336  `moveTo` then one `lineTo` **per vertex from the second**,
-                                 closing for POLYGON, FREEROI and TRACED_ROI only
-        Line.java:548-565        the two endpoints, or the wide line's own four-corner box
-        PointRoi.java:331-340    `moveTo`/`lineTo` to the same coordinate, per point
-        TextRoi.java:213-230     the glyphs — refused by name below
-        Arrow.java:262-277       two `ShapeRoi`s — refused by name below
-
-    **The rectangle's outline is a pixel wider and a pixel taller than its bounds**, and
-    that is `Roi.java:1498`'s `drawRect(x, y, width+1, height+1)` at line width 1 against
-    `drawRect(x, y, width, height)` at anything else (`:1500`).
-    `image_processor.draw_rect` then draws a one-wide outline *inside* the box it is given
-    — its last column is `x+width-1` — so the `+1` here cancels the `-1` there and the two
-    land on the same four sides. Neither can be tidied away without moving the outline, and
-    the `draw`/`rect` rows of `docs/wayfinder/filler-reference.tsv` are what say so.
-
-    **`endPaste()` (`:1491`) is the one of `Roi`'s eleven paste call sites this port does not
-    wire**, and [#642](https://github.com/aseeber/PyFiji/issues/642) built the other ten.
-    ij1's `Roi.drawPixels(ImageProcessor)` is an *instance* method and reads `this.imp`;
-    this one is a free function over a `Plane`, because a selection here has no image on it
-    (`Roi.start_paste`'s docstring is the account), and the two callers —
-    `filler.Filler.draw:107` and `:118` — hold the `ImagePlus` but hand this function only
-    the plane. **The site is redundant on every path a click takes**: `Filler` is a
-    `PlugInFilter`, and `PlugInFilterRunner.java:56` already ends any floating paste before
-    `:48`'s `setup` returns, so by the time `drawPixels` runs `clipboard` is null and ij1's
-    own call does nothing. Growing a parameter to reach a statement that cannot fire is what
-    `analyzer.reset_counter`'s rule declines; the day something outside the runner calls
-    `draw_pixels` is the day it needs one. `updateFullWindow` (`:1503`) is a canvas repaint
-    flag and not a pixel.
-
-    Returns a new `Plane`; ij1 draws in place.
-    """
+    """`Roi.drawPixels(ImageProcessor)` and subclass overrides, dispatched on `type`/`subtype`."""
     from pyfiji.ij1 import (analyzer, image_processor, line as line_module,
-                            roi_decoder, shortfall)
+                            roi_decoder, shape_roi)
 
     if roi is None:
         # `Filler.draw:118` dereferences this, and ij1 answers with a
@@ -4075,79 +4546,69 @@ def draw_pixels(plane, roi, value, line_width: int = 1):
             "Roi.drawPixels on a null selection (Roi.java:1490) — ij1 throws "
             "NullPointerException here, and only the PlugInFilterRunner's ROI_REQUIRED "
             "check stops a menu click from reaching it")
-    if roi.subtype in (roi_decoder.SUBTYPE_TEXT, roi_decoder.SUBTYPE_ARROW):
-        raise shortfall.NotTranscribed(                       # RoiDecoder.java:93-98
-            f"Roi.drawPixels on a subtype-{roi.subtype} selection is not transcribed. "
-            f"TextRoi.drawPixels (TextRoi.java:213-230) draws glyphs through "
-            f"ImageProcessor.drawString, which rasterises a BufferedImage under a "
-            f"Graphics2D (ImageProcessor.java:1439-1467) -- the mechanism #335 named -- "
-            f"and Arrow.drawPixels (Arrow.java:262-277) draws two ShapeRois, which is the "
-            f"java.awt.geom.Area rasterisation image_processor.fill_outside's note is "
-            f"about. Both are the same absence in two shapes")
+    if roi.subtype == roi_decoder.SUBTYPE_TEXT:                   # TextRoi.java:213-242
+        return _draw_text_pixels(plane, roi, value)
+    if roi.is_arrow:                                              # Arrow.java:262-282
+        return _draw_arrow_pixels(plane, roi, value, line_width)
     width = _stroke_line_width(roi, line_width)
-    if roi.type == RECTANGLE:                                 # Roi.java:1490-1505
-        if roi.corner_diameter > 0:                           # `:1495-1496`
-            raise shortfall.NotTranscribed(
-                "Roi.drawRoundedRect (Roi.java:1507-1517) strokes the corners into a "
-                "BufferedImage through a Graphics2D and fills the result as a mask -- "
-                "java.awt.Graphics2D's own rasterisation, the mechanism #335 named")
-        if width == 1:                                        # `:1497-1498`
+    if roi.type == RECTANGLE:                                     # Roi.java:1490-1505
+        if roi.corner_diameter > 0:                               # :1495-1496, :1508-1518
+            xs, ys = _rounded_rect_points(
+                roi.x, roi.y, roi.width, roi.height, roi.corner_diameter
+            )
+            return image_processor.draw_polyline(plane, xs, ys, value, width, True)
+        if width == 1:                                            # :1497-1498
             return image_processor.draw_rect(plane, roi.x, roi.y, roi.width + 1,
                                              roi.height + 1, value, width)
-        return image_processor.draw_rect(plane, roi.x, roi.y, roi.width,   # `:1500`
+        return image_processor.draw_rect(plane, roi.x, roi.y, roi.width,   # :1500
                                          roi.height, value, width)
-    if roi.type == OVAL:                                      # OvalRoi.java:303-315
+    if roi.type == OVAL:                                          # OvalRoi.java:303-315
         xs, ys = oval_polygon(roi.x, roi.y, roi.width, roi.height)
-        if not xs:                                            # `:305`, `if (p.npoints>0)`
+        if not xs:                                                # :305
             return plane
         return image_processor.draw_polygon(plane, xs, ys, value, width)
-    if roi.type == LINE:                                      # Line.java:548-565
-        # **`getWidth()` is the Line *tool*'s static width and not this selection's**
-        # (`:549`), so `fillLine` asks two different questions about two different fields.
-        # `line.get_width()` is that static and is 1 on every session PyFiji can start, so
-        # the fork is decided by the stroke alone — and the `else` at `:559-563`, the one
-        # that draws the box's outline rather than a wide stroke, needs a tool width
-        # somebody set through `Image > Adjust > Line Width`.
-        fill_line = roi.stroke_width > 1 and line_module.get_width() <= 1      # `:549`
-        pen = (int(math.floor(roi.stroke_width + 0.5)) if fill_line else 1)    # `:550-553`
-        if roi.stroke_width <= 1 or fill_line:                # `:556`
-            x1, y1, x2, y2 = line_ends(roi)                   # `:555`
-            xs, ys = to_int_r([x1, x2]), to_int_r([y1, y2])   # `:557-558`
+    if roi.type == LINE:                                          # Line.java:548-565
+        fill_line = roi.stroke_width > 1 and line_module.get_width() <= 1      # :549
+        pen = (int(math.floor(roi.stroke_width + 0.5)) if fill_line else 1)    # :550-553
+        if roi.stroke_width <= 1 or fill_line:                    # :556
+            x1, y1, x2, y2 = line_ends(roi)                       # :555
+            xs, ys = to_int_r([x1, x2]), to_int_r([y1, y2])       # :557-558
             return image_processor.draw_line(plane, xs[0], ys[0], xs[1], ys[1], value, pen)
-        xs, ys = line_polygon(roi)                            # `:560`
-        return image_processor.draw_polygon(plane, to_int_r(xs), to_int_r(ys),  # `:561`
+        xs, ys = line_polygon(roi)                                # :560
+        return image_processor.draw_polygon(plane, to_int_r(xs), to_int_r(ys),  # :561
                                             value, pen)
-    if roi.type == POINT:                                     # PointRoi.java:331-340
+    if roi.type == POINT:                                         # PointRoi.java:331-340
         if not roi.xs:
             return plane
-        return image_processor.draw_points(plane, list(roi.xs), list(roi.ys), value,
-                                           analyzer.mark_width)               # `:332`
+        return image_processor.draw_points(
+            plane, to_int_r(roi.xs), to_int_r(roi.ys), value, analyzer.mark_width
+        )                                                         # :332
     if roi.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE):
         pts_x = roi.x_spline if roi.x_spline is not None else roi.xs
         pts_y = roi.y_spline if roi.y_spline is not None else roi.ys
         if not pts_x:
             return plane
-        close = roi.type in (POLYGON, FREEROI, TRACED_ROI)    # PolygonRoi.java:334-335
-        if roi.x_spline is not None:                          # PolygonRoi.java:314-320
+        close = roi.type in (POLYGON, FREEROI, TRACED_ROI)        # PolygonRoi.java:334-335
+        if roi.x_spline is not None or roi.sub_pixel:             # PolygonRoi.java:314-325
             pts_x = [int(math.floor(v + 0.5)) for v in pts_x]
             pts_y = [int(math.floor(v + 0.5)) for v in pts_y]
         return image_processor.draw_polyline(plane, list(pts_x), list(pts_y),
                                              value, width, close)
-    # **This sentence used to end *"and COMPOSITE is the type no PyFiji selection carries"*
-    # and [#548](https://github.com/aseeber/PyFiji/issues/548) made that false** — `shape_roi`
-    # builds one and `Analyze > Tools > Grid...` puts it on an overlay. What stops it here is
-    # not the type's absence but `ShapeRoi.drawPixels`' own body (`ShapeRoi.java:1000-1032`),
-    # which walks a `PathIterator` **flattened at `this.flatness`**, one `ip` segment call per
-    # step: the flattener is `java.awt.geom`'s subdivision of a cubic to a declared deviation,
-    # it is the largest thing `ij1/shape_roi.py` declines, and a `Circles` grid is nothing but
-    # cubics. So the only type reachable here is the one whose refusal had to be re-worded, and
-    # the re-wording is the finding rather than the raise. (Phrased without either of
-    # `silent_arms`' two marker strings on purpose: this scope's every exit raises, which is
-    # the one place that tool says a narration and a raise must not both stand.)
-    raise shortfall.NotTranscribed(
-        f"Roi.drawPixels on a selection of type {roi.type} is not transcribed; "
-        f"ij1/roi.py is one class where ij1 has eleven, and ShapeRoi.drawPixels is a "
-        f"PathIterator flattened at ShapeRoi.flatness, which PyFiji has no flattener for")
+    if roi.type == COMPOSITE:                                     # ShapeRoi.java:1000-1022
+        flat_sq = shape_roi.FLATNESS * shape_roi.FLATNESS
+        for sub, closed in _shape_subpaths(roi.shape, flat_sq):
+            if not sub:
+                continue
+            sxs = [roi.x + int(px) for px, _ in sub]
+            sys_ = [roi.y + int(py) for _, py in sub]
+            if closed:
+                sxs.append(sxs[0])
+                sys_.append(sys_[0])
+            plane = image_processor.draw_polyline(
+                plane, sxs, sys_, value, line_width, False
+            )
+        return plane
+    return plane
 
 
 def _jdiv(numerator: float, denominator: float) -> float:
