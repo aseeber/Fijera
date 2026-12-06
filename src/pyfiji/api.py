@@ -87,6 +87,12 @@ __all__ = [
     "session_info",
     "export_report",
     "run",
+    "label_objects_3d",
+    "distance_transform_3d",
+    "watershed_3d",
+    "analyze_objects_3d",
+    "estimate_shift",
+    "register_stack",
 ]
 
 
@@ -1291,3 +1297,170 @@ def export_report(
     from pyfiji.ext.reproducibility import export_report as _export_report
 
     return _export_report(path, images=images, extra=extra)
+
+
+def _calibration_spacing_and_unit(
+    imp: ImagePlus,
+    ndim: int,
+) -> tuple[tuple[float, ...] | None, str | None]:
+    cal = imp.calibration
+    if cal is None:
+        return None, None
+    unit = str(cal.unit or "pixel")
+    if ndim == 2:
+        return (float(cal.pixel_height), float(cal.pixel_width)), unit
+    if ndim == 3:
+        return (float(cal.pixel_depth), float(cal.pixel_height), float(cal.pixel_width)), unit
+    return None, unit
+
+
+def _resolve_array_and_calibration(
+    obj: ImagePlus | np.ndarray,
+    spacing: tuple[float, ...] | None = None,
+    unit: str | None = None,
+) -> tuple[np.ndarray, tuple[float, ...] | None, str | None]:
+    if isinstance(obj, ImagePlus):
+        arr = to_numpy(obj)
+        cal_spacing, cal_unit = _calibration_spacing_and_unit(obj, arr.ndim)
+        return (
+            arr,
+            cal_spacing if spacing is None else spacing,
+            cal_unit if unit is None else unit,
+        )
+    return np.asarray(obj), spacing, unit
+
+
+def label_objects_3d(
+    mask: ImagePlus | np.ndarray,
+    connectivity: int = 26,
+) -> tuple[np.ndarray, int]:
+    """Label 2D/3D connected components (`0` = background, `1..n_objects`)."""
+    from pyfiji.ext.analysis3d import label_objects_3d as _label_objects_3d
+
+    arr = to_numpy(mask) if isinstance(mask, ImagePlus) else np.asarray(mask)
+    return _label_objects_3d(arr, connectivity=connectivity)
+
+
+def distance_transform_3d(
+    mask: ImagePlus | np.ndarray,
+    spacing: tuple[float, ...] | None = None,
+) -> np.ndarray:
+    """Compute exact anisotropic 3D (or 2D) Euclidean distance transform (`float32`)."""
+    from pyfiji.ext.analysis3d import distance_transform_3d as _distance_transform_3d
+
+    arr, resolved_spacing, _ = _resolve_array_and_calibration(mask, spacing=spacing)
+    if resolved_spacing is None:
+        resolved_spacing = (1.0, 1.0, 1.0)
+    return _distance_transform_3d(arr, spacing=resolved_spacing)
+
+
+def watershed_3d(
+    mask: ImagePlus | np.ndarray,
+    min_distance: float = 2.0,
+    spacing: tuple[float, ...] | None = None,
+    connectivity: int = 6,
+) -> tuple[np.ndarray, int]:
+    """Separate touching 3D (or 2D) objects via EDT local-maxima seeded watershed."""
+    from pyfiji.ext.analysis3d import watershed_3d as _watershed_3d
+
+    arr, resolved_spacing, _ = _resolve_array_and_calibration(mask, spacing=spacing)
+    if resolved_spacing is None:
+        resolved_spacing = (1.0, 1.0, 1.0)
+    return _watershed_3d(
+        arr,
+        min_distance=min_distance,
+        spacing=resolved_spacing,
+        connectivity=connectivity,
+    )
+
+
+def analyze_objects_3d(
+    mask: ImagePlus | np.ndarray,
+    intensity: ImagePlus | np.ndarray | None = None,
+    *,
+    watershed: bool = False,
+    min_distance: float = 2.0,
+    connectivity: int | None = None,
+    spacing: tuple[float, ...] | None = None,
+    unit: str | None = None,
+    is_labels: bool = False,
+    show: bool = False,
+) -> tuple[np.ndarray, list[dict[str, Any]]]:
+    """Segment (optional watershed) and measure 3D/2D objects, returning `(labels, rows)`."""
+    from pyfiji.ext import analysis3d as _analysis3d
+
+    mask_arr, resolved_spacing, resolved_unit = _resolve_array_and_calibration(
+        mask, spacing=spacing, unit=unit
+    )
+    int_arr: np.ndarray | None = None
+    if intensity is not None:
+        int_arr, resolved_spacing, resolved_unit = _resolve_array_and_calibration(
+            intensity, spacing=resolved_spacing, unit=resolved_unit
+        )
+
+    eff_spacing = (1.0, 1.0, 1.0) if resolved_spacing is None else resolved_spacing
+    eff_unit = "pixel" if resolved_unit is None else resolved_unit
+
+    if is_labels:
+        labels = mask_arr.astype(np.int32, copy=False)
+    elif watershed:
+        conn = 6 if connectivity is None else int(connectivity)
+        labels, _ = _analysis3d.watershed_3d(
+            mask_arr,
+            min_distance=min_distance,
+            spacing=eff_spacing,
+            connectivity=conn,
+        )
+    else:
+        conn = 26 if connectivity is None else int(connectivity)
+        labels, _ = _analysis3d.label_objects_3d(mask_arr, connectivity=conn)
+
+    rows = _analysis3d.measure_objects_3d(
+        labels,
+        intensity=int_arr,
+        spacing=eff_spacing,
+        unit=eff_unit,
+    )
+    if show:
+        _analysis3d.objects_3d_to_results_table(rows, show=True)
+    return labels, rows
+
+
+def estimate_shift(
+    reference: ImagePlus | np.ndarray,
+    moving: ImagePlus | np.ndarray,
+    upsample_factor: int = 10,
+) -> tuple[float, ...]:
+    """Estimate subpixel translation `(dy, dx)` or `(dz, dy, dx)` aligning `moving` to `reference`."""
+    from pyfiji.ext.registration import estimate_shift as _estimate_shift
+
+    ref_arr = to_numpy(reference) if isinstance(reference, ImagePlus) else np.asarray(reference)
+    mov_arr = to_numpy(moving) if isinstance(moving, ImagePlus) else np.asarray(moving)
+    return _estimate_shift(ref_arr, mov_arr, upsample_factor=upsample_factor)
+
+
+def register_stack(
+    imp: ImagePlus,
+    reference: str = "first",
+    channel: int = 1,
+    upsample_factor: int = 10,
+    mode: str = "translation",
+    *,
+    show: bool = False,
+) -> tuple[ImagePlus, list[tuple[float, float]]]:
+    """Align a stack or hyperstack across Z/T frames and return `(aligned_imp, shifts)`."""
+    from pyfiji.ext.registration import register_stack as _register_stack
+
+    aligned_imp, shifts = _register_stack(
+        imp,
+        reference=reference,
+        channel=channel,
+        upsample_factor=upsample_factor,
+        mode=mode,
+    )
+    if show:
+        if image_plus.show_listener is not None or macro.is_batch_mode() or IJ.is_macro():
+            aligned_imp.show()
+        else:
+            WindowManager.set_current_image(aligned_imp)
+    return aligned_imp, shifts
