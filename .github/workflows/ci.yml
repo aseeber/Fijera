@@ -210,7 +210,15 @@ jobs:
             tests/test_qc_reporting_b38.py \
             tests/test_scripting_ext_b38.py \
             tests/test_api_b38_parity.py \
-            tests/test_macro_corpus_b38.py
+            tests/test_macro_corpus_b38.py \
+            tests/test_morphology3d_b39.py \
+            tests/test_spectral_fret_b39.py \
+            tests/test_stitching_b39.py \
+            tests/test_filaments_b39.py \
+            tests/test_segmentation_b39.py \
+            tests/test_pipeline_b39.py \
+            tests/test_api_b39_parity.py \
+            tests/test_macro_corpus_b39.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})
