@@ -667,7 +667,12 @@ def test_file_open_url_dialog_set_option_save_settings_and_kept_refusals(tmp_pat
 
     assert Functions.SETTINGS_ABSENT == ()
 
-    with pytest.raises(NotTranscribed):
-        Interpreter().run_with_argument('is("caps lock");', None)
+    from pyfiji.ij1 import functions
+
+    functions.caps_lock_listener = lambda: True
+    try:
+        Interpreter().run_with_argument('if (!is("caps lock")) exit("expected caps lock");', None)
+    finally:
+        functions.caps_lock_listener = None
     editor.show_listener = lambda rows, cols, font_sz, opts: _FakeEditor()
     Interpreter().run_with_argument('showText("Test Action Tool");', None)

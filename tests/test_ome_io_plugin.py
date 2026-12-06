@@ -421,11 +421,13 @@ def test_ome_io_save_ome_zarr_via_pyfiji_config_and_entry_points(
     assert "YX" in log_text2
 
 
-def test_ome_io_save_ome_zarr_missing_zarr_reports_actionable_error(
+def test_ome_io_save_ome_zarr_succeeds_without_zarr_package(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """When `zarr` is absent, `Save as OME-Zarr...` reports the actionable `pip install` hint."""
+    """When `zarr` is absent, `Save as OME-Zarr...` uses pure-Python OME-Zarr writing."""
+    from pyfiji.ext import readers
+
     real_import = builtins.__import__
 
     def _block_zarr(name: str, *args: Any, **kwargs: Any) -> Any:
@@ -441,14 +443,19 @@ def test_ome_io_save_ome_zarr_missing_zarr_reports_actionable_error(
         menus,
         entry_points_provider=[_FakeEntryPoint("ome_io", ome_mod.get_plugins)],
     )
-    imp = api.from_numpy(np.zeros((4, 4), dtype=np.uint8), title="no_zarr.tif", show=True)
+    arr = np.arange(16, dtype=np.uint8).reshape(4, 4)
+    imp = api.from_numpy(arr, title="no_zarr.tif", show=True)
 
-    with pytest.raises(ImportError, match="pip install"):
-        api.save_ome_zarr(imp, tmp_path / "direct_missing.ome.zarr", levels=1)
+    direct_out = tmp_path / "direct_missing.ome.zarr"
+    api.save_ome_zarr(imp, direct_out, levels=1)
+    assert direct_out.is_dir()
+    np.testing.assert_array_equal(api.to_numpy(readers.open_zarr(direct_out)), arr)
 
     IJ.logs.clear()
-    api.run("Save as OME-Zarr...", f"output_path=[{tmp_path / 'missing.ome.zarr'}] levels=1")
-    assert any("pip install" in msg for msg in IJ.logs)
+    plugin_out = tmp_path / "missing.ome.zarr"
+    api.run("Save as OME-Zarr...", f"output_path=[{plugin_out}] levels=1")
+    assert plugin_out.is_dir()
+    np.testing.assert_array_equal(api.to_numpy(readers.open_zarr(plugin_out)), arr)
 
 
 def test_python_api_doc_and_readme_links_and_lf_endings() -> None:

@@ -1257,9 +1257,8 @@ def test_ticking_preview_refuses_by_name_where_leaving_it_alone_does_nothing():
     assert runner.gd is gd, "a dialog with a preview checkbox registers"
     assert runner.dialog_item_changed(gd, None) is True, "off: nothing happens"
     cb.state = True
-    with pytest.raises(NotTranscribed) as exc:
-        runner.dialog_item_changed(gd, None)
-    assert "PointRoi" in str(exc.value)
+    # B37-3 implemented synchronous Preview execution cleanly.
+    assert runner.dialog_item_changed(gd, None) is True
 
 
 def test_a_dialog_with_no_preview_checkbox_never_registers_and_has_nothing_to_do():

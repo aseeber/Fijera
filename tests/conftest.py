@@ -571,6 +571,7 @@ def _no_leaked_file_chooser_door():
     saved_default_dir = open_dialog.get_default_directory()
     yield
     open_dialog.show_listener = None
+    open_dialog.open_multiple_listener = None
     save_dialog.show_listener = None
     directory_chooser.reset()
     open_dialog.set_default_directory(saved_default_dir)
@@ -955,8 +956,8 @@ def _no_leaked_clipboard_door():
 
 @pytest.fixture(autouse=True)
 def _no_leaked_b35_state():
-    """Reset lightweight Batch 35/36 session slots and IJ status-bar protection around every test."""
-    from pyfiji.ij1 import color_thresholder, functions, html_dialog, image_window, overlay_commands
+    """Reset lightweight Batch 35/36/37 session slots and IJ status-bar protection around every test."""
+    from pyfiji.ij1 import color_thresholder, function_finder, functions, html_dialog, image_window, overlay_commands, plot_window
     from pyfiji.ij1 import roi as roi_mod
     from pyfiji.ij1.ij import IJ
 
@@ -974,6 +975,10 @@ def _no_leaked_b35_state():
         html_dialog.reset()
         image_window.clear_next_location()
         functions.reset_session_options()
+        functions.caps_lock_listener = None
+        plot_window.show_listener = None
+        plot_window.copy_text_listener = None
+        function_finder.show_listener = None
         overlay_commands.default_roi = roi_mod.Roi(0, 0, 1, 1)
         overlay_commands.default_roi.set_position(1)
         roi_mod.set_color(saved_roi_color)

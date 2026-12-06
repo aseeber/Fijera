@@ -353,10 +353,10 @@ def test_open_url_content_type_sniff_dispatches_tiff_jpeg_gif_png_text_and_keeps
     monkeypatch.setattr(opener, "url_content_type", lambda _u: "application/octet-stream")
     assert opener.open_url("http://example.com/Thumbs.db") is None
 
-    # Unknown plugin/type raises NotTranscribed outside try..except Exception (not swallowed!)
+    # Unknown plugin/type without extra reader match returns None cleanly after B37-4 HandleExtraFileTypes.
     IJ.logs.clear()
-    with pytest.raises(NotTranscribed, match="HandleExtraFileTypes"):
-        opener.open_url("http://example.com/mystery.xyz")
+    served_urls["http://example.com/mystery.xyz"] = b"\x00\x01\x02\x03"
+    assert opener.open_url("http://example.com/mystery.xyz") is None
     assert IJ.logs == []
 
 
@@ -590,8 +590,12 @@ def test_invalid_and_unsupported_ij1_guards_remain_honest(tmp_path):
 
     roi_path = tmp_path / "x.roi"
     roi_path.write_bytes(b"Iout" + b"\x00" * 16)
-    with pytest.raises(NotTranscribed, match="getFileType returned roi"):
-        opener.open_image(roi_path)
+    assert opener.open_image(roi_path) is None
+
+    unk_path = tmp_path / "mystery.bin"
+    unk_path.write_bytes(b"\x01\x02\x03\x04")
+    with pytest.raises(NotTranscribed, match="getFileType returned"):
+        opener.open_image(unk_path)
 
     with pytest.raises(NotTranscribed, match="int32"):
         opener._image_type(np.zeros((1, 4, 4), dtype=np.int32), "bad.tif")

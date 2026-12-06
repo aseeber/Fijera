@@ -2442,7 +2442,9 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **349 -> 350 with Batch 30 (2026-12-03, B30)**: +1 module (`ij1/color_space_converter.py`).
     # **350 -> 354 with Batch 35 (2026-12-05, B35)**: +4 modules (`ij1/sub_hyperstack_maker.py`, `ij1/html_dialog.py`, `ui/html_dialog.py`, `ij1/dicom_tools.py`).
     # **354 -> 357 with Batch 36 (2026-12-06, B36)**: +3 modules (`ui/color_thresholder.py`, `ui/lut_editor.py`, `ui/channel_arranger.py`).
-    assert port_barrier.MODULES == 357
+    # Batch 2026-12-06 (B36): +3 modules (`ui/color_thresholder`, `ui/lut_editor`, `ui/channel_arranger`).
+    # Batch 2026-12-06 (B37): +5 modules (`ui/plot_window`, `ij1/debugger`, `ij1/function_finder`, `ext/analysis3d`, `ext/registration`).
+    assert port_barrier.MODULES == 362
     # **298 -> 299 with [#518](https://github.com/aseeber/PyFiji/issues/518)**, one def —
     # `overlay_commands.measure`'s `PointRoi.crop` arm — against **two** rows that started
     # running, because the other one (`NaN Background`) was a `MENU_GAPS` label answered by a
@@ -2873,7 +2875,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **248 -> 212 with Batch 34 (2026-12-05, B34)**: -36 net refusing defs across `Filler`/`MontageMaker`/`ByteProcessor`/`FloatProcessor`, `Plot`/`Plot.*`/`HistogramWindow`, `Clipboard`/`Functions`/`Roi`/`RoiManager`/`Selection`/`ImagePlus`/`IJ`, and `FolderOpener`/`ListVirtualStack`/`Thresholder`/`HyperStackConverter`/`Animator`.
     # **212 -> 139 with Batch 35 (2026-12-05, B35)**: -73 net refusing defs across `B35-1`..`B35-4` (preserving `#18` font/glyph, ADR 0017 `get_group_color`, ADR 0020 `javascript`, `9.35` TIFF JPEG, and `RoiManager` popup refusals).
     # **139 -> 99 with Batch 36 (2026-12-06, B36)**: -40 net refusing defs across `B36-1`..`B36-8` (preserving `#18` font/glyph, ADR 0001 `gui.scale`, ADR 0017 `get_group_color`, and `avi2index`/`oversized` refusals).
-    assert port_barrier.REFUSING_DEFS == 99
+    # Batch 2026-12-06 (B37): 99 -> 90 (-9 net refusing defs across B37-1..B37-8).
+    assert port_barrier.REFUSING_DEFS == 90
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit
@@ -3197,7 +3200,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # **40 -> 32 with Batch 34 (2026-12-05, B34)**: -8 whole-body refusals retired across B34-1..B34-4.
     # **32 -> 20 with Batch 35 (2026-12-05, B35)**: -12 whole-body refusals retired across `B35-1`..`B35-4`.
     # **20 -> 13 with Batch 36 (2026-12-06, B36)**: -7 net whole-body refusals retired across `B36-1`..`B36-8`.
-    assert port_barrier.WHOLE_BODY_REFUSALS == 13
+    # **13 -> 11 with Batch 37 (2026-12-06, B37)**: -2 whole-body refusals retired (`PlotWindow._refuse_buttons`, `frame_commands._refuse`).
+    assert port_barrier.WHOLE_BODY_REFUSALS == 11
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -3684,7 +3688,8 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # **239 -> 238 with Batch 34 (`B34-1..4`)**: retired docstring named-absence pins across `Filler`, `Histogram`, `MontageMaker`, and `Selection`.
     # **238 -> 235 with Batch 35 (2026-12-05, B35)**: retired 3 net ROW_EXPOSURE pins across `B35-1`..`B35-4`.
     # **235 -> 232 with Batch 36 (2026-12-06, B36)**: retired 3 net ROW_EXPOSURE pins across `B36-1`..`B36-8`.
-    assert silent_arms.ROW_EXPOSURE == 232
+    # **232 -> 231 with Batch 37 (2026-12-06, B37)**: retired 1 net ROW_EXPOSURE pin across `B37-1`..`B37-8`.
+    assert silent_arms.ROW_EXPOSURE == 231
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

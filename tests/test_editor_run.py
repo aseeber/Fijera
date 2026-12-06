@@ -195,7 +195,7 @@ def test_evaluate_script_py_renames_title_and_returns_result(app):
 
 
 def test_refusals_for_js_bsh_java_and_debug(app):
-    """`.js`, `.bsh`, `.java`, and `run_macro_text(debug=True)` all raise `NotTranscribed`."""
+    """`.js`, `.bsh`, and `.java` raise `NotTranscribed`; `run_macro_text(debug=True)` runs via `MacroDebugger`."""
     ed = Editor(options=editor.MENU_BAR | editor.RUN_BAR)
     try:
         ed.create("script.ijm", 'print("x");\n')
@@ -207,8 +207,7 @@ def test_refusals_for_js_bsh_java_and_debug(app):
         with pytest.raises(NotTranscribed):
             ed.evaluate_script(".bsh")
 
-        with pytest.raises(NotTranscribed):
-            ed.run_macro_text(debug=True)
+        ed.run_macro_text(debug=True)
 
         ed.create("My_Plugin.java", "public class My_Plugin {}\n")
         with pytest.raises(NotTranscribed):
