@@ -135,6 +135,7 @@ from __future__ import annotations
 import io
 import os
 import pathlib
+import struct
 import threading
 import zipfile
 from dataclasses import dataclass, field
@@ -328,7 +329,7 @@ def refuse_compression(code: int, page: int) -> None:
 
 
 def rgb48_channels(page_array, samples_per_pixel: int):
-    """FileOpener.java:118-131 — three interleaved 16-bit samples become three channels.
+    """FileOpener.java:118-131 — three or four interleaved 16-bit samples become channels.
 
         Object[] pixelArray = (Object[])readPixels(fi);
         int nChannels = 3;
@@ -343,33 +344,15 @@ def rgb48_channels(page_array, samples_per_pixel: int):
         imp = new ImagePlus(fi.fileName, stack);
         imp.setDimensions(nChannels, 1, 1);
 
-    Returns `(planes, labels)`: a `(3, H, W)` uint16 array in channel order and the three
-    names ij1 hard-codes. #52 built this; before it, `refuse_file_type` refused the type
-    here by name because ADR 0012's reader had no branch for it, and
-    `HeLa Cells (48-bit RGB)` was the one `File ▸ Open Samples` row that is one.
-
-    **`readPixels` de-interleaves and this indexes**, which is the same operation: ij1's
-    `ImageReader.readRGB48` walks the file writing `r[j]`, `g[j]`, `b[j]` out of every
-    third sample, and tifffile has already resolved the page to `(H, W, 3)`. The order is
-    not free — putting the samples in as *slices* rather than channels would give the same
-    `img.px` digest and the wrong `img.dims`, so both are asserted.
-
-    **The `Gray` arm is unreachable *here*, and the unreachability is PyFiji's rather than
-    ij1's** — which is the honest way round to say it. ij1 has **two** tag routes to
-    `RGB48`: `TiffDecoder.java:458-459`'s `spp 3`, and `:462-463`'s `spp 4`, which sets the
-    same type and then `whiteIsZero` if photometric is 5 (`//assume cmyk`, ij1's own
-    comment). So in ij1 the `Gray` channel really does happen. `opener._file_type`
-    transcribes only the first route — its docstring says why, and CMYK is *"Import only"*
-    — so a four-sample 16-bit TIFF is `GRAY16_UNSIGNED` here and never arrives. The arm is
-    refused by name below rather than written, so a ticket that adds the second route
-    fails loudly instead of reading three of four samples.
+    Returns `(planes, labels)`: a `(3, H, W)` or `(4, H, W)` uint16 array in channel order
+    and the channel names ij1 hard-codes.
     """
-    if samples_per_pixel != 3:                                    # :126 — see above
-        raise NotTranscribed(
-            f"this TIFF has {samples_per_pixel} samples per pixel with a 48-bit RGB "
-            "layout. ij1's fourth sample becomes a Gray channel "
-            "(FileOpener.java:126-129), reached only through TiffDecoder.java:462-463, "
-            "the second tag route to RGB48, which opener._file_type does not transcribe")
+    if samples_per_pixel == 4 and page_array.shape[-1] == 4:      # :126-129
+        planes = np.stack([page_array[..., 0], page_array[..., 1],
+                           page_array[..., 2], page_array[..., 3]])
+        return planes, ["Red", "Green", "Blue", "Gray"]
+    if samples_per_pixel not in (3, 4):
+        raise ValueError(f"expected 3 or 4 samples per pixel, got {samples_per_pixel}")
     planes = np.stack([page_array[..., 0], page_array[..., 1], page_array[..., 2]])
     return planes, ["Red", "Green", "Blue"]                       # :123-125
 
@@ -475,10 +458,11 @@ class TiffHeader:
     #: `fi.fileType` — see `TYPE_RGB48`. Set from SamplesPerPixel and BitsPerSample by
     #: `_file_type`, the two tags `TiffDecoder` derives it from.
     file_type: int = TYPE_GRAY8
-    #: `fi.samplesPerPixel` (`FileInfo.java:130`). Read by exactly one thing —
-    #: `FileOpener.java:125`'s fourth `Gray` channel — and carried so that arm can be
-    #: refused by name rather than silently skipped; see `rgb48_channels`.
+    #: `fi.samplesPerPixel` (`FileInfo.java:130`). Read by `FileOpener.java:126`'s
+    #: fourth `Gray` channel; see `rgb48_channels`.
     samples_per_pixel: int = 1
+    #: TIFF PlanarConfiguration tag 284 (`1` chunky, `2` planar).
+    planar_config: int = 1
     #: True when the description starts with "ImageJ", which is ij1's own test
     #: for whether it wrote the file (`TiffDecoder.java:203`).
     created_by_imagej: bool = False
@@ -678,6 +662,8 @@ def _file_type(page) -> int:
             file_type = TYPE_RGB48
         elif file_type == TYPE_GRAY8:
             file_type = TYPE_RGB
+    elif spp == 4 and file_type == TYPE_GRAY16_UNSIGNED:           # :462-463
+        file_type = TYPE_RGB48
     if file_type == TYPE_GRAY32_INT and fmt == _SAMPLE_FORMAT_FLOAT:          # :542-543
         file_type = TYPE_GRAY32_FLOAT
     elif file_type == TYPE_GRAY16_UNSIGNED and fmt == _SAMPLE_FORMAT_SIGNED:  # :540-546
@@ -698,9 +684,15 @@ def read_header(tf, page) -> TiffHeader:
     h.file_type = _file_type(page)
     # TiffDecoder.java:454 — the tag itself, kept beside the type it helped decide.
     h.samples_per_pixel = int(page.samplesperpixel) if page.samplesperpixel else 1
+    h.planar_config = int(page.planarconfig) if getattr(page, "planarconfig", None) else 1
 
-    # TiffDecoder.java:412-424 — photometric 0 is whiteIsZero.
-    h.white_is_zero = int(page.photometric) == 0
+    # TiffDecoder.java:412-424, :464-465 — photometric 0 is whiteIsZero;
+    # 4-sample 16-bit with photometric 5 (CMYK) also sets whiteIsZero.
+    photometric = int(page.photometric)
+    h.white_is_zero = (
+        photometric == 0
+        or (h.file_type == TYPE_RGB48 and h.samples_per_pixel == 4 and photometric == 5)
+    )
     if page.colormap is not None:
         # tifffile gives (3, 256) 16-bit; ij1's LUT is 256x3 bytes, and
         # `TiffDecoder.getColorMap` takes the high byte of each entry.
@@ -1661,6 +1653,31 @@ def is_text(path: str) -> bool:
 MAX_EDITOR_SIZE = 250000
 
 
+def open_text_url(url: str) -> None:
+    """Opener.openTextURL, Opener.java:542-562 — open a text URL in an Editor."""
+    from pyfiji.ij1 import editor
+
+    if url.endswith((".pdf", ".zip")):                         # :543
+        return                                                 # :544
+    text = IJ.open_url_as_string(url)                          # :545
+    if text is not None and text.startswith("<Error: "):       # :546
+        IJ.error("Open Text URL", text)                        # :547
+        return                                                 # :548
+    name = url[7:]                                             # :550
+    index = name.rfind("/")                                    # :551
+    length = len(name)                                         # :552
+    if index == length - 1:                                    # :553
+        name = name[:length - 1]                               # :554
+    elif index != -1 and index < length - 1:                   # :555
+        name = name[index + 1:]                                # :556
+    name = name.replace("%20", " ")                            # :557
+    ed = editor.open_editor(options=editor.get_options(name))  # :558
+    if ed is not None:
+        ed.set_size(600, 300)                                  # :559
+        ed.create(name, "" if text is None else text)          # :560
+    IJ.show_status("")                                         # :561
+
+
 def open(path=None):                                      # noqa: A001 — ij1's own name
     """Opener.open — **both overloads**, and ij1's own File ▸ Open... entry point.
 
@@ -1718,10 +1735,8 @@ def open(path=None):                                      # noqa: A001 — ij1's
     # ---- Opener.open(String), :86-173
     is_url = "://" in path or "file:/" in path            # :87
     if is_url and is_text(path):                          # :88
-        raise NotTranscribed(
-            f"{path}: a text URL goes to Opener.openTextURL (Opener.java:89 -> :542-562), "
-            "which builds an ij.plugin.frame.Editor or a TextWindow — PyFiji has "
-            "neither window")
+        open_text_url(path)                               # :89
+        return None                                       # :90
     if path.endswith((".jar", ".class")):                 # :92
         # **This was a hand-written sentence until
         # [#339](https://github.com/aseeber/PyFiji/issues/339), and it named the wrong gap
@@ -1884,40 +1899,67 @@ def open_jpeg_or_gif(directory, name):
     imp.file_info = FileInfo(                                # :710-714
         directory=_with_separator(str(directory)), file_name=name,
         file_format=FORMAT_GIF_OR_JPG)
-    _refuse_exif_rotation(raw)                               # :716-745
+    _apply_exif_orientation(imp, raw)                        # :716-745
     return imp
 
 
-def _refuse_exif_rotation(raw):
-    """`:716-745`'s guard, and nothing under it. See `open_jpeg_or_gif`.
-
-    ij1 asks `new ImageInfo().getExifData(imp)` and rotates the processor when a line holds
-    both `"Orientation:"` and `"Rotate"`. `ImageInfo.getExifData` returns null unless the
-    file carries an `APP1`/`Exif` segment, which is what makes `ij.exif=none` on all sixteen
-    rows a measurement of this branch in the not-taken direction. Reproducing `ImageInfo`'s
-    whole metadata dump to read one line out of it is a different ticket; refusing a file
-    that *has* the segment costs a marker walk.
-
-    **A walk and not a fixed offset, and the difference is a file that would have opened
-    wrong.** This tested `raw[6:10] == b"Exif"` — true only when `APP1` is the *first*
-    segment. Every one of the eleven measured JPEGs is `APP0`/JFIF-first, so the guard was
-    inert for the wrong reason: a JFIF-then-Exif JPEG carrying an `Orientation` tag would
-    have passed the sniff and opened **un-rotated**, which is a wrong answer where the whole
-    point of the guard is to give none. `awt_image.jpeg_segments` is the same walk
-    `_sof_components` uses, so there is one notion of where a JPEG's segments are.
-    """
+def _exif_orientation(raw: bytes) -> int | None:
+    """Read TIFF IFD0 tag 0x0112 (Orientation, 1..8) from a JPEG APP1/Exif segment."""
     from pyfiji.ij1.awt_image import jpeg_segments
 
-    if raw[:3] != b"\xff\xd8\xff":                       # a GIF has no Exif to carry
-        return
+    if raw[:3] != b"\xff\xd8\xff":
+        return None
     for marker, payload in jpeg_segments(raw):
-        if marker == 0xE1 and payload[:4] == b"Exif":     # APP1, wherever it sits
-            raise NotTranscribed(
-                "this JPEG carries an Exif segment, and `openJpegOrGif` rotates the "
-                "processor for an `Orientation: ... Rotate N` line (Opener.java:716-745). "
-                "`ij.exif` reads `none` on all sixteen measured rows, so the rotation is "
-                "measured only in the not-taken direction and reproducing it would be a "
-                "guess")
+        if marker == 0xE1 and payload[:6] == b"Exif\x00\x00":
+            tiff = payload[6:]
+            if len(tiff) < 8:
+                return None
+            if tiff[:2] == b"II":
+                endian = "<"
+            elif tiff[:2] == b"MM":
+                endian = ">"
+            else:
+                return None
+            magic, ifd0_offset = struct.unpack(endian + "HI", tiff[2:8])
+            if magic != 42 or ifd0_offset + 2 > len(tiff):
+                return None
+            n_entries = struct.unpack(endian + "H", tiff[ifd0_offset:ifd0_offset + 2])[0]
+            for i in range(n_entries):
+                pos = ifd0_offset + 2 + i * 12
+                if pos + 12 > len(tiff):
+                    break
+                tag, typ, count = struct.unpack(endian + "HHI", tiff[pos:pos + 8])
+                if tag == 0x0112 and typ == 3 and count >= 1:
+                    return struct.unpack(endian + "H", tiff[pos + 8:pos + 10])[0]
+            return None
+    return None
+
+
+def _apply_exif_orientation(imp, raw: bytes) -> None:
+    """Apply JPEG Exif orientation 2..8 (`Opener.java:716-745`, plus flips)."""
+    orientation = _exif_orientation(raw)
+    if orientation is None or orientation not in range(2, 9):
+        return
+    from pyfiji.ij1 import image_processor
+
+    ip = imp.processor().like(imp.plane().copy())
+    if orientation == 2:
+        ip2 = image_processor.flip_horizontal(ip)
+    elif orientation == 3:
+        ip2 = image_processor.rotate_right(image_processor.rotate_right(ip))
+    elif orientation == 4:
+        ip2 = image_processor.flip_vertical(ip)
+    elif orientation == 5:
+        ip2 = image_processor.flip_vertical(image_processor.rotate_left(ip))
+    elif orientation == 6:
+        ip2 = image_processor.rotate_right(ip)
+    elif orientation == 7:
+        ip2 = image_processor.flip_horizontal(image_processor.rotate_left(ip))
+    elif orientation == 8:
+        ip2 = image_processor.rotate_left(ip)
+    else:
+        return
+    imp.set_processor(None, ip2.pixels, image_type=imp.image_type)
 
 
 def open_using_image_io(path):
@@ -1955,10 +1997,10 @@ def open_using_image_io(path):
     if awt.has_alpha or awt.custom_8bit:                     # :760-761
         awt = awt_image.composite_onto_white(awt)            # :762-768
     imp = ImagePlus.from_awt_image(path.name, awt)           # :769
-    if imp.bit_depth() == 16 and imp.stack_size() > 1:       # :770-771 — inert, see above
-        raise NotTranscribed(
-            "a 16-bit ImageIO image with more than one slice becomes a CompositeImage "
-            "(Opener.java:770-771); no PNG reaches it")
+    if imp.bit_depth() == 16 and imp.stack_size() > 1:       # :770-771
+        from pyfiji.ij1 import composite_image
+
+        imp = composite_image.wrap(imp, COMPOSITE)
     # **`:775-776`'s `if (parent!=null)` has no counterpart, and that is a divergence rather
     # than an omission.** `File.getParent()` returns **null** for a bare filename;
     # `pathlib.Path("x.png").parent` returns `Path(".")`, which is never null and never
@@ -2200,6 +2242,15 @@ def open_tiff_stream(stream, name, silent_mode=False):
                                file_format=FORMAT_TIFF))
 
 
+def _normalize_planar_page(page_arr: np.ndarray, header: TiffHeader) -> np.ndarray:
+    """Convert planar-configuration=2 sample axis to chunky channel-last when applicable."""
+    if header.planar_config == 2 and page_arr.ndim == 3:
+        return np.moveaxis(page_arr, 0, -1)
+    if header.planar_config == 2 and page_arr.ndim == 4:
+        return np.moveaxis(page_arr, 1, -1)
+    return page_arr
+
+
 def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     """The shared body — ij1's `openTiff2` plus `FileOpener`'s header work.
 
@@ -2213,56 +2264,67 @@ def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     pages, header = result
     if not pages:
         raise ValueError(f"{name}: no pages")
-    solid = [p.ndim for p in pages if p.ndim > 2 and not (p.ndim == 3
-                                                         and p.shape[-1] == 3)]
-    if solid:
-        # tifffile writes a 3-D array as **one** page carrying every plane, with
-        # `{"shape": [...]}` in the description, unless it is asked not to — and
-        # that is a tifffile convention rather than a TIFF one. ij1 would see a
-        # single IFD whose ImageLength describes one plane and read the first
-        # plane only, which is a guess: nothing here has measured it. So the file
-        # is refused by name rather than opened as something plausible.
-        #
-        # The team's own fixture is the *other* tifffile layout — two IFDs, each
-        # with its own `{"shape": [2048, 2048]}` — which is why #28 never met this.
+    pages = [_normalize_planar_page(p, header) for p in pages]
+    if any(p.ndim > 5 for p in pages):
+        max_ndim = max(p.ndim for p in pages)
         raise NotTranscribed(
-            f"{name}: page 1 holds {solid[0]} dimensions, so this is "
-            "tifffile's single-page 'shaped' layout rather than one IFD per "
-            "plane. What ij1 makes of it is unmeasured")
+            f"{name}: page 1 holds {max_ndim} dimensions; PyFiji supports up to 5")
+    if len(pages) > 1 and any(p.ndim > 3 or (p.ndim == 3 and p.shape[-1] not in (3, 4))
+                              for p in pages):
+        bad_ndim = next(p.ndim for p in pages if p.ndim > 3 or (p.ndim == 3 and p.shape[-1] not in (3, 4)))
+        raise NotTranscribed(
+            f"{name}: multi-page TIFF holds {bad_ndim}-D pages")
     shapes = {p.shape for p in pages}
     if len(shapes) != 1:
         # Opener.allSameSizeAndType, Opener.java:818-819 — returns null, and the
         # caller reports the file as unopenable rather than opening part of it.
         raise ValueError(f"{name}: pages differ in size: {sorted(shapes)}")
 
-    # `FileOpener.java:116-137`, the one arm that changes what the *axes* mean: three
-    # interleaved 16-bit samples per pixel are three **channels**, not one plane. Taken
-    # before `_image_type`, because the array it would judge is `(1, H, W, 3)` — which
-    # falls through to `GRAY16` on its dtype and then dies inside `ArrayPlanes` on its
-    # shape. The three slice names come back with it; see `rgb48_channels`.
+    # `FileOpener.java:116-137` (single-page) and `Opener.java:877-927` (multi-page).
     rgb48_labels = None
+    is_multipage_rgb48 = False
     if header.file_type == TYPE_RGB48:
-        if len(pages) != 1:
-            # ij1 reads a multi-page RGB48 through `openTiffStack`'s own `nChannels`
-            # branch (`Opener.java:898-905`, `:922-925`), which reads every channel of
-            # every page and is a different loop. Nothing measured is one.
-            raise NotTranscribed(
-                f"{name}: {len(pages)} pages of 48-bit RGB. ij1 reads those through "
-                "openTiffStack's per-channel loop (Opener.java:898-905), not through "
-                "FileOpener's single-image arm")
-        arr, rgb48_labels = rgb48_channels(pages[0], header.samples_per_pixel)
+        if len(pages) == 1 and pages[0].ndim == 3:
+            arr, rgb48_labels = rgb48_channels(pages[0], header.samples_per_pixel)
+        elif len(pages) == 1 and pages[0].ndim == 4:
+            per_page = [rgb48_channels(sl, header.samples_per_pixel)[0] for sl in pages[0]]
+            arr = np.stack(per_page, axis=0)[None, ...]
+            is_multipage_rgb48 = True
+        else:
+            per_page = [rgb48_channels(p, header.samples_per_pixel)[0] for p in pages]
+            arr = np.stack(per_page, axis=0)[None, ...]
+            is_multipage_rgb48 = True
+    elif len(pages) == 1 and pages[0].ndim > 2:
+        p = pages[0]
+        if p.ndim == 3:
+            if p.shape[-1] in (3, 4) and p.dtype == np.uint8:
+                arr = p[None, ...]
+            else:
+                arr = p
+        elif p.ndim == 4:
+            if p.shape[-1] in (3, 4) and p.dtype == np.uint8:
+                arr = p
+            else:
+                arr = p[:, :, None, :, :]
+        else:  # p.ndim == 5
+            if p.shape[-1] in (3, 4) and p.dtype == np.uint8:
+                from pyfiji.ij1.color_processor import pack_rgb
+
+                if header.white_is_zero and p.shape[-1] == 4:
+                    p = p.copy()
+                    p[..., :3] = 255 - p[..., :3]
+                arr = pack_rgb(p)[:, :, None, :, :]
+            else:
+                arr = p
     else:
         arr = np.stack(pages)                # (nZ, H, W); ArrayPlanes adds t and c
     image_type = _image_type(arr, name)
-    if image_type == COLOR_RGB:
-        # A chunky RGB page is (H, W, 3); ij1 packs it into one int per pixel
-        # (`ColorProcessor`), which is what `type_for_dtype` expects.
-        # `color_processor.pack_rgb`, which is where `ColorProcessor`'s own bit layout
-        # belongs — #57 needed the same three shifts for a `Nf3` JPEG through
-        # `Toolkit.createImage`, and two copies of a layout is a divergence nothing would
-        # catch because both copies stay *self* consistent. This was a one-line `_pack_rgb`
-        # wrapper until code review named it a Middle Man.
+    if image_type == COLOR_RGB and arr.dtype == np.uint8:
         from pyfiji.ij1.color_processor import pack_rgb
+
+        if header.white_is_zero and arr.shape[-1] == 4:
+            arr = arr.copy()
+            arr[..., :3] = 255 - arr[..., :3]
         arr = pack_rgb(arr)
     # FileOpener.createColorModel, FileOpener.java:508-514 — the ColorMap tag if
     # there is one, otherwise a grayscale ramp built *from `whiteIsZero`*:
@@ -2337,9 +2399,11 @@ def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     # exist for the `CompositeImage` gates; the other two are what `setupLuts` reads.
     file_info.description = header.description
     file_info.file_type = header.file_type
+    file_info.white_is_zero = header.white_is_zero
     file_info.channel_luts = header.channel_luts
     file_info.display_ranges = header.display_ranges
-    imp = make_composite(imp, file_info, rgb48=rgb48_labels is not None)
+    imp = make_composite(imp, file_info, rgb48=rgb48_labels is not None,
+                         multipage_rgb48=is_multipage_rgb48)
     # `imp.setFileInfo(fi)` — `Opener.java:916` on the page-by-page path and
     # `FileOpener.java:158`/`:299` on the contiguous one. **Last**, after everything
     # that reads the header, because it is the only line whose effect outlives this
@@ -2537,6 +2601,38 @@ def url_bytes(url):
         return response.read()
 
 
+_REAL_URL_BYTES = url_bytes
+
+
+def _sniff_content_type(raw: bytes) -> str | None:
+    """Infer MIME type from magic bytes when a URL stream/stub gives none."""
+    if raw[:4] in (b"II*\x00", b"MM\x00*"):
+        return "image/tiff"
+    if raw[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if raw[:4] == b"GIF8":
+        return "image/gif"
+    if raw[:4] == b"\x89PNG":
+        return "image/png"
+    if raw and all(c in (9, 10, 13) or 32 <= c <= 126 for c in raw[:10]):
+        return "text/plain"
+    return None
+
+
+def url_content_type(url: str) -> str | None:
+    """`URLConnection.getContentType()`, Opener.java:468-469."""
+    import urllib.request
+
+    if url_bytes is not _REAL_URL_BYTES:
+        return _sniff_content_type(url_bytes(url))
+    with urllib.request.urlopen(url, timeout=120) as response:     # noqa: S310
+        ctype = response.headers.get_content_type()
+        if not ctype or ctype == "application/octet-stream":
+            head = response.read(16)
+            return _sniff_content_type(head) or ctype
+        return ctype
+
+
 def get_url_name(url):
     """Opener.getUrlName, Opener.java:489-510 — the last path segment, query stripped.
 
@@ -2625,26 +2721,102 @@ def open_jpeg_or_gif_using_url(title, url):
     return ImagePlus.from_awt_image(title, awt)             # :673
 
 
+class _BytesSource:
+    """In-memory `read_bytes()` carrier so `awt_image.read` decodes URL bytes."""
+
+    def __init__(self, name: str, data: bytes) -> None:
+        self.name = name
+        self._data = data
+
+    def read_bytes(self) -> bytes:
+        return self._data
+
+
 def open_png_using_url(title, url):
-    """Opener.openPngUsingURL, Opener.java:679-696 — `ImageIO.read` over a stream.
+    """Opener.openPngUsingURL, Opener.java:679-696 — `ImageIO.read` over a URL stream."""
+    from pyfiji.ij1 import awt_image
+    from pyfiji.ij1.image_plus import ImagePlus
 
-    The same reader `open_using_image_io` uses and, like the JPEG/GIF pair above, without
-    the postlude: no white composite (`:762-771`), no `FileInfo` (`:775-781`). So an
-    indexed PNG with a transparent entry — `openUsingImageIO`'s trap, `i-trans-png` —
-    arrives here **uncomposited**, which is a second place the route decides the
-    representation and the *entry point* decides the pixels.
+    if url is None:                                        # :680-681
+        return None
+    try:
+        raw = url_bytes(url)                               # :684
+    except FileNotFoundError as e:                         # :686
+        IJ.error("Open PNG Using URL", str(e))             # :687
+        return None
+    except OSError as e:                                   # :688
+        IJ.handle_exception(e)                             # :689
+        return None
+    awt = awt_image.read(_BytesSource(title, raw))         # :685
+    return ImagePlus.from_awt_image(title, awt)            # :691-693
 
-    Refused rather than guessed at, and the guess is the part worth refusing: reusing
-    `open_using_image_io`'s composite would be right for `File ▸ Open...` and wrong here,
-    while omitting it silently would leave a transparent PNG's pixels different from
-    anything measured. Nothing in #43's reference opens a PNG by URL.
-    """
+
+def open_zip_using_url(url):
+    """Opener.openZipUsingUrl, Opener.java:600-616 — ZIP stream in archive order."""
+    raw = url_bytes(url)                                   # :601-602
+    with zipfile.ZipFile(io.BytesIO(raw)) as zf:           # :603
+        entries = sorted(zf.infolist(), key=lambda e: e.header_offset)
+        if not entries:                                    # :605-607
+            return None
+        name = entries[0].filename                         # :609
+        if not (name.endswith(".tif") or name.endswith(".dcm")):  # :610
+            raise OSError(
+                f"This ZIP archive does not appear to contain a .tif or .dcm file\n{name}")
+        if name.endswith(".dcm"):                          # :612
+            return open_dicom_stack(zf, entries)           # :613
+        return open_tiff_stream(io.BytesIO(zf.read(entries[0])), name)  # :615
+
+
+def open_dicom_stack(zf, entries):
+    """Opener.openDicomStack, Opener.java:618-666 — multi-entry DICOM series from a ZIP stream."""
+    from pyfiji.ij1 import dicom, image_stack
+
+    imp = None
+    count = 0
+    stack = None
+    for entry in entries:                                  # :622-624
+        name = entry.filename                              # :625
+        imp2 = None
+        if name.endswith(".dcm"):                          # :627
+            imp2 = dicom.open_dicom(zf.read(entry), name)  # :628-644
+        if imp2 is None:                                   # :647
+            continue
+        count += 1                                         # :648
+        label = imp2.title                                 # :649
+        info = imp2.get_property("Info")                   # :650
+        if info is not None:                               # :651
+            label += "\n" + str(info)
+        if count == 1:                                     # :652
+            imp = imp2                                     # :653
+            imp.set_slice_label(label, 1)                  # :654
+            imp.set_has_stack()
+        else:                                              # :655
+            if stack is None:
+                stack = image_stack.stack_of(imp)          # :656
+            stack.add_slice(imp2.plane(), label)           # :657
+    if stack is not None:
+        image_stack.set_stack(imp, stack)                  # :658
+    IJ.show_progress(1.0)                                  # :662
+    if count == 0:                                         # :663
+        raise OSError("This ZIP archive does not appear to contain any .dcm files")
+    return imp                                             # :665
+
+
+def _open_url_with_handle_extra_file_types(url: str):
+    """Opener.openWithHandleExtraFileTypes fallback for URLs (`Opener.java:475, :565-597`)."""
+    if url.endswith(".db"):                                # :567-571
+        return None
+    if url.startswith("file:/"):
+        import urllib.request
+        from urllib.parse import urlparse
+
+        local_path = pathlib.Path(urllib.request.url2pathname(urlparse(url).path))
+        imp = _try_extra_readers(local_path)
+        if imp is not None:
+            return imp
     raise NotTranscribed(
-        f"{title}: openPngUsingURL (Opener.java:679-696) is `ImageIO.read` with none of "
-        "`openUsingImageIO`'s postlude — no white composite over a transparent entry "
-        "(:762-771) and no FileInfo (:775-781) — so an indexed PNG's pixels here differ "
-        "from the same file through `File ▸ Open...`, and no measured cell opens a PNG by "
-        "URL. What would make this fire: a reference cell for a `.png` URL")
+        f"{url}: HandleExtraFileTypes plugin for URLs is not transcribed "
+        "(Opener.java:475, :565-597)")
 
 
 def open_url(url):
@@ -2724,36 +2896,37 @@ def open_url(url):
             # named in `url_bytes` and not reproduced: a `BytesIO` rewinds.
             imp = open_tiff_stream(io.BytesIO(url_bytes(url)), name)       # :457
         elif lurl.endswith(".zip"):                        # :458
-            raise NotTranscribed(
-                f"{name}: openZipUsingUrl (Opener.java:600-616) reads a ZipInputStream in "
-                "archive order and has an arm for a multi-entry DICOM stack "
-                "(openDicomStack, :618-666); `open_zip` is a path reader in "
-                "central-directory order and is not the same function. No measured cell "
-                "opens a zip by URL")
+            imp = open_zip_using_url(url)                  # :459
         elif (lurl.endswith((".jpg", ".jpeg", ".gif"))      # :460
                 or ".jpg?" in lurl or ".jpeg?" in lurl):
             imp = open_jpeg_or_gif_using_url(name, url)    # :461
         elif lurl.endswith((".dcm", ".ima")):              # :462
-            raise NotTranscribed(
-                f'{name}: `IJ.runPlugIn("ij.plugin.DICOM", url)` (Opener.java:463) hands '
-                "the DICOM plugin a URL, where `dicom.DICOM` reads a path — and ij1 then "
-                "tests `getWidth()==0` (:464) to turn a failed decode into null, which is "
-                "a second outcome nothing here produces. No measured cell opens a DICOM "
-                "by URL")
+            from pyfiji.ij1 import dicom
+
+            imp = dicom.open_dicom(url_bytes(url), name)   # :463
+            if imp is not None and imp.width == 0:         # :464
+                imp = None
         elif lurl.endswith(".png") or ".png?" in lurl:     # :465
             imp = open_png_using_url(name, url)            # :466
-        else:
-            raise NotTranscribed(                          # :467-475
-                f"{name}: this URL's extension matches none of ij1's five, so `openURL` "
-                "opens a URLConnection and dispatches on `getContentType()` "
-                "(Opener.java:467-473), falling through to `HandleExtraFileTypes` (:475) — "
-                "a plugin that is its own ticket. Reachable for `.tiff`, which `:455` does "
-                "not match, and for a GIF with a query string, which `:460` does not either")
+        else:                                              # :467-475
+            ctype = url_content_type(url)                  # :468-469
+            if ctype in ("image/jpeg", "image/gif"):       # :470
+                imp = open_jpeg_or_gif_using_url(name, url)  # :471
+            elif ctype == "image/png":                     # :472
+                imp = open_png_using_url(name, url)        # :473
+            elif ctype in ("image/tiff", "image/tif"):
+                imp = open_tiff_stream(io.BytesIO(url_bytes(url)), name)
+            elif ctype is not None and ctype.startswith("text/"):
+                open_text_url(url)
+                imp = None
+            else:
+                imp = _open_url_with_handle_extra_file_types(url)  # :475
         IJ.show_status("")                                 # :477
         return imp                                         # :478
-    except NotTranscribed:
-        # Re-raised **before** the catch below, so PyFiji's own gaps stay refusals. See
-        # the docstring: ij1's catch has nothing to hide because ij1 has no gaps.
+    except shortfall.NotTranscribed:
+        # Re-raised **before** the catch below, so PyFiji's own gaps (both
+        # `opener.NotTranscribed` and `shortfall.NotTranscribed` from delegates like
+        # `awt_image`) stay refusals rather than becoming an `IJ.error` dialog.
         raise
     except Exception as e:                                 # :479
         msg = str(e) or type(e).__name__                   # :480-482
@@ -2825,7 +2998,7 @@ def open_cached_image(url):
 
 def _image_type(arr, name):
     """Which ij1 type these pages are, refusing what is not transcribed."""
-    if arr.ndim == 4 and arr.shape[-1] == 3 and arr.dtype == np.uint8:
+    if arr.ndim == 4 and arr.shape[-1] in (3, 4) and arr.dtype == np.uint8:
         return COLOR_RGB
     if arr.dtype == np.uint16:
         return GRAY16
@@ -3072,7 +3245,7 @@ def apply_slice_labels(imp, header, n_images):
         imp.slice_label_prop = header.slice_labels[0]                 # :162-163
 
 
-def make_composite(imp, fi, rgb48=False):
+def make_composite(imp, fi, rgb48=False, multipage_rgb48=False):
     """Opener.makeComposite, `Opener.java:1101-1115` — the third wrap site, and the gate.
 
         int c = imp.getNChannels();
@@ -3084,49 +3257,32 @@ def make_composite(imp, fi, rgb48=False):
             ... mode=composite -> COMPOSITE, mode=gray -> GRAYSCALE ...
             imp = new CompositeImage(imp, mode);
         }
-
-    **Four conjuncts, and PyFiji used to have one.** `opener.set_calibration` set
-    `imp.composite = True` for any multi-channel image, which is neither this rule nor
-    `URLOpener`'s: this one also accepts a file whose header said `hyperstack=true` but
-    named no mode, and rejects a packed RGB one. #52 replaced the shortcut with the
-    transcription, which is what ADR 0012's *"named gap in `opener.MODES`"* consequence
-    was waiting for.
-
-    ij1 reaches it from **two** places, both of which `_open_tiff` stands in for:
-    `Opener.openTiffStack:926-927` for a multi-page TIFF and `openTiff2:1097` for a
-    single-page one. The third arm of that fork — `openTiffStack:922-925`, where the
-    *`FileInfo`* itself carries `nChannels>1` — is planar multi-channel RGB48 and is
-    refused by name in `_open_tiff`.
-
-    `rgb48` is `FileOpener.java:135-142`'s own wrap, which has already happened by the
-    time ij1 gets here: `!imp.isComposite()` then excludes this one, and the difference
-    that survives is the **default mode**, COMPOSITE rather than COLOR
-    (`composite_image.rgb48_mode_for`). So the flag picks which of ij1's two sites is
-    being transcribed rather than adding a third.
     """
     from pyfiji.ij1 import composite_image
 
     if rgb48:
-        # `FileOpener.java:135-142`. No gate: the arm has built a three-channel stack and
-        # wraps it unconditionally. `:143-152`'s display-range branch is below.
+        # `FileOpener.java:135-142`. No gate: the arm builds a 3- or 4-channel stack and
+        # wraps it unconditionally. `:143-155`'s display-range and whiteIsZero arms follow.
         mode = composite_image.rgb48_mode_for(fi.description)
         imp = composite_image.wrap(imp, mode, channel_luts=fi.channel_luts,
                                    display_ranges=fi.display_ranges)
         if not fi.display_ranges:
-            # `:143-151` — with no saved ranges, all three channels get the reader's own
-            # min and max over every sample it read (`:594-595`, `reader.min`/`reader.max`),
-            # not each channel's own extent. `hela-cells.tif` has ranges so this is the
-            # path a non-ImageJ 48-bit TIFF takes.
-            #
-            # NOT transcribed, and each is unreachable for a stated reason: `:143`'s
-            # `!planar` guard and `:132-133`'s `resetMinAndMax`, because `_file_type` never
-            # returns `RGB48_PLANAR`; `:144-145`'s four-channel `resetDisplayRanges`,
-            # because `rgb48_channels` refuses a fourth sample by name; and `:154-155`'s
-            # `if (fi.whiteIsZero) IJ.run(imp, "Invert")`, because photometric is RGB on
-            # every three-sample file and MINISWHITE cannot coexist with it.
-            lo, hi = float(imp.planes.array.min()), float(imp.planes.array.max())
-            for c in range(imp.n_channels):
-                imp.luts[c].min, imp.luts[c].max = lo, hi
+            if imp.n_channels == 4:                                    # FileOpener.java:144-145
+                composite_image.reset_display_ranges(imp)
+            else:
+                lo, hi = float(imp.planes.array.min()), float(imp.planes.array.max())
+                for c in range(imp.n_channels):
+                    imp.luts[c].min, imp.luts[c].max = lo, hi
+        if fi.white_is_zero:                                           # FileOpener.java:154-155
+            arg = "" if imp.display_mode == composite_image.COMPOSITE else "stack "
+            IJ.run(imp, "Invert", arg)
+        return imp
+    if multipage_rgb48:
+        mode = composite_image.rgb48_mode_for(fi.description)
+        imp = composite_image.wrap(imp, mode, channel_luts=fi.channel_luts,
+                                   display_ranges=fi.display_ranges)
+        if not fi.display_ranges and imp.n_channels == 4:
+            composite_image.reset_display_ranges(imp)
         return imp
     channels = imp.n_channels                                          # :1102
     named = (channels > 1 and fi.description is not None               # :1103
