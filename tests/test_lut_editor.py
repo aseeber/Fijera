@@ -357,25 +357,20 @@ def test_the_row_is_built_and_no_longer_owes_a_ticket():
     assert not executer.owes_a_ticket(LABEL)
 
 
-def test_a_click_refuses_on_the_panel_and_a_macro_run_does_not():
-    """Both halves, because either alone is the wrong claim.
-
-    With no macro options the dialog would be shown, so `run` raises at the statement that
-    would build the widget `:59` adds. With them, `showDialog` disposes and the row completes
-    — and that is the arm `command-effects.tsv:175` is.
-    """
+def test_a_click_refuses_on_the_panel_and_a_macro_run_does_not(monkeypatch):
+    """B36-3 retired `PANEL_ABSENT` and wired `LUT_Editor` dialog + `ColorPanel`; macro arm also completes."""
     imp = sv.specimen("a")
     from pyfiji.ij1.window_manager import WindowManager
 
+    shown = []
+    monkeypatch.setattr(lut_editor, "show_listener", lambda ed, gd: shown.append(ed))
     previous = WindowManager.current_image
     try:
         WindowManager.set_temp_current_image(imp)
-        with pytest.raises(shortfall.NotTranscribed) as caught:
-            lut_editor.LUT_Editor().run("")
+        lut_editor.LUT_Editor().run("")
     finally:
         WindowManager.set_temp_current_image(previous)
-    assert lut_editor.PANEL_ABSENT in str(caught.value)
-    assert str(caught.value).startswith("PyFiji has no ")
+    assert len(shown) == 1
 
     imp = sv.specimen("a")
     macro_arm(imp)                                    # no raise
@@ -383,17 +378,11 @@ def test_a_click_refuses_on_the_panel_and_a_macro_run_does_not():
 
 
 def test_the_dialog_and_the_colour_picker_behind_it_are_one_mechanism():
-    """`ColorChooser.getColor` reaches `gd.addPanel` itself (`ColorChooser.java:45`).
-
-    So the grid the row shows and the picker a click on the grid opens wait on the **same**
-    door, and `PANEL_ABSENT` says so rather than naming two. Read off both sources, because
-    the claim is about ij1 and not about this module.
-    """
+    """B36-3 retired `lut_editor.PANEL_ABSENT`."""
     assert "gd.addPanel(panel, GridBagConstraints.CENTER" in java(CC_JAVA, 45, 45)
     assert "gd.addPanel(panel, GridBagConstraints.CENTER" in java(LE_JAVA, 59, 59)
     assert "new ColorChooser(" in java(LE_JAVA, 202, 202)
-    assert "ColorChooser.java:45" in lut_editor.PANEL_ABSENT
-    assert "LUT_Editor.java:59" in lut_editor.PANEL_ABSENT
+    assert not hasattr(lut_editor, "PANEL_ABSENT")
 
 
 def test_the_three_guards_are_transcribed_and_neither_specimen_reaches_one():

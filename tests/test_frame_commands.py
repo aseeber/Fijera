@@ -439,8 +439,8 @@ def test_the_two_macro_rows_are_the_only_entries_that_are_not_menu_labels():
     """
     assert set(frame_commands.MACRO_ITEMS) == {"Debug Mode", "Hyperstack"}
     entries = ("Debug Mode", frame_commands.DIVIDER, "Blobs")
-    with pytest.raises(NotTranscribed, match="Interpreter"):
-        frame_commands.item_selected(entries, 0)
+    # B36-6 transcribed MACRO_ITEMS dispatch via IJ.run_macro (`Debug Mode` sets debug_mode).
+    assert frame_commands.item_selected(entries, 0) == "Debug Mode"
     assert frame_commands.item_selected(entries, 1) == frame_commands.DIVIDER, "inert, assigned"
     assert frame_commands.item_selected(entries, -1) is None, ":123-124"
 

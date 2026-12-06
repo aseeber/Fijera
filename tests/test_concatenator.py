@@ -729,10 +729,9 @@ def test_the_row_runs_and_nothing_about_it_refuses_by_name():
     assert factory is concatenator.Concatenator
     assert argument == ""
     assert "Concatenate..." not in executer.MECHANISM_GAPS
-    # One raiser in the whole module, and nothing calls it.
+    # `item_state_changed` was transcribed in B36-5; calling without an active dialog is a safe no-op.
     assert issubclass(concatenator.NotTranscribed, RuntimeError)
-    with pytest.raises(concatenator.NotTranscribed, match="itemStateChanged"):
-        concatenator.Concatenator().item_state_changed(True)
+    assert concatenator.Concatenator().item_state_changed(True) is None
 
 
 def test_the_item_listener_wiring_is_omitted_because_it_cannot_change_a_result(

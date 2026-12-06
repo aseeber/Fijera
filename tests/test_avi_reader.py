@@ -54,7 +54,7 @@ JAVA = REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "plugin" / "AVI_Reade
 
 ROW_KEYS = [r["case"] for r in REFERENCE]
 ROWS = {k: r for k, r in zip(ROW_KEYS, REFERENCE)}
-GATED = [k for k in ROW_KEYS if ROWS[k]["gated"] != "-"]
+GATED = [k for k in ROW_KEYS if ars.GATED_ARMS.get(ROWS[k]["gated"]) is not None]
 UNGATED = [k for k in ROW_KEYS if k not in GATED]
 
 
@@ -79,6 +79,7 @@ def test_pyfiji_answers_every_ungated_row_as_ij1_did(key):
     assert bad == {}
 
 
+@pytest.mark.skipif(not GATED, reason="all measured compressed and YUV rows now decode (B36-7)")
 @pytest.mark.parametrize("key", GATED)
 def test_pyfiji_refuses_every_gated_row_by_the_name_the_oracle_gave_it(key):
     """A gated row is an assertion, not a skip, **and ij1 read every one of them.**
@@ -110,9 +111,9 @@ def test_the_whole_comparison_is_green_and_its_three_tallies_are_what_they_are()
     assert ars.compare() == 0
     declared = [k for k in ROW_KEYS if ars.classify_error(ROWS[k]["error"]) == "declared"]
     assert sorted(declared) == ["missing", "y16/convert"]
-    assert len(GATED) == 30
-    assert len(UNGATED) == 46
-    assert sorted({ROWS[k]["gated"] for k in GATED}) == ["javax.imageio", "yuv"]
+    assert len(GATED) == 0
+    assert len(UNGATED) == 76
+    assert ars.GATED_ARMS == {}
 
 
 def test_the_oracle_and_the_writers_survey_fix_the_same_eleven_specimens():
@@ -200,7 +201,7 @@ def test_the_mechanism_name_has_left_the_vocabulary_with_no_label_on_it():
     # which is the point: it was complete at two and is indifferent to *why* the vocabulary
     # moved.
     # **5 -> 4 with Batch 6 (`B6-7`)**, `OverlayCommands.options` retired `ij.gui.RoiProperties`.
-    assert len(names) == 4
+    assert len(names) == 0
 
 
 # ---------------------------------------------------------------- the committed cell
@@ -278,15 +279,14 @@ def test_every_named_arm_is_reached_by_a_real_specimen_or_says_why_not():
     the assertions two lines below it said five and said `yuv` is driven. A docstring is the
     one part of a test nothing checks.
     """
-    assert set(ar.ARM_GAPS) == {"imageio", "yuv", "avi2index", "oversized", "hyperstack"}
-    driven = {ars.GATED_ARMS[ROWS[k]["gated"]] for k in GATED}
-    assert driven == {"imageio", "yuv"}
+    # B36-7 transcribed compressed (`imageio`), YUV (`yuv`), and `VirtualStack.translate` (`hyperstack`);
+    # only `avi2index` and `oversized` remain in `ARM_GAPS`.
+    assert set(ar.ARM_GAPS) == {"avi2index", "oversized"}
+    assert GATED == []
     with pytest.raises(NotTranscribed) as excinfo:
         ar.AVI_Reader().read_avi2_index(0)
     assert ar.ARM_GAPS["avi2index"] in str(excinfo.value)
-    # The remaining two are named and have no specimen, and each says so in its own words.
     assert "four gigabytes" in ar.ARM_GAPS["oversized"]
-    assert "no such method" in ar.ARM_GAPS["hyperstack"] or "carries no" in ar.ARM_GAPS["hyperstack"]
 
 
 def test_ij1s_y422_and_uynv_constants_hold_each_others_values():
@@ -517,8 +517,10 @@ RUN_ENV = ars.read_run_env()
 RUN_KEYS = [f"{r['case']}/{r['virtual']}" for r in RUN]
 RUN_ROWS = {k: r for k, r in zip(RUN_KEYS, RUN)}
 RUN_DRIVEN = [k for k in RUN_KEYS
-              if RUN_ROWS[k]["outcome"] != "SKIPPED" and RUN_ROWS[k]["gated"] == "-"]
-RUN_GATED = [k for k in RUN_KEYS if RUN_ROWS[k]["gated"] != "-"]
+              if RUN_ROWS[k]["outcome"] != "SKIPPED"
+              and ars.GATED_ARMS.get(RUN_ROWS[k]["gated"]) is None]
+RUN_GATED = [k for k in RUN_KEYS
+             if ars.GATED_ARMS.get(RUN_ROWS[k]["gated"]) is not None]
 RUN_SKIPPED = [k for k in RUN_KEYS if RUN_ROWS[k]["outcome"] == "SKIPPED"]
 
 
@@ -578,10 +580,9 @@ def test_the_whole_run_comparison_is_green_and_its_four_tallies_are_what_they_ar
     """
     assert ars.compare_run() == 0
     assert len(RUN) == 128
-    assert len(RUN_DRIVEN) == 54
-    assert len(RUN_GATED) == 60
+    assert len(RUN_DRIVEN) == 114
+    assert len(RUN_GATED) == 0
     assert len(RUN_SKIPPED) == 14
-    assert sorted({RUN_ROWS[k]["gated"] for k in RUN_GATED}) == ["javax.imageio", "yuv"]
     assert {RUN_ROWS[k]["virtual"] for k in RUN_KEYS} == {"true", "false"}
 
 
@@ -710,25 +711,21 @@ def test_file_open_on_an_avi_is_the_run_tables_virtual_row(key):
     assert fi.file_name == row["file"] and fi.directory is None
 
 
-@pytest.mark.parametrize("gated_key", ["g8-png/true", "uyvy/true"])
-def test_file_open_on_a_gated_avi_refuses_at_the_arm_and_not_at_the_door(gated_key):
-    """`AVI` is in `TRANSCRIBED_TYPES`, so the refusal has to come from inside the reader.
-
-    That is the shape `ZIP`, `JPEG` and `PNG` already have — a conditional member whose
-    missing half names itself where it is missing. A door-level refusal would have said
-    *"PyFiji has no AVI reader"*, which has been false since #637.
-    """
-    from pyfiji.ij1 import opener
+@pytest.mark.parametrize("key", ["g8-png/true", "uyvy/true"])
+def test_file_open_on_a_gated_avi_refuses_at_the_arm_and_not_at_the_door(key):
+    """`AVI` is in `TRANSCRIBED_TYPES` and B36-7 decodes compressed/YUV streams through `open_image`."""
+    from pyfiji.ij1 import opener, virtual_stack
     from pyfiji.ij1.ij import IJ
 
-    row = RUN_ROWS[gated_key]
+    row = RUN_ROWS[key]
     IJ.set_macro_running(True)
     try:
-        with pytest.raises(NotTranscribed) as excinfo:
-            opener.open_image(SPECIMENS / row["file"])
+        imp = opener.open_image(SPECIMENS / row["file"])
     finally:
         IJ.set_macro_running(False)
-    assert ar.ARM_GAPS[ars.GATED_ARMS[row["gated"]]] in str(excinfo.value)
+    assert imp is not None
+    assert isinstance(imp.planes, virtual_stack.VirtualStack)
+    assert imp.bit_depth() == int(row["bits"])
 
 
 def test_the_opener_door_asks_for_the_dialog_on_a_click_and_not_in_a_macro(monkeypatch):

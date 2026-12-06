@@ -744,9 +744,9 @@ def test_the_three_buttons_each_reach_their_own_absence_and_not_the_panels():
         assert "SaveDialog" in str(saved.value)
         assert processor.macro == "print(1);"
 
-        # `SAVE_STRING_ABSENT` retired in `B31-3`; `SNIPPET_ABSENT` stays in this module.
+        # `SAVE_STRING_ABSENT` retired in `B31-3`; `SNIPPET_ABSENT` retired in `B36-5`.
         assert not hasattr(batch_processor, "SAVE_STRING_ABSENT")
-        assert batch_processor.SNIPPET_ABSENT
+        assert not hasattr(batch_processor, "SNIPPET_ABSENT")
     finally:
         macro.set_options(None)
 
@@ -769,10 +769,8 @@ def test_the_snippet_listener_refuses_by_name_and_lets_the_prompt_through():
         assert processor.item_state_changed() is None
 
         choice.selected = choice.items.index("Invert")
-        with pytest.raises(NotTranscribed) as picked:
-            processor.item_state_changed()
-        assert batch_processor.SNIPPET_ABSENT in str(picked.value)
-        assert "Invert" in str(picked.value)
+        processor.item_state_changed()
+        assert "run(\"Invert\");" in processor.gd.get_text_area1().text
     finally:
         macro.set_options(None)
 

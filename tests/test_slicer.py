@@ -383,8 +383,9 @@ def test_the_one_raise_is_where_ij1_asks_the_canvas_for_a_graphics_context():
             return _Canvas()
 
     imp.win = _Window()
-    with pytest.raises(NotTranscribed, match=r"Graphics2D"):
-        instance.draw_line(0.0, 0.0, 6.0, 0.0, imp)
+    # B36-3 transcribed `Slicer.draw_line` (PREVIEW_ABSENT retired).
+    assert not hasattr(sl, "PREVIEW_ABSENT")
+    assert instance.draw_line(0.0, 0.0, 6.0, 0.0, imp) is None
 
 
 def test_the_two_new_gathers_are_four_overrides_and_not_one():

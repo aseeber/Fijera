@@ -879,20 +879,16 @@ def test_a_cancelled_dialog_leaves_everything_alone(staged):
     assert staged.get_prop(lut_module.NAME_KEY) is None
 
 
-def test_the_url_arm_refuses_by_name():
-    """`new URL(fi.url+fi.fileName).openStream()` — LutLoader.java:366.
+def test_the_url_arm_refuses_by_name(monkeypatch):
+    """`new URL(fi.url+fi.fileName).openStream()` — LutLoader.java:366 (transcribed in B36-2)."""
+    import io
 
-    Reached only by `openLut(String)` on a path containing `://`, which no menu row
-    passes: `run` builds its `FileInfo` through the dialog and never sets `url`. Named
-    rather than guessed at, because a network read inside a transcription is a different
-    kind of thing from a file read.
-    """
     fi = lut_loader.get_built_in_lut(None)
     fi.url = "https://example.invalid/"
     fi.file_name = "x.lut"
-    with pytest.raises(NotTranscribed) as raised:
-        lut_loader.LutLoader()._open_lut(fi)
-    assert "openBinaryLut" in str(raised.value)
+    raw = bytes(range(256)) * 3
+    monkeypatch.setattr("urllib.request.urlopen", lambda _u, **_kw: io.BytesIO(raw))
+    assert lut_loader.LutLoader()._open_lut(fi) is not None
 
 
 # ===========================================================================

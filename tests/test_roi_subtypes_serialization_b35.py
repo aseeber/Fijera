@@ -57,7 +57,8 @@ def _reset_windows() -> None:
 
 @pytest.fixture(autouse=True)
 def _clean_b35_state():
-    roi_mod.set_color(roi_mod.ROI_COLOR)
+    saved_roi_color = roi_mod.ROI_COLOR
+    roi_mod.set_color((255, 255, 0))
     toolbar.set_tool(toolbar.RECTANGLE)
     toolbar.oval_type = toolbar.OVAL_ROI
     toolbar.set_background_color((255, 255, 255))
@@ -98,6 +99,7 @@ def _clean_b35_state():
     recorder.command_name = None
     IJ.logs.clear()
     _reset_windows()
+    roi_mod.set_color(saved_roi_color)
 
 
 def _refusing_defs(path: pathlib.Path) -> set[str]:
@@ -141,8 +143,8 @@ def _refusing_defs(path: pathlib.Path) -> set[str]:
     "rel_name, expected",
     [
         ("file_saver.py", set()),
-        ("image_roi.py", {"set_zero_transparent", "get_processor", "draw"}),
-        ("roi.py", {"start_paste", "draw_roi", "draw_pixels", "get_group_color"}),
+        ("image_roi.py", set()),
+        ("roi.py", {"get_group_color"}),
         ("shape_roi.py", set()),
         ("roi_decoder.py", set()),
         ("roi_encoder.py", set()),

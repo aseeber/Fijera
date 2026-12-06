@@ -236,12 +236,22 @@ def test_an_entry_nobody_timed_is_stamped_when_its_header_is_written():
 
 
 def test_stored_and_zip64_refuse_by_name():
-    """The two absences, each raising where it would otherwise write a format no reference
-    in this tree grades."""
+    """`STORED` was transcribed in B36-2; >4 GiB `zip64` still refuses by name."""
+    import zlib
+
+    data = b"abcd"
     entry = zos.ZipEntry("x.tif")
     entry.method = zos.STORED
-    with pytest.raises(NotTranscribed, match="STORED"):
-        zos.ZipOutputStream(io.BytesIO()).put_next_entry(entry)
+    entry.size = len(data)
+    entry.csize = len(data)
+    entry.crc = zlib.crc32(data) & 0xFFFFFFFF
+    buf = io.BytesIO()
+    s = zos.ZipOutputStream(buf)
+    s.put_next_entry(entry)
+    s.write(data)
+    s.finish()
+    assert len(buf.getvalue()) > 0
+    s.close()
 
     stream = zos.ZipOutputStream(io.BytesIO())
     stream.put_next_entry(zos.ZipEntry("x.tif"))

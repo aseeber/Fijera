@@ -1028,38 +1028,56 @@ def test_a_refusing_button_reports_rather_than_vanishing_into_qt():
     manager = roi_manager.get_instance()
     IJ.logs.clear()
 
-    # Batch 30 (B30-4) built "AND"/"OR"/"XOR"; trigger a still-unbuilt popup action ("Options...")
-    # through its Qt action slot to verify the slot catch -> IJ.logs report.
+    # All 24 popup items are wired as of B36-4; verify Qt's _action_performed still catches
+    # any NotTranscribed raised inside a handler and reports it via executer.report_shortfall
+    # without touching the ROI list, while normal Options... runs via macro options.
+    import pytest
+    from pyfiji.ij1 import macro
+
     opts_actions = [a for a in manager.window.popup.actions() if a.text() == "Options..."]
     assert len(opts_actions) == 1
-    opts_actions[0].trigger()
+    orig = manager.action_performed
+
+    def _boom(cmd):
+        if cmd == "Options...":
+            raise NotTranscribed("Options... probe")
+        return orig(cmd)
+
+    manager.action_performed = _boom
+    try:
+        opts_actions[0].trigger()
+    finally:
+        manager.action_performed = orig
     assert len(IJ.logs) == 1
-    assert "Options..." in IJ.logs[0]
-    assert "PyFiji has no " in IJ.logs[0]
+    assert "Options... probe" in IJ.logs[0]
     assert manager.get_count() == 0
+
+    macro.set_options(" ")
+    try:
+        assert manager.action_performed("Options...") is None
+    finally:
+        macro.set_options(None)
 
 
 def test_every_popup_item_refuses_and_six_of_them_name_a_method_of_this_class():
-    """`addPopupMenu:177-200`'s twenty-four popup items: `POPUP_METHODS` emptied as of `B30-4`."""
+    """`addPopupMenu:177-200`'s twenty-four popup items: all 24 POPUP_ITEMS wired as of B36-4."""
+    from pyfiji.ij1 import macro
+
     executer.run(MANAGER_ROW)
     manager = roi_manager.get_instance()
     assert set(roi_manager.POPUP_METHODS) == set()
     assert len(roi_manager.POPUP_METHODS) == 0
-    for label in roi_manager.POPUP_ITEMS:
-        if label in ("Save...", "Fill", "Draw", "Multi Measure", "Sort",
-                     "Remove Positions...", "Split", "Multi Plot", "Interpolate ROIs",
-                     "AND", "OR (Combine)", "XOR"):
+    assert len(roi_manager.POPUP_ITEMS) == 24
+    for label in ("Save...", "Fill", "Draw", "Multi Measure", "Sort",
+                  "Remove Positions...", "Split", "Multi Plot", "Interpolate ROIs",
+                  "AND", "OR (Combine)", "XOR", "Help", "Add Particles", "ROI Manager Action"):
+        assert manager.action_performed(label) is None
+    macro.set_options(" ")
+    try:
+        for label in ("Options...", "Translate..."):
             assert manager.action_performed(label) is None
-            continue
-        if label == "List":
-            continue
-        with pytest.raises(NotTranscribed) as caught:
-            manager.action_performed(label)
-        # Batch 5 (B5-2) built "Open...", which now stops at OpenDialog's AWT arm rather than _refuse_popup.
-        if label == "Open...":
-            assert "OpenDialog" in str(caught.value), label
-        else:
-            assert "PyFiji has no " in str(caught.value), label
+    finally:
+        macro.set_options(None)
 
 
 def test_run_command_separates_a_verb_it_cannot_do_from_a_verb_ij1_has_not_got():

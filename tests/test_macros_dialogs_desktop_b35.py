@@ -118,11 +118,12 @@ def test_ast_zeroed_modules_and_invariants():
     for path in zeroed:
         assert _count_not_transcribed_raises(path) == 0, f"expected 0 in {path}"
 
-    assert _count_not_transcribed_raises(SRC / "ij1" / "startup.py") == 1
+    assert _count_not_transcribed_raises(SRC / "ij1" / "startup.py") == 0
     assert functions.Functions.OPTIONS_ABSENT == ()
     assert functions.Functions.SETTINGS_ABSENT == ()
-    assert len(functions.BUILT_IDS) == 210
+    assert len(functions.BUILT_IDS) == 211
     assert mc.CALL in functions.BUILT_IDS
+    assert mc.EXT in functions.BUILT_IDS
     assert 2026 in functions.BUILT_IDS
     assert set(editor.NOT_TRANSCRIBED.keys()) == {"javascript", "functions"}
 

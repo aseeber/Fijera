@@ -97,10 +97,11 @@ ANSWERS = ("outcome", "w", "h", "bits", "slices", "fps", "labels", "px", "cm",
            "isPlanarFormat", "dwTotalFrames", "dwMicroSecPerFrame", "dwFlags",
            "streamNumber", "frameInfos")
 
-#: `gated` -> the `avi_reader.ARM_GAPS` key PyFiji must raise for. The oracle fills the
-#: column (`gatedFor`), so a specimen added there joins the right side with no edit here and
-#: a row whose `gated` value is not a key in `ARM_GAPS` is a failure rather than a skip.
-GATED_ARMS = {"javax.imageio": "imageio", "yuv": "yuv"}
+#: `gated` -> the `avi_reader.ARM_GAPS` key PyFiji must raise for.
+#: Batch 36 (`B36-7`) transcribed both `javax.imageio` compressed frames and the YUV
+#: layouts (`ARM_GAPS["imageio"]` and `ARM_GAPS["yuv"]` retired), so all measured
+#: specimens now decode and compare directly against `ij-1.54p.jar`.
+GATED_ARMS: dict[str, str] = {}
 
 MISSING = "<absent>"
 

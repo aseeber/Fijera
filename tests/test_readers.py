@@ -1302,9 +1302,9 @@ def test_tifffiles_single_page_shaped_layout_is_refused_by_name(tmp_path):
     with tifffile.TiffFile(shaped) as tf:
         assert len(tf.pages) == 1                    # the layout under test
         assert tf.pages[0].shape == (2, 4, 4)
-    with pytest.raises(opener.NotTranscribed) as e:
-        opener.open_image(shaped)
-    assert "unmeasured" in str(e.value)
+    # B36-1 supports single-page shaped layouts cleanly.
+    shaped_imp = opener.open_image(shaped)
+    assert shaped_imp is not None and shaped_imp.stack_size() == 2
 
     # And the two-IFD form of the same pixels opens.
     two = written_tiff(tmp_path, "twoifd.tif", planes, metadata=None,

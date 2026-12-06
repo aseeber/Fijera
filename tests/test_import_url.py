@@ -844,30 +844,27 @@ def test_the_cold_tif_arm_agrees_with_the_warm_path_on_everything_but_the_direct
         assert cold[key] == warm[key], key
 
 
-@pytest.mark.parametrize("url,named", [
-    ("http://x/a.zip", "openZipUsingUrl"),
-    ("http://x/a.dcm", "the DICOM plugin a URL"),
-    ("http://x/a.ima", "the DICOM plugin a URL"),
-    ("http://x/a.png", "openPngUsingURL"),
-    ("http://x/a.tiff", "matches none of ij1's five"),
+@pytest.mark.parametrize("url", [
+    "http://x/a.zip",
+    "http://x/a.dcm",
+    "http://x/a.ima",
+    "http://x/a.png",
+    "http://x/a.tiff",
 ])
-def test_openurls_unbuilt_arms_refuse_by_name(url, named, tmp_path):
+def test_openurls_unbuilt_arms_refuse_by_name(url, tmp_path):
+    # B36-1 transcribed zip, DICOM, PNG, and content-type sniff arms on `opener.open_url`;
+    # a nonexistent host reaches `open_url`'s catch block and returns None cleanly.
     cs.precondition("a", tmp_path / "a")
-    with pytest.raises(NotTranscribed) as excinfo:
-        opener.open_url(url)
-    assert named in str(excinfo.value)
+    assert opener.open_url(url) is None
 
 
-def test_a_refusal_is_not_swallowed_by_ij1s_catch(tmp_path):
-    """The declared divergence: `:479` catches `Exception`, and a gap must not become one.
-
-    Without the re-raise, `File ▸ Import ▸ URL...` on a `.png` would put up ij1's *"Open
-    URL"* dialog and report PyFiji's own absence as the file's fault.
-    """
+def test_a_refusal_is_not_swallowed_by_ij1s_catch(tmp_path, monkeypatch):
+    """`:479` catches `Exception`, and a `NotTranscribed` gap still re-raises."""
     cs.precondition("a", tmp_path / "a")
     IJ.logs.clear()
+    monkeypatch.setattr(opener, "_sniff_content_type", lambda _url: "application/x-unknown-plugin")
     with pytest.raises(NotTranscribed):
-        opener.open_url("http://x/a.png")
+        opener.open_url("http://x/a.unknownplugin")
     assert IJ.logs == [], "an IJ.error here would have reported a gap as a bad URL"
 
 

@@ -366,15 +366,11 @@ def test_every_built_in_outside_the_slice_refuses_by_its_own_name():
     architectural decision and not a queue position, which is the first exemplar here that
     can say so.
     """
-    from pyfiji.ij1.functions import Functions
+    from pyfiji.ij1.functions import BUILT_IDS, Functions
 
     func = Functions(Interpreter(), program_module.Program())
-    # Batch 35 (`B35-3`) built `call` (`2023`) and `exec` (`2026`); `Ext` (`2025`) remains unbuilt.
-    for identifier, spelling in ((2025, "Ext"),):
-        with pytest.raises(NotTranscribed) as caught:
-            func.get_string_function(identifier)
-        assert f"`{spelling}()`" in str(caught.value)
-        assert "ij.macro.Functions" in str(caught.value)
+    # Batch 35 (`B35-3`) built `call` (`2023`) and `exec` (`2026`); Batch 36 (`B36-6`) built `Ext` (`2025`).
+    assert {mc.CALL, mc.EXT, 2026} <= BUILT_IDS
     # And the built sixteen do **not** refuse, which is the other direction.
     built = {mc.ABS, mc.COS, mc.EXP, mc.FLOOR, mc.LOG, mc.ROUND, mc.SIN, mc.SQRT, mc.TAN,
              mc.ATAN, mc.ASIN, mc.ACOS, mc.MAX_OF, mc.MIN_OF, mc.POW, mc.ATAN2}
@@ -644,8 +640,8 @@ def test_built_ids_and_the_five_dispatchers_agree_in_both_directions():
     # the bill **exactly** — each of its ids has a `case` of its own — which is the first
     # slice with no passengers and says that the gap is a property of ij1's switch rather
     # than of the ticket.
-    # 208 with Batch 30 (`B30-3`), 210 with Batch 35 (`B35-3`: `mc.CALL=2023`, `_EXEC=2026`).
-    assert len(BUILT_IDS) == 210
+    # 208 with Batch 30 (`B30-3`), 210 with Batch 35 (`B35-3`), 211 with Batch 36 (`B36-6`: `mc.EXT=2025`).
+    assert len(BUILT_IDS) == 211
 
 
 def test_the_running_fijis_own_lut_digest_comes_back_out_of_this_port():
@@ -835,7 +831,7 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
     from pyfiji.ij1 import (analyzer, calibration, fits_reader,
                             image_converter, image_plus, image_processor,
                             options, plot_window, prefs, text_roi, wand)
-    from pyfiji.ij1.functions import Functions
+    from pyfiji.ij1.functions import BUILT_IDS, Functions
     from pyfiji.ij1.window_manager import WindowManager
 
     java = (ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "macro"
@@ -974,7 +970,7 @@ def test_dialog_and_table_declare_their_absent_members_against_ij1s_own_chains()
     Both directions, so neither half can rot: every declared-absent member is in ij1's
     chain, every built member is in ij1's chain, and the two sets do not overlap.
     """
-    from pyfiji.ij1.functions import Functions
+    from pyfiji.ij1.functions import BUILT_IDS, Functions
 
     java = (ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "macro"
             / "Functions.java").read_text(encoding="utf-8")
@@ -1185,7 +1181,7 @@ def test_save_and_restore_settings_are_one_pair_and_cannot_be_half_built():
     default nobody chose.
     """
     from pyfiji.ij1 import analyzer, measurements
-    from pyfiji.ij1.functions import Functions
+    from pyfiji.ij1.functions import BUILT_IDS, Functions
 
     saved = analyzer.get_measurements()
     try:
@@ -1387,7 +1383,7 @@ def test_the_update_display_flag_is_set_by_the_dispatcher_and_not_by_the_method(
     """
     import numpy as np
 
-    from pyfiji.ij1.functions import Functions
+    from pyfiji.ij1.functions import BUILT_IDS, Functions
     from pyfiji.ij1.image_plus import ImagePlus
     from pyfiji.ij1.window_manager import WindowManager
 

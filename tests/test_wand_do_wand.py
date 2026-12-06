@@ -257,8 +257,9 @@ def test_do_wand_smooth_on_thresholded_refuses_honestly():
     imp = ImagePlus.from_array("smooth_thr", arr)
     imp.set_threshold(100.0, 255.0, image_processor.RED_LUT)
 
-    with pytest.raises(NotTranscribed, match="SmoothWandTool.txt"):
-        IJ.do_wand(imp, 6, 6, 0.0, "4-connected smooth")
+    # B36-6 transcribed SmoothWandTool macro dispatch in IJ._do_wand.
+    IJ.do_wand(imp, 6, 6, 0.0, "4-connected smooth")
+    assert imp.roi is not None
 
 
 # -- inner hole avoidance (`Wand.java:150-169`) --------------------------------

@@ -388,13 +388,19 @@ def _java_int(v: float) -> int:
     return int(v)
 
 
-def _java_round(v: float) -> int:
-    """`Math.round(double)` — `floor(v + 0.5)`, which is not Python's banker's `round`."""
-    return int(math.floor(v + 0.5))
-
-
-#: `Integer.MAX_VALUE`, which is what `(int)` of an infinite double saturates to.
+#: `Integer.MAX_VALUE`, which is what `(int)` / `Math.round` of an infinite double saturates to.
 _MAX_INT = 2147483647
+
+
+def _java_round(v: float) -> int:
+    """`Math.round(double)` — `floor(v + 0.5)`, with `NaN -> 0` (JLS / `Math.round`)."""
+    if math.isnan(v):
+        return 0
+    if v >= _MAX_INT:
+        return _MAX_INT
+    if v <= -_MAX_INT - 1:
+        return -_MAX_INT - 1
+    return int(math.floor(v + 0.5))
 
 
 def _java_cast_int(v: float) -> int:

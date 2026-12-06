@@ -205,11 +205,6 @@ def _absent_probes():
             list(inspect.signature(gui.screen_bounds).parameters) == []
             and list(inspect.signature(gui.get_screen_bounds).parameters) == ["point"]),
         "Interpreter.getInstance": lambda: not hasattr(macro, "Interpreter"),
-        # Probed through the module that *already* refuses on the same `getExifData`, so this
-        # entry is checked against a live refusal rather than against the absence of a name in
-        # the module that declares it.
-        "Exif_Reader": lambda: _refuses(
-            opener._refuse_exif_rotation, b"\xff\xd8\xff\xe1\x00\x08Exif\x00\x00"),
     }
 
 
@@ -223,15 +218,14 @@ def _refuses(call, *args):
 
 
 def test_every_named_absence_really_is_absent_in_this_package():
-    """Retained as absence verification over the four genuine remaining unbuilt arms of `ImageInfo`."""
+    """Retained as absence verification over the remaining unbuilt arms of `ImageInfo` (Exif retired in B36-1)."""
     assert not hasattr(image_info, "ABSENT_ABOVE_THE_WINDOW")
-    with pytest.raises(NotTranscribed):
-        opener._refuse_exif_rotation(b"\xff\xd8\xff\xe1\x00\x08Exif\x00\x00")
+    assert not hasattr(opener, "_refuse_exif_rotation")
 
 
 def test_the_census_has_a_probe_for_every_entry_and_no_spare_ones():
     """The table retired in Batch 5 (`B5-6`); `_absent_probes` stays valid over its probes."""
-    assert set(_absent_probes()) >= {"Exif_Reader", "GUI.getScreenBounds"}
+    assert set(_absent_probes()) >= {"GUI.getScreenBounds"}
 
 
 def test_the_two_counts_the_refusal_states_are_the_tables_own():
@@ -1030,11 +1024,8 @@ def test_the_split_yields_no_empty_tokens_which_is_not_what_str_split_does():
 
 
 def test_the_split_refuses_the_newline_delimiter_rather_than_guessing():
-    """`:251-252` routes a newline to `splitLines`, which also handles `\\r\\n`. No caller here
-    passes one, and the tokenizer's answer would differ."""
-    with pytest.raises(NotTranscribed) as caught:
-        image_properties.split("a\r\nb", "\n")
-    assert "splitLines" in str(caught.value)
+    """`:251-252` routes a newline to `splitLines`, which also handles `\\r\\n` (transcribed in B36-5)."""
+    assert image_properties.split("a\r\nb", "\n") == ("a", "b")
 
 
 def test_parse_double_answers_rather_than_throwing():

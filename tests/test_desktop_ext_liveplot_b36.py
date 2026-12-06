@@ -328,26 +328,33 @@ def test_plot_enable_live_wired_and_make_high_resolution_refused():
     pw = plot_window.PlotWindow(p)
     p_imp.win = pw
     p_imp.set_plot(p)
-    WindowManager.set_current_image(p_imp)
+    try:
+        WindowManager.set_current_image(p_imp)
 
-    Interpreter().run("Plot.enableLive(true);")
-    assert getattr(pw, "_live_plot_listener", None) is not None
-    assert pw._live_plot_listener.active is True
+        Interpreter().run("Plot.enableLive(true);")
+        assert getattr(pw, "_live_plot_listener", None) is not None
+        assert pw._live_plot_listener.active is True
 
-    # Trigger ROI modification on source image -> plot updates automatically
-    src_imp.set_roi(roi_module.Roi(0, 0, 2, 2))
-    assert len(calls) == 1
-    assert pw.plot.get_y_values()[0] == 1.0
+        # Trigger ROI modification on source image -> plot updates automatically
+        src_imp.set_roi(roi_module.Roi(0, 0, 2, 2))
+        assert len(calls) == 1
+        assert pw.plot.get_y_values()[0] == 1.0
 
-    # Trigger image update on source image -> plot updates again
-    src_imp.notify_listeners(image_plus.UPDATED)
-    assert len(calls) == 2
+        # Trigger image update on source image -> plot updates again
+        src_imp.notify_listeners(image_plus.UPDATED)
+        assert len(calls) == 2
 
-    # Disable live plotting -> further updates do not fire
-    Interpreter().run("Plot.enableLive(false);")
-    assert pw._live_plot_listener is None
-    src_imp.notify_listeners(image_plus.UPDATED)
-    assert len(calls) == 2
+        # Disable live plotting -> further updates do not fire
+        Interpreter().run("Plot.enableLive(false);")
+        assert pw._live_plot_listener is None
+        src_imp.notify_listeners(image_plus.UPDATED)
+        assert len(calls) == 2
+    finally:
+        existing = getattr(pw, "_live_plot_listener", None)
+        if existing is not None:
+            existing.disable()
+        p_imp.win = None
+        WindowManager.reset()
 
 
 # ---------------------------------------------------------------------------
@@ -406,29 +413,34 @@ def test_ext_macro_extension_and_built_ids_211():
             return None
 
     IJ.register_plugin("Demo_Ext", _DemoExt)
-    interp = Interpreter()
-    interp.run(
-        'Ext.install("Demo_Ext");\n'
-        'p = Ext.ping();\n'
-        'e1 = Ext.echo("hi", 7);\n'
-        'e2 = Ext.echo("only");\n'
-        'var outS, outN;\n'
-        'Ext.splitOut("abc", outS, outN);\n'
-        'arr = newArray(1, 2, 3.5);\n'
-        's = Ext.sumArray(arr);\n'
-    )
-    assert interp.get_string_variable("p") == "pong"
-    assert interp.get_string_variable("e1") == "hi:7.0"
-    assert interp.get_string_variable("e2") == "only:None"
-    assert interp.get_string_variable("outS") == "ABC"
-    assert interp.get_variable2("outN") == 3.0
-    assert interp.get_string_variable("s") == "6.5"
+    try:
+        interp = Interpreter()
+        interp.run(
+            'Ext.install("Demo_Ext");\n'
+            'p = Ext.ping();\n'
+            'e1 = Ext.echo("hi", 7);\n'
+            'e2 = Ext.echo("only");\n'
+            'var outS, outN;\n'
+            'Ext.splitOut("abc", outS, outN);\n'
+            'arr = newArray(1, 2, 3.5);\n'
+            's = Ext.sumArray(arr);\n'
+        )
+        assert interp.get_string_variable("p") == "pong"
+        assert interp.get_string_variable("e1") == "hi:7.0"
+        assert interp.get_string_variable("e2") == "only:None"
+        assert interp.get_string_variable("outS") == "ABC"
+        assert interp.get_variable2("outN") == 3.0
+        assert interp.get_string_variable("s") == "6.5"
 
-    # Unrecognized Ext function and missing plugin error cleanly
-    with pytest.raises(MacroError) as exc1:
-        Interpreter().run('Ext.install("NoSuchPlugin");')
-    assert "Plugin not found" in exc1.value.message
+        # Unrecognized Ext function and missing plugin error cleanly
+        with pytest.raises(MacroError) as exc1:
+            Interpreter().run('Ext.install("NoSuchPlugin");')
+        assert "Plugin not found" in exc1.value.message
 
-    with pytest.raises(MacroError) as exc2:
-        Interpreter().run('Ext.missingFn();')
-    assert "Unrecognized Ext function" in exc2.value.message
+        with pytest.raises(MacroError) as exc2:
+            Interpreter().run('Ext.missingFn();')
+        assert "Unrecognized Ext function" in exc2.value.message
+    finally:
+        reg = getattr(IJ, "_plugin_registry", None)
+        if isinstance(reg, dict):
+            reg.pop("Demo_Ext", None)

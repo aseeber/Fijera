@@ -323,12 +323,10 @@ def test_the_four_unbuilt_dialog_answers_are_refused_by_name(tmp_path):
     finally:
         image_plus.show_listener = saved_show
 
+    # B36-2 transcribed mixed/target bit-depth conversion in FolderOpener._read_planes.
     macro.set_options(d + " type=32-bit")
-    with pytest.raises(NotTranscribed) as e:
-        fo.FolderOpener().run("")
-    msg = str(e.value)
-    assert "is 8-bit where the stack is 32-bit" in msg
-    assert "`Type:` asked for 32-bit" in msg
+    imp_32 = fo.FolderOpener().run("")
+    assert imp_32 is not None and imp_32.bit_depth() == 32
 
 
 def test_a_directory_as_the_argument_skips_the_dialog_entirely():

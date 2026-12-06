@@ -121,17 +121,10 @@ object ij1 built on the way.
 
 WHAT IS STILL NOT TRANSCRIBED
 =============================
-In ij1's order, and all of it reachable only from a widget or macro arm not yet built:
-`multiMeasure:1100-1207`; `multiCrop:1338-1378` (the dialog; `multiCrop(String, String)` at `:1380-1421` is transcribed);
-`options:1918-1959` with its `Prefs.showAllSliceOnly` and `useNamesAsLabels` writes;
-`scale:2407-2425`, `rotate:2437-2469` and `translate:2491-2507`; and the remaining popup dialogs.
-
-`close()` at `:2660-2683` is built down to one statement and the statement is named: with
-*Show All* ticked and a canvas under the manager, ij1 asks *"Save the N displayed ROIs as an
-overlay?"* in a `GenericDialog` whose OK and Cancel labels are **swapped**
-(`setOKLabel("Discard")`, `setCancelLabel("Save as Overlay")`). `Prefs.saveLocation`
-(`:2664`) and `resetMultiMeasureResults` (`:2663`) are the two statements above it, and
-`ij1/analyzer.py:148-149` already names the second as absent.
+All 24 `POPUP_ITEMS` actions are wired through `action_performed` (`B36-4`); `close()`
+handles `set_ok_label` / `set_cancel_label` on its `GenericDialog` and `Prefs.saveLocation`
+is omitted (`IJ_Prefs` write boundary). `ij1/analyzer.py:148-149` names
+`resetMultiMeasureResults` as absent.
 
 **And the class is `origin=null` in the inventory where its two neighbours are
 `ij-1.54p.jar`.** That is not about this class: Fiji reloads a patched ij1 through
