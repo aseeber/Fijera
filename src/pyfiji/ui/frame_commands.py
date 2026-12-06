@@ -32,15 +32,14 @@ transcription keeps the indices ij1 wrote rather than renumbering them to 0 and 
 would be the same window and a different file, and the next reader of `Commands.java:76` would
 find no `2` here to match it to.
 
-WHAT A CLICK ON A ROW DOES, AND THE ONE WIDGET THAT REFUSES
-============================================================
+WHAT A CLICK ON A ROW DOES, AND THE EDIT BUTTON
+=================================================
 `itemSelectionChanged` is `itemStateChanged` (`:119-136`) and goes through
 `frame_commands.item_selected`, which runs the row through `executer.do_command` — the same
-threaded door a menu click uses. The `Edit` button is `frame_commands.BUTTON_REFUSALS`' one
-entry and raises: its dialog's first widget call is `GenericDialog.addTextAreas` (`:99`),
-which `ij1/generic_dialog.py` has not got. **The button is built and wired anyway**, because a
-window missing a button is a different window from Fiji's and ADR 0018 §3 would rather a click
-say what is absent than do nothing at all.
+threaded door a menu click uses. The `Edit` button calls `frame_commands.edit_commands`,
+which drives `GenericDialog` with `add_text_areas`, `add_string_field`, and
+`enable_yes_no_cancel`, updating the list via `replace_item` / `set_items` and persisting
+to `prefs`.
 """
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QGridLayout, QListWidget, QPushButton
@@ -158,6 +157,22 @@ class CommandsWindow(PlugInFrame):
         self.list.clear()                                           # :167
         self.list.addItems(list(entries))                           # :168, :170-171
 
+    def items(self):
+        """Return the list items as a tuple of command strings."""
+        return self.entries()
+
+    def set_items(self, items):
+        """Replace all items in the list widget (`list.clear` + `list.add`)."""
+        self.set_entries(items)
+
+    def replace_item(self, item: str, index: int) -> None:
+        """`java.awt.List.replaceItem(String, int)` — replace row `index` in place."""
+        if index < 0 or index >= self.list.count():
+            raise IndexError(f"list index out of range: {index}")
+        widget_item = self.list.item(index)
+        if widget_item is not None:
+            widget_item.setText(str(item))
+
     def sizeHint(self):
         """`pack()`'s input — the list's **visible** row count, not its contents.
 
@@ -236,15 +251,8 @@ class CommandsWindow(PlugInFrame):
         return command                                               # :151
 
     def _edit(self):
-        """`actionPerformed`, Commands.java:86-117 — the `Edit` button, which refuses.
-
-        `frame_commands.BUTTON_REFUSALS[EDIT_BUTTON]` is the sentence and `:99`'s
-        `addTextAreas` is the statement; `frame_commands.edit_summary` and
-        `edit_field_labels` are the two halves of this method that are arithmetic rather than
-        widgets, and they are built and graded with no dialog to put them in.
-        """
-        frame_commands._refuse(                                     # :99
-            frame_commands.BUTTON_REFUSALS[frame_commands.EDIT_BUTTON])
+        """`actionPerformed`, Commands.java:86-117 — the `Edit` button."""
+        frame_commands.edit_commands(self)
 
     # -- PlugInFrame.close's override, :175-190 ----------------------------
     def close(self):
@@ -261,12 +269,9 @@ class CommandsWindow(PlugInFrame):
             ... Prefs.set(CMDS_KEY, cmds);
 
         `super.close()` first (`:176`) — hide plus `WindowManager.removeWindow` — then the
-        statics. `frame_commands.closed` is the statics half and it is the one statement that
-        outlives the window: `instance = null`, which is what makes the row work a second
-        time. `:178` is here rather than next door because the thing the registry holds is
-        **this object**; the last two are the ij1 module's named absences, and the preference
-        write is the one ADR 0007 §7 has not ruled on — `frame_commands.stored_value` is the
-        value it would store.
+        statics. `frame_commands.closed` is the statics half (`instance = null` and
+        `Prefs.set(CMDS_KEY, cmds)`). `:178` is here rather than next door because the thing
+        the registry holds is **this object**; `Prefs.saveLocation` remains absent.
 
         **`:178` is load-bearing and not symmetry.** `Executer.listeners` is a `static
         Vector` and `executer._command_listeners` is its module-level list, so a window left
@@ -275,6 +280,7 @@ class CommandsWindow(PlugInFrame):
         `tests/conftest.py`'s `_no_leaked_event_listeners` is the suite-wide form of the same
         hazard and says why a leaked registry entry is worse than a leaked door.
         """
+        entries = self.items()
         super().close()                                             # :176
-        frame_commands.closed()                                     # :177
+        frame_commands.closed(entries)                              # :177, :180-189
         executer.remove_command_listener(self)                      # :178

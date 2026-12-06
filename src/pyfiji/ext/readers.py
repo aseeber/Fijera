@@ -18,10 +18,17 @@ This module sits on the extension side of PyFiji's one-way import boundary:
 """
 from __future__ import annotations
 
+import bz2
 import importlib
+import itertools
+import json
+import lzma
+import math
 import os
 import pathlib
 import xml.etree.ElementTree as ET
+import zlib
+import gzip
 from typing import Any
 
 import numpy as np
@@ -693,22 +700,55 @@ def open_lif(path: pathlib.Path) -> ImagePlus:
     )
 
 
-def _extract_ngff_metadata(attrs: dict[str, Any]) -> tuple[str | None, list[str] | None, tuple[float | None, float | None, float | None] | None, str | None, list[str | None] | None]:
-    """Extract dataset path, axes, pixel sizes, unit, and channel names from OME-NGFF attrs."""
+def _extract_ngff_metadata(
+    attrs: dict[str, Any],
+    *,
+    level: int = 0,
+) -> tuple[
+    str | None,
+    list[str] | None,
+    tuple[float | None, float | None, float | None] | None,
+    str | None,
+    list[str | None] | None,
+    float | None,
+    str | None,
+    int,
+    str | None,
+]:
+    """Extract dataset path, axes, pixel sizes, unit, channel names, time, levels, version from OME-NGFF attrs."""
+    ome_root = attrs.get("ome") if isinstance(attrs.get("ome"), dict) else {}
     multiscales = attrs.get("multiscales")
-    if not multiscales and isinstance(attrs.get("ome"), dict):
-        multiscales = attrs["ome"].get("multiscales")
+    if not multiscales and ome_root:
+        multiscales = ome_root.get("multiscales")
 
     ds_path: str | None = None
     axes_names: list[str] | None = None
-    pixel_sizes = None
+    pixel_sizes: tuple[float | None, float | None, float | None] | None = None
     unit: str | None = None
+    time_increment: float | None = None
+    time_unit: str | None = None
+    n_levels = 1
+    ome_version: str | None = None
+
+    if ome_root and ome_root.get("version") is not None:
+        ome_version = str(ome_root["version"])
 
     if isinstance(multiscales, list) and multiscales:
         ms = multiscales[0]
+        if ome_version is None and isinstance(ms, dict) and ms.get("version") is not None:
+            ome_version = str(ms["version"])
         datasets = ms.get("datasets") or []
-        if datasets and isinstance(datasets[0], dict):
-            ds_path = datasets[0].get("path")
+        if datasets:
+            n_levels = len(datasets)
+            if level < 0 or level >= len(datasets):
+                raise ValueError(
+                    f"Requested OME-Zarr pyramid level {level} is out of range (0..{len(datasets) - 1})"
+                )
+            ds_entry = datasets[level]
+            if isinstance(ds_entry, dict):
+                ds_path = ds_entry.get("path")
+        elif level != 0:
+            raise ValueError(f"Requested OME-Zarr pyramid level {level}, but no datasets are declared")
         raw_axes = ms.get("axes") or []
         if raw_axes:
             axes_names = []
@@ -721,8 +761,8 @@ def _extract_ngff_metadata(attrs: dict[str, Any]) -> tuple[str | None, list[str]
                         axis_units[name] = str(ax["unit"])
                 else:
                     axes_names.append(str(ax).upper())
-            if datasets and isinstance(datasets[0], dict):
-                transforms = datasets[0].get("coordinateTransformations") or []
+            if datasets and isinstance(datasets[level], dict):
+                transforms = datasets[level].get("coordinateTransformations") or []
                 for tr in transforms:
                     if isinstance(tr, dict) and tr.get("type") == "scale":
                         scale = tr.get("scale") or []
@@ -731,48 +771,371 @@ def _extract_ngff_metadata(attrs: dict[str, Any]) -> tuple[str | None, list[str]
                             px = _parse_positive_float(str(scale_map["X"])) if "X" in scale_map else None
                             py = _parse_positive_float(str(scale_map["Y"])) if "Y" in scale_map else None
                             pz = _parse_positive_float(str(scale_map["Z"])) if "Z" in scale_map else None
+                            pt = _parse_positive_float(str(scale_map["T"])) if "T" in scale_map else None
                             if any(v is not None for v in (px, py, pz)):
                                 pixel_sizes = (px, py, pz)
                                 unit = axis_units.get("X") or axis_units.get("Y") or axis_units.get("Z") or "µm"
+                            if pt is not None:
+                                time_increment = pt
+                                time_unit = axis_units.get("T")
                         break
 
     channel_names: list[str | None] | None = None
-    omero = attrs.get("omero")
+    omero = attrs.get("omero") or (ome_root.get("omero") if ome_root else None)
     if isinstance(omero, dict) and isinstance(omero.get("channels"), list):
         channel_names = [
             ch.get("label") if isinstance(ch, dict) else None
             for ch in omero["channels"]
         ]
 
-    return ds_path, axes_names, pixel_sizes, unit, channel_names
+    return (
+        ds_path,
+        axes_names,
+        pixel_sizes,
+        unit,
+        channel_names,
+        time_increment,
+        time_unit,
+        n_levels,
+        ome_version,
+    )
 
 
-def open_zarr(path: pathlib.Path) -> ImagePlus:
-    """Open an OME-NGFF `.ome.zarr` / `.zarr` store via the optional `zarr` package."""
+def _decode_zarr_fill_value(raw_val: Any, dtype: np.dtype) -> Any:
+    if raw_val is None:
+        return 0.0 if np.issubdtype(dtype, np.floating) else 0
+    if isinstance(raw_val, str):
+        lower = raw_val.lower()
+        if lower == "nan":
+            return float("nan")
+        if lower == "infinity":
+            return float("inf")
+        if lower == "-infinity":
+            return float("-inf")
+    return raw_val
+
+
+def _decompress_bytes(raw: bytes, codec_id: str | None) -> bytes:
+    if not codec_id or codec_id == "raw":
+        return raw
+    cid = codec_id.lower()
+    if cid == "zlib":
+        return zlib.decompress(raw)
+    if cid == "gzip":
+        return gzip.decompress(raw)
+    if cid == "bz2":
+        return bz2.decompress(raw)
+    if cid == "lzma":
+        return lzma.decompress(raw)
+    raise ValueError(f"Unsupported pure-Python Zarr compression codec: {codec_id!r}")
+
+
+def _read_pure_zarr_v2_array(arr_dir: pathlib.Path) -> np.ndarray:
+    meta = json.loads((arr_dir / ".zarray").read_text(encoding="utf-8"))
+    shape = tuple(int(d) for d in meta["shape"])
+    chunk_shape = tuple(int(c) for c in meta["chunks"])
+    dtype = np.dtype(meta["dtype"])
+    order = str(meta.get("order", "C"))
+    sep = str(meta.get("dimension_separator", "."))
+    fill_val = _decode_zarr_fill_value(meta.get("fill_value", 0), dtype)
+
+    compressor = meta.get("compressor")
+    codec_id = compressor.get("id") if isinstance(compressor, dict) else None
+
+    out = np.full(shape, fill_val, dtype=dtype)
+    if not shape:
+        chunk_file = arr_dir / "0"
+        if chunk_file.is_file():
+            buf = _decompress_bytes(chunk_file.read_bytes(), codec_id)
+            return np.frombuffer(buf, dtype=dtype).reshape((), order=order).copy()
+        return out
+
+    counts = [max(1, math.ceil(s / c)) for s, c in zip(shape, chunk_shape)]
+    for idx in itertools.product(*(range(n) for n in counts)):
+        rel = sep.join(str(k) for k in idx)
+        chunk_file = arr_dir.joinpath(*rel.split("/")) if "/" in rel else arr_dir / rel
+        if not chunk_file.is_file():
+            continue
+        raw = _decompress_bytes(chunk_file.read_bytes(), codec_id)
+        chunk_arr = np.frombuffer(raw, dtype=dtype).reshape(chunk_shape, order=order)
+        slices = tuple(slice(k * c, min((k + 1) * c, s)) for k, c, s in zip(idx, chunk_shape, shape))
+        sub_slices = tuple(slice(0, sl.stop - sl.start) for sl in slices)
+        out[slices] = chunk_arr[sub_slices]
+
+    return np.ascontiguousarray(out, dtype=dtype.newbyteorder("="))
+
+
+def _zarr_v3_dtype(data_type: str) -> np.dtype:
+    mapping = {
+        "bool": np.bool_,
+        "int8": np.int8,
+        "int16": np.int16,
+        "int32": np.int32,
+        "int64": np.int64,
+        "uint8": np.uint8,
+        "uint16": np.uint16,
+        "uint32": np.uint32,
+        "uint64": np.uint64,
+        "float16": np.float16,
+        "float32": np.float32,
+        "float64": np.float64,
+    }
+    key = str(data_type).strip().lower()
+    if key in mapping:
+        return np.dtype(mapping[key])
+    return np.dtype(data_type)
+
+
+def _decode_v3_chunk(
+    raw: bytes,
+    codecs: list[dict[str, Any]],
+    chunk_shape: tuple[int, ...],
+    base_dtype: np.dtype,
+) -> np.ndarray:
+    data: Any = raw
+    array_dtype = base_dtype
+    transpose_order: list[int] | None = None
+
+    for codec in reversed(codecs):
+        name = str(codec.get("name", "")).lower()
+        cfg = codec.get("configuration") or {}
+        if name in ("gzip", "zlib", "bz2", "lzma"):
+            data = _decompress_bytes(data, name)
+        elif name == "bytes":
+            endian = str(cfg.get("endian", "little")).lower()
+            if array_dtype.itemsize > 1:
+                order_char = "<" if endian == "little" else ">"
+                array_dtype = array_dtype.newbyteorder(order_char)
+        elif name == "transpose":
+            order_cfg = cfg.get("order")
+            if isinstance(order_cfg, list):
+                transpose_order = [int(x) for x in order_cfg]
+        else:
+            raise ValueError(f"Unsupported pure-Python Zarr v3 codec: {name!r}")
+
+    if isinstance(data, (bytes, bytearray, memoryview)):
+        arr = np.frombuffer(data, dtype=array_dtype).reshape(chunk_shape)
+    else:
+        arr = np.asarray(data, dtype=array_dtype).reshape(chunk_shape)
+
+    if transpose_order is not None and len(transpose_order) == arr.ndim:
+        inv_perm = [0] * len(transpose_order)
+        for i, axis in enumerate(transpose_order):
+            inv_perm[axis] = i
+        arr = np.transpose(arr, inv_perm)
+    return arr
+
+
+def _read_pure_zarr_v3_array(arr_dir: pathlib.Path) -> np.ndarray:
+    meta = json.loads((arr_dir / "zarr.json").read_text(encoding="utf-8"))
+    if meta.get("node_type") != "array":
+        raise ValueError(f"{arr_dir}: expected Zarr v3 array node, got {meta.get('node_type')!r}")
+    shape = tuple(int(d) for d in meta["shape"])
+    dtype = _zarr_v3_dtype(meta["data_type"])
+    chunk_shape = tuple(int(c) for c in meta["chunk_grid"]["configuration"]["chunk_shape"])
+    encoding = meta.get("chunk_key_encoding") or {"name": "default", "configuration": {"separator": "/"}}
+    enc_name = str(encoding.get("name", "default")).lower()
+    enc_cfg = encoding.get("configuration") or {}
+    sep = str(enc_cfg.get("separator", "/" if enc_name == "default" else "."))
+    fill_val = _decode_zarr_fill_value(meta.get("fill_value", 0), dtype)
+    codecs = meta.get("codecs") or [{"name": "bytes", "configuration": {"endian": "little"}}]
+
+    native_dtype = dtype.newbyteorder("=")
+    out = np.full(shape, fill_val, dtype=native_dtype)
+
+    if not shape:
+        rel = "c" if enc_name == "default" else "0"
+        chunk_file = arr_dir / rel
+        if chunk_file.is_file():
+            arr = _decode_v3_chunk(chunk_file.read_bytes(), codecs, (), dtype)
+            return np.asarray(arr, dtype=native_dtype).copy()
+        return out
+
+    counts = [max(1, math.ceil(s / c)) for s, c in zip(shape, chunk_shape)]
+    for idx in itertools.product(*(range(n) for n in counts)):
+        if enc_name == "default":
+            parts = ["c"] + [str(k) for k in idx]
+            rel = sep.join(parts)
+        else:
+            rel = sep.join(str(k) for k in idx)
+        chunk_file = arr_dir.joinpath(*rel.split("/")) if "/" in rel else arr_dir / rel
+        if not chunk_file.is_file():
+            continue
+        chunk_arr = _decode_v3_chunk(chunk_file.read_bytes(), codecs, chunk_shape, dtype)
+        slices = tuple(slice(k * c, min((k + 1) * c, s)) for k, c, s in zip(idx, chunk_shape, shape))
+        sub_slices = tuple(slice(0, sl.stop - sl.start) for sl in slices)
+        out[slices] = chunk_arr[sub_slices]
+
+    return np.ascontiguousarray(out, dtype=native_dtype)
+
+
+def _discover_zarr_level_dirs(root: pathlib.Path, zarr_format: int) -> list[pathlib.Path]:
+    marker = ".zarray" if zarr_format == 2 else "zarr.json"
+    candidates: list[pathlib.Path] = []
+    for child in sorted(root.iterdir(), key=lambda p: p.name):
+        if not child.is_dir():
+            continue
+        m_file = child / marker
+        if not m_file.is_file():
+            continue
+        if zarr_format == 3:
+            try:
+                node = json.loads(m_file.read_text(encoding="utf-8"))
+                if node.get("node_type") != "array":
+                    continue
+            except Exception:
+                continue
+        candidates.append(child)
+    return candidates
+
+
+def open_zarr(path: str | os.PathLike[str], level: int = 0) -> ImagePlus:
+    """Open an OME-NGFF v0.4 / v0.5 `.ome.zarr` / `.zarr` store cleanly (pure-Python or via `zarr`)."""
+    level_int = int(level)
+    if level_int < 0:
+        raise ValueError(f"level must be >= 0; got {level!r}")
+
+    path = pathlib.Path(path)
+
+    if path.is_dir() and (path / "zarr.json").is_file():
+        root_meta = json.loads((path / "zarr.json").read_text(encoding="utf-8"))
+        node_type = root_meta.get("node_type")
+        attrs = root_meta.get("attributes") or {}
+        if node_type == "array":
+            if level_int != 0:
+                raise ValueError(f"Requested level {level_int} on single Zarr array {path.name}")
+            ds_path, axes_names, pixel_sizes, unit, channel_names, time_inc, time_unit, _, _ = (
+                _extract_ngff_metadata(attrs, level=0)
+            )
+            arr = _read_pure_zarr_v3_array(path)
+        else:
+            ds_path, axes_names, pixel_sizes, unit, channel_names, time_inc, time_unit, _, _ = (
+                _extract_ngff_metadata(attrs, level=level_int)
+            )
+            if ds_path is not None:
+                arr_dir = path / ds_path
+            else:
+                children = _discover_zarr_level_dirs(path, 3)
+                if not children:
+                    raise ValueError(f"{path.name}: Zarr v3 group contains no arrays")
+                if level_int >= len(children):
+                    raise ValueError(
+                        f"Requested OME-Zarr pyramid level {level_int} is out of range (0..{len(children) - 1})"
+                    )
+                arr_dir = children[level_int]
+            arr = _read_pure_zarr_v3_array(arr_dir)
+
+        imp = array_to_image_plus(
+            path.name,
+            arr,
+            path=path,
+            axes=axes_names,
+            pixel_sizes=pixel_sizes,
+            unit=unit,
+            channel_names=channel_names,
+        )
+        if time_inc is not None and time_inc > 0.0:
+            imp.calibration.frame_interval = time_inc
+            if time_unit:
+                imp.calibration.set_time_unit(time_unit)
+        return imp
+
+    if path.is_dir() and ((path / ".zgroup").is_file() or (path / ".zarray").is_file()):
+        if (path / ".zarray").is_file():
+            if level_int != 0:
+                raise ValueError(f"Requested level {level_int} on single Zarr array {path.name}")
+            attrs = (
+                json.loads((path / ".zattrs").read_text(encoding="utf-8"))
+                if (path / ".zattrs").is_file()
+                else {}
+            )
+            _, axes_names, pixel_sizes, unit, channel_names, time_inc, time_unit, _, _ = (
+                _extract_ngff_metadata(attrs, level=0)
+            )
+            arr = _read_pure_zarr_v2_array(path)
+            imp = array_to_image_plus(
+                path.name,
+                arr,
+                path=path,
+                axes=axes_names,
+                pixel_sizes=pixel_sizes,
+                unit=unit,
+                channel_names=channel_names,
+            )
+            if time_inc is not None and time_inc > 0.0:
+                imp.calibration.frame_interval = time_inc
+                if time_unit:
+                    imp.calibration.set_time_unit(time_unit)
+            return imp
+
+        attrs = (
+            json.loads((path / ".zattrs").read_text(encoding="utf-8"))
+            if (path / ".zattrs").is_file()
+            else {}
+        )
+        ds_path, axes_names, pixel_sizes, unit, channel_names, time_inc, time_unit, _, _ = (
+            _extract_ngff_metadata(attrs, level=level_int)
+        )
+        arr_dir: pathlib.Path | None = None
+        if ds_path is not None and (path / ds_path / ".zarray").is_file():
+            arr_dir = path / ds_path
+        elif ds_path is None:
+            children = _discover_zarr_level_dirs(path, 2)
+            if children:
+                if level_int >= len(children):
+                    raise ValueError(
+                        f"Requested OME-Zarr pyramid level {level_int} is out of range (0..{len(children) - 1})"
+                    )
+                arr_dir = children[level_int]
+
+        if arr_dir is not None:
+            arr = _read_pure_zarr_v2_array(arr_dir)
+            imp = array_to_image_plus(
+                path.name,
+                arr,
+                path=path,
+                axes=axes_names,
+                pixel_sizes=pixel_sizes,
+                unit=unit,
+                channel_names=channel_names,
+            )
+            if time_inc is not None and time_inc > 0.0:
+                imp.calibration.frame_interval = time_inc
+                if time_unit:
+                    imp.calibration.set_time_unit(time_unit)
+            return imp
+
     try:
         zarr = importlib.import_module("zarr")
     except ImportError as exc:
         raise _missing_format_error(".ome.zarr / .zarr", "zarr", "zarr") from exc
 
-    path = pathlib.Path(path)
     root = zarr.open(str(path), mode="r")
     attrs = dict(getattr(root, "attrs", {}) or {})
-    ds_path, axes_names, pixel_sizes, unit, channel_names = _extract_ngff_metadata(attrs)
+    ds_path, axes_names, pixel_sizes, unit, channel_names, time_inc, time_unit, _, _ = (
+        _extract_ngff_metadata(attrs, level=level_int)
+    )
 
     if ds_path is not None:
         arr = np.asarray(root[ds_path])
     elif hasattr(root, "shape") and hasattr(root, "dtype"):
+        if level_int != 0:
+            raise ValueError(f"Requested level {level_int} on single Zarr array {path.name}")
         arr = np.asarray(root)
     elif hasattr(root, "keys"):
-        keys = list(root.keys())
+        keys = sorted(list(root.keys()))
         if not keys:
             raise ValueError(f"{path.name}: Zarr group contains no arrays")
-        first_key = "0" if "0" in keys else keys[0]
-        arr = np.asarray(root[first_key])
+        if level_int >= len(keys):
+            raise ValueError(
+                f"Requested OME-Zarr pyramid level {level_int} is out of range (0..{len(keys) - 1})"
+            )
+        selected_key = str(level_int) if str(level_int) in keys else keys[level_int]
+        arr = np.asarray(root[selected_key])
     else:
         arr = np.asarray(root)
 
-    return array_to_image_plus(
+    imp = array_to_image_plus(
         path.name,
         arr,
         path=path,
@@ -781,6 +1144,11 @@ def open_zarr(path: pathlib.Path) -> ImagePlus:
         unit=unit,
         channel_names=channel_names,
     )
+    if time_inc is not None and time_inc > 0.0:
+        imp.calibration.frame_interval = time_inc
+        if time_unit:
+            imp.calibration.set_time_unit(time_unit)
+    return imp
 
 
 # --------------------------------------------------------------------------
@@ -811,6 +1179,585 @@ def open_virtual_tiff(path: str | os.PathLike[str], *, cache_size: int = 4) -> I
     from pyfiji.ext.virtual_stack import open_virtual_tiff as _open_virtual_tiff
 
     return _open_virtual_tiff(path, cache_size=cache_size)
+
+
+def _path_size_bytes(p: pathlib.Path) -> int:
+    if p.is_file():
+        return int(p.stat().st_size)
+    if p.is_dir():
+        total = 0
+        for item in p.rglob("*"):
+            if item.is_file():
+                try:
+                    total += int(item.stat().st_size)
+                except OSError:
+                    pass
+        return total
+    return 0
+
+
+def _dims_from_shape_axes(shape: list[int] | None, axes: str | None) -> dict[str, int]:
+    dims = {"x": 1, "y": 1, "z": 1, "c": 1, "t": 1}
+    if not shape:
+        return dims
+    if axes and len(axes) == len(shape):
+        for ax, size in zip(axes.upper(), shape):
+            val = int(size)
+            if ax == "X":
+                dims["x"] = val
+            elif ax == "Y":
+                dims["y"] = val
+            elif ax in ("Z", "I", "Q"):
+                dims["z"] = val
+            elif ax in ("C", "S"):
+                dims["c"] = val
+            elif ax == "T":
+                dims["t"] = val
+    elif len(shape) == 2:
+        dims["y"], dims["x"] = int(shape[0]), int(shape[1])
+    elif len(shape) == 3:
+        if shape[-1] in (3, 4):
+            dims["y"], dims["x"], dims["c"] = int(shape[0]), int(shape[1]), int(shape[2])
+        else:
+            dims["z"], dims["y"], dims["x"] = int(shape[0]), int(shape[1]), int(shape[2])
+    elif len(shape) == 4:
+        dims["t"], dims["z"], dims["y"], dims["x"] = [int(v) for v in shape]
+    elif len(shape) >= 5:
+        dims["t"], dims["c"], dims["z"], dims["y"], dims["x"] = [int(v) for v in shape[-5:]]
+    return dims
+
+
+def _inspect_zarr_metadata(p: pathlib.Path) -> dict[str, Any]:
+    is_v3 = (p / "zarr.json").is_file()
+    if is_v3:
+        root_meta = json.loads((p / "zarr.json").read_text(encoding="utf-8"))
+        node_type = root_meta.get("node_type")
+        attrs = root_meta.get("attributes") or {}
+        ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver = (
+            _extract_ngff_metadata(attrs, level=0)
+        )
+        if node_type == "array":
+            arr_meta = root_meta
+            n_levels = 1
+        else:
+            if ds_path is not None and (p / ds_path / "zarr.json").is_file():
+                arr_dir = p / ds_path
+            else:
+                children = _discover_zarr_level_dirs(p, 3)
+                if children:
+                    arr_dir = children[0]
+                    n_levels = max(n_levels, len(children))
+                else:
+                    arr_dir = None
+            arr_meta = (
+                json.loads((arr_dir / "zarr.json").read_text(encoding="utf-8"))
+                if arr_dir is not None and (arr_dir / "zarr.json").is_file()
+                else None
+            )
+        shape = [int(d) for d in arr_meta["shape"]] if arr_meta else None
+        dtype = str(_zarr_v3_dtype(arr_meta["data_type"]).name) if arr_meta else None
+        zarr_format = 3
+        has_ome = isinstance(attrs.get("ome"), dict) or bool(attrs.get("multiscales")) or "omero" in attrs
+        if ome_ver is None and has_ome:
+            ome_ver = "0.5"
+    else:
+        attrs = (
+            json.loads((p / ".zattrs").read_text(encoding="utf-8"))
+            if (p / ".zattrs").is_file()
+            else {}
+        )
+        ds_path, axes_list, pixel_sizes, unit, channel_names, time_inc, time_unit, n_levels, ome_ver = (
+            _extract_ngff_metadata(attrs, level=0)
+        )
+        if (p / ".zarray").is_file():
+            arr_meta = json.loads((p / ".zarray").read_text(encoding="utf-8"))
+            n_levels = 1
+        else:
+            if ds_path is not None and (p / ds_path / ".zarray").is_file():
+                arr_dir = p / ds_path
+            else:
+                children = _discover_zarr_level_dirs(p, 2)
+                if children:
+                    arr_dir = children[0]
+                    n_levels = max(n_levels, len(children))
+                else:
+                    arr_dir = None
+            arr_meta = (
+                json.loads((arr_dir / ".zarray").read_text(encoding="utf-8"))
+                if arr_dir is not None and (arr_dir / ".zarray").is_file()
+                else None
+            )
+        shape = [int(d) for d in arr_meta["shape"]] if arr_meta else None
+        dtype = str(np.dtype(arr_meta["dtype"]).name) if arr_meta else None
+        zarr_format = 2
+        has_ome = bool(attrs.get("multiscales")) or "omero" in attrs
+        if ome_ver is None and has_ome:
+            ome_ver = "0.4"
+
+    axes_str = "".join(axes_list) if axes_list else None
+    dims = _dims_from_shape_axes(shape, axes_str)
+    px, py, pz = pixel_sizes if pixel_sizes is not None else (None, None, None)
+    channels = (
+        [str(c) if c is not None else f"Channel {i + 1}" for i, c in enumerate(channel_names)]
+        if channel_names is not None
+        else None
+    )
+    fmt = "OME-ZARR" if (has_ome or p.name.lower().endswith(".ome.zarr")) else "ZARR"
+    return {
+        "path": str(p),
+        "name": p.name,
+        "format": fmt,
+        "shape": shape,
+        "dtype": dtype,
+        "axes": axes_str,
+        "dims": dims,
+        "voxel_size": {"x": px, "y": py, "z": pz, "t": time_inc},
+        "unit": unit,
+        "time_unit": time_unit,
+        "channels": channels,
+        "pyramid_levels": int(n_levels),
+        "ome_zarr_version": ome_ver,
+        "zarr_format": zarr_format,
+        "size_bytes": _path_size_bytes(p),
+    }
+
+
+def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
+    import tifffile
+
+    with tifffile.TiffFile(str(p)) as tif:
+        is_ome = bool(tif.is_ome)
+        is_imagej = bool(tif.is_imagej)
+        series0 = tif.series[0] if tif.series else None
+        if series0 is not None:
+            shape = [int(d) for d in series0.shape]
+            dtype = str(np.dtype(series0.dtype).name)
+            axes_str = str(series0.axes) if series0.axes else None
+            pyramid_levels = max(1, len(getattr(series0, "levels", (series0,))))
+        elif tif.pages:
+            page0 = tif.pages[0]
+            n_pages = len(tif.pages)
+            shape = ([n_pages] + [int(d) for d in page0.shape]) if n_pages > 1 else [int(d) for d in page0.shape]
+            dtype = str(np.dtype(page0.dtype).name)
+            axes_str = ("Z" + str(page0.axes)) if (n_pages > 1 and page0.axes) else (str(page0.axes) or None)
+            pyramid_levels = 1
+        else:
+            shape, dtype, axes_str, pyramid_levels = None, None, None, 1
+
+        dims = _dims_from_shape_axes(shape, axes_str)
+        px: float | None = None
+        py: float | None = None
+        pz: float | None = None
+        pt: float | None = None
+        unit: str | None = None
+        time_unit: str | None = None
+        channels: list[str] | None = None
+
+        if is_ome and tif.ome_metadata:
+            try:
+                root = ET.fromstring(tif.ome_metadata)
+                pixels = next((el for el in root.iter() if _local_tag(el.tag) == "Pixels"), None)
+                if pixels is not None:
+                    attr = pixels.attrib
+                    dims = {
+                        "x": _parse_positive_int(attr.get("SizeX"), dims["x"]),
+                        "y": _parse_positive_int(attr.get("SizeY"), dims["y"]),
+                        "z": _parse_positive_int(attr.get("SizeZ"), dims["z"]),
+                        "c": _parse_positive_int(attr.get("SizeC"), dims["c"]),
+                        "t": _parse_positive_int(attr.get("SizeT"), dims["t"]),
+                    }
+                    px = _parse_positive_float(attr.get("PhysicalSizeX"))
+                    py = _parse_positive_float(attr.get("PhysicalSizeY"))
+                    pz = _parse_positive_float(attr.get("PhysicalSizeZ"))
+                    pt = _parse_positive_float(attr.get("TimeIncrement"))
+                    unit_raw = attr.get("PhysicalSizeXUnit") or attr.get("PhysicalSizeYUnit") or attr.get("PhysicalSizeZUnit")
+                    if unit_raw:
+                        unit = _normalize_unit(unit_raw)
+                    t_unit_raw = attr.get("TimeIncrementUnit")
+                    if t_unit_raw:
+                        time_unit = str(t_unit_raw)
+                    ch_names = [
+                        child.attrib.get("Name")
+                        for child in pixels
+                        if _local_tag(child.tag) == "Channel"
+                    ]
+                    if ch_names and any(ch_names):
+                        channels = [
+                            str(name) if name else f"Channel {i + 1}"
+                            for i, name in enumerate(ch_names)
+                        ]
+            except ET.ParseError:
+                pass
+        elif tif.pages:
+            page0 = tif.pages[0]
+            desc = getattr(page0, "description", None)
+            ij_props, created_by_ij = opener.imagej_props(desc)
+            if is_imagej or created_by_ij:
+                if "channels" in ij_props or "slices" in ij_props or "frames" in ij_props:
+                    dims["c"] = _parse_positive_int(ij_props.get("channels"), dims["c"])
+                    dims["z"] = _parse_positive_int(ij_props.get("slices"), dims["z"])
+                    dims["t"] = _parse_positive_int(ij_props.get("frames"), dims["t"])
+                spacing = _parse_positive_float(str(abs(float(ij_props["spacing"])))) if "spacing" in ij_props else None
+                if spacing is not None:
+                    pz = spacing
+                finterval = _parse_positive_float(ij_props.get("finterval"))
+                if finterval is not None:
+                    pt = finterval
+                if "unit" in ij_props and ij_props["unit"]:
+                    unit = _normalize_unit(ij_props["unit"])
+                if "tunit" in ij_props and ij_props["tunit"]:
+                    time_unit = ij_props["tunit"]
+
+            tags = page0.tags
+            if px is None and "XResolution" in tags:
+                val = tags["XResolution"].value
+                if isinstance(val, tuple) and len(val) == 2 and val[0] and val[1]:
+                    px = float(val[1]) / float(val[0])
+            if py is None and "YResolution" in tags:
+                val = tags["YResolution"].value
+                if isinstance(val, tuple) and len(val) == 2 and val[0] and val[1]:
+                    py = float(val[1]) / float(val[0])
+            if unit is None and "ResolutionUnit" in tags:
+                res_u = int(tags["ResolutionUnit"].value)
+                if res_u == 2:
+                    unit = "inch"
+                elif res_u == 3:
+                    unit = "cm"
+
+        return {
+            "path": str(p),
+            "name": p.name,
+            "format": "OME-TIFF" if is_ome else "TIFF",
+            "shape": shape,
+            "dtype": dtype,
+            "axes": axes_str,
+            "dims": dims,
+            "voxel_size": {"x": px, "y": py, "z": pz, "t": pt},
+            "unit": unit,
+            "time_unit": time_unit,
+            "channels": channels,
+            "pyramid_levels": int(pyramid_levels),
+            "ome_zarr_version": None,
+            "zarr_format": None,
+            "size_bytes": _path_size_bytes(p),
+        }
+
+
+def _inspect_pillow_metadata(p: pathlib.Path) -> dict[str, Any]:
+    from PIL import Image
+
+    with Image.open(p) as im:
+        fmt = str(im.format or p.suffix.lstrip(".")).upper()
+        if fmt == "JPG":
+            fmt = "JPEG"
+        width, height = int(im.size[0]), int(im.size[1])
+        n_frames = max(1, int(getattr(im, "n_frames", 1)))
+        mode = im.mode
+        if mode in ("L", "P", "1"):
+            dtype, n_c, channels = "uint8", 1, None
+        elif mode.startswith("I;16"):
+            dtype, n_c, channels = "uint16", 1, None
+        elif mode == "I":
+            dtype, n_c, channels = "int32", 1, None
+        elif mode == "F":
+            dtype, n_c, channels = "float32", 1, None
+        elif mode == "RGB":
+            dtype, n_c, channels = "uint8", 3, ["Red", "Green", "Blue"]
+        elif mode == "RGBA":
+            dtype, n_c, channels = "uint8", 4, ["Red", "Green", "Blue", "Alpha"]
+        elif mode == "CMYK":
+            dtype, n_c, channels = "uint8", 4, ["C", "M", "Y", "K"]
+        else:
+            dtype, n_c, channels = "uint8", 3, None
+
+    if n_frames > 1:
+        shape = [n_frames, height, width, n_c] if n_c > 1 else [n_frames, height, width]
+        axes = "TYXS" if n_c > 1 else "TYX"
+    else:
+        shape = [height, width, n_c] if n_c > 1 else [height, width]
+        axes = "YXS" if n_c > 1 else "YX"
+
+    return {
+        "path": str(p),
+        "name": p.name,
+        "format": fmt,
+        "shape": shape,
+        "dtype": dtype,
+        "axes": axes,
+        "dims": {"x": width, "y": height, "z": 1, "c": n_c, "t": n_frames},
+        "voxel_size": {"x": None, "y": None, "z": None, "t": None},
+        "unit": None,
+        "time_unit": None,
+        "channels": channels,
+        "pyramid_levels": 1,
+        "ome_zarr_version": None,
+        "zarr_format": None,
+        "size_bytes": _path_size_bytes(p),
+    }
+
+
+def _inspect_avi_metadata(p: pathlib.Path) -> dict[str, Any]:
+    from pyfiji.ij1 import avi_reader
+
+    reader = avi_reader.AVI_Reader()
+    try:
+        reader.open_and_read_header(str(p))
+    finally:
+        reader.close_file(reader.ra_file)
+
+    width = int(reader.dw_width)
+    height = int(abs(reader.bi_height) or reader.dw_height)
+    n_frames = max(1, int(reader.dw_total_frames or reader.dw_stream_length or 1))
+    bit_count = int(reader.bi_bit_count)
+    n_c = 3 if bit_count in (24, 32) else 1
+    dtype = "uint16" if bit_count == 16 else "uint8"
+    shape = [n_frames, height, width, 3] if n_c == 3 else [n_frames, height, width]
+    axes = "TYXS" if n_c == 3 else "TYX"
+    t_step = (float(reader.dw_micro_sec_per_frame) / 1e6) if reader.dw_micro_sec_per_frame > 0 else None
+    return {
+        "path": str(p),
+        "name": p.name,
+        "format": "AVI",
+        "shape": shape,
+        "dtype": dtype,
+        "axes": axes,
+        "dims": {"x": width, "y": height, "z": 1, "c": n_c, "t": n_frames},
+        "voxel_size": {"x": None, "y": None, "z": None, "t": t_step},
+        "unit": None,
+        "time_unit": "s" if t_step is not None else None,
+        "channels": ["Red", "Green", "Blue"] if n_c == 3 else None,
+        "pyramid_levels": 1,
+        "ome_zarr_version": None,
+        "zarr_format": None,
+        "size_bytes": _path_size_bytes(p),
+    }
+
+
+def _inspect_dicom_metadata(p: pathlib.Path) -> dict[str, Any]:
+    from pyfiji.ij1 import dicom
+
+    raw = p.read_bytes()
+    h = dicom.DicomDecoder(raw, file_name=p.name).get_file_info()
+    width = int(h.width)
+    height = int(h.height)
+    n_z = max(1, int(h.n_images))
+    n_c = max(1, int(h.samples_per_pixel))
+    ft = int(h.file_type)
+    if ft in (dicom.GRAY8, dicom.COLOR8, dicom.RGB, dicom.RGB_PLANAR):
+        dtype = "uint8"
+    elif ft == dicom.GRAY16_SIGNED:
+        dtype = "int16"
+    elif ft == dicom.GRAY16_UNSIGNED:
+        dtype = "uint16"
+    elif ft == dicom.GRAY32_INT:
+        dtype = "int32"
+    elif ft == dicom.GRAY32_UNSIGNED:
+        dtype = "uint32"
+    elif ft == dicom.GRAY32_FLOAT:
+        dtype = "float32"
+    else:
+        dtype = "uint16" if h.bits_allocated == 16 else ("uint8" if h.bits_allocated == 8 else "int32")
+
+    if n_c > 1:
+        shape = [n_z, height, width, n_c] if n_z > 1 else [height, width, n_c]
+        axes = "ZYXS" if n_z > 1 else "YXS"
+    elif n_z > 1:
+        shape = [n_z, height, width]
+        axes = "ZYX"
+    else:
+        shape = [height, width]
+        axes = "YX"
+
+    has_xy_cal = h.unit is not None
+    px = float(h.pixel_width) if has_xy_cal and h.pixel_width > 0 else None
+    py = float(h.pixel_height) if has_xy_cal and h.pixel_height > 0 else None
+    pz = float(h.pixel_depth) if (has_xy_cal or h.pixel_depth != 1.0) and h.pixel_depth > 0 else None
+
+    return {
+        "path": str(p),
+        "name": p.name,
+        "format": "DICOM",
+        "shape": shape,
+        "dtype": dtype,
+        "axes": axes,
+        "dims": {"x": width, "y": height, "z": n_z, "c": n_c, "t": 1},
+        "voxel_size": {"x": px, "y": py, "z": pz, "t": None},
+        "unit": h.unit,
+        "time_unit": None,
+        "channels": ["Red", "Green", "Blue"] if n_c == 3 else None,
+        "pyramid_levels": 1,
+        "ome_zarr_version": None,
+        "zarr_format": None,
+        "size_bytes": _path_size_bytes(p),
+    }
+
+
+def _inspect_fits_metadata(p: pathlib.Path) -> dict[str, Any]:
+    from pyfiji.ij1 import file_info as fi_mod, fits_reader
+
+    resolved = p.resolve()
+    fd = fits_reader.FitsDecoder(_with_sep(str(resolved.parent)), resolved.name)
+    fi = fd.get_info()
+    if fi is None:
+        raise ValueError(f"{p.name}: invalid or unreadable FITS header")
+
+    width = int(fi.width)
+    height = int(fi.height)
+    n_z = max(1, int(fi.n_images))
+    if fi.file_type == fi_mod.GRAY8:
+        dtype = "uint8"
+    elif fi.file_type == fi_mod.GRAY16_SIGNED:
+        dtype = "uint16" if (fd.bscale == 1.0 and fd.bzero == 32768.0) else "int16"
+    elif fi.file_type == fi_mod.GRAY32_INT:
+        dtype = "int32"
+    elif fi.file_type == fi_mod.GRAY32_FLOAT:
+        dtype = "float32"
+    elif fi.file_type == fi_mod.GRAY64_FLOAT:
+        dtype = "float64"
+    else:
+        dtype = "float32"
+
+    shape = [n_z, height, width] if n_z > 1 else [height, width]
+    axes = "ZYX" if n_z > 1 else "YX"
+    has_cal = fi.unit is not None and fi.unit != "pixel"
+    px = float(fi.pixel_width) if (has_cal or fi.pixel_width != 1.0) and fi.pixel_width > 0 else None
+    py = float(fi.pixel_height) if (has_cal or fi.pixel_height != 1.0) and fi.pixel_height > 0 else None
+    pz = float(fi.pixel_depth) if (has_cal or fi.pixel_depth != 1.0) and fi.pixel_depth > 0 else None
+
+    return {
+        "path": str(p),
+        "name": p.name,
+        "format": "FITS",
+        "shape": shape,
+        "dtype": dtype,
+        "axes": axes,
+        "dims": {"x": width, "y": height, "z": n_z, "c": 1, "t": 1},
+        "voxel_size": {"x": px, "y": py, "z": pz, "t": None},
+        "unit": fi.unit if has_cal else None,
+        "time_unit": None,
+        "channels": None,
+        "pyramid_levels": 1,
+        "ome_zarr_version": None,
+        "zarr_format": None,
+        "size_bytes": _path_size_bytes(p),
+    }
+
+
+def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:
+    lower = p.name.lower()
+    if lower.endswith(".npy"):
+        arr = np.load(str(p), mmap_mode="r", allow_pickle=False)
+        shape = [int(d) for d in arr.shape]
+        dtype = str(arr.dtype.name)
+        fmt = "NPY"
+    else:
+        with np.load(str(p), allow_pickle=False) as archive:
+            if not archive.files:
+                raise ValueError(f"{p.name}: NPZ archive contains no arrays")
+            arr = archive[archive.files[0]]
+            shape = [int(d) for d in arr.shape]
+            dtype = str(arr.dtype.name)
+        fmt = "NPZ"
+
+    axes = {2: "YX", 3: "ZYX", 4: "ZCYX", 5: "TZCYX"}.get(len(shape))
+    dims = _dims_from_shape_axes(shape, axes)
+    return {
+        "path": str(p),
+        "name": p.name,
+        "format": fmt,
+        "shape": shape,
+        "dtype": dtype,
+        "axes": axes,
+        "dims": dims,
+        "voxel_size": {"x": None, "y": None, "z": None, "t": None},
+        "unit": None,
+        "time_unit": None,
+        "channels": None,
+        "pyramid_levels": 1,
+        "ome_zarr_version": None,
+        "zarr_format": None,
+        "size_bytes": _path_size_bytes(p),
+    }
+
+
+def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
+    """Inspect image or OME-Zarr store metadata without opening a GUI or loading full pixels.
+
+    Supports TIFF / OME-TIFF, OME-Zarr (v0.4 & v0.5), PNG, JPEG, GIF, BMP, WebP, AVI,
+    DICOM, FITS, and NPY/NPZ, returning a clean JSON-serializable metadata dictionary.
+    """
+    p = pathlib.Path(path)
+    if not p.exists():
+        raise FileNotFoundError(f"Path does not exist: {p}")
+
+    lower = p.name.lower()
+    if p.is_dir() and (
+        (p / "zarr.json").is_file()
+        or (p / ".zgroup").is_file()
+        or (p / ".zarray").is_file()
+        or lower.endswith((".ome.zarr", ".zarr"))
+    ):
+        return _inspect_zarr_metadata(p)
+
+    if lower.endswith((".npy", ".npz")):
+        return _inspect_numpy_metadata(p)
+
+    if lower.endswith((".bmp", ".dib", ".webp")):
+        return _inspect_pillow_metadata(p)
+
+    file_type = opener.get_file_type(p)
+    if file_type == opener.TIFF or lower.endswith((".tif", ".tiff", ".ome.tif", ".ome.tiff")):
+        return _inspect_tiff_metadata(p)
+    if file_type in (opener.DICOM, opener.TIFF_AND_DICOM) or lower.endswith(".dcm"):
+        return _inspect_dicom_metadata(p)
+    if file_type == opener.FITS or lower.endswith((".fits", ".fts", ".fits.gz", ".fts.gz")):
+        return _inspect_fits_metadata(p)
+    if file_type == opener.AVI or lower.endswith(".avi"):
+        return _inspect_avi_metadata(p)
+    if file_type in (opener.PNG, opener.JPEG, opener.GIF, opener.BMP) or lower.endswith(
+        (".png", ".jpg", ".jpeg", ".gif")
+    ):
+        return _inspect_pillow_metadata(p)
+
+    # Fallback: open via opener (with Layer-B extra readers) and extract ImagePlus metadata.
+    install()
+    imp = opener.open_image(p)
+    if imp is None:
+        raise ValueError(f"Unsupported or unreadable image format: {p}")
+    try:
+        cal = imp.calibration
+        px = float(cal.pixel_width) if cal is not None and cal.pixel_width > 0 else None
+        py = float(cal.pixel_height) if cal is not None and cal.pixel_height > 0 else None
+        pz = float(cal.pixel_depth) if cal is not None and cal.pixel_depth > 0 else None
+        pt = float(cal.frame_interval) if cal is not None and cal.frame_interval > 0 else None
+        unit = cal.unit if cal is not None and cal.unit and cal.unit != "pixel" else None
+        dtype_map = {GRAY8: "uint8", GRAY16: "uint16", GRAY32: "float32", COLOR_RGB: "uint8"}
+        shape = [int(d) for d in imp.planes.shape]
+        return {
+            "path": str(p),
+            "name": p.name,
+            "format": opener.type_name(file_type).upper(),
+            "shape": shape,
+            "dtype": dtype_map.get(imp.image_type, "uint8"),
+            "axes": "TZCYX",
+            "dims": {
+                "x": int(imp.width),
+                "y": int(imp.height),
+                "z": int(imp.n_slices),
+                "c": int(imp.n_channels),
+                "t": int(imp.n_frames),
+            },
+            "voxel_size": {"x": px, "y": py, "z": pz, "t": pt},
+            "unit": unit,
+            "time_unit": cal.time_unit if cal is not None and pt is not None else None,
+            "channels": None,
+            "pyramid_levels": 1,
+            "ome_zarr_version": None,
+            "zarr_format": None,
+            "size_bytes": _path_size_bytes(p),
+        }
+    finally:
+        imp.close()
 
 
 def install() -> None:

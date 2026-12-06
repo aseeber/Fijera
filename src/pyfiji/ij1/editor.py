@@ -71,9 +71,10 @@ WHAT IS NOT HERE, AND EVERY ITEM IS BELOW A STATEMENT NO COMMITTED CELL REACHES
 The block `tools/silent_arms.py` counts as this class's exposure. `NOT_TRANSCRIBED` below is
 the machine-readable half; this is the reading.
 
-* **`ij.macro.Interpreter`'s Debugger interface** (`debug:1706-1776`), reached from
-  `Editor.run_macro_text(debug=True)` and the Debug menu (`:311-321`). `runMacro:1139-1217`,
-  `runMacro(boolean):483-520`, `evaluateMacro:551-556`, and `evaluateLine:633-652` are built.
+* ~~**`ij.macro.Interpreter`'s Debugger interface** (`debug:1706-1776`)~~ — wired via
+  `ij1/debugger.MacroDebugger` and `Editor.run_macro_text(debug=True)` / `do_include`.
+  `runMacro:1139-1217`, `runMacro(boolean):483-520`, `evaluateMacro:551-556`, and
+  `evaluateLine:633-652` are built.
 * **`ij.plugin.JavaScriptEvaluator`** (`evaluateJavaScript:558-591`) and the BeanShell arm
   behind `evaluateScript:592-625`, which end in `Macro_Runner.downloadJar` — a network
   fetch of a jar, which is `Update ImageJ...`' shape and ADR 0018's named absence rather
@@ -85,8 +86,8 @@ the machine-readable half; this is the reading.
 * **printing** (`print:654-738`) and **text clipboard** (`copy:757-767`, `cut:769-777`,
   `paste:795-811`, `copyToInfo:827-841`) are built on `ui/editor.py` (`detabLine` here,
   clipboard text via `ij1/clipboard.py`, printing via `QPrinter`/`QPainter`).
-* **`ij.plugin.frame.Functions`' `FunctionFinder`** (`showMacroFunctions:996-1060`), a second
-  window this class opens and this ticket does not build.
+* ~~**`ij.macro.FunctionFinder`** (`showMacroFunctions:996-1060`)~~ — built via
+  `ij1/function_finder.FunctionFinder` and `ui/editor.Editor.show_macro_functions`.
 * **`Menus.getExamplesMenu(this)`** (`:258`), the fifth menu of the bar. `ij1/menus.py` builds
   the *application's* Examples submenu and this is a second copy of it hung on every editor;
   `MENU_CENSUS` below records it as one entry rather than expanding it, which is
@@ -108,6 +109,7 @@ is the divergence, named here rather than smoothed over. A user whose file says
 """
 from __future__ import annotations
 
+import os
 import pathlib
 
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -613,6 +615,136 @@ def detab_line(s: str) -> str:
     return s.replace("\t", "    ")                                # :725-736
 
 
+def _parse_include_target(raw: str) -> str:
+    """Extract path/URL from `#include "..."`, `#include <...>`, or `#include ...`."""
+    spec = raw.strip()
+    if len(spec) >= 2 and (
+        (spec[0] == '"' and spec[-1] == '"')
+        or (spec[0] == "<" and spec[-1] == ">")
+    ):
+        return spec[1:-1].strip()
+    return spec
+
+
+def _resolve_include_path(target: str, base_dir: str | None) -> str:
+    """Resolve a non-URL `#include` target against `base_dir` and `IJ.getDirectory("macros")`."""
+    from pyfiji.ij1 import ij
+    from pyfiji.ij1.macro_runner import is_full_path
+
+    if is_full_path(target) or os.path.isabs(target):
+        return target
+    candidates: list[str] = []
+    if base_dir:
+        candidates.append(os.path.join(base_dir, target))
+    macros_dir = ij.get_directory("macros")
+    if macros_dir:
+        candidates.append(os.path.join(macros_dir, target))
+    for candidate in candidates:
+        if os.path.exists(candidate):
+            return candidate
+    if candidates:
+        return candidates[0]
+    return target
+
+
+def do_include(
+    code: str,
+    base_dir: str | None = None,
+    *,
+    _stack: frozenset[str] | None = None,
+    _included: set[str] | None = None,
+) -> str:
+    """`Editor.doInclude(String)`, `Editor.java:523-549` — resolve `#include` / `// include`.
+
+    Supports `#include "..."`, `#include <...>`, bare `#include ...`, and `// include ...`.
+    Relative paths resolve against `base_dir` first, then `IJ.getDirectory("macros")`.
+    Recursive includes use an active-stack cycle guard (`ValueError` on circular include)
+    and de-duplicate repeated diamond includes.
+    """
+    if "#include " not in code and "// include " not in code:
+        return code
+
+    from pyfiji.ij1.ij import IJ
+
+    normalized = code.replace("\r\n", "\n")                      # :525-526
+    stack = frozenset() if _stack is None else _stack
+    included_set = set() if _included is None else _included
+
+    lines = normalized.split("\n")
+    out_lines: list[str] = []
+    appended_chunks: list[str] = []
+    changed = False
+
+    for line in lines:
+        if line.startswith("#include "):
+            raw_target = line[9:]                                 # :527
+        elif line.startswith("// include "):
+            raw_target = line[11:]                                # :527
+        else:
+            out_lines.append(line)
+            continue
+
+        changed = True
+        target = _parse_include_target(raw_target)                # :529
+        if not target:
+            out_lines.append("//")
+            continue
+
+        is_url = target.startswith("http://") or target.startswith("https://")  # :530
+        if is_url:
+            canonical = target
+            if canonical in stack:
+                IJ.error(f"Circular #include detected:\n{target}")
+                raise ValueError(f"Circular #include detected: {target}")
+            if canonical in included_set:
+                out_lines.append("//")
+                continue
+            included_set.add(canonical)
+            inc_text = IJ.open_url_as_string(target)              # :544
+            resolved_dir = base_dir
+        else:
+            resolved = _resolve_include_path(target, base_dir)    # :532-537
+            canonical = os.path.realpath(resolved)
+            if canonical in stack:
+                IJ.error(f"Circular #include detected:\n{resolved}")
+                raise ValueError(f"Circular #include detected: {resolved}")
+            if not os.path.exists(resolved):                      # :538-540
+                IJ.error(f"Include file not found:\n{resolved}")
+                raise FileNotFoundError(f"Include file not found: {resolved}")
+            if canonical in included_set:
+                out_lines.append("//")
+                continue
+            included_set.add(canonical)
+            inc_text = IJ.open_as_string(resolved)                # :546
+            if isinstance(inc_text, str) and inc_text.startswith("Error: "):
+                IJ.error(f"Include file error:\n{resolved}\n{inc_text}")
+                raise OSError(inc_text)
+            resolved_dir = os.path.dirname(resolved)
+
+        resolved_inc = do_include(
+            inc_text,
+            base_dir=resolved_dir,
+            _stack=stack | {canonical},
+            _included=included_set,
+        )
+        out_lines.append("//")                                    # :544, :546
+        if resolved_inc:
+            appended_chunks.append(resolved_inc)
+
+    if not changed:
+        return code
+
+    result = "\n".join(out_lines)
+    if appended_chunks:
+        if result and not result.endswith("\n"):
+            result += "\n"
+        result += "".join(
+            chunk if chunk.endswith("\n") else chunk + "\n"
+            for chunk in appended_chunks
+        )
+    return result
+
+
 # ---------------------------------------------------------------------------
 # What is not transcribed — `tools/silent_arms.py` counts this block
 # ---------------------------------------------------------------------------
@@ -631,11 +763,9 @@ NOT_TRANSCRIBED = {
                    "arm behind evaluateScript:592-625 ends in Macro_Runner.downloadJar, a "
                    "network fetch of a jar (the Python arm runs in-process via "
                    "Macro_Runner.run_python)"),
-    "functions": ("ij.plugin.frame.Functions' FunctionFinder, a second top-level window "
-                  "Editor.showMacroFunctions:996-1060 opens over a list of macro functions "
-                  "read out of ij.jar"),
 }
 
+# ~~`"functions"`~~ — retired by B37-2 (`ij1/function_finder.FunctionFinder`).
 # ~~`"save"`~~ — **removed by [#528](https://github.com/aseeber/PyFiji/issues/528)**, which
 # built both writers. It read *"ij.io.SaveDialog's editor arm: Editor.saveAs:1315-1344 opens
 # one over defaultDir and Editor.save:442-470 writes the text area through a BufferedWriter.

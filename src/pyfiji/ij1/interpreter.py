@@ -67,9 +67,10 @@ NOT TRANSCRIBED
 * **`runMacro(Program,int,String)`** (`:175-192`) —
   the entry point for a named macro inside a macro *set*. Ends in
   `Recorder.recordInMacros` bookkeeping. (`runBatchMacro` at `:195-204` is built.)
-* **`Debugger`, `debugMode`, `showDebugFunctions`, `inspectStkIndex`** (`:56-58`, `:271-274`)
-  — the step/trace protocol behind `Debug ▸ ...`.
-* **`showError`, `updateDebugWindow`, `markChanges`, `getVariables`** (`:1410-1475`) — the
+* ~~**`Debugger`, `debugMode`** (`:56-57`, `:271-274`)~~ — wired via `ij1/debugger.py`
+  (`MacroDebugger`) and `Interpreter.set_debugger` / `set_debug_mode`. (`showDebugFunctions`,
+  `inspectStkIndex` at `:58`, `:68` remain unbuilt.)
+* **`showError`, `updateDebugWindow`, `markChanges`** (`:1410-1475`) — the
   `GenericDialog` an error puts up and the *Debug* `TextWindow` behind its checkbox. The
   **error itself is built**: `error()` raises `MacroError` where ij1 shows that dialog and
   then throws `RuntimeException(Macro.MACRO_CANCELED)`, so the macro stops either way and
@@ -240,6 +241,8 @@ class Interpreter:
         self.callStack: list[int] | None = None
         self.callDepth = 0
         self.returnException: ReturnException | None = None       # :527
+        self.debugger = None                                      # :56
+        self.debug_mode: int = 0                                  # :57, Debugger.NOT_DEBUGGING
 
     # -- entry points, `:80-232` ---------------------------------------------------------
 
@@ -530,6 +533,11 @@ class Interpreter:
         """
         self.get_token()
         token = self.token
+        if (self.debug_mode != 0 and self.debugger is not None
+                and not self.done and token != _SEMI and token != mc.FUNCTION):  # :271-274
+            self.debugger.debug(self, self.debug_mode)
+            if self.done:
+                return
         if token == mc.VAR:
             self.do_var()
         elif token == mc.PREDEFINED_FUNCTION:
@@ -2410,6 +2418,58 @@ class Interpreter:
     def is_done(self) -> bool:
         """`done()`, `:2350-2352`."""
         return self.done
+
+    def set_debugger(self, debugger) -> None:
+        """`setDebugger(Debugger)`, `Interpreter.java:2292-2298`."""
+        self.debugger = debugger                                  # :2293
+        if debugger is not None:                                  # :2294
+            if self.debug_mode == 0:
+                self.debug_mode = 1                               # :2295, Debugger.STEP
+        else:
+            self.debug_mode = 0                                   # :2297, Debugger.NOT_DEBUGGING
+
+    def get_debugger(self):
+        """`getDebugger()`, `Interpreter.java:2301-2303`."""
+        return self.debugger                                      # :2302
+
+    def set_debug_mode(self, mode: int) -> None:
+        """`setDebugMode(int)`, `Interpreter.java:2305-2307`."""
+        self.debug_mode = int(mode)                               # :2306
+
+    def get_debug_mode(self) -> int:
+        """Return active debug mode (`0` = `NOT_DEBUGGING`)."""
+        return self.debug_mode
+
+    def get_line_number(self) -> int:
+        """`getLineNumber()`, `Interpreter.java:2309-2311`."""
+        if self.pgm is not None and 0 <= self.pc < len(self.pgm.lineNumbers):
+            return self.pgm.lineNumbers[self.pc]                  # :2310
+        return self.lineNumber
+
+    def get_variable_names(self) -> list[str]:
+        """`getVariableNames()`, `Interpreter.java:2342-2347`."""
+        if self.stack is None or self.pgm is None or self.topOfStack < 0:
+            return []
+        return [
+            self.pgm.table[self.stack[i].symTabIndex].str
+            for i in range(self.topOfStack + 1)
+            if self.stack[i] is not None
+        ]
+
+    def get_variables(self) -> list[str]:
+        """`getVariables()`, `Interpreter.java:2314-2339` — annotated `name\\tvalue` strings."""
+        if self.stack is None or self.pgm is None or self.topOfStack < 0:
+            return []
+        out: list[str] = []
+        for i in range(self.topOfStack + 1):
+            var = self.stack[i]
+            if var is None:
+                continue
+            name = self.pgm.table[var.symTabIndex].str
+            if i <= self.topOfGlobals:
+                name += " (g)"
+            out.append(f"{name}\t{var}")
+        return out
 
     @staticmethod
     def get_instance():

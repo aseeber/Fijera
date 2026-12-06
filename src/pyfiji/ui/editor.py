@@ -170,6 +170,9 @@ class Editor(PlugInFrame):
         self.language = None
         #: `:354` — set by `create` and cleared on the first `run_macro_text`.
         self.check_for_curly_quotes = False
+        self.function_finder = None
+        self.debugger = None
+        self._closed = False
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -529,28 +532,28 @@ class Editor(PlugInFrame):
                 return selected
         return self.get_text()                                    # :496, :608
 
-    def run_macro_text(self, debug=False):
+    @staticmethod
+    def do_include(code: str, base_dir: str | None = None) -> str:
+        """`Editor.doInclude(String)`, `Editor.java:523-549` — delegate to `ij1/editor.do_include`."""
+        return editor.do_include(code, base_dir=base_dir)
+
+    def run_macro_text(self, debug=False, *, debugger=None, mode=None):
         """runMacro(boolean debug), Editor.java:483-535 — run selected or full buffer.
 
         Named `run_macro_text` because `run_macro(self, e)` below already holds ij1's
         `runMacro(KeyEvent)` overload (`:1139-1217`) for Interactive Mode.
 
-        Runs synchronously in-process via `Macro_Runner().run_macro(text, "")` rather than
-        spawning a background `MacroRunner` thread (`:516-519`), so callers and headless Qt
-        tests observe the macro's effects immediately without thread races.
+        Runs synchronously in-process via `Macro_Runner().run_macro(text, "")` (or via
+        `Interpreter` + `MacroDebugger` when `debug=True`) rather than spawning a
+        background `MacroRunner` thread (`:516-519`), so callers and headless Qt tests
+        observe the macro's effects immediately without thread races.
 
-        `debug=True` (`:517-518`) raises `NotTranscribed` because the `Debugger`
-        interface (`debug:1706-1776`) is unbuilt. `:515`'s `doInclude(text)` is not called
-        here, matching `Macro_Runner.run_macro_file`.
+        `:515`'s `doInclude(text)` runs when `#include` / `// include` is present.
         """
-        from pyfiji.ij1.macro_runner import Macro_Runner
-        from pyfiji.ij1.shortfall import NotTranscribed
+        from pyfiji.ij1.debugger import MacroDebugger
+        from pyfiji.ij1.interpreter import Interpreter, MacroCanceled
+        from pyfiji.ij1.macro_runner import Macro_Runner, _abort_cleanup
 
-        if debug:                                                 # :517-518
-            raise NotTranscribed(
-                "PyFiji has no ij.macro.Debugger (Editor.runMacro(true), "
-                "Editor.java:517-518) yet"
-            )
         if self.path is not None:                                 # :484-485
             Macro_Runner.file_path = self.path
         title = self.get_title()
@@ -576,7 +579,70 @@ class Editor(PlugInFrame):
                              .replace("\u201d", '"'))
                     self.ta.setPlainText(text2)
             self.check_for_curly_quotes = False                   # :512
+        base_dir = os.path.dirname(self.path) if self.path else None
+        if "#include " in text or "// include " in text:
+            text = editor.do_include(text, base_dir=base_dir)     # :515
+        if debug:                                                 # :517-518
+            dbg = debugger if debugger is not None else (self.debugger or MacroDebugger(self))
+            self.debugger = dbg
+            dbg.previous_line = 0
+            dbg.finished = False
+            interp = Interpreter()
+            interp.set_debugger(dbg)
+            target_mode = mode if mode is not None else (dbg.mode or MacroDebugger.STEP)
+            interp.set_debug_mode(target_mode)
+            try:
+                return interp.run_with_argument(text, "")
+            except MacroCanceled:
+                interp.done = True
+                return _abort_cleanup()
+            finally:
+                dbg.clear_highlight()
+                dbg.finish()
         return Macro_Runner().run_macro(text, "")                 # :516-519
+
+    def show_macro_functions(self):
+        """`Editor.showMacroFunctions` / `FunctionFinder`, `Editor.java:890-891, 996-1003`."""
+        from pyfiji.ij1 import function_finder
+
+        finder = function_finder.FunctionFinder(self)
+        self.function_finder = finder
+        return finder
+
+    def get_current_line(self) -> int:
+        """`getCurrentLine()`, `Editor.java:1015-1040` — 1-based line at caret."""
+        if self.ta is None:
+            return 0
+        cursor = self.ta.textCursor()
+        return cursor.blockNumber() + 1
+
+    def set_debug_mode(self, mode: int) -> None:
+        """`setDebugMode(int)`, `Editor.java:1050-1059`."""
+        from pyfiji.ij1.debugger import MacroDebugger
+        from pyfiji.ij1.interpreter import Interpreter
+
+        if self.debugger is None:
+            self.debugger = MacroDebugger(self, mode=mode)
+        else:
+            self.debugger.mode = int(mode)
+        interp = Interpreter.get_instance()
+        if interp is not None:
+            interp.set_debugger(self.debugger)
+            interp.set_debug_mode(mode)
+
+    def run_to_insertion_point(self) -> None:
+        """`runToInsertionPoint()`, `Editor.java:1005-1013`."""
+        from pyfiji.ij1.debugger import RUN_TO_CARET
+        from pyfiji.ij1.interpreter import Interpreter
+
+        line = self.get_current_line()
+        interp = Interpreter.get_instance()
+        if self.debugger is not None:
+            self.debugger.run_to_caret(line, interp)
+        elif interp is not None:
+            self.set_debug_mode(RUN_TO_CARET)
+            if self.debugger is not None:
+                self.debugger.run_to_line = line
 
     def evaluate_macro(self):
         """evaluateMacro(), Editor.java:551-556 — rename script suffix to `.ijm` and run."""
@@ -1151,12 +1217,14 @@ class Editor(PlugInFrame):
         """
         # `:1293-1302` — the save prompt. See the docstring: `changes` is false, so ij1's own
         # condition takes the no-prompt arm and the YesNoCancelDialog is not reached.
+        self._closed = True
         super().close()                                           # :1305-1306
         editor.window_closed()                                    # :1307
         editor.set_instance(None)                                 # :1308
         self.changes = False                                      # :1309
-        # `:1310-1311` — functionFinder.close(), the second window `showMacroFunctions` opens.
-        # A named absence; there is never one to close.
+        if self.function_finder is not None:                      # :1310-1311
+            self.function_finder.close()
+            self.function_finder = None
 
     # -- the bar and the font, declared rather than drawn --------------------
     def _add_menu_bar(self, options):
