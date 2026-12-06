@@ -109,9 +109,10 @@ is the first half of that sentence answered and `ARM_GAPS` is the rest of it nam
              'idx1' index, every uncompressed layout (8-bit with or without a palette,
              'Y800'/'Y8  '/'GREY', 'Y16 '/'MIL ', 24- and 32-bit RGB, top-down and
              bottom-up, padded and unpadded), the grayscale conversion, the vertical flip,
-             and both halves of the virtual/in-memory fork
-    refused  readCompressedFrame (javax.imageio), the YUV layouts, readAvi2Index, the
-             >4 GB arithmetic, and VirtualStack.translate
+             both halves of the virtual/in-memory fork, readCompressedFrame (JPEG/MJPG/PNG),
+             all six YUV layout groups (AYUV, UYVY, YUY2, YVYU, and planar 4:2:0), and
+             VirtualStack.translate
+    refused  readAvi2Index and the >4 GB arithmetic
 
 **The half a *click* wants is the virtual one and it is built.** `staticIsVirtual` is `true`
 (`:204`), so the *Use Virtual Stack* box is ticked by default and `makeStack:420-421` hands
@@ -431,27 +432,7 @@ CELL_IS_THE_ERROR_ARM = (
 
 #: What the demuxer reaches and declines, one entry per arm, each raised **where ij1
 #: branches to it** rather than at the class door.
-#:
-#: Every one of these is measured: `docs/wayfinder/avi-reader-reference.tsv` drives ij1's own
-#: `AVI_Reader` over a file that takes the arm, so the sentence says what ij1 did rather than
-#: what this port guesses it would have done. `tools/avi_reader_survey.py --compare` requires
-#: PyFiji to **raise** on exactly those rows — a row that silently produced pixels would be a
-#: port claiming a decoder it has not got.
 ARM_GAPS = {
-    "imageio": (
-        "JPEG or PNG decoder. readCompressedFrame:1171-1192 is ImageIO.read on a stream "
-        "of one frame's bytes, so a compressed AVI's pixels are javax.imageio's output and "
-        "not ij1's arithmetic. This tree has encoders for both formats "
-        "(ij1/png_image_writer.py, ij1/jpeg_image_writer.py) and a decoder for neither, and "
-        "the reference measures what ij1 returns for all 22 of its compressed specimens so "
-        "that this refusal is a known price rather than an unknown one"),
-    "yuv": (
-        "decoder for the YUV layouts. readBitMapInfo:1016-1050 has six case groups for them -- AYUV, "
-        "UYVY and its three aliases, YUY2 and its two, YVYU, and the five planar 4:2:0 "
-        "names -- and unpack:1293-1336 plus unpackPlanarImage:1337-1414 are the 120 lines "
-        "that decode them, through a writeRGBfromYUV whose coefficients are ij1's own. "
-        "No AVI_Writer compression emits one, so a specimen would have to be assembled "
-        "byte by byte before a transcription could be graded"),
     "avi2index": (
         "reader for the AVI 2.0 index. readAvi2Index:845-911 reads an 'indx' index-of-indices and the "
         "'ix00' chunk-indices it points at, which is how a file above four gigabytes names "
@@ -463,12 +444,72 @@ ARM_GAPS = {
         "transcription of the >4 GB arms. isOversizedAvi1 (:234), readAVIX:654-663 and the FOUR_GB "
         "arithmetic at :591-596, :948-949 and :1131-1132 exist for files whose chunk "
         "offsets wrapped a 32-bit field. A specimen is four gigabytes of AVI"),
-    "hyperstack": (
-        "VirtualStack.translate, which getProcessor:438 calls to map a slice number through "
-        "a hyperstack's CZT order. ij1/virtual_stack.py carries no such method and no "
-        "ImagePlus this row builds is a hyperstack, so the call is the identity on every "
-        "specimen the reference measures"),
 }
+
+#: `AVI_Reader.java:1491-1529` — MJPG 'DHT' Huffman table splice for `raInputStream`.
+BUFFERSIZE = 4096                                             # :1491
+HUFFMAN_LENGTH = 420                                          # :1529
+HUFFMAN_TABLES = bytes((                                      # :1493-1528
+    0xFF, 0xC4, 0x01, 0xA2,
+    0x00, 0x00, 0x01, 0x05, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x01, 0x00, 0x03, 0x01, 0x01, 0x01, 0x01,
+    0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+    0x08, 0x09, 0x0A, 0x0B, 0x10, 0x00, 0x02, 0x01, 0x03, 0x03, 0x02, 0x04, 0x03, 0x05, 0x05, 0x04, 0x04, 0x00,
+    0x00, 0x01, 0x7D, 0x01, 0x02, 0x03, 0x00, 0x04, 0x11, 0x05, 0x12, 0x21, 0x31, 0x41, 0x06, 0x13, 0x51, 0x61,
+    0x07, 0x22, 0x71, 0x14, 0x32, 0x81, 0x91, 0xA1, 0x08, 0x23, 0x42,
+    0xB1, 0xC1, 0x15, 0x52, 0xD1, 0xF0, 0x24,
+    0x33, 0x62, 0x72, 0x82, 0x09, 0x0A, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x34,
+    0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x53, 0x54, 0x55, 0x56,
+    0x57, 0x58, 0x59, 0x5A, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78,
+    0x79, 0x7A, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89,
+    0x8A, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99,
+    0x9A, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9,
+    0xAA, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9,
+    0xBA, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9,
+    0xCA, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9,
+    0xDA, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8,
+    0xE9, 0xEA, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7,
+    0xF8, 0xF9, 0xFA, 0x11, 0x00, 0x02, 0x01, 0x02, 0x04, 0x04, 0x03, 0x04, 0x07, 0x05, 0x04, 0x04, 0x00, 0x01,
+    0x02, 0x77, 0x00, 0x01, 0x02, 0x03, 0x11, 0x04, 0x05, 0x21, 0x31, 0x06, 0x12, 0x41, 0x51, 0x07, 0x61, 0x71,
+    0x13, 0x22, 0x32, 0x81, 0x08, 0x14, 0x42, 0x91, 0xA1, 0xB1, 0xC1, 0x09, 0x23, 0x33,
+    0x52, 0xF0, 0x15, 0x62,
+    0x72, 0xD1, 0x0A, 0x16, 0x24, 0x34, 0xE1, 0x25, 0xF1, 0x17, 0x18, 0x19, 0x1A, 0x26, 0x27, 0x28, 0x29, 0x2A,
+    0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x53, 0x54, 0x55, 0x56,
+    0x57, 0x58, 0x59, 0x5A, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78,
+    0x79, 0x7A, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89,
+    0x8A, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98,
+    0x99, 0x9A, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8,
+    0xA9, 0xAA, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8,
+    0xB9, 0xBA, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8,
+    0xC9, 0xCA, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8,
+    0xD9, 0xDA, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8,
+    0xE9, 0xEA, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8,
+    0xF9, 0xFA,
+))
+
+
+def _insert_mjpg_huffman_tables(raw_bytes: bytes) -> bytes:
+    """`raInputStream.addHuffmanTables` / `insertHuffmanTables`, AVI_Reader.java:1544-1622."""
+    buf_len = min(BUFFERSIZE - HUFFMAN_LENGTH, len(raw_bytes))     # :1546
+    if buf_len < 6:                                                # :1592
+        return raw_bytes
+    if ((raw_bytes[0] & 0xFF) << 8 | (raw_bytes[1] & 0xFF)) != 0xFFD8:
+        return raw_bytes
+    offset = 2                                                     # :1593
+    while True:                                                    # :1595-1607
+        code = ((raw_bytes[offset] & 0xFF) << 8) | (raw_bytes[offset + 1] & 0xFF)
+        if code == 0xFFC4:                                         # :1598
+            return raw_bytes
+        if code in (0xFFDA, 0xFFD9):                               # :1600
+            return raw_bytes[:offset] + HUFFMAN_TABLES + raw_bytes[offset:]
+        offset += 2                                                # :1604
+        segment_length = (
+            ((raw_bytes[offset] & 0xFF) << 8) | (raw_bytes[offset + 1] & 0xFF)
+        )                                                          # :1605
+        offset += segment_length                                   # :1606
+        if not (offset < buf_len - 4 and segment_length >= 0):     # :1607
+            break
+    return raw_bytes
 
 
 def _refuse(sentence):
@@ -709,9 +750,9 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
     family — so the arm a click takes and the arm a macro took are **different code**, and
     `docs/wayfinder/avi-reader-reference.tsv` drives both over the same files.
 
-    **The dialog, the demuxer and the uncompressed decoders are here**; the compressed
-    frames, the YUV layouts, the AVI-2 index and the >4 GB arithmetic are named in
-    `ARM_GAPS` and refused where ij1 branches to them.
+    **The dialog, the demuxer, the uncompressed/YUV decoders, compressed JPEG/PNG frames,
+    and `VirtualStack.translate` are here**; the AVI-2 index and >4 GB arithmetic are
+    named in `ARM_GAPS` and refused where ij1 branches to them.
     """
 
     def __init__(self):
@@ -1190,16 +1231,6 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
             raise ValueError(f"Argument out of range: {n}")   # :494
         del self.frame_infos[n - 1]                           # :495
 
-    def translate(self, n):
-        """`VirtualStack.translate`, which `:438` calls and this port has not got.
-
-        Declared rather than silently skipped: see `ARM_GAPS["hyperstack"]`. It is the
-        identity for every stack this class builds, because nothing here sets a
-        channel/slice/frame split — so the method answers `n` and names what it is not
-        doing, which is the shape `image_stack.Stack.is_virtual`'s own comment argues for.
-        """
-        return n
-
     # -- the demuxer ---------------------------------------------------------
     def read_avi(self, path):
         """readAVI(String), AVI_Reader.java:558-625 — the read, in four decisions.
@@ -1601,12 +1632,33 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
         elif comp in (NO_COMPRESSION_Y16, NO_COMPRESSION_MIL):  # :1011-1012
             self.data_compression = NO_COMPRESSION            # :1013
             allowed_bit_count = 16                            # :1014
-        elif comp in (AYUV_COMPRESSION, UYVY_COMPRESSION, UYNV_COMPRESSION,
-                      CYUV_COMPRESSION, V422_COMPRESSION, YUY2_COMPRESSION,
-                      YUNV_COMPRESSION, YUYV_COMPRESSION, YVYU_COMPRESSION,
-                      IYUV_COMPRESSION, I420_COMPRESSION, YV12_COMPRESSION,
-                      NV12_COMPRESSION, NV21_COMPRESSION):    # :1016-1050
-            _refuse(ARM_GAPS["yuv"])
+        elif comp == AYUV_COMPRESSION:                        # :1016
+            self.data_compression = AYUV_COMPRESSION          # :1017
+            allowed_bit_count = 32                            # :1018
+        elif comp in (UYVY_COMPRESSION, UYNV_COMPRESSION,     # :1020-1025
+                      CYUV_COMPRESSION, V422_COMPRESSION):
+            if comp in (UYVY_COMPRESSION, UYNV_COMPRESSION):  # :1020-1022
+                self.data_top_down = True
+            self.data_compression = UYVY_COMPRESSION          # :1025
+            allowed_bit_count = 16                            # :1026
+        elif comp in (YUY2_COMPRESSION, YUNV_COMPRESSION,     # :1028-1030
+                      YUYV_COMPRESSION):
+            self.data_top_down = True                         # :1031
+            self.data_compression = YUY2_COMPRESSION          # :1032
+            allowed_bit_count = 16                            # :1033
+        elif comp == YVYU_COMPRESSION:                        # :1035
+            self.data_top_down = True                         # :1036
+            self.data_compression = YVYU_COMPRESSION          # :1037
+            allowed_bit_count = 16                            # :1038
+        elif comp in (IYUV_COMPRESSION, I420_COMPRESSION,     # :1040-1044
+                      YV12_COMPRESSION, NV12_COMPRESSION,
+                      NV21_COMPRESSION):
+            self.data_compression = (                         # :1045-1046
+                I420_COMPRESSION if self.data_compression == IYUV_COMPRESSION
+                else self.bi_compression)
+            self.data_top_down = self.bi_height > 0           # :1047
+            self.is_planar_format = True                      # :1048
+            allowed_bit_count = 12                            # :1049
         elif comp in (JPEG_COMPRESSION, JPEG_COMPRESSION2,    # :1051-1054
                       JPEG_COMPRESSION3, MJPG_COMPRESSION):
             self.data_compression = JPEG_COMPRESSION          # :1055
@@ -1730,21 +1782,79 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
         return self.read_fixed_length_frame(r_file, size)     # :1165
 
     def read_compressed_frame(self, r_file, size):
-        """readCompressedFrame, AVI_Reader.java:1171-1192 — refused, `ARM_GAPS["imageio"]`.
+        """readCompressedFrame, AVI_Reader.java:1171-1192 — JPEG/MJPG/PNG via Pillow/awt_image."""
+        import io
+        from PIL import Image, UnidentifiedImageError
+        from pyfiji.ij1 import awt_image, image_processor, type_converter
 
-        `new raInputStream(rFile, size, biCompression==MJPG_COMPRESSION)` and
-        `ImageIO.read`, so every byte of the answer is `javax.imageio`'s. The MJPG arm goes
-        further still: `raInputStream.insertHuffmanTables:1616` splices a 420-byte 'DHT'
-        segment into the stream because Motion JPEG frames leave it out, and the table is a
-        literal at `:1493-1528`.
-
-        The 22 compressed rows of `docs/wayfinder/avi-reader-reference.tsv` are what ij1
-        returns for them, so what this refusal costs is measured: eleven PNG specimens that
-        come back identical to their uncompressed twins, and eleven JPEG ones that do not —
-        the JPEG arm is lossy *and* comes back 24-bit where the source was 8-bit, because
-        `AVI_Writer:530` hands `ImageIO` an RGB `BufferedImage`.
-        """
-        _refuse(ARM_GAPS["imageio"])                          # :1174
+        raw = r_file.read(size)                               # :1173
+        if not raw:
+            raise AviError("can't read frame, ImageIO returns null")             # :1175
+        if self.bi_compression == MJPG_COMPRESSION:           # :1173
+            raw = _insert_mjpg_huffman_tables(raw)
+        ip = None
+        if raw[:3] == b"\xff\xd8\xff":
+            try:
+                sampling = awt_image.jpeg_sampling(raw)
+            except NotTranscribed:
+                sampling = ()
+            if sampling and awt_image.needs_replicated_upsampling(sampling):
+                rgb = awt_image._decode_440(raw)
+                packed = (
+                    np.uint32(0xFF000000)
+                    | (rgb[..., 0].astype(np.uint32) << 16)
+                    | (rgb[..., 1].astype(np.uint32) << 8)
+                    | rgb[..., 2].astype(np.uint32)
+                )
+                ip = image_processor.Plane(packed, image_plus.COLOR_RGB)
+        if ip is None:
+            try:
+                with Image.open(io.BytesIO(raw)) as im:       # :1174
+                    im.load()
+                    mode = im.mode
+                    is_binary_png = (
+                        mode == "P"
+                        and raw[:4] == b"\x89PNG"
+                        and awt_image._png_header(raw)[0] < 8
+                    )
+                    if mode == "L":                           # :1178-1179 TYPE_BYTE_GRAY
+                        ip = image_processor.Plane(
+                            np.asarray(im, dtype=np.uint8).copy(), image_plus.GRAY8)
+                    elif mode == "P" and not is_binary_png:   # :1180-1182 TYPE_BYTE_INDEXED
+                        flat = im.getpalette()
+                        n_entries = len(flat) // 3
+                        self.cm = np.array(
+                            flat[:n_entries * 3], dtype=np.uint8).reshape(n_entries, 3)
+                        ip = image_processor.Plane(
+                            np.asarray(im, dtype=np.uint8).copy(), image_plus.GRAY8,
+                            palette=self.cm)
+                    elif mode == "RGBA":                      # :1184 ColorProcessor
+                        rgba = np.asarray(im, dtype=np.uint32)
+                        packed = (
+                            (rgba[..., 3] << 24)
+                            | (rgba[..., 0] << 16)
+                            | (rgba[..., 1] << 8)
+                            | rgba[..., 2]
+                        )
+                        ip = image_processor.Plane(packed, image_plus.COLOR_RGB)
+                    else:                                     # :1184 ColorProcessor
+                        rgb = np.asarray(im.convert("RGB"), dtype=np.uint32)
+                        packed = (
+                            np.uint32(0xFF000000)
+                            | (rgb[..., 0] << 16)
+                            | (rgb[..., 1] << 8)
+                            | rgb[..., 2]
+                        )
+                        ip = image_processor.Plane(packed, image_plus.COLOR_RGB)
+            except UnidentifiedImageError as exc:
+                raise AviError("can't read frame, ImageIO returns null") from exc  # :1175
+        if self.convert_to_gray:                              # :1185
+            ip = type_converter.convert_to_byte(ip, False)    # :1186
+        if self.flip_vertical:                                # :1187
+            ip = image_processor.flip_vertical(ip)            # :1188
+        if ip.width != self.dw_width or ip.height != self.bi_height:            # :1189
+            ip = image_processor.resize(ip, self.dw_width, self.bi_height)      # :1190
+        return ip.pixels                                      # :1191
 
     def read_fixed_length_frame(self, r_file, size):
         """readFixedLengthFrame, AVI_Reader.java:1197-1239 — one uncompressed frame.
@@ -1782,7 +1892,8 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
         else:
             pixels = np.zeros((h, w), dtype=np.uint32)        # :1217
         if self.is_planar_format and not self.convert_to_gray:                  # :1220
-            _refuse(ARM_GAPS["yuv"])                          # :1221
+            self.unpack_planar_image(raw, pixels, top_down)   # :1221
+            return pixels
         row = 0 if top_down else h - 1                        # :1223
         raw_offset = 0                                        # :1224
         for _i in range(h - 1, -1, -1):                       # :1225
@@ -1829,7 +1940,12 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
         the rest of them in `read_bit_map_info`, so it is unreachable here.
         """
         if self.data_compression != 0:                        # :1251
-            _refuse(ARM_GAPS["yuv"])                          # :1260-1266
+            k = raw_offset                                    # :1250
+            if self.data_compression in (UYVY_COMPRESSION, AYUV_COMPRESSION):   # :1260
+                k += 1                                        # :1261
+            step = 4 if self.data_compression == AYUV_COMPRESSION else 2        # :1262
+            pixels[row, :w] = raw_data[k:k + step * w:step]   # :1263-1266
+            return
         step = 4 if self.bi_bit_count == 32 else 3            # :1253-1256
         if raw_offset + step * w > raw_data.size:
             # ij1 reads `rawData[k++]` one byte at a time, so the index the JVM names is the
@@ -1849,26 +1965,96 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
         pixels[row, :w] = line[:, 0] | (line[:, 1] << 8)      # :1275
 
     def unpack(self, raw_data, raw_offset, pixels, row, w):
-        """unpack, AVI_Reader.java:1280-1336 — RGB (and, refused, four YUV orders).
+        """unpack, AVI_Reader.java:1280-1336 — RGB and four interleaved YUV orders."""
+        comp = self.data_compression
+        if comp == NO_COMPRESSION:                            # :1284
+            step = 4 if self.bi_bit_count == 32 else 3        # :1289
+            line = raw_data[raw_offset:raw_offset + step * w].reshape(w, step).astype(np.uint32)
+            pixels[row, :w] = (0xFF000000 | line[:, 0]        # :1290
+                               | (line[:, 1] << 8) | (line[:, 2] << 16))
+        elif comp == YUY2_COMPRESSION:                        # :1293
+            pairs = w // 2
+            if pairs > 0:
+                q = raw_data[raw_offset:raw_offset + 4 * pairs].reshape(pairs, 4).astype(np.int32)
+                u = q[:, 1] - 128                             # :1296
+                v = q[:, 3] - 128                             # :1298
+                pixels[row, 0:2 * pairs:2] = _yuv_to_rgb(q[:, 0], u, v)         # :1299
+                pixels[row, 1:2 * pairs:2] = _yuv_to_rgb(q[:, 2], u, v)         # :1300
+        elif comp == UYVY_COMPRESSION:                        # :1303
+            pairs = w // 2
+            if pairs > 0:
+                q = raw_data[raw_offset:raw_offset + 4 * pairs].reshape(pairs, 4).astype(np.int32)
+                u = q[:, 0] - 128                             # :1305
+                v = q[:, 2] - 128                             # :1307
+                pixels[row, 0:2 * pairs:2] = _yuv_to_rgb(q[:, 1], u, v)         # :1309
+                pixels[row, 1:2 * pairs:2] = _yuv_to_rgb(q[:, 3], u, v)         # :1310
+        elif comp == YVYU_COMPRESSION:                        # :1313
+            pairs = w // 2
+            if pairs > 0:
+                q = raw_data[raw_offset:raw_offset + 4 * pairs].reshape(pairs, 4).astype(np.int32)
+                v = q[:, 1] - 128                             # :1316
+                u = q[:, 3] - 128                             # :1318
+                pixels[row, 0:2 * pairs:2] = _yuv_to_rgb(q[:, 0], u, v)         # :1319
+                pixels[row, 1:2 * pairs:2] = _yuv_to_rgb(q[:, 2], u, v)         # :1320
+        elif comp == AYUV_COMPRESSION:                        # :1323
+            q = raw_data[raw_offset:raw_offset + 4 * w].reshape(w, 4).astype(np.int32)
+            pixels[row, :w] = _yuv_to_rgb(                    # :1325-1329
+                q[:, 1], q[:, 3] - 128, q[:, 2] - 128)
 
-            int b0 = rawData[k++] & 0xff;                                      :1286
-            int b1 = (rawData[k++] & 0xff) << 8;                               :1287
-            int b2 = (rawData[k++] & 0xff) << 16;                              :1288
-            if (biBitCount==32) k++;        // ignore 4th byte (alpha value)   :1289
-            pixels[j++] = 0xff000000 | b0 | b1 | b2;                           :1290
+    def unpack_planar_image(self, raw_data, c_pixels, top_down):
+        """unpackPlanarImage, AVI_Reader.java:1337-1367 — YV12, I420, NV12, NV21."""
+        w, h = self.dw_width, self.dw_height                  # :1338
+        u_p = w * h                                           # :1339
+        v_p = w * h                                           # :1339
+        uv_inc = (2 if self.data_compression in (NV12_COMPRESSION, NV21_COMPRESSION)
+                  else 1)                                     # :1340-1341
+        if self.data_compression == YV12_COMPRESSION:         # :1342
+            u_p += (w * h) // 4                               # :1343
+        elif self.data_compression == I420_COMPRESSION:       # :1344
+            v_p += (w * h) // 4                               # :1345
+        elif self.data_compression == NV12_COMPRESSION:       # :1346
+            v_p += 1                                          # :1347
+        else:                                                 # :1348 — NV21_COMPRESSION
+            u_p += 1                                          # :1349
+        flat = c_pixels.reshape(-1)
+        line_out_inc = w if top_down else -w                  # :1350
+        for line in range(0, h, 2):                           # :1351
+            p_raw0 = line * w                                 # :1352
+            p_raw_end = p_raw0 + w                            # :1353
+            p_out = line * w if top_down else (h - line - 1) * w  # :1354
+            p_raw = p_raw0
+            while p_raw < p_raw_end:                          # :1355
+                u = int(raw_data[u_p]) - 128                  # :1356
+                v = int(raw_data[v_p]) - 128                  # :1357
+                self.write_rgb_from_yuv(int(raw_data[p_raw]), u, v, flat, p_out)
+                self.write_rgb_from_yuv(int(raw_data[p_raw + w]), u, v, flat, p_out + line_out_inc)
+                p_raw += 1
+                p_out += 1
+                self.write_rgb_from_yuv(int(raw_data[p_raw]), u, v, flat, p_out)
+                self.write_rgb_from_yuv(int(raw_data[p_raw + w]), u, v, flat, p_out + line_out_inc)
+                p_raw += 1
+                p_out += 1
+                u_p += uv_inc
+                v_p += uv_inc
 
-        **The fourth byte is read past and the alpha is forced to 0xff**, so a 32-bit AVI
-        whose alpha channel says anything at all comes back opaque. The `rgb32` specimen
-        stores `0x7f` there for exactly that reason: a transcription that passed the stored
-        byte through would agree with ij1 on every other row of the reference and differ on
-        that one.
-        """
-        if self.data_compression != NO_COMPRESSION:           # :1293-1336
-            _refuse(ARM_GAPS["yuv"])
-        step = 4 if self.bi_bit_count == 32 else 3            # :1289
-        line = raw_data[raw_offset:raw_offset + step * w].reshape(w, step).astype(np.uint32)
-        pixels[row, :w] = (0xFF000000 | line[:, 0]            # :1290
-                           | (line[:, 1] << 8) | (line[:, 2] << 16))
+    def write_rgb_from_yuv(self, y, u, v, pixels, int_array_index):
+        """writeRGBfromYUV, AVI_Reader.java:1373-1384."""
+        r = (9535 * y + 13074 * v - 148464) >> 13             # :1377
+        g = (9535 * y - 6660 * v - 3203 * u - 148464) >> 13   # :1378
+        b = (9535 * y + 16531 * u - 148464) >> 13             # :1379
+        if r > 255:
+            r = 255
+        if r < 0:
+            r = 0
+        if g > 255:
+            g = 255
+        if g < 0:
+            g = 0
+        if b > 255:
+            b = 255
+        if b < 0:
+            b = 0
+        pixels[int_array_index] = 0xFF000000 | (r << 16) | (g << 8) | b         # :1383
 
     # -- the primitives -------------------------------------------------------
     def read_long(self):
@@ -1980,6 +2166,14 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
         self.is_virtual = virtual                             # :1631
 
 
+def _yuv_to_rgb(y, u, v):
+    """Vectorised `writeRGBfromYUV`, AVI_Reader.java:1373-1384."""
+    r = np.clip((9535 * y + 13074 * v - 148464) >> 13, 0, 255).astype(np.uint32)
+    g = np.clip((9535 * y - 6660 * v - 3203 * u - 148464) >> 13, 0, 255).astype(np.uint32)
+    b = np.clip((9535 * y + 16531 * u - 148464) >> 13, 0, 255).astype(np.uint32)
+    return np.uint32(0xFF000000) | (r << 16) | (g << 8) | b
+
+
 def fourcc_string(fourcc):
     """fourccString(int), AVI_Reader.java:1457-1465 — four characters, lowest byte first.
 
@@ -2047,12 +2241,15 @@ def _image_plus_for(title, stack):
     its 60 virtual rows; `get_processor:1091` was handing the palette to each frame
     individually, so the pixels were right and only the image's own LUT was missing.
     """
-    palette = getattr(stack, "palette", None)
     if isinstance(stack, VirtualStack):
         imp = image_plus.ImagePlus(title, stack)
         imp.slice_labels = [stack.get_slice_label(n)
                             for n in range(1, stack.size() + 1)]
+        palette = getattr(stack, "palette", None)
+        if palette is None:
+            palette = getattr(stack, "cm", None)
     else:
+        palette = getattr(stack, "palette", None)
         imp = image_plus.ImagePlus(title, stack.volume(), stack.image_type)
         if any(label is not None for label in stack.labels):
             imp.slice_labels = list(stack.labels)
