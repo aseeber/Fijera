@@ -11,6 +11,7 @@
     python -m pyfiji --inspect PATH [--json]  inspect image or Zarr metadata and exit
     python -m pyfiji --batch [SCRIPT [ARG]] run a macro, --eval, or --run headless and exit
     python -m pyfiji --batch-folder DIR   run a macro, --eval, or --run across a folder headless
+    python -m pyfiji --pipeline PATH [--set K=V]  run a declarative JSON/YAML pipeline headless
     python -m pyfiji --macro SCRIPT [ARG]   run a macro or script after startup
     python -m pyfiji --eval CODE      evaluate a macro string and print any return value
     python -m pyfiji --run COMMAND    run a menu command
@@ -389,6 +390,32 @@ def _run_batch_folder(args):
     return 0 if summary["failed"] == 0 else 1
 
 
+def _run_pipeline_cli(args):
+    """Run `--pipeline` headlessly without Qt."""
+    from pyfiji.ext.pipeline import (
+        format_pipeline_text,
+        parse_cli_variables,
+        pipeline_result_to_dict,
+        run_pipeline,
+    )
+
+    try:
+        variables = parse_cli_variables(args.set) if args.set else None
+        result = run_pipeline(
+            args.pipeline,
+            variables=variables,
+            dry_run=args.dry_run,
+            report_path=args.report,
+        )
+    except (FileNotFoundError, NotADirectoryError, ValueError, RuntimeError, OSError) as exc:
+        print(f"pyfiji: error: {exc}", file=sys.stderr)
+        return 1
+
+    payload = pipeline_result_to_dict(result)
+    print(json.dumps(payload, indent=2) if args.json else format_pipeline_text(result))
+    return 0
+
+
 def main(argv=None):
     from pyfiji import __version__
 
@@ -405,7 +432,7 @@ def main(argv=None):
     diag_group.add_argument("--inspect", metavar="PATH",
                             help="inspect metadata for an image file or OME-Zarr store and exit")
     ap.add_argument("--json", action="store_true",
-                    help="emit machine-readable JSON with --info, --list-plugins, --inspect, or --batch-folder")
+                    help="emit machine-readable JSON with --info, --list-plugins, --inspect, --batch-folder, or --pipeline")
     ap.add_argument("--open", metavar="FILE",
                     help="open a TIFF or PGM (milestone 1's fixture, or any)")
     ap.add_argument("--demo", action="store_true",
@@ -418,6 +445,10 @@ def main(argv=None):
                     help="run a macro or script headless in batch mode and exit ([SCRIPT [ARG]])")
     ap.add_argument("--batch-folder", metavar="DIR",
                     help="run --macro, --eval, or --run headless across matching files in DIR and exit")
+    ap.add_argument("--pipeline", metavar="PATH",
+                    help="run a declarative JSON or YAML pipeline headless and exit")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                    help="override a pipeline variable for --pipeline (repeatable)")
     ap.add_argument("--pattern", default="*.tif*", metavar="GLOB",
                     help="comma-separated glob pattern(s) for --batch-folder (default: *.tif*)")
     ap.add_argument("--recursive", action="store_true",
@@ -429,11 +460,11 @@ def main(argv=None):
     ap.add_argument("--fail-fast", action="store_true",
                     help="stop --batch-folder on the first file error")
     ap.add_argument("--dry-run", action="store_true",
-                    help="discover and plan --batch-folder outputs without running or writing")
+                    help="discover and plan --batch-folder or --pipeline outputs without running or writing")
     ap.add_argument("--resume", action="store_true",
                     help="skip --batch-folder files whose target output already exists")
     ap.add_argument("--report", metavar="PATH",
-                    help="write JSON run summary report for --batch-folder to PATH")
+                    help="write JSON run summary report for --batch-folder or --pipeline to PATH")
     ap.add_argument("--qc-report", metavar="PATH",
                     help="write an HTML QC report for --batch-folder or --inspect to PATH")
     ap.add_argument("--output-format", "--out-format", dest="output_format", metavar="FMT",
@@ -456,8 +487,13 @@ def main(argv=None):
         or args.list_plugins
         or args.inspect is not None
         or args.batch_folder is not None
+        or args.pipeline is not None
     ):
-        ap.error("--json requires --info or --list-plugins (or --inspect / --batch-folder)")
+        ap.error("--json requires --info or --list-plugins (or --inspect / --batch-folder / --pipeline)")
+    if args.set and args.pipeline is None:
+        ap.error("--set requires --pipeline")
+    if args.pipeline is not None and (args.batch is not None or args.batch_folder is not None):
+        ap.error("--pipeline cannot be combined with --batch or --batch-folder")
     if args.qc_report is not None and args.inspect is None and args.batch_folder is None:
         ap.error("--qc-report requires --batch-folder or --inspect")
     if args.info:
@@ -564,6 +600,8 @@ def main(argv=None):
         return _run_batch(args.batch, eval_code=args.eval, run_cmd=args.run)
     if args.batch_folder is not None:
         return _run_batch_folder(args)
+    if args.pipeline is not None:
+        return _run_pipeline_cli(args)
 
     from PySide6.QtWidgets import QApplication
 
