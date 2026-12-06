@@ -1,6 +1,6 @@
-"""Real-world 180-macro ImageJ (.ijm) community corpus & benchmark harness.
+"""Real-world 200-macro ImageJ (.ijm) community corpus & benchmark harness.
 
-Runs 180 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
+Runs 200 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
 against deterministically generated synthetic microscopy images in temporary
 directories (no binary fixtures committed to git; never touches user prefs or
 Fiji.app; never opens any GUI window).
@@ -5961,6 +5961,1120 @@ def _check_180(r: MacroRunResult) -> tuple[bool, str]:
     return ok, (
         f"dcm={dcm_max:.0f}, batch={batch_cnt}, pfr={pfr_mean:.0f}, "
         f"jar={jar_val:.0f}, r2={fit_r2:.4f}, plot_n={plot_n}"
+    )
+
+
+# ===================================================================== Batch 39 macros (181-200)
+
+def _setup_181(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ImagePlus, GRAY16
+
+    yy, xx = np.mgrid[0:48, 0:48]
+    ch1 = np.full((48, 48), 40.0, dtype=np.float64)
+    ch2 = np.full((48, 48), 30.0, dtype=np.float64)
+    # Three colocalized organelles inside ROI [6:42, 6:42]
+    for cx, cy, a1, a2 in ((16, 16, 1800.0, 1400.0), (30, 20, 1400.0, 1100.0), (24, 34, 1600.0, 1300.0)):
+        blob = np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2.0 * 3.0 ** 2))
+        ch1 += a1 * blob
+        ch2 += a2 * blob
+    # One disjoint ch1-only spot outside ROI (corner)
+    ch1 += 1200.0 * np.exp(-((xx - 3) ** 2 + (yy - 3) ** 2) / (2.0 * 1.5 ** 2))
+
+    arr = np.zeros((1, 1, 2, 48, 48), dtype=np.uint16)
+    arr[0, 0, 0] = np.clip(np.round(ch1), 0, 65535).astype(np.uint16)
+    arr[0, 0, 1] = np.clip(np.round(ch2), 0, 65535).astype(np.uint16)
+    imp = ImagePlus("coloc_pair_181.tif", arr, GRAY16)
+    imp.set_dimensions(2, 1, 1)
+    FileSaver(imp).save_as_tiff_stack(str(d / "coloc_pair_181.tif"))
+
+    (d / "coloc_helper_181.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import colocalization\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "from pyfiji.ij1.roi import Roi\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "c1 = WindowManager.get_image_by_title('C1-coloc_pair_181.tif')\n"
+        "c2 = WindowManager.get_image_by_title('C2-coloc_pair_181.tif')\n"
+        "roi = Roi(6, 6, 36, 36)\n"
+        "res = api.colocalize(c1, c2, roi=roi, costes_randomizations=12, seed=42)\n"
+        "rt = analyzer.get_results_table()\n"
+        "rt.reset()\n"
+        "colocalization.coloc_to_results_table(res, rt=rt, label='ROI_coloc')\n"
+        "# Also verify anti-correlated synthetic control\n"
+        "a = api.to_numpy(c1)[6:42, 6:42].astype(np.float64)\n"
+        "r_anti = api.pearson_r(a, a.max() - a)\n"
+        "result = f'{res.mask_pixels}|{r_anti:.4f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_181(r: MacroRunResult) -> tuple[bool, str]:
+    pr = _f(r.metrics, "pearson_r")
+    tm1 = _f(r.metrics, "tm1")
+    tm2 = _f(r.metrics, "tm2")
+    icq = _f(r.metrics, "icq")
+    cp = _f(r.metrics, "costes_p")
+    r_anti = _f(r.metrics, "r_anti")
+    mask_px = int(round(_f(r.metrics, "mask_px")))
+    csv_ok = int(round(_f(r.metrics, "csv_ok")))
+    ok = (
+        pr > 0.98
+        and 0.85 <= tm1 <= 1.0
+        and 0.85 <= tm2 <= 1.0
+        and icq > 0.30
+        and cp >= 0.90
+        and abs(r_anti + 1.0) < 1e-3
+        and mask_px == 36 * 36
+        and csv_ok == 1
+    )
+    return ok, f"r={pr:.4f}, tM=({tm1:.3f},{tm2:.3f}), ICQ={icq:.3f}, p={cp:.2f}, anti={r_anti:.3f}"
+
+
+def _setup_182(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ImagePlus, GRAY16
+
+    zz, yy, xx = np.mgrid[0:6, 0:32, 0:32]
+    spot = np.exp(-((zz - 2.5) ** 2 / (2.0 * 1.2 ** 2) + (yy - 16) ** 2 / 12.0 + (xx - 16) ** 2 / 12.0))
+    ch1 = np.clip(np.round(50.0 + 1800.0 * spot), 0, 65535).astype(np.uint16)
+    ch2 = np.clip(np.round(40.0 + 1500.0 * spot), 0, 65535).astype(np.uint16)
+    arr = np.zeros((1, 6, 2, 32, 32), dtype=np.uint16)
+    arr[0, :, 0] = ch1
+    arr[0, :, 1] = ch2
+    imp = ImagePlus("z_coloc_182.tif", arr, GRAY16)
+    imp.set_dimensions(2, 6, 1)
+    FileSaver(imp).save_as_tiff_stack(str(d / "z_coloc_182.tif"))
+
+    (d / "cyto_182.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import colocalization\n"
+        "from pyfiji.ij1.file_saver import FileSaver\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "imp = WindowManager.get_image_by_title('z_coloc_182.tif')\n"
+        "vol = api.to_numpy(imp)\n"
+        "if vol.ndim == 4:\n"
+        "    c1_3d = vol[:, 0, :, :]\n"
+        "    c2_3d = vol[:, 1, :, :]\n"
+        "else:\n"
+        "    c1_3d = vol[0::2]\n"
+        "    c2_3d = vol[1::2]\n"
+        "res = colocalization.colocalize(c1_3d, c2_3d, costes_randomizations=8, seed=7)\n"
+        "hist, x_edges, y_edges = colocalization.cytofluorogram(c1_3d, c2_3d, bins=32)\n"
+        "cyto_imp = api.from_numpy(hist.astype(np.float32), title='cyto_182.tif')\n"
+        "FileSaver(cyto_imp).save_as_tiff(str(workdir / 'cyto_182.tif'))\n"
+        "diag_sum = float(np.trace(hist))\n"
+        "result = f'{res.pearson_r:.5f}|{res.li_icq:.4f}|{res.manders_tM1:.4f}|{diag_sum:.0f}|{len(x_edges)}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_182(r: MacroRunResult) -> tuple[bool, str]:
+    r3d = _f(r.metrics, "r3d")
+    icq3d = _f(r.metrics, "icq3d")
+    tm1 = _f(r.metrics, "tm1")
+    diag_sum = _f(r.metrics, "diag_sum")
+    cyto_w = int(round(_f(r.metrics, "cyto_w")))
+    cyto_max = _f(r.metrics, "cyto_max")
+    zproj_m = _f(r.metrics, "zproj_m")
+    ok = (
+        r3d > 0.99
+        and icq3d > 0.40
+        and tm1 > 0.50
+        and diag_sum > 1000.0
+        and cyto_w == 32
+        and cyto_max > 500.0
+        and zproj_m > 100.0
+    )
+    return ok, f"r3d={r3d:.4f}, icq={icq3d:.3f}, cyto={cyto_w}x{cyto_w}(diag={diag_sum:.0f})"
+
+
+def _setup_183(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
+
+    yy, xx = np.mgrid[0:48, 0:48]
+    frames = []
+    for t in range(10):
+        img = np.full((48, 48), 5.0, dtype=np.float32)
+        # Moving spot A (blinks out at frame t=4 to exercise max_gap_frames=1)
+        if t != 4:
+            cx = 10.0 + 2.0 * t
+            cy = 12.0 + 1.2 * t
+            img += 200.0 * np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2.0 * 1.5 ** 2))
+        # Stationary spot B
+        img += 140.0 * np.exp(-((xx - 36.0) ** 2 + (yy - 36.0) ** 2) / (2.0 * 1.5 ** 2))
+        frames.append(img)
+    stk = np.stack(frames, axis=0)
+    FileSaver(ImagePlus("spots_183.tif", ArrayPlanes(stk))).save_as_tiff_stack(str(d / "spots_183.tif"))
+
+    (d / "track_183.py").write_text(
+        "import pathlib\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import tracking\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "imp = WindowManager.get_image_by_title('spots_183.tif')\n"
+        "spots = api.detect_spots(imp, radius=2.0, threshold=2.0, method='log')\n"
+        "tracks = api.link_tracks(spots, max_distance=5.5, max_gap_frames=1, min_track_length=6)\n"
+        "rt = analyzer.get_results_table()\n"
+        "rt.reset()\n"
+        "tracking.tracks_to_results_table(tracks, rt=rt)\n"
+        "tracking.export_tracks_csv(tracks, workdir / 'tracks_183.csv')\n"
+        "tracking.export_trackmate_xml(tracks, workdir / 'tracks_183.xml')\n"
+        "moving = max(tracks, key=lambda tr: tr.displacement)\n"
+        "lags, msds = tracking.compute_msd(moving, max_lag=5)\n"
+        "lag_s = ','.join(f'{v:.2f}' for v in lags)\n"
+        "msd_s = ','.join(f'{v:.3f}' for v in msds)\n"
+        "result = f'{len(tracks)}|{len(moving.spots)}|{moving.displacement:.3f}|{moving.confinement_ratio:.3f}|{lag_s}|{msd_s}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_183(r: MacroRunResult) -> tuple[bool, str]:
+    n_tracks = int(round(_f(r.metrics, "n_tracks")))
+    mov_spots = int(round(_f(r.metrics, "mov_spots")))
+    disp = _f(r.metrics, "disp")
+    conf = _f(r.metrics, "conf")
+    rt_rows = int(round(_f(r.metrics, "rt_rows")))
+    msd_r2 = _f(r.metrics, "msd_r2")
+    csv_ok = int(round(_f(r.metrics, "csv_ok")))
+    xml_ok = int(round(_f(r.metrics, "xml_ok")))
+    expected_disp = math.hypot(18.0, 10.8)  # 9 * (2.0, 1.2) = 20.991
+    ok = (
+        n_tracks == 2
+        and mov_spots == 9
+        and abs(disp - expected_disp) < 0.6
+        and conf > 0.95
+        and rt_rows == 19
+        and msd_r2 > 0.99
+        and csv_ok == 1
+        and xml_ok == 1
+    )
+    return ok, f"tracks={n_tracks}, mov_pts={mov_spots}, disp={disp:.2f}, msd_r2={msd_r2:.4f}"
+
+
+def _setup_184(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import writers
+
+    zz, yy, xx = np.mgrid[0:8, 0:24, 0:24]
+    frames = []
+    for t in range(5):
+        cz = 2.3 + 0.6 * t
+        cy = 8.4 + 1.2 * t
+        cx = 7.6 + 1.5 * t
+        vol = 180.0 * np.exp(-((zz - cz) ** 2 + (yy - cy) ** 2 + (xx - cx) ** 2) / (2.0 * 1.4 ** 2))
+        frames.append(vol.astype(np.float32))
+    vol4d = np.stack(frames, axis=0)
+    imp = api.from_numpy(vol4d[:, :, np.newaxis, :, :], title="vol4d_184")
+    writers.save_numpy(imp, d / "vol4d_184.npz", compressed=True)
+
+    (d / "track3d_184.py").write_text(
+        "import math\n"
+        "import pathlib\n"
+        "from pyfiji import api\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "imp = api.open_image(workdir / 'vol4d_184.npz')\n"
+        "tracks = api.track_spots(imp, radius=2.0, threshold=1.0, method='dog', max_distance=4.5, min_track_length=5, subpixel=True, is_3d=True)\n"
+        "tr = tracks[0]\n"
+        "s0, s4 = tr.spots[0], tr.spots[-1]\n"
+        "err0 = math.sqrt((s0.z - 2.3)**2 + (s0.y - 8.4)**2 + (s0.x - 7.6)**2)\n"
+        "result = f'{len(tracks)}|{len(tr.spots)}|{tr.displacement:.3f}|{tr.mean_speed:.3f}|{err0:.4f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_184(r: MacroRunResult) -> tuple[bool, str]:
+    n_tracks = int(round(_f(r.metrics, "n_tracks")))
+    n_pts = int(round(_f(r.metrics, "n_pts")))
+    disp3d = _f(r.metrics, "disp3d")
+    speed3d = _f(r.metrics, "speed3d")
+    err0 = _f(r.metrics, "err0")
+    expected_disp = math.sqrt((4 * 0.6) ** 2 + (4 * 1.2) ** 2 + (4 * 1.5) ** 2)
+    ok = (
+        n_tracks == 1
+        and n_pts == 5
+        and abs(disp3d - expected_disp) < 0.45
+        and abs(speed3d - expected_disp / 4.0) < 0.15
+        and err0 < 0.30
+    )
+    return ok, f"trk3d={n_tracks}(pts={n_pts}), disp={disp3d:.2f}, err0={err0:.3f}"
+
+
+def _setup_185(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import deconvolution
+    from pyfiji.ij1.file_saver import FileSaver
+
+    truth = np.full((48, 48), 5.0, dtype=np.float32)
+    truth[24, 20] = 2000.0
+    truth[24, 28] = 1600.0
+    psf = deconvolution.airy_psf((15, 15), wavelength_nm=520.0, na=1.4, pixel_size_nm=65.0)
+    blurred = deconvolution.convolve_fft(truth, psf, boundary="reflect").astype(np.float32)
+    FileSaver(api.from_numpy(blurred, title="blurred_185.tif")).save_as_tiff(str(d / "blurred_185.tif"))
+
+    (d / "deconv_185.py").write_text(
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('blurred_185.tif')\n"
+        "psf = api.airy_psf((15, 15), wavelength_nm=520.0, na=1.4, pixel_size_nm=65.0)\n"
+        "rl = api.deconvolve_rl(imp, psf, iterations=18, tv_weight=0.0)\n"
+        "rl.set_title('rl_deconv_185.tif')\n"
+        "rl.show()\n"
+        "result = 'ok'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_185(r: MacroRunResult) -> tuple[bool, str]:
+    peak_before = _f(r.metrics, "peak_before")
+    peak_after = _f(r.metrics, "peak_after")
+    valley_before = _f(r.metrics, "valley_before")
+    valley_after = _f(r.metrics, "valley_after")
+    ok = (
+        peak_after > peak_before * 2.5
+        and valley_after < valley_before * 0.5
+    )
+    return ok, f"peak={peak_before:.1f}->{peak_after:.1f}, valley={valley_before:.1f}->{valley_after:.1f}"
+
+
+def _setup_186(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import deconvolution
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:64, 0:64]
+    clean = np.full((64, 64), 400.0, dtype=np.float64)
+    for cx, cy in ((18, 18), (46, 20), (22, 46)):
+        clean += 1500.0 * np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2.0 * 1.3 ** 2))
+    psf = deconvolution.gaussian_psf((11, 11), sigma=1.5)
+    blurred = deconvolution.convolve_fft(clean, psf, boundary="reflect")
+    vignette = 1.0 - 0.55 * (((xx - 32.0) / 32.0) ** 2 + ((yy - 32.0) / 32.0) ** 2) * 0.5
+    vignetted = np.clip(np.round(200.0 + blurred * vignette), 0, 65535).astype(np.uint16)
+    FileSaver(api.from_numpy(vignetted, title="vignetted_186.tif")).save_as_tiff(str(d / "vignetted_186.tif"))
+
+    (d / "shade_wiener_186.py").write_text(
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('vignetted_186.tif')\n"
+        "corr = api.shading_correction(imp, darkfield=200.0, poly_order=2)\n"
+        "corr.set_title('shaded_186.tif')\n"
+        "corr.show()\n"
+        "psf = api.gaussian_psf((11, 11), sigma=1.5)\n"
+        "wien = api.deconvolve_wiener(corr, psf, balance=0.03)\n"
+        "wien.set_title('wiener_186.tif')\n"
+        "wien.show()\n"
+        "result = 'ok'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_186(r: MacroRunResult) -> tuple[bool, str]:
+    ratio_before = _f(r.metrics, "bg_ratio_before")
+    ratio_after = _f(r.metrics, "bg_ratio_after")
+    peak_shaded = _f(r.metrics, "peak_shaded")
+    peak_wiener = _f(r.metrics, "peak_wiener")
+    ok = (
+        ratio_before < 0.80
+        and 0.85 <= ratio_after <= 1.15
+        and abs(ratio_after - 1.0) < abs(ratio_before - 1.0) * 0.5
+        and peak_wiener > peak_shaded * 1.15
+    )
+    return ok, f"bg_ratio={ratio_before:.3f}->{ratio_after:.3f}, wiener_peak={peak_shaded:.0f}->{peak_wiener:.0f}"
+
+
+def _setup_187(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import deconvolution
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    zz, yy, xx = np.mgrid[0:11, 0:32, 0:32]
+    vol = np.full((11, 32, 32), 2.0, dtype=np.float64)
+    s1 = ((zz - 5.0) ** 2 / 2.5 ** 2 + (yy - 16.0) ** 2 / 3.0 ** 2 + (xx - 11.0) ** 2 / 3.0 ** 2) <= 1.0
+    s2 = ((zz - 5.0) ** 2 / 2.5 ** 2 + (yy - 16.0) ** 2 / 3.0 ** 2 + (xx - 21.0) ** 2 / 3.0 ** 2) <= 1.0
+    vol[s1] = 200.0
+    vol[s2] = 240.0
+    psf3 = deconvolution.gaussian_psf((7, 11, 11), sigma=(1.0, 1.4, 1.4))
+    blurred = deconvolution.convolve_fft(vol, psf3, boundary="reflect").astype(np.float32)
+    cal = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=1.0)
+    cal.set_unit("um")
+    imp = api.from_numpy(blurred, title="blur3d_187.tif", calibration=cal)
+    FileSaver(imp).save_as_tiff_stack(str(d / "blur3d_187.tif"))
+
+    (d / "deconv3d_187.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('blur3d_187.tif')\n"
+        "raw_max = float(np.max(api.to_numpy(imp)))\n"
+        "psf3 = api.gaussian_psf((7, 11, 11), sigma=(1.0, 1.4, 1.4))\n"
+        "rl3 = api.deconvolve_rl(imp, psf3, iterations=12, tv_weight=0.001)\n"
+        "rl3_arr = api.to_numpy(rl3)\n"
+        "rl_max = float(np.max(rl3_arr))\n"
+        "mask3 = (rl3_arr > 80.0).astype(np.uint8) * 255\n"
+        "mask_imp = api.from_numpy(mask3, title='mask3d_187', calibration=imp.calibration)\n"
+        "rt = analyzer.get_results_table()\n"
+        "rt.reset()\n"
+        "_, rows = api.analyze_objects_3d(mask_imp, intensity=rl3, watershed=True, min_distance=0.8, show=True)\n"
+        "vol0 = rows[0]['volume'] if rows else 0.0\n"
+        "result = f'{raw_max:.2f}|{rl_max:.2f}|{vol0:.3f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_187(r: MacroRunResult) -> tuple[bool, str]:
+    n_obj = int(round(_f(r.metrics, "n_obj")))
+    raw_max = _f(r.metrics, "raw_max")
+    rl_max = _f(r.metrics, "rl_max")
+    vol0 = _f(r.metrics, "vol0")
+    ok = (
+        n_obj == 2
+        and rl_max > raw_max * 1.15
+        and vol0 > 15.0
+    )
+    return ok, f"obj3d={n_obj}, max={raw_max:.1f}->{rl_max:.1f}, vol0={vol0:.1f}um3"
+
+
+def _setup_188(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+
+    zz, yy, xx = np.mgrid[0:5, 0:24, 0:32]
+    vol = (10.0 + zz * 100.0 + xx * 2.0 + yy).astype(np.float32)
+    cal = Calibration(pixel_width=0.325, pixel_height=0.325, pixel_depth=1.2)
+    cal.set_unit("um")
+    imp = api.from_numpy(vol, title="nifti_src_188", calibration=cal)
+    api.save_nifti(imp, d / "vol_188.nii")
+    api.save_nifti(imp, d / "vol_188.nii.gz")
+
+    (d / "meta_188.py").write_text(
+        "import pathlib\n"
+        "from pyfiji.ext import readers\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "meta = readers.inspect_metadata(workdir / 'vol_188.nii.gz')\n"
+        "result = f\"{meta['format']}|{meta['shape']}|{meta['voxel_size']['x']:.3f}\"\n",
+        encoding="utf-8",
+    )
+
+
+def _check_188(r: MacroRunResult) -> tuple[bool, str]:
+    vw = _f(r.metrics, "vw")
+    vd = _f(r.metrics, "vd")
+    unit = r.metrics.get("unit", "")
+    px_gz = _f(r.metrics, "px_gz")
+    px_nii = _f(r.metrics, "px_nii")
+    zproj_m = _f(r.metrics, "zproj_m")
+    meta_fmt = r.metrics.get("meta_fmt", "")
+    meta_pw = _f(r.metrics, "meta_pw")
+    tif_ok = int(round(_f(r.metrics, "tif_ok")))
+    ok = (
+        abs(vw - 0.325) < 1e-3
+        and abs(vd - 1.2) < 1e-3
+        and "m" in unit
+        and abs(px_gz - px_nii) < 1e-4
+        and abs(px_gz - (10.0 + 2 * 100.0 + 16 * 2.0 + 12)) < 1e-3
+        and zproj_m > 200.0
+        and meta_fmt == "NIFTI"
+        and abs(meta_pw - 0.325) < 1e-3
+        and tif_ok == 1
+    )
+    return ok, f"vw={vw:.3f}, vd={vd:.2f}, px={px_gz:.1f}, fmt={meta_fmt}"
+
+
+def _setup_189(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import writers
+    from pyfiji.ij1.calibration import Calibration
+
+    zz, yy, xx = np.mgrid[0:4, 0:16, 0:20]
+    vol = (5.0 + zz * 50.0 + yy * 3.0 + xx).astype(np.float32)
+    cal = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=2.0)
+    cal.set_unit("um")
+    imp = api.from_numpy(vol, title="vol_189", calibration=cal)
+    api.save_mrc(imp, d / "vol_189.mrc")
+    api.save_mrc(imp, d / "vol_189.map")
+    api.save_nrrd(imp, d / "vol_189.nrrd", encoding="gzip")
+    writers.save_numpy(imp, d / "vol_189.npz", compressed=True)
+
+    (d / "meta_189.py").write_text(
+        "import pathlib\n"
+        "from pyfiji.ext import readers\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "fmts = [readers.inspect_metadata(workdir / fn)['format'] for fn in ('vol_189.mrc', 'vol_189.map', 'vol_189.nrrd', 'vol_189.npz')]\n"
+        "result = '|'.join(fmts)\n",
+        encoding="utf-8",
+    )
+
+
+def _check_189(r: MacroRunResult) -> tuple[bool, str]:
+    expected_px = 5.0 + 1 * 50.0 + 8 * 3.0 + 10.0  # slice=2 -> z=1 -> 89.0
+    ok = (
+        int(round(_f(r.metrics, "mrc_sl"))) == 4
+        and int(round(_f(r.metrics, "nrrd_w"))) == 20
+        and int(round(_f(r.metrics, "npz_h"))) == 16
+        and abs(_f(r.metrics, "mrc_px") - expected_px) < 1e-3
+        and abs(_f(r.metrics, "map_px") - expected_px) < 1e-3
+        and abs(_f(r.metrics, "nrrd_px") - expected_px) < 1e-3
+        and abs(_f(r.metrics, "npz_px") - expected_px) < 1e-3
+        and r.metrics.get("meta_fmts", "") == "MRC|MRC|NRRD|NPZ"
+    )
+    return ok, f"px=({ _f(r.metrics, 'mrc_px'):.1f},{ _f(r.metrics, 'nrrd_px'):.1f},{ _f(r.metrics, 'npz_px'):.1f}), fmts={r.metrics.get('meta_fmts')}"
+
+
+def _setup_190(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import zarr_writer
+
+    yy, xx = np.mgrid[0:64, 0:64]
+    c1 = np.full((64, 64), 30, dtype=np.uint16)
+    c2 = np.full((64, 64), 50, dtype=np.uint16)
+    for cx, cy in ((16, 16), (48, 16), (16, 48), (48, 48)):
+        m = (xx - cx) ** 2 + (yy - cy) ** 2 <= 6 ** 2
+        c1[m] = 1800
+        c2[m] = 900
+    arr = np.zeros((1, 1, 2, 64, 64), dtype=np.uint16)
+    arr[0, 0, 0] = c1
+    arr[0, 0, 1] = c2
+    imp = api.from_numpy(arr, title="plate_190.tif")
+    api.set_calibration(imp, pixel_width=0.25, pixel_height=0.25, unit="um")
+    zarr_writer.save_ome_zarr(imp, d / "plate_190.ome.zarr", pyramid_levels=3, zarr_format=3, overwrite=True)
+
+    (d / "zarr_190.py").write_text(
+        "import pathlib\n"
+        "from pyfiji.ext import readers\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "zp = workdir / 'plate_190.ome.zarr'\n"
+        "meta = readers.inspect_metadata(zp)\n"
+        "lv0 = readers.open_zarr(zp, level=0)\n"
+        "lv0.set_title('zarr_lv0_190')\n"
+        "lv0.show()\n"
+        "lv2 = readers.open_zarr(zp, level=2)\n"
+        "result = f\"{meta['zarr_format']}|{meta['pyramid_levels']}|{lv2.width}x{lv2.height}|{lv0.calibration.pixel_width:.3f}\"\n",
+        encoding="utf-8",
+    )
+
+
+def _check_190(r: MacroRunResult) -> tuple[bool, str]:
+    zfmt = int(round(_f(r.metrics, "zfmt")))
+    lvls = int(round(_f(r.metrics, "lvls")))
+    lv2_dim = r.metrics.get("lv2_dim", "")
+    pw = _f(r.metrics, "pw")
+    n_nuc = int(round(_f(r.metrics, "n_nuc")))
+    ok = (
+        zfmt == 3
+        and lvls == 3
+        and lv2_dim == "16x16"
+        and abs(pw - 0.25) < 1e-3
+        and n_nuc == 4
+    )
+    return ok, f"zarr_v{zfmt}({lvls} lvls), lv2={lv2_dim}, nuc={n_nuc}"
+
+
+def _setup_191(d: pathlib.Path) -> None:
+    in_dir = d / "batch_in_191"
+    in_dir.mkdir(parents=True, exist_ok=True)
+    for idx, val in enumerate((60, 120, 180), start=1):
+        arr = _u8(_synth_blobs(seed=1910 + idx, n=6, size=48, noise=2.0) * (0.4 + 0.25 * idx) + val * 0.2)
+        _write_tif(in_dir / f"well_{idx:02d}.tif", arr)
+
+    (d / "qc_191.py").write_text(
+        "import json\n"
+        "import pathlib\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import batch\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "summary = batch.run_batch_folder(\n"
+        "    workdir / 'batch_in_191',\n"
+        "    out_dir=workdir / 'batch_out_191',\n"
+        "    output_format='tiff',\n"
+        "    eval_code='run(\"Gaussian Blur...\", \"sigma=1.0\");',\n"
+        "    qc_report_path=workdir / 'qc_report_191.html',\n"
+        ")\n"
+        "api.export_qc_report(\n"
+        "    summary,\n"
+        "    workdir / 'qc_report_191.html',\n"
+        "    title='Batch QC 191',\n"
+        "    include_bids_json=True,\n"
+        ")\n"
+        "html_txt = (workdir / 'qc_report_191.html').read_text(encoding='utf-8')\n"
+        "bids = json.loads((workdir / 'qc_report_191.bids.json').read_text(encoding='utf-8'))\n"
+        "has_png = int('data:image/png;base64,' in html_txt)\n"
+        "has_svg = int('<svg' in html_txt)\n"
+        "n_bids = len(bids.get('Images', []))\n"
+        "result = f\"{summary['succeeded']}|{summary['failed']}|{has_png}|{has_svg}|{n_bids}\"\n",
+        encoding="utf-8",
+    )
+
+
+def _check_191(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "succeeded"))) == 3
+        and int(round(_f(r.metrics, "failed"))) == 0
+        and int(round(_f(r.metrics, "has_png"))) == 1
+        and int(round(_f(r.metrics, "has_svg"))) == 1
+        and int(round(_f(r.metrics, "n_bids"))) == 3
+        and int(round(_f(r.metrics, "html_ok"))) == 1
+        and int(round(_f(r.metrics, "bids_ok"))) == 1
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"batch=3/3, png+svg+bids ok, csv={int(round(_f(r.metrics, 'csv_ok')))}"
+
+
+def _setup_192(d: pathlib.Path) -> None:
+    arr = np.full((48, 48), 20, dtype=np.uint8)
+    arr[12:36, 12:36] = 180
+    _write_tif(d / "cells_192.tif", arr)
+
+    (d / "jython_192.py").write_text(
+        "from pyfiji import api\n"
+        "gain = float(getArgument())\n"
+        "script = (\n"
+        "    '#@ ImagePlus imp\\n'\n"
+        "    '#@ float(value=1.0) gain\\n'\n"
+        "    '#@ String(value=\"B39\") tag\\n'\n"
+        "    '#@output px_count\\n'\n"
+        "    '#@output roi_mean\\n'\n"
+        "    '#@output scaled_val\\n'\n"
+        "    '#@output tag_out\\n'\n"
+        "    'from ij import IJ\\n'\n"
+        "    'cur = IJ.getImage()\\n'\n"
+        "    'stats = cur.getStatistics()\\n'\n"
+        "    'px_count = int(stats.area)\\n'\n"
+        "    'roi_mean = float(stats.mean)\\n'\n"
+        "    'scaled_val = roi_mean * gain\\n'\n"
+        "    'tag_out = tag + \"_OK\"\\n'\n"
+        ")\n"
+        "out = api.run_fiji_python(script, params={'gain': gain, 'tag': 'JYTHON_192'})\n"
+        "result = f\"{out['px_count']}|{out['roi_mean']:.2f}|{out['scaled_val']:.2f}|{out['tag_out']}\"\n",
+        encoding="utf-8",
+    )
+
+
+def _check_192(r: MacroRunResult) -> tuple[bool, str]:
+    px = int(round(_f(r.metrics, "px_count")))
+    rm = _f(r.metrics, "roi_mean")
+    sv = _f(r.metrics, "scaled_val")
+    tag = r.metrics.get("tag_out", "")
+    ok = (
+        px == 24 * 24
+        and abs(rm - 180.0) < 1e-2
+        and abs(sv - 450.0) < 1e-2
+        and tag == "JYTHON_192_OK"
+    )
+    return ok, f"px={px}, mean={rm:.1f}, scaled={sv:.1f}, tag={tag}"
+
+
+def _setup_193(d: pathlib.Path) -> None:
+    (d / "ext_bridge_193.py").write_text(
+        "import ast\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import scripting\n"
+        "scripting.unregister_python_extensions()\n"
+        "@scripting.macro_extension\n"
+        "def computeScore(val: float, weight: float = 2.0) -> float:\n"
+        "    return float(val) * float(weight) + 5.0\n"
+        "@scripting.macro_extension(name='formatTag')\n"
+        "def _fmt(tag: str) -> str:\n"
+        "    return f'TAG:{tag}'\n"
+        "scripting.register_python_extensions()\n"
+        "py_code = api.macro_to_python('x = 10;\\ny = x * 3;\\nprint(y);\\n')\n"
+        "ast.parse(py_code)\n"
+        "has_print = int('print(' in py_code)\n"
+        "result = str(has_print)\n",
+        encoding="utf-8",
+    )
+    (d / "ext_cleanup_193.py").write_text(
+        "from pyfiji.ext import scripting\n"
+        "scripting.unregister_python_extensions()\n"
+        "result = '1'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_193(r: MacroRunResult) -> tuple[bool, str]:
+    score = _f(r.metrics, "score")
+    tag = r.metrics.get("tag", "")
+    ast_ok = int(round(_f(r.metrics, "ast_ok")))
+    clean_ok = int(round(_f(r.metrics, "clean_ok")))
+    ok = (
+        abs(score - 50.0) < 1e-4
+        and tag == "TAG:B39"
+        and ast_ok == 1
+        and clean_ok == 1
+    )
+    return ok, f"score={score:.1f}, tag={tag}, ast={ast_ok}, clean={clean_ok}"
+
+
+def _setup_194(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ImagePlus, GRAY16
+
+    n_frames = 8
+    yy, xx = np.mgrid[0:32, 0:32]
+    cell = (xx - 16) ** 2 + (yy - 16) ** 2 <= 8 ** 2
+    vignette = 1.0 - 0.30 * (((xx - 16.0) / 16.0) ** 2 + ((yy - 16.0) / 16.0) ** 2) * 0.5
+    arr = np.zeros((n_frames, 1, 3, 32, 32), dtype=np.uint16)
+    for t in range(n_frames):
+        donor = 900.0
+        acceptor = 1100.0
+        fret_net = 120.0 + 880.0 * math.exp(-0.28 * t)
+        d_plane = np.full((32, 32), 80.0)
+        a_plane = np.full((32, 32), 90.0)
+        f_plane = np.full((32, 32), 110.0)
+        d_plane[cell] += donor
+        a_plane[cell] += acceptor
+        f_plane[cell] += fret_net + 0.35 * donor + 0.12 * acceptor
+        arr[t, 0, 0] = np.clip(np.round(d_plane * vignette), 0, 65535).astype(np.uint16)
+        arr[t, 0, 1] = np.clip(np.round(a_plane * vignette), 0, 65535).astype(np.uint16)
+        arr[t, 0, 2] = np.clip(np.round(f_plane * vignette), 0, 65535).astype(np.uint16)
+    imp = ImagePlus("fret_194.tif", arr, GRAY16)
+    imp.set_dimensions(3, 1, n_frames)
+    FileSaver(imp).save_as_tiff_stack(str(d / "fret_194.tif"))
+
+    ref_slide = np.clip(np.round(1000.0 * vignette), 1, 65535).astype(np.uint16)
+    FileSaver(ImagePlus("flat_ref_194.tif", ref_slide, GRAY16)).save_as_tiff(str(d / "flat_ref_194.tif"))
+
+    (d / "fret_coloc_194.py").write_text(
+        "import pathlib\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import deconvolution\n"
+        "from pyfiji.ij1.roi import Roi\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "arg = getArgument()\n"
+        "if arg.startswith('shade:'):\n"
+        "    workdir = pathlib.Path(arg[6:])\n"
+        "    imp = WindowManager.get_image_by_title('fret_194.tif')\n"
+        "    ref = api.open_image(workdir / 'flat_ref_194.tif')\n"
+        "    ff, _ = deconvolution.estimate_shading(api.to_numpy(ref), poly_order=2)\n"
+        "    corr = api.shading_correction(imp, flatfield=ff)\n"
+        "    corr.set_title('fret_corr_194.tif')\n"
+        "    corr.show()\n"
+        "    result = '1'\n"
+        "else:\n"
+        "    d_imp = WindowManager.get_image_by_title('d_tmp')\n"
+        "    f_imp = WindowManager.get_image_by_title('f_net')\n"
+        "    res = api.colocalize(d_imp, f_imp, roi=Roi(8, 8, 16, 16))\n"
+        "    result = f'{res.pearson_r:.4f}|{res.manders_tM1:.4f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_194(r: MacroRunResult) -> tuple[bool, str]:
+    r0 = _f(r.metrics, "r0")
+    r7 = _f(r.metrics, "r7")
+    coloc_r = _f(r.metrics, "coloc_r")
+    coloc_tm1 = _f(r.metrics, "coloc_tm1")
+    fit_r2 = _f(r.metrics, "fit_r2")
+    ok = (
+        abs(r0 - 1.11) < 0.08
+        and r7 < 0.35
+        and r0 > r7
+        and coloc_r > 0.90
+        and coloc_tm1 > 0.85
+        and fit_r2 > 0.99
+    )
+    return ok, f"FRET={r0:.3f}->{r7:.3f}, coloc_r={coloc_r:.3f}, exp_r2={fit_r2:.4f}"
+
+
+def _setup_195(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ImagePlus, GRAY16
+
+    yy, xx = np.mgrid[0:48, 0:48]
+    bleach_spot = ((xx - 24) ** 2 + (yy - 24) ** 2) <= 5 ** 2
+    ref_spot = ((xx - 8) ** 2 + (yy - 8) ** 2) <= 5 ** 2
+    frames = []
+    for t in range(15):
+        acq_decay = math.exp(-0.02 * t)
+        frame = np.full((48, 48), 50.0, dtype=np.float64)
+        frame[ref_spot] = 50.0 + 950.0 * acq_decay
+        if t < 2:
+            val = 950.0 * acq_decay
+        else:
+            dt = t - 2
+            # Recovery from 0.20 to 0.85 with k=0.35 (mobile fraction = (0.85-0.20)/(1-0.20) = 0.8125)
+            rec = 0.85 - 0.65 * math.exp(-0.35 * dt)
+            val = 950.0 * rec * acq_decay
+        frame[bleach_spot] = 50.0 + val
+        frames.append(np.clip(np.round(frame), 0, 65535).astype(np.uint16))
+    stk = np.stack(frames, axis=0)
+    FileSaver(ImagePlus("frap_195.tif", stk, GRAY16)).save_as_tiff_stack(str(d / "frap_195.tif"))
+
+
+def _check_195(r: MacroRunResult) -> tuple[bool, str]:
+    rec0 = _f(r.metrics, "rec0")
+    rec_end = _f(r.metrics, "rec_end")
+    k = _f(r.metrics, "k_rate")
+    t_half = _f(r.metrics, "t_half")
+    mob = _f(r.metrics, "mobile_frac")
+    fit_r2 = _f(r.metrics, "fit_r2")
+    csv_ok = int(round(_f(r.metrics, "csv_ok")))
+    ok = (
+        abs(rec0 - 0.20) < 0.03
+        and abs(rec_end - 0.84) < 0.04
+        and abs(k - 0.35) < 0.03
+        and abs(t_half - math.log(2.0) / 0.35) < 0.25
+        and abs(mob - 0.8125) < 0.05
+        and fit_r2 > 0.998
+        and csv_ok == 1
+    )
+    return ok, f"FRAP={rec0:.2f}->{rec_end:.2f}, k={k:.3f}, t1/2={t_half:.2f}, MF={mob:.3f}, r2={fit_r2:.4f}"
+
+
+def _setup_196(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ImagePlus, GRAY8
+
+    yy, xx = np.mgrid[0:64, 0:64]
+    c1 = np.full((64, 64), 10, dtype=np.uint8)
+    c2 = np.full((64, 64), 10, dtype=np.uint8)
+    c3 = np.full((64, 64), 10, dtype=np.uint8)
+
+    cells = ((18, 20), (46, 20), (32, 48))
+    for cx, cy in cells:
+        c1[((xx - cx) ** 2 + (yy - cy) ** 2) <= 10 ** 2] = 220
+
+    # Cell 0: 2 colocalized vesicles in c2 & c3
+    for vx, vy in ((15, 18), (21, 22)):
+        blob = 210.0 * np.exp(-((xx - vx) ** 2 + (yy - vy) ** 2) / (2.0 * 1.4 ** 2))
+        c2 = np.maximum(c2, _u8(10.0 + blob))
+        c3 = np.maximum(c3, _u8(10.0 + blob))
+    # Cell 1: vesicles in c2 only, disjoint vesicle in c3
+    for vx, vy in ((43, 18), (49, 22)):
+        blob = 210.0 * np.exp(-((xx - vx) ** 2 + (yy - vy) ** 2) / (2.0 * 1.4 ** 2))
+        c2 = np.maximum(c2, _u8(10.0 + blob))
+    c3 = np.maximum(c3, _u8(10.0 + 210.0 * np.exp(-((xx - 46) ** 2 + (yy - 25) ** 2) / (2.0 * 1.4 ** 2))))
+    # Cell 2: 1 colocalized vesicle
+    blob2 = 210.0 * np.exp(-((xx - 32) ** 2 + (yy - 48) ** 2) / (2.0 * 1.5 ** 2))
+    c2 = np.maximum(c2, _u8(10.0 + blob2))
+    c3 = np.maximum(c3, _u8(10.0 + blob2))
+
+    arr = np.zeros((1, 1, 3, 64, 64), dtype=np.uint8)
+    arr[0, 0, 0] = c1
+    arr[0, 0, 1] = c2
+    arr[0, 0, 2] = c3
+    imp = ImagePlus("vesicles_196.tif", arr, GRAY8)
+    imp.set_dimensions(3, 1, 1)
+    FileSaver(imp).save_as_tiff_stack(str(d / "vesicles_196.tif"))
+
+    (d / "cell_coloc_196.py").write_text(
+        "from pyfiji import api\n"
+        "from pyfiji.ij1 import roi_manager\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "c2 = WindowManager.get_image_by_title('C2-vesicles_196.tif')\n"
+        "c3 = WindowManager.get_image_by_title('C3-vesicles_196.tif')\n"
+        "rm = roi_manager.get_roi_manager()\n"
+        "rois = rm.get_rois_as_array()\n"
+        "rs = []\n"
+        "for roi in rois:\n"
+        "    res = api.colocalize(c2, c3, roi=roi)\n"
+        "    rs.append(f'{res.pearson_r:.4f}')\n"
+        "result = '|'.join(rs)\n",
+        encoding="utf-8",
+    )
+
+
+def _check_196(r: MacroRunResult) -> tuple[bool, str]:
+    n_cells = int(round(_f(r.metrics, "n_cells")))
+    r0 = _f(r.metrics, "cell0_r")
+    r1 = _f(r.metrics, "cell1_r")
+    r2 = _f(r.metrics, "cell2_r")
+    p0 = int(round(_f(r.metrics, "puncta0")))
+    csv_ok = int(round(_f(r.metrics, "csv_ok")))
+    ok = (
+        n_cells == 3
+        and r0 > 0.90
+        and r1 < 0.0
+        and r2 > 0.90
+        and p0 >= 2
+        and csv_ok == 1
+    )
+    return ok, f"cells={n_cells}, r=({r0:.3f},{r1:.3f},{r2:.3f}), p0={p0}"
+
+
+def _setup_197(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:64, 0:64]
+    clean = np.full((64, 64), 400.0, dtype=np.float64)
+    centers = ((7, 7), (57, 7), (32, 32), (7, 57), (57, 57), (32, 18))
+    for cx, cy in centers:
+        clean[((xx - cx) ** 2 + (yy - cy) ** 2) <= 4 ** 2] = 1200.0
+    r2 = ((xx - 32.0) ** 2 + (yy - 32.0) ** 2) / (32.0 ** 2 + 32.0 ** 2)
+    vignette = 1.0 - 0.85 * r2
+    raw = np.clip(np.round(150.0 + clean * vignette), 0, 65535).astype(np.uint16)
+    FileSaver(api.from_numpy(raw, title="uneven_nuclei_197.tif")).save_as_tiff(str(d / "uneven_nuclei_197.tif"))
+    ref_slide = np.clip(np.round(150.0 + 1000.0 * vignette), 0, 65535).astype(np.uint16)
+    FileSaver(api.from_numpy(ref_slide, title="flat_ref_197.tif")).save_as_tiff(str(d / "flat_ref_197.tif"))
+
+    (d / "flat_qc_197.py").write_text(
+        "import pathlib\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import deconvolution\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "arg = getArgument()\n"
+        "if arg.startswith('correct:'):\n"
+        "    workdir = pathlib.Path(arg[8:])\n"
+        "    imp = WindowManager.get_image_by_title('uneven_nuclei_197.tif')\n"
+        "    ref = api.open_image(workdir / 'flat_ref_197.tif')\n"
+        "    ff, _ = deconvolution.estimate_shading(ref, darkfield=150.0, poly_order=2)\n"
+        "    corr = api.shading_correction(imp, flatfield=ff, darkfield=150.0)\n"
+        "    corr.set_title('flat_nuclei_197.tif')\n"
+        "    corr.show()\n"
+        "    result = '1'\n"
+        "else:\n"
+        "    workdir = pathlib.Path(arg)\n"
+        "    raw = WindowManager.get_image_by_title('uneven_nuclei_197.tif')\n"
+        "    flat = WindowManager.get_image_by_title('flat_nuclei_197.tif')\n"
+        "    api.export_qc_report([('Raw', raw), ('Corrected', flat)], workdir / 'qc_197.html', title='Flatfield QC', include_bids_json=True)\n"
+        "    result = '1'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_197(r: MacroRunResult) -> tuple[bool, str]:
+    raw_n = int(round(_f(r.metrics, "raw_n")))
+    flat_n = int(round(_f(r.metrics, "flat_n")))
+    mom_n = int(round(_f(r.metrics, "mom_n")))
+    qc_ok = int(round(_f(r.metrics, "qc_ok")))
+    bids_ok = int(round(_f(r.metrics, "bids_ok")))
+    ok = (
+        raw_n < 6
+        and flat_n == 6
+        and mom_n == 6
+        and qc_ok == 1
+        and bids_ok == 1
+    )
+    return ok, f"raw={raw_n}->flat={flat_n}(mom={mom_n}), qc={qc_ok}"
+
+
+def _setup_198(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
+
+    yy, xx = np.mgrid[0:48, 0:48]
+    shifts = ((0.0, 0.0), (2.2, -1.5), (-1.8, 2.4), (3.0, 1.2), (-2.5, -2.0), (1.0, 2.5))
+    frames = []
+    for dx, dy in shifts:
+        b1 = 190.0 * np.exp(-((xx - (16.0 + dx)) ** 2 + (yy - (24.0 + dy)) ** 2) / (2.0 * 3.0 ** 2))
+        b2 = 170.0 * np.exp(-((xx - (32.0 + dx)) ** 2 + (yy - (24.0 + dy)) ** 2) / (2.0 * 3.0 ** 2))
+        frames.append(_u8(15.0 + b1 + b2))
+    FileSaver(ImagePlus("drifted_axon_198.tif", ArrayPlanes(np.stack(frames, axis=0)))).save_as_tiff_stack(
+        str(d / "drifted_axon_198.tif")
+    )
+
+    (d / "reg_198.py").write_text(
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('drifted_axon_198.tif')\n"
+        "aligned, shifts = api.register_stack(imp, reference='first')\n"
+        "aligned.set_title('aligned_axon_198.tif')\n"
+        "aligned.show()\n"
+        "max_s = max(max(abs(dx), abs(dy)) for dx, dy in shifts)\n"
+        "result = f'{max_s:.2f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_198(r: MacroRunResult) -> tuple[bool, str]:
+    std_before = _f(r.metrics, "std_before")
+    std_after = _f(r.metrics, "std_after")
+    max_s = _f(r.metrics, "max_shift")
+    kymo_w = int(round(_f(r.metrics, "kymo_w")))
+    csv_ok = int(round(_f(r.metrics, "csv_ok")))
+    ok = (
+        max_s >= 2.5
+        and std_before > 8.0
+        and std_after < std_before * 0.25
+        and kymo_w == 32
+        and csv_ok == 1
+    )
+    return ok, f"shift={max_s:.2f}, roi_std={std_before:.1f}->{std_after:.2f}"
+
+
+def _setup_199(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import deconvolution
+    from pyfiji.ij1.calibration import Calibration
+
+    zz, yy, xx = np.mgrid[0:9, 0:32, 0:32]
+    truth = np.full((9, 32, 32), 4.0, dtype=np.float64)
+    truth[4, 16, 16] = 2500.0
+    psf3 = deconvolution.gaussian_psf((5, 9, 9), sigma=(1.0, 1.4, 1.4))
+    blurred = deconvolution.convolve_fft(truth, psf3, boundary="reflect").astype(np.float32)
+    cal = Calibration(pixel_width=0.2, pixel_height=0.2, pixel_depth=0.5)
+    cal.set_unit("um")
+    imp = api.from_numpy(blurred, title="bead_blur_199", calibration=cal)
+    api.save_nifti(imp, d / "bead_blur_199.nii.gz")
+
+    (d / "pipe_199.py").write_text(
+        "import pathlib\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "imp = WindowManager.get_image_by_title('bead_blur_199.nii.gz')\n"
+        "psf3 = api.gaussian_psf((5, 9, 9), sigma=(1.0, 1.4, 1.4))\n"
+        "rl3 = api.deconvolve_rl(imp, psf3, iterations=14, tv_weight=0.0)\n"
+        "rl3.set_title('rl3_199.tif')\n"
+        "rl3.show()\n"
+        "api.save_nrrd(rl3, workdir / 'deconv_199.nrrd', encoding='gzip')\n"
+        "result = '1'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_199(r: MacroRunResult) -> tuple[bool, str]:
+    peak_raw = _f(r.metrics, "peak_raw")
+    peak_rl = _f(r.metrics, "peak_rl")
+    nrrd_px = _f(r.metrics, "nrrd_px")
+    nrrd_sl = int(round(_f(r.metrics, "nrrd_sl")))
+    flat_bd = int(round(_f(r.metrics, "flat_bd")))
+    fig_ok = int(round(_f(r.metrics, "fig_ok")))
+    ok = (
+        peak_rl > peak_raw * 2.5
+        and abs(nrrd_px - peak_rl) < 1e-2
+        and nrrd_sl == 9
+        and flat_bd == 24
+        and fig_ok == 1
+    )
+    return ok, f"peak={peak_raw:.1f}->{peak_rl:.1f}, nrrd_sl={nrrd_sl}, bd={flat_bd}"
+
+
+def _setup_200(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import deconvolution, zarr_writer
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
+
+    # 1) Calibrated 2-channel NIfTI volume (slightly blurred + vignetted)
+    yy, xx = np.mgrid[0:48, 0:48]
+    c1 = np.full((48, 48), 50.0, dtype=np.float64)
+    c2 = np.full((48, 48), 40.0, dtype=np.float64)
+    for cx, cy in ((16, 16), (32, 32)):
+        blob = np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2.0 * 3.0 ** 2))
+        c1 += 1500.0 * blob
+        c2 += 1200.0 * blob
+    psf = deconvolution.gaussian_psf((9, 9), sigma=1.1)
+    c1_b = deconvolution.convolve_fft(c1, psf, boundary="reflect")
+    c2_b = deconvolution.convolve_fft(c2, psf, boundary="reflect")
+    cal = Calibration(pixel_width=0.25, pixel_height=0.25, pixel_depth=1.0)
+    cal.set_unit("um")
+    stk2 = np.stack([c1_b, c2_b], axis=0).astype(np.float32)
+    api.save_nifti(api.from_numpy(stk2, title="coloc_200", calibration=cal), d / "coloc_200.nii.gz")
+
+    # 2) OME-Zarr v0.5 pyramid
+    arr_z = np.zeros((1, 1, 2, 48, 48), dtype=np.float32)
+    arr_z[0, 0, 0] = c1_b.astype(np.float32)
+    arr_z[0, 0, 1] = c2_b.astype(np.float32)
+    zarr_writer.save_ome_zarr(
+        api.from_numpy(arr_z, title="pyr_200", calibration=cal),
+        d / "pyr_200.ome.zarr",
+        pyramid_levels=2,
+        zarr_format=3,
+        overwrite=True,
+    )
+
+    # 3) 6-frame particle tracking stack
+    frames = []
+    for t in range(6):
+        cx, cy = 12.0 + 3.0 * t, 14.0 + 2.0 * t
+        frames.append((10.0 + 200.0 * np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2.0 * 1.5 ** 2))).astype(np.float32))
+    FileSaver(ImagePlus("track_200.tif", ArrayPlanes(np.stack(frames, axis=0)))).save_as_tiff_stack(
+        str(d / "track_200.tif")
+    )
+
+    (d / "bicentennial_200.py").write_text(
+        "import ast\n"
+        "import json\n"
+        "import pathlib\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import readers, scripting, tracking\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "scripting.unregister_python_extensions()\n"
+        "@scripting.macro_extension\n"
+        "def bicentennialScore(r_val: float, disp: float) -> float:\n"
+        "    return float(r_val) * 100.0 + float(disp)\n"
+        "scripting.register_python_extensions()\n"
+        "imp_nii = WindowManager.get_image_by_title('coloc_200.nii.gz')\n"
+        "vol = api.to_numpy(imp_nii)\n"
+        "psf = api.gaussian_psf((9, 9), sigma=1.1)\n"
+        "c1_rl = api.deconvolve_rl(vol[0], psf, iterations=10)\n"
+        "c2_rl = api.deconvolve_rl(vol[1], psf, iterations=10)\n"
+        "coloc_res = api.colocalize(c1_rl, c2_rl, costes_randomizations=8, seed=200)\n"
+        "imp_trk = api.open_image(workdir / 'track_200.tif')\n"
+        "trks = api.track_spots(imp_trk, radius=2.0, threshold=2.0, method='log', max_distance=6.0, min_track_length=6)\n"
+        "disp = trks[0].displacement\n"
+        "lags, msds = tracking.compute_msd(trks[0], max_lag=3)\n"
+        "z_meta = readers.inspect_metadata(workdir / 'pyr_200.ome.zarr')\n"
+        "jy = api.run_fiji_python('#@output msg\\nfrom ij import IJ\\nmsg = \"B39_200_JY\"\\n')\n"
+        "py_t = api.macro_to_python('print(\"bicentennial\");\\n')\n"
+        "ast.parse(py_t)\n"
+        "api.export_qc_report(\n"
+        "    [('Deconv_C1', c1_rl), ('Deconv_C2', c2_rl)],\n"
+        "    workdir / 'qc_200.html',\n"
+        "    title='PyFiji 200 Bicentennial QC',\n"
+        "    include_bids_json=True,\n"
+        ")\n"
+        "bids = json.loads((workdir / 'qc_200.bids.json').read_text(encoding='utf-8'))\n"
+        "c1_imp = api.from_numpy(c1_rl.astype('float32'), title='c1_rl_200.tif')\n"
+        "c1_imp.show()\n"
+        "result = (\n"
+        "    f\"{coloc_res.pearson_r:.4f}|{coloc_res.manders_tM1:.4f}|\"\n"
+        "    f\"{disp:.3f}|{msds[0]:.3f}|{z_meta['pyramid_levels']}|\"\n"
+        "    f\"{jy['msg']}|{len(bids['Images'])}\"\n"
+        ")\n",
+        encoding="utf-8",
+    )
+    (d / "bicentennial_cleanup_200.py").write_text(
+        "from pyfiji.ext import scripting\n"
+        "scripting.unregister_python_extensions()\n"
+        "result = '1'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_200(r: MacroRunResult) -> tuple[bool, str]:
+    pr = _f(r.metrics, "coloc_r")
+    tm1 = _f(r.metrics, "coloc_tm1")
+    disp = _f(r.metrics, "disp")
+    msd1 = _f(r.metrics, "msd1")
+    z_lvls = int(round(_f(r.metrics, "z_lvls")))
+    jy_msg = r.metrics.get("jy_msg", "")
+    bids_n = int(round(_f(r.metrics, "bids_n")))
+    ext_score = _f(r.metrics, "ext_score")
+    n_obj = int(round(_f(r.metrics, "n_obj")))
+    fit_r2 = _f(r.metrics, "fit_r2")
+    qc_ok = int(round(_f(r.metrics, "qc_ok")))
+    csv_ok = int(round(_f(r.metrics, "csv_ok")))
+    expected_disp = math.hypot(15.0, 10.0)  # 5 * (3, 2) = 18.028
+    ok = (
+        pr > 0.99
+        and tm1 > 0.90
+        and abs(disp - expected_disp) < 0.4
+        and msd1 > 10.0
+        and z_lvls == 2
+        and jy_msg == "B39_200_JY"
+        and bids_n == 2
+        and abs(ext_score - (pr * 100.0 + disp)) < 0.5
+        and n_obj == 2
+        and fit_r2 > 0.999
+        and qc_ok == 1
+        and csv_ok == 1
+    )
+    return ok, (
+        f"r={pr:.4f}, disp={disp:.2f}, z_lvls={z_lvls}, obj={n_obj}, "
+        f"ext={ext_score:.1f}, qc={qc_ok}"
     )
 
 
@@ -13378,6 +14492,810 @@ print("METRIC csv_ok=" + File.exists(csvPath));
         fiji_compatible=False,
         fiji_skip_reason="end-to-end Batch 37 multimodal bioimaging pipeline",
     ),
+    # --- Batch 39 Corpus Expansion (Macros 181-200) ---
+    MacroSpec(
+        id="181_coloc_pearson_manders_costes",
+        category="Multi-Channel & Ratio",
+        title="Dual-channel Split Channels, ROI colocalization (Pearson r, Manders tM1/tM2, Li ICQ, Costes p) & CSV export",
+        setup=_setup_181,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/coloc_pair_181.tif");
+setSlice(1);
+run("Duplicate...", "title=C1-coloc_pair_181.tif");
+selectWindow("coloc_pair_181.tif");
+setSlice(2);
+run("Duplicate...", "title=C2-coloc_pair_181.tif");
+close("coloc_pair_181.tif");
+ret = runMacro("{WORKDIR}/coloc_helper_181.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+pr = getResult("pearson_r", 0);
+tm1 = getResult("manders_tM1", 0);
+tm2 = getResult("manders_tM2", 0);
+icq = getResult("li_icq", 0);
+cp = getResult("costes_p_value", 0);
+csvPath = "{WORKDIR}/coloc_181.csv";
+saveAs("Results", csvPath);
+close("*");
+
+print("METRIC pearson_r=" + d2s(pr, 5));
+print("METRIC tm1=" + d2s(tm1, 5));
+print("METRIC tm2=" + d2s(tm2, 5));
+print("METRIC icq=" + d2s(icq, 5));
+print("METRIC costes_p=" + d2s(cp, 4));
+print("METRIC mask_px=" + parts[0]);
+print("METRIC r_anti=" + parts[1]);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_181,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B38-1 colocalization suite (Pearson, Manders, Li ICQ, Costes)",
+    ),
+    MacroSpec(
+        id="182_coloc_cytofluorogram_3d_zstack",
+        category="Z-Stack & Profiling",
+        title="3D Z-stack colocalization, Max Z-Projection & 2D cytofluorogram intensity histogram",
+        setup=_setup_182,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/z_coloc_182.tif");
+ret = runMacro("{WORKDIR}/cyto_182.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+selectWindow("z_coloc_182.tif");
+run("Z Project...", "projection=[Max Intensity]");
+getStatistics(a, zprojM);
+close("*");
+
+open("{WORKDIR}/cyto_182.tif");
+cytoW = getWidth();
+getStatistics(ac, mc, mnc, cytoMax);
+close("*");
+
+print("METRIC r3d=" + parts[0]);
+print("METRIC icq3d=" + parts[1]);
+print("METRIC tm1=" + parts[2]);
+print("METRIC diag_sum=" + parts[3]);
+print("METRIC cyto_w=" + cytoW);
+print("METRIC cyto_max=" + d2s(cytoMax, 2));
+print("METRIC zproj_m=" + d2s(zprojM, 2));
+''',
+        check=_check_182,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B38-1 3D colocalize & cytofluorogram histogram",
+    ),
+    MacroSpec(
+        id="183_spot_detection_lap_tracking_msd",
+        category="Stacks & Time-Lapse",
+        title="LoG spot detection, gap-closing LAP tracking, MSD kinematics fit & CSV/TrackMate XML export",
+        setup=_setup_183,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/spots_183.tif");
+ret = runMacro("{WORKDIR}/track_183.py", "{WORKDIR}");
+parts = split(ret, "|");
+rtRows = nResults;
+
+lagS = split(parts[4], ",");
+msdS = split(parts[5], ",");
+lags = newArray(lagS.length);
+msds = newArray(msdS.length);
+for (i = 0; i < lagS.length; i++) {
+    lags[i] = parseFloat(lagS[i]);
+    msds[i] = parseFloat(msdS[i]);
+}
+Fit.doFit("2nd Degree Polynomial", lags, msds);
+msdR2 = Fit.rSquared();
+close("*");
+
+print("METRIC n_tracks=" + parts[0]);
+print("METRIC mov_spots=" + parts[1]);
+print("METRIC disp=" + parts[2]);
+print("METRIC conf=" + parts[3]);
+print("METRIC rt_rows=" + rtRows);
+print("METRIC msd_r2=" + d2s(msdR2, 5));
+print("METRIC csv_ok=" + File.exists("{WORKDIR}/tracks_183.csv"));
+print("METRIC xml_ok=" + File.exists("{WORKDIR}/tracks_183.xml"));
+''',
+        check=_check_183,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B38-2 LoG spot detection, gap-closing LAP tracking & MSD",
+    ),
+    MacroSpec(
+        id="184_3d_spot_tracking_dog_subpixel",
+        category="Z-Stack & Profiling",
+        title="4D (T,Z,Y,X) DoG 3D subpixel spot detection & 3D trajectory kinematics",
+        setup=_setup_184,
+        ijm=r'''
+setBatchMode(true);
+ret = runMacro("{WORKDIR}/track3d_184.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+print("METRIC n_tracks=" + parts[0]);
+print("METRIC n_pts=" + parts[1]);
+print("METRIC disp3d=" + parts[2]);
+print("METRIC speed3d=" + parts[3]);
+print("METRIC err0=" + parts[4]);
+''',
+        check=_check_184,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B38-2 3D DoG subpixel spot detection & 3D LAP tracking",
+    ),
+    MacroSpec(
+        id="185_psf_convolve_rl_deconvolution",
+        category="Frequency & Filtering",
+        title="2D Airy PSF convolution & Richardson-Lucy deconvolution peak/valley contrast sharpening",
+        setup=_setup_185,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/blurred_185.tif");
+makeLine(15, 24, 33, 24);
+profB = getProfile();
+peakBefore = profB[5];
+valleyBefore = profB[9];
+run("Select None");
+
+runMacro("{WORKDIR}/deconv_185.py", "{WORKDIR}");
+selectWindow("rl_deconv_185.tif");
+makeLine(15, 24, 33, 24);
+profA = getProfile();
+peakAfter = profA[5];
+valleyAfter = profA[9];
+close("*");
+
+print("METRIC peak_before=" + d2s(peakBefore, 3));
+print("METRIC peak_after=" + d2s(peakAfter, 3));
+print("METRIC valley_before=" + d2s(valleyBefore, 3));
+print("METRIC valley_after=" + d2s(valleyAfter, 3));
+''',
+        check=_check_185,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B38-3 Airy PSF convolution & Richardson-Lucy deconvolution",
+    ),
+    MacroSpec(
+        id="186_wiener_deconv_shading_correction",
+        category="Morphology & Filtering",
+        title="Darkfield-subtracted 2D polynomial shading correction + FFT Wiener deconvolution",
+        setup=_setup_186,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/vignetted_186.tif");
+makeRectangle(2, 2, 8, 8); getStatistics(a, bgCornerB);
+makeRectangle(28, 28, 8, 8); getStatistics(a, bgCenterB);
+run("Select None");
+
+runMacro("{WORKDIR}/shade_wiener_186.py", "{WORKDIR}");
+
+selectWindow("shaded_186.tif");
+makeRectangle(2, 2, 8, 8); getStatistics(a, bgCornerA);
+makeRectangle(28, 28, 8, 8); getStatistics(a, bgCenterA);
+run("Select None");
+getStatistics(a, mS, mnS, peakShaded);
+
+selectWindow("wiener_186.tif");
+getStatistics(a, mW, mnW, peakWiener);
+close("*");
+
+print("METRIC bg_ratio_before=" + d2s(bgCornerB / bgCenterB, 4));
+print("METRIC bg_ratio_after=" + d2s(bgCornerA / bgCenterA, 4));
+print("METRIC peak_shaded=" + d2s(peakShaded, 2));
+print("METRIC peak_wiener=" + d2s(peakWiener, 2));
+''',
+        check=_check_186,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B38-3 polynomial shading correction & Wiener deconvolution",
+    ),
+    MacroSpec(
+        id="187_3d_stack_deconv_object_counting",
+        category="Z-Stack & Profiling",
+        title="3D Richardson-Lucy TV deconvolution followed by 3D anisotropic watershed object counting",
+        setup=_setup_187,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/blur3d_187.tif");
+ret = runMacro("{WORKDIR}/deconv3d_187.py", "{WORKDIR}");
+parts = split(ret, "|");
+nObj = nResults;
+close("*");
+
+print("METRIC n_obj=" + nObj);
+print("METRIC raw_max=" + parts[0]);
+print("METRIC rl_max=" + parts[1]);
+print("METRIC vol0=" + parts[2]);
+''',
+        check=_check_187,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B38-3 3D RL deconvolution + B37-6 3D object counting",
+    ),
+    MacroSpec(
+        id="188_nifti_niigz_calibrated_roundtrip",
+        category="Calibration & Figure Prep",
+        title="NIfTI-1 (.nii & .nii.gz) direct open(), voxel calibration, Z-Project & metadata inspection",
+        setup=_setup_188,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/vol_188.nii.gz");
+getVoxelSize(vw, vh, vd, unit);
+setSlice(3);
+pxGz = getPixel(16, 12);
+run("Z Project...", "projection=[Average Intensity]");
+getStatistics(a, zprojM);
+tifPath = "{WORKDIR}/nifti_proj_188.tif";
+saveAs("Tiff", tifPath);
+close("*");
+
+open("{WORKDIR}/vol_188.nii");
+setSlice(3);
+pxNii = getPixel(16, 12);
+close("*");
+
+metaRet = runMacro("{WORKDIR}/meta_188.py", "{WORKDIR}");
+mp = split(metaRet, "|");
+
+print("METRIC vw=" + d2s(vw, 4));
+print("METRIC vd=" + d2s(vd, 4));
+print("METRIC unit=" + unit);
+print("METRIC px_gz=" + d2s(pxGz, 3));
+print("METRIC px_nii=" + d2s(pxNii, 3));
+print("METRIC zproj_m=" + d2s(zprojM, 3));
+print("METRIC meta_fmt=" + mp[0]);
+print("METRIC meta_pw=" + mp[2]);
+print("METRIC tif_ok=" + File.exists(tifPath));
+''',
+        check=_check_188,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B38-4 NIfTI-1 (.nii / .nii.gz) calibrated volume I/O",
+    ),
+    MacroSpec(
+        id="189_mrc_map_nrrd_npz_volume_roundtrip",
+        category="Batch Folder Processing",
+        title="Multi-format volume open() & metadata inspection across MRC, CCP4 MAP, gzip NRRD & compressed NPZ",
+        setup=_setup_189,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/vol_189.mrc");
+mrcSl = nSlices;
+setSlice(2);
+mrcPx = getPixel(10, 8);
+close();
+
+open("{WORKDIR}/vol_189.map");
+setSlice(2);
+mapPx = getPixel(10, 8);
+close();
+
+open("{WORKDIR}/vol_189.nrrd");
+nrrdW = getWidth();
+setSlice(2);
+nrrdPx = getPixel(10, 8);
+close();
+
+open("{WORKDIR}/vol_189.npz");
+npzH = getHeight();
+setSlice(2);
+npzPx = getPixel(10, 8);
+close();
+
+metaFmts = runMacro("{WORKDIR}/meta_189.py", "{WORKDIR}");
+
+print("METRIC mrc_sl=" + mrcSl);
+print("METRIC nrrd_w=" + nrrdW);
+print("METRIC npz_h=" + npzH);
+print("METRIC mrc_px=" + d2s(mrcPx, 3));
+print("METRIC map_px=" + d2s(mapPx, 3));
+print("METRIC nrrd_px=" + d2s(nrrdPx, 3));
+print("METRIC npz_px=" + d2s(npzPx, 3));
+print("METRIC meta_fmts=" + metaFmts);
+''',
+        check=_check_189,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B38-4 MRC, MAP, NRRD, and NPZ volumetric I/O",
+    ),
+    MacroSpec(
+        id="190_omezarr_multiscale_pyramid_crop",
+        category="Batch Folder Processing",
+        title="OME-Zarr v0.5 3-level pyramid inspection, level-0 channel split & Otsu Analyze Particles",
+        setup=_setup_190,
+        ijm=r'''
+setBatchMode(true);
+ret = runMacro("{WORKDIR}/zarr_190.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+selectWindow("zarr_lv0_190");
+Stack.setPosition(1, 1, 1);
+run("Duplicate...", "title=C1-zarr_lv0_190");
+selectWindow("C1-zarr_lv0_190");
+run("Reset Min and Max");
+run("8-bit");
+setAutoThreshold("Otsu dark");
+run("Convert to Mask");
+run("Analyze Particles...", "size=20-Infinity pixel clear");
+nNuc = nResults;
+close("*");
+
+print("METRIC zfmt=" + parts[0]);
+print("METRIC lvls=" + parts[1]);
+print("METRIC lv2_dim=" + parts[2]);
+print("METRIC pw=" + parts[3]);
+print("METRIC n_nuc=" + nNuc);
+''',
+        check=_check_190,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises OME-Zarr v0.5 pyramid I/O with IJ1 nuclei particle analysis",
+    ),
+    MacroSpec(
+        id="191_headless_qc_report_bids_sidecar",
+        category="Results & Table Pipelines",
+        title="Batch folder processing with headless HTML QC montage/SVG report, BIDS JSON sidecar & Table CSV",
+        setup=_setup_191,
+        ijm=r'''
+setBatchMode(true);
+ret = runMacro("{WORKDIR}/qc_191.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+Table.create("QC_Summary_191");
+Table.set("Succeeded", 0, parseInt(parts[0]), "QC_Summary_191");
+Table.set("BIDS_Images", 0, parseInt(parts[4]), "QC_Summary_191");
+csvPath = "{WORKDIR}/qc_summary_191.csv";
+Table.save(csvPath, "QC_Summary_191");
+
+print("METRIC succeeded=" + parts[0]);
+print("METRIC failed=" + parts[1]);
+print("METRIC has_png=" + parts[2]);
+print("METRIC has_svg=" + parts[3]);
+print("METRIC n_bids=" + parts[4]);
+print("METRIC html_ok=" + File.exists("{WORKDIR}/qc_report_191.html"));
+print("METRIC bids_ok=" + File.exists("{WORKDIR}/qc_report_191.bids.json"));
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_191,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B38-5 headless QC report sheet, BIDS sidecar & batch runner",
+    ),
+    MacroSpec(
+        id="192_jython_scijava_script_interop",
+        category="Macro Language Idioms",
+        title="SciJava #@ parameter parsing & Jython ij.* shim execution via Macro_Runner.run_python",
+        setup=_setup_192,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/cells_192.tif");
+makeRectangle(12, 12, 24, 24);
+ret = runMacro("{WORKDIR}/jython_192.py", "2.5");
+parts = split(ret, "|");
+close("*");
+
+print("METRIC px_count=" + parts[0]);
+print("METRIC roi_mean=" + parts[1]);
+print("METRIC scaled_val=" + parts[2]);
+print("METRIC tag_out=" + parts[3]);
+''',
+        check=_check_192,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B38-6 run_fiji_python SciJava #@ inputs/outputs & ij shim",
+    ),
+    MacroSpec(
+        id="193_macro_extension_decorator_translator",
+        category="Macro Language Idioms",
+        title="@macro_extension decorator bridge (Ext.*), macro_to_python AST translation & clean teardown",
+        setup=_setup_193,
+        ijm=r'''
+setBatchMode(true);
+astOk = runMacro("{WORKDIR}/ext_bridge_193.py", "");
+Ext.install("PythonExtensions");
+score = Ext.computeScore(15.0, 3.0);
+tag = Ext.formatTag("B39");
+cleanOk = runMacro("{WORKDIR}/ext_cleanup_193.py", "");
+
+print("METRIC score=" + d2s(score, 2));
+print("METRIC tag=" + tag);
+print("METRIC ast_ok=" + astOk);
+print("METRIC clean_ok=" + cleanOk);
+''',
+        check=_check_193,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B38-6 @macro_extension bridge & macro_to_python translator",
+    ),
+    MacroSpec(
+        id="194_dual_channel_fret_timecourse_coloc",
+        category="Multi-Channel & Ratio",
+        title="Vignetted 3-channel FRET timecourse: shading correction, bleedthrough subtraction, per-frame coloc & exponential Fit",
+        setup=_setup_194,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/fret_194.tif");
+runMacro("{WORKDIR}/fret_coloc_194.py", "shade:{WORKDIR}");
+close("fret_194.tif");
+
+selectWindow("fret_corr_194.tif");
+Stack.getDimensions(w, h, ch, sl, fr);
+times = newArray(fr);
+ratios = newArray(fr);
+colocR0 = 0;
+colocTm0 = 0;
+
+for (t = 1; t <= fr; t++) {
+    selectWindow("fret_corr_194.tif");
+    Stack.setPosition(1, 1, t);
+    run("Duplicate...", "title=d_tmp");
+    run("32-bit");
+    makeRectangle(1, 1, 5, 5); getStatistics(a, dbg); run("Select None");
+    run("Subtract...", "value=" + dbg);
+
+    selectWindow("fret_corr_194.tif");
+    Stack.setPosition(2, 1, t);
+    run("Duplicate...", "title=a_tmp");
+    run("32-bit");
+    makeRectangle(1, 1, 5, 5); getStatistics(a, abg); run("Select None");
+    run("Subtract...", "value=" + abg);
+
+    selectWindow("fret_corr_194.tif");
+    Stack.setPosition(3, 1, t);
+    run("Duplicate...", "title=f_tmp");
+    run("32-bit");
+    makeRectangle(1, 1, 5, 5); getStatistics(a, fbg); run("Select None");
+    run("Subtract...", "value=" + fbg);
+
+    selectWindow("d_tmp"); run("Duplicate...", "title=d_bleed"); run("Multiply...", "value=0.35");
+    selectWindow("a_tmp"); run("Duplicate...", "title=a_cross"); run("Multiply...", "value=0.12");
+    imageCalculator("Subtract create 32-bit", "f_tmp", "d_bleed"); rename("f_c1");
+    imageCalculator("Subtract create 32-bit", "f_c1", "a_cross"); rename("f_net");
+    imageCalculator("Divide create 32-bit", "f_net", "d_tmp"); rename("fret_ratio");
+
+    makeOval(11, 11, 10, 10);
+    getStatistics(a, rMean);
+    times[t - 1] = t - 1;
+    ratios[t - 1] = rMean;
+    if (t == 1) {
+        cRet = runMacro("{WORKDIR}/fret_coloc_194.py", "coloc");
+        cp = split(cRet, "|");
+        colocR0 = parseFloat(cp[0]);
+        colocTm0 = parseFloat(cp[1]);
+    }
+    close("d_tmp"); close("a_tmp"); close("f_tmp");
+    close("d_bleed"); close("a_cross"); close("f_c1"); close("f_net"); close("fret_ratio");
+}
+close("*");
+
+Fit.doFit("y = a * exp(-b * x) + c", times, ratios, newArray(1.0, 0.3, 0.1));
+fitR2 = Fit.rSquared();
+Plot.create("FRET_194", "Frame", "FRET/Donor", times, ratios);
+Plot.show();
+close("*");
+
+print("METRIC r0=" + d2s(ratios[0], 4));
+print("METRIC r7=" + d2s(ratios[fr - 1], 4));
+print("METRIC coloc_r=" + d2s(colocR0, 4));
+print("METRIC coloc_tm1=" + d2s(colocTm0, 4));
+print("METRIC fit_r2=" + d2s(fitR2, 5));
+''',
+        check=_check_194,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises shading correction + FRET bleedthrough + colocalize + exponential fit",
+    ),
+    MacroSpec(
+        id="195_frap_recovery_exponential_offset",
+        category="Stacks & Time-Lapse",
+        title="Double-normalized FRAP photobleach recovery fitted with Fit.doFit('Exponential with Offset', ...)",
+        setup=_setup_195,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/frap_195.tif");
+nf = nSlices;
+bleach = newArray(nf);
+ref = newArray(nf);
+bg = newArray(nf);
+
+for (t = 1; t <= nf; t++) {
+    setSlice(t);
+    makeOval(19, 19, 11, 11); getStatistics(a, bleach[t - 1]);
+    makeOval(3, 3, 11, 11); getStatistics(a, ref[t - 1]);
+    makeRectangle(2, 36, 8, 8); getStatistics(a, bg[t - 1]);
+}
+close("*");
+
+preRatio = 0.5 * ((bleach[0] - bg[0]) / (ref[0] - bg[0]) + (bleach[1] - bg[1]) / (ref[1] - bg[1]));
+nRec = nf - 2;
+recT = newArray(nRec);
+recY = newArray(nRec);
+for (i = 0; i < nRec; i++) {
+    idx = i + 2;
+    recT[i] = i;
+    recY[i] = ((bleach[idx] - bg[idx]) / (ref[idx] - bg[idx])) / preRatio;
+}
+
+Fit.doFit("Exponential with Offset", recT, recY);
+p0 = Fit.p(0);
+kRate = Fit.p(1);
+plateau = Fit.p(2);
+fitR2 = Fit.rSquared();
+tHalf = log(2.0) / kRate;
+mobileFrac = (plateau - recY[0]) / (1.0 - recY[0]);
+
+Plot.create("FRAP_195", "Post-bleach frame", "Normalized Intensity", recT, recY);
+Plot.show();
+Table.create("FRAP_Table_195");
+for (i = 0; i < nRec; i++) {
+    Table.set("t", i, recT[i], "FRAP_Table_195");
+    Table.set("Norm", i, recY[i], "FRAP_Table_195");
+}
+csvPath = "{WORKDIR}/frap_195.csv";
+Table.save(csvPath, "FRAP_Table_195");
+close("*");
+
+print("METRIC rec0=" + d2s(recY[0], 4));
+print("METRIC rec_end=" + d2s(recY[nRec - 1], 4));
+print("METRIC k_rate=" + d2s(kRate, 4));
+print("METRIC t_half=" + d2s(tHalf, 4));
+print("METRIC mobile_frac=" + d2s(mobileFrac, 4));
+print("METRIC fit_r2=" + d2s(fitR2, 6));
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_195,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises double-normalized FRAP recovery curve Fit.doFit('Exponential with Offset')",
+    ),
+    MacroSpec(
+        id="196_vesicle_in_cell_coloc_partitioning",
+        category="Nuclei & Cell Counting",
+        title="RoiManager cell segmentation -> per-cell vesicle Find Maxima counts & partitioned colocalization CSV",
+        setup=_setup_196,
+        ijm=r'''
+setBatchMode(true);
+roiManager("Reset");
+open("{WORKDIR}/vesicles_196.tif");
+setSlice(1); run("Duplicate...", "title=C1-vesicles_196.tif");
+selectWindow("vesicles_196.tif");
+setSlice(2); run("Duplicate...", "title=C2-vesicles_196.tif");
+selectWindow("vesicles_196.tif");
+setSlice(3); run("Duplicate...", "title=C3-vesicles_196.tif");
+close("vesicles_196.tif");
+
+selectWindow("C1-vesicles_196.tif");
+run("Gaussian Blur...", "sigma=1.0");
+setAutoThreshold("Otsu dark");
+run("Convert to Mask");
+run("Watershed");
+run("Analyze Particles...", "size=40-Infinity add clear");
+nCells = roiManager("Count");
+
+punctaCounts = newArray(nCells);
+for (i = 0; i < nCells; i++) {
+    selectWindow("C2-vesicles_196.tif");
+    roiManager("Select", i);
+    run("Clear Results");
+    run("Find Maxima...", "prominence=40 output=Count");
+    punctaCounts[i] = getResult("Count", 0);
+}
+
+cRet = runMacro("{WORKDIR}/cell_coloc_196.py", "{WORKDIR}");
+rVals = split(cRet, "|");
+
+Table.create("CellPartition_196");
+for (i = 0; i < nCells; i++) {
+    Table.set("Cell", i, i + 1, "CellPartition_196");
+    Table.set("Puncta", i, punctaCounts[i], "CellPartition_196");
+    Table.set("Pearson_r", i, parseFloat(rVals[i]), "CellPartition_196");
+}
+csvPath = "{WORKDIR}/cell_partition_196.csv";
+Table.save(csvPath, "CellPartition_196");
+close("*");
+
+print("METRIC n_cells=" + nCells);
+print("METRIC cell0_r=" + rVals[0]);
+print("METRIC cell1_r=" + rVals[1]);
+print("METRIC cell2_r=" + rVals[2]);
+print("METRIC puncta0=" + punctaCounts[0]);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_196,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises RoiManager cell partitioning + Find Maxima + per-ROI colocalization",
+    ),
+    MacroSpec(
+        id="197_flatfield_adaptive_threshold_qc",
+        category="Segmentation & Thresholding",
+        title="Flatfield shading correction rescuing peripheral nuclei for Otsu/Moments thresholding + QC report",
+        setup=_setup_197,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/uneven_nuclei_197.tif");
+run("Duplicate...", "title=raw_mask_197");
+setAutoThreshold("Otsu dark");
+run("Convert to Mask");
+run("Analyze Particles...", "size=15-Infinity clear");
+rawN = nResults;
+close("raw_mask_197");
+
+runMacro("{WORKDIR}/flat_qc_197.py", "correct:{WORKDIR}");
+selectWindow("flat_nuclei_197.tif");
+run("Duplicate...", "title=flat_otsu_197");
+setAutoThreshold("Otsu dark");
+run("Convert to Mask");
+run("Analyze Particles...", "size=15-Infinity clear");
+flatN = nResults;
+close("flat_otsu_197");
+
+selectWindow("flat_nuclei_197.tif");
+run("Duplicate...", "title=flat_mom_197");
+setAutoThreshold("Moments dark");
+run("Convert to Mask");
+run("Analyze Particles...", "size=15-Infinity clear");
+momN = nResults;
+close("flat_mom_197");
+
+runMacro("{WORKDIR}/flat_qc_197.py", "{WORKDIR}");
+close("*");
+
+print("METRIC raw_n=" + rawN);
+print("METRIC flat_n=" + flatN);
+print("METRIC mom_n=" + momN);
+print("METRIC qc_ok=" + File.exists("{WORKDIR}/qc_197.html"));
+print("METRIC bids_ok=" + File.exists("{WORKDIR}/qc_197.bids.json"));
+''',
+        check=_check_197,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises shading correction rescuing Otsu/Moments segmentation + QC report",
+    ),
+    MacroSpec(
+        id="198_roi_manager_drift_reg_kymograph",
+        category="ROI Manager Batch",
+        title="Subpixel stack drift registration -> RoiManager organelle stability check -> line kymograph & Table CSV",
+        setup=_setup_198,
+        ijm=r'''
+setBatchMode(true);
+roiManager("Reset");
+open("{WORKDIR}/drifted_axon_198.tif");
+nf = nSlices;
+makeOval(13, 21, 7, 7);
+roiManager("Add");
+
+valsB = newArray(nf);
+for (f = 1; f <= nf; f++) {
+    roiManager("Select", 0);
+    setSlice(f);
+    getStatistics(a, mB);
+    valsB[f - 1] = mB;
+}
+Array.getStatistics(valsB, mnB, mxB, meanB, stdBefore);
+
+maxShift = runMacro("{WORKDIR}/reg_198.py", "{WORKDIR}");
+selectWindow("aligned_axon_198.tif");
+valsA = newArray(nf);
+newImage("Kymo_198", "32-bit black", 32, nf, 1);
+for (f = 1; f <= nf; f++) {
+    selectWindow("aligned_axon_198.tif");
+    roiManager("Select", 0);
+    setSlice(f);
+    getStatistics(a, mA);
+    valsA[f - 1] = mA;
+    makeLine(8, 24, 39, 24);
+    prof = getProfile();
+    selectWindow("Kymo_198");
+    for (x = 0; x < prof.length; x++) setPixel(x, f - 1, prof[x]);
+}
+Array.getStatistics(valsA, mnA, mxA, meanA, stdAfter);
+
+Table.create("Stability_198");
+for (f = 0; f < nf; f++) {
+    Table.set("Frame", f, f + 1, "Stability_198");
+    Table.set("Raw_Mean", f, valsB[f], "Stability_198");
+    Table.set("Aligned_Mean", f, valsA[f], "Stability_198");
+}
+csvPath = "{WORKDIR}/reg_198.csv";
+Table.save(csvPath, "Stability_198");
+close("*");
+
+print("METRIC max_shift=" + maxShift);
+print("METRIC std_before=" + d2s(stdBefore, 4));
+print("METRIC std_after=" + d2s(stdAfter, 4));
+print("METRIC kymo_w=32");
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_198,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises subpixel drift registration + RoiManager + kymograph",
+    ),
+    MacroSpec(
+        id="199_nifti_3d_deconv_scalebar_nrrd_export",
+        category="Calibration & Figure Prep",
+        title="NIfTI .nii.gz ingest -> 3D RL deconvolution -> Fire Scale Bar Flatten panel -> gzip NRRD round-trip",
+        setup=_setup_199,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/bead_blur_199.nii.gz");
+setSlice(5);
+getStatistics(a0, m0, mn0, peakRaw);
+
+runMacro("{WORKDIR}/pipe_199.py", "{WORKDIR}");
+selectWindow("rl3_199.tif");
+setSlice(5);
+getStatistics(a1, m1, mn1, peakRl);
+
+run("Duplicate...", "title=panel_199");
+run("8-bit");
+run("Fire");
+run("RGB Color");
+run("Scale Bar...", "width=2 height=2 font=12 color=White background=None location=[Lower Right] bold");
+run("Flatten");
+flatBd = bitDepth();
+figPath = "{WORKDIR}/panel_199.tif";
+saveAs("Tiff", figPath);
+close("*");
+
+open("{WORKDIR}/deconv_199.nrrd");
+nrrdSl = nSlices;
+setSlice(5);
+getStatistics(a2, m2, mn2, nrrdPx);
+close("*");
+
+print("METRIC peak_raw=" + d2s(peakRaw, 3));
+print("METRIC peak_rl=" + d2s(peakRl, 3));
+print("METRIC nrrd_px=" + d2s(nrrdPx, 3));
+print("METRIC nrrd_sl=" + nrrdSl);
+print("METRIC flat_bd=" + flatBd);
+print("METRIC fig_ok=" + File.exists(figPath));
+''',
+        check=_check_199,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises NIfTI->3D RL deconvolution->Scale Bar Flatten->NRRD round-trip",
+    ),
+    MacroSpec(
+        id="200_b38_b39_bicentennial_multimodal_suite",
+        category="Results & Table Pipelines",
+        title="200-Macro Milestone Suite: NIfTI + OME-Zarr + RL Deconv + Coloc + LAP Tracking + @macro_extension + Jython + QC/BIDS",
+        setup=_setup_200,
+        ijm=r'''
+setBatchMode(true);
+roiManager("Reset");
+open("{WORKDIR}/coloc_200.nii.gz");
+ret = runMacro("{WORKDIR}/bicentennial_200.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+Ext.install("PythonExtensions");
+extScore = Ext.bicentennialScore(parseFloat(parts[0]), parseFloat(parts[2]));
+
+selectWindow("c1_rl_200.tif");
+setAutoThreshold("Otsu dark");
+run("Convert to Mask");
+run("Analyze Particles...", "size=15-Infinity add clear");
+nObj = nResults;
+
+xs = newArray(1, 2, 3, 4);
+ys = newArray(10, 20, 30, 40);
+Fit.doFit("Straight Line", xs, ys);
+fitR2 = Fit.rSquared();
+Plot.create("Bicentennial_200", "Step", "Index", xs, ys);
+Plot.show();
+
+Table.create("Bicentennial_Summary_200");
+Table.set("Pearson_r", 0, parseFloat(parts[0]), "Bicentennial_Summary_200");
+Table.set("Track_Disp", 0, parseFloat(parts[2]), "Bicentennial_Summary_200");
+Table.set("Objects", 0, nObj, "Bicentennial_Summary_200");
+csvPath = "{WORKDIR}/bicentennial_200.csv";
+Table.save(csvPath, "Bicentennial_Summary_200");
+
+runMacro("{WORKDIR}/bicentennial_cleanup_200.py", "");
+close("*");
+
+print("METRIC coloc_r=" + parts[0]);
+print("METRIC coloc_tm1=" + parts[1]);
+print("METRIC disp=" + parts[2]);
+print("METRIC msd1=" + parts[3]);
+print("METRIC z_lvls=" + parts[4]);
+print("METRIC jy_msg=" + parts[5]);
+print("METRIC bids_n=" + parts[6]);
+print("METRIC ext_score=" + d2s(extScore, 3));
+print("METRIC n_obj=" + nObj);
+print("METRIC fit_r2=" + d2s(fitR2, 6));
+print("METRIC qc_ok=" + File.exists("{WORKDIR}/qc_200.html"));
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_200,
+        fiji_compatible=False,
+        fiji_skip_reason="200-macro bicentennial multimodal Batch 38 + Batch 39 showcase",
+    ),
 )
 
 
@@ -13438,6 +15356,8 @@ def run_single_macro(
             plot_window.copy_text_listener = orig_pw_copy
             with opener._REGISTRY_LOCK:
                 opener._EXTRA_READERS[:] = orig_extra_readers
+            if "pyfiji.ext.scripting" in sys.modules:
+                sys.modules["pyfiji.ext.scripting"].unregister_python_extensions()
 
     with tempfile.TemporaryDirectory(prefix=f"pyfiji_{spec.id}_") as td:
         workdir = pathlib.Path(td)
@@ -13828,7 +15748,7 @@ def format_fiji_comparison(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the 180-macro PyFiji bioimaging corpus.")
+    parser = argparse.ArgumentParser(description="Run the 200-macro PyFiji bioimaging corpus.")
     parser.add_argument("--compare-fiji", action="store_true", help="Compare pure-IJ1 subset with headless ImageJ 1.54p via jjs.")
     parser.add_argument("--filter", default="", help="Only run macros whose id or category contains this substring.")
     parser.add_argument("--no-mem", action="store_true", help="Skip second-pass tracemalloc peak memory measurement.")
