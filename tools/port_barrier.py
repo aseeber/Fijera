@@ -4163,12 +4163,13 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-12-03 (B31): `REFUSING_DEFS` 316 -> 295 (-21 net across `FFT`/`FFTFilter`/`FFTCustomFilter`, `Calibrator`/`ImageStatistics`, `IJ`/`Interpreter`/`Batch*`/`Binner`/`Filters3D`/`Rotator`/`ChannelSplitter`, `RoiEnlarger`/`EllipseFitter`/`Selection`/`ZAxisProfiler`); `WHOLE_BODY_REFUSALS` 61 -> 49; barrier census 1055/1586/7 (2648) -> 1069/1595/7 (2671).
 # Batch 2026-12-03 (B32): `REFUSING_DEFS` 295 -> 264 (-31 net across `ImageProcessor`/`ColorProcessor`/`MaximumFinder`, `ImageCalculator`/`HyperStackConverter`/`Projector`/`ImageMath`/`FileSaver`, `IJ`/`TextWindow`/`RoiManager`/`Functions`/`macro_builtins_*`, `ImagePlus`/`Calibrator`/`ScaleDialog`/`ImageProperties`/`OverlayCommands`/`Roi`); `WHOLE_BODY_REFUSALS` flat at 49; barrier census 1069/1595/7 (2671) -> 1077/1600/7 (2684).
 # Batch 2026-12-06 (B36): `MODULES` 354 -> 357 (+3: `ui/color_thresholder`, `ui/lut_editor`, `ui/channel_arranger`); `REFUSING_DEFS` 139 -> 99 (-40 net across `B36-1`..`B36-8`); `WHOLE_BODY_REFUSALS` 20 -> 13; barrier census 1174/1663/7 (2844) -> 1194/1710/7 (2911).
-MODULES = 357               # .py files under src/pyfiji that parse
+# Batch 2026-12-06 (B37): `MODULES` 357 -> 362 (+5: `ui/plot_window`, `ij1/debugger`, `ij1/function_finder`, `ext/analysis3d`, `ext/registration`); `REFUSING_DEFS` 99 -> 90 (-9 net across `B37-1`..`B37-8`); `WHOLE_BODY_REFUSALS` 13 -> 11; barrier census 1194/1710/7 (2911) -> 1213/1744/10 (2967).
+MODULES = 362               # .py files under src/pyfiji that parse
 # Batch 2026-12-04 (B33): `REFUSING_DEFS` 264 -> 248 (-16 net across B33-1..4); `WHOLE_BODY_REFUSALS` 49 -> 40; barrier census 1077/1600/7 (2684) -> 1082/1611/7 (2700).
 # Batch 2026-12-05 (B34): `REFUSING_DEFS` 248 -> 212 (-36 net across B34-1..4); `WHOLE_BODY_REFUSALS` 40 -> 32; barrier census 1082/1611/7 (2700) -> 1136/1651/7 (2794).
 # Batch 2026-12-05 (B35): `MODULES` 350 -> 354; `REFUSING_DEFS` 212 -> 139 (-73 net across B35-1..4); `WHOLE_BODY_REFUSALS` 32 -> 20; barrier census 1136/1651/7 (2794) -> 1174/1663/7 (2844).
-REFUSING_DEFS = 99          # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 13    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 90          # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 11    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

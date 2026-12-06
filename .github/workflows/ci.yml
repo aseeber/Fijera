@@ -194,7 +194,15 @@ jobs:
             tests/test_dialog_listeners_snippets_b36.py \
             tests/test_desktop_ext_liveplot_b36.py \
             tests/test_avi_gif_codecs_b36.py \
-            tests/test_macro_corpus_b36.py
+            tests/test_macro_corpus_b36.py \
+            tests/test_plot_window_interactive_b37.py \
+            tests/test_debugger_function_finder_b37.py \
+            tests/test_pfr_preview_commands_canvas_b37.py \
+            tests/test_opener_types_multiband_b37.py \
+            tests/test_functions_open_multiple_b37.py \
+            tests/test_analysis3d_registration_b37.py \
+            tests/test_multiscale_zarr_batch_cli_b37.py \
+            tests/test_macro_corpus_b37.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

@@ -352,30 +352,16 @@ def test_missing_zarr_raises_actionable_formats_error(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    imp = api.from_numpy(np.zeros((8, 8), dtype=np.uint8), title="no_zarr")
-    out = tmp_path / "missing.ome.zarr"
+    # B37-7 implemented native pure-Python OME-Zarr write/read, so save_ome_zarr
+    # succeeds even when optional external `zarr` is absent.
+    arr = np.arange(64, dtype=np.uint8).reshape(8, 8)
+    imp = api.from_numpy(arr, title="no_zarr")
+    out = tmp_path / "native.ome.zarr"
 
-    # Method 1: sys.modules["zarr"] = None
     monkeypatch.setitem(sys.modules, "zarr", None)
-    with pytest.raises(ImportError) as exc_info:
-        api.save_ome_zarr(imp, out)
-    msg = str(exc_info.value)
-    assert 'pip install "pyfiji[formats]"' in msg
-    assert "zarr" in msg
-
-    # Method 2: blocked __import__
-    real_import = builtins.__import__
-
-    def _block_zarr(name: str, *args: Any, **kwargs: Any) -> Any:
-        if name == "zarr" or name.startswith("zarr."):
-            raise ImportError("No module named 'zarr'")
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.delitem(sys.modules, "zarr", raising=False)
-    monkeypatch.setattr(builtins, "__import__", _block_zarr)
-    with pytest.raises(ImportError) as exc_info2:
-        zarr_writer.save_ome_zarr(imp, out)
-    assert 'pip install "pyfiji[formats]"' in str(exc_info2.value)
+    api.save_ome_zarr(imp, out)
+    reopened = readers.open_zarr(out)
+    assert np.array_equal(api.to_numpy(reopened), arr)
 
 
 # ---------------------------------------------------------------------------

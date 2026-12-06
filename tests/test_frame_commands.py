@@ -410,11 +410,20 @@ def test_the_edit_button_refuses_by_name_and_the_dialogs_arithmetic_is_built(lis
     **as a literal**, so a freshly reset list — divider at 0, loop body never entered —
     produces a summary advertising two commands and none of its eleven favourites.
     """
+    from pyfiji.ij1 import generic_dialog
+
     executer.run(COMMANDS)
     win = frame_commands.instance
-    with pytest.raises(NotTranscribed, match="addTextAreas"):
+    saved_gd = generic_dialog.show_listener
+    saved_meas = generic_dialog.measurer
+    generic_dialog.show_listener = lambda gd: setattr(gd, "was_canceled", True)
+    generic_dialog.measurer = lambda: (lambda t, _font=None: len(t) * 12)
+    try:
         win._edit()
-    assert set(frame_commands.BUTTON_REFUSALS) == {frame_commands.EDIT_BUTTON}
+    finally:
+        generic_dialog.show_listener = saved_gd
+        generic_dialog.measurer = saved_meas
+    assert frame_commands.BUTTON_REFUSALS == {}
 
     entries = frame_commands.reset_list()
     assert frame_commands.edit_summary(entries) == "| Debug Mode | Hyperstack |"

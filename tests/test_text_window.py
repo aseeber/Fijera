@@ -1902,7 +1902,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1611 -> 1651 (batch 2026-12-05, B34): +40 net (`1136/1651/7` over `2794` methods across B34-1..B34-4).
     # 1651 -> 1663 (batch 2026-12-05, B35): +12 net (`1174/1663/7` over `2844` methods across B35-1..B35-4).
     # 1663 -> 1710 (batch 2026-12-06, B36): +47 net (`1194/1710/7` over `2911` methods across B36-1..B36-8).
-    assert census["refuses"] == 1710, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # 1710 -> 1744 (batch 2026-12-06, B37): +34 net (`1213/1744/10` over `2967` methods across B37-1..B37-8).
+    assert census["refuses"] == 1744, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
@@ -1967,7 +1968,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1 -> 4 with Batch 6 (B6-8): PointToolOptions.{_get_count, _get_counter, update} join TextPanel.get_text_window.
     # 4 -> 6 with Batch 23 (B23-1/B23-2): `GenericDialog.add_image` and `Overlay.draw_names` join unresolved.
     # 6 -> 7 with PR #660 (#652): `ThreadLister.run` joins unresolved (ends in rebound `open_window`).
-    assert census["unresolved"] == 7, (
+    # 7 -> 10 with Batch 37 (B37-1, B37-2): `FunctionFinder.<init>`, `PlotWindow._is_live_active`, and `PlotWindow.button_labels` join unresolved.
+    assert census["unresolved"] == 10, (
         "4 from #375 to #529, 5 at #528 — the first move — 4 again at #578, "
         "1 at #581, and 4 at B6-8 (PointToolOptions _get_count/_get_counter/update)")
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
@@ -2517,7 +2519,8 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1082 -> 1136 (batch 2026-12-05, B34): +54 built (`port_barrier` census `1136/1651/7` over `2794`).
     # 1136 -> 1174 (batch 2026-12-05, B35): +38 built (`port_barrier` census `1174/1663/7` over `2844`).
     # 1174 -> 1194 (batch 2026-12-06, B36): +20 built (`port_barrier` census `1194/1710/7` over `2911`).
-    assert census["built"] == 1194, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # 1194 -> 1213 (batch 2026-12-06, B37): +19 built (`port_barrier` census `1213/1744/10` over `2967`).
+    assert census["built"] == 1213, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
                                     "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
                                     "734 at #510, 737 at #516, 738 at #517, 730 at #519, "

@@ -466,11 +466,10 @@ def test_the_measured_arm_is_the_awt_one_and_the_swing_one_refuses_by_name(picks
     assert "OpenDialog.java:94-102" in str(excinfo.value)
     assert "Prefs.useJFileChooser" in str(excinfo.value)
 
-    with pytest.raises(NotTranscribed) as excinfo:
-        open_dialog.open_multiple()
+    # B37-5 transcribed open_multiple() via open_multiple_listener (returning [] headless when unset).
+    assert open_dialog.open_multiple() == []
     assert len(WindowManager.images) == before
     assert picks["calls"] == []
-    assert "Opener.java:181-222" in str(excinfo.value)
 
 
 def test_the_two_refusals_need_their_citations_to_be_told_apart():
@@ -485,14 +484,10 @@ def test_the_two_refusals_need_their_citations_to_be_told_apart():
     """
     with pytest.raises(NotTranscribed) as jopen:
         open_dialog.j_open("Open", None, None)
-    with pytest.raises(NotTranscribed) as multiple:
-        open_dialog.open_multiple()
-    assert "openMultiple" in str(jopen.value)          # the string that fooled the sweep
-    assert "openMultiple" in str(multiple.value)
+    assert "openMultiple" in str(jopen.value)
     assert JOPEN_CITATION in str(jopen.value)
-    assert JOPEN_CITATION not in str(multiple.value)
-    assert MULTIPLE_CITATION in str(multiple.value)
     assert MULTIPLE_CITATION not in str(jopen.value)
+    assert open_dialog.open_multiple() == []
 
 
 def test_the_stored_bit_is_clear_so_the_fork_takes_the_awt_arm(picks, tmp_path):

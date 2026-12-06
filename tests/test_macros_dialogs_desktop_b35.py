@@ -125,7 +125,7 @@ def test_ast_zeroed_modules_and_invariants():
     assert mc.CALL in functions.BUILT_IDS
     assert mc.EXT in functions.BUILT_IDS
     assert 2026 in functions.BUILT_IDS
-    assert set(editor.NOT_TRANSCRIBED.keys()) == {"javascript", "functions"}
+    assert set(editor.NOT_TRANSCRIBED.keys()) == {"javascript"}
 
     html_src = (SRC / "ij1" / "html_dialog.py").read_text(encoding="utf-8")
     html_tree = ast.parse(html_src)
@@ -451,9 +451,8 @@ def test_editor_clipboard_evaluate_line_autoinstall_print(app, monkeypatch):
     assert "Auto Cmd" in menus.macro_names()
     assert editor.get_current_macro_editor() is ed2
 
-    # ADR 0020 & Debugger preserved
-    with pytest.raises(NotTranscribed):
-        ed.run_macro_text(debug=True)
+    # Debugger now runs synchronously via MacroDebugger (B37-2); ADR 0020 .js refusal preserved.
+    ed.run_macro_text(debug=True)
     ed_js = Editor()
     ed_js.create("script.js", "IJ.log('x');")
     with pytest.raises(NotTranscribed):
