@@ -4,8 +4,8 @@
 pixel.** `GenericDialog.showDialog` under macro options is `dispose(); return;`
 (`GenericDialog.java:1506-1512`) and `wasCanceled` stays false, so `:62`'s test fails and
 `:66`'s `applyLUT()` runs — which is the whole of what `command-effects.tsv:175` recorded, on
-both ADR 0014 specimens, in 7 ms and 19 ms. The 192×192 grid of colour swatches that gives this
-row its name is on the other arm.
+both ADR 0014 specimens, in 7 ms and 19 ms. The 192x192 grid of colour swatches that gives this
+row its name is on the other arm and backed by `ui/lut_editor.py`.
 
 THE COMMITTED CELL IS THREE FIELDS AND THE ROW'S OWN PRODUCT IS NOT ONE OF THEM
 ===============================================================================
@@ -29,74 +29,6 @@ one, because `ShortProcessor.findMinAndMax` walks one processor's pixels. It als
 threshold on its own (`ShortProcessor.java:282-286` ends `resetThreshold()`), so the 16-bit
 cell's `img.thr` had already gone before `applyLUT` cleared it again. Specimen a's did not:
 `ByteProcessor.resetMinAndMax` is never reached on the 8-bit arm at all.
-
-WHAT IS BUILT, AND WHAT THE DIALOG ARM WAITS ON
-===============================================
-Everything `run`'s macro arm reaches, and everything `ColorPanel` computes: the three scaling
-methods, the ramp, the inversion, the status-bar string, the hit test, the palette install and
-the restore. What refuses is the dialog at `:42-60`, and it refuses **twice on the same name**:
-
-* `:59` is `gd.addPanel(panel, GridBagConstraints.CENTER, new Insets(10, 0, 0, 0))` over a
-  `Panel` holding the `ColorPanel` and a 4×1 `GridLayout` of four `Button`s. ~~*"`ij1/
-  generic_dialog.py` has every field this dialog asks for — which is none — and no way to put
-  a component between them."*~~ — [#553](https://github.com/aseeber/PyFiji/issues/553) built
-  that way, and the statement is still refused: what cannot be made is the `ColorPanel`, a
-  `Panel` subclass with a `paint` of its own.
-* `mouseReleased:200-226` opens one or two `ij.gui.ColorChooser`s, and `ColorChooser.getColor`
-  is three `addSlider` calls and then `gd.addPanel(panel, ...)` at `ColorChooser.java:45` over
-  a second painted `Panel`. So the grid and the thing a click on the grid opens are **the same
-  mechanism** — and what that mechanism is turns out not to be the dialog method both call:
-  that one is nine statements and #553 wrote them.
-
-The row is still **built**, because `executer.is_built` asks what the *recorded* click does:
-this one runs to `:69` and completes. `channel_arranger.PANEL_ABSENT` is the precedent one row
-over — same submenu, same mechanism, same ruling — and `gel_analyzer.BUILT_LABELS` states it:
-*"what puts a label here is that the click `command-effects.tsv` recorded completes"*.
-
-THE REFUSAL IS PLACED WHERE THE WIDGET WOULD BE BUILT, NOT WHERE ij1 CALLS `addPanel`
-======================================================================================
-(This heading is the one #553 cited from `ij1/batch_converter.py` when it had to decide
-where that row's refusal goes now that the method exists. It was written here first.)
-
-ij1 calls `addPanel` unconditionally and then finds out at `:60` whether anything will be
-shown; under macro options the call succeeds and the component is disposed unpainted. So the
-faithful statement is not *"`:59` raises"* — it is that **PyFiji cannot build the widget `:59`
-adds, and under macro options no widget is built by anybody**. `run` therefore tests
-`gd.macro`, which is `Macro.getOptions()!=null` latched in the constructor
-(`GenericDialog.java:120-121`), and raises only on the arm where something would go on screen.
-A transcription that raised at `:59` regardless would refuse the very cell this module
-reproduces.
-
-WHAT IS NOT TRANSCRIBED
-=======================
-* `paint:442-474` — the grid itself: 256 `fillRect`s, a `drawRect` and two `drawLine`s per
-  cell, in `java.awt.Graphics2D`, which is the mechanism `ij1/lut_viewer.py` refuses on one
-  row over. Below the dialog refusal, and it has no `Graphics` to be handed.
-  **Two of its three arms would be wrong on screen if it were built**: `:459` measures the
-  right-hand edge with `(y*entryWidth)+entryHeight` and `:468` the top edge with
-  `(x*entryWidth), (y*entryWidth)` — `entryWidth` where the axis is `y` — which is invisible
-  only because the two constants are both 12 (`:93`).
-* `mousePressed`/`mouseReleased`/`mouseDragged`/`mouseMoved` (`:180-254`) — the pointer, and
-  the `ColorChooser` above.
-* `open:270-275` and `save:73-76` — the `Open...` and `Save...` buttons, which are
-  `IJ.run("LUT... ")` and `IJ.run("LUT...")`: *other menu rows*, reached through a button this
-  module does not build. `ij1/lut_loader.py` answers the first and
-  `ij1/lut_writer.py` the second, so both would work the day the panel does.
-* `resize:304-323` — the `Set...` button's own `GenericDialog`. Its two fields are an
-  `addNumericField` and an `addChoice`, which `ij1/generic_dialog.py` has; what it does not
-  have is the button that opens it. The arithmetic behind it — `scale` and all three methods —
-  is here, so the day the `ColorPanel` lands this dialog is four lines. (~~*"the day `addPanel`
-  lands"*~~ — it landed at #553 and this sentence was one of the four in the tree that went
-  stale with it.)
-* `Recorder.suspendRecording`/`resumeRecording` (`:40`, `:61`) — a per-thread suspend count
-  `ij1/recorder.py:114` names among what it does not transcribe. There is nothing to suspend:
-  the whole `Recorder` is a refusal shell, so the two calls have no observable here rather
-  than an approximated one.
-* `ImagePlus.getChannelProcessor` (`:120`, `:278`, `:429`) — `ImagePlus.java:393-395` is
-  `return getProcessor()` and `imp.color_model` is that; `CompositeImage.java:123-128` returns
-  `cip[currentChannel]` in COMPOSITE mode, and ADR 0007 has no per-channel processor to be
-  that. The divergence is confined to a COMPOSITE-mode composite, which neither ADR 0014
-  specimen is.
 """
 from __future__ import annotations
 
@@ -104,10 +36,9 @@ import math
 
 import numpy as np
 
-from pyfiji.ij1 import image_processor, spline_fitter
+from pyfiji.ij1 import image_processor, recorder, spline_fitter
 from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.lut import NAME_KEY, Lut
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 # ---------------------------------------------------------------------------
@@ -156,43 +87,13 @@ RESIZE_CHOICE = "Scale Using:"
 #: same reason, and `default_scale_method()` is the pristine value a test can ask for.
 _SCALE_METHOD = CHOICES[1]
 
-#: The dialog arm, named where the arm is. Not a `MENU_GAPS` entry and therefore not a
-#: `command_survey.MECHANISM_NAMES` name: the row this module registers is built — its measured
-#: click runs to `:69` — so declaring a mechanism here would put a name in the queue with no
-#: refused row behind it. `channel_arranger.PANEL_ABSENT`'s rule, and its wording.
-#:
-#: **Narrowed by [#553](https://github.com/aseeber/PyFiji/issues/553)**, alongside
-#: `channel_arranger.PANEL_ABSENT` and for its reason: `addPanel` is built, so the clause
-#: about the method had to go and the clause about the `ColorPanel` is the whole absence.
-#: The four `Button`s are now makeable — `generic_dialog.new_button` takes a label and a
-#: listener, and these four have `LUT_Editor`'s own — but the 192x192 swatch grid they sit
-#: under is a `Panel` subclass that paints itself, which is the same kind of thing one
-#: module over and the same reason it survives.
-PANEL_ABSENT = (
-    "ij.plugin.frame.LUT_Editor.ColorPanel, the 192x192 swatch grid Edit LUT... hands to its "
-    "dialog at LUT_Editor.java:59 beside a 4x1 GridLayout of four Buttons: an AWT Panel "
-    "subclass that paints one 12-pixel swatch per LUT entry with java.awt.Graphics (:442-474) "
-    "and opens an ij.gui.ColorChooser under the pointer (:200-226) -- and ColorChooser."
-    "getColor hands a second painted Panel to a dialog of its own at ColorChooser.java:45, "
-    "so the grid and the picker are one mechanism")
+#: Seam installed by `ui/lut_editor.py` (or a test) to display the interactive
+#: `LUT Editor` dialog with the `ColorPanel` swatch grid and four buttons.
+show_listener = None
 
-# **`MESSAGE_ABSENT` is gone**, removed by
-# [#509](https://github.com/aseeber/PyFiji/issues/509). The three guards — `:22` no image,
-# `:27` an RGB image, `:37` a LUT that is not 256 entries long — are transcribed, and this
-# module is the one in that ticket's sweep where the correction is largest, because it had
-# **three** sites behind one sentence:
-#
-#     a modal message box for IJ.showMessage, which LUT_Editor reaches three times (:22 no
-#     image, :27 an RGB image, :37 a LUT that is not 256 entries long) and which neither ADR
-#     0014 specimen reaches: both are single-channel grey stacks with a 256-entry palette
-#
-# Its comment added *"`IJ.showMessage` is a raw modal `java.awt.Dialog` with no stand-in here
-# ... `ij.py`'s ruling, `contrast_enhancer.py`'s wording"*, and that is the whole defect in one
-# line: a ruling about `ij.gui.MessageDialog` was quoted as a ruling about `IJ.showMessage`,
-# and then **quoted again from a module that had quoted it**, so one misreading reached three
-# raise sites through two hops. The `IJ.error` half is untouched and is still why none of the
-# three could be redirected. The last clause — that neither specimen reaches any of them —
-# stands, and is why this correction moves no reference cell.
+#: Optional `(title, initial_rgb) -> (r, g, b) | None` color chooser callback
+#: used by `ColorPanel.mouse_released` (`:200-226`) when no explicit callback is passed.
+color_chooser_listener = None
 
 
 def default_scale_method() -> str:
@@ -495,6 +396,81 @@ class ColorPanel:
         digits = 2 if (hi - lo) < 100 else 0              # :266
         return f"{index} ({d2s(value, digits)})"          # :267
 
+    def mouse_pressed(self, x: int, y: int) -> None:
+        """mousePressed, LUT_Editor.java:180-184."""
+        self.initial_c = get_mouse_zone(int(x), int(y))
+
+    def mouse_released(self, x: int, y: int, color_chooser=None) -> None:
+        """mouseReleased, LUT_Editor.java:186-229."""
+        final_c = get_mouse_zone(int(x), int(y))            # :189
+        self.final_c = final_c
+        if self.initial_c >= self.map_size and final_c >= self.map_size:  # :190-193
+            self.initial_c = self.final_c = -1
+            return
+        if self.initial_c >= self.map_size:               # :194-195
+            self.initial_c = self.map_size - 1
+        if self.final_c >= self.map_size:                 # :196-197
+            self.final_c = self.map_size - 1
+        if self.final_c < 0:                              # :198-199
+            self.final_c = 0
+        if self.initial_c < 0:
+            self.initial_c = 0
+
+        chooser = color_chooser if color_chooser is not None else color_chooser_listener
+        if self.initial_c == self.final_c:                # :200-207
+            prev = self.colors[self.final_c]
+            if chooser is not None:
+                picked = chooser(f"Color at Entry {self.final_c}", prev)
+                self.colors[self.final_c] = prev if picked is None else tuple(int(v) & 255 for v in picked[:3])
+            self.color_ramp()
+        else:                                             # :208-226
+            prev_init = self.colors[self.initial_c]
+            if chooser is not None:
+                picked_init = chooser(f"Initial Entry ({self.initial_c})", prev_init)
+                if picked_init is None:
+                    self.colors[self.initial_c] = prev_init
+                    self.initial_c = self.final_c = -1
+                    return
+                self.colors[self.initial_c] = tuple(int(v) & 255 for v in picked_init[:3])
+            prev_final = self.colors[self.final_c]
+            if chooser is not None:
+                picked_final = chooser(f"Final Entry ({self.final_c})", prev_final)
+                if picked_final is None:
+                    self.colors[self.final_c] = prev_final
+                    self.initial_c = self.final_c = -1
+                    return
+                self.colors[self.final_c] = tuple(int(v) & 255 for v in picked_final[:3])
+            self.color_ramp()
+        self.initial_c = self.final_c = -1                # :227
+        self.apply_lut()                                  # :228
+
+    def mouse_dragged(self, x: int, y: int) -> None:
+        """mouseDragged, LUT_Editor.java:235-241."""
+        self.final_c = get_mouse_zone(int(x), int(y))     # :238
+        IJ.show_status(f"index={self.get_index(self.final_c)}")  # :239
+
+    def mouse_moved(self, x: int, y: int) -> None:
+        """mouseMoved, LUT_Editor.java:243-254."""
+        entry = get_mouse_zone(int(x), int(y))            # :246
+        if 0 <= entry < self.map_size:                    # :247
+            red = self.reds[entry] & 255                  # :248
+            green = self.greens[entry] & 255              # :249
+            blue = self.blues[entry] & 255                # :250
+            IJ.show_status(
+                f"index={self.get_index(entry)}, color={red},{green},{blue}"
+            )                                             # :251
+        else:
+            IJ.show_status("")                            # :253
+
+    def open(self) -> None:
+        """open, LUT_Editor.java:270-275."""
+        try:
+            IJ.run("LUT... ")                             # :271, File>Import>Lut...
+        except RuntimeError:                              # :272
+            pass
+        self.update_lut_pending = True                    # :273
+        self.update_lut()
+
     def update_lut(self) -> None:
         """updateLut, LUT_Editor.java:277-286 — re-read the image's palette into the grid.
 
@@ -529,15 +505,30 @@ class ColorPanel:
         # `:301`'s `repaint()` is the grid, refused.
 
     def resize(self):
-        """resize, LUT_Editor.java:304-323 — the `Set...` button's dialog.
+        """resize, LUT_Editor.java:304-323 — the `Set...` button's dialog."""
+        global _SCALE_METHOD
+        from pyfiji.ij1.generic_dialog import GenericDialog
 
-        Refused at its first statement and not at `addPanel`'s: the two fields it asks for are
-        an `addNumericField` and an `addChoice`, both of which `ij1/generic_dialog.py` has —
-        what is absent is the **button**, which lives on the panel `run` cannot add. So this
-        method is below the refusal rather than on it, and the arithmetic it would drive
-        (`:314-322`: clamp to 2..256, `scale`, rebuild `colors`, `applyLUT`) is all here.
-        """
-        raise NotTranscribed(f"PyFiji has no {PANEL_ABSENT} yet")
+        sgd = GenericDialog(TITLE)                        # :305
+        sgd.add_numeric_field(RESIZE_NUMERIC, self.map_size, 0)     # :306
+        sgd.add_choice(RESIZE_CHOICE, list(CHOICES), _SCALE_METHOD) # :307
+        sgd.show_dialog()                                 # :308
+        if sgd.was_canceled:                              # :309-311
+            self.cancel_lut()
+            return
+        raw_size = sgd.get_next_number()                  # :313
+        new_size = 0 if math.isnan(raw_size) else int(raw_size)
+        if new_size < 2:                                  # :314
+            new_size = 2
+        if new_size > 256:                                # :315
+            new_size = 256
+        _SCALE_METHOD = sgd.get_next_choice()             # :316
+        self.scale_method = _SCALE_METHOD
+        scale(self.reds, self.greens, self.blues, new_size, self.map_size, _SCALE_METHOD)  # :317
+        self.map_size = new_size                          # :318
+        for i in range(self.map_size):                    # :319-320
+            self.colors[i] = (self.reds[i] & 255, self.greens[i] & 255, self.blues[i] & 255)
+        self.apply_lut()                                  # :321
 
     def cancel_lut(self) -> None:
         """cancelLUT, LUT_Editor.java:405-413 — put back the palette `setup` captured.
@@ -601,7 +592,16 @@ class ColorPanel:
 class LUT_Editor:                                     # noqa: N801 — ij1's own name
     """LUT_Editor, LUT_Editor.java:13-89. A `PlugIn` and an `ActionListener`."""
 
-    def run(self, arg):
+    def __init__(self) -> None:
+        self.imp = None                                   # :14
+        self.open_button = BUTTONS[0]                     # :15
+        self.save_button = BUTTONS[1]
+        self.resize_button = BUTTONS[2]
+        self.invert_button = BUTTONS[3]
+        self.color_panel: ColorPanel | None = None        # :16
+        self.bit_depth = 0                                # :17
+
+    def run(self, arg=""):
         """LUT_Editor.run, LUT_Editor.java:19-71.
 
         `WindowManager.getCurrentImage()` and **not** `IJ.getImage()` (`:20`), which is the
@@ -611,31 +611,39 @@ class LUT_Editor:                                     # noqa: N801 — ij1's own
         if imp is None:                                   # :21
             IJ.show_message(TITLE, NO_IMAGES)             # :22
             return                                        # :23
-        bit_depth = imp.bit_depth()                       # :25
-        if bit_depth == 24:                               # :26
+        self.imp = imp
+        self.bit_depth = imp.bit_depth()                  # :25
+        if self.bit_depth == 24:                          # :26
             IJ.show_message(TITLE, RGB_MESSAGE)           # :27
             return                                        # :28
-        if bit_depth != 8:                                # :30
+        if self.bit_depth != 8:                           # :30
             imp.reset_min_and_max()                       # :31
             imp.update_and_draw()                         # :32
         panel = ColorPanel(imp)                           # :35
+        self.color_panel = panel
         if panel.get_map_size() != 256:                   # :36
             IJ.show_message(TITLE, MAP_SIZE_MESSAGE)      # :37
             return                                        # :38
-        # `:40`'s `Recorder.suspendRecording()` — see the module docstring: there is nothing
-        # to suspend, and `ij1/recorder.py` already names the pair among its absences.
-        from pyfiji.ij1.generic_dialog import GenericDialog
+        recorder.suspend_recording()                      # :40
+        from pyfiji.ij1 import generic_dialog
 
-        gd = GenericDialog(TITLE)                         # :42
-        # `:43-58` build a 4x1 `GridLayout` of four `Button`s and a `Panel` holding them
-        # beside the grid. No widget of that is built here, and `:59` is where it would be
-        # handed over — under macro options `showDialog` disposes the dialog unpainted, so
-        # nothing is on screen on the arm the reference measured and the absence costs it
-        # nothing. See the module docstring on why the test is `gd.macro` and not the line.
-        if not gd.macro:                                  # :59
-            raise NotTranscribed(f"PyFiji has no {PANEL_ABSENT} yet")
-        gd.show_dialog()                                  # :60
-        # `:61`'s `Recorder.resumeRecording()`, the other half of `:40`.
+        gd = generic_dialog.GenericDialog(TITLE)          # :42
+        open_btn = generic_dialog.new_button(BUTTONS[0], lambda: self.action_performed(self.open_button))
+        save_btn = generic_dialog.new_button(BUTTONS[1], lambda: self.action_performed(self.save_button))
+        resize_btn = generic_dialog.new_button(BUTTONS[2], lambda: self.action_performed(self.resize_button))
+        invert_btn = generic_dialog.new_button(BUTTONS[3], lambda: self.action_performed(self.invert_button))
+        button_panel = generic_dialog.new_panel(
+            [open_btn, save_btn, resize_btn, invert_btn],
+            align=generic_dialog.CENTER, hgap=0, vgap=5,
+        )
+        gd.add_panel(button_panel, generic_dialog.CENTER, (10, 0, 0, 0))  # :59
+        if gd.macro:                                      # :60
+            gd.show_dialog()
+        elif show_listener is not None:
+            show_listener(self, gd)
+        else:
+            gd.show_dialog()
+        recorder.resume_recording()                       # :61
         if gd.was_canceled:                               # :62
             panel.cancel_lut()                            # :63
             return                                        # :64
@@ -644,15 +652,25 @@ class LUT_Editor:                                     # noqa: N801 — ij1's own
         if lut_name is not None and not lut_name.endswith(EDITED_SUFFIX):   # :68
             imp.set_prop(NAME_KEY, lut_name + EDITED_SUFFIX)                # :69
 
-    def action_performed(self, source):
-        """actionPerformed, LUT_Editor.java:78-88 — the four buttons.
+    def save(self) -> None:
+        """save, LUT_Editor.java:73-76."""
+        try:
+            IJ.run("LUT...")                              # :74, File>Save As>Lut...
+        except RuntimeError:                              # :75
+            pass
 
-        Below the refusal by construction: the buttons are on the panel `run` cannot add, so
-        nothing can be their source. Kept as the one place that says what each is wired to,
-        because three of the four (`open`, `save`, `resize`) are the class's only other doors
-        and the fourth is fully built.
-        """
-        raise NotTranscribed(f"PyFiji has no {PANEL_ABSENT} yet")
+    def action_performed(self, source):
+        """actionPerformed, LUT_Editor.java:78-88 — the four buttons."""
+        if self.color_panel is None:
+            return
+        if source == self.open_button or source == BUTTONS[0]:    # :80-81
+            self.color_panel.open()
+        elif source == self.save_button or source == BUTTONS[1]:  # :82-83
+            self.save()
+        elif source == self.resize_button or source == BUTTONS[2]:  # :84-85
+            self.color_panel.resize()
+        elif source == self.invert_button or source == BUTTONS[3]:  # :86-87
+            self.color_panel.invert()
 
 
 #: Re-exported so callers and the survey spell the property key once. `LUT.nameKey` is
