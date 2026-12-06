@@ -11,9 +11,12 @@ while preserving zero invented menu rows on bare installs.
 """
 from __future__ import annotations
 
+import gzip
 import importlib
+import math
 import os
 import pathlib
+import struct
 import sys
 from collections.abc import Iterable
 from typing import Any
@@ -40,6 +43,10 @@ __all__ = [
     "COMPRESSION_CHOICES",
     "OmeTiffWriter",
     "install",
+    "save_mrc",
+    "save_nifti",
+    "save_nrrd",
+    "save_numpy",
     "save_ome_tiff",
 ]
 
@@ -426,3 +433,464 @@ def install(menus=None) -> None:
             return
     executer.DERIVED_FROM.pop(COMMAND_LABEL, None)
     executer.register(COMMAND_LABEL, OmeTiffWriter, "")
+
+
+# --------------------------------------------------------------------------
+# Bioimaging volume & NumPy writers (NIfTI-1, MRC2014/CCP4, NRRD, NPY/NPZ)
+# --------------------------------------------------------------------------
+_ANGSTROM_SCALE_FROM_UNIT: dict[str, float] = {
+    "å": 1.0,
+    "\u212b": 1.0,
+    "a": 1.0,
+    "angstrom": 1.0,
+    "angstroms": 1.0,
+    "pixel": 1.0,
+    "pixels": 1.0,
+    "nm": 10.0,
+    "nanometer": 10.0,
+    "nanometers": 10.0,
+    "nanometre": 10.0,
+    "nanometres": 10.0,
+    "µm": 1e4,
+    "\u03bcm": 1e4,
+    "um": 1e4,
+    "micron": 1e4,
+    "microns": 1e4,
+    "micrometer": 1e4,
+    "micrometers": 1e4,
+    "micrometre": 1e4,
+    "micrometres": 1e4,
+    "mm": 1e7,
+    "millimeter": 1e7,
+    "millimeters": 1e7,
+    "cm": 1e8,
+    "centimeter": 1e8,
+    "centimeters": 1e8,
+    "m": 1e10,
+    "meter": 1e10,
+    "meters": 1e10,
+}
+
+_NIFTI_CODE_FROM_DTYPE: dict[np.dtype, tuple[int, int]] = {
+    np.dtype(np.uint8): (2, 8),
+    np.dtype(np.int16): (4, 16),
+    np.dtype(np.int32): (8, 32),
+    np.dtype(np.float32): (16, 32),
+    np.dtype(np.float64): (64, 64),
+    np.dtype(np.int8): (256, 8),
+    np.dtype(np.uint16): (512, 16),
+}
+
+_NRRD_TYPE_FROM_DTYPE: dict[np.dtype, str] = {
+    np.dtype(np.int8): "int8",
+    np.dtype(np.uint8): "uint8",
+    np.dtype(np.int16): "int16",
+    np.dtype(np.uint16): "uint16",
+    np.dtype(np.int32): "int32",
+    np.dtype(np.uint32): "uint32",
+    np.dtype(np.int64): "int64",
+    np.dtype(np.uint64): "uint64",
+    np.dtype(np.float32): "float",
+    np.dtype(np.float64): "double",
+}
+
+
+def _extract_calibration_dict(imp: ImagePlus) -> dict[str, Any] | None:
+    cal = imp.calibration
+    if cal is None:
+        return None
+    has_spatial = bool(cal.scaled())
+    has_temporal = float(cal.frame_interval) > 0.0
+    if not has_spatial and not has_temporal:
+        return None
+    return {
+        "has_spatial": has_spatial,
+        "has_temporal": has_temporal,
+        "pw": float(cal.pixel_width) if cal.pixel_width > 0.0 else 1.0,
+        "ph": float(cal.pixel_height) if cal.pixel_height > 0.0 else 1.0,
+        "pd": float(cal.pixel_depth) if cal.pixel_depth > 0.0 else 1.0,
+        "unit": readers._normalize_unit(cal.unit),
+        "y_unit": readers._normalize_unit(cal.y_unit) if cal.y_unit else None,
+        "z_unit": readers._normalize_unit(cal.z_unit) if cal.z_unit else None,
+        "dt": float(cal.frame_interval) if has_temporal else 0.0,
+        "time_unit": cal.time_unit or "sec",
+    }
+
+
+def _coerce_volume_input(
+    imp_or_arr: ImagePlus | np.ndarray,
+    *,
+    allow_rgb: bool = False,
+) -> tuple[np.ndarray, str, dict[str, Any] | None]:
+    """Normalize an `ImagePlus` or `np.ndarray` into `(array, axes, cal_info)`."""
+    if isinstance(imp_or_arr, ImagePlus):
+        arr5d = _extract_5d_planes(imp_or_arr)
+        n_t, n_z, n_c, _h, _w = arr5d.shape
+        cal_info = _extract_calibration_dict(imp_or_arr)
+
+        if imp_or_arr.image_type == COLOR_RGB:
+            if not allow_rgb:
+                raise ValueError("RGB ImagePlus cannot be written directly as a scalar volume")
+            rgb5d = _unpack_rgb(arr5d)  # (nT, nZ, nC, H, W, 3) uint8
+            if n_t == 1 and n_z == 1 and n_c == 1:
+                return np.ascontiguousarray(rgb5d[0, 0, 0]), "YXS", cal_info
+            if n_t == 1 and n_c == 1:
+                return np.ascontiguousarray(rgb5d[0, :, 0]), "ZYXS", cal_info
+            if n_c == 1:
+                return np.ascontiguousarray(rgb5d[:, :, 0]), "TZYXS", cal_info
+            return np.ascontiguousarray(rgb5d), "TZCYXS", cal_info
+
+        if imp_or_arr.image_type in (GRAY8, COLOR_256) and arr5d.dtype != np.uint8:
+            arr5d = np.ascontiguousarray(arr5d, dtype=np.uint8)
+        elif imp_or_arr.image_type == GRAY16 and arr5d.dtype != np.uint16:
+            arr5d = np.ascontiguousarray(arr5d, dtype=np.uint16)
+        elif imp_or_arr.image_type == GRAY32 and arr5d.dtype != np.float32:
+            arr5d = np.ascontiguousarray(arr5d, dtype=np.float32)
+
+        if n_t == 1 and n_z == 1 and n_c == 1:
+            return np.ascontiguousarray(arr5d[0, 0, 0]), "YX", cal_info
+        if n_t == 1 and n_c == 1:
+            return np.ascontiguousarray(arr5d[0, :, 0]), "ZYX", cal_info
+        if n_c == 1:
+            return np.ascontiguousarray(arr5d[:, :, 0]), "TZYX", cal_info
+        # Multi-channel: transpose (T, Z, C, Y, X) -> (C, T, Z, Y, X) so X,Y,Z,T,C matches volume formats.
+        ctzyx = np.ascontiguousarray(np.transpose(arr5d, (2, 0, 1, 3, 4)))
+        return ctzyx, "CTZYX", cal_info
+
+    arr = np.asarray(imp_or_arr)
+    if arr.ndim < 1:
+        raise ValueError(f"Expected at least 1D array, got shape {arr.shape}")
+    default_axes = {1: "X", 2: "YX", 3: "ZYX", 4: "TZYX", 5: "CTZYX"}.get(arr.ndim, "")
+    return arr, default_axes, None
+
+
+def _nifti_unit_codes(cal_info: dict[str, Any] | None) -> tuple[int, float, int]:
+    """Return `(xyzt_units_byte, spatial_scale, temporal_code)` for NIfTI-1."""
+    if cal_info is None:
+        return 0, 1.0, 0
+
+    spatial_code = 0
+    spatial_scale = 1.0
+    if cal_info["has_spatial"]:
+        u = cal_info["unit"].strip().lower()
+        if u in ("m", "meter", "meters", "metre", "metres"):
+            spatial_code, spatial_scale = 1, 1.0
+        elif u in ("mm", "millimeter", "millimeters"):
+            spatial_code, spatial_scale = 2, 1.0
+        elif u in ("cm", "centimeter", "centimeters"):
+            spatial_code, spatial_scale = 2, 10.0
+        elif u in ("µm", "\u03bcm", "um", "micron", "microns", "micrometer", "micrometers"):
+            spatial_code, spatial_scale = 3, 1.0
+        elif u in ("nm", "nanometer", "nanometers"):
+            spatial_code, spatial_scale = 3, 1e-3
+        elif u in ("å", "\u212b", "a", "angstrom", "angstroms"):
+            spatial_code, spatial_scale = 3, 1e-4
+
+    temporal_code = 0
+    if cal_info["has_temporal"]:
+        tu = _normalize_time_unit(cal_info["time_unit"]).lower()
+        if tu in ("s", "sec", "second", "seconds"):
+            temporal_code = 8
+        elif tu in ("ms", "msec", "millisecond", "milliseconds"):
+            temporal_code = 16
+        elif tu in ("µs", "\u03bcs", "us", "usec", "microsecond", "microseconds"):
+            temporal_code = 24
+        elif tu == "hz":
+            temporal_code = 32
+        elif tu == "ppm":
+            temporal_code = 40
+        elif tu == "rad/s":
+            temporal_code = 48
+        else:
+            temporal_code = 8
+
+    return (spatial_code & 0x07) | (temporal_code & 0x38), spatial_scale, temporal_code
+
+
+def save_nifti(
+    imp_or_arr: ImagePlus | np.ndarray,
+    path: str | os.PathLike[str],
+    *,
+    compress: bool | None = None,
+) -> pathlib.Path:
+    """Save an `ImagePlus` or NumPy array as a NIfTI-1 (`.nii` or `.nii.gz`) file."""
+    out_path = pathlib.Path(path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    use_gzip = out_path.name.lower().endswith(".nii.gz") if compress is None else bool(compress)
+
+    arr, _axes, cal_info = _coerce_volume_input(imp_or_arr, allow_rgb=False)
+    if arr.ndim < 2 or arr.ndim > 5:
+        raise ValueError(f"NIfTI-1 writer supports 2D..5D volumes, got shape {arr.shape}")
+
+    if arr.dtype == np.bool_:
+        arr = np.where(arr, np.uint8(255), np.uint8(0))
+    elif np.dtype(arr.dtype.newbyteorder("=")) not in _NIFTI_CODE_FROM_DTYPE:
+        arr = arr.astype(np.float32)
+
+    native_dt = np.dtype(arr.dtype.newbyteorder("="))
+    datatype_code, bitpix = _NIFTI_CODE_FROM_DTYPE[native_dt]
+
+    # NIfTI dim[1..ndim] is fastest-to-slowest (X, Y, Z, T, C) -> reversed C-order shape.
+    dims_xyz = [int(d) for d in reversed(arr.shape)]
+    dim_arr = [arr.ndim] + dims_xyz + [1] * (7 - len(dims_xyz))
+
+    xyzt_units, spatial_scale, _ = _nifti_unit_codes(cal_info)
+    pixdim = [1.0] * 8
+    if cal_info is not None:
+        if cal_info["has_spatial"]:
+            pixdim[1] = cal_info["pw"] * spatial_scale
+            pixdim[2] = cal_info["ph"] * spatial_scale
+            pixdim[3] = cal_info["pd"] * spatial_scale if arr.ndim >= 3 else 0.0
+        if cal_info["has_temporal"] and arr.ndim >= 4:
+            pixdim[4] = cal_info["dt"]
+        else:
+            pixdim[4] = 0.0
+    else:
+        for i in range(arr.ndim):
+            pixdim[i + 1] = 1.0
+        for i in range(arr.ndim, 7):
+            pixdim[i + 1] = 0.0
+
+    hdr = bytearray(348)
+    struct.pack_into("<i", hdr, 0, 348)
+    struct.pack_into("<h", hdr, 38, ord("r"))
+    struct.pack_into("<8h", hdr, 40, *dim_arr)
+    struct.pack_into("<hh", hdr, 70, datatype_code, bitpix)
+    struct.pack_into("<8f", hdr, 76, *pixdim)
+    struct.pack_into("<fff", hdr, 108, 352.0, 1.0, 0.0)
+    hdr[123] = xyzt_units & 0xFF
+    hdr[344:348] = b"n+1\x00"
+
+    le_dt = native_dt.newbyteorder("<")
+    data_bytes = np.ascontiguousarray(arr, dtype=le_dt).tobytes()
+    payload = bytes(hdr) + b"\x00\x00\x00\x00" + data_bytes
+
+    if use_gzip:
+        with gzip.open(out_path, "wb") as gz:
+            gz.write(payload)
+    else:
+        out_path.write_bytes(payload)
+    return out_path
+
+
+def save_mrc(
+    imp_or_arr: ImagePlus | np.ndarray,
+    path: str | os.PathLike[str],
+) -> pathlib.Path:
+    """Save an `ImagePlus` or 2D/3D NumPy array as an MRC2014 / CCP4 (`.mrc`, `.map`) map."""
+    out_path = pathlib.Path(path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    arr, _axes, cal_info = _coerce_volume_input(imp_or_arr, allow_rgb=False)
+    if arr.ndim == 2:
+        arr3d = arr[None, :, :]
+    elif arr.ndim == 3:
+        arr3d = arr
+    elif arr.ndim == 4 and arr.shape[1] == 1:
+        arr3d = arr[:, 0, :, :]
+    else:
+        raise ValueError(f"MRC writer supports 2D or 3D volumes, got shape {arr.shape}")
+
+    nz, ny, nx = (int(arr3d.shape[0]), int(arr3d.shape[1]), int(arr3d.shape[2]))
+    native_dt = np.dtype(arr3d.dtype.newbyteorder("="))
+    if native_dt == np.dtype(np.int8):
+        mode = 0
+    elif native_dt == np.dtype(np.int16):
+        mode = 1
+    elif native_dt == np.dtype(np.float32):
+        mode = 2
+    elif native_dt == np.dtype(np.uint16):
+        mode = 6
+    elif native_dt == np.dtype(np.uint8):
+        arr3d = arr3d.astype(np.uint16)
+        native_dt = np.dtype(np.uint16)
+        mode = 6
+    elif native_dt == np.dtype(np.bool_):
+        arr3d = np.where(arr3d, np.uint16(255), np.uint16(0))
+        native_dt = np.dtype(np.uint16)
+        mode = 6
+    else:
+        arr3d = arr3d.astype(np.float32)
+        native_dt = np.dtype(np.float32)
+        mode = 2
+
+    arr_f64 = arr3d.astype(np.float64, copy=False)
+    finite_mask = np.isfinite(arr_f64)
+    if np.any(finite_mask):
+        vals = arr_f64[finite_mask]
+        dmin = float(np.min(vals))
+        dmax = float(np.max(vals))
+        dmean = float(np.mean(vals))
+        rms = float(np.std(vals))
+    else:
+        dmin = dmax = dmean = rms = 0.0
+
+    cella_x = cella_y = cella_z = 0.0
+    if cal_info is not None and cal_info["has_spatial"]:
+        x_scale = _ANGSTROM_SCALE_FROM_UNIT.get(cal_info["unit"].lower(), 1.0)
+        y_unit = (cal_info["y_unit"] or cal_info["unit"]).lower()
+        z_unit = (cal_info["z_unit"] or cal_info["unit"]).lower()
+        y_scale = _ANGSTROM_SCALE_FROM_UNIT.get(y_unit, x_scale)
+        z_scale = _ANGSTROM_SCALE_FROM_UNIT.get(z_unit, x_scale)
+        cella_x = float(cal_info["pw"] * x_scale * nx)
+        cella_y = float(cal_info["ph"] * y_scale * ny)
+        cella_z = float(cal_info["pd"] * z_scale * nz)
+
+    hdr = bytearray(1024)
+    struct.pack_into("<4i", hdr, 0, nx, ny, nz, mode)
+    struct.pack_into("<3i", hdr, 16, 0, 0, 0)
+    struct.pack_into("<3i", hdr, 28, nx, ny, nz)
+    struct.pack_into("<3f", hdr, 40, cella_x, cella_y, cella_z)
+    struct.pack_into("<3f", hdr, 52, 90.0, 90.0, 90.0)
+    struct.pack_into("<3i", hdr, 64, 1, 2, 3)
+    struct.pack_into("<3f", hdr, 76, dmin, dmax, dmean)
+    struct.pack_into("<2i", hdr, 88, 0, 0)
+    hdr[104:108] = b"MRC "
+    struct.pack_into("<i", hdr, 108, 20140)
+    hdr[208:212] = b"MAP "
+    hdr[212:216] = b"\x44\x41\x00\x00"
+    struct.pack_into("<f", hdr, 216, rms)
+
+    le_dt = native_dt.newbyteorder("<")
+    data_bytes = np.ascontiguousarray(arr3d, dtype=le_dt).tobytes()
+    out_path.write_bytes(bytes(hdr) + data_bytes)
+    return out_path
+
+
+def save_nrrd(
+    imp_or_arr: ImagePlus | np.ndarray,
+    path: str | os.PathLike[str],
+    *,
+    encoding: str = "raw",
+) -> pathlib.Path:
+    """Save an `ImagePlus` or NumPy array as an NRRD (`NRRD0004`, `.nrrd`) file."""
+    enc = str(encoding).strip().lower()
+    if enc == "gz":
+        enc = "gzip"
+    elif enc in ("txt", "text"):
+        enc = "ascii"
+    if enc not in ("raw", "gzip", "ascii"):
+        raise ValueError(f"Unsupported NRRD encoding {encoding!r}; expected 'raw', 'gzip', or 'ascii'")
+
+    out_path = pathlib.Path(path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    arr, axes, cal_info = _coerce_volume_input(imp_or_arr, allow_rgb=True)
+    if arr.dtype == np.bool_:
+        arr = np.where(arr, np.uint8(255), np.uint8(0))
+    elif np.dtype(arr.dtype.newbyteorder("=")) not in _NRRD_TYPE_FROM_DTYPE:
+        arr = arr.astype(np.float32)
+
+    native_dt = np.dtype(arr.dtype.newbyteorder("="))
+    nrrd_type = _NRRD_TYPE_FROM_DTYPE[native_dt]
+
+    # NRRD lists dimensions fastest-to-slowest (reversed relative to C-order shape).
+    nrrd_sizes = [int(d) for d in reversed(arr.shape)]
+    nrrd_axes = list(reversed(axes)) if len(axes) == arr.ndim else []
+
+    lines = [
+        "NRRD0004",
+        f"type: {nrrd_type}",
+        f"dimension: {arr.ndim}",
+        f"sizes: {' '.join(str(d) for d in nrrd_sizes)}",
+    ]
+    if enc != "ascii" and native_dt.itemsize > 1:
+        lines.append("endian: little")
+    lines.append(f"encoding: {enc}")
+
+    if nrrd_axes:
+        kind_map = {
+            "X": "domain",
+            "Y": "domain",
+            "Z": "domain",
+            "T": "time",
+            "C": "list",
+            "S": "RGB-color",
+        }
+        lines.append("kinds: " + " ".join(kind_map.get(ax, "domain") for ax in nrrd_axes))
+
+    if cal_info is not None and nrrd_axes:
+        spacings_toks: list[str] = []
+        unit_toks: list[str] = []
+        for ax in nrrd_axes:
+            if ax == "X" and cal_info["has_spatial"]:
+                spacings_toks.append(repr(cal_info["pw"]))
+                unit_toks.append(f'"{cal_info["unit"]}"')
+            elif ax == "Y" and cal_info["has_spatial"]:
+                spacings_toks.append(repr(cal_info["ph"]))
+                unit_toks.append(f'"{cal_info["y_unit"] or cal_info["unit"]}"')
+            elif ax == "Z" and cal_info["has_spatial"]:
+                spacings_toks.append(repr(cal_info["pd"]))
+                unit_toks.append(f'"{cal_info["z_unit"] or cal_info["unit"]}"')
+            elif ax == "T" and cal_info["has_temporal"]:
+                spacings_toks.append(repr(cal_info["dt"]))
+                unit_toks.append(f'"{cal_info["time_unit"]}"')
+            else:
+                spacings_toks.append("nan")
+                unit_toks.append('""')
+        lines.append("spacings: " + " ".join(spacings_toks))
+        lines.append("space units: " + " ".join(unit_toks))
+
+    header_bytes = ("\n".join(lines) + "\n\n").encode("utf-8")
+
+    if enc == "raw":
+        le_dt = native_dt.newbyteorder("<")
+        payload = np.ascontiguousarray(arr, dtype=le_dt).tobytes()
+    elif enc == "gzip":
+        le_dt = native_dt.newbyteorder("<")
+        payload = gzip.compress(np.ascontiguousarray(arr, dtype=le_dt).tobytes())
+    else:
+        flat = np.ascontiguousarray(arr, dtype=native_dt).ravel()
+        if np.issubdtype(native_dt, np.floating):
+            text = " ".join(repr(float(v)) for v in flat)
+        else:
+            text = " ".join(str(int(v)) for v in flat)
+        payload = (text + "\n").encode("ascii")
+
+    out_path.write_bytes(header_bytes + payload)
+    return out_path
+
+
+def save_numpy(
+    imp_or_arr: ImagePlus | np.ndarray,
+    path: str | os.PathLike[str],
+    *,
+    compressed: bool = False,
+) -> pathlib.Path:
+    """Save an `ImagePlus` or NumPy array as `.npy` or `.npz` (optionally compressed)."""
+    out_path = pathlib.Path(path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    lower = out_path.name.lower()
+
+    arr, axes, cal_info = _coerce_volume_input(imp_or_arr, allow_rgb=True)
+    if axes == "CTZYX" and arr.ndim == 5:
+        arr = np.ascontiguousarray(np.transpose(arr, (1, 2, 0, 3, 4)))
+        axes = "TZCYX"
+    if lower.endswith(".npz") or compressed:
+        payload: dict[str, Any] = {"data": arr}
+        if cal_info is not None:
+            payload["__pyfiji_pixel_sizes__"] = np.array(
+                [cal_info["pw"], cal_info["ph"], cal_info["pd"], cal_info["dt"]],
+                dtype=np.float64,
+            )
+            payload["__pyfiji_units__"] = np.array(
+                [
+                    cal_info["unit"],
+                    cal_info["y_unit"] or "",
+                    cal_info["z_unit"] or "",
+                    cal_info["time_unit"] if cal_info["has_temporal"] else "",
+                ]
+            )
+        if axes and (
+            "S" in axes
+            or (arr.ndim == 4 and axes != "ZCYX")
+            or (arr.ndim == 5 and axes != "TZCYX")
+        ):
+            payload["__pyfiji_axes__"] = np.array(list(axes))
+        saver = np.savez_compressed if compressed else np.savez
+        with open(out_path, "wb") as fh:
+            saver(fh, **payload)
+    else:
+        with open(out_path, "wb") as fh:
+            np.save(fh, arr, allow_pickle=False)
+    return out_path
