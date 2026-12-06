@@ -1,0 +1,448 @@
+"""Tests for Batch 38 B38-5: headless QC report sheets, BIDS sidecar, and CLI `--qc-report`."""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import pathlib
+import re
+import struct
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+import zlib
+
+import numpy as np
+import pytest
+import tifffile
+
+from pyfiji import __main__ as entry
+from pyfiji import api
+from pyfiji.ext import batch, readers, reporting, zarr_writer
+from pyfiji.ij1 import analyzer, imagej, macro, opener
+from pyfiji.ij1.calibration import Calibration
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.window_manager import WindowManager
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+SRC_ROOT = REPO_ROOT / "src"
+
+
+def _worktree_env() -> dict[str, str]:
+    env = os.environ.copy()
+    existing = env.get("PYTHONPATH", "")
+    src_str = str(SRC_ROOT)
+    if existing:
+        parts = existing.split(os.pathsep)
+        if src_str not in parts:
+            env["PYTHONPATH"] = src_str + os.pathsep + existing
+    else:
+        env["PYTHONPATH"] = src_str
+    return env
+
+
+@pytest.fixture(autouse=True)
+def _clean_state() -> None:
+    saved_log_listener = IJ.log_listener
+    saved_batch_mode = macro.batch_mode
+    saved_exit = imagej.exit_when_quitting
+    IJ.log_listener = None
+    macro.batch_mode = False
+    imagej.exit_when_quitting = False
+    WindowManager.reset()
+    analyzer.set_results_table(None)
+    IJ.logs.clear()
+    IJ.get_error_message()
+    macro.reset_abort()
+    try:
+        yield
+    finally:
+        IJ.log_listener = saved_log_listener
+        macro.batch_mode = saved_batch_mode
+        imagej.exit_when_quitting = saved_exit
+        WindowManager.reset()
+        analyzer.set_results_table(None)
+        IJ.logs.clear()
+        IJ.get_error_message()
+        macro.reset_abort()
+
+
+def _parse_png_chunks(raw: bytes) -> list[tuple[bytes, bytes]]:
+    assert raw[:8] == b"\x89PNG\r\n\x1a\n"
+    pos = 8
+    chunks: list[tuple[bytes, bytes]] = []
+    while pos < len(raw):
+        (length,) = struct.unpack(">I", raw[pos : pos + 4])
+        ctype = raw[pos + 4 : pos + 8]
+        cdata = raw[pos + 8 : pos + 8 + length]
+        (crc_stored,) = struct.unpack(">I", raw[pos + 8 + length : pos + 12 + length])
+        crc_calc = zlib.crc32(ctype + cdata) & 0xFFFFFFFF
+        assert crc_stored == crc_calc, f"CRC mismatch on chunk {ctype!r}"
+        chunks.append((ctype, cdata))
+        pos += 12 + length
+    assert pos == len(raw)
+    return chunks
+
+
+def test_save_png_rgb_and_grayscale_valid_chunks_and_roundtrip(tmp_path: pathlib.Path) -> None:
+    # 1. RGB PNG (color type 2)
+    rgb = np.zeros((10, 14, 3), dtype=np.uint8)
+    rgb[..., 0] = np.arange(14, dtype=np.uint8)[None, :] * 15
+    rgb[..., 1] = np.arange(10, dtype=np.uint8)[:, None] * 20
+    rgb[..., 2] = 123
+
+    out_rgb = tmp_path / "nested" / "test_rgb.png"
+    ret = reporting.save_png_rgb(rgb, out_rgb)
+    assert ret == out_rgb
+    raw = out_rgb.read_bytes()
+    chunks = _parse_png_chunks(raw)
+    assert [c[0] for c in chunks] == [b"IHDR", b"IDAT", b"IEND"]
+    width, height, bit_depth, color_type, comp, filt, inter = struct.unpack(">IIBBBBB", chunks[0][1])
+    assert (width, height, bit_depth, color_type, comp, filt, inter) == (14, 10, 8, 2, 0, 0, 0)
+
+    decompressed = zlib.decompress(chunks[1][1])
+    row_stride = 1 + 14 * 3
+    assert len(decompressed) == 10 * row_stride
+    rows = np.frombuffer(decompressed, dtype=np.uint8).reshape(10, row_stride)
+    assert np.all(rows[:, 0] == 0)
+    assert np.array_equal(rows[:, 1:].reshape(10, 14, 3), rgb)
+
+    reopened_rgb = opener.open_image(str(out_rgb))
+    try:
+        assert reopened_rgb is not None
+        assert np.array_equal(api.to_numpy(reopened_rgb), rgb)
+    finally:
+        if reopened_rgb is not None:
+            reopened_rgb.close()
+
+    # 2. Grayscale PNG (color type 0)
+    gray = np.arange(8 * 12, dtype=np.uint8).reshape(8, 12)
+    out_gray = tmp_path / "test_gray.png"
+    reporting.save_png_rgb(gray, out_gray)
+    gray_chunks = _parse_png_chunks(out_gray.read_bytes())
+    gw, gh, gbd, gct, _, _, _ = struct.unpack(">IIBBBBB", gray_chunks[0][1])
+    assert (gw, gh, gbd, gct) == (12, 8, 8, 0)
+    reopened_gray = opener.open_image(str(out_gray))
+    try:
+        assert reopened_gray is not None
+        assert np.array_equal(api.to_numpy(reopened_gray), gray)
+    finally:
+        if reopened_gray is not None:
+            reopened_gray.close()
+
+
+def test_build_qc_montage_grid_geometry_projections_and_normalization() -> None:
+    arr_2d = np.arange(8 * 8, dtype=np.uint16).reshape(8, 8) * 500
+    arr_rgb = np.zeros((20, 30, 3), dtype=np.uint8)
+    arr_rgb[..., 0] = 250
+    arr_3d = np.zeros((3, 16, 16), dtype=np.float32)
+    arr_3d[1, 4:12, 4:12] = 10.0
+    arr_5d = np.zeros((2, 2, 2, 12, 12), dtype=np.uint8)
+    arr_5d[1, 1, 0, :, :] = 200
+    imp_gray = api.from_numpy(np.arange(2 * 10 * 10, dtype=np.uint8).reshape(2, 10, 10), title="stack")
+    rgb_imp_arr = np.full((6, 6, 3), 90, dtype=np.uint8)
+    rgb_imp_arr[0, 0] = [10, 200, 30]
+    imp_rgb = api.from_numpy(rgb_imp_arr, title="rgb_imp", rgb=True)
+
+    # 6 items with cols=3 -> 2 rows x 3 cols
+    montage = reporting.build_qc_montage(
+        [arr_2d, arr_rgb, arr_3d, arr_5d, imp_gray, imp_rgb],
+        cols=3,
+        tile_size=32,
+        pad=4,
+        normalize=True,
+        bg=24,
+    )
+    assert montage.dtype == np.uint8
+    assert montage.shape == (2 * 32 + 3 * 4, 3 * 32 + 4 * 4, 3)
+    # Outer padding border matches [bg, bg, bg]
+    assert np.all(montage[:4, :, :] == 24)
+    assert np.all(montage[:, :4, :] == 24)
+    # Tile (0, 0) stretched 0..255
+    tile0 = montage[4:36, 4:36]
+    assert int(tile0.min()) == 0
+    assert int(tile0.max()) == 255
+    # Tile (0, 2) from arr_3d has max-intensity projected center bright
+    tile2 = montage[4:36, 4 + 2 * 36 : 4 + 2 * 36 + 32]
+    assert int(tile2[16, 16, 0]) == 255
+    assert int(tile2[0, 0, 0]) == 0
+
+    # Auto cols for 5 items -> ceil(sqrt(5)) = 3 cols, 2 rows, trailing 6th slot is bg
+    auto_m = reporting.build_qc_montage(
+        [np.full((4, 4), 100, dtype=np.uint8) for _ in range(5)],
+        tile_size=16,
+        pad=2,
+        normalize=False,
+        bg=17,
+    )
+    assert auto_m.shape == (2 * 16 + 3 * 2, 3 * 16 + 4 * 2, 3)
+    # Trailing unused cell (row 1, col 2) stays [bg, bg, bg]
+    y_unused = 2 + 1 * (16 + 2)
+    x_unused = 2 + 2 * (16 + 2)
+    assert np.all(auto_m[y_unused : y_unused + 16, x_unused : x_unused + 16] == 17)
+
+    with pytest.raises(ValueError, match="at least one image"):
+        reporting.build_qc_montage([])
+
+
+def test_build_histogram_svg_valid_xml_and_escaping() -> None:
+    arr = np.linspace(0.0, 100.0, 64, dtype=np.float32).reshape(8, 8)
+    svg = reporting.build_histogram_svg(
+        arr,
+        bins=16,
+        width=300,
+        height=120,
+        title='Sample <A&B> "1"',
+    )
+    root = ET.fromstring(svg)
+    assert root.tag.endswith("svg")
+    assert root.attrib["width"] == "300"
+    assert root.attrib["height"] == "120"
+    rects = [el for el in root.iter() if el.tag.endswith("rect")]
+    assert len(rects) >= 2  # background + histogram bars
+    text_blob = " ".join(el.text or "" for el in root.iter() if el.text)
+    assert "Sample <A&B>" in text_blob
+    assert "min=" in text_blob and "max=" in text_blob and "mean=" in text_blob
+
+    # Constant & all-NaN edge cases still produce valid XML
+    const_svg = reporting.build_histogram_svg(np.full((4, 4), 42, dtype=np.uint8))
+    ET.fromstring(const_svg)
+    nan_svg = reporting.build_histogram_svg(np.full((4, 4), np.nan, dtype=np.float32))
+    assert "No finite pixels" in ET.fromstring(nan_svg).itertext() or "No finite pixels" in nan_svg
+
+
+def test_build_bids_sidecar_from_imageplus_and_inspect_metadata(tmp_path: pathlib.Path) -> None:
+    cal = Calibration()
+    cal.pixel_width = 0.25
+    cal.pixel_height = 0.5
+    cal.pixel_depth = 1.5
+    cal.frame_interval = 2.0
+    cal.set_unit("µm")
+    cal.set_time_unit("s")
+    imp = api.from_numpy(
+        np.zeros((1, 3, 2, 16, 20), dtype=np.uint16),
+        title="bids_cell",
+        calibration=cal,
+    )
+    api.set_calibration(imp, channel_names=["DAPI", "GFP"])
+
+    sidecar_imp = reporting.build_bids_sidecar(imp, extra={"Modality": "SPIM"})
+    assert sidecar_imp["Title"] == "bids_cell"
+    assert sidecar_imp["ImageShape"] == [1, 3, 2, 16, 20]
+    assert sidecar_imp["Dtype"] == "uint16"
+    assert sidecar_imp["PixelSize"] == [0.25, 0.5, 1.5]
+    assert sidecar_imp["PixelSizeUnits"] == "um"
+    assert sidecar_imp["FrameInterval"] == pytest.approx(2.0)
+    assert sidecar_imp["Channels"] == ["DAPI", "GFP"]
+    assert sidecar_imp["Modality"] == "SPIM"
+    json.dumps(sidecar_imp)
+
+    zarr_dir = tmp_path / "bids_test.ome.zarr"
+    zarr_writer.save_ome_zarr(imp, zarr_dir, pyramid_levels=2, zarr_format=3, channel_names=["DAPI", "GFP"])
+    meta = readers.inspect_metadata(zarr_dir)
+    sidecar_meta = reporting.build_bids_sidecar(meta)
+    assert sidecar_meta["Title"] == "bids_test.ome.zarr"
+    assert sidecar_meta["Dtype"] == "uint16"
+    assert sidecar_meta["PixelSize"] == [0.25, 0.5, 1.5]
+    assert sidecar_meta["PixelSizeUnits"] == "um"
+    assert sidecar_meta["Channels"] == ["DAPI", "GFP"]
+    assert sidecar_meta["Format"] == "OME-ZARR"
+    assert sidecar_meta["PyramidLevels"] == 2
+    json.dumps(sidecar_meta)
+
+
+def test_export_qc_report_standalone_html_escaping_and_bids_sidecar(tmp_path: pathlib.Path) -> None:
+    imp1 = api.from_numpy(np.arange(64, dtype=np.uint8).reshape(8, 8), title="tile_one")
+    api.set_calibration(imp1, pixel_width=0.5, pixel_height=0.5, unit="um")
+    arr2 = np.zeros((10, 12, 3), dtype=np.uint8)
+    arr2[..., 1] = 200
+
+    out_html = tmp_path / "reports" / "qc_sheet.html"
+    written = reporting.export_qc_report(
+        [("<script>alert(1)</script> & tile1", imp1), ("rgb_tile", arr2)],
+        out_html,
+        title='QC <Report> & "Sheet"',
+        include_montage=True,
+        include_histograms=True,
+        include_bids_json=True,
+    )
+    assert written == out_html
+    assert out_html.is_file()
+
+    content = out_html.read_text(encoding="utf-8")
+    assert "<!DOCTYPE html>" in content
+    assert "<script>alert(1)</script>" not in content
+    assert "&lt;script&gt;alert(1)&lt;/script&gt; &amp; tile1" in content
+    assert "QC &lt;Report&gt; &amp; &quot;Sheet&quot;" in content
+    assert "<svg " in content
+
+    # Embedded base64 PNG montage decodes to a valid PNG
+    m = re.search(r'src="data:image/png;base64,([A-Za-z0-9+/=]+)"', content)
+    assert m is not None
+    png_bytes = base64.b64decode(m.group(1))
+    chunks = _parse_png_chunks(png_bytes)
+    assert chunks[0][0] == b"IHDR"
+
+    # Sibling .bids.json written
+    sidecar_path = out_html.with_suffix(".bids.json")
+    assert sidecar_path.is_file()
+    sidecar_data = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    assert sidecar_data["PixelSize"] == [0.5, 0.5]
+    assert sidecar_data["PixelSizeUnits"] == "um"
+    assert len(sidecar_data["Images"]) == 2
+
+    # Single ImagePlus + include_bids_json=True writes top-level BIDS sidecar without "Images" list
+    single_html = tmp_path / "single_qc.html"
+    reporting.export_qc_report(
+        imp1,
+        single_html,
+        include_montage=False,
+        include_histograms=False,
+        include_bids_json=True,
+    )
+    single_text = single_html.read_text(encoding="utf-8")
+    assert "data:image/png;base64," not in single_text
+    assert "<svg " not in single_text
+    assert "tile_one" in single_text
+    single_bids = json.loads(single_html.with_suffix(".bids.json").read_text(encoding="utf-8"))
+    assert single_bids["ImageShape"] == [1, 1, 1, 8, 8]
+    assert "Images" not in single_bids
+
+    with pytest.raises(TypeError):
+        reporting.build_bids_sidecar("not_an_image")
+
+
+def test_export_qc_report_from_batch_summary_without_images_and_downsample_resize(tmp_path: pathlib.Path) -> None:
+    # Area-averaging downsample from 64x64 to 16x16
+    big = np.full((64, 64), 100, dtype=np.uint8)
+    big[:32, :32] = 200
+    down = reporting.build_qc_montage([big], tile_size=16, pad=0, normalize=False)
+    assert down.shape == (16, 16, 3)
+    assert int(down[0, 0, 0]) == 200
+    assert int(down[15, 15, 0]) == 100
+
+    in_dir = tmp_path / "sum_in"
+    out_dir = tmp_path / "sum_out"
+    in_dir.mkdir()
+    tifffile.imwrite(str(in_dir / "x.tif"), np.arange(8 * 8, dtype=np.uint8).reshape(8, 8), photometric="minisblack")
+    summary = batch.run_batch_folder(in_dir, out_dir=out_dir, output_format="tiff")
+
+    summary_html = tmp_path / "summary_only.html"
+    reporting.export_qc_report(summary, summary_html)
+    summary_text = summary_html.read_text(encoding="utf-8")
+    assert "data:image/png;base64," in summary_text
+    assert "<svg " in summary_text
+    assert "x.tif" in summary_text
+
+
+def test_batch_folder_and_cli_qc_report_end_to_end_without_pyside6(tmp_path: pathlib.Path) -> None:
+    in_dir = tmp_path / "batch_in"
+    out_dir = tmp_path / "batch_out"
+    in_dir.mkdir()
+    tifffile.imwrite(str(in_dir / "a.tif"), np.full((12, 16), 20, dtype=np.uint8), photometric="minisblack")
+    tifffile.imwrite(str(in_dir / "b.tif"), np.arange(12 * 16, dtype=np.uint16).reshape(12, 16), photometric="minisblack")
+
+    # 1. dry-run must NOT write qc_report
+    dry_qc = tmp_path / "dry_qc.html"
+    dry_summary = batch.run_batch_folder(
+        in_dir,
+        out_dir=out_dir,
+        output_format="tiff",
+        dry_run=True,
+        qc_report_path=dry_qc,
+    )
+    assert dry_summary["dry_run"] is True
+    assert "qc_report" not in dry_summary
+    assert not dry_qc.exists()
+
+    # 2. CLI --batch-folder ... --qc-report ... --json
+    batch_qc = tmp_path / "cli_batch_qc.html"
+    proc_batch = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pyfiji",
+            "--no-prefs",
+            "--batch-folder",
+            str(in_dir),
+            "--eval",
+            'run("Invert");',
+            "--qc-report",
+            str(batch_qc),
+            "--json",
+        ],
+        cwd=str(REPO_ROOT),
+        env=_worktree_env(),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc_batch.returncode == 0, proc_batch.stderr
+    batch_payload = json.loads(proc_batch.stdout)
+    assert batch_payload["succeeded"] == 2
+    assert batch_payload["qc_report"] == str(batch_qc)
+    assert batch_qc.is_file()
+    batch_html = batch_qc.read_text(encoding="utf-8")
+    assert "data:image/png;base64," in batch_html
+    assert "<svg " in batch_html
+    assert "a.tif" in batch_html and "b.tif" in batch_html
+
+    # 3. CLI --inspect ... --qc-report ... on OME-Zarr
+    zarr_dir = tmp_path / "sample.ome.zarr"
+    imp_z = api.from_numpy(np.arange(2 * 8 * 8, dtype=np.uint16).reshape(2, 8, 8), title="z_qc")
+    zarr_writer.save_ome_zarr(imp_z, zarr_dir, pyramid_levels=2, zarr_format=3)
+    inspect_qc = tmp_path / "cli_inspect_qc.html"
+
+    proc_inspect = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pyfiji",
+            "--inspect",
+            str(zarr_dir),
+            "--qc-report",
+            str(inspect_qc),
+            "--json",
+        ],
+        cwd=str(REPO_ROOT),
+        env=_worktree_env(),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc_inspect.returncode == 0, proc_inspect.stderr
+    inspect_payload = json.loads(proc_inspect.stdout)
+    assert inspect_payload["format"] == "OME-ZARR"
+    assert inspect_qc.is_file()
+    inspect_html = inspect_qc.read_text(encoding="utf-8")
+    assert "data:image/png;base64," in inspect_html
+    assert "<svg " in inspect_html
+    assert "OME-ZARR" in inspect_html
+
+    # 4. --qc-report without --batch-folder or --inspect fails cleanly
+    with pytest.raises(SystemExit) as exc_bad:
+        entry.main(["--qc-report", str(tmp_path / "bad.html")])
+    assert exc_bad.value.code == 2
+
+    # 5. Zero PySide6 / PIL / matplotlib imports for reporting + CLI --qc-report
+    probe = (
+        "import sys\n"
+        "import pyfiji.ext.reporting\n"
+        "from pyfiji.__main__ import main\n"
+        f"rc1 = main(['--inspect', {str(in_dir / 'a.tif')!r}, '--qc-report', {str(tmp_path / 'probe_insp.html')!r}])\n"
+        "assert rc1 == 0, rc1\n"
+        f"rc2 = main(['--no-prefs', '--batch-folder', {str(in_dir)!r}, '--eval', 'run(\"Invert\");', '--qc-report', {str(tmp_path / 'probe_batch.html')!r}, '--json'])\n"
+        "assert rc2 == 0, rc2\n"
+        "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]\n"
+        "assert qt == [], qt\n"
+        "assert 'matplotlib' not in sys.modules\n"
+    )
+    proc_probe = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=str(REPO_ROOT),
+        env=_worktree_env(),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert proc_probe.returncode == 0, proc_probe.stderr or proc_probe.stdout

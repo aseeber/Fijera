@@ -257,6 +257,7 @@ def run_batch_folder(
     dry_run: bool = False,
     resume: bool = False,
     report_path: str | os.PathLike[str] | None = None,
+    qc_report_path: str | os.PathLike[str] | None = None,
     output_format: str | None = None,
     pyramid_levels: int = 1,
     zarr_format: int = 2,
@@ -323,6 +324,7 @@ def run_batch_folder(
 
     batch_start = time.perf_counter()
     file_entries: list[dict[str, Any]] = []
+    qc_items: list[tuple[str, Any]] = []
     succeeded = 0
     failed = 0
     skipped = 0
@@ -454,6 +456,13 @@ def run_batch_folder(
                         elif norm_format == "png":
                             IJ.save_as(out_imp, "PNG", str(target_out))
 
+                    if qc_report_path is not None:
+                        from pyfiji.ext.reporting import _project_to_2d_or_rgb
+
+                        preview_imp = WindowManager.current_image or imp
+                        if preview_imp is not None:
+                            qc_items.append((file_path.name, _project_to_2d_or_rgb(preview_imp)))
+
                     succeeded += 1
                 except Exception as exc:
                     status = "error"
@@ -515,6 +524,17 @@ def run_batch_folder(
         "elapsed_ms": total_elapsed_ms,
         "files": file_entries,
     }
+
+    if qc_report_path is not None and not dry_run:
+        from pyfiji.ext.reporting import export_qc_report
+
+        qc_path = export_qc_report(
+            summary,
+            qc_report_path,
+            title=f"PyFiji Batch QC Report - {resolved_input.name}",
+            images=qc_items,
+        )
+        summary["qc_report"] = str(qc_path)
 
     if write_summary and not dry_run and resolved_out is not None:
         summary_file = resolved_out / "batch_summary.json"
