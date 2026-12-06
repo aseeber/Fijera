@@ -92,13 +92,10 @@ per site rather than once; see `IJ.escape_pressed`.
 NOT TRANSCRIBED
 ===============
 
-The other 17 formats and `HandleExtraFileTypes`; the density-calibration function
-(`cf`/`c0..c4`, which no file in evidence carries); `order=zct` shuffling; the five ROI
-subtypes `roi_decoder`
-refuses by name, whose bounds ij1 recomputes after decoding (#54 — this list used to
-say ROI decoding whole, and to price it at a "700-line class" that is 603 lines);
-`checkForCalibrationConflict`, whose dialog nothing here wires up;
-and `Prefs.convertToMicrons`, whose two branches rewrite `cm` to `um` below a
+The `OJJ` (`ObjectJ_`) plugin arm; Bio-Formats (`openUsingBioFormats`, out of scope per
+ADR 0012); the density-calibration function (`cf`/`c0..c4`, which no file in evidence
+carries); `order=zct` shuffling; `checkForCalibrationConflict`, whose dialog nothing here
+wires up; and `Prefs.convertToMicrons`, whose two branches rewrite `cm` to `um` below a
 threshold and cannot fire on any unit in evidence.
 
 **Two reasons were struck from that list by #153, both of them mechanisms that had since
@@ -195,18 +192,17 @@ TYPE_NAMES = ("unknown", "tif", "dcm", "fits", "pgm", "jpg", "gif", "lut", "bmp"
 #: that PyFiji has not transcribed is a missing reader and raises; anything else
 #: returns `None`, which is what the import treats as "skip this file".
 #:
-#: `JAVA_OR_TEXT` is in neither set on its own: `:371-374` opens it only when the
-#: name ends `.txt`, and returns null otherwise. `TEXT` and `UNKNOWN` route to
-#: Bio-Formats and then `HandleExtraFileTypes` (`:375-384`), neither of which is in
-#: scope (ADR 0012), and both come back null for the fixture folder's two
-#: sidecars — measured, `docs/wayfinder/import-sequence.tsv`'s `no filter` row.
+#: `JAVA_OR_TEXT` is in neither set on its own: `:372-376` opens it only when the
+#: name ends `.txt` (`open_text_image`), and returns null otherwise. `TEXT` and `UNKNOWN`
+#: route past Bio-Formats (out of scope per ADR 0012) to `_try_extra_readers`
+#: (`HandleExtraFileTypes`, `:377-387`), and both come back null for the fixture folder's
+#: two sidecars — measured, `docs/wayfinder/import-sequence.tsv`'s `no filter` row.
 READER_TYPES = frozenset({TIFF, DICOM, TIFF_AND_DICOM, FITS, PGM, JPEG, GIF, PNG,
                           BMP, ZIP, AVI})
 
-#: Of those, the three with readers here (ADR 0012). `TIFF_AND_DICOM` is *not* one:
-#: its bytes are a readable TIFF but `openImage` sends it to `ij.plugin.DICOM`
-#: (`:336-338`), so treating it as a TIFF would open the wrong image rather than
-#: fail to open one.
+#: Subset of `READER_TYPES` wired in `open_image`. Historically started with `TIFF` and
+#: `PGM` (ADR 0012); `TIFF_AND_DICOM` routes to `dicom.open_dicom` (`Opener.java:338-340`),
+#: not `open_tiff`, because ij1 dispatches both `DICOM` and `TIFF_AND_DICOM` to `DICOM`.
 #:
 #: `ZIP` joined them in #49 and it is a **conditional** member, which `TIFF` and `PGM`
 #: are not: `open_zip` opens an archive holding a `.tif` and refuses one holding a
@@ -233,7 +229,9 @@ READER_TYPES = frozenset({TIFF, DICOM, TIFF_AND_DICOM, FITS, PGM, JPEG, GIF, PNG
 #: `avi-reader-reference.tsv` grades `makeStack` and not the `ImagePlus` `run:331-345`
 #: builds on top of it. `docs/wayfinder/avi-reader-run.tsv` is that reference and
 #: `tools/avi_reader_survey.py --compare-run` is what grades this door against it.
-TRANSCRIBED_TYPES = frozenset({TIFF, FITS, PGM, ZIP, JPEG, GIF, BMP, PNG, AVI})
+#: **`DICOM` and `TIFF_AND_DICOM` joined in B37-4**, completing all eleven `READER_TYPES`
+#: via `dicom.open_dicom` (`Opener.java:338-340`).
+TRANSCRIBED_TYPES = frozenset({TIFF, DICOM, TIFF_AND_DICOM, FITS, PGM, ZIP, JPEG, GIF, BMP, PNG, AVI})
 
 #: CompositeImage.java:20-22 — the three display modes `mode=` can name.
 COMPOSITE = 1
@@ -1334,6 +1332,38 @@ def get_path():
     return directory + name                               # :424
 
 
+def open_text_image(directory, name):
+    """Opener.openTextImage, Opener.java:427-433 — open a text file as a float ImagePlus."""
+    from pyfiji.ij1.text_reader import TextReader
+
+    path = _with_separator(str(directory)) + name if directory else str(name)
+    tr = TextReader()                                     # :430
+    ip = tr.open_path(path)                               # :431
+    return ImagePlus(name, ip, GRAY32) if ip is not None else None   # :432
+
+
+def _open_roi(path):
+    """`RoiReader.openRoi` (`RoiReader.java:23-45`), reached by `Opener.open` (`:122-124`)."""
+    from pyfiji.ij1.window_manager import WindowManager
+
+    p = pathlib.Path(path)
+    try:
+        roi = roi_decoder.decode(p.read_bytes(), name=p.name)
+    except (OSError, ValueError) as exc:
+        msg = str(exc) or type(exc).__name__
+        IJ.error("ROI Reader", msg)
+        return None
+    rx, ry, rw, rh = roi.bounds_rect()
+    img = WindowManager.current_image
+    if img is None or img.width < (rx + rw) or img.height < (ry + rh):
+        w = max(1, int(rx + rw + 10))
+        h = max(1, int(ry + rh + 10))
+        img = ImagePlus(p.name, np.zeros((h, w), dtype=np.uint8), GRAY8)
+        img.show()
+    img.set_roi(roi)
+    return img
+
+
 def open_image(path, n=None, silent_mode=False):
     """Opener.openImage, Opener.java:234-258 — an ImagePlus, not shown.
 
@@ -1365,10 +1395,22 @@ def open_image(path, n=None, silent_mode=False):
             raise ValueError("Opener: TIFF file required")  # :256
         return open_tiff(path, n=n, silent_mode=silent_mode)  # :257
 
+    if isinstance(path, str) and ("://" in path or "file:/" in path):  # :239-240
+        return open_url(path)
+
     path = pathlib.Path(path)
     file_type = get_file_type(path)
     if file_type == TIFF:
         return open_tiff(path, silent_mode=silent_mode)
+    if file_type in (DICOM, TIFF_AND_DICOM):     # Opener.java:338-340
+        from pyfiji.ij1 import dicom
+
+        imp = dicom.open_dicom(path.read_bytes(), path.name)
+        if imp is not None and imp.width != 0:
+            if imp.file_info is not None and imp.file_info.directory is None:
+                imp.file_info.directory = _with_separator(str(path.resolve().parent))
+            return imp
+        return None
     if file_type == PGM:
         return pgm_reader.run(path)
     if file_type == ZIP:                         # Opener.java:365-366
@@ -1411,7 +1453,15 @@ def open_image(path, n=None, silent_mode=False):
     if file_type == FITS:                        # Opener.java:364-365
         from pyfiji.ij1 import fits_reader
         return fits_reader.run(path)
-    # Opener.java:375-384 — HandleExtraFileTypes fallback seam.
+    if file_type == JAVA_OR_TEXT:                # Opener.java:372-376
+        if path.name.endswith(".txt"):
+            return open_text_image(_with_separator(str(path.parent)), path.name)
+        return None
+    if file_type == TEXT:                        # Opener.java:377-387
+        return _try_extra_readers(path)
+    if file_type in (LUT, ROI, TABLE, OJJ, RAW):  # Opener.java:388-389
+        return None
+    # Opener.java:377-387 — HandleExtraFileTypes fallback seam for UNKNOWN.
     imp = _try_extra_readers(path)
     if imp is not None:
         return imp
@@ -1759,16 +1809,32 @@ def open(path=None):                                      # noqa: A001 — ij1's
     # `:97-98`, and the guard is ij1's own `silentMode` field. PyFiji has no Opener
     # instance to carry it, and every caller of this function is a click.
     IJ.show_status("Opening: " + path)                    # :98
-    file_type = (JAVA_OR_TEXT if path.endswith(".txt")    # :101-106
-                 else get_file_type(path))
-    if file_type == TEXT:
-        # Some binary scientific formats (e.g. Zeiss CZI starting with `ZISRAWFILE`)
-        # have 10 printable ASCII magic bytes and sniff as TEXT. Let registered
-        # HandleExtraFileTypes readers claim them before falling back to Editor.
-        imp = _try_extra_readers(pathlib.Path(path))
-        if imp is not None:
-            imp.show()
-            return imp
+    imp = None                                            # :100
+    if is_url:                                            # :105 -> :239-240
+        file_type = UNKNOWN
+        imp = open_url(path)
+    elif path.endswith(".txt"):                           # :101-102
+        file_type = JAVA_OR_TEXT
+    else:
+        file_type = get_file_type(path)                   # :104-105
+        imp = open_image(path)
+    if imp is None and is_url:                            # :107-108
+        return None
+    if imp is not None:                                   # :109
+        imp.show()                                        # :114
+        return imp
+    if file_type == LUT:                                  # :117
+        from pyfiji.ij1 import lut_loader                 # noqa: PLC0415
+
+        loader = lut_loader.LutLoader()
+        loader.run(path)                                  # :118
+        if loader.image is not None and loader.image.width != 0:   # :119
+            loader.image.show()                           # :120
+            return loader.image
+        return None
+    if file_type == ROI:                                  # :122
+        _open_roi(path)                                   # :123
+        return None
     if file_type in (JAVA_OR_TEXT, TEXT):                 # :125-144
         from pyfiji.ij1 import editor, text_window        # noqa: PLC0415
 
@@ -1787,34 +1853,19 @@ def open(path=None):                                      # noqa: A001 — ij1's
         else:                                             # :142
             text_window.open_file_window(path, 400, 450)  # :143
         return None                                       # :144
-    imp = open_image(path)                                # :104-105
-    # `:107-108` is unreachable from here: `open_image` raises where ij1's returns null
-    # for a format it cannot read, so the `imp==null && isURL` early return has no live
-    # arm and the switch below it is reached by a raise instead. That asymmetry is
-    # `open_image`'s own docstring and the reason this function has no `case UNKNOWN`:
-    # ij1 words the refusal at `:154-170` and PyFiji words it in `NotTranscribed`, which
-    # `Executer` already reports in the house style.
-    if imp is None:                                       # :109's else, via a null read
-        return None                                       # a cancelled read; :851-853
-    # `:110`, `WindowManager.checkForDuplicateName = true`. Not transcribed, and the
-    # same named absence `url_opener.open_sample` carries: PyFiji's `make_unique_name`
-    # exists and nothing arms it, so opening one file twice gives two windows with one
-    # title where ij1 gives `name-1`. A real gap, and a shared one.
-    #
-    # `:111-112`, `openRGB48`. Already done, one layer lower: `_open_tiff` wraps an
-    # RGB48 read in a `CompositeImage` through `make_composite(..., rgb48=True)`
-    # (`FileOpener.java:135-142`, ij1's *other* site for the same wrap). So ij1's flag
-    # is set by the reader and consumed here, while PyFiji's reader consumes it itself
-    # — one wrap either way, and the difference is only where it lives.
-    #
-    # `:99` and `:114`, `imp.show(getLoadRate(start, imp))` — the *"1.20 seconds
-    # (2.3 MB/sec)"* suffix on the status line. Not transcribed, so `:99`'s `start` is
-    # not taken either: `getLoadRate` divides by an elapsed time this machine would
-    # measure differently on every run, and the status line is not a column of #43's
-    # reference. `url_opener` carries the same absence for the same reason, which is why
-    # it is named in both rather than fixed in neither.
-    imp.show()                                            # :114
-    return imp
+    if file_type == OJJ:                                  # :145
+        raise NotTranscribed(
+            f"{path}: ObjectJ_ plugin for .ojj projects is not transcribed "
+            "(Opener.java:145-147)")
+    if file_type == TABLE:                                # :148
+        open_table(path)                                  # :149
+        return None
+    if file_type == RAW:                                  # :151
+        from pyfiji.ij1 import raw                        # noqa: PLC0415
+
+        raw.Raw().run(path)                               # :152
+        return None
+    return None
 
 
 def convert_gray_jpeg_to_8_bits(imp):
@@ -2156,26 +2207,10 @@ def open_temp_image(directory, name, silent_mode=True):
     fixture folder's `run_args.json` (`TEXT`) and `zstack_index.csv` (`TABLE`)
     both arrive here and both come back `None`.
 
-    **A missing reader still raises.** #41 chose this split rather than swallowing
-    everything: a format ij1 *would* have opened and PyFiji has not transcribed —
-    DICOM — is a gap in this repo and
-    not a property of the file, so it says so. (JPEG, PNG and ZIP left that list at
-    #57 and #49, **AVI left it at [#643](https://github.com/aseeber/PyFiji/issues/643)**,
-    and GIF, BMP and FITS left it here; the message itself has been
-    derived from `TRANSCRIBED_TYPES` since #57 and this sentence is the one place the
-    names are still written out — which is why it has gone stale twice, once in each
-    direction. #637 built the demuxer and made the clause *"PyFiji has no AVI reader"*
-    false while the door was still shut; #643 built the door and makes naming AVI here
-    false outright. What #643 supplied was not the five statements at
-    `Opener.java:367-371` — every one of them was already transcribed — but the
-    *reference* for them: `docs/wayfinder/avi-reader-reference.tsv` grades `makeStack`,
-    and this door returns the `ImagePlus` `run:331-345` builds on top of it.
-    `docs/wayfinder/avi-reader-run.tsv` is that reference, 128 rows over the same 64
-    specimens, and `tools/avi_reader_survey.py --compare-run` is what grades the door.)
-    Swallowing a missing reader would make a folder of GIFs indistinguishable from an empty
-    one, and the message naming the absent
-    reader would reach nobody. That is a **declared divergence** from ij1's
-    control flow in the one direction that cannot lose data.
+    **All eleven `READER_TYPES` are now in `TRANSCRIBED_TYPES`** (DICOM and
+    TIFF_AND_DICOM joined in B37-4). Any unrecognised or non-image file (`LUT`, `ROI`,
+    `OJJ`, `TABLE`, `TEXT`, `UNKNOWN`, non-`.txt` `JAVA_OR_TEXT`) returns `None` after
+    checking registered `_EXTRA_READERS`.
 
     `silent_mode` defaults to `True` because both of `FolderOpener`'s callers set
     it (`:198`, `:281`) and nothing else calls this.
@@ -2184,12 +2219,16 @@ def open_temp_image(directory, name, silent_mode=True):
     file_type = get_file_type(path)
     if file_type in TRANSCRIBED_TYPES:
         return open_image(path, silent_mode=silent_mode)
+    if file_type == JAVA_OR_TEXT:
+        if path.name.endswith(".txt"):
+            return open_image(path, silent_mode=silent_mode)
+        return None
     if file_type in READER_TYPES:
         raise NotTranscribed(
             f"{name}: getFileType returned {type_name(file_type)} ({file_type}), "
             "which ij1 opens (Opener.java:333-386) and PyFiji has no reader for. "
-            "ADR 0012 names the two that are built. Returning None here would "
-            "make this file indistinguishable from a sidecar the import skips")
+            "Returning None here would make this file indistinguishable from a sidecar "
+            "the import skips")
     imp = _try_extra_readers(path)
     if imp is not None:
         return imp
@@ -2804,19 +2843,43 @@ def open_dicom_stack(zf, entries):
 
 def _open_url_with_handle_extra_file_types(url: str):
     """Opener.openWithHandleExtraFileTypes fallback for URLs (`Opener.java:475, :565-597`)."""
+    import shutil
+    import tempfile
+    import urllib.request
+    from urllib.parse import unquote, urlparse
+
     if url.endswith(".db"):                                # :567-571
         return None
     if url.startswith("file:/"):
-        import urllib.request
-        from urllib.parse import urlparse
-
         local_path = pathlib.Path(urllib.request.url2pathname(urlparse(url).path))
         imp = _try_extra_readers(local_path)
-        if imp is not None:
+        if imp is not None and imp.width > 0 and imp.height > 0:
             return imp
-    raise NotTranscribed(
-        f"{url}: HandleExtraFileTypes plugin for URLs is not transcribed "
-        "(Opener.java:475, :565-597)")
+        return None
+
+    raw = url_bytes(url)
+    parsed_path = unquote(urlparse(url).path)
+    filename = pathlib.PurePosixPath(parsed_path).name.replace("\\", "_")
+    if not filename:
+        filename = "extra_file"
+    tmp_dir = tempfile.mkdtemp(prefix="pyfiji_url_extra_")
+    try:
+        tmp_path = pathlib.Path(tmp_dir) / filename
+        tmp_path.write_bytes(raw)
+        imp = _try_extra_readers(tmp_path)
+        if imp is not None and imp.width > 0 and imp.height > 0:
+            if imp.file_info is None:
+                imp.file_info = FileInfo(
+                    width=imp.width,
+                    height=imp.height,
+                    directory="",
+                    file_name=filename,
+                    url=url,
+                )
+            return imp
+        return None
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 def open_url(url):
@@ -2858,15 +2921,13 @@ def open_url(url):
     dotless *ı*; Python's `str.lower()` is not locale-sensitive, so the two agree here and
     the reason is written down rather than the call.
 
-    THREE ARMS REFUSE, AND ONE OF THEM WOULD OTHERWISE HAVE OPENED
-    =============================================================
-    `openZipUsingUrl` (`:458-459`), the DICOM plugin (`:462-464`) and the content-type
-    sniff with `HandleExtraFileTypes` under it (`:467-475`) all raise by name. The zip arm
-    is the one to be careful about: `open_zip` exists and takes a **path**, and
+    THREE ARMS THAT USED TO REFUSE ARE NOW TRANSCRIBED
+    ==================================================
+    `openZipUsingUrl` (`:458-459`), the DICOM plugin (`:462-464`), and the content-type
+    sniff with `_open_url_with_handle_extra_file_types` (`:467-475`) are all wired.
     `openZipUsingUrl` reads a `ZipInputStream` in *archive* order where `zipfile` gives
-    central-directory order — usually the same and not always, and it also has an arm for a
-    multi-entry DICOM stack (`openDicomStack`, `:618-666`) that nothing here has. Opening
-    it by reusing `open_zip` would look right and be a different function.
+    central-directory order — usually the same and not always — and also handles a
+    multi-entry DICOM stack (`openDicomStack`, `:618-666`).
 
     THE CATCH IS TRANSCRIBED, AND IT MUST NOT SWALLOW A REFUSAL
     =========================================================
