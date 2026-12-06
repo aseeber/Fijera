@@ -1,0 +1,923 @@
+"""NOT A TRANSCRIPTION — Layer-B headless QC contact sheets, histograms, BIDS sidecars, and HTML reports.
+
+Provides pure-NumPy + stdlib quality-control reporting without Qt (`PySide6`), Pillow,
+or matplotlib dependencies:
+
+  * `build_qc_montage`: `(H, W, 3)` `uint8` RGB contact sheet from `ImagePlus` or NumPy
+    arrays (2D, `(H, W, 3)` RGB, `(Z, Y, X)`, or `(T, Z, C, Y, X)`).
+  * `save_png_rgb`: pure-Python PNG encoder (signature, IHDR, zlib scanlines with filter
+    byte `0`, IEEE CRC32 chunks, and IEND).
+  * `build_histogram_svg`: standalone XML SVG intensity histogram with min/max/mean labels.
+  * `build_bids_sidecar`: BIDS-Microscopy JSON metadata sidecar from `ImagePlus` or
+    `inspect_metadata()` dicts.
+  * `export_qc_report`: self-contained HTML QC report with embedded base64 PNG montage,
+    inline SVG histograms, escaped stats table, and optional sibling `.bids.json` sidecar.
+"""
+from __future__ import annotations
+
+import base64
+import datetime
+import html
+import json
+import math
+import os
+import pathlib
+import struct
+import zlib
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
+
+import numpy as np
+
+from pyfiji import __version__ as _PYFIJI_VERSION
+from pyfiji import api
+from pyfiji.ij1.image_plus import (
+    COLOR_256,
+    COLOR_RGB,
+    GRAY8,
+    GRAY16,
+    GRAY32,
+    ImagePlus,
+)
+
+__all__ = [
+    "build_bids_sidecar",
+    "build_histogram_svg",
+    "build_qc_montage",
+    "export_qc_report",
+    "save_png_rgb",
+]
+
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+_IMAGE_TYPE_DTYPE: dict[int, str] = {
+    GRAY8: "uint8",
+    GRAY16: "uint16",
+    GRAY32: "float32",
+    COLOR_256: "uint8",
+    COLOR_RGB: "uint8",
+}
+
+_BIDS_UNIT_MAP: dict[str, str] = {
+    "µm": "um",
+    "\u03bcm": "um",
+    "um": "um",
+    "micron": "um",
+    "microns": "um",
+    "micrometer": "um",
+    "micrometers": "um",
+    "mm": "mm",
+    "millimeter": "mm",
+    "millimeters": "mm",
+    "nm": "nm",
+    "nanometer": "nm",
+    "nanometers": "nm",
+    "cm": "cm",
+    "m": "m",
+}
+
+
+def _unpack_rgb_plane(packed: np.ndarray) -> np.ndarray:
+    """Unpack packed `0xFFRRGGBB` `uint32` plane into `(H, W, 3)` `uint8` RGB."""
+    arr = np.asarray(packed, dtype=np.uint32)
+    r = ((arr >> 16) & 0xFF).astype(np.uint8)
+    g = ((arr >> 8) & 0xFF).astype(np.uint8)
+    b = (arr & 0xFF).astype(np.uint8)
+    return np.stack((r, g, b), axis=-1)
+
+
+def _project_to_2d_or_rgb(image: ImagePlus | np.ndarray) -> np.ndarray:
+    """Project an `ImagePlus` or array to 2D grayscale `(H, W)` or RGB `(H, W, 3)`."""
+    if isinstance(image, ImagePlus):
+        n_t, n_z, n_c, _, _ = image.planes.shape
+        if image.image_type == COLOR_RGB:
+            return _unpack_rgb_plane(image.planes.plane(0, 0, 0))
+        if n_t == 1 and n_z == 1 and n_c == 1:
+            return np.asarray(image.planes.plane(0, 0, 0))
+        proj: np.ndarray | None = None
+        for t in range(n_t):
+            for z in range(n_z):
+                for c in range(n_c):
+                    plane = np.asarray(image.planes.plane(t, z, c))
+                    proj = plane.copy() if proj is None else np.maximum(proj, plane)
+        if proj is None:
+            raise ValueError("ImagePlus has empty plane dimensions")
+        return proj
+
+    arr = np.asarray(image)
+    if arr.size == 0:
+        raise ValueError(f"Cannot project empty array with shape {arr.shape}")
+    if arr.ndim == 2:
+        return arr
+    if arr.ndim == 3:
+        if arr.shape[-1] in (3, 4):
+            return arr[..., :3]
+        return np.max(arr, axis=0)
+    if arr.ndim == 4:
+        if arr.shape[-1] in (3, 4):
+            return arr[0, ..., :3]
+        return np.max(arr, axis=(0, 1))
+    if arr.ndim == 5:
+        return np.max(arr, axis=(0, 1, 2))
+    if arr.ndim == 6 and arr.shape[-1] in (3, 4):
+        return arr[0, 0, 0, ..., :3]
+    raise ValueError(f"Unsupported image shape for projection: {arr.shape}")
+
+
+def _to_uint8_rgb(arr: np.ndarray, *, normalize: bool) -> np.ndarray:
+    """Convert a 2D grayscale or `(H, W, 3)` array to `(H, W, 3)` `uint8`."""
+    if arr.ndim == 2:
+        rgb = np.repeat(arr[..., None], 3, axis=2)
+    elif arr.ndim == 3 and arr.shape[2] == 3:
+        rgb = arr
+    elif arr.ndim == 3 and arr.shape[2] == 1:
+        rgb = np.repeat(arr, 3, axis=2)
+    else:
+        raise ValueError(f"Expected 2D or (H, W, 3) array, got shape {arr.shape}")
+
+    if not normalize:
+        if rgb.dtype == np.uint8:
+            return rgb.copy()
+        if rgb.dtype == np.bool_:
+            return np.where(rgb, np.uint8(255), np.uint8(0))
+        if rgb.dtype == np.uint16:
+            scaled = np.rint(rgb.astype(np.float64) * (255.0 / 65535.0))
+            return np.clip(scaled, 0.0, 255.0).astype(np.uint8)
+        arr_f = rgb.astype(np.float64, copy=False)
+        finite = arr_f[np.isfinite(arr_f)]
+        if finite.size > 0 and float(np.min(finite)) >= 0.0 and float(np.max(finite)) <= 1.0 and np.issubdtype(rgb.dtype, np.floating):
+            arr_f = arr_f * 255.0
+        clean = np.where(np.isfinite(arr_f), arr_f, 0.0)
+        return np.clip(np.rint(clean), 0.0, 255.0).astype(np.uint8)
+
+    if rgb.dtype == np.bool_:
+        return np.where(rgb, np.uint8(255), np.uint8(0))
+
+    arr_f = rgb.astype(np.float64, copy=False)
+    finite_mask = np.isfinite(arr_f)
+    if not np.any(finite_mask):
+        return np.zeros(rgb.shape, dtype=np.uint8)
+
+    finite_vals = arr_f[finite_mask]
+    vmin = float(np.min(finite_vals))
+    vmax = float(np.max(finite_vals))
+    if vmax <= vmin:
+        if vmin == 0.0:
+            fill = np.uint8(0)
+        elif np.issubdtype(rgb.dtype, np.integer) and 0.0 <= vmin <= 255.0:
+            fill = np.uint8(round(vmin))
+        else:
+            fill = np.uint8(128)
+        return np.where(finite_mask, fill, np.uint8(0)).astype(np.uint8)
+
+    norm = (arr_f - vmin) * (255.0 / (vmax - vmin))
+    clean = np.where(finite_mask, norm, 0.0)
+    return np.clip(np.rint(clean), 0.0, 255.0).astype(np.uint8)
+
+
+def _resize_axis(arr: np.ndarray, target_size: int, axis: int) -> np.ndarray:
+    """Resize `arr` along `axis` using area averaging (down) or nearest-neighbor (up)."""
+    src_size = arr.shape[axis]
+    if src_size == target_size:
+        return arr
+    if src_size > target_size:
+        edges = np.linspace(0, src_size, target_size + 1, dtype=np.intp)
+        starts = edges[:-1]
+        counts = edges[1:] - starts
+        summed = np.add.reduceat(arr, starts, axis=axis)
+        shape = [1] * arr.ndim
+        shape[axis] = target_size
+        return summed / counts.reshape(shape)
+    idx = (np.arange(target_size, dtype=np.intp) * src_size) // target_size
+    return np.take(arr, idx, axis=axis)
+
+
+def _resize_rgb(rgb: np.ndarray, target_h: int, target_w: int) -> np.ndarray:
+    """Resize `(H, W, 3)` `uint8` array to `(target_h, target_w, 3)` via area/nearest."""
+    h, w, _ = rgb.shape
+    if h == target_h and w == target_w:
+        return rgb
+    work = rgb.astype(np.float64, copy=False) if (h > target_h or w > target_w) else rgb
+    work = _resize_axis(work, target_h, axis=0)
+    work = _resize_axis(work, target_w, axis=1)
+    if work.dtype == np.uint8:
+        return work
+    return np.clip(np.rint(work), 0.0, 255.0).astype(np.uint8)
+
+
+def _unwrap_image_entry(item: Any, index: int) -> tuple[str, ImagePlus | np.ndarray]:
+    if isinstance(item, tuple) and len(item) == 2 and isinstance(item[0], str):
+        return item[0], item[1]
+    if isinstance(item, ImagePlus):
+        return str(item.title or f"image_{index + 1}"), item
+    return f"image_{index + 1}", np.asarray(item)
+
+
+def build_qc_montage(
+    images: Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]],
+    *,
+    cols: int | None = None,
+    tile_size: int | tuple[int, int] = 128,
+    pad: int = 4,
+    normalize: bool = True,
+    bg: int = 24,
+) -> np.ndarray:
+    """Build a `(H, W, 3)` `uint8` RGB contact sheet from `ImagePlus` or NumPy arrays.
+
+    Multi-dimensional inputs `(Z, Y, X)` or `(T, Z, C, Y, X)` are projected via
+    max-intensity projection (or first plane for RGB). Each tile is optionally contrast
+    stretched (`normalize=True`), resized via area/nearest resampling to `tile_size`, and
+    framed with a `pad`-pixel border filled with `[bg, bg, bg]`.
+    """
+    items = list(images)
+    if not items:
+        raise ValueError("images must contain at least one image")
+
+    if isinstance(tile_size, (tuple, list)):
+        if len(tile_size) != 2:
+            raise ValueError(f"tile_size tuple must have length 2; got {tile_size!r}")
+        tile_h, tile_w = int(tile_size[0]), int(tile_size[1])
+    else:
+        tile_h = tile_w = int(tile_size)
+    if tile_h < 1 or tile_w < 1:
+        raise ValueError(f"tile_size must be >= 1; got {tile_size!r}")
+
+    pad_int = int(pad)
+    if pad_int < 0:
+        raise ValueError(f"pad must be >= 0; got {pad!r}")
+
+    n_tiles = len(items)
+    n_cols = math.ceil(math.sqrt(n_tiles)) if cols is None else int(cols)
+    if n_cols < 1:
+        raise ValueError(f"cols must be >= 1; got {cols!r}")
+    n_rows = math.ceil(n_tiles / n_cols)
+
+    bg_u8 = np.uint8(max(0, min(255, int(bg))))
+    canvas_h = n_rows * tile_h + (n_rows + 1) * pad_int
+    canvas_w = n_cols * tile_w + (n_cols + 1) * pad_int
+    canvas = np.full((canvas_h, canvas_w, 3), bg_u8, dtype=np.uint8)
+
+    for idx, entry in enumerate(items):
+        _, img = _unwrap_image_entry(entry, idx)
+        proj = _project_to_2d_or_rgb(img)
+        rgb_u8 = _to_uint8_rgb(proj, normalize=normalize)
+        tile = _resize_rgb(rgb_u8, tile_h, tile_w)
+        row, col = divmod(idx, n_cols)
+        y0 = pad_int + row * (tile_h + pad_int)
+        x0 = pad_int + col * (tile_w + pad_int)
+        canvas[y0 : y0 + tile_h, x0 : x0 + tile_w] = tile
+
+    return canvas
+
+
+def _png_chunk(chunk_type: bytes, data: bytes) -> bytes:
+    """Encode a single PNG chunk with big-endian length and IEEE CRC32."""
+    length = struct.pack(">I", len(data))
+    crc = zlib.crc32(chunk_type)
+    crc = zlib.crc32(data, crc) & 0xFFFFFFFF
+    return length + chunk_type + data + struct.pack(">I", crc)
+
+
+def _encode_png_bytes(rgb: np.ndarray) -> bytes:
+    """Encode a 2D grayscale or `(H, W, 3)` RGB array as PNG bytes."""
+    arr = np.asarray(rgb)
+    if arr.ndim == 2:
+        height, width = arr.shape
+        channels = 1
+        color_type = 0
+    elif arr.ndim == 3 and arr.shape[2] == 1:
+        height, width = arr.shape[0], arr.shape[1]
+        arr = arr[:, :, 0]
+        channels = 1
+        color_type = 0
+    elif arr.ndim == 3 and arr.shape[2] == 3:
+        height, width, channels = arr.shape
+        color_type = 2
+    else:
+        raise ValueError(
+            f"save_png_rgb expects 2D grayscale or (H, W, 3) RGB array; got shape {arr.shape}"
+        )
+
+    if height < 1 or width < 1:
+        raise ValueError(f"PNG dimensions must be >= 1; got {(height, width)}")
+
+    if arr.dtype != np.uint8:
+        arr_f = arr.astype(np.float64, copy=False)
+        clean = np.where(np.isfinite(arr_f), arr_f, 0.0)
+        arr_u8 = np.clip(np.rint(clean), 0.0, 255.0).astype(np.uint8)
+    else:
+        arr_u8 = np.ascontiguousarray(arr)
+
+    flat = arr_u8.reshape(height, width * channels)
+    scanlines = np.empty((height, 1 + width * channels), dtype=np.uint8)
+    scanlines[:, 0] = 0
+    scanlines[:, 1:] = flat
+    compressed = zlib.compress(scanlines.tobytes(), level=6)
+
+    ihdr_data = struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0)
+    return (
+        _PNG_SIGNATURE
+        + _png_chunk(b"IHDR", ihdr_data)
+        + _png_chunk(b"IDAT", compressed)
+        + _png_chunk(b"IEND", b"")
+    )
+
+
+def save_png_rgb(rgb: np.ndarray, path: str | os.PathLike[str]) -> pathlib.Path:
+    """Write a 2D grayscale or `(H, W, 3)` RGB array to `path` as a valid PNG file."""
+    png_bytes = _encode_png_bytes(rgb)
+    out_path = pathlib.Path(path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(png_bytes)
+    return out_path
+
+
+def _image_to_numeric_array(image: ImagePlus | np.ndarray) -> np.ndarray:
+    """Return numeric pixel array for histogram and summary statistics."""
+    if isinstance(image, ImagePlus):
+        return np.asarray(api.to_numpy(image))
+    return np.asarray(image)
+
+
+def _compute_stats(image: ImagePlus | np.ndarray) -> dict[str, Any]:
+    """Compute shape, dtype, min, max, mean, and std for `image`."""
+    arr = _image_to_numeric_array(image)
+    shape = list(image.planes.shape) if isinstance(image, ImagePlus) else list(arr.shape)
+    dtype_str = (
+        _IMAGE_TYPE_DTYPE.get(image.image_type, str(arr.dtype.name))
+        if isinstance(image, ImagePlus)
+        else str(arr.dtype.name)
+    )
+    if arr.size == 0:
+        return {
+            "shape": shape,
+            "dtype": dtype_str,
+            "min": None,
+            "max": None,
+            "mean": None,
+            "std": None,
+        }
+    arr_f = arr.astype(np.float64, copy=False)
+    finite = arr_f[np.isfinite(arr_f)]
+    if finite.size == 0:
+        return {
+            "shape": shape,
+            "dtype": dtype_str,
+            "min": None,
+            "max": None,
+            "mean": None,
+            "std": None,
+        }
+    return {
+        "shape": shape,
+        "dtype": dtype_str,
+        "min": float(np.min(finite)),
+        "max": float(np.max(finite)),
+        "mean": float(np.mean(finite)),
+        "std": float(np.std(finite)),
+    }
+
+
+def _format_stat(value: float | None) -> str:
+    if value is None or not math.isfinite(value):
+        return "-"
+    if float(value).is_integer() and abs(value) < 1e9:
+        return str(int(value))
+    return f"{value:.4g}"
+
+
+def build_histogram_svg(
+    image: ImagePlus | np.ndarray,
+    *,
+    bins: int = 64,
+    width: int = 320,
+    height: int = 120,
+    title: str = "",
+) -> str:
+    """Render an intensity histogram as a standalone valid XML SVG string."""
+    n_bins = int(bins)
+    svg_w = int(width)
+    svg_h = int(height)
+    if n_bins < 1:
+        raise ValueError(f"bins must be >= 1; got {bins!r}")
+    if svg_w < 40 or svg_h < 40:
+        raise ValueError(f"width and height must be >= 40; got {(width, height)!r}")
+
+    arr = _image_to_numeric_array(image)
+    arr_f = arr.astype(np.float64, copy=False)
+    finite = arr_f[np.isfinite(arr_f)]
+
+    pad_left = 10.0
+    pad_right = 10.0
+    pad_top = 22.0 if title else 10.0
+    pad_bottom = 24.0
+    plot_w = max(10.0, svg_w - pad_left - pad_right)
+    plot_h = max(10.0, svg_h - pad_top - pad_bottom)
+    base_y = pad_top + plot_h
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{svg_w}" height="{svg_h}" '
+        f'viewBox="0 0 {svg_w} {svg_h}" role="img">',
+        f'<rect x="0" y="0" width="{svg_w}" height="{svg_h}" rx="4" fill="#181b20" stroke="#2c323c" />',
+    ]
+
+    if title:
+        esc_title = html.escape(str(title), quote=True)
+        parts.append(
+            f'<text x="{pad_left:.1f}" y="15" fill="#e6edf3" '
+            f'font-family="monospace, sans-serif" font-size="11" font-weight="600">{esc_title}</text>'
+        )
+
+    if finite.size == 0:
+        parts.append(
+            f'<text x="{svg_w / 2:.1f}" y="{svg_h / 2:.1f}" text-anchor="middle" '
+            'fill="#8b949e" font-family="monospace, sans-serif" font-size="11">No finite pixels</text>'
+        )
+        parts.append("</svg>")
+        return "\n".join(parts)
+
+    vmin = float(np.min(finite))
+    vmax = float(np.max(finite))
+    vmean = float(np.mean(finite))
+
+    if vmax <= vmin:
+        counts, _ = np.histogram(finite, bins=n_bins, range=(vmin - 0.5, vmax + 0.5))
+    else:
+        counts, _ = np.histogram(finite, bins=n_bins, range=(vmin, vmax))
+
+    max_count = int(np.max(counts)) if counts.size else 0
+    bar_step = plot_w / n_bins
+    bar_w = max(1.0, bar_step - (0.5 if bar_step > 2.0 else 0.0))
+
+    if max_count > 0:
+        for idx, count in enumerate(counts):
+            if count <= 0:
+                continue
+            bar_h = (float(count) / float(max_count)) * plot_h
+            bx = pad_left + idx * bar_step
+            by = base_y - bar_h
+            parts.append(
+                f'<rect class="hist-bar" x="{bx:.2f}" y="{by:.2f}" '
+                f'width="{bar_w:.2f}" height="{bar_h:.2f}" fill="#4ea1f3" />'
+            )
+
+    parts.append(
+        f'<line x1="{pad_left:.1f}" y1="{base_y:.1f}" x2="{pad_left + plot_w:.1f}" '
+        f'y2="{base_y:.1f}" stroke="#48515e" stroke-width="1" />'
+    )
+    stats_label = html.escape(
+        f"min={_format_stat(vmin)} max={_format_stat(vmax)} mean={_format_stat(vmean)}",
+        quote=True,
+    )
+    parts.append(
+        f'<text x="{pad_left:.1f}" y="{svg_h - 7:.1f}" fill="#9da7b3" '
+        f'font-family="monospace, sans-serif" font-size="10">{stats_label}</text>'
+    )
+    parts.append("</svg>")
+    return "\n".join(parts)
+
+
+def _normalize_bids_unit(unit: str | None) -> str | None:
+    if unit is None:
+        return None
+    trimmed = str(unit).strip()
+    if not trimmed:
+        return None
+    return _BIDS_UNIT_MAP.get(trimmed.lower(), _BIDS_UNIT_MAP.get(trimmed, trimmed))
+
+
+def _resolve_imp_channels(imp: ImagePlus) -> list[str]:
+    if imp.image_type == COLOR_RGB:
+        prop = imp.get_prop("OME.ChannelNames") or imp.get_property("OME.ChannelNames")
+        if isinstance(prop, str) and prop.strip():
+            parts = [p.strip() for p in prop.splitlines() if p.strip()]
+            if parts:
+                return parts
+        return ["Red", "Green", "Blue"]
+
+    n_c = max(1, int(imp.n_channels))
+    prop = imp.get_prop("OME.ChannelNames") or imp.get_property("OME.ChannelNames")
+    if isinstance(prop, str) and prop.strip():
+        parts = [p.strip() for p in prop.splitlines()]
+        if len(parts) == n_c and any(parts):
+            return [p if p else f"Channel {i + 1}" for i, p in enumerate(parts)]
+    return [f"Channel {i + 1}" for i in range(n_c)]
+
+
+def build_bids_sidecar(
+    imp_or_meta: ImagePlus | Mapping[str, Any] | np.ndarray,
+    *,
+    extra: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Construct a BIDS-Microscopy JSON metadata sidecar dict.
+
+    Accepts an `ImagePlus`, an `inspect_metadata()` mapping, or a NumPy array.
+    """
+    if extra is not None and not isinstance(extra, Mapping):
+        raise TypeError(f"extra must be a mapping or None, got {type(extra).__name__}")
+
+    if isinstance(imp_or_meta, ImagePlus):
+        imp = imp_or_meta
+        cal = imp.calibration
+        px = float(cal.pixel_width) if cal is not None else 1.0
+        py = float(cal.pixel_height) if cal is not None else 1.0
+        pz = float(cal.pixel_depth) if cal is not None else 1.0
+        pt = float(cal.frame_interval) if cal is not None else 0.0
+        raw_unit = cal.unit if cal is not None else "pixel"
+        time_unit = cal.time_unit if cal is not None else "sec"
+
+        has_z = int(imp.n_slices) > 1 or (cal is not None and pz != 1.0)
+        pixel_size: list[float] | None = [px, py, pz] if has_z else [px, py]
+        pixel_units = _normalize_bids_unit(raw_unit) or "pixel"
+
+        shape = [int(d) for d in imp.planes.shape]
+        if imp.image_type == COLOR_RGB:
+            shape = shape + [3]
+        axes = "TZCYXS" if imp.image_type == COLOR_RGB else "TZCYX"
+        dims = {
+            "x": int(imp.width),
+            "y": int(imp.height),
+            "z": int(imp.n_slices),
+            "c": 3 if imp.image_type == COLOR_RGB else int(imp.n_channels),
+            "t": int(imp.n_frames),
+        }
+        sidecar: dict[str, Any] = {
+            "Title": str(imp.title or "Untitled"),
+            "ImageShape": shape,
+            "Dtype": _IMAGE_TYPE_DTYPE.get(imp.image_type, "uint8"),
+            "Axes": axes,
+            "Dimensions": dims,
+            "PixelSize": pixel_size,
+            "PixelSizeUnits": pixel_units,
+            "FrameInterval": pt if pt > 0.0 else None,
+            "FrameIntervalUnits": str(time_unit) if pt > 0.0 and time_unit else None,
+            "Channels": _resolve_imp_channels(imp),
+            "Format": None,
+            "SourcePath": None,
+        }
+    elif isinstance(imp_or_meta, Mapping):
+        meta = imp_or_meta
+        dims_raw = meta.get("dims") or {}
+        dims = {
+            "x": int(dims_raw.get("x", 1)),
+            "y": int(dims_raw.get("y", 1)),
+            "z": int(dims_raw.get("z", 1)),
+            "c": int(dims_raw.get("c", 1)),
+            "t": int(dims_raw.get("t", 1)),
+        }
+        voxel = meta.get("voxel_size") or {}
+        px = float(voxel["x"]) if voxel.get("x") is not None else None
+        py = float(voxel["y"]) if voxel.get("y") is not None else None
+        pz = float(voxel["z"]) if voxel.get("z") is not None else None
+        pt = float(voxel["t"]) if voxel.get("t") is not None else None
+
+        pixel_size = None
+        if px is not None or py is not None:
+            vx = px if px is not None else py
+            vy = py if py is not None else px
+            if pz is not None and (dims["z"] > 1 or pz != 1.0):
+                pixel_size = [float(vx), float(vy), float(pz)]
+            else:
+                pixel_size = [float(vx), float(vy)]
+
+        raw_unit = meta.get("unit")
+        pixel_units = _normalize_bids_unit(raw_unit)
+        if pixel_units is None and pixel_size is None:
+            pixel_units = "pixel"
+
+        shape_val = meta.get("shape")
+        if shape_val is not None:
+            shape = [int(d) for d in shape_val]
+        else:
+            shape = [dims["t"], dims["z"], dims["c"], dims["y"], dims["x"]]
+
+        title_val = meta.get("name")
+        if not title_val and meta.get("path"):
+            title_val = pathlib.Path(str(meta["path"])).name
+        channels = meta.get("channels")
+        sidecar = {
+            "Title": str(title_val or "Untitled"),
+            "ImageShape": shape,
+            "Dtype": str(meta.get("dtype") or "unknown"),
+            "Axes": meta.get("axes"),
+            "Dimensions": dims,
+            "PixelSize": pixel_size,
+            "PixelSizeUnits": pixel_units,
+            "FrameInterval": pt,
+            "FrameIntervalUnits": meta.get("time_unit") if pt is not None else None,
+            "Channels": [str(c) for c in channels] if channels else None,
+            "Format": meta.get("format"),
+            "SourcePath": meta.get("path"),
+        }
+        if meta.get("pyramid_levels") is not None:
+            sidecar["PyramidLevels"] = int(meta["pyramid_levels"])
+        if meta.get("ome_zarr_version") is not None:
+            sidecar["OMEZarrVersion"] = str(meta["ome_zarr_version"])
+    elif isinstance(imp_or_meta, np.ndarray):
+        arr = imp_or_meta
+        sidecar = {
+            "Title": "array",
+            "ImageShape": [int(d) for d in arr.shape],
+            "Dtype": str(arr.dtype.name),
+            "Axes": None,
+            "Dimensions": None,
+            "PixelSize": None,
+            "PixelSizeUnits": "pixel",
+            "FrameInterval": None,
+            "FrameIntervalUnits": None,
+            "Channels": None,
+            "Format": "NUMPY",
+            "SourcePath": None,
+        }
+    else:
+        raise TypeError(
+            "Expected an ImagePlus, metadata dict, or NumPy array; "
+            f"got {type(imp_or_meta).__name__}"
+        )
+
+    sidecar["Software"] = "PyFiji"
+    sidecar["SoftwareVersion"] = str(_PYFIJI_VERSION)
+    if extra:
+        sidecar.update(extra)
+    return sidecar
+
+
+def _is_batch_summary(obj: Any) -> bool:
+    return isinstance(obj, Mapping) and (
+        "files" in obj or ("input_dir" in obj and "total" in obj)
+    )
+
+
+def _normalize_image_items(
+    items: Sequence[Any] | Iterable[Any],
+) -> list[tuple[str, ImagePlus | np.ndarray]]:
+    out: list[tuple[str, ImagePlus | np.ndarray]] = []
+    for idx, entry in enumerate(items):
+        out.append(_unwrap_image_entry(entry, idx))
+    return out
+
+
+def _load_preview_from_path(path_str: str) -> np.ndarray | None:
+    """Open `path_str` briefly to obtain a projected 2D/RGB preview without leaking handles."""
+    p = pathlib.Path(path_str)
+    if not p.exists():
+        return None
+    imp = None
+    try:
+        imp = api.open_image(p, virtual=False)
+        if imp is None:
+            return None
+        return _project_to_2d_or_rgb(imp)
+    except Exception:
+        return None
+    finally:
+        if imp is not None:
+            try:
+                imp.close()
+            except Exception:
+                pass
+
+
+def export_qc_report(
+    images_or_summary: (
+        ImagePlus
+        | np.ndarray
+        | Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]]
+        | Mapping[str, Any]
+    ),
+    output_path: str | os.PathLike[str],
+    *,
+    title: str = "PyFiji QC Report",
+    include_montage: bool = True,
+    include_histograms: bool = True,
+    include_bids_json: bool = False,
+    images: Sequence[ImagePlus | np.ndarray | tuple[str, ImagePlus | np.ndarray]] | None = None,
+    metadata: Mapping[str, Any] | None = None,
+) -> pathlib.Path:
+    """Write a self-contained HTML QC report (and optional sibling `.bids.json` sidecar).
+
+    Accepts a single `ImagePlus`/`np.ndarray`, a sequence of `(label, image)` or images,
+    or a `run_batch_folder` summary dict (optionally paired with `images`).
+    """
+    summary: Mapping[str, Any] | None = None
+    collected: list[tuple[str, ImagePlus | np.ndarray]] = []
+
+    if _is_batch_summary(images_or_summary):
+        summary = images_or_summary  # type: ignore[assignment]
+        if images is not None:
+            collected = _normalize_image_items(images)
+        else:
+            for entry in summary.get("files") or ():
+                if entry.get("status") not in ("ok", "skipped", None):
+                    continue
+                cand = entry.get("output_path") or entry.get("path")
+                if not cand:
+                    continue
+                preview = _load_preview_from_path(str(cand))
+                if preview is not None:
+                    label = pathlib.Path(str(entry.get("path") or cand)).name
+                    collected.append((label, preview))
+    elif isinstance(images_or_summary, (ImagePlus, np.ndarray)):
+        label = (
+            str(images_or_summary.title or "Image")
+            if isinstance(images_or_summary, ImagePlus)
+            else "Image 1"
+        )
+        collected = [(label, images_or_summary)]
+    elif isinstance(images_or_summary, Mapping):
+        raise TypeError(
+            "Mapping argument must be a run_batch_folder summary dict containing 'files' or 'input_dir'"
+        )
+    else:
+        collected = _normalize_image_items(images_or_summary)
+        if images is not None:
+            collected.extend(_normalize_image_items(images))
+
+    out_path = pathlib.Path(output_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    timestamp = (
+        datetime.datetime.now(datetime.timezone.utc)
+        .strftime("%Y-%m-%d %H:%M:%S UTC")
+    )
+
+    montage_html = ""
+    if include_montage and collected:
+        montage_arr = build_qc_montage(collected)
+        png_b64 = base64.b64encode(_encode_png_bytes(montage_arr)).decode("ascii")
+        alt_text = html.escape(f"{title} montage", quote=True)
+        montage_html = (
+            '<section class="card">'
+            "<h2>Contact Sheet Montage</h2>"
+            f'<div class="montage-wrap"><img src="data:image/png;base64,{png_b64}" '
+            f'alt="{alt_text}" /></div>'
+            "</section>"
+        )
+
+    histograms_html = ""
+    if include_histograms and collected:
+        svg_cards = []
+        for label, img in collected:
+            svg = build_histogram_svg(img, title=label)
+            svg_cards.append(f'<div class="hist-card">{svg}</div>')
+        histograms_html = (
+            '<section class="card">'
+            "<h2>Intensity Histograms</h2>"
+            f'<div class="hist-grid">{"".join(svg_cards)}</div>'
+            "</section>"
+        )
+
+    stats_rows_html = []
+    bids_entries: list[dict[str, Any]] = []
+    for label, img in collected:
+        st = _compute_stats(img)
+        shape_str = " x ".join(str(d) for d in st["shape"]) if st["shape"] else "-"
+        stats_rows_html.append(
+            "<tr>"
+            f"<td>{html.escape(label, quote=True)}</td>"
+            f"<td><code>{html.escape(shape_str, quote=True)}</code></td>"
+            f"<td><code>{html.escape(str(st['dtype']), quote=True)}</code></td>"
+            f'<td class="num">{html.escape(_format_stat(st["min"]), quote=True)}</td>'
+            f'<td class="num">{html.escape(_format_stat(st["max"]), quote=True)}</td>'
+            f'<td class="num">{html.escape(_format_stat(st["mean"]), quote=True)}</td>'
+            f'<td class="num">{html.escape(_format_stat(st["std"]), quote=True)}</td>'
+            "</tr>"
+        )
+        if include_bids_json:
+            extra_fields = {"Label": label}
+            if metadata is not None and len(collected) == 1:
+                sidecar = build_bids_sidecar(metadata, extra=extra_fields)
+            else:
+                sidecar = build_bids_sidecar(img, extra=extra_fields)
+            bids_entries.append(sidecar)
+
+    stats_html = ""
+    if stats_rows_html:
+        stats_html = (
+            '<section class="card">'
+            "<h2>Image Statistics</h2>"
+            "<table>"
+            "<thead><tr>"
+            "<th>Image</th><th>Shape</th><th>Dtype</th>"
+            '<th class="num">Min</th><th class="num">Max</th>'
+            '<th class="num">Mean</th><th class="num">Std</th>'
+            "</tr></thead>"
+            f"<tbody>{''.join(stats_rows_html)}</tbody>"
+            "</table>"
+            "</section>"
+        )
+
+    batch_html = ""
+    if summary is not None:
+        file_rows = []
+        for entry in summary.get("files") or ():
+            name = pathlib.Path(str(entry.get("path", ""))).name or "-"
+            status_val = str(entry.get("status") or "-")
+            shape_val = entry.get("shape")
+            shape_s = " x ".join(str(d) for d in shape_val) if shape_val else "-"
+            rows_cnt = int(entry.get("results_rows", 0))
+            ms_val = float(entry.get("elapsed_ms", 0.0))
+            err_val = str(entry.get("error") or "")
+            file_rows.append(
+                "<tr>"
+                f"<td>{html.escape(name, quote=True)}</td>"
+                f"<td><code>{html.escape(status_val, quote=True)}</code></td>"
+                f"<td><code>{html.escape(shape_s, quote=True)}</code></td>"
+                f'<td class="num">{rows_cnt}</td>'
+                f'<td class="num">{ms_val:.1f}</td>'
+                f"<td>{html.escape(err_val, quote=True)}</td>"
+                "</tr>"
+            )
+        batch_meta = (
+            f"<p>Input: <code>{html.escape(str(summary.get('input_dir', '')), quote=True)}</code> | "
+            f"Total: {int(summary.get('total', 0))} | "
+            f"Succeeded: {int(summary.get('succeeded', 0))} | "
+            f"Failed: {int(summary.get('failed', 0))} | "
+            f"Skipped: {int(summary.get('skipped', 0))} | "
+            f"Elapsed: {float(summary.get('elapsed_ms', 0.0)):.1f} ms</p>"
+        )
+        batch_table = (
+            "<table><thead><tr>"
+            "<th>File</th><th>Status</th><th>Shape</th>"
+            '<th class="num">Results Rows</th><th class="num">Time (ms)</th><th>Error</th>'
+            f"</tr></thead><tbody>{''.join(file_rows)}</tbody></table>"
+            if file_rows
+            else "<p>No matching files.</p>"
+        )
+        batch_html = f'<section class="card"><h2>Batch Run Summary</h2>{batch_meta}{batch_table}</section>'
+
+    meta_html = ""
+    if metadata is not None:
+        meta_rows = []
+        for k, v in metadata.items():
+            meta_rows.append(
+                "<tr>"
+                f"<th>{html.escape(str(k), quote=True)}</th>"
+                f"<td><code>{html.escape(json.dumps(v) if isinstance(v, (dict, list)) else str(v), quote=True)}</code></td>"
+                "</tr>"
+            )
+        meta_html = (
+            '<section class="card"><h2>Metadata</h2>'
+            f"<table><tbody>{''.join(meta_rows)}</tbody></table></section>"
+        )
+
+    esc_title = html.escape(str(title), quote=True)
+    doc = (
+        "<!DOCTYPE html>\n"
+        '<html lang="en">\n'
+        "<head>\n"
+        '<meta charset="utf-8" />\n'
+        f"<title>{esc_title}</title>\n"
+        "<style>\n"
+        "body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; "
+        "background: #0f1216; color: #e6edf3; margin: 24px; line-height: 1.45; }\n"
+        "h1 { margin: 0 0 6px 0; font-size: 1.5rem; }\n"
+        "h2 { margin: 0 0 12px 0; font-size: 1.1rem; color: #c9d1d9; }\n"
+        ".subtitle { color: #8b949e; font-size: 0.9rem; margin-bottom: 20px; }\n"
+        ".card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; "
+        "padding: 16px; margin-bottom: 18px; }\n"
+        ".montage-wrap { overflow-x: auto; }\n"
+        ".montage-wrap img { max-width: 100%; height: auto; border-radius: 4px; image-rendering: pixelated; }\n"
+        ".hist-grid { display: flex; flex-wrap: wrap; gap: 12px; }\n"
+        ".hist-card { flex: 0 0 auto; }\n"
+        "table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }\n"
+        "th, td { border-bottom: 1px solid #21262d; padding: 6px 10px; text-align: left; }\n"
+        "th { color: #8b949e; font-weight: 600; }\n"
+        ".num { text-align: right; font-variant-numeric: tabular-nums; }\n"
+        "code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; }\n"
+        "</style>\n"
+        "</head>\n"
+        "<body>\n"
+        f"<h1>{esc_title}</h1>\n"
+        f'<div class="subtitle">Generated by PyFiji {html.escape(str(_PYFIJI_VERSION), quote=True)} &middot; {html.escape(timestamp, quote=True)}</div>\n'
+        f"{batch_html}\n"
+        f"{meta_html}\n"
+        f"{montage_html}\n"
+        f"{histograms_html}\n"
+        f"{stats_html}\n"
+        "</body>\n"
+        "</html>\n"
+    )
+    out_path.write_bytes(doc.encode("utf-8"))
+
+    if include_bids_json:
+        sidecar_path = out_path.with_suffix(".bids.json")
+        if len(bids_entries) == 1:
+            sidecar_payload: dict[str, Any] = bids_entries[0]
+        elif metadata is not None and not bids_entries:
+            sidecar_payload = build_bids_sidecar(metadata)
+        elif bids_entries:
+            sidecar_payload = dict(bids_entries[0])
+            sidecar_payload["Images"] = bids_entries
+        else:
+            sidecar_payload = {
+                "Title": str(title),
+                "Software": "PyFiji",
+                "SoftwareVersion": str(_PYFIJI_VERSION),
+                "Images": [],
+            }
+        sidecar_path.write_bytes(
+            (json.dumps(sidecar_payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        )
+
+    return out_path

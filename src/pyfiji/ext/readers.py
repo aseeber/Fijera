@@ -26,9 +26,13 @@ import lzma
 import math
 import os
 import pathlib
+import re
+import struct
 import xml.etree.ElementTree as ET
+import zipfile
 import zlib
 import gzip
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -47,7 +51,18 @@ from pyfiji.ij1.image_plus import (
 )
 from pyfiji.ij1.lut import Lut
 
-BUILTIN_EXTENSIONS: tuple[str, ...] = (".npy", ".npz", ".bmp", ".dib", ".webp")
+BUILTIN_EXTENSIONS: tuple[str, ...] = (
+    ".npy",
+    ".npz",
+    ".bmp",
+    ".dib",
+    ".webp",
+    ".nii",
+    ".nii.gz",
+    ".mrc",
+    ".map",
+    ".nrrd",
+)
 OME_TIFF_EXTENSIONS: tuple[str, ...] = (".ome.tif", ".ome.tiff")
 VENDOR_EXTENSIONS: tuple[str, ...] = (".nd2", ".czi", ".lif", ".ome.zarr", ".zarr")
 
@@ -433,21 +448,684 @@ def enrich_ome_tiff(
 # --------------------------------------------------------------------------
 # Built-in readers (numpy & Pillow — baseline dependencies)
 # --------------------------------------------------------------------------
-def open_numpy(path: pathlib.Path) -> ImagePlus:
+def _select_npz_key(files: Sequence[str]) -> str:
+    """Select the primary array key from an `.npz` archive."""
+    non_meta = [name for name in files if not name.startswith("__pyfiji_")]
+    pool = non_meta if non_meta else list(files)
+    for candidate in ("data", "image", "arr_0"):
+        if candidate in pool:
+            return candidate
+    return pool[0]
+
+
+def _apply_optional_npz_calibration(imp: ImagePlus, archive: Any) -> None:
+    """Restore optional PyFiji calibration arrays stored inside an `.npz` archive."""
+    files = set(archive.files)
+    cal = imp.calibration
+    if "__pyfiji_pixel_sizes__" in files:
+        sizes = np.asarray(archive["__pyfiji_pixel_sizes__"], dtype=np.float64).ravel()
+        if sizes.size >= 1 and math.isfinite(sizes[0]) and sizes[0] > 0.0:
+            cal.pixel_width = float(sizes[0])
+        if sizes.size >= 2 and math.isfinite(sizes[1]) and sizes[1] > 0.0:
+            cal.pixel_height = float(sizes[1])
+        if sizes.size >= 3 and math.isfinite(sizes[2]) and sizes[2] > 0.0:
+            cal.pixel_depth = float(sizes[2])
+        if sizes.size >= 4 and math.isfinite(sizes[3]) and sizes[3] > 0.0:
+            cal.frame_interval = float(sizes[3])
+    if "__pyfiji_units__" in files:
+        units = [str(u) for u in np.asarray(archive["__pyfiji_units__"]).ravel().tolist()]
+        if len(units) >= 1 and units[0]:
+            cal.set_unit(_normalize_unit(units[0]))
+        if len(units) >= 2 and units[1]:
+            y_unit = _normalize_unit(units[1])
+            if y_unit != cal.unit:
+                cal.set_y_unit(y_unit)
+        if len(units) >= 3 and units[2]:
+            z_unit = _normalize_unit(units[2])
+            if z_unit != cal.unit:
+                cal.set_z_unit(z_unit)
+        if len(units) >= 4 and units[3]:
+            cal.set_time_unit(units[3])
+
+
+def open_numpy(path: str | os.PathLike[str]) -> ImagePlus:
     """Open a `.npy` or `.npz` numpy array into an `ImagePlus`."""
     path = pathlib.Path(path)
     lower = path.name.lower()
+    axes: list[str] | None = None
     if lower.endswith(".npy"):
         arr = np.load(str(path), allow_pickle=False)
-    elif lower.endswith(".npz"):
+        imp = array_to_image_plus(path.name, arr, path=path)
+        return imp
+    if lower.endswith(".npz"):
         with np.load(str(path), allow_pickle=False) as archive:
             if not archive.files:
                 raise ValueError(f"{path.name}: NPZ archive contains no arrays")
-            key = archive.files[0]
+            key = _select_npz_key(archive.files)
             arr = np.array(archive[key], copy=True)
+            if "__pyfiji_axes__" in archive.files:
+                axes = [str(a) for a in np.asarray(archive["__pyfiji_axes__"]).ravel().tolist()]
+            imp = array_to_image_plus(path.name, arr, path=path, axes=axes)
+            _apply_optional_npz_calibration(imp, archive)
+        return imp
+    raise ValueError(f"{path.name}: unsupported numpy extension")
+
+
+# --------------------------------------------------------------------------
+# Pure-Python Bioimaging Volume Readers (NIfTI-1, MRC2014/CCP4, NRRD)
+# --------------------------------------------------------------------------
+_NIFTI_DTYPES: dict[int, str] = {
+    2: "u1",
+    4: "i2",
+    8: "i4",
+    16: "f4",
+    64: "f8",
+    256: "i1",
+    512: "u2",
+}
+
+_NIFTI_SPATIAL_UNITS: dict[int, str] = {
+    1: "m",
+    2: "mm",
+    3: "µm",
+}
+
+_NIFTI_TEMPORAL_UNITS: dict[int, str] = {
+    8: "s",
+    16: "ms",
+    24: "µs",
+    32: "Hz",
+    40: "ppm",
+    48: "rad/s",
+}
+
+
+def _is_gzip_file(path: pathlib.Path, lower_name: str) -> bool:
+    if lower_name.endswith(".gz"):
+        return True
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(2) == b"\x1f\x8b"
+    except OSError:
+        return False
+
+
+def _nifti_axes_for_shape(ndim: int, dims_xyz: list[int]) -> tuple[list[int], list[str]]:
+    """Trim trailing singleton dims past 4D and return `(dims_xyz, numpy_axes)`."""
+    trimmed = list(dims_xyz)
+    while len(trimmed) > 4 and trimmed[-1] == 1:
+        trimmed.pop()
+
+    n = len(trimmed)
+    if n == 1:
+        return [trimmed[0], 1], ["Y", "X"]
+    if n == 2:
+        return trimmed, ["Y", "X"]
+    if n == 3:
+        return trimmed, ["Z", "Y", "X"]
+    if n == 4:
+        return trimmed, ["T", "Z", "Y", "X"]
+    if n == 5:
+        return trimmed, ["C", "T", "Z", "Y", "X"]
+    # Collapse dims > 5 to first index by limiting to 5D or keeping leading dims.
+    return trimmed[:5], ["C", "T", "Z", "Y", "X"]
+
+
+def _parse_nifti_header(hdr: bytes, name: str) -> dict[str, Any]:
+    if len(hdr) < 348:
+        raise ValueError(f"{name}: NIfTI-1 header is shorter than 348 bytes ({len(hdr)})")
+
+    le_sizeof = struct.unpack_from("<i", hdr, 0)[0]
+    be_sizeof = struct.unpack_from(">i", hdr, 0)[0]
+    le_ndim = struct.unpack_from("<h", hdr, 40)[0]
+    be_ndim = struct.unpack_from(">h", hdr, 40)[0]
+
+    if le_sizeof == 348 and 1 <= le_ndim <= 7:
+        endian = "<"
+    elif be_sizeof == 348 and 1 <= be_ndim <= 7:
+        endian = ">"
+    elif 1 <= le_ndim <= 7:
+        endian = "<"
+    elif 1 <= be_ndim <= 7:
+        endian = ">"
     else:
-        raise ValueError(f"{path.name}: unsupported numpy extension")
-    return array_to_image_plus(path.name, arr, path=path)
+        raise ValueError(f"{name}: invalid NIfTI-1 header (sizeof_hdr={le_sizeof}/{be_sizeof}, dim[0]={le_ndim}/{be_ndim})")
+
+    sizeof_hdr = struct.unpack_from(f"{endian}i", hdr, 0)[0]
+    magic = hdr[344:348]
+    if magic not in (b"n+1\x00", b"ni1\x00") and sizeof_hdr != 348:
+        raise ValueError(f"{name}: unrecognized NIfTI-1 magic {magic!r}")
+
+    dim = struct.unpack_from(f"{endian}8h", hdr, 40)
+    ndim = int(dim[0])
+    if ndim < 1 or ndim > 7:
+        raise ValueError(f"{name}: invalid NIfTI-1 dim[0]={ndim}")
+
+    dims_raw = [int(dim[i]) for i in range(1, ndim + 1)]
+    if any(d <= 0 for d in dims_raw):
+        raise ValueError(f"{name}: non-positive NIfTI-1 dimensions {dims_raw}")
+
+    datatype = int(struct.unpack_from(f"{endian}h", hdr, 70)[0])
+    if datatype not in _NIFTI_DTYPES:
+        raise ValueError(f"{name}: unsupported NIfTI-1 datatype code {datatype}")
+    np_dtype = np.dtype(endian + _NIFTI_DTYPES[datatype])
+
+    pixdim = struct.unpack_from(f"{endian}8f", hdr, 76)
+    vox_offset_raw = float(struct.unpack_from(f"{endian}f", hdr, 108)[0])
+    vox_offset = int(vox_offset_raw) if math.isfinite(vox_offset_raw) and vox_offset_raw >= 348 else 352
+    scl_slope = float(struct.unpack_from(f"{endian}f", hdr, 112)[0])
+    scl_inter = float(struct.unpack_from(f"{endian}f", hdr, 116)[0])
+    xyzt_units = int(hdr[123])
+
+    spatial_unit = _NIFTI_SPATIAL_UNITS.get(xyzt_units & 0x07)
+    temporal_unit = _NIFTI_TEMPORAL_UNITS.get(xyzt_units & 0x38)
+
+    px = float(pixdim[1]) if ndim >= 1 and math.isfinite(pixdim[1]) and pixdim[1] > 0.0 else None
+    py = float(pixdim[2]) if ndim >= 2 and math.isfinite(pixdim[2]) and pixdim[2] > 0.0 else None
+    pz = float(pixdim[3]) if ndim >= 3 and math.isfinite(pixdim[3]) and pixdim[3] > 0.0 else None
+    pt = float(pixdim[4]) if ndim >= 4 and math.isfinite(pixdim[4]) and pixdim[4] > 0.0 else None
+
+    slope = scl_slope if math.isfinite(scl_slope) else 0.0
+    inter = scl_inter if math.isfinite(scl_inter) else 0.0
+    has_scaling = slope != 0.0 and (slope != 1.0 or inter != 0.0)
+
+    dims_trimmed, axes = _nifti_axes_for_shape(ndim, dims_raw)
+    if ndim == 1:
+        np_shape = [1, dims_raw[0]]
+    else:
+        np_shape = [int(d) for d in reversed(dims_trimmed)]
+
+    return {
+        "endian": endian,
+        "magic": magic,
+        "ndim": ndim,
+        "dims_raw": dims_raw,
+        "dims_trimmed": dims_trimmed,
+        "np_shape": np_shape,
+        "axes": axes,
+        "dtype": np_dtype,
+        "vox_offset": vox_offset,
+        "scl_slope": slope,
+        "scl_inter": inter,
+        "has_scaling": has_scaling,
+        "px": px,
+        "py": py,
+        "pz": pz,
+        "pt": pt,
+        "spatial_unit": spatial_unit,
+        "temporal_unit": temporal_unit,
+    }
+
+
+def _resolve_nifti_pair_data_path(path: pathlib.Path) -> pathlib.Path:
+    stem = path.name[:-7] if path.name.lower().endswith(".hdr.gz") else path.stem
+    for suffix in (".img", ".img.gz", ".IMG", ".IMG.GZ"):
+        candidate = path.parent / f"{stem}{suffix}"
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(f"{path.name}: NIfTI-1 pair header (`ni1`) missing companion .img file")
+
+
+def open_nifti(path: str | os.PathLike[str]) -> ImagePlus:
+    """Open a NIfTI-1 (`.nii` or `.nii.gz`) volume cleanly using pure Python + NumPy."""
+    p = pathlib.Path(path)
+    lower = p.name.lower()
+    is_gz = _is_gzip_file(p, lower)
+    opener_fn = gzip.open if is_gz else open
+
+    with opener_fn(p, "rb") as fh:
+        hdr = fh.read(348)
+        meta = _parse_nifti_header(hdr, p.name)
+        dt: np.dtype = meta["dtype"]
+        n_voxels = int(math.prod(meta["dims_raw"]))
+        n_bytes = n_voxels * dt.itemsize
+
+        if meta["magic"] == b"ni1\x00" and lower.endswith((".hdr", ".hdr.gz")):
+            img_path = _resolve_nifti_pair_data_path(p)
+            img_opener = gzip.open if _is_gzip_file(img_path, img_path.name.lower()) else open
+            with img_opener(img_path, "rb") as img_fh:
+                raw_pixels = img_fh.read(n_bytes)
+        else:
+            skip = max(0, int(meta["vox_offset"]) - 348)
+            if skip:
+                skipped = fh.read(skip)
+                if len(skipped) < skip:
+                    raise ValueError(f"{p.name}: unexpected EOF before NIfTI-1 voxel data")
+            raw_pixels = fh.read(n_bytes)
+
+    if len(raw_pixels) < n_bytes:
+        raise ValueError(
+            f"{p.name}: truncated NIfTI-1 pixel payload (expected {n_bytes} bytes, got {len(raw_pixels)})"
+        )
+
+    raw_shape = tuple(reversed(meta["dims_raw"]))
+    arr = np.frombuffer(raw_pixels, dtype=dt, count=n_voxels).reshape(raw_shape)
+    while arr.ndim > len(meta["np_shape"]):
+        arr = arr[0]
+    if arr.shape != tuple(meta["np_shape"]):
+        arr = arr.reshape(tuple(meta["np_shape"]))
+    arr = np.ascontiguousarray(arr, dtype=arr.dtype.newbyteorder("="))
+
+    if meta["has_scaling"]:
+        arr = (arr.astype(np.float64) * meta["scl_slope"] + meta["scl_inter"]).astype(np.float32)
+
+    px, py, pz, pt = meta["px"], meta["py"], meta["pz"], meta["pt"]
+    spatial_unit = meta["spatial_unit"]
+    has_spatial_cal = (
+        spatial_unit is not None
+        or (px is not None and px != 1.0)
+        or (py is not None and py != 1.0)
+        or (pz is not None and pz != 1.0)
+    )
+    pixel_sizes = (px, py, pz) if has_spatial_cal else None
+    cal_unit = spatial_unit if spatial_unit is not None else ("pixel" if has_spatial_cal else None)
+
+    imp = array_to_image_plus(
+        p.name,
+        arr,
+        path=p,
+        axes=meta["axes"],
+        pixel_sizes=pixel_sizes,
+        unit=cal_unit,
+    )
+    if pt is not None and meta["ndim"] >= 4:
+        imp.calibration.frame_interval = pt
+        if meta["temporal_unit"]:
+            imp.calibration.set_time_unit(meta["temporal_unit"])
+    return imp
+
+
+_MRC_DTYPES: dict[int, str] = {
+    0: "i1",
+    1: "i2",
+    2: "f4",
+    6: "u2",
+}
+
+
+def _parse_mrc_header(hdr: bytes, name: str) -> dict[str, Any]:
+    if len(hdr) < 1024:
+        raise ValueError(f"{name}: MRC header is shorter than 1024 bytes ({len(hdr)})")
+
+    machst = hdr[212:216]
+    candidates = (">", "<") if machst[:2] == b"\x11\x11" else ("<", ">")
+
+    def _is_valid(endian: str) -> bool:
+        nx, ny, nz, mode = struct.unpack_from(f"{endian}4i", hdr, 0)
+        nsymbt = struct.unpack_from(f"{endian}i", hdr, 92)[0]
+        return (
+            1 <= nx <= 10_000_000
+            and 1 <= ny <= 10_000_000
+            and 1 <= nz <= 10_000_000
+            and mode in _MRC_DTYPES
+            and 0 <= nsymbt <= 100_000_000
+        )
+
+    chosen: str | None = None
+    for endian in candidates:
+        if _is_valid(endian):
+            chosen = endian
+            break
+    if chosen is None:
+        nx, ny, nz, mode = struct.unpack_from("<4i", hdr, 0)
+        raise ValueError(
+            f"{name}: invalid MRC2014/CCP4 header (nx={nx}, ny={ny}, nz={nz}, mode={mode})"
+        )
+
+    nx, ny, nz, mode = struct.unpack_from(f"{chosen}4i", hdr, 0)
+    mx, my, mz = struct.unpack_from(f"{chosen}3i", hdr, 28)
+    cella_x, cella_y, cella_z = struct.unpack_from(f"{chosen}3f", hdr, 40)
+    nsymbt = int(struct.unpack_from(f"{chosen}i", hdr, 92)[0])
+
+    px = float(cella_x) / float(mx) if mx > 0 and math.isfinite(cella_x) and cella_x > 0.0 else None
+    py = float(cella_y) / float(my) if my > 0 and math.isfinite(cella_y) and cella_y > 0.0 else None
+    pz = float(cella_z) / float(mz) if mz > 0 and math.isfinite(cella_z) and cella_z > 0.0 else None
+
+    np_dtype = np.dtype(chosen + _MRC_DTYPES[mode])
+    return {
+        "endian": chosen,
+        "nx": int(nx),
+        "ny": int(ny),
+        "nz": int(nz),
+        "mode": int(mode),
+        "dtype": np_dtype,
+        "nsymbt": nsymbt,
+        "px": px,
+        "py": py,
+        "pz": pz,
+    }
+
+
+def open_mrc(path: str | os.PathLike[str]) -> ImagePlus:
+    """Open an MRC2014 / CCP4 density map (`.mrc`, `.map`) using pure Python + NumPy."""
+    p = pathlib.Path(path)
+    with open(p, "rb") as fh:
+        hdr = fh.read(1024)
+        meta = _parse_mrc_header(hdr, p.name)
+        if meta["nsymbt"]:
+            fh.seek(meta["nsymbt"], os.SEEK_CUR)
+        nx, ny, nz = meta["nx"], meta["ny"], meta["nz"]
+        dt: np.dtype = meta["dtype"]
+        n_voxels = nx * ny * nz
+        n_bytes = n_voxels * dt.itemsize
+        raw_pixels = fh.read(n_bytes)
+
+    if len(raw_pixels) < n_bytes:
+        raise ValueError(
+            f"{p.name}: truncated MRC pixel payload (expected {n_bytes} bytes, got {len(raw_pixels)})"
+        )
+
+    arr = np.frombuffer(raw_pixels, dtype=dt, count=n_voxels).reshape((nz, ny, nx))
+    arr = np.ascontiguousarray(arr, dtype=arr.dtype.newbyteorder("="))
+    if nz == 1:
+        data_view = arr[0]
+        axes = ["Y", "X"]
+    else:
+        data_view = arr
+        axes = ["Z", "Y", "X"]
+
+    px, py, pz = meta["px"], meta["py"], meta["pz"]
+    has_cal = any(v is not None for v in (px, py, pz))
+    pixel_sizes = (px, py, pz) if has_cal else None
+    unit = "Å" if has_cal else None
+
+    return array_to_image_plus(
+        p.name,
+        data_view,
+        path=p,
+        axes=axes,
+        pixel_sizes=pixel_sizes,
+        unit=unit,
+    )
+
+
+_NRRD_TYPES: dict[str, str] = {
+    "signed char": "i1",
+    "int8": "i1",
+    "int8_t": "i1",
+    "uchar": "u1",
+    "unsigned char": "u1",
+    "uint8": "u1",
+    "uint8_t": "u1",
+    "short": "i2",
+    "short int": "i2",
+    "signed short": "i2",
+    "signed short int": "i2",
+    "int16": "i2",
+    "int16_t": "i2",
+    "ushort": "u2",
+    "unsigned short": "u2",
+    "unsigned short int": "u2",
+    "uint16": "u2",
+    "uint16_t": "u2",
+    "int": "i4",
+    "signed int": "i4",
+    "int32": "i4",
+    "int32_t": "i4",
+    "uint": "u4",
+    "unsigned int": "u4",
+    "uint32": "u4",
+    "uint32_t": "u4",
+    "longlong": "i8",
+    "long long": "i8",
+    "long long int": "i8",
+    "signed long long": "i8",
+    "signed long long int": "i8",
+    "int64": "i8",
+    "int64_t": "i8",
+    "ulonglong": "u8",
+    "unsigned long long": "u8",
+    "unsigned long long int": "u8",
+    "uint64": "u8",
+    "uint64_t": "u8",
+    "float": "f4",
+    "double": "f8",
+}
+
+
+def _parse_nrrd_quoted_tokens(text: str) -> list[str]:
+    tokens: list[str] = []
+    for quoted, bare in re.findall(r'"([^"]*)"|(\S+)', text):
+        tokens.append(quoted if bare == "" else bare)
+    return tokens
+
+
+def _parse_nrrd_spacings(text: str) -> list[float | None]:
+    out: list[float | None] = []
+    for tok in text.split():
+        low = tok.lower()
+        if low in ("nan", "none", "inf", "-inf"):
+            out.append(None)
+        else:
+            val = float(tok)
+            out.append(val if math.isfinite(val) and val > 0.0 else None)
+    return out
+
+
+def _parse_nrrd_space_directions(text: str) -> list[float | None]:
+    out: list[float | None] = []
+    for match in re.finditer(r"\(([^)]+)\)|none", text, flags=re.IGNORECASE):
+        vec_str = match.group(1)
+        if vec_str is None:
+            out.append(None)
+        else:
+            coords = [float(c.strip()) for c in vec_str.split(",") if c.strip()]
+            norm = math.sqrt(sum(c * c for c in coords))
+            out.append(norm if math.isfinite(norm) and norm > 0.0 else None)
+    return out
+
+
+def _assign_nrrd_axes(
+    ndim: int,
+    sizes: list[int],
+    kinds: list[str] | None,
+    base_dtype: np.dtype,
+) -> list[str]:
+    """Assign canonical axis letters `(X, Y, Z, T, C, S)` to NRRD's fastest-to-slowest dims."""
+    if kinds and len(kinds) == ndim:
+        assigned: list[str | None] = [None] * ndim
+        spatial_slots = ["X", "Y", "Z"]
+        spatial_idx = 0
+        for i, raw_kind in enumerate(kinds):
+            k = raw_kind.strip().lower()
+            if k in ("rgb-color", "rgba-color") and sizes[i] in (3, 4) and base_dtype == np.uint8:
+                assigned[i] = "S"
+            elif k in ("time", "t"):
+                assigned[i] = "T"
+            elif k in ("list", "vector", "covariant-vector", "normal", "3-color", "4-color"):
+                if "S" not in assigned and sizes[i] == 3 and base_dtype == np.uint8 and ndim == 3:
+                    assigned[i] = "S"
+                elif "C" not in assigned:
+                    assigned[i] = "C"
+            elif k in ("domain", "space"):
+                if spatial_idx < len(spatial_slots):
+                    assigned[i] = spatial_slots[spatial_idx]
+                    spatial_idx += 1
+        for i in range(ndim):
+            if assigned[i] is None:
+                if spatial_idx < len(spatial_slots):
+                    assigned[i] = spatial_slots[spatial_idx]
+                    spatial_idx += 1
+                elif "T" not in assigned:
+                    assigned[i] = "T"
+                else:
+                    assigned[i] = "C"
+        return [ax for ax in assigned if ax is not None]
+
+    if ndim == 1:
+        return ["X"]
+    if ndim == 2:
+        return ["X", "Y"]
+    if ndim == 3:
+        return ["X", "Y", "Z"]
+    if ndim == 4:
+        return ["X", "Y", "Z", "T"]
+    if ndim == 5:
+        return ["X", "Y", "Z", "T", "C"]
+    raise ValueError(f"Unsupported NRRD dimensionality: {ndim}")
+
+
+def _parse_nrrd_header(fh: Any, name: str) -> dict[str, Any]:
+    magic_line = fh.readline()
+    if not magic_line:
+        raise ValueError(f"{name}: empty NRRD file")
+    magic = magic_line.decode("ascii", errors="replace").strip()
+    if not re.match(r"^NRRD000[1-9]$", magic):
+        raise ValueError(f"{name}: invalid NRRD magic {magic!r}")
+
+    fields: dict[str, str] = {}
+    while True:
+        raw_line = fh.readline()
+        if not raw_line or raw_line in (b"\n", b"\r\n"):
+            break
+        line = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
+        if not line:
+            break
+        if line.startswith("#"):
+            continue
+        if ":=" in line:
+            continue
+        if ":" in line:
+            key, val = line.split(":", 1)
+            fields[key.strip().lower()] = val.strip()
+
+    type_raw = fields.get("type", "").strip().lower()
+    if type_raw not in _NRRD_TYPES:
+        raise ValueError(f"{name}: unsupported or missing NRRD type {type_raw!r}")
+    base_dtype = np.dtype(_NRRD_TYPES[type_raw])
+
+    if "dimension" not in fields or "sizes" not in fields:
+        raise ValueError(f"{name}: NRRD header missing 'dimension' or 'sizes'")
+    ndim = int(fields["dimension"])
+    sizes = [int(s) for s in fields["sizes"].split()]
+    if len(sizes) != ndim or any(s <= 0 for s in sizes):
+        raise ValueError(f"{name}: invalid NRRD sizes {sizes!r} for dimension {ndim}")
+
+    endian_raw = fields.get("endian", "little").strip().lower()
+    if endian_raw not in ("little", "big"):
+        raise ValueError(f"{name}: unsupported NRRD endianness {endian_raw!r}")
+    endian_char = "<" if endian_raw == "little" else ">"
+    dt = base_dtype.newbyteorder(endian_char) if base_dtype.itemsize > 1 else base_dtype
+
+    encoding = fields.get("encoding", "raw").strip().lower()
+    if encoding not in ("raw", "gzip", "gz", "ascii", "txt", "text"):
+        raise ValueError(f"{name}: unsupported NRRD encoding {encoding!r}")
+
+    kinds = _parse_nrrd_quoted_tokens(fields["kinds"]) if "kinds" in fields else None
+    nrrd_axes = _assign_nrrd_axes(ndim, sizes, kinds, base_dtype)
+
+    axis_spacings: list[float | None] = [None] * ndim
+    if "spacings" in fields:
+        parsed_sp = _parse_nrrd_spacings(fields["spacings"])
+        for i in range(min(ndim, len(parsed_sp))):
+            axis_spacings[i] = parsed_sp[i]
+    if "space directions" in fields:
+        parsed_sd = _parse_nrrd_space_directions(fields["space directions"])
+        for i in range(min(ndim, len(parsed_sd))):
+            if axis_spacings[i] is None:
+                axis_spacings[i] = parsed_sd[i]
+
+    space_units = _parse_nrrd_quoted_tokens(fields["space units"]) if "space units" in fields else []
+
+    spacing_map: dict[str, float | None] = {}
+    unit_map: dict[str, str] = {}
+    for i, ax in enumerate(nrrd_axes):
+        spacing_map[ax] = axis_spacings[i]
+        if i < len(space_units) and space_units[i].strip():
+            unit_map[ax] = space_units[i].strip()
+
+    px = spacing_map.get("X")
+    py = spacing_map.get("Y")
+    pz = spacing_map.get("Z")
+    pt = spacing_map.get("T")
+    spatial_unit_raw = unit_map.get("X") or unit_map.get("Y") or unit_map.get("Z")
+    spatial_unit = _normalize_unit(spatial_unit_raw) if spatial_unit_raw else None
+    time_unit = unit_map.get("T")
+
+    np_shape = [int(d) for d in reversed(sizes)]
+    np_axes = list(reversed(nrrd_axes))
+    if ndim == 1:
+        np_shape = [1, int(sizes[0])]
+        np_axes = ["Y", "X"]
+
+    return {
+        "magic": magic,
+        "ndim": ndim,
+        "sizes": sizes,
+        "np_shape": np_shape,
+        "axes": np_axes,
+        "dtype": dt,
+        "native_dtype": base_dtype,
+        "encoding": encoding,
+        "data_file": fields.get("data file") or fields.get("datafile"),
+        "px": px,
+        "py": py,
+        "pz": pz,
+        "pt": pt,
+        "spatial_unit": spatial_unit,
+        "time_unit": time_unit,
+    }
+
+
+def open_nrrd(path: str | os.PathLike[str]) -> ImagePlus:
+    """Open an NRRD (`NRRD0004` / `NRRD0005`, `.nrrd`) file using pure Python + NumPy."""
+    p = pathlib.Path(path)
+    with open(p, "rb") as fh:
+        meta = _parse_nrrd_header(fh, p.name)
+        n_voxels = int(math.prod(meta["sizes"]))
+        dt: np.dtype = meta["dtype"]
+        encoding = meta["encoding"]
+
+        if meta["data_file"]:
+            data_path = p.parent / meta["data_file"]
+            payload = data_path.read_bytes()
+        else:
+            payload = fh.read()
+
+    if encoding == "raw":
+        n_bytes = n_voxels * dt.itemsize
+        if len(payload) < n_bytes:
+            raise ValueError(
+                f"{p.name}: truncated NRRD raw payload (expected {n_bytes} bytes, got {len(payload)})"
+            )
+        arr = np.frombuffer(payload, dtype=dt, count=n_voxels).reshape(tuple(meta["np_shape"]))
+        arr = np.ascontiguousarray(arr, dtype=arr.dtype.newbyteorder("="))
+    elif encoding in ("gzip", "gz"):
+        decompressed = gzip.decompress(payload)
+        n_bytes = n_voxels * dt.itemsize
+        if len(decompressed) < n_bytes:
+            raise ValueError(
+                f"{p.name}: truncated NRRD gzip payload (expected {n_bytes} bytes, got {len(decompressed)})"
+            )
+        arr = np.frombuffer(decompressed, dtype=dt, count=n_voxels).reshape(tuple(meta["np_shape"]))
+        arr = np.ascontiguousarray(arr, dtype=arr.dtype.newbyteorder("="))
+    else:
+        text = payload.decode("utf-8", errors="replace").replace(",", " ")
+        arr_1d = np.fromstring(text, dtype=meta["native_dtype"], sep=" ", count=n_voxels)
+        if arr_1d.size < n_voxels:
+            raise ValueError(
+                f"{p.name}: truncated NRRD ASCII payload (expected {n_voxels} values, got {arr_1d.size})"
+            )
+        arr = np.ascontiguousarray(arr_1d.reshape(tuple(meta["np_shape"])))
+
+    px, py, pz, pt = meta["px"], meta["py"], meta["pz"], meta["pt"]
+    has_spatial = any(v is not None for v in (px, py, pz)) or meta["spatial_unit"] is not None
+    pixel_sizes = (px, py, pz) if has_spatial else None
+    cal_unit = meta["spatial_unit"] if meta["spatial_unit"] is not None else ("pixel" if has_spatial else None)
+
+    imp = array_to_image_plus(
+        p.name,
+        arr,
+        path=p,
+        axes=meta["axes"],
+        pixel_sizes=pixel_sizes,
+        unit=cal_unit,
+    )
+    if pt is not None and pt > 0.0:
+        imp.calibration.frame_interval = pt
+        if meta["time_unit"]:
+            imp.calibration.set_time_unit(meta["time_unit"])
+    return imp
 
 
 def _pil_frame_to_image_plus(title: str, im: Any) -> ImagePlus:
@@ -1161,6 +1839,12 @@ def open_extra(path: str | os.PathLike[str]) -> ImagePlus | None:
 
     if lower.endswith((".npy", ".npz")):
         return open_numpy(p)
+    if lower.endswith((".nii.gz", ".nii")):
+        return open_nifti(p)
+    if lower.endswith((".mrc", ".map")):
+        return open_mrc(p)
+    if lower.endswith(".nrrd"):
+        return open_nrrd(p)
     if lower.endswith((".bmp", ".dib", ".webp")):
         return open_pillow(p)
     if lower.endswith(".nd2"):
@@ -1643,23 +2327,66 @@ def _inspect_fits_metadata(p: pathlib.Path) -> dict[str, Any]:
     }
 
 
+def _read_npy_header_info(stream: Any) -> tuple[list[int], str]:
+    version = np.lib.format.read_magic(stream)
+    shape, _fortran, dtype = np.lib.format._read_array_header(stream, version)
+    return [int(d) for d in shape], str(np.dtype(dtype).name)
+
+
 def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:
     lower = p.name.lower()
+    px: float | None = None
+    py: float | None = None
+    pz: float | None = None
+    pt: float | None = None
+    unit: str | None = None
+    time_unit: str | None = None
+    axes: str | None = None
+
     if lower.endswith(".npy"):
-        arr = np.load(str(p), mmap_mode="r", allow_pickle=False)
-        shape = [int(d) for d in arr.shape]
-        dtype = str(arr.dtype.name)
+        with open(p, "rb") as fh:
+            shape, dtype = _read_npy_header_info(fh)
         fmt = "NPY"
     else:
-        with np.load(str(p), allow_pickle=False) as archive:
-            if not archive.files:
+        with zipfile.ZipFile(p, "r") as zf:
+            members = zf.namelist()
+            keys = [m[:-4] if m.endswith(".npy") else m for m in members]
+            if not keys:
                 raise ValueError(f"{p.name}: NPZ archive contains no arrays")
-            arr = archive[archive.files[0]]
-            shape = [int(d) for d in arr.shape]
-            dtype = str(arr.dtype.name)
+            key = _select_npz_key(keys)
+            member_name = f"{key}.npy" if f"{key}.npy" in members else key
+            with zf.open(member_name, "r") as stream:
+                shape, dtype = _read_npy_header_info(stream)
+            if "__pyfiji_axes__.npy" in members:
+                with zf.open("__pyfiji_axes__.npy", "r") as stream:
+                    ax_arr = np.lib.format.read_array(stream, allow_pickle=False)
+                axes = "".join(str(a) for a in np.asarray(ax_arr).ravel().tolist())
+            if "__pyfiji_pixel_sizes__.npy" in members:
+                with zf.open("__pyfiji_pixel_sizes__.npy", "r") as stream:
+                    sizes = np.asarray(
+                        np.lib.format.read_array(stream, allow_pickle=False), dtype=np.float64
+                    ).ravel()
+                if sizes.size >= 1 and math.isfinite(sizes[0]) and sizes[0] > 0.0:
+                    px = float(sizes[0])
+                if sizes.size >= 2 and math.isfinite(sizes[1]) and sizes[1] > 0.0:
+                    py = float(sizes[1])
+                if sizes.size >= 3 and math.isfinite(sizes[2]) and sizes[2] > 0.0:
+                    pz = float(sizes[2])
+                if sizes.size >= 4 and math.isfinite(sizes[3]) and sizes[3] > 0.0:
+                    pt = float(sizes[3])
+            if "__pyfiji_units__.npy" in members:
+                with zf.open("__pyfiji_units__.npy", "r") as stream:
+                    u_arr = np.asarray(
+                        np.lib.format.read_array(stream, allow_pickle=False)
+                    ).ravel().tolist()
+                if len(u_arr) >= 1 and str(u_arr[0]):
+                    unit = _normalize_unit(str(u_arr[0]))
+                if len(u_arr) >= 4 and str(u_arr[3]):
+                    time_unit = str(u_arr[3])
         fmt = "NPZ"
 
-    axes = {2: "YX", 3: "ZYX", 4: "ZCYX", 5: "TZCYX"}.get(len(shape))
+    if axes is None:
+        axes = {2: "YX", 3: "ZYX", 4: "ZCYX", 5: "TZCYX"}.get(len(shape))
     dims = _dims_from_shape_axes(shape, axes)
     return {
         "path": str(p),
@@ -1669,9 +2396,90 @@ def _inspect_numpy_metadata(p: pathlib.Path) -> dict[str, Any]:
         "dtype": dtype,
         "axes": axes,
         "dims": dims,
-        "voxel_size": {"x": None, "y": None, "z": None, "t": None},
-        "unit": None,
+        "voxel_size": {"x": px, "y": py, "z": pz, "t": pt},
+        "unit": unit,
+        "time_unit": time_unit,
+        "channels": None,
+        "pyramid_levels": 1,
+        "ome_zarr_version": None,
+        "zarr_format": None,
+        "size_bytes": _path_size_bytes(p),
+    }
+
+
+def _inspect_nifti_metadata(p: pathlib.Path) -> dict[str, Any]:
+    is_gz = _is_gzip_file(p, p.name.lower())
+    opener_fn = gzip.open if is_gz else open
+    with opener_fn(p, "rb") as fh:
+        hdr = fh.read(348)
+    meta = _parse_nifti_header(hdr, p.name)
+    shape = meta["np_shape"]
+    axes_str = "".join(meta["axes"])
+    dims = _dims_from_shape_axes(shape, axes_str)
+    dtype_name = "float32" if meta["has_scaling"] else str(meta["dtype"].newbyteorder("=").name)
+    return {
+        "path": str(p),
+        "name": p.name,
+        "format": "NIFTI",
+        "shape": shape,
+        "dtype": dtype_name,
+        "axes": axes_str,
+        "dims": dims,
+        "voxel_size": {"x": meta["px"], "y": meta["py"], "z": meta["pz"], "t": meta["pt"]},
+        "unit": meta["spatial_unit"],
+        "time_unit": meta["temporal_unit"] if meta["pt"] is not None else None,
+        "channels": None,
+        "pyramid_levels": 1,
+        "ome_zarr_version": None,
+        "zarr_format": None,
+        "size_bytes": _path_size_bytes(p),
+    }
+
+
+def _inspect_mrc_metadata(p: pathlib.Path) -> dict[str, Any]:
+    with open(p, "rb") as fh:
+        hdr = fh.read(1024)
+    meta = _parse_mrc_header(hdr, p.name)
+    nx, ny, nz = meta["nx"], meta["ny"], meta["nz"]
+    shape = [nz, ny, nx] if nz > 1 else [ny, nx]
+    axes_str = "ZYX" if nz > 1 else "YX"
+    has_cal = any(v is not None for v in (meta["px"], meta["py"], meta["pz"]))
+    return {
+        "path": str(p),
+        "name": p.name,
+        "format": "MRC",
+        "shape": shape,
+        "dtype": str(meta["dtype"].newbyteorder("=").name),
+        "axes": axes_str,
+        "dims": {"x": nx, "y": ny, "z": nz, "c": 1, "t": 1},
+        "voxel_size": {"x": meta["px"], "y": meta["py"], "z": meta["pz"], "t": None},
+        "unit": "Å" if has_cal else None,
         "time_unit": None,
+        "channels": None,
+        "pyramid_levels": 1,
+        "ome_zarr_version": None,
+        "zarr_format": None,
+        "size_bytes": _path_size_bytes(p),
+    }
+
+
+def _inspect_nrrd_metadata(p: pathlib.Path) -> dict[str, Any]:
+    with open(p, "rb") as fh:
+        meta = _parse_nrrd_header(fh, p.name)
+    shape = meta["np_shape"]
+    axes_str = "".join(meta["axes"])
+    dims = _dims_from_shape_axes(shape, axes_str)
+    return {
+        "path": str(p),
+        "name": p.name,
+        "format": "NRRD",
+        "shape": shape,
+        "dtype": str(meta["native_dtype"].name),
+        "axes": axes_str,
+        "dims": dims,
+        "voxel_size": {"x": meta["px"], "y": meta["py"], "z": meta["pz"], "t": meta["pt"]},
+        "unit": meta["spatial_unit"],
+        "time_unit": meta["time_unit"] if meta["pt"] is not None else None,
         "channels": None,
         "pyramid_levels": 1,
         "ome_zarr_version": None,
@@ -1684,7 +2492,8 @@ def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
     """Inspect image or OME-Zarr store metadata without opening a GUI or loading full pixels.
 
     Supports TIFF / OME-TIFF, OME-Zarr (v0.4 & v0.5), PNG, JPEG, GIF, BMP, WebP, AVI,
-    DICOM, FITS, and NPY/NPZ, returning a clean JSON-serializable metadata dictionary.
+    DICOM, FITS, NPY/NPZ, NIfTI-1 (.nii/.nii.gz), MRC/CCP4 (.mrc/.map), and NRRD (.nrrd),
+    returning a clean JSON-serializable metadata dictionary.
     """
     p = pathlib.Path(path)
     if not p.exists():
@@ -1701,6 +2510,12 @@ def inspect_metadata(path: str | os.PathLike[str]) -> dict[str, Any]:
 
     if lower.endswith((".npy", ".npz")):
         return _inspect_numpy_metadata(p)
+    if lower.endswith((".nii.gz", ".nii")):
+        return _inspect_nifti_metadata(p)
+    if lower.endswith((".mrc", ".map")):
+        return _inspect_mrc_metadata(p)
+    if lower.endswith(".nrrd"):
+        return _inspect_nrrd_metadata(p)
 
     if lower.endswith((".bmp", ".dib", ".webp")):
         return _inspect_pillow_metadata(p)
