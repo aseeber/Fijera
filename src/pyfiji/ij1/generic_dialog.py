@@ -131,6 +131,8 @@ have nothing to read from.
 """
 from __future__ import annotations
 
+import math
+
 from pyfiji.ij1 import macro, recorder
 from pyfiji.ij1.ij import IJ, add_separator, d2s
 # The *same* class, not a parallel one. `Executer.run` re-raises `NotTranscribed` by
@@ -923,6 +925,39 @@ def slider_columns(min_value, max_value, digits):
 
 # -- the cells, and GridBagLayout's two-column anchored case -------------------
 
+class DialogEvent:
+    """`java.awt.AWTEvent` carrier for `DialogListener` / `TextListener` / `ItemListener`."""
+
+    def __init__(self, source=None):
+        self.source = source
+
+    def get_source(self):
+        return self.source
+
+
+class TextEvent(DialogEvent):
+    """`java.awt.event.TextEvent`."""
+
+
+class ItemEvent(DialogEvent):
+    """`java.awt.event.ItemEvent`."""
+
+    def __init__(self, source=None, state_change=None):
+        super().__init__(source)
+        self.state_change = state_change
+
+
+def event_source(event):
+    """Resolve `event.source` (or `event.get_source()`), returning `None` for `None`."""
+    if event is None:
+        return None
+    if hasattr(event, "source"):
+        return event.source
+    if hasattr(event, "get_source"):
+        return event.get_source()
+    return event
+
+
 class Cell:
     """One `add(component, constraints)` call, with the constraints ij1 set.
 
@@ -935,13 +970,15 @@ class Cell:
                  "gridx", "gridy", "gridwidth", "anchor", "insets", "fill",
                  "font", "color", "state", "hgap", "vgap", "align", "browse",
                  "drop_target", "enabled", "grid", "bag", "ipadx", "rows", "action",
-                 "item_listener", "x", "y", "w", "h", "screen_h")
+                 "item_listener", "item_listeners", "text_listener", "text_listeners",
+                 "scrollbars", "caret_position", "x", "y", "w", "h", "screen_h")
 
     def __init__(self, kind, gridx, gridy, gridwidth, anchor, insets,
                  text=None, items=None, columns=None, selected=0, children=(),
                  fill=NONE, font=None, color=None, state=False,
                  hgap=0, vgap=0, align=LEFT, browse=None, drop_target=False, grid=None,
-                 bag=False, ipadx=0, rows=None, action=None, item_listener=None):
+                 bag=False, ipadx=0, rows=None, action=None, item_listener=None,
+                 scrollbars=None, caret_position=0, text_listener=None):
         self.kind = kind
         self.text = text
         self.items = list(items) if items is not None else None
@@ -1060,6 +1097,11 @@ class Cell:
         #: differ, and it is ij1's own difference: an `ActionEvent` from a `Button`
         #: carries nothing the binding does not, and an `ItemEvent` carries the choice.
         self.item_listener = item_listener
+        self.item_listeners = []
+        self.text_listener = text_listener
+        self.text_listeners = []
+        self.scrollbars = scrollbars
+        self.caret_position = caret_position
         self.browse = browse
         #: `tf.setDropTarget(null); new DropTarget(tf, new TextDropTarget(tf))`
         #: (`:308-309`). True on every `addStringField` field and no other, which is
@@ -1076,6 +1118,60 @@ class Cell:
         self.enabled = True
         self.x = self.y = self.w = self.h = None
         self.screen_h = None
+
+    def get_text(self):
+        return self.text
+
+    def set_text(self, text):
+        self.text = "" if text is None else str(text)
+
+    def get_caret_position(self):
+        return self.caret_position
+
+    def set_caret_position(self, pos):
+        if pos < 0:
+            raise ValueError("position less than zero.")
+        cur = self.text or ""
+        self.caret_position = min(int(pos), len(cur))
+
+    def insert(self, text, pos):
+        if text is None:
+            return
+        cur = self.text or ""
+        pos = max(0, min(int(pos), len(cur)))
+        self.text = cur[:pos] + text + cur[pos:]
+        self.caret_position = pos + len(text)
+
+    def add_text_listener(self, listener):
+        if listener is not None:
+            self.text_listeners.append(listener)
+
+    def add_item_listener(self, listener):
+        if listener is not None:
+            self.item_listeners.append(listener)
+
+    def get_selected_item(self):
+        if not self.items or not (0 <= self.selected < len(self.items)):
+            return None
+        return self.items[self.selected]
+
+    def select(self, item_or_index):
+        if not self.items:
+            return
+        if isinstance(item_or_index, int):
+            if 0 <= item_or_index < len(self.items):
+                self.selected = item_or_index
+        elif item_or_index in self.items:
+            self.selected = self.items.index(item_or_index)
+
+    def get_state(self):
+        return self.state
+
+    def set_state(self, state):
+        self.state = bool(state)
+
+    def set_enabled(self, enabled):
+        self.enabled = bool(enabled)
 
     def preferred_size(self, measure):
         if self.kind == "Label":
@@ -1833,6 +1929,8 @@ class GenericDialog:
         #: this is ij1's record of it, kept so that `ij1/` can answer the question ij1
         #: answers without a toolkit. [#623](https://github.com/aseeber/PyFiji/issues/623).
         self.visible = False
+        self.text_listener = None
+        self.item_listener = None
 
     # -- the one getter with a side effect ---------------------------------
     @property
@@ -2014,7 +2112,8 @@ class GenericDialog:
         default_string = d2s(default_value, digits)                  # :191
         tf = Cell("TextField", gridx=RELATIVE, gridy=self._gridy, gridwidth=1,
                   anchor=WEST, insets=row_insets,
-                  text=default_string, columns=columns)
+                  text=default_string, columns=columns,
+                  text_listener=self.text_value_changed)             # :199
         self.number_field.append(tf)
         self.default_values.append(float(default_value))             # :203
         self.default_text.append(default_string)                     # :204
@@ -2101,7 +2200,8 @@ class GenericDialog:
                   # is what a SciJava `File` parameter with no default ports to;
                   # measured as `macro` rows `m5`/`m6`, both `""`.
                   text="" if default_text is None else default_text,
-                  columns=columns, drop_target=True)                 # :308-309
+                  columns=columns, drop_target=True,                 # :308-309
+                  text_listener=self.text_value_changed)             # :297
         self.cells.append(tf)
         self.string_field.append(tf)
         self.default_strings.append(default_text)                    # :307
@@ -2321,6 +2421,7 @@ class GenericDialog:
                 cb = Cell("Checkbox", gridx=0, gridy=0, gridwidth=1, anchor=WEST,
                           insets=(0, 0, 0, 0), text=text,
                           state=bool(default_values[i1]))            # :667-669
+                cb.add_item_listener(self)                           # :670
                 panel_children.append(cb)
                 self.checkbox.append(cb)                             # :668
                 self._save_label(cb, labels[i1])                     # :671-672
@@ -2382,6 +2483,7 @@ class GenericDialog:
             cb = Cell("RadioButton", gridx=0, gridy=0, gridwidth=1, anchor=WEST,
                       insets=(0, 0, 0, 0), text=item,
                       state=item == default_item)                    # :705
+            cb.add_item_listener(self)                               # :706
             panel_children.append(cb)
         panel = Cell("Panel", gridx=0, gridy=0, gridwidth=REMAINDER,  # :722-723
                      anchor=WEST,                                    # :724
@@ -2512,6 +2614,7 @@ class GenericDialog:
         cb = Cell("Checkbox", gridx=gridx, gridy=self._gridy, gridwidth=2,
                   anchor=WEST, insets=row_insets,
                   text=text, state=bool(default_value))
+        cb.add_item_listener(self)                                   # :563
         self.cells.append(cb)
         self.checkbox.append(cb)
         self._save_label(cb, label)
@@ -2869,21 +2972,17 @@ class GenericDialog:
         if text1 is not None and text1.endswith("SCROLLBARS_VERTICAL_ONLY"):   # :836
             scrollbars = self.SCROLLBARS_VERTICAL_ONLY               # :837
             text1 = text1[:-24]                                      # :838
-        if scrollbars != self.SCROLLBARS_NONE:
-            raise NotTranscribed(
-                "a GenericDialog TextArea with scrollbars (GenericDialog.java:832-839): no "
-                "caller of addTextAreas in ImageJ passes the suffix, so the request has "
-                "never been drawn and ui/generic_dialog._widget_for turns both of Qt's "
-                "scrollbars off unconditionally")
         self.text_area1 = Cell(                                      # :841
             "TextArea", gridx=0, gridy=0, gridwidth=1, anchor=WEST, insets=(0, 0, 0, 0),
             text="" if text1 is None else text1, rows=rows, columns=columns,
-            font=TEXT_AREA_FONT)                                     # :840, :843
+            font=TEXT_AREA_FONT, scrollbars=scrollbars,
+            text_listener=self.text_value_changed)                   # :840, :843, :844
         children = [self.text_area1]                                 # :845
         if text2 is not None:                                        # :846
             self.text_area2 = Cell(                                  # :847
                 "TextArea", gridx=0, gridy=0, gridwidth=1, anchor=WEST, insets=(0, 0, 0, 0),
-                text=text2, rows=rows, columns=columns, font=TEXT_AREA_FONT)
+                text=text2, rows=rows, columns=columns, font=TEXT_AREA_FONT,
+                scrollbars=scrollbars)                               # no listener (:847-850)
             children.append(self.text_area2)                         # :850
         self._gridy += 1                                             # :852
         panel = Cell("Panel", gridx=0, gridy=self._gridy,            # :852
@@ -3048,7 +3147,8 @@ class GenericDialog:
         self.slider.append(bar)                                      # :956
 
         tf = Cell("TextField", gridx=1, gridy=0, gridwidth=1, anchor=EAST,
-                  insets=(5, 5, 0, 0), text=default_string, columns=columns)   # :987
+                  insets=(5, 5, 0, 0), text=default_string, columns=columns,
+                  text_listener=self.text_value_changed)             # :987, :990
         self.number_field.append(tf)                                 # :993
         self.slider_indexes.append(len(self.number_field) - 1)       # :994
         self.slider_scales.append(scale)                             # :995
@@ -3101,13 +3201,19 @@ class GenericDialog:
         the rules and the widgets are next door, so what is recorded is the *state* and
         `ui/generic_dialog.py` applies it.
         """
+        if isinstance(event, Cell):
+            event = DialogEvent(source=event)
         everything_ok = True
         for listener in self.dialog_listeners:                       # :1852
             if not everything_ok:
                 break
             try:
                 self.reset_counters()                                # :1854
-                if not listener.dialog_item_changed(self, event):     # :1857
+                if callable(listener) and not hasattr(listener, "dialog_item_changed"):
+                    ok = listener(self, event)
+                else:
+                    ok = listener.dialog_item_changed(self, event)   # :1857
+                if not ok:
                     everything_ok = False                            # :1858
             except Exception as exc:                                 # :1859-1863
                 IJ.beep()
@@ -3117,6 +3223,69 @@ class GenericDialog:
         if self.preview_checkbox is not None:
             self.preview_checkbox.enabled = everything_ok            # :1870
         return everything_ok
+
+    def notify_dialog_listeners(self, event=None):
+        """Notify registered `DialogListener`s with `event` (resolving `event.source`)."""
+        return self.notify_listeners(event)
+
+    def text_value_changed(self, event):
+        """textValueChanged(TextEvent), GenericDialog.java:1723-1739."""
+        if isinstance(event, Cell):
+            event = TextEvent(source=event)
+        self.notify_listeners(event)                                 # :1724
+        if not self.slider:                                          # :1725
+            return
+        source = event_source(event)                                 # :1726
+        for i, bar in enumerate(self.slider):                        # :1727
+            index = self.slider_indexes[i]                           # :1728
+            tf = self.number_field[index]
+            if source is tf:                                         # :1729
+                try:
+                    value = float(tf.text)                           # :1731
+                except (TypeError, ValueError):
+                    value = float("nan")
+                if value == value:                                   # :1732
+                    scale = self.slider_scales[i]                    # :1734
+                    bar.selected = int(math.floor(value * scale + 0.5))  # :1735
+
+    def item_state_changed(self, event):
+        """itemStateChanged(ItemEvent), GenericDialog.java:1741-1743."""
+        if isinstance(event, Cell):
+            event = ItemEvent(source=event)
+        self.notify_listeners(event)                                 # :1742
+
+    def notify_text_listeners(self, source_or_event):
+        """Deliver a `TextEvent` to `source`'s `text_listener` and `text_listeners`."""
+        event = (source_or_event if isinstance(source_or_event, DialogEvent)
+                 else TextEvent(source=source_or_event))
+        source = event_source(event)
+        if source is None:
+            return
+        for listener in list(source.text_listeners):
+            if hasattr(listener, "text_value_changed"):
+                listener.text_value_changed(event)
+            else:
+                listener(event)
+        if source.text_listener is not None:
+            if hasattr(source.text_listener, "text_value_changed"):
+                source.text_listener.text_value_changed(event)
+            else:
+                source.text_listener(event)
+
+    def notify_item_listeners(self, source_or_event):
+        """Deliver an `ItemEvent` to `source`'s `item_listener` and `item_listeners`."""
+        event = (source_or_event if isinstance(source_or_event, DialogEvent)
+                 else ItemEvent(source=source_or_event))
+        source = event_source(event)
+        if source is None:
+            return
+        if source.item_listener is not None:
+            source.item_listener()
+        for listener in list(source.item_listeners):
+            if hasattr(listener, "item_state_changed"):
+                listener.item_state_changed(event)
+            else:
+                listener(event)
 
     def get_message(self):
         """getMessage, GenericDialog.java:1648-1651 — the **last** `addMessage`'s label.
@@ -3228,6 +3397,7 @@ class GenericDialog:
             selected = 0                                            # :767-767
         ch = Cell("Choice", gridx=RELATIVE, gridy=self._gridy, gridwidth=1,
                   anchor=WEST, insets=row_insets, items=items, selected=selected)
+        ch.add_item_listener(self)                                   # :761
         self.cells.append(ch)
         self.choice.append(ch)
         self.default_choice_indexes.append(selected)                # :773
@@ -3564,7 +3734,9 @@ class GenericDialog:
         same line and stays absent: `GenericDialog.instance` is a static this port does not
         keep, as `non_blocking_generic_dialog`'s module docstring records.
         """
-        self.visible = False                                         # :1940
+        self.visible = False
+        self.text_listener = None
+        self.item_listener = None                                         # :1940
         if not self.macro:                                           # :1943
             self.recorder_on = recorder.recording                    # :1944
         self.reset_counters()                                        # :1947
