@@ -185,7 +185,6 @@ from pyfiji.ij1 import macro, window_manager, yes_no_cancel_dialog
 from pyfiji.ij1 import roi as roi_module
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.overlay import Overlay
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 _UNSET = object()
@@ -243,9 +242,8 @@ BUTTON_LABELS = (
 )
 
 #: `:177-200`, the twenty-four items of the `More »` popup, in the order
-#: `addPopupItem` takes them. Every one of them refuses — see `BUTTON_REFUSALS` — and they are
-#: declared anyway, because the popup is a widget `showWindow:150` builds and a window that
-#: did not build it would be a different window from Fiji's by one menu.
+#: `addPopupItem` takes them. Declared in Fiji's exact popup order (`RoiManager.java:177-200`)
+#: so `showWindow:150` builds the exact menu and `action_performed` dispatches every item.
 POPUP_ITEMS = (
     "Open...", "Save...", "Fill", "Draw", "AND", "OR (Combine)",   # :177-182
     "XOR", "Split", "Add Particles", "Multi Measure", "Multi Plot",  # :183-187
@@ -303,11 +301,15 @@ instance = None
 #: (`:101`) and by `open`, `open_zip`, `save_one`, `save_multiple`, and `_save_zip`.
 error_message = None
 
-#: `:57-59`, `:66` — static `multiMeasure` state, `restoreCentered`, and cached result tables.
+#: `:57-59`, `:66`, `:77-80` — static `multiMeasure`, `restoreCentered`, `scale`, `rotate`, and cached tables.
 _measure_all = True                                               # :57
 _one_per_slice = True                                             # :58
 restore_centered = False                                          # :59
 _mm_results = None                                                # :66
+_angle = 45.0                                                     # :77
+_xscale = 1.5                                                     # :78
+_yscale = 1.5                                                     # :79
+_scale_centered = True                                            # :80
 _mm_results2 = None                                               # :66
 
 #: `:1826` — remembered checkbox states for `removePositions(SHOW_DIALOG)`.
@@ -777,6 +779,11 @@ class RoiManager:
         #: that state and `text_panel.TextPanel.parent` is the same field for the same reason.
         self.window = None
         self.restore_centered = restore_centered                  # :59
+        self.translate_x = 10.0                                   # :71
+        self.translate_y = 10.0                                   # :72
+        self.multi_crop_show = True                               # :74
+        self.multi_crop_save = False                              # :75
+        self.multi_crop_format_index = 0                          # :76
         #: `:68`, `private boolean allowRecording`, set around `actionPerformed` (:215/:292)
         #: so button presses record macro lines where `runCommand` does not.
         self.allow_recording = False                              # :68
@@ -2601,26 +2608,11 @@ class RoiManager:
 
     # -- the three input paths a click takes, :210-340 and :2838-2892 ------
     def action_performed(self, label):
-        """actionPerformed(ActionEvent), RoiManager.java:210-293 — the button and popup
+        """actionPerformed(ActionEvent), `RoiManager.java:210-293` — the button and popup
         dispatcher, by `getActionCommand()`.
 
-        **Thirty-four** `command.equals` tests over one string — `grep -c "command.equals"`
-        over `:210-293` — of which this port answers **four**: `Add [t]`, `Delete`, `Deselect`
-        and `More »`, whose body is a widget placement `ui/roi_manager.py` owns. The rest
-        raise out of `BUTTON_REFUSALS` and `_popup_refusal`, which is why those are tables: a
-        ladder of thirty-four arms with twenty-nine raises in it is unreadable, and a reader
-        asking *what can this window do* should be able to count a dict.
-
-        `allowRecording = true` (`:215`) and its clear at `:292` bracket the whole method so
-        that a button press records a macro line where the same verb reached from
-        `runCommand` does not. PyFiji has no `Recorder`; the bracket is named here because it
-        is the only thing the first and last statements of this method do.
-
-        **`e.getActionCommand()` is the label and not the verb**, which is why this takes a
-        string and `run_command` takes another: the same action has two spellings
-        (`"Add [t]"` here, `"add"` there) and ij1 keeps them apart on purpose — `:217` calls
-        `runCommand("add")` rather than adding, so the button goes through the macro door and
-        the macro door does not go through the button.
+        All 34 `command.equals` arms (`:216-291`) — 9 buttons and 24 `POPUP_ITEMS`
+        plus `"\\"Show All\\" Color..."` — are wired.
         """
         if label is None:                                         # :212
             return                                                # :213
@@ -2667,40 +2659,41 @@ class RoiManager:
                 self.and_()                                       # :255
             elif label == "XOR":                                  # :256
                 self.xor()                                        # :257
+            elif label == "Add Particles":                        # :258
+                self.add_particles()                              # :259
             elif label == "Multi Measure":                        # :260
                 self.multi_measure("")                            # :261
             elif label == "Multi Plot":                           # :262
                 self.multi_plot()                                 # :263
+            elif label == "Multi Crop":                           # :264
+                self.multi_crop()                                 # :265
             elif label == "Sort":                                 # :266
                 self.sort()                                       # :267
+            elif label == "Specify...":                           # :268
+                self.specify()                                    # :269
             elif label == "Remove Positions...":                  # :270
                 self.remove_positions(SHOW_DIALOG)                # :271
+            elif label == "Labels...":                            # :272
+                self.labels()                                     # :273
             elif label == "List":                                 # :274
                 self.list_rois()                                  # :275
             elif label == "Interpolate ROIs":                     # :276
                 self.interpolate_rois()                           # :277
-            elif label in POPUP_ITEMS:
-                raise NotTranscribed(self._popup_refusal(label))
-            # `:290-291` — ij1's ladder has no `else`, so a label none of the thirty-four matches
-            # does nothing at all. `overlay_commands.OverlayCommands.run` found the same shape and
-            # took the same reading: silence is the transcription.
+            elif label == "Scale...":                             # :278
+                self.scale()                                      # :279
+            elif label == "Rotate...":                            # :280
+                self.rotate()                                     # :281
+            elif label == "Translate...":                         # :282
+                self.translate()                                  # :283
+            elif label == "Help":                                 # :284
+                self.help()                                       # :285
+            elif label == "Options...":                           # :286
+                self.options()                                    # :287
+            elif label == "ROI Manager Action":                   # :290
+                IJ.run(label)                                     # :291
+            # `:290-291` — ij1's ladder has no `else`, so an unknown label does nothing.
         finally:
             self.allow_recording = False                          # :292
-
-    @staticmethod
-    def _popup_refusal(label):
-        """The sentence for one of the twenty-four `More »` items.
-
-        Six of them are a method of this class and `POPUP_METHODS` names it; the other
-        eighteen reach somewhere else entirely — `ij.plugin.RoiInterpolator`, `IJ.run`, a
-        browser — and are named by the item rather than by a method, because naming a method
-        that is not this class's would make `claim_audit` read the sentence as a claim about a
-        class PyFiji might already have.
-        """
-        if label in POPUP_METHODS:
-            return f"PyFiji has no {POPUP_METHODS[label]} yet"
-        return (f"PyFiji has no ROI Manager More >> {label} item, one of the twenty-four "
-                f"RoiManager.addPopupMenu installs at RoiManager.java:177-200 yet")
 
     def item_state_changed(self, source, state):
         """itemStateChanged(ItemEvent), RoiManager.java:301-340 — the two checkboxes.
@@ -3124,21 +3117,277 @@ class RoiManager:
                     )
                 recorder.record("roiManager", "Set Line Width", int(line_width))  # :1640
 
-    def translate(self, dx, dy):
-        """`translate(double, double)`, `RoiManager.java:2509-2517`."""
+    def add_particles(self):
+        """`addParticles()`, `RoiManager.java:1796-1800`."""
+        err = IJ.run_macro_file("ij.jar:AddParticles", None)      # :1797
+        if err:                                                   # :1798
+            self.error(err)                                       # :1799
+
+    def specify(self):
+        """`specify()`, `RoiManager.java:1820-1824`."""
+        try:
+            IJ.run("Specify...")                                  # :1821
+        except Exception:                                         # :1822
+            return
+        self.run_command("add")                                   # :1823
+
+    def help(self):
+        """`help()`, `RoiManager.java:1899-1902`."""
+        from pyfiji.ij1 import ij as ij_mod                       # noqa: PLC0415
+
+        IJ.run("URL...", f"url={ij_mod.URL2}/docs/menus/analyze.html#manager")  # :1900-1901
+
+    def labels(self):
+        """`labels()`, `RoiManager.java:1904-1916`."""
+        from pyfiji.ij1 import overlay_labels, prefs              # noqa: PLC0415
+
+        imp = WindowManager.current_image                         # :1905
+        if imp is not None:                                       # :1906
+            self.show_all_state = True                            # :1907
+            self.labels_state = True                              # :1908
+            self.show_all(LABELS)                                 # :1909
+            self._display()
+        try:
+            IJ.run("Labels...")                                   # :1912
+        except Exception:                                         # :1913
+            pass
+        default_overlay = overlay_labels.create_overlay()         # :1914
+        prefs.use_names_as_labels = default_overlay.get_draw_names()  # :1915
+
+    def options(self):
+        """`options()`, `RoiManager.java:1918-1959`."""
+        global restore_centered
+
+        from pyfiji.ij1 import prefs, recorder                    # noqa: PLC0415
+        from pyfiji.ij1.generic_dialog import GenericDialog       # noqa: PLC0415
+
+        gd = GenericDialog("Options")                             # :1920
+        gd.add_checkbox('Associate "Show All" ROIs with slices',  # :1922
+                        prefs.show_all_slice_only)
+        gd.add_checkbox("Restore ROIs centered", restore_centered)  # :1923
+        gd.add_checkbox("Use ROI names as labels",                # :1924
+                        prefs.use_names_as_labels)
+        gd.show_dialog()                                          # :1925
+        if gd.was_canceled:                                       # :1926
+            return                                                # :1929
+        prefs.set(prefs.SHOW_ALL_SLICE_ONLY, gd.get_next_boolean())  # :1931
+        restore_centered = gd.get_next_boolean()                  # :1932
+        self.restore_centered = restore_centered
+        prefs.use_names_as_labels = gd.get_next_boolean()         # :1933
+        imp = WindowManager.current_image                         # :1934
+        if imp is not None:                                       # :1935
+            overlay = imp.overlay                                 # :1936
+            if overlay is None:                                   # :1937
+                ic = imp.get_canvas()                             # :1938
+                if ic is not None:                                # :1939
+                    overlay = ic.show_all_list                    # :1940
+            if overlay is not None:                               # :1942
+                overlay.draw_names(prefs.use_names_as_labels)     # :1943
+                self._set_overlay(imp, overlay)                   # :1944
+            else:
+                imp.draw()                                        # :1946
+        if self._record():                                        # :1948
+            s_slice = str(prefs.show_all_slice_only).lower()
+            s_cent = str(restore_centered).lower()
+            s_names = str(prefs.use_names_as_labels).lower()
+            if recorder.script_mode():                            # :1949-1952
+                recorder.record_string(
+                    f"Prefs.showAllSliceOnly = {s_slice};\n"
+                    f"RoiManager.restoreCentered({s_cent});\n"
+                    f"Prefs.useNamesAsLabels = {s_names};\n"
+                )
+            else:                                                 # :1953-1957
+                recorder.record_string(
+                    f"RoiManager.associateROIsWithSlices({s_slice});\n"
+                    f"RoiManager.restoreCentered({s_cent});\n"
+                    f"RoiManager.useNamesAsLabels({s_names});\n"
+                )
+
+    def scale(self, xscale=None, yscale=None, centered=None):
+        """`scale()` (`RoiManager.java:2407-2425`) and `scale(double, double, boolean)` (`:2427-2435`)."""
+        global _xscale, _yscale, _scale_centered
+
+        if xscale is None and yscale is None:                     # :2407-2425
+            from pyfiji.ij1 import recorder                       # noqa: PLC0415
+            from pyfiji.ij1.generic_dialog import GenericDialog   # noqa: PLC0415
+
+            gd = GenericDialog("Scale")                           # :2408
+            gd.add_numeric_field("X scale factor:", _xscale, 2, 4, "")  # :2409
+            gd.add_numeric_field("Y scale factor:", _yscale, 2, 4, "")  # :2410
+            gd.add_checkbox("Centered", _scale_centered)          # :2411
+            gd.show_dialog()                                      # :2412
+            if gd.was_canceled:                                   # :2413
+                return                                            # :2414
+            _xscale = gd.get_next_number()                        # :2415
+            _yscale = gd.get_next_number()                        # :2416
+            _scale_centered = gd.get_next_boolean()               # :2417
+            self.scale(_xscale, _yscale, _scale_centered)         # :2418
+            if self._record():                                    # :2419
+                s_cent = str(_scale_centered).lower()
+                if recorder.script_mode():
+                    recorder.record_call(
+                        f"rm.scale({_xscale}, {_yscale}, {s_cent});"
+                    )                                             # :2421
+                else:
+                    recorder.record_string(
+                        f"RoiManager.scale({_xscale}, {_yscale}, {s_cent});\n"
+                    )                                             # :2423
+            return
+        from pyfiji.ij1 import roi_scaler                         # noqa: PLC0415
+
+        xs = _xscale if xscale is None else float(xscale)
+        ys = _yscale if yscale is None else float(yscale)
+        cent = _scale_centered if centered is None else bool(centered)
+        indexes = self.get_indexes()                              # :2428
+        for idx in indexes:                                       # :2429
+            roi = self.rois[idx]                                  # :2430
+            roi2 = roi_scaler.scale(roi, xs, ys, cent)            # :2431
+            self.rois[idx] = roi2                                 # :2432
+        self.update_show_all()                                    # :2434
+
+    def rotate(self, angle=None, xcenter=None, ycenter=None):
+        """`rotate()` (`:2437-2469`), `rotate(double)` (`:2471-2473`), `rotate(double, double, double)` (`:2475-2489`)."""
+        global _angle
+        import math                                               # noqa: PLC0415
+
+        if angle is None:                                         # :2437-2469
+            from pyfiji.ij1 import recorder                       # noqa: PLC0415
+            from pyfiji.ij1.generic_dialog import GenericDialog   # noqa: PLC0415
+
+            xc = float("nan")                                     # :2438
+            yc = float("nan")                                     # :2439
+            gd = GenericDialog("Rotate")                          # :2440
+            gd.add_numeric_field("Angle:", _angle, 2, 5, "degrees")  # :2441
+            gd.add_checkbox("Rotate around image center", False)  # :2442
+            gd.show_dialog()                                      # :2443
+            if gd.was_canceled:                                   # :2444
+                return                                            # :2445
+            _angle = gd.get_next_number()                         # :2446
+            if _angle == 0.0:                                     # :2447
+                return                                            # :2448
+            around_img = gd.get_next_boolean()                    # :2449
+            imp = WindowManager.current_image                     # :2450
+            if imp is not None and around_img:                    # :2451
+                xc = imp.width / 2.0                              # :2452
+                yc = imp.height / 2.0                             # :2453
+            self.rotate(_angle, xc, yc)                           # :2455
+            if self._record():                                    # :2456
+                if recorder.script_mode():
+                    if math.isnan(xc):
+                        recorder.record_call(f"rm.rotate({_angle});")
+                    else:
+                        recorder.record_call(
+                            f"rm.rotate({_angle}, {xc}, {yc});"
+                        )
+                else:
+                    if math.isnan(xc):
+                        recorder.record_string(f"RoiManager.rotate({_angle});\n")
+                    else:
+                        recorder.record_string(
+                            f"RoiManager.rotate({_angle}, {xc}, {yc});\n"
+                        )
+            return
+        from pyfiji.ij1 import roi_rotator                        # noqa: PLC0415
+
+        ang = float(angle)
+        xc = float("nan") if xcenter is None else float(xcenter)
+        yc = float("nan") if ycenter is None else float(ycenter)
+        use_roi_center = math.isnan(xc) or math.isnan(yc)         # :2476
+        indexes = self.get_indexes()                              # :2477
+        for idx in indexes:                                       # :2478
+            roi = self.rois[idx]                                  # :2479
+            if use_roi_center:                                    # :2480
+                r_xc, r_yc = roi.get_rotation_center()            # :2481-2483
+            else:
+                r_xc, r_yc = xc, yc
+            roi2 = roi_rotator.rotate(roi, ang, r_xc, r_yc)       # :2485
+            if roi2 is not None:
+                self.rois[idx] = roi2                             # :2486
+        self.update_show_all()                                    # :2488
+
+    def translate(self, dx=None, dy=None):
+        """`translate()` (`RoiManager.java:2491-2507`) and `translate(double, double)` (`:2509-2517`)."""
+        if dx is None and dy is None:                             # :2491-2507
+            from pyfiji.ij1 import recorder                       # noqa: PLC0415
+            from pyfiji.ij1.generic_dialog import GenericDialog   # noqa: PLC0415
+
+            gd = GenericDialog("Translate")                       # :2492
+            gd.add_numeric_field("X offset (pixels): ", self.translate_x, 0)  # :2493
+            gd.add_numeric_field("Y offset (pixels): ", self.translate_y, 0)  # :2494
+            gd.show_dialog()                                      # :2495
+            if gd.was_canceled:                                   # :2496
+                return                                            # :2497
+            self.translate_x = gd.get_next_number()               # :2498
+            self.translate_y = gd.get_next_number()               # :2499
+            self.translate(self.translate_x, self.translate_y)    # :2500
+            if self._record():                                    # :2501
+                if recorder.script_mode():
+                    recorder.record_call(
+                        f"rm.translate({self.translate_x}, {self.translate_y});"
+                    )
+                else:
+                    recorder.record(
+                        "RoiManager.translate",
+                        int(self.translate_x), int(self.translate_y),
+                    )
+            return
         rois = self.get_selected_rois_as_array()                  # :2511
-        for roi in rois:                                          # :2512
-            roi.translate(dx, dy)                                 # :2513
+        for i in range(len(rois)):                                # :2512
+            rois[i].translate(dx, dy)                             # :2513
         imp = WindowManager.current_image                         # :2514
         if imp is not None:                                       # :2515
             imp.draw()                                            # :2516
 
-    def multi_crop(self, directory: str, options: str = ""):
-        """`multiCrop(String, String)`, `RoiManager.java:1380-1421`."""
+    def multi_crop(self, directory: str | None = None, options: str = ""):
+        """`multiCrop()` (`:1338-1378`) and `multiCrop(String, String)` (`RoiManager.java:1380-1421`)."""
         import os
         import numpy as np
         from pyfiji.ij1 import ij as ij_module  # noqa: PLC0415
         from pyfiji.ij1 import image_stack, overlay as overlay_module  # noqa: PLC0415
+
+        if directory is None:                                     # :1338-1378
+            from pyfiji.ij1 import prefs, recorder                # noqa: PLC0415
+            from pyfiji.ij1.generic_dialog import GenericDialog   # noqa: PLC0415
+
+            imp = self.get_image()                                # :1339
+            if imp is None:                                       # :1340
+                return                                            # :1341
+            indexes = self.get_indexes()                          # :1342
+            n = len(indexes)                                      # :1343
+            default_dir = IJ.get_directory("downloads") or ""
+            directory_val = prefs.get(MULTI_CROP_DIR, default_dir + "stack/")  # :1344
+            formats = ["tif", "png", "jpg"]                       # :1345
+            gd = GenericDialog("Multi Crop")                      # :1346
+            gd.set_insets(5, 0, 0)                                # :1347
+            gd.add_directory_field("Dir:", directory_val)         # :1348
+            gd.set_insets(2, 70, 10)                              # :1349
+            gd.add_message("drag and drop target")                # :1350
+            gd.add_choice("Format:", formats,                     # :1351
+                          formats[self.multi_crop_format_index])
+            gd.add_checkbox(f"Show {n} cropped images:", self.multi_crop_show)  # :1352
+            gd.add_checkbox(f"Save {n} cropped images:", self.multi_crop_save)  # :1353
+            gd.show_dialog()                                      # :1354
+            if gd.was_canceled:                                   # :1355
+                return                                            # :1356
+            directory_val = IJ.add_separator(gd.get_next_string())  # :1357-1358
+            prefs.set(MULTI_CROP_DIR, directory_val)              # :1359
+            self.multi_crop_format_index = gd.get_next_choice_index()  # :1360
+            fmt = formats[self.multi_crop_format_index]           # :1361
+            self.multi_crop_show = gd.get_next_boolean()          # :1362
+            self.multi_crop_save = gd.get_next_boolean()          # :1363
+            opts = ""                                             # :1364
+            if self.multi_crop_show:                              # :1365
+                opts += " show"
+            if self.multi_crop_save:                              # :1366-1368
+                opts += f" save {fmt}"
+            if self._record():                                    # :1370
+                fixed = recorder.fix_path(directory_val)          # :1371
+                if recorder.script_mode():
+                    recorder.record_call(f'rm.multiCrop("{fixed}", "{opts}");')
+                else:
+                    recorder.record("RoiManager.multiCrop", fixed, opts)
+            self.multi_crop(directory_val, opts)                  # :1377
+            return
 
         imp = self.get_image()                                    # :1381
         if imp is None:                                           # :1382-1383

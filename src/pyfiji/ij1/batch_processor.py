@@ -98,8 +98,8 @@ NOT TRANSCRIBED
   this module's.** `open` below calls the method and the method refuses, which is one
   object for one absence; what changed here is that the arm has a caller for the first
   time, and #604's *"no caller in this tree reaches it"* was corrected in the same commit.
-* `itemStateChanged`'s insert (`:341-345`) and the fourteen bodies above it —
-  `SNIPPET_ABSENT`. The listener registers at `:141` and refuses when it fires.
+* ~~`itemStateChanged`'s insert (`:341-345`) and the fourteen bodies above it~~ —
+  transcribed in `item_state_changed` and `open_macro_from_jar` (`:309-367`).
 * `:380-382`'s thread — `TEST_THREAD_DIVERGENCE`, a divergence and not an absence.
 
 WHAT RUNS, AND WHAT A CLICK ON EACH BUTTON SAYS
@@ -113,7 +113,7 @@ the defaults reproduces the committed cell, and each button answers for itself:
     Test              `run_test`; empty text area logs and returns, else runs macro on 1st image
     Open...           OPEN_TEXT_FILE_ABSENT, at its first statement
     Save...           reads the text area, then calls `IJ.save_string(macro, "")`
-    Add macro code:   SNIPPET_ABSENT, except for `[Select from list]`, which ij1 ignores
+    Add macro code:   inserts the selected snippet (or `TimeStamp.ijm`) at caret; ignores `[Select from list]`
 """
 from __future__ import annotations
 
@@ -270,27 +270,80 @@ TEXT_AREA_COLUMNS = 60
 INPUT_FOLDER_TITLE = "Input Folder"
 OUTPUT_FOLDER_TITLE = "Output Folder"
 
-#: `:341-345` — `itemStateChanged`'s three statements, and the fourteen snippet bodies
-#: at `:313-340` that feed them.
-#:
-#: **The bodies are not transcribed, and that is this module's own standing rule rather
-#: than a shortcut**: `CODE` above says *"a list of strings nothing can insert would be a
-#: store pretending to be a mechanism"*, and fourteen macro bodies nothing can insert is
-#: the same store one level larger. What makes them uninsertable is `:343` —
-#: `ta.insert(code, ta.getCaretPosition())`. `generic_dialog.get_text_area1` hands back
-#: the `Cell`, whose `text` is `getText()`, and a caret is a property of the **widget**:
-#: `ui/generic_dialog` writes a cell's text onto a `QPlainTextEdit` and reads it back,
-#: and nothing carries a cursor in either direction.
-#:
-#: `"Timestamp"` is a fifteenth absence behind this one — `openMacroFromJar("TimeStamp.ijm")`
-#: (`:324`, `:348-367`) reads `/macros/TimeStamp.ijm` off the classpath, and ij1's own
-#: answer for a missing resource is `null`, which `:341` then skips.
-SNIPPET_ABSENT = (
-    "java.awt.TextArea.insert(String,int) and getCaretPosition (BatchProcessor.java:343), "
-    "which is where itemStateChanged:309-346 puts the snippet it picked. "
-    "generic_dialog.get_text_area1 answers the Cell and a Cell carries text without a "
-    "caret, so the fourteen bodies at :313-340 and openMacroFromJar's TimeStamp.ijm "
-    "(:324, :348-367) are behind this one statement")
+#: `:324`, `:348-367` — `/macros/TimeStamp.ijm` from the ImageJ jar, embedded so
+#: `open_macro_from_jar("TimeStamp.ijm")` resolves without requiring `build/ij1src` on disk.
+TIME_STAMP_MACRO = (
+    "x=20; y=30; size=18;\n"
+    "interval=1; //seconds\n"
+    "i = floor(i*interval); // 'i' is the image index\n"
+    'setFont("SansSerif", size, "antialiased");\n'
+    'setColor("white");\n'
+    's = ""+pad(floor(i/3600))+":"+pad(floor((i/60)%60))+":"+pad(i%60);\n'
+    "drawString(s, x, y);\n"
+    "function pad(n) {\n"
+    "  str = toString(n);\n"
+    '  if (lengthOf(str)==1) str="0"+str;\n'
+    "  return str;\n"
+    "}\n\n"
+)
+
+#: Embedded jar macro resources resolved by `open_macro_from_jar`.
+JAR_MACROS = {
+    "TimeStamp.ijm": TIME_STAMP_MACRO,
+}
+
+#: `:313-340` — the thirteen inline macro snippets `item_state_changed` inserts (`"Timestamp"`
+#: loads `TimeStamp.ijm` via `open_macro_from_jar`, `CODE[0]` maps to `None`).
+CODE_SNIPPETS = {
+    "Convert to RGB": 'run("RGB Color");\n',                                            # :314
+    "Measure": 'run("Measure");\n',                                                     # :316
+    "Resize": 'run("Size...", "width=512 height=512 interpolation=Bicubic");\n',        # :318
+    "Scale": (                                                                          # :320
+        "scale=1.5;\nw=getWidth*scale; h=getHeight*scale;\n"
+        'run("Size...", "width=w height=h interpolation=Bilinear");\n'
+    ),
+    "Label": (                                                                          # :322
+        'setFont("SansSerif", 18, "antialiased");\nsetColor("red");\n'
+        'drawString("Hello", 20, 30);\n'
+    ),
+    "Crop": (                                                                           # :326
+        "makeRectangle(getWidth/4, getHeight/4, getWidth/2, getHeight/2);\n"
+        'run("Crop");\n'
+    ),
+    "Add Border": (                                                                     # :328
+        "border=25;\nw=getWidth+border*2; h=getHeight+border*2;\n"
+        'run("Canvas Size...", "width=w height=h position=Center zero");\n'
+    ),
+    "Invert": 'run("Invert");\n',                                                       # :330
+    "Gaussian Blur": 'run("Gaussian Blur...", "sigma=2");\n',                           # :332
+    "Unsharp Mask": 'run("Unsharp Mask...", "radius=1 mask=0.60");\n',                  # :334
+    "Show File Info": (                                                                 # :336
+        "path=File.directory+File.name;\ndate=File.dateLastModified(path);\n"
+        'size=File.length(path);\nprint(i+", "+getTitle+", "+date+", "+size);\n'
+    ),
+    "Max Dimension": (                                                                  # :338
+        "max=2048;\nw=getWidth; h=getHeight;\nsize=maxOf(w,h);\nif (size>max) {\n"
+        '  scale = max/size;\n  w*=scale; h*=scale;\n'
+        '  run("Size...", "width=w height=h interpolation=Bicubic average");\n}'
+    ),
+    "Print Index and Title": (                                                          # :340
+        'if (i==0) print("\\\\Clear"); print(IJ.pad(i,4)+": "+getTitle());\n'
+    ),
+}
+
+
+def open_macro_from_jar(name):
+    """openMacroFromJar(String), BatchProcessor.java:348-367."""
+    from pyfiji.ij1.macro_runner import MACROS_DIR
+
+    path = os.path.join(MACROS_DIR, name)
+    if os.path.exists(path):                                  # :353-362
+        try:
+            with open(path, encoding="latin-1", newline="") as handle:
+                return handle.read()
+        except OSError:
+            return None
+    return JAR_MACROS.get(name)                               # :354
 
 #: `:380-382` — the *Test* button's thread, and **the one PyFiji divergence this row
 #: ships with.**
@@ -315,20 +368,6 @@ TEST_THREAD_DIVERGENCE = (
     "BatchProcessor.java:380-382 starts the Test button's work on a background thread "
     "named BatchTest at two priorities below the caller; action_performed calls run_test "
     "directly.")
-
-
-def _refuse_snippet(item):
-    """`item_state_changed`'s raiser, `:343`. See `SNIPPET_ABSENT`.
-
-    **It names the snippet the reader picked**, which the other three raisers here have
-    no counterpart for: the other absences are one statement each and this one stands in
-    front of fifteen arms. `"[Select from list]"` is the fifteenth and matches nothing
-    (`:312`'s `code` stays `null`, `:341` skips the insert), so it is answered as ij1
-    answers it — with nothing at all — rather than refused.
-    """
-    if item == CODE[0]:                                       # :312, :341
-        return
-    raise NotTranscribed(f"PyFiji has no {SNIPPET_ABSENT} yet, so {item!r} inserts nothing")
 
 
 #: `:133`. Named because `TEXT_AREA_ROWS` above is otherwise a number with no provenance.
@@ -855,35 +894,19 @@ class BatchProcessor:
         if self.macro != "":                                  # :404
             IJ.save_string(self.macro, "")                    # :405
 
-    def item_state_changed(self):
-        """itemStateChanged(ItemEvent), BatchProcessor.java:309-346 — a refusal.
-
-            Choice choice = (Choice)e.getSource();
-            String item = choice.getSelectedItem();
-            String code = null;
-            if (item.equals("Convert to RGB")) code = "run(\\"RGB Color\\");\\n";
-            ... fourteen more ...
-            if (code!=null) {
-                TextArea ta = gd.getTextArea1();
-                ta.insert(code, ta.getCaretPosition());
-                if (IJ.isMacOSX()) ta.requestFocus();
-            }
-
-        **Registered at `:141` and refused here**, which is the pair this method exists
-        as: the listener has to attach for `showDialog` to finish, and attaching a
-        listener whose body is absent is only honest if the body says so when it fires.
-        It does, by name, through `ui/generic_dialog._caller_item_state_changed`'s
-        handler — so picking a snippet reports `SNIPPET_ABSENT` and the dialog goes on,
-        which is what AWT does with a listener that throws.
-
-        The selected item is read off the cell rather than off an event
-        (`Cell.item_listener`'s docstring on the one way that seam differs from
-        `action`), and it is read **here** rather than in the raiser so that the arm a
-        reader took is in the traceback's locals when the refusal fires.
-        """
-        choice = self.gd.get_choices()[1]                     # :310
+    def item_state_changed(self, event=None):
+        """itemStateChanged(ItemEvent), BatchProcessor.java:309-346."""
+        choice = generic_dialog.event_source(event)           # :310
+        if choice is None or not hasattr(choice, "items"):
+            choice = self.gd.get_choices()[1]                 # :137-138
         item = choice.items[choice.selected]                  # :311
-        _refuse_snippet(item)                                 # :312-345
+        if item == "Timestamp":                               # :323-324
+            code = open_macro_from_jar("TimeStamp.ijm")
+        else:
+            code = CODE_SNIPPETS.get(item)                    # :312-340
+        if code is not None:                                  # :341
+            ta = self.gd.get_text_area1()                     # :342
+            ta.insert(code, ta.get_caret_position())          # :343
 
     def run_test(self):
         """run(), BatchProcessor.java:412-447 — **the `Runnable`, and not `run(String)`.**"""

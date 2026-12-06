@@ -1,6 +1,6 @@
-"""Real-world 120-macro ImageJ (.ijm) community corpus & benchmark harness.
+"""Real-world 140-macro ImageJ (.ijm) community corpus & benchmark harness.
 
-Runs 120 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
+Runs 140 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
 against deterministically generated synthetic microscopy images in temporary
 directories (no binary fixtures committed to git; never touches user prefs or
 Fiji.app; never opens any GUI window).
@@ -302,9 +302,13 @@ def reset_pyfiji_state() -> None:
     """Clean all per-macro ImageJ state between runs for strict isolation."""
     from pyfiji.ij1 import (
         analyzer,
+        batch_processor,
         calibrator,
+        color_processor,
         fractal_box_counter as fbc,
         functions as functions_mod,
+        gel_analyzer,
+        histogram as histogram_mod,
         image_converter,
         image_plus,
         image_processor,
@@ -318,8 +322,11 @@ def reset_pyfiji_state() -> None:
         plot_window,
         prefs,
         profile_plot,
+        roi as roi_mod,
         roi_manager as rm_mod,
+        threshold_adjuster as ta_mod,
         thresholder as thresholder_mod,
+        toolbar,
     )
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.window_manager import WindowManager
@@ -338,11 +345,20 @@ def reset_pyfiji_state() -> None:
     macro.reset_abort()
     image_converter.set_do_scaling(True)
     image_processor.use_bicubic = False
+    color_processor.set_weighting_factors(1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
+    options.debug_mode = False
+    batch_processor.BatchProcessor.save_output_option(True)
+    functions_mod.reset_session_options()
     prefs.set_black_background(True)
     prefs.set(prefs.OPTIONS, prefs.get(prefs.OPTIONS) & ~options.COPY_HEADERS_MASK)
     open_dialog.reset()
     functions_mod._STRING_CLIPBOARD = ""
     functions_mod._STRING_CLIPBOARD_LOCAL = False
+    toolbar.set_tool(toolbar.RECTANGLE)
+    toolbar.set_foreground_color((0, 0, 0))
+    toolbar.set_background_color((255, 255, 255))
+    roi_mod.set_color(roi_mod.ROI_COLOR)
+    roi_mod.set_default_stroke_width(0.0)
 
     for title in list(WindowManager.get_image_titles()):
         imp = WindowManager.get_image_by_title(title)
@@ -380,6 +396,16 @@ def reset_pyfiji_state() -> None:
     macro_builtins_fit_plot.reset_statics()
     plot_window.reset()
     profile_plot.reset()
+    histogram_mod.reset()
+    gel_analyzer.reset_statics()
+    gel_analyzer.n_lanes = 0
+    gel_analyzer.save_n_lanes = 0
+    gel_analyzer.gel = None
+    gel_analyzer.plots_canvas = None
+    gel_analyzer.overlay = None
+    gel_analyzer.vertical_scale_factor = 1.0
+    gel_analyzer.horizontal_scale_factor = 1.0
+    ta_mod.method = ta_mod.METHOD_NAMES[ta_mod.DEFAULT]
     fbc.SIZES_S = "2,3,4,6,8,12,16,32,64"
     fbc.BLACK_BACKGROUND_S = False
     thresholder_mod._static_method = thresholder_mod.METHODS[0]
@@ -3550,6 +3576,609 @@ def _check_120(r: MacroRunResult) -> tuple[bool, str]:
         and csv_ok == 1
     )
     return ok, f"thr={s_lo:.1f}, z1={z1:.1f}, png={png_ok}, od={od_m:.3f}, csv={csv_ok}"
+
+
+# --- Batch 36 Corpus Expansion (Macros 121-140: B32-B35 Capabilities) ---
+
+def _setup_121(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
+
+    yy, xx = np.mgrid[0:64, 0:64]
+    bimodal = np.full((64, 64), 25, dtype=np.uint8)
+    bimodal[(xx - 20) ** 2 + (yy - 20) ** 2 <= 8 ** 2] = 210
+    bimodal[(xx - 44) ** 2 + (yy - 44) ** 2 <= 7 ** 2] = 195
+    _write_tif(d / "bimodal_121.tif", bimodal)
+
+    stk = np.zeros((3, 48, 48), dtype=np.uint16)
+    for z in range(3):
+        stk[z] = 300
+        stk[z, 12:36, 12:36] = 2200 + z * 400
+    FileSaver(ImagePlus("stk16_121.tif", ArrayPlanes(stk))).save_as_tiff_stack(
+        str(d / "stk16_121.tif")
+    )
+
+    f32 = np.full((48, 48), 10.0, dtype=np.float32)
+    f32[12:28, 12:28] = 100.0
+    _write_tif(d / "f32_121.tif", f32)
+
+
+def _check_121(r: MacroRunResult) -> tuple[bool, str]:
+    n_methods = int(round(_f(r.metrics, "n_methods")))
+    min_lo = _f(r.metrics, "min_lo")
+    max_lo = _f(r.metrics, "max_lo")
+    mask_sl = int(round(_f(r.metrics, "mask_sl")))
+    mask_bd = int(round(_f(r.metrics, "mask_bd")))
+    mask_fg = _f(r.metrics, "mask_fg")
+    nan_area = _f(r.metrics, "nan_area")
+    nan_mean = _f(r.metrics, "nan_mean")
+    ok = (
+        n_methods == 7
+        and 25.0 <= min_lo <= max_lo <= 210.0
+        and mask_sl == 3
+        and mask_bd == 8
+        and 20.0 <= mask_fg <= 30.0
+        and abs(nan_area - 256.0) < 1e-3
+        and abs(nan_mean - 100.0) < 1e-3
+    )
+    return ok, f"methods={n_methods}, range=[{min_lo:.0f}..{max_lo:.0f}], stk={mask_sl}x{mask_bd}b, nan_mean={nan_mean:.1f}"
+
+
+def _setup_122(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
+
+    stk = np.zeros((3, 32, 32), dtype=np.uint8)
+    for z in range(3):
+        stk[z] = 40 + z * 10
+        stk[z, 8:24, 8:24] = 140 + z * 10
+    FileSaver(ImagePlus("ce_stk_122.tif", ArrayPlanes(stk))).save_as_tiff_stack(
+        str(d / "ce_stk_122.tif")
+    )
+
+    rgb = np.zeros((32, 32, 3), dtype=np.uint8)
+    rgb[:, :, 0] = 60
+    rgb[:, :, 1] = 125
+    rgb[:, :, 2] = 220
+    _write_tif(d / "rgb_122.tif", rgb)
+
+    u16 = np.full((32, 32), 1000, dtype=np.uint16)
+    u16[8:24, 8:24] = 5000
+    _write_tif(d / "u16_122.tif", u16)
+
+
+def _check_122(r: MacroRunResult) -> tuple[bool, str]:
+    ce_min = _f(r.metrics, "ce_min")
+    ce2_min = _f(r.metrics, "ce2_min")
+    ce2_max = _f(r.metrics, "ce2_max")
+    ce3_max = _f(r.metrics, "ce3_max")
+    rr = int(round(_f(r.metrics, "rr")))
+    gg = int(round(_f(r.metrics, "gg")))
+    bb = int(round(_f(r.metrics, "bb")))
+    u16_min = _f(r.metrics, "u16_min")
+    u16_max = _f(r.metrics, "u16_max")
+    ok = (
+        ce_min <= 1.0 and 18.0 <= ce2_min <= 24.0 and 230.0 <= ce2_max <= 236.0 and ce3_max >= 254.0
+        and rr <= 20 and 115 <= gg <= 140 and bb == 255
+        and u16_min <= 1.0 and u16_max >= 65530.0
+    )
+    return ok, f"ce=[{ce_min:.0f},s2=({ce2_min:.0f},{ce2_max:.0f}),{ce3_max:.0f}], rgb=({rr},{gg},{bb}), u16=[{u16_min:.0f},{u16_max:.0f}]"
+
+
+def _setup_123(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
+
+    stk = np.stack([
+        np.full((16, 16), 50, dtype=np.uint8),
+        np.full((16, 16), 150, dtype=np.uint8),
+    ], axis=0)
+    FileSaver(ImagePlus("hist_stk_123.tif", ArrayPlanes(stk))).save_as_tiff_stack(
+        str(d / "hist_stk_123.tif")
+    )
+    rgb = np.zeros((16, 16, 3), dtype=np.uint8)
+    rgb[0:8, :, :] = [200, 40, 20]
+    rgb[8:16, :, :] = [20, 180, 60]
+    _write_tif(d / "hist_rgb_123.tif", rgb)
+
+
+def _check_123(r: MacroRunResult) -> tuple[bool, str]:
+    stk_rows = int(round(_f(r.metrics, "stk_rows")))
+    stk_sum = int(round(_f(r.metrics, "stk_sum")))
+    c50 = int(round(_f(r.metrics, "c50")))
+    c150 = int(round(_f(r.metrics, "c150")))
+    rgb_bins = int(round(_f(r.metrics, "rgb_bins")))
+    rgb_sum = int(round(_f(r.metrics, "rgb_sum")))
+    ok = (
+        stk_rows == 256
+        and stk_sum == 512
+        and c50 == 256
+        and c150 == 256
+        and rgb_bins == 64
+        and rgb_sum == 256
+    )
+    return ok, f"stk_rows={stk_rows}(sum={stk_sum}), rgb_bins={rgb_bins}(sum={rgb_sum})"
+
+
+def _setup_124(d: pathlib.Path) -> None:
+    pass
+
+
+def _check_124(r: MacroRunResult) -> tuple[bool, str]:
+    stk_sl = int(round(_f(r.metrics, "stk_sl")))
+    frz_w = int(round(_f(r.metrics, "frz_w")))
+    log_xmin = _f(r.metrics, "log_xmin")
+    log_ymax = _f(r.metrics, "log_ymax")
+    ok = (
+        stk_sl == 2
+        and frz_w > 100
+        and log_xmin <= 1.0
+        and log_ymax >= 10000.0
+    )
+    return ok, f"plot_stk={stk_sl}, w={frz_w}, log=[xmin={log_xmin:g},ymax={log_ymax:g}]"
+
+
+def _setup_125(d: pathlib.Path) -> None:
+    arr = np.full((80, 80), 255, dtype=np.uint8)
+    arr[18:28, 12:24] = 40
+    arr[48:58, 12:24] = 120
+    arr[24:36, 44:56] = 70
+    _write_tif(d / "gel_125.tif", arr)
+
+
+def _check_125(r: MacroRunResult) -> tuple[bool, str]:
+    ov_sz = int(round(_f(r.metrics, "ov_sz")))
+    plot_title = r.metrics.get("plot_title", "")
+    plot_h = int(round(_f(r.metrics, "plot_h")))
+    replot_h = int(round(_f(r.metrics, "replot_h")))
+    ok = (
+        ov_sz == 2
+        and plot_title == "Plots of gel_125"
+        and plot_h > 200
+        and replot_h == plot_h
+    )
+    return ok, f"lanes={ov_sz}, title={plot_title!r}, h={plot_h}"
+
+
+def _setup_126(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ImagePlus, GRAY8
+
+    hs_t = np.zeros((4, 1, 2, 24, 24), dtype=np.uint8)
+    for t in range(4):
+        hs_t[t, 0, 0, 4:20, 4:20] = 50 * (t + 1)
+        hs_t[t, 0, 1, 4:20, 4:20] = 40 * (4 - t)
+    imp_t = ImagePlus("hs_mont_126.tif", hs_t, GRAY8)
+    imp_t.set_dimensions(2, 1, 4)
+    FileSaver(imp_t).save_as_tiff_stack(str(d / "hs_mont_126.tif"))
+
+    hs_c = np.zeros((1, 1, 3, 20, 20), dtype=np.uint8)
+    hs_c[0, 0, 0, 4:16, 4:16] = 220
+    hs_c[0, 0, 1, 4:16, 4:16] = 160
+    hs_c[0, 0, 2, 4:16, 4:16] = 110
+    imp_c = ImagePlus("comp_mont_126.tif", hs_c, GRAY8)
+    imp_c.set_dimensions(3, 1, 1)
+    FileSaver(imp_c).save_as_tiff_stack(str(d / "comp_mont_126.tif"))
+
+
+def _check_126(r: MacroRunResult) -> tuple[bool, str]:
+    hs_ch = int(round(_f(r.metrics, "hs_ch")))
+    hs_w = int(round(_f(r.metrics, "hs_w")))
+    hs_h = int(round(_f(r.metrics, "hs_h")))
+    rgb_bd = int(round(_f(r.metrics, "rgb_bd")))
+    rgb_w = int(round(_f(r.metrics, "rgb_w")))
+    rgb_h = int(round(_f(r.metrics, "rgb_h")))
+    ok = (
+        hs_ch == 2 and hs_w == 50 and hs_h == 50
+        and rgb_bd == 24 and rgb_w == 64 and rgb_h == 20
+    )
+    return ok, f"hs={hs_ch}ch({hs_w}x{hs_h}), rgb={rgb_bd}b({rgb_w}x{rgb_h})"
+
+
+def _setup_127(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ImagePlus, GRAY16
+
+    arr = np.zeros((3, 4, 3, 12, 12), dtype=np.uint16)
+    for t in range(3):
+        for z in range(4):
+            for c in range(3):
+                arr[t, z, c] = (c + 1) * 1000 + (z + 1) * 100 + (t + 1)
+    imp = ImagePlus("subhs_127.tif", arr, GRAY16)
+    imp.set_dimensions(3, 4, 3)
+    FileSaver(imp).save_as_tiff_stack(str(d / "subhs_127.tif"))
+
+
+def _check_127(r: MacroRunResult) -> tuple[bool, str]:
+    ch = int(round(_f(r.metrics, "ch")))
+    sl = int(round(_f(r.metrics, "sl")))
+    fr = int(round(_f(r.metrics, "fr")))
+    v1 = int(round(_f(r.metrics, "v1")))
+    v2 = int(round(_f(r.metrics, "v2")))
+    pw = _f(r.metrics, "pw")
+    ok = (
+        (ch, sl, fr) == (2, 2, 1)
+        and v1 == 3402
+        and v2 == 1202
+        and abs(pw - 0.4) < 1e-4
+    )
+    return ok, f"dims=({ch},{sl},{fr}), v=({v1},{v2}), pw={pw:.2f}"
+
+
+def _setup_128(d: pathlib.Path) -> None:
+    arr = np.full((48, 48), 20, dtype=np.uint8)
+    arr[4:14, 4:14] = 100
+    arr[24:36, 24:36] = 200
+    _write_tif(d / "ovl_128.tif", arr)
+
+
+def _check_128(r: MacroRunResult) -> tuple[bool, str]:
+    ov1 = int(round(_f(r.metrics, "ov1")))
+    n_res = int(round(_f(r.metrics, "n_res")))
+    m0 = _f(r.metrics, "m0")
+    m1 = _f(r.metrics, "m1")
+    ov2 = int(round(_f(r.metrics, "ov2")))
+    rm_cnt = int(round(_f(r.metrics, "rm_cnt")))
+    flat_bd = int(round(_f(r.metrics, "flat_bd")))
+    ok = (
+        ov1 == 2 and n_res == 2
+        and abs(m0 - 100.0) < 1e-3 and abs(m1 - 200.0) < 1e-3
+        and ov2 == 0 and rm_cnt == 1 and flat_bd == 24
+    )
+    return ok, f"ov={ov1}->0, meas=({m0:.0f},{m1:.0f}), rm={rm_cnt}, flat={flat_bd}b"
+
+
+def _setup_129(d: pathlib.Path) -> None:
+    arr = np.full((64, 64), 30, dtype=np.uint8)
+    arr[26:38, 10:50] = 180
+    _write_tif(d / "subtypes_129.tif", arr)
+
+
+def _check_129(r: MacroRunResult) -> tuple[bool, str]:
+    t1 = r.metrics.get("t1", "")
+    n1 = int(round(_f(r.metrics, "n1")))
+    n1b = int(round(_f(r.metrics, "n1b")))
+    t2 = r.metrics.get("t2", "")
+    rot_w = int(round(_f(r.metrics, "rot_w")))
+    rot_h = int(round(_f(r.metrics, "rot_h")))
+    rot_m = _f(r.metrics, "rot_m")
+    n_rm = int(round(_f(r.metrics, "n_rm")))
+    t3 = r.metrics.get("t3", "")
+    sw3 = _f(r.metrics, "sw3")
+    ok = (
+        t1 == "freehand" and n1 == 72 and n1b == 72
+        and t2 == "rotated rectangle" and rot_w > 0 and rot_h > 0 and abs(rot_m - 180.0) < 1e-3
+        and n_rm == 3 and t3 == "arrow" and abs(sw3 - 3.0) < 1e-3
+    )
+    return ok, f"ell={n1}->{n1b}, rot={rot_w}x{rot_h}({rot_m:.0f}), rm={n_rm}, arr_sw={sw3:.0f}"
+
+
+def _setup_130(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
+
+    vol = np.zeros((3, 64, 64), dtype=np.uint8)
+    for z in range(3):
+        vol[z] = 10 + z * 10
+        vol[z, 8:28, 8:28] = 100 + z * 20
+        vol[z, 18:38, 18:38] = 160 + z * 20
+        vol[z, 18:28, 18:28] = 220 + z * 10
+    FileSaver(ImagePlus("rm_stk_130.tif", ArrayPlanes(vol))).save_as_tiff_stack(
+        str(d / "rm_stk_130.tif")
+    )
+    (d / "crops_130").mkdir(parents=True, exist_ok=True)
+
+
+def _check_130(r: MacroRunResult) -> tuple[bool, str]:
+    and_a = _f(r.metrics, "and_a")
+    or_a = _f(r.metrics, "or_a")
+    xor_a = _f(r.metrics, "xor_a")
+    upd_a = _f(r.metrics, "upd_a")
+    mm_rows = int(round(_f(r.metrics, "mm_rows")))
+    crop_ok = int(round(_f(r.metrics, "crop_ok")))
+    ok = (
+        abs(and_a - 100.0) < 1e-3
+        and abs(or_a - 700.0) < 1e-3
+        and abs(xor_a - 600.0) < 1e-3
+        and abs(upd_a - 400.0) < 1e-3
+        and mm_rows == 3
+        and crop_ok == 1
+    )
+    return ok, f"and={and_a:.0f}, or={or_a:.0f}, xor={xor_a:.0f}, mm={mm_rows}, crop={crop_ok}"
+
+
+def _setup_131(d: pathlib.Path) -> None:
+    import struct
+    import zipfile
+
+    def el(g: int, e: int, vr: str, val_b: bytes) -> bytes:
+        if len(val_b) % 2:
+            val_b += b" " if vr in ("UI", "CS", "DS", "IS") else b"\x00"
+        if vr in ("OB", "OW"):
+            return struct.pack("<HH2sHI", g, e, vr.encode("ascii"), 0, len(val_b)) + val_b
+        return struct.pack("<HH2sH", g, e, vr.encode("ascii"), len(val_b)) + val_b
+
+    w, h = 8, 8
+    buf = bytearray(b"\x00" * 128 + b"DICM")
+    meta = el(0x0002, 0x0010, "UI", b"1.2.840.10008.1.2.1")
+    buf.extend(el(0x0002, 0x0000, "UL", struct.pack("<I", len(meta))))
+    buf.extend(meta)
+    buf.extend(el(0x0008, 0x0060, "CS", b"CT"))
+    buf.extend(el(0x0028, 0x0002, "US", struct.pack("<H", 1)))
+    buf.extend(el(0x0028, 0x0004, "CS", b"MONOCHROME2"))
+    buf.extend(el(0x0028, 0x0010, "US", struct.pack("<H", h)))
+    buf.extend(el(0x0028, 0x0011, "US", struct.pack("<H", w)))
+    buf.extend(el(0x0028, 0x0030, "DS", b"0.4\\0.4"))
+    buf.extend(el(0x0028, 0x0100, "US", struct.pack("<H", 16)))
+    buf.extend(el(0x0028, 0x0101, "US", struct.pack("<H", 16)))
+    buf.extend(el(0x0028, 0x0102, "US", struct.pack("<H", 15)))
+    buf.extend(el(0x0028, 0x0103, "US", struct.pack("<H", 0)))
+    buf.extend(el(0x0028, 0x1052, "DS", b"-100"))
+    buf.extend(el(0x0028, 0x1053, "DS", b"0.5"))
+    buf.extend(el(0x7FE0, 0x0010, "OW", struct.pack(f"<{w * h}H", *([300] * (w * h)))))
+
+    with zipfile.ZipFile(d / "ct_131.dcm.zip", "w") as zf:
+        zf.writestr("slice_001.dcm", bytes(buf))
+
+    (d / "rgb_p3_131.ppm").write_text(
+        "P3\n4 4\n255\n" + "\n".join(["200 100 50"] * 16) + "\n", encoding="ascii"
+    )
+    (d / "rgb_p6_131.ppm").write_bytes(b"P6\n4 4\n255\n" + bytes([10, 120, 240]) * 16)
+    (d / "gray_p5_131.pgm").write_bytes(b"P5\n4 4\n255\n" + bytes([77]) * 16)
+
+
+def _check_131(r: MacroRunResult) -> tuple[bool, str]:
+    dcm_bd = int(round(_f(r.metrics, "dcm_bd")))
+    dcm_mean = _f(r.metrics, "dcm_mean")
+    dcm_pw = _f(r.metrics, "dcm_pw")
+    dcm_mod = r.metrics.get("dcm_mod", "")
+    p3_bd = int(round(_f(r.metrics, "p3_bd")))
+    p3_r = int(round(_f(r.metrics, "p3_r")))
+    p3_g = int(round(_f(r.metrics, "p3_g")))
+    p3_b = int(round(_f(r.metrics, "p3_b")))
+    p6_bd = int(round(_f(r.metrics, "p6_bd")))
+    p6_g = int(round(_f(r.metrics, "p6_g")))
+    p5_bd = int(round(_f(r.metrics, "p5_bd")))
+    p5_mean = _f(r.metrics, "p5_mean")
+    ok = (
+        dcm_bd == 32 and abs(dcm_mean - 50.0) < 1e-3 and abs(dcm_pw - 0.4) < 1e-4
+        and dcm_mod == "CT"
+        and p3_bd == 24 and (p3_r, p3_g, p3_b) == (200, 100, 50)
+        and p6_bd == 24 and p6_g == 120
+        and p5_bd == 8 and abs(p5_mean - 77.0) < 1e-3
+    )
+    return ok, f"dcm={dcm_bd}b({dcm_mean:.0f},{dcm_mod}), p3=({p3_r},{p3_g},{p3_b}), p6_g={p6_g}, p5={p5_mean:.0f}"
+
+
+def _setup_132(d: pathlib.Path) -> None:
+    seq = d / "vseq_132"
+    seq.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for i in range(4):
+        p = seq / f"frame_{i + 1:02d}.tif"
+        _write_tif(p, np.full((16, 16), 30 * (i + 1), dtype=np.uint8))
+        paths.append(p.as_posix())
+    (d / "stack_list_132.txt").write_text("\n".join(paths) + "\n", encoding="utf-8")
+
+
+def _check_132(r: MacroRunResult) -> tuple[bool, str]:
+    s1 = int(round(_f(r.metrics, "s1")))
+    m1 = _f(r.metrics, "m1")
+    s2 = int(round(_f(r.metrics, "s2")))
+    m2 = _f(r.metrics, "m2")
+    ok = s1 == 4 and abs(m1 - 90.0) < 1e-3 and s2 == 4 and abs(m2 - 120.0) < 1e-3
+    return ok, f"seq={s1}(z3={m1:.0f}), list={s2}(z4={m2:.0f})"
+
+
+def _setup_133(d: pathlib.Path) -> None:
+    arr = np.full((32, 32), 123, dtype=np.uint8)
+    arr[8:20, 8:20] = 211
+    _write_tif(d / "clip_133.tif", arr)
+
+
+def _check_133(r: MacroRunResult) -> tuple[bool, str]:
+    fg_before = int(round(_f(r.metrics, "fg_before")))
+    fg_during = int(round(_f(r.metrics, "fg_during")))
+    fg_after = int(round(_f(r.metrics, "fg_after")))
+    str_ok = int(round(_f(r.metrics, "str_ok")))
+    res_hdr = int(round(_f(r.metrics, "res_hdr")))
+    res_val = int(round(_f(r.metrics, "res_val")))
+    ok = (
+        fg_before == 0x0A141E
+        and fg_during == 0xC86432
+        and fg_after == 0x0A141E
+        and str_ok == 1
+        and res_hdr == 1
+        and res_val == 1
+    )
+    return ok, f"fg=({fg_before:#x}->{fg_during:#x}->{fg_after:#x}), clip={str_ok}, res={res_hdr}&{res_val}"
+
+
+def _setup_134(d: pathlib.Path) -> None:
+    (d / "py_exe_134.txt").write_text(sys.executable, encoding="utf-8")
+
+
+def _check_134(r: MacroRunResult) -> tuple[bool, str]:
+    tool = r.metrics.get("tool", "")
+    pref = r.metrics.get("pref", "")
+    win_cnt = int(round(_f(r.metrics, "win_cnt")))
+    exec_val = int(round(_f(r.metrics, "exec_val")))
+    log_ok = int(round(_f(r.metrics, "log_ok")))
+    ok = (
+        tool == "oval"
+        and pref == "tag99"
+        and win_cnt == 1
+        and exec_val == 42
+        and log_ok == 1
+    )
+    return ok, f"tool={tool}, pref={pref}, win_cnt={win_cnt}, exec={exec_val}"
+
+
+def _setup_135(d: pathlib.Path) -> None:
+    yy, xx = np.mgrid[0:80, 0:80]
+    img = np.zeros((80, 80), dtype=np.uint8)
+    for cx, cy, rad in ((20, 20, 7), (52, 22, 7), (24, 56, 7)):
+        img[(xx - cx) ** 2 + (yy - cy) ** 2 <= rad * rad] = 255
+    img[0:10, 68:80] = 255  # edge-touching object excluded by `exclude`
+    img[58:62, 44:72] = 255  # elongated rod filtered by circularity
+    _write_tif(d / "pa_135.tif", img)
+
+
+def _check_135(r: MacroRunResult) -> tuple[bool, str]:
+    n_filt = int(round(_f(r.metrics, "n_filt")))
+    ov_sz = int(round(_f(r.metrics, "ov_sz")))
+    sum_cnt = int(round(_f(r.metrics, "sum_cnt")))
+    cm_max = int(round(_f(r.metrics, "cm_max")))
+    has_draw = int(round(_f(r.metrics, "has_draw")))
+    has_ell = int(round(_f(r.metrics, "has_ell")))
+    ok = (
+        n_filt == 3
+        and ov_sz == 3
+        and sum_cnt == 3
+        and cm_max == 3
+        and has_draw == 1
+        and has_ell == 1
+    )
+    return ok, f"filt={n_filt}, ov={ov_sz}, sum={sum_cnt}, cm_max={cm_max}"
+
+
+def _setup_136(d: pathlib.Path) -> None:
+    pass
+
+
+def _check_136(r: MacroRunResult) -> tuple[bool, str]:
+    np1 = int(round(_f(r.metrics, "np1")))
+    p_a = _f(r.metrics, "p_a")
+    p_b = _f(r.metrics, "p_b")
+    p_c = _f(r.metrics, "p_c")
+    r2_1 = _f(r.metrics, "r2_1")
+    f_10 = _f(r.metrics, "f_10")
+    w_a = _f(r.metrics, "w_a")
+    w_b = _f(r.metrics, "w_b")
+    w_c = _f(r.metrics, "w_c")
+    r2_2 = _f(r.metrics, "r2_2")
+    ok = (
+        np1 == 3
+        and abs(p_a - 10.0) < 0.1 and abs(p_b - 100.0) < 0.2 and abs(p_c - 4.0) < 0.1
+        and r2_1 > 0.9999
+        and abs(f_10 - (10.0 + 90.0 * 10.0 / 14.0)) < 0.1
+        and abs(w_a - 50.0) < 0.5 and abs(w_b - 0.5) < 0.02 and abs(w_c - 5.0) < 0.5
+        and r2_2 > 0.999
+    )
+    return ok, f"hill=({p_a:.2f},{p_b:.2f},{p_c:.2f}), wexp=({w_a:.1f},{w_b:.2f},{w_c:.1f})"
+
+
+def _setup_137(d: pathlib.Path) -> None:
+    qc = d / "qc_batch_137"
+    qc.mkdir(parents=True, exist_ok=True)
+    _write_tif(qc / "fov_01_pass.tif", np.full((24, 24), 150, dtype=np.uint8))
+    _write_tif(qc / "fov_02_pass.tif", np.full((24, 24), 190, dtype=np.uint8))
+    _write_tif(qc / "fov_03_dark.tif", np.full((24, 24), 12, dtype=np.uint8))
+    (d / "qc_out_137").mkdir(parents=True, exist_ok=True)
+
+
+def _check_137(r: MacroRunResult) -> tuple[bool, str]:
+    from pyfiji.ij1.batch_processor import BatchProcessor
+
+    total = int(round(_f(r.metrics, "total")))
+    saved = int(round(_f(r.metrics, "saved")))
+    skipped = int(round(_f(r.metrics, "skipped")))
+    last_flag = BatchProcessor.save_output
+    ok = total == 3 and saved == 2 and skipped == 1 and last_flag is False
+    return ok, f"total={total}, saved={saved}, skipped={skipped}, save_output={last_flag}"
+
+
+def _setup_138(d: pathlib.Path) -> None:
+    _write_tif(d / "calA_138.tif", np.full((32, 32), 100, dtype=np.uint8))
+    _write_tif(d / "calB_138.tif", np.full((32, 32), 150, dtype=np.uint8))
+    _write_tif(d / "calC_138.tif", np.full((32, 32), 200, dtype=np.uint8))
+
+
+def _check_138(r: MacroRunResult) -> tuple[bool, str]:
+    unit_b = r.metrics.get("unit_b", "")
+    pw_b = _f(r.metrics, "pw_b")
+    mean_b = _f(r.metrics, "mean_b")
+    unit_c = r.metrics.get("unit_c", "")
+    pw_c = _f(r.metrics, "pw_c")
+    mean_c = _f(r.metrics, "mean_c")
+    ok = (
+        unit_b in ("µm", "um")
+        and unit_c in ("µm", "um")
+        and abs(pw_b - 0.25) < 1e-4
+        and abs(pw_c - 0.25) < 1e-4
+        and abs(mean_b - 1.5) < 1e-3
+        and abs(mean_c - 2.0) < 1e-3
+    )
+    return ok, f"B=({pw_b:.2f}{unit_b}, {mean_b:.2f}OD), C=({pw_c:.2f}{unit_c}, {mean_c:.2f}OD)"
+
+
+def _setup_139(d: pathlib.Path) -> None:
+    rgb = np.zeros((32, 32, 3), dtype=np.uint8)
+    rgb[0:16, 0:16] = [255, 0, 0]
+    rgb[0:16, 16:32] = [0, 255, 0]
+    rgb[16:32, 0:16] = [0, 0, 255]
+    rgb[16:32, 16:32] = [255, 255, 255]
+    _write_tif(d / "rgb_139.tif", rgb)
+
+
+def _check_139(r: MacroRunResult) -> tuple[bool, str]:
+    lab_sl = int(round(_f(r.metrics, "lab_sl")))
+    l_white = _f(r.metrics, "l_white")
+    a_red = _f(r.metrics, "a_red")
+    a_green = _f(r.metrics, "a_green")
+    hsb_sl = int(round(_f(r.metrics, "hsb_sl")))
+    n_pts = int(round(_f(r.metrics, "n_pts")))
+    p0 = int(round(_f(r.metrics, "p0")))
+    ok = (
+        lab_sl == 3 and abs(l_white - 100.0) < 0.5
+        and a_red > 70.0 and a_green < -70.0
+        and hsb_sl == 3 and n_pts == 2 and p0 == 0
+    )
+    return ok, f"Lab=({l_white:.1f},a={a_red:.1f}/{a_green:.1f}), HSB={hsb_sl}, pts={n_pts}"
+
+
+def _setup_140(d: pathlib.Path) -> None:
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ImagePlus, GRAY8
+
+    seq = d / "e2e_seq_140"
+    seq.mkdir(parents=True, exist_ok=True)
+    yy, xx = np.mgrid[0:64, 0:64]
+    for z in range(4):
+        frame = np.full((64, 64), 15, dtype=np.uint8)
+        frame[(xx - 20) ** 2 + (yy - 20) ** 2 <= 7 ** 2] = 150 + z * 20
+        frame[(xx - 44) ** 2 + (yy - 44) ** 2 <= 6 ** 2] = 170 + z * 15
+        _write_tif(seq / f"z_{z + 1:02d}.tif", frame)
+
+    hs = np.zeros((2, 3, 2, 16, 16), dtype=np.uint8)
+    for t in range(2):
+        for z in range(3):
+            for c in range(2):
+                hs[t, z, c] = (c + 1) * 50 + z * 20 + t * 10
+    imp = ImagePlus("e2e_hs_140.tif", hs, GRAY8)
+    imp.set_dimensions(2, 3, 2)
+    FileSaver(imp).save_as_tiff_stack(str(d / "e2e_hs_140.tif"))
+
+
+def _check_140(r: MacroRunResult) -> tuple[bool, str]:
+    v_sl = int(round(_f(r.metrics, "v_sl")))
+    sub_ch = int(round(_f(r.metrics, "sub_ch")))
+    sub_sl = int(round(_f(r.metrics, "sub_sl")))
+    cm_max = int(round(_f(r.metrics, "cm_max")))
+    mm_rows = int(round(_f(r.metrics, "mm_rows")))
+    fit_r2 = _f(r.metrics, "fit_r2")
+    clip_ok = int(round(_f(r.metrics, "clip_ok")))
+    fg_restored = int(round(_f(r.metrics, "fg_restored")))
+    ok = (
+        v_sl == 4
+        and sub_ch == 1 and sub_sl == 2
+        and cm_max == 2
+        and mm_rows == 4
+        and fit_r2 > 0.999
+        and clip_ok == 1
+        and fg_restored == 0x112233
+    )
+    return ok, f"virt={v_sl}, sub={sub_ch}x{sub_sl}, cm={cm_max}, mm={mm_rows}, r2={fit_r2:.4f}, clip={clip_ok}"
 
 
 MACROS: tuple[MacroSpec, ...] = (
@@ -8500,6 +9129,898 @@ print("METRIC csv_ok=" + File.exists(csvPath));
         fiji_compatible=False,
         fiji_skip_reason="end-to-end B31+B32-3 pipeline",
     ),
+    # --- Batch 36 Corpus Expansion (Macros 121-140) ---
+    MacroSpec(
+        id="121_threshold_adjuster_17methods_stack_nan32",
+        category="Segmentation & Thresholding",
+        title="ThresholdAdjuster AutoThresholder modes (MaxEntropy..IJ_IsoData), 16-bit stack mask & 32-bit NaN Background",
+        setup=_setup_121,
+        ijm=r'''
+setBatchMode(true);
+methods = newArray("MaxEntropy", "RenyiEntropy", "Shanbhag", "Intermodes", "MinError", "Minimum", "IJ_IsoData");
+minLo = 999;
+maxLo = -1;
+for (i = 0; i < methods.length; i++) {
+    open("{WORKDIR}/bimodal_121.tif");
+    setAutoThreshold(methods[i] + " dark");
+    getThreshold(lo, hi);
+    if (lo < minLo) minLo = lo;
+    if (lo > maxLo) maxLo = lo;
+    close();
+}
+
+open("{WORKDIR}/stk16_121.tif");
+setAutoThreshold("Otsu dark stack");
+run("Convert to Mask", "method=Otsu background=Dark calculate");
+maskSl = nSlices;
+maskBd = bitDepth();
+setSlice(2);
+getRawStatistics(nPx, mMean);
+maskFg = (mMean / 255.0) * 100.0;
+close();
+
+open("{WORKDIR}/f32_121.tif");
+setAutoThreshold("Otsu dark");
+run("NaN Background");
+getStatistics(nanArea, nanMean);
+close();
+
+print("METRIC n_methods=" + methods.length);
+print("METRIC min_lo=" + d2s(minLo, 2));
+print("METRIC max_lo=" + d2s(maxLo, 2));
+print("METRIC mask_sl=" + maskSl);
+print("METRIC mask_bd=" + maskBd);
+print("METRIC mask_fg=" + d2s(maskFg, 2));
+print("METRIC nan_area=" + d2s(nanArea, 1));
+print("METRIC nan_mean=" + d2s(nanMean, 3));
+''',
+        check=_check_121,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B33-1 ThresholdAdjuster/Thresholder stack & 32-bit NaN Background",
+    ),
+    MacroSpec(
+        id="122_contrast_adjuster_enhance_apply_lut",
+        category="Multi-Channel & Ratio",
+        title="ContrastAdjuster / ContrastEnhancer stack Enhance Contrast & RGB/16-bit Apply LUT",
+        setup=_setup_122,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/ce_stk_122.tif");
+run("Enhance Contrast...", "saturated=0.0 normalize process_all use");
+setSlice(1);
+getStatistics(ca1, cm1, ceMin, ce1Max);
+setSlice(2);
+getStatistics(ca2, cm2, ce2Min, ce2Max);
+setSlice(3);
+getStatistics(ca3, cm3, ce3Min, ce3Max);
+close();
+
+open("{WORKDIR}/rgb_122.tif");
+setMinAndMax(50, 200);
+run("Apply LUT");
+px = getPixel(0, 0);
+rr = (px >> 16) & 255;
+gg = (px >> 8) & 255;
+bb = px & 255;
+close();
+
+open("{WORKDIR}/u16_122.tif");
+setMinAndMax(1000, 5000);
+run("Apply LUT");
+getStatistics(ua, um, u16Min, u16Max);
+close();
+
+print("METRIC ce_min=" + d2s(ceMin, 2));
+print("METRIC ce2_min=" + d2s(ce2Min, 2));
+print("METRIC ce2_max=" + d2s(ce2Max, 2));
+print("METRIC ce3_max=" + d2s(ce3Max, 2));
+print("METRIC rr=" + rr);
+print("METRIC gg=" + gg);
+print("METRIC bb=" + bb);
+print("METRIC u16_min=" + d2s(u16Min, 2));
+print("METRIC u16_max=" + d2s(u16Max, 2));
+''',
+        check=_check_122,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B33-1 ContrastAdjuster RGB/16-bit Apply LUT & stack Enhance Contrast",
+    ),
+    MacroSpec(
+        id="123_histogram_stack_rgb_and_table",
+        category="Nuclei & Cell Counting",
+        title="Histogram stack & RGB quantification via Table.showHistogramTable & Plot.getValues",
+        setup=_setup_123,
+        ijm=r'''
+setBatchMode(false);
+open("{WORKDIR}/hist_stk_123.tif");
+run("Histogram", "bins=256 x_min=0 x_max=256 y_max=Auto stack");
+Table.showHistogramTable;
+tbl = "Histogram of hist_stk_123";
+stkRows = Table.size(tbl);
+stkSum = 0;
+for (i = 0; i < stkRows; i++) stkSum += Table.get("count", i, tbl);
+c50 = Table.get("count", 50, tbl);
+c150 = Table.get("count", 150, tbl);
+close("*");
+
+open("{WORKDIR}/hist_rgb_123.tif");
+run("Histogram", "bins=64 x_min=0 x_max=256 y_max=Auto");
+Table.showHistogramTable;
+tblRgb = "Histogram of hist_rgb_123";
+rgbBins = Table.size(tblRgb);
+rgbSum = 0;
+for (i = 0; i < rgbBins; i++) rgbSum += Table.get("count", i, tblRgb);
+close("*");
+
+print("METRIC stk_rows=" + stkRows);
+print("METRIC stk_sum=" + stkSum);
+print("METRIC c50=" + c50);
+print("METRIC c150=" + c150);
+print("METRIC rgb_bins=" + rgbBins);
+print("METRIC rgb_sum=" + rgbSum);
+''',
+        check=_check_123,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B33-1/B34-2 Histogram stack & RGB + Table.showHistogramTable",
+    ),
+    MacroSpec(
+        id="124_plot_legend_log_categories_stack",
+        category="Z-Stack & Profiling",
+        title="Plot.* categories, ^^/!! super/subscript, bar+error bars, legend, freeze, stack & log-log axes",
+        setup=_setup_124,
+        ijm=r'''
+setBatchMode(true);
+xs = newArray(0, 1, 2);
+y1 = newArray(2.0, 5.0, 3.5);
+y2 = newArray(3.0, 7.5, 4.5);
+err = newArray(0.3, 0.5, 0.4);
+Plot.create("CatPlot", "{Ctrl,DrugA,DrugB}", "Signal^^2!!_0^^", xs, y1);
+Plot.setFontSize(18);
+Plot.freeze(true);
+Plot.add("bar", xs, y2, "Treated");
+Plot.add("error bars", err);
+Plot.addLegend("Baseline\tTreated", "top-right transparent");
+Plot.setLimitsToFit();
+Plot.freeze(false);
+Plot.appendToStack();
+Plot.add("line", newArray(0, 2), newArray(1, 8), "Trend");
+Plot.appendToStack();
+Plot.show();
+stkSl = nSlices;
+frzW = getWidth();
+close();
+
+lx = newArray(1, 10, 100);
+ly = newArray(1, 100, 10000);
+Plot.create("LogPlot", "Conc", "Response", lx, ly);
+Plot.setFontSize(12);
+Plot.setLogScaleX(true);
+Plot.setLogScaleY(true);
+Plot.show();
+Plot.getLimits(logXMin, logXMax, logYMin, logYMax);
+close();
+
+print("METRIC stk_sl=" + stkSl);
+print("METRIC frz_w=" + frzW);
+print("METRIC log_xmin=" + d2s(logXMin, 3));
+print("METRIC log_ymax=" + d2s(logYMax, 1));
+''',
+        check=_check_124,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B34-2 Plot.* categories, legend, freeze, virtual stack & log axes",
+    ),
+    MacroSpec(
+        id="125_gel_analyzer_lanes_plot_replot_reset",
+        category="Results & Table Pipelines",
+        title="GelAnalyzer lane selection, Plot Lanes, Re-plot Lanes & Reset workflow",
+        setup=_setup_125,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/gel_125.tif");
+makeRectangle(10, 8, 16, 64);
+run("Select First Lane");
+makeRectangle(42, 8, 16, 64);
+run("Select Next Lane");
+ovSz = Overlay.size;
+run("Plot Lanes");
+plotTitle = getTitle();
+plotH = getHeight();
+selectWindow("gel_125.tif");
+run("Re-plot Lanes");
+replotH = getHeight();
+run("Reset");
+while (nImages > 0) close();
+
+print("METRIC ov_sz=" + ovSz);
+print("METRIC plot_title=" + plotTitle);
+print("METRIC plot_h=" + plotH);
+print("METRIC replot_h=" + replotH);
+''',
+        check=_check_125,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B33-2 GelAnalyzer Plot Lanes / Re-plot Lanes",
+    ),
+    MacroSpec(
+        id="126_montage_maker_labels_composite_rgb",
+        category="Calibration & Figure Prep",
+        title="MontageMaker labeled hyperstack montage & 3-channel composite RGB montage",
+        setup=_setup_126,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/hs_mont_126.tif");
+Stack.setDimensions(2, 1, 4);
+run("Make Composite", "display=Composite");
+run("Make Montage...", "columns=2 rows=2 scale=1 border=2 font=12 label");
+Stack.getDimensions(dW, dH, hsCh, dSl, dFr);
+hsW = getWidth();
+hsH = getHeight();
+close("*");
+
+open("{WORKDIR}/comp_mont_126.tif");
+Stack.setDimensions(3, 1, 1);
+run("Make Composite", "display=Composite");
+run("Make Montage...", "columns=3 rows=1 scale=1 border=2 font=12 label");
+rgbBd = bitDepth();
+rgbW = getWidth();
+rgbH = getHeight();
+close("*");
+
+print("METRIC hs_ch=" + hsCh);
+print("METRIC hs_w=" + hsW);
+print("METRIC hs_h=" + hsH);
+print("METRIC rgb_bd=" + rgbBd);
+print("METRIC rgb_w=" + rgbW);
+print("METRIC rgb_h=" + rgbH);
+''',
+        check=_check_126,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B34-1 MontageMaker composite RGB & labeled hyperstack montage",
+    ),
+    MacroSpec(
+        id="127_subhyperstack_maker_czt_subset",
+        category="Stacks & Time-Lapse",
+        title="SubHyperstackMaker C/Z/T subsetting with channel reordering & preserved spatial calibration",
+        setup=_setup_127,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/subhs_127.tif");
+run("Properties...", "channels=3 slices=4 frames=3 unit=um pixel_width=0.4 pixel_height=0.4 voxel_depth=1.2");
+run("Make Substack...", "channels=3,1 slices=2-4-2 frames=2");
+Stack.getDimensions(w, h, ch, sl, fr);
+Stack.setPosition(1, 2, 1);
+v1 = getPixel(0, 0);
+Stack.setPosition(2, 1, 1);
+v2 = getPixel(0, 0);
+getPixelSize(u, pw, ph);
+close("*");
+
+print("METRIC ch=" + ch);
+print("METRIC sl=" + sl);
+print("METRIC fr=" + fr);
+print("METRIC v1=" + v1);
+print("METRIC v2=" + v2);
+print("METRIC pw=" + d2s(pw, 3));
+''',
+        check=_check_127,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B35-1 SubHyperstackMaker via Make Substack...",
+    ),
+    MacroSpec(
+        id="128_overlay_commands_rm_measure_flatten",
+        category="Calibration & Figure Prep",
+        title="OverlayCommands lifecycle: From ROI Manager, Hide/Show, Measure Overlay, Remove, To ROI Manager & Flatten",
+        setup=_setup_128,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/ovl_128.tif");
+roiManager("Reset");
+makeRectangle(4, 4, 10, 10);
+roiManager("Add");
+makeRectangle(24, 24, 12, 12);
+roiManager("Add");
+run("From ROI Manager");
+ov1 = Overlay.size;
+run("Hide Overlay");
+run("Show Overlay");
+run("Clear Results");
+run("Set Measurements...", "area mean redirect=None decimal=3");
+run("Measure Overlay");
+nRes = nResults;
+m0 = getResult("Mean", 0);
+m1 = getResult("Mean", 1);
+run("Remove Overlay");
+ov2 = Overlay.size;
+makeOval(8, 8, 16, 16);
+run("Add Selection...");
+roiManager("Reset");
+run("To ROI Manager");
+rmCnt = roiManager("Count");
+run("Flatten");
+flatBd = bitDepth();
+close("*");
+
+print("METRIC ov1=" + ov1);
+print("METRIC n_res=" + nRes);
+print("METRIC m0=" + d2s(m0, 3));
+print("METRIC m1=" + d2s(m1, 3));
+print("METRIC ov2=" + ov2);
+print("METRIC rm_cnt=" + rmCnt);
+print("METRIC flat_bd=" + flatBd);
+''',
+        check=_check_128,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B32-4 OverlayCommands From/To ROI Manager & Measure Overlay",
+    ),
+    MacroSpec(
+        id="129_roi_subtypes_ellipse_rotrect_arrow_io",
+        category="ROI Manager Batch",
+        title="ROI subtypes (EllipseRoi, RotatedRectRoi, Arrow), Duplicator straighten & .zip RoiEncoder/RoiDecoder round-trip",
+        setup=_setup_129,
+        ijm=r'''
+setBatchMode(false);
+open("{WORKDIR}/subtypes_129.tif");
+roiManager("Reset");
+makeEllipse(10, 20, 40, 20, 0.5);
+t1 = Roi.getType;
+Roi.getCoordinates(ex, ey);
+roiManager("Add");
+
+makeRotatedRectangle(10, 32, 50, 32, 8);
+t2 = Roi.getType;
+roiManager("Add");
+run("Duplicate...", "title=rot_crop_129");
+rotW = getWidth();
+rotH = getHeight();
+getStatistics(ra, rotM);
+close();
+
+selectWindow("subtypes_129.tif");
+makeArrow(5, 10, 35, 10, "notched outline double");
+Roi.setStrokeWidth(3);
+roiManager("Add");
+
+zipPath = "{WORKDIR}/subtypes_129.zip";
+roiManager("Save", zipPath);
+roiManager("Reset");
+roiManager("Open", zipPath);
+nRm = roiManager("Count");
+roiManager("Select", 0);
+Roi.getCoordinates(ex2, ey2);
+roiManager("Select", 2);
+t3 = Roi.getType;
+sw3 = Roi.getStrokeWidth;
+close("*");
+
+print("METRIC t1=" + t1);
+print("METRIC n1=" + ex.length);
+print("METRIC n1b=" + ex2.length);
+print("METRIC t2=" + t2);
+print("METRIC rot_w=" + rotW);
+print("METRIC rot_h=" + rotH);
+print("METRIC rot_m=" + d2s(rotM, 3));
+print("METRIC n_rm=" + nRm);
+print("METRIC t3=" + t3);
+print("METRIC sw3=" + d2s(sw3, 2));
+''',
+        check=_check_129,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B35-2 EllipseRoi, RotatedRectRoi, Arrow & RoiEncoder/RoiDecoder",
+    ),
+    MacroSpec(
+        id="130_roimanager_booleans_multicrop_multimeasure",
+        category="ROI Manager Batch",
+        title="RoiManager Update, AND/OR/XOR booleans, multiCrop TIF & stack Multi Measure",
+        setup=_setup_130,
+        ijm=r'''
+setBatchMode(true);
+roiManager("Reset");
+open("{WORKDIR}/rm_stk_130.tif");
+makeRectangle(8, 8, 20, 20);
+roiManager("Add");
+makeRectangle(16, 16, 12, 12);
+roiManager("Add");
+roiManager("Select", 1);
+makeRectangle(18, 18, 20, 20);
+roiManager("Update");
+updA = getValue("Area");
+
+run("Set Measurements...", "area mean redirect=None decimal=3");
+run("Clear Results");
+
+roiManager("Select", newArray(0, 1));
+roiManager("AND");
+andA = getValue("Area");
+roiManager("Add");
+
+roiManager("Select", newArray(0, 1));
+roiManager("OR");
+orA = getValue("Area");
+roiManager("Add");
+
+roiManager("Select", newArray(0, 1));
+roiManager("XOR");
+xorA = getValue("Area");
+
+roiManager("Deselect");
+roiManager("Select", 2);
+cropDir = "{WORKDIR}/crops_130/";
+RoiManager.multiCrop(cropDir, "save tif");
+cropOk = File.exists(cropDir + "0018-0018.tif");
+
+roiManager("Deselect");
+roiManager("Select", 2);
+run("Clear Results");
+roiManager("multi-measure measure_all one");
+mmRows = nResults;
+close("*");
+
+print("METRIC upd_a=" + d2s(updA, 1));
+print("METRIC and_a=" + d2s(andA, 1));
+print("METRIC or_a=" + d2s(orA, 1));
+print("METRIC xor_a=" + d2s(xorA, 1));
+print("METRIC crop_ok=" + cropOk);
+print("METRIC mm_rows=" + mmRows);
+''',
+        check=_check_130,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises RoiManager Update, AND/OR/XOR, multiCrop & multi-measure",
+    ),
+    MacroSpec(
+        id="131_dicom_zip_and_pgm_ppm_io",
+        category="Batch Folder Processing",
+        title="DICOM (RescaleSlope, PixelSpacing, Property.getDicomTag) & PGM/PPM (P3/P6 RGB, P5 gray) I/O",
+        setup=_setup_131,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/ct_131.dcm.zip");
+dcmBd = bitDepth();
+getStatistics(da, dcmMean);
+getPixelSize(dcmUnit, dcmPw, dcmPh);
+dcmMod = String.trim(Property.getDicomTag("0008,0060"));
+close();
+
+open("{WORKDIR}/rgb_p3_131.ppm");
+p3Bd = bitDepth();
+p3Px = getPixel(0, 0);
+p3R = (p3Px >> 16) & 255;
+p3G = (p3Px >> 8) & 255;
+p3B = p3Px & 255;
+close();
+
+open("{WORKDIR}/rgb_p6_131.ppm");
+p6Bd = bitDepth();
+p6Px = getPixel(0, 0);
+p6G = (p6Px >> 8) & 255;
+close();
+
+open("{WORKDIR}/gray_p5_131.pgm");
+p5Bd = bitDepth();
+getStatistics(ga, p5Mean);
+close();
+
+print("METRIC dcm_bd=" + dcmBd);
+print("METRIC dcm_mean=" + d2s(dcmMean, 3));
+print("METRIC dcm_pw=" + d2s(dcmPw, 3));
+print("METRIC dcm_mod=" + dcmMod);
+print("METRIC p3_bd=" + p3Bd);
+print("METRIC p3_r=" + p3R);
+print("METRIC p3_g=" + p3G);
+print("METRIC p3_b=" + p3B);
+print("METRIC p6_bd=" + p6Bd);
+print("METRIC p6_g=" + p6G);
+print("METRIC p5_bd=" + p5Bd);
+print("METRIC p5_mean=" + d2s(p5Mean, 3));
+''',
+        check=_check_131,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B35-4 DICOM rescale/tags & P3/P6 PPM reader",
+    ),
+    MacroSpec(
+        id="132_virtual_stack_sequence_and_list",
+        category="Stacks & Time-Lapse",
+        title="VirtualStack workflows via File.openSequence('virtual') & ListVirtualStack (Stack From List...)",
+        setup=_setup_132,
+        ijm=r'''
+setBatchMode(true);
+File.openSequence("{WORKDIR}/vseq_132/", "virtual");
+s1 = nSlices;
+setSlice(3);
+getStatistics(a1, m1);
+close();
+
+run("Stack From List...", "open=[{WORKDIR}/stack_list_132.txt] use");
+s2 = nSlices;
+setSlice(4);
+getStatistics(a2, m2);
+close();
+
+print("METRIC s1=" + s1);
+print("METRIC m1=" + d2s(m1, 3));
+print("METRIC s2=" + s2);
+print("METRIC m2=" + d2s(m2, 3));
+''',
+        check=_check_132,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B33-4/B34-4 VirtualStack File.openSequence & Stack From List...",
+    ),
+    MacroSpec(
+        id="133_string_clipboard_and_settings_lifecycle",
+        category="Macro Language Idioms",
+        title="String.copy / String.paste / String.copyResults & saveSettings / restoreSettings round-trip",
+        setup=_setup_133,
+        ijm=r'''
+setBatchMode(true);
+setForegroundColor(10, 20, 30);
+fgBefore = getValue("rgb.foreground");
+saveSettings();
+
+setForegroundColor(200, 100, 50);
+setOption("DebugMode", true);
+setOption("BlackBackground", false);
+setOption("ScaleConversions", false);
+setRGBWeights(0.299, 0.587, 0.114);
+fgDuring = getValue("rgb.foreground");
+
+restoreSettings();
+fgAfter = getValue("rgb.foreground");
+
+String.copy("QC_TOKEN_133");
+pasted = String.paste();
+strOk = (pasted == "QC_TOKEN_133");
+
+open("{WORKDIR}/clip_133.tif");
+run("Set Measurements...", "area mean redirect=None decimal=2");
+run("Clear Results");
+makeRectangle(8, 8, 12, 12);
+run("Measure");
+setOption("CopyHeaders", true);
+String.copyResults();
+resClip = String.paste();
+resHdr = (indexOf(resClip, "Area") >= 0 && indexOf(resClip, "Mean") >= 0);
+resVal = (indexOf(resClip, "144\t211") >= 0);
+close();
+
+print("METRIC fg_before=" + fgBefore);
+print("METRIC fg_during=" + fgDuring);
+print("METRIC fg_after=" + fgAfter);
+print("METRIC str_ok=" + strOk);
+print("METRIC res_hdr=" + resHdr);
+print("METRIC res_val=" + resVal);
+''',
+        check=_check_133,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B34-3/B35-3 saveSettings/restoreSettings & String.copy/paste",
+    ),
+    MacroSpec(
+        id="134_macro_call_and_exec_external",
+        category="Macro Language Idioms",
+        title="Macro call() static Java/PyFiji method dispatch & exec() external subprocess execution",
+        setup=_setup_134,
+        ijm=r'''
+setBatchMode(true);
+setTool("oval");
+tool = call("ij.IJ.getToolName");
+call("ij.Prefs.set", "b36.assay", "tag99");
+pref = call("ij.Prefs.get", "b36.assay", "missing");
+newImage("call_probe_134", "8-bit black", 16, 16, 1);
+winCnt = parseInt(call("ij.WindowManager.getImageCount"));
+call("ij.IJ.log", "CALL_LOG_OK_134");
+logTxt = getInfo("log");
+logOk = (indexOf(logTxt, "CALL_LOG_OK_134") >= 0);
+close();
+
+pyExe = String.trim(File.openAsString("{WORKDIR}/py_exe_134.txt"));
+execOut = String.trim(exec(pyExe, "-c", "print(6*7)"));
+execVal = parseInt(execOut);
+
+print("METRIC tool=" + tool);
+print("METRIC pref=" + pref);
+print("METRIC win_cnt=" + winCnt);
+print("METRIC exec_val=" + execVal);
+print("METRIC log_ok=" + logOk);
+''',
+        check=_check_134,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B35-3 call() & exec() with cross-platform Python path",
+    ),
+    MacroSpec(
+        id="135_particle_analyzer_outputs_summary_exclude",
+        category="Nuclei & Cell Counting",
+        title="ParticleAnalyzer outputs: Overlay Outlines, Count Masks, Bare Outlines, Ellipses, exclude & summarize",
+        setup=_setup_135,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/pa_135.tif");
+src = getTitle();
+setThreshold(128, 255);
+run("Clear Results");
+run("Analyze Particles...", "size=20-Infinity circularity=0.75-1.00 show=[Overlay Outlines] exclude display clear summarize");
+nFilt = nResults;
+ovSz = Overlay.size;
+sumCnt = Table.get("Count", 0, "Summary");
+
+selectWindow(src);
+setThreshold(128, 255);
+run("Analyze Particles...", "size=20-Infinity circularity=0.75-1.00 show=[Count Masks] exclude clear");
+selectWindow("Count Masks of " + src);
+getStatistics(ca, cm, cmMin, cmMax);
+close();
+
+selectWindow(src);
+setThreshold(128, 255);
+run("Analyze Particles...", "size=20-Infinity circularity=0.75-1.00 show=[Bare Outlines] exclude clear");
+hasDraw = isOpen("Drawing of " + src);
+if (hasDraw) { selectWindow("Drawing of " + src); close(); }
+
+selectWindow(src);
+setThreshold(128, 255);
+run("Analyze Particles...", "size=20-Infinity circularity=0.75-1.00 show=Ellipses exclude clear");
+hasEll = isOpen("Drawing of " + src);
+if (hasEll) { selectWindow("Drawing of " + src); close(); }
+
+selectWindow(src);
+close();
+
+print("METRIC n_filt=" + nFilt);
+print("METRIC ov_sz=" + ovSz);
+print("METRIC sum_cnt=" + sumCnt);
+print("METRIC cm_max=" + cmMax);
+print("METRIC has_draw=" + hasDraw);
+print("METRIC has_ell=" + hasEll);
+''',
+        check=_check_135,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises ParticleAnalyzer outputs, exclude & Summary table",
+    ),
+    MacroSpec(
+        id="136_fit_custom_nonlinear_equation",
+        category="Results & Table Pipelines",
+        title="Fit.doFit & Fit.doWeightedFit custom nonlinear equations (saturation binding & exponential decay)",
+        setup=_setup_136,
+        ijm=r'''
+setBatchMode(true);
+x = newArray(0.0, 1.0, 2.0, 4.0, 8.0, 16.0);
+y = newArray(10.0, 28.0, 40.0, 55.0, 70.0, 82.0);
+init = newArray(8.0, 95.0, 3.5);
+Fit.doFit("y = a + (b - a) * x / (c + x)", x, y, init);
+np1 = Fit.nParams();
+pA = Fit.p(0);
+pB = Fit.p(1);
+pC = Fit.p(2);
+r2_1 = Fit.rSquared();
+f10 = Fit.f(10.0);
+
+tx = newArray(0.0, 1.0, 2.0, 3.0, 4.0, 5.0);
+ty = newArray(55.0, 35.3265, 23.3940, 16.1565, 11.7668, 9.1042);
+w = newArray(1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
+init2 = newArray(45.0, 0.4, 4.0);
+Fit.doWeightedFit("y = a * exp(-b * x) + c", tx, ty, w, init2);
+wA = Fit.p(0);
+wB = Fit.p(1);
+wC = Fit.p(2);
+r2_2 = Fit.rSquared();
+
+print("METRIC np1=" + np1);
+print("METRIC p_a=" + d2s(pA, 4));
+print("METRIC p_b=" + d2s(pB, 4));
+print("METRIC p_c=" + d2s(pC, 4));
+print("METRIC r2_1=" + d2s(r2_1, 6));
+print("METRIC f_10=" + d2s(f10, 4));
+print("METRIC w_a=" + d2s(wA, 4));
+print("METRIC w_b=" + d2s(wB, 4));
+print("METRIC w_c=" + d2s(wC, 4));
+print("METRIC r2_2=" + d2s(r2_2, 6));
+''',
+        check=_check_136,
+        fiji_compatible=True,
+        compare_keys=("np1", "p_a", "p_b", "p_c", "r2_1", "f_10", "w_a", "w_b", "w_c", "r2_2"),
+        compare_tol=1e-2,
+    ),
+    MacroSpec(
+        id="137_set_option_save_batch_output_qc",
+        category="Batch Folder Processing",
+        title="Batch QC gating with setOption('SaveBatchOutput', true/false) conditional export",
+        setup=_setup_137,
+        ijm=r'''
+setBatchMode(true);
+inDir = "{WORKDIR}/qc_batch_137/";
+outDir = "{WORKDIR}/qc_out_137/";
+files = getFileList(inDir);
+Array.sort(files);
+total = 0;
+saved = 0;
+skipped = 0;
+for (i = 0; i < files.length; i++) {
+    if (!endsWith(files[i], ".tif")) continue;
+    total++;
+    open(inDir + files[i]);
+    getStatistics(a, m);
+    if (m >= 50) {
+        setOption("SaveBatchOutput", true);
+        run("Invert");
+        saveAs("Tiff", outDir + files[i]);
+        saved++;
+    } else {
+        setOption("SaveBatchOutput", false);
+        skipped++;
+    }
+    close();
+}
+
+print("METRIC total=" + total);
+print("METRIC saved=" + saved);
+print("METRIC skipped=" + skipped);
+''',
+        check=_check_137,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B34-3 setOption('SaveBatchOutput') state tracking",
+    ),
+    MacroSpec(
+        id="138_global_calibration_scale_and_od",
+        category="Calibration & Figure Prep",
+        title="Global spatial Set Scale & Calibrate... OD propagation across newly opened images",
+        setup=_setup_138,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/calA_138.tif");
+run("Set Scale...", "distance=40 known=10.0 unit=um global");
+run("Calibrate...", "function=[Straight Line] unit=OD text1=[50 150] text2=[0.5 1.5] global");
+close();
+
+open("{WORKDIR}/calB_138.tif");
+getPixelSize(unitB, pwB, phB);
+run("Clear Results");
+run("Set Measurements...", "area mean redirect=None decimal=4");
+run("Measure");
+meanB = getResult("Mean", 0);
+close();
+
+open("{WORKDIR}/calC_138.tif");
+getPixelSize(unitC, pwC, phC);
+run("Clear Results");
+run("Measure");
+meanC = getResult("Mean", 0);
+close();
+
+print("METRIC unit_b=" + unitB);
+print("METRIC pw_b=" + d2s(pwB, 4));
+print("METRIC mean_b=" + d2s(meanB, 4));
+print("METRIC unit_c=" + unitC);
+print("METRIC pw_c=" + d2s(pwC, 4));
+print("METRIC mean_c=" + d2s(meanC, 4));
+''',
+        check=_check_138,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B32-4 Global Calibration Set Scale & Calibrate...",
+    ),
+    MacroSpec(
+        id="139_colorspace_lab_hsb_and_point_roi",
+        category="Multi-Channel & Ratio",
+        title="ColorSpaceConverter Lab Stack & HSB Stack + multi-point PointRoi coordinates & Roi.getPointPosition",
+        setup=_setup_139,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/rgb_139.tif");
+run("Duplicate...", "title=lab_139");
+run("Lab Stack");
+labSl = nSlices;
+setSlice(1);
+makeRectangle(18, 18, 10, 10);
+getStatistics(aL, lWhite);
+setSlice(2);
+makeRectangle(2, 2, 10, 10);
+getStatistics(aaR, aRed);
+makeRectangle(18, 2, 10, 10);
+getStatistics(aaG, aGreen);
+close();
+
+selectWindow("rgb_139.tif");
+run("Duplicate...", "title=hsb_139");
+run("HSB Stack");
+hsbSl = nSlices;
+close();
+
+selectWindow("rgb_139.tif");
+pxIn = newArray(8, 24);
+pyIn = newArray(8, 24);
+makeSelection("point", pxIn, pyIn);
+Roi.getCoordinates(px, py);
+p0 = Roi.getPointPosition(0);
+close();
+
+print("METRIC lab_sl=" + labSl);
+print("METRIC l_white=" + d2s(lWhite, 3));
+print("METRIC a_red=" + d2s(aRed, 3));
+print("METRIC a_green=" + d2s(aGreen, 3));
+print("METRIC hsb_sl=" + hsbSl);
+print("METRIC n_pts=" + px.length);
+print("METRIC p0=" + p0);
+''',
+        check=_check_139,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises B30 ColorSpaceConverter Lab/HSB & B35-2 PointRoi.getPointPosition",
+    ),
+    MacroSpec(
+        id="140_b33_b35_end_to_end_multimodal_pipeline",
+        category="Batch Folder Processing",
+        title="End-to-end B33-B35 pipeline: saveSettings -> VirtualStack -> SubHyperstack -> Contrast -> Mask -> Count Masks -> MultiMeasure -> Custom Fit -> Plot -> CopyResults -> restoreSettings",
+        setup=_setup_140,
+        ijm=r'''
+setBatchMode(true);
+setForegroundColor(17, 34, 51);
+saveSettings();
+setForegroundColor(250, 10, 10);
+
+File.openSequence("{WORKDIR}/e2e_seq_140/", "virtual");
+vSl = nSlices;
+run("Make Substack...", "slices=1-2");
+subSl = nSlices;
+close();
+close();
+
+open("{WORKDIR}/e2e_hs_140.tif");
+Stack.setDimensions(2, 3, 2);
+run("Make Substack...", "channels=2 slices=1-2 frames=1");
+Stack.getDimensions(w, h, subCh, subHsSl, subFr);
+close("*");
+
+File.openSequence("{WORKDIR}/e2e_seq_140/", "virtual");
+setSlice(2);
+run("Duplicate...", "title=seg_work_140");
+run("Enhance Contrast...", "saturated=0.0 normalize");
+setAutoThreshold("Otsu dark");
+run("Convert to Mask");
+roiManager("Reset");
+run("Analyze Particles...", "size=20-Infinity show=[Count Masks] add clear");
+selectWindow("Count Masks of seg_work_140");
+getStatistics(ca, cm, cmMin, cmMax);
+close("Count Masks of seg_work_140");
+close("seg_work_140");
+
+roiManager("Select", newArray(0, 1));
+roiManager("OR");
+roiManager("Add");
+roiManager("Deselect");
+roiManager("Select", 2);
+run("Clear Results");
+run("Set Measurements...", "area mean redirect=None decimal=3");
+roiManager("multi-measure measure_all");
+mmRows = nResults;
+
+zs = newArray(1, 2, 3, 4);
+means = newArray(mmRows);
+for (i = 0; i < mmRows; i++) means[i] = getResult("Mean", i);
+init = newArray(100.0, 15.0);
+Fit.doFit("y = a + b * x", zs, means, init);
+fitR2 = Fit.rSquared();
+
+Plot.create("E2E_Z_Fit", "Slice", "Mean", zs, means);
+Plot.setFontSize(12);
+Plot.addLegend("Measured", "top-left transparent");
+Plot.show();
+close();
+
+setOption("CopyHeaders", true);
+String.copyResults();
+clipTxt = String.paste();
+clipOk = (indexOf(clipTxt, "Mean") >= 0);
+
+restoreSettings();
+fgRestored = getValue("rgb.foreground");
+close("*");
+
+print("METRIC v_sl=" + vSl);
+print("METRIC sub_ch=" + subCh);
+print("METRIC sub_sl=" + subHsSl);
+print("METRIC cm_max=" + cmMax);
+print("METRIC mm_rows=" + mmRows);
+print("METRIC fit_r2=" + d2s(fitR2, 5));
+print("METRIC clip_ok=" + clipOk);
+print("METRIC fg_restored=" + fgRestored);
+''',
+        check=_check_140,
+        fiji_compatible=False,
+        fiji_skip_reason="end-to-end B33-B35 multimodal workflow",
+    ),
 )
 
 
@@ -8923,7 +10444,7 @@ def format_fiji_comparison(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the 120-macro PyFiji bioimaging corpus.")
+    parser = argparse.ArgumentParser(description="Run the 140-macro PyFiji bioimaging corpus.")
     parser.add_argument("--compare-fiji", action="store_true", help="Compare pure-IJ1 subset with headless ImageJ 1.54p via jjs.")
     parser.add_argument("--filter", default="", help="Only run macros whose id or category contains this substring.")
     parser.add_argument("--no-mem", action="store_true", help="Skip second-pass tracemalloc peak memory measurement.")

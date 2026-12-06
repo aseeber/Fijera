@@ -90,7 +90,6 @@ from __future__ import annotations
 from pyfiji.ij1 import generic_dialog, roi as roi_module
 from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.roi import OVAL, RECTANGLE
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `:35` — the order `getNextNumber` reads the numeric fields in. Indices into the vector
 #: `getNumericFields()` returns, which is why the `Slice:` field ij1 adds at `:107` sits
@@ -115,20 +114,6 @@ oval = False
 square = False
 centered = False
 scaled_units = False
-
-#: What the four live branches refuse with. **Not a `MENU_GAPS` entry**: the row this module
-#: registers is built and its measured click never reaches here, so declaring a mechanism
-#: would put a name in `command_survey.MECHANISM_NAMES`' queue with no row behind it —
-#: `channel_splitter.SPLIT_GREYS_ABSENT`'s rule.
-NO_EVENT_SOURCE = (
-    "a dialog event with a source. SpecifyROI.dialogItemChanged:171-206 has four branches "
-    "that each compare e.getSource() against a widget -- the square checkbox, the centered "
-    "checkbox, the two numeric fields and the scaled-units checkbox -- and decide which of "
-    "width, height and the coordinates to rewrite. ij.gui.GenericDialog delivers that event "
-    "from AWT's own itemStateChanged/textValueChanged (GenericDialog.java:1808-1846); "
-    "generic_dialog.notify_listeners is transcribed and has no caller in ui/, so no PyFiji "
-    "dialog produces an event at all and the only listener call there is is "
-    "finalize_recording's, with None. Only a click on a live widget reaches it")
 
 
 def draw_roi(imp):
@@ -372,13 +357,37 @@ class SpecifyROI:
         num_fields = gd.get_numeric_fields()                     # :168
         self.checkboxes = gd.get_checkboxes()                    # :169
         new_width = new_height = new_xy = False                  # :170
-        if event is not None:                                    # :171, :177, :183, :192
-            raise NotTranscribed(f"PyFiji has no {NO_EVENT_SOURCE}")
-        # `:183`'s square-mode synchronisation is also `e!=null`, so the whole of `:171-206`
-        # is above. What is left is `:207-221`, and the two `if (newWidth)` guards below are
-        # false on every path that gets here — written because the *digits* expressions
-        # beside them are what a click would use and because deleting them would leave
-        # `num_fields` assigned and unread with no statement to explain it.
+        source = generic_dialog.event_source(event)
+        if event is not None and source is self.checkboxes[SQUARE] and square:  # :171
+            width = 0.5 * (width + height)                       # :172
+            height = width                                       # :173
+            new_width = True                                     # :174
+            new_height = True                                    # :175
+        if event is not None and source is self.checkboxes[CENTERED]:    # :177
+            shift_by = 0.5 if centered else -0.5                 # :178
+            x_roi += shift_by * width                            # :179
+            y_roi += shift_by * height                           # :180
+            new_xy = True                                        # :181
+        if square and width != height and event is not None:     # :183
+            if source is num_fields[WIDTH]:                      # :184
+                height = width                                   # :185
+                new_height = True                                # :186
+            elif source is num_fields[HEIGHT]:                   # :187
+                width = height                                   # :188
+                new_width = True                                 # :189
+        if (event is not None and cal.scaled_or_offset()         # :192
+                and source is self.checkboxes[SCALED_UNITS]):
+            if scaled_units:                                     # :194
+                width *= cal.pixel_width                         # :195
+                height *= cal.pixel_width                        # :196
+                x_roi = cal.get_x(x_roi)                         # :197
+                y_roi = cal.get_y(y_roi)                         # :198
+            else:                                                # :199
+                width /= cal.pixel_width                         # :200
+                height /= cal.pixel_width                        # :201
+                x_roi = cal.get_raw_x(x_roi)                     # :202
+                y_roi = cal.get_raw_y(y_roi)                     # :203
+            new_width = new_height = new_xy = True               # :205
         digits = 2 if (scaled_units or int(width) != width) else 0        # :207
         if new_width:                                            # :208
             num_fields[WIDTH].text = d2s(width, digits)          # :209

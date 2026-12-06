@@ -87,6 +87,7 @@ across for it.
 from __future__ import annotations
 
 import os
+import urllib.request
 
 import numpy as np
 
@@ -99,7 +100,6 @@ from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.lut import SIZE, Lut
 from pyfiji.ij1.open_dialog import OpenDialog
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.text_reader import TextReader
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -818,15 +818,15 @@ class LutLoader:
         not check; Python's `read(n)` has the same freedom, so the slice assignment is
         written against what came back rather than against `n_colors`.
         """
-        if is_url:                                        # :365-366
-            raise NotTranscribed(
-                "LutLoader.openBinaryLut:366 reads an NIH Image or raw LUT from "
-                "new URL(fi.url+fi.fileName).openStream(), which needs "
-                "ij.io.Opener's URL arm for a non-image resource -- PyFiji has "
-                "opener.open_url for images only. Reached by LutLoader.openLut(String) "
-                "on a path containing '://', which no menu row passes")
         n_colors = SIZE                                   # :370
-        with open(fi.file_path(), "rb") as stream:        # :368-369
+        if is_url:                                        # :365-366
+            try:
+                stream_ctx = urllib.request.urlopen(fi.url + (fi.file_name or ""), timeout=30)
+            except ValueError as exc:
+                raise OSError(str(exc)) from exc
+        else:
+            stream_ctx = open(fi.file_path(), "rb")       # :368-369
+        with stream_ctx as stream:
             if not raw:                                   # :371
                 header = stream.read(4)                   # :373
                 if len(header) < 4 or int.from_bytes(header, "big") != NIH_MAGIC:   # :374

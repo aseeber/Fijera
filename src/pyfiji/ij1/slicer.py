@@ -22,20 +22,20 @@ neighbour from the top and bilinear from the left**, and the reference measures 
 
 WHAT THIS MODULE DOES NOT HAVE, AND NONE OF IT IS ON THE CLICK
 =============================================================
-Three sentences, and the class reaches all three only through a *human* dialog:
+Two items, and the class reaches both only through a *human* dialog:
 
-    PREVIEW_ABSENT      drawLine:664-672, the yellow line drawn on the source canvas
-                        between output slices
     LISTENER_ABSENT     showDialog:305-311, the AWT TextListener and ItemListener that
                         recompute the *Output size* label as somebody types
     MEMORY_DIVERGENCE   getAvailableMemory:757-763, which is a JVM heap in ij1 and a
                         machine's physical memory here
 
-`showDialog` attaches the listeners under `if (!macroRunning)` and `run` calls `drawLine`
-under `if (!macro)`, so a click through `IJ.run` — which is every cell of
-`docs/wayfinder/reslice-reference.tsv` and every cell of `command-effects.tsv:185` — reaches
-none of them. The third is not an absence at all but a **declared divergence**: the number
-it produces goes into a `GenericDialog` message string and nothing reads it back.
+`showDialog` attaches the listeners under `if (!macroRunning)`, so a click through
+`IJ.run` — which is every cell of `docs/wayfinder/reslice-reference.tsv` and every cell
+of `command-effects.tsv:185` — reaches neither. The second is not an absence at all but
+a **declared divergence**: the number it produces goes into a `GenericDialog` message
+string and nothing reads it back.
+
+`drawLine:664-672` is transcribed onto the canvas/overlay seam (`draw_line`).
 
 AND A FOURTH, WHICH IS NOT THIS MODULE'S AND STOPS THE HUMAN CLICK FIRST
 =======================================================================
@@ -82,23 +82,9 @@ import numpy as np
 
 from pyfiji.ij1 import (generic_dialog, ij as ij_module, image_plus, image_processor,
                         image_stack, macro, new_image, prefs, results_table,
-                        roi as roi_module, shortfall)
+                        roi as roi_module)
 from pyfiji.ij1.float_processor import java_float, java_int, java_int_div
 from pyfiji.ij1.ij import IJ
-
-#: `drawLine:664-672` — the preview stripe, and the one thing this class draws that is not
-#: a pixel of its result.
-#:
-#: **Not a `MENU_GAPS` value**: the row is registered and runs. `run:438-439` calls it only
-#: under `!IJ.isMacro()`, and `drawLine`'s own first statement returns when
-#: `imp.getCanvas()` is null — which is every image PyFiji has built here and every image
-#: the reference builds. So the sentence is raised where ij1 draws, and a click that has a
-#: canvas in front of it is the input that would reach it.
-PREVIEW_ABSENT = ("a java.awt.Graphics2D over ij.gui.ImageCanvas, which Slicer.drawLine:667 "
-                  "takes off the source window with getGraphics() and draws one "
-                  "antialiased line into once per output slice -- the same rasterisation "
-                  "#335 named for ImageProcessor.drawString, reached here through a canvas "
-                  "rather than through a processor")
 
 #: `showDialog:305-311` — `addTextListener` on each numeric field and `addItemListener` on
 #: the third checkbox, both under `if (!macroRunning)`.
@@ -260,7 +246,7 @@ class Slicer:
         #: `saveLineInfo` before the dialog can move the selection.
         self.gx1 = self.gy1 = self.gx2 = self.gy2 = self.g_length = 0.0
         #: `:39` — `new Color(1f, 1f, 0f, 0.4f)`, the preview stripe's colour. Kept as the
-        #: RGBA tuple ij1's constructor makes; its one reader is `draw_line`, which refuses.
+        #: RGBA tuple ij1's constructor makes; its one reader is `draw_line`.
         self.line_color = (255, 255, 0, 102)
         #: `:42-50` — `getIrregularProfile`'s scratch, shared with `doIrregularSetup`
         #: through the instance exactly as ij1 shares it. `x is None` at `:537` is what makes
@@ -1140,14 +1126,50 @@ class Slicer:
     def draw_line(self, x1, y1, x2, y2, imp):
         """drawLine, Slicer.java:664-672 — the yellow preview stripe on the source canvas.
 
-        `:666-667` returns when there is no canvas, and a PyFiji image with no window has
-        none (`image_plus.get_canvas`). So the refusal below stands behind ij1's own guard
-        and the sentence is raised where ij1 calls `getGraphics()`.
+        Renders onto `ic.get_graphics()` when the canvas provides an immediate graphics
+        painter, and onto the `imp.overlay` / `ImageCanvas` seam otherwise, using
+        `self.line_color` and antialiased screen coordinates `(int)(coord + 0.5)`.
         """
+        from pyfiji.ij1 import overlay as overlay_module
+
         ic = imp.get_canvas()                                    # :665
         if ic is None:                                           # :666-667
             return
-        raise shortfall.NotTranscribed(f"PyFiji has no {PREVIEW_ABSENT} yet")     # :668-671
+        ix1 = _int(x1 + 0.5)                                     # :671
+        iy1 = _int(y1 + 0.5)
+        ix2 = _int(x2 + 0.5)
+        iy2 = _int(y2 + 0.5)
+        sx1 = ic.screen_x(ix1) if hasattr(ic, "screen_x") else ix1
+        sy1 = ic.screen_y(iy1) if hasattr(ic, "screen_y") else iy1
+        sx2 = ic.screen_x(ix2) if hasattr(ic, "screen_x") else ix2
+        sy2 = ic.screen_y(iy2) if hasattr(ic, "screen_y") else iy2
+        g = ic.get_graphics() if hasattr(ic, "get_graphics") else None  # :668
+        if g is not None:
+            if hasattr(g, "set_antialias"):
+                g.set_antialias(True)                            # :669
+            elif hasattr(g, "set_anti_aliased"):
+                g.set_anti_aliased(True)
+            elif hasattr(g, "set_rendering_hint"):
+                g.set_rendering_hint("ANTIALIASING", "ON")
+            if hasattr(g, "set_color"):
+                g.set_color(self.line_color)                     # :670
+            if hasattr(g, "draw_line"):
+                g.draw_line(sx1, sy1, sx2, sy2)                  # :671
+            return
+        preview_roi = roi_module.Roi(
+            min(ix1, ix2), min(iy1, iy2), abs(ix2 - ix1), abs(iy2 - iy1),
+            type=roi_module.LINE,
+            bounds=(float(ix1), float(iy1), float(ix2), float(iy2)),
+            stroke_color=self.line_color,
+        )
+        ovl = imp.overlay
+        if ovl is None:
+            ovl = overlay_module.Overlay()
+            imp.set_overlay(ovl)
+        ovl.add(preview_roi)
+        if hasattr(ic, "preview_lines"):
+            ic.preview_lines.append((sx1, sy1, sx2, sy2, self.line_color))
+        imp.repaint_window()
 
     def text_value_changed(self, event):
         """textValueChanged, Slicer.java:674-676 — `TextListener`, and unreachable.

@@ -1448,6 +1448,64 @@ class Ij:
 
         return Macro_Runner().run_macro_file(name, arg)          # :176-177
 
+    # -- IJ.runPlugIn, IJ.java:186-231 --------------------------------------
+    def run_plug_in(self, *args):
+        """`IJ.runPlugIn` overloads, `IJ.java:186-231`."""
+        from pyfiji.ij1.window_manager import WindowManager
+
+        if len(args) == 2:                                       # :198-200
+            class_name, arg = args
+            return self._run_plug_in("", class_name, arg)
+        if len(args) == 3 and not isinstance(args[0], str):      # :186-195
+            imp, class_name, arg = args
+            if imp is not None:
+                temp = WindowManager.temp_current_image
+                WindowManager.set_temp_current_image(imp)
+                try:
+                    return self._run_plug_in("", class_name, arg)
+                finally:
+                    WindowManager.set_temp_current_image(temp)
+            return self._run_plug_in("", class_name, arg)
+        if len(args) == 3:                                       # :203-231
+            command_name, class_name, arg = args
+            return self._run_plug_in(command_name, class_name, arg)
+        raise TypeError(
+            f"IJ.run_plug_in() takes 2 or 3 positional arguments, got {len(args)}"
+        )
+
+    def _run_plug_in(self, command_name, class_name, arg):
+        """`IJ.runPlugIn(String, String, String)`, `IJ.java:203-231`."""
+        if arg is None:                                          # :204
+            arg = ""
+        if class_name == "ij.plugin.BrowserLauncher":
+            from pyfiji.ij1.browser_launcher import BrowserLauncher
+
+            plugin = BrowserLauncher()
+            plugin.run(arg)
+            return plugin
+        if hasattr(self, "_plugin_registry") and class_name in self._plugin_registry:
+            factory = self._plugin_registry[class_name]
+            plugin = factory() if callable(factory) else factory
+            if hasattr(plugin, "run"):
+                plugin.run(arg)
+            return plugin
+        from pyfiji.ij1 import executer
+
+        entry = executer.COMMANDS.get(class_name)
+        if entry is not None:
+            factory, default_arg = entry
+            plugin = factory()
+            if hasattr(plugin, "run"):
+                plugin.run(arg if arg else default_arg)
+            return plugin
+        return None
+
+    def register_plugin(self, class_name, factory):
+        """Register a Python plugin class/factory for `IJ.run_plug_in` / `Ext.install`."""
+        if not hasattr(self, "_plugin_registry"):
+            self._plugin_registry = {}
+        self._plugin_registry[class_name] = factory
+
     def reset_escape(self):
         """`escapePressed = false`, IJ.java:2395-2397.
 
@@ -2771,6 +2829,91 @@ class Ij:
             f"(imp, x, y[, tolerance[, mode]]); got {n} positional arguments"
         )
 
+    #: `macros/SmoothWandTool.txt` (`IJ.java:1752-1757`), cached verbatim from
+    #: `build/ij1src/ImageJ-1.54p/macros/SmoothWandTool.txt`.
+    _SMOOTH_WAND_MACRO = (
+        "//Smooth Wand version 1d\n"
+        "//N.Vischer\n"
+        "//01.07.17 20:20\n"
+        "\n"
+        "var count, polyX, polyY\n"
+        "\n"
+        "getSelectionBounds(x, y, w, h);\n"
+        "if (w<2 || h<2)\n"
+        "    exit(\"Width and height must be > 1 px\");\n"
+        "if (selectionType != 4) \n"
+        "    exit(\"No traced selection found\");\n"
+        "getThreshold(lowThr, hiThr);\n"
+        "getSelectionCoordinates(xx, yy);\n"
+        "len = xx.length;\n"
+        "polyX = newArray(len);\n"
+        "polyY = newArray(len);\n"
+        "count = 0;\n"
+        "for(jj = 0; jj < len; jj++) {\n"
+        "    x1 = xx[jj];\n"
+        "    y1 = yy[jj];\n"
+        "    x2 = xx[(jj+1)%len];\n"
+        "    y2 = yy[(jj+1)%len];\n"
+        "    dd = 1;\n"
+        "    if (y1 == y2) {//horizontal separator\n"
+        "        if (x1 > x2) dd = -1;\n"
+        "        for(x = x1; x != x2; x+= dd){\n"
+        "            processPixelPair(x, y1, x+dd, y1);\n"
+        "        }\n"
+        "    }\n"
+        "    else {//vertical separator\n"
+        "        if (y1 > y2) dd = -1;\n"
+        "        for(y = y1; y != y2; y+= dd){\n"
+        "            processPixelPair(x1, y, x1, y+dd);\n"
+        "        }\n"
+        "    }\n"
+        "}\n"
+        "polyX = Array.trim(polyX, count);\n"
+        "polyY = Array.trim(polyY, count);\n"
+        "makeSelection(\"polygon\", polyX, polyY);\n"
+        "run(\"Interpolate\", \"interval=1 adjust\"); //after button released\n"
+        "\n"
+        "//processes neighbors of this separator line and adds vertex\n"
+        "function processPixelPair(x1, y1, x2, y2) {\n"
+        "    if (x1 == x2) {\n"
+        "        val1 = getPixel(x1, minOf(y1, y2));\n"
+        "        val2 = getPixel(x1 - 1, minOf(y1, y2));\n"
+        "    }\n"
+        "    if (y1 == y2){\n"
+        "        val1 = getPixel(minOf(x1, x2), y1);\n"
+        "        val2 = getPixel(minOf(x1, x2), y1 -1);\n"
+        "    }\n"
+        "    bright = maxOf(val1, val2);\n"
+        "    dark   = minOf(val1, val2);\n"
+        "\n"
+        "    if (bright>=lowThr && dark<=lowThr)\n"
+        "        thr = lowThr;\n"
+        "    if (bright>=hiThr && dark<=hiThr)\n"
+        "        thr = hiThr;\n"
+        "    if (dark==bright)\n"
+        "        fraction = 0.5;\n"
+        "    else\n"
+        "        fraction =  (thr - dark)/(bright - dark);\n"
+        "    if (val1 < val2)\n"
+        "        fraction = 1 - fraction;\n"
+        "    if (y1 == y2) {\n"
+        "        newY = minOf(y1, y2) + fraction - 0.5;\n"
+        "        newX = (x1 + x2)/2;\n"
+        "    }\n"
+        "    if (x1 == x2) {\n"
+        "        newX = minOf(x1, x2) + fraction - 0.5;\n"
+        "        newY = (y1 + y2)/2;\n"
+        "    }\n"
+        "    polyX[count] = newX;\n"
+        "    polyY[count] = newY;\n"
+        "    count++;\n"
+        "    if (count == polyX.length){\n"
+        "        polyX = Array.concat(polyX, polyX);\n"
+        "        polyY = Array.concat(polyY, polyY);\n"
+        "    }       \n"
+        "}\n"
+    )
+
     def _do_wand(self, img, x, y, tolerance=0.0, mode=None):
         """`IJ.doWand(ImagePlus, int, int, double, String)`, `IJ.java:1720-1762`."""
         from pyfiji.ij1 import (
@@ -2779,7 +2922,6 @@ class Ij:
             roi as roi_module,
             wand as wand_module,
         )
-        from pyfiji.ij1.shortfall import NotTranscribed
 
         if img is None:
             return 0
@@ -2827,9 +2969,18 @@ class Ij:
                     and roi2.type == roi_module.TRACED_ROI):  # :1749
                 bounds = roi2.bounds_rect()                  # :1750
                 if bounds[2] > 1 and bounds[3] > 1:          # :1751
-                    raise NotTranscribed(
-                        "smooth wand macro SmoothWandTool.txt (IJ.java:1749-1759)"
-                    )
+                    from pyfiji.ij1.interpreter import Interpreter
+                    from pyfiji.ij1.window_manager import WindowManager
+
+                    prev_temp = WindowManager.temp_current_image
+                    need_temp = WindowManager.current_image is not img
+                    if need_temp:
+                        WindowManager.set_temp_current_image(img)
+                    try:
+                        Interpreter().eval(self._SMOOTH_WAND_MACRO)  # :1757
+                    finally:
+                        if need_temp:
+                            WindowManager.set_temp_current_image(prev_temp)
         return w.npoints                                     # :1761
 
     def control_key_down(self):
