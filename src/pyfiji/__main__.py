@@ -8,6 +8,7 @@
     python -m pyfiji --version        print PyFiji version and exit
     python -m pyfiji --info [--json]  print environment and extension diagnostics and exit
     python -m pyfiji --list-plugins [--json]  list discovered plugins and exit
+    python -m pyfiji --inspect PATH [--json]  inspect image or Zarr metadata and exit
     python -m pyfiji --batch [SCRIPT [ARG]] run a macro, --eval, or --run headless and exit
     python -m pyfiji --batch-folder DIR   run a macro, --eval, or --run across a folder headless
     python -m pyfiji --macro SCRIPT [ARG]   run a macro or script after startup
@@ -245,6 +246,41 @@ def format_info_text(info: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def format_inspect_text(meta: dict[str, Any]) -> str:
+    """Format `readers.inspect_metadata` output as a concise human-readable report."""
+    shape_val = meta.get("shape")
+    shape_str = "x".join(str(d) for d in shape_val) if shape_val else "-"
+    dims = meta.get("dims") or {}
+    dims_str = (
+        f"X={dims.get('x', '-')} Y={dims.get('y', '-')} "
+        f"Z={dims.get('z', '-')} C={dims.get('c', '-')} T={dims.get('t', '-')}"
+    )
+    voxel = meta.get("voxel_size") or {}
+    voxel_parts = [
+        f"{axis}={voxel[axis]}"
+        for axis in ("x", "y", "z", "t")
+        if voxel.get(axis) is not None
+    ]
+    voxel_str = ", ".join(voxel_parts) if voxel_parts else "(uncalibrated)"
+    channels = meta.get("channels")
+    channels_str = ", ".join(str(c) for c in channels) if channels else "(none)"
+
+    lines = [
+        f"Path: {meta.get('path', '')}",
+        f"Format: {meta.get('format', 'UNKNOWN')}",
+        f"Shape: {shape_str} (axes: {meta.get('axes') or '-'}, dtype: {meta.get('dtype') or '-'})",
+        f"Dims: {dims_str}",
+        f"Voxel size: {voxel_str} (unit: {meta.get('unit') or '-'})",
+        f"Channels: {channels_str}",
+        f"Pyramid levels: {meta.get('pyramid_levels', 1)}",
+    ]
+    if meta.get("ome_zarr_version") is not None:
+        lines.append(
+            f"OME-Zarr: v{meta['ome_zarr_version']} (zarr_format={meta.get('zarr_format')})"
+        )
+    return "\n".join(lines)
+
+
 def format_plugins_text(plugins_info: dict[str, Any]) -> str:
     """Format discovered directory and entry-point plugins as human-readable text."""
     plugins_dir = plugins_info["plugins_dir"]
@@ -267,6 +303,41 @@ def format_plugins_text(plugins_info: dict[str, Any]) -> str:
             lines.append(f"  {item['name']}{val}")
     else:
         lines.append("  (none)")
+    return "\n".join(lines)
+
+
+def format_inspect_text(meta: dict[str, Any]) -> str:
+    """Format `readers.inspect_metadata` output as a concise human-readable report."""
+    shape_val = meta.get("shape")
+    shape_str = "x".join(str(d) for d in shape_val) if shape_val else "-"
+    dims = meta.get("dims") or {}
+    dims_str = (
+        f"X={dims.get('x', '-')} Y={dims.get('y', '-')} "
+        f"Z={dims.get('z', '-')} C={dims.get('c', '-')} T={dims.get('t', '-')}"
+    )
+    voxel = meta.get("voxel_size") or {}
+    voxel_parts = [
+        f"{axis}={voxel[axis]}"
+        for axis in ("x", "y", "z", "t")
+        if voxel.get(axis) is not None
+    ]
+    voxel_str = ", ".join(voxel_parts) if voxel_parts else "(uncalibrated)"
+    channels = meta.get("channels")
+    channels_str = ", ".join(str(c) for c in channels) if channels else "(none)"
+
+    lines = [
+        f"Path: {meta.get('path', '')}",
+        f"Format: {meta.get('format', 'UNKNOWN')}",
+        f"Shape: {shape_str} (axes: {meta.get('axes') or '-'}, dtype: {meta.get('dtype') or '-'})",
+        f"Dims: {dims_str}",
+        f"Voxel size: {voxel_str} (unit: {meta.get('unit') or '-'})",
+        f"Channels: {channels_str}",
+        f"Pyramid levels: {meta.get('pyramid_levels', 1)}",
+    ]
+    if meta.get("ome_zarr_version") is not None:
+        lines.append(
+            f"OME-Zarr: v{meta['ome_zarr_version']} (zarr_format={meta.get('zarr_format')})"
+        )
     return "\n".join(lines)
 
 
@@ -336,6 +407,13 @@ def _run_batch_folder(args):
             out_dir=args.out_dir,
             virtual=args.virtual,
             continue_on_error=not args.fail_fast,
+            dry_run=args.dry_run,
+            resume=args.resume,
+            report_path=args.report,
+            output_format=args.output_format,
+            pyramid_levels=args.pyramid_levels,
+            zarr_format=args.zarr_format,
+            downsample_mode=args.downsample_mode,
         )
     except (FileNotFoundError, NotADirectoryError, ValueError) as exc:
         print(f"pyfiji: error: {exc}", file=sys.stderr)
@@ -358,8 +436,10 @@ def main(argv=None):
                             help="print environment and extension diagnostics and exit")
     diag_group.add_argument("--list-plugins", action="store_true",
                             help="list discovered directory and entry-point plugins and exit")
+    diag_group.add_argument("--inspect", metavar="PATH",
+                            help="inspect metadata for an image file or OME-Zarr store and exit")
     ap.add_argument("--json", action="store_true",
-                    help="emit machine-readable JSON with --info, --list-plugins, or --batch-folder")
+                    help="emit machine-readable JSON with --info, --list-plugins, --inspect, or --batch-folder")
     ap.add_argument("--open", metavar="FILE",
                     help="open a TIFF or PGM (milestone 1's fixture, or any)")
     ap.add_argument("--demo", action="store_true",
@@ -382,6 +462,20 @@ def main(argv=None):
                     help="open TIFF/OME-TIFF stacks lazily via VirtualStack in --batch-folder")
     ap.add_argument("--fail-fast", action="store_true",
                     help="stop --batch-folder on the first file error")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="discover and plan --batch-folder outputs without running or writing")
+    ap.add_argument("--resume", action="store_true",
+                    help="skip --batch-folder files whose target output already exists")
+    ap.add_argument("--report", metavar="PATH",
+                    help="write JSON run summary report for --batch-folder to PATH")
+    ap.add_argument("--output-format", "--out-format", dest="output_format", metavar="FMT",
+                    help="optional export format for --batch-folder (ome-zarr, ome-tiff, tiff, png)")
+    ap.add_argument("--pyramid-levels", type=int, default=1, metavar="N",
+                    help="number of multiscale pyramid levels for OME-Zarr output (default: 1)")
+    ap.add_argument("--zarr-format", type=int, default=2, choices=(2, 3), metavar="VER",
+                    help="Zarr format version for OME-Zarr output: 2 (v0.4) or 3 (v0.5) (default: 2)")
+    ap.add_argument("--downsample-mode", default="mean", choices=("mean", "max"),
+                    help="2x pyramid downsampling mode for OME-Zarr output (default: mean)")
     ap.add_argument("--macro", nargs="+", metavar="SCRIPT",
                     help="run a macro or script after startup (SCRIPT [ARG])")
     ap.add_argument("--eval", metavar="CODE",
@@ -389,8 +483,13 @@ def main(argv=None):
     ap.add_argument("--run", metavar="COMMAND",
                     help="run a menu command")
     args = ap.parse_args(argv if argv is not None else sys.argv[1:])
-    if args.json and not (args.info or args.list_plugins or args.batch_folder is not None):
-        ap.error("--json requires --info or --list-plugins (or --batch-folder)")
+    if args.json and not (
+        args.info
+        or args.list_plugins
+        or args.inspect is not None
+        or args.batch_folder is not None
+    ):
+        ap.error("--json requires --info or --list-plugins (or --inspect / --batch-folder)")
     if args.info:
         info = collect_info(ijpath=args.ijpath)
         print(json.dumps(info, indent=2) if args.json else format_info_text(info))
@@ -399,13 +498,30 @@ def main(argv=None):
         plugins_info = collect_plugins(ijpath=args.ijpath)
         print(json.dumps(plugins_info, indent=2) if args.json else format_plugins_text(plugins_info))
         return 0
+    if args.inspect is not None:
+        from pyfiji.ext import readers
+
+        try:
+            meta = readers.inspect_metadata(args.inspect)
+        except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as exc:
+            print(f"pyfiji: error: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(meta, indent=2) if args.json else format_inspect_text(meta))
+        return 0
     if args.batch is not None and args.batch_folder is not None:
         ap.error("--batch-folder cannot be combined with --batch")
     if args.batch is not None and len(args.batch) > 2:
         ap.error("--batch takes SCRIPT [ARG] (at most 2 arguments)")
     if args.batch is not None and not args.batch and args.eval is None and args.run is None:
         ap.error("--batch requires SCRIPT, --eval, or --run")
-    if args.batch_folder is not None and args.macro is None and args.eval is None and args.run is None:
+    if (
+        args.batch_folder is not None
+        and args.macro is None
+        and args.eval is None
+        and args.run is None
+        and args.output_format is None
+        and not args.dry_run
+    ):
         ap.error("--batch-folder requires --macro, --eval, or --run")
     if args.macro is not None and len(args.macro) > 2:
         ap.error("--macro takes SCRIPT [ARG] (at most 2 arguments)")

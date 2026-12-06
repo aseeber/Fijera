@@ -1,24 +1,31 @@
-"""NOT A TRANSCRIPTION — cleanroom Layer-B OME-NGFF v0.4 (.ome.zarr) writer.
+"""NOT A TRANSCRIPTION — cleanroom Layer-B OME-NGFF v0.4 / v0.5 (.ome.zarr) writer.
 
 Writes 2D planes, 3D stacks, and 5D hyperstacks across 8-bit (`uint8`), 16-bit (`uint16`),
 32-bit float (`float32`), and 24-bit RGB (`COLOR_RGB`, stored as 3-channel `CYX` / `TCZYX`
-`uint8`) `ImagePlus` instances — including lazy `VirtualImagePlus` stacks — to OME-NGFF v0.4
-`.ome.zarr` stores with optional 2x spatial pyramid levels, physical/temporal calibration
-(`axes` and `coordinateTransformations`), and `omero` channel display metadata.
+`uint8`) `ImagePlus` instances — including lazy `VirtualImagePlus` stacks — to OME-NGFF
+v0.4 (Zarr v2) or OME-NGFF v0.5 (Zarr v3) `.ome.zarr` stores with optional 2x spatial
+pyramid levels (`"mean"` or `"max"`), physical/temporal calibration (`axes` and
+`coordinateTransformations`), and `omero` channel display metadata.
 
-Pure-Python metadata construction (`build_ome_ngff_metadata`) requires zero `zarr`
-dependency; `save_ome_zarr` lazy-imports `zarr` (from optional `pyfiji[formats]`) and
-supports both Zarr v2 and Zarr v3 group/array creation APIs while remaining 100%
-display-free (`PySide6` is never imported).
+Pure-Python metadata construction (`build_ome_ngff_metadata`) and pure-Python Zarr v2/v3
+chunk encoding (`zlib`/`gzip`/`json`/`pathlib` + NumPy) require zero external `zarr`
+dependency while remaining 100% display-free (`PySide6` is never imported). When an
+explicit `zarr` module is available for `zarr_format=2`, `save_ome_zarr` remains
+compatible with both Zarr v2 and Zarr v3 group/array creation APIs.
 """
 from __future__ import annotations
 
+import gzip
 import importlib
 import inspect
+import itertools
+import json
 import math
 import os
 import pathlib
+import shutil
 import sys
+import zlib
 from collections.abc import Iterable, Sequence
 from typing import Any
 
@@ -412,8 +419,9 @@ def build_ome_ngff_metadata(
     *,
     levels: int = 1,
     channel_names: Sequence[str] | None = None,
+    zarr_format: int = 2,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Build pure-Python OME-NGFF v0.4 `(multiscale_dict, omero_dict)` metadata for `imp`.
+    """Build pure-Python OME-NGFF v0.4/v0.5 `(multiscale_dict, omero_dict)` metadata for `imp`.
 
     Requires zero `zarr` dependency so callers and tests can inspect or validate OME-NGFF
     `multiscales[0]` and `omero` metadata directly without installing `zarr`.
@@ -423,6 +431,8 @@ def build_ome_ngff_metadata(
     levels_int = int(levels)
     if levels_int < 1:
         raise ValueError(f"levels must be >= 1; got {levels!r}")
+    zarr_fmt = _validate_zarr_format(zarr_format)
+    ome_version = "0.4" if zarr_fmt == 2 else "0.5"
 
     title = (imp.title or "Untitled").strip() or "Untitled"
     axes_names, _ = _resolve_axes(imp)
@@ -479,7 +489,7 @@ def build_ome_ngff_metadata(
         )
 
     multiscale_dict: dict[str, Any] = {
-        "version": "0.4",
+        "version": ome_version,
         "name": title,
         "axes": axis_entries,
         "datasets": datasets,
@@ -514,19 +524,44 @@ def build_ome_ngff_metadata(
 
     omero_dict: dict[str, Any] = {
         "name": title,
-        "version": "0.4",
+        "version": ome_version,
         "channels": channels_meta,
     }
     return multiscale_dict, omero_dict
 
 
-def _downsample_2x_plane(plane: np.ndarray) -> np.ndarray:
-    """Deterministic 2x spatial (Y, X) block-average preserving `plane.dtype`."""
+def _validate_zarr_format(zarr_format: int) -> int:
+    try:
+        fmt = int(zarr_format)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"zarr_format must be 2 or 3; got {zarr_format!r}") from exc
+    if fmt not in (2, 3):
+        raise ValueError(f"zarr_format must be 2 or 3; got {zarr_format!r}")
+    return fmt
+
+
+def _validate_downsample_mode(downsample_mode: str) -> str:
+    if not isinstance(downsample_mode, str):
+        raise ValueError(
+            f"downsample_mode must be 'mean' or 'max'; got {downsample_mode!r}"
+        )
+    mode = downsample_mode.strip().lower()
+    if mode not in ("mean", "max"):
+        raise ValueError(
+            f"downsample_mode must be 'mean' or 'max'; got {downsample_mode!r}"
+        )
+    return mode
+
+
+def _downsample_2x_plane(plane: np.ndarray, downsample_mode: str = "mean") -> np.ndarray:
+    """Deterministic 2x spatial (Y, X) downsample (`'mean'` or `'max'`) preserving `plane.dtype`."""
     h, w = plane.shape
     h2 = h // 2
     w2 = w // 2
     cropped = plane[: h2 * 2, : w2 * 2]
     blocks = cropped.reshape(h2, 2, w2, 2)
+    if downsample_mode == "max":
+        return np.ascontiguousarray(blocks.max(axis=(1, 3)).astype(plane.dtype, copy=False))
     mean = blocks.mean(axis=(1, 3), dtype=np.float64)
     if np.issubdtype(plane.dtype, np.floating):
         return np.ascontiguousarray(mean.astype(plane.dtype))
@@ -535,13 +570,15 @@ def _downsample_2x_plane(plane: np.ndarray) -> np.ndarray:
     return np.ascontiguousarray(np.clip(rounded, info.min, info.max).astype(plane.dtype))
 
 
-def _downsample_2x_array(arr: np.ndarray) -> np.ndarray:
-    """Deterministic 2x spatial (Y, X) block-average over trailing `(..., H, W)` axes."""
+def _downsample_2x_array(arr: np.ndarray, downsample_mode: str = "mean") -> np.ndarray:
+    """Deterministic 2x spatial (Y, X) downsample (`'mean'` or `'max'`) over trailing `(..., H, W)`."""
     h, w = arr.shape[-2], arr.shape[-1]
     h2 = h // 2
     w2 = w // 2
     cropped = arr[..., : h2 * 2, : w2 * 2]
     blocks = cropped.reshape(*cropped.shape[:-2], h2, 2, w2, 2)
+    if downsample_mode == "max":
+        return np.ascontiguousarray(blocks.max(axis=(-3, -1)).astype(arr.dtype, copy=False))
     mean = blocks.mean(axis=(-3, -1), dtype=np.float64)
     if np.issubdtype(arr.dtype, np.floating):
         return np.ascontiguousarray(mean.astype(arr.dtype))
@@ -695,6 +732,7 @@ def _write_virtual_levels(
     level_specs: list[tuple[int, int, int]],
     chunks: tuple[int, ...] | None,
     overwrite: bool,
+    downsample_mode: str = "mean",
 ) -> None:
     """Stream `VirtualImagePlus` (or non-ArrayPlanes) plane-by-plane across all pyramid levels."""
     planes = imp.planes
@@ -746,7 +784,7 @@ def _write_virtual_levels(
             lvl_chunks = _clamp_chunks(chunks, cur.shape)
             _create_zarr_array(root, str(lvl), data=cur, chunks=lvl_chunks, overwrite=overwrite)
             if lvl + 1 < len(level_specs):
-                cur = _downsample_2x_array(cur)
+                cur = _downsample_2x_array(cur, downsample_mode)
         return
 
     for t in range(n_t):
@@ -764,19 +802,283 @@ def _write_virtual_levels(
                     for idx_lvl, _ in enumerate(level_specs):
                         level_arrays[idx_lvl][_plane_slice_index(axes_names, t, out_c, z)] = cur_plane
                         if idx_lvl + 1 < len(level_specs):
-                            cur_plane = _downsample_2x_plane(cur_plane)
+                            cur_plane = _downsample_2x_plane(cur_plane, downsample_mode)
+
+
+def _default_chunks(shape: tuple[int, ...], axes_names: list[str]) -> tuple[int, ...]:
+    chunks: list[int] = []
+    for ax, dim in zip(axes_names, shape):
+        if ax in ("y", "x"):
+            chunks.append(max(1, min(int(dim), 256)))
+        else:
+            chunks.append(1)
+    return tuple(chunks)
+
+
+def _little_endian_dtype(dtype: np.dtype) -> np.dtype:
+    dt = np.dtype(dtype)
+    if dt.itemsize > 1:
+        return dt.newbyteorder("<")
+    return dt
+
+
+def _iter_chunk_indices(shape: tuple[int, ...], chunk_shape: tuple[int, ...]) -> Iterable[tuple[int, ...]]:
+    counts = [max(1, math.ceil(int(s) / int(c))) for s, c in zip(shape, chunk_shape)]
+    return itertools.product(*(range(n) for n in counts))
+
+
+def _chunk_bounds(
+    idx: tuple[int, ...],
+    shape: tuple[int, ...],
+    chunk_shape: tuple[int, ...],
+) -> tuple[tuple[slice, ...], tuple[int, ...]]:
+    slices = tuple(
+        slice(k * c, min((k + 1) * c, s))
+        for k, c, s in zip(idx, chunk_shape, shape)
+    )
+    sub_shape = tuple(sl.stop - sl.start for sl in slices)
+    return slices, sub_shape
+
+
+class _PureZarrArrayWriter:
+    """Pure-Python Zarr v2 / v3 array writer supporting whole-array & slice writes."""
+
+    def __init__(
+        self,
+        array_dir: pathlib.Path,
+        *,
+        shape: tuple[int, ...],
+        dtype: np.dtype,
+        chunks: tuple[int, ...],
+        zarr_format: int,
+    ) -> None:
+        self._dir = array_dir
+        self.shape = tuple(int(s) for s in shape)
+        self.dtype = _little_endian_dtype(dtype)
+        self.chunks = tuple(int(c) for c in chunks)
+        self._zarr_format = zarr_format
+        self._fill_value: int | float = 0.0 if np.issubdtype(self.dtype, np.floating) else 0
+        self._dir.mkdir(parents=True, exist_ok=True)
+        self._write_metadata()
+
+    def _chunk_path(self, idx: tuple[int, ...]) -> pathlib.Path:
+        if self._zarr_format == 2:
+            key = ".".join(str(k) for k in idx) if idx else "0"
+            return self._dir / key
+        if not idx:
+            return self._dir / "c"
+        return self._dir.joinpath("c", *(str(k) for k in idx))
+
+    def _write_metadata(self) -> None:
+        if self._zarr_format == 2:
+            meta_v2 = {
+                "chunks": list(self.chunks),
+                "compressor": {"id": "zlib", "level": 6},
+                "dtype": self.dtype.str,
+                "fill_value": self._fill_value,
+                "filters": None,
+                "order": "C",
+                "shape": list(self.shape),
+                "zarr_format": 2,
+            }
+            (self._dir / ".zarray").write_text(json.dumps(meta_v2, indent=2) + "\n", encoding="utf-8")
+            (self._dir / ".zattrs").write_text("{}\n", encoding="utf-8")
+        else:
+            meta_v3 = {
+                "zarr_format": 3,
+                "node_type": "array",
+                "shape": list(self.shape),
+                "data_type": self.dtype.name,
+                "chunk_grid": {
+                    "name": "regular",
+                    "configuration": {
+                        "chunk_shape": list(self.chunks),
+                    },
+                },
+                "chunk_key_encoding": {
+                    "name": "default",
+                    "configuration": {
+                        "separator": "/",
+                    },
+                },
+                "fill_value": self._fill_value,
+                "codecs": [
+                    {"name": "bytes", "configuration": {"endian": "little"}},
+                    {"name": "gzip", "configuration": {"level": 5}},
+                ],
+            }
+            (self._dir / "zarr.json").write_text(json.dumps(meta_v3, indent=2) + "\n", encoding="utf-8")
+
+    def _encode(self, raw_bytes: bytes) -> bytes:
+        if self._zarr_format == 2:
+            return zlib.compress(raw_bytes, level=6)
+        return gzip.compress(raw_bytes, compresslevel=5)
+
+    def _decode(self, compressed: bytes) -> bytes:
+        if self._zarr_format == 2:
+            return zlib.decompress(compressed)
+        return gzip.decompress(compressed)
+
+    def write_full(self, arr: np.ndarray) -> None:
+        src = np.ascontiguousarray(arr, dtype=self.dtype)
+        for idx in _iter_chunk_indices(self.shape, self.chunks):
+            sl, sub_shape = _chunk_bounds(idx, self.shape, self.chunks)
+            sub = src[sl]
+            if sub_shape == self.chunks:
+                buf = np.ascontiguousarray(sub, dtype=self.dtype)
+            else:
+                buf = np.full(self.chunks, self._fill_value, dtype=self.dtype)
+                buf[tuple(slice(0, d) for d in sub_shape)] = sub
+            chunk_path = self._chunk_path(idx)
+            chunk_path.parent.mkdir(parents=True, exist_ok=True)
+            chunk_path.write_bytes(self._encode(buf.tobytes(order="C")))
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        if not isinstance(key, tuple):
+            key = (key,)
+        if len(key) < len(self.shape):
+            key = key + (slice(None),) * (len(self.shape) - len(key))
+
+        ranges: list[tuple[int, int]] = []
+        squeezed_axes: list[int] = []
+        for ax, (sel, dim) in enumerate(zip(key, self.shape)):
+            if isinstance(sel, (int, np.integer)):
+                pos = int(sel)
+                if pos < 0:
+                    pos += dim
+                if pos < 0 or pos >= dim:
+                    raise IndexError(f"Index {sel} out of bounds for axis {ax} of size {dim}")
+                ranges.append((pos, pos + 1))
+                squeezed_axes.append(ax)
+            elif isinstance(sel, slice):
+                start, stop, step = sel.indices(dim)
+                if step != 1:
+                    raise NotImplementedError("Stepped slices are not supported in pure-Python Zarr writer")
+                ranges.append((start, stop))
+            else:
+                raise TypeError(f"Unsupported slice key {sel!r}")
+
+        target_shape = tuple(stop - start for start, stop in ranges)
+        val_arr = np.asarray(value, dtype=self.dtype)
+        for ax in squeezed_axes:
+            if val_arr.ndim < len(self.shape):
+                val_arr = np.expand_dims(val_arr, axis=ax)
+        if val_arr.shape != target_shape:
+            val_arr = np.broadcast_to(val_arr, target_shape)
+
+        chunk_ranges = [
+            range(start // cs, max(start // cs + 1, math.ceil(stop / cs)))
+            for (start, stop), cs in zip(ranges, self.chunks)
+            if start < stop
+        ]
+        if len(chunk_ranges) != len(self.shape):
+            return
+
+        for idx in itertools.product(*chunk_ranges):
+            c_slices, _ = _chunk_bounds(idx, self.shape, self.chunks)
+            chunk_path = self._chunk_path(idx)
+            if chunk_path.is_file():
+                buf = np.frombuffer(self._decode(chunk_path.read_bytes()), dtype=self.dtype).reshape(self.chunks).copy()
+            else:
+                buf = np.full(self.chunks, self._fill_value, dtype=self.dtype)
+
+            local_dst: list[slice] = []
+            local_src: list[slice] = []
+            for c_sl, (r_start, r_stop) in zip(c_slices, ranges):
+                inter_start = max(c_sl.start, r_start)
+                inter_stop = min(c_sl.stop, r_stop)
+                local_dst.append(slice(inter_start - c_sl.start, inter_stop - c_sl.start))
+                local_src.append(slice(inter_start - r_start, inter_stop - r_start))
+
+            buf[tuple(local_dst)] = val_arr[tuple(local_src)]
+            chunk_path.parent.mkdir(parents=True, exist_ok=True)
+            chunk_path.write_bytes(self._encode(buf.tobytes(order="C")))
+
+
+class _PureZarrGroup:
+    """Adapter exposing `create_array` / `attrs` for pure-Python Zarr v2/v3 stores."""
+
+    def __init__(self, root: pathlib.Path, *, zarr_format: int, overwrite: bool) -> None:
+        self._root = root
+        self._zarr_format = zarr_format
+        if root.exists():
+            if not overwrite:
+                raise FileExistsError(f"Destination already exists and overwrite=False: {root}")
+            if root.is_dir():
+                shutil.rmtree(root)
+            else:
+                root.unlink()
+        root.mkdir(parents=True, exist_ok=True)
+        self.attrs: dict[str, Any] = {}
+        if zarr_format == 2:
+            (root / ".zgroup").write_text(json.dumps({"zarr_format": 2}, indent=2) + "\n", encoding="utf-8")
+
+    def create_array(
+        self,
+        name: str,
+        *,
+        data: np.ndarray | None = None,
+        shape: tuple[int, ...] | None = None,
+        dtype: np.dtype | None = None,
+        chunks: tuple[int, ...] | None = None,
+        overwrite: bool = True,
+    ) -> _PureZarrArrayWriter:
+        del overwrite
+        if data is not None:
+            arr = np.asarray(data)
+            arr_shape = arr.shape
+            arr_dtype = arr.dtype
+        else:
+            assert shape is not None and dtype is not None
+            arr_shape = tuple(int(s) for s in shape)
+            arr_dtype = np.dtype(dtype)
+        resolved_chunks = chunks if chunks is not None else tuple(max(1, min(int(s), 256)) for s in arr_shape)
+        writer = _PureZarrArrayWriter(
+            self._root / name,
+            shape=arr_shape,
+            dtype=arr_dtype,
+            chunks=resolved_chunks,
+            zarr_format=self._zarr_format,
+        )
+        if data is not None:
+            writer.write_full(arr)
+        return writer
+
+    def finalize_metadata(self, multiscale_meta: dict[str, Any], omero_meta: dict[str, Any]) -> None:
+        if self._zarr_format == 2:
+            attrs_doc = {
+                "multiscales": [multiscale_meta],
+                "omero": omero_meta,
+            }
+            (self._root / ".zattrs").write_text(json.dumps(attrs_doc, indent=2) + "\n", encoding="utf-8")
+        else:
+            zarr_doc = {
+                "zarr_format": 3,
+                "node_type": "group",
+                "attributes": {
+                    "ome": {
+                        "version": "0.5",
+                        "multiscales": [multiscale_meta],
+                        "omero": omero_meta,
+                    }
+                },
+            }
+            (self._root / "zarr.json").write_text(json.dumps(zarr_doc, indent=2) + "\n", encoding="utf-8")
 
 
 def save_ome_zarr(
     imp: ImagePlus,
     path: str | os.PathLike[str],
     *,
-    levels: int = 1,
+    levels: int | None = None,
+    pyramid_levels: int = 1,
+    downsample_mode: str = "mean",
+    zarr_format: int = 2,
     chunks: tuple[int, ...] | None = None,
     channel_names: Sequence[str] | None = None,
     overwrite: bool = True,
 ) -> pathlib.Path:
-    """Save an `ImagePlus` (or `VirtualImagePlus`) as an OME-NGFF v0.4 `.ome.zarr` store.
+    """Save an `ImagePlus` (or `VirtualImagePlus`) as an OME-NGFF v0.4 or v0.5 `.ome.zarr` store.
 
     Parameters
     ----------
@@ -785,9 +1087,15 @@ def save_ome_zarr(
     path:
         Destination `.ome.zarr` / `.zarr` directory store path.
     levels:
+        Legacy alias for `pyramid_levels`.
+    pyramid_levels:
         Number of multi-scale resolution levels (`1` = full resolution only; `>= 2` adds
-        2x spatial `(Y, X)` block-averaged pyramid levels, stopping gracefully if `Y < 2`
-        or `X < 2`).
+        2x spatial `(Y, X)` pyramid levels, stopping gracefully if `Y < 2` or `X < 2`).
+    downsample_mode:
+        Spatial 2x downsampling mode (`"mean"` or `"max"`).
+    zarr_format:
+        Zarr specification version (`2` = OME-NGFF v0.4 `.zgroup`/`.zattrs`/`.zarray`;
+        `3` = OME-NGFF v0.5 `zarr.json` root group & array metadata).
     chunks:
         Optional Zarr chunk shape matching the output OME-NGFF axis dimensionality.
         Automatically clamped to each pyramid level's shape.
@@ -806,9 +1114,22 @@ def save_ome_zarr(
     if not isinstance(imp, ImagePlus):
         raise TypeError(f"Expected an ImagePlus instance, got {type(imp).__name__}")
 
-    levels_int = int(levels)
+    zarr_fmt = _validate_zarr_format(zarr_format)
+    ds_mode = _validate_downsample_mode(downsample_mode)
+
+    pyr_int = int(pyramid_levels)
+    if levels is not None:
+        lvl_int = int(levels)
+        if pyr_int != 1 and lvl_int != pyr_int:
+            raise ValueError(
+                f"Conflicting levels={levels!r} and pyramid_levels={pyramid_levels!r}"
+            )
+        levels_int = lvl_int if pyr_int == 1 else pyr_int
+    else:
+        levels_int = pyr_int
+
     if levels_int < 1:
-        raise ValueError(f"levels must be >= 1; got {levels!r}")
+        raise ValueError(f"levels must be >= 1; got {levels_int!r}")
 
     axes_names, base_shape = _resolve_axes(imp)
     if chunks is not None:
@@ -818,38 +1139,75 @@ def save_ome_zarr(
         imp,
         levels=levels_int,
         channel_names=channel_names,
+        zarr_format=zarr_fmt,
     )
-
-    try:
-        zarr_mod = importlib.import_module("zarr")
-    except ImportError as exc:
-        raise _missing_zarr_error() from exc
 
     out_path = pathlib.Path(path)
     if not overwrite and out_path.exists():
         raise FileExistsError(f"Destination already exists and overwrite=False: {out_path}")
 
-    root = _open_zarr_group(zarr_mod, out_path, overwrite=overwrite)
     level_specs = _pyramid_level_shapes(imp.height, imp.width, levels_int)
 
+    zarr_mod: Any = None
+    if zarr_fmt == 2:
+        try:
+            zarr_mod = importlib.import_module("zarr")
+        except ImportError:
+            zarr_mod = None
+
+    if zarr_mod is not None:
+        root = _open_zarr_group(zarr_mod, out_path, overwrite=overwrite)
+        if isinstance(imp.planes, ArrayPlanes):
+            cur = _prepare_eager_level0(imp, axes_names)
+            for lvl, _, _ in level_specs:
+                lvl_chunks = _clamp_chunks(chunks, cur.shape)
+                _create_zarr_array(root, str(lvl), data=cur, chunks=lvl_chunks, overwrite=overwrite)
+                if lvl + 1 < len(level_specs):
+                    cur = _downsample_2x_array(cur, ds_mode)
+        else:
+            _write_virtual_levels(
+                root,
+                imp,
+                axes_names,
+                base_shape,
+                level_specs,
+                chunks,
+                overwrite,
+                downsample_mode=ds_mode,
+            )
+        root.attrs["multiscales"] = [multiscale_meta]
+        root.attrs["omero"] = omero_meta
+        return out_path
+
+    pure_root = _PureZarrGroup(out_path, zarr_format=zarr_fmt, overwrite=overwrite)
     if isinstance(imp.planes, ArrayPlanes):
         cur = _prepare_eager_level0(imp, axes_names)
         for lvl, _, _ in level_specs:
-            lvl_chunks = _clamp_chunks(chunks, cur.shape)
-            _create_zarr_array(root, str(lvl), data=cur, chunks=lvl_chunks, overwrite=overwrite)
+            lvl_chunks = (
+                _clamp_chunks(chunks, cur.shape)
+                if chunks is not None
+                else _default_chunks(cur.shape, axes_names)
+            )
+            pure_root.create_array(
+                str(lvl),
+                data=cur,
+                chunks=lvl_chunks,
+                overwrite=overwrite,
+            )
             if lvl + 1 < len(level_specs):
-                cur = _downsample_2x_array(cur)
+                cur = _downsample_2x_array(cur, ds_mode)
     else:
+        effective_chunks = chunks if chunks is not None else _default_chunks(base_shape, axes_names)
         _write_virtual_levels(
-            root,
+            pure_root,
             imp,
             axes_names,
             base_shape,
             level_specs,
-            chunks,
+            effective_chunks,
             overwrite,
+            downsample_mode=ds_mode,
         )
 
-    root.attrs["multiscales"] = [multiscale_meta]
-    root.attrs["omero"] = omero_meta
+    pure_root.finalize_metadata(multiscale_meta, omero_meta)
     return out_path
