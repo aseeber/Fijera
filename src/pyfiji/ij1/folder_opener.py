@@ -59,8 +59,6 @@ the fixture's own 2-page TIFF shows the other branch. See `_read_planes`.
 WHAT IS NOT HERE, each named at its site
 ========================================
 
-  * **Mixed bit-depth stacks** (`:349-363` outside the DICOM arm) — refused in
-    `_read_planes`.
   * **The macro Recorder** (`:454-484`), which is what `defaultBitDepth` exists for.
   * **`textValueChanged`** (`:788-802`) — the live Count update as a path or filter is
     typed. It relists the directory on every keystroke and the count it maintains is
@@ -81,12 +79,12 @@ from functools import cmp_to_key
 
 import numpy as np
 
-from pyfiji.ij1 import generic_dialog, image_processor, macro, opener, prefs
+from pyfiji.ij1 import (generic_dialog, image_converter, image_processor, macro,
+                       opener, prefs, type_converter)
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.file_info_virtual_stack import FileInfoVirtualStack
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import FILE_SEPARATOR, FONT10, IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import GRAY16, GRAY32, ArrayPlanes, ImagePlus, Lut
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.overlay import Overlay
@@ -779,7 +777,8 @@ class FolderOpener:
             self.n_files = len(file_list) - self.start + 1
 
         # -- the loop that does, :237-372 ----------------------------------
-        planes, labels = self._read_planes(file_list, title)
+        planes, labels = self._read_planes(file_list, title,
+                                           dicom_images=dicom_images)
         empty = (planes is None
                  or (planes.get_size() == 0
                      if hasattr(planes, "get_size")
@@ -804,7 +803,7 @@ class FolderOpener:
         """
         return opener.open_temp_image(self.directory, name)
 
-    def _read_planes(self, file_list, title):
+    def _read_planes(self, file_list, title, dicom_images=False):
         """The main loop, FolderOpener.java:237-372 — planes and labels, in order.
 
         Four things in here are not what they look like.
@@ -923,28 +922,50 @@ class FolderOpener:
                             label2 += ":" + slice_label
                         elif label2 is not None and label2 != "":
                             label2 += ":" + str(slice_n)
-                    if imp.bit_depth() != self.bit_depth:      # :349-363
-                        raise NotTranscribed(
-                            f"{name} is {imp.bit_depth()}-bit where the stack is "
-                            f"{self.bit_depth}-bit"
-                            + (f" because `Type:` asked for "
-                               f"{bit_depth_to_type(self.bit_depth)}"
-                               if self.default_bit_depth == 0
-                               else " because an earlier file was")
-                            + ". FolderOpener converts neither (FolderOpener.java:"
-                            "349-363 does nothing outside its DICOM arm) and builds a "
-                            "stack whose declared depth contradicts its pixels, because "
-                            "ImageStack.getProcessor dispatches on the pixel array's "
-                            "runtime type (ImageStack.java:262-288) and setBitDepth is "
-                            "therefore advisory")
                     c, z, t = imp.position_from_index(slice_n)
                     plane = imp.plane(c, z, t)
+                    palette = imp.lut.palette if imp.lut is not None else None
+                    plane_type = imp.image_type
+                    bit_depth2 = imp.bit_depth()
+                    if bit_depth2 != self.bit_depth:           # :349-363
+                        if (dicom_images and self.bit_depth == 16
+                                and bit_depth2 == 32 and self.scale == 100.0):
+                            self.bit_depth = 32                # :352
+                            stack = [
+                                (np.asarray(p, dtype=np.float32) - np.float32(32768.0))
+                                for p in stack
+                            ]                                  # :353-361
+                            plane_type = GRAY32
+                        else:
+                            lo, hi = imp.display_range()
+                            src_plane = Plane(plane, imp.image_type, dmin=lo, dmax=hi,
+                                              palette=palette)
+                            do_scaling = image_converter.get_do_scaling()
+                            if self.bit_depth == 8:
+                                converted = type_converter.convert_to_byte(
+                                    src_plane, do_scaling)
+                            elif self.bit_depth == 16:
+                                converted = type_converter.convert_to_short(
+                                    src_plane, do_scaling)
+                            elif self.bit_depth == 32:
+                                c_table = (
+                                    imp.calibration.c_table()
+                                    if hasattr(imp.calibration, "c_table") else None
+                                )
+                                converted = type_converter.convert_to_float(
+                                    src_plane, c_table)
+                            elif self.bit_depth == 24:
+                                converted = type_converter.convert_to_rgb(src_plane)
+                            else:
+                                converted = src_plane
+                            plane = converted.pixels
+                            plane_type = converted.image_type
+                            palette = converted.palette
                     if self.scale < 100.0:                     # :364-365
                         dst_w = int(width * self.scale / 100.0)
                         dst_h = int(height * self.scale / 100.0)
-                        palette = imp.lut.palette if imp.lut is not None else None
                         plane = image_processor.resize(
-                            Plane(plane, imp.image_type, palette=palette),
+                            Plane(plane, plane_type, palette=palette),
                             dst_w, dst_h).pixels
                     # :366-367 — the running min/max, over every slice of every file.
                     self._min = min(self._min, float(plane.min()))

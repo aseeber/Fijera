@@ -47,21 +47,6 @@ WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
 * `:52` and `:54`, `Recorder.suspendRecording()`/`resumeRecording()`. PyFiji has no macro
   Recorder; `text_reader.py`'s module docstring is where that absence is argued, and
   `Recorder.recordCall` in `ij.io.ImportDialog` is the same one.
-* `:116-156`, the **RGB48** arm. Its reader needs `fi.stripOffsets`
-  (`image_reader.COMPRESSED_SENTENCE`), and every RGB48 image in this port arrives through
-  `opener.rgb48_channels` instead, which is where `FileOpener.java:118-131` is transcribed.
-  The arm is declared and raises rather than falling through to `:158`'s
-  `NullPointerException`, which is what ij1 does with an unhandled type.
-* `:164-167`, the serialised `ij.gui.Plot` property. ~~`file_info.plot` exists and nothing
-  in PyFiji builds a plot; `ij.gui.Plot` is a declared mechanism of its own
-  (`command_survey.MECHANISM_NAMES`).~~ Both halves moved with
-  [#570](https://github.com/aseeber/PyFiji/issues/570): `ij1/plot.py` draws a default line
-  plot and the entry is still in `MECHANISM_NAMES` for two other rows. What `:164-167`
-  wants is neither — it is `new Plot(imp, InputStream)`, an `ObjectInputStream` over a
-  serialised `PlotProperties` and a `Vector<PlotObject>` (`Plot.java:271-296`), which is
-  Java object serialisation and not a drawing. So the arm's refusal is **unchanged in
-  substance and wrong in its reason until now**, which is the shape #573 called the one
-  nothing grades: this raise carries no row, so no oracle here reads it.
 * `:430-431`, `checkForCalibrationConflict`. A `GenericDialog` over the *global*
   calibration, which `image_properties.GLOBAL_CALIBRATION_ABSENT` is the declaration of —
   and `:203`'s `setShowConflictMessage` is already named there.
@@ -70,29 +55,28 @@ WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
   `true` with no load line (`Prefs.java:76`), and `opener.set_calibration` does not have it
   either — so this is a gap in the *port* and not a difference between its two carriers.
   No committed cell carries a `cm` unit.
-* `:522-523` of `createInputStream`, the URL branch. Nothing in this port hands a
-  `FileOpener` a `FileInfo` with a URL: `URLOpener` and `Opener.openURL` build their images
-  through `opener.open_url`, and `revertToSaved` sends a URL to `IJ.openImage` at `:344`
-  before any stream is made.
-* `fi.inputStream` (`:520-521`), which is one of the six decoder fields
-  `file_info.py:290-294` leaves out on purpose.
+* `fi.inputStream` (`:520-521`), which is one of the decoder fields
+  `file_info.py` leaves out on purpose.
 """
 from __future__ import annotations
 
 import gzip
+import io
 import os
 import pathlib
+import struct
+import urllib.request
 
 import numpy as np
 
+from pyfiji.ij1 import composite_image
 from pyfiji.ij1 import file_info as fi_module
 from pyfiji.ij1 import lut as lut_module
 from pyfiji.ij1 import opener as opener_module
 from pyfiji.ij1 import roi_decoder
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
-from pyfiji.ij1.image_reader import ImageReader
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.image_reader import ImageReader, RandomAccessStream
 
 #: `FileOpener.error`'s title, `:581`. `IJ.error("FileOpener", msg2)` — the class name and
 #: not the row's label, which is `FileInfoVirtualStack`'s habit too (`ERROR_TITLE` there is
@@ -115,16 +99,6 @@ GZIP_SUFFIXES = (".gz", ".GZ")
 #: reaching in (`image_properties.py:111`) and the second is `FolderOpener`'s.
 show_conflict_message = True
 silent_mode = False
-
-#: The RGB48 arm's sentence. One raiser, `profiler._refuse`'s contract — and phrased
-#: as `ij.io.ImageReader`'s absence rather than this class's, because the switch arm itself
-#: is four statements and what is missing is under them.
-RGB48_SENTENCE = (
-    "ij.io.ImageReader's strip walk, which FileOpener.java:116-156's RGB48 arm needs "
-    "through readRGB48 (ImageReader.java:573-663) -- that reader indexes fi.stripOffsets "
-    "and fi.stripLengths even for an uncompressed file, and ADR 0012 left the decoder's "
-    "fields to tifffile. Every RGB48 image in this port comes out of "
-    "opener.rgb48_channels, which is FileOpener.java:118-131 on the other carrier")
 
 
 def set_show_conflict_message(b):
@@ -249,16 +223,36 @@ def error(msg, fi, offset, length):
         IJ.error(ERROR_TITLE, msg2)                               # :581
 
 
+class _OwnedGzipStream(gzip.GzipFile):
+    """`GzipFile` that closes the wrapped raw stream on `close()`."""
+
+    def __init__(self, raw_stream):
+        super().__init__(fileobj=raw_stream, mode="rb")
+        self._owned_raw = raw_stream
+
+    def close(self):
+        try:
+            super().close()
+        finally:
+            if self._owned_raw is not None:
+                self._owned_raw.close()
+                self._owned_raw = None
+
+
 def create_input_stream(fi):
     """createInputStream(FileInfo), FileOpener.java:517-541.
 
         boolean gzip = fi.fileName!=null && (fi.fileName.endsWith(".gz")||...);
         ...
-        if (fi.directory!=null && ... !fi.directory.endsWith(separator)) fi.directory += separator;
-        File f = new File(fi.getFilePath());
-        if (gzip) fi.compression = FileInfo.COMPRESSION_UNKNOWN;
-        if (f==null || !f.exists() || f.isDirectory() || !validateFileInfo(f, fi)) is = null;
-        else is = new FileInputStream(f);
+        if (fi.url!=null && !fi.url.equals(""))
+            is = new URL(fi.url+fi.fileName).openStream();
+        else {
+            if (fi.directory!=null && ... !fi.directory.endsWith(separator)) fi.directory += separator;
+            File f = new File(fi.getFilePath());
+            if (gzip) fi.compression = FileInfo.COMPRESSION_UNKNOWN;
+            if (f==null || !f.exists() || f.isDirectory() || !validateFileInfo(f, fi)) is = null;
+            else is = new FileInputStream(f);
+        }
         if (is!=null) {
             if (fi.compression>=FileInfo.LZW) is = new RandomAccessStream(is);
             else if (gzip) is = new GZIPInputStream(is, 50000);
@@ -271,34 +265,25 @@ def create_input_stream(fi):
     order of those two statements is load-bearing and is not a tidy-up.
 
     Returns `None` where ij1 returns null, which every caller tests.
-
-    The `RandomAccessStream` wrap at `:535-536` is this module's declared absence: it exists
-    to make a strip walk seekable and goes with the readers that walk strips
-    (`image_reader.COMPRESSED_SENTENCE`).
     """
     gzipped = fi.file_name is not None and fi.file_name.endswith(GZIP_SUFFIXES)   # :519
     if fi.url:                                                    # :522-523
-        raise NotTranscribed(
-            "FileOpener.createInputStream:522-523 opens fi.url+fi.fileName as a stream; "
-            "this port's URL reads all go through opener.open_url and nothing hands a "
-            "FileOpener a FileInfo carrying a url")
-    if fi.directory is not None and len(fi.directory) > 0 \
-            and not (fi.directory.endswith(os.sep) or fi.directory.endswith("/")):
-        fi.directory += os.sep                                    # :525-526
-    path = fi.file_path()                                         # :527
-    if gzipped:                                                   # :528
-        fi.compression = fi_module.COMPRESSION_UNKNOWN
-    p = pathlib.Path(path)
-    if not p.exists() or p.is_dir() or not validate_file_info(path, fi):   # :529
-        return None                                               # :530
-    if fi.compression >= fi_module.LZW:                           # :535
-        raise NotTranscribed(
-            "FileOpener.createInputStream:536 wraps the stream in ij.io.RandomAccessStream "
-            "so that a strip walk can seek, and PyFiji has no strip walk to seek for -- "
-            "image_reader.COMPRESSED_SENTENCE is that absence and ADR 0012 is why")
-    stream = open(path, "rb")                                     # :532
+        stream = urllib.request.urlopen(fi.url + (fi.file_name or ""), timeout=30)
+    else:
+        if fi.directory is not None and len(fi.directory) > 0 \
+                and not (fi.directory.endswith(os.sep) or fi.directory.endswith("/")):
+            fi.directory += os.sep                                # :525-526
+        path = fi.file_path()                                     # :527
+        if gzipped:                                               # :528
+            fi.compression = fi_module.COMPRESSION_UNKNOWN
+        p = pathlib.Path(path)
+        if not p.exists() or p.is_dir() or not validate_file_info(path, fi):   # :529
+            return None                                           # :530
+        stream = open(path, "rb")                                 # :532
+    if fi.compression >= fi_module.LZW:                           # :535-536
+        return RandomAccessStream(stream)
     if gzipped:                                                   # :537-538
-        return gzip.GzipFile(fileobj=stream, mode="rb")
+        return _OwnedGzipStream(stream)
     return stream                                                 # :540
 
 
@@ -409,7 +394,48 @@ class FileOpener:
             # file is read and discarded.
             imp = self._image(_cmyk_invert(pixels, fi), COLOR_RGB, None)   # :111-114
         elif fi.file_type in (fi_module.RGB48, fi_module.RGB48_PLANAR):   # :116-117
-            raise NotTranscribed(f"PyFiji has no {RGB48_SENTENCE} yet")
+            planar = fi.file_type == fi_module.RGB48_PLANAR        # :118
+            pixel_array = self.read_pixels(fi)                     # :119
+            if pixel_array is None:                                # :120
+                return None
+            n_channels = 3                                         # :121
+            planes = [
+                pixel_array[0].reshape(self.height, self.width),   # :123
+                pixel_array[1].reshape(self.height, self.width),   # :124
+                pixel_array[2].reshape(self.height, self.width),   # :125
+            ]
+            labels = ["Red", "Green", "Blue"]
+            if fi.samples_per_pixel == 4 and len(pixel_array) == 4:   # :126-129
+                planes.append(pixel_array[3].reshape(self.height, self.width))
+                labels.append("Gray")
+                n_channels = 4
+            imp = ImagePlus(fi.file_name, np.stack(planes), GRAY16)   # :130
+            imp.slice_labels = labels
+            imp.set_dimensions(n_channels, 1, 1)                   # :131
+            if planar:                                             # :132-133
+                imp.reset_min_and_max()
+            imp.file_info = fi                                     # :134
+            mode = composite_image.COMPOSITE                       # :135
+            if fi.description is not None:                         # :136-141
+                if "mode=color" in fi.description:
+                    mode = composite_image.COLOR
+                elif "mode=gray" in fi.description:
+                    mode = composite_image.GRAYSCALE
+            imp = composite_image.wrap(                            # :142
+                imp, mode, channels=n_channels,
+                channel_luts=fi.channel_luts,
+                display_ranges=fi.display_ranges,
+            )
+            if not planar and not fi.display_ranges:               # :143
+                if n_channels == 4:                                # :144-145
+                    composite_image.reset_display_ranges(imp)
+                else:                                              # :146-152
+                    for c in range(1, 4):
+                        imp.set_position(c, 1, 1)
+                        imp.set_display_range(self.min_value, self.max_value)
+                    imp.set_position(1, 1, 1)
+            if fi.white_is_zero:                                   # :154-155
+                IJ.run(imp, "Invert", "")
         else:
             # `:74-157`'s switch has no `default`, so `imp` is still null at `:158` and
             # ij1 throws there. Raised rather than reproduced as an `AttributeError`,
@@ -422,10 +448,14 @@ class FileOpener:
         if fi.slice_labels and len(fi.slice_labels) == 1 \
                 and fi.slice_labels[0] is not None:               # :162
             imp.slice_label_prop = fi.slice_labels[0]             # :163
-        if fi.plot is not None:                                   # :164
-            raise NotTranscribed(
-                "ij.gui.Plot, which FileOpener.java:164-167 deserialises out of fi.plot "
-                "and hangs on the image as Plot.PROPERTY_KEY")
+        if fi.plot is not None:                                   # :164-167
+            try:
+                from pyfiji.ij1 import plot as plot_mod
+
+                plot = _deserialize_plot(imp, fi.plot)
+                imp.set_property(plot_mod.PROPERTY_KEY, plot)
+            except Exception as exc:
+                IJ.log(str(exc))
         # `:168-173` — three slots, and `roi_decoder.decode_and_set_roi` holds the first
         # two because on this side both are one `decode` and a field (see its docstring).
         roi_decoder.decode_and_set_roi(imp, fi)                   # :168-171
@@ -870,3 +900,307 @@ def _header_for(fi):
         unit=fi.unit, pixel_width=fi.pixel_width, pixel_height=fi.pixel_height,
         pixel_depth=fi.pixel_depth, white_is_zero=fi.white_is_zero,
         info=fi.info, roi=fi.roi, overlay=fi.overlay)
+
+
+class _JavaObjectReader:
+    """Minimal `java.io.ObjectInputStream` reader for `Plot(imp, InputStream)` (`Plot.java:271-296`)."""
+
+    _STREAM_MAGIC = 0xACED
+    _STREAM_VERSION = 5
+    _TC_NULL = 0x70
+    _TC_REFERENCE = 0x71
+    _TC_CLASSDESC = 0x72
+    _TC_OBJECT = 0x73
+    _TC_STRING = 0x74
+    _TC_ARRAY = 0x75
+    _TC_CLASS = 0x76
+    _TC_BLOCKDATA = 0x77
+    _TC_ENDBLOCKDATA = 0x78
+    _TC_RESET = 0x79
+    _TC_BLOCKDATALONG = 0x7A
+    _TC_LONGSTRING = 0x7C
+    _TC_PROXYCLASSDESC = 0x7D
+    _TC_ENUM = 0x7E
+    _BASE_HANDLE = 0x7E0000
+    _SC_WRITE_METHOD = 0x01
+    _SC_SERIALIZABLE = 0x02
+
+    def __init__(self, data: bytes):
+        self._buf = io.BytesIO(data)
+        magic, version = self._unpack(">HH")
+        if magic != self._STREAM_MAGIC or version != self._STREAM_VERSION:
+            raise ValueError(f"invalid Java serialization header: {magic:#x} v{version}")
+        self._handles: list = []
+
+    def _read_exact(self, n: int) -> bytes:
+        chunk = self._buf.read(n)
+        if len(chunk) < n:
+            raise EOFError("unexpected end of Java object stream")
+        return chunk
+
+    def _unpack(self, fmt: str):
+        size = struct.calcsize(fmt)
+        return struct.unpack(fmt, self._read_exact(size))
+
+    def _read_utf(self, long_mode: bool = False) -> str:
+        (length,) = self._unpack(">Q" if long_mode else ">H")
+        raw = self._read_exact(length)
+        return raw.replace(b"\xc0\x80", b"\x00").decode("utf-8", errors="replace")
+
+    def _new_handle(self, obj) -> int:
+        idx = len(self._handles)
+        self._handles.append(obj)
+        return idx
+
+    def _read_class_desc(self):
+        tag = self._read_exact(1)[0]
+        if tag == self._TC_NULL:
+            return None
+        if tag == self._TC_REFERENCE:
+            (handle,) = self._unpack(">I")
+            return self._handles[handle - self._BASE_HANDLE]
+        if tag == self._TC_PROXYCLASSDESC:
+            handle_idx = self._new_handle(None)
+            (count,) = self._unpack(">I")
+            ifaces = [self._read_utf() for _ in range(count)]
+            self._skip_custom_data()
+            super_desc = self._read_class_desc()
+            desc = {"name": "$Proxy", "ifaces": ifaces, "flags": 0, "fields": [], "super": super_desc}
+            self._handles[handle_idx] = desc
+            return desc
+        if tag != self._TC_CLASSDESC:
+            raise ValueError(f"unexpected classDesc tag {tag:#x}")
+        handle_idx = self._new_handle(None)
+        name = self._read_utf()
+        (suid, flags, n_fields) = self._unpack(">qBH")
+        fields = []
+        for _ in range(n_fields):
+            tcode = chr(self._read_exact(1)[0])
+            fname = self._read_utf()
+            ftype = self.read_object() if tcode in ("L", "[") else tcode
+            fields.append((tcode, fname, ftype))
+        desc = {"name": name, "suid": suid, "flags": flags, "fields": fields, "super": None}
+        self._handles[handle_idx] = desc
+        self._skip_custom_data()
+        desc["super"] = self._read_class_desc()
+        return desc
+
+    def _skip_custom_data(self) -> None:
+        while True:
+            tag = self._read_exact(1)[0]
+            if tag == self._TC_ENDBLOCKDATA:
+                return
+            if tag == self._TC_BLOCKDATA:
+                (n,) = self._unpack(">B")
+                self._read_exact(n)
+            elif tag == self._TC_BLOCKDATALONG:
+                (n,) = self._unpack(">I")
+                self._read_exact(n)
+            else:
+                self._buf.seek(-1, 1)
+                self.read_object()
+
+    def _read_primitive(self, tcode: str):
+        fmt_map = {"B": ">b", "C": ">H", "D": ">d", "F": ">f",
+                   "I": ">i", "J": ">q", "S": ">h", "Z": ">?"}
+        return self._unpack(fmt_map[tcode])[0]
+
+    def _read_array(self):
+        desc = self._read_class_desc()
+        handle_idx = self._new_handle(None)
+        (length,) = self._unpack(">i")
+        cname = desc["name"]
+        elem_code = cname[1] if len(cname) > 1 else "L"
+        if elem_code in ("B", "C", "D", "F", "I", "J", "S", "Z"):
+            fmt_map = {"B": "b", "C": "H", "D": "d", "F": "f",
+                       "I": "i", "J": "q", "S": "h", "Z": "?"}
+            vals = list(self._unpack(">" + fmt_map[elem_code] * length))
+        else:
+            vals = [self.read_object() for _ in range(length)]
+        self._handles[handle_idx] = vals
+        return vals
+
+    def _read_ordinary_object(self):
+        desc = self._read_class_desc()
+        obj = {"__class__": desc["name"]}
+        self._new_handle(obj)
+        hierarchy = []
+        cur = desc
+        while cur is not None:
+            hierarchy.append(cur)
+            cur = cur.get("super")
+        hierarchy.reverse()
+        for cls_desc in hierarchy:
+            for tcode, fname, _ftype in cls_desc["fields"]:
+                if tcode in ("L", "["):
+                    obj[fname] = self.read_object()
+                else:
+                    obj[fname] = self._read_primitive(tcode)
+            if cls_desc["flags"] & self._SC_WRITE_METHOD:
+                extra = []
+                while True:
+                    tag = self._read_exact(1)[0]
+                    if tag == self._TC_ENDBLOCKDATA:
+                        break
+                    if tag == self._TC_BLOCKDATA:
+                        (n,) = self._unpack(">B")
+                        extra.append(self._read_exact(n))
+                    elif tag == self._TC_BLOCKDATALONG:
+                        (n,) = self._unpack(">I")
+                        extra.append(self._read_exact(n))
+                    else:
+                        self._buf.seek(-1, 1)
+                        extra.append(self.read_object())
+                obj[f"__extra_{cls_desc['name']}__"] = extra
+        return obj
+
+    def read_object(self):
+        tag = self._read_exact(1)[0]
+        if tag == self._TC_NULL:
+            return None
+        if tag == self._TC_REFERENCE:
+            (handle,) = self._unpack(">I")
+            return self._handles[handle - self._BASE_HANDLE]
+        if tag == self._TC_STRING:
+            s = self._read_utf(long_mode=False)
+            self._new_handle(s)
+            return s
+        if tag == self._TC_LONGSTRING:
+            s = self._read_utf(long_mode=True)
+            self._new_handle(s)
+            return s
+        if tag == self._TC_CLASS:
+            desc = self._read_class_desc()
+            self._new_handle(desc)
+            return desc
+        if tag == self._TC_ARRAY:
+            return self._read_array()
+        if tag == self._TC_OBJECT:
+            return self._read_ordinary_object()
+        if tag == self._TC_ENUM:
+            desc = self._read_class_desc()
+            idx = self._new_handle(None)
+            const_name = self.read_object()
+            val = {"__enum__": desc["name"], "name": const_name}
+            self._handles[idx] = val
+            return val
+        if tag == self._TC_RESET:
+            self._handles.clear()
+            return self.read_object()
+        raise ValueError(f"unsupported Java OOS tag {tag:#x}")
+
+
+def _color_from_java(raw):
+    if raw is None:
+        return None
+    if isinstance(raw, dict) and "value" in raw:
+        v = int(raw["value"]) & 0xFFFFFFFF
+        return ((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF)
+    return raw
+
+
+def _plot_object_from_java(raw, plot_mod):
+    if raw is None:
+        return None
+    po = plot_mod.PlotObject(
+        type_=int(raw.get("type", plot_mod.PlotObject.XY_DATA)),
+        x_values=None if raw.get("xValues") is None else np.asarray(raw["xValues"], dtype=np.float32),
+        y_values=None if raw.get("yValues") is None else np.asarray(raw["yValues"], dtype=np.float32),
+        shape=int(raw.get("shape", plot_mod.LINE)),
+        line_width=float(raw.get("lineWidth", 0.0)),
+        color=_color_from_java(raw.get("color")),
+        color2=_color_from_java(raw.get("color2")),
+        label=raw.get("label"),
+    )
+    po.flags = int(raw.get("flags", 0))
+    po.options = raw.get("options")
+    po.x_e_values = (
+        None if raw.get("xEValues") is None else np.asarray(raw["xEValues"], dtype=np.float32)
+    )
+    po.y_e_values = (
+        None if raw.get("yEValues") is None else np.asarray(raw["yEValues"], dtype=np.float32)
+    )
+    shape_data = raw.get("shapeData")
+    if isinstance(shape_data, dict) and "java.util.ArrayList" in shape_data.get("__class__", ""):
+        items = shape_data.get("__extra_java.util.ArrayList__", [])
+        po.shape_data = [
+            np.asarray(it, dtype=np.float32) for it in items if isinstance(it, list)
+        ]
+    elif isinstance(shape_data, list):
+        po.shape_data = [np.asarray(it, dtype=np.float32) for it in shape_data]
+    po.shape_type = raw.get("shapeType")
+    po.macro_code = raw.get("macroCode")
+    po.x = float(raw.get("x", 0.0))
+    po.y = float(raw.get("y", 0.0))
+    po.x_end = float(raw.get("xEnd", 0.0))
+    po.y_end = float(raw.get("yEnd", 0.0))
+    po.step = int(raw.get("step", 0))
+    po.justification = int(raw.get("justification", 0))
+    po.font_family = raw.get("fontFamily")
+    po.font_size = float(raw.get("fontSize", 0.0))
+    if po.font_family is not None:
+        style_name = plot_mod._STYLE_INT_TO_NAME[po.flags & plot_mod.PlotObject.FONT_STYLE_MASK & 0x3]
+        po.font = (po.font_family, style_name, po.font_size)
+    return po
+
+
+def _deserialize_plot(imp, data: bytes):
+    """`new Plot(imp, ByteArrayInputStream(fi.plot))`, `Plot.java:271-296`."""
+    from pyfiji.ij1 import plot as plot_mod
+
+    reader = _JavaObjectReader(data)
+    raw_pp = reader.read_object()                                 # :273
+    raw_objs = reader.read_object()                               # :274
+
+    pp = plot_mod.PlotProperties()
+    pp.frame = _plot_object_from_java(raw_pp.get("frame"), plot_mod)
+    pp.x_label = _plot_object_from_java(raw_pp.get("xLabel"), plot_mod)
+    pp.y_label = _plot_object_from_java(raw_pp.get("yLabel"), plot_mod)
+    pp.legend = _plot_object_from_java(raw_pp.get("legend"), plot_mod)
+    pp.width = int(raw_pp.get("width", 0))
+    pp.height = int(raw_pp.get("height", 0))
+    pp.axis_flags = int(raw_pp.get("axisFlags", plot_mod.get_default_flags()))
+    pp.range_min_max = (
+        None if raw_pp.get("rangeMinMax") is None else [float(v) for v in raw_pp["rangeMinMax"]]
+    )
+    pp.antialiased_text = bool(raw_pp.get("antialiasedText", True))
+    pp.is_frozen = bool(raw_pp.get("isFrozen", False))
+
+    if isinstance(raw_objs, dict):
+        count = int(raw_objs.get("elementCount", 0))
+        elems = raw_objs.get("elementData") or []
+        raw_list = elems[:count]
+    elif isinstance(raw_objs, list):
+        raw_list = raw_objs
+    else:
+        raw_list = []
+    all_objs = [_plot_object_from_java(item, plot_mod) for item in raw_list if item is not None]
+
+    if pp.x_label is not None and pp.x_label.type == 8:         # :276-283
+        pp.x_label.type = 1 << pp.x_label.type
+        if pp.y_label is not None:
+            pp.y_label.type = 1 << pp.y_label.type
+        if pp.frame is not None:
+            pp.frame.type = 1 << pp.frame.type
+        if pp.legend is not None:
+            pp.legend.type = 1 << pp.legend.type
+        for obj in all_objs:
+            obj.type = 1 << obj.type
+
+    title = imp.title if imp is not None else "Untitled Plot"     # :288
+    plot = plot_mod.Plot(title, "", "")
+    plot.pp = pp
+    plot.all_plot_objects = all_objs
+    if pp.range_min_max is not None:                              # :285
+        plot.default_min_max = list(pp.range_min_max)
+    if pp.frame is not None and pp.frame.font is not None:        # :286
+        plot.current_font = plot._non_null_font(pp.frame.font, plot.current_font)
+    plot.get_processor()                                          # :287
+    plot.title = title
+    if imp is not None:                                           # :289-295
+        plot.imp = imp
+        plot.ip = imp.processor()
+        imp.ignore_global_calibration = True
+        plot.adjust_calibration(imp.calibration)
+        imp.set_property(plot_mod.PROPERTY_KEY, plot)
+    return plot
