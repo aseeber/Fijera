@@ -530,5 +530,7 @@ class VirtualStack(PlaneSource):
         one-based.
         """
         if self.indexes is not None and len(self.indexes) == self.get_size():   # :337
+            if n < 1:
+                raise IndexError(n - 1)
             return self.indexes[n - 1] + 1
         return n
