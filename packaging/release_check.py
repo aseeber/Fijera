@@ -75,6 +75,11 @@ PUBLIC_DISPLAY_FREE_MODULES = (
     "pyfiji.ext.profiling",
     "pyfiji.ext.volumes",
     "pyfiji.ext.denoise",
+    "pyfiji.ext.timeseries",
+    "pyfiji.ext.pathology",
+    "pyfiji.ext.morphometry",
+    "pyfiji.ext.classify",
+    "pyfiji.ext.fourier",
     "ij",
 )
 
