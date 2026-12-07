@@ -116,18 +116,18 @@ def _isolate_macro_corpus_b39_module():
 
 
 def test_corpus_expanded_to_200_unique_macros():
-    assert len(MACROS) == 200
+    assert len(MACROS) == 220
     ids = [m.id for m in MACROS]
-    assert len(set(ids)) == 200
+    assert len(set(ids)) == 220
     assert {m.category for m in MACROS} == EXPECTED_CATEGORIES
     assert sum(1 for m in MACROS if m.fiji_compatible) == 14
 
-    b39_specs = MACROS[180:]
+    b39_specs = MACROS[180:200]
     assert len(b39_specs) == 20
     assert [s.id.split("_", 1)[0] for s in b39_specs] == [str(i) for i in range(181, 201)]
 
 
-@pytest.mark.parametrize("spec", MACROS[180:], ids=[m.id for m in MACROS[180:]])
+@pytest.mark.parametrize("spec", MACROS[180:200], ids=[m.id for m in MACROS[180:200]])
 def test_b39_macro_passes_in_pyfiji(spec):
     result = run_single_macro(spec, measure_memory=False)
     assert result.errors == [], f"{spec.id} had macro errors: {result.errors}"
@@ -139,9 +139,9 @@ def test_full_200_macro_corpus_passes_and_formats_summary():
     results = run_corpus(MACROS, measure_memory=False)
     failed = [(r.macro_id, r.detail, r.errors) for r in results if not r.passed]
     assert failed == [], f"Failed corpus macros: {failed}"
-    assert len(results) == 200
+    assert len(results) == 220
     md = format_markdown_summary(results)
-    assert "**Total:** 200/200 passed" in md
+    assert "**Total:** 220/220 passed" in md
 
 
 def test_cli_filter_b39_bicentennial(capsys):
@@ -158,7 +158,7 @@ def test_b39_corpus_headless_no_pyside6_and_lf_endings():
     script = (
         "import sys\n"
         "import benchmarks.macro_corpus as mc\n"
-        "results = mc.run_corpus(mc.MACROS[180:], measure_memory=False)\n"
+        "results = mc.run_corpus(mc.MACROS[180:200], measure_memory=False)\n"
         "assert len(results) == 20\n"
         "assert all(r.passed for r in results), [(r.macro_id, r.detail, r.errors) for r in results if not r.passed]\n"
         "assert 'PySide6' not in sys.modules\n"

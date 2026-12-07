@@ -218,7 +218,15 @@ jobs:
             tests/test_segmentation_b39.py \
             tests/test_pipeline_b39.py \
             tests/test_api_b39_parity.py \
-            tests/test_macro_corpus_b39.py
+            tests/test_macro_corpus_b39.py \
+            tests/test_optical_flow_b40.py \
+            tests/test_smlm_b40.py \
+            tests/test_profiling_b40.py \
+            tests/test_volumes_b40.py \
+            tests/test_denoise_b40.py \
+            tests/test_benchmarks_hygiene_b40.py \
+            tests/test_api_b40_parity.py \
+            tests/test_macro_corpus_b40.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})
