@@ -57,18 +57,18 @@ def test_individual_b40_bioimaging_benchmarks(bench_fn, expected_name: str):
     assert row.detail
 
 
-def test_bioimaging_and_all_suites_17_rows_zero_pyside6():
+def test_bioimaging_and_all_suites_22_rows_zero_pyside6():
     bio_payload = api_bench.run_bioimaging_benchmarks()
     assert bio_payload["display_free"] is True
     assert bio_payload["suite"] == "bioimaging"
-    assert len(bio_payload["benchmarks"]) == 12
+    assert len(bio_payload["benchmarks"]) == 17
     bio_names = {row["name"] for row in bio_payload["benchmarks"]}
     assert set(B40_BENCH_NAMES) <= bio_names
 
     all_payload = api_bench.run_all_benchmarks(suite="all")
     assert all_payload["display_free"] is True
     assert all_payload["suite"] == "all"
-    assert len(all_payload["benchmarks"]) == 17
+    assert len(all_payload["benchmarks"]) == 22
     assert set(B40_BENCH_NAMES) <= {row["name"] for row in all_payload["benchmarks"]}
 
     probe = (
@@ -78,8 +78,8 @@ def test_bioimaging_and_all_suites_17_rows_zero_pyside6():
         "all_p = api_bench.run_all_benchmarks(suite='all'); "
         "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]; "
         "assert not qt, f'Unexpected PySide6 imports: {qt}'; "
-        "assert len(bio['benchmarks']) == 12; "
-        "assert len(all_p['benchmarks']) == 17; "
+        "assert len(bio['benchmarks']) == 17; "
+        "assert len(all_p['benchmarks']) == 22; "
         "assert all_p['display_free'] is True"
     )
     proc = subprocess.run(

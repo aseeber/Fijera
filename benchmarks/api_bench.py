@@ -6,7 +6,11 @@ Benchmarks core non-GUI Python API paths (`pyfiji.api`, `TiffVirtualStack`,
 `erode_3d`/`analyze_morphology_3d`, `run_pipeline`, `optical_flow_pyramid`/
 `flow_kinematics`, `localize_emitters`/`render_superres`, `build_kymograph`/
 `structure_tensor_orientation`, `make_isotropic_3d`/`depth_coded_projection`,
-`bilateral_filter_2d`/`extended_depth_of_field`) against deterministic
+`bilateral_filter_2d`/`extended_depth_of_field`, `correct_bleaching`/`compute_dff`/
+`deconvolve_calcium_ar1`, `unmix_stains`/`estimate_stain_vectors_macenko`/
+`quantify_stain_hscore`, `local_thickness_3d`/`euler_characteristic`/
+`fractal_lacunarity`, `train_pixel_classifier`/`predict_pixel_labels`,
+`destripe_fourier_2d`/`atrous_decompose_2d`/`compute_phasor`) against deterministic
 synthetic images without importing Qt or `PySide6`.
 
 CLI usage::
@@ -826,6 +830,252 @@ def _bench_denoise_edof() -> ApiBenchRow:
     )
 
 
+def _bench_timeseries() -> ApiBenchRow:
+    """Measure `correct_bleaching` + `compute_dff` + `deconvolve_calcium_ar1` on synthetic time-series."""
+    from pyfiji import api
+
+    rng = np.random.default_rng(4101)
+    n_t, h, w = 40, 32, 32
+    t = np.arange(n_t, dtype=np.float64)
+    decay = 200.0 * np.exp(-t / 30.0) + 30.0
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    spatial = 0.6 + 0.4 * np.exp(-((yy - 16.0) ** 2 + (xx - 16.0) ** 2) / (2.0 * 8.0 ** 2))
+    stack = (decay[:, None, None] * spatial[None, :, :]).astype(np.float32)
+
+    n_rois, n_frames = 4, 120
+    gamma_true = 0.88
+    traces = np.zeros((n_rois, n_frames), dtype=np.float64)
+    for r in range(n_rois):
+        spikes = np.zeros(n_frames, dtype=np.float64)
+        for sp_t in (20 + r * 3, 55 + r * 2, 90 + r):
+            spikes[sp_t] = 1.5
+        cal = np.zeros(n_frames, dtype=np.float64)
+        for k in range(n_frames):
+            cal[k] = (gamma_true * cal[k - 1] if k > 0 else 0.0) + spikes[k]
+        traces[r] = 100.0 + 40.0 * cal + rng.normal(0.0, 0.5, size=n_frames)
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    bleached = api.correct_bleaching(stack, method="exponential")
+    dff_res = api.compute_dff(traces, method="rolling_percentile", window=21, percentile=15.0)
+    denoised, inferred = api.deconvolve_calcium_ar1(
+        dff_res["dff"], gamma=gamma_true, lam=0.05, max_iter=150
+    )
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    after_means = bleached.frame_means_after
+    drift_pct = 100.0 * abs(float(after_means[-1] - after_means[0])) / max(float(after_means[0]), 1e-6)
+    if drift_pct > 2.0 or denoised.shape != traces.shape or float(np.max(inferred)) <= 0.0:
+        raise AssertionError(
+            f"timeseries check failed: drift={drift_pct:.2f}%, shape={denoised.shape}, max_s={np.max(inferred)}"
+        )
+
+    frames_s = (n_t + n_rois * n_frames) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="timeseries",
+        operation="correct_bleaching + compute_dff + deconvolve_calcium_ar1",
+        wall_ms=wall_ms,
+        throughput=f"{frames_s:.0f} samples/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"bleach drift={drift_pct:.2f}%, {n_rois}x{n_frames} AR(1) deconvolved",
+    )
+
+
+def _bench_pathology() -> ApiBenchRow:
+    """Measure `unmix_stains` + `estimate_stain_vectors_macenko` + `quantify_stain_hscore` on 128x128 RGB."""
+    from pyfiji import api
+    from pyfiji.ext import pathology
+
+    h, w = 128, 128
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    # Canonical H-DAB stain vectors (unit normalized)
+    v_h = np.array([0.650, 0.704, 0.286], dtype=np.float64)
+    v_h /= np.linalg.norm(v_h)
+    v_dab = np.array([0.268, 0.570, 0.776], dtype=np.float64)
+    v_dab /= np.linalg.norm(v_dab)
+
+    c_h = np.full((h, w), 0.12, dtype=np.float64)
+    c_dab = np.full((h, w), 0.03, dtype=np.float64)
+    nuclei = np.zeros((h, w), dtype=np.int32)
+    centers = ((32, 32, 0.05), (32, 92, 0.25), (92, 32, 0.45), (92, 92, 0.80))
+    for idx, (cy, cx, dab_level) in enumerate(centers, start=1):
+        mask = (yy - cy) ** 2 + (xx - cx) ** 2 <= 14.0 ** 2
+        nuclei[mask] = idx
+        c_h[mask] = 0.65
+        c_dab[mask] = dab_level
+
+    od = c_h[:, :, None] * v_h[None, None, :] + c_dab[:, :, None] * v_dab[None, None, :]
+    rgb = pathology.optical_density_to_rgb(od, white_level=255.0)
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    unmixed = api.unmix_stains(rgb, stain="H-DAB", nonneg=True)
+    macenko = api.estimate_stain_vectors_macenko(rgb)
+    hscore = api.quantify_stain_hscore(rgb, nuclei, stain="H-DAB")
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    n_nuclei = len(hscore.cell_labels)
+    if (
+        unmixed.concentrations.shape != (3, h, w)
+        or macenko.shape != (3, 3)
+        or n_nuclei != 4
+        or not (0.0 <= hscore.h_score <= 300.0)
+    ):
+        raise AssertionError(
+            f"pathology check failed: conc={unmixed.concentrations.shape}, macenko={macenko.shape}, "
+            f"n_nuc={n_nuclei}, H={hscore.h_score}"
+        )
+
+    mpix_s = (h * w / 1e6) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="pathology",
+        operation="unmix_stains + macenko + quantify_stain_hscore (128x128 RGB)",
+        wall_ms=wall_ms,
+        throughput=f"{mpix_s:.2f} MPix/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"H-score={hscore.h_score:.1f}, {n_nuclei} nuclei graded",
+    )
+
+
+def _bench_morphometry() -> ApiBenchRow:
+    """Measure `local_thickness_3d` + `euler_characteristic` + `fractal_lacunarity` on 16x32x32 volume."""
+    from pyfiji import api
+
+    d, h, w = 16, 32, 32
+    zz, yy, xx = np.mgrid[0:d, 0:h, 0:w]
+    vol = np.zeros((d, h, w), dtype=bool)
+    # Two spheres joined by a bridge + a vertical rod (multi-radius trabecular-like structure)
+    vol |= (zz - 8) ** 2 + (yy - 10) ** 2 + (xx - 10) ** 2 <= 5 ** 2
+    vol |= (zz - 8) ** 2 + (yy - 22) ** 2 + (xx - 22) ** 2 <= 6 ** 2
+    vol |= ((zz - 8) ** 2 + (yy - 16) ** 2 <= 2 ** 2) & (xx >= 8) & (xx <= 24)
+    vol |= ((yy - 16) ** 2 + (xx - 16) ** 2 <= 2 ** 2) & (zz >= 2) & (zz <= 14)
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    thick = api.local_thickness_3d(vol, spacing=(1.0, 1.0, 1.0))
+    chi = api.euler_characteristic(vol)
+    frac = api.fractal_lacunarity(vol[8])
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    max_th = float(np.max(thick))
+    if thick.shape != vol.shape or max_th <= 0.0 or not np.isfinite(frac.fractal_dimension):
+        raise AssertionError(
+            f"morphometry check failed: shape={thick.shape}, max_th={max_th}, fd={frac.fractal_dimension}"
+        )
+
+    mvox_s = (vol.size / 1e6) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="morphometry",
+        operation="local_thickness_3d + euler_characteristic + fractal_lacunarity (16x32x32)",
+        wall_ms=wall_ms,
+        throughput=f"{mvox_s:.2f} MVox/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"max_diam={max_th:.2f}, chi={chi}, FD={frac.fractal_dimension:.2f}",
+    )
+
+
+def _bench_classify() -> ApiBenchRow:
+    """Measure `train_pixel_classifier` + `predict_pixel_labels` on a synthetic 64x64 image."""
+    from pyfiji import api
+
+    rng = np.random.default_rng(4104)
+    h, w = 64, 64
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    gt = np.zeros((h, w), dtype=bool)
+    for cy, cx in ((18, 18), (18, 46), (46, 18), (46, 46)):
+        gt |= (yy - cy) ** 2 + (xx - cx) ** 2 <= 9.0 ** 2
+    img = (np.where(gt, 190.0, 35.0) + rng.normal(0.0, 8.0, size=(h, w))).astype(np.float32)
+
+    scribbles = np.zeros((h, w), dtype=np.int32)
+    scribbles[14:22, 14:22] = 2
+    scribbles[42:50, 42:50] = 2
+    scribbles[2:8, 2:60] = 1
+    scribbles[56:62, 2:60] = 1
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    model = api.train_pixel_classifier(
+        img,
+        scribbles,
+        sigmas=(1.0, 2.0),
+        features=("gaussian", "gradient", "laplacian"),
+        n_trees=15,
+        max_depth=6,
+        seed=42,
+    )
+    preds = api.predict_pixel_labels(model, img)
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    acc = float(np.mean((preds == 2) == gt))
+    if preds.shape != (h, w) or acc < 0.90:
+        raise AssertionError(f"classify check failed: shape={preds.shape}, acc={acc:.3f}")
+
+    kpix_s = (h * w / 1e3) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="classify",
+        operation="train_pixel_classifier + predict_pixel_labels (64x64, 15 trees)",
+        wall_ms=wall_ms,
+        throughput=f"{kpix_s:.1f} kPix/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"acc={acc:.3f}, trees={len(model.trees)}, feats={len(model.feature_names)}",
+    )
+
+
+def _bench_fourier() -> ApiBenchRow:
+    """Measure `destripe_fourier_2d` + `atrous_decompose_2d`/`reconstruct` + `compute_phasor`."""
+    from pyfiji import api
+
+    h, w = 128, 128
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    clean = 80.0 + 100.0 * np.exp(-((yy - 64.0) ** 2 + (xx - 64.0) ** 2) / (2.0 * 18.0 ** 2))
+    stripes = 25.0 * np.sin(2.0 * np.pi * yy / 8.0)
+    striped = (clean + stripes).astype(np.float32)
+
+    n_bins = 32
+    period_ns = 12.5  # 80 MHz
+    t_ns = (np.arange(n_bins, dtype=np.float64) + 0.5) * (period_ns / n_bins)
+    decay = np.exp(-t_ns / 2.5)
+    flim = np.broadcast_to(decay[:, None, None], (n_bins, 32, 32)).astype(np.float32).copy()
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    destriped = api.destripe_fourier_2d(striped, angle_deg=0.0, sigma_perp=3.0, sigma_parallel=0.5)
+    details, residual = api.atrous_decompose_2d(clean, scales=3)
+    recon = api.atrous_reconstruct_2d(details, residual)
+    phasor = api.compute_phasor(flim, frequency_mhz=80.0)
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    recon_err = float(np.max(np.abs(recon - clean)))
+    stripe_before = float(np.std(striped - clean))
+    stripe_after = float(np.std(destriped - clean))
+    g_mean = float(np.mean(phasor.g))
+    s_mean = float(np.mean(phasor.s))
+    if recon_err > 1e-10 or stripe_after >= stripe_before * 0.5 or not np.isfinite(g_mean):
+        raise AssertionError(
+            f"fourier check failed: recon_err={recon_err}, stripe {stripe_before:.2f}->{stripe_after:.2f}"
+        )
+
+    mpix_s = ((h * w + flim.size) / 1e6) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="fourier",
+        operation="destripe_fourier_2d + atrous_2d + compute_phasor (128x128 + 32x32x32)",
+        wall_ms=wall_ms,
+        throughput=f"{mpix_s:.2f} MPix/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"stripe_sd {stripe_before:.1f}->{stripe_after:.1f}, g={g_mean:.3f}, s={s_mean:.3f}",
+    )
+
+
 def _pyside6_modules() -> set[str]:
     """Return currently loaded `PySide6` module names."""
     return {mod for mod in sys.modules if mod == "PySide6" or mod.startswith("PySide6.")}
@@ -868,6 +1118,11 @@ def _run_bioimaging_rows() -> list[ApiBenchRow]:
         _bench_kymograph_orientation(),
         _bench_volumes_3d(),
         _bench_denoise_edof(),
+        _bench_timeseries(),
+        _bench_pathology(),
+        _bench_morphometry(),
+        _bench_classify(),
+        _bench_fourier(),
     ]
 
 
@@ -877,7 +1132,7 @@ def run_core_benchmarks() -> dict[str, Any]:
 
 
 def run_bioimaging_benchmarks() -> dict[str, Any]:
-    """Execute the 12 Layer-B bioimaging benchmarks and confirm PySide6 was never imported."""
+    """Execute the 17 Layer-B bioimaging benchmarks and confirm PySide6 was never imported."""
     return run_all_benchmarks(suite="bioimaging")
 
 
@@ -1003,7 +1258,7 @@ def main(argv: list[str] | None = None) -> int:
         "--suite",
         choices=VALID_SUITES,
         default="default",
-        help="Suite to run: default (runs all 17, keeps core in 'benchmarks'), core, bioimaging, or all.",
+        help="Suite to run: default (runs all 22, keeps core in 'benchmarks'), core, bioimaging, or all.",
     )
     parser.add_argument(
         "--json",

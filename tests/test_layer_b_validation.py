@@ -1,0 +1,766 @@
+"""Analytical ground-truth and mathematical-invariant validation for all 10 Layer-B modules.
+
+Validates cleanroom Layer-B bioimaging algorithms (`colocalization`, `tracking`,
+`deconvolution`, `smlm`, `morphometry`, `pathology`, `optical_flow`, `fourier`,
+`timeseries`, `spectral`) against exact closed-form analytical ground truths and
+published mathematical invariants, plus optional `scipy`/`skimage` cross-checks guarded
+with `pytest.importorskip`.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+from pyfiji import api
+from pyfiji.ext import (
+    analysis3d,
+    colocalization,
+    deconvolution,
+    fourier,
+    morphometry,
+    optical_flow,
+    pathology,
+    smlm,
+    spectral,
+    timeseries,
+    tracking,
+)
+
+
+# ---------------------------------------------------------------------------
+# 1. Colocalization (Pearson, Manders, Li ICQ, Costes)
+# ---------------------------------------------------------------------------
+
+
+class TestColocalizationValidation:
+    def test_pearson_exact_identities(self):
+        yy, xx = np.mgrid[0:64, 0:64].astype(np.float64)
+        ch1 = 20.0 + 15.0 * np.sin(2.0 * np.pi * xx / 16.0) + 10.0 * np.cos(2.0 * np.pi * yy / 16.0)
+
+        # Positive linear transform -> r = +1
+        assert colocalization.pearson_r(ch1, 2.5 * ch1 + 7.0) == pytest.approx(1.0, abs=1e-12)
+        # Negative linear transform -> r = -1
+        assert colocalization.pearson_r(ch1, -3.0 * ch1 + 200.0) == pytest.approx(-1.0, abs=1e-12)
+        # Orthogonal sinusoids -> r = 0
+        orth_a = np.sin(2.0 * np.pi * xx / 16.0)
+        orth_b = np.cos(2.0 * np.pi * xx / 16.0)
+        assert colocalization.pearson_r(orth_a, orth_b) == pytest.approx(0.0, abs=1e-12)
+
+    def test_manders_m1_m2_and_thresholded_exact(self):
+        # 4x4 grid with exact known overlaps
+        ch1 = np.zeros((4, 4), dtype=np.float64)
+        ch2 = np.zeros((4, 4), dtype=np.float64)
+        # Overlap pixels (2 pixels): ch1=10, ch2=20 -> sum1_ov=20, sum2_ov=40
+        ch1[0, 0:2] = 10.0
+        ch2[0, 0:2] = 20.0
+        # ch1-only pixels (2 pixels): ch1=10 -> total ch1 = 40, M1 = 20/40 = 0.5
+        ch1[1, 0:2] = 10.0
+        # ch2-only pixels (1 pixel): ch2=60 -> total ch2 = 100, M2 = 40/100 = 0.4
+        ch2[2, 0] = 60.0
+        # Sub-threshold background pixel: ch1=2, ch2=2
+        ch1[3, 3] = 2.0
+        ch2[3, 3] = 2.0
+
+        # Add a pixel with ch1=10 (above t1=5) and ch2=3 (below t2=5) and one with ch1=3, ch2=20
+        ch1[3, 0] = 3.0
+        ch2[3, 0] = 20.0
+        # Total ch1 = 20 + 20 + 2 + 3 = 45; total ch2 = 40 + 60 + 2 + 20 = 122
+        m1_raw, m2_raw = colocalization.manders_coefficients(ch1, ch2, threshold1=0.0, threshold2=0.0)
+        assert m1_raw == pytest.approx(25.0 / 45.0, abs=1e-12)
+        assert m2_raw == pytest.approx(62.0 / 122.0, abs=1e-12)
+
+        # Coloc 2 thresholded (joint_threshold=False): ch1 where ch2 > 5 -> 20+3=23; ch2 where ch1 > 5 -> 40
+        tm1, tm2 = colocalization.manders_coefficients(ch1, ch2, threshold1=5.0, threshold2=5.0)
+        assert tm1 == pytest.approx(23.0 / 45.0, abs=1e-12)
+        assert tm2 == pytest.approx(40.0 / 122.0, abs=1e-12)
+
+        # Joint threshold (both ch1 > 5 and ch2 > 5): numerator = 20 / 45, 40 / 122
+        jm1, jm2 = colocalization.manders_coefficients(
+            ch1, ch2, threshold1=5.0, threshold2=5.0, joint_threshold=True
+        )
+        assert jm1 == pytest.approx(20.0 / 45.0, abs=1e-12)
+        assert jm2 == pytest.approx(40.0 / 122.0, abs=1e-12)
+
+    def test_li_icq_bounds(self):
+        rng = np.random.default_rng(101)
+        x = rng.uniform(10.0, 200.0, size=(64, 64))
+        assert colocalization.li_icq(x, x) == pytest.approx(0.5, abs=1e-12)
+        assert colocalization.li_icq(x, 250.0 - x) == pytest.approx(-0.5, abs=1e-12)
+
+        y_indep = rng.uniform(10.0, 200.0, size=(64, 64))
+        icq_indep = colocalization.li_icq(x, y_indep)
+        assert -0.05 <= icq_indep <= 0.05
+
+    def test_costes_threshold_and_significance(self):
+        rng = np.random.default_rng(202)
+        h, w = 64, 64
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+        ch1 = rng.normal(15.0, 2.0, size=(h, w))
+        ch2 = rng.normal(12.0, 2.0, size=(h, w))
+        for cy in (14, 32, 50):
+            for cx in (14, 32, 50):
+                spot = np.exp(-((yy - cy) ** 2 + (xx - cx) ** 2) / (2.0 * 2.5 ** 2))
+                ch1 += 180.0 * spot
+                ch2 += 140.0 * spot
+        ch1 = np.clip(ch1, 0.0, None)
+        ch2 = np.clip(ch2, 0.0, None)
+
+        t1, t2, slope, _intercept = colocalization.costes_threshold(ch1, ch2)
+        assert t1 > 10.0 and t2 > 8.0 and slope > 0.0
+
+        p_coloc = colocalization.costes_significance(
+            ch1, ch2, psf_radius=3, n_randomizations=40, seed=7
+        )
+        assert p_coloc >= 0.95
+
+        noise1 = rng.uniform(0.0, 100.0, size=(h, w))
+        noise2 = rng.uniform(0.0, 100.0, size=(h, w))
+        p_noise = colocalization.costes_significance(
+            noise1, noise2, psf_radius=3, n_randomizations=40, seed=7
+        )
+        assert p_noise < 0.95
+
+
+# ---------------------------------------------------------------------------
+# 2. Tracking (constant velocity, blink gap closing, ballistic MSD, subpixel)
+# ---------------------------------------------------------------------------
+
+
+class TestTrackingValidation:
+    def test_subpixel_spot_centroid_accuracy(self):
+        h, w = 64, 64
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+        true_y, true_x = 27.37, 38.64
+        img = (5.0 + 250.0 * np.exp(-((yy - true_y) ** 2 + (xx - true_x) ** 2) / (2.0 * 2.0 ** 2))).astype(
+            np.float32
+        )
+        spots = tracking.detect_spots(img, radius=2.0, threshold=15.0, subpixel=True)
+        assert len(spots) == 1
+        assert abs(spots[0].y - true_y) < 0.1
+        assert abs(spots[0].x - true_x) < 0.1
+
+    def test_constant_velocity_gap_closing_and_ballistic_msd(self):
+        n_frames, h, w = 10, 96, 96
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+        vy, vx = 1.5, 2.0
+        speed_true = math.hypot(vy, vx)
+        y0, x0 = 18.25, 16.75
+
+        stack = np.full((n_frames, h, w), 5.0, dtype=np.float32)
+        for t in range(n_frames):
+            if t == 4:
+                # 1-frame blink gap
+                continue
+            cy = y0 + vy * t
+            cx = x0 + vx * t
+            stack[t] += (240.0 * np.exp(-((yy - cy) ** 2 + (xx - cx) ** 2) / (2.0 * 1.8 ** 2))).astype(
+                np.float32
+            )
+
+        tracks = tracking.track_spots(
+            stack,
+            radius=2.0,
+            threshold=20.0,
+            max_distance=6.0,
+            max_gap_frames=1,
+            min_track_length=5,
+        )
+        assert len(tracks) == 1
+        tr = tracks[0]
+        assert len(tr.spots) == n_frames - 1
+        assert abs(tr.mean_speed - speed_true) < 0.15
+
+        # Exact ballistic MSD(lag) = (v * dt * lag)^2 on an analytical noiseless Track
+        dt = 0.5
+        px = 0.25
+        exact_spots = [
+            tracking.Spot(id=t, frame=t, y=y0 + vy * t, x=x0 + vx * t, intensity=100.0)
+            for t in range(n_frames)
+        ]
+        exact_track = tracking.link_tracks(exact_spots, max_distance=10.0)[0]
+        lags, msd = tracking.compute_msd(exact_track, dt=dt, pixel_size=px)
+        expected_msd = ((speed_true * px / dt) * lags) ** 2
+        assert np.allclose(msd, expected_msd, rtol=1e-10, atol=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# 3. Deconvolution (RL sharpening/FWHM/flux, TV denoising, high-SNR Wiener)
+# ---------------------------------------------------------------------------
+
+
+class TestDeconvolutionValidation:
+    @staticmethod
+    def _fwhm_1d(profile: np.ndarray) -> float:
+        peak_idx = int(np.argmax(profile))
+        half = 0.5 * (float(profile[peak_idx]) + float(np.min(profile)))
+        left = peak_idx
+        while left > 0 and profile[left] > half:
+            left -= 1
+        right = peak_idx
+        while right < len(profile) - 1 and profile[right] > half:
+            right += 1
+        return float(right - left)
+
+    def test_rl_sharpening_fwhm_and_flux_conservation(self):
+        h, w = 64, 64
+        truth = np.full((h, w), 1.0, dtype=np.float64)
+        truth[32, 32] = 1000.0
+        psf = deconvolution.gaussian_psf((15, 15), sigma=2.2)
+        blurred = deconvolution.convolve_fft(truth, psf, boundary="reflect")
+
+        deconv = deconvolution.deconvolve_rl(blurred, psf, iterations=25, boundary="reflect")
+        assert float(np.max(deconv)) > 2.5 * float(np.max(blurred))
+        assert self._fwhm_1d(deconv[32, :]) < self._fwhm_1d(blurred[32, :])
+        # Total flux conserved within 1%
+        assert float(np.sum(deconv)) == pytest.approx(float(np.sum(blurred)), rel=0.01)
+
+    def test_rl_tv_noise_suppression_and_wiener_high_snr(self):
+        rng = np.random.default_rng(303)
+        h, w = 64, 64
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+        truth = 20.0 + 180.0 * np.exp(-((yy - 32.0) ** 2 + (xx - 32.0) ** 2) / (2.0 * 4.0 ** 2))
+        psf = deconvolution.gaussian_psf((11, 11), sigma=1.5)
+        blurred = deconvolution.convolve_fft(truth, psf, boundary="reflect")
+
+        # High-SNR Wiener recovery reduces RMSE vs blurred observation
+        wiener = deconvolution.deconvolve_wiener(blurred, psf, balance=1e-4, boundary="reflect")
+        rmse_blur = float(np.sqrt(np.mean((blurred - truth) ** 2)))
+        rmse_wiener = float(np.sqrt(np.mean((wiener - truth) ** 2)))
+        assert rmse_wiener < 0.25 * rmse_blur
+
+        # TV regularization suppresses background noise amplification in RL
+        noisy = np.clip(blurred + rng.normal(0.0, 3.0, size=(h, w)), 0.1, None)
+        rl_plain = deconvolution.deconvolve_rl(noisy, psf, iterations=20, tv_weight=0.0)
+        rl_tv = deconvolution.deconvolve_rl(noisy, psf, iterations=20, tv_weight=0.03)
+        bg_mask = ((yy - 32.0) ** 2 + (xx - 32.0) ** 2) > 16.0 ** 2
+        assert float(np.std(rl_tv[bg_mask])) < float(np.std(rl_plain[bg_mask]))
+
+
+# ---------------------------------------------------------------------------
+# 4. SMLM (noiseless fit, Mortensen/Thompson CRLB, blinking, RCC drift, FRC)
+# ---------------------------------------------------------------------------
+
+
+class TestSMLMValidation:
+    @pytest.mark.parametrize("method", ["lsq", "wlsq", "mle"])
+    def test_noiseless_gaussian_localization_precision(self, method: str):
+        yy, xx = np.mgrid[0:11, 0:11].astype(np.float64)
+        true_x, true_y, true_sig, photons, bg = 5.37, 4.62, 1.35, 2500.0, 12.0
+        amp = photons / (2.0 * math.pi * true_sig * true_sig)
+        patch = bg + amp * np.exp(-((xx - true_x) ** 2 + (yy - true_y) ** 2) / (2.0 * true_sig ** 2))
+        em = smlm.fit_gaussian_emitter_2d(patch, initial_sigma=1.3, method=method)
+        assert abs(em.x - true_x) < 0.05
+        assert abs(em.y - true_y) < 0.05
+
+    def test_poisson_rmse_vs_mortensen_thompson_crlb(self):
+        rng = np.random.default_rng(404)
+        yy, xx = np.mgrid[0:11, 0:11].astype(np.float64)
+        true_x, true_y, sigma, photons, bg = 5.25, 5.40, 1.3, 1500.0, 15.0
+        amp = photons / (2.0 * math.pi * sigma * sigma)
+        expected = bg + amp * np.exp(-((xx - true_x) ** 2 + (yy - true_y) ** 2) / (2.0 * sigma * sigma))
+
+        # Mortensen / Thompson 1D localization precision bound (pixel size a = 1)
+        s_a2 = sigma * sigma + 1.0 / 12.0
+        crlb_1d = math.sqrt(
+            (s_a2 / photons) * (16.0 / 9.0 + (8.0 * math.pi * s_a2 * bg) / photons)
+        )
+
+        errs_x: list[float] = []
+        reported_unc: list[float] = []
+        for _ in range(40):
+            noisy = rng.poisson(expected).astype(np.float64)
+            em = smlm.fit_gaussian_emitter_2d(noisy, initial_sigma=sigma, method="mle")
+            errs_x.append(em.x - true_x)
+            reported_unc.append(em.uncertainty_xy)
+
+        rmse_x = float(np.sqrt(np.mean(np.square(errs_x))))
+        mean_unc = float(np.mean(reported_unc))
+        # Empirical RMSE sits in a realistic band around Mortensen CRLB
+        assert 0.4 * crlb_1d <= rmse_x <= 2.2 * crlb_1d
+        assert 0.5 * crlb_1d <= mean_unc <= 2.0 * crlb_1d
+
+    def test_blink_merging_rcc_drift_and_frc(self):
+        # Blink merging across 1 off-frame
+        raw_emitters = [
+            smlm.Emitter(frame=0, x=10.0, y=20.0, photons=500.0, background=10.0, sigma_x=1.2, sigma_y=1.2, uncertainty_xy=0.05, snr=20.0, chi_squared=1.0),
+            smlm.Emitter(frame=2, x=10.1, y=20.05, photons=600.0, background=10.0, sigma_x=1.2, sigma_y=1.2, uncertainty_xy=0.04, snr=22.0, chi_squared=1.0),
+            smlm.Emitter(frame=10, x=30.0, y=40.0, photons=700.0, background=10.0, sigma_x=1.2, sigma_y=1.2, uncertainty_xy=0.04, snr=25.0, chi_squared=1.0),
+        ]
+        merged = smlm.merge_blinking_emitters(raw_emitters, max_distance=0.5, max_off_frames=1)
+        assert len(merged) == 2
+        assert merged[0].detections == 2
+        assert merged[0].photons == pytest.approx(1100.0, abs=1e-9)
+
+        # RCC drift correction on structured multi-point constellation with known linear drift
+        rng = np.random.default_rng(405)
+        n_frames = 50
+        anchors = np.array(
+            [[16.0, 16.0], [16.0, 48.0], [48.0, 16.0], [48.0, 48.0], [32.0, 32.0], [24.0, 40.0]],
+            dtype=np.float64,
+        )
+        drift_emitters: list[smlm.Emitter] = []
+        true_drift_x = np.linspace(0.0, 2.0, n_frames)
+        true_drift_y = np.linspace(0.0, -1.5, n_frames)
+        for f in range(n_frames):
+            for ay, ax in anchors:
+                drift_emitters.append(
+                    smlm.Emitter(
+                        frame=f,
+                        x=float(ax + true_drift_x[f] + rng.normal(0.0, 0.03)),
+                        y=float(ay + true_drift_y[f] + rng.normal(0.0, 0.03)),
+                        photons=1000.0,
+                        background=10.0,
+                        sigma_x=1.2,
+                        sigma_y=1.2,
+                        uncertainty_xy=0.05,
+                        snr=25.0,
+                        chi_squared=1.0,
+                    )
+                )
+
+        corrected, est_drift = smlm.correct_smlm_drift(
+            drift_emitters, n_bins=5, pixel_size_hist=0.2, max_shift=5.0
+        )
+        assert est_drift.shape == (n_frames, 2)
+        # `est_drift` has columns `(drift_x, drift_y)` anchored at frame 0
+        dx_err = est_drift[:, 0] - true_drift_x
+        dy_err = est_drift[:, 1] - true_drift_y
+        dx_err -= np.mean(dx_err)
+        dy_err -= np.mean(dy_err)
+        assert float(np.sqrt(np.mean(dx_err ** 2))) < 0.15
+        assert float(np.sqrt(np.mean(dy_err ** 2))) < 0.15
+
+        # FRC sanity on corrected localizations
+        frc = smlm.fourier_ring_correlation(corrected, pixel_size=0.25, shape=(256, 256), seed=42)
+        assert math.isfinite(frc.resolution) and frc.resolution > 0.0
+        assert frc.frc_curve[0] > 0.5
+
+
+# ---------------------------------------------------------------------------
+# 5. Morphometry (Euler characteristic, local thickness 2D/3D, fractal dim)
+# ---------------------------------------------------------------------------
+
+
+class TestMorphometryValidation:
+    def test_euler_characteristic_analytical_topologies(self):
+        # 2D solid disk -> chi = 1
+        yy, xx = np.mgrid[0:32, 0:32]
+        disk = (yy - 16) ** 2 + (xx - 16) ** 2 <= 8 ** 2
+        assert morphometry.euler_characteristic(disk) == 1
+
+        # 2D annulus (1 hole) -> chi = 0
+        annulus = disk & (((yy - 16) ** 2 + (xx - 16) ** 2) > 3 ** 2)
+        assert morphometry.euler_characteristic(annulus) == 0
+
+        # 3D solid ball -> chi = 1
+        zz, yy3, xx3 = np.mgrid[0:24, 0:24, 0:24]
+        ball = (zz - 12) ** 2 + (yy3 - 12) ** 2 + (xx3 - 12) ** 2 <= 7 ** 2
+        assert morphometry.euler_characteristic(ball) == 1
+
+        # 3D spherical shell (1 enclosed cavity) -> chi = 2 (6-connected solid shell)
+        shell = ball & (((zz - 12) ** 2 + (yy3 - 12) ** 2 + (xx3 - 12) ** 2) > 3 ** 2)
+        assert morphometry.euler_characteristic(shell, connectivity=6) == 2
+
+        # 3D torus (1 tunnel) -> chi = 0
+        R, r_tube = 7.0, 2.5
+        rad_xy = np.sqrt((yy3 - 12.0) ** 2 + (xx3 - 12.0) ** 2)
+        torus = (rad_xy - R) ** 2 + (zz - 12.0) ** 2 <= r_tube ** 2
+        assert morphometry.euler_characteristic(torus, connectivity=6) == 0
+
+        # 3 disjoint 3D balls -> chi = 3
+        disjoint = np.zeros((20, 20, 48), dtype=bool)
+        z3, y3, x3 = np.mgrid[0:20, 0:20, 0:48]
+        for cx in (8, 24, 40):
+            disjoint |= (z3 - 10) ** 2 + (y3 - 10) ** 2 + (x3 - cx) ** 2 <= 4 ** 2
+        assert morphometry.euler_characteristic(disjoint) == 3
+
+    def test_local_thickness_2d_and_3d_exact_diameters(self):
+        # 2D disk of radius R=10 -> interior diameter ≈ 2R = 20
+        yy, xx = np.mgrid[0:48, 0:48]
+        disk = (yy - 24) ** 2 + (xx - 24) ** 2 <= 10 ** 2
+        th_disk = morphometry.local_thickness_2d(disk)
+        assert abs(float(th_disk[24, 24]) - 20.0) <= 2.1
+
+        # 2D horizontal strip of width W=9 (odd width so center EDT = 5 -> diam ~10 or 9)
+        strip = np.zeros((40, 64), dtype=bool)
+        strip[16:25, 8:56] = True  # height = 9 pixels
+        th_strip = morphometry.local_thickness_2d(strip)
+        interior_mean = float(np.mean(th_strip[16:25, 20:44]))
+        assert abs(interior_mean - 9.0) <= 1.2
+
+        # 3D sphere of radius R=6 -> center diameter ≈ 2R = 12
+        zz, yy3, xx3 = np.mgrid[0:24, 0:24, 0:24]
+        sphere = (zz - 12) ** 2 + (yy3 - 12) ** 2 + (xx3 - 12) ** 2 <= 6 ** 2
+        th_sphere = morphometry.local_thickness_3d(sphere)
+        assert abs(float(th_sphere[12, 12, 12]) - 12.0) <= 2.1
+
+    def test_fractal_dimension_line_vs_filled_square(self):
+        line = np.zeros((128, 128), dtype=bool)
+        line[64, 8:120] = True
+        fd_line = morphometry.fractal_lacunarity(line, box_sizes=[2, 4, 8, 16, 32])
+        assert 0.9 <= fd_line.fractal_dimension <= 1.15
+
+        # Grid-aligned filled square (96x96 = 3*32) has exact box-counting dimension 2.0
+        square = np.zeros((128, 128), dtype=bool)
+        square[0:96, 0:96] = True
+        fd_square = morphometry.fractal_lacunarity(square, box_sizes=[2, 4, 8, 16, 32])
+        assert 1.95 <= fd_square.fractal_dimension <= 2.05
+
+
+# ---------------------------------------------------------------------------
+# 6. Pathology (Beer-Lambert, Ruifrok-Johnston, Macenko, H-score)
+# ---------------------------------------------------------------------------
+
+
+class TestPathologyValidation:
+    def test_beer_lambert_roundtrip_and_ruifrok_unmixing(self):
+        rng = np.random.default_rng(606)
+        rgb = rng.integers(15, 245, size=(32, 32, 3), dtype=np.uint8)
+        od = pathology.rgb_to_optical_density(rgb, white_level=255.0)
+        rgb_back = pathology.optical_density_to_rgb(od, white_level=255.0)
+        assert float(np.max(np.abs(rgb_back.astype(np.float64) - rgb.astype(np.float64)))) <= 1.0
+
+        # Canonical Ruifrok-Johnston H&E exact concentration recovery
+        v_h = np.array([0.644211, 0.716556, 0.266844], dtype=np.float64)
+        v_h /= np.linalg.norm(v_h)
+        v_e = np.array([0.092789, 0.954111, 0.283111], dtype=np.float64)
+        v_e /= np.linalg.norm(v_e)
+        c_h_true = np.full((32, 32), 0.7, dtype=np.float64)
+        c_e_true = np.full((32, 32), 0.4, dtype=np.float64)
+        od_syn = c_h_true[:, :, None] * v_h + c_e_true[:, :, None] * v_e
+        rgb_syn = pathology.optical_density_to_rgb(od_syn, white_level=255.0)
+
+        res = pathology.unmix_stains(rgb_syn, stain="H&E", nonneg=True)
+        assert float(np.mean(res.concentrations[0])) == pytest.approx(0.7, abs=0.03)
+        assert float(np.mean(res.concentrations[1])) == pytest.approx(0.4, abs=0.03)
+
+    def test_macenko_angular_error_and_exact_hscore(self):
+        rng = np.random.default_rng(607)
+        h, w = 64, 64
+        v1 = np.array([0.650, 0.704, 0.286], dtype=np.float64)
+        v1 /= np.linalg.norm(v1)
+        v2 = np.array([0.268, 0.570, 0.776], dtype=np.float64)
+        v2 /= np.linalg.norm(v2)
+
+        # Span diverse concentration ratios between v1 and v2
+        c1 = rng.uniform(0.02, 1.1, size=(h, w))
+        c2 = rng.uniform(0.02, 1.1, size=(h, w))
+        # Ensure pure-ish corners exist
+        c1[:16, :16] = 0.9
+        c2[:16, :16] = 0.01
+        c1[48:, 48:] = 0.01
+        c2[48:, 48:] = 0.9
+        od = c1[:, :, None] * v1 + c2[:, :, None] * v2
+        rgb = pathology.optical_density_to_rgb(od, white_level=255.0)
+
+        est = pathology.estimate_stain_vectors_macenko(rgb)
+        # Match estimated vectors (first two rows) to (v1, v2) in either order
+        e0, e1 = est[0] / np.linalg.norm(est[0]), est[1] / np.linalg.norm(est[1])
+        ang_direct = max(
+            math.degrees(math.acos(np.clip(abs(float(np.dot(e0, v1))), 0.0, 1.0))),
+            math.degrees(math.acos(np.clip(abs(float(np.dot(e1, v2))), 0.0, 1.0))),
+        )
+        ang_swap = max(
+            math.degrees(math.acos(np.clip(abs(float(np.dot(e0, v2))), 0.0, 1.0))),
+            math.degrees(math.acos(np.clip(abs(float(np.dot(e1, v1))), 0.0, 1.0))),
+        )
+        assert min(ang_direct, ang_swap) < 5.0
+
+        # Exact analytical H-score: 4 nuclei with grades 0, 1+, 2+, 3+ -> H = 0*25 + 1*25 + 2*25 + 3*25 = 150
+        nuclei = np.zeros((h, w), dtype=np.int32)
+        c_h = np.full((h, w), 0.1, dtype=np.float64)
+        c_d = np.full((h, w), 0.02, dtype=np.float64)
+        for idx, (y0, x0, dab_val) in enumerate(
+            ((8, 8, 0.05), (8, 36, 0.25), (36, 8, 0.45), (36, 36, 0.85)), start=1
+        ):
+            nuclei[y0 : y0 + 16, x0 : x0 + 16] = idx
+            c_h[y0 : y0 + 16, x0 : x0 + 16] = 0.6
+            c_d[y0 : y0 + 16, x0 : x0 + 16] = dab_val
+        rgb_hs = pathology.optical_density_to_rgb(
+            c_h[:, :, None] * v1 + c_d[:, :, None] * v2, white_level=255.0
+        )
+        hs = pathology.quantify_stain_hscore(
+            rgb_hs, nuclei, stain="H-DAB", thresholds=(0.15, 0.35, 0.60)
+        )
+        assert 0.0 <= hs.h_score <= 300.0
+        assert hs.h_score == pytest.approx(150.0, abs=1e-9)
+        assert hs.positive_fraction == pytest.approx(0.75, abs=1e-9)
+
+
+# ---------------------------------------------------------------------------
+# 7. Optical Flow (subpixel shift recovery & analytical flow kinematics)
+# ---------------------------------------------------------------------------
+
+
+class TestOpticalFlowValidation:
+    def test_subpixel_uniform_shift_lk_pyramid_and_piv(self):
+        h, w = 64, 64
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+        rng = np.random.default_rng(707)
+        blobs = [
+            (
+                float(rng.uniform(6.0, 58.0)),
+                float(rng.uniform(6.0, 58.0)),
+                float(rng.uniform(2.5, 5.0)),
+                float(rng.uniform(40.0, 120.0)),
+            )
+            for _ in range(36)
+        ]
+
+        def _tex(y: np.ndarray, x: np.ndarray) -> np.ndarray:
+            out = np.full_like(y, 20.0)
+            for cy, cx, sig, amp in blobs:
+                out += amp * np.exp(-((y - cy) ** 2 + (x - cx) ** 2) / (2.0 * sig ** 2))
+            return out
+
+        dy_true, dx_true = 0.65, -0.85
+        f0 = _tex(yy, xx)
+        f1 = _tex(yy - dy_true, xx - dx_true)
+
+        lk = optical_flow.optical_flow_lk(f0, f1, window_radius=4, sigma=1.0)
+        assert abs(float(np.median(lk[0, 12:-12, 12:-12])) - dy_true) < 0.15
+        assert abs(float(np.median(lk[1, 12:-12, 12:-12])) - dx_true) < 0.15
+
+        dy_big, dx_big = 2.35, -1.75
+        f1_big = _tex(yy - dy_big, xx - dx_big)
+        pyr = optical_flow.optical_flow_pyramid(f0, f1_big, levels=3, window_radius=4, warp_iters=3)
+        assert abs(float(np.median(pyr[0, 14:-14, 14:-14])) - dy_big) < 0.15
+        assert abs(float(np.median(pyr[1, 14:-14, 14:-14])) - dx_big) < 0.15
+
+        piv = optical_flow.piv_flow(f0, f1_big, block_size=16, overlap=8, search_radius=6, upsample=True)
+        assert abs(float(np.median(piv.vy)) - dy_big) < 0.15
+        assert abs(float(np.median(piv.vx)) - dx_big) < 0.15
+
+    def test_analytical_flow_kinematics(self):
+        h, w = 32, 32
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+
+        # 1. Uniform translation -> div = 0, curl = 0
+        f_trans = np.stack([np.full((h, w), 2.5), np.full((h, w), -1.2)], axis=0)
+        k_trans = optical_flow.flow_kinematics(f_trans)
+        assert np.allclose(k_trans.divergence, 0.0, atol=1e-12)
+        assert np.allclose(k_trans.curl, 0.0, atol=1e-12)
+
+        # 2. Pure isotropic dilation: vx = c*x, vy = c*y -> div = 2c, curl = 0
+        c = 0.35
+        f_dil = np.stack([c * yy, c * xx], axis=0)
+        k_dil = optical_flow.flow_kinematics(f_dil)
+        assert np.allclose(k_dil.divergence[2:-2, 2:-2], 2.0 * c, atol=1e-12)
+        assert np.allclose(k_dil.curl[2:-2, 2:-2], 0.0, atol=1e-12)
+
+        # 3. Rigid rotation: vx = -w_rot*y, vy = +w_rot*x -> div = 0, curl = 2*w_rot
+        w_rot = 0.4
+        f_rot = np.stack([w_rot * xx, -w_rot * yy], axis=0)
+        k_rot = optical_flow.flow_kinematics(f_rot)
+        assert np.allclose(k_rot.divergence[2:-2, 2:-2], 0.0, atol=1e-12)
+        assert np.allclose(k_rot.curl[2:-2, 2:-2], 2.0 * w_rot, atol=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# 8. Fourier (à trous, FLIM phasor universal semicircle, TIE phase, destriping)
+# ---------------------------------------------------------------------------
+
+
+class TestFourierValidation:
+    def test_atrous_exact_reconstruction_and_destriping(self):
+        rng = np.random.default_rng(808)
+        img = rng.normal(100.0, 20.0, size=(64, 64))
+        details, residual = fourier.atrous_decompose_2d(img, scales=4)
+        recon = fourier.atrous_reconstruct_2d(details, residual)
+        assert np.allclose(recon, img, atol=1e-12)
+
+        # Directional horizontal stripe suppression
+        yy, xx = np.mgrid[0:96, 0:96].astype(np.float64)
+        clean = 50.0 + 90.0 * np.exp(-((yy - 48.0) ** 2 + (xx - 48.0) ** 2) / (2.0 * 14.0 ** 2))
+        striped = clean + 30.0 * np.sin(2.0 * np.pi * yy / 6.0)
+        destriped = fourier.destripe_fourier_2d(striped, angle_deg=0.0, sigma_perp=3.0, sigma_parallel=0.5)
+        err_before = float(np.std(striped - clean))
+        err_after = float(np.std(destriped - clean))
+        assert err_after < 0.25 * err_before
+
+    def test_phasor_universal_semicircle_and_tie_phase(self):
+        # Single-exponential FLIM decays lie on universal semicircle (g - 0.5)^2 + s^2 = 0.25
+        n_bins = 512
+        freq_mhz = 80.0
+        period_ns = 1000.0 / freq_mhz
+        t_ns = np.arange(n_bins, dtype=np.float64) * (period_ns / n_bins)
+        omega = 2.0 * math.pi * freq_mhz * 1e-3  # rad/ns
+
+        for tau_true in (1.0, 2.5, 5.0):
+            # Periodic sum of exponential decay to match exact continuous FLIM repetition
+            decay = np.exp(-t_ns / tau_true) / (1.0 - math.exp(-period_ns / tau_true))
+            stack = np.broadcast_to(decay[:, None, None], (n_bins, 8, 8)).copy()
+            ph = fourier.compute_phasor(stack, harmonic=1, frequency_mhz=freq_mhz)
+            g_val = float(np.mean(ph.g))
+            s_val = float(np.mean(ph.s))
+            g_exact = 1.0 / (1.0 + (omega * tau_true) ** 2)
+            s_exact = (omega * tau_true) / (1.0 + (omega * tau_true) ** 2)
+            assert abs(g_val - g_exact) < 0.01
+            assert abs(s_val - s_exact) < 0.01
+            assert abs((g_val - 0.5) ** 2 + s_val ** 2 - 0.25) < 0.01
+            assert abs(float(np.mean(ph.tau_phase_ns)) - tau_true) < 0.1
+
+        # Smooth TIE phase recovery from analytical defocus planes
+        h, w = 64, 64
+        px_um = 0.5
+        wavelength_um = 0.55
+        dz = 0.5
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float64) * px_um
+        y0, x0 = 0.5 * h * px_um, 0.5 * w * px_um
+        sigma_um = 6.0
+        r2 = (yy - y0) ** 2 + (xx - x0) ** 2
+        phi_true = 1.2 * np.exp(-r2 / (2.0 * sigma_um ** 2))
+        lap_phi = phi_true * ((r2 - 2.0 * sigma_um ** 2) / (sigma_um ** 4))
+
+        i_zero = np.ones((h, w), dtype=np.float64)
+        didz = -(wavelength_um / (2.0 * math.pi)) * i_zero * lap_phi
+        i_plus = i_zero + dz * didz
+        i_minus = i_zero - dz * didz
+
+        phi_rec = fourier.retrieve_phase_tie(
+            i_minus, i_zero, i_plus, dz=dz, wavelength_um=wavelength_um, pixel_size_um=px_um, regularization=1e-4
+        )
+        # Compare zero-mean phase correlation and peak amplitude
+        p_t = phi_true - float(np.mean(phi_true))
+        p_r = phi_rec - float(np.mean(phi_rec))
+        corr = float(np.corrcoef(p_t.ravel(), p_r.ravel())[0, 1])
+        assert corr > 0.995
+        rel_err = float(np.linalg.norm(p_r - p_t) / np.linalg.norm(p_t))
+        assert rel_err < 0.08
+
+
+# ---------------------------------------------------------------------------
+# 9. Timeseries (bleach recovery, dF/F0, AR(1) spikes, lagged correlation)
+# ---------------------------------------------------------------------------
+
+
+class TestTimeseriesValidation:
+    def test_photobleaching_dff_ar1_and_lag_recovery(self):
+        # 1. Exponential photobleaching recovery (< 2% drift)
+        n_t = 50
+        t = np.arange(n_t, dtype=np.float64)
+        decay = 300.0 * np.exp(-t / 25.0) + 40.0
+        stack = np.broadcast_to(decay[:, None, None], (n_t, 16, 16)).astype(np.float64).copy()
+        res = timeseries.correct_bleaching(stack, method="exponential")
+        means_after = res.frame_means_after
+        drift_pct = 100.0 * float(np.max(np.abs(means_after - means_after[0]))) / float(means_after[0])
+        assert drift_pct < 2.0
+
+        # 2. Exact prestimulus compute_dff
+        trace = np.full(40, 100.0, dtype=np.float64)
+        trace[20:25] = 150.0
+        dff_pre = timeseries.compute_dff(trace, method="prestimulus", baseline_frames=10)
+        assert np.allclose(dff_pre["f0"], 100.0, atol=1e-12)
+        assert np.allclose(dff_pre["dff"][20:25], 0.5, atol=1e-12)
+        assert np.allclose(dff_pre["dff"][:20], 0.0, atol=1e-12)
+
+        # 3. AR(1) calcium spike recovery
+        n_frames = 100
+        gamma = 0.85
+        true_spikes = np.zeros(n_frames, dtype=np.float64)
+        true_spikes[[15, 50, 80]] = [2.0, 1.5, 2.5]
+        cal = np.zeros(n_frames, dtype=np.float64)
+        for k in range(n_frames):
+            cal[k] = (gamma * cal[k - 1] if k > 0 else 0.0) + true_spikes[k]
+        denoised, s_hat = timeseries.deconvolve_calcium_ar1(cal, gamma=gamma, lam=0.01, max_iter=300)
+        assert np.allclose(denoised, cal, atol=0.05)
+        top3 = sorted(np.argsort(s_hat)[-3:].tolist())
+        assert top3 == [15, 50, 80]
+
+        # 4. Lagged cross-correlation exact lag recovery
+        rng = np.random.default_rng(909)
+        base = rng.normal(0.0, 1.0, size=120)
+        lag_true = 4
+        shifted = np.roll(base, lag_true)
+        shifted[:lag_true] = 0.0
+        corr_res = timeseries.correlate_traces(np.vstack([base, shifted]), max_lag=8)
+        assert int(corr_res["lag_matrix"][0, 1]) == lag_true
+        assert int(corr_res["lag_matrix"][1, 0]) == -lag_true
+        assert float(corr_res["peak_correlation"][0, 1]) > 0.95
+
+
+# ---------------------------------------------------------------------------
+# 10. Spectral (NNLS unmixing, FRAP tau/MF, exact FRET efficiency)
+# ---------------------------------------------------------------------------
+
+
+class TestSpectralValidation:
+    def test_nnls_unmixing_frap_and_fret(self):
+        # 1. Exact NNLS spectral unmixing
+        mixing = np.array(
+            [
+                [0.80, 0.15, 0.05],
+                [0.10, 0.75, 0.15],
+                [0.05, 0.20, 0.75],
+            ],
+            dtype=np.float64,
+        )  # (C=3, K=3)
+        true_conc = np.zeros((3, 16, 16), dtype=np.float64)
+        true_conc[0, :8, :] = 120.0
+        true_conc[1, 8:, :8] = 90.0
+        true_conc[2, :, 8:] = 60.0
+        observed = np.tensordot(mixing, true_conc, axes=([1], [0]))
+
+        unmixed, rms = spectral.unmix_spectral(observed, mixing, method="nnls", n_iter=300)
+        assert rms < 1e-4
+        assert np.allclose(unmixed, true_conc, atol=1e-2)
+
+        # 2. Single-exponential FRAP tau & mobile fraction (< 1% error)
+        times = np.linspace(0.0, 40.0, 81)
+        pre_bleach = 100.0
+        i0 = 20.0
+        mf_true = 0.75
+        amp_true = mf_true * (pre_bleach - i0)  # 60.0
+        tau_true = 6.5
+        intensities = i0 + amp_true * (1.0 - np.exp(-times / tau_true))
+
+        frap = spectral.fit_frap_recovery(times, intensities, pre_bleach=pre_bleach)
+        assert abs(frap.tau - tau_true) / tau_true < 0.01
+        assert abs(frap.mobile_fraction - mf_true) / mf_true < 0.01
+        assert frap.r_squared > 0.9999
+
+        # 3. Exact FRET efficiency E = 1 - I_pre / I_post
+        i_pre = np.full((16, 16), 70.0, dtype=np.float64)
+        i_post = np.full((16, 16), 100.0, dtype=np.float64)
+        e_map, stats = spectral.compute_fret_efficiency(
+            i_pre, i_post, mode="acceptor_photobleaching"
+        )
+        assert np.allclose(e_map, 0.30, atol=1e-12)
+        assert stats["mean"] == pytest.approx(0.30, abs=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# Optional external cross-checks (skipped automatically when scipy/skimage absent)
+# ---------------------------------------------------------------------------
+
+
+def test_optional_scipy_cross_checks():
+    scipy_stats = pytest.importorskip("scipy.stats")
+    scipy_ndimage = pytest.importorskip("scipy.ndimage")
+
+    rng = np.random.default_rng(1234)
+    a = rng.normal(50.0, 10.0, size=(32, 32))
+    b = 0.6 * a + rng.normal(20.0, 8.0, size=(32, 32))
+    r_pyfiji = colocalization.pearson_r(a, b)
+    r_scipy = float(scipy_stats.pearsonr(a.ravel(), b.ravel()).statistic)
+    assert r_pyfiji == pytest.approx(r_scipy, abs=1e-12)
+
+    zz, yy, xx = np.mgrid[0:12, 0:20, 0:20]
+    mask = (zz - 6) ** 2 + (yy - 10) ** 2 + (xx - 10) ** 2 <= 4 ** 2
+    edt_pyfiji = analysis3d.distance_transform_3d(mask, spacing=(1.5, 1.0, 0.5))
+    edt_scipy = scipy_ndimage.distance_transform_edt(mask, sampling=(1.5, 1.0, 0.5))
+    assert np.allclose(edt_pyfiji, edt_scipy, atol=1e-5)
+
+
+def test_optional_skimage_cross_checks():
+    sk_measure = pytest.importorskip("skimage.measure")
+
+    yy, xx = np.mgrid[0:32, 0:32]
+    annulus = ((yy - 16) ** 2 + (xx - 16) ** 2 <= 10 ** 2) & (
+        ((yy - 16) ** 2 + (xx - 16) ** 2) > 4 ** 2
+    )
+    assert morphometry.euler_characteristic(annulus, connectivity=4) == int(
+        sk_measure.euler_number(annulus, connectivity=1)
+    )

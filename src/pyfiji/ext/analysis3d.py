@@ -296,34 +296,58 @@ def _fh_1d_line(
 
 
 def _fh_pass_axis0(arr: np.ndarray, h: float, inf_val: float) -> np.ndarray:
-    """Apply the 1D Felzenszwalb & Huttenlocher squared EDT along axis 0 of `(N, M)`."""
+    """Apply the exact 1D squared Euclidean distance transform along axis 0 of `(N, M)`."""
     n, m = arr.shape
-    if n <= 1:
+    if n <= 1 or m == 0:
         return arr
+
+    # Identify active columns (skipping uniform-zero and all-infinite lines in C).
+    active_idx = np.flatnonzero(np.any(arr > 0.0, axis=0) & np.any(arr < inf_val, axis=0))
+    if active_idx.size == 0:
+        return arr
+
+    out = arr.copy()
     h2 = h * h
+
+    # For moderate axis lengths (n <= 192), chunked vectorized C min beats per-line Python FH.
+    if n <= 192:
+        p = np.arange(n, dtype=np.float64)
+        d2 = h2 * (p[:, None] - p[None, :]) ** 2
+        chunk = max(1, 262144 // (n * n))
+        for start in range(0, active_idx.size, chunk):
+            sub_idx = active_idx[start : start + chunk]
+            sub = arr[:, sub_idx]
+            out[:, sub_idx] = np.min(sub[None, :, :] + d2[:, :, None], axis=1)
+        return out
+
     two_h2 = 2.0 * h2
     q2_h2 = [h2 * q * q for q in range(n)]
     v = [0] * n
     z = [0.0] * (n + 1)
 
-    out = arr.copy()
-    cols = arr.T.tolist()
-    out_cols = [None] * m
-    for j in range(m):
-        col = cols[j]
-        # Fast skips for uniform zero or all-infinite lines.
-        if max(col) == 0.0:
-            continue
-        if min(col) >= inf_val:
-            continue
+    active_cols = arr[:, active_idx].T.tolist()
+    out_active = np.empty((n, active_idx.size), dtype=np.float64)
+    for k_i, col in enumerate(active_cols):
         res = _fh_1d_line(col, n, h2, two_h2, q2_h2, inf_val, v, z)
         if res is not None:
-            out_cols[j] = res
-
-    for j, res in enumerate(out_cols):
-        if res is not None:
-            out[:, j] = res
+            out_active[:, k_i] = res
+        else:
+            out_active[:, k_i] = col
+    out[:, active_idx] = out_active
     return out
+
+
+def _binary_1d_sq_edt_last_axis(fg: np.ndarray, step: float, inf_val: float) -> np.ndarray:
+    """Vectorized exact 1D squared EDT along the last axis of a boolean foreground mask."""
+    width = fg.shape[-1]
+    bg = ~fg
+    xs = np.arange(width, dtype=np.int32)
+    left_x = np.maximum.accumulate(np.where(bg, xs, -1), axis=-1)
+    right_x = np.minimum.accumulate(np.where(bg[..., ::-1], xs[::-1], width), axis=-1)[..., ::-1]
+    dl = np.where(left_x >= 0, xs - left_x, width + 1)
+    dr = np.where(right_x < width, right_x - xs, width + 1)
+    d1 = np.minimum(dl, dr)
+    return np.where(d1 <= width, (d1.astype(np.float64) * step) ** 2, inf_val)
 
 
 def distance_transform_3d(
@@ -332,8 +356,8 @@ def distance_transform_3d(
 ) -> np.ndarray:
     """Compute exact anisotropic Euclidean distance transform of foreground in `mask`.
 
-    Uses Felzenszwalb & Huttenlocher 1D squared-distance parabolic lower envelope passes
-    sequentially along Z, Y, and X axes.
+    Uses vectorized binary 1D EDT along X followed by exact 1D squared-distance parabolic
+    lower envelope passes along Y and Z inside the 1-voxel-padded foreground bounding box.
 
     Parameters
     ----------
@@ -358,28 +382,47 @@ def distance_transform_3d(
     if np.all(fg):
         return np.full((Y, X) if is_2d else (Z, Y, X), np.inf, dtype=np.float32)
 
-    max_dist_sq = (Z * sz) ** 2 + (Y * sy) ** 2 + (X * sx) ** 2
+    # Exact 1-voxel-padded bounding box of foreground: every nearest background voxel for
+    # any foreground voxel lies inside this box (moving closer along any outside axis stays bg).
+    z_any = np.any(fg, axis=(1, 2))
+    y_any = np.any(fg, axis=(0, 2))
+    x_any = np.any(fg, axis=(0, 1))
+    z0 = max(0, int(np.argmax(z_any)) - 1)
+    z1 = min(Z, Z - int(np.argmax(z_any[::-1])) + 1)
+    y0 = max(0, int(np.argmax(y_any)) - 1)
+    y1 = min(Y, Y - int(np.argmax(y_any[::-1])) + 1)
+    x0 = max(0, int(np.argmax(x_any)) - 1)
+    x1 = min(X, X - int(np.argmax(x_any[::-1])) + 1)
+
+    cropped = (z0 > 0) or (z1 < Z) or (y0 > 0) or (y1 < Y) or (x0 > 0) or (x1 < X)
+    sub_fg = fg[z0:z1, y0:y1, x0:x1] if cropped else fg
+    sZ, sY, sX = sub_fg.shape
+
+    max_dist_sq = (sZ * sz) ** 2 + (sY * sy) ** 2 + (sX * sx) ** 2
     inf_val = max(1e20, 1e6 * max_dist_sq)
 
-    sq = np.where(fg, inf_val, 0.0).astype(np.float64)
+    # Pass 1: X axis (vectorized binary 1D squared EDT)
+    if sX > 1:
+        sq = _binary_1d_sq_edt_last_axis(sub_fg, sx, inf_val)
+    else:
+        sq = np.where(sub_fg, inf_val, 0.0).astype(np.float64)
 
-    # Pass 1: Z axis -> reshape `(Z, Y * X)`
-    if Z > 1:
-        sq = _fh_pass_axis0(sq.reshape(Z, Y * X), sz, inf_val).reshape(Z, Y, X)
-
-    # Pass 2: Y axis -> transpose `(Y, Z * X)`
-    if Y > 1:
-        sq_y = np.transpose(sq, (1, 0, 2)).reshape(Y, Z * X)
-        sq_y = _fh_pass_axis0(sq_y, sy, inf_val).reshape(Y, Z, X)
+    # Pass 2: Y axis -> transpose `(sY, sZ * sX)`
+    if sY > 1:
+        sq_y = np.transpose(sq, (1, 0, 2)).reshape(sY, sZ * sX)
+        sq_y = _fh_pass_axis0(sq_y, sy, inf_val).reshape(sY, sZ, sX)
         sq = np.transpose(sq_y, (1, 0, 2))
 
-    # Pass 3: X axis -> transpose `(X, Z * Y)`
-    if X > 1:
-        sq_x = np.transpose(sq, (2, 0, 1)).reshape(X, Z * Y)
-        sq_x = _fh_pass_axis0(sq_x, sx, inf_val).reshape(X, Z, Y)
-        sq = np.transpose(sq_x, (1, 2, 0))
+    # Pass 3: Z axis -> reshape `(sZ, sY * sX)`
+    if sZ > 1:
+        sq = _fh_pass_axis0(sq.reshape(sZ, sY * sX), sz, inf_val).reshape(sZ, sY, sX)
 
-    edt = np.sqrt(np.maximum(sq, 0.0)).astype(np.float32)
+    sub_edt = np.sqrt(np.maximum(sq, 0.0)).astype(np.float32)
+    if cropped:
+        edt = np.zeros((Z, Y, X), dtype=np.float32)
+        edt[z0:z1, y0:y1, x0:x1] = sub_edt
+    else:
+        edt = sub_edt
     return edt[0] if is_2d else edt
 
 
