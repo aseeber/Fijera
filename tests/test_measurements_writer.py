@@ -603,7 +603,7 @@ def test_is_results_window_is_built_and_the_two_window_arms_stop_one_method_lowe
     port = (REPO / "src" / "pyfiji").rglob("*.py")
     assert sorted(p.name for p in port
                   if "set_text_panel" in p.read_text(encoding="utf-8")) == [
-        "ij.py", "macro_builtins_array_table.py", "text_window.py"]
+        "ij.py", "macro_builtins_array_table.py", "text_window.py", "text_window.py"]
     # And the method both window arms end in, which #528 built.
     writer = _java("ij/plugin/MeasurementsWriter.java")
     assert writer[19].strip() == "return tw.getTextPanel().saveAs(path);"

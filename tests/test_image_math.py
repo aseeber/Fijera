@@ -1269,29 +1269,13 @@ def test_the_process_table_refuses_exactly_the_ops_with_no_caller():
              image_processor.SQRT, image_processor.EXP, image_processor.ABS,
              image_processor.SET}
     assert every == set(range(16)), "sixteen consecutive codes, ImageProcessor.java:60-61"
-    for op in sorted(every - image_processor.TABLE_OPS):
-        with pytest.raises(NotTranscribed) as excinfo:
-            image_processor.process_table(op, 1.0)
-        assert str(op) in str(excinfo.value)
-    # **`INVERT` left this set on [#412](https://github.com/aseeber/PyFiji/issues/412)**, and
-    # it left on the condition the rule states rather than by an exception to it. It was
-    # refused because *"`Edit ▸ Invert` is not built"* — still true — and `Edit ▸ Invert` was
-    # never its only caller: `Binary.outline:163-167` inverts the pixels either side of
-    # `BinaryProcessor.outline`, because that method hard-codes *white is background* and
-    # `Prefs.blackBackground` has no other way in. So the arm now has a caller and a row, which
-    # is the whole of what `TABLE_OPS` asks for. ~~`FILL` and `GAMMA` still have
-    # neither.~~
-    #
-    # **`GAMMA` left on [#556](https://github.com/aseeber/PyFiji/issues/556)**, and it left
-    # by the rule rather than by an exception a second time -- but by the *other* half of
-    # it. `INVERT` arrived because somebody found a caller nobody had looked for;
-    # `Process > Math > Gamma...` was always this arm's caller and had always been one
-    # click away, and what arrived was the **row**. So the two departures together say what
-    # `TABLE_OPS` is: not *has an arm been written* but *can a reference reach it*, and a
-    # caller can appear either by being discovered or by starting to run. `FILL` still has
-    # neither.
-    assert every - image_processor.TABLE_OPS == {image_processor.FILL,
-                                                 image_processor.ABS}
+    # `FILL` is now in `TABLE_OPS`; `ABS` falls through `default: v = i` to the identity table.
+    assert every - image_processor.TABLE_OPS == {image_processor.ABS}
+    assert np.array_equal(
+        image_processor.process_table(image_processor.ABS, 1.0),
+        np.arange(256, dtype=np.uint8),
+    )
+    assert image_processor.FILL in image_processor.TABLE_OPS
     assert image_processor.INVERT in image_processor.TABLE_OPS
     for op in sorted(image_processor.TABLE_OPS):
         assert len(image_processor.process_table(op, 1.0)) == 256

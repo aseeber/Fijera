@@ -831,8 +831,8 @@ def test_a_fourth_sample_never_reaches_the_rgb48_arm_here():
         assert int(page.samplesperpixel) == 4
         assert opener._file_type(page) == opener.TYPE_RGB48
         # B36-1 transcribed the 4th "Gray" slice on `rgb48_channels`.
-        stack, n_channels = opener.rgb48_channels(page.asarray(), 4)
-        assert n_channels == 4 and stack.size() == 4
+        planes, labels = opener.rgb48_channels(page.asarray(), 4)
+        assert labels == ["Red", "Green", "Blue", "Gray"] and planes.shape[0] == 4
 
 
 def test_an_rgb48_tiff_with_no_overlay_opens_as_three_channels():

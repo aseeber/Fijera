@@ -413,7 +413,7 @@ def test_the_row_is_built_and_the_writer_chain_has_nothing_left_refusing():
     assert writer.MENU_GAPS == {}
     assert writer.BUILT_ARMS["jpeg"] == "pyfiji.ij1.jpeg_writer"
     assert "Jpeg..." in writer.MENU_ROWS
-    assert "save_as_jpeg" not in file_saver._OTHER_FORMATS
+    assert not hasattr(file_saver, "_OTHER_FORMATS")
 
 
 def test_the_static_save_goes_to_the_plugins_own_method_and_not_back_through_filesaver():

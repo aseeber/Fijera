@@ -1300,16 +1300,10 @@ def test_the_weighting_branch_is_the_identity_until_a_preference_moves(monkeypat
 
 
 def test_setcolor_on_an_unset_range_refuses_rather_than_dropping_the_second_effect():
-    """`ShortProcessor.java:990-992` also calls `setMinAndMax(0, 255)`.
-
-    A function returning a value has nowhere to put that, so it refuses rather than returning
-    the value and silently leaving the range alone. No PyFiji caller reaches it — every
-    `ImagePlus` carries a range by the time a command draws on it — and the refusal is what
-    keeps that claim checkable instead of assumed.
-    """
+    """`ShortProcessor.java:990-992`: on an all-zero plane (`getMin()==0 && getMax()==0`),
+    `color_value` returns `fill_value(plane, bestIndex)` directly."""
     plane = image_processor.Plane(np.zeros((2, 2), np.uint16), image_plus.GRAY16)
-    with pytest.raises(NotTranscribed, match="setMinAndMax"):
-        image_processor.color_value(plane, (255, 255, 255))
+    assert image_processor.color_value(plane, (255, 255, 255)) == np.uint16(255)
 
 
 # ---------------------------------------------------------------------------
