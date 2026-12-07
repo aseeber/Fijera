@@ -153,8 +153,9 @@ def test_the_entry_it_leaves_is_the_widest_in_the_queue_and_keeps_its_name():
     named = [cs.mechanism_named(s) for s in cs.live_refusals().values()]
     # **Five as of Batch 5 (`B5-6`)**: `Show Info...` ran and left the entry.
     # **One as of Batch 11 (`B11-1`)**: `Text Window`, `Macro`, `Macro Tool`, and `Startup Macros...` ran.
-    assert named.count("a non-image top-level window") == 1
-    assert "a non-image top-level window" in [n for n, _p in cs.MECHANISM_NAMES]
+    # **Zero as of v0.5.0**: the last non-image top-level window row now runs and `MECHANISM_NAMES` is empty.
+    assert named.count("a non-image top-level window") == 0
+    assert cs.MECHANISM_NAMES == ()
 
 
 # ===========================================================================
@@ -398,23 +399,23 @@ def test_the_listener_writes_the_statics_and_set_font_resets_the_justification_f
 def test_changing_the_colour_choice_is_the_one_arm_that_refuses_and_it_is_logged():
     """`:101-105`, guarded by `colorName!=null && !colorName2.equals(colorName)`.
 
-    Reached only when the user actually changes `Color:`, and it names
-    `Toolbar.setForegroundColor` — the absence `color_picker.py:49-57` has carried since
-    #499. **The refusal is logged rather than thrown**, which is
-    `GenericDialog.notifyListeners:1859-1863`'s doing: ij1 catches whatever a listener
-    throws, beeps, writes to the Log and carries on. So the dialog stays up and the chain
-    is not cut, which is what that arm's absence should look like.
+    `Toolbar.setForegroundColor` is now built, so changing `Color:` updates the toolbar
+    foreground color cleanly with no DialogListener error logged.
     """
-    gd = laid_out()
-    colour = gd.choice[3]
-    assert colour.items[colour.selected] != "Magenta"
-    colour.selected = colour.items.index("Magenta")
-    IJ.logs.clear()
-    assert gd.notify_listeners(None) is True
-    assert any("Toolbar.setForegroundColor" in line for line in IJ.logs), IJ.logs
-    assert any("in DialogListener" in line for line in IJ.logs)
-    # and the statements after it did not run: the font is still the one the dialog opened on
-    assert text_roi.get_default_font_size() == 18
+    from pyfiji.ij1 import toolbar
+
+    saved_fg = toolbar.get_foreground_color()
+    try:
+        gd = laid_out()
+        colour = gd.choice[3]
+        assert colour.items[colour.selected] != "Magenta"
+        colour.selected = colour.items.index("Magenta")
+        IJ.logs.clear()
+        assert gd.notify_listeners(None) is True
+        assert IJ.logs == []
+        assert toolbar.get_foreground_color() == (255, 0, 255)
+    finally:
+        toolbar.set_foreground_color(saved_fg)
 
 
 def test_showing_the_dialog_clears_the_two_defaults_whatever_the_user_does():

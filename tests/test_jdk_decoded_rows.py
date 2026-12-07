@@ -412,38 +412,25 @@ def _jpeg(*segments, scan=b""):
 
 JFIF = (0xE0, b"JFIF\x00\x01\x02\x00\x00\x01\x00\x01\x00\x00")
 SOF3 = (0xC0, struct.pack(">BHHB", 8, 4, 4, 3) + b"\x01\x11\x00\x02\x11\x01\x03\x11\x01")
-EXIF = (0xE1, b"Exif\x00\x00" + b"MM\x00*\x00\x00\x00\x08" + b"\x00\x00")
+EXIF = (
+    0xE1,
+    b"Exif\x00\x00" + b"MM\x00*\x00\x00\x00\x08"
+    + struct.pack(">HHHIHH", 1, 0x0112, 3, 1, 6, 0),
+)
 
 
 def test_an_exif_segment_is_found_wherever_it_sits_and_not_only_at_offset_six():
-    """The refusal `openJpegOrGif` needs, and the bug code review found in its first form.
-
-    `_refuse_exif_rotation` tested `raw[6:10] == b"Exif"`, which is true only when `APP1` is
-    the **first** segment. Every one of the eleven measured JPEGs is `APP0`/JFIF-first, so
-    that guard was inert for the wrong reason — a JFIF-then-Exif file carrying an
-    `Orientation` tag would have opened **un-rotated**, which is the one outcome the guard
-    exists to prevent. Both orders are asserted here; only the second passed before.
-    """
-    with pytest.raises(NotTranscribed, match="Exif"):
-        opener._refuse_exif_rotation(_jpeg(EXIF, SOF3))          # APP1 first, as before
-    with pytest.raises(NotTranscribed, match="Exif"):
-        opener._refuse_exif_rotation(_jpeg(JFIF, EXIF, SOF3))    # JFIF first, as real files are
-    # And a file with no Exif at all passes, so the refusal is not simply always on.
-    opener._refuse_exif_rotation(_jpeg(JFIF, SOF3))
+    """`_exif_orientation` walks JPEG segments so APP1/Exif is found whether it sits first
+    or after JFIF/APP0 (and returns None when no Exif segment is present)."""
+    assert opener._exif_orientation(_jpeg(EXIF, SOF3)) == 6          # APP1 first
+    assert opener._exif_orientation(_jpeg(JFIF, EXIF, SOF3)) == 6    # JFIF first
+    assert opener._exif_orientation(_jpeg(JFIF, SOF3)) is None
 
 
 def test_the_segment_walk_stops_at_sos_so_scan_bytes_cannot_fake_a_marker():
-    """`jpeg_segments` returns at `SOS` (`0xDA`), and this is why it has to.
-
-    Entropy-coded scan data is full of `0xFF` bytes, and a JPEG stuffs a `0x00` after each
-    real one — but `FF E1` can still appear inside a restart interval or a `0xFF`-prefixed
-    byte pair that the stuffing rules permit in a stream this reader never parses. A walk
-    that ran on past `SOS` would find *"Exif"* in the compressed data of an ordinary
-    photograph and refuse a file Fiji opens, which is a worse failure than the one the
-    refusal prevents.
-    """
+    """`jpeg_segments` returns at `SOS` (`0xDA`), so scan data cannot fake an APP1/Exif marker."""
     faked = _jpeg(JFIF, SOF3, scan=b"\xff\xe1\x00\x08Exif\x00\x00" * 4)
-    opener._refuse_exif_rotation(faked)                 # must NOT raise
+    assert opener._exif_orientation(faked) is None
     # The header is still read correctly, so the stop is not simply refusing to look.
     assert awt_image._sof_components(faked) == 3
     assert [m for m, _p in awt_image.jpeg_segments(faked)] == [0xE0, 0xC0]

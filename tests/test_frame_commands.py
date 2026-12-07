@@ -638,19 +638,17 @@ def test_the_active_channels_refusal_is_retired_and_neither_row_refuses():
         assert getattr(module, "NOT_TRANSCRIBED_SENTENCE", None) is None
 
 
-def test_the_help_button_raises_through_the_modules_one_raiser(listening):
-    """`:283-285` — `new HTMLDialog("Channels", help, false)`, a third window class.
+def test_the_help_button_raises_through_the_modules_one_raiser(listening, monkeypatch):
+    """`:283-285` — `new HTMLDialog("Channels", help, false)` is now transcribed."""
+    from pyfiji.ij1 import html_dialog
 
-    The raise goes through `channels._refuse` rather than being spelled in `ui/channels.py`,
-    which is `_refuse`'s own one-raiser contract and is what keeps
-    `port_barrier.REFUSING_DEFS` reading the tree's refusals rather than this ticket's spelling
-    habits — see that pin's ledger.
-    """
+    opened = []
+    monkeypatch.setattr(
+        html_dialog, "HTMLDialog", lambda title, msg, modal=True: opened.append((title, msg, modal)))
     executer.run(CHANNELS)
-    with pytest.raises(NotTranscribed) as raised:
-        channels.instance._help()
-    assert str(raised.value) == f"PyFiji has no {channels.HTML_DIALOG_SENTENCE} yet"
-    assert "Channels.java:284" in channels.HTML_DIALOG_SENTENCE
+    channels.instance._help()
+    assert opened == [(channels.WINDOW_TITLE, channels.HELP_HTML, False)]
+    assert not hasattr(channels, "HTML_DIALOG_SENTENCE")
 
 
 def test_set_mode_now_reaches_the_static_it_has_always_called(listening):

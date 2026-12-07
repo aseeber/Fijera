@@ -1040,14 +1040,16 @@ def test_none_of_the_three_reaches_the_singleton_door_that_would_have_made_them_
 # 7. `auto_range`: the claim #451 pinned, inverted
 # ---------------------------------------------------------------------------
 
-def _call_sites(name):
-    """Every `ast.Call` under `src/pyfiji` whose callee is spelled `name`, as `path:line`.
+def _call_sites(name, root=None):
+    """Every `ast.Call` under `root` (default `src/pyfiji`) whose callee is spelled `name`,
+    as `path:line`.
 
     By `ast` and not by grep, so a docstring naming the function is not a call — which is
     the whole distinction the claim below rests on, and the one a text sweep cannot make.
     """
+    base = ROOT / "src" / "pyfiji" if root is None else root
     out = []
-    for path in sorted((ROOT / "src" / "pyfiji").rglob("*.py")):
+    for path in sorted(base.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
@@ -1093,7 +1095,9 @@ def test_the_function_was_an_approximation_until_the_statistics_it_needed_landed
     # docstring — a text sweep here would find this module's explanation of itself, which is
     # the trap `tools/redaction_sweep.py` and `tools/claim_audit.py` are both written
     # against, arriving in a test instead of in a tool.
-    assert _call_sites("histogram") == [], "np.histogram's two call sites are retired"
+    # Scoped to `src/pyfiji/ij1/` (Layer A); `src/pyfiji/ext/` is cleanroom Layer B.
+    assert _call_sites("histogram", ROOT / "src" / "pyfiji" / "ij1") == [], (
+        "np.histogram's two call sites in ij1 are retired")
     assert "get_raw_statistics" in _ui_source(), "the exact call is what the window makes"
 
 

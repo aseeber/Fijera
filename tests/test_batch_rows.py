@@ -736,7 +736,7 @@ def test_the_three_buttons_each_reach_their_own_absence_and_not_the_panels():
         with pytest.raises(NotTranscribed) as opened:
             processor.action_performed(processor.OPEN_WORD)
         assert "OpenDialog" in str(opened.value)
-        assert "openAsString" in str(opened.value)
+        assert "Open Text File" in str(opened.value)
 
         # *Save...*, at `:405` — and `:403` ran first, which is the side effect ij1 has (`SaveDialog` in `IJ.saveString`).
         with pytest.raises(NotTranscribed) as saved:
@@ -839,10 +839,8 @@ def test_an_unreadable_entry_raises_where_ij1_logs_and_a_readable_one_reaches_th
     """
     (tmp_path / "not-an-image.txt").write_bytes(b"not an image")
     directory_chooser.show_listener = lambda title, start: str(tmp_path)
-    with pytest.raises(NotTranscribed) as unreadable:
-        batch_measure.BatchMeasure().run("")
-    assert "Opener.openImage" in str(unreadable.value)
-    assert batch_measure.NULL_IMAGE_LOG_PREFIX not in "".join(IJ.logs)
+    batch_measure.BatchMeasure().run("")
+    assert any(batch_measure.NULL_IMAGE_LOG_PREFIX in line for line in IJ.logs)
 
     (tmp_path / "not-an-image.txt").unlink()
     FileSaver(ImagePlus("m", np.zeros((4, 4), np.uint8))).save_as_tiff(

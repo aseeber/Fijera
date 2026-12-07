@@ -800,9 +800,8 @@ def test_the_two_window_rows_are_plug_in_dialogs_and_neither_says_so_any_more():
 
     assert getattr(channels, "ACTIVE_CHANNELS_SENTENCE", None) is None, (
         "active-channel toggling is built, so the former refusal sentence is retired")
-    assert "HTMLDialog" in channels.HTML_DIALOG_SENTENCE
-    with pytest.raises(NotTranscribed, match="HTMLDialog"):
-        channels._refuse(channels.HTML_DIALOG_SENTENCE)
+    assert not hasattr(channels, "HTML_DIALOG_SENTENCE")
+    assert not hasattr(channels, "_refuse")
 
     assert channels.WINDOW_TITLE == "Channels"
     assert color_picker.WINDOW_TITLE == "CP"
@@ -826,11 +825,8 @@ def test_this_submenu_has_no_refusing_row_left_and_no_sentence_standing():
         assert outcome == "runs", label
         assert label not in executer.MECHANISM_GAPS, label
         assert getattr(module, "NOT_TRANSCRIBED_SENTENCE", None) is None, label
-    # `channels._refuse` survives its row running, and that is the one exception worth
-    # naming rather than excluding silently: `HTML_DIALOG_SENTENCE` (:284) and
-    # `InvertAllLuts` (:225) are arms inside the dialog and not the row's door, so the
-    # helper has callers and no `MENU_GAPS` entry. The other five modules have no raiser.
-    assert hasattr(channels, "_refuse")
+    # `HTMLDialog` and `InvertAllLuts` are now transcribed, so none of the six modules keep `_refuse`.
+    assert not hasattr(channels, "_refuse")
     for module in (channel_splitter, channel_arranger, rgb_stack_converter, lut_viewer,
                    color_picker):
         assert not hasattr(module, "_refuse"), module.__name__

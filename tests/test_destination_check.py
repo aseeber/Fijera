@@ -125,13 +125,22 @@ def test_a_removed_row_is_not_an_answered_row(tree):
     assert len(problems) == 1 and "no longer shown" in problems[0]
 
 
-def test_the_queue_check_reads_undischarged_rows_only(tree):
+def test_the_queue_check_reads_undischarged_rows_only(tree, monkeypatch):
     """A ticket whose name is still in the undischarged queue is red; the same name computed
     over the whole backlog is not what is asked, or #300's ticket could never go green while
     its four `NeedsMechanism` rows kept `ij.plugin.GelAnalyzer` a group."""
-    ours, commands, _ = tree
+    from pyfiji.ij1 import executer
+
+    ours, commands, bucket = tree
+    # Live backlog is now 0; plant one undischarged row so the queue check still has a subject.
+    assert oracle.undischarged_rows(cs, ours, commands) == []
+    row = next(r for r in ours
+               if not r["path"].startswith("<") and bucket.get(r["path"]) == "runs"
+               and r["label"] not in cs.scope_floor())
+    cmd = row.get("command") or row["label"]
+    monkeypatch.setitem(commands, cmd, (executer.NotBuilt, "ij.plugin.Example"))
     left = oracle.undischarged_rows(cs, ours, commands)
-    assert left, "nothing left to build means this test has no subject"
+    assert left
     name = cs.ticket_name(next(iter(cs.tickets(left))))
     problems, _ = oracle.grade(name, [], ours, commands, cs)
     assert problems == [f"the derived queue of undischarged rows still lists '{name}'"]
@@ -160,8 +169,17 @@ def test_the_emitter_never_raises_a_ticket_with_no_undischarged_row(tree):
         assert all(r["bucket"] not in oracle.DISCHARGED_IN_PLACE for r in ticket["rows"])
 
 
-def test_the_emitted_criterion_no_longer_asks_the_backlog_to_fall_by_exactly_n(tree):
-    ours, commands, _ = tree
+def test_the_emitted_criterion_no_longer_asks_the_backlog_to_fall_by_exactly_n(tree, monkeypatch):
+    from pyfiji.ij1 import executer
+
+    ours, commands, bucket = tree
+    # Live backlog is now 0; plant one undischarged row so the emitter body can be checked.
+    assert emitter.undischarged_rows(cs, ours, commands) == []
+    row = next(r for r in ours
+               if not r["path"].startswith("<") and bucket.get(r["path"]) == "runs"
+               and r["label"] not in cs.scope_floor())
+    cmd = row.get("command") or row["label"]
+    monkeypatch.setitem(commands, cmd, (executer.NotBuilt, "ij.plugin.Example"))
     left = emitter.undischarged_rows(cs, ours, commands)
     queue = cs.tickets(left)
     key, ticket = next(iter(queue.items()))

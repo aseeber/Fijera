@@ -76,12 +76,14 @@ def _clean(sample_row_state):
     #: and a static that another *file* has typed into would make it vacuously true or
     #: falsely false. It went false first — `test_cache_samples.py` types a URL and the
     #: pollution reached five tests here.
+    saved_show = image_plus.show_listener
     url_opener._url = CLOWN
     macro.set_options(None)
     image_plus.show_listener = lambda imp: object()
     yield
     url_opener._url = CLOWN
     macro.set_options(None)
+    image_plus.show_listener = saved_show
     prefs.reset()
 
 
@@ -270,13 +272,19 @@ def test_the_first_dialog_of_a_session_offers_clown_gif_under_the_ij_root():
     assert url_opener._url != url_opener.image_url("clown.gif")
 
 
-def test_a_later_dialog_offers_what_was_last_entered(tmp_path, served_urls, fetched_url):
+def test_a_later_dialog_offers_what_was_last_entered(
+        tmp_path, served_urls, fetched_url, monkeypatch):
     """`:71` writes the **static**, so the memory is process-wide and outlives the run."""
+    from pyfiji.ij1 import browser_launcher
+
     served_urls[CLOWN] = fetched_url(CLOWN)
     cs.precondition("a", tmp_path / "a")
+    launched = []
+    monkeypatch.setattr(
+        browser_launcher.BrowserLauncher, "run", lambda self, url: launched.append(url))
     macro.set_options("url=[http://example.com/page.html]")
-    with pytest.raises(NotTranscribed):
-        url_opener.URLOpener().run("")
+    url_opener.URLOpener().run("")
+    assert launched == ["http://example.com/page.html"]
     assert url_opener._url == "http://example.com/page.html"
     assert url_opener.enter_a_url_dialog(url_opener._url).string_field[0].text == (
         "http://example.com/page.html")
@@ -310,7 +318,7 @@ def test_the_trim_is_javas_and_not_pythons(pad, trimmed, why):
         "http://x/a.gif" if trimmed else pad + "http://x/a.gif" + pad), why
 
 
-def test_the_static_remembers_the_untrimmed_string_because_trim_assigns_the_local():
+def test_the_static_remembers_the_untrimmed_string_because_trim_assigns_the_local(monkeypatch):
     """`:71-72`, and the order is the finding.
 
     `url = gd.getNextString()` assigns the **field**; `url = url.trim()` assigns the local
@@ -318,9 +326,14 @@ def test_the_static_remembers_the_untrimmed_string_because_trim_assigns_the_loca
     dispatches on the trimmed copy — two different strings, one line apart. A transcription
     that trimmed first would be invisible on every URL without spaces.
     """
+    from pyfiji.ij1 import browser_launcher
+
+    launched = []
+    monkeypatch.setattr(
+        browser_launcher.BrowserLauncher, "run", lambda self, url: launched.append(url))
     macro.set_options("url=[  http://example.com/page.html  ]")
-    with pytest.raises(NotTranscribed):
-        url_opener.URLOpener().run("")
+    url_opener.URLOpener().run("")
+    assert launched == ["http://example.com/page.html"]
     assert url_opener._url == "  http://example.com/page.html  "
 
 
@@ -400,29 +413,29 @@ def test_the_length_rule_boundary_is_six_including_the_dot():
 # 5. The :// prefixing, and which of the five arms each URL selects
 # ---------------------------------------------------------------------------
 
-def _arm(url):
-    """Which arm `run("")` takes for `url`, read off what it does.
+def _arm(url, monkeypatch):
+    """Which arm `run("")` takes for `url`, observed via spies on each transcribed handler."""
+    from pyfiji.ij1 import browser_launcher, dicom
 
-    ij1 has no arm selector and this does not add one: each unbuilt arm raises with a
-    distinct name and the image arm opens, so the chain itself is what answers. A helper
-    that returned a label would be a second notion of the dispatch.
-    """
+    hit = []
+    monkeypatch.setattr(
+        browser_launcher.BrowserLauncher, "run", lambda self, u: hit.append("browser"))
+    monkeypatch.setattr(
+        url_opener.URLOpener, "open_text_file", lambda self, u, inst: hit.append("editor"))
+    monkeypatch.setattr(IJ, "open", lambda u: hit.append("plugin"))
+    monkeypatch.setattr(opener, "open_zip_using_url", lambda u: hit.append("zip") or None)
+    monkeypatch.setattr(opener, "url_bytes", lambda u: b"")
+    monkeypatch.setattr(dicom, "open_dicom", lambda data, name: hit.append("dicom") or None)
+    monkeypatch.setattr(opener, "open_png_using_url", lambda n, u: hit.append("png") or None)
+    monkeypatch.setattr(
+        opener, "url_content_type",
+        lambda u: hit.append("sniff") or None,
+    )
+    monkeypatch.setattr(
+        opener, "_open_url_with_handle_extra_file_types", lambda u: None)
     macro.set_options(f"url=[{url}]")
-    try:
-        url_opener.URLOpener().run("")
-    except NotTranscribed as e:
-        message = str(e)
-        for name, needle in (("browser", "BrowserLauncher"),
-                             ("editor", "editor window"),
-                             ("plugin", "installs a plugin"),
-                             ("zip", "openZipUsingUrl"),
-                             ("dicom", "the DICOM plugin a URL"),
-                             ("png", "openPngUsingURL"),
-                             ("sniff", "matches none of ij1's five")):
-            if needle in message:
-                return name
-        raise AssertionError(f"unrecognised refusal: {message}")
-    return "image"
+    url_opener.URLOpener().run("")
+    return hit[0] if hit else "image"
 
 
 @pytest.mark.parametrize("typed,url", [
@@ -473,21 +486,24 @@ def test_the_prefixing_makes_a_bare_host_absolute_and_leaves_a_scheme_alone(
     # Two omissions in a row, and the first one hides the second.
     ("http://example.com/a.gif?w=1", "browser"),
 ])
-def test_each_url_selects_the_arm_ij1s_chain_selects(url, arm, served_urls):
-    assert _arm(url) == arm
+def test_each_url_selects_the_arm_ij1s_chain_selects(url, arm, served_urls, monkeypatch):
+    assert _arm(url, monkeypatch) == arm
 
 
-def test_the_missing_gif_query_arm_in_openurl_is_unreachable_from_this_row():
+def test_the_missing_gif_query_arm_in_openurl_is_unreachable_from_this_row(monkeypatch):
     """The consequence of the row above, stated as its own claim.
 
     `Opener.openURL:460` exempts `.jpg?` and `.jpeg?` and not `.gif?`, which looks like a
     reachable defect. From **this** row it is not: `noExtension` sends the same URL to a
     browser first. It is reachable from `IJ.openImage(url)`, which enters `openURL`
-    directly — so the omission is real and this row is not where it shows.
+    directly and falls through to the content-type sniff arm.
     """
     assert url_opener.no_extension("http://x/a.gif?w=1") is True
-    with pytest.raises(NotTranscribed, match="matches none of ij1's five"):
-        opener.open_url("http://x/a.gif?w=1")
+    sniffed = []
+    monkeypatch.setattr(opener, "url_content_type", lambda u: sniffed.append(u) or None)
+    monkeypatch.setattr(opener, "_open_url_with_handle_extra_file_types", lambda u: None)
+    assert opener.open_url("http://x/a.gif?w=1") is None
+    assert sniffed == ["http://x/a.gif?w=1"]
 
 
 def test_the_html_hash_clause_needs_the_hash_after_position_zero():
@@ -514,44 +530,50 @@ def test_the_html_hash_clause_needs_the_hash_after_position_zero():
     ("http://example.com/a.txt", "openTextFile"),
     ("http://example.com/a.jar", "IJ.open"),
 ])
-def test_the_unbuilt_arms_name_what_is_missing(url, named, served_urls):
-    """Criterion 6: refuse **by name**, in the house style, rather than doing nothing.
+def test_the_unbuilt_arms_name_what_is_missing(url, named, served_urls, monkeypatch):
+    """All four non-image arms are now transcribed; each dispatches to its handler without
+    opening an image or hitting the image socket, while updating `_url`."""
+    from pyfiji.ij1 import browser_launcher
 
-    **And assert what the refusal PREVENTS, not only the words it uses**, which is
-    CONTEXT.md's thirty-sixth caution applied to the diff that adds it. This asserted the
-    message alone until a review pointed out that the caution's own advice was not being
-    followed here: message wording is what a refusal *says*, and a refusal that said the
-    right thing while opening an image anyway would have passed. So — no image, no window,
-    no socket, and the static left where it was.
-    """
+    seen = []
+    monkeypatch.setattr(
+        browser_launcher.BrowserLauncher, "run",
+        lambda self, u: seen.append(("ij.plugin.BrowserLauncher", u)))
+    monkeypatch.setattr(
+        url_opener.URLOpener, "open_text_file",
+        lambda self, u, inst: seen.append(("openTextFile", u)))
+    monkeypatch.setattr(IJ, "open", lambda u: seen.append(("IJ.open", u)))
+
     before = url_opener._url
     macro.set_options(f"url=[{url}]")
-    with pytest.raises(NotTranscribed) as excinfo:
-        url_opener.URLOpener().run("")
-    message = str(excinfo.value)
-    assert named in message
-    assert "URLOpener.java:" in message, "every arm cites the line it refuses at"
-    # what it prevents
-    assert WindowManager.images == (), "an arm that refuses must not have opened an image"
+    url_opener.URLOpener().run("")
+    assert len(seen) == 1 and seen[0][0] == named
+    assert WindowManager.images == (), "a non-image arm must not have opened an image"
     assert WindowManager.current_image is None
-    assert served_urls.requested == [], "and must not have reached the network"
-    # ...and what it still does: `:71` runs before the dispatch, so the session remembers
+    assert served_urls.requested == [], "and must not have reached the image socket"
     assert url_opener._url == url and url_opener._url != before
 
 
-def test_the_browser_arm_names_the_url_minus_its_trailing_slash():
+def test_the_browser_arm_names_the_url_minus_its_trailing_slash(monkeypatch):
     """`:76` — `url.substring(0, url.length()-1)`, which only this arm does."""
+    from pyfiji.ij1 import browser_launcher
+
+    launched = []
+    monkeypatch.setattr(
+        browser_launcher.BrowserLauncher, "run", lambda self, u: launched.append(u))
     macro.set_options("url=[http://example.com/dir/]")
-    with pytest.raises(NotTranscribed) as excinfo:
-        url_opener.URLOpener().run("")
-    assert "'http://example.com/dir'" in str(excinfo.value)
+    url_opener.URLOpener().run("")
+    assert launched == ["http://example.com/dir"]
 
 
-def test_the_startupmacros_argument_still_refuses_and_names_the_interpreter():
-    """The fourth argument, `:30-31`, which #56 did not build."""
-    with pytest.raises(NotTranscribed) as excinfo:
-        url_opener.URLOpener().run("http://x/StartupMacros.txt")
-    assert "MacroInstaller" in str(excinfo.value)
+def test_the_startupmacros_argument_still_refuses_and_names_the_interpreter(monkeypatch):
+    """The fourth argument, `:30-31`, now delegates to `open_text_file(..., install=True)`."""
+    calls = []
+    monkeypatch.setattr(
+        url_opener.URLOpener, "open_text_file",
+        lambda self, u, inst: calls.append((u, inst)))
+    url_opener.URLOpener().run("http://x/StartupMacros.txt")
+    assert calls == [("http://x/StartupMacros.txt", True)]
 
 
 # ---------------------------------------------------------------------------
@@ -862,8 +884,12 @@ def test_a_refusal_is_not_swallowed_by_ij1s_catch(tmp_path, monkeypatch):
     """`:479` catches `Exception`, and a `NotTranscribed` gap still re-raises."""
     cs.precondition("a", tmp_path / "a")
     IJ.logs.clear()
-    monkeypatch.setattr(opener, "_sniff_content_type", lambda _url: "application/x-unknown-plugin")
-    with pytest.raises(NotTranscribed):
+
+    def _raise_gap(_url):
+        raise NotTranscribed("synthetic gap")
+
+    monkeypatch.setattr(opener, "url_content_type", _raise_gap)
+    with pytest.raises(NotTranscribed, match="synthetic gap"):
         opener.open_url("http://x/a.unknownplugin")
     assert IJ.logs == [], "an IJ.error here would have reported a gap as a bad URL"
 

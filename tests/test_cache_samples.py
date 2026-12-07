@@ -615,35 +615,45 @@ def test_the_row_no_longer_refuses():
     assert arg == "cache"
 
 
-def test_the_one_arm_of_the_plugin_still_refusing_names_the_interpreter():
-    """`URLOpener.run` is a four-way branch (`:27-32`, `:64-105`) and **three arms are
-    built**.
+def test_the_one_arm_of_the_plugin_still_refusing_names_the_interpreter(monkeypatch):
+    """`URLOpener.run` is a four-way branch (`:27-32`, `:64-105`) and all four arms are now
+    built; the `StartupMacros.txt` arm delegates to `MacroInstaller.install`."""
+    import io
+    import urllib.request
+    from pyfiji.ij1 import macro_installer
 
-    This asserted three refusals when #48 wrote it, and each ticket since has taken one:
-    #49/#50/#52/#55/#57/#60 built the sample-name arm and #56 built the empty one. What is
-    left is the macro install, which needs `ij.plugin.MacroInstaller` and an interpreter —
-    a whole mechanism rather than a branch, so it is not one ticket away.
+    installed = []
 
-    The `""` case is asserted *positively* below rather than dropped, because the thing
-    worth checking is that it stopped refusing rather than that it once did.
-    """
-    with pytest.raises(NotTranscribed, match="MacroInstaller"):
-        url_opener.URLOpener().run("http://x/StartupMacros.txt")
+    class _Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda url, timeout=30: _Resp(b"macro \"Hi\" { }\n"))
+    monkeypatch.setattr(
+        macro_installer.MacroInstaller, "install", lambda self, text: installed.append(text))
+    url_opener.URLOpener().run("http://x/StartupMacros.txt")
+    assert installed == ['macro "Hi" { }\n']
 
 
-def test_the_empty_argument_reaches_the_dialog_rather_than_a_refusal():
+def test_the_empty_argument_reaches_the_dialog_rather_than_a_refusal(monkeypatch):
     """#56. `File ▸ Import ▸ URL...`'s whole half of the class — see
     `tests/test_import_url.py` for what it does; here, only that it is no longer a gap."""
-    from pyfiji.ij1 import macro
+    from pyfiji.ij1 import browser_launcher, macro
 
     # `_url` is a **static** (`URLOpener.java:18`), so it has to go back: without this the
     # URL typed here reached five tests in `test_import_url.py`, which is the row's own
     # session memory working across files it was never meant to cross.
     saved = url_opener._url
+    launched = []
+    monkeypatch.setattr(
+        browser_launcher.BrowserLauncher, "run", lambda self, url: launched.append(url))
     macro.set_options("url=[http://example.com/page.html]")
     try:
-        with pytest.raises(NotTranscribed, match="BrowserLauncher"):
-            url_opener.URLOpener().run("")
+        url_opener.URLOpener().run("")
+        assert launched == ["http://example.com/page.html"]
     finally:
         macro.set_options(None)
         url_opener._url = saved

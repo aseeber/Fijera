@@ -477,9 +477,10 @@ def test_the_statistics_options_refuse_on_the_word_and_not_on_the_class():
     dense = calibration.Calibration()
     dense.bit_depth = 8
     dense.set_function(calibration.STRAIGHT_LINE, [0.0, 2.0], "gray value")
-    with pytest.raises(NotTranscribed) as caught:
-        image_statistics.get_statistics(plane, measurements.MIN_MAX, cal=dense)
-    assert "Calibration" in str(caught.value)
+    # Density calibration (`cal.getCTable()`) is now transcribed in `image_statistics`.
+    dense_stats = image_statistics.get_statistics(plane, measurements.MIN_MAX, cal=dense)
+    assert dense_stats.pixel_count == 768
+    assert dense_stats.max == pytest.approx(2.0 * float(plane.pixels.max()))
 
     spatial = calibration.Calibration()
     spatial.bit_depth = 8
