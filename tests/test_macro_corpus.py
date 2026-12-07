@@ -55,9 +55,9 @@ def _isolate_macro_corpus_module():
 
 
 def test_corpus_has_120_unique_macros_across_all_categories():
-    assert len(MACROS) == 220
+    assert len(MACROS) == 240
     ids = [m.id for m in MACROS]
-    assert len(set(ids)) == 220
+    assert len(set(ids)) == 240
     assert sum(1 for m in MACROS if m.fiji_compatible) == 14
     categories = {m.category for m in MACROS}
     assert categories == {
