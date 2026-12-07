@@ -15,6 +15,7 @@ CLI usage::
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import json
 import math
@@ -329,10 +330,12 @@ def reset_pyfiji_state() -> None:
         profile_plot,
         roi as roi_mod,
         roi_manager as rm_mod,
+        rotator,
         specify_roi,
         threshold_adjuster as ta_mod,
         thresholder as thresholder_mod,
         toolbar,
+        unsharp_mask,
     )
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.window_manager import WindowManager
@@ -440,6 +443,15 @@ def reset_pyfiji_state() -> None:
     gel_analyzer.vertical_scale_factor = 1.0
     gel_analyzer.horizontal_scale_factor = 1.0
     ta_mod.method = ta_mod.METHOD_NAMES[ta_mod.DEFAULT]
+    ta_mod.mode = ta_mod.RED
+    ta_mod.instance = None
+    rotator.ANGLE = 15.0
+    rotator.FILL_WITH_BACKGROUND = False
+    rotator.ENLARGE = False
+    rotator.GRID_LINES = 1
+    rotator.INTERPOLATION_METHOD = image_processor.BILINEAR
+    unsharp_mask.SIGMA_S = 1.0
+    unsharp_mask.WEIGHT_S = 0.6
     fbc.SIZES_S = "2,3,4,6,8,12,16,32,64"
     fbc.BLACK_BACKGROUND_S = False
     thresholder_mod._static_method = thresholder_mod.METHODS[0]
@@ -451,6 +463,115 @@ def reset_pyfiji_state() -> None:
     calibrator._y_text = ""
     calibrator._imported_values = False
     calibrator._unit_saved = "Gray Value"
+
+
+@contextlib.contextmanager
+def isolated_pyfiji_runtime():
+    """Save and restore every global hook, command registry, and plugin static touched by corpus runs."""
+    global _RUNTIME_INSTALLED
+    from pyfiji.ext import entry_points
+    from pyfiji.ij1 import (
+        analyzer,
+        executer,
+        functions as fn_mod,
+        histogram_window,
+        image_plus,
+        interpreter,
+        menus,
+        open_dialog,
+        plot_window,
+        prefs,
+        rotator,
+        text_window,
+        threshold_adjuster as ta_mod,
+        toolbar,
+        unsharp_mask,
+    )
+    from pyfiji.ij1.ij import IJ
+
+    orig_log = IJ.log
+    orig_error = interpreter.Interpreter.error
+    orig_tw_show = text_window.show_listener
+    orig_tw_file = text_window.file_show_listener
+    orig_imp_show = image_plus.show_listener
+    orig_hw_show = histogram_window.show_listener
+    orig_pw_show = plot_window.show_listener
+    orig_pw_copy = plot_window.copy_text_listener
+    orig_caps = fn_mod.caps_lock_listener
+    orig_open_multi = open_dialog.open_multiple_listener
+    orig_plugins_path = menus._plugins_path
+    orig_macros_path = menus._macros_path
+    orig_fg = toolbar.get_foreground_color()
+    orig_bg = toolbar.get_background_color()
+    orig_tool = toolbar.get_tool_id()
+    orig_plugin_reg = dict(getattr(IJ, "_plugin_registry", {}))
+    orig_cmds = dict(executer.COMMANDS)
+    orig_derived = dict(executer.DERIVED_FROM)
+    orig_ep_reg = set(entry_points._REGISTERED_LABELS)
+    orig_ep_hooks = set(entry_points._HOOKS_RUN)
+    orig_meas = analyzer.get_measurements()
+    orig_prec = analyzer.get_precision()
+    orig_rt = analyzer.get_results_table()
+    orig_rot = (
+        rotator.ANGLE,
+        rotator.FILL_WITH_BACKGROUND,
+        rotator.ENLARGE,
+        rotator.GRID_LINES,
+        rotator.INTERPOLATION_METHOD,
+    )
+    orig_um = (unsharp_mask.SIGMA_S, unsharp_mask.WEIGHT_S)
+    orig_ta = (ta_mod.method, ta_mod.mode, ta_mod.instance)
+    orig_prefs_session = dict(prefs._session)
+    try:
+        yield
+    finally:
+        reset_pyfiji_state()
+        if "pyfiji.ext.scripting" in sys.modules:
+            sys.modules["pyfiji.ext.scripting"].unregister_python_extensions()
+        if "pyfiji.ext.pipeline" in sys.modules:
+            sys.modules["pyfiji.ext.pipeline"].clear_custom_steps()
+        executer.COMMANDS.clear()
+        executer.COMMANDS.update(orig_cmds)
+        executer.DERIVED_FROM.clear()
+        executer.DERIVED_FROM.update(orig_derived)
+        entry_points._REGISTERED_LABELS.clear()
+        entry_points._REGISTERED_LABELS.update(orig_ep_reg)
+        entry_points._HOOKS_RUN.clear()
+        entry_points._HOOKS_RUN.update(orig_ep_hooks)
+        prefs._session.clear()
+        prefs._session.update(orig_prefs_session)
+        analyzer.set_results_table(orig_rt)
+        analyzer.set_measurements(orig_meas)
+        analyzer.set_precision(orig_prec)
+        (
+            rotator.ANGLE,
+            rotator.FILL_WITH_BACKGROUND,
+            rotator.ENLARGE,
+            rotator.GRID_LINES,
+            rotator.INTERPOLATION_METHOD,
+        ) = orig_rot
+        unsharp_mask.SIGMA_S, unsharp_mask.WEIGHT_S = orig_um
+        ta_mod.method, ta_mod.mode, ta_mod.instance = orig_ta
+        toolbar.set_foreground_color(orig_fg)
+        toolbar.set_background_color(orig_bg)
+        toolbar.set_tool(orig_tool)
+        if hasattr(IJ, "_plugin_registry"):
+            IJ._plugin_registry = orig_plugin_reg
+        menus._plugins_path = orig_plugins_path
+        menus._macros_path = orig_macros_path
+        fn_mod.caps_lock_listener = orig_caps
+        open_dialog.open_multiple_listener = orig_open_multi
+        plot_window.show_listener = orig_pw_show
+        plot_window.copy_text_listener = orig_pw_copy
+        IJ.log = orig_log
+        interpreter.Interpreter.error = orig_error
+        text_window.show_listener = orig_tw_show
+        text_window.file_show_listener = orig_tw_file
+        image_plus.show_listener = orig_imp_show
+        histogram_window.show_listener = orig_hw_show
+        _RUNTIME_INSTALLED = False
+        if "benchmarks.macro_corpus" in sys.modules:
+            sys.modules["benchmarks.macro_corpus"]._RUNTIME_INSTALLED = False
 
 
 # ===================================================================== result types & metric parsing
@@ -12827,7 +12948,7 @@ md5s = IJ.checksum("MD5 string", "PyFiji-v0.4.0");
 shaFile = IJ.checksum("SHA-256 file", "{WORKDIR}/payload_79.txt");
 ver = IJ.getFullVersion();
 verOk = 0;
-if (indexOf(ver, "0.4.0") >= 0) verOk = 1;
+if (indexOf(ver, "0.5.0") >= 0) verOk = 1;
 
 run("Clear Results");
 for (i = 0; i < 4; i++) {
@@ -19280,59 +19401,62 @@ def run_single_macro(
             if "pyfiji.ext.pipeline" in sys.modules:
                 sys.modules["pyfiji.ext.pipeline"].clear_custom_steps()
 
-    with tempfile.TemporaryDirectory(prefix=f"pyfiji_{spec.id}_") as td:
-        workdir = pathlib.Path(td)
-        # Pass 1: clean wall-clock timing (no tracemalloc slowdown)
-        wall_ms, _, exc_err = _run_one(workdir, trace_mem=False)
+    try:
+        with tempfile.TemporaryDirectory(prefix=f"pyfiji_{spec.id}_") as td:
+            workdir = pathlib.Path(td)
+            # Pass 1: clean wall-clock timing (no tracemalloc slowdown)
+            wall_ms, _, exc_err = _run_one(workdir, trace_mem=False)
 
-        logs = list(_LOG_CAPTURE)
-        errors = list(_MACRO_ERRORS)
-        if exc_err is not None and exc_err not in errors:
-            errors.append(exc_err)
-        metrics = parse_metrics(logs)
+            logs = list(_LOG_CAPTURE)
+            errors = list(_MACRO_ERRORS)
+            if exc_err is not None and exc_err not in errors:
+                errors.append(exc_err)
+            metrics = parse_metrics(logs)
 
-        if errors:
-            passed = False
-            detail = f"macro error: {errors[0][:140]}"
-        else:
-            tmp_res = MacroRunResult(
+            if errors:
+                passed = False
+                detail = f"macro error: {errors[0][:140]}"
+            else:
+                tmp_res = MacroRunResult(
+                    macro_id=spec.id,
+                    category=spec.category,
+                    title=spec.title,
+                    passed=False,
+                    detail="",
+                    wall_ms=wall_ms,
+                    peak_kb=None,
+                    metrics=metrics,
+                    logs=logs,
+                    errors=errors,
+                    workdir=workdir,
+                )
+                try:
+                    passed, detail = spec.check(tmp_res)
+                except Exception as exc:  # noqa: BLE001
+                    passed = False
+                    detail = f"check failed: {type(exc).__name__}: {exc}"
+
+            peak_kb: float | None = None
+            if measure_memory:
+                with tempfile.TemporaryDirectory(prefix=f"pyfiji_mem_{spec.id}_") as td_mem:
+                    mem_dir = pathlib.Path(td_mem)
+                    _, peak_kb, _ = _run_one(mem_dir, trace_mem=True)
+
+            return MacroRunResult(
                 macro_id=spec.id,
                 category=spec.category,
                 title=spec.title,
-                passed=False,
-                detail="",
+                passed=passed,
+                detail=detail,
                 wall_ms=wall_ms,
-                peak_kb=None,
+                peak_kb=peak_kb,
                 metrics=metrics,
                 logs=logs,
                 errors=errors,
-                workdir=workdir,
+                workdir=None,
             )
-            try:
-                passed, detail = spec.check(tmp_res)
-            except Exception as exc:  # noqa: BLE001
-                passed = False
-                detail = f"check failed: {type(exc).__name__}: {exc}"
-
-        peak_kb: float | None = None
-        if measure_memory:
-            with tempfile.TemporaryDirectory(prefix=f"pyfiji_mem_{spec.id}_") as td_mem:
-                mem_dir = pathlib.Path(td_mem)
-                _, peak_kb, _ = _run_one(mem_dir, trace_mem=True)
-
-        return MacroRunResult(
-            macro_id=spec.id,
-            category=spec.category,
-            title=spec.title,
-            passed=passed,
-            detail=detail,
-            wall_ms=wall_ms,
-            peak_kb=peak_kb,
-            metrics=metrics,
-            logs=logs,
-            errors=errors,
-            workdir=None,
-        )
+    finally:
+        reset_pyfiji_state()
 
 
 def run_corpus(

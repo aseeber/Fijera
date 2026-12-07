@@ -29,29 +29,9 @@ from benchmarks.macro_corpus import (
 
 @pytest.fixture(scope="module", autouse=True)
 def _isolate_macro_corpus_module():
-    """Restore global PyFiji hooks, toolbar colors, and analyzer state after the corpus module finishes."""
-    from pyfiji.ij1 import histogram_window, image_plus, interpreter, text_window, toolbar
-    from pyfiji.ij1.ij import IJ
-
-    orig_log = IJ.log
-    orig_error = interpreter.Interpreter.error
-    orig_tw_show = text_window.show_listener
-    orig_tw_file = text_window.file_show_listener
-    orig_imp_show = image_plus.show_listener
-    orig_hw_show = histogram_window.show_listener
-    orig_fg = toolbar.get_foreground_color()
-    orig_bg = toolbar.get_background_color()
-    yield
-    reset_pyfiji_state()
-    toolbar.set_foreground_color(orig_fg)
-    toolbar.set_background_color(orig_bg)
-    IJ.log = orig_log
-    interpreter.Interpreter.error = orig_error
-    text_window.show_listener = orig_tw_show
-    text_window.file_show_listener = orig_tw_file
-    image_plus.show_listener = orig_imp_show
-    histogram_window.show_listener = orig_hw_show
-    _mc._RUNTIME_INSTALLED = False
+    """Restore global PyFiji hooks, command registries, toolbar colors, and plugin statics."""
+    with _mc.isolated_pyfiji_runtime():
+        yield
 
 
 def test_corpus_has_120_unique_macros_across_all_categories():

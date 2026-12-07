@@ -845,8 +845,6 @@ class ImageReader:
         """readRGB48, ImageReader.java:573-619."""
         if self.fi.compression > fi_module.COMPRESSION_NONE:       # :574-575
             return self.read_compressed_rgb48(stream)
-        if self.fi.strip_offsets is None:
-            raise ValueError("ImageReader.readRGB48 requires fi.strip_offsets")
         channels = self.fi.samples_per_pixel                       # :576
         if channels == 1:                                          # :577
             channels = 3
@@ -854,6 +852,8 @@ class ImageReader:
         pixel = 0                                                  # :580
         min_val, max_val = 65535, 0                                # :581
         offsets = self.fi.strip_offsets
+        if offsets is None:
+            offsets = [self.fi.get_offset()]
         if self.fi.strip_lengths is None:                          # :582-585
             self.fi.strip_lengths = [0] * len(offsets)
             self.fi.strip_lengths[0] = self.width * self.height * self.bytes_per_pixel

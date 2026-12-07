@@ -37,17 +37,23 @@ def _clean_state():
     IJ.last_error_message = None
     IJ.redirect_error_messages(False)
     analyzer.get_results_table().reset()
+    saved_meas = analyzer.get_measurements()
+    saved_prec = analyzer.get_precision()
     batch_processor.BatchProcessor.save_output = True
     saved_angle = rotator.ANGLE
     saved_fill = rotator.FILL_WITH_BACKGROUND
-    yield
-    rotator._set_angle(saved_angle)
-    rotator._set_fill_with_background(saved_fill)
-    WindowManager.reset()
-    macro.reset()
-    undo.Undo.reset()
-    IJ.redirect_error_messages(False)
-    batch_processor.BatchProcessor.save_output = True
+    try:
+        yield
+    finally:
+        analyzer.set_measurements(saved_meas)
+        analyzer.set_precision(saved_prec)
+        rotator._set_angle(saved_angle)
+        rotator._set_fill_with_background(saved_fill)
+        WindowManager.reset()
+        macro.reset()
+        undo.Undo.reset()
+        IJ.redirect_error_messages(False)
+        batch_processor.BatchProcessor.save_output = True
 
 
 def _write_tiff(path: pathlib.Path, arr: np.ndarray, title: str = "img") -> None:

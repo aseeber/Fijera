@@ -23,10 +23,12 @@ Refused:
 """
 from __future__ import annotations
 
+import ctypes
 import io
 import locale
 import math
 import pathlib
+import sys
 from dataclasses import dataclass
 
 import numpy as np
@@ -58,7 +60,25 @@ _ASSET = pathlib.Path(__file__).with_name("dicom_dictionary.txt")
 #: `FileWriter` in the other direction. Cardio's own string values use only bytes ≥ 0xA0,
 #: where cp1252 and latin-1 agree, so the choice is *unevidenced* on the one specimen and is
 #: made the faithful way rather than the convenient one.
-PLATFORM_CHARSET = locale.getpreferredencoding(False)
+def _platform_charset() -> str:
+    """Resolve the OS ANSI charset matching Java 8's default `Charset.defaultCharset()`.
+
+    On Windows, Python's `PYTHONUTF8=1` forces `locale.getpreferredencoding(False)` to
+    `'UTF-8'`, whereas Windows Java 8 always reads the system ANSI code page (`GetACP()`,
+    e.g. `cp1252`). Query `GetACP()` first on `win32` so DICOM string decoding stays
+    independent of `PYTHONUTF8`.
+    """
+    if sys.platform == "win32":
+        try:
+            cp = ctypes.windll.kernel32.GetACP()
+            if cp:
+                return f"cp{cp}"
+        except (AttributeError, OSError):
+            pass
+    return locale.getpreferredencoding(False)
+
+
+PLATFORM_CHARSET = _platform_charset()
 
 # --------------------------------------------------------------------------
 # Tags, `DICOM.java:232-260`

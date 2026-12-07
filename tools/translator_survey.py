@@ -458,6 +458,7 @@ def _drive_overlay(row: dict[str, str]) -> dict:
     from pyfiji.ij1 import overlay as overlay_module
     from pyfiji.ij1 import roi as roi_module
     from pyfiji.ij1 import shortfall
+    from pyfiji.ij1.java_math import double_string
 
     kind = row["state"].split(" @")[0].split("|")[0].strip()
     dx, dy = float(row["dx"]), float(row["dy"])
@@ -480,7 +481,7 @@ def _drive_overlay(row: dict[str, str]) -> dict:
             "subPixelBefore": str(before).lower(),
             "subPixelAfter": str(item.sub_pixel).lower(),
             "bounds": f"{bx},{by},{bw},{bh}",
-            "floatBounds": f"{fx},{fy},{fw},{fh}"}
+            "floatBounds": ",".join(double_string(v) for v in (fx, fy, fw, fh))}
 
 
 def _drive_row(row: dict[str, str]) -> dict:
