@@ -19,6 +19,6 @@ tests/test_smfret_verdict.py::test_the_env_file_pins_the_manifest_and_dates_the_
 tests/test_smfret_verdict.py::test_the_env_file_pins_the_manifest_and_dates_the_table[smfret-smoke-env.tsv]
 
 # `--check` tools red in a worktree (check_sweep lists them as "undeclared ... red"):
-#   dicom_dictionary, prefs_isolation, session_witness
+#   prefs_isolation, session_witness
 # check_clauses then reports "red: tests/test_fiji_locks.py exits 1" because of the
 # test_fiji_locks line above.
