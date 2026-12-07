@@ -1,6 +1,6 @@
-"""Real-world 220-macro ImageJ (.ijm) community corpus & benchmark harness.
+"""Real-world 240-macro ImageJ (.ijm) community corpus & benchmark harness.
 
-Runs 220 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
+Runs 240 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
 against deterministically generated synthetic microscopy images in temporary
 directories (no binary fixtures committed to git; never touches user prefs or
 Fiji.app; never opens any GUI window).
@@ -8378,6 +8378,1230 @@ def _check_220(r: MacroRunResult) -> tuple[bool, str]:
         and int(round(_f(r.metrics, "csv_ok"))) == 1
     )
     return ok, f"sph3={_f(r.metrics, 'sph3'):.3f}, tau={_f(r.metrics, 'frap_tau'):.2f}, nuc=2, sha=64, mosaic_w={r.metrics.get('mosaic_w')}"
+
+
+# ===================================================================== Batch 41 (Macros 221-240)
+
+def _setup_221(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:48, 0:48].astype(np.float64)
+
+    def _field(y_grid: np.ndarray, x_grid: np.ndarray) -> np.ndarray:
+        out = 20.0 + 18.0 * np.sin(x_grid / 3.5) * np.cos(y_grid / 3.5)
+        for cx, cy, amp in ((16.0, 16.0, 160.0), (32.0, 18.0, 150.0), (24.0, 32.0, 170.0)):
+            out += amp * np.exp(-((x_grid - cx) ** 2 + (y_grid - cy) ** 2) / (2.0 * 3.0 ** 2))
+        return out.astype(np.float32)
+
+    f0 = _field(yy, xx)
+    # f1(y, x) = f0(y - 1.2, x + 1.5) -> forward displacement from f0 to f1 is (vy=+1.2, vx=-1.5)
+    f1 = _field(yy - 1.2, xx + 1.5)
+    cal = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=1.0)
+    cal.set_unit("um")
+    FileSaver(api.from_numpy(f0, title="frame0_221.tif", calibration=cal)).save_as_tiff(str(d / "frame0_221.tif"))
+    FileSaver(api.from_numpy(f1, title="frame1_221.tif", calibration=cal)).save_as_tiff(str(d / "frame1_221.tif"))
+
+    (d / "flow_221.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "imp0 = WindowManager.get_image_by_title('frame0_221.tif')\n"
+        "imp1 = api.open_image(workdir / 'frame1_221.tif')\n"
+        "f0 = api.to_numpy(imp0).astype(np.float64)\n"
+        "f1 = api.to_numpy(imp1).astype(np.float64)\n"
+        "flow_lk = api.optical_flow_lk(imp0, imp1, window_radius=5, sigma=1.0)\n"
+        "flow_hs = api.optical_flow_hs(imp0, imp1, alpha=0.5, n_iter=150, sigma=1.0)\n"
+        "warped_imp = api.warp_flow_2d(imp1, flow_lk, order=1, mode='edge')\n"
+        "warped_imp.set_title('warped_221.tif'); warped_imp.show()\n"
+        "kin = api.flow_kinematics(flow_lk, pixel_size=0.5, dt=0.2)\n"
+        "spd_imp = api.from_numpy(kin.speed.astype(np.float32), title='speed_221.tif', calibration=imp0.calibration)\n"
+        "spd_imp.show()\n"
+        "yy, xx = np.mgrid[0:48, 0:48].astype(np.float64)\n"
+        "vortex = np.stack((0.05 * (xx - 24.0), -0.05 * (yy - 24.0)), axis=0)\n"
+        "v_kin = api.flow_kinematics(vortex, pixel_size=1.0, dt=1.0)\n"
+        "sl = slice(12, 36)\n"
+        "lk_vy = float(np.median(flow_lk[0, sl, sl]))\n"
+        "lk_vx = float(np.median(flow_lk[1, sl, sl]))\n"
+        "hs_vy = float(np.median(flow_hs[0, sl, sl]))\n"
+        "hs_vx = float(np.median(flow_hs[1, sl, sl]))\n"
+        "w_arr = api.to_numpy(warped_imp).astype(np.float64)\n"
+        "ncc_b = float(np.corrcoef(f0[sl, sl].ravel(), f1[sl, sl].ravel())[0, 1])\n"
+        "ncc_a = float(np.corrcoef(f0[sl, sl].ravel(), w_arr[sl, sl].ravel())[0, 1])\n"
+        "vortex_curl = float(np.median(v_kin.curl[sl, sl]))\n"
+        "result = f'{lk_vy:.4f}|{lk_vx:.4f}|{hs_vy:.4f}|{hs_vx:.4f}|{ncc_b:.4f}|{ncc_a:.4f}|{kin.mean_speed:.4f}|{vortex_curl:.4f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_221(r: MacroRunResult) -> tuple[bool, str]:
+    lk_vy = _f(r.metrics, "lk_vy")
+    lk_vx = _f(r.metrics, "lk_vx")
+    hs_vy = _f(r.metrics, "hs_vy")
+    hs_vx = _f(r.metrics, "hs_vx")
+    ncc_b = _f(r.metrics, "ncc_before")
+    ncc_a = _f(r.metrics, "ncc_after")
+    mean_spd = _f(r.metrics, "mean_speed")
+    v_curl = _f(r.metrics, "vortex_curl")
+    ij_spd = _f(r.metrics, "ij_speed_mean")
+    ok = (
+        abs(lk_vy - 1.2) < 0.25
+        and abs(lk_vx - (-1.5)) < 0.25
+        and abs(hs_vy - 1.2) < 0.30
+        and abs(hs_vx - (-1.5)) < 0.30
+        and ncc_a > 0.985
+        and ncc_a > ncc_b + 0.05
+        and mean_spd > 2.0
+        and abs(v_curl - 0.10) < 1e-3
+        and ij_spd > 2.0
+    )
+    return ok, f"lk=({lk_vy:.2f},{lk_vx:.2f}), ncc={ncc_b:.3f}->{ncc_a:.4f}, spd={mean_spd:.2f}"
+
+
+def _setup_222(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:64, 0:64].astype(np.float64)
+    rng = np.random.default_rng(222)
+    pts = [(rng.uniform(10.0, 54.0), rng.uniform(10.0, 54.0), rng.uniform(140.0, 220.0)) for _ in range(22)]
+
+    def _particles(y_grid: np.ndarray, x_grid: np.ndarray) -> np.ndarray:
+        out = 10.0 + 4.0 * np.sin(x_grid / 5.0) * np.cos(y_grid / 5.0)
+        for cx, cy, amp in pts:
+            out += amp * np.exp(-((x_grid - cx) ** 2 + (y_grid - cy) ** 2) / (2.0 * 2.2 ** 2))
+        return out.astype(np.float32)
+
+    f0 = _particles(yy, xx)
+    # Forward shift from f0 to f1: (vy=+3.5, vx=-4.0)
+    f1 = _particles(yy - 3.5, xx + 4.0)
+    FileSaver(api.from_numpy(f0, title="piv0_222.tif")).save_as_tiff(str(d / "piv0_222.tif"))
+    FileSaver(api.from_numpy(f1, title="piv1_222.tif")).save_as_tiff(str(d / "piv1_222.tif"))
+
+    (d / "piv_222.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "imp0 = WindowManager.get_image_by_title('piv0_222.tif')\n"
+        "imp1 = api.open_image(workdir / 'piv1_222.tif')\n"
+        "f0 = api.to_numpy(imp0).astype(np.float64)\n"
+        "f1 = api.to_numpy(imp1).astype(np.float64)\n"
+        "pyr_lk = api.optical_flow_pyramid(imp0, imp1, method='lk', levels=3, window_radius=5)\n"
+        "pyr_hs = api.optical_flow_pyramid(imp0, imp1, method='hs', levels=3, alpha=0.5, n_iter=80)\n"
+        "piv = api.piv_flow(imp0, imp1, block_size=16, overlap=8, search_radius=8, upsample=True)\n"
+        "warped = api.warp_flow_2d(f1, piv.dense_flow, order=1, mode='edge')\n"
+        "sl = slice(10, 54)\n"
+        "ncc_b = float(np.corrcoef(f0[sl, sl].ravel(), f1[sl, sl].ravel())[0, 1])\n"
+        "ncc_a = float(np.corrcoef(f0[sl, sl].ravel(), warped[sl, sl].ravel())[0, 1])\n"
+        "rt = analyzer.get_results_table(); rt.reset()\n"
+        "ny, nx = piv.vy.shape\n"
+        "for iy in range(ny):\n"
+        "    for ix in range(nx):\n"
+        "        rt.increment_counter()\n"
+        "        rt.add_value('gy', float(piv.grid_y[iy, ix]))\n"
+        "        rt.add_value('gx', float(piv.grid_x[iy, ix]))\n"
+        "        rt.add_value('vy', float(piv.vy[iy, ix]))\n"
+        "        rt.add_value('vx', float(piv.vx[iy, ix]))\n"
+        "        rt.add_value('corr', float(piv.correlation[iy, ix]))\n"
+        "result = (\n"
+        "    f'{float(np.median(pyr_lk[0, sl, sl])):.3f}|{float(np.median(pyr_lk[1, sl, sl])):.3f}|'\n"
+        "    f'{float(np.median(pyr_hs[0, sl, sl])):.3f}|{float(np.median(pyr_hs[1, sl, sl])):.3f}|'\n"
+        "    f'{float(np.median(piv.vy)):.3f}|{float(np.median(piv.vx)):.3f}|'\n"
+        "    f'{float(np.median(piv.correlation)):.4f}|{ncc_b:.4f}|{ncc_a:.4f}'\n"
+        ")\n",
+        encoding="utf-8",
+    )
+
+
+def _check_222(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        abs(_f(r.metrics, "pyr_lk_vy") - 3.5) < 0.35
+        and abs(_f(r.metrics, "pyr_lk_vx") - (-4.0)) < 0.35
+        and abs(_f(r.metrics, "pyr_hs_vy") - 3.5) < 0.45
+        and abs(_f(r.metrics, "pyr_hs_vx") - (-4.0)) < 0.45
+        and abs(_f(r.metrics, "piv_vy") - 3.5) < 0.25
+        and abs(_f(r.metrics, "piv_vx") - (-4.0)) < 0.25
+        and _f(r.metrics, "piv_corr") > 0.90
+        and _f(r.metrics, "ncc_after") > 0.96
+        and _f(r.metrics, "ncc_after") > _f(r.metrics, "ncc_before") + 0.35
+        and int(round(_f(r.metrics, "rt_rows"))) == 49
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"piv=({_f(r.metrics, 'piv_vy'):.2f},{_f(r.metrics, 'piv_vx'):.2f}), ncc={_f(r.metrics, 'ncc_before'):.3f}->{_f(r.metrics, 'ncc_after'):.3f}"
+
+
+def _setup_223(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:48, 0:48].astype(np.float64)
+    ref = 20.0 + 15.0 * np.sin(xx / 3.5) * np.cos(yy / 3.5)
+    for cx, cy in ((14.0, 14.0), (34.0, 16.0), (18.0, 32.0), (32.0, 34.0), (24.0, 24.0)):
+        ref += 190.0 * np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2.0 * 3.0 ** 2))
+    ref = ref.astype(np.float32)
+
+    frames = [ref]
+    for t in range(1, 6):
+        amp = 1.2 + 0.3 * t
+        dy = amp * np.sin(math.pi * xx / 48.0)
+        dx = -amp * np.cos(math.pi * (yy - 24.0) / 48.0)
+        # warp_flow_2d pulls from (y + dy, x + dx), so using (-dy, -dx) pushes content by (+dy, +dx)
+        frames.append(api.warp_flow_2d(ref, np.stack((-dy, -dx), axis=0), order=1, mode="edge"))
+
+    stk = np.stack(frames, axis=0)
+    cal = Calibration(pixel_width=0.25, pixel_height=0.25, pixel_depth=1.0)
+    cal.set_unit("um")
+    FileSaver(api.from_numpy(stk, title="elastic_223.tif", calibration=cal)).save_as_tiff_stack(str(d / "elastic_223.tif"))
+
+    (d / "elastic_223.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('elastic_223.tif')\n"
+        "raw = api.to_numpy(imp).astype(np.float64)\n"
+        "aligned_imp, flows = api.register_elastic_stack(imp, reference_index=0, method='lk', levels=3, window_radius=5, mode='reference')\n"
+        "aligned_imp.set_title('aligned_223.tif'); aligned_imp.show()\n"
+        "al = api.to_numpy(aligned_imp).astype(np.float64)\n"
+        "seq_al, _ = api.register_elastic_stack(raw[:3], reference_index=0, method='lk', levels=3, window_radius=5, mode='sequential')\n"
+        "sl = slice(8, 40)\n"
+        "ncc_b = float(np.mean([np.corrcoef(raw[0, sl, sl].ravel(), raw[t, sl, sl].ravel())[0, 1] for t in range(1, 6)]))\n"
+        "ncc_a = float(np.mean([np.corrcoef(al[0, sl, sl].ravel(), al[t, sl, sl].ravel())[0, 1] for t in range(1, 6)]))\n"
+        "seq_ncc = float(np.corrcoef(seq_al[0, sl, sl].ravel(), seq_al[2, sl, sl].ravel())[0, 1])\n"
+        "result = f'{len(flows)}|{ncc_b:.4f}|{ncc_a:.4f}|{seq_ncc:.4f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_223(r: MacroRunResult) -> tuple[bool, str]:
+    ncc_b = _f(r.metrics, "ncc_before")
+    ncc_a = _f(r.metrics, "ncc_after")
+    seq_ncc = _f(r.metrics, "seq_ncc")
+    std_b = _f(r.metrics, "std_before")
+    std_a = _f(r.metrics, "std_after")
+    ok = (
+        int(round(_f(r.metrics, "n_frames"))) == 6
+        and ncc_a > 0.97
+        and ncc_a > ncc_b + 0.15
+        and seq_ncc > 0.96
+        and std_b > 10.0
+        and std_a < std_b * 0.35
+        and abs(_f(r.metrics, "vw") - 0.25) < 1e-4
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"ncc={ncc_b:.3f}->{ncc_a:.4f}, seq={seq_ncc:.3f}, roi_std={std_b:.1f}->{std_a:.2f}"
+
+
+def _setup_224(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:40, 0:40].astype(np.float64)
+
+    def _blobs(yg: np.ndarray, xg: np.ndarray) -> np.ndarray:
+        out = 15.0 + 10.0 * np.sin(xg / 3.0) * np.cos(yg / 3.0)
+        for cx, cy in ((14.0, 14.0), (26.0, 16.0), (20.0, 27.0)):
+            out += 180.0 * np.exp(-((xg - cx) ** 2 + (yg - cy) ** 2) / (2.0 * 2.5 ** 2))
+        return out.astype(np.float32)
+
+    stk = np.stack([_blobs(yy - 0.8 * t, xx + 1.0 * t) for t in range(4)], axis=0)
+    FileSaver(api.from_numpy(stk, title="flow_stack_224.tif")).save_as_tiff_stack(str(d / "flow_stack_224.tif"))
+
+    (d / "ext_flow_224.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import scripting\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "scripting.unregister_python_extensions()\n"
+        "@scripting.macro_extension\n"
+        "def computeFlowSpeed(t0: str, t1: str, pxUm: float, dtSec: float) -> str:\n"
+        "    im0 = WindowManager.get_image_by_title(t0)\n"
+        "    im1 = WindowManager.get_image_by_title(t1)\n"
+        "    flow = api.optical_flow_lk(im0, im1, window_radius=5, sigma=1.0)\n"
+        "    kin = api.flow_kinematics(flow, pixel_size=float(pxUm), dt=float(dtSec))\n"
+        "    sl = slice(10, 30)\n"
+        "    vy = float(np.median(flow[0, sl, sl]))\n"
+        "    vx = float(np.median(flow[1, sl, sl]))\n"
+        "    return f'{kin.mean_speed:.4f}|{kin.max_speed:.4f}|{vy:.4f}|{vx:.4f}'\n"
+        "@scripting.macro_extension\n"
+        "def alignElasticTitle(title: str) -> str:\n"
+        "    imp = WindowManager.get_image_by_title(title)\n"
+        "    aligned, _ = api.register_elastic_stack(imp, reference_index=0, method='lk', levels=2)\n"
+        "    aligned.set_title('aligned_ext_224.tif')\n"
+        "    aligned.show()\n"
+        "    return str(aligned.n_slices)\n"
+        "scripting.register_python_extensions()\n"
+        "result = '1'\n",
+        encoding="utf-8",
+    )
+    (d / "ext_cleanup_224.py").write_text(
+        "from pyfiji.ext import scripting\n"
+        "scripting.unregister_python_extensions()\n"
+        "result = '1'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_224(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        _f(r.metrics, "mean_speed") > 0.2
+        and _f(r.metrics, "max_speed") >= _f(r.metrics, "mean_speed")
+        and abs(_f(r.metrics, "flow_vy") - 0.8) < 0.25
+        and abs(_f(r.metrics, "flow_vx") - (-1.0)) < 0.25
+        and int(round(_f(r.metrics, "aligned_slices"))) == 4
+        and int(round(_f(r.metrics, "clean_ok"))) == 1
+    )
+    return ok, f"v=({_f(r.metrics, 'flow_vy'):.2f},{_f(r.metrics, 'flow_vx'):.2f}), spd={_f(r.metrics, 'mean_speed'):.2f}"
+
+
+def _setup_225(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:15, 0:15].astype(np.float64)
+    gauss = (1.0 / (2.0 * math.pi * 1.35 * 1.35)) * np.exp(
+        -(((xx - 7.35) ** 2 + (yy - 6.82) ** 2) / (2.0 * 1.35 * 1.35))
+    )
+    rng = np.random.default_rng(225)
+    patch = np.clip(15.0 + 2500.0 * gauss + rng.normal(0.0, 2.0, size=(15, 15)), 1.0, 65535.0).astype(np.float32)
+    FileSaver(api.from_numpy(patch, title="emitter_patch_225.tif")).save_as_tiff(str(d / "emitter_patch_225.tif"))
+
+    (d / "smlm_fit_225.py").write_text(
+        "from pyfiji import api\n"
+        "from pyfiji.ext import smlm\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('emitter_patch_225.tif')\n"
+        "patch = api.to_numpy(imp)\n"
+        "ems = [\n"
+        "    api.fit_gaussian_emitter_2d(patch, initial_sigma=1.35, method=m, pixel_size=0.1, frame=i)\n"
+        "    for i, m in enumerate(('lsq', 'wlsq', 'mle', 'radial_symmetry'))\n"
+        "]\n"
+        "src_rt = smlm.emitters_to_results_table(ems)\n"
+        "rt = analyzer.get_results_table(); rt.reset()\n"
+        "for col in ('frame', 'x', 'y', 'photons', 'uncertainty_xy', 'snr'):\n"
+        "    pass\n"
+        "for r in range(src_rt.size()):\n"
+        "    rt.increment_counter()\n"
+        "    for h in src_rt.get_headings():\n"
+        "        rt.add_value(h, src_rt.get_value(h, r))\n"
+        "result = f'{ems[0].x:.4f}|{ems[0].y:.4f}|{ems[1].x:.4f}|{ems[2].x:.4f}|{ems[3].x:.4f}|{ems[2].uncertainty_xy:.5f}|{ems[2].snr:.3f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_225(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        abs(_f(r.metrics, "x_lsq") - 7.35) < 0.12
+        and abs(_f(r.metrics, "y_lsq") - 6.82) < 0.12
+        and abs(_f(r.metrics, "x_wlsq") - 7.35) < 0.12
+        and abs(_f(r.metrics, "x_mle") - 7.35) < 0.12
+        and abs(_f(r.metrics, "x_rs") - 7.35) < 0.15
+        and 0.0 < _f(r.metrics, "unc_mle") < 0.02
+        and _f(r.metrics, "snr_mle") > 10.0
+        and int(round(_f(r.metrics, "rt_rows"))) == 4
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"x=({_f(r.metrics, 'x_lsq'):.3f},{_f(r.metrics, 'x_mle'):.3f},{_f(r.metrics, 'x_rs'):.3f}), unc={_f(r.metrics, 'unc_mle'):.4f}"
+
+
+def _setup_226(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:48, 0:48].astype(np.float64)
+    rng = np.random.default_rng(226)
+    emitters_spec = [
+        (12.3, 14.7, (0, 1, 3, 4)),
+        (34.6, 13.2, (1, 2, 4)),
+        (14.1, 35.4, (2, 3, 5, 6)),
+        (33.8, 34.1, (5, 6, 8, 9)),
+    ]
+    frames = []
+    for t in range(10):
+        plane = np.full((48, 48), 15.0, dtype=np.float64)
+        for ex, ey, active in emitters_spec:
+            if t in active:
+                g = (1.0 / (2.0 * math.pi * 1.3 * 1.3)) * np.exp(-(((xx - ex) ** 2 + (yy - ey) ** 2) / (2.0 * 1.3 * 1.3)))
+                plane += 1800.0 * g
+        plane += rng.normal(0.0, 1.5, size=(48, 48))
+        frames.append(np.clip(plane, 0.0, 65535.0).astype(np.float32))
+
+    cal = Calibration(pixel_width=0.1, pixel_height=0.1, pixel_depth=1.0)
+    cal.set_unit("um")
+    FileSaver(api.from_numpy(np.stack(frames, axis=0), title="blink_226.tif", calibration=cal)).save_as_tiff_stack(str(d / "blink_226.tif"))
+
+    (d / "smlm_blink_226.py").write_text(
+        "from pyfiji import api\n"
+        "from pyfiji.ext import smlm\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('blink_226.tif')\n"
+        "raw_ems = api.localize_emitters(imp, sigma_psf=1.3, threshold_factor=4.0, fit_radius=3, method='lsq')\n"
+        "merged = api.merge_blinking_emitters(raw_ems, max_distance=1.0, max_off_frames=1)\n"
+        "src_rt = smlm.emitters_to_results_table(merged)\n"
+        "rt = analyzer.get_results_table(); rt.reset()\n"
+        "for r in range(src_rt.size()):\n"
+        "    rt.increment_counter()\n"
+        "    for h in src_rt.get_headings():\n"
+        "        rt.add_value(h, src_rt.get_value(h, r))\n"
+        "max_det = max(e.detections for e in merged)\n"
+        "tot_phot = sum(e.photons for e in merged)\n"
+        "result = f'{len(raw_ems)}|{len(merged)}|{max_det}|{tot_phot:.1f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_226(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "n_raw"))) >= 14
+        and int(round(_f(r.metrics, "n_merged"))) == 4
+        and int(round(_f(r.metrics, "max_det"))) >= 3
+        and _f(r.metrics, "tot_photons") > 20000.0
+        and int(round(_f(r.metrics, "rt_rows"))) == 4
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"raw={r.metrics.get('n_raw')}->merged=4, max_det={r.metrics.get('max_det')}"
+
+
+def _setup_227(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:48, 0:48].astype(np.float64)
+    rng = np.random.default_rng(227)
+    # 8 emitter sites arranged on two rings; 5 active per frame across 40 frames with linear stage drift
+    sites = []
+    for k in range(4):
+        th = 2.0 * math.pi * k / 4.0
+        sites.append((16.0 + 4.0 * math.cos(th), 24.0 + 4.0 * math.sin(th)))
+        sites.append((32.0 + 4.0 * math.cos(th), 24.0 + 4.0 * math.sin(th)))
+
+    frames = []
+    for t in range(40):
+        dx = 0.08 * t
+        dy = -0.05 * t
+        plane = np.full((48, 48), 12.0, dtype=np.float64)
+        for idx, (sx, sy) in enumerate(sites):
+            if (idx + t) % 2 == 0 or idx < 2:
+                g = (1.0 / (2.0 * math.pi * 1.2 * 1.2)) * np.exp(
+                    -(((xx - (sx + dx)) ** 2 + (yy - (sy + dy)) ** 2) / (2.0 * 1.2 * 1.2))
+                )
+                plane += 2000.0 * g
+        plane += rng.normal(0.0, 1.0, size=(48, 48))
+        frames.append(np.clip(plane, 0.0, 65535.0).astype(np.float32))
+
+    FileSaver(api.from_numpy(np.stack(frames, axis=0), title="drift_227.tif")).save_as_tiff_stack(str(d / "drift_227.tif"))
+
+    (d / "smlm_rcc_227.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('drift_227.tif')\n"
+        "ems = api.localize_emitters(imp, sigma_psf=1.2, threshold_factor=4.0, fit_radius=3, method='radial_symmetry', pixel_size=1.0)\n"
+        "corrected, drift_xy = api.correct_smlm_drift(ems, n_bins=5, pixel_size_hist=0.25, max_shift=6.0)\n"
+        "sr_b = api.render_superres(ems, shape=(240, 240), pixel_size=0.2, mode='gaussian')\n"
+        "sr_a = api.render_superres(corrected, shape=(240, 240), pixel_size=0.2, mode='gaussian')\n"
+        "frc = api.fourier_ring_correlation(corrected, pixel_size=0.2, shape=(240, 240), threshold='1/7', seed=42)\n"
+        "h1 = api.render_superres(corrected[::2], shape=(240, 240), pixel_size=0.2, mode='histogram')\n"
+        "h2 = api.render_superres(corrected[1::2], shape=(240, 240), pixel_size=0.2, mode='histogram')\n"
+        "frc_img = api.fourier_ring_correlation(h1, h2, pixel_size=0.2, threshold='1/7')\n"
+        "sr_imp = api.from_numpy(sr_a, title='sr_after_227.tif'); sr_imp.show()\n"
+        "result = (\n"
+        "    f'{len(ems)}|{float(drift_xy[-1, 0]):.3f}|{float(drift_xy[-1, 1]):.3f}|'\n"
+        "    f'{frc.resolution:.4f}|{frc.nyquist_resolution:.4f}|'\n"
+        "    f'{float(np.max(sr_a)):.4f}|{float(np.max(sr_b)):.4f}|{frc_img.resolution:.4f}'\n"
+        ")\n",
+        encoding="utf-8",
+    )
+
+
+def _check_227(r: MacroRunResult) -> tuple[bool, str]:
+    dx = _f(r.metrics, "drift_end_x")
+    dy = _f(r.metrics, "drift_end_y")
+    frc_res = _f(r.metrics, "frc_res")
+    nyq = _f(r.metrics, "frc_nyq")
+    sr_a = _f(r.metrics, "sr_max_after")
+    sr_b = _f(r.metrics, "sr_max_before")
+    ok = (
+        int(round(_f(r.metrics, "n_ems"))) >= 160
+        and abs(dx - 3.12) < 0.7
+        and abs(dy - (-1.95)) < 0.7
+        and nyq <= frc_res < 3.0
+        and sr_a > sr_b
+        and int(round(_f(r.metrics, "flat_bd"))) == 24
+        and int(round(_f(r.metrics, "panel_ok"))) == 1
+    )
+    return ok, f"drift=({dx:.2f},{dy:.2f}), frc={frc_res:.3f}, sr_max={sr_b:.2f}->{sr_a:.2f}"
+
+
+def _setup_228(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:32, 0:32].astype(np.float64)
+    rng = np.random.default_rng(228)
+    frames = []
+    sites = [(10.2, 10.4), (21.6, 10.8), (10.7, 21.3), (21.4, 21.7), (16.1, 16.2)]
+    for t in range(12):
+        plane = np.full((32, 32), 10.0, dtype=np.float64)
+        for idx, (sx, sy) in enumerate(sites):
+            if (idx + t) % 2 == 0:
+                g = (1.0 / (2.0 * math.pi * 1.2 * 1.2)) * np.exp(-(((xx - sx) ** 2 + (yy - sy) ** 2) / (2.0 * 1.2 * 1.2)))
+                plane += 1800.0 * g
+        plane += rng.normal(0.0, 1.0, size=(32, 32))
+        frames.append(np.clip(plane, 0.0, 65535.0).astype(np.float32))
+    FileSaver(api.from_numpy(np.stack(frames, axis=0), title="smlm_228.tif")).save_as_tiff_stack(str(d / "smlm_228.tif"))
+
+    (d / "ext_smlm_228.py").write_text(
+        "from pyfiji import api\n"
+        "from pyfiji.ext import scripting\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "scripting.unregister_python_extensions()\n"
+        "@scripting.macro_extension\n"
+        "def runSmlmFrc(title: str) -> str:\n"
+        "    imp = WindowManager.get_image_by_title(title)\n"
+        "    raw = api.localize_emitters(imp, sigma_psf=1.2, threshold_factor=4.0, fit_radius=3, method='radial_symmetry', pixel_size=1.0)\n"
+        "    merged = api.merge_blinking_emitters(raw, max_distance=1.0, max_off_frames=2)\n"
+        "    frc = api.fourier_ring_correlation(raw, pixel_size=0.25, shape=(128, 128), threshold='1/7', seed=7)\n"
+        "    rt = analyzer.get_results_table(); rt.reset()\n"
+        "    for q, fval in zip(frc.frequencies, frc.smoothed_frc):\n"
+        "        rt.increment_counter()\n"
+        "        rt.add_value('Freq', float(q))\n"
+        "        rt.add_value('FRC', float(fval))\n"
+        "    return f'{len(raw)}|{len(merged)}|{frc.resolution:.4f}|{len(frc.frequencies)}'\n"
+        "scripting.register_python_extensions()\n"
+        "result = '1'\n",
+        encoding="utf-8",
+    )
+    (d / "ext_cleanup_228.py").write_text(
+        "from pyfiji.ext import scripting\n"
+        "scripting.unregister_python_extensions()\n"
+        "result = '1'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_228(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "n_raw"))) >= 25
+        and int(round(_f(r.metrics, "n_merged"))) == 5
+        and _f(r.metrics, "frc_res") > 0.0
+        and int(round(_f(r.metrics, "frc_pts"))) >= 16
+        and int(round(_f(r.metrics, "table_rows"))) == int(round(_f(r.metrics, "frc_pts")))
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+        and int(round(_f(r.metrics, "clean_ok"))) == 1
+    )
+    return ok, f"raw={r.metrics.get('n_raw')}->merged=5, frc={_f(r.metrics, 'frc_res'):.3f}"
+
+
+def _setup_229(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:48, 0:64].astype(np.float64)
+    frames = []
+    for t in range(24):
+        plane = np.full((48, 64), 10.0, dtype=np.float64)
+        # Two anterograde cargos at +1.5 px/frame along y=24
+        for x0 in (10.0, 22.0):
+            cx = x0 + 1.5 * t
+            plane += 200.0 * np.exp(-((xx - cx) ** 2 + (yy - 24.0) ** 2) / (2.0 * 1.4 ** 2))
+        # One fainter retrograde cargo at -1.0 px/frame
+        rx = 52.0 - 1.0 * t
+        plane += 100.0 * np.exp(-((xx - rx) ** 2 + (yy - 24.0) ** 2) / (2.0 * 1.4 ** 2))
+        frames.append(plane.astype(np.float32))
+
+    cal = Calibration(pixel_width=0.2, pixel_height=0.2, pixel_depth=1.0, frame_interval=0.5)
+    cal.set_unit("um")
+    cal.set_time_unit("s")
+    FileSaver(api.from_numpy(np.stack(frames, axis=0), title="axon_229.tif", calibration=cal)).save_as_tiff_stack(str(d / "axon_229.tif"))
+
+    (d / "kymo_229.py").write_text(
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('axon_229.tif')\n"
+        "roi = imp.roi\n"
+        "kymo_imp = api.build_kymograph(imp, roi, line_width=3, step=1.0, summary='mean')\n"
+        "kymo_poly = api.build_kymograph(api.to_numpy(imp), [(4.0, 24.0), (30.0, 24.0), (59.0, 24.0)], line_width=3, coord_order='xy')\n"
+        "vel = api.estimate_kymograph_velocities(kymo_imp, pixel_size=0.2, frame_interval=0.5, sigma=1.2, coherency_threshold=0.3)\n"
+        "kymo_imp.set_title('kymo_229.tif'); kymo_imp.show()\n"
+        "result = f'{vel.dominant_velocity:.4f}|{vel.mean_speed:.4f}|{vel.forward_fraction:.4f}|{vel.reverse_fraction:.4f}|{kymo_poly.shape[1]}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_229(r: MacroRunResult) -> tuple[bool, str]:
+    dom_v = _f(r.metrics, "dom_vel")
+    ok = (
+        int(round(_f(r.metrics, "kymo_w"))) >= 55
+        and int(round(_f(r.metrics, "kymo_h"))) == 24
+        and abs(dom_v - 0.6) < 0.15
+        and _f(r.metrics, "mean_spd") > 0.3
+        and _f(r.metrics, "fwd_frac") > _f(r.metrics, "rev_frac")
+        and abs(_f(r.metrics, "cal_pw") - 0.2) < 1e-4
+        and abs(_f(r.metrics, "cal_ph") - 0.5) < 1e-4
+        and _f(r.metrics, "kymo_max") > 150.0
+    )
+    return ok, f"dom_v={dom_v:.3f}um/s, fwd={_f(r.metrics, 'fwd_frac'):.2f}, rev={_f(r.metrics, 'rev_frac'):.2f}"
+
+
+def _setup_230(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:64, 0:64].astype(np.float64)
+    dy = yy - 32.0
+    dx = xx - 32.0
+    rad = np.hypot(dy, dx)
+    ang = np.mod(np.arctan2(-dy, dx), 2.0 * math.pi)
+    ring = 120.0 * np.exp(-((rad - 16.0) ** 2) / (2.0 * 1.5 ** 2))
+    lobe0 = 100.0 * np.exp(-((ang - 0.0) ** 2) / (2.0 * 0.25 ** 2)) + 100.0 * np.exp(-((ang - 2.0 * math.pi) ** 2) / (2.0 * 0.25 ** 2))
+    lobe90 = 90.0 * np.exp(-((ang - 0.5 * math.pi) ** 2) / (2.0 * 0.25 ** 2))
+    img = (10.0 + ring * (1.0 + (lobe0 + lobe90) / 120.0)).astype(np.float32)
+    FileSaver(api.from_numpy(img, title="ring_230.tif")).save_as_tiff(str(d / "ring_230.tif"))
+
+    (d / "profile_230.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('ring_230.tif')\n"
+        "rp_mean = api.radial_profile(imp, center=(32.0, 32.0), max_radius=28.0, bin_width=1.0, pixel_size=0.5, statistic='mean')\n"
+        "rp_max = api.radial_profile(imp, center=(32.0, 32.0), max_radius=28.0, bin_width=1.0, pixel_size=0.5, statistic='max')\n"
+        "angles, az = api.azimuthal_profile(imp, center=(32.0, 32.0), r_min=13.0, r_max=19.0, n_bins=36, degrees=True)\n"
+        "pk_idx = int(np.argmax(rp_mean.profile))\n"
+        "pk_r = float(rp_mean.radii[pk_idx])\n"
+        "pk_val = float(rp_mean.profile[pk_idx])\n"
+        "rt = analyzer.get_results_table(); rt.reset()\n"
+        "for r_um, m_v, mx_v in zip(rp_mean.radii, rp_mean.profile, rp_max.profile):\n"
+        "    rt.increment_counter()\n"
+        "    rt.add_value('Radius_um', float(r_um))\n"
+        "    rt.add_value('Mean', float(m_v))\n"
+        "    rt.add_value('Max', float(mx_v))\n"
+        "az_0 = float(az[0])\n"
+        "az_90 = float(az[9])\n"
+        "az_180 = float(az[18])\n"
+        "result = f'{pk_r:.3f}|{pk_val:.2f}|{az_0:.2f}|{az_90:.2f}|{az_180:.2f}|{len(rp_mean.radii)}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_230(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        abs(_f(r.metrics, "peak_r") - 8.0) <= 0.75
+        and _f(r.metrics, "peak_val") > 100.0
+        and _f(r.metrics, "az_0_deg") > _f(r.metrics, "az_180_deg") * 1.4
+        and _f(r.metrics, "az_90_deg") > _f(r.metrics, "az_180_deg") * 1.3
+        and int(round(_f(r.metrics, "plot_n"))) == 28
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"peak_r={_f(r.metrics, 'peak_r'):.2f}um, az=(0:{_f(r.metrics, 'az_0_deg'):.1f}, 90:{_f(r.metrics, 'az_90_deg'):.1f}, 180:{_f(r.metrics, 'az_180_deg'):.1f})"
+
+
+def _setup_231(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:64, 0:64].astype(np.float64)
+    # +30 deg fiber pattern: dy/dx = -tan(30 deg)
+    u = xx * math.sin(math.radians(30.0)) + yy * math.cos(math.radians(30.0))
+    img2 = (20.0 + 180.0 * (0.5 + 0.5 * np.cos(2.0 * math.pi * u / 8.0))).astype(np.float32)
+    FileSaver(api.from_numpy(img2, title="fibers2d_231.tif")).save_as_tiff(str(d / "fibers2d_231.tif"))
+
+    (d / "orient_231.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp2 = WindowManager.get_image_by_title('fibers2d_231.tif')\n"
+        "f2 = api.structure_tensor_orientation(imp2, sigma=2.0, gradient_sigma=0.6, degrees=True)\n"
+        "d_from_field = api.directionality_histogram(f2, n_bins=90)\n"
+        "d_from_img = api.directionality_histogram(imp2, n_bins=90, sigma=2.0)\n"
+        "coh_imp = api.from_numpy(f2.coherency.astype(np.float32), title='coh_231.tif')\n"
+        "coh_imp.show()\n"
+        "zz3, yy3, xx3 = np.mgrid[0:16, 0:32, 0:32].astype(np.float64)\n"
+        "dist3 = (yy3 - (16.0 - 0.3 * (xx3 - 16.0))) ** 2 + (zz3 - (8.0 + 0.25 * (xx3 - 16.0))) ** 2\n"
+        "vol3 = (10.0 + 200.0 * np.exp(-dist3 / (2.0 * 1.5 ** 2))).astype(np.float32)\n"
+        "f3 = api.structure_tensor_orientation(vol3, sigma=1.5, gradient_sigma=0.5, degrees=True)\n"
+        "has_elev = int(f3.elevation is not None and f3.elevation.shape == vol3.shape)\n"
+        "coh_3d_max = float(np.max(f3.coherency[4:12, 8:24, 8:24]))\n"
+        "coh_2d_mean = float(np.mean(f2.coherency[8:56, 8:56]))\n"
+        "hist_sum = float(np.sum(d_from_img.histogram))\n"
+        "result = f'{d_from_field.dominant_angle_deg:.3f}|{d_from_field.order_parameter:.4f}|{d_from_field.dispersion_deg:.3f}|{coh_2d_mean:.4f}|{has_elev}|{coh_3d_max:.4f}|{hist_sum:.4f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_231(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        abs(_f(r.metrics, "dom_angle") - 30.0) < 3.0
+        and _f(r.metrics, "order_param") > 0.85
+        and _f(r.metrics, "disp_deg") < 12.0
+        and _f(r.metrics, "coh_2d_mean") > 0.85
+        and int(round(_f(r.metrics, "has_elev_3d"))) == 1
+        and _f(r.metrics, "coh_3d_max") > 0.80
+        and abs(_f(r.metrics, "hist_sum") - 1.0) < 1e-3
+        and _f(r.metrics, "ij_coh_mean") > 0.80
+    )
+    return ok, f"ang={_f(r.metrics, 'dom_angle'):.2f}deg, order={_f(r.metrics, 'order_param'):.3f}, coh3d={_f(r.metrics, 'coh_3d_max'):.3f}"
+
+
+def _setup_232(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:64, 0:64].astype(np.float64)
+    img = np.zeros((64, 64), dtype=np.float32)
+    # Left half: horizontal fibers (0 deg)
+    img[:, :32] = (20.0 + 180.0 * (0.5 + 0.5 * np.cos(2.0 * math.pi * yy[:, :32] / 7.0))).astype(np.float32)
+    # Right half: -45 deg fibers (dy/dx = +tan(45))
+    u = xx[:, 32:] * math.sin(math.radians(-45.0)) + yy[:, 32:] * math.cos(math.radians(-45.0))
+    img[:, 32:] = (20.0 + 180.0 * (0.5 + 0.5 * np.cos(2.0 * math.pi * u / 7.0))).astype(np.float32)
+    FileSaver(api.from_numpy(img, title="dual_fibers_232.tif")).save_as_tiff(str(d / "dual_fibers_232.tif"))
+
+    stk = np.stack(
+        [10.0 + 200.0 * np.exp(-((xx - (12.0 + 2.0 * t)) ** 2 + (yy - 32.0) ** 2) / (2.0 * 1.5 ** 2)) for t in range(16)],
+        axis=0,
+    ).astype(np.float32)
+    FileSaver(api.from_numpy(stk, title="cargo_232.tif")).save_as_tiff_stack(str(d / "cargo_232.tif"))
+
+    (d / "roi_prof_232.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1 import analyzer, roi_manager\n"
+        "from pyfiji.ij1.roi import line_roi\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "imp = WindowManager.get_image_by_title('dual_fibers_232.tif')\n"
+        "arr = api.to_numpy(imp).astype(np.float64)\n"
+        "field = api.structure_tensor_orientation(arr, sigma=1.8, degrees=True)\n"
+        "rm = roi_manager.get_roi_manager()\n"
+        "rois = rm.get_rois_as_array()\n"
+        "rt = analyzer.get_results_table(); rt.reset()\n"
+        "angs, ords = [], []\n"
+        "for idx, r in enumerate(rois):\n"
+        "    mask = api.roi_to_mask(r, arr.shape)\n"
+        "    sub_f = type(field)(\n"
+        "        orientation=np.where(mask, field.orientation, 0.0),\n"
+        "        coherency=np.where(mask, field.coherency, 0.0),\n"
+        "        energy=np.where(mask, field.energy, 0.0),\n"
+        "    )\n"
+        "    dr = api.directionality_histogram(sub_f, n_bins=90)\n"
+        "    angs.append(dr.dominant_angle_deg); ords.append(dr.order_parameter)\n"
+        "    rt.increment_counter()\n"
+        "    rt.add_value('ROI', float(idx))\n"
+        "    rt.add_value('Angle_deg', float(dr.dominant_angle_deg))\n"
+        "    rt.add_value('Order', float(dr.order_parameter))\n"
+        "c_imp = api.open_image(workdir / 'cargo_232.tif')\n"
+        "line_roi_obj = line_roi(4, 32, 58, 32)\n"
+        "kymo = api.build_kymograph(c_imp, line_roi_obj, line_width=3)\n"
+        "vel = api.estimate_kymograph_velocities(kymo, pixel_size=1.0, frame_interval=1.0)\n"
+        "result = f'{angs[0]:.2f}|{angs[1]:.2f}|{ords[0]:.3f}|{vel.dominant_velocity:.3f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_232(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "rm_cnt"))) == 2
+        and abs(_f(r.metrics, "ang_r0")) < 3.0
+        and abs(_f(r.metrics, "ang_r1") - (-45.0)) < 4.0
+        and _f(r.metrics, "ord_r0") > 0.85
+        and abs(_f(r.metrics, "kymo_vel") - 2.0) < 0.35
+        and int(round(_f(r.metrics, "rt_rows"))) == 2
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"angs=({_f(r.metrics, 'ang_r0'):.1f},{_f(r.metrics, 'ang_r1'):.1f}), kymo_v={_f(r.metrics, 'kymo_vel'):.2f}"
+
+
+def _setup_233(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    zz, yy, xx = np.mgrid[0:8, 0:32, 0:32].astype(np.float64)
+    # Physical coordinates: dz=2.0um, dy=dx=0.5um -> physical sphere radius 4.0um
+    r_um = np.sqrt(((zz - 3.5) * 2.0) ** 2 + ((yy - 16.0) * 0.5) ** 2 + ((xx - 16.0) * 0.5) ** 2)
+    vol = (15.0 + 200.0 * np.exp(-(r_um ** 2) / (2.0 * 2.5 ** 2))).astype(np.float32)
+
+    cal = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=2.0)
+    cal.set_unit("um")
+    FileSaver(api.from_numpy(vol, title="aniso_233.tif", calibration=cal)).save_as_tiff_stack(str(d / "aniso_233.tif"))
+
+    (d / "ortho_233.py").write_text(
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('aniso_233.tif')\n"
+        "iso = api.make_isotropic_3d(imp, order=1)\n"
+        "res = api.resample_volume_3d(imp, output_shape=(16, 16, 16), order=1)\n"
+        "ortho = api.extract_ortho_slices(imp, isotropic=True)\n"
+        "view = api.compose_ortho_view(imp, gap=4, crosshair=True, isotropic=True)\n"
+        "view.set_title('orthoview_233.tif'); view.show()\n"
+        "result = f'{iso.n_slices}|{iso.calibration.pixel_width:.3f}|{iso.calibration.pixel_depth:.3f}|{res.n_slices}|{ortho.xy.shape[0]}|{ortho.xz.shape[0]}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_233(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "iso_z"))) == 32
+        and abs(_f(r.metrics, "iso_vw") - 0.5) < 1e-3
+        and abs(_f(r.metrics, "iso_vd") - 0.5) < 1e-3
+        and int(round(_f(r.metrics, "res_z"))) == 16
+        and int(round(_f(r.metrics, "ortho_xy_h"))) == 32
+        and int(round(_f(r.metrics, "ortho_xz_h"))) == 32
+        and int(round(_f(r.metrics, "view_w"))) == 68
+        and int(round(_f(r.metrics, "view_h"))) == 68
+        and int(round(_f(r.metrics, "tif_ok"))) == 1
+    )
+    return ok, f"iso_z=32, ortho_view=68x68, res_z=16"
+
+
+def _setup_234(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    zz, yy, xx = np.mgrid[0:16, 0:32, 0:32].astype(np.float64)
+    vol = np.zeros((16, 32, 32), dtype=np.float32)
+    # Shallow sphere at z=3, y=10, x=16
+    vol += (230.0 * np.exp(-((zz - 3.0) ** 2 + (yy - 10.0) ** 2 + (xx - 16.0) ** 2) / (2.0 * 1.8 ** 2))).astype(np.float32)
+    # Deep sphere at z=12, y=22, x=16
+    vol += (230.0 * np.exp(-((zz - 12.0) ** 2 + (yy - 22.0) ** 2 + (xx - 16.0) ** 2) / (2.0 * 1.8 ** 2))).astype(np.float32)
+    cal = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=0.5)
+    cal.set_unit("um")
+    FileSaver(api.from_numpy(vol, title="spheres_234.tif", calibration=cal)).save_as_tiff_stack(str(d / "spheres_234.tif"))
+
+    (d / "proj_234.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('spheres_234.tif')\n"
+        "p_ang = api.project_volume_3d(imp, angle_deg=35.0, axis='y', mode='max')\n"
+        "p_mean = api.project_volume_3d(imp, angle_deg=0.0, axis='z', mode='mean')\n"
+        "dc_fire = api.depth_coded_projection(imp, colormap='fire', mode='max')\n"
+        "dc_vir = api.depth_coded_projection(imp, colormap='viridis', mode='mean')\n"
+        "dc_fire.set_title('depth_fire_234.tif'); dc_fire.show()\n"
+        "rgb = api.to_numpy(dc_fire)\n"
+        "sh = rgb[10, 16]\n"
+        "dp = rgb[22, 16]\n"
+        "mean_max = float(np.max(api.to_numpy(p_mean)))\n"
+        "vir_ok = int(api.to_numpy(dc_vir).shape == (32, 32, 3))\n"
+        "result = f'{p_ang.width}|{p_ang.height}|{mean_max:.2f}|{int(sh[0])}|{int(sh[2])}|{int(dp[0])}|{int(dp[2])}|{vir_ok}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_234(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "proj_w"))) > 32
+        and int(round(_f(r.metrics, "proj_h"))) == 32
+        and _f(r.metrics, "mean_proj_max") > 30.0
+        and int(round(_f(r.metrics, "dc_bd"))) == 24
+        and _f(r.metrics, "shallow_b") > _f(r.metrics, "deep_b") + 40.0
+        and _f(r.metrics, "deep_r") > _f(r.metrics, "shallow_r") + 30.0
+        and int(round(_f(r.metrics, "vir_ok"))) == 1
+        and int(round(_f(r.metrics, "flat_ok"))) == 1
+    )
+    return ok, f"proj={r.metrics.get('proj_w')}x{r.metrics.get('proj_h')}, shallow_b={r.metrics.get('shallow_b')}, deep_r={r.metrics.get('deep_r')}"
+
+
+def _setup_235(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    zz, yy, xx = np.mgrid[0:24, 0:32, 0:32].astype(np.float64)
+    # Tilted bright slab centered on z - 12 - 0.5*(y - 16) = 0
+    dist = (zz - 12.0 - 0.5 * (yy - 16.0)) / math.sqrt(1.25)
+    vol = (10.0 + 220.0 * np.exp(-(dist ** 2) / (2.0 * 1.5 ** 2))).astype(np.float32)
+    cal = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=0.5)
+    cal.set_unit("um")
+    FileSaver(api.from_numpy(vol, title="slab_235.tif", calibration=cal)).save_as_tiff_stack(str(d / "slab_235.tif"))
+
+    (d / "oblique_235.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('slab_235.tif')\n"
+        "aligned = api.reslice_oblique_3d(imp, origin=(12.0, 16.0, 16.0), normal=(1.0, -0.5, 0.0), output_shape=(20, 20), spacing=1.0)\n"
+        "orthog = api.reslice_oblique_3d(imp, origin=(12.0, 16.0, 16.0), normal=(0.0, 1.0, 0.0), output_shape=(20, 20), spacing=1.0)\n"
+        "aligned.set_title('aligned_oblique_235.tif'); aligned.show()\n"
+        "al_arr = api.to_numpy(aligned).astype(np.float64)\n"
+        "or_arr = api.to_numpy(orthog).astype(np.float64)\n"
+        "result = f'{aligned.width}|{aligned.height}|{float(np.mean(al_arr)):.2f}|{float(np.mean(or_arr)):.2f}|{float(np.min(al_arr)):.2f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_235(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "ob_w"))) == 20
+        and int(round(_f(r.metrics, "ob_h"))) == 20
+        and _f(r.metrics, "aligned_mean") > 180.0
+        and _f(r.metrics, "orthog_mean") < 70.0
+        and _f(r.metrics, "aligned_min") > 160.0
+        and abs(_f(r.metrics, "vw") - 0.5) < 1e-4
+    )
+    return ok, f"aligned_mean={_f(r.metrics, 'aligned_mean'):.1f} vs orthog={_f(r.metrics, 'orthog_mean'):.1f}"
+
+
+def _setup_236(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import pipeline
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    vol = np.zeros((6, 24, 24), dtype=np.uint8)
+    vol[1:5, 6:18, 6:18] = 255
+    cal = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=2.0)
+    cal.set_unit("um")
+    FileSaver(api.from_numpy(vol, title="aniso_236.tif", calibration=cal)).save_as_tiff_stack(str(d / "aniso_236.tif"))
+
+    spec = {
+        "name": "volume_pipeline_236",
+        "variables": {
+            "in_path": str(d / "aniso_236.tif"),
+            "dc_path": str(d / "depth_236.tif"),
+            "qc_path": str(d / "qc_236.html"),
+        },
+        "steps": [
+            {"id": "load", "op": "open", "params": {"path": "${in_path}"}},
+            {"id": "iso", "op": "api.make_isotropic_3d", "inputs": "${load}", "params": {"order": 1}},
+            {"id": "ortho", "op": "api.compose_ortho_view", "inputs": "${load}", "params": {"gap": 2, "isotropic": True}},
+            {"id": "dc", "op": "api.depth_coded_projection", "inputs": "${iso}", "params": {"colormap": "viridis", "mode": "max"}},
+            {"id": "save_dc", "op": "save", "inputs": "${dc}", "params": {"path": "${dc_path}"}},
+            {"id": "qc", "op": "export_qc_report", "inputs": {"Ortho": "${ortho}", "Depth": "${dc}"}, "params": {"output_path": "${qc_path}"}},
+        ],
+    }
+    pipeline.save_pipeline(spec, d / "workflow_236.yaml")
+
+    (d / "vol_pipe_236.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "res = api.run_pipeline(workdir / 'workflow_236.yaml', report_path=workdir / 'report_236.json')\n"
+        "iso_imp = res.outputs['iso']\n"
+        "iso_mask = (api.to_numpy(iso_imp) > 127).astype(np.int32)\n"
+        "meas = api.analyze_morphology_3d(iso_mask, voxel_size=(0.5, 0.5, 0.5))\n"
+        "dc_imp = res.outputs['dc']\n"
+        "dc_ok = int(dc_imp.width == 24 and dc_imp.height == 24)\n"
+        "result = f'{iso_imp.n_slices}|{len(meas)}|{meas[0].sphericity:.4f}|{dc_ok}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_236(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "iso_z"))) == 24
+        and int(round(_f(r.metrics, "n_obj"))) == 1
+        and _f(r.metrics, "sph0") > 0.75
+        and int(round(_f(r.metrics, "dc_ok"))) == 1
+        and int(round(_f(r.metrics, "qc_ok"))) == 1
+        and int(round(_f(r.metrics, "rep_ok"))) == 1
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"iso_z=24, sph={_f(r.metrics, 'sph0'):.3f}, dc_ok=1"
+
+
+def _setup_237(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    rng = np.random.default_rng(237)
+    clean = np.full((64, 64), 50.0, dtype=np.float64)
+    clean[:, 32:] = 200.0
+    noisy = np.clip(clean + rng.normal(0.0, 15.0, size=(64, 64)), 0.0, 255.0).astype(np.float32)
+    cal = Calibration(pixel_width=0.3, pixel_height=0.3, pixel_depth=1.0)
+    cal.set_unit("um")
+    FileSaver(api.from_numpy(noisy, title="step_noisy_237.tif", calibration=cal)).save_as_tiff(str(d / "step_noisy_237.tif"))
+
+    (d / "denoise_edge_237.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('step_noisy_237.tif')\n"
+        "bilat = api.bilateral_filter_2d(imp, sigma_spatial=2.5, sigma_range=35.0)\n"
+        "bilat_auto = api.bilateral_filter_2d(imp, sigma_spatial=2.5)\n"
+        "ad1 = api.anisotropic_diffusion_2d(imp, n_iter=20, kappa=30.0, gamma=0.15, option=1)\n"
+        "ad2 = api.anisotropic_diffusion_2d(imp, n_iter=20, kappa=30.0, gamma=0.15, option=2)\n"
+        "bilat.set_title('bilat_237.tif'); bilat.show()\n"
+        "ad1.set_title('ad1_237.tif'); ad1.show()\n"
+        "b_arr = api.to_numpy(bilat)\n"
+        "a1_arr = api.to_numpy(ad1)\n"
+        "a2_arr = api.to_numpy(ad2)\n"
+        "ba_arr = api.to_numpy(bilat_auto)\n"
+        "edge_b = float(np.mean(b_arr[:, 33:38]) - np.mean(b_arr[:, 26:31]))\n"
+        "edge_a1 = float(np.mean(a1_arr[:, 33:38]) - np.mean(a1_arr[:, 26:31]))\n"
+        "std_ba = float(np.std(ba_arr[:, :24]))\n"
+        "std_a2 = float(np.std(a2_arr[:, :24]))\n"
+        "cal_ok = int(abs(bilat.calibration.pixel_width - 0.3) < 1e-6 and abs(ad1.calibration.pixel_width - 0.3) < 1e-6)\n"
+        "result = f'{edge_b:.2f}|{edge_a1:.2f}|{std_ba:.2f}|{std_a2:.2f}|{cal_ok}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_237(r: MacroRunResult) -> tuple[bool, str]:
+    std_raw = _f(r.metrics, "std_raw")
+    std_b = _f(r.metrics, "std_bilat")
+    std_ad1 = _f(r.metrics, "std_ad1")
+    ok = (
+        std_raw > 12.0
+        and std_b < std_raw * 0.40
+        and std_ad1 < std_raw * 0.45
+        and _f(r.metrics, "std_ad2") < std_raw * 0.55
+        and _f(r.metrics, "std_b_auto") < std_raw * 0.50
+        and _f(r.metrics, "edge_bilat") > 125.0
+        and _f(r.metrics, "edge_ad1") > 125.0
+        and int(round(_f(r.metrics, "cal_ok"))) == 1
+    )
+    return ok, f"std={std_raw:.1f}->(bil:{std_b:.1f},ad1:{std_ad1:.1f}), edge_bil={_f(r.metrics, 'edge_bilat'):.1f}"
+
+
+def _setup_238(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:48, 0:48].astype(np.float64)
+    clean = np.full((48, 48), 60.0, dtype=np.float64)
+    clean[8:22, 8:22] = 140.0
+    clean[((xx - 33.0) ** 2 + (yy - 16.0) ** 2) <= 7.0 ** 2] = 220.0
+    clean[((xx - 24.0) ** 2 + (yy - 34.0) ** 2) <= 8.0 ** 2] = 180.0
+    rng = np.random.default_rng(238)
+    # Poisson-Gaussian raw image with gain=4.0, read_noise=4.0, baseline=20.0
+    phot = rng.poisson(np.clip((clean - 20.0) / 4.0, 1.0, 5000.0)).astype(np.float64)
+    noisy_pg = (20.0 + 4.0 * phot + rng.normal(0.0, 4.0, size=(48, 48))).astype(np.float32)
+    noisy_g = (clean + rng.normal(0.0, 18.0, size=(48, 48))).astype(np.float32)
+
+    FileSaver(api.from_numpy(clean.astype(np.float32), title="clean_238.tif")).save_as_tiff(str(d / "clean_238.tif"))
+    FileSaver(api.from_numpy(noisy_pg, title="poisson_238.tif")).save_as_tiff(str(d / "poisson_238.tif"))
+    FileSaver(api.from_numpy(noisy_g, title="gauss_238.tif")).save_as_tiff(str(d / "gauss_238.tif"))
+
+    (d / "nlm_ans_238.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "imp_p = WindowManager.get_image_by_title('poisson_238.tif')\n"
+        "clean = api.to_numpy(api.open_image(workdir / 'clean_238.tif')).astype(np.float64)\n"
+        "noisy_g = api.to_numpy(api.open_image(workdir / 'gauss_238.tif')).astype(np.float64)\n"
+        "noisy_p = api.to_numpy(imp_p).astype(np.float64)\n"
+        "den_nlm = api.non_local_means_2d(noisy_g, patch_radius=2, search_radius=5, sigma=18.0)\n"
+        "ans_nlm_imp = api.anscombe_denoise(imp_p, gain=4.0, read_noise=4.0, baseline=20.0, method='nlm', h=1.0)\n"
+        "ans_bil = api.anscombe_denoise(noisy_p, gain=4.0, read_noise=4.0, baseline=20.0, method='bilateral', h=1.0, sigma_spatial=1.8)\n"
+        "ans_gau = api.anscombe_denoise(noisy_p, gain=4.0, read_noise=4.0, baseline=20.0, method='gaussian', sigma_spatial=0.8)\n"
+        "ans_nlm_imp.set_title('anscombe_238.tif'); ans_nlm_imp.show()\n"
+        "ans_nlm = api.to_numpy(ans_nlm_imp).astype(np.float64)\n"
+        "rmse = lambda a, b: float(np.sqrt(np.mean((a - b) ** 2)))\n"
+        "mean_err = abs(float(np.mean(ans_nlm) - np.mean(clean)))\n"
+        "result = f'{rmse(noisy_p, clean):.3f}|{rmse(den_nlm, clean):.3f}|{rmse(ans_nlm, clean):.3f}|{rmse(ans_bil, clean):.3f}|{rmse(ans_gau, clean):.3f}|{mean_err:.3f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_238(r: MacroRunResult) -> tuple[bool, str]:
+    raw = _f(r.metrics, "rmse_raw")
+    ok = (
+        raw > 14.0
+        and _f(r.metrics, "rmse_nlm") < 11.0
+        and _f(r.metrics, "rmse_ans_nlm") < raw * 0.65
+        and _f(r.metrics, "rmse_ans_bil") < raw * 0.45
+        and _f(r.metrics, "rmse_ans_gau") < raw * 0.85
+        and _f(r.metrics, "mean_err") < 3.0
+        and _f(r.metrics, "ij_mean") > 50.0
+    )
+    return ok, f"rmse={raw:.2f}->(ans_nlm:{_f(r.metrics, 'rmse_ans_nlm'):.2f}, ans_bil:{_f(r.metrics, 'rmse_ans_bil'):.2f}, nlm:{_f(r.metrics, 'rmse_nlm'):.2f})"
+
+
+def _setup_239(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext.denoise import _gaussian_smooth_2d
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:48, 0:48].astype(np.float64)
+    left_sharp = 30.0 + 180.0 * (0.5 + 0.5 * np.sin(2.0 * math.pi * xx / 6.0) * np.sin(2.0 * math.pi * yy / 6.0))
+    right_sharp = 30.0 + 180.0 * (0.5 + 0.5 * np.cos(2.0 * math.pi * xx / 5.0) * np.cos(2.0 * math.pi * yy / 5.0))
+
+    slices = []
+    for z in range(9):
+        sig_l = 0.2 + 1.0 * abs(z - 2)
+        sig_r = 0.2 + 1.0 * abs(z - 6)
+        pl_l = _gaussian_smooth_2d(left_sharp, sig_l) if sig_l > 0.3 else left_sharp
+        pl_r = _gaussian_smooth_2d(right_sharp, sig_r) if sig_r > 0.3 else right_sharp
+        plane = np.empty((48, 48), dtype=np.float32)
+        plane[:, :24] = pl_l[:, :24]
+        plane[:, 24:] = pl_r[:, 24:]
+        slices.append(plane)
+
+    FileSaver(api.from_numpy(np.stack(slices, axis=0), title="edof_239.tif")).save_as_tiff_stack(str(d / "edof_239.tif"))
+
+    (d / "edof_239.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('edof_239.tif')\n"
+        "fused_imp, hmap = api.extended_depth_of_field(imp, method='laplacian', window_size=5, smooth_height_sigma=0.8)\n"
+        "fused_ten, hmap_ten = api.extended_depth_of_field(imp, method='tenengrad', window_size=5, temperature=0.25)\n"
+        "fused_imp.set_title('fused_239.tif'); fused_imp.show()\n"
+        "hmap_imp = api.from_numpy(hmap, title='hmap_239.tif'); hmap_imp.show()\n"
+        "stk = api.to_numpy(imp).astype(np.float64)\n"
+        "fused = api.to_numpy(fused_imp).astype(np.float64)\n"
+        "sharp = lambda a: float(np.mean(np.abs(np.diff(a, axis=1))))\n"
+        "h_left = float(np.median(hmap[6:42, 4:20]))\n"
+        "h_right = float(np.median(hmap[6:42, 28:44]))\n"
+        "ten_ok = int(abs(float(np.median(hmap_ten[6:42, 4:20])) - 2.0) < 0.9 and abs(float(np.median(hmap_ten[6:42, 28:44])) - 6.0) < 0.9)\n"
+        "hmap_f32 = int(hmap.dtype == np.float32)\n"
+        "result = f'{h_left:.3f}|{h_right:.3f}|{sharp(fused):.3f}|{sharp(stk[2]):.3f}|{sharp(stk[6]):.3f}|{ten_ok}|{hmap_f32}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_239(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        abs(_f(r.metrics, "h_left") - 2.0) < 0.7
+        and abs(_f(r.metrics, "h_right") - 6.0) < 0.7
+        and _f(r.metrics, "fused_sharp") > _f(r.metrics, "slice2_sharp") * 1.25
+        and _f(r.metrics, "fused_sharp") > _f(r.metrics, "slice6_sharp") * 1.25
+        and int(round(_f(r.metrics, "tenen_ok"))) == 1
+        and int(round(_f(r.metrics, "hmap_f32"))) == 1
+        and int(round(_f(r.metrics, "tif_ok"))) == 1
+    )
+    return ok, f"h=({_f(r.metrics, 'h_left'):.2f},{_f(r.metrics, 'h_right'):.2f}), sharp={_f(r.metrics, 'fused_sharp'):.1f}"
+
+
+def _setup_240(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import pipeline
+    from pyfiji.ext.denoise import _gaussian_smooth_2d
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:32, 0:32].astype(np.float64)
+    rng = np.random.default_rng(240)
+
+    # 1) Denoise: multi-focus 5-slice stack + noisy plane
+    sharp = 25.0 + 160.0 * (0.5 + 0.5 * np.sin(2.0 * math.pi * xx / 5.0) * np.cos(2.0 * math.pi * yy / 5.0))
+    edof_stk = np.stack([
+        _gaussian_smooth_2d(sharp, 0.2 + 1.1 * abs(z - 2)) if abs(z - 2) > 0 else sharp
+        for z in range(5)
+    ], axis=0).astype(np.float32)
+    FileSaver(api.from_numpy(edof_stk, title="edof_240.tif")).save_as_tiff_stack(str(d / "edof_240.tif"))
+    noisy2 = (sharp + rng.normal(0.0, 10.0, size=(32, 32))).astype(np.float32)
+    FileSaver(api.from_numpy(noisy2, title="noisy_240.tif")).save_as_tiff(str(d / "noisy_240.tif"))
+
+    # 2) Volumes: anisotropic 3D volume
+    zz3, yy3, xx3 = np.mgrid[0:6, 0:24, 0:24].astype(np.float64)
+    vol3 = (10.0 + 200.0 * np.exp(-(((zz3 - 2.5) * 2.0) ** 2 + ((yy3 - 12.0) * 0.5) ** 2 + ((xx3 - 12.0) * 0.5) ** 2) / 6.0)).astype(np.float32)
+    cal3 = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=2.0)
+    FileSaver(api.from_numpy(vol3, title="vol_240.tif", calibration=cal3)).save_as_tiff_stack(str(d / "vol_240.tif"))
+
+    # 3) Optical flow pair
+    f0 = (20.0 + 180.0 * np.exp(-((xx - 16.0) ** 2 + (yy - 16.0) ** 2) / 16.0) + 15.0 * np.sin(xx / 2.5)).astype(np.float32)
+    f1 = (20.0 + 180.0 * np.exp(-((xx - 14.5) ** 2 + (yy - 17.5) ** 2) / 16.0) + 15.0 * np.sin((xx + 1.5) / 2.5)).astype(np.float32)
+    FileSaver(api.from_numpy(f0, title="f0_240.tif")).save_as_tiff(str(d / "f0_240.tif"))
+    FileSaver(api.from_numpy(f1, title="f1_240.tif")).save_as_tiff(str(d / "f1_240.tif"))
+
+    # 4) SMLM 8-frame blinking stack
+    sm_frames = []
+    for t in range(8):
+        p = np.full((32, 32), 10.0, dtype=np.float64)
+        for idx, (sx, sy) in enumerate(((10.3, 10.7), (21.6, 11.2), (11.1, 21.8), (21.2, 21.1))):
+            if (idx + t) % 2 == 0:
+                p += 1800.0 * (1.0 / (2.0 * math.pi * 1.2 * 1.2)) * np.exp(-(((xx - sx) ** 2 + (yy - sy) ** 2) / (2.0 * 1.2 * 1.2)))
+        sm_frames.append(np.clip(p + rng.normal(0.0, 1.0, size=(32, 32)), 0.0, 65535.0).astype(np.float32))
+    FileSaver(api.from_numpy(np.stack(sm_frames, axis=0), title="smlm_240.tif")).save_as_tiff_stack(str(d / "smlm_240.tif"))
+
+    # 5) Profiling: kymograph stack + fiber image
+    k_stk = np.stack([10.0 + 200.0 * np.exp(-((xx - (8.0 + 1.5 * t)) ** 2 + (yy - 16.0) ** 2) / 4.5) for t in range(12)], axis=0).astype(np.float32)
+    FileSaver(api.from_numpy(k_stk, title="kymo_stk_240.tif")).save_as_tiff_stack(str(d / "kymo_stk_240.tif"))
+    u = xx * math.sin(math.radians(30.0)) + yy * math.cos(math.radians(30.0))
+    fib = (20.0 + 180.0 * (0.5 + 0.5 * np.cos(2.0 * math.pi * u / 6.0))).astype(np.float32)
+    FileSaver(api.from_numpy(fib, title="fibers_240.tif")).save_as_tiff(str(d / "fibers_240.tif"))
+
+    # 6) Declarative YAML pipeline exercising bilateral_filter_2d & project_volume_3d
+    spec = {
+        "name": "b41_finale_240",
+        "variables": {
+            "noisy_path": str(d / "noisy_240.tif"),
+            "vol_path": str(d / "vol_240.tif"),
+            "den_out": str(d / "den_240.tif"),
+            "qc_html": str(d / "qc_240.html"),
+        },
+        "steps": [
+            {"id": "load2d", "op": "open", "params": {"path": "${noisy_path}"}},
+            {"id": "bilat", "op": "api.bilateral_filter_2d", "inputs": "${load2d}", "params": {"sigma_spatial": 2.0, "sigma_range": 25.0}},
+            {"id": "save2d", "op": "save", "inputs": "${bilat}", "params": {"path": "${den_out}"}},
+            {"id": "load3d", "op": "open", "params": {"path": "${vol_path}"}},
+            {"id": "proj3d", "op": "api.project_volume_3d", "inputs": "${load3d}", "params": {"angle_deg": 0.0, "axis": "z", "mode": "max"}},
+            {"id": "qc", "op": "export_qc_report", "inputs": {"Denoised": "${bilat}", "Proj3D": "${proj3d}"}, "params": {"output_path": "${qc_html}"}},
+        ],
+    }
+    pipeline.save_pipeline(spec, d / "finale_240.yaml")
+
+    (d / "finale_240.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "# 1. denoise\n"
+        "fused_imp, hmap = api.extended_depth_of_field(api.open_image(workdir / 'edof_240.tif'), method='laplacian', window_size=5)\n"
+        "ans_imp = api.anscombe_denoise(np.clip(api.to_numpy(api.open_image(workdir / 'noisy_240.tif')), 1.0, 500.0), method='gaussian', sigma_spatial=1.0)\n"
+        "# 2. volumes\n"
+        "iso = api.make_isotropic_3d(api.open_image(workdir / 'vol_240.tif'))\n"
+        "dc = api.depth_coded_projection(iso, colormap='fire', mode='max')\n"
+        "# 3. optical_flow\n"
+        "flow = api.optical_flow_pyramid(api.open_image(workdir / 'f0_240.tif'), api.open_image(workdir / 'f1_240.tif'), method='lk', levels=2)\n"
+        "kin = api.flow_kinematics(flow, pixel_size=1.0, dt=1.0)\n"
+        "# 4. smlm\n"
+        "raw_ems = api.localize_emitters(api.open_image(workdir / 'smlm_240.tif'), sigma_psf=1.2, threshold_factor=4.0, fit_radius=3, method='radial_symmetry', pixel_size=1.0)\n"
+        "merged_ems = api.merge_blinking_emitters(raw_ems, max_distance=1.0, max_off_frames=2)\n"
+        "sr = api.render_superres(raw_ems, shape=(128, 128), pixel_size=0.25, mode='gaussian')\n"
+        "frc = api.fourier_ring_correlation(raw_ems, pixel_size=0.25, shape=(128, 128), threshold='1/7', seed=1)\n"
+        "# 5. profiling\n"
+        "kymo = api.build_kymograph(api.open_image(workdir / 'kymo_stk_240.tif'), [(16.0, 4.0), (16.0, 28.0)], line_width=3)\n"
+        "k_vel = api.estimate_kymograph_velocities(kymo, pixel_size=1.0, frame_interval=1.0)\n"
+        "ori = api.structure_tensor_orientation(api.open_image(workdir / 'fibers_240.tif'), sigma=1.5, degrees=True)\n"
+        "d_hist = api.directionality_histogram(ori, n_bins=90)\n"
+        "# 6. pipeline\n"
+        "p_res = api.run_pipeline(workdir / 'finale_240.yaml', report_path=workdir / 'report_240.json')\n"
+        "sha_len = len(next(iter(p_res.provenance['output_checksums'].values())))\n"
+        "edof_h = float(np.median(hmap[8:24, 8:24]))\n"
+        "result = f'{edof_h:.3f}|{iso.n_slices}|{kin.max_speed:.3f}|{len(merged_ems)}|{frc.resolution:.3f}|{k_vel.dominant_velocity:.3f}|{d_hist.dominant_angle_deg:.2f}|{sha_len}|{int(dc.width == 24 and ans_imp.shape == (32, 32) and sr.shape == (128, 128))}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_240(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        abs(_f(r.metrics, "edof_h") - 2.0) < 0.6
+        and int(round(_f(r.metrics, "iso_z"))) == 24
+        and _f(r.metrics, "flow_spd") > 1.0
+        and int(round(_f(r.metrics, "smlm_merged"))) == 4
+        and _f(r.metrics, "frc_res") > 0.0
+        and abs(_f(r.metrics, "kymo_vel") - 1.5) < 0.35
+        and abs(_f(r.metrics, "dom_ang") - 30.0) < 3.5
+        and int(round(_f(r.metrics, "sha_len"))) == 64
+        and int(round(_f(r.metrics, "extra_ok"))) == 1
+        and _f(r.metrics, "fit_r2") > 0.999
+        and int(round(_f(r.metrics, "yaml_ok"))) == 1
+        and int(round(_f(r.metrics, "qc_ok"))) == 1
+        and int(round(_f(r.metrics, "rep_ok"))) == 1
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"edof={_f(r.metrics, 'edof_h'):.2f}, iso_z=24, smlm=4, kymo_v={_f(r.metrics, 'kymo_vel'):.2f}, ang={_f(r.metrics, 'dom_ang'):.1f}"
 
 
 MACROS: tuple[MacroSpec, ...] = (
@@ -17323,6 +18547,674 @@ print("METRIC csv_ok=" + File.exists(csvPath));
         fiji_compatible=False,
         fiji_skip_reason="220-macro Batch 39 + Batch 40 full multimodal declarative showcase",
     ),
+    # --- Batch 41 Corpus Expansion (Macros 221-240) ---
+    MacroSpec(
+        id="221_optical_flow_lk_hs_warp_kinematics",
+        category="Stacks & Time-Lapse",
+        title="Dense Lucas-Kanade & Horn-Schunck optical flow, warp_flow_2d alignment & continuum flow_kinematics",
+        setup=_setup_221,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/frame0_221.tif");
+ret = runMacro("{WORKDIR}/flow_221.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+selectWindow("speed_221.tif");
+makeRectangle(12, 12, 24, 24);
+getStatistics(a, ijSpeedMean);
+close("*");
+
+print("METRIC lk_vy=" + parts[0]);
+print("METRIC lk_vx=" + parts[1]);
+print("METRIC hs_vy=" + parts[2]);
+print("METRIC hs_vx=" + parts[3]);
+print("METRIC ncc_before=" + parts[4]);
+print("METRIC ncc_after=" + parts[5]);
+print("METRIC mean_speed=" + parts[6]);
+print("METRIC vortex_curl=" + parts[7]);
+print("METRIC ij_speed_mean=" + d2s(ijSpeedMean, 4));
+''',
+        check=_check_221,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 optical_flow_lk, optical_flow_hs, warp_flow_2d & flow_kinematics",
+    ),
+    MacroSpec(
+        id="222_optical_flow_pyramid_piv_subpixel",
+        category="Frequency & Filtering",
+        title="Coarse-to-fine pyramid optical flow (LK/HS) & FFT cross-correlation PIV with subpixel ResultsTable CSV",
+        setup=_setup_222,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/piv0_222.tif");
+ret = runMacro("{WORKDIR}/piv_222.py", "{WORKDIR}");
+parts = split(ret, "|");
+rtRows = nResults;
+csvPath = "{WORKDIR}/piv_222.csv";
+saveAs("Results", csvPath);
+close("*");
+
+print("METRIC pyr_lk_vy=" + parts[0]);
+print("METRIC pyr_lk_vx=" + parts[1]);
+print("METRIC pyr_hs_vy=" + parts[2]);
+print("METRIC pyr_hs_vx=" + parts[3]);
+print("METRIC piv_vy=" + parts[4]);
+print("METRIC piv_vx=" + parts[5]);
+print("METRIC piv_corr=" + parts[6]);
+print("METRIC ncc_before=" + parts[7]);
+print("METRIC ncc_after=" + parts[8]);
+print("METRIC rt_rows=" + rtRows);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_222,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 optical_flow_pyramid & piv_flow subpixel cross-correlation",
+    ),
+    MacroSpec(
+        id="223_elastic_stack_registration_kymograph",
+        category="Stacks & Time-Lapse",
+        title="Non-rigid elastic stack registration (reference & sequential modes) with ROI stability & calibration check",
+        setup=_setup_223,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/elastic_223.tif");
+nf = nSlices;
+valsB = newArray(nf);
+for (i = 1; i <= nf; i++) {
+    setSlice(i);
+    makeOval(11, 11, 7, 7);
+    getStatistics(a, mB);
+    valsB[i - 1] = mB;
+}
+Array.getStatistics(valsB, mnB, mxB, meanB, stdBefore);
+
+ret = runMacro("{WORKDIR}/elastic_223.py", "");
+parts = split(ret, "|");
+
+selectWindow("aligned_223.tif");
+getVoxelSize(vw, vh, vd, unit);
+valsA = newArray(nf);
+for (i = 1; i <= nf; i++) {
+    setSlice(i);
+    makeOval(11, 11, 7, 7);
+    getStatistics(a, mA);
+    valsA[i - 1] = mA;
+}
+Array.getStatistics(valsA, mnA, mxA, meanA, stdAfter);
+close("*");
+
+Table.create("Elastic_223");
+Table.set("StdBefore", 0, stdBefore, "Elastic_223");
+Table.set("StdAfter", 0, stdAfter, "Elastic_223");
+csvPath = "{WORKDIR}/elastic_223.csv";
+Table.save(csvPath, "Elastic_223");
+
+print("METRIC n_frames=" + parts[0]);
+print("METRIC ncc_before=" + parts[1]);
+print("METRIC ncc_after=" + parts[2]);
+print("METRIC seq_ncc=" + parts[3]);
+print("METRIC std_before=" + d2s(stdBefore, 4));
+print("METRIC std_after=" + d2s(stdAfter, 4));
+print("METRIC vw=" + d2s(vw, 4));
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_223,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 register_elastic_stack reference & sequential modes",
+    ),
+    MacroSpec(
+        id="224_ext_macro_optical_flow_bridge",
+        category="Macro Language Idioms",
+        title="@macro_extension Ext.* bridge for optical_flow_lk, flow_kinematics & register_elastic_stack",
+        setup=_setup_224,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/flow_stack_224.tif");
+setSlice(1); run("Duplicate...", "title=f0_224.tif");
+selectWindow("flow_stack_224.tif");
+setSlice(2); run("Duplicate...", "title=f1_224.tif");
+
+runMacro("{WORKDIR}/ext_flow_224.py", "");
+Ext.install("PythonExtensions");
+spdRes = Ext.computeFlowSpeed("f0_224.tif", "f1_224.tif", 0.5, 1.0);
+parts = split(spdRes, "|");
+alSlices = parseInt(Ext.alignElasticTitle("flow_stack_224.tif"));
+selectWindow("aligned_ext_224.tif");
+alN = nSlices;
+close("*");
+
+cleanOk = runMacro("{WORKDIR}/ext_cleanup_224.py", "");
+
+print("METRIC mean_speed=" + parts[0]);
+print("METRIC max_speed=" + parts[1]);
+print("METRIC flow_vy=" + parts[2]);
+print("METRIC flow_vx=" + parts[3]);
+print("METRIC aligned_slices=" + alN);
+print("METRIC clean_ok=" + cleanOk);
+''',
+        check=_check_224,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 optical_flow via @macro_extension Ext.* bridge",
+    ),
+    MacroSpec(
+        id="225_smlm_psf_fit_methods_comparison",
+        category="Results & Table Pipelines",
+        title="Single-molecule 2D Gaussian PSF fitting (lsq, wlsq, mle, radial_symmetry) & ResultsTable CSV",
+        setup=_setup_225,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/emitter_patch_225.tif");
+ret = runMacro("{WORKDIR}/smlm_fit_225.py", "");
+parts = split(ret, "|");
+rtRows = nResults;
+csvPath = "{WORKDIR}/smlm_fit_225.csv";
+saveAs("Results", csvPath);
+close("*");
+
+print("METRIC x_lsq=" + parts[0]);
+print("METRIC y_lsq=" + parts[1]);
+print("METRIC x_wlsq=" + parts[2]);
+print("METRIC x_mle=" + parts[3]);
+print("METRIC x_rs=" + parts[4]);
+print("METRIC unc_mle=" + parts[5]);
+print("METRIC snr_mle=" + parts[6]);
+print("METRIC rt_rows=" + rtRows);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_225,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 fit_gaussian_emitter_2d across lsq/wlsq/mle/radial_symmetry",
+    ),
+    MacroSpec(
+        id="226_smlm_localize_blinking_merge_table",
+        category="Nuclei & Cell Counting",
+        title="Multi-frame SMLM DoG localization, gap-tolerant blinking emitter merging & ResultsTable export",
+        setup=_setup_226,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/blink_226.tif");
+ret = runMacro("{WORKDIR}/smlm_blink_226.py", "");
+parts = split(ret, "|");
+rtRows = nResults;
+csvPath = "{WORKDIR}/smlm_blink_226.csv";
+saveAs("Results", csvPath);
+close("*");
+
+print("METRIC n_raw=" + parts[0]);
+print("METRIC n_merged=" + parts[1]);
+print("METRIC max_det=" + parts[2]);
+print("METRIC tot_photons=" + parts[3]);
+print("METRIC rt_rows=" + rtRows);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_226,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 localize_emitters & merge_blinking_emitters",
+    ),
+    MacroSpec(
+        id="227_smlm_rcc_drift_render_frc",
+        category="Calibration & Figure Prep",
+        title="SMLM Redundant Cross-Correlation drift correction, Gaussian super-res render, FRC resolution & Fire Scale Bar panel",
+        setup=_setup_227,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/drift_227.tif");
+ret = runMacro("{WORKDIR}/smlm_rcc_227.py", "");
+parts = split(ret, "|");
+
+selectWindow("sr_after_227.tif");
+run("8-bit");
+run("Fire");
+run("RGB Color");
+run("Scale Bar...", "width=10 height=2 font=12 color=White background=None location=[Lower Right] bold");
+run("Flatten");
+flatBd = bitDepth();
+panelPath = "{WORKDIR}/sr_panel_227.tif";
+saveAs("Tiff", panelPath);
+close("*");
+
+print("METRIC n_ems=" + parts[0]);
+print("METRIC drift_end_x=" + parts[1]);
+print("METRIC drift_end_y=" + parts[2]);
+print("METRIC frc_res=" + parts[3]);
+print("METRIC frc_nyq=" + parts[4]);
+print("METRIC sr_max_after=" + parts[5]);
+print("METRIC sr_max_before=" + parts[6]);
+print("METRIC flat_bd=" + flatBd);
+print("METRIC panel_ok=" + File.exists(panelPath));
+''',
+        check=_check_227,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 correct_smlm_drift, render_superres & fourier_ring_correlation",
+    ),
+    MacroSpec(
+        id="228_smlm_ext_pipeline_frc_compare",
+        category="Macro Language Idioms",
+        title="@macro_extension SMLM localize + merge + FRC curve Plot & Results CSV export",
+        setup=_setup_228,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/smlm_228.tif");
+runMacro("{WORKDIR}/ext_smlm_228.py", "");
+Ext.install("PythonExtensions");
+res = Ext.runSmlmFrc("smlm_228.tif");
+parts = split(res, "|");
+
+nPts = nResults;
+freqs = newArray(nPts);
+frcs = newArray(nPts);
+for (i = 0; i < nPts; i++) {
+    freqs[i] = getResult("Freq", i);
+    frcs[i] = getResult("FRC", i);
+}
+Plot.create("FRC_228", "Spatial Frequency", "FRC", freqs, frcs);
+Plot.show();
+csvPath = "{WORKDIR}/frc_228.csv";
+saveAs("Results", csvPath);
+close("*");
+
+cleanOk = runMacro("{WORKDIR}/ext_cleanup_228.py", "");
+
+print("METRIC n_raw=" + parts[0]);
+print("METRIC n_merged=" + parts[1]);
+print("METRIC frc_res=" + parts[2]);
+print("METRIC frc_pts=" + parts[3]);
+print("METRIC table_rows=" + nPts);
+print("METRIC csv_ok=" + File.exists(csvPath));
+print("METRIC clean_ok=" + cleanOk);
+''',
+        check=_check_228,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 SMLM + FRC via @macro_extension & Plot/Results",
+    ),
+    MacroSpec(
+        id="229_kymograph_thick_polyline_velocities",
+        category="Stacks & Time-Lapse",
+        title="Calibrated IJ1 Line ROI thick kymograph assembly & structure-tensor bidirectional transport velocity estimation",
+        setup=_setup_229,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/axon_229.tif");
+makeLine(4, 24, 59, 24);
+ret = runMacro("{WORKDIR}/kymo_229.py", "");
+parts = split(ret, "|");
+
+selectWindow("kymo_229.tif");
+kw = getWidth();
+kh = getHeight();
+getVoxelSize(calPw, calPh, calPd, calUnit);
+getStatistics(a, m, mn, kymoMax);
+close("*");
+
+print("METRIC kymo_w=" + kw);
+print("METRIC kymo_h=" + kh);
+print("METRIC dom_vel=" + parts[0]);
+print("METRIC mean_spd=" + parts[1]);
+print("METRIC fwd_frac=" + parts[2]);
+print("METRIC rev_frac=" + parts[3]);
+print("METRIC cal_pw=" + d2s(calPw, 4));
+print("METRIC cal_ph=" + d2s(calPh, 4));
+print("METRIC kymo_max=" + d2s(kymoMax, 2));
+''',
+        check=_check_229,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 build_kymograph & estimate_kymograph_velocities",
+    ),
+    MacroSpec(
+        id="230_radial_azimuthal_ring_profiling",
+        category="Z-Stack & Profiling",
+        title="Concentric radial_profile (mean/max) & azimuthal_profile angular lobe integration + Plot/CSV",
+        setup=_setup_230,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/ring_230.tif");
+ret = runMacro("{WORKDIR}/profile_230.py", "");
+parts = split(ret, "|");
+
+nPts = nResults;
+rs = newArray(nPts);
+ms = newArray(nPts);
+for (i = 0; i < nPts; i++) {
+    rs[i] = getResult("Radius_um", i);
+    ms[i] = getResult("Mean", i);
+}
+Plot.create("Radial_230", "Radius (um)", "Intensity", rs, ms);
+Plot.show();
+csvPath = "{WORKDIR}/radial_230.csv";
+saveAs("Results", csvPath);
+close("*");
+
+print("METRIC peak_r=" + parts[0]);
+print("METRIC peak_val=" + parts[1]);
+print("METRIC az_0_deg=" + parts[2]);
+print("METRIC az_90_deg=" + parts[3]);
+print("METRIC az_180_deg=" + parts[4]);
+print("METRIC plot_n=" + nPts);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_230,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 radial_profile & azimuthal_profile",
+    ),
+    MacroSpec(
+        id="231_structure_tensor_orientation_2d_3d",
+        category="Morphology & Filtering",
+        title="2D & 3D structure_tensor_orientation coherency/elevation & weighted directionality_histogram",
+        setup=_setup_231,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/fibers2d_231.tif");
+ret = runMacro("{WORKDIR}/orient_231.py", "");
+parts = split(ret, "|");
+
+selectWindow("coh_231.tif");
+makeRectangle(8, 8, 48, 48);
+getStatistics(a, ijCohMean);
+close("*");
+
+print("METRIC dom_angle=" + parts[0]);
+print("METRIC order_param=" + parts[1]);
+print("METRIC disp_deg=" + parts[2]);
+print("METRIC coh_2d_mean=" + parts[3]);
+print("METRIC has_elev_3d=" + parts[4]);
+print("METRIC coh_3d_max=" + parts[5]);
+print("METRIC hist_sum=" + parts[6]);
+print("METRIC ij_coh_mean=" + d2s(ijCohMean, 4));
+''',
+        check=_check_231,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 2D/3D structure_tensor_orientation & directionality_histogram",
+    ),
+    MacroSpec(
+        id="232_kymograph_roi_directionality_assay",
+        category="ROI Manager Batch",
+        title="RoiManager multi-region directionality_histogram + Line ROI kymograph velocity CSV assay",
+        setup=_setup_232,
+        ijm=r'''
+setBatchMode(true);
+roiManager("Reset");
+open("{WORKDIR}/dual_fibers_232.tif");
+makeRectangle(4, 4, 24, 56); roiManager("Add");
+makeRectangle(36, 4, 24, 56); roiManager("Add");
+rmCnt = roiManager("Count");
+
+ret = runMacro("{WORKDIR}/roi_prof_232.py", "{WORKDIR}");
+parts = split(ret, "|");
+rtRows = nResults;
+csvPath = "{WORKDIR}/roi_prof_232.csv";
+saveAs("Results", csvPath);
+close("*");
+
+print("METRIC rm_cnt=" + rmCnt);
+print("METRIC ang_r0=" + parts[0]);
+print("METRIC ang_r1=" + parts[1]);
+print("METRIC ord_r0=" + parts[2]);
+print("METRIC kymo_vel=" + parts[3]);
+print("METRIC rt_rows=" + rtRows);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_232,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises RoiManager + Batch 40 directionality_histogram & build_kymograph",
+    ),
+    MacroSpec(
+        id="233_volume_make_isotropic_and_ortho_views",
+        category="Z-Stack & Profiling",
+        title="Anisotropic 3D volume make_isotropic_3d, resample_volume_3d, extract_ortho_slices & compose_ortho_view",
+        setup=_setup_233,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/aniso_233.tif");
+ret = runMacro("{WORKDIR}/ortho_233.py", "");
+parts = split(ret, "|");
+
+selectWindow("orthoview_233.tif");
+vw = getWidth();
+vh = getHeight();
+tifPath = "{WORKDIR}/orthoview_233.tif";
+saveAs("Tiff", tifPath);
+close("*");
+
+print("METRIC iso_z=" + parts[0]);
+print("METRIC iso_vw=" + parts[1]);
+print("METRIC iso_vd=" + parts[2]);
+print("METRIC res_z=" + parts[3]);
+print("METRIC ortho_xy_h=" + parts[4]);
+print("METRIC ortho_xz_h=" + parts[5]);
+print("METRIC view_w=" + vw);
+print("METRIC view_h=" + vh);
+print("METRIC tif_ok=" + File.exists(tifPath));
+''',
+        check=_check_233,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 make_isotropic_3d, resample_volume_3d, extract_ortho_slices & compose_ortho_view",
+    ),
+    MacroSpec(
+        id="234_volume_3d_angled_and_depth_projections",
+        category="Calibration & Figure Prep",
+        title="3D angled project_volume_3d, depth_coded_projection (fire/viridis) & Scale Bar Flatten panel",
+        setup=_setup_234,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/spheres_234.tif");
+ret = runMacro("{WORKDIR}/proj_234.py", "");
+parts = split(ret, "|");
+
+selectWindow("depth_fire_234.tif");
+dcBd = bitDepth();
+run("Scale Bar...", "width=5 height=2 font=12 color=White background=None location=[Lower Right] bold");
+run("Flatten");
+flatPath = "{WORKDIR}/depth_panel_234.tif";
+saveAs("Tiff", flatPath);
+close("*");
+
+print("METRIC proj_w=" + parts[0]);
+print("METRIC proj_h=" + parts[1]);
+print("METRIC mean_proj_max=" + parts[2]);
+print("METRIC shallow_r=" + parts[3]);
+print("METRIC shallow_b=" + parts[4]);
+print("METRIC deep_r=" + parts[5]);
+print("METRIC deep_b=" + parts[6]);
+print("METRIC vir_ok=" + parts[7]);
+print("METRIC dc_bd=" + dcBd);
+print("METRIC flat_ok=" + File.exists(flatPath));
+''',
+        check=_check_234,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 project_volume_3d & depth_coded_projection",
+    ),
+    MacroSpec(
+        id="235_volume_oblique_reslice_plane",
+        category="Z-Stack & Profiling",
+        title="Arbitrary-normal reslice_oblique_3d slab extraction & calibration verification",
+        setup=_setup_235,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/slab_235.tif");
+ret = runMacro("{WORKDIR}/oblique_235.py", "");
+parts = split(ret, "|");
+
+selectWindow("aligned_oblique_235.tif");
+getVoxelSize(vw, vh, vd, unit);
+close("*");
+
+print("METRIC ob_w=" + parts[0]);
+print("METRIC ob_h=" + parts[1]);
+print("METRIC aligned_mean=" + parts[2]);
+print("METRIC orthog_mean=" + parts[3]);
+print("METRIC aligned_min=" + parts[4]);
+print("METRIC vw=" + d2s(vw, 4));
+''',
+        check=_check_235,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 reslice_oblique_3d orthonormal plane slicing",
+    ),
+    MacroSpec(
+        id="236_volume_isotropic_morph3d_pipeline",
+        category="Batch Folder Processing",
+        title="Declarative YAML volume pipeline: make_isotropic_3d + compose_ortho_view + depth_coded_projection + morphology3d + QC",
+        setup=_setup_236,
+        ijm=r'''
+setBatchMode(true);
+ret = runMacro("{WORKDIR}/vol_pipe_236.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+Table.create("VolPipe_236");
+Table.set("IsoZ", 0, parseInt(parts[0]), "VolPipe_236");
+Table.set("Sphericity", 0, parseFloat(parts[2]), "VolPipe_236");
+csvPath = "{WORKDIR}/vol_pipe_236.csv";
+Table.save(csvPath, "VolPipe_236");
+
+print("METRIC iso_z=" + parts[0]);
+print("METRIC n_obj=" + parts[1]);
+print("METRIC sph0=" + parts[2]);
+print("METRIC dc_ok=" + parts[3]);
+print("METRIC qc_ok=" + File.exists("{WORKDIR}/qc_236.html"));
+print("METRIC rep_ok=" + File.exists("{WORKDIR}/report_236.json"));
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_236,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 volumes inside declarative YAML pipeline + morphology3d",
+    ),
+    MacroSpec(
+        id="237_bilateral_and_anisotropic_diffusion",
+        category="Morphology & Filtering",
+        title="Edge-preserving bilateral_filter_2d (manual/MAD) & Perona-Malik anisotropic_diffusion_2d (option 1 & 2)",
+        setup=_setup_237,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/step_noisy_237.tif");
+makeRectangle(2, 2, 22, 60);
+getStatistics(a, mRaw, mnRaw, mxRaw, stdRaw);
+run("Select None");
+
+ret = runMacro("{WORKDIR}/denoise_edge_237.py", "");
+parts = split(ret, "|");
+
+selectWindow("bilat_237.tif");
+makeRectangle(2, 2, 22, 60);
+getStatistics(a, mB, mnB, mxB, stdBilat);
+
+selectWindow("ad1_237.tif");
+makeRectangle(2, 2, 22, 60);
+getStatistics(a, mA1, mnA1, mxA1, stdAd1);
+close("*");
+
+print("METRIC std_raw=" + d2s(stdRaw, 3));
+print("METRIC std_bilat=" + d2s(stdBilat, 3));
+print("METRIC std_ad1=" + d2s(stdAd1, 3));
+print("METRIC edge_bilat=" + parts[0]);
+print("METRIC edge_ad1=" + parts[1]);
+print("METRIC std_b_auto=" + parts[2]);
+print("METRIC std_ad2=" + parts[3]);
+print("METRIC cal_ok=" + parts[4]);
+''',
+        check=_check_237,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 bilateral_filter_2d & anisotropic_diffusion_2d",
+    ),
+    MacroSpec(
+        id="238_non_local_means_and_anscombe_poisson",
+        category="Frequency & Filtering",
+        title="Vectorized non_local_means_2d & Generalized Anscombe VST + Makitalo-Foi Poisson-Gaussian denoising",
+        setup=_setup_238,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/poisson_238.tif");
+ret = runMacro("{WORKDIR}/nlm_ans_238.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+selectWindow("anscombe_238.tif");
+makeRectangle(4, 4, 40, 40);
+getStatistics(a, ijMean);
+close("*");
+
+print("METRIC rmse_raw=" + parts[0]);
+print("METRIC rmse_nlm=" + parts[1]);
+print("METRIC rmse_ans_nlm=" + parts[2]);
+print("METRIC rmse_ans_bil=" + parts[3]);
+print("METRIC rmse_ans_gau=" + parts[4]);
+print("METRIC mean_err=" + parts[5]);
+print("METRIC ij_mean=" + d2s(ijMean, 3));
+''',
+        check=_check_238,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 non_local_means_2d & anscombe_denoise",
+    ),
+    MacroSpec(
+        id="239_extended_depth_of_field_multifocus",
+        category="Z-Stack & Profiling",
+        title="Multi-focus extended_depth_of_field (Laplacian & Tenengrad softmax) fusion & float32 height map",
+        setup=_setup_239,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/edof_239.tif");
+ret = runMacro("{WORKDIR}/edof_239.py", "");
+parts = split(ret, "|");
+
+selectWindow("fused_239.tif");
+tifPath = "{WORKDIR}/fused_239.tif";
+saveAs("Tiff", tifPath);
+close("*");
+
+print("METRIC h_left=" + parts[0]);
+print("METRIC h_right=" + parts[1]);
+print("METRIC fused_sharp=" + parts[2]);
+print("METRIC slice2_sharp=" + parts[3]);
+print("METRIC slice6_sharp=" + parts[4]);
+print("METRIC tenen_ok=" + parts[5]);
+print("METRIC hmap_f32=" + parts[6]);
+print("METRIC tif_ok=" + File.exists(tifPath));
+''',
+        check=_check_239,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 40 extended_depth_of_field multi-focus fusion",
+    ),
+    MacroSpec(
+        id="240_b40_b41_multimodal_corpus_finale",
+        category="Results & Table Pipelines",
+        title="240-Macro Finale: optical_flow + smlm + profiling + volumes + denoise + YAML pipeline provenance",
+        setup=_setup_240,
+        ijm=r'''
+setBatchMode(true);
+ret = runMacro("{WORKDIR}/finale_240.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+xs = newArray(1, 2, 3, 4);
+ys = newArray(2, 4, 6, 8);
+Fit.doFit("Straight Line", xs, ys);
+fitR2 = Fit.rSquared();
+Plot.create("Finale_240", "Step", "Metric", xs, ys);
+Plot.show();
+close("*");
+
+Table.create("Finale_240");
+Table.set("EDOF_H", 0, parseFloat(parts[0]), "Finale_240");
+Table.set("Iso_Z", 0, parseInt(parts[1]), "Finale_240");
+Table.set("SMLM_Merged", 0, parseInt(parts[3]), "Finale_240");
+Table.set("Kymo_Vel", 0, parseFloat(parts[5]), "Finale_240");
+csvPath = "{WORKDIR}/finale_240.csv";
+Table.save(csvPath, "Finale_240");
+
+print("METRIC edof_h=" + parts[0]);
+print("METRIC iso_z=" + parts[1]);
+print("METRIC flow_spd=" + parts[2]);
+print("METRIC smlm_merged=" + parts[3]);
+print("METRIC frc_res=" + parts[4]);
+print("METRIC kymo_vel=" + parts[5]);
+print("METRIC dom_ang=" + parts[6]);
+print("METRIC sha_len=" + parts[7]);
+print("METRIC extra_ok=" + parts[8]);
+print("METRIC fit_r2=" + d2s(fitR2, 6));
+print("METRIC yaml_ok=" + File.exists("{WORKDIR}/finale_240.yaml"));
+print("METRIC qc_ok=" + File.exists("{WORKDIR}/qc_240.html"));
+print("METRIC rep_ok=" + File.exists("{WORKDIR}/report_240.json"));
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_240,
+        fiji_compatible=False,
+        fiji_skip_reason="240-macro Batch 40 + Batch 41 full multimodal corpus finale",
+    ),
 )
 
 
@@ -17777,7 +19669,7 @@ def format_fiji_comparison(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the 220-macro PyFiji bioimaging corpus.")
+    parser = argparse.ArgumentParser(description="Run the 240-macro PyFiji bioimaging corpus.")
     parser.add_argument("--compare-fiji", action="store_true", help="Compare pure-IJ1 subset with headless ImageJ 1.54p via jjs.")
     parser.add_argument("--filter", default="", help="Only run macros whose id or category contains this substring.")
     parser.add_argument("--no-mem", action="store_true", help="Skip second-pass tracemalloc peak memory measurement.")
