@@ -2250,13 +2250,14 @@ class Roi:
             self.x, self.y, self.width, self.height = int_bounds(nbx, nby, nbw, nbh, True)
             self.bounds = (nx1, ny1, nx2, ny2)
             return
-        if int(x) == x and int(y) == y:                           # Roi.java:275
+        from pyfiji.ij1.java_math import cast_int
+        ix, iy = cast_int(x), cast_int(y)
+        if ix == x and iy == y:                                   # Roi.java:275
             old_bx, old_by = self._float_base()
-            ix, iy = int(x), int(y)
             if self.bounds is not None:                           # Roi.java:260-269
                 dx_f = x - old_bx
                 dy_f = y - old_by
-                if not old_bx.is_integer() or not old_by.is_integer():
+                if cast_int(old_bx) != old_bx or cast_int(old_by) != old_by:
                     self.width = int(math.ceil(self.bounds[2]))
                     self.height = int(math.ceil(self.bounds[3]))
                 self.bounds = (float(ix), float(iy), float(self.bounds[2]), float(self.bounds[3]))
@@ -2277,11 +2278,7 @@ class Roi:
         old_bx, old_by = self._float_base()
         dx_f = x - old_bx
         dy_f = y - old_by
-        ix, iy = int(x), int(y)
-        if self.bounds is not None:                               # Roi.java:277-284
-            if not (x - self.bounds[0]).is_integer() or not (y - self.bounds[1]).is_integer():
-                self.width = int(math.ceil(self.bounds[0] + self.bounds[2])) - ix
-                self.height = int(math.ceil(self.bounds[1] + self.bounds[3])) - iy
+        if self.bounds is not None:                               # Roi.java:274,277-284
             self.bounds = (x, y, float(self.bounds[2]), float(self.bounds[3]))
         else:                                                     # Roi.java:285-288
             self.bounds = (x, y, float(self.width), float(self.height))

@@ -115,10 +115,18 @@ def _float_bounds(xs, ys):
 def _scale_shape(roi, xscale: float, yscale: float, centered: bool):
     """`RoiScaler.scaleShape`, `RoiScaler.java:123-142`."""
     rx, ry, rw, rh = roi.bounds_rect()                          # :124
-    new_path = shape_roi.Path(winding=roi.shape.winding)        # :125-131
+    shape = roi.shape
+    if shape is None:
+        shape = shape_roi.Path()
+        shape.move_to(0.0, 0.0)
+        shape.line_to(float(rw), 0.0)
+        shape.line_to(float(rw), float(rh))
+        shape.line_to(0.0, float(rh))
+        shape.close_path()
+    new_path = shape_roi.Path(winding=shape.winding)            # :125-131
     tx = 0.0 if centered else float(rx)
     ty = 0.0 if centered else float(ry)
-    for seg in roi.shape.segments:
+    for seg in shape.segments:
         op = seg[0]
         if op == "Z":
             new_path.close_path()

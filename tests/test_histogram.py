@@ -1131,4 +1131,6 @@ def test_the_list_button_runs_and_the_other_four_raise_by_their_own_names(app):
     finally:
         window.remove_listeners()
     assert window.live_mode() is False
+    import threading
+    assert not any(t.name == "Live Histogram" and t.is_alive() for t in threading.enumerate())
     assert histogram_window.NOT_TRANSCRIBED == {}
