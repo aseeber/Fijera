@@ -786,8 +786,11 @@ def test_the_straight_line_fit_is_the_only_one_and_the_rest_name_the_minimizer()
     cf.do_fit(curve_fitter.POLY2)
     assert cf.get_num_params() == 3
     assert cf.get_params()[:3] == pytest.approx([0.0, 0.0, 1.0], abs=1e-4)
-    with pytest.raises(NotTranscribed, match="doCustomFit"):
-        cf.do_custom_fit("y = a + b*x")
+    # `doCustomFit` is now transcribed and runs the macro-string formula through `Minimizer`.
+    cf_custom = curve_fitter.CurveFitter([1.0, 2.0, 3.0], [1.0, 4.0, 9.0])
+    n_params = cf_custom.do_custom_fit("y = a + b*x")
+    assert n_params == 2
+    assert cf_custom.get_params()[:2] == pytest.approx([-10.0 / 3.0, 4.0], abs=1e-3)
     cf.do_fit(curve_fitter.STRAIGHT_LINE)
     assert cf.linear_regression_used is True
     assert cf.num_regression_params == cf.num_params == 2

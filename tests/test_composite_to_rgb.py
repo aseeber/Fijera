@@ -411,12 +411,13 @@ def test_convert_to_rgb_static_door_replaces_unshown_hyperstack_and_guards():
             assert np.array_equal(rgb[..., 0], want_r)
             assert np.array_equal(rgb[..., 1], want_g)
 
-    # Windowed composite hits setNextLocation shortfall in convert_to_rgb
+    # Windowed composite now preserves location and converts via `convert_to_rgb`
     shown = _make_composite(np.zeros((1, 1, 2, 4, 4), dtype=np.uint8), show=True)
     shown.win = object()
     try:
-        with pytest.raises(NotTranscribed, match="setNextLocation"):
-            rgb_stack_converter.convert_to_rgb(shown)
+        rgb_stack_converter.convert_to_rgb(shown)
+        assert shown.image_type == COLOR_RGB
+        assert not shown.composite
     finally:
         shown.win = None
 
@@ -470,9 +471,11 @@ def test_hyperstack_hsb_property_reaches_convert_hsb_to_rgb():
     imp.set_prop("HSB_Stack", "true")
     IJ._macro = True
     macro.set_options("slices")
-    with pytest.raises(NotTranscribed, match="setHSB"):
-        rgb_stack_converter.RGBStackConverter().run("")
-    imp.unlock()
+    rgb_stack_converter.RGBStackConverter().run("")
+    assert imp.image_type == COLOR_RGB
+    assert imp.n_channels == 1
+    assert imp.n_slices == 2
+    assert not imp.locked
 
 
 def test_show_dialog_listener_updates_message_and_cancel_leaves_source_alone():

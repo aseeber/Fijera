@@ -432,9 +432,9 @@ def test_the_tool_arm_refuses_by_name_inside_a_row_that_runs():
     arm — #527's shape.
     """
     listener = event_listener.EventListener()
-    with pytest.raises(NotTranscribed) as excinfo:
-        listener.event_occurred(event_listener.TOOL_CHANGED)
-    assert "getToolName" in str(excinfo.value)
+    before = len(IJ.logs)
+    listener.event_occurred(event_listener.TOOL_CHANGED)
+    assert IJ.logs[before:] == [event_listener.tool_changed(IJ.get_tool_name())]
 
     before = len(IJ.logs)
     listener.event_occurred(event_listener.FOREGROUND_COLOR_CHANGED)

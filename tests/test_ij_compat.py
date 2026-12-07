@@ -244,8 +244,7 @@ def test_ij_and_image_plus_api(tmp_path: pathlib.Path) -> None:
     finally:
         imp.close()
 
-    with pytest.raises(_ij1_shortfall.NotTranscribed):
-        WindowManager.closeAllWindows()
+    assert WindowManager.closeAllWindows() is True
 
     IJ.error("CompatTest", "expected message")
     assert IJ.getErrorMessage() == "expected message"

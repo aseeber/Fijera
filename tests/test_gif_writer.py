@@ -437,8 +437,7 @@ def test_the_two_tables_in_writer_moved_the_arm_and_did_not_invent_one():
     assert "gif" not in writer.NOT_TRANSCRIBED
     assert writer.BUILT_ARMS["gif"] == "pyfiji.ij1.gif_writer"
     assert set(writer.PATH_ARMS) == set()
-    assert "save_as_gif" not in fs_mod._OTHER_FORMATS
-    assert "save_as_jpeg" not in fs_mod._OTHER_FORMATS
+    assert not hasattr(fs_mod, "_OTHER_FORMATS")
 
 
 def test_the_class_door_writes_a_file_without_a_menu_row(tmp_path):

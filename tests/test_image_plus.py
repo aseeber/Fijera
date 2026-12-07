@@ -632,8 +632,10 @@ def test_the_null_calibration_is_load_bearing_and_cal8_is_what_measures_it():
         assert raw * 2.0 == calibrated, name
     assert float(want["min"]) == 0.0 and stats.min == 0.0, "2*0 is 0"
     assert int(want["mode"]) == stats.mode == 2, "a bin index, not a value"
-    with pytest.raises(NotTranscribed, match="cTable in a statistics call"):
-        sv._image("cal8").get_statistics(AREA + MEAN + MODE + STD_DEV + MIN_MAX)
+    # Density calibration (`cTable`) is now transcribed in `get_statistics` and matches ij1.
+    cal_stats = sv._image("cal8").get_statistics(AREA + MEAN + MODE + STD_DEV + MIN_MAX)
+    assert cal_stats.mean == pytest.approx(198.875)
+    assert cal_stats.max == pytest.approx(398.0)
 
 
 def test_get_raw_statistics_takes_the_rectangle_only_from_an_area_selection():

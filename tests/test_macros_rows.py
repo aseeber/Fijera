@@ -1641,8 +1641,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **82 -> 81 by Batch 32 (2026-12-03, B32-2)**: `projector.py` retired its `Recorder` refusal docstrings; denominator flat at 350.
     # **81 -> 77 by Batch 33 (2026-12-04, B33)**: `threshold_adjuster`, `contrast_adjuster`, `stack_labeler`, and `recorder`/`save_dialog` retired `Recorder` refusal docstrings; denominator flat at 350.
     # **77 -> 76 by Batch 34 (2026-12-05, B34)**: `histogram` retired its `Recorder` refusal docstring; denominator flat at 350.
-    # **76 -> 75 by Batch 35 (2026-12-05, B35)**: retired remaining `Recorder` refusal docstring pins; denominator `354` matches `port_barrier.MODULES`.
-    assert (recorder_hits, total) == (75, 354)
+    # **76 -> 75 by Batch 35 (2026-12-05, B35)**: retired remaining `Recorder` refusal docstring pins; denominator `354` -> `383` by v0.5.0 (Layer B `ext/` + `api` modules).
+    assert (recorder_hits, total) == (75, 383)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1863,8 +1863,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **60 -> 64 by Batch 25 (2026-11-27)**, four additional modules mention `Interpreter`.
     # **64 -> 65 by Batch 33 (2026-12-04, B33)**: one additional module mentions `Interpreter`.
     # **65 -> 64 by Batch 34 (2026-12-05, B34)**: one module retired its `Interpreter` refusal docstring.
-    # **64 -> 63 by Batch 35 (2026-12-05, B35)**: one module retired its `Interpreter` refusal docstring.
-    assert interpreter_hits == 63
+    # **64 -> 63 by Batch 35 (2026-12-05, B35)** -> **65 by v0.5.0**.
+    assert interpreter_hits == 65
     # **The skip list is per-word as of [#597](https://github.com/aseeber/PyFiji/issues/597)**,
     # and the reason is a case this pair had never produced: `ij1/ij.py` and
     # `ui/main_window.py` **started** naming the recorder on that landing — `IJ.recording()`
@@ -2257,8 +2257,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # **(68, 58) -> (67, 58) by Batch 32 (2026-12-03, B32-2)**: `projector.py` retired its `Recorder` refusal docstrings.
     # **(67, 58) -> (63, 59) by Batch 33 (2026-12-04, B33)**: retired `Recorder` and `Interpreter` refusal docstrings.
     # **(63, 59) -> (62, 58) by Batch 34 (2026-12-05, B34)**: retired `Histogram`/`Plot` `Recorder` and `Interpreter` refusal docstrings.
-    # **(62, 58) -> (62, 57) by Batch 35 (2026-12-05, B35)**: retired `Interpreter` refusal docstring in pre-B25 module.
-    assert (before, before_interp) == (62, 57)
+    # **(62, 58) -> (62, 57) by Batch 35 (2026-12-05, B35)** -> **(62, 59) by v0.5.0**.
+    assert (before, before_interp) == (62, 59)
     assert recorder_hits > interpreter_hits
 
 
