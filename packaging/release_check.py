@@ -70,6 +70,11 @@ PUBLIC_DISPLAY_FREE_MODULES = (
     "pyfiji.ext.filaments",
     "pyfiji.ext.segmentation",
     "pyfiji.ext.pipeline",
+    "pyfiji.ext.optical_flow",
+    "pyfiji.ext.smlm",
+    "pyfiji.ext.profiling",
+    "pyfiji.ext.volumes",
+    "pyfiji.ext.denoise",
     "ij",
 )
 
