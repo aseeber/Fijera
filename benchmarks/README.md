@@ -1,13 +1,16 @@
 # PyFiji Real-World ImageJ (`.ijm`) Macro Corpus & Benchmarks
 
-`benchmarks/macro_corpus.py` exercises **100 realistic community bioimaging macros** written in
+`benchmarks/macro_corpus.py` exercises **240 realistic community bioimaging macros** written in
 ImageJ's macro language (`.ijm`) against deterministically generated synthetic microscopy images
 in temporary directories (no binary fixtures committed to git, no GUI windows opened, isolated prefs).
 `benchmarks/api_bench.py` complements the macro corpus with a pure display-free (zero `PySide6`)
-Python API & I/O benchmark suite covering `to_numpy`, `TiffVirtualStack`, `labels_to_rois` /
-`rois_to_labels`, `save_ome_tiff`, and `run_batch_folder`.
+**22-benchmark** Python API & I/O benchmark suite (`5` core + `17` Layer-B bioimaging) covering
+`to_numpy`, `TiffVirtualStack`, `labels_to_rois` / `rois_to_labels`, `save_ome_tiff`,
+`run_batch_folder`, and the cleanroom Layer-B bioimaging workflows.
 
-## Coverage (8 Bioimaging Categories, 100 Macros)
+## Coverage (12 Bioimaging Categories, 240 Macros)
+
+Macros `01–100` cover core ImageJ 1.x nuclei/cell counting, multi-channel ratios, Z-stacks, ROI Manager, batch folder processing, calibration, morphology, and macro idioms; macros `101–240` extend coverage across Layer-B bioimaging workflows (3D morphology & watershed, colocalization & Costes, LAP tracking, RL-TV/Wiener deconvolution, spectral unmixing/FRET/FRAP, 2D stitching & rigid registration, Frangi/Dijkstra filament tracing, cytoplasm Voronoi & GLCM texture, declarative pipelines, optical flow/PIV, SMLM, kymograph/structure-tensor profiling, isotropic 3D volumes, EDOF/NLM denoising, calcium timeseries, pathology H-score, local thickness/trabecular/Sholl/fractal morphometry, trainable pixel/object classification, and Fourier/wavelets/phasors/TIE).
 
 1. **Nuclei & Cell Counting (01–04, 26–27, 48, 55, 61, 75, 77, 83, 91, 98):** `Subtract Background...`, `Gaussian Blur...`,
    `getList("threshold.methods")`, `setAutoThreshold` (`Otsu`, `Triangle`, `Huang`, `Li`, `Moments`, `Yen`), `Auto Threshold`
@@ -95,17 +98,17 @@ Run these from the repository root with the virtual environment active. (Inside 
 `git worktree`, also point `PYTHONPATH` at the worktree's `src/` — see
 [`CONTRIBUTING.md`](../CONTRIBUTING.md).)
 
-Run the full 100-macro PyFiji benchmark:
+Run the full 240-macro PyFiji benchmark:
 
 ```bash
 python benchmarks/macro_corpus.py
 ```
 
-Run the pure display-free Python API & I/O benchmark suite (Markdown table or JSON):
+Run the pure display-free Python API & I/O benchmark suite (Markdown table or JSON across all 22 benchmarks):
 
 ```bash
-python benchmarks/api_bench.py
-python benchmarks/api_bench.py --json
+python benchmarks/api_bench.py --suite all
+python benchmarks/api_bench.py --suite all --json
 ```
 
 Run with matched headless ImageJ 1.54p (`jjs -J-Djava.awt.headless=true` against
@@ -121,10 +124,34 @@ Run the fast CI pytest suite (no `jjs`, no tracemalloc second pass, completes in
 python -m pytest -q -p no:cacheprovider tests/test_macro_corpus.py
 ```
 
-## Measured Results (2026-11-27, Windows 11, Python 3.10 + NumPy/Pillow/tifffile)
+## Measured Results (`v0.5.0`, 2026-12-07, Windows 11, Python 3.10 + NumPy 2.2.6)
 
 Wall-clock time is measured in pass 1 without `tracemalloc` overhead; peak Python heap memory
 (`tracemalloc.get_traced_memory()[1]`) is measured in an isolated second pass.
+
+### 240-Macro Corpus Summary by Category (`benchmarks/macro_corpus.py`)
+
+| Category | Macros | Passed | Wall (ms) | Max Peak RAM (KB) |
+| --- | ---: | ---: | ---: | ---: |
+| Nuclei & Cell Counting | 23 | 23/23 | 2204.4 | 1594.9 |
+| Multi-Channel & Ratio | 26 | 26/26 | 3219.5 | 1286.3 |
+| Z-Stack & Profiling | 30 | 30/30 | 1752.4 | 3135.2 |
+| ROI Manager Batch | 20 | 20/20 | 518.6 | 2281.6 |
+| Batch Folder Processing | 27 | 27/27 | 2148.0 | 2277.8 |
+| Calibration & Figure Prep | 27 | 27/27 | 1060.7 | 7791.0 |
+| Morphology & Filtering | 21 | 21/21 | 1296.2 | 5982.8 |
+| Macro Language Idioms | 25 | 25/25 | 665.7 | 2318.8 |
+| Frequency & Filtering | 7 | 7/7 | 335.4 | 2161.9 |
+| Stacks & Time-Lapse | 14 | 14/14 | 1036.3 | 2267.0 |
+| Segmentation & Thresholding | 6 | 6/6 | 271.0 | 1639.6 |
+| Results & Table Pipelines | 14 | 14/14 | 1110.8 | 4484.2 |
+
+- **Pass rate (full corpus):** **240 / 240 (100%)**
+- **Cumulative PyFiji runtime (all 240 macros):** **15,619.0 ms** (~15.6 s total)
+- **Max per-macro peak `tracemalloc`:** **7,791.0 KB** (~7.6 MB)
+
+<details>
+<summary>Baseline per-macro breakdown for macros 01–100 (measured 2026-11-27)</summary>
 
 | # | Macro | Category | Status | Wall (ms) | Peak RAM (KB) | Summary |
 | --- | --- | --- | --- | ---: | ---: | --- |
@@ -229,23 +256,51 @@ Wall-clock time is measured in pass 1 without `tracemalloc` overhead; peak Pytho
 | 99 | `99_multichannel_composite_straighten_profile` | Multi-Channel & Ratio | PASS | 277.1 | 98.5 | bd=16, ch=2, h=4, c1=400, c2=900, prof=29 |
 | 100 | `100_batch_folder_b26_end_to_end_qc_milestone` | Batch Folder Processing | PASS | 45.0 | 243.2 | fovs=3, obj=9, rows=3, csv=1, id=1 |
 
-- **Pass rate:** **100 / 100 (100%)**
-- **Cumulative PyFiji runtime (all 100 macros):** **9,730.4 ms** (~9.7 s total)
-- **Max per-macro peak `tracemalloc`:** **2,018.9 KB** (~2.0 MB)
+- **Pass rate (01–100 baseline):** **100 / 100 (100%)**
+- **Cumulative PyFiji runtime (01–100 baseline):** **9,730.4 ms** (~9.7 s total)
+- **Max per-macro peak `tracemalloc` (01–100 baseline):** **2,018.9 KB** (~2.0 MB)
 
-## Python API & I/O Benchmarks (`benchmarks/api_bench.py`)
+</details>
 
-Measured display-free (`PySide6` never imported) on synthetic 2D/3D/5D microscopy buffers:
+## Python API & I/O Benchmarks (`benchmarks/api_bench.py --suite all`)
+
+Measured display-free (`PySide6` never imported) on synthetic 2D/3D/5D microscopy buffers (`v0.5.0`, 2026-12-07):
 
 | Benchmark | Operation | Wall (ms) | Throughput / Speedup | Peak RAM (KB) | Notes |
 | --- | --- | ---: | --- | ---: | --- |
-| `to_numpy_zero_copy` | `api.to_numpy(16x256x256 u16, copy=False)` | 0.00 | 222.9x faster vs copy (0.499 ms) | 0.1 | `shares_memory=True`, `view_peak=0.1 KB` (2048 KB buffer) |
-| `tiff_virtual_stack_o1` | `open_image(50x256x256 u16, virtual=True)` + slice 25 | 9.84 | 37.4x lower peak RAM vs eager (12860 KB) | 343.6 | 50 slices (6400 KB on disk), `cached=2` slice |
-| `labels_rois_roundtrip` | `labels_to_rois` + `rois_to_labels` (256x256, 25 objects) | 1137.01 | 22.0 ROIs/s (round-trip) | 653.6 | 25/25 exact pixel-identical round-trip |
-| `save_ome_tiff` | `api.save_ome_tiff(2x8x2x128x128 u16, 1.0 MiB)` | 10.83 | 92.31 MiB/s | 120.3 | 32 planes written (1030.1 KB on disk) |
-| `run_batch_folder` | `run_batch_folder(10x 128x128 TIFF, threshold+mask+measure)` | 131.87 | 75.8 files/s | 673.5 | 10/10 succeeded |
+| `to_numpy_zero_copy` | `api.to_numpy(16x256x256 u16, copy=False)` | 0.00 | 190.6x faster vs copy (0.419 ms) | 0.1 | `shares_memory=True`, `view_peak=0.1 KB` (2048 KB buffer) |
+| `tiff_virtual_stack_o1` | `open_image(50x256x256 u16, virtual=True)` + slice 25 | 9.77 | 37.0x lower peak RAM vs eager (12864 KB) | 347.8 | 50 slices (6400 KB on disk), `cached=2` slice |
+| `labels_rois_roundtrip` | `labels_to_rois` + `rois_to_labels` (256x256, 25 objects) | 82.97 | 301.3 ROIs/s (round-trip) | 800.3 | 25/25 exact pixel-identical round-trip |
+| `save_ome_tiff` | `api.save_ome_tiff(2x8x2x128x128 u16, 1.0 MiB)` | 6.40 | 156.33 MiB/s | 141.5 | 32 planes written (1030.1 KB on disk) |
+| `run_batch_folder` | `run_batch_folder(10x 128x128 TIFF, threshold+mask+measure)` | 110.52 | 90.5 files/s | 590.4 | 10/10 succeeded |
+| `colocalize` | `api.colocalize(128x128 dual-channel puncta + mask)` | 12.41 | 1.32 MPix/s | 837.5 | r=0.966, M1=1.000, M2=1.000 |
+| `track_spots` | `api.track_spots(8x96x96 2D+T, 5 moving spots)` | 20.24 | 395.2 frames/s | 1278.1 | 5/5 full 8-frame tracks |
+| `deconvolve_rl` | `api.deconvolve_rl(96x96, 11x11 PSF, 10 iters)` | 11.42 | 875.8 iters/s | 1050.9 | bead peak 37.2 -> 88.1 |
+| `segment_nuclei` | `api.segment_nuclei(128x128 u16, 4 touching pairs)` | 55.78 | 0.29 MPix/s | 1773.1 | 8/8 nuclei separated |
+| `stitch_grid` | `api.stitch_grid(2x2 tiles @ 80x80, 25% overlap)` | 20.27 | 197.3 tiles/s | 2163.4 | canvas=140x140, rms=0.000 |
+| `morphology3d` | `api.erode_3d + analyze_morphology_3d (24x64x64, 4 blobs)` | 8.14 | 12.08 MVox/s | 3113.9 | 4 objects, eroded 3700 -> 2284 vox |
+| `pipeline` | `api.run_pipeline(4-step YAML: open+shade+segment+save)` | 102.80 | 38.9 steps/s | 915.9 | 4 steps, 4 nuclei, TIFF saved |
+| `optical_flow` | `api.optical_flow_pyramid + flow_kinematics (64x64, 3 levels)` | 19.68 | 0.21 MPix/s | 1134.0 | mean_speed=1.110, max_speed=2.393 |
+| `smlm_localize` | `api.localize_emitters + render_superres (3x64x64 -> 128x128)` | 41.69 | 287.8 locs/s | 1294.6 | 12 emitters -> 128x128 SR, peak=1.58 |
+| `kymograph_orientation` | `api.build_kymograph + structure_tensor_orientation (16x64x64)` | 8.28 | 1931.4 frames/s | 700.3 | kymo=16x53, max_coherency=1.000 |
+| `volumes_3d` | `api.make_isotropic_3d + depth_coded_projection (8x64x64)` | 4.53 | 14.46 MVox/s | 2902.2 | iso=16x64x64 -> 64x64 RGB |
+| `denoise_edof` | `api.bilateral_filter_2d + extended_depth_of_field (6x64x64)` | 12.74 | 1.93 MPix/s | 1172.8 | fused=64x64, z_range=[0.00, 5.00] |
+| `timeseries` | `correct_bleaching + compute_dff + deconvolve_calcium_ar1` | 25.89 | 20083 samples/s | 1310.2 | bleach drift=0.00%, 4x120 AR(1) deconvolved |
+| `pathology` | `unmix_stains + macenko + quantify_stain_hscore (128x128 RGB)` | 7.27 | 2.25 MPix/s | 2774.2 | H-score=150.0, 4 nuclei graded |
+| `morphometry` | `local_thickness_3d + euler_characteristic + fractal_lacunarity (16x32x32)` | 18.63 | 0.88 MVox/s | 1770.8 | max_diam=12.17, chi=1, FD=1.36 |
+| `classify` | `train_pixel_classifier + predict_pixel_labels (64x64, 15 trees)` | 33.07 | 123.8 kPix/s | 1092.2 | acc=0.962, trees=15, feats=6 |
+| `fourier` | `destripe_fourier_2d + atrous_2d + compute_phasor (128x128 + 32x32x32)` | 8.67 | 5.67 MPix/s | 2532.6 | stripe_sd 17.7->3.2, g=0.433, s=0.449 |
 
-- **Display-free (`PySide6` imported = `False`):** **5 / 5 passed** | Total wall time: **1,289.6 ms**
+- **Display-free (`PySide6` imported = `False`):** **22 / 22 passed** | Total wall time: **621.2 ms** (warmed; **755.7 ms** fresh process)
+
+### `v0.5.0` Hot-Path Optimization Summary (Before vs After)
+
+| Target | Before Wall (ms) | After Wall (ms) | Speedup | Notes |
+| --- | ---: | ---: | ---: | --- |
+| `labels_rois_roundtrip` (`api.py`) | 1171.37 | 82.97 (34.9 warmed) | 14.1x (33.6x warmed) | Tight bbox crop + `roi.set_location` + vectorized label bbox pass |
+| `timeseries` (`deconvolve_calcium_ar1`) | 210.95 | 25.89 | 8.1x | BLAS Gram matrix (`T <= 1024`) + padded `rfft` (`T > 1024`) |
+| `morphometry` (`local_thickness_3d` + `distance_transform_3d`) | 97.29 | 18.63 | 5.2x | Ball dominance pruning + cropped/vectorized 3D EDT (`4180.5 -> 1770.8 KB`) |
+| **Combined 22-benchmark suite** | **2034.3** | **621.2** | **3.27x** | Fresh-process run: `688.8–755.7 ms` |
 
 ## Headless ImageJ 1.54p (`ij-1.54p.jar`) Parity & Runtime Comparison
 

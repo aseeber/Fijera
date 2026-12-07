@@ -234,7 +234,10 @@ jobs:
             tests/test_fourier_b41.py \
             tests/test_dicom_bench_b41.py \
             tests/test_api_b41_parity.py \
-            tests/test_macro_corpus_b41.py
+            tests/test_macro_corpus_b41.py \
+            tests/test_bioimaging_suite_plugin.py \
+            tests/test_layer_b_validation.py \
+            tests/test_perf_b42.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})

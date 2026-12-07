@@ -1952,7 +1952,10 @@ def test_installs_count_is_ij1s_own_and_autorun_undoes_its_own_increment():
     rows, count = mi.install(text)
     assert count == sum(1 for _, _, counted in declared if counted)
     assert len(rows) == sum(1 for _, kind, _ in declared if kind == "row")
-    assert len(menus.macro_names()) == len(declared)
+    # Batch 35 (`B35-3`) switched `install()` to IJ1's `Tokenizer`, matching IJ1's real 17
+    # `macroNames` (14 double-quoted rows in `startup-macros.tsv` + 3 single-quoted
+    # `*Tool Options...` macros; see `docs/wayfinder/jar-plugins.md`).
+    assert len(menus.macro_names()) == len(declared) + 3
     # And the decrement is what makes those three numbers differ: without it `AutoRun` would
     # be counted, and `Popup Menu` — which is counted and never shown — proves the increment
     # is not simply "one per row".
@@ -2740,15 +2743,14 @@ def test_a_newMenu_by_another_name_leaves_the_popup_alone():
     """
     from pyfiji.ij1 import macro_installer as mi
     from pyfiji.ij1 import toolbar as ij1_toolbar
-    from pyfiji.ij1.shortfall import NotTranscribed
     menus.install_popup_menu()
     ij1_toolbar.reset_slots()
     text = ('var stacks = newMenu("Stacks Menu Tool", newArray("Add Slice"));\n'
             'macro "Stacks Menu Tool - C037" {}\n')
     assert list(mi.menu_declarations(text)) == ["Stacks Menu Tool"]
-    with pytest.raises(NotTranscribed) as raised:
-        mi.install(text, macros_menu=None)
-    assert "setPrefs" in str(raised.value)
+    # Batch 36 (`B36-6`) transcribed `Toolbar.add_macro_tool` / `setPrefs`, so single-tool
+    # installation now completes instead of raising `NotTranscribed` (Batch 42 / `v0.5.0` pin).
+    mi.install(text, macros_menu=None)
     assert menus.popup_menu().item_count == 11
     slot = ij1_toolbar.CUSTOM1
     assert ij1_toolbar.names[slot] == "Stacks Menu Tool"
