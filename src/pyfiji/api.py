@@ -60,6 +60,32 @@ plugins:
   * `bilateral_filter_2d` / `anisotropic_diffusion_2d` / `non_local_means_2d` /
     `anscombe_denoise` / `extended_depth_of_field`: edge-preserving denoising
     (bilateral, Perona-Malik, NLM, Generalized Anscombe VST) and multi-focus EDOF.
+  * `correct_bleaching` / `deflicker_stack` / `extract_roi_traces` / `compute_dff` /
+    `detect_transients` / `deconvolve_calcium_ar1` / `correlate_traces`:
+    photobleaching correction, stack deflickering, neuropil-corrected ROI trace
+    extraction, dF/F0, transient detection, AR(1) spike deconvolution, and trace
+    correlation.
+  * `rgb_to_optical_density` / `optical_density_to_rgb` / `unmix_stains` /
+    `reconstruct_stain_rgb` / `estimate_stain_vectors_macenko` /
+    `normalize_stain_macenko` / `normalize_color_reinhard` /
+    `segment_tissue_foreground` / `quantify_stain_hscore`: brightfield pathology
+    optical density, Ruifrok/Macenko stain unmixing & normalization, Reinhard color
+    normalization, tissue segmentation, and H-score quantification.
+  * `local_thickness_2d` / `local_thickness_3d` / `euler_characteristic` /
+    `trabecular_metrics` / `anisotropy_mil` / `sholl_analysis` /
+    `fractal_lacunarity`: 2D/3D local thickness, Euler-Poincaré topology,
+    trabecular morphometry, MIL fabric anisotropy, Sholl arborization, and
+    box-counting fractal dimension & lacunarity.
+  * `extract_pixel_features_2d` / `extract_pixel_features_3d` /
+    `train_pixel_classifier` / `predict_pixel_probabilities` /
+    `predict_pixel_labels` / `train_object_classifier` /
+    `predict_object_classes` / `classifier_to_json` / `classifier_from_json`:
+    multi-scale pixel & object Random Forest classifiers and JSON serialization.
+  * `bandpass_filter_2d` / `destripe_fourier_2d` / `atrous_decompose_2d` /
+    `atrous_reconstruct_2d` / `wavelet_denoise_2d` / `gabor_filter_bank_2d` /
+    `compute_phasor` / `select_phasor_region` / `retrieve_phase_tie`: 2D FFT
+    bandpass & destriping, à trous wavelets & denoising, Gabor filter bank,
+    FLIM/spectral phasors, and TIE quantitative phase retrieval.
   * `active_image`, `open_image`, `save_ome_tiff`, `save_ome_zarr`, `save_nifti`,
     `save_mrc`, `save_nrrd`, `batch_process`, `run`: high-level I/O, session, and
     batch helpers.
@@ -220,6 +246,47 @@ __all__ = [
     "non_local_means_2d",
     "anscombe_denoise",
     "extended_depth_of_field",
+    "correct_bleaching",
+    "deflicker_stack",
+    "extract_roi_traces",
+    "compute_dff",
+    "detect_transients",
+    "deconvolve_calcium_ar1",
+    "correlate_traces",
+    "rgb_to_optical_density",
+    "optical_density_to_rgb",
+    "unmix_stains",
+    "reconstruct_stain_rgb",
+    "estimate_stain_vectors_macenko",
+    "normalize_stain_macenko",
+    "normalize_color_reinhard",
+    "segment_tissue_foreground",
+    "quantify_stain_hscore",
+    "local_thickness_2d",
+    "local_thickness_3d",
+    "euler_characteristic",
+    "trabecular_metrics",
+    "anisotropy_mil",
+    "sholl_analysis",
+    "fractal_lacunarity",
+    "extract_pixel_features_2d",
+    "extract_pixel_features_3d",
+    "train_pixel_classifier",
+    "predict_pixel_probabilities",
+    "predict_pixel_labels",
+    "train_object_classifier",
+    "predict_object_classes",
+    "classifier_to_json",
+    "classifier_from_json",
+    "bandpass_filter_2d",
+    "destripe_fourier_2d",
+    "atrous_decompose_2d",
+    "atrous_reconstruct_2d",
+    "wavelet_denoise_2d",
+    "gabor_filter_bank_2d",
+    "compute_phasor",
+    "select_phasor_region",
+    "retrieve_phase_tie",
 ]
 
 
@@ -3117,4 +3184,804 @@ def extended_depth_of_field(
         window_size=window_size,
         temperature=temperature,
         smooth_height_sigma=smooth_height_sigma,
+    )
+
+
+def correct_bleaching(
+    data: ImagePlus | np.ndarray,
+    *,
+    method: str = "exponential",
+    offset: float = 0.0,
+    background: float = 0.0,
+    clip: bool = True,
+):
+    """Correct photobleaching intensity decay across time-lapse frames."""
+    from pyfiji.ext.timeseries import correct_bleaching as _correct_bleaching
+
+    return _correct_bleaching(
+        data,
+        method=method,
+        offset=offset,
+        background=background,
+        clip=clip,
+    )
+
+
+def deflicker_stack(
+    data: ImagePlus | np.ndarray,
+    *,
+    mode: str = "multiplicative",
+    smooth_window: int = 5,
+    robust: bool = True,
+) -> np.ndarray | ImagePlus:
+    """Stabilize frame-to-frame excitation flicker against a smoothed temporal baseline."""
+    from pyfiji.ext.timeseries import deflicker_stack as _deflicker_stack
+
+    return _deflicker_stack(
+        data,
+        mode=mode,
+        smooth_window=smooth_window,
+        robust=robust,
+    )
+
+
+def extract_roi_traces(
+    data: ImagePlus | np.ndarray,
+    rois: Sequence[Roi] | np.ndarray,
+    *,
+    neuropil_radius: int = 0,
+    neuropil_gap: int = 2,
+    neuropil_factor: float = 0.7,
+    statistic: str = "mean",
+) -> dict[str, np.ndarray]:
+    """Extract raw and optional annular neuropil-corrected fluorescence traces per ROI."""
+    from pyfiji.ext.timeseries import extract_roi_traces as _extract_roi_traces
+
+    return _extract_roi_traces(
+        data,
+        rois,
+        neuropil_radius=neuropil_radius,
+        neuropil_gap=neuropil_gap,
+        neuropil_factor=neuropil_factor,
+        statistic=statistic,
+    )
+
+
+def compute_dff(
+    traces: np.ndarray | Sequence[float],
+    *,
+    method: str = "rolling_percentile",
+    window: int = 31,
+    percentile: float = 15.0,
+    baseline_frames: slice | int | Sequence[int] | np.ndarray | None = None,
+    smooth_f0_window: int = 0,
+    eps: float = 1e-9,
+    return_zscore: bool = False,
+) -> dict[str, np.ndarray]:
+    """Compute baseline `F0` and fractional fluorescence change `dF/F0 = (F - F0) / F0`."""
+    from pyfiji.ext.timeseries import compute_dff as _compute_dff
+
+    return _compute_dff(
+        traces,
+        method=method,
+        window=window,
+        percentile=percentile,
+        baseline_frames=baseline_frames,
+        smooth_f0_window=smooth_f0_window,
+        eps=eps,
+        return_zscore=return_zscore,
+    )
+
+
+def detect_transients(
+    traces: np.ndarray | Sequence[float],
+    *,
+    onset_sigma: float = 3.0,
+    offset_sigma: float = 1.0,
+    min_duration: int = 2,
+    min_separation: int = 2,
+    frame_rate_hz: float = 1.0,
+):
+    """Detect transient events using MAD noise estimation and hysteresis thresholding."""
+    from pyfiji.ext.timeseries import detect_transients as _detect_transients
+
+    return _detect_transients(
+        traces,
+        onset_sigma=onset_sigma,
+        offset_sigma=offset_sigma,
+        min_duration=min_duration,
+        min_separation=min_separation,
+        frame_rate_hz=frame_rate_hz,
+    )
+
+
+def deconvolve_calcium_ar1(
+    traces: np.ndarray | Sequence[float],
+    *,
+    gamma: float | None = None,
+    decay_tau_frames: float | None = None,
+    lam: float = 0.1,
+    max_iter: int = 200,
+    nonneg: bool = True,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Deconvolve AR(1) calcium traces into denoised calcium and inferred spike trains."""
+    from pyfiji.ext.timeseries import deconvolve_calcium_ar1 as _deconvolve_calcium_ar1
+
+    return _deconvolve_calcium_ar1(
+        traces,
+        gamma=gamma,
+        decay_tau_frames=decay_tau_frames,
+        lam=lam,
+        max_iter=max_iter,
+        nonneg=nonneg,
+    )
+
+
+def correlate_traces(
+    traces: np.ndarray | Sequence[float] | Sequence[Sequence[float]],
+    *,
+    max_lag: int = 0,
+    demean: bool = True,
+) -> dict[str, np.ndarray]:
+    """Compute zero-lag Pearson correlation and optional lagged cross-correlation matrices."""
+    from pyfiji.ext.timeseries import correlate_traces as _correlate_traces
+
+    return _correlate_traces(
+        traces,
+        max_lag=max_lag,
+        demean=demean,
+    )
+
+
+def rgb_to_optical_density(
+    image: np.ndarray | ImagePlus,
+    *,
+    white_level: float = 255.0,
+    eps: float = 1.0,
+) -> np.ndarray:
+    """Convert `(H, W, 3)` RGB array or `COLOR_RGB` `ImagePlus` to Beer-Lambert optical density."""
+    from pyfiji.ext.pathology import rgb_to_optical_density as _rgb_to_optical_density
+
+    return _rgb_to_optical_density(
+        image,
+        white_level=white_level,
+        eps=eps,
+    )
+
+
+def optical_density_to_rgb(
+    od: np.ndarray,
+    *,
+    white_level: float = 255.0,
+    dtype: str | np.dtype = "uint8",
+) -> np.ndarray:
+    """Convert `(H, W, 3)` optical density array back to clipped RGB intensities."""
+    from pyfiji.ext.pathology import optical_density_to_rgb as _optical_density_to_rgb
+
+    return _optical_density_to_rgb(
+        od,
+        white_level=white_level,
+        dtype=dtype,
+    )
+
+
+def unmix_stains(
+    image: np.ndarray | ImagePlus,
+    *,
+    stain: str = "H&E",
+    stain_matrix: np.ndarray | Sequence[Sequence[float]] | None = None,
+    white_level: float = 255.0,
+    nonneg: bool = False,
+):
+    """Deconvolve brightfield RGB image into stain concentrations using Ruifrok & Johnston OD vectors."""
+    from pyfiji.ext.pathology import unmix_stains as _unmix_stains
+
+    return _unmix_stains(
+        image,
+        stain=stain,
+        stain_matrix=stain_matrix,
+        white_level=white_level,
+        nonneg=nonneg,
+    )
+
+
+def reconstruct_stain_rgb(
+    stain_concentration: np.ndarray,
+    stain_vector: np.ndarray | Sequence[float],
+    *,
+    white_level: float = 255.0,
+) -> np.ndarray:
+    """Render an isolated single-stain `(H, W)` concentration channel as `(H, W, 3)` `uint8` RGB."""
+    from pyfiji.ext.pathology import reconstruct_stain_rgb as _reconstruct_stain_rgb
+
+    return _reconstruct_stain_rgb(
+        stain_concentration,
+        stain_vector,
+        white_level=white_level,
+    )
+
+
+def estimate_stain_vectors_macenko(
+    image: np.ndarray | ImagePlus,
+    *,
+    white_level: float = 255.0,
+    od_threshold: float = 0.15,
+    alpha: float = 1.0,
+) -> np.ndarray:
+    """Estimate dominant 2-stain OD vectors + orthogonal 3rd vector via Macenko SVD angular percentiles."""
+    from pyfiji.ext.pathology import (
+        estimate_stain_vectors_macenko as _estimate_stain_vectors_macenko,
+    )
+
+    return _estimate_stain_vectors_macenko(
+        image,
+        white_level=white_level,
+        od_threshold=od_threshold,
+        alpha=alpha,
+    )
+
+
+def normalize_stain_macenko(
+    source: np.ndarray | ImagePlus,
+    *,
+    reference: np.ndarray | ImagePlus | None = None,
+    target_vectors: np.ndarray | Sequence[Sequence[float]] | None = None,
+    white_level: float = 255.0,
+    od_threshold: float = 0.15,
+    alpha: float = 1.0,
+    return_image_plus: bool = False,
+) -> np.ndarray | ImagePlus:
+    """Normalize source brightfield stain colors and intensities using Macenko decomposition."""
+    from pyfiji.ext.pathology import normalize_stain_macenko as _normalize_stain_macenko
+
+    return _normalize_stain_macenko(
+        source,
+        reference=reference,
+        target_vectors=target_vectors,
+        white_level=white_level,
+        od_threshold=od_threshold,
+        alpha=alpha,
+        return_image_plus=return_image_plus,
+    )
+
+
+def normalize_color_reinhard(
+    source: np.ndarray | ImagePlus,
+    reference: np.ndarray | ImagePlus,
+    *,
+    mask: np.ndarray | ImagePlus | tuple[Any, Any] | None = None,
+    return_image_plus: bool = False,
+) -> np.ndarray | ImagePlus:
+    """Match color statistics in Ruderman `l-alpha-beta` space from `source` to `reference`."""
+    from pyfiji.ext.pathology import (
+        normalize_color_reinhard as _normalize_color_reinhard,
+    )
+
+    return _normalize_color_reinhard(
+        source,
+        reference,
+        mask=mask,
+        return_image_plus=return_image_plus,
+    )
+
+
+def segment_tissue_foreground(
+    image: np.ndarray | ImagePlus,
+    *,
+    saturation_min: float = 0.05,
+    brightness_max: float = 235.0,
+    min_od: float = 0.05,
+    min_area: int = 64,
+) -> np.ndarray:
+    """Segment brightfield tissue foreground mask via Otsu + OD/brightness/saturation gating."""
+    from pyfiji.ext.pathology import (
+        segment_tissue_foreground as _segment_tissue_foreground,
+    )
+
+    return _segment_tissue_foreground(
+        image,
+        saturation_min=saturation_min,
+        brightness_max=brightness_max,
+        min_od=min_od,
+        min_area=min_area,
+    )
+
+
+def quantify_stain_hscore(
+    image: np.ndarray | ImagePlus,
+    nuclei_labels: np.ndarray | ImagePlus,
+    *,
+    stain: str = "H-DAB",
+    target_stain_index: int = 1,
+    thresholds: tuple[float, float, float] | Sequence[float] = (0.15, 0.35, 0.60),
+    stain_matrix: np.ndarray | Sequence[Sequence[float]] | None = None,
+    white_level: float = 255.0,
+):
+    """Quantify per-nucleus target stain OD and clinical H-score (0..300) over `nuclei_labels`."""
+    from pyfiji.ext.pathology import quantify_stain_hscore as _quantify_stain_hscore
+
+    return _quantify_stain_hscore(
+        image,
+        nuclei_labels,
+        stain=stain,
+        target_stain_index=target_stain_index,
+        thresholds=thresholds,
+        stain_matrix=stain_matrix,
+        white_level=white_level,
+    )
+
+
+def local_thickness_2d(
+    mask: np.ndarray | ImagePlus,
+    *,
+    spacing: tuple[float, float] | list[float] | float | None = None,
+    min_radius: float = 0.0,
+) -> np.ndarray:
+    """Compute 2D Hildebrand & Rüegsegger (1997) maximal-inscribed-disk diameter map."""
+    from pyfiji.ext.morphometry import local_thickness_2d as _local_thickness_2d
+
+    return _local_thickness_2d(
+        mask,
+        spacing=spacing,
+        min_radius=min_radius,
+    )
+
+
+def local_thickness_3d(
+    volume: np.ndarray | ImagePlus,
+    *,
+    spacing: tuple[float, float, float] | list[float] | float | None = None,
+    min_radius: float = 0.0,
+) -> np.ndarray:
+    """Compute 3D Hildebrand & Rüegsegger (1997) maximal-inscribed-sphere diameter map."""
+    from pyfiji.ext.morphometry import local_thickness_3d as _local_thickness_3d
+
+    return _local_thickness_3d(
+        volume,
+        spacing=spacing,
+        min_radius=min_radius,
+    )
+
+
+def euler_characteristic(
+    mask: np.ndarray | ImagePlus,
+    *,
+    connectivity: int | None = None,
+) -> int:
+    """Compute exact 2D (4 or 8) or 3D (6 or 26) Euler-Poincaré characteristic `chi`."""
+    from pyfiji.ext.morphometry import euler_characteristic as _euler_characteristic
+
+    return _euler_characteristic(mask, connectivity=connectivity)
+
+
+def trabecular_metrics(
+    volume: np.ndarray | ImagePlus,
+    *,
+    spacing: tuple[float, float, float] | list[float] | float | None = None,
+    roi_mask: np.ndarray | None = None,
+):
+    """Compute 3D trabecular morphometry, topology, thickness, spacing, and anisotropy metrics."""
+    from pyfiji.ext.morphometry import trabecular_metrics as _trabecular_metrics
+
+    return _trabecular_metrics(
+        volume,
+        spacing=spacing,
+        roi_mask=roi_mask,
+    )
+
+
+def anisotropy_mil(
+    mask: np.ndarray | ImagePlus,
+    *,
+    spacing: tuple[float, ...] | list[float] | float | None = None,
+    n_orientations: int = 26,
+) -> dict[str, Any]:
+    """Estimate Mean Intercept Length (MIL) stereology and quadratic fabric tensor eigenanalysis."""
+    from pyfiji.ext.morphometry import anisotropy_mil as _anisotropy_mil
+
+    return _anisotropy_mil(
+        mask,
+        spacing=spacing,
+        n_orientations=n_orientations,
+    )
+
+
+def sholl_analysis(
+    mask: np.ndarray | ImagePlus,
+    *,
+    origin: tuple[float, ...] | list[float] | None = None,
+    r_min: float | None = None,
+    r_max: float | None = None,
+    r_step: float = 2.0,
+    soma_radius: float = 0.0,
+    spacing: tuple[float, ...] | list[float] | float | None = None,
+):
+    """Perform 2D or 3D concentric-shell Sholl arborization analysis."""
+    from pyfiji.ext.morphometry import sholl_analysis as _sholl_analysis
+
+    return _sholl_analysis(
+        mask,
+        origin=origin,
+        r_min=r_min,
+        r_max=r_max,
+        r_step=r_step,
+        soma_radius=soma_radius,
+        spacing=spacing,
+    )
+
+
+def fractal_lacunarity(
+    mask: np.ndarray | ImagePlus,
+    *,
+    box_sizes: Sequence[int] | np.ndarray | None = None,
+    min_box: int = 2,
+    max_box: int | None = None,
+    num_scales: int = 8,
+):
+    """Compute 2D/3D box-counting fractal dimension and integral-image gliding-box lacunarity."""
+    from pyfiji.ext.morphometry import fractal_lacunarity as _fractal_lacunarity
+
+    return _fractal_lacunarity(
+        mask,
+        box_sizes=box_sizes,
+        min_box=min_box,
+        max_box=max_box,
+        num_scales=num_scales,
+    )
+
+
+def extract_pixel_features_2d(
+    image: ImagePlus | np.ndarray,
+    *,
+    sigmas: Sequence[float] = (1.0, 2.0, 4.0),
+    features: Sequence[str] = (
+        "gaussian",
+        "gradient",
+        "laplacian",
+        "dog",
+        "hessian",
+        "structure",
+    ),
+) -> tuple[np.ndarray, tuple[str, ...]]:
+    """Extract a multi-scale 2D feature stack `(F, H, W)` (`float32`) and feature names."""
+    from pyfiji.ext.classify import (
+        extract_pixel_features_2d as _extract_pixel_features_2d,
+    )
+
+    return _extract_pixel_features_2d(
+        image,
+        sigmas=sigmas,
+        features=features,
+    )
+
+
+def extract_pixel_features_3d(
+    volume: ImagePlus | np.ndarray,
+    *,
+    sigmas: Sequence[float] = (1.0, 2.0),
+    features: Sequence[str] = (
+        "gaussian",
+        "gradient",
+        "laplacian",
+        "dog",
+        "hessian",
+        "structure",
+    ),
+) -> tuple[np.ndarray, tuple[str, ...]]:
+    """Extract a multi-scale 3D feature stack `(F, Z, H, W)` (`float32`) and feature names."""
+    from pyfiji.ext.classify import (
+        extract_pixel_features_3d as _extract_pixel_features_3d,
+    )
+
+    return _extract_pixel_features_3d(
+        volume,
+        sigmas=sigmas,
+        features=features,
+    )
+
+
+def train_pixel_classifier(
+    image: ImagePlus | np.ndarray,
+    labels: ImagePlus | np.ndarray | Mapping[str | int, Any],
+    *,
+    sigmas: Sequence[float] = (1.0, 2.0, 4.0),
+    features: Sequence[str] = (
+        "gaussian",
+        "gradient",
+        "laplacian",
+        "dog",
+        "hessian",
+        "structure",
+    ),
+    n_trees: int = 25,
+    max_depth: int = 8,
+    min_samples_leaf: int = 5,
+    max_samples_per_class: int | None = 2000,
+    class_names: Sequence[str] | Mapping[int, str] | None = None,
+    seed: int = 42,
+):
+    """Train a Random Forest pixel classifier from sparse 2D/3D scribbles or `Roi`s."""
+    from pyfiji.ext.classify import train_pixel_classifier as _train_pixel_classifier
+
+    return _train_pixel_classifier(
+        image,
+        labels,
+        sigmas=sigmas,
+        features=features,
+        n_trees=n_trees,
+        max_depth=max_depth,
+        min_samples_leaf=min_samples_leaf,
+        max_samples_per_class=max_samples_per_class,
+        class_names=class_names,
+        seed=seed,
+    )
+
+
+def predict_pixel_probabilities(
+    model: Any,
+    image: ImagePlus | np.ndarray,
+    *,
+    batch_rows: int | None = None,
+) -> np.ndarray:
+    """Predict per-pixel class probabilities `(K, H, W)` or `(K, Z, H, W)` (`float32`)."""
+    from pyfiji.ext.classify import (
+        predict_pixel_probabilities as _predict_pixel_probabilities,
+    )
+
+    return _predict_pixel_probabilities(
+        model,
+        image,
+        batch_rows=batch_rows,
+    )
+
+
+def predict_pixel_labels(
+    model: Any,
+    image: ImagePlus | np.ndarray,
+    *,
+    min_confidence: float = 0.0,
+) -> np.ndarray:
+    """Predict argmax pixel label map (`int32`), masking predictions below `min_confidence` to `0`."""
+    from pyfiji.ext.classify import predict_pixel_labels as _predict_pixel_labels
+
+    return _predict_pixel_labels(
+        model,
+        image,
+        min_confidence=min_confidence,
+    )
+
+
+def train_object_classifier(
+    table_or_rows: ResultsTable | Sequence[Mapping[str, Any]],
+    labels: Sequence[Any] | np.ndarray,
+    *,
+    feature_columns: Sequence[str] | None = None,
+    n_trees: int = 30,
+    max_depth: int = 6,
+    min_samples_leaf: int = 2,
+    seed: int = 42,
+):
+    """Train a Random Forest object classifier from a `ResultsTable` or sequence of dicts."""
+    from pyfiji.ext.classify import train_object_classifier as _train_object_classifier
+
+    return _train_object_classifier(
+        table_or_rows,
+        labels,
+        feature_columns=feature_columns,
+        n_trees=n_trees,
+        max_depth=max_depth,
+        min_samples_leaf=min_samples_leaf,
+        seed=seed,
+    )
+
+
+def predict_object_classes(
+    model: Any,
+    table_or_rows: ResultsTable | Sequence[Mapping[str, Any]],
+    *,
+    return_probabilities: bool = False,
+) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
+    """Predict object class labels (and optional probabilities) on tabular measurements."""
+    from pyfiji.ext.classify import predict_object_classes as _predict_object_classes
+
+    return _predict_object_classes(
+        model,
+        table_or_rows,
+        return_probabilities=return_probabilities,
+    )
+
+
+def classifier_to_json(
+    model: Any,
+    path: str | pathlib.Path | None = None,
+) -> str:
+    """Serialize a `PixelClassifierModel` or `ObjectClassifierModel` to clean JSON text."""
+    from pyfiji.ext.classify import classifier_to_json as _classifier_to_json
+
+    return _classifier_to_json(model, path=path)
+
+
+def classifier_from_json(
+    source: str | pathlib.Path,
+):
+    """Deserialize a `PixelClassifierModel` or `ObjectClassifierModel` from JSON text or a path."""
+    from pyfiji.ext.classify import classifier_from_json as _classifier_from_json
+
+    return _classifier_from_json(source)
+
+
+def bandpass_filter_2d(
+    image: np.ndarray | ImagePlus,
+    *,
+    filter_large: float = 40.0,
+    filter_small: float = 3.0,
+    suppress_stripes: str = "none",
+    tolerance_pct: float = 5.0,
+    autoscale: bool = True,
+    pad_mode: str = "reflect",
+) -> np.ndarray | ImagePlus:
+    """Smooth 2D Gaussian FFT bandpass filter with optional directional stripe suppression."""
+    from pyfiji.ext.fourier import bandpass_filter_2d as _bandpass_filter_2d
+
+    return _bandpass_filter_2d(
+        image,
+        filter_large=filter_large,
+        filter_small=filter_small,
+        suppress_stripes=suppress_stripes,
+        tolerance_pct=tolerance_pct,
+        autoscale=autoscale,
+        pad_mode=pad_mode,
+    )
+
+
+def destripe_fourier_2d(
+    image: np.ndarray | ImagePlus,
+    *,
+    angle_deg: float = 0.0,
+    sigma_perp: float = 3.0,
+    sigma_parallel: float = 0.5,
+    dc_protect: float = 2.0,
+    pad_mode: str = "reflect",
+) -> np.ndarray | ImagePlus:
+    """Suppress directional curtain or illumination stripes via a rotated Gaussian wedge notch."""
+    from pyfiji.ext.fourier import destripe_fourier_2d as _destripe_fourier_2d
+
+    return _destripe_fourier_2d(
+        image,
+        angle_deg=angle_deg,
+        sigma_perp=sigma_perp,
+        sigma_parallel=sigma_parallel,
+        dc_protect=dc_protect,
+        pad_mode=pad_mode,
+    )
+
+
+def atrous_decompose_2d(
+    image: np.ndarray | ImagePlus,
+    *,
+    scales: int = 4,
+) -> tuple[list[np.ndarray], np.ndarray]:
+    """Compute the B3-spline isotropic undecimated *à trous* wavelet transform."""
+    from pyfiji.ext.fourier import atrous_decompose_2d as _atrous_decompose_2d
+
+    return _atrous_decompose_2d(image, scales=scales)
+
+
+def atrous_reconstruct_2d(
+    details: Sequence[np.ndarray],
+    residual: np.ndarray,
+) -> np.ndarray:
+    """Reconstruct a 2D array from *à trous* `(details, residual)` planes."""
+    from pyfiji.ext.fourier import atrous_reconstruct_2d as _atrous_reconstruct_2d
+
+    return _atrous_reconstruct_2d(details, residual)
+
+
+def wavelet_denoise_2d(
+    image: np.ndarray | ImagePlus,
+    *,
+    scales: int = 4,
+    k_sigma: float = 3.0,
+    mode: str = "soft",
+    preserve_scales: Sequence[int] | None = None,
+) -> np.ndarray | ImagePlus:
+    """Denoise a 2D image or `ImagePlus` using MAD *à trous* wavelet thresholding."""
+    from pyfiji.ext.fourier import wavelet_denoise_2d as _wavelet_denoise_2d
+
+    return _wavelet_denoise_2d(
+        image,
+        scales=scales,
+        k_sigma=k_sigma,
+        mode=mode,
+        preserve_scales=preserve_scales,
+    )
+
+
+def gabor_filter_bank_2d(
+    image: np.ndarray | ImagePlus,
+    *,
+    orientations: int = 8,
+    wavelengths: Sequence[float] = (4.0, 8.0, 16.0),
+    aspect_ratio: float = 0.5,
+    bandwidth: float = 1.0,
+) -> dict[str, np.ndarray]:
+    """Evaluate an oriented multi-wavelength 2D complex Gabor filter bank via FFT convolution."""
+    from pyfiji.ext.fourier import gabor_filter_bank_2d as _gabor_filter_bank_2d
+
+    return _gabor_filter_bank_2d(
+        image,
+        orientations=orientations,
+        wavelengths=wavelengths,
+        aspect_ratio=aspect_ratio,
+        bandwidth=bandwidth,
+    )
+
+
+def compute_phasor(
+    stack: np.ndarray | ImagePlus,
+    *,
+    harmonic: int = 1,
+    frequency_mhz: float | None = 80.0,
+    calibration_phase_rad: float = 0.0,
+    calibration_mod: float = 1.0,
+    background: float | np.ndarray = 0.0,
+    min_intensity: float = 0.0,
+    axis: int = 0,
+):
+    """Compute calibrated discrete Fourier harmonic phasor coordinates `(G, S)` and lifetimes."""
+    from pyfiji.ext.fourier import compute_phasor as _compute_phasor
+
+    return _compute_phasor(
+        stack,
+        harmonic=harmonic,
+        frequency_mhz=frequency_mhz,
+        calibration_phase_rad=calibration_phase_rad,
+        calibration_mod=calibration_mod,
+        background=background,
+        min_intensity=min_intensity,
+        axis=axis,
+    )
+
+
+def select_phasor_region(
+    phasor: Any,
+    *,
+    center_g: float,
+    center_s: float,
+    radius: float,
+) -> np.ndarray:
+    """Return a boolean pixel mask selecting pixels inside a circular `(G, S)` phasor gate."""
+    from pyfiji.ext.fourier import select_phasor_region as _select_phasor_region
+
+    return _select_phasor_region(
+        phasor,
+        center_g=center_g,
+        center_s=center_s,
+        radius=radius,
+    )
+
+
+def retrieve_phase_tie(
+    below_focus: np.ndarray | ImagePlus,
+    in_focus: np.ndarray | ImagePlus,
+    above_focus: np.ndarray | ImagePlus,
+    *,
+    dz: float,
+    wavelength_um: float = 0.55,
+    pixel_size_um: float = 0.5,
+    regularization: float = 1e-2,
+    min_intensity: float = 1e-3,
+) -> np.ndarray:
+    """Retrieve quantitative phase from a 3-plane defocus stack via the TIE Poisson solver."""
+    from pyfiji.ext.fourier import retrieve_phase_tie as _retrieve_phase_tie
+
+    return _retrieve_phase_tie(
+        below_focus,
+        in_focus,
+        above_focus,
+        dz=dz,
+        wavelength_um=wavelength_um,
+        pixel_size_um=pixel_size_um,
+        regularization=regularization,
+        min_intensity=min_intensity,
     )

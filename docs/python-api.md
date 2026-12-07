@@ -1,6 +1,6 @@
 # PyFiji Python API, Headless CLI & Ecosystem Guide
 
-`pyfiji.api` provides a zero-copy NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask and non-destructive overlay helpers, Napari/`xarray`/`pandas` interop, 3D morphology, spectral unmixing & FRET/FRAP kinetics, grid stitching & rigid alignment, filament/skeleton analysis, cell segmentation & spatial statistics, 2D optical flow/PIV & elastic registration, Single-Molecule Localization Microscopy (SMLM), kymograph/radial/orientation profiling, 3D volume resampling/projection/reslicing, edge-preserving denoising & EDOF, declarative headless pipelines, headless folder batch processing, offline synthetic sample datasets, QUAREP-LiMi-aligned reproducibility reporting, and synchronous command execution without launching a JVM or requiring a display.
+`pyfiji.api` provides a zero-copy NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask and non-destructive overlay helpers, Napari/`xarray`/`pandas` interop, 3D morphology, spectral unmixing & FRET/FRAP kinetics, grid stitching & rigid alignment, filament/skeleton analysis, cell segmentation & spatial statistics, 2D optical flow/PIV & elastic registration, Single-Molecule Localization Microscopy (SMLM), kymograph/radial/orientation profiling, 3D volume resampling/projection/reslicing, edge-preserving denoising & EDOF, time-series bleach/deflicker & calcium/voltage transient analysis, brightfield pathology stain unmixing & H-score, 2D/3D local thickness & trabecular/Sholl/fractal morphometry, trainable pixel/object classification, Fourier destriping, *à trous* wavelets, Gabor filter banks, phasor analysis & TIE phase retrieval, declarative headless pipelines, headless folder batch processing, offline synthetic sample datasets, QUAREP-LiMi-aligned reproducibility reporting, and synchronous command execution without launching a JVM or requiring a display.
 
 ---
 
@@ -391,6 +391,95 @@ poisson_clean = api.anscombe_denoise(noisy_imp, gain=1.0, read_noise=2.0, method
 all_in_focus, height_map = api.extended_depth_of_field(
     multifocus_imp, method="laplacian", window_size=5, smooth_height_sigma=1.0
 )
+```
+
+### Time-Series Bleach Correction, Deflickering & Calcium/Voltage Analysis (`timeseries`)
+
+Photobleaching correction (`"simple_ratio"`, `"exponential"`, `"histogram_match"`), frame-to-frame excitation deflickering, annular neuropil-corrected ROI trace extraction, baseline `F0` and `dF/F0`, MAD/hysteresis transient event detection, AR(1) FISTA spike deconvolution, and lagged trace cross-correlation:
+
+```python
+from pyfiji import api
+
+bleach = api.correct_bleaching(timelapse_imp, method="exponential")
+stable = api.deflicker_stack(bleach.corrected, mode="multiplicative", smooth_window=5)
+extracted = api.extract_roi_traces(stable, label_map_2d, neuropil_radius=4, neuropil_gap=2)
+dff_res = api.compute_dff(extracted["corrected"], method="rolling_percentile", window=31)
+events = api.detect_transients(dff_res["dff"], onset_sigma=3.0, frame_rate_hz=10.0)
+ca_fit, spikes = api.deconvolve_calcium_ar1(dff_res["dff"], decay_tau_frames=8.0, lam=0.1)
+corr = api.correlate_traces(dff_res["dff"], max_lag=5)
+```
+
+### Brightfield Pathology, Stain Deconvolution, Normalization & H-Score (`pathology`)
+
+Beer-Lambert RGB ↔ optical density conversion, Ruifrok & Johnston stain unmixing and single-stain RGB rendering, Macenko SVD stain vector estimation and normalization, Reinhard `l-alpha-beta` color transfer, tissue foreground gating, and clinical H-score quantification (`0..300`):
+
+```python
+from pyfiji import api
+
+od = api.rgb_to_optical_density(rgb_img)
+rgb_back = api.optical_density_to_rgb(od)
+unmixed = api.unmix_stains(rgb_img, stain="H-DAB", nonneg=True)
+dab_rgb = api.reconstruct_stain_rgb(unmixed.concentrations[1], unmixed.stain_matrix[1])
+
+vectors = api.estimate_stain_vectors_macenko(rgb_img)
+norm_macenko = api.normalize_stain_macenko(rgb_img, reference=ref_rgb)
+norm_reinhard = api.normalize_color_reinhard(rgb_img, ref_rgb)
+tissue_mask = api.segment_tissue_foreground(rgb_img, min_area=64)
+hscore = api.quantify_stain_hscore(rgb_img, nuclei_labels, stain="H-DAB")
+```
+
+### 2D/3D Local Thickness, Topology, Trabecular, Sholl & Fractal Morphometry (`morphometry`)
+
+Hildebrand & Rüegsegger maximal-inscribed disk/sphere local thickness, exact 2D/3D Euler-Poincaré characteristic, 3D trabecular metrics (`BV/TV`, `Tb.Th`, `Tb.Sp`, `Conn.D`, `DA`), Mean Intercept Length (MIL) fabric anisotropy, 2D/3D Sholl arborization profiling, and box-counting fractal dimension & gliding-box lacunarity:
+
+```python
+from pyfiji import api
+
+thick_2d = api.local_thickness_2d(mask_2d, spacing=(0.5, 0.5))
+thick_3d = api.local_thickness_3d(vol_3d, spacing=(1.0, 0.5, 0.5))
+chi = api.euler_characteristic(vol_3d, connectivity=26)
+tb = api.trabecular_metrics(vol_3d, spacing=(0.5, 0.5, 0.5))
+mil = api.anisotropy_mil(vol_3d, n_orientations=26)
+sholl = api.sholl_analysis(arbor_mask, origin=(32.0, 32.0), r_step=2.0)
+frac = api.fractal_lacunarity(mask_2d, min_box=2, num_scales=8)
+```
+
+### Multi-Scale Pixel & Object Classification (`classify`)
+
+Pure-NumPy multi-scale feature extraction (`gaussian`, `gradient`, `laplacian`, `dog`, `hessian`, `structure`), Random Forest pixel classification from sparse scribbles or ROIs, tabular `ResultsTable`/dict object classification, and pickle-free JSON model serialization:
+
+```python
+from pyfiji import api
+
+feat2d, names2d = api.extract_pixel_features_2d(img_2d, sigmas=(1.0, 2.0, 4.0))
+feat3d, names3d = api.extract_pixel_features_3d(vol_3d, sigmas=(1.0, 2.0))
+px_model = api.train_pixel_classifier(img_2d, scribble_labels, n_trees=25)
+probs = api.predict_pixel_probabilities(px_model, img_2d)
+pred_labels = api.predict_pixel_labels(px_model, img_2d, min_confidence=0.6)
+
+obj_model = api.train_object_classifier(results_table, object_classes, n_trees=30)
+obj_preds, obj_probs = api.predict_object_classes(obj_model, results_table, return_probabilities=True)
+model_json = api.classifier_to_json(px_model, path="pixel_model.json")
+reloaded = api.classifier_from_json("pixel_model.json")
+```
+
+### Fourier Destriping, *À Trous* Wavelets, Gabor, Phasors & TIE Phase (`fourier`)
+
+Smooth 2D FFT bandpass filtering, rotated directional curtain destriping, B3-spline *à trous* wavelet decomposition/reconstruction and MAD thresholding, multi-orientation complex Gabor filter banks, FLIM/spectral harmonic phasor projection & gating, and Transport-of-Intensity Equation (TIE) quantitative phase retrieval:
+
+```python
+from pyfiji import api
+
+bp = api.bandpass_filter_2d(img_2d, filter_large=40.0, filter_small=3.0)
+destriped = api.destripe_fourier_2d(img_2d, angle_deg=0.0, sigma_perp=3.0)
+details, residual = api.atrous_decompose_2d(img_2d, scales=4)
+reconstructed = api.atrous_reconstruct_2d(details, residual)
+denoised_wav = api.wavelet_denoise_2d(img_2d, scales=4, k_sigma=3.0, mode="soft")
+gabor = api.gabor_filter_bank_2d(img_2d, orientations=8, wavelengths=(4.0, 8.0, 16.0))
+
+phasor = api.compute_phasor(flim_stack, harmonic=1, frequency_mhz=80.0)
+gated_mask = api.select_phasor_region(phasor, center_g=0.5, center_s=0.5, radius=0.15)
+phase = api.retrieve_phase_tie(below_focus, in_focus, above_focus, dz=1.0, pixel_size_um=0.5)
 ```
 
 ---
