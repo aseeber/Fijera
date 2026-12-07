@@ -1,4 +1,4 @@
-"""Release documentation consistency checks for PyFiji v0.2.0 through v0.4.0."""
+"""Release documentation consistency checks for PyFiji v0.2.0 through v0.5.0."""
 from __future__ import annotations
 
 import pathlib
@@ -7,21 +7,23 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def test_changelog_has_v040_v030_v021_v020_and_v010_sections():
-    """CHANGELOG.md follows Keep a Changelog format with [0.4.0] through [0.1.0] entries."""
+def test_changelog_has_v050_v040_v030_v021_v020_and_v010_sections():
+    """CHANGELOG.md follows Keep a Changelog format with [0.5.0] through [0.1.0] entries."""
     changelog_path = ROOT / "CHANGELOG.md"
     assert changelog_path.is_file()
     raw = changelog_path.read_bytes()
     assert b"\r\n" not in raw, "CHANGELOG.md must use LF line endings"
     text = raw.decode("utf-8")
 
+    assert "## [0.5.0] - 2026-12-07" in text
     assert "## [0.4.0] - 2026-11-27" in text
     assert "## [0.3.0] - 2026-11-25" in text
     assert "## [0.2.1] - 2026-11-24" in text
     assert "## [0.2.0] - 2026-11-23" in text
     assert "## [0.1.0] - 2026-11-22" in text
     assert (
-        text.index("## [0.4.0]")
+        text.index("## [0.5.0]")
+        < text.index("## [0.4.0]")
         < text.index("## [0.3.0]")
         < text.index("## [0.2.1]")
         < text.index("## [0.2.0]")
@@ -29,6 +31,12 @@ def test_changelog_has_v040_v030_v021_v020_and_v010_sections():
     )
 
     for expected in (
+        "423",
+        "240/240",
+        "examples/plugins/bioimaging_suite/",
+        "test_layer_b_validation.py",
+        "labels_to_rois",
+        "packaging/conda-recipe/meta.yaml",
         "420",
         "70/70",
         "Overlay.is_selectable",
@@ -66,8 +74,8 @@ def test_changelog_has_v040_v030_v021_v020_and_v010_sections():
 
 
 def test_release_notes_and_imagesc_announcement_draft():
-    """docs/releases/v0.2.0.md, v0.3.0.md, and v0.4.0.md have release notes, Image.sc draft, and notices."""
-    for version in ("v0.2.0", "v0.3.0", "v0.4.0"):
+    """docs/releases/v0.2.0.md through v0.5.0.md have release notes, Image.sc draft, and notices."""
+    for version in ("v0.2.0", "v0.3.0", "v0.4.0", "v0.5.0"):
         notes_path = ROOT / "docs" / "releases" / f"{version}.md"
         assert notes_path.is_file(), f"missing {notes_path}"
         raw = notes_path.read_bytes()
@@ -138,6 +146,26 @@ def test_release_notes_and_imagesc_announcement_draft():
             f"docs/releases/v0.4.0.md must avoid overclaim {overclaim!r}"
         )
 
+    v050_text = (ROOT / "docs" / "releases" / "v0.5.0.md").read_text(encoding="utf-8")
+    for expected in (
+        "docs/python-api.md",
+        "docs/validation.md",
+        "423",
+        "240/240",
+        "examples/plugins/bioimaging_suite/",
+        "test_layer_b_validation.py",
+        "api.labels_to_rois",
+        "--pipeline",
+        "--inspect",
+        "--qc-report",
+        "packaging/conda-recipe/meta.yaml",
+    ):
+        assert expected in v050_text, f"docs/releases/v0.5.0.md missing {expected!r}"
+    for overclaim in ("pixel for pixel", "Fiji replacement"):
+        assert overclaim.lower() not in v050_text.lower(), (
+            f"docs/releases/v0.5.0.md must avoid overclaim {overclaim!r}"
+        )
+
 
 def test_readme_links_and_release_highlights():
     """README.md links to CHANGELOG, CONTRIBUTING, examples/plugins, benchmarks, and release notes."""
@@ -148,11 +176,13 @@ def test_readme_links_and_release_highlights():
 
     for target in (
         "CHANGELOG.md",
+        "docs/releases/v0.5.0.md",
         "docs/releases/v0.4.0.md",
         "docs/releases/v0.3.0.md",
         "docs/releases/v0.2.0.md",
         "CONTRIBUTING.md",
         "examples/plugins/",
+        "examples/plugins/bioimaging_suite/README.md",
         "examples/plugins/seg_demo/README.md",
         "examples/plugins/batch_quant/README.md",
         "benchmarks/README.md",
@@ -161,12 +191,16 @@ def test_readme_links_and_release_highlights():
 
     assert "--version" in readme
     assert "--batch-folder" in readme
+    assert "--pipeline" in readme
+    assert "--inspect" in readme
+    assert "--qc-report" in readme
+    assert "--dry-run" in readme
+    assert "--resume" in readme
     assert "save_ome_zarr" in readme
     assert "to_napari_layer" in readme
     assert "to_xarray" in readme
-    assert "90-macro" not in readme or "100-macro" in readme
-    assert "100-macro" in readme
-    assert "100/100 passing" in readme
+    assert "240-macro" in readme
+    assert "240/240 passing" in readme
     assert "virtual=True" in readme
     assert "248/249" in readme
     assert "247/249" not in readme
@@ -174,10 +208,12 @@ def test_readme_links_and_release_highlights():
     # Existing docs/example targets on disk resolve cleanly
     for rel in (
         "CHANGELOG.md",
+        "docs/releases/v0.5.0.md",
         "docs/releases/v0.4.0.md",
         "docs/releases/v0.3.0.md",
         "docs/releases/v0.2.0.md",
         "CONTRIBUTING.md",
+        "examples/plugins/bioimaging_suite/README.md",
         "examples/plugins/seg_demo/README.md",
         "examples/plugins/batch_quant/README.md",
         "licenses/OFL-1.1.txt",

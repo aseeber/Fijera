@@ -13,7 +13,7 @@
 
 <sub>Fiji 2.14.0's toolbar above PyFiji's. The black cell is a gap Fiji's renderer never paints; the full cell-by-cell comparison is in [`docs/wayfinder/toolbar-pyfiji-vs-fiji.png`](docs/wayfinder/toolbar-pyfiji-vs-fiji.png).</sub>
 
-> **Status: alpha (v0.4.0).** Much of everyday ImageJ 1.x works — opening and saving images, processing, ROIs, measurements and the macro language. Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; PyFiji runs on Windows, macOS and Linux.
+> **Status: alpha (v0.5.0).** Much of everyday ImageJ 1.x works — opening and saving images, processing, ROIs, measurements and the macro language. Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; PyFiji runs on Windows, macOS and Linux.
 
 ## Why PyFiji?
 
@@ -90,14 +90,16 @@ Startup options:
 Run ImageJ macros, Python scripts, or commands from the command line:
 
 ```bash
-pyfiji --version                    # print PyFiji version and exit
-pyfiji --info [--json]              # print display-free environment/codec/plugin diagnostics
-pyfiji --list-plugins [--json]      # list discovered directory and entry-point plugins
-pyfiji --batch SCRIPT [ARG]         # run headless in batch mode and exit
-pyfiji --batch-folder DIR --macro seg.ijm --pattern "*.ome.tif,*.tif" --out-dir ./out --json
-pyfiji --macro SCRIPT [ARG]         # run after GUI startup
-pyfiji --eval CODE                  # evaluate a macro string and print return value
-pyfiji --run COMMAND                # run a menu command
+pyfiji --version                                  # print PyFiji version and exit
+pyfiji --info [--json]                            # print display-free environment/codec/plugin diagnostics
+pyfiji --list-plugins [--json]                    # list discovered directory and entry-point plugins
+pyfiji --inspect PATH [--qc-report QC.html] [--json]  # inspect image/OME-Zarr metadata & optional HTML QC report
+pyfiji --batch SCRIPT [ARG]                       # run headless in batch mode and exit
+pyfiji --batch-folder DIR --macro seg.ijm --pattern "*.ome.tif,*.tif" --out-dir ./out --resume --json
+pyfiji --pipeline workflow.yaml [--set KEY=VAL] [--dry-run] [--json]  # run declarative JSON/YAML pipeline headless
+pyfiji --macro SCRIPT [ARG]                       # run after GUI startup
+pyfiji --eval CODE                                # evaluate a macro string and print return value
+pyfiji --run COMMAND                              # run a menu command
 ```
 
 `--eval` and `--run` combine with `--batch` to execute headlessly without opening Qt windows.
@@ -168,6 +170,7 @@ def register_pyfiji_plugin():
 
 Once `pip install`ed into the same Python environment, `Plugins > MyLab > Normalize Contrast` appears in the PyFiji GUI menu bar and works from `IJ.run("Normalize Contrast")` and macros. See [`docs/plugins.md`](docs/plugins.md) for both `entry_points` and `plugins/*/pyfiji.config` contracts, and browse the cleanroom flagship reference plugins under [`examples/plugins/`](examples/plugins/):
 
+- [`examples/plugins/bioimaging_suite/`](examples/plugins/bioimaging_suite/README.md) — **PyFiji Bioimaging Suite** (8 Layer-B `GenericDialog` workflows under `Plugins > PyFiji Bioimaging`: RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D stitching & registration, trainable pixel classifier, and declarative pipeline runner)
 - [`examples/plugins/seg_demo/`](examples/plugins/seg_demo/README.md) — **Nuclei Segmentation Demo** (Otsu / optional Cellpose or scikit-image segmentation, ROI Manager & overlay output, `ResultsTable` measurements)
 - [`examples/plugins/batch_quant/`](examples/plugins/batch_quant/README.md) — **Batch Folder Quantifier** (multi-channel folder quantification across TIFF, OME-TIFF, `.npy`, and Pillow formats with CSV export)
 - [`examples/plugins/coloc_quant/`](examples/plugins/coloc_quant/README.md) — **Dual-Channel Colocalization Quantifier** (Pearson's *r*, Manders' M1/M2/tM1/tM2, Li's ICQ, and cytofluorogram)
@@ -198,7 +201,7 @@ PyFiji keeps its public-domain transcription core strictly separated from permis
   - **Cleanroom GUI algorithms:** e.g., `Image > Adjust > Auto Threshold` (`pyfiji.ext.auto_threshold`), built on all 17 public-domain `AutoThresholder` methods.
   - **Microscope & scientific format readers (`pyfiji.ext.readers` + `[formats]`):** Wired into `Opener`'s `HandleExtraFileTypes` seam so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical calibration metadata enrichment, `.npy`/`.npz`, `.bmp`/`.webp`, and optional vendor formats via `pip install "pyfiji[formats]"` (`.nd2`, `.czi`, `.lif`, `.ome.zarr`/`.zarr`), alongside LZW-compressed TIFFs via `pip install "pyfiji[codecs]"`.
   - **`pip`-installable plugins (`entry_points`):** Third-party packages declaring `[project.entry-points."pyfiji.plugins"]` register directly onto the GUI menu bar and `IJ.run` / `executer.COMMANDS` alongside `<imagej dir>/plugins/<Name>/pyfiji.config` directory plugins ([`docs/plugins.md`](docs/plugins.md)).
-  - **Zero-copy `ImagePlus ↔ numpy` & ecosystem API (`pyfiji.api`):** Direct `to_numpy` / `from_numpy`, `get_calibration` / `set_calibration`, `roi_to_mask` / `mask_to_roi`, `labels_to_rois` / `rois_to_labels`, `to_napari_layer` / `from_napari_layer`, lazy `to_xarray` / `from_xarray`, `results_to_dicts` / `dicts_to_results`, `active_image`, `open_image` (including `virtual=True` lazy O(1)-RAM TIFF/OME-TIFF virtual stacks via `pyfiji.ext.virtual_stack`), `save_ome_tiff` (calibrated 2D/3D/5D OME-TIFF export), `save_ome_zarr` (cloud-native OME-NGFF v0.4 pyramid export via `[formats]`), and `run` ([`docs/python-api.md`](docs/python-api.md)).
+  - **32-module Bioimaging & Zero-Copy NumPy API (`pyfiji.ext` + `pyfiji.api`, 157 API exports):** Direct `to_numpy` / `from_numpy`, `get_calibration` / `set_calibration`, `roi_to_mask` / `mask_to_roi`, `labels_to_rois` / `rois_to_labels`, `to_napari_layer` / `from_napari_layer`, lazy `to_xarray` / `from_xarray`, `results_to_dicts` / `dicts_to_results`, `open_image` (including `virtual=True` lazy O(1)-RAM stacks via `pyfiji.ext.virtual_stack`), `save_ome_tiff`, `save_ome_zarr`, pure-Python NIfTI-1/MRC/NRRD volume I/O, and cleanroom pure-NumPy workflows for colocalization, LAP tracking, RL-TV/Wiener deconvolution, 3D morphology, spectral unmixing/FRET/FRAP, 2D stitching & registration, filament tracing, cell segmentation, optical flow/PIV, SMLM, profiling, 3D volume reslicing/projections, denoising/EDOF, calcium timeseries, pathology H-score, 2D/3D morphometry, trainable pixel/object classification, Fourier/wavelets/phasors/TIE, and declarative pipelines ([`docs/python-api.md`](docs/python-api.md)).
 
 Until PyFiji is on PyPI, add extras to the GitHub install instead — for example `pip install "pyfiji[formats] @ git+https://github.com/aseeber/PyFiji.git"` (see [Install](#install)).
 
@@ -213,7 +216,7 @@ python workflows/run.py
 python workflows/run.py 8 10   # run specific workflows
 ```
 
-For real-world `.ijm` macro coverage and PyFiji vs. headless ImageJ 1.54p timing/parity numbers, run the **100-macro** community benchmark corpus (see [`benchmarks/README.md`](benchmarks/README.md), **100/100 passing**):
+For real-world `.ijm` macro coverage and PyFiji vs. headless ImageJ 1.54p timing/parity numbers, run the **240-macro** community benchmark corpus (see [`benchmarks/README.md`](benchmarks/README.md), **240/240 passing**):
 
 ```bash
 python benchmarks/macro_corpus.py
@@ -255,8 +258,8 @@ For users:
 - [`docs/validation.md`](docs/validation.md) — what has been checked against ImageJ 1.54p and Fiji, how, and the known differences
 - [`docs/python-api.md`](docs/python-api.md) — `pyfiji.api`, OME-TIFF / OME-Zarr / virtual stacks, `--batch-folder` & headless CLI diagnostics, and `scikit-image` / `napari` / `xarray` ecosystem guide
 - [`docs/plugins.md`](docs/plugins.md) and [`examples/plugins/`](examples/plugins/) — writing directory (`pyfiji.config`) and `pip` (`entry_points`) plugins
-- [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/v0.4.0.md`](docs/releases/v0.4.0.md), [`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md), and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.4.0` / `v0.3.0` / `v0.2.0` highlights, and community launch notes
-- [`benchmarks/README.md`](benchmarks/README.md) — **100-macro** community `.ijm` benchmark corpus (**100/100 passing**) and headless ImageJ 1.54p parity results
+- [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/v0.5.0.md`](docs/releases/v0.5.0.md), [`docs/releases/v0.4.0.md`](docs/releases/v0.4.0.md), [`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md), and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.5.0` / `v0.4.0` / `v0.3.0` / `v0.2.0` highlights, and community launch notes
+- [`benchmarks/README.md`](benchmarks/README.md) — **240-macro** community `.ijm` benchmark corpus (**240/240 passing**), 22 display-free Python API benchmarks, and headless ImageJ 1.54p parity results
 
 For contributors:
 

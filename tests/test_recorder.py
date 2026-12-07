@@ -406,9 +406,9 @@ DIFFERS = {
 #: Batch 24 (`B24-3`): `"Rotate... "` left `RAISES` when `Rotator.rotate_overlay` landed.
 #: Batch 28 (`B28-4`): `"Z Project..."` left `RAISES` when `ZProjector.do_rgb_projection` landed.
 #: Batch 32 (`B32-1`): `"Find Maxima..."` left `RAISES` when `MaximumFinder` completed.
-RAISES = (
-    "Select Next Lane", "Plot Lanes", "Re-plot Lanes", "Label Peaks",
-)
+#: Batch 33 (`B33-2`) / Batch 42 (`v0.5.0` closeout): all 4 Gel Analyzer rows (`Select Next
+#: Lane`, `Plot Lanes`, `Re-plot Lanes`, `Label Peaks`) now run and agree with IJ1 (`RAISES` = ()).
+RAISES = ()
 
 #: Measured, not chosen: `test_this_ports_recorder_reproduces_ij1s_own_recorded_text` derives
 #: the three sets and asserts this partition of the built labels.
@@ -419,7 +419,8 @@ RAISES = (
 #: Batch 2026-12-01 (B28-4): `Z Project...` left `RAISES` for `DIFFERS` (`setSmartRecording`), holding 71/92.
 #: Batch 2026-12-03 (B32-1): `Find Maxima...` left `RAISES` and agreed, 71/92 -> 72/92.
 #: Batch 2026-12-04 (B33-2/3): 14 `DIFFERS` rows (`setSmartRecording`, `Recorder.record`, `SaveDialog.recordPath`) agreed, 72/92 -> 86/92.
-AGREEING, BUILT = 86, 92
+#: Batch 2026-12-07 (Batch 42 / `v0.5.0` closeout): 4 `RAISES` Gel Analyzer rows (`B33-2`) agreed, 86/92 -> 90/92.
+AGREEING, BUILT = 90, 92
 
 
 def _work_dir(root, label):
@@ -663,7 +664,7 @@ def test_the_rows_that_raise_do_not_raise_about_recording(swept):
     or `DIFFERS` and the partition above says which.
     """
     _agree, _differ, raised, _second = swept
-    assert raised, "the fixture found the refusing rows"
+    assert sorted(raised) == sorted(RAISES)
     for label, message in raised.items():
         assert "Recorder" not in message, label
         assert "record" not in message.lower(), label

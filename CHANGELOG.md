@@ -5,6 +5,36 @@ All notable changes to PyFiji are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-07
+
+### Added
+
+- **Layer-A ImageJ 1.x Parity Expansion (Batches 26–37, `423` running menu rows):**
+  - Transcribed `ParticleAnalyzer` raster `show=` outputs (`Masks`, `Count Masks`, `Outlines`, `Bare Outlines`, `Ellipses` + `EllipseFitter.draw_ellipse`), `in_situ`, circularity filtering, and 4-connected `four` wand mode, plus `RoiManager` `split` / `multi_plot` / `interpolate_rois` (`BinaryInterpolator`, `RoiInterpolator`, `ShapeRoi.get_rois`).
+  - Transcribed `ij.measure.Minimizer` Nelder-Mead optimizer, full `CurveFitter` (including `doCustomFit` via `Tokenizer` + `Interpreter`), `Fit.*` and `Plot.*` macro namespaces, interactive `PlotWindow` controls, and `ij.macro.Debugger` / `FunctionFinder` / `#include`.
+  - Transcribed `FFT.c2c2DFFT`, `FFT.unpad`, RGB `FFTFilter` & `FFTCustomFilter`, bicubic `ImageProcessor.resize` / `scale`, remaining `MaximumFinder` arms, `ThresholdAdjuster` (`NaN Background` + all 17 modes), `ContrastAdjuster`, `Filler`, `MontageMaker`, `SubHyperstackMaker`, `CompositeConverter` / `RGBStackConverter` / `HyperStackReducer` / `RGBStackMerge`, `Opener` URL/Exif/RGB48/DICOM paths, and `ImageRoi` drawing.
+  - Reached **423** running menu rows (`527` drawn, `425` registered commands), **0** remaining `NeedsMechanism` backlog entries, and **90** remaining refusing `def`s across **383** modules.
+- **Cleanroom Layer-B Bioimaging & I/O Suite (`pyfiji.ext` 32 modules, `pyfiji.api` 157 exports, Batches 38–41):**
+  - **Analysis & Restoration:** `pyfiji.ext.colocalization` (Pearson, Manders, Li ICQ, Costes auto-threshold & significance), `tracking` (LoG/DoG spot detection & LAP linking), `deconvolution` (Gaussian/Airy PSF, RL-TV, Wiener, shading correction), `morphology3d` (3D mathematical morphology, surface area, sphericity), `spectral` (NNLS unmixing, FRET, FRAP, decay fitting), `stitching` & `registration`, `filaments` (Frangi vesselness, Dijkstra tracing, skeleton topology), `segmentation` (watershed nuclei, cytoplasm Voronoi, GLCM texture, spatial stats), `optical_flow` (LK, HS, pyramid, PIV, kinematics, elastic stack registration), `smlm` (2D Gaussian LSQ/WLSQ/MLE with CRLB, drift correction, FRC), `profiling` (kymograph, radial/azimuthal, structure tensor), `volumes` (isotropic resampling, ortho views, depth-coded projections, oblique reslice), `denoise` (bilateral, Perona-Malik, NLM, Anscombe, EDOF), `timeseries` (bleach correction, deflicker, neuropil traces, dF/F0, AR(1) calcium deconvolution), `pathology` (Ruifrok-Johnston & Macenko stain deconvolution, H-score), `morphometry` (2D/3D local thickness, Euler characteristic, trabecular, MIL anisotropy, Sholl, fractal lacunarity), `classify` (pure-NumPy Random Forest pixel & object classifiers), and `fourier` (bandpass, destriping, *à trous* wavelets, Gabor banks, FLIM phasor, TIE phase retrieval).
+  - **Formats, Pipelines & CLI:** Pure-Python NIfTI-1 (`.nii`/`.nii.gz`), MRC/CCP4, NRRD, and OME-NGFF v0.4/v0.5 `.ome.zarr` I/O, Fiji Jython scripting shim (`pyfiji.ext.scripting`), declarative YAML/JSON runner (`pyfiji.ext.pipeline`, `--pipeline`, `--set`), HTML QC sheets & BIDS sidecars (`pyfiji.ext.reporting`, `--qc-report`), `--inspect`, `--dry-run`, and `--resume`.
+- **Optional Layer-B Bioimaging GUI Plugin Pack ([`examples/plugins/bioimaging_suite/`](examples/plugins/bioimaging_suite/README.md)):**
+  - Exposes 8 Layer-B workflows under `Plugins > PyFiji Bioimaging` (`Deconvolution (RL-TV / Wiener)...`, `Colocalization & Costes...`, `3D Segmentation & Morphology...`, `LAP Particle Tracking...`, `Stain Deconvolution & H-Score...`, `2D Grid Stitching & Registration...`, `Trainable Pixel Classifier...`, `Declarative Pipeline Runner...`) via both `pyfiji.config` and `entry_points(group="pyfiji.plugins")` while keeping bare installs at `invented == 0`.
+- **Validation, Macro Corpus Expansion & Distribution Readiness:**
+  - Expanded [`benchmarks/macro_corpus.py`](benchmarks/macro_corpus.py) to **240/240 passing** macros and [`benchmarks/api_bench.py`](benchmarks/api_bench.py) to **22/22** display-free benchmarks (`PySide6` never imported).
+  - Added [`tests/test_layer_b_validation.py`](tests/test_layer_b_validation.py) validating 10 Layer-B modules against analytical ground truths and mathematical invariants.
+  - Added preview `conda-forge` recipe at [`packaging/conda-recipe/meta.yaml`](packaging/conda-recipe/meta.yaml) and bumped package version to `0.5.0`.
+
+### Changed
+
+- **Hot-Path Performance Optimizations (`src/pyfiji/api.py`, `pyfiji.ext`):**
+  - Cropped `api.mask_to_roi` to tight bounding boxes with `roi.set_location` and vectorized `api.labels_to_rois` into a single `np.nonzero` + `np.minimum.at`/`np.maximum.at` pass (`labels_rois_roundtrip` **1,171.4 ms → 84.9 ms**, **13.8×** cold / **33.6×** warmed speedup, bit-identical ROIs).
+  - Vectorized `pyfiji.ext.timeseries.deconvolve_calcium_ar1` via BLAS Gram matrix / padded `rfft` (**7.5×** faster), `pyfiji.ext.analysis3d.distance_transform_3d`, and `pyfiji.ext.morphometry.local_thickness_2d`/`3d` via isotropic ball dominance pruning (**3.9×** faster, **2.4×** lower peak RAM). Total `api_bench.py --suite all` wall time dropped **2,034.3 ms → 621.2 ms** warmed (**688.8 ms** post-optimization run).
+
+### Fixed
+
+- Retired both remaining `LIVE` stale absence docstrings in `tools/silent_arms.py` (`src/pyfiji/ij1/results_table.py`, `src/pyfiji/ij1/image_plus.py`), reducing live stale candidates from `2` to `0` (`RULED = {}`).
+- Normalized line-ending hashing in `tools/dicom_dictionary.py` (`LF`/`CRLF`-invariant digest) for cross-platform worktrees and CI.
+
 ## [0.4.0] - 2026-11-27
 
 ### Added
