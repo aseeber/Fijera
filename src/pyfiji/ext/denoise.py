@@ -1,0 +1,912 @@
+"""NOT A TRANSCRIPTION — cleanroom Layer-B edge-preserving denoising and multi-focus fusion.
+
+Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PySide6):
+  * `bilateral_filter_2d`: spatial-and-range edge-preserving bilateral smoother with
+    automatic MAD-based noise estimation when `sigma_range` is omitted.
+  * `anisotropic_diffusion_2d`: Perona-Malik 4-neighbor anisotropic diffusion supporting
+    exponential (`option=1`) and rational (`option=2`) edge-stopping conductivities.
+  * `non_local_means_2d`: vectorized symmetric shift and integral-image patch SSD
+    non-local means denoiser with optional noise-variance bias subtraction.
+  * `anscombe_denoise`: Generalized Anscombe variance-stabilizing transform, Gaussian
+    denoising (`"nlm"`, `"bilateral"`, or `"gaussian"`), and closed-form asymptotically
+    unbiased Makitalo-Foi inverse transform for Poisson-Gaussian imagery.
+  * `extended_depth_of_field`: multi-focus `(Z, H, W)` stack and `ImagePlus` fusion
+    using `"laplacian"`, `"sobel"`, `"tenengrad"`, or `"variance"` focus metrics,
+    returning `(all_in_focus, height_map)` with `float32` focal-plane indices.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any, Callable
+
+import numpy as np
+
+from pyfiji.ij1 import color_processor
+from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
+from pyfiji.ij1.lut import Lut
+
+__all__ = [
+    "bilateral_filter_2d",
+    "anisotropic_diffusion_2d",
+    "non_local_means_2d",
+    "anscombe_denoise",
+    "extended_depth_of_field",
+]
+
+_EPS = 1e-12
+_IMMERKAER_MAD_SCALE = 1.482602218505602 / 6.0
+_ANSCOMBE_MIN_D = 2.0 * math.sqrt(3.0 / 8.0)
+_VALID_ANSCOMBE_METHODS = ("nlm", "bilateral", "gaussian")
+_VALID_EDOF_METHODS = ("laplacian", "sobel", "tenengrad", "variance")
+
+
+def _validate_positive_float(value: float, name: str) -> float:
+    """Validate that `value` is a finite strictly positive float."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a positive number; got {value!r}")
+    val = float(value)
+    if not math.isfinite(val) or val <= 0.0:
+        raise ValueError(f"{name} must be finite and > 0; got {value!r}")
+    return val
+
+
+def _validate_nonneg_float(value: float, name: str) -> float:
+    """Validate that `value` is a finite non-negative float."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a non-negative number; got {value!r}")
+    val = float(value)
+    if not math.isfinite(val) or val < 0.0:
+        raise ValueError(f"{name} must be finite and >= 0; got {value!r}")
+    return val
+
+
+def _validate_finite_float(value: float, name: str) -> float:
+    """Validate that `value` is a finite float."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a finite number; got {value!r}")
+    val = float(value)
+    if not math.isfinite(val):
+        raise ValueError(f"{name} must be finite; got {value!r}")
+    return val
+
+
+def _validate_int_min(value: int, name: str, minimum: int) -> int:
+    """Validate an integer parameter `>= minimum`."""
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise ValueError(f"{name} must be an integer >= {minimum}; got {value!r}")
+    iv = int(value)
+    if iv < minimum:
+        raise ValueError(f"{name} must be >= {minimum}; got {value!r}")
+    return iv
+
+
+def _extract_2d_array(image: Any) -> np.ndarray:
+    """Validate and convert an array-like input into a non-empty 2D `float64` array."""
+    arr = np.asarray(image, dtype=np.float64)
+    if arr.ndim != 2:
+        raise ValueError(f"Expected a 2-D array; got shape {arr.shape}")
+    if arr.shape[0] == 0 or arr.shape[1] == 0:
+        raise ValueError(f"Input array cannot be empty; got shape {arr.shape}")
+    return arr
+
+
+def _reflect_pad_mode(shape: tuple[int, ...]) -> str:
+    """Return `'reflect'` when all axes exceed 1 pixel, otherwise `'edge'`."""
+    return "edge" if min(shape) <= 1 else "reflect"
+
+
+def _unpack_rgb_plane(packed: np.ndarray) -> np.ndarray:
+    """Unpack `(..., H, W)` `uint32` `0xFFRRGGBB` into `(..., H, W, 3)` `uint8`."""
+    u32 = np.asarray(packed, dtype=np.uint32)
+    r = ((u32 >> 16) & 0xFF).astype(np.uint8)
+    g = ((u32 >> 8) & 0xFF).astype(np.uint8)
+    b = (u32 & 0xFF).astype(np.uint8)
+    return np.stack((r, g, b), axis=-1)
+
+
+def _cast_to_dtype(arr: np.ndarray, dtype: np.dtype) -> np.ndarray:
+    """Cast floating-point result cleanly to target `ImagePlus` pixel dtype."""
+    if np.issubdtype(dtype, np.integer):
+        info = np.iinfo(dtype)
+        return np.clip(np.rint(arr), info.min, info.max).astype(dtype)
+    return arr.astype(dtype)
+
+
+def _copy_image_metadata(
+    src: ImagePlus,
+    dst: ImagePlus,
+    *,
+    preserve_slice_labels: bool = True,
+) -> None:
+    """Preserve calibration, LUTs, composite mode, slice labels, and properties on `dst`."""
+    if src._calibration is not None:
+        dst.set_calibration(src._calibration.copy())
+    elif src.calibration is not None:
+        dst.set_calibration(src.calibration.copy())
+    dst.ignore_global_calibration = bool(src.ignore_global_calibration)
+    if src.luts:
+        dst.luts = [Lut(lut.palette.copy(), min=lut.min, max=lut.max) for lut in src.luts]
+        dst._color_model = Lut(
+            dst.luts[0].palette.copy(), min=dst.luts[0].min, max=dst.luts[0].max
+        )
+    dst.composite = bool(src.composite)
+    dst.display_mode = src.display_mode
+    dst.custom_luts = bool(src.custom_luts)
+    dst.open_as_hyperstack = bool(src.open_as_hyperstack)
+    dst.dimensions_set = bool(src.dimensions_set)
+    dst.signed_int = bool(src.signed_int)
+    if preserve_slice_labels and src.slice_labels is not None:
+        dst.slice_labels = list(src.slice_labels)
+    for key, val in src.props.items():
+        dst.set_prop(key, val)
+    props = src.get_properties()
+    if props is not None:
+        for key, val in props.items():
+            dst.set_property(key, val)
+
+
+def _apply_2d_to_image_plus(
+    imp: ImagePlus,
+    plane_fn: Callable[[np.ndarray], np.ndarray],
+    title_prefix: str,
+) -> ImagePlus:
+    """Transform each 2D plane (or RGB channel) of an `ImagePlus` preserving metadata."""
+    nT, nZ, nC, h, w = imp.planes.shape
+    out_dtype = np.dtype(imp.planes.dtype)
+    out_arr = np.empty((nT, nZ, nC, h, w), dtype=out_dtype)
+    is_rgb = imp.image_type == COLOR_RGB
+
+    for t in range(nT):
+        for c in range(nC):
+            for z in range(nZ):
+                plane = imp.planes.plane(t, z, c)
+                if not is_rgb:
+                    res = plane_fn(np.asarray(plane, dtype=np.float64))
+                    out_arr[t, z, c] = _cast_to_dtype(res, out_dtype)
+                else:
+                    rgb = _unpack_rgb_plane(plane)
+                    ch_out = [
+                        _cast_to_dtype(
+                            plane_fn(rgb[..., ch].astype(np.float64)),
+                            np.dtype(np.uint8),
+                        )
+                        for ch in range(3)
+                    ]
+                    out_arr[t, z, c] = color_processor.pack_rgb(
+                        np.stack(ch_out, axis=-1)
+                    )
+
+    title = f"{title_prefix}_{imp.title}" if imp.title else title_prefix
+    out_imp = ImagePlus(title, ArrayPlanes(out_arr), image_type=imp.image_type)
+    _copy_image_metadata(imp, out_imp)
+    return out_imp
+
+
+def _estimate_noise_mad(arr: np.ndarray) -> float:
+    """Estimate additive Gaussian noise std via Immerkaer 3x3 Laplacian MAD."""
+    h, w = arr.shape
+    if h < 3 or w < 3:
+        return 0.0
+    padded = np.pad(arr, 1, mode=_reflect_pad_mode(arr.shape))
+    resp = (
+        padded[0:h, 0:w]
+        - 2.0 * padded[0:h, 1 : 1 + w]
+        + padded[0:h, 2 : 2 + w]
+        - 2.0 * padded[1 : 1 + h, 0:w]
+        + 4.0 * padded[1 : 1 + h, 1 : 1 + w]
+        - 2.0 * padded[1 : 1 + h, 2 : 2 + w]
+        + padded[2 : 2 + h, 0:w]
+        - 2.0 * padded[2 : 2 + h, 1 : 1 + w]
+        + padded[2 : 2 + h, 2 : 2 + w]
+    )
+    med = float(np.median(np.abs(resp)))
+    return _IMMERKAER_MAD_SCALE * med
+
+
+def _gaussian_kernel_1d(sigma: float) -> np.ndarray:
+    """Construct a normalized 1D Gaussian kernel truncated at `ceil(3 * sigma)`."""
+    if sigma <= 0.0:
+        return np.array([1.0], dtype=np.float64)
+    rad = max(1, int(math.ceil(3.0 * sigma)))
+    offsets = np.arange(-rad, rad + 1, dtype=np.float64)
+    ker = np.exp(-0.5 * (offsets / sigma) ** 2)
+    return ker / float(np.sum(ker))
+
+
+def _gaussian_smooth_2d(arr: np.ndarray, sigma: float) -> np.ndarray:
+    """Separable 2D Gaussian smoothing with reflection boundary padding."""
+    if sigma <= 0.0:
+        return arr.astype(np.float64, copy=True)
+    ker = _gaussian_kernel_1d(sigma)
+    rad = len(ker) // 2
+    h, w = arr.shape
+    mode = _reflect_pad_mode((h, w))
+
+    pad_y = np.pad(arr, ((rad, rad), (0, 0)), mode=mode)
+    tmp = np.zeros((h, w), dtype=np.float64)
+    for idx, coeff in enumerate(ker):
+        tmp += coeff * pad_y[idx : idx + h, :]
+
+    pad_x = np.pad(tmp, ((0, 0), (rad, rad)), mode=mode)
+    out = np.zeros((h, w), dtype=np.float64)
+    for idx, coeff in enumerate(ker):
+        out += coeff * pad_x[:, idx : idx + w]
+    return out
+
+
+def _box_mean_2d(arr: np.ndarray, window_size: int) -> np.ndarray:
+    """Compute `(window_size, window_size)` local mean via 2D integral image."""
+    if window_size <= 1:
+        return arr.astype(np.float64, copy=True)
+    rad = window_size // 2
+    pad_after = window_size - 1 - rad
+    mode = _reflect_pad_mode(arr.shape)
+    padded = np.pad(arr, ((rad, pad_after), (rad, pad_after)), mode=mode)
+    cs = np.zeros((padded.shape[0] + 1, padded.shape[1] + 1), dtype=np.float64)
+    np.cumsum(padded, axis=0, out=cs[1:, 1:])
+    np.cumsum(cs[1:, 1:], axis=1, out=cs[1:, 1:])
+    area = float(window_size * window_size)
+    return (
+        cs[window_size:, window_size:]
+        - cs[:-window_size, window_size:]
+        - cs[window_size:, :-window_size]
+        + cs[:-window_size, :-window_size]
+    ) / area
+
+
+# ---------------------------------------------------------------------------
+# 1. Bilateral Filter 2D
+# ---------------------------------------------------------------------------
+
+
+def _bilateral_2d_array(
+    arr: np.ndarray,
+    *,
+    sigma_spatial: float,
+    sigma_range: float | None,
+    radius: int | None,
+) -> np.ndarray:
+    """Execute pure-NumPy 2D bilateral smoothing on a validated `float64` array."""
+    h, w = arr.shape
+    if radius == 0:
+        return arr.copy()
+
+    if sigma_range is None:
+        sigma_est = _estimate_noise_mad(arr)
+        dyn_range = float(np.max(arr) - np.min(arr))
+        if sigma_est > 1e-8 * max(dyn_range, 1.0):
+            sig_r = 2.5 * sigma_est
+        elif dyn_range > 0.0:
+            sig_r = 0.1 * dyn_range
+        else:
+            return arr.copy()
+    else:
+        sig_r = sigma_range
+
+    rad = max(1, int(math.ceil(2.5 * sigma_spatial))) if radius is None else radius
+    mode = _reflect_pad_mode((h, w))
+    padded = np.pad(arr, rad, mode=mode)
+
+    inv_2s2 = 0.5 / (sigma_spatial * sigma_spatial)
+    inv_2r2 = 0.5 / (sig_r * sig_r)
+
+    num = np.zeros((h, w), dtype=np.float64)
+    den = np.zeros((h, w), dtype=np.float64)
+    diff = np.empty((h, w), dtype=np.float64)
+    weight = np.empty((h, w), dtype=np.float64)
+    rad2 = rad * rad
+
+    for dy in range(-rad, rad + 1):
+        dy2 = dy * dy
+        for dx in range(-rad, rad + 1):
+            if dy2 + dx * dx > rad2:
+                continue
+            w_spatial = math.exp(-(dy2 + dx * dx) * inv_2s2)
+            shifted = padded[rad + dy : rad + dy + h, rad + dx : rad + dx + w]
+            np.subtract(shifted, arr, out=diff)
+            np.multiply(diff, diff, out=weight)
+            weight *= -inv_2r2
+            np.exp(weight, out=weight)
+            weight *= w_spatial
+            den += weight
+            weight *= shifted
+            num += weight
+
+    return np.divide(num, den, out=arr.copy(), where=den > _EPS)
+
+
+def bilateral_filter_2d(
+    image: np.ndarray | ImagePlus,
+    *,
+    sigma_spatial: float = 2.0,
+    sigma_range: float | None = None,
+    radius: int | None = None,
+) -> np.ndarray | ImagePlus:
+    """Edge-preserving 2D bilateral smoother for `np.ndarray` or `ImagePlus`."""
+    sig_s = _validate_positive_float(sigma_spatial, "sigma_spatial")
+    sig_r = (
+        None
+        if sigma_range is None
+        else _validate_positive_float(sigma_range, "sigma_range")
+    )
+    rad = None if radius is None else _validate_int_min(radius, "radius", 0)
+
+    if isinstance(image, ImagePlus):
+        return _apply_2d_to_image_plus(
+            image,
+            lambda plane: _bilateral_2d_array(
+                plane, sigma_spatial=sig_s, sigma_range=sig_r, radius=rad
+            ),
+            "Bilateral",
+        )
+
+    arr = _extract_2d_array(image)
+    return _bilateral_2d_array(arr, sigma_spatial=sig_s, sigma_range=sig_r, radius=rad)
+
+
+# ---------------------------------------------------------------------------
+# 2. Perona-Malik Anisotropic Diffusion 2D
+# ---------------------------------------------------------------------------
+
+
+def _anisotropic_diffusion_2d_array(
+    arr: np.ndarray,
+    *,
+    n_iter: int,
+    kappa: float,
+    gamma: float,
+    option: int,
+) -> np.ndarray:
+    """Execute 4-neighbor Perona-Malik anisotropic diffusion on a 2D `float64` array."""
+    cur = arr.astype(np.float64, copy=True)
+    if n_iter == 0:
+        return cur
+
+    h, w = cur.shape
+    inv_k2 = 1.0 / (kappa * kappa)
+    padded = np.empty((h + 2, w + 2), dtype=np.float64)
+    d_n = np.empty((h, w), dtype=np.float64)
+    d_s = np.empty((h, w), dtype=np.float64)
+    d_w = np.empty((h, w), dtype=np.float64)
+    d_e = np.empty((h, w), dtype=np.float64)
+    work = np.empty((h, w), dtype=np.float64)
+    flux = np.empty((h, w), dtype=np.float64)
+
+    for _ in range(n_iter):
+        padded[1 : 1 + h, 1 : 1 + w] = cur
+        padded[0, 1 : 1 + w] = cur[0, :]
+        padded[h + 1, 1 : 1 + w] = cur[h - 1, :]
+        padded[:, 0] = padded[:, 1]
+        padded[:, w + 1] = padded[:, w]
+
+        np.subtract(padded[0:h, 1 : 1 + w], cur, out=d_n)
+        np.subtract(padded[2 : 2 + h, 1 : 1 + w], cur, out=d_s)
+        np.subtract(padded[1 : 1 + h, 0:w], cur, out=d_w)
+        np.subtract(padded[1 : 1 + h, 2 : 2 + w], cur, out=d_e)
+
+        flux.fill(0.0)
+        for grad in (d_n, d_s, d_w, d_e):
+            np.multiply(grad, grad, out=work)
+            work *= inv_k2
+            if option == 1:
+                work *= -1.0
+                np.exp(work, out=work)
+            else:
+                work += 1.0
+                np.divide(1.0, work, out=work)
+            work *= grad
+            flux += work
+
+        flux *= gamma
+        cur += flux
+
+    return cur
+
+
+def anisotropic_diffusion_2d(
+    image: np.ndarray | ImagePlus,
+    *,
+    n_iter: int = 15,
+    kappa: float = 20.0,
+    gamma: float = 0.15,
+    option: int = 1,
+) -> np.ndarray | ImagePlus:
+    """Perona-Malik 2D anisotropic diffusion for `np.ndarray` or `ImagePlus`."""
+    iters = _validate_int_min(n_iter, "n_iter", 0)
+    kap = _validate_positive_float(kappa, "kappa")
+    gam = _validate_positive_float(gamma, "gamma")
+    if gam > 0.25:
+        raise ValueError(f"gamma must satisfy 0 < gamma <= 0.25; got {gamma!r}")
+    if isinstance(option, bool) or option not in (1, 2):
+        raise ValueError(f"option must be 1 or 2; got {option!r}")
+
+    if isinstance(image, ImagePlus):
+        return _apply_2d_to_image_plus(
+            image,
+            lambda plane: _anisotropic_diffusion_2d_array(
+                plane, n_iter=iters, kappa=kap, gamma=gam, option=option
+            ),
+            "AnisotropicDiffusion",
+        )
+
+    arr = _extract_2d_array(image)
+    return _anisotropic_diffusion_2d_array(
+        arr, n_iter=iters, kappa=kap, gamma=gam, option=option
+    )
+
+
+# ---------------------------------------------------------------------------
+# 3. Non-Local Means 2D (vectorized shift + integral-image patch SSD)
+# ---------------------------------------------------------------------------
+
+
+def _non_local_means_2d_array(
+    arr: np.ndarray,
+    *,
+    patch_radius: int,
+    search_radius: int,
+    h_param: float | None,
+    sigma: float,
+) -> np.ndarray:
+    """Execute symmetric vectorized integral-image NLM on a 2D `float64` array."""
+    h, w = arr.shape
+    if search_radius == 0:
+        return arr.copy()
+
+    if h_param is None:
+        if sigma > 0.0:
+            h_eff = sigma
+            sigma_eff = sigma
+        else:
+            sigma_est = _estimate_noise_mad(arr)
+            if sigma_est > _EPS:
+                h_eff = sigma_est
+                sigma_eff = sigma_est
+            else:
+                dyn = float(np.max(arr) - np.min(arr))
+                if dyn <= _EPS:
+                    return arr.copy()
+                h_eff = 0.1 * dyn
+                sigma_eff = 0.0
+    else:
+        h_eff = h_param
+        sigma_eff = sigma
+
+    pr = patch_radius
+    sr = search_radius
+    kw = 2 * pr + 1
+    inv_area = 1.0 / float(kw * kw)
+    inv_h2 = 1.0 / (h_eff * h_eff)
+    two_s2 = 2.0 * sigma_eff * sigma_eff
+
+    pad = pr + 2 * sr
+    mode = _reflect_pad_mode((h, w))
+    padded = np.pad(arr, pad, mode=mode)
+
+    he = h + 2 * sr
+    we = w + 2 * sr
+    hep = he + 2 * pr
+    wep = we + 2 * pr
+
+    a = padded[sr : sr + hep, sr : sr + wep]
+    img_core = padded[pad : pad + h, pad : pad + w]
+
+    num = np.zeros((h, w), dtype=np.float64)
+    den = np.zeros((h, w), dtype=np.float64)
+    max_w = np.zeros((h, w), dtype=np.float64)
+
+    d2 = np.empty((hep, wep), dtype=np.float64)
+    cs0 = np.empty((hep + 1, wep), dtype=np.float64)
+    cs0[0, :] = 0.0
+    vert = np.empty((he, wep), dtype=np.float64)
+    cs1 = np.empty((he, wep + 1), dtype=np.float64)
+    cs1[:, 0] = 0.0
+    ssd = np.empty((he, we), dtype=np.float64)
+    tmp_hw = np.empty((h, w), dtype=np.float64)
+
+    sr2 = sr * sr
+    for dy in range(0, sr + 1):
+        dx_start = 1 if dy == 0 else -sr
+        dy2 = dy * dy
+        for dx in range(dx_start, sr + 1):
+            if dy2 + dx * dx > sr2:
+                continue
+            b = padded[sr + dy : sr + dy + hep, sr + dx : sr + dx + wep]
+            np.subtract(a, b, out=d2)
+            d2 *= d2
+            np.cumsum(d2, axis=0, out=cs0[1:])
+            np.subtract(cs0[kw:], cs0[:-kw], out=vert)
+            np.cumsum(vert, axis=1, out=cs1[:, 1:])
+            np.subtract(cs1[:, kw:], cs1[:, :-kw], out=ssd)
+            ssd *= inv_area
+            if two_s2 > 0.0:
+                ssd -= two_s2
+                np.maximum(ssd, 0.0, out=ssd)
+            ssd *= -inv_h2
+            np.exp(ssd, out=ssd)
+
+            wf = ssd[sr : sr + h, sr : sr + w]
+            bf = padded[pad + dy : pad + dy + h, pad + dx : pad + dx + w]
+            np.multiply(wf, bf, out=tmp_hw)
+            num += tmp_hw
+            den += wf
+            np.maximum(max_w, wf, out=max_w)
+
+            wb = ssd[sr - dy : sr - dy + h, sr - dx : sr - dx + w]
+            bb = padded[pad - dy : pad - dy + h, pad - dx : pad - dx + w]
+            np.multiply(wb, bb, out=tmp_hw)
+            num += tmp_hw
+            den += wb
+            np.maximum(max_w, wb, out=max_w)
+
+    w_self = np.where(max_w > _EPS, max_w, 1.0)
+    num += w_self * img_core
+    den += w_self
+    return num / den
+
+
+def non_local_means_2d(
+    image: np.ndarray | ImagePlus,
+    *,
+    patch_radius: int = 2,
+    search_radius: int = 5,
+    h: float | None = None,
+    sigma: float = 0.0,
+) -> np.ndarray | ImagePlus:
+    """Fast vectorized 2D non-local means denoiser for `np.ndarray` or `ImagePlus`."""
+    pr = _validate_int_min(patch_radius, "patch_radius", 0)
+    sr = _validate_int_min(search_radius, "search_radius", 0)
+    h_val = None if h is None else _validate_positive_float(h, "h")
+    sig_val = _validate_nonneg_float(sigma, "sigma")
+
+    if isinstance(image, ImagePlus):
+        return _apply_2d_to_image_plus(
+            image,
+            lambda plane: _non_local_means_2d_array(
+                plane, patch_radius=pr, search_radius=sr, h_param=h_val, sigma=sig_val
+            ),
+            "NLM",
+        )
+
+    arr = _extract_2d_array(image)
+    return _non_local_means_2d_array(
+        arr, patch_radius=pr, search_radius=sr, h_param=h_val, sigma=sig_val
+    )
+
+
+# ---------------------------------------------------------------------------
+# 4. Generalized Anscombe VST + Denoise + Makitalo-Foi Inverse
+# ---------------------------------------------------------------------------
+
+
+def _anscombe_forward(
+    arr: np.ndarray,
+    *,
+    gain: float,
+    read_noise: float,
+    baseline: float,
+) -> tuple[np.ndarray, float]:
+    """Apply Generalized Anscombe forward VST normalized to unit asymptotic variance."""
+    sigma_tilde = read_noise / gain
+    scaled = (arr - baseline) / gain
+    radicand = np.maximum(scaled + 0.375 + sigma_tilde * sigma_tilde, 0.0)
+    return 2.0 * np.sqrt(radicand), sigma_tilde
+
+
+def _anscombe_inverse_makitalo_foi(
+    denoised_vst: np.ndarray,
+    *,
+    gain: float,
+    sigma_tilde: float,
+    baseline: float,
+) -> np.ndarray:
+    """Closed-form asymptotically unbiased Makitalo-Foi inverse Anscombe transform."""
+    d = np.maximum(denoised_vst, _ANSCOMBE_MIN_D)
+    inv_d = 1.0 / d
+    inv_d2 = inv_d * inv_d
+    inv_d3 = inv_d2 * inv_d
+    sqrt_3_2 = math.sqrt(1.5)
+    photons = (
+        0.25 * (d * d)
+        + 0.25 * sqrt_3_2 * inv_d
+        - (11.0 / 8.0) * inv_d2
+        + 0.625 * sqrt_3_2 * inv_d3
+        - 0.125
+        - (sigma_tilde * sigma_tilde)
+    )
+    return baseline + gain * np.maximum(photons, 0.0)
+
+
+def _anscombe_denoise_2d_array(
+    arr: np.ndarray,
+    *,
+    gain: float,
+    read_noise: float,
+    baseline: float,
+    method: str,
+    h_param: float,
+    sigma_spatial: float,
+) -> np.ndarray:
+    """Run GAT forward -> Gaussian denoiser -> Makitalo-Foi inverse on a 2D array."""
+    vst, sigma_tilde = _anscombe_forward(
+        arr, gain=gain, read_noise=read_noise, baseline=baseline
+    )
+    if method == "nlm":
+        denoised_vst = _non_local_means_2d_array(
+            vst, patch_radius=2, search_radius=5, h_param=h_param, sigma=1.0
+        )
+    elif method == "bilateral":
+        denoised_vst = _bilateral_2d_array(
+            vst, sigma_spatial=sigma_spatial, sigma_range=2.0 * h_param, radius=None
+        )
+    else:
+        denoised_vst = _gaussian_smooth_2d(vst, sigma_spatial)
+
+    return _anscombe_inverse_makitalo_foi(
+        denoised_vst, gain=gain, sigma_tilde=sigma_tilde, baseline=baseline
+    )
+
+
+def anscombe_denoise(
+    image: np.ndarray | ImagePlus,
+    *,
+    gain: float = 1.0,
+    read_noise: float = 0.0,
+    baseline: float = 0.0,
+    method: str = "nlm",
+    h: float = 1.0,
+    sigma_spatial: float = 1.5,
+) -> np.ndarray | ImagePlus:
+    """Poisson-Gaussian denoising via Generalized Anscombe VST and Makitalo-Foi inverse."""
+    g_val = _validate_positive_float(gain, "gain")
+    rn_val = _validate_nonneg_float(read_noise, "read_noise")
+    base_val = _validate_finite_float(baseline, "baseline")
+    if method not in _VALID_ANSCOMBE_METHODS:
+        raise ValueError(
+            f"method must be one of {_VALID_ANSCOMBE_METHODS}; got {method!r}"
+        )
+    h_val = _validate_positive_float(h, "h")
+    sig_s = _validate_positive_float(sigma_spatial, "sigma_spatial")
+
+    if isinstance(image, ImagePlus):
+        return _apply_2d_to_image_plus(
+            image,
+            lambda plane: _anscombe_denoise_2d_array(
+                plane,
+                gain=g_val,
+                read_noise=rn_val,
+                baseline=base_val,
+                method=method,
+                h_param=h_val,
+                sigma_spatial=sig_s,
+            ),
+            "Anscombe",
+        )
+
+    arr = _extract_2d_array(image)
+    return _anscombe_denoise_2d_array(
+        arr,
+        gain=g_val,
+        read_noise=rn_val,
+        baseline=base_val,
+        method=method,
+        h_param=h_val,
+        sigma_spatial=sig_s,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 5. Extended Depth of Field (Multi-Focus Stack Fusion)
+# ---------------------------------------------------------------------------
+
+
+def _compute_focus_map(plane: np.ndarray, method: str, window_size: int) -> np.ndarray:
+    """Compute local focus sharpness map for a single 2D `float64` focal plane."""
+    h, w = plane.shape
+    mode = _reflect_pad_mode((h, w))
+    if method == "variance":
+        m1 = _box_mean_2d(plane, window_size)
+        m2 = _box_mean_2d(plane * plane, window_size)
+        return np.maximum(m2 - m1 * m1, 0.0)
+
+    padded = np.pad(plane, 1, mode=mode)
+    if method == "laplacian":
+        center = padded[1 : 1 + h, 1 : 1 + w]
+        dxx = np.abs(2.0 * center - padded[1 : 1 + h, 0:w] - padded[1 : 1 + h, 2 : 2 + w])
+        dyy = np.abs(2.0 * center - padded[0:h, 1 : 1 + w] - padded[2 : 2 + h, 1 : 1 + w])
+        return _box_mean_2d(dxx + dyy, window_size)
+
+    gx = (
+        -padded[0:h, 0:w]
+        + padded[0:h, 2 : 2 + w]
+        - 2.0 * padded[1 : 1 + h, 0:w]
+        + 2.0 * padded[1 : 1 + h, 2 : 2 + w]
+        - padded[2 : 2 + h, 0:w]
+        + padded[2 : 2 + h, 2 : 2 + w]
+    )
+    gy = (
+        -padded[0:h, 0:w]
+        - 2.0 * padded[0:h, 1 : 1 + w]
+        - padded[0:h, 2 : 2 + w]
+        + padded[2 : 2 + h, 0:w]
+        + 2.0 * padded[2 : 2 + h, 1 : 1 + w]
+        + padded[2 : 2 + h, 2 : 2 + w]
+    )
+    grad2 = gx * gx + gy * gy
+    raw = np.sqrt(grad2) if method == "sobel" else grad2
+    return _box_mean_2d(raw, window_size)
+
+
+def _compute_height_and_weights(
+    focus_vol: np.ndarray,
+    *,
+    method: str,
+    window_size: int,
+    temperature: float | None,
+    smooth_height_sigma: float,
+) -> tuple[np.ndarray | None, np.ndarray | None, np.ndarray]:
+    """Compute `(weights_or_none, best_idx_or_none, height_map)` from `(Z, H, W)` volume."""
+    z_len, h, w = focus_vol.shape
+    if z_len == 1:
+        return None, np.zeros((h, w), dtype=np.intp), np.zeros((h, w), dtype=np.float32)
+
+    scores = np.stack(
+        [_compute_focus_map(focus_vol[z], method, window_size) for z in range(z_len)],
+        axis=0,
+    )
+    if smooth_height_sigma > 0.0:
+        scores_s = np.stack(
+            [_gaussian_smooth_2d(scores[z], smooth_height_sigma) for z in range(z_len)],
+            axis=0,
+        )
+    else:
+        scores_s = scores
+
+    if temperature is not None:
+        s_max = np.max(scores_s, axis=0, keepdims=True)
+        scale = np.maximum(s_max, _EPS)
+        logits = (scores_s - s_max) / (scale * temperature)
+        weights = np.exp(np.clip(logits, -60.0, 0.0))
+        weights /= np.sum(weights, axis=0, keepdims=True)
+        z_coords = np.arange(z_len, dtype=np.float64)[:, None, None]
+        hmap = np.sum(weights * z_coords, axis=0)
+        hmap = np.clip(hmap, 0.0, float(z_len - 1)).astype(np.float32)
+        return weights, None, hmap
+
+    best = np.argmax(scores_s, axis=0)
+    hmap = best.astype(np.float64)
+    if z_len >= 3:
+        b_clip = np.clip(best, 1, z_len - 2)
+        s_prev = np.take_along_axis(scores_s, (b_clip - 1)[None, :, :], axis=0)[0]
+        s_curr = np.take_along_axis(scores_s, b_clip[None, :, :], axis=0)[0]
+        s_next = np.take_along_axis(scores_s, (b_clip + 1)[None, :, :], axis=0)[0]
+        denom = 2.0 * (s_prev - 2.0 * s_curr + s_next)
+        interior = (best > 0) & (best < z_len - 1) & (denom < -_EPS)
+        safe_denom = np.where(interior, denom, -1.0)
+        delta = np.where(interior, (s_prev - s_next) / safe_denom, 0.0)
+        hmap = np.clip(hmap + np.clip(delta, -0.5, 0.5), 0.0, float(z_len - 1))
+
+    if smooth_height_sigma > 0.0:
+        hmap = np.clip(
+            _gaussian_smooth_2d(hmap, smooth_height_sigma), 0.0, float(z_len - 1)
+        )
+
+    return None, best, hmap.astype(np.float32)
+
+
+def _fuse_with_selection(
+    vol: np.ndarray,
+    weights: np.ndarray | None,
+    best: np.ndarray | None,
+) -> np.ndarray:
+    """Fuse a `(Z, H, W)` volume using precomputed softmax weights or hard indices."""
+    if weights is not None:
+        return np.sum(weights * vol, axis=0)
+    return np.take_along_axis(vol, best[None, :, :], axis=0)[0]
+
+
+def extended_depth_of_field(
+    stack: np.ndarray | ImagePlus,
+    *,
+    method: str = "laplacian",
+    window_size: int = 5,
+    temperature: float | None = None,
+    smooth_height_sigma: float = 1.0,
+) -> tuple[np.ndarray | ImagePlus, np.ndarray]:
+    """Fuse a multi-focus `(Z, H, W)` stack or `ImagePlus` into an all-in-focus image and `(H, W)` `float32` height map."""
+    if method not in _VALID_EDOF_METHODS:
+        raise ValueError(f"method must be one of {_VALID_EDOF_METHODS}; got {method!r}")
+    win = _validate_int_min(window_size, "window_size", 1)
+    if win % 2 == 0:
+        raise ValueError(f"window_size must be an odd integer >= 1; got {window_size!r}")
+    temp = (
+        None
+        if temperature is None
+        else _validate_positive_float(temperature, "temperature")
+    )
+    smooth_sig = _validate_nonneg_float(smooth_height_sigma, "smooth_height_sigma")
+
+    if isinstance(stack, ImagePlus):
+        nT, nZ, nC, h, w = stack.planes.shape
+        out_dtype = np.dtype(stack.planes.dtype)
+        out_arr = np.empty((nT, 1, nC, h, w), dtype=out_dtype)
+        is_rgb = stack.image_type == COLOR_RGB
+        height_accum = np.zeros((h, w), dtype=np.float64)
+
+        for t in range(nT):
+            if is_rgb:
+                rgb_stack = np.stack(
+                    [_unpack_rgb_plane(stack.planes.plane(t, z, 0)) for z in range(nZ)],
+                    axis=0,
+                ).astype(np.float64)
+                luma = (
+                    0.299 * rgb_stack[..., 0]
+                    + 0.587 * rgb_stack[..., 1]
+                    + 0.114 * rgb_stack[..., 2]
+                )
+                weights, best, hmap = _compute_height_and_weights(
+                    luma,
+                    method=method,
+                    window_size=win,
+                    temperature=temp,
+                    smooth_height_sigma=smooth_sig,
+                )
+                ch_fused = [
+                    _cast_to_dtype(
+                        _fuse_with_selection(rgb_stack[..., ch], weights, best),
+                        np.dtype(np.uint8),
+                    )
+                    for ch in range(3)
+                ]
+                out_arr[t, 0, 0] = color_processor.pack_rgb(
+                    np.stack(ch_fused, axis=-1)
+                )
+                height_accum += hmap.astype(np.float64)
+            else:
+                ch_vols = [
+                    np.stack(
+                        [
+                            np.asarray(stack.planes.plane(t, z, c), dtype=np.float64)
+                            for z in range(nZ)
+                        ],
+                        axis=0,
+                    )
+                    for c in range(nC)
+                ]
+                if nC == 1:
+                    focus_src = ch_vols[0]
+                else:
+                    focus_src = np.mean(np.stack(ch_vols, axis=0), axis=0)
+                weights, best, hmap = _compute_height_and_weights(
+                    focus_src,
+                    method=method,
+                    window_size=win,
+                    temperature=temp,
+                    smooth_height_sigma=smooth_sig,
+                )
+                for c in range(nC):
+                    fused_c = _fuse_with_selection(ch_vols[c], weights, best)
+                    out_arr[t, 0, c] = _cast_to_dtype(fused_c, out_dtype)
+                height_accum += hmap.astype(np.float64)
+
+        final_hmap = (height_accum / float(nT)).astype(np.float32)
+        title = f"EDOF_{stack.title}" if stack.title else "EDOF"
+        out_imp = ImagePlus(title, ArrayPlanes(out_arr), image_type=stack.image_type)
+        _copy_image_metadata(stack, out_imp, preserve_slice_labels=(nZ == 1))
+        return out_imp, final_hmap
+
+    arr = np.asarray(stack, dtype=np.float64)
+    if arr.ndim != 3:
+        raise ValueError(f"Expected a 3-D (Z, H, W) stack; got shape {arr.shape}")
+    if any(dim == 0 for dim in arr.shape):
+        raise ValueError(f"Input stack cannot be empty; got shape {arr.shape}")
+
+    weights, best, hmap = _compute_height_and_weights(
+        arr,
+        method=method,
+        window_size=win,
+        temperature=temp,
+        smooth_height_sigma=smooth_sig,
+    )
+    fused = _fuse_with_selection(arr, weights, best)
+    return fused, hmap
