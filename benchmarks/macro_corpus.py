@@ -1,6 +1,6 @@
-"""Real-world 200-macro ImageJ (.ijm) community corpus & benchmark harness.
+"""Real-world 220-macro ImageJ (.ijm) community corpus & benchmark harness.
 
-Runs 200 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
+Runs 220 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
 against deterministically generated synthetic microscopy images in temporary
 directories (no binary fixtures committed to git; never touches user prefs or
 Fiji.app; never opens any GUI window).
@@ -7076,6 +7076,1308 @@ def _check_200(r: MacroRunResult) -> tuple[bool, str]:
         f"r={pr:.4f}, disp={disp:.2f}, z_lvls={z_lvls}, obj={n_obj}, "
         f"ext={ext_score:.1f}, qc={qc_ok}"
     )
+
+
+# ===================================================================== Batch 40 (Macros 201-220)
+
+def _setup_201(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    vol = np.zeros((12, 24, 24), dtype=np.uint8)
+    # Hollow 3D cube with interior cavity [4:8, 8:12, 8:12] == 0
+    vol[2:10, 6:14, 6:14] = 255
+    vol[4:8, 8:12, 8:12] = 0
+    # Isolated 1-voxel salt noise speck
+    vol[6, 20, 20] = 255
+    # Border-touching component
+    vol[4:8, 0:4, 18:22] = 255
+    # Two nearby blocks separated by a 1-voxel gap at x=7
+    vol[5:8, 16:20, 4:7] = 255
+    vol[5:8, 16:20, 8:11] = 255
+
+    cal = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=1.0)
+    cal.set_unit("um")
+    imp = api.from_numpy(vol, title="morph_bin_201.tif", calibration=cal)
+    FileSaver(imp).save_as_tiff_stack(str(d / "morph_bin_201.tif"))
+
+    (d / "morph3d_bin_201.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import morphology3d\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('morph_bin_201.tif')\n"
+        "mask = api.to_numpy(imp) > 0\n"
+        "ball = morphology3d.ball_selem(1)\n"
+        "ellip = morphology3d.ellipsoid_selem(1, 2, 2)\n"
+        "eroded = api.erode_3d(mask, ball)\n"
+        "dilated = api.dilate_3d(eroded, ball)\n"
+        "opened = api.opening_3d(mask, ball)\n"
+        "closed = api.closing_3d(mask, ball)\n"
+        "filled = api.fill_holes_3d(mask, connectivity=6)\n"
+        "cleared_arr = api.clear_border_3d(filled)\n"
+        "cleared_imp = api.from_numpy(cleared_arr, title='cleaned_201.tif', calibration=imp.calibration)\n"
+        "cleared_imp.show()\n"
+        "speck_gone = int(not bool(opened[6, 20, 20]))\n"
+        "gap_bridged = int(bool(closed[6, 18, 7]))\n"
+        "cavity_filled = int(bool(filled[6, 10, 10]))\n"
+        "border_gone = int(not bool(np.any(cleared_arr[4:8, 0:4, 18:22])))\n"
+        "cal_ok = int(abs(cleared_imp.calibration.pixel_width - 0.5) < 1e-6 and abs(cleared_imp.calibration.pixel_depth - 1.0) < 1e-6)\n"
+        "dil_gt_ero = int(int(np.sum(dilated)) > int(np.sum(eroded)))\n"
+        "result = f'{int(ball.sum())}|{ellip.shape[0]}x{ellip.shape[1]}x{ellip.shape[2]}|{speck_gone}|{gap_bridged}|{cavity_filled}|{border_gone}|{cal_ok}|{dil_gt_ero}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_201(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "ball_sum"))) == 7
+        and r.metrics.get("ellip_shape", "") == "3x5x5"
+        and int(round(_f(r.metrics, "speck_gone"))) == 1
+        and int(round(_f(r.metrics, "gap_bridged"))) == 1
+        and int(round(_f(r.metrics, "cavity_filled"))) == 1
+        and int(round(_f(r.metrics, "border_gone"))) == 1
+        and int(round(_f(r.metrics, "cal_ok"))) == 1
+        and int(round(_f(r.metrics, "dil_gt_ero"))) == 1
+        and _f(r.metrics, "proj_max") >= 250.0
+    )
+    return ok, f"ball=7, ellip=3x5x5, speck_gone={r.metrics.get('speck_gone')}, border_gone={r.metrics.get('border_gone')}"
+
+
+def _setup_202(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    zz, yy, xx = np.mgrid[0:10, 0:28, 0:28]
+    vol = (50.0 + 3.0 * zz + 1.5 * yy + 1.0 * xx).astype(np.float32)
+    # Bright 3D peak
+    peak = ((zz - 5) ** 2 + (yy - 14) ** 2 + (xx - 14) ** 2) <= 2
+    vol[peak] += 180.0
+    # Dark 3D pit
+    pit = ((zz - 5) ** 2 + (yy - 7) ** 2 + (xx - 21) ** 2) <= 2
+    vol[pit] -= 45.0
+    # Impulse spike voxel
+    vol[5, 22, 6] += 400.0
+
+    cal = Calibration(pixel_width=0.4, pixel_height=0.4, pixel_depth=1.0)
+    cal.set_unit("um")
+    imp = api.from_numpy(vol, title="morph_gray_202.tif", calibration=cal)
+    FileSaver(imp).save_as_tiff_stack(str(d / "morph_gray_202.tif"))
+
+    (d / "morph3d_gray_202.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import morphology3d\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('morph_gray_202.tif')\n"
+        "se = morphology3d.ball_selem(2)\n"
+        "er_imp = morphology3d.erode_3d(imp, se)\n"
+        "di_imp = morphology3d.dilate_3d(imp, se)\n"
+        "op_imp = morphology3d.opening_3d(imp, se)\n"
+        "cl_imp = morphology3d.closing_3d(imp, se)\n"
+        "th_imp = morphology3d.tophat_3d(imp, se)\n"
+        "bh_imp = morphology3d.blackhat_3d(imp, se)\n"
+        "gr_imp = morphology3d.morphological_gradient_3d(imp, se)\n"
+        "gs_imp = api.gaussian_filter_3d(imp, (0.8, 1.2, 1.2))\n"
+        "md_imp = api.median_filter_3d(imp, size=3)\n"
+        "th_imp.set_title('tophat_202.tif'); th_imp.show()\n"
+        "gr_imp.set_title('grad_202.tif'); gr_imp.show()\n"
+        "bh_arr = api.to_numpy(bh_imp)\n"
+        "md_arr = api.to_numpy(md_imp)\n"
+        "gs_arr = api.to_numpy(gs_imp)\n"
+        "bh_pit = float(bh_arr[5, 7, 21])\n"
+        "bh_bg = float(bh_arr[5, 4, 4])\n"
+        "spike_med = float(md_arr[5, 22, 6])\n"
+        "grad_check = float(np.max(np.abs(api.to_numpy(gr_imp) - (api.to_numpy(di_imp) - api.to_numpy(er_imp)))))\n"
+        "open_le_close = int(float(np.mean(api.to_numpy(op_imp))) <= float(np.mean(api.to_numpy(cl_imp))))\n"
+        "cal_ok = int(abs(gs_imp.calibration.pixel_width - 0.4) < 1e-6 and float(np.std(gs_arr)) > 0.0)\n"
+        "result = f'{bh_pit:.2f}|{bh_bg:.2f}|{spike_med:.2f}|{grad_check:.4f}|{open_le_close}|{cal_ok}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_202(r: MacroRunResult) -> tuple[bool, str]:
+    th_peak = _f(r.metrics, "th_peak")
+    th_bg = _f(r.metrics, "th_bg")
+    bh_pit = _f(r.metrics, "bh_pit")
+    bh_bg = _f(r.metrics, "bh_bg")
+    spike_med = _f(r.metrics, "spike_med")
+    grad_err = _f(r.metrics, "grad_err")
+    grad_mean = _f(r.metrics, "grad_mean")
+    ok = (
+        th_peak > 140.0
+        and th_bg < 20.0
+        and bh_pit > 30.0
+        and bh_bg < 15.0
+        and spike_med < 130.0
+        and grad_err < 1e-3
+        and grad_mean > 5.0
+        and int(round(_f(r.metrics, "open_le_close"))) == 1
+        and int(round(_f(r.metrics, "cal_ok"))) == 1
+    )
+    return ok, f"tophat={th_peak:.1f}(bg={th_bg:.1f}), blackhat={bh_pit:.1f}, spike_med={spike_med:.1f}"
+
+
+def _setup_203(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    zz, yy, xx = np.mgrid[0:14, 0:28, 0:28]
+    lbl = np.zeros((14, 28, 28), dtype=np.uint16)
+    # Object 1: physical cube 5um x 5um x 5um (high sphericity ~ 0.806)
+    lbl[2:7, 4:14, 4:14] = 1
+    # Object 2: thin elongated rod 1um x 1um x 11um (lower sphericity ~ 0.52)
+    lbl[10:11, 20:22, 3:25] = 2
+
+    inten = np.full((14, 28, 28), 10.0, dtype=np.float32)
+    inten[lbl == 1] = 200.0
+    inten[lbl == 2] = 120.0
+
+    cal = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=1.0)
+    cal.set_unit("um")
+    FileSaver(api.from_numpy(inten, title="int3d_203.tif", calibration=cal)).save_as_tiff_stack(str(d / "int3d_203.tif"))
+    FileSaver(api.from_numpy(lbl, title="lbl3d_203.tif", calibration=cal)).save_as_tiff_stack(str(d / "lbl3d_203.tif"))
+
+    (d / "morph3d_shape_203.py").write_text(
+        "import pathlib\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import morphology3d\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "int_imp = WindowManager.get_image_by_title('int3d_203.tif')\n"
+        "lbl_imp = api.open_image(workdir / 'lbl3d_203.tif')\n"
+        "lbl_arr = api.to_numpy(lbl_imp).astype('int32')\n"
+        "sa_mask = morphology3d.surface_area_3d(lbl_arr == 1, voxel_size=(1.0, 0.5, 0.5))\n"
+        "sa_dict = morphology3d.surface_area_3d(lbl_arr, voxel_size=(1.0, 0.5, 0.5))\n"
+        "meas = api.analyze_morphology_3d(lbl_arr, api.to_numpy(int_imp), voxel_size=(1.0, 0.5, 0.5))\n"
+        "sph_direct = morphology3d.sphericity_3d(meas[0].volume, sa_mask)\n"
+        "rt = analyzer.get_results_table()\n"
+        "rt.reset()\n"
+        "morphology3d.morphology_3d_to_results_table(meas, rt=rt)\n"
+        "sa_match = int(abs(sa_mask - sa_dict[1]) < 1e-6 and abs(sa_mask - meas[0].surface_area) < 1e-6)\n"
+        "result = f'{len(meas)}|{sa_match}|{sph_direct:.5f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_203(r: MacroRunResult) -> tuple[bool, str]:
+    n_obj = int(round(_f(r.metrics, "n_obj")))
+    sa_match = int(round(_f(r.metrics, "sa_match")))
+    sph0 = _f(r.metrics, "sph0")
+    sph1 = _f(r.metrics, "sph1")
+    sph_dir = _f(r.metrics, "sph_dir")
+    mean0 = _f(r.metrics, "mean0")
+    mean1 = _f(r.metrics, "mean1")
+    csv_ok = int(round(_f(r.metrics, "csv_ok")))
+    ok = (
+        n_obj == 2
+        and sa_match == 1
+        and abs(sph0 - sph_dir) < 1e-4
+        and sph0 > sph1 + 0.10
+        and abs(mean0 - 200.0) < 1e-2
+        and abs(mean1 - 120.0) < 1e-2
+        and csv_ok == 1
+    )
+    return ok, f"n_obj={n_obj}, sph=({sph0:.3f},{sph1:.3f}), means=({mean0:.1f},{mean1:.1f})"
+
+
+def _setup_204(d: pathlib.Path) -> None:
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+    from pyfiji.ij1.image_plus import ImagePlus, GRAY32
+
+    s1 = np.array([0.75, 0.20, 0.05], dtype=np.float64)
+    s2 = np.array([0.05, 0.30, 0.65], dtype=np.float64)
+    a1 = np.zeros((32, 32), dtype=np.float64)
+    a2 = np.zeros((32, 32), dtype=np.float64)
+    a1[:, :16] = 1000.0
+    a2[:, 16:] = 800.0
+    yy, xx = np.mgrid[0:32, 0:32]
+    mix_mask = ((xx - 16) ** 2 + (yy - 16) ** 2) <= 5 ** 2
+    a1[mix_mask] = 600.0
+    a2[mix_mask] = 500.0
+
+    mixed = np.zeros((1, 1, 3, 32, 32), dtype=np.float32)
+    for c in range(3):
+        mixed[0, 0, c] = (15.0 + s1[c] * a1 + s2[c] * a2).astype(np.float32)
+
+    cal = Calibration(pixel_width=0.25, pixel_height=0.25, pixel_depth=1.0)
+    cal.set_unit("um")
+    imp = ImagePlus("mixed_204.tif", mixed, GRAY32)
+    imp.set_dimensions(3, 1, 1)
+    imp.set_calibration(cal)
+    FileSaver(imp).save_as_tiff_stack(str(d / "mixed_204.tif"))
+
+    (d / "spectral_204.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import spectral\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('mixed_204.tif')\n"
+        "ref1 = np.zeros((3, 8, 8), dtype=np.float64)\n"
+        "ref2 = np.zeros((3, 8, 8), dtype=np.float64)\n"
+        "s1 = [0.75, 0.20, 0.05]\n"
+        "s2 = [0.05, 0.30, 0.65]\n"
+        "for c in range(3):\n"
+        "    ref1[c] = 15.0 + 1000.0 * s1[c]\n"
+        "    ref2[c] = 15.0 + 800.0 * s2[c]\n"
+        "M = spectral.estimate_mixing_matrix([ref1, ref2], norm='l1', background=15.0)\n"
+        "col_sum_ok = int(np.allclose(M.sum(axis=0), [1.0, 1.0], atol=1e-6))\n"
+        "unm_imp, rms_nnls = api.unmix_spectral(imp, M, method='nnls', background=15.0, n_iter=300)\n"
+        "arr_3d = np.stack([imp.planes.plane(0, 0, c) for c in range(3)], axis=0)\n"
+        "unm_ols, rms_ols = api.unmix_spectral(arr_3d, M, method='ols', background=15.0)\n"
+        "unm_imp.set_title('unmixed_204.tif')\n"
+        "unm_imp.show()\n"
+        "nnls_min = float(np.min(api.to_numpy(unm_imp)))\n"
+        "ols_ok = int(abs(float(np.mean(unm_ols[0, :, :8])) - 1000.0) < 5.0)\n"
+        "result = f'{M.shape[0]}x{M.shape[1]}|{col_sum_ok}|{rms_nnls:.5f}|{rms_ols:.5f}|{nnls_min:.5f}|{ols_ok}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_204(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        r.metrics.get("m_shape", "") == "3x2"
+        and int(round(_f(r.metrics, "col_sum_ok"))) == 1
+        and _f(r.metrics, "rms_nnls") < 1.0
+        and _f(r.metrics, "rms_ols") < 1.0
+        and _f(r.metrics, "nnls_min") >= 0.0
+        and int(round(_f(r.metrics, "ols_ok"))) == 1
+        and abs(_f(r.metrics, "vw") - 0.25) < 1e-4
+        and abs(_f(r.metrics, "f1_left") - 1000.0) < 5.0
+        and _f(r.metrics, "f2_left") < 5.0
+        and abs(_f(r.metrics, "f2_right") - 800.0) < 5.0
+    )
+    return ok, f"M={r.metrics.get('m_shape')}, f1_L={_f(r.metrics, 'f1_left'):.1f}, f2_R={_f(r.metrics, 'f2_right'):.1f}, rms={_f(r.metrics, 'rms_nnls'):.4f}"
+
+
+def _setup_205(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:32, 0:32]
+    cell = ((xx - 16) ** 2 + (yy - 16) ** 2) <= 8 ** 2
+    donor = np.full((32, 32), 20.0, dtype=np.float32)
+    acceptor = np.full((32, 32), 15.0, dtype=np.float32)
+    fret = np.full((32, 32), 0.35 * 20.0 + 0.12 * 15.0, dtype=np.float32)
+    donor[cell] += 1000.0
+    acceptor[cell] += 1200.0
+    fret[cell] += 0.35 * 1000.0 + 0.12 * 1200.0 + 600.0
+
+    d_pre = np.full((32, 32), 20.0, dtype=np.float32)
+    d_post = np.full((32, 32), 20.0, dtype=np.float32)
+    d_pre[cell] = 650.0
+    d_post[cell] = 1000.0
+
+    for name, arr in (
+        ("donor_205.tif", donor),
+        ("acceptor_205.tif", acceptor),
+        ("fret_205.tif", fret),
+        ("dpre_205.tif", d_pre),
+        ("dpost_205.tif", d_post),
+    ):
+        FileSaver(api.from_numpy(arr, title=name)).save_as_tiff(str(d / name))
+
+    (d / "fret_205.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import spectral\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "d_imp = WindowManager.get_image_by_title('donor_205.tif')\n"
+        "a_imp = api.open_image(workdir / 'acceptor_205.tif')\n"
+        "f_imp = api.open_image(workdir / 'fret_205.tif')\n"
+        "dpre_imp = api.open_image(workdir / 'dpre_205.tif')\n"
+        "dpost_imp = api.open_image(workdir / 'dpost_205.tif')\n"
+        "yy, xx = np.mgrid[0:32, 0:32]\n"
+        "mask = ((xx - 16) ** 2 + (yy - 16) ** 2) <= 8 ** 2\n"
+        "fc = api.correct_bleedthrough(d_imp, a_imp, f_imp, donor_bt=0.35, acceptor_bt=0.12)\n"
+        "ratio_map, r_stats = spectral.compute_fret_ratio(d_imp, a_imp, mask=mask, background_donor=20.0, background_acceptor=15.0)\n"
+        "d_sub = api.to_numpy(d_imp).astype(np.float64) - 20.0\n"
+        "eff_se, se_stats = api.compute_fret_efficiency(fc, d_sub, mode='sensitized_emission', g_factor=1.2, mask=mask)\n"
+        "eff_pb, pb_stats = api.compute_fret_efficiency(dpre_imp, dpost_imp, mode='acceptor_photobleaching', mask=mask)\n"
+        "fc_imp = api.from_numpy(fc.astype(np.float32), title='Fc_205.tif'); fc_imp.show()\n"
+        "se_imp = api.from_numpy(np.nan_to_num(eff_se, nan=0.0).astype(np.float32), title='Eff_SE_205.tif'); se_imp.show()\n"
+        "result = f\"{r_stats['mean']:.4f}|{se_stats['mean']:.4f}|{pb_stats['mean']:.4f}|{se_stats['n_pixels']}\"\n",
+        encoding="utf-8",
+    )
+
+
+def _check_205(r: MacroRunResult) -> tuple[bool, str]:
+    fc_mean = _f(r.metrics, "fc_mean")
+    ratio_m = _f(r.metrics, "ratio_mean")
+    eff_se = _f(r.metrics, "eff_se")
+    eff_pb = _f(r.metrics, "eff_pb")
+    csv_ok = int(round(_f(r.metrics, "csv_ok")))
+    ok = (
+        abs(fc_mean - 600.0) < 1e-2
+        and abs(ratio_m - 1.2) < 1e-3
+        and abs(eff_se - (600.0 / 1800.0)) < 1e-3
+        and abs(eff_pb - 0.35) < 1e-3
+        and csv_ok == 1
+    )
+    return ok, f"Fc={fc_mean:.1f}, A/D={ratio_m:.3f}, E_se={eff_se:.3f}, E_pb={eff_pb:.3f}"
+
+
+def _setup_206(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:32, 0:32]
+    spot = ((xx - 16) ** 2 + (yy - 16) ** 2) <= 4 ** 2
+    frames = []
+    for idx in range(18):
+        frame = np.full((32, 32), 40.0, dtype=np.float32)
+        if idx < 2:
+            frame[spot] = 1000.0
+        else:
+            t = float(idx - 2)
+            frame[spot] = float(200.0 + 650.0 * (1.0 - math.exp(-t / 4.0)))
+        frames.append(frame)
+    stk = np.stack(frames, axis=0)
+    FileSaver(api.from_numpy(stk, title="frap_206.tif")).save_as_tiff_stack(str(d / "frap_206.tif"))
+
+    (d / "frap_206.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "arg = getArgument()\n"
+        "parts = arg.split('|')\n"
+        "pre_bleach = float(parts[0])\n"
+        "vals = np.array([float(v) for v in parts[1].split(',')], dtype=np.float64)\n"
+        "times = np.arange(len(vals), dtype=np.float64)\n"
+        "fit = api.fit_frap_recovery(times, vals, pre_bleach=pre_bleach)\n"
+        "result = f'{fit.tau:.4f}|{fit.half_time:.4f}|{fit.mobile_fraction:.4f}|{fit.immobile_fraction:.4f}|{fit.r_squared:.6f}|{fit.i0:.2f}|{fit.amplitude:.2f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_206(r: MacroRunResult) -> tuple[bool, str]:
+    tau = _f(r.metrics, "tau")
+    t_half = _f(r.metrics, "half_time")
+    mob = _f(r.metrics, "mobile_frac")
+    imm = _f(r.metrics, "immobile_frac")
+    r2 = _f(r.metrics, "r2")
+    csv_ok = int(round(_f(r.metrics, "csv_ok")))
+    ok = (
+        abs(tau - 4.0) < 0.08
+        and abs(t_half - 4.0 * math.log(2.0)) < 0.08
+        and abs(mob - (650.0 / 800.0)) < 0.02
+        and abs((mob + imm) - 1.0) < 1e-4
+        and r2 > 0.9999
+        and csv_ok == 1
+    )
+    return ok, f"tau={tau:.3f}, t1/2={t_half:.3f}, MF={mob:.3f}, r2={r2:.5f}"
+
+
+def _setup_207(d: pathlib.Path) -> None:
+    t = np.linspace(0.0, 12.0, 49)
+    y_mono = 30.0 + 800.0 * np.exp(-t / 2.4)
+    y_bi = 25.0 + 600.0 * np.exp(-t / 0.6) + 400.0 * np.exp(-t / 3.2)
+    lines = ["t,mono,bi"]
+    for ti, ym, yb in zip(t, y_mono, y_bi):
+        lines.append(f"{ti:.6f},{ym:.6f},{yb:.6f}")
+    (d / "flim_207.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    (d / "decay_207.py").write_text(
+        "import csv\n"
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "ts, ym, yb = [], [], []\n"
+        "with (workdir / 'flim_207.csv').open('r', encoding='utf-8') as fh:\n"
+        "    for row in csv.DictReader(fh):\n"
+        "        ts.append(float(row['t']))\n"
+        "        ym.append(float(row['mono']))\n"
+        "        yb.append(float(row['bi']))\n"
+        "t_arr = np.array(ts); ym_arr = np.array(ym); yb_arr = np.array(yb)\n"
+        "res1 = api.fit_exponential_decay(t_arr, ym_arr, components=1)\n"
+        "res2 = api.fit_exponential_decay(t_arr, yb_arr, components=2)\n"
+        "rt = analyzer.get_results_table()\n"
+        "rt.reset()\n"
+        "rt.increment_counter()\n"
+        "rt.add_value('mono_tau', res1.taus[0])\n"
+        "rt.add_value('bi_tau1', res2.taus[0])\n"
+        "rt.add_value('bi_tau2', res2.taus[1])\n"
+        "rt.add_value('bi_tau_w', res2.tau_weighted)\n"
+        "rt.add_value('bi_offset', res2.offset)\n"
+        "rt.add_value('bi_r2', res2.r_squared)\n"
+        "result = f'{res1.taus[0]:.4f}|{res2.taus[0]:.4f}|{res2.taus[1]:.4f}|{res2.tau_weighted:.4f}|{res2.offset:.3f}|{res2.r_squared:.6f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_207(r: MacroRunResult) -> tuple[bool, str]:
+    mono_tau = _f(r.metrics, "mono_tau")
+    tau1 = _f(r.metrics, "bi_tau1")
+    tau2 = _f(r.metrics, "bi_tau2")
+    tau_w = _f(r.metrics, "bi_tau_w")
+    off = _f(r.metrics, "bi_offset")
+    r2 = _f(r.metrics, "bi_r2")
+    csv_ok = int(round(_f(r.metrics, "csv_ok")))
+    expected_w = (600.0 * 0.6 + 400.0 * 3.2) / 1000.0  # 1.64
+    ok = (
+        abs(mono_tau - 2.4) < 0.05
+        and abs(tau1 - 0.6) < 0.05
+        and abs(tau2 - 3.2) < 0.08
+        and abs(tau_w - expected_w) < 0.05
+        and abs(off - 25.0) < 1.0
+        and r2 > 0.9999
+        and csv_ok == 1
+    )
+    return ok, f"mono={mono_tau:.3f}, bi=({tau1:.3f},{tau2:.3f}), tau_w={tau_w:.3f}, off={off:.2f}"
+
+
+def _setup_208(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:84, 0:84]
+    truth = 20.0 + 15.0 * np.sin(xx / 4.5) * np.cos(yy / 5.0)
+    rng = np.random.default_rng(208)
+    for _ in range(18):
+        cx = rng.uniform(8.0, 76.0)
+        cy = rng.uniform(8.0, 76.0)
+        truth += 180.0 * np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2.0 * 3.0 ** 2))
+    truth = truth.astype(np.float32)
+    FileSaver(api.from_numpy(truth, title="truth_208.tif")).save_as_tiff(str(d / "truth_208.tif"))
+
+    tiles_dir = d / "tiles_208"
+    tiles_dir.mkdir(parents=True, exist_ok=True)
+    coords = {(0, 0): (0, 0), (0, 1): (0, 36), (1, 0): (36, 0), (1, 1): (36, 36)}
+    for (r, c), (y0, x0) in coords.items():
+        tile = truth[y0 : y0 + 48, x0 : x0 + 48]
+        FileSaver(api.from_numpy(tile, title=f"tile_{r}_{c}.tif")).save_as_tiff(
+            str(tiles_dir / f"tile_{r}_{c}.tif")
+        )
+
+    (d / "stitch_208.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import stitching\n"
+        "from pyfiji.ij1.file_saver import FileSaver\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "truth = api.to_numpy(api.open_image(workdir / 'truth_208.tif')).astype(np.float64)\n"
+        "tiles = {\n"
+        "    (r, c): api.to_numpy(api.open_image(workdir / 'tiles_208' / f'tile_{r}_{c}.tif')).astype(np.float64)\n"
+        "    for r in (0, 1) for c in (0, 1)\n"
+        "}\n"
+        "pw = {\n"
+        "    ((0, 0), (0, 1)): stitching.estimate_tile_offset(tiles[(0, 0)], tiles[(0, 1)], expected_shift=(0.0, 36.0), overlap_fraction=0.25),\n"
+        "    ((0, 0), (1, 0)): stitching.estimate_tile_offset(tiles[(0, 0)], tiles[(1, 0)], expected_shift=(36.0, 0.0), overlap_fraction=0.25),\n"
+        "    ((0, 1), (1, 1)): stitching.estimate_tile_offset(tiles[(0, 1)], tiles[(1, 1)], expected_shift=(36.0, 0.0), overlap_fraction=0.25),\n"
+        "    ((1, 0), (1, 1)): stitching.estimate_tile_offset(tiles[(1, 0)], tiles[(1, 1)], expected_shift=(0.0, 36.0), overlap_fraction=0.25),\n"
+        "}\n"
+        "placements, rms_res = stitching.optimize_tile_positions((2, 2), pw, anchor=(0, 0))\n"
+        "lin = stitching.blend_tiles(tiles, placements, blend='linear')\n"
+        "cos = stitching.blend_tiles(tiles, placements, blend='cosine')\n"
+        "mx = stitching.blend_tiles(tiles, placements, blend='max')\n"
+        "FileSaver(api.from_numpy(lin.astype(np.float32), title='stitched_linear_208.tif')).save_as_tiff(str(workdir / 'stitched_linear_208.tif'))\n"
+        "h = min(lin.shape[0], truth.shape[0]); w = min(lin.shape[1], truth.shape[1])\n"
+        "rmse_lin = float(np.sqrt(np.mean((lin[:h, :w] - truth[:h, :w]) ** 2)))\n"
+        "rmse_cos = float(np.sqrt(np.mean((cos[:h, :w] - truth[:h, :w]) ** 2)))\n"
+        "rmse_max = float(np.sqrt(np.mean((mx[:h, :w] - truth[:h, :w]) ** 2)))\n"
+        "p11 = placements[(1, 1)]\n"
+        "result = f'{rms_res:.4f}|{p11.y:.3f}|{p11.x:.3f}|{rmse_lin:.4f}|{rmse_cos:.4f}|{rmse_max:.4f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_208(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        _f(r.metrics, "rms_res") < 0.35
+        and abs(_f(r.metrics, "p11_y") - 36.0) < 0.4
+        and abs(_f(r.metrics, "p11_x") - 36.0) < 0.4
+        and _f(r.metrics, "rmse_lin") < 2.0
+        and _f(r.metrics, "rmse_cos") < 2.0
+        and _f(r.metrics, "rmse_max") < 2.0
+        and int(round(_f(r.metrics, "w"))) == 84
+        and int(round(_f(r.metrics, "h"))) == 84
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"p11=({_f(r.metrics, 'p11_y'):.2f},{_f(r.metrics, 'p11_x'):.2f}), rms={_f(r.metrics, 'rms_res'):.4f}, rmse_cos={_f(r.metrics, 'rmse_cos'):.3f}"
+
+
+def _setup_209(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:72, 0:104]
+    canvas = 10.0 + 4.0 * np.sin(xx / 6.0) * np.cos(yy / 6.0)
+    # 6 bright nuclei placed cleanly inside each of the 2x3 (40x40, overlap=0.2 -> step 32) tiles
+    for cy, cx in ((16, 16), (16, 52), (16, 88), (56, 16), (56, 52), (56, 88)):
+        canvas += 220.0 * np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2.0 * 3.0 ** 2))
+    canvas_u8 = _u8(canvas)
+
+    cal = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=1.0)
+    cal.set_unit("um")
+    tdir = d / "grid_209"
+    tdir.mkdir(parents=True, exist_ok=True)
+    for r in range(2):
+        for c in range(3):
+            y0, x0 = r * 32, c * 32
+            tile = canvas_u8[y0 : y0 + 40, x0 : x0 + 40]
+            imp = api.from_numpy(tile, title=f"g_{r}_{c}.tif", calibration=cal)
+            FileSaver(imp).save_as_tiff(str(tdir / f"g_{r}_{c}.tif"))
+
+    (d / "stitch_grid_209.py").write_text(
+        "import pathlib\n"
+        "from pyfiji import api\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "grid = [\n"
+        "    [api.open_image(workdir / 'grid_209' / f'g_{r}_{c}.tif') for c in range(3)]\n"
+        "    for r in range(2)\n"
+        "]\n"
+        "res = api.stitch_grid(grid, overlap=0.2, compute_overlap=True, blend='cosine', upsample_factor=4)\n"
+        "res.image.set_title('mosaic_209.tif')\n"
+        "res.image.show()\n"
+        "result = f'{res.rms_residual:.4f}|{len(res.placements)}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_209(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "n_tiles"))) == 6
+        and _f(r.metrics, "rms_res") < 0.35
+        and int(round(_f(r.metrics, "n_nuc"))) == 6
+        and abs(_f(r.metrics, "vw") - 0.5) < 1e-4
+        and int(round(_f(r.metrics, "w"))) == 104
+        and int(round(_f(r.metrics, "h"))) == 72
+        and int(round(_f(r.metrics, "flat_bd"))) == 24
+        and int(round(_f(r.metrics, "panel_ok"))) == 1
+    )
+    return ok, f"tiles=6, nuc=6, size=104x72, vw={_f(r.metrics, 'vw'):.2f}"
+
+
+def _setup_210(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import stitching
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:64, 0:64]
+    ref = np.full((64, 64), 10.0, dtype=np.float32)
+    for cx, cy, sx, sy, amp in (
+        (22.0, 24.0, 3.0, 3.0, 210.0),
+        (42.0, 20.0, 4.0, 2.5, 180.0),
+        (34.0, 44.0, 2.8, 3.5, 200.0),
+    ):
+        ref += (amp * np.exp(-(((xx - cx) ** 2) / (2 * sx ** 2) + ((yy - cy) ** 2) / (2 * sy ** 2)))).astype(np.float32)
+
+    center = (31.5, 31.5)
+    spec_xfms = ((0.0, 0.0, 0.0), (6.0, 2.5, -2.0), (-5.5, -2.0, 2.5), (4.0, 1.5, 2.0), (-7.0, -2.5, -1.5))
+    frames = []
+    for ang, dy, dx in spec_xfms:
+        mat = stitching._rigid_matrix_2x3(ang, dy, dx, center)
+        frames.append(stitching.warp_affine_2d(ref, mat, order=1, cval=10.0))
+    stk = np.stack(frames, axis=0)
+    FileSaver(api.from_numpy(stk, title="rigid_stack_210.tif")).save_as_tiff_stack(str(d / "rigid_stack_210.tif"))
+
+    (d / "rigid_reg_210.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('rigid_stack_210.tif')\n"
+        "stk = api.to_numpy(imp).astype(np.float64)\n"
+        "ang1, dy1, dx1, mat1 = api.estimate_rigid_transform(stk[0], stk[1], angle_range=(-15.0, 15.0), angle_step=1.0, refine=True)\n"
+        "warped1 = api.warp_affine_2d(stk[1], mat1, order=1, cval=10.0)\n"
+        "aligned_imp, xfms = api.register_rigid_stack(imp, reference_index=0, angle_range=(-15.0, 15.0), angle_step=1.0)\n"
+        "aligned_imp.set_title('aligned_210.tif')\n"
+        "aligned_imp.show()\n"
+        "al_stk = api.to_numpy(aligned_imp).astype(np.float64)\n"
+        "ncc_before = float(np.corrcoef(stk[0].ravel(), stk[1].ravel())[0, 1])\n"
+        "ncc_after = float(np.corrcoef(al_stk[0].ravel(), al_stk[1].ravel())[0, 1])\n"
+        "warp_ncc = float(np.corrcoef(stk[0].ravel(), warped1.ravel())[0, 1])\n"
+        "result = f'{ang1:.3f}|{ncc_before:.4f}|{ncc_after:.4f}|{warp_ncc:.4f}|{len(xfms)}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_210(r: MacroRunResult) -> tuple[bool, str]:
+    ang1 = _f(r.metrics, "ang1")
+    ncc_b = _f(r.metrics, "ncc_before")
+    ncc_a = _f(r.metrics, "ncc_after")
+    warp_ncc = _f(r.metrics, "warp_ncc")
+    std_b = _f(r.metrics, "std_before")
+    std_a = _f(r.metrics, "std_after")
+    ok = (
+        abs(ang1 - (-6.0)) < 0.5
+        and ncc_b < 0.80
+        and ncc_a > 0.99
+        and warp_ncc > 0.99
+        and std_b > 10.0
+        and std_a < std_b * 0.20
+        and int(round(_f(r.metrics, "n_xfms"))) == 5
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"ang1={ang1:.2f}deg, ncc={ncc_b:.3f}->{ncc_a:.4f}, roi_std={std_b:.1f}->{std_a:.2f}"
+
+
+def _setup_211(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:48, 0:48]
+    img2 = np.full((48, 48), 5.0, dtype=np.float32)
+    # Vertical bright vessel along x=14
+    img2 += (200.0 * np.exp(-((xx - 14.0) ** 2) / (2.0 * 1.5 ** 2))).astype(np.float32)
+    # Isotropic circular blob centered at (y=36, x=36)
+    img2 += (200.0 * np.exp(-(((xx - 36.0) ** 2 + (yy - 36.0) ** 2) / (2.0 * 2.5 ** 2)))).astype(np.float32)
+    FileSaver(api.from_numpy(img2, title="vessels2d_211.tif")).save_as_tiff(str(d / "vessels2d_211.tif"))
+
+    zz3, yy3, xx3 = np.mgrid[0:14, 0:28, 0:28]
+    vol3 = (5.0 + 200.0 * np.exp(-(((zz3 - 7.0) ** 2 + (yy3 - 14.0) ** 2) / (2.0 * 1.4 ** 2)))).astype(np.float32)
+    cal = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=0.5)
+    cal.set_unit("um")
+    FileSaver(api.from_numpy(vol3, title="tube3d_211.tif", calibration=cal)).save_as_tiff_stack(str(d / "tube3d_211.tif"))
+
+    (d / "vessel_211.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import filaments\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "imp2 = WindowManager.get_image_by_title('vessels2d_211.tif')\n"
+        "arr2 = api.to_numpy(imp2).astype(np.float64)\n"
+        "l1_2, l2_2 = filaments.hessian_eigenvalues_2d(arr2, sigma=1.5)\n"
+        "eig2_ok = int(bool(np.all(np.abs(l1_2) <= np.abs(l2_2) + 1e-12)) and float(l2_2[14, 14]) < 0.0)\n"
+        "fr2 = api.frangi_vesselness(imp2, sigmas=(1.0, 2.0))\n"
+        "tb2 = api.tubeness_filter(imp2, sigma=1.5)\n"
+        "fr2.set_title('frangi2d_211.tif'); fr2.show()\n"
+        "tb2.set_title('tubeness2d_211.tif'); tb2.show()\n"
+        "imp3 = api.open_image(workdir / 'tube3d_211.tif')\n"
+        "arr3 = api.to_numpy(imp3).astype(np.float64)\n"
+        "l1_3, l2_3, l3_3 = filaments.hessian_eigenvalues_3d(arr3, sigma=1.4)\n"
+        "eig3_ok = int(bool(np.all((np.abs(l1_3) <= np.abs(l2_3) + 1e-12) & (np.abs(l2_3) <= np.abs(l3_3) + 1e-12))))\n"
+        "fr3 = api.frangi_vesselness(imp3, sigmas=(1.0, 1.5))\n"
+        "tb3 = api.tubeness_filter(imp3, sigma=1.4)\n"
+        "fr3_ridge = float(api.to_numpy(fr3)[7, 14, 14])\n"
+        "fr3_bg = float(api.to_numpy(fr3)[2, 2, 2])\n"
+        "tb3_ridge = float(api.to_numpy(tb3)[7, 14, 14])\n"
+        "cal3_ok = int(abs(fr3.calibration.pixel_width - 0.5) < 1e-6)\n"
+        "result = f'{eig2_ok}|{eig3_ok}|{fr3_ridge:.4f}|{fr3_bg:.4f}|{tb3_ridge:.2f}|{cal3_ok}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_211(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "eig2_ok"))) == 1
+        and int(round(_f(r.metrics, "eig3_ok"))) == 1
+        and _f(r.metrics, "fr2_ridge") > 0.5
+        and _f(r.metrics, "fr2_bg") < 0.05
+        and _f(r.metrics, "tb2_ridge") > _f(r.metrics, "tb2_blob") * 2.0
+        and _f(r.metrics, "fr3_ridge") > 0.5
+        and _f(r.metrics, "fr3_bg") < 0.05
+        and _f(r.metrics, "tb3_ridge") > 20.0
+        and int(round(_f(r.metrics, "cal3_ok"))) == 1
+    )
+    return ok, f"fr2={_f(r.metrics, 'fr2_ridge'):.3f}, tb2_ridge/blob={_f(r.metrics, 'tb2_ridge'):.1f}/{_f(r.metrics, 'tb2_blob'):.1f}, fr3={_f(r.metrics, 'fr3_ridge'):.3f}"
+
+
+def _setup_212(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    img = np.zeros((48, 48), dtype=np.uint8)
+    # 1) Y-tree (3-px thick) on left
+    for y in range(6, 20):
+        img[y, 11:14] = 255
+    for step in range(12):
+        y = 19 + step
+        xl = 12 - step // 2
+        xr = 12 + step // 2
+        img[y - 1 : y + 2, xl - 1 : xl + 2] = 255
+        img[y - 1 : y + 2, xr - 1 : xr + 2] = 255
+    # 2) Curved arc (no junctions) on right-bottom
+    for t_i in range(80):
+        th = math.pi * (t_i / 79.0)
+        yc = int(round(36.0 - 8.0 * math.sin(th)))
+        xc = int(round(26.0 + 14.0 * (t_i / 79.0)))
+        img[yc - 1 : yc + 2, xc - 1 : xc + 2] = 255
+    # 3) Closed ring loop on top-right
+    yy, xx = np.mgrid[0:48, 0:48]
+    dist = np.hypot(xx - 36.0, yy - 12.0)
+    img[(dist >= 4.5) & (dist <= 7.0)] = 255
+
+    FileSaver(api.from_numpy(img, title="tree_212.tif")).save_as_tiff(str(d / "tree_212.tif"))
+
+    (d / "skel_212.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import filaments\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('tree_212.tif')\n"
+        "skel = api.skeletonize_2d(imp)\n"
+        "graph = api.analyze_skeleton(skel, pixel_size=0.5)\n"
+        "rt = analyzer.get_results_table()\n"
+        "rt.reset()\n"
+        "filaments.skeleton_to_results_table(graph, rt=rt)\n"
+        "n_loops = sum(1 for b in graph.branches if b.is_loop)\n"
+        "max_tort = max(b.tortuosity for b in graph.branches if not b.is_loop)\n"
+        "skel_px = int(np.sum(skel))\n"
+        "result = f'{graph.n_trees}|{graph.n_junctions}|{graph.n_endpoints}|{graph.n_branches}|{n_loops}|{max_tort:.4f}|{graph.total_length:.3f}|{skel_px}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_212(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "n_trees"))) == 3
+        and int(round(_f(r.metrics, "n_junc"))) >= 1
+        and int(round(_f(r.metrics, "n_ep"))) == 5
+        and int(round(_f(r.metrics, "n_loops"))) == 1
+        and _f(r.metrics, "max_tort") > 1.10
+        and _f(r.metrics, "total_len") > 20.0
+        and int(round(_f(r.metrics, "rt_rows"))) == int(round(_f(r.metrics, "n_br")))
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"trees=3, junc={r.metrics.get('n_junc')}, ep=5, loops=1, tort={_f(r.metrics, 'max_tort'):.3f}"
+
+
+def _setup_213(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:48, 0:48]
+    img = np.full((48, 48), 5.0, dtype=np.float32)
+    for x in range(6, 43):
+        yc = 24.0 + 8.0 * math.sin(math.pi * (x - 6.0) / 36.0)
+        img += (220.0 * np.exp(-((yy - yc) ** 2 + (xx - x) ** 2) / (2.0 * 1.0 ** 2))).astype(np.float32)
+    FileSaver(api.from_numpy(img, title="filament_213.tif")).save_as_tiff(str(d / "filament_213.tif"))
+
+    (d / "trace_213.py").write_text(
+        "import math\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('filament_213.tif')\n"
+        "arr = api.to_numpy(imp)\n"
+        "path, total_cost = api.trace_filament(imp, (24, 6), (24, 42), ridge_sigma=1.5, cost_power=2.0)\n"
+        "mean_path = float(np.mean(arr[path[:, 0], path[:, 1]]))\n"
+        "mean_chord = float(np.mean(arr[24, 6:43]))\n"
+        "max_err = max(abs(float(py) - (24.0 + 8.0 * math.sin(math.pi * (float(px) - 6.0) / 36.0))) for py, px in path)\n"
+        "ys_s = ','.join(str(int(v)) for v in path[:, 0])\n"
+        "xs_s = ','.join(str(int(v)) for v in path[:, 1])\n"
+        "result = f'{len(path)}|{total_cost:.4f}|{mean_path:.2f}|{mean_chord:.2f}|{max_err:.3f}|{xs_s}|{ys_s}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_213(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "path_len"))) >= 36
+        and _f(r.metrics, "total_cost") > 0.0
+        and _f(r.metrics, "mean_path") > _f(r.metrics, "mean_chord") * 3.0
+        and _f(r.metrics, "max_err") < 2.0
+    )
+    return ok, f"len={r.metrics.get('path_len')}, I_path/chord={_f(r.metrics, 'mean_path'):.1f}/{_f(r.metrics, 'mean_chord'):.1f}, err={_f(r.metrics, 'max_err'):.2f}"
+
+
+def _setup_214(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:64, 0:64]
+    nuc = np.full((64, 64), 10.0, dtype=np.float32)
+    cyto = np.full((64, 64), 10.0, dtype=np.float32)
+    sig = np.full((64, 64), 10.0, dtype=np.float32)
+
+    # Touching pair (18, 18) and (28, 18) + two isolated nuclei (18, 48) and (48, 46)
+    specs = (
+        (18, 18, 5.0, 260.0, 60.0),   # nuclear-enriched
+        (28, 18, 5.0, 260.0, 60.0),   # nuclear-enriched
+        (18, 48, 5.0, 70.0, 240.0),   # cyto-enriched
+        (48, 46, 5.0, 70.0, 240.0),   # cyto-enriched
+    )
+    for cx, cy, nr, n_sig, c_sig in specs:
+        nm = ((xx - cx) ** 2 + (yy - cy) ** 2) <= nr ** 2
+        cm = ((xx - cx) ** 2 + (yy - cy) ** 2) <= (nr + 5.0) ** 2
+        nuc[nm] = 200.0
+        cyto[cm] = 180.0
+        sig[cm] = 10.0 + c_sig
+        sig[nm] = 10.0 + n_sig
+
+    for name, arr in (("nuc_214.tif", nuc), ("cyto_214.tif", cyto), ("sig_214.tif", sig)):
+        FileSaver(api.from_numpy(arr.astype(np.uint16), title=name)).save_as_tiff(str(d / name))
+
+    (d / "seg_214.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import segmentation\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "nuc_imp = WindowManager.get_image_by_title('nuc_214.tif')\n"
+        "cyto_imp = api.open_image(workdir / 'cyto_214.tif')\n"
+        "sig_imp = api.open_image(workdir / 'sig_214.tif')\n"
+        "nuc_lbl = api.segment_nuclei(nuc_imp, min_distance=6, sigma=0.8, min_area=12)\n"
+        "exp_lbl = segmentation.expand_labels(nuc_lbl, distance=4.0)\n"
+        "cell_v, cyto_v = api.segment_cytoplasm(nuc_lbl, cyto_imp, max_radius=12.0, method='voronoi')\n"
+        "cell_w, cyto_w = api.segment_cytoplasm(nuc_lbl, cyto_imp, max_radius=12.0, method='watershed')\n"
+        "rows = api.measure_nuc_cyto_ratio(sig_imp, nuc_lbl, cyto_w, background=10.0)\n"
+        "rt = analyzer.get_results_table()\n"
+        "rt.reset()\n"
+        "segmentation.nuc_cyto_to_results_table(rows, rt=rt)\n"
+        "n_nuc = int(np.max(nuc_lbl))\n"
+        "exp_gt = int(int(np.sum(exp_lbl > 0)) > int(np.sum(nuc_lbl > 0)))\n"
+        "disjoint = int(not bool(np.any((nuc_lbl > 0) & (cyto_v > 0))) and not bool(np.any((nuc_lbl > 0) & (cyto_w > 0))))\n"
+        "ratios = sorted(r['nuc_cyto_ratio'] for r in rows)\n"
+        "result = f'{n_nuc}|{exp_gt}|{disjoint}|{ratios[0]:.3f}|{ratios[-1]:.3f}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_214(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "n_nuc"))) == 4
+        and int(round(_f(r.metrics, "exp_gt"))) == 1
+        and int(round(_f(r.metrics, "disjoint"))) == 1
+        and _f(r.metrics, "r_min") < 0.5
+        and _f(r.metrics, "r_max") > 2.5
+        and int(round(_f(r.metrics, "rt_rows"))) == 4
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"n_nuc=4, ratio_range=[{_f(r.metrics, 'r_min'):.2f},{_f(r.metrics, 'r_max'):.2f}]"
+
+
+def _setup_215(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:64, 0:64]
+    img = np.zeros((64, 64), dtype=np.uint8)
+    # Left half: flat smooth region
+    img[:, :32] = 120
+    # Right half: rich multi-level textured pattern
+    img[:, 32:] = np.clip(
+        np.round(120.0 + 70.0 * np.sin(xx[:, 32:] * 1.4) * np.cos(yy[:, 32:] * 1.7) + 35.0 * (((xx[:, 32:] + yy[:, 32:]) % 3) - 1.0)),
+        0,
+        255,
+    ).astype(np.uint8)
+    FileSaver(api.from_numpy(img, title="texture_215.tif")).save_as_tiff(str(d / "texture_215.tif"))
+
+    (d / "glcm_215.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "imp = WindowManager.get_image_by_title('texture_215.tif')\n"
+        "left_mask = np.zeros((64, 64), dtype=bool); left_mask[:, :32] = True\n"
+        "right_mask = np.zeros((64, 64), dtype=bool); right_mask[:, 32:] = True\n"
+        "fl = api.glcm_features(imp, distances=(1, 2), angles=(0.0, 45.0, 90.0, 135.0), levels=32, symmetric=True, mask=left_mask)\n"
+        "fr = api.glcm_features(imp, distances=(1, 2), angles=(0.0, 45.0, 90.0, 135.0), levels=32, symmetric=True, mask=right_mask)\n"
+        "result = f\"{fl['contrast']:.4f}|{fr['contrast']:.4f}|{fl['homogeneity']:.4f}|{fr['homogeneity']:.4f}|{fl['entropy']:.4f}|{fr['entropy']:.4f}|{fr['asm']:.4f}|{fr['energy']:.4f}\"\n",
+        encoding="utf-8",
+    )
+
+
+def _check_215(r: MacroRunResult) -> tuple[bool, str]:
+    c_l = _f(r.metrics, "c_l")
+    c_r = _f(r.metrics, "c_r")
+    h_l = _f(r.metrics, "h_l")
+    h_r = _f(r.metrics, "h_r")
+    e_l = _f(r.metrics, "e_l")
+    e_r = _f(r.metrics, "e_r")
+    asm_r = _f(r.metrics, "asm_r")
+    eng_r = _f(r.metrics, "eng_r")
+    ok = (
+        c_r > c_l * 10.0 + 10.0
+        and h_l > h_r
+        and e_r > e_l
+        and abs(asm_r - eng_r * eng_r) < 0.05
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"contrast={c_l:.1f} vs {c_r:.1f}, homog={h_l:.3f} vs {h_r:.3f}"
+
+
+def _setup_216(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:100, 0:100]
+    cl = np.full((100, 100), 5.0, dtype=np.float32)
+    for bx, by in ((20, 20), (75, 25), (45, 75)):
+        for dx, dy in ((0, 0), (-4, 0), (4, 0), (0, -4), (0, 4)):
+            cl += (200.0 * np.exp(-(((xx - (bx + dx)) ** 2 + (yy - (by + dy)) ** 2) / (2.0 * 1.0 ** 2)))).astype(np.float32)
+    FileSaver(api.from_numpy(_u8(cl), title="clustered_216.tif")).save_as_tiff(str(d / "clustered_216.tif"))
+
+    rg = np.full((100, 100), 5.0, dtype=np.float32)
+    for gx in (14, 38, 62, 86):
+        for gy in (14, 38, 62, 86):
+            rg += (200.0 * np.exp(-(((xx - gx) ** 2 + (yy - gy) ** 2) / (2.0 * 1.2 ** 2)))).astype(np.float32)
+    FileSaver(api.from_numpy(_u8(rg), title="regular_216.tif")).save_as_tiff(str(d / "regular_216.tif"))
+
+    (d / "spatial_216.py").write_text(
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import segmentation\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "def _pts_from_rt():\n"
+        "    rt = analyzer.get_results_table()\n"
+        "    return np.array([[rt.get_value('Y', i), rt.get_value('X', i)] for i in range(rt.get_counter())], dtype=np.float64)\n"
+        "arg = getArgument()\n"
+        "if arg == 'save_cl':\n"
+        "    pts = _pts_from_rt()\n"
+        "    import builtins; builtins._B40_CL_216 = pts\n"
+        "    result = str(len(pts))\n"
+        "else:\n"
+        "    import builtins\n"
+        "    pts_cl = builtins._B40_CL_216\n"
+        "    pts_rg = _pts_from_rt()\n"
+        "    del builtins._B40_CL_216\n"
+        "    bounds = (0.0, 100.0, 0.0, 100.0)\n"
+        "    radii = [4.0, 8.0, 12.0]\n"
+        "    nn_cl = segmentation.nearest_neighbor_distances(pts_cl)\n"
+        "    nn_rg = segmentation.nearest_neighbor_distances(pts_rg)\n"
+        "    _, lr_cl = api.ripley_k(pts_cl, radii, bounds=bounds)\n"
+        "    _, lr_rg = api.ripley_k(pts_rg, radii, bounds=bounds)\n"
+        "    ce_cl = segmentation.clark_evans_index(pts_cl, bounds=bounds)\n"
+        "    ce_rg = segmentation.clark_evans_index(pts_rg, bounds=bounds)\n"
+        "    lr_s = ','.join(f'{v:.3f}' for v in lr_cl)\n"
+        "    result = f'{len(pts_cl)}|{len(pts_rg)}|{float(np.mean(nn_cl)):.3f}|{float(np.mean(nn_rg)):.3f}|{ce_cl:.4f}|{ce_rg:.4f}|{float(lr_cl[1]):.3f}|{float(lr_rg[1]):.3f}|{lr_s}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_216(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "n_cl"))) == 15
+        and int(round(_f(r.metrics, "n_rg"))) == 16
+        and _f(r.metrics, "nn_rg") > _f(r.metrics, "nn_cl") * 3.0
+        and _f(r.metrics, "ce_cl") < 0.70
+        and _f(r.metrics, "ce_rg") > 1.30
+        and _f(r.metrics, "lr_cl8") > 0.0
+        and _f(r.metrics, "lr_rg8") < 0.0
+    )
+    return ok, f"CE=({_f(r.metrics, 'ce_cl'):.2f},{_f(r.metrics, 'ce_rg'):.2f}), L(8)-8=({_f(r.metrics, 'lr_cl8'):.1f},{_f(r.metrics, 'lr_rg8'):.1f})"
+
+
+def _setup_217(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:64, 0:64]
+    nuc = np.full((64, 64), 10, dtype=np.uint16)
+    cyto = np.full((64, 64), 10, dtype=np.uint16)
+    for cx, cy in ((16, 16), (48, 16), (16, 48), (48, 48)):
+        nm = ((xx - cx) ** 2 + (yy - cy) ** 2) <= 5 ** 2
+        cm = ((xx - cx) ** 2 + (yy - cy) ** 2) <= 11 ** 2
+        cyto[cm] = 140 + ((xx[cm] + yy[cm]) % 2) * 80
+        cyto[nm] = 320
+        nuc[nm] = 240
+    FileSaver(api.from_numpy(nuc, title="nuc_217.tif")).save_as_tiff(str(d / "nuc_217.tif"))
+    FileSaver(api.from_numpy(cyto, title="cyto_217.tif")).save_as_tiff(str(d / "cyto_217.tif"))
+
+    (d / "assay_217.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import segmentation\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "from pyfiji.ij1.window_manager import WindowManager\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "nuc_imp = WindowManager.get_image_by_title('nuc_217.tif')\n"
+        "cyto_imp = api.open_image(workdir / 'cyto_217.tif')\n"
+        "nuc_lbl = api.segment_nuclei(nuc_imp, min_distance=8, sigma=0.8, min_area=15)\n"
+        "_, cyto_lbl = api.segment_cytoplasm(nuc_lbl, cyto_imp, max_radius=12.0, method='watershed')\n"
+        "rows = api.measure_nuc_cyto_ratio(cyto_imp, nuc_lbl, cyto_lbl, background=10.0)\n"
+        "rt = analyzer.get_results_table(); rt.reset()\n"
+        "segmentation.nuc_cyto_to_results_table(rows, rt=rt)\n"
+        "api.labels_to_rois(nuc_lbl, add_to_manager=True)\n"
+        "pts = []\n"
+        "for lbl in range(1, int(np.max(nuc_lbl)) + 1):\n"
+        "    ys, xs = np.nonzero(nuc_lbl == lbl)\n"
+        "    pts.append([float(np.mean(ys)), float(np.mean(xs))])\n"
+        "ce = segmentation.clark_evans_index(np.array(pts), bounds=(0.0, 64.0, 0.0, 64.0))\n"
+        "g_nuc = api.glcm_features(cyto_imp, mask=(nuc_lbl > 0), levels=16)\n"
+        "g_cyto = api.glcm_features(cyto_imp, mask=(cyto_lbl > 0), levels=16)\n"
+        "result = f\"{len(rows)}|{ce:.3f}|{g_nuc['contrast']:.3f}|{g_cyto['contrast']:.3f}|{rows[0]['nuc_cyto_ratio']:.3f}\"\n",
+        encoding="utf-8",
+    )
+
+
+def _check_217(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "n_cells"))) == 4
+        and int(round(_f(r.metrics, "rm_cnt"))) == 4
+        and int(round(_f(r.metrics, "rt_rows"))) == 4
+        and _f(r.metrics, "ce") > 1.0
+        and _f(r.metrics, "g_cyto_c") > _f(r.metrics, "g_nuc_c")
+        and _f(r.metrics, "nc_ratio0") > 1.3
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"cells=4, rois=4, CE={_f(r.metrics, 'ce'):.2f}, nc_r0={_f(r.metrics, 'nc_ratio0'):.2f}"
+
+
+def _setup_218(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import pipeline
+    from pyfiji.ij1.file_saver import FileSaver
+
+    vol = np.full((4, 24, 24), 20.0, dtype=np.float32)
+    vol[1:3, 8:16, 8:16] = 200.0
+    FileSaver(api.from_numpy(vol, title="raw_218.tif")).save_as_tiff_stack(str(d / "raw_218.tif"))
+
+    spec = {
+        "name": "yaml_provenance_218",
+        "variables": {
+            "input_path": str(d / "raw_218.tif"),
+            "sigma": 1.0,
+            "out_tif": str(d / "out_218.tif"),
+            "qc_html": str(d / "qc_218.html"),
+        },
+        "steps": [
+            {"id": "load", "op": "open", "params": {"path": "${input_path}"}},
+            {"id": "smooth", "op": "api.gaussian_filter_3d", "inputs": "${load}", "params": {"sigma": "${sigma}"}},
+            {"id": "save_out", "op": "save", "inputs": "${smooth}", "params": {"path": "${out_tif}"}},
+            {
+                "id": "qc",
+                "op": "export_qc_report",
+                "inputs": {"Raw": "${load}", "Smoothed": "${smooth}"},
+                "params": {"output_path": "${qc_html}", "include_bids_json": True},
+            },
+        ],
+    }
+    pipeline.save_pipeline(spec, d / "workflow_218.yaml")
+
+    (d / "pipe_218.py").write_text(
+        "import json\n"
+        "import pathlib\n"
+        "from pyfiji import api\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "yaml_path = workdir / 'workflow_218.yaml'\n"
+        "loaded = api.load_pipeline(yaml_path)\n"
+        "errs_ok = api.validate_pipeline(loaded)\n"
+        "bad_spec = {'name': 'bad', 'steps': [{'id': 'a', 'op': 'open', 'inputs': '${b}'}, {'id': 'b', 'op': 'open', 'inputs': '${a}'}]}\n"
+        "errs_bad = api.validate_pipeline(bad_spec)\n"
+        "dry_res = api.run_pipeline(loaded, dry_run=True)\n"
+        "dry_planned = sum(1 for s in dry_res.steps if s['status'] == 'planned')\n"
+        "dry_no_out = int(not (workdir / 'out_218.tif').exists())\n"
+        "res = api.run_pipeline(yaml_path, dry_run=False, report_path=workdir / 'report_218.json')\n"
+        "rep = json.loads((workdir / 'report_218.json').read_text(encoding='utf-8'))\n"
+        "in_sha_ok = int(any(len(v) == 64 for v in rep['provenance']['input_checksums'].values()))\n"
+        "out_sha_ok = int(any(len(v) == 64 for v in rep['provenance']['output_checksums'].values()))\n"
+        "result = f'{len(errs_ok)}|{len(errs_bad)}|{dry_planned}|{dry_no_out}|{in_sha_ok}|{out_sha_ok}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_218(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "valid_errs"))) == 0
+        and int(round(_f(r.metrics, "bad_errs"))) >= 1
+        and int(round(_f(r.metrics, "dry_planned"))) == 4
+        and int(round(_f(r.metrics, "dry_no_out"))) == 1
+        and int(round(_f(r.metrics, "in_sha_ok"))) == 1
+        and int(round(_f(r.metrics, "out_sha_ok"))) == 1
+        and int(round(_f(r.metrics, "out_sl"))) == 4
+        and _f(r.metrics, "out_mean") > 25.0
+        and int(round(_f(r.metrics, "qc_ok"))) == 1
+        and int(round(_f(r.metrics, "rep_ok"))) == 1
+    )
+    return ok, f"dry=4 planned, sha256=(in:{r.metrics.get('in_sha_ok')},out:{r.metrics.get('out_sha_ok')}), sl={r.metrics.get('out_sl')}"
+
+
+def _setup_219(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import pipeline
+    from pyfiji.ij1.file_saver import FileSaver
+
+    yy, xx = np.mgrid[0:48, 0:48]
+    img = np.full((48, 48), 10.0, dtype=np.float32)
+    for cx, cy in ((14, 14), (34, 14), (24, 34)):
+        img[((xx - cx) ** 2 + (yy - cy) ** 2) <= 5 ** 2] = 220.0
+    FileSaver(api.from_numpy(img, title="cells_219.tif")).save_as_tiff(str(d / "cells_219.tif"))
+
+    spec = {
+        "name": "json_custom_api_219",
+        "variables": {
+            "in_path": str(d / "cells_219.tif"),
+            "scale": 1.0,
+            "out_ome": str(d / "prep_219.ome.tif"),
+        },
+        "steps": [
+            {"id": "load", "op": "open", "params": {"path": "${in_path}"}},
+            {"id": "prep", "op": "scale_clip_219", "inputs": "${load}", "params": {"factor": "${scale}"}, "output": "prepped"},
+            {"id": "seg", "op": "api.segment_nuclei", "inputs": "${prepped}", "params": {"min_distance": 6, "sigma": 0.8, "min_area": 15}},
+            {"id": "tex", "op": "api.glcm_features", "inputs": "${prepped}", "params": {"levels": 16}},
+            {"id": "ij_check", "op": "ij.macro", "inputs": "${prepped}", "params": {"code": "getStatistics(a, m); return d2s(m, 2);"}},
+            {"id": "save_ome", "op": "save_ome_tiff", "inputs": "${prepped}", "params": {"path": "${out_ome}"}},
+        ],
+    }
+    pipeline.save_pipeline(spec, d / "workflow_219.json")
+
+    (d / "pipe_219.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import pipeline\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "def _scale_clip(imp, factor=1.0):\n"
+        "    arr = np.clip(api.to_numpy(imp) * float(factor), 0, 255).astype(np.float32)\n"
+        "    return api.from_numpy(arr, title='prepped_219')\n"
+        "pipeline.register_step('scale_clip_219', _scale_clip)\n"
+        "has_reg = int('scale_clip_219' in pipeline.list_steps())\n"
+        "res = api.run_pipeline(workdir / 'workflow_219.json')\n"
+        "n_nuc = int(np.max(res.outputs['seg']))\n"
+        "contrast = float(res.outputs['tex']['contrast'])\n"
+        "ij_mean = float(res.outputs['ij_check'])\n"
+        "out_sha_len = len(next(iter(res.provenance['output_checksums'].values())))\n"
+        "unreg_ok = int(pipeline.unregister_step('scale_clip_219'))\n"
+        "result = f'{has_reg}|{n_nuc}|{contrast:.3f}|{ij_mean:.2f}|{out_sha_len}|{unreg_ok}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_219(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        int(round(_f(r.metrics, "has_reg"))) == 1
+        and int(round(_f(r.metrics, "n_nuc"))) == 3
+        and _f(r.metrics, "contrast") > 1.0
+        and _f(r.metrics, "ij_mean") > 25.0
+        and int(round(_f(r.metrics, "sha_len"))) == 64
+        and int(round(_f(r.metrics, "unreg_ok"))) == 1
+        and int(round(_f(r.metrics, "json_ok"))) == 1
+        and int(round(_f(r.metrics, "ome_ok"))) == 1
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"n_nuc=3, contrast={_f(r.metrics, 'contrast'):.2f}, sha_len=64, ome_ok={r.metrics.get('ome_ok')}"
+
+
+def _setup_220(d: pathlib.Path) -> None:
+    from pyfiji import api
+    from pyfiji.ext import pipeline
+    from pyfiji.ij1.calibration import Calibration
+    from pyfiji.ij1.file_saver import FileSaver
+
+    # 1) 3D hollow sphere for morphology3d
+    zz, yy, xx = np.mgrid[0:10, 0:20, 0:20]
+    m3 = ((zz - 5) ** 2 + (yy - 10) ** 2 + (xx - 10) ** 2) <= 16
+    vol3 = np.zeros((10, 20, 20), dtype=np.uint8)
+    vol3[m3] = 255
+    vol3[5, 10, 10] = 0
+    cal3 = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=0.5)
+    cal3.set_unit("um")
+    FileSaver(api.from_numpy(vol3, title="morph3d_220.tif", calibration=cal3)).save_as_tiff_stack(str(d / "morph3d_220.tif"))
+
+    # 2) 1x2 overlapping tiles for stitching
+    yy2, xx2 = np.mgrid[0:24, 0:40]
+    mosaic_src = 20.0 + 180.0 * np.exp(-((xx2 - 10) ** 2 + (yy2 - 12) ** 2) / 8.0) + 180.0 * np.exp(-((xx2 - 30) ** 2 + (yy2 - 12) ** 2) / 8.0)
+    t0 = _u8(mosaic_src[:, :24])
+    t1 = _u8(mosaic_src[:, 16:])
+    FileSaver(api.from_numpy(t0, title="tile0_220.tif")).save_as_tiff(str(d / "tile0_220.tif"))
+    FileSaver(api.from_numpy(t1, title="tile1_220.tif")).save_as_tiff(str(d / "tile1_220.tif"))
+
+    # 3) Curved vessel for filaments
+    yyv, xxv = np.mgrid[0:24, 0:24]
+    ves = np.full((24, 24), 5.0, dtype=np.float32)
+    ves += (200.0 * np.exp(-((xxv - 12.0) ** 2) / (2.0 * 1.2 ** 2))).astype(np.float32)
+    FileSaver(api.from_numpy(ves, title="vessel_220.tif")).save_as_tiff(str(d / "vessel_220.tif"))
+
+    # 4) Nuclei + cyto for segmentation
+    yys, xxs = np.mgrid[0:32, 0:32]
+    nuc = np.full((32, 32), 10, dtype=np.uint16)
+    cyto = np.full((32, 32), 10, dtype=np.uint16)
+    for cx, cy in ((10, 16), (22, 16)):
+        nuc[((xxs - cx) ** 2 + (yys - cy) ** 2) <= 3 ** 2] = 240
+        cyto[((xxs - cx) ** 2 + (yys - cy) ** 2) <= 5 ** 2] = 160
+        cyto[((xxs - cx) ** 2 + (yys - cy) ** 2) <= 3 ** 2] = 320
+    FileSaver(api.from_numpy(nuc, title="nuc_220.tif")).save_as_tiff(str(d / "nuc_220.tif"))
+    FileSaver(api.from_numpy(cyto, title="cyto_220.tif")).save_as_tiff(str(d / "cyto_220.tif"))
+
+    # 5) Declarative YAML pipeline spec
+    spec = {
+        "name": "b40_showcase_220",
+        "variables": {
+            "ves_path": str(d / "vessel_220.tif"),
+            "frangi_tif": str(d / "frangi_220.tif"),
+            "qc_html": str(d / "qc_220.html"),
+        },
+        "steps": [
+            {"id": "load_ves", "op": "open", "params": {"path": "${ves_path}"}},
+            {"id": "ridge", "op": "api.frangi_vesselness", "inputs": "${load_ves}", "params": {"sigmas": [1.0, 1.5]}},
+            {"id": "tag", "op": "showcase_wrap_220", "inputs": "${ridge}"},
+            {"id": "save_fr", "op": "save", "inputs": "${tag}", "params": {"path": "${frangi_tif}"}},
+            {"id": "qc", "op": "export_qc_report", "inputs": {"Vessel": "${load_ves}", "Frangi": "${tag}"}, "params": {"output_path": "${qc_html}", "include_bids_json": True}},
+        ],
+    }
+    pipeline.save_pipeline(spec, d / "showcase_220.yaml")
+
+    (d / "showcase_220.py").write_text(
+        "import pathlib\n"
+        "import numpy as np\n"
+        "from pyfiji import api\n"
+        "from pyfiji.ext import filaments, morphology3d, pipeline, segmentation, spectral, stitching\n"
+        "from pyfiji.ij1 import analyzer\n"
+        "workdir = pathlib.Path(getArgument())\n"
+        "# 1. morphology3d\n"
+        "m_imp = api.open_image(workdir / 'morph3d_220.tif')\n"
+        "filled = api.fill_holes_3d(api.to_numpy(m_imp) > 0, connectivity=6)\n"
+        "meas3 = api.analyze_morphology_3d(filled.astype(np.int32), voxel_size=(0.5, 0.5, 0.5))\n"
+        "sph3 = meas3[0].sphericity\n"
+        "# 2. spectral\n"
+        "M = spectral.estimate_mixing_matrix([[0.8, 0.2], [0.1, 0.9]], norm='l1')\n"
+        "mix = np.zeros((2, 8, 8), dtype=np.float64)\n"
+        "mix[0] = 800 * 0.8 + 400 * 0.1; mix[1] = 800 * 0.2 + 400 * 0.9\n"
+        "unm, rms_sp = api.unmix_spectral(mix, M, method='nnls')\n"
+        "frap = api.fit_frap_recovery(np.arange(10, dtype=np.float64), 100.0 + 500.0 * (1.0 - np.exp(-np.arange(10) / 3.0)), pre_bleach=700.0)\n"
+        "# 3. stitching\n"
+        "st_res = api.stitch_grid([[api.open_image(workdir / 'tile0_220.tif'), api.open_image(workdir / 'tile1_220.tif')]], overlap=0.3333, blend='linear')\n"
+        "st_res.image.set_title('mosaic_220.tif'); st_res.image.show()\n"
+        "# 4. filaments\n"
+        "skel = api.skeletonize_2d(api.to_numpy(api.open_image(workdir / 'vessel_220.tif')) > 50)\n"
+        "sk_g = api.analyze_skeleton(skel)\n"
+        "path_f, _ = api.trace_filament(api.open_image(workdir / 'vessel_220.tif'), (2, 12), (21, 12))\n"
+        "# 5. segmentation\n"
+        "nuc_lbl = api.segment_nuclei(api.open_image(workdir / 'nuc_220.tif'), min_distance=6, sigma=0.8, min_area=10)\n"
+        "_, cyto_lbl = api.segment_cytoplasm(nuc_lbl, api.open_image(workdir / 'cyto_220.tif'), max_radius=8.0, method='voronoi')\n"
+        "nc_rows = api.measure_nuc_cyto_ratio(api.open_image(workdir / 'cyto_220.tif'), nuc_lbl, cyto_lbl, background=10.0)\n"
+        "glcm = api.glcm_features(api.open_image(workdir / 'cyto_220.tif'), levels=16)\n"
+        "# 6. pipeline\n"
+        "pipeline.register_step('showcase_wrap_220', lambda imp: imp)\n"
+        "p_res = api.run_pipeline(workdir / 'showcase_220.yaml', report_path=workdir / 'report_220.json')\n"
+        "pipeline.unregister_step('showcase_wrap_220')\n"
+        "rt = analyzer.get_results_table(); rt.reset()\n"
+        "rt.increment_counter()\n"
+        "rt.add_value('sphericity', sph3)\n"
+        "rt.add_value('frap_tau', frap.tau)\n"
+        "rt.add_value('n_nuc', float(len(nc_rows)))\n"
+        "out_sha = len(next(iter(p_res.provenance['output_checksums'].values())))\n"
+        "result = f'{sph3:.4f}|{float(np.mean(unm[0])):.1f}|{frap.tau:.3f}|{sk_g.n_trees}|{len(path_f)}|{len(nc_rows)}|{glcm[\"contrast\"]:.3f}|{out_sha}'\n",
+        encoding="utf-8",
+    )
+
+
+def _check_220(r: MacroRunResult) -> tuple[bool, str]:
+    ok = (
+        _f(r.metrics, "sph3") > 0.5
+        and abs(_f(r.metrics, "unm0") - 800.0) < 10.0
+        and abs(_f(r.metrics, "frap_tau") - 3.0) < 0.1
+        and int(round(_f(r.metrics, "sk_trees"))) == 1
+        and int(round(_f(r.metrics, "path_len"))) >= 19
+        and int(round(_f(r.metrics, "n_nuc"))) == 2
+        and _f(r.metrics, "glcm_c") >= 0.0
+        and int(round(_f(r.metrics, "sha_len"))) == 64
+        and int(round(_f(r.metrics, "mosaic_w"))) >= 38
+        and _f(r.metrics, "fit_r2") > 0.999
+        and int(round(_f(r.metrics, "yaml_ok"))) == 1
+        and int(round(_f(r.metrics, "qc_ok"))) == 1
+        and int(round(_f(r.metrics, "rep_ok"))) == 1
+        and int(round(_f(r.metrics, "csv_ok"))) == 1
+    )
+    return ok, f"sph3={_f(r.metrics, 'sph3'):.3f}, tau={_f(r.metrics, 'frap_tau'):.2f}, nuc=2, sha=64, mosaic_w={r.metrics.get('mosaic_w')}"
 
 
 MACROS: tuple[MacroSpec, ...] = (
@@ -15296,6 +16598,731 @@ print("METRIC csv_ok=" + File.exists(csvPath));
         fiji_compatible=False,
         fiji_skip_reason="200-macro bicentennial multimodal Batch 38 + Batch 39 showcase",
     ),
+    # --- Batch 40 Corpus Expansion (Macros 201-220) ---
+    MacroSpec(
+        id="201_morph3d_binary_selem_topology",
+        category="Morphology & Filtering",
+        title="3D binary morphology: ball/ellipsoid selems, erode/dilate/opening/closing, fill_holes_3d & clear_border_3d",
+        setup=_setup_201,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/morph_bin_201.tif");
+ret = runMacro("{WORKDIR}/morph3d_bin_201.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+selectWindow("cleaned_201.tif");
+run("Z Project...", "projection=[Max Intensity]");
+getStatistics(a, m, mn, projMax);
+close("*");
+
+print("METRIC ball_sum=" + parts[0]);
+print("METRIC ellip_shape=" + parts[1]);
+print("METRIC speck_gone=" + parts[2]);
+print("METRIC gap_bridged=" + parts[3]);
+print("METRIC cavity_filled=" + parts[4]);
+print("METRIC border_gone=" + parts[5]);
+print("METRIC cal_ok=" + parts[6]);
+print("METRIC dil_gt_ero=" + parts[7]);
+print("METRIC proj_max=" + d2s(projMax, 2));
+''',
+        check=_check_201,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 morphology3d binary & topology cleanup",
+    ),
+    MacroSpec(
+        id="202_morph3d_grayscale_tophat_filters",
+        category="Frequency & Filtering",
+        title="3D grayscale morphology (tophat/blackhat/gradient) & calibrated gaussian/median 3D filters",
+        setup=_setup_202,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/morph_gray_202.tif");
+ret = runMacro("{WORKDIR}/morph3d_gray_202.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+selectWindow("tophat_202.tif");
+setSlice(6);
+thPeak = getPixel(14, 14);
+thBg = getPixel(4, 4);
+
+selectWindow("grad_202.tif");
+setSlice(6);
+getStatistics(a, gradMean);
+close("*");
+
+print("METRIC th_peak=" + d2s(thPeak, 2));
+print("METRIC th_bg=" + d2s(thBg, 2));
+print("METRIC grad_mean=" + d2s(gradMean, 2));
+print("METRIC bh_pit=" + parts[0]);
+print("METRIC bh_bg=" + parts[1]);
+print("METRIC spike_med=" + parts[2]);
+print("METRIC grad_err=" + parts[3]);
+print("METRIC open_le_close=" + parts[4]);
+print("METRIC cal_ok=" + parts[5]);
+''',
+        check=_check_202,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 morphology3d grayscale & 3D spatial filters",
+    ),
+    MacroSpec(
+        id="203_morph3d_surface_sphericity_analysis",
+        category="Z-Stack & Profiling",
+        title="Calibrated 3D surface_area_3d, sphericity_3d & analyze_morphology_3d to ResultsTable CSV",
+        setup=_setup_203,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/int3d_203.tif");
+ret = runMacro("{WORKDIR}/morph3d_shape_203.py", "{WORKDIR}");
+parts = split(ret, "|");
+nObj = nResults;
+sph0 = getResult("sphericity", 0);
+sph1 = getResult("sphericity", 1);
+mean0 = getResult("mean_intensity", 0);
+mean1 = getResult("mean_intensity", 1);
+csvPath = "{WORKDIR}/morph3d_203.csv";
+saveAs("Results", csvPath);
+close("*");
+
+print("METRIC n_obj=" + nObj);
+print("METRIC sa_match=" + parts[1]);
+print("METRIC sph_dir=" + parts[2]);
+print("METRIC sph0=" + d2s(sph0, 5));
+print("METRIC sph1=" + d2s(sph1, 5));
+print("METRIC mean0=" + d2s(mean0, 2));
+print("METRIC mean1=" + d2s(mean1, 2));
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_203,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 morphology3d surface area, sphericity & ResultsTable",
+    ),
+    MacroSpec(
+        id="204_spectral_mixing_fista_ols_unmix",
+        category="Multi-Channel & Ratio",
+        title="Spectral mixing matrix estimation & adaptive-restart FISTA NNLS vs OLS unmixing",
+        setup=_setup_204,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/mixed_204.tif");
+ret = runMacro("{WORKDIR}/spectral_204.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+selectWindow("unmixed_204.tif");
+getVoxelSize(vw, vh, vd, unit);
+Stack.setPosition(1, 1, 1);
+makeRectangle(2, 2, 8, 28);
+getStatistics(a, f1Left);
+Stack.setPosition(2, 1, 1);
+makeRectangle(2, 2, 8, 28);
+getStatistics(a, f2Left);
+makeRectangle(22, 2, 8, 28);
+getStatistics(a, f2Right);
+close("*");
+
+print("METRIC m_shape=" + parts[0]);
+print("METRIC col_sum_ok=" + parts[1]);
+print("METRIC rms_nnls=" + parts[2]);
+print("METRIC rms_ols=" + parts[3]);
+print("METRIC nnls_min=" + parts[4]);
+print("METRIC ols_ok=" + parts[5]);
+print("METRIC vw=" + d2s(vw, 4));
+print("METRIC f1_left=" + d2s(f1Left, 2));
+print("METRIC f2_left=" + d2s(f2Left, 2));
+print("METRIC f2_right=" + d2s(f2Right, 2));
+''',
+        check=_check_204,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 spectral mixing estimation & FISTA NNLS/OLS unmixing",
+    ),
+    MacroSpec(
+        id="205_fret_bleedthrough_sensitized_photobleach",
+        category="Multi-Channel & Ratio",
+        title="FRET bleedthrough correction, donor/acceptor ratio & sensitized-emission + acceptor-photobleaching efficiency",
+        setup=_setup_205,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/donor_205.tif");
+ret = runMacro("{WORKDIR}/fret_205.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+selectWindow("Fc_205.tif");
+makeOval(11, 11, 10, 10);
+getStatistics(a, fcMean);
+close("*");
+
+Table.create("FRET_205");
+Table.set("Ratio", 0, parseFloat(parts[0]), "FRET_205");
+Table.set("Eff_SE", 0, parseFloat(parts[1]), "FRET_205");
+Table.set("Eff_PB", 0, parseFloat(parts[2]), "FRET_205");
+csvPath = "{WORKDIR}/fret_205.csv";
+Table.save(csvPath, "FRET_205");
+
+print("METRIC fc_mean=" + d2s(fcMean, 3));
+print("METRIC ratio_mean=" + parts[0]);
+print("METRIC eff_se=" + parts[1]);
+print("METRIC eff_pb=" + parts[2]);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_205,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 FRET bleedthrough, ratio & efficiency modes",
+    ),
+    MacroSpec(
+        id="206_frap_recovery_kinetics_fit",
+        category="Stacks & Time-Lapse",
+        title="FRAP time-lapse ROI extraction, pure-NumPy LM fit_frap_recovery, Plot & CSV export",
+        setup=_setup_206,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/frap_206.tif");
+nf = nSlices;
+vals = newArray(nf);
+for (i = 1; i <= nf; i++) {
+    setSlice(i);
+    makeOval(13, 13, 7, 7);
+    getStatistics(a, m);
+    vals[i - 1] = m;
+}
+close("*");
+
+preMean = 0.5 * (vals[0] + vals[1]);
+postStr = "";
+postT = newArray(nf - 2);
+postY = newArray(nf - 2);
+for (j = 2; j < nf; j++) {
+    postT[j - 2] = j - 2;
+    postY[j - 2] = vals[j];
+    if (j > 2) postStr = postStr + ",";
+    postStr = postStr + d2s(vals[j], 4);
+}
+ret = runMacro("{WORKDIR}/frap_206.py", d2s(preMean, 4) + "|" + postStr);
+parts = split(ret, "|");
+
+Plot.create("FRAP_206", "Frame", "Intensity", postT, postY);
+Plot.show();
+close("*");
+
+Table.create("FRAP_Table_206");
+Table.set("Tau", 0, parseFloat(parts[0]), "FRAP_Table_206");
+Table.set("MobileFrac", 0, parseFloat(parts[2]), "FRAP_Table_206");
+csvPath = "{WORKDIR}/frap_206.csv";
+Table.save(csvPath, "FRAP_Table_206");
+
+print("METRIC tau=" + parts[0]);
+print("METRIC half_time=" + parts[1]);
+print("METRIC mobile_frac=" + parts[2]);
+print("METRIC immobile_frac=" + parts[3]);
+print("METRIC r2=" + parts[4]);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_206,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 fit_frap_recovery kinetics",
+    ),
+    MacroSpec(
+        id="207_flim_mono_bi_exponential_decay",
+        category="Results & Table Pipelines",
+        title="VarPro LM mono- and bi-exponential fluorescence decay lifetime fitting & Table/Plot export",
+        setup=_setup_207,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/flim_207.csv");
+nPts = Table.size("flim_207.csv");
+ts = newArray(nPts);
+yb = newArray(nPts);
+for (i = 0; i < nPts; i++) {
+    ts[i] = Table.get("t", i, "flim_207.csv");
+    yb[i] = Table.get("bi", i, "flim_207.csv");
+}
+
+ret = runMacro("{WORKDIR}/decay_207.py", "{WORKDIR}");
+parts = split(ret, "|");
+csvPath = "{WORKDIR}/decay_fit_207.csv";
+saveAs("Results", csvPath);
+
+Plot.create("Decay_207", "Time (ns)", "Counts", ts, yb);
+Plot.show();
+close("*");
+
+print("METRIC mono_tau=" + parts[0]);
+print("METRIC bi_tau1=" + parts[1]);
+print("METRIC bi_tau2=" + parts[2]);
+print("METRIC bi_tau_w=" + parts[3]);
+print("METRIC bi_offset=" + parts[4]);
+print("METRIC bi_r2=" + parts[5]);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_207,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 VarPro mono/bi-exponential decay fitting",
+    ),
+    MacroSpec(
+        id="208_tile_offset_graph_laplacian_blend",
+        category="Batch Folder Processing",
+        title="Pairwise NCC+phase tile offset estimation, graph-Laplacian loop closure & linear/cosine/max blending",
+        setup=_setup_208,
+        ijm=r'''
+setBatchMode(true);
+ret = runMacro("{WORKDIR}/stitch_208.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+open("{WORKDIR}/stitched_linear_208.tif");
+w = getWidth();
+h = getHeight();
+close("*");
+
+Table.create("Stitch_208");
+Table.set("RMS_Residual", 0, parseFloat(parts[0]), "Stitch_208");
+Table.set("P11_Y", 0, parseFloat(parts[1]), "Stitch_208");
+Table.set("P11_X", 0, parseFloat(parts[2]), "Stitch_208");
+csvPath = "{WORKDIR}/stitch_208.csv";
+Table.save(csvPath, "Stitch_208");
+
+print("METRIC rms_res=" + parts[0]);
+print("METRIC p11_y=" + parts[1]);
+print("METRIC p11_x=" + parts[2]);
+print("METRIC rmse_lin=" + parts[3]);
+print("METRIC rmse_cos=" + parts[4]);
+print("METRIC rmse_max=" + parts[5]);
+print("METRIC w=" + w);
+print("METRIC h=" + h);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_208,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 estimate_tile_offset, optimize_tile_positions & blend_tiles",
+    ),
+    MacroSpec(
+        id="209_stitch_grid_calibrated_mosaic",
+        category="Calibration & Figure Prep",
+        title="Calibrated 2x3 stitch_grid cosine mosaic -> Otsu Analyze Particles & Scale Bar Flatten panel",
+        setup=_setup_209,
+        ijm=r'''
+setBatchMode(true);
+ret = runMacro("{WORKDIR}/stitch_grid_209.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+selectWindow("mosaic_209.tif");
+w = getWidth();
+h = getHeight();
+getVoxelSize(vw, vh, vd, unit);
+run("Duplicate...", "title=mask_209");
+setAutoThreshold("Otsu dark");
+run("Convert to Mask");
+run("Analyze Particles...", "size=2-Infinity clear");
+nNuc = nResults;
+close("mask_209");
+
+selectWindow("mosaic_209.tif");
+run("RGB Color");
+run("Scale Bar...", "width=10 height=2 font=12 color=White background=None location=[Lower Right] bold");
+run("Flatten");
+flatBd = bitDepth();
+panelPath = "{WORKDIR}/panel_209.tif";
+saveAs("Tiff", panelPath);
+close("*");
+
+print("METRIC rms_res=" + parts[0]);
+print("METRIC n_tiles=" + parts[1]);
+print("METRIC n_nuc=" + nNuc);
+print("METRIC vw=" + d2s(vw, 4));
+print("METRIC w=" + w);
+print("METRIC h=" + h);
+print("METRIC flat_bd=" + flatBd);
+print("METRIC panel_ok=" + File.exists(panelPath));
+''',
+        check=_check_209,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 stitch_grid calibrated mosaic & IJ1 particle/figure prep",
+    ),
+    MacroSpec(
+        id="210_rigid_affine_stack_registration",
+        category="Stacks & Time-Lapse",
+        title="2D rigid angle+shift registration (estimate_rigid_transform, warp_affine_2d, register_rigid_stack)",
+        setup=_setup_210,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/rigid_stack_210.tif");
+nf = nSlices;
+valsB = newArray(nf);
+for (i = 1; i <= nf; i++) {
+    setSlice(i);
+    makeOval(18, 20, 9, 9);
+    getStatistics(a, mB);
+    valsB[i - 1] = mB;
+}
+Array.getStatistics(valsB, mnB, mxB, meanB, stdBefore);
+
+ret = runMacro("{WORKDIR}/rigid_reg_210.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+selectWindow("aligned_210.tif");
+valsA = newArray(nf);
+for (i = 1; i <= nf; i++) {
+    setSlice(i);
+    makeOval(18, 20, 9, 9);
+    getStatistics(a, mA);
+    valsA[i - 1] = mA;
+}
+Array.getStatistics(valsA, mnA, mxA, meanA, stdAfter);
+close("*");
+
+Table.create("RigidReg_210");
+Table.set("StdBefore", 0, stdBefore, "RigidReg_210");
+Table.set("StdAfter", 0, stdAfter, "RigidReg_210");
+csvPath = "{WORKDIR}/rigid_reg_210.csv";
+Table.save(csvPath, "RigidReg_210");
+
+print("METRIC ang1=" + parts[0]);
+print("METRIC ncc_before=" + parts[1]);
+print("METRIC ncc_after=" + parts[2]);
+print("METRIC warp_ncc=" + parts[3]);
+print("METRIC n_xfms=" + parts[4]);
+print("METRIC std_before=" + d2s(stdBefore, 4));
+print("METRIC std_after=" + d2s(stdAfter, 4));
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_210,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 rigid transform estimation, affine warp & stack registration",
+    ),
+    MacroSpec(
+        id="211_hessian_frangi_tubeness_2d_3d",
+        category="Morphology & Filtering",
+        title="2D & 3D Hessian eigenvalues, multi-scale Frangi vesselness & ridge-selective Tubeness filter",
+        setup=_setup_211,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/vessels2d_211.tif");
+ret = runMacro("{WORKDIR}/vessel_211.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+selectWindow("frangi2d_211.tif");
+fr2Ridge = getPixel(14, 14);
+fr2Bg = getPixel(4, 4);
+
+selectWindow("tubeness2d_211.tif");
+tb2Ridge = getPixel(14, 14);
+tb2Blob = getPixel(36, 36);
+close("*");
+
+print("METRIC eig2_ok=" + parts[0]);
+print("METRIC eig3_ok=" + parts[1]);
+print("METRIC fr3_ridge=" + parts[2]);
+print("METRIC fr3_bg=" + parts[3]);
+print("METRIC tb3_ridge=" + parts[4]);
+print("METRIC cal3_ok=" + parts[5]);
+print("METRIC fr2_ridge=" + d2s(fr2Ridge, 4));
+print("METRIC fr2_bg=" + d2s(fr2Bg, 4));
+print("METRIC tb2_ridge=" + d2s(tb2Ridge, 3));
+print("METRIC tb2_blob=" + d2s(tb2Blob, 3));
+''',
+        check=_check_211,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 2D/3D Hessian, Frangi vesselness & Tubeness",
+    ),
+    MacroSpec(
+        id="212_skeletonize_topology_tortuosity",
+        category="Morphology & Filtering",
+        title="Zhang-Suen skeletonize_2d, analyze_skeleton topology (trees/junctions/loops/tortuosity) & ResultsTable CSV",
+        setup=_setup_212,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/tree_212.tif");
+ret = runMacro("{WORKDIR}/skel_212.py", "{WORKDIR}");
+parts = split(ret, "|");
+rtRows = nResults;
+csvPath = "{WORKDIR}/skel_212.csv";
+saveAs("Results", csvPath);
+close("*");
+
+print("METRIC n_trees=" + parts[0]);
+print("METRIC n_junc=" + parts[1]);
+print("METRIC n_ep=" + parts[2]);
+print("METRIC n_br=" + parts[3]);
+print("METRIC n_loops=" + parts[4]);
+print("METRIC max_tort=" + parts[5]);
+print("METRIC total_len=" + parts[6]);
+print("METRIC rt_rows=" + rtRows);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_212,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 skeletonize_2d & analyze_skeleton topology",
+    ),
+    MacroSpec(
+        id="213_dijkstra_filament_tracing",
+        category="Z-Stack & Profiling",
+        title="Dijkstra shortest-path curved filament tracing (trace_filament) & trajectory Plot",
+        setup=_setup_213,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/filament_213.tif");
+ret = runMacro("{WORKDIR}/trace_213.py", "{WORKDIR}");
+parts = split(ret, "|");
+xsS = split(parts[5], ",");
+ysS = split(parts[6], ",");
+xs = newArray(xsS.length);
+ys = newArray(ysS.length);
+for (i = 0; i < xsS.length; i++) {
+    xs[i] = parseFloat(xsS[i]);
+    ys[i] = parseFloat(ysS[i]);
+}
+Plot.create("TracedFilament_213", "X", "Y", xs, ys);
+Plot.show();
+close("*");
+
+print("METRIC path_len=" + parts[0]);
+print("METRIC total_cost=" + parts[1]);
+print("METRIC mean_path=" + parts[2]);
+print("METRIC mean_chord=" + parts[3]);
+print("METRIC max_err=" + parts[4]);
+''',
+        check=_check_213,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 trace_filament Dijkstra path tracer",
+    ),
+    MacroSpec(
+        id="214_nuclei_watershed_cytoplasm_voronoi",
+        category="Nuclei & Cell Counting",
+        title="EDT watershed segment_nuclei, expand_labels, Voronoi/watershed segment_cytoplasm & Nuc/Cyto ratio CSV",
+        setup=_setup_214,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/nuc_214.tif");
+ret = runMacro("{WORKDIR}/seg_214.py", "{WORKDIR}");
+parts = split(ret, "|");
+rtRows = nResults;
+csvPath = "{WORKDIR}/nuc_cyto_214.csv";
+saveAs("Results", csvPath);
+close("*");
+
+print("METRIC n_nuc=" + parts[0]);
+print("METRIC exp_gt=" + parts[1]);
+print("METRIC disjoint=" + parts[2]);
+print("METRIC r_min=" + parts[3]);
+print("METRIC r_max=" + parts[4]);
+print("METRIC rt_rows=" + rtRows);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_214,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 segment_nuclei, expand_labels, segment_cytoplasm & measure_nuc_cyto_ratio",
+    ),
+    MacroSpec(
+        id="215_glcm_texture_roi_classification",
+        category="Segmentation & Thresholding",
+        title="Vectorized bincount GLCM texture descriptors comparing smooth vs checkerboard tissue regions",
+        setup=_setup_215,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/texture_215.tif");
+ret = runMacro("{WORKDIR}/glcm_215.py", "{WORKDIR}");
+parts = split(ret, "|");
+close("*");
+
+Table.create("GLCM_215");
+Table.set("Region", 0, "Smooth", "GLCM_215");
+Table.set("Contrast", 0, parseFloat(parts[0]), "GLCM_215");
+Table.set("Region", 1, "Checker", "GLCM_215");
+Table.set("Contrast", 1, parseFloat(parts[1]), "GLCM_215");
+csvPath = "{WORKDIR}/glcm_215.csv";
+Table.save(csvPath, "GLCM_215");
+
+print("METRIC c_l=" + parts[0]);
+print("METRIC c_r=" + parts[1]);
+print("METRIC h_l=" + parts[2]);
+print("METRIC h_r=" + parts[3]);
+print("METRIC e_l=" + parts[4]);
+print("METRIC e_r=" + parts[5]);
+print("METRIC asm_r=" + parts[6]);
+print("METRIC eng_r=" + parts[7]);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_215,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 vectorized GLCM texture features",
+    ),
+    MacroSpec(
+        id="216_spatial_point_pattern_ripley_clark_evans",
+        category="Nuclei & Cell Counting",
+        title="Find Maxima spot extraction -> nearest_neighbor_distances, border-corrected Ripley K/L & Clark-Evans R",
+        setup=_setup_216,
+        ijm=r'''
+setBatchMode(true);
+open("{WORKDIR}/clustered_216.tif");
+run("Clear Results");
+run("Find Maxima...", "prominence=40 output=List");
+runMacro("{WORKDIR}/spatial_216.py", "save_cl");
+close();
+
+open("{WORKDIR}/regular_216.tif");
+run("Clear Results");
+run("Find Maxima...", "prominence=40 output=List");
+ret = runMacro("{WORKDIR}/spatial_216.py", "analyze");
+close("*");
+
+parts = split(ret, "|");
+lrS = split(parts[8], ",");
+radii = newArray(4.0, 8.0, 12.0);
+lrs = newArray(lrS.length);
+for (i = 0; i < lrS.length; i++) lrs[i] = parseFloat(lrS[i]);
+Plot.create("RipleyL_216", "Radius", "L(r)-r", radii, lrs);
+Plot.show();
+close("*");
+
+print("METRIC n_cl=" + parts[0]);
+print("METRIC n_rg=" + parts[1]);
+print("METRIC nn_cl=" + parts[2]);
+print("METRIC nn_rg=" + parts[3]);
+print("METRIC ce_cl=" + parts[4]);
+print("METRIC ce_rg=" + parts[5]);
+print("METRIC lr_cl8=" + parts[6]);
+print("METRIC lr_rg8=" + parts[7]);
+''',
+        check=_check_216,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 nearest_neighbor_distances, ripley_k & clark_evans_index",
+    ),
+    MacroSpec(
+        id="217_nuclei_cyto_texture_translocation_assay",
+        category="ROI Manager Batch",
+        title="Integrated nuclear+cyto watershed segmentation, RoiManager export, GLCM compartment texture & Clark-Evans R",
+        setup=_setup_217,
+        ijm=r'''
+setBatchMode(true);
+roiManager("Reset");
+open("{WORKDIR}/nuc_217.tif");
+ret = runMacro("{WORKDIR}/assay_217.py", "{WORKDIR}");
+parts = split(ret, "|");
+rmCnt = roiManager("Count");
+rtRows = nResults;
+csvPath = "{WORKDIR}/assay_217.csv";
+saveAs("Results", csvPath);
+close("*");
+
+print("METRIC n_cells=" + parts[0]);
+print("METRIC ce=" + parts[1]);
+print("METRIC g_nuc_c=" + parts[2]);
+print("METRIC g_cyto_c=" + parts[3]);
+print("METRIC nc_ratio0=" + parts[4]);
+print("METRIC rm_cnt=" + rmCnt);
+print("METRIC rt_rows=" + rtRows);
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_217,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises integrated Batch 39 segmentation + RoiManager + GLCM + spatial stats",
+    ),
+    MacroSpec(
+        id="218_pipeline_yaml_dryrun_provenance",
+        category="Batch Folder Processing",
+        title="Declarative YAML pipeline: load/validate/dry-run/execute with ${var}/${step_id} & SHA-256 provenance JSON",
+        setup=_setup_218,
+        ijm=r'''
+setBatchMode(true);
+ret = runMacro("{WORKDIR}/pipe_218.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+open("{WORKDIR}/out_218.tif");
+outSl = nSlices;
+setSlice(2);
+getStatistics(a, outMean);
+close("*");
+
+print("METRIC valid_errs=" + parts[0]);
+print("METRIC bad_errs=" + parts[1]);
+print("METRIC dry_planned=" + parts[2]);
+print("METRIC dry_no_out=" + parts[3]);
+print("METRIC in_sha_ok=" + parts[4]);
+print("METRIC out_sha_ok=" + parts[5]);
+print("METRIC out_sl=" + outSl);
+print("METRIC out_mean=" + d2s(outMean, 2));
+print("METRIC qc_ok=" + File.exists("{WORKDIR}/qc_218.html"));
+print("METRIC rep_ok=" + File.exists("{WORKDIR}/report_218.json"));
+''',
+        check=_check_218,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 YAML pipeline runner, dry-run, validation & SHA-256 provenance",
+    ),
+    MacroSpec(
+        id="219_pipeline_json_custom_step_api_dynamic",
+        category="Results & Table Pipelines",
+        title="JSON pipeline with register_step custom step, dynamic api.* steps, ij.macro & OME-TIFF artifact checksum",
+        setup=_setup_219,
+        ijm=r'''
+setBatchMode(true);
+ret = runMacro("{WORKDIR}/pipe_219.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+Table.create("Pipe_219");
+Table.set("Nuclei", 0, parseInt(parts[1]), "Pipe_219");
+Table.set("GLCM_Contrast", 0, parseFloat(parts[2]), "Pipe_219");
+csvPath = "{WORKDIR}/pipe_219.csv";
+Table.save(csvPath, "Pipe_219");
+
+print("METRIC has_reg=" + parts[0]);
+print("METRIC n_nuc=" + parts[1]);
+print("METRIC contrast=" + parts[2]);
+print("METRIC ij_mean=" + parts[3]);
+print("METRIC sha_len=" + parts[4]);
+print("METRIC unreg_ok=" + parts[5]);
+print("METRIC json_ok=" + File.exists("{WORKDIR}/workflow_219.json"));
+print("METRIC ome_ok=" + File.exists("{WORKDIR}/prep_219.ome.tif"));
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_219,
+        fiji_compatible=False,
+        fiji_skip_reason="exercises Batch 39 JSON pipeline, register_step & dynamic api.* steps",
+    ),
+    MacroSpec(
+        id="220_b39_b40_multimodal_pipeline_showcase",
+        category="Results & Table Pipelines",
+        title="220-Macro Showcase: morphology3d + spectral + stitching + filaments + segmentation + declarative YAML pipeline",
+        setup=_setup_220,
+        ijm=r'''
+setBatchMode(true);
+ret = runMacro("{WORKDIR}/showcase_220.py", "{WORKDIR}");
+parts = split(ret, "|");
+
+selectWindow("mosaic_220.tif");
+mosaicW = getWidth();
+close("*");
+
+xs = newArray(1, 2, 3, 4);
+ys = newArray(5, 10, 15, 20);
+Fit.doFit("Straight Line", xs, ys);
+fitR2 = Fit.rSquared();
+Plot.create("Showcase_220", "Step", "Value", xs, ys);
+Plot.show();
+close("*");
+
+Table.create("Showcase_220");
+Table.set("Sphericity", 0, parseFloat(parts[0]), "Showcase_220");
+Table.set("FRAP_Tau", 0, parseFloat(parts[2]), "Showcase_220");
+Table.set("Nuclei", 0, parseInt(parts[5]), "Showcase_220");
+csvPath = "{WORKDIR}/showcase_220.csv";
+Table.save(csvPath, "Showcase_220");
+
+print("METRIC sph3=" + parts[0]);
+print("METRIC unm0=" + parts[1]);
+print("METRIC frap_tau=" + parts[2]);
+print("METRIC sk_trees=" + parts[3]);
+print("METRIC path_len=" + parts[4]);
+print("METRIC n_nuc=" + parts[5]);
+print("METRIC glcm_c=" + parts[6]);
+print("METRIC sha_len=" + parts[7]);
+print("METRIC mosaic_w=" + mosaicW);
+print("METRIC fit_r2=" + d2s(fitR2, 6));
+print("METRIC yaml_ok=" + File.exists("{WORKDIR}/showcase_220.yaml"));
+print("METRIC qc_ok=" + File.exists("{WORKDIR}/qc_220.html"));
+print("METRIC rep_ok=" + File.exists("{WORKDIR}/report_220.json"));
+print("METRIC csv_ok=" + File.exists(csvPath));
+''',
+        check=_check_220,
+        fiji_compatible=False,
+        fiji_skip_reason="220-macro Batch 39 + Batch 40 full multimodal declarative showcase",
+    ),
 )
 
 
@@ -15358,6 +17385,8 @@ def run_single_macro(
                 opener._EXTRA_READERS[:] = orig_extra_readers
             if "pyfiji.ext.scripting" in sys.modules:
                 sys.modules["pyfiji.ext.scripting"].unregister_python_extensions()
+            if "pyfiji.ext.pipeline" in sys.modules:
+                sys.modules["pyfiji.ext.pipeline"].clear_custom_steps()
 
     with tempfile.TemporaryDirectory(prefix=f"pyfiji_{spec.id}_") as td:
         workdir = pathlib.Path(td)
@@ -15748,7 +17777,7 @@ def format_fiji_comparison(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the 200-macro PyFiji bioimaging corpus.")
+    parser = argparse.ArgumentParser(description="Run the 220-macro PyFiji bioimaging corpus.")
     parser.add_argument("--compare-fiji", action="store_true", help="Compare pure-IJ1 subset with headless ImageJ 1.54p via jjs.")
     parser.add_argument("--filter", default="", help="Only run macros whose id or category contains this substring.")
     parser.add_argument("--no-mem", action="store_true", help="Skip second-pass tracemalloc peak memory measurement.")
