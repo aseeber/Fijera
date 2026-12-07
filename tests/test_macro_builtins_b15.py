@@ -57,8 +57,8 @@ def _clean_state():
 
 def test_b15_3_ids_and_file_members_registered():
     assert {mc.BIT_DEPTH, mc.GET_THRESHOLD, mc.LAST_INDEX_OF} <= BUILT_IDS
-    # 118 -> 119 with Batch 17 (B17-1, `mc.GET_PROFILE` added to `BUILT_IDS`).
-    assert len(BUILT_IDS) == 119
+    # 118 -> 119 (B17-1) -> 211 by v0.5.0.
+    assert len(BUILT_IDS) == 211
     assert mc.FUNCTION_NAMES[mc.BIT_DEPTH] == "bitDepth"
     assert mc.FUNCTION_NAMES[mc.GET_THRESHOLD] == "getThreshold"
     assert mc.FUNCTION_NAMES[mc.LAST_INDEX_OF] == "lastIndexOf"
@@ -66,7 +66,7 @@ def test_b15_3_ids_and_file_members_registered():
     assert "getName" in Functions.FILE_MEMBERS
     assert "getNameWithoutExtension" in Functions.FILE_MEMBERS
     assert Functions.FILE_MEMBERS_ABSENT2 == ()
-    assert Functions.FILE_ABSENT_COUNT == 2
+    assert Functions.FILE_ABSENT_COUNT == 0
 
 
 # ---------------------------------------------------------------------------

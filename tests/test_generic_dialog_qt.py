@@ -768,18 +768,20 @@ def test_help_hands_the_url_to_the_shell_and_makes_no_request(app, real_arial):
     assert d.was_oked is False and d.was_canceled is False
 
 
-def test_help_with_an_html_url_refuses_by_name(app, real_arial):
+def test_help_with_an_html_url_refuses_by_name(app, real_arial, monkeypatch):
     """The other arm of `showHelp` (`:1918-1923`) builds an `ij.gui.HTMLDialog` instead
-    of launching anything. No built dialog passes one; the raise is what a future
-    caller meets instead of a browser window titled `<html>`."""
+    of launching a browser."""
+    from pyfiji.ij1 import html_dialog
+
+    opened = []
+    monkeypatch.setattr(html_dialog, "HTMLDialog", lambda *args: opened.append(args))
     d = zprojection(buttons=False)
     d.add_help("<html>Some help</html>")
     d._add_buttons()
     d.layout()
     dlg = gdui.Ij1Dialog(d)
-    with pytest.raises(Exception) as e:
-        dlg._help_clicked()
-    assert "HTMLDialog" in str(e.value)
+    dlg._help_clicked()
+    assert opened == [(d, f"{d.title} {gd.HELP_LABEL}", "<html>Some help</html>")]
 
 
 def test_an_empty_help_url_gives_a_button_that_does_nothing(app, real_arial):
@@ -851,30 +853,26 @@ def test_the_import_command_runs_end_to_end_through_the_installed_application(
         dlg._ok_clicked()
         return 1
 
+    from pyfiji.ij1.window_manager import WindowManager
+
     monkeypatch.setattr(gdui, "run_modal", fake_run_modal)
-    with pytest.raises(Exception) as e:
-        executer.run("Image Sequence...")
+    executer.run("Image Sequence...")
 
     # The dialog was real: it counted the folder and it was Fiji's own size for a path
     # this long. 25 columns, not 60 — a short remembered path gives a narrower dialog,
     # which `add_directory_field`'s docstring says and this is the case that shows it.
     assert seen["count"] == "2"
     assert seen["client"][1] == 376                     # height does not depend on it
-    # And every answer reached the command, including the one inside the Browse panel.
-    # `Use virtual stack` is what this asserts through now: #40 refused the whole
-    # opening, so any answer would have shown up in that message; #41 opens the folder,
-    # so the surviving refusal has to be one of the four that are still unbuilt, and
-    # the ticked checkbox is the one that proves the panel's field was read as well.
-    msg = str(e.value)
-    assert "Use virtual stack" in msg
-    # The sentence names `VirtualStack.getProcessor` and not `FilePlanes` as of
-    # [#581](https://github.com/aseeber/PyFiji/issues/581), which built
-    # `ij1/virtual_stack.py` — the flat half only, where a folder wants the names arm.
-    # Asserted on the method, because the bare class is now transcribed and a claim at
-    # class granularity would read to `claim_audit` as a paid debt.
-    assert "VirtualStack.getProcessor" in msg
-    assert "forced on by" not in msg     # the checkbox itself, not the separate-images
-    assert folder_opener.HELP_URL not in msg
+    # `Use virtual stack` (`VirtualStack.getProcessor` names arm) is now transcribed and
+    # opens the two-slice virtual stack end-to-end.
+    imp = WindowManager.current_image
+    try:
+        assert imp is not None
+        assert imp.n_slices == 2
+        assert (imp.width, imp.height) == (2, 1)
+    finally:
+        if imp is not None:
+            imp.close()
 
 
 # ---------------------------------------------------------------------------

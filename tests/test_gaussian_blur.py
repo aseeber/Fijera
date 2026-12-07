@@ -671,8 +671,10 @@ def test_show_dialog_asks_the_factory_and_gets_the_plain_dialog():
         assert type(gui.new_non_blocking_dialog("x", imp)) is generic_dialog.GenericDialog
         assert type(gui.new_non_blocking_dialog("x", None)) is generic_dialog.GenericDialog
         imp.win = object()
-        with pytest.raises(NotTranscribed, match="NonBlockingGenericDialog"):
-            gui.new_non_blocking_dialog("x", imp)
+        from pyfiji.ij1 import non_blocking_generic_dialog as nbgd
+        nb = gui.new_non_blocking_dialog("x", imp)
+        assert isinstance(nb, nbgd.NonBlockingGenericDialog)
+        assert nb.imp is imp
     finally:
         prefs._session.pop(prefs.OPTIONS2.name, None)
     assert prefs.bit(prefs.NON_BLOCKING_DIALOGS_BIT) is False

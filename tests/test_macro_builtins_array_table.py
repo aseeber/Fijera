@@ -83,7 +83,7 @@ def test_array_table_file_inventories_and_refusals():
     # Batch 23 (`B23-2`): `Table.setLocAndSize` and `Table.setLocationAndSize` landed.
     assert Functions.TABLE_MEMBERS_ABSENT == ()
     for src, expected_substr in (
-        ('s = File.openDialog("t");', "File.openDialog"),
+        ('s = File.openDialog("t");', "OpenDialog"),
     ):
         with pytest.raises(NotTranscribed, match=expected_substr):
             Interpreter().run_with_argument(src, None)

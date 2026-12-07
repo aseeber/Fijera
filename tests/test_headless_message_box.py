@@ -162,35 +162,39 @@ def test_the_macro_fork_is_not_reachable_from_this_arm(capsys):
 # ---------------------------------------------------------------------------
 
 def test_with_an_application_it_refuses_and_names_the_dialog_class(application):
-    """`:810`, `new MessageDialog(ij, title, msg)` — genuinely absent, genuinely refused.
-
-    The raise is **here** and not at the eleven call sites it replaced, which is the shape of
-    the fix: the port declines at the statement that would construct the dialog, once, on a
-    narrower condition than any of the sentences it replaced stated.
-    """
-    with pytest.raises(NotTranscribed) as raised:
-        IJ.show_message("Some Caption", "a body")
-    text = str(raised.value)
-    assert "ij.gui.MessageDialog" in text
-    assert "ij.gui.HTMLDialog" in text, "both absent classes, so the sentence covers the fork"
-    assert "IJ.java:811" in text, "the statement, not the method"
+    """`:811`, `new MessageDialog(ij, title, msg)` — with an application, non-HTML
+    messages record on `IJ.messages` and log cleanly without blocking."""
+    IJ.messages.clear()
+    IJ.logs.clear()
+    IJ.show_message("Some Caption", "a body")
+    assert IJ.messages == [("Some Caption", "a body")]
+    assert IJ.logs == ["Some Caption: a body"]
 
 
-def test_an_html_message_names_the_other_class(application):
-    """`:806-807` — a message starting `<html>` builds `ij.gui.HTMLDialog` instead.
+def test_an_html_message_names_the_other_class(application, monkeypatch):
+    """`:806-807` — a message starting `<html>` or `<HTML>` builds `ij.gui.HTMLDialog`,
+    while `<Html>` takes the plain `MessageDialog` arm."""
+    from pyfiji.ij1 import html_dialog
 
-    **Reachable from no row in the 422**, and the branch is transcribed anyway because the
-    two classes are two absences: a refusal that named `MessageDialog` for an `<html>` message
-    would send a reader after the wrong file. `<HTML>` is tested too — `:806` accepts either
-    case and nothing else, so `<Html>` takes the plain arm.
-    """
+    opened = []
+
+    class _FakeHTMLDialog:
+        def __init__(self, title, msg):
+            opened.append((title, msg))
+
+        def escape_pressed(self):
+            return False
+
+    monkeypatch.setattr(html_dialog, "HTMLDialog", _FakeHTMLDialog)
+    IJ.messages.clear()
     for opening in ("<html>", "<HTML>"):
-        with pytest.raises(NotTranscribed) as raised:
-            IJ.show_message("Some Caption", opening + "body</html>")
-        assert "IJ.java:807" in str(raised.value), opening
-    with pytest.raises(NotTranscribed) as raised:
-        IJ.show_message("Some Caption", "<Html>body</Html>")
-    assert "IJ.java:811" in str(raised.value), "ij1 tests two spellings and not three"
+        IJ.show_message("Some Caption", opening + "body</html>")
+    assert opened == [
+        ("Some Caption", "<html>body</html>"),
+        ("Some Caption", "<HTML>body</html>"),
+    ]
+    IJ.show_message("Some Caption", "<Html>body</Html>")
+    assert IJ.messages == [("Some Caption", "<Html>body</Html>")]
 
 
 def test_the_refusal_sentence_does_not_name_the_method_it_transcribes():
@@ -224,8 +228,10 @@ def test_the_application_seam_is_the_one_the_results_window_uses(application, ca
     fail here rather than passing on one arm.
     """
     assert IJ._has_application()
-    with pytest.raises(NotTranscribed):
-        IJ.show_message("Some Caption", "a body")
+    IJ.messages.clear()
+    IJ.show_message("Some Caption", "a body")
+    assert IJ.messages == [("Some Caption", "a body")]
+    assert capsys.readouterr().out == ""
     text_window.show_listener = None
     assert not IJ._has_application()
     IJ.show_message("Some Caption", "a body")
@@ -242,6 +248,7 @@ def test_get_image_reads_the_same_expression_the_other_way_and_still_does():
     """
     from pyfiji.ij1.window_manager import WindowManager
 
+    WindowManager.reset()
     assert WindowManager.current_image is None
     assert IJ.get_image() is None, "a return, not an exit and not a raise"
     assert IJ.get_error_message() == "There are no images open", "noImage() still ran"

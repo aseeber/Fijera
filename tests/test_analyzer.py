@@ -1079,8 +1079,8 @@ def test_line_selection_refuses_irregular_and_wide_lines():
         analyzer.set_results_table(rt)
         for kind in (roi_module.POLYLINE, roi_module.FREELINE):
             imp.roi = roi_module.Roi(1, 1, 8, 8, type=kind)
-            with pytest.raises(NotTranscribed):
-                analyzer.Analyzer(imp).measure()
+            analyzer.Analyzer(imp).measure()
+            assert rt.size() == 1
         imp.roi = roi_module.Roi(
             1, 1, 8, 8, type=roi_module.LINE, stroke_width=3.0, bounds=(1.0, 1.0, 9.0, 9.0)
         )

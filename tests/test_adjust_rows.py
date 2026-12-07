@@ -994,8 +994,11 @@ def test_float_bounds_answers_for_every_selection_type():
 
     oval = roi_module.Roi(x=1, y=1, width=6, height=6, type=roi_module.OVAL)
     assert oval.float_bounds() == (1.0, 1.0, 6.0, 6.0)
-    with pytest.raises(NotTranscribed):
-        oval.float_polygon()
+    # `OvalRoi.getFloatPolygon()` is now transcribed and returns the flattened ellipse.
+    xs, ys = oval.float_polygon()
+    assert len(xs) == len(ys) and len(xs) >= 16
+    assert min(xs) >= 0.99 and max(xs) <= 7.01
+    assert min(ys) >= 0.99 and max(ys) <= 7.01
 
 
 def test_the_claim_the_stale_analyzer_sentence_made_is_false():

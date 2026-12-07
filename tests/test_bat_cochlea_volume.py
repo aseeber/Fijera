@@ -613,8 +613,8 @@ def test_a_zipped_dicom_reaches_the_dicom_reader(tmp_path):
     path = tmp_path / "ct.dcm.zip"
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("ct.dcm", b"\0" * 132)
-    with pytest.raises(NotTranscribed, match="not a DICOM"):
-        opener.open_zip(path)
+    assert opener.open_zip(path) is None
+    assert any("not a DICOM" in line for line in IJ.logs)
 
 
 def test_a_zip_holding_neither_is_ij1s_own_error_and_returns_none(tmp_path):

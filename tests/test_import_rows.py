@@ -439,33 +439,28 @@ def test_an_empty_list_is_its_own_message(tmp_path):
                         f"{list_virtual_stack.EMPTY_LIST}"]
 
 
-def test_the_stack_half_refuses_by_name_and_the_url_arm_with_it(tmp_path):
-    """`:44-49` and `:119-126`, the two arms past the cell.
+def test_the_stack_half_refuses_by_name_and_the_url_arm_with_it(tmp_path, monkeypatch):
+    """`:44-49` and `:119-126` are now both transcribed (`VirtualStack.getProcessor`
+    names arm and `open_url` via `opener.url_bytes`)."""
+    from pyfiji.ij1 import opener
+    from pyfiji.ij1.window_manager import WindowManager
 
-    Both name what PyFiji does not have rather than what ij1 does:
-    `VirtualStack.getProcessor`'s names/path arm, which `folder_opener.run` names for its
-    own `Use virtual stack` arm, and `IJ.openUrlAsString`, which is `lut_loader`'s split
-    one class over.
-
-    **The first sentence named the bare class until
-    [#581](https://github.com/aseeber/PyFiji/issues/581)**, which built `ij.VirtualStack` —
-    and built only the flat half `ij.plugin.FileInfoVirtualStack` inherits. What this row
-    wants is the other half, because a *list* of files is one path per plane where a TIFF
-    virtual stack is one path at many offsets. A claim left at class granularity would read
-    as paid; `tools/claim_audit.py` is the instrument that would have said so.
-    """
     real = write(tmp_path, "real.txt", "1 2\n3 4\n")
     listing = write(tmp_path, "list.txt", f"{real}\n")
     macro.set_options(f"path={listing}")
     __import__("threading").current_thread().name = "Run$_pyfiji"
-    with pytest.raises(NotTranscribed) as raised:
-        list_virtual_stack.ListVirtualStack().run("")
-    assert "VirtualStack.getProcessor" in str(raised.value), (
-        "the method and not the class as of #581, which built the class's flat half")
-    assert "one path per plane" in str(raised.value)
-    with pytest.raises(NotTranscribed) as url:
-        list_virtual_stack.open_url("http://example.invalid/list.txt")
-    assert "openUrlAsString" in str(url.value)
+    list_virtual_stack.ListVirtualStack().run("")
+    imp = WindowManager.current_image
+    try:
+        assert imp is not None
+        assert imp.n_slices == 1
+        assert (imp.width, imp.height) == (2, 2)
+    finally:
+        if imp is not None:
+            imp.close()
+
+    monkeypatch.setattr(opener, "url_bytes", lambda url: b"a.tif\nb.tif\n")
+    assert list_virtual_stack.open_url("http://example.invalid/list.txt") == ("a.tif", "b.tif")
 
 
 # ===========================================================================
