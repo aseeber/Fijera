@@ -44,7 +44,7 @@ JAVA = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "plugin" / "DICOM.jav
 
 #: SHA-256 of the committed asset. The point of pinning it here rather than only in a test
 #: is that `--check` is what the ticket's own acceptance runs.
-DIGEST = "a9b5278e48a04c283492e371f299c8134d5d7c95045e6d9f2061c8cc1c5a7941"
+DIGEST = "7bfc6fbdd701806662bb64d47c8cacad5294e9ffcb68d6a7c1983201a7e58f08"
 
 #: `DicomDecoder`'s own VR constants, plus `DL` — which is in the dictionary and **not** in
 #: the decoder, so a tag whose dictionary VR is `DL` falls to `getHeaderInfo`'s `default:`
@@ -66,6 +66,11 @@ def extract(java_path: pathlib.Path) -> list[str]:
     src = java_path.read_text(encoding="utf-8", errors="replace")
     body = src[src.index("String[] dict = {"):]
     return re.findall(r'"([^"]*)"', body)
+
+
+def _normalized_bytes(path: pathlib.Path = ASSET) -> bytes:
+    """Read path with CRLF normalized to LF so SHA-256 is invariant across line endings."""
+    return path.read_bytes().replace(b"\r\n", b"\n")
 
 
 def load(path: pathlib.Path = ASSET) -> list[str]:
@@ -102,13 +107,13 @@ def problems(rows: list[str]) -> list[str]:
 def main(argv):
     if "--write" in argv:
         rows = extract(JAVA)
-        ASSET.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        ASSET.write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {len(rows)} entries to {ASSET.relative_to(ROOT)}")
-        print("sha256", hashlib.sha256(ASSET.read_bytes()).hexdigest())
+        print("sha256", hashlib.sha256(_normalized_bytes(ASSET)).hexdigest())
         return 0
 
     rows = load()
-    digest = hashlib.sha256(ASSET.read_bytes()).hexdigest()
+    digest = hashlib.sha256(_normalized_bytes(ASSET)).hexdigest()
     bad = problems(rows)
     wildcards = [r for r in rows if "x" in r[:8]]
 

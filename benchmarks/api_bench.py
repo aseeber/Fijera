@@ -3,7 +3,10 @@
 Benchmarks core non-GUI Python API paths (`pyfiji.api`, `TiffVirtualStack`,
 `pyfiji.ext.batch.run_batch_folder`) and Layer-B bioimaging workflows
 (`colocalize`, `track_spots`, `deconvolve_rl`, `segment_nuclei`, `stitch_grid`,
-`erode_3d`/`analyze_morphology_3d`, `run_pipeline`) against deterministic
+`erode_3d`/`analyze_morphology_3d`, `run_pipeline`, `optical_flow_pyramid`/
+`flow_kinematics`, `localize_emitters`/`render_superres`, `build_kymograph`/
+`structure_tensor_orientation`, `make_isotropic_3d`/`depth_coded_projection`,
+`bilateral_filter_2d`/`extended_depth_of_field`) against deterministic
 synthetic images without importing Qt or `PySide6`.
 
 CLI usage::
@@ -602,6 +605,227 @@ def _bench_pipeline() -> ApiBenchRow:
     )
 
 
+def _bench_optical_flow() -> ApiBenchRow:
+    """Measure `api.optical_flow_pyramid` + `api.flow_kinematics` on synthetic 64x64 frames."""
+    from pyfiji import api
+
+    h, w = 64, 64
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+
+    def _tex(y: np.ndarray, x: np.ndarray) -> np.ndarray:
+        return (
+            50.0
+            + 40.0 * np.sin(2.0 * np.pi * x / 16.0) * np.cos(2.0 * np.pi * y / 16.0)
+            + 30.0 * np.sin(2.0 * np.pi * (x + y) / 11.0)
+        )
+
+    f0 = _tex(yy, xx)
+    f1 = _tex(yy - 1.2, xx - 1.8)
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    flow = api.optical_flow_pyramid(f0, f1, levels=3, window_radius=3, warp_iters=2)
+    kin = api.flow_kinematics(flow, pixel_size=0.25, dt=0.5)
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    if (
+        flow.shape != (2, h, w)
+        or not np.all(np.isfinite(flow))
+        or kin.mean_speed <= 0.0
+        or kin.max_speed < kin.mean_speed
+    ):
+        raise AssertionError(
+            f"optical_flow check failed: shape={flow.shape}, mean={kin.mean_speed}, max={kin.max_speed}"
+        )
+
+    mpix_s = (f0.size / 1e6) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="optical_flow",
+        operation="api.optical_flow_pyramid + flow_kinematics (64x64, 3 levels)",
+        wall_ms=wall_ms,
+        throughput=f"{mpix_s:.2f} MPix/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"mean_speed={kin.mean_speed:.3f}, max_speed={kin.max_speed:.3f}",
+    )
+
+
+def _bench_smlm_localize() -> ApiBenchRow:
+    """Measure `api.localize_emitters` + `api.render_superres` on a synthetic 3x64x64 stack."""
+    from pyfiji import api
+
+    n_frames, h, w = 3, 64, 64
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    stack = np.full((n_frames, h, w), 10.0, dtype=np.float32)
+    centers = ((16.2, 16.7), (16.4, 46.3), (46.8, 16.1), (46.1, 46.6))
+    for frame_idx in range(n_frames):
+        for cy, cx in centers:
+            dy = yy - (cy + 0.1 * frame_idx)
+            dx = xx - (cx - 0.1 * frame_idx)
+            stack[frame_idx] += (300.0 * np.exp(-(dy * dy + dx * dx) / (2.0 * 1.3 ** 2))).astype(
+                np.float32
+            )
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    emitters = api.localize_emitters(
+        stack,
+        sigma_psf=1.3,
+        threshold_factor=3.0,
+        fit_radius=3,
+        method="lsq",
+        pixel_size=0.1,
+    )
+    sr = api.render_superres(emitters, shape=(128, 128), pixel_size=0.5, mode="gaussian")
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    expected_n = n_frames * len(centers)
+    sr_peak = float(np.max(sr))
+    if len(emitters) != expected_n or sr.shape != (128, 128) or sr.dtype != np.float32 or sr_peak <= 0.0:
+        raise AssertionError(
+            f"smlm_localize check failed: emitters={len(emitters)}/{expected_n}, sr={sr.shape} {sr.dtype}, peak={sr_peak}"
+        )
+
+    locs_s = len(emitters) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="smlm_localize",
+        operation="api.localize_emitters + render_superres (3x64x64 -> 128x128)",
+        wall_ms=wall_ms,
+        throughput=f"{locs_s:.1f} locs/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"{len(emitters)} emitters -> {sr.shape[0]}x{sr.shape[1]} SR, peak={sr_peak:.2f}",
+    )
+
+
+def _bench_kymograph_orientation() -> ApiBenchRow:
+    """Measure `api.build_kymograph` + `api.structure_tensor_orientation` on a 16x64x64 stack."""
+    from pyfiji import api
+
+    n_frames, h, w = 16, 64, 64
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    stack = np.full((n_frames, h, w), 5.0, dtype=np.float32)
+    for t in range(n_frames):
+        cx = 12.0 + t * 2.2
+        stack[t] += (200.0 * np.exp(-((yy - 32.0) ** 2 + (xx - cx) ** 2) / (2.0 * 2.0 ** 2))).astype(
+            np.float32
+        )
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    kymo = api.build_kymograph(stack, [(32.0, 6.0), (32.0, 58.0)], line_width=3, step=1.0)
+    ori = api.structure_tensor_orientation(kymo, sigma=1.5, gradient_sigma=0.8, degrees=True)
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    max_coh = float(np.max(ori.coherency))
+    if (
+        kymo.ndim != 2
+        or kymo.shape[0] != n_frames
+        or ori.orientation.shape != kymo.shape
+        or max_coh <= 0.5
+    ):
+        raise AssertionError(
+            f"kymograph_orientation check failed: kymo={kymo.shape}, ori={ori.orientation.shape}, max_coh={max_coh}"
+        )
+
+    fps = n_frames / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="kymograph_orientation",
+        operation="api.build_kymograph + structure_tensor_orientation (16x64x64)",
+        wall_ms=wall_ms,
+        throughput=f"{fps:.1f} frames/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"kymo={kymo.shape[0]}x{kymo.shape[1]}, max_coherency={max_coh:.3f}",
+    )
+
+
+def _bench_volumes_3d() -> ApiBenchRow:
+    """Measure `api.make_isotropic_3d` + `api.depth_coded_projection` on an 8x64x64 stack."""
+    from pyfiji import api
+
+    zz, yy, xx = np.mgrid[0:8, 0:64, 0:64].astype(np.float32)
+    vol = (
+        220.0 * np.exp(-((zz - 2.0) ** 2 / 1.5 + ((yy - 24.0) ** 2 + (xx - 24.0) ** 2) / (2.0 * 5.0 ** 2)))
+        + 200.0 * np.exp(-((zz - 5.5) ** 2 / 1.5 + ((yy - 42.0) ** 2 + (xx - 42.0) ** 2) / (2.0 * 5.0 ** 2)))
+    ).astype(np.float32)
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    iso = api.make_isotropic_3d(vol, voxel_size=(1.0, 0.5, 0.5), target_voxel_size=0.5)
+    proj = api.depth_coded_projection(iso, colormap="fire", mode="max")
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    proj_max = int(np.max(proj))
+    if iso.shape != (16, 64, 64) or proj.shape != (64, 64, 3) or proj.dtype != np.uint8 or proj_max <= 0:
+        raise AssertionError(
+            f"volumes_3d check failed: iso={iso.shape}, proj={proj.shape} {proj.dtype}, max={proj_max}"
+        )
+
+    mvox_s = (iso.size / 1e6) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="volumes_3d",
+        operation="api.make_isotropic_3d + depth_coded_projection (8x64x64)",
+        wall_ms=wall_ms,
+        throughput=f"{mvox_s:.2f} MVox/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=f"iso={iso.shape[0]}x{iso.shape[1]}x{iso.shape[2]} -> {proj.shape[0]}x{proj.shape[1]} RGB",
+    )
+
+
+def _bench_denoise_edof() -> ApiBenchRow:
+    """Measure `api.bilateral_filter_2d` + `api.extended_depth_of_field` on a 6x64x64 focus stack."""
+    from pyfiji import api
+
+    rng = np.random.default_rng(4042)
+    n_slices, h, w = 6, 64, 64
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+    stack = np.empty((n_slices, h, w), dtype=np.float32)
+    for z in range(n_slices):
+        sig = 0.5 + abs(z - 2.5) * 1.2
+        plane = 20.0 + 180.0 * np.exp(-((yy - 32.0) ** 2 + (xx - 32.0) ** 2) / (2.0 * (8.0 + sig) ** 2))
+        stack[z] = (plane + rng.normal(0.0, 4.0, size=(h, w))).astype(np.float32)
+
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    denoised = np.stack(
+        [api.bilateral_filter_2d(stack[z], sigma_spatial=1.5, radius=2) for z in range(n_slices)],
+        axis=0,
+    )
+    fused, height_map = api.extended_depth_of_field(denoised, method="laplacian", window_size=5)
+    wall_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    if (
+        fused.shape != (h, w)
+        or height_map.shape != (h, w)
+        or not np.all(np.isfinite(fused))
+        or not np.all(np.isfinite(height_map))
+    ):
+        raise AssertionError(
+            f"denoise_edof check failed: fused={fused.shape}, hmap={height_map.shape}"
+        )
+
+    mpix_s = (stack.size / 1e6) / max(wall_ms / 1000.0, 1e-6)
+    return ApiBenchRow(
+        name="denoise_edof",
+        operation="api.bilateral_filter_2d + extended_depth_of_field (6x64x64)",
+        wall_ms=wall_ms,
+        throughput=f"{mpix_s:.2f} MPix/s",
+        peak_kb=peak_bytes / 1024.0,
+        detail=(
+            f"fused={fused.shape[0]}x{fused.shape[1]}, "
+            f"z_range=[{float(np.min(height_map)):.2f}, {float(np.max(height_map)):.2f}]"
+        ),
+    )
+
+
 def _pyside6_modules() -> set[str]:
     """Return currently loaded `PySide6` module names."""
     return {mod for mod in sys.modules if mod == "PySide6" or mod.startswith("PySide6.")}
@@ -639,6 +863,11 @@ def _run_bioimaging_rows() -> list[ApiBenchRow]:
         _bench_stitch_grid(),
         _bench_morphology3d(),
         _bench_pipeline(),
+        _bench_optical_flow(),
+        _bench_smlm_localize(),
+        _bench_kymograph_orientation(),
+        _bench_volumes_3d(),
+        _bench_denoise_edof(),
     ]
 
 
@@ -648,7 +877,7 @@ def run_core_benchmarks() -> dict[str, Any]:
 
 
 def run_bioimaging_benchmarks() -> dict[str, Any]:
-    """Execute the 7 Layer-B bioimaging benchmarks and confirm PySide6 was never imported."""
+    """Execute the 12 Layer-B bioimaging benchmarks and confirm PySide6 was never imported."""
     return run_all_benchmarks(suite="bioimaging")
 
 
@@ -774,7 +1003,7 @@ def main(argv: list[str] | None = None) -> int:
         "--suite",
         choices=VALID_SUITES,
         default="default",
-        help="Suite to run: default (runs all 12, keeps core in 'benchmarks'), core, bioimaging, or all.",
+        help="Suite to run: default (runs all 17, keeps core in 'benchmarks'), core, bioimaging, or all.",
     )
     parser.add_argument(
         "--json",
