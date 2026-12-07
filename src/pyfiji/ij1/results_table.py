@@ -154,12 +154,12 @@ NOT TRANSCRIBED, each named rather than dropped
     `saveAndRename` left it with [#373](https://github.com/aseeber/PyFiji/issues/373)**,
     which built `File ▸ Save As ▸ Results...` — the row whose three arms end at those two
     methods and at nothing else.
-  * **`addValue(int,double)` and `setHeading`, the two doors that can leave a column
-    *hole*.** ij1 pre-allocates 150 heading slots and finds a free column by scanning for
-    the first null, so writing to column 40 of an empty table leaves 40 nulls behind and
-    `getColumnIndex` stops at the first of them. Every door built here appends, so the
-    columns are dense and that scan cannot end early. The day a caller needs the indexed
-    write, this is where the sparse model goes.
+  * **~~`addValue(int,double)` and `setHeading`, the two doors that can leave a column
+    *hole*.~~ Both arrived with [#508](https://github.com/aseeber/PyFiji/issues/508)
+    (`add_value`, `set_heading`):** sparse `_columns` / `_headings` slots are now indexed
+    directly, so writing past a null slot leaves a `None` hole that `get_column_index`
+    stops at just like ij1 (`:198-218`, `:844-855`). Kept struck rather than deleted so
+    the sparse-slot rationale stays readable.
   * **`addColumns()`, `maxRows`, and the doubling** (`:161-177`, `:138-155`). An allocation
     strategy. The one place it is nearly observable is `NaNEmptyCells`, which ij1 applies
     to the *newly allocated half* rather than per row; here the fill is chosen per appended
