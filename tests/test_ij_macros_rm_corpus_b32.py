@@ -512,7 +512,7 @@ def test_macro_corpus_120_and_b32_macros_pass():
     sys.modules["b32_macro_corpus"] = mc_bench
     spec.loader.exec_module(mc_bench)
 
-    assert len(mc_bench.MACROS) == 200
+    assert len(mc_bench.MACROS) == 220
     new_specs = mc_bench.MACROS[110:120]
     assert [s.id[:3] for s in new_specs] == [str(i) for i in range(111, 121)]
     results = mc_bench.run_corpus(new_specs, measure_memory=False)
