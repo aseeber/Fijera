@@ -1,6 +1,6 @@
 # PyFiji Python API, Headless CLI & Ecosystem Guide
 
-`pyfiji.api` provides a zero-copy NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask and non-destructive overlay helpers, Napari/`xarray`/`pandas` interop, 3D morphology, spectral unmixing & FRET/FRAP kinetics, grid stitching & rigid alignment, filament/skeleton analysis, cell segmentation & spatial statistics, declarative headless pipelines, headless folder batch processing, offline synthetic sample datasets, QUAREP-LiMi-aligned reproducibility reporting, and synchronous command execution without launching a JVM or requiring a display.
+`pyfiji.api` provides a zero-copy NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask and non-destructive overlay helpers, Napari/`xarray`/`pandas` interop, 3D morphology, spectral unmixing & FRET/FRAP kinetics, grid stitching & rigid alignment, filament/skeleton analysis, cell segmentation & spatial statistics, 2D optical flow/PIV & elastic registration, Single-Molecule Localization Microscopy (SMLM), kymograph/radial/orientation profiling, 3D volume resampling/projection/reslicing, edge-preserving denoising & EDOF, declarative headless pipelines, headless folder batch processing, offline synthetic sample datasets, QUAREP-LiMi-aligned reproducibility reporting, and synchronous command execution without launching a JVM or requiring a display.
 
 ---
 
@@ -297,6 +297,100 @@ result = api.run_pipeline(
     report_path="provenance.json",
 )
 print(result.elapsed_ms, result.artifacts)
+```
+
+### Optical Flow, PIV, Kinematics & Elastic Stack Registration
+
+Pure-NumPy dense motion estimation, cross-correlation Particle Image Velocimetry (PIV), continuum flow invariants, and non-rigid stack alignment:
+
+```python
+from pyfiji import api
+
+flow_lk = api.optical_flow_lk(frame0, frame1, window_radius=4, sigma=1.0)
+flow_hs = api.optical_flow_hs(frame0, frame1, alpha=1.0, n_iter=100)
+flow_pyr = api.optical_flow_pyramid(frame0, frame1, method="lk", levels=3)
+piv = api.piv_flow(frame0, frame1, block_size=16, overlap=8, upsample=True)
+
+warped = api.warp_flow_2d(frame1, flow_pyr, order=1, mode="edge")
+kin = api.flow_kinematics(flow_pyr, pixel_size=0.325, dt=1.0)
+print(kin.mean_speed, kin.divergence.shape, kin.curl.shape)
+
+aligned_imp, flows = api.register_elastic_stack(
+    timelapse_imp, reference_index=0, method="lk", mode="reference"
+)
+```
+
+### Single-Molecule Localization Microscopy (`smlm`)
+
+Sub-pixel 2D Gaussian PSF fitting, multi-frame detection, blinking merging, Redundant Cross-Correlation (RCC) drift correction, super-resolution rendering, and Fourier Ring Correlation (FRC):
+
+```python
+from pyfiji import api
+
+single = api.fit_gaussian_emitter_2d(patch_2d, initial_sigma=1.3, method="mle")
+emitters = api.localize_emitters(smlm_imp, sigma_psf=1.3, threshold_factor=3.0, method="lsq")
+merged = api.merge_blinking_emitters(emitters, max_distance=1.0, max_off_frames=1)
+corrected, drift_xy = api.correct_smlm_drift(merged, n_bins=5, pixel_size_hist=0.25)
+
+sr_img = api.render_superres(corrected, shape=(256, 256), pixel_size=0.1, mode="gaussian")
+frc = api.fourier_ring_correlation(corrected, pixel_size=0.1, threshold="1/7")
+print(frc.resolution, frc.nyquist_resolution)
+```
+
+### Kymograph, Radial, Azimuthal & Structure-Tensor Profiling
+
+Thick-polyline kymograph generation, directional transport velocity estimation, radial/azimuthal sector profiles, and 2D/3D fiber orientation & directionality distributions:
+
+```python
+from pyfiji import api
+
+kymo = api.build_kymograph(timelapse_imp, [(10.0, 8.0), (10.0, 56.0)], line_width=3, summary="mean")
+vel = api.estimate_kymograph_velocities(kymo, pixel_size=0.16, frame_interval=0.5)
+print(vel.dominant_velocity, vel.forward_fraction, vel.reverse_fraction)
+
+rad = api.radial_profile(img_2d, center=(32.0, 32.0), bin_width=1.0, statistic="mean")
+angles, az_vals = api.azimuthal_profile(img_2d, center=(32.0, 32.0), r_min=2.0, n_bins=36)
+
+ori = api.structure_tensor_orientation(fiber_2d_or_3d, sigma=1.5, degrees=True)
+dir_res = api.directionality_histogram(ori, n_bins=90, weight_by_coherency=True)
+print(dir_res.dominant_angle_deg, dir_res.order_parameter)
+```
+
+### 3D Volume Resampling, Orthogonal Views, Projections & Oblique Reslicing
+
+Isotropic/arbitrary trilinear 3D resampling, orthogonal slice extraction and composite layouts, angled ray projections, Z-depth color coding, and arbitrary oblique plane slicing:
+
+```python
+from pyfiji import api
+
+iso_imp = api.make_isotropic_3d(zstack_imp, order=1)
+resampled = api.resample_volume_3d(zstack_imp, scale_factors=(2.0, 1.0, 1.0), order=1)
+
+slices = api.extract_ortho_slices(zstack_imp, isotropic=True)
+ortho_imp = api.compose_ortho_view(zstack_imp, gap=4, crosshair=True, isotropic=True)
+
+proj = api.project_volume_3d(zstack_imp, angle_deg=30.0, axis="y", mode="max")
+depth_rgb = api.depth_coded_projection(zstack_imp, colormap="fire", mode="max")
+oblique = api.reslice_oblique_3d(
+    zstack_imp, origin=(8.0, 32.0, 32.0), normal=(1.0, 0.0, 1.0), output_shape=(48, 48)
+)
+```
+
+### Edge-Preserving Denoising & Extended Depth of Field (`denoise`)
+
+Bilateral smoothing, Perona-Malik anisotropic diffusion, integral-image non-local means, Generalized Anscombe variance-stabilizing Poisson-Gaussian denoising, and multi-focus stack fusion:
+
+```python
+from pyfiji import api
+
+bilat = api.bilateral_filter_2d(noisy_imp, sigma_spatial=2.0)
+diffused = api.anisotropic_diffusion_2d(noisy_imp, n_iter=15, kappa=20.0, gamma=0.15, option=1)
+nlm = api.non_local_means_2d(noisy_imp, patch_radius=2, search_radius=5)
+poisson_clean = api.anscombe_denoise(noisy_imp, gain=1.0, read_noise=2.0, method="nlm")
+
+all_in_focus, height_map = api.extended_depth_of_field(
+    multifocus_imp, method="laplacian", window_size=5, smooth_height_sigma=1.0
+)
 ```
 
 ---

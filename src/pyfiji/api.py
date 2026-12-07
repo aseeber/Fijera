@@ -41,6 +41,25 @@ plugins:
     GLCM texture, and Ripley's K spatial point-pattern statistics.
   * `run_pipeline` / `load_pipeline` / `validate_pipeline`: declarative JSON/YAML
     headless pipeline validation and execution.
+  * `optical_flow_lk` / `optical_flow_hs` / `optical_flow_pyramid` / `piv_flow` /
+    `warp_flow_2d` / `flow_kinematics` / `register_elastic_stack`: 2D optical flow,
+    PIV cross-correlation, flow warping, continuum kinematics, and elastic stack
+    registration.
+  * `fit_gaussian_emitter_2d` / `localize_emitters` / `merge_blinking_emitters` /
+    `correct_smlm_drift` / `render_superres` / `fourier_ring_correlation`:
+    Single-Molecule Localization Microscopy (SMLM) PSF fitting, blinking merge,
+    RCC drift correction, super-res rendering, and FRC resolution estimation.
+  * `build_kymograph` / `estimate_kymograph_velocities` / `radial_profile` /
+    `azimuthal_profile` / `structure_tensor_orientation` /
+    `directionality_histogram`: kymograph reslicing & transport velocities, radial /
+    azimuthal profiling, and 2D/3D structure-tensor fiber orientation & directionality.
+  * `make_isotropic_3d` / `resample_volume_3d` / `extract_ortho_slices` /
+    `compose_ortho_view` / `project_volume_3d` / `depth_coded_projection` /
+    `reslice_oblique_3d`: 3D isotropic/arbitrary resampling, orthogonal views,
+    angled ray projections, Z-depth color projections, and oblique reslicing.
+  * `bilateral_filter_2d` / `anisotropic_diffusion_2d` / `non_local_means_2d` /
+    `anscombe_denoise` / `extended_depth_of_field`: edge-preserving denoising
+    (bilateral, Perona-Malik, NLM, Generalized Anscombe VST) and multi-focus EDOF.
   * `active_image`, `open_image`, `save_ome_tiff`, `save_ome_zarr`, `save_nifti`,
     `save_mrc`, `save_nrrd`, `batch_process`, `run`: high-level I/O, session, and
     batch helpers.
@@ -170,6 +189,37 @@ __all__ = [
     "run_pipeline",
     "load_pipeline",
     "validate_pipeline",
+    "optical_flow_lk",
+    "optical_flow_hs",
+    "optical_flow_pyramid",
+    "piv_flow",
+    "warp_flow_2d",
+    "flow_kinematics",
+    "register_elastic_stack",
+    "fit_gaussian_emitter_2d",
+    "localize_emitters",
+    "merge_blinking_emitters",
+    "correct_smlm_drift",
+    "render_superres",
+    "fourier_ring_correlation",
+    "build_kymograph",
+    "estimate_kymograph_velocities",
+    "radial_profile",
+    "azimuthal_profile",
+    "structure_tensor_orientation",
+    "directionality_histogram",
+    "make_isotropic_3d",
+    "resample_volume_3d",
+    "extract_ortho_slices",
+    "compose_ortho_view",
+    "project_volume_3d",
+    "depth_coded_projection",
+    "reslice_oblique_3d",
+    "bilateral_filter_2d",
+    "anisotropic_diffusion_2d",
+    "non_local_means_2d",
+    "anscombe_denoise",
+    "extended_depth_of_field",
 ]
 
 
@@ -2422,3 +2472,649 @@ def validate_pipeline(
     from pyfiji.ext.pipeline import validate_pipeline as _validate_pipeline
 
     return _validate_pipeline(spec, variables=variables)
+
+
+def optical_flow_lk(
+    frame0: np.ndarray | ImagePlus,
+    frame1: np.ndarray | ImagePlus,
+    *,
+    window_radius: int = 4,
+    sigma: float = 1.0,
+    tau: float = 1e-4,
+) -> np.ndarray:
+    """Compute dense single-scale Gaussian-windowed Lucas-Kanade optical flow `(2, H, W)`."""
+    from pyfiji.ext.optical_flow import optical_flow_lk as _optical_flow_lk
+
+    return _optical_flow_lk(
+        frame0,
+        frame1,
+        window_radius=window_radius,
+        sigma=sigma,
+        tau=tau,
+    )
+
+
+def optical_flow_hs(
+    frame0: np.ndarray | ImagePlus,
+    frame1: np.ndarray | ImagePlus,
+    *,
+    alpha: float = 1.0,
+    n_iter: int = 100,
+    tol: float = 1e-4,
+    sigma: float = 1.0,
+) -> np.ndarray:
+    """Compute dense Horn-Schunck variational optical flow `(2, H, W)` `(vy, vx)`."""
+    from pyfiji.ext.optical_flow import optical_flow_hs as _optical_flow_hs
+
+    return _optical_flow_hs(
+        frame0,
+        frame1,
+        alpha=alpha,
+        n_iter=n_iter,
+        tol=tol,
+        sigma=sigma,
+    )
+
+
+def optical_flow_pyramid(
+    frame0: np.ndarray | ImagePlus,
+    frame1: np.ndarray | ImagePlus,
+    *,
+    method: str = "lk",
+    levels: int = 3,
+    window_radius: int = 4,
+    alpha: float = 1.0,
+    n_iter: int = 50,
+    warp_iters: int = 3,
+    sigma: float = 1.0,
+) -> np.ndarray:
+    """Compute coarse-to-fine Gaussian pyramid optical flow `(2, H, W)` `(vy, vx)`."""
+    from pyfiji.ext.optical_flow import optical_flow_pyramid as _optical_flow_pyramid
+
+    return _optical_flow_pyramid(
+        frame0,
+        frame1,
+        method=method,
+        levels=levels,
+        window_radius=window_radius,
+        alpha=alpha,
+        n_iter=n_iter,
+        warp_iters=warp_iters,
+        sigma=sigma,
+    )
+
+
+def piv_flow(
+    frame0: np.ndarray | ImagePlus,
+    frame1: np.ndarray | ImagePlus,
+    *,
+    block_size: int = 16,
+    overlap: int = 8,
+    search_radius: int | None = None,
+    upsample: bool = True,
+):
+    """Compute block cross-correlation PIV over overlapping interrogation windows."""
+    from pyfiji.ext.optical_flow import piv_flow as _piv_flow
+
+    return _piv_flow(
+        frame0,
+        frame1,
+        block_size=block_size,
+        overlap=overlap,
+        search_radius=search_radius,
+        upsample=upsample,
+    )
+
+
+def warp_flow_2d(
+    image: np.ndarray | ImagePlus,
+    flow: np.ndarray,
+    *,
+    order: int = 1,
+    mode: str = "edge",
+    cval: float = 0.0,
+) -> np.ndarray | ImagePlus:
+    """Pull-back dense displacement warp `out[y, x] = image(y + fy, x + fx)`."""
+    from pyfiji.ext.optical_flow import warp_flow_2d as _warp_flow_2d
+
+    return _warp_flow_2d(image, flow, order=order, mode=mode, cval=cval)
+
+
+def flow_kinematics(
+    flow: np.ndarray,
+    *,
+    pixel_size: float | tuple[float, float] = 1.0,
+    dt: float = 1.0,
+):
+    """Compute physical velocity, divergence, curl, and strain invariants from 2D flow."""
+    from pyfiji.ext.optical_flow import flow_kinematics as _flow_kinematics
+
+    return _flow_kinematics(flow, pixel_size=pixel_size, dt=dt)
+
+
+def register_elastic_stack(
+    stack: np.ndarray | ImagePlus,
+    *,
+    reference_index: int = 0,
+    method: str = "lk",
+    levels: int = 3,
+    window_radius: int = 4,
+    alpha: float = 1.0,
+    mode: str = "reference",
+) -> tuple[np.ndarray | ImagePlus, np.ndarray]:
+    """Elastically align a `(T, H, W)` stack or multi-slice `ImagePlus`."""
+    from pyfiji.ext.optical_flow import register_elastic_stack as _register_elastic_stack
+
+    return _register_elastic_stack(
+        stack,
+        reference_index=reference_index,
+        method=method,
+        levels=levels,
+        window_radius=window_radius,
+        alpha=alpha,
+        mode=mode,
+    )
+
+
+def fit_gaussian_emitter_2d(
+    patch: np.ndarray,
+    *,
+    initial_sigma: float = 1.3,
+    method: str = "lsq",
+    pixel_size: float = 1.0,
+    gain: float = 1.0,
+    offset: float = 0.0,
+    max_iter: int = 30,
+    frame: int = 0,
+):
+    """Fit a 2D Gaussian PSF to a single ROI `patch` and return an `Emitter`."""
+    from pyfiji.ext.smlm import fit_gaussian_emitter_2d as _fit_gaussian_emitter_2d
+
+    return _fit_gaussian_emitter_2d(
+        patch,
+        initial_sigma=initial_sigma,
+        method=method,
+        pixel_size=pixel_size,
+        gain=gain,
+        offset=offset,
+        max_iter=max_iter,
+        frame=frame,
+    )
+
+
+def localize_emitters(
+    data: np.ndarray | ImagePlus,
+    *,
+    sigma_psf: float = 1.3,
+    threshold: float | None = None,
+    threshold_factor: float = 3.0,
+    fit_radius: int = 3,
+    method: str = "lsq",
+    pixel_size: float | None = None,
+    gain: float = 1.0,
+    offset: float = 0.0,
+) -> list[Any]:
+    """Detect and fit sub-pixel emitters across a 2D image, 3D stack, or `ImagePlus`."""
+    from pyfiji.ext.smlm import localize_emitters as _localize_emitters
+
+    return _localize_emitters(
+        data,
+        sigma_psf=sigma_psf,
+        threshold=threshold,
+        threshold_factor=threshold_factor,
+        fit_radius=fit_radius,
+        method=method,
+        pixel_size=pixel_size,
+        gain=gain,
+        offset=offset,
+    )
+
+
+def merge_blinking_emitters(
+    emitters: Sequence[Any],
+    *,
+    max_distance: float = 1.0,
+    max_off_frames: int = 1,
+) -> list[Any]:
+    """Merge multi-frame blinking detections within `max_distance` and `max_off_frames`."""
+    from pyfiji.ext.smlm import merge_blinking_emitters as _merge_blinking_emitters
+
+    return _merge_blinking_emitters(
+        emitters,
+        max_distance=max_distance,
+        max_off_frames=max_off_frames,
+    )
+
+
+def correct_smlm_drift(
+    emitters: Sequence[Any],
+    *,
+    n_bins: int = 5,
+    pixel_size_hist: float = 0.25,
+    max_shift: float = 10.0,
+) -> tuple[list[Any], np.ndarray]:
+    """Estimate and remove lateral stage drift via Redundant Cross-Correlation (RCC)."""
+    from pyfiji.ext.smlm import correct_smlm_drift as _correct_smlm_drift
+
+    return _correct_smlm_drift(
+        emitters,
+        n_bins=n_bins,
+        pixel_size_hist=pixel_size_hist,
+        max_shift=max_shift,
+    )
+
+
+def render_superres(
+    emitters: Sequence[Any],
+    *,
+    shape: tuple[int, int] | None = None,
+    pixel_size: float = 0.1,
+    mode: str = "gaussian",
+    fixed_sigma: float | None = None,
+) -> np.ndarray:
+    """Render localized `emitters` into a 2D `float32` super-resolution image."""
+    from pyfiji.ext.smlm import render_superres as _render_superres
+
+    return _render_superres(
+        emitters,
+        shape=shape,
+        pixel_size=pixel_size,
+        mode=mode,
+        fixed_sigma=fixed_sigma,
+    )
+
+
+def fourier_ring_correlation(
+    source_a: Sequence[Any] | np.ndarray,
+    source_b: Sequence[Any] | np.ndarray | None = None,
+    *,
+    pixel_size: float = 0.1,
+    shape: tuple[int, int] | None = None,
+    threshold: float | str = "1/7",
+    seed: int = 0,
+):
+    """Compute Fourier Ring Correlation (FRC) curve and resolution from half-images or emitters."""
+    from pyfiji.ext.smlm import fourier_ring_correlation as _fourier_ring_correlation
+
+    return _fourier_ring_correlation(
+        source_a,
+        source_b,
+        pixel_size=pixel_size,
+        shape=shape,
+        threshold=threshold,
+        seed=seed,
+    )
+
+
+def build_kymograph(
+    stack: np.ndarray | ImagePlus,
+    points: Sequence[tuple[float, float]] | np.ndarray | Roi,
+    *,
+    line_width: int = 1,
+    step: float = 1.0,
+    summary: str = "mean",
+    coord_order: str = "yx",
+) -> np.ndarray | ImagePlus:
+    """Build a `(T, N_arc)` kymograph along a polyline or line ROI across all frames."""
+    from pyfiji.ext.profiling import build_kymograph as _build_kymograph
+
+    return _build_kymograph(
+        stack,
+        points,
+        line_width=line_width,
+        step=step,
+        summary=summary,
+        coord_order=coord_order,
+    )
+
+
+def estimate_kymograph_velocities(
+    kymograph: np.ndarray | ImagePlus,
+    *,
+    pixel_size: float = 1.0,
+    frame_interval: float = 1.0,
+    sigma: float = 1.2,
+    coherency_threshold: float = 0.3,
+):
+    """Estimate signed transport velocities `dx/dt` from a `(T, X)` kymograph via structure tensor."""
+    from pyfiji.ext.profiling import (
+        estimate_kymograph_velocities as _estimate_kymograph_velocities,
+    )
+
+    return _estimate_kymograph_velocities(
+        kymograph,
+        pixel_size=pixel_size,
+        frame_interval=frame_interval,
+        sigma=sigma,
+        coherency_threshold=coherency_threshold,
+    )
+
+
+def radial_profile(
+    image: np.ndarray | ImagePlus,
+    *,
+    center: tuple[float, float] | None = None,
+    max_radius: float | None = None,
+    bin_width: float = 1.0,
+    pixel_size: float = 1.0,
+    statistic: str = "mean",
+):
+    """Compute a radially binned profile around `center` in `(y, x)` coordinates."""
+    from pyfiji.ext.profiling import radial_profile as _radial_profile
+
+    return _radial_profile(
+        image,
+        center=center,
+        max_radius=max_radius,
+        bin_width=bin_width,
+        pixel_size=pixel_size,
+        statistic=statistic,
+    )
+
+
+def azimuthal_profile(
+    image: np.ndarray | ImagePlus,
+    *,
+    center: tuple[float, float] | None = None,
+    r_min: float = 0.0,
+    r_max: float | None = None,
+    n_bins: int = 36,
+    degrees: bool = True,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Compute mean intensity as a function of azimuthal angle in `[r_min, r_max]`."""
+    from pyfiji.ext.profiling import azimuthal_profile as _azimuthal_profile
+
+    return _azimuthal_profile(
+        image,
+        center=center,
+        r_min=r_min,
+        r_max=r_max,
+        n_bins=n_bins,
+        degrees=degrees,
+    )
+
+
+def structure_tensor_orientation(
+    data: np.ndarray | ImagePlus,
+    *,
+    sigma: float = 1.5,
+    gradient_sigma: float = 0.5,
+    degrees: bool = False,
+):
+    """Compute local 2D or 3D structure-tensor orientation, coherency, and energy."""
+    from pyfiji.ext.profiling import (
+        structure_tensor_orientation as _structure_tensor_orientation,
+    )
+
+    return _structure_tensor_orientation(
+        data,
+        sigma=sigma,
+        gradient_sigma=gradient_sigma,
+        degrees=degrees,
+    )
+
+
+def directionality_histogram(
+    image_or_field: np.ndarray | ImagePlus | Any,
+    *,
+    n_bins: int = 90,
+    sigma: float = 1.5,
+    weight_by_coherency: bool = True,
+):
+    """Compute a weighted orientation histogram over `[-90, 90)` degrees and nematic order metrics."""
+    from pyfiji.ext.profiling import (
+        directionality_histogram as _directionality_histogram,
+    )
+
+    return _directionality_histogram(
+        image_or_field,
+        n_bins=n_bins,
+        sigma=sigma,
+        weight_by_coherency=weight_by_coherency,
+    )
+
+
+def make_isotropic_3d(
+    volume: np.ndarray | ImagePlus,
+    *,
+    voxel_size: tuple[float, float, float] | None = None,
+    target_voxel_size: float | None = None,
+    order: int = 1,
+) -> np.ndarray | ImagePlus:
+    """Resample an anisotropic 3D volume to isotropic voxel spacing `target_voxel_size`."""
+    from pyfiji.ext.volumes import make_isotropic_3d as _make_isotropic_3d
+
+    return _make_isotropic_3d(
+        volume,
+        voxel_size=voxel_size,
+        target_voxel_size=target_voxel_size,
+        order=order,
+    )
+
+
+def resample_volume_3d(
+    volume: np.ndarray | ImagePlus,
+    *,
+    scale_factors: tuple[float, float, float] | None = None,
+    output_shape: tuple[int, int, int] | None = None,
+    target_spacing: tuple[float, float, float] | None = None,
+    order: int = 1,
+    mode: str = "edge",
+    cval: float = 0.0,
+) -> np.ndarray | ImagePlus:
+    """Pure-NumPy 3D trilinear (`order=1`) or nearest (`order=0`) resampling."""
+    from pyfiji.ext.volumes import resample_volume_3d as _resample_volume_3d
+
+    return _resample_volume_3d(
+        volume,
+        scale_factors=scale_factors,
+        output_shape=output_shape,
+        target_spacing=target_spacing,
+        order=order,
+        mode=mode,
+        cval=cval,
+    )
+
+
+def extract_ortho_slices(
+    volume: np.ndarray | ImagePlus,
+    *,
+    position: tuple[int, int, int] | None = None,
+    isotropic: bool = False,
+    voxel_size: tuple[float, float, float] | None = None,
+):
+    """Extract orthogonal `xy` `(H, W)`, `xz` `(Z, W)`, and `yz` `(H, Z)` slices at `position`."""
+    from pyfiji.ext.volumes import extract_ortho_slices as _extract_ortho_slices
+
+    return _extract_ortho_slices(
+        volume,
+        position=position,
+        isotropic=isotropic,
+        voxel_size=voxel_size,
+    )
+
+
+def compose_ortho_view(
+    volume: np.ndarray | ImagePlus,
+    *,
+    position: tuple[int, int, int] | None = None,
+    gap: int = 4,
+    crosshair: bool = True,
+    isotropic: bool = True,
+    voxel_size: tuple[float, float, float] | None = None,
+    gap_value: float = 0.0,
+) -> np.ndarray | ImagePlus:
+    """Compose a 2D orthogonal-view layout placing `xy`, `yz`, and `xz` slices."""
+    from pyfiji.ext.volumes import compose_ortho_view as _compose_ortho_view
+
+    return _compose_ortho_view(
+        volume,
+        position=position,
+        gap=gap,
+        crosshair=crosshair,
+        isotropic=isotropic,
+        voxel_size=voxel_size,
+        gap_value=gap_value,
+    )
+
+
+def project_volume_3d(
+    volume: np.ndarray | ImagePlus,
+    *,
+    angle_deg: float = 0.0,
+    axis: str = "y",
+    mode: str = "max",
+    voxel_size: tuple[float, float, float] | None = None,
+    order: int = 1,
+) -> np.ndarray | ImagePlus:
+    """3D angled volume rotation and ray projection around `axis` (`"x"`, `"y"`, or `"z"`)."""
+    from pyfiji.ext.volumes import project_volume_3d as _project_volume_3d
+
+    return _project_volume_3d(
+        volume,
+        angle_deg=angle_deg,
+        axis=axis,
+        mode=mode,
+        voxel_size=voxel_size,
+        order=order,
+    )
+
+
+def depth_coded_projection(
+    volume: np.ndarray | ImagePlus,
+    *,
+    colormap: str = "fire",
+    mode: str = "max",
+) -> np.ndarray | ImagePlus:
+    """Create a Z-depth color-coded `(H, W, 3)` `uint8` RGB (or `COLOR_RGB` `ImagePlus`) projection."""
+    from pyfiji.ext.volumes import depth_coded_projection as _depth_coded_projection
+
+    return _depth_coded_projection(volume, colormap=colormap, mode=mode)
+
+
+def reslice_oblique_3d(
+    volume: np.ndarray | ImagePlus,
+    *,
+    origin: tuple[float, float, float],
+    normal: tuple[float, float, float],
+    output_shape: tuple[int, int] = (64, 64),
+    spacing: float = 1.0,
+    up_hint: tuple[float, float, float] | None = None,
+    order: int = 1,
+    cval: float = 0.0,
+) -> np.ndarray | ImagePlus:
+    """Extract an arbitrary oblique 2D plane through `origin` perpendicular to `normal`."""
+    from pyfiji.ext.volumes import reslice_oblique_3d as _reslice_oblique_3d
+
+    return _reslice_oblique_3d(
+        volume,
+        origin=origin,
+        normal=normal,
+        output_shape=output_shape,
+        spacing=spacing,
+        up_hint=up_hint,
+        order=order,
+        cval=cval,
+    )
+
+
+def bilateral_filter_2d(
+    image: np.ndarray | ImagePlus,
+    *,
+    sigma_spatial: float = 2.0,
+    sigma_range: float | None = None,
+    radius: int | None = None,
+) -> np.ndarray | ImagePlus:
+    """Edge-preserving 2D bilateral smoother for `np.ndarray` or `ImagePlus`."""
+    from pyfiji.ext.denoise import bilateral_filter_2d as _bilateral_filter_2d
+
+    return _bilateral_filter_2d(
+        image,
+        sigma_spatial=sigma_spatial,
+        sigma_range=sigma_range,
+        radius=radius,
+    )
+
+
+def anisotropic_diffusion_2d(
+    image: np.ndarray | ImagePlus,
+    *,
+    n_iter: int = 15,
+    kappa: float = 20.0,
+    gamma: float = 0.15,
+    option: int = 1,
+) -> np.ndarray | ImagePlus:
+    """Perona-Malik 2D anisotropic diffusion for `np.ndarray` or `ImagePlus`."""
+    from pyfiji.ext.denoise import anisotropic_diffusion_2d as _anisotropic_diffusion_2d
+
+    return _anisotropic_diffusion_2d(
+        image,
+        n_iter=n_iter,
+        kappa=kappa,
+        gamma=gamma,
+        option=option,
+    )
+
+
+def non_local_means_2d(
+    image: np.ndarray | ImagePlus,
+    *,
+    patch_radius: int = 2,
+    search_radius: int = 5,
+    h: float | None = None,
+    sigma: float = 0.0,
+) -> np.ndarray | ImagePlus:
+    """Fast vectorized 2D non-local means denoiser for `np.ndarray` or `ImagePlus`."""
+    from pyfiji.ext.denoise import non_local_means_2d as _non_local_means_2d
+
+    return _non_local_means_2d(
+        image,
+        patch_radius=patch_radius,
+        search_radius=search_radius,
+        h=h,
+        sigma=sigma,
+    )
+
+
+def anscombe_denoise(
+    image: np.ndarray | ImagePlus,
+    *,
+    gain: float = 1.0,
+    read_noise: float = 0.0,
+    baseline: float = 0.0,
+    method: str = "nlm",
+    h: float = 1.0,
+    sigma_spatial: float = 1.5,
+) -> np.ndarray | ImagePlus:
+    """Poisson-Gaussian denoising via Generalized Anscombe VST and Makitalo-Foi inverse."""
+    from pyfiji.ext.denoise import anscombe_denoise as _anscombe_denoise
+
+    return _anscombe_denoise(
+        image,
+        gain=gain,
+        read_noise=read_noise,
+        baseline=baseline,
+        method=method,
+        h=h,
+        sigma_spatial=sigma_spatial,
+    )
+
+
+def extended_depth_of_field(
+    stack: np.ndarray | ImagePlus,
+    *,
+    method: str = "laplacian",
+    window_size: int = 5,
+    temperature: float | None = None,
+    smooth_height_sigma: float = 1.0,
+) -> tuple[np.ndarray | ImagePlus, np.ndarray]:
+    """Fuse a multi-focus `(Z, H, W)` stack or `ImagePlus` into an all-in-focus image and height map."""
+    from pyfiji.ext.denoise import extended_depth_of_field as _extended_depth_of_field
+
+    return _extended_depth_of_field(
+        stack,
+        method=method,
+        window_size=window_size,
+        temperature=temperature,
+        smooth_height_sigma=smooth_height_sigma,
+    )
