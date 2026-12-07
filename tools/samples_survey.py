@@ -1027,7 +1027,10 @@ DECLINES = (
 #:
 #: **Re-baselined at the Batch 28 branch cut (off Batch 27 `aa48d24f`)**, after Batches 1–27
 #: brought the index to 62.52 MiB (+4.9% over 59,600,673, within 58 KB of the 5.0% ceiling).
-TRACKED_BYTES = 62_522_232
+#:
+#: **Re-baselined at the Batch 40 branch cut (off Batch 39 `116518c1`)**, after Batches 28–39
+#: brought the index to 62.45 MiB (+4.7% over 62,522,232, within 164 KB of the 5.0% ceiling).
+TRACKED_BYTES = 65_483_684
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.
