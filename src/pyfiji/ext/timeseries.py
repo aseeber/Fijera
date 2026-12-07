@@ -1433,7 +1433,76 @@ def deconvolve_calcium_ar1(
     else:
         g_val = _estimate_ar1_gamma(arr2d)
 
-    lip = _ar1_lipschitz(arr2d.shape[1], g_val)
+    n_t = arr2d.shape[1]
+
+    if g_val == 0.0:
+        if nonneg_flag:
+            s_curr = np.maximum(0.0, arr2d - lam_val)
+        else:
+            s_curr = np.sign(arr2d) * np.maximum(0.0, np.abs(arr2d) - lam_val)
+        denoised = np.array(s_curr, dtype=np.float64)
+        if was_1d:
+            return denoised[0], s_curr[0]
+        return denoised, s_curr
+
+    # Vectorized AR(1) operator: dense BLAS Gram matrix for moderate T (<= 1024),
+    # exact padded FFT convolution for long traces (T > 1024).
+    if n_t <= 1024:
+        idx = np.arange(n_t, dtype=np.intp)
+        lag_mat = idx[:, None] - idx[None, :]
+        h_mat = np.where(lag_mat >= 0, np.power(g_val, np.maximum(lag_mat, 0)), 0.0)
+        h_mat_t = np.ascontiguousarray(h_mat.T)
+        gram = h_mat_t @ h_mat
+        ht_y = arr2d @ h_mat
+
+        v = np.ones((1, n_t), dtype=np.float64) / math.sqrt(float(n_t))
+        eig = 1.0
+        for _ in range(15):
+            gv = v @ gram
+            norm = float(np.linalg.norm(gv))
+            if norm <= _EPS:
+                break
+            v = gv / norm
+            eig = norm
+        lip = max(1.0, eig * 1.01)
+
+        def _grad_fn(z: np.ndarray) -> np.ndarray:
+            return z @ gram - ht_y
+
+        def _fwd_final(s: np.ndarray) -> np.ndarray:
+            return s @ h_mat_t
+    else:
+        fft_len = 1 << (2 * n_t - 1).bit_length()
+        h_ir = np.power(g_val, np.arange(n_t, dtype=np.float64))
+        h_fft = np.fft.rfft(h_ir, n=fft_len)
+        h_fft_conj = np.conj(h_fft)
+
+        def _fwd_fft(x: np.ndarray) -> np.ndarray:
+            return np.fft.irfft(
+                np.fft.rfft(x, n=fft_len, axis=1) * h_fft, n=fft_len, axis=1
+            )[:, :n_t]
+
+        def _adj_fft(r: np.ndarray) -> np.ndarray:
+            return np.fft.irfft(
+                np.fft.rfft(r, n=fft_len, axis=1) * h_fft_conj, n=fft_len, axis=1
+            )[:, :n_t]
+
+        v = np.ones((1, n_t), dtype=np.float64) / math.sqrt(float(n_t))
+        eig = 1.0
+        for _ in range(15):
+            ht_hv = _adj_fft(_fwd_fft(v))
+            norm = float(np.linalg.norm(ht_hv))
+            if norm <= _EPS:
+                break
+            v = ht_hv / norm
+            eig = norm
+        lip = max(1.0, eig * 1.01)
+
+        def _grad_fn(z: np.ndarray) -> np.ndarray:
+            return _adj_fft(_fwd_fft(z) - arr2d)
+
+        _fwd_final = _fwd_fft
+
     step = 1.0 / lip
     thresh = step * lam_val
 
@@ -1442,8 +1511,7 @@ def deconvolve_calcium_ar1(
     t_fista = 1.0
 
     for _ in range(n_iter):
-        resid = _ar1_forward(z_curr, g_val) - arr2d
-        grad = _ar1_adjoint(resid, g_val)
+        grad = _grad_fn(z_curr)
         cand = z_curr - step * grad
         if nonneg_flag:
             s_next = np.maximum(0.0, cand - thresh)
@@ -1471,7 +1539,7 @@ def deconvolve_calcium_ar1(
         if rel_change < 1e-7:
             break
 
-    denoised = _ar1_forward(s_curr, g_val)
+    denoised = _fwd_final(s_curr)
     if was_1d:
         return denoised[0], s_curr[0]
     return denoised, s_curr

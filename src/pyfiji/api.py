@@ -522,22 +522,38 @@ def roi_to_mask(roi: Roi | None, shape: tuple[int, int]) -> np.ndarray:
     return out
 
 
+def _mask_to_roi_cropped(sub_mask: np.ndarray, y0: int, x0: int) -> Roi | None:
+    """Convert a tight non-empty 2D boolean sub-mask at offset `(y0, x0)` to an ImageJ `Roi`."""
+    u8 = np.where(sub_mask, np.uint8(255), np.uint8(0))
+    plane = image_processor.Plane(u8, GRAY8)
+    roi = threshold_to_selection.convert(plane, 255, 255)
+    if roi is not None and (x0 != 0 or y0 != 0):
+        roi.set_location(roi.x + x0, roi.y + y0)
+    return roi
+
+
 def mask_to_roi(mask) -> Roi | None:
     """Convert a 2D boolean mask into an ImageJ selection `Roi`.
 
-    Delegates to `threshold_to_selection.convert`, returning `None` when the mask has no
-    `True` pixels, a `RECTANGLE` for a single axis-aligned box, a `TRACED_ROI` polygon for
-    a single region, or a `COMPOSITE` `ShapeRoi` for regions with holes or multiple
-    disconnected components.
+    Delegates to `threshold_to_selection.convert` on the tight non-empty bounding box
+    and translates the resulting selection back to original image coordinates, returning
+    `None` when the mask has no `True` pixels, a `RECTANGLE` for a single axis-aligned box,
+    a `TRACED_ROI` polygon for a single region, or a `COMPOSITE` `ShapeRoi` for regions
+    with holes or multiple disconnected components.
     """
     arr = np.asarray(mask, dtype=bool)
     if arr.ndim != 2:
         raise ValueError(f"mask must be 2-D; got shape {arr.shape}")
-    if not np.any(arr):
+    ys, xs = np.nonzero(arr)
+    if ys.size == 0:
         return None
-    u8 = np.where(arr, np.uint8(255), np.uint8(0))
-    plane = image_processor.Plane(u8, GRAY8)
-    return threshold_to_selection.convert(plane, 255, 255)
+    y0 = int(ys.min())
+    y1 = int(ys.max()) + 1
+    x0 = int(xs.min())
+    x1 = int(xs.max()) + 1
+    h, w = arr.shape
+    sub = arr if (y0 == 0 and x0 == 0 and y1 == h and x1 == w) else arr[y0:y1, x0:x1]
+    return _mask_to_roi_cropped(sub, y0, x0)
 
 
 def results_to_dicts(rt: ResultsTable | None = None) -> list[dict[str, float | str | None]]:
@@ -850,16 +866,34 @@ def labels_to_rois(labels: np.ndarray, *, add_to_manager: bool = False) -> list[
     if not np.issubdtype(arr.dtype, np.integer):
         raise ValueError(f"labels must have an integer dtype; got {arr.dtype}")
 
+    pos_y, pos_x = np.nonzero(arr > 0)
     rois: list[Roi] = []
-    for raw_id in np.unique(arr):
-        label_id = int(raw_id)
-        if label_id <= 0:
-            continue
-        roi = mask_to_roi(arr == label_id)
-        if roi is None:
-            continue
-        roi.name = f"label-{label_id}"
-        rois.append(roi)
+    if pos_y.size > 0:
+        pos_vals = arr[pos_y, pos_x]
+        unique_ids, inv = np.unique(pos_vals, return_inverse=True)
+        n_labels = unique_ids.size
+        h, w = arr.shape
+        min_y = np.full(n_labels, h, dtype=np.intp)
+        max_y = np.full(n_labels, -1, dtype=np.intp)
+        min_x = np.full(n_labels, w, dtype=np.intp)
+        max_x = np.full(n_labels, -1, dtype=np.intp)
+        np.minimum.at(min_y, inv, pos_y)
+        np.maximum.at(max_y, inv, pos_y)
+        np.minimum.at(min_x, inv, pos_x)
+        np.maximum.at(max_x, inv, pos_x)
+
+        for idx in range(n_labels):
+            label_id = int(unique_ids[idx])
+            y0 = int(min_y[idx])
+            y1 = int(max_y[idx]) + 1
+            x0 = int(min_x[idx])
+            x1 = int(max_x[idx]) + 1
+            sub_mask = arr[y0:y1, x0:x1] == label_id
+            roi = _mask_to_roi_cropped(sub_mask, y0, x0)
+            if roi is None:
+                continue
+            roi.name = f"label-{label_id}"
+            rois.append(roi)
 
     if add_to_manager:
         rm = roi_manager.get_roi_manager()

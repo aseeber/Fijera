@@ -232,6 +232,9 @@ def local_thickness_2d(
     # Prune centers whose inscribed disk is strictly contained inside a neighbor's disk.
     pad_edt = np.pad(edt, 1, mode="constant", constant_values=0.0)
     dominated = np.zeros((h, w), dtype=bool)
+    iso = (sy == sx) and (float(np.max(edt)) / sy < 1000.0)
+    if iso:
+        r_in = np.sqrt(np.maximum(0.0, np.rint((edt / sy) ** 2) - 1.0)) * sy
     for dy in (-1, 0, 1):
         yslc = slice(1 + dy, 1 + dy + h)
         for dx in (-1, 0, 1):
@@ -239,38 +242,57 @@ def local_thickness_2d(
                 continue
             step = math.hypot(dy * sy, dx * sx)
             xslc = slice(1 + dx, 1 + dx + w)
-            dominated |= pad_edt[yslc, xslc] >= (edt + step)
+            nb = pad_edt[yslc, xslc]
+            if iso:
+                dominated |= nb * (1.0 - 1e-5) > (r_in + step)
+            else:
+                dominated |= nb >= (edt + step)
 
     seeds = fg & (~dominated) & (edt > 0.0) & (edt >= min_r)
     thick = np.zeros((h, w), dtype=np.float64)
     min_axis = min(sy, sx)
 
     large_seeds = seeds & (edt > min_axis)
-    if np.any(large_seeds):
-        radii_desc = np.unique(edt[large_seeds])[::-1]
-        for r_val in radii_desc:
-            r = float(r_val)
+    sy_idx, sx_idx = np.nonzero(large_seeds)
+    if sy_idx.size > 0:
+        r_vals = edt[sy_idx, sx_idx]
+        order = np.argsort(r_vals)[::-1]
+        r_sorted = r_vals[order]
+        sy_sorted = sy_idx[order]
+        sx_sorted = sx_idx[order]
+        boundaries = np.concatenate(
+            ([0], np.flatnonzero(r_sorted[1:] != r_sorted[:-1]) + 1, [r_sorted.size])
+        )
+        for b_i in range(len(boundaries) - 1):
+            if b_i > 0 and not np.any(fg & (thick == 0.0)):
+                break
+            lo_b, hi_b = int(boundaries[b_i]), int(boundaries[b_i + 1])
+            r = float(r_sorted[lo_b])
             diam = 2.0 * r
             ry = int(math.floor(r / sy))
             rx = int(math.floor(r / sx))
+            ys = sy_sorted[lo_b:hi_b]
+            xs = sx_sorted[lo_b:hi_b]
+            y0 = max(0, int(ys.min()) - ry)
+            y1 = min(h, int(ys.max()) + ry + 1)
+            x0 = max(0, int(xs.min()) - rx)
+            x1 = min(w, int(xs.max()) + rx + 1)
+            if not np.any(fg[y0:y1, x0:x1] & (thick[y0:y1, x0:x1] == 0.0)):
+                continue
+
             dy_vec = np.arange(-ry, ry + 1, dtype=np.float64)[:, None] * sy
             dx_vec = np.arange(-rx, rx + 1, dtype=np.float64)[None, :] * sx
             r_sq_lim = (r * r) * (1.0 - 1e-6)
             disk = (dy_vec * dy_vec + dx_vec * dx_vec) < r_sq_lim
             disk[ry, rx] = True
 
-            cur = large_seeds & (edt == r_val)
-            ys, xs = np.nonzero(cur)
-            n_seeds = len(ys)
+            n_seeds = hi_b - lo_b
             n_disk = int(np.sum(disk))
 
             if n_seeds > 4 * n_disk and n_seeds > 64:
-                y0 = max(0, int(ys.min()) - ry)
-                y1 = min(h, int(ys.max()) + ry + 1)
-                x0 = max(0, int(xs.min()) - rx)
-                x1 = min(w, int(xs.max()) + rx + 1)
-                seed_box = cur[y0:y1, x0:x1]
-                bh, bw = seed_box.shape
+                bh, bw = y1 - y0, x1 - x0
+                seed_box = np.zeros((bh, bw), dtype=bool)
+                seed_box[ys - y0, xs - x0] = True
                 covered = np.zeros((bh, bw), dtype=bool)
                 oy_idx, ox_idx = np.nonzero(disk)
                 for oy_i, ox_i in zip((oy_idx - ry).tolist(), (ox_idx - rx).tolist()):
@@ -287,15 +309,15 @@ def local_thickness_2d(
                 sub[covered & (sub == 0.0)] = diam
             else:
                 for cy, cx in zip(ys.tolist(), xs.tolist()):
-                    y0 = max(0, cy - ry)
-                    y1 = min(h, cy + ry + 1)
-                    x0 = max(0, cx - rx)
-                    x1 = min(w, cx + rx + 1)
-                    by0 = y0 - (cy - ry)
-                    by1 = by0 + (y1 - y0)
-                    bx0 = x0 - (cx - rx)
-                    bx1 = bx0 + (x1 - x0)
-                    sub = thick[y0:y1, x0:x1]
+                    cy0 = max(0, cy - ry)
+                    cy1 = min(h, cy + ry + 1)
+                    cx0 = max(0, cx - rx)
+                    cx1 = min(w, cx + rx + 1)
+                    by0 = cy0 - (cy - ry)
+                    by1 = by0 + (cy1 - cy0)
+                    bx0 = cx0 - (cx - rx)
+                    bx1 = bx0 + (cx1 - cx0)
+                    sub = thick[cy0:cy1, cx0:cx1]
                     sub[disk[by0:by1, bx0:bx1] & (sub == 0.0)] = diam
 
     rem = fg & (edt > 0.0) & (edt >= min_r) & (thick == 0.0)
@@ -325,6 +347,9 @@ def local_thickness_3d(
     # Prune centers whose inscribed sphere is strictly contained inside a neighbor's sphere.
     pad_edt = np.pad(edt, 1, mode="constant", constant_values=0.0)
     dominated = np.zeros((depth, height, width), dtype=bool)
+    iso = (sz == sy == sx) and (float(np.max(edt)) / sz < 1000.0)
+    if iso:
+        r_in = np.sqrt(np.maximum(0.0, np.rint((edt / sz) ** 2) - 1.0)) * sz
     for dz in (-1, 0, 1):
         zslc = slice(1 + dz, 1 + dz + depth)
         dz_p2 = (dz * sz) * (dz * sz)
@@ -336,21 +361,49 @@ def local_thickness_3d(
                     continue
                 step = math.sqrt(dz_p2 + dy_p2 + (dx * sx) * (dx * sx))
                 xslc = slice(1 + dx, 1 + dx + width)
-                dominated |= pad_edt[zslc, yslc, xslc] >= (edt + step)
+                nb = pad_edt[zslc, yslc, xslc]
+                if iso:
+                    dominated |= nb * (1.0 - 1e-5) > (r_in + step)
+                else:
+                    dominated |= nb >= (edt + step)
 
     seeds = fg & (~dominated) & (edt > 0.0) & (edt >= min_r)
     thick = np.zeros((depth, height, width), dtype=np.float64)
     min_axis = min(sz, sy, sx)
 
     large_seeds = seeds & (edt > min_axis)
-    if np.any(large_seeds):
-        radii_desc = np.unique(edt[large_seeds])[::-1]
-        for r_val in radii_desc:
-            r = float(r_val)
+    sz_idx, sy_idx, sx_idx = np.nonzero(large_seeds)
+    if sz_idx.size > 0:
+        r_vals = edt[sz_idx, sy_idx, sx_idx]
+        order = np.argsort(r_vals)[::-1]
+        r_sorted = r_vals[order]
+        sz_sorted = sz_idx[order]
+        sy_sorted = sy_idx[order]
+        sx_sorted = sx_idx[order]
+        boundaries = np.concatenate(
+            ([0], np.flatnonzero(r_sorted[1:] != r_sorted[:-1]) + 1, [r_sorted.size])
+        )
+        for b_i in range(len(boundaries) - 1):
+            if b_i > 0 and not np.any(fg & (thick == 0.0)):
+                break
+            lo_b, hi_b = int(boundaries[b_i]), int(boundaries[b_i + 1])
+            r = float(r_sorted[lo_b])
             diam = 2.0 * r
             rz = int(math.floor(r / sz))
             ry = int(math.floor(r / sy))
             rx = int(math.floor(r / sx))
+            zs = sz_sorted[lo_b:hi_b]
+            ys = sy_sorted[lo_b:hi_b]
+            xs = sx_sorted[lo_b:hi_b]
+            z0 = max(0, int(zs.min()) - rz)
+            z1 = min(depth, int(zs.max()) + rz + 1)
+            y0 = max(0, int(ys.min()) - ry)
+            y1 = min(height, int(ys.max()) + ry + 1)
+            x0 = max(0, int(xs.min()) - rx)
+            x1 = min(width, int(xs.max()) + rx + 1)
+            if not np.any(fg[z0:z1, y0:y1, x0:x1] & (thick[z0:z1, y0:y1, x0:x1] == 0.0)):
+                continue
+
             dz_vec = np.arange(-rz, rz + 1, dtype=np.float64)[:, None, None] * sz
             dy_vec = np.arange(-ry, ry + 1, dtype=np.float64)[None, :, None] * sy
             dx_vec = np.arange(-rx, rx + 1, dtype=np.float64)[None, None, :] * sx
@@ -358,20 +411,13 @@ def local_thickness_3d(
             ball = (dz_vec * dz_vec + dy_vec * dy_vec + dx_vec * dx_vec) < r_sq_lim
             ball[rz, ry, rx] = True
 
-            cur = large_seeds & (edt == r_val)
-            zs, ys, xs = np.nonzero(cur)
-            n_seeds = len(zs)
+            n_seeds = hi_b - lo_b
             n_ball = int(np.sum(ball))
 
             if n_seeds > 4 * n_ball and n_seeds > 64:
-                z0 = max(0, int(zs.min()) - rz)
-                z1 = min(depth, int(zs.max()) + rz + 1)
-                y0 = max(0, int(ys.min()) - ry)
-                y1 = min(height, int(ys.max()) + ry + 1)
-                x0 = max(0, int(xs.min()) - rx)
-                x1 = min(width, int(xs.max()) + rx + 1)
-                seed_box = cur[z0:z1, y0:y1, x0:x1]
-                bz, by, bx = seed_box.shape
+                bz, by, bx = z1 - z0, y1 - y0, x1 - x0
+                seed_box = np.zeros((bz, by, bx), dtype=bool)
+                seed_box[zs - z0, ys - y0, xs - x0] = True
                 covered = np.zeros((bz, by, bx), dtype=bool)
                 oz_idx, oy_idx, ox_idx = np.nonzero(ball)
                 for oz_i, oy_i, ox_i in zip(
@@ -396,19 +442,19 @@ def local_thickness_3d(
                 sub[covered & (sub == 0.0)] = diam
             else:
                 for cz, cy, cx in zip(zs.tolist(), ys.tolist(), xs.tolist()):
-                    z0 = max(0, cz - rz)
-                    z1 = min(depth, cz + rz + 1)
-                    y0 = max(0, cy - ry)
-                    y1 = min(height, cy + ry + 1)
-                    x0 = max(0, cx - rx)
-                    x1 = min(width, cx + rx + 1)
-                    bz0 = z0 - (cz - rz)
-                    bz1 = bz0 + (z1 - z0)
-                    by0 = y0 - (cy - ry)
-                    by1 = by0 + (y1 - y0)
-                    bx0 = x0 - (cx - rx)
-                    bx1 = bx0 + (x1 - x0)
-                    sub = thick[z0:z1, y0:y1, x0:x1]
+                    cz0 = max(0, cz - rz)
+                    cz1 = min(depth, cz + rz + 1)
+                    cy0 = max(0, cy - ry)
+                    cy1 = min(height, cy + ry + 1)
+                    cx0 = max(0, cx - rx)
+                    cx1 = min(width, cx + rx + 1)
+                    bz0 = cz0 - (cz - rz)
+                    bz1 = bz0 + (cz1 - cz0)
+                    by0 = cy0 - (cy - ry)
+                    by1 = by0 + (cy1 - cy0)
+                    bx0 = cx0 - (cx - rx)
+                    bx1 = bx0 + (cx1 - cx0)
+                    sub = thick[cz0:cz1, cy0:cy1, cx0:cx1]
                     sub[ball[bz0:bz1, by0:by1, bx0:bx1] & (sub == 0.0)] = diam
 
     rem = fg & (edt > 0.0) & (edt >= min_r) & (thick == 0.0)
