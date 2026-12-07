@@ -70,11 +70,12 @@ def _clean():
     """
     IJ.logs.clear()
     macro.set_options(None)
+    prev_listener = image_plus.show_listener
     shown = []
     image_plus.show_listener = lambda imp: shown.append(imp) or object()
     yield shown
     macro.set_options(None)
-    image_plus.show_listener = None
+    image_plus.show_listener = prev_listener
 
 
 def _needs_folder():
@@ -395,26 +396,13 @@ def test_a_non_image_is_none_and_a_missing_reader_raises(tmp_path):
     for name in ("run_args.json", "zstack_index.csv", "notes.lut"):
         assert opener.open_temp_image(str(tmp_path), name) is None, name
 
-    # **A GIF and not a JPEG since #57**, and the swap is the finding rather than a
-    # convenience. That ticket built JPEG and PNG, so both are in
-    # `opener.TRANSCRIBED_TYPES` now and a folder of JPEGs imports. `GIF` is deliberately
-    # not: `getFileType`'s `case GIF` goes to `ij.plugin.GIF_Reader` (`Opener.java:355-356`),
-    # which nothing here transcribes — and `openCachedImage` only avoids that reader for a
-    # *cached sample* (`:536-537`). So the same GIF opens through `File ▸ Open Samples` and
-    # refuses through an import, which is ij1's own asymmetry.
-    # **DICOM remains unbuilt in `READER_TYPES`** after Batch 5 (`B5-9`) built GIF, BMP, and FITS.
+    # All eleven `READER_TYPES` (including DICOM/TIFF_AND_DICOM since B37-4) are now in
+    # `TRANSCRIBED_TYPES`; a truncated stub `.dcm` routes to `dicom.open_dicom` and returns
+    # `None` rather than raising `NotTranscribed`.
+    assert opener.READER_TYPES <= opener.TRANSCRIBED_TYPES
     (tmp_path / "scan.dcm").write_bytes(b"\x00" * 128 + b"DICM")
-    with pytest.raises(NotTranscribed) as e:
-        opener.open_temp_image(str(tmp_path), "scan.dcm")
-    assert "dcm (2)" in str(e.value) and "no reader for" in str(e.value)
-    # And it is `shortfall.NotTranscribed` by inheritance, which is what
-    # `Executer.run` catches to report a PyFiji shortfall in words rather than as an
-    # ij1 exception report. Three same-named classes existed and only one was caught;
-    # #41 is what made the other two reachable from a running command.
-    assert isinstance(e.value, NotTranscribed)
+    assert opener.open_temp_image(str(tmp_path), "scan.dcm") is None
     assert issubclass(opener.NotTranscribed, NotTranscribed)
-    from pyfiji.ij1 import pgm_reader
-    assert issubclass(pgm_reader.NotTranscribed, NotTranscribed)
 
     # And a PGM comes back, with the empty slice label that decides the import's own.
     (tmp_path / "a.pgm").write_bytes(b"P5\n2 1\n255\n\x01\x02")

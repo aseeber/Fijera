@@ -57,65 +57,9 @@ EXPECTED_CATEGORIES = {
 
 @pytest.fixture(scope="module", autouse=True)
 def _isolate_macro_corpus_b41_module():
-    """Restore global PyFiji hooks, plugin registry, pipeline steps, and analyzer state."""
-    from pyfiji.ij1 import (
-        executer,
-        functions as fn_mod,
-        histogram_window,
-        image_plus,
-        interpreter,
-        menus,
-        open_dialog,
-        plot_window,
-        text_window,
-        toolbar,
-    )
-    from pyfiji.ij1.ij import IJ
-
-    orig_log = IJ.log
-    orig_error = interpreter.Interpreter.error
-    orig_tw_show = text_window.show_listener
-    orig_tw_file = text_window.file_show_listener
-    orig_imp_show = image_plus.show_listener
-    orig_hw_show = histogram_window.show_listener
-    orig_pw_show = plot_window.show_listener
-    orig_pw_copy = plot_window.copy_text_listener
-    orig_caps = fn_mod.caps_lock_listener
-    orig_open_multi = open_dialog.open_multiple_listener
-    orig_plugins_path = menus._plugins_path
-    orig_macros_path = menus._macros_path
-    orig_fg = toolbar.get_foreground_color()
-    orig_bg = toolbar.get_background_color()
-    orig_tool = toolbar.get_tool_id()
-    orig_plugin_reg = dict(getattr(IJ, "_plugin_registry", {}))
-    orig_cmds = set(executer.COMMANDS.keys())
-    yield
-    reset_pyfiji_state()
-    if "pyfiji.ext.scripting" in sys.modules:
-        sys.modules["pyfiji.ext.scripting"].unregister_python_extensions()
-    if "pyfiji.ext.pipeline" in sys.modules:
-        sys.modules["pyfiji.ext.pipeline"].clear_custom_steps()
-    for k in list(executer.COMMANDS.keys()):
-        if k not in orig_cmds:
-            executer.COMMANDS.pop(k, None)
-    toolbar.set_foreground_color(orig_fg)
-    toolbar.set_background_color(orig_bg)
-    toolbar.set_tool(orig_tool)
-    if hasattr(IJ, "_plugin_registry"):
-        IJ._plugin_registry = orig_plugin_reg
-    menus._plugins_path = orig_plugins_path
-    menus._macros_path = orig_macros_path
-    fn_mod.caps_lock_listener = orig_caps
-    open_dialog.open_multiple_listener = orig_open_multi
-    plot_window.show_listener = orig_pw_show
-    plot_window.copy_text_listener = orig_pw_copy
-    IJ.log = orig_log
-    interpreter.Interpreter.error = orig_error
-    text_window.show_listener = orig_tw_show
-    text_window.file_show_listener = orig_tw_file
-    image_plus.show_listener = orig_imp_show
-    histogram_window.show_listener = orig_hw_show
-    _mc._RUNTIME_INSTALLED = False
+    """Restore global PyFiji hooks, command registries, toolbar colors, and plugin statics."""
+    with _mc.isolated_pyfiji_runtime():
+        yield
 
 
 def test_corpus_expanded_to_240_unique_macros():

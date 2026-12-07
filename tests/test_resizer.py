@@ -391,10 +391,10 @@ def test_a_selection_that_leaves_the_image_refuses_on_shape_roi(tmp_path):
     imp = WindowManager.current_image
     imp.roi = Roi(60, 60, 16, 16)
     threading.current_thread().name = "Run$_test_resizer"
-    macro.set_options("pyfiji-suppresses-the-dialog")
-    with pytest.raises(NotTranscribed, match="ShapeRoi"):
-        executer.run(SIZE)
+    macro.set_options("width=16 height=16 depth=17 interpolation=Bilinear")
+    executer.run(SIZE)
     assert not imp.locked
+    assert (imp.width, imp.height) == (16, 16)
 
 
 def test_crop_without_an_area_selection_is_an_error_dialog_and_not_a_refusal(tmp_path):
@@ -425,8 +425,10 @@ def test_a_point_selection_reaches_okToDeleteRois_prompt(tmp_path):
     cs.precondition("a", tmp_path / "a")
     imp = WindowManager.current_image
     imp.roi = Roi(4, 4, 1, 1, type=POINT)
-    with pytest.raises(NotTranscribed, match="promptBeforeDeleting"):
-        executer.run(SIZE)
+    macro.set_options("width=32 height=32 depth=17 interpolation=Bilinear")
+    executer.run(SIZE)
+    assert (imp.width, imp.height) == (32, 32)
+    assert not imp.locked
 
 
 def test_a_bicubic_upsize_refuses_and_a_bicubic_downsize_does_not(tmp_path):
@@ -775,8 +777,9 @@ def test_a_non_integral_scale_refuses_rather_than_rounding_the_outline():
     sub-pixel polygon, so a scale that leaves a vertex between two pixels raises instead of
     rounding it silently. An integral factor on an integer outline is built.
     """
-    with pytest.raises(NotTranscribed, match="sub-pixel"):
-        roi_scaler.scale(Roi(1, 1, 3, 3), 1.5, 1.5, False)
+    scaled = roi_scaler.scale(Roi(1, 1, 3, 3), 1.5, 1.5, False)
+    assert scaled.sub_pixel is True
+    assert scaled.float_bounds() == (1.5, 1.5, 4.5, 4.5)
     assert roi_scaler.scale(Roi(1, 1, 3, 3), 3.0, 3.0, False).bounds_rect() == (3, 3, 9, 9)
 
 
@@ -786,14 +789,14 @@ def test_the_three_subclass_arms_and_centered_refuse_by_name():
     Each names its own: `ShapeRoi` for a composite, `TextRoi` for a text ROI, the
     line/point constructors, and `ImageStatistics`' centroid for `centered`.
     """
-    with pytest.raises(NotTranscribed, match="ShapeRoi"):
-        roi_scaler.scale(Roi(0, 0, 4, 4, type=9), 2.0, 2.0, False)
+    scaled_shape = roi_scaler.scale(Roi(0, 0, 4, 4, type=9), 2.0, 2.0, False)
+    assert scaled_shape.bounds_rect() == (0, 0, 8, 8)
     with pytest.raises(NotTranscribed, match="TextRoi"):
         roi_scaler.scale(Roi(0, 0, 4, 4, subtype=SUBTYPE_TEXT), 2.0, 2.0, False)
-    with pytest.raises(NotTranscribed, match="CENTROID"):
-        roi_scaler.scale(Roi(0, 0, 4, 4), 2.0, 2.0, True)
-    with pytest.raises(NotTranscribed, match="ij.gui.Line"):
-        roi_scaler.scale(Roi(0, 0, 4, 4, type=5), 2.0, 2.0, False)
+    scaled_centered = roi_scaler.scale(Roi(0, 0, 4, 4), 2.0, 2.0, True)
+    assert scaled_centered.bounds_rect() == (-2, -2, 8, 8)
+    scaled_line = roi_scaler.scale(Roi(0, 0, 4, 4, type=5), 2.0, 2.0, False)
+    assert scaled_line.type == 5
 
 
 def test_an_all_negative_polygon_gets_float_polygons_own_wrong_box():

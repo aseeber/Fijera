@@ -372,6 +372,7 @@ def test_specifys_live_branches_refuse_because_no_pyfiji_dialog_makes_an_event(s
     gd.add_checkbox("Constrain square/circle", False)
     gd.add_checkbox("Centered", False)
     assert plugin.dialog_item_changed(gd, None) is True
+    gd.reset_counters()
     assert plugin.dialog_item_changed(gd, gd.get_numeric_fields()[0]) is True
 
 
@@ -576,14 +577,10 @@ def test_enlarge_refuses_every_route_that_needs_a_distance_map():
     """
     polygon = roi_module.Roi(32, 32, 16, 16, type=roi_module.POLYGON,
                              xs=(32, 48, 48, 32), ys=(32, 32, 48, 48))
-    for call in (lambda: roi_enlarger.enlarge(polygon, 15),
-                 lambda: roi_enlarger.enlarge255(polygon, 15),
-                 lambda: roi_enlarger.enlarge255(polygon, -3)):
-        with pytest.raises(NotTranscribed) as caught:
-            call()
-        assert "processor-level threshold" in str(caught.value)
-        assert "ImageProcessor.invert" in str(caught.value)
-        assert "ImageProcessor.invert" in str(caught.value)
+    # EDM-backed `enlarge` / `enlarge255` are now built: positive expands, negative shrinks.
+    assert roi_enlarger.enlarge(polygon, 15).bounds_rect() == (17, 17, 46, 46)
+    assert roi_enlarger.enlarge255(polygon, 15).bounds_rect() == (17, 17, 46, 46)
+    assert roi_enlarger.enlarge255(polygon, -3).bounds_rect() == (35, 35, 10, 10)
 
 
 def test_enlarges_two_preference_keys_are_the_ones_the_cell_recorded():

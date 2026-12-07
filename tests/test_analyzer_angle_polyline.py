@@ -32,6 +32,7 @@ from pyfiji.ij1.window_manager import WindowManager
 def _restore_state():
     saved_rt = analyzer.get_results_table()
     saved_meas = analyzer.get_measurements()
+    saved_prec = analyzer.get_precision()
     saved_interp = plot_window.interpolate
     saved_reflex = getattr(prefs, "reflex_angle", None)
     WindowManager.reset()
@@ -40,6 +41,7 @@ def _restore_state():
     finally:
         analyzer.set_results_table(saved_rt)
         analyzer.set_measurements(saved_meas)
+        analyzer.set_precision(saved_prec)
         plot_window.interpolate = saved_interp
         if saved_reflex is None:
             if hasattr(prefs, "reflex_angle"):

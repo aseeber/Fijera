@@ -24,7 +24,7 @@ except ImportError:  # Python 3.10
 from pyfiji import api, plugins as dir_plugins
 from pyfiji.ext import entry_points
 from pyfiji.ext.virtual_stack import TiffVirtualStack
-from pyfiji.ij1 import executer, macro, menus, prefs, program
+from pyfiji.ij1 import executer, image_plus, macro, menus, prefs, program
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
@@ -64,6 +64,8 @@ def _isolated_state(tmp_path: pathlib.Path):
     saved_derived = dict(executer.DERIVED_FROM)
     saved_reg = set(entry_points._REGISTERED_LABELS)
     saved_hooks = set(entry_points._HOOKS_RUN)
+    saved_show_listener = image_plus.show_listener
+    image_plus.show_listener = None
     prefs.reset()
     prefs.set_home_dir(str(tmp_path))
     menus.reset_menu_bar()
@@ -93,6 +95,7 @@ def _isolated_state(tmp_path: pathlib.Path):
         entry_points._HOOKS_RUN.update(saved_hooks)
         WindowManager.reset()
         program.reset_system_table()
+        image_plus.show_listener = saved_show_listener
         macro.set_options(None)
         IJ.logs.clear()
         IJ.statuses.clear()
