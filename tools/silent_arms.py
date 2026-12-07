@@ -2898,10 +2898,11 @@ ROW_EXPOSURE = 231
 # Batch 2026-12-03 (B30): `subject` 11 -> 10 (`curve_fitter` / `line_graph_analyzer` / `stack_converter` / `roi_manager` retired absence bullets on landing).
 # Batch 2026-12-04 (B33): `bounded` 9 -> 10, `subject` 10 -> 9, `arity` 3 -> 2 (`B33-1..4` retired `stack_labeler`, `threshold_adjuster`, `contrast_adjuster`, `gel_analyzer`, `recorder` bullets).
 # Batch 2026-12-05 (B34): `bounded` 10 -> 9, `arity` 2 -> 1 (`Functions.drawString` 4-arg arm and `Filler` / `HistogramWindow` / `Roi.update` bullets retired in B34-1..3).
+# Batch v0.5.0: `corrected` 9 -> 10 (`results_table.py:157`'s `addValue(int,double)`/`setHeading` bullet struck citing `#508`, since both landed in `#508`).
 GATED = {
     "bounded": 9,
     "subject": 9,
-    "corrected": 9,
+    "corrected": 10,
     "arity": 1,
 }
 
@@ -2997,22 +2998,13 @@ COLLIDING_ITEMS = {"src/pyfiji/ij1/__init__.py": 5}
 #: remaining entries are both **name collisions** rather than scoped absences, so this
 #: table is now homogeneous in a way it was not: the only kind of ruling left in it is
 #: *Python cannot tell these two methods apart*.
-RULED: dict[str, tuple[int, str]] = {
-    "src/pyfiji/ij1/results_table.py": (
-        1, "the absence names `addValue(int,double)`, the INDEXED write that can leave a "
-           "column hole, and the live `add_value()` is the `addValue(String,double)` append "
-           "the item says every door here uses -- Java overloads by type and this pair shares "
-           "an arity, so no derivation available to this tool separates them (#195)"),
-    "src/pyfiji/ij1/image_plus.py": (
-        1, "the absence is `Roi.setImage(ImagePlus)` at ImagePlus.java:2963, which ij1's "
-           "`paste` calls on the CLIPBOARD's selection so the float `setLocation` can clip "
-           "against an image; PyFiji's `Roi` has no image field at all, so there is nothing "
-           "to transcribe it onto. The live `set_image()` is `ImagePlus.set_image`, a "
-           "method of a DIFFERENT ij1 class that happens to share the name -- the third "
-           "entry in this table and the first where the two are not overloads of one "
-           "method but homonyms across two, which is further than #195's rule can reach "
-           "and not nearer (#527)"),
-}
+#: **Both remaining entries retired on `batch/v0.5.0`:**
+#: - `src/pyfiji/ij1/results_table.py`: both `addValue(int,double)` and `setHeading` landed in
+#:   `#508`; `:157`'s bullet is struck citing `#508` so `corrected` takes it (`9 -> 10`).
+#: - `src/pyfiji/ij1/image_plus.py`: `:4795`'s `cRoi.setImage(this)` comment was a
+#:   cross-class homonym false positive (`Roi.setImage` vs `Calibration.set_image`) and now
+#:   uses `roi.py:311`'s ADR 0007 §6 wording without `BLOCK_MARKER`.
+RULED: dict[str, tuple[int, str]] = {}
 
 
 @dataclasses.dataclass(frozen=True)

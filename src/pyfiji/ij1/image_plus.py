@@ -4792,7 +4792,7 @@ class ImagePlus:
             y_center = (self.height // 2 if h >= self.height                  # :2961
                         else src_rect[1] + src_rect[3] // 2)
             if c_roi is not None and c_roi.type != roi_module.RECTANGLE:      # :2962
-                # `:2963`'s `cRoi.setImage(this)` — NOT TRANSCRIBED, and it has no home:
+                # `:2963`'s `cRoi.setImage(this)` has no counterpart here (ADR 0007 §6):
                 # PyFiji's `Roi` carries no back-reference to an image (`ij1/roi.py`'s field
                 # list), which is the same absence `Roi.set_location`'s docstring records
                 # from the other side. ij1 sets it so the *float* `setLocation` can clip

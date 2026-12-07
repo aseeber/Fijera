@@ -1,0 +1,69 @@
+{% set name = "pyfiji" %}
+{% set version = "0.4.0" %}
+
+package:
+  name: {{ name|lower }}
+  version: {{ version }}
+
+source:
+  # Preview recipe for conda-forge staged-recipes.
+  # Before submitting to conda-forge/staged-recipes:
+  #   1. Update `version` (e.g. 0.5.0) and `name` if PyPI adopts e.g. `pyfiji-bio`.
+  #   2. Replace `path: ../..` with the published sdist `url` and `sha256`:
+  #      url: https://pypi.org/packages/source/{{ name[0] }}/{{ name }}/{{ name }}-{{ version }}.tar.gz
+  #      sha256: <sdist-sha256>
+  path: ../..
+
+build:
+  noarch: python
+  number: 0
+  script: {{ PYTHON }} -m pip install . --no-deps --no-build-isolation -vv
+  entry_points:
+    - pyfiji = pyfiji.__main__:main
+
+requirements:
+  host:
+    - python >=3.10
+    - pip
+    - hatchling
+  run:
+    - python >=3.10
+    # PyPI uses PySide6-Essentials>=6.5 (plus !=6.12.0 on Linux py3.10);
+    # conda-forge distributes the unified `pyside6` package.
+    - pyside6 >=6.5
+    - numpy >=1.24
+    - tifffile >=2023.7.10
+    - pillow >=10
+    - simplejpeg >=1.9
+
+test:
+  imports:
+    - pyfiji
+    - pyfiji.api
+    - ij
+  commands:
+    - pyfiji --version
+    # Note: `pip check` is omitted in this preview because pyproject.toml lists
+    # `PySide6-Essentials` while conda-forge satisfies Qt via `pyside6`.
+    # Either patch pyproject.toml in the feedstock or keep `pip check` omitted.
+
+about:
+  home: https://github.com/aseeber/PyFiji
+  summary: A pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI
+  description: |
+    PyFiji is an independent, pure-Python reimplementation of ImageJ 1.x with a
+    Fiji-style desktop GUI (PySide6) and a zero-copy NumPy API, with no JVM.
+  license: MIT
+  license_family: MIT
+  license_file:
+    - LICENSE
+    - licenses/NOTICE.md
+    - licenses/LGPL-3.0.txt
+    - licenses/GPL-3.0.txt
+    - licenses/OFL-1.1.txt
+  doc_url: https://github.com/aseeber/PyFiji/blob/main/README.md
+  dev_url: https://github.com/aseeber/PyFiji
+
+extra:
+  recipe-maintainers:
+    - aseeber
