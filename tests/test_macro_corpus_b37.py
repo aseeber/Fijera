@@ -87,9 +87,9 @@ def _isolate_macro_corpus_b37_module():
 
 
 def test_corpus_expanded_to_160_unique_macros():
-    assert len(MACROS) == 220
+    assert len(MACROS) == 240
     ids = [m.id for m in MACROS]
-    assert len(set(ids)) == 220
+    assert len(set(ids)) == 240
     assert {m.category for m in MACROS} == EXPECTED_CATEGORIES
     assert sum(1 for m in MACROS if m.fiji_compatible) == 14
 
@@ -110,9 +110,9 @@ def test_full_160_macro_corpus_passes_and_formats_summary():
     results = run_corpus(MACROS, measure_memory=False)
     failed = [(r.macro_id, r.detail, r.errors) for r in results if not r.passed]
     assert failed == [], f"Failed corpus macros: {failed}"
-    assert len(results) == 220
+    assert len(results) == 240
     md = format_markdown_summary(results)
-    assert "**Total:** 220/220 passed" in md
+    assert "**Total:** 240/240 passed" in md
 
 
 def test_cli_filter_b37_live_plot_fit(capsys):

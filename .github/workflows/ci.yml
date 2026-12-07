@@ -226,7 +226,15 @@ jobs:
             tests/test_denoise_b40.py \
             tests/test_benchmarks_hygiene_b40.py \
             tests/test_api_b40_parity.py \
-            tests/test_macro_corpus_b40.py
+            tests/test_macro_corpus_b40.py \
+            tests/test_timeseries_b41.py \
+            tests/test_pathology_b41.py \
+            tests/test_morphometry_b41.py \
+            tests/test_classify_b41.py \
+            tests/test_fourier_b41.py \
+            tests/test_dicom_bench_b41.py \
+            tests/test_api_b41_parity.py \
+            tests/test_macro_corpus_b41.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})
