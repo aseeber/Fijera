@@ -346,7 +346,13 @@ def test_clause_stale_fires():
 
 
 def test_clause_debt_grew_fires():
-    out = _clean(debt={k: (0, v[1]) for k, v in sa.RULED.items()})
+    src = (inline_doc("`o.alphaBeta()` is a " + mark("inline") + ".") +
+           "def f(o):\n    return o.alpha_beta()\n")
+    a = sa.audit(pairs(src))
+    out = sa.findings(a, floor=0,
+                      debt={"src/pyfiji/ij1/fixture.py": (0, "planted")},
+                      gated={},
+                      exposed=len(a["exposure"]["undeclared"]))
     assert any(f.startswith("debt grew:") for f in out)
 
 
