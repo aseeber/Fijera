@@ -36,6 +36,11 @@ BIOIMAGING_NAMES = {
     "kymograph_orientation",
     "volumes_3d",
     "denoise_edof",
+    "timeseries",
+    "pathology",
+    "morphometry",
+    "classify",
+    "fourier",
 }
 
 ALL_NAMES = CORE_NAMES | BIOIMAGING_NAMES
@@ -138,7 +143,7 @@ def test_fresh_subprocess_imports_zero_pyside6_across_all_suites():
         "qt = [m for m in sys.modules if m == 'PySide6' or m.startswith('PySide6.')]; "
         "assert not qt, f'Unexpected PySide6 imports: {qt}'; "
         "assert p['display_free'] is True; "
-        "assert len(p['benchmarks']) == 17"
+        "assert len(p['benchmarks']) == 22"
     )
     proc = subprocess.run(
         [sys.executable, "-c", probe],
@@ -168,7 +173,7 @@ def test_cli_json_file_output_and_format_markdown_table(tmp_path: pathlib.Path):
     md_default = api_bench.format_markdown_table(payload)
     for name in ALL_NAMES:
         assert f"`{name}`" in md_default
-    assert "17/17 benchmarks passed" in md_default
+    assert "22/22 benchmarks passed" in md_default
     assert "PySide6" in md_default
 
     for suite_name, expected in (
