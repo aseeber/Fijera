@@ -163,10 +163,10 @@ def test_the_gated_cells_are_two_named_absences_and_nothing_else(reference):
         gate = sv.case_answers(row).get("gated")
         if gate:
             reasons[gate] = reasons.get(gate, 0) + 1
-    assert reasons == {sv.SLIDER_GATE: 488, sv.SET_LOCATION_GATE: 19}
+    assert reasons == {sv.SLIDER_GATE: 488}
     gated_groups = {row["group"] for row in reference
                     if sv.case_answers(row).get("gated")}
-    assert gated_groups == {"row", "setup", "overlay"}
+    assert gated_groups == {"row", "setup"}
 
 
 # --------------------------------------------------------------- ij1's own source
@@ -559,18 +559,24 @@ def test_the_overlay_only_arm_leaves_the_pixels_alone():
 
 
 def test_the_overlays_float_arm_refuses_by_naming_set_location():
-    """`Roi.translate:295-298`, the second gate — a named absence where the module used to
-    answer the wrong branch silently."""
+    """`Roi.translate:295-298` now routes through built `Roi.set_location_double`."""
     item = roi_module.of_doubles(4.25, 4.5, 8.0, 6.0)
     assert item.sub_pixel is True
-    with pytest.raises(shortfall.NotTranscribed, match="setLocation"):
-        overlay_module.translate_double([item], 15.0, 15.0)
+    moved_sub = overlay_module.translate_double([item], 15.0, 15.0)[0]
+    assert moved_sub.sub_pixel is True
+    assert moved_sub.bounds_rect() == (19, 19, 8, 6)
+    assert moved_sub.float_bounds() == (19.25, 19.5, 8.0, 6.0)
+
     plain = roi_module.Roi(x=4, y=4, width=8, height=6, type=roi_module.RECTANGLE)
-    with pytest.raises(shortfall.NotTranscribed, match="setLocation"):
-        overlay_module.translate_double([plain], 2.5, 1.5)
+    moved_frac = overlay_module.translate_double([plain], 2.5, 1.5)[0]
+    assert moved_frac.sub_pixel is True
+    assert moved_frac.bounds_rect() == (6, 5, 8, 6)
+    assert moved_frac.float_bounds() == (6.5, 5.5, 8.0, 6.0)
+
     # The int arm runs, and both overloads reach it through the same predicate.
-    assert overlay_module.translate([plain], 15, 15)[0].bounds_rect() == (19, 19, 8, 6)
-    assert overlay_module.translate_double([plain], -15.0, -15.0)[0].bounds_rect() == \
+    plain2 = roi_module.Roi(x=4, y=4, width=8, height=6, type=roi_module.RECTANGLE)
+    assert overlay_module.translate([plain2], 15, 15)[0].bounds_rect() == (19, 19, 8, 6)
+    assert overlay_module.translate_double([plain2], -15.0, -15.0)[0].bounds_rect() == \
         (4, 4, 8, 6)
 
 

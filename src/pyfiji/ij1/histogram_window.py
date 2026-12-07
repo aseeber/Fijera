@@ -1101,15 +1101,7 @@ class HistogramWindow:
 
     def stop_live_mode(self, clear_source: bool = False) -> None:
         """Stop the live histogram worker thread and remove listeners cleanly."""
-        self._stop_event.set()
-        with self._live_cond:
-            self._do_update = False
-            self._live_cond.notify_all()
-        thread = self._bg_thread
-        self._bg_thread = None
         self.remove_listeners()
-        if thread is not None and thread is not threading.current_thread():
-            thread.join(timeout=2.0)
         if clear_source:
             self.src_imp = None
 
@@ -1160,6 +1152,14 @@ class HistogramWindow:
         remove_image_listener(self)                                 # :718
         remove_roi_listener(self)                                   # :719
         self._live_active = False                                   # :722-723
+        self._stop_event.set()
+        with self._live_cond:
+            self._do_update = False
+            self._live_cond.notify_all()
+        thread = self._bg_thread
+        self._bg_thread = None
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=2.0)
         if self.live_state_listener is not None:
             self.live_state_listener(False)
 

@@ -1321,10 +1321,6 @@ class ImageWindow(awt_listener.ListenerRegistries):
         cache would go stale the next time the canvas changed and nothing would say so.
         """
         self.x, self.y = x, y
-
-    def get_location(self):
-        """`java.awt.Component.getLocation()` — return the window's `(x, y)` origin."""
-        return (self.x, self.y)
         self._forced = (width, height)
 
     def set_size(self, width, height):

@@ -31,10 +31,12 @@ def _clean():
     macro.reset()
     prefs._session.clear()
     saved_listener, saved_measurer = gd.show_listener, gd.measurer
+    saved_imp_listener = image_plus.show_listener
     gd.measurer = lambda: measure
     IJ.logs.clear()
     yield
     gd.show_listener, gd.measurer = saved_listener, saved_measurer
+    image_plus.show_listener = saved_imp_listener
     macro.reset()
     prefs._session.clear()
 
@@ -320,13 +322,13 @@ def test_the_four_unbuilt_dialog_answers_are_refused_by_name(tmp_path):
         macro.set_options(d + " open")
         fo.FolderOpener().run("")
         assert len(shown) == 3
+
+        # B36-2 transcribed mixed/target bit-depth conversion in FolderOpener._read_planes.
+        macro.set_options(d + " type=32-bit")
+        imp_32 = fo.FolderOpener().run("")
+        assert imp_32 is not None and imp_32.bit_depth() == 32
     finally:
         image_plus.show_listener = saved_show
-
-    # B36-2 transcribed mixed/target bit-depth conversion in FolderOpener._read_planes.
-    macro.set_options(d + " type=32-bit")
-    imp_32 = fo.FolderOpener().run("")
-    assert imp_32 is not None and imp_32.bit_depth() == 32
 
 
 def test_a_directory_as_the_argument_skips_the_dialog_entirely():

@@ -425,7 +425,7 @@ def test_every_compressed_arm_refuses_by_one_sentence_and_names_adr_0012():
         assert out is not None
     rgb48 = FileInfo(width=2, height=2, file_type=fi_module.RGB48,
                      strip_offsets=[0], strip_lengths=[24])
-    res = read(rgb48, bytes(24))
+    res, _ = read(rgb48, bytes(24))
     assert len(res) == 3 and all(len(ch) == 4 for ch in res)
 
 

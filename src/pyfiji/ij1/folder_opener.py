@@ -1070,6 +1070,10 @@ class FolderOpener:
             if self._info1 is not None:
                 imp2.info = self._info1
         if arg is None:                                        # :433-450
+            # Release the per-slice `"!"` status-bar protection from `:372` so
+            # `imp2.show(time_str)` (`:444`) displays the elapsed time cleanly on the
+            # same thread (in desktop ij1, window activation on the EDT clears it).
+            IJ.protect_status_bar(False)
             # `(System.currentTimeMillis()-t0)/1000.0 + " seconds"` (`:434`).
             # Two details make the string ij1's rather than merely similar: the
             # elapsed time is **integer milliseconds** before the divide, so the
