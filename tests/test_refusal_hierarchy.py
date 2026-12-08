@@ -117,11 +117,12 @@ def test_the_base_is_defined_in_shortfall_and_the_eleven_narrowings_are_the_only
 
     defining = [m for m, cls in _bound_everywhere().items()
                 if cls.__module__ == f"pyfiji.ij1.{m}" and cls is not BASE]
+    # v0.5.0 retired custom `NotTranscribed` subclasses in `dicom`, `filters3d`, and `pgm_reader`.
     assert sorted(defining) == [
-        "concatenator", "dicom", "filters3d", "gaussian_blur", "maximum_finder",
-        "opener", "pgm_reader", "rgb_stack_merge", "roi_decoder", "roi_encoder",
+        "concatenator", "gaussian_blur", "maximum_finder",
+        "opener", "rgb_stack_merge", "roi_decoder", "roi_encoder",
         "text_roi"], (
-        "the only modules that may define a `NotTranscribed` of their own are the eleven "
+        "the only modules that may define a `NotTranscribed` of their own are the eight "
         "that narrow the sentence; everything else binds the base")
 
 
@@ -155,7 +156,7 @@ def test_the_conversion_error_stays_in_the_conversion_module():
     assert not issubclass(unsupported, BASE)
 
 
-@pytest.mark.parametrize("module", ["concatenator", "filters3d", "rgb_stack_merge"])
+@pytest.mark.parametrize("module", ["concatenator", "rgb_stack_merge"])
 def test_the_three_that_were_outside_now_reach_the_refusal_path(module):
     """The behavioural half: a refusal escapes `run`, a crash is logged.
 

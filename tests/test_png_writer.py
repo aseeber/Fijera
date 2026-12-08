@@ -493,8 +493,8 @@ def test_the_row_is_registered_as_built_and_keeps_no_refusal_sentence():
     assert writer.BUILT_ARMS["png"] == "pyfiji.ij1.png_writer"
     assert "PNG..." not in writer.MENU_GAPS
     assert set(writer.MENU_GAPS) == set()
-    assert "save_as_png" not in __import__(
-        "pyfiji.ij1.file_saver", fromlist=["_OTHER_FORMATS"])._OTHER_FORMATS
+    # `_OTHER_FORMATS` was retired once all `FileSaver` formats were transcribed.
+    assert not hasattr(__import__("pyfiji.ij1.file_saver", fromlist=["FileSaver"]), "_OTHER_FORMATS")
 
 
 def test_the_rgb_arm_added_to_is_default_lut_is_inert_for_every_png_caller():

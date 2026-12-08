@@ -110,11 +110,14 @@ def open_dialog_state(sample_row_state):
     *different* fork down its scripted arm.
     """
     saved_listener = open_dialog.show_listener
+    saved_multiple = open_dialog.open_multiple_listener
+    open_dialog.open_multiple_listener = None
     open_dialog.reset()
     IJ.set_macro_running(False)
     macro.reset()
     yield
     open_dialog.show_listener = saved_listener
+    open_dialog.open_multiple_listener = saved_multiple
     open_dialog.reset()
     IJ.set_macro_running(False)
     macro.reset()
@@ -162,6 +165,7 @@ def picks(monkeypatch):
     monkeypatch.setattr(open_dialog_ui, "run_open", stub)
     monkeypatch.setattr(image_plus, "show_listener", show)
     open_dialog_ui.install(None)
+    monkeypatch.setattr(open_dialog, "open_multiple_listener", None)
     return state
 
 
@@ -432,17 +436,17 @@ def test_an_unreadable_format_refuses_and_names_what_is_transcribed(picks, tmp_p
     difference between *"cannot open this"* and *"here is the door you want"*. Also
     prevention-asserted.
     """
-    # Batch 5 (B5-9) built BMP reading; `.roi` (`Iout` magic) stays an unbuilt format
-    # `getFileType` recognises (`ROI`) and `open_image` refuses.
-    path = tmp_path / "x.roi"
-    path.write_bytes(b"Iout" + b"\0" * 200)
+    # `.roi` reading is now built; an unknown format (`.xyz`) still causes `getFileType`
+    # to return `unknown` and `open_image` to refuse while naming what *is* transcribed.
+    path = tmp_path / "x.xyz"
+    path.write_bytes(b"XXXX" + b"\0" * 200)
     picks["answer"] = str(path)
     with pytest.raises(NotTranscribed) as excinfo:
         commands.Commands().run(ARGUMENT)
     assert WindowManager.images == ()
     assert picks["shown"] == []
     message = str(excinfo.value)
-    assert "getFileType returned roi" in message
+    assert "getFileType returned unknown" in message
     assert "tif" in message                     # what it *can* read
 
 
@@ -505,13 +509,11 @@ def test_the_stored_bit_is_clear_so_the_fork_takes_the_awt_arm(picks, tmp_path):
 
     prefs.set(prefs.OPTIONS, prefs.get(prefs.OPTIONS) | prefs.JFILE_CHOOSER_BIT.mask)
     assert prefs.bit(prefs.JFILE_CHOOSER_BIT) is True
-    with pytest.raises(NotTranscribed) as refused:
-        commands.Commands().run(ARGUMENT)
-    # The citation, not the method name — see JOPEN_CITATION. This is fork **1**, so it
-    # must be `openMultiple`'s refusal and not `jOpen`'s.
-    assert MULTIPLE_CITATION in str(refused.value)
-    assert JOPEN_CITATION not in str(refused.value)
+    # B37-5 transcribed open_multiple(); headless with no listener it returns [] cleanly
+    # and never reaches the AWT dialog arm.
+    commands.Commands().run(ARGUMENT)
     assert len(picks["calls"]) == 1            # the AWT arm was not reached a second time
+    assert WindowManager.images == ()
 
 
 def test_macro_running_picks_which_unbuilt_arm_and_cannot_reach_the_awt_one(picks):
@@ -541,9 +543,8 @@ def test_macro_running_picks_which_unbuilt_arm_and_cannot_reach_the_awt_one(pick
     assert JOPEN_CITATION in str(at_fork_two.value)
 
     IJ.set_macro_running(False)
-    with pytest.raises(NotTranscribed) as at_fork_one:
-        commands.Commands().run(ARGUMENT)      # refused at fork 1
-    assert MULTIPLE_CITATION in str(at_fork_one.value)
+    # Fork 1 (open_multiple) was transcribed in B37-5 and returns [] headless without hitting AWT.
+    commands.Commands().run(ARGUMENT)
 
     # Neither reached the platform dialog, which is the thing the two refusals prevent.
     assert picks["calls"] == []
