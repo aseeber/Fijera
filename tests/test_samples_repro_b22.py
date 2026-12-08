@@ -27,6 +27,9 @@ SRC_ROOT = REPO_ROOT / "src"
 
 @pytest.fixture(autouse=True)
 def _clean_state():
+    from pyfiji.ij1 import threshold_adjuster
+
+    saved_ta_method = threshold_adjuster.method
     WindowManager.reset()
     roi_manager.reset_statics()
     analyzer.set_results_table(None)
@@ -37,6 +40,7 @@ def _clean_state():
     try:
         yield
     finally:
+        threshold_adjuster.method = saved_ta_method
         WindowManager.reset()
         roi_manager.reset_statics()
         analyzer.set_results_table(None)

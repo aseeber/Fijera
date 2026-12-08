@@ -89,16 +89,19 @@ class _StubTextWindow:
 
 @pytest.fixture(autouse=True)
 def _clean_b32_state():
-    from pyfiji.ij1 import calibrator, image_plus
+    from pyfiji.ij1 import calibrator, image_plus, threshold_adjuster
 
     saved_tw = text_window.show_listener
     saved_od = open_dialog.show_listener
     saved_gd = generic_dialog.show_listener
     saved_imp = image_plus.show_listener
+    saved_ta_method = threshold_adjuster.method
+    saved_meas = analyzer.get_measurements()
+    saved_prec = analyzer.get_precision()
 
     WindowManager.reset()
     macro.reset()
-    undo.Undo.reset()
+    undo.Undo.setup(undo.NOTHING, None)
     open_dialog.reset()
     arr_tbl.clear_named_tables()
     IJ.logs.clear()
@@ -120,13 +123,16 @@ def _clean_b32_state():
 
     yield
 
+    threshold_adjuster.method = saved_ta_method
+    analyzer.set_measurements(saved_meas)
+    analyzer.set_precision(saved_prec)
     text_window.show_listener = saved_tw
     open_dialog.show_listener = saved_od
     generic_dialog.show_listener = saved_gd
     image_plus.show_listener = saved_imp
     WindowManager.reset()
     macro.reset()
-    undo.Undo.reset()
+    undo.Undo.setup(undo.NOTHING, None)
     open_dialog.reset()
     arr_tbl.clear_named_tables()
     IJ.set_text_panel(None)

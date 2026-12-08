@@ -20,6 +20,17 @@ from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 
 
+@pytest.fixture(autouse=True)
+def _restore_threshold_method():
+    from pyfiji.ij1 import threshold_adjuster
+
+    saved_method = threshold_adjuster.method
+    try:
+        yield
+    finally:
+        threshold_adjuster.method = saved_method
+
+
 def make_histograms() -> dict[str, list[int]]:
     """Build the fifteen deterministic reference histograms (8-bit and 16-bit)."""
     h: dict[str, list[int]] = {}
