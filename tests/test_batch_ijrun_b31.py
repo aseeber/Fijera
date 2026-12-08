@@ -30,7 +30,7 @@ def _clean_state():
     """Reset IJ, WindowManager, macro, Undo, and rotator statics around every test."""
     WindowManager.reset()
     macro.reset()
-    undo.Undo.reset()
+    undo.Undo.setup(undo.NOTHING, None)
     IJ.logs.clear()
     IJ.statuses.clear()
     IJ.progress.clear()
@@ -51,7 +51,7 @@ def _clean_state():
         rotator._set_fill_with_background(saved_fill)
         WindowManager.reset()
         macro.reset()
-        undo.Undo.reset()
+        undo.Undo.setup(undo.NOTHING, None)
         IJ.redirect_error_messages(False)
         batch_processor.BatchProcessor.save_output = True
 
