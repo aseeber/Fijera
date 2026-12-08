@@ -246,18 +246,48 @@ def _bench_run_batch_folder() -> ApiBenchRow:
             'run("Convert to Mask");\n'
             'run("Measure");\n'
         )
+        from pyfiji.ij1 import analyzer, threshold_adjuster, thresholder
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.window_manager import WindowManager
+
+        saved_method = threshold_adjuster.method
+        saved_th_method = thresholder._static_method
+        saved_th_bg = thresholder._static_background
+        saved_meas = analyzer.get_measurements()
+        saved_prec = analyzer.get_precision()
+        saved_rt = analyzer.get_results_table()
+        saved_imgs = list(WindowManager.images)
+        saved_curr = WindowManager.current_image
+        saved_logs = list(IJ.logs)
+        saved_statuses = list(IJ.statuses)
+
         tracemalloc.start()
         t0 = time.perf_counter()
-        with contextlib.redirect_stdout(io.StringIO()):
-            summary = run_batch_folder(
-                in_dir,
-                eval_code=eval_code,
-                out_dir=out_dir,
-                continue_on_error=False,
-            )
-        wall_ms = (time.perf_counter() - t0) * 1000.0
-        _, peak_bytes = tracemalloc.get_traced_memory()
-        tracemalloc.stop()
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                summary = run_batch_folder(
+                    in_dir,
+                    eval_code=eval_code,
+                    out_dir=out_dir,
+                    continue_on_error=False,
+                )
+            wall_ms = (time.perf_counter() - t0) * 1000.0
+            _, peak_bytes = tracemalloc.get_traced_memory()
+        finally:
+            if tracemalloc.is_tracing():
+                tracemalloc.stop()
+            threshold_adjuster.method = saved_method
+            thresholder._static_method = saved_th_method
+            thresholder._static_background = saved_th_bg
+            analyzer.set_measurements(saved_meas)
+            analyzer.set_precision(saved_prec)
+            analyzer.set_results_table(saved_rt)
+            WindowManager.reset()
+            for im in saved_imgs:
+                WindowManager.add_image(im)
+            WindowManager.set_current_image(saved_curr)
+            IJ.logs[:] = saved_logs
+            IJ.statuses[:] = saved_statuses
 
     if summary["succeeded"] != 10 or summary["failed"] != 0:
         raise AssertionError(f"run_batch_folder failed: {summary}")
