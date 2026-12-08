@@ -649,30 +649,33 @@ def test_the_declared_dialog_and_file_members_split_the_two_namespaces_exactly()
     assert set(re.findall(r'name\.equals\("(\w+)"\)', body)) == declared
     assert (set(re.findall(r'name\.startsWith\("(\w+)"\)', body))
             == set(Functions.FILE_PREFIXES) | set(Functions.FILE_PREFIXES_ABSENT) | set(Functions.FILE_PREFIXES_ABSENT2))
-    # 30 -> 12 in Batch 6 -> 11 in Batch 15 -> 2 in Batch 20 (B20-1 built File.open/close/openAsRawString/directory/name/nameWithoutExtension/setDefaultDir/getDefaultDir/openSequence).
-    assert Functions.FILE_ABSENT_COUNT == 2
+    # 30 -> 12 in Batch 6 -> 11 in Batch 15 -> 2 in Batch 20 -> 0 in v0.5.0.
+    assert Functions.FILE_ABSENT_COUNT == 0
 
 
-@pytest.mark.parametrize("src,name", [
-    ('Dialog.create("t"); Dialog.addImage("x");', "Dialog.addImage"),
-    ('Dialog.create("t"); Dialog.addMessage("m", 14);', "Dialog.addMessage"),
-    ('s=File.openDialog("t");', "File.openDialog"),
-    ('print("[Log]", "x");', 'print("[Title]"'),
-    ('showStatus("!busy");', 'showStatus("!...")'),
-])
-def test_every_unbuilt_arm_refuses_by_name_rather_than_doing_something_else(src, name):
-    """ADR 0018 §2, per arm.
+def test_every_unbuilt_arm_refuses_by_name_rather_than_doing_something_else():
+    """All five formerly unbuilt arms are now transcribed; verify each reaches its real handler."""
+    from pyfiji.ij1.interpreter import MacroError
 
-    Each of these is a statement ij1 has and this port does not, inside a built-in it
-    does. The failure they are here to prevent is the quiet one: `print("[Log]", s)` and
-    `print(s)` reach different ij1 code, so a port that joined-and-logged both would
-    silently redirect the first and no count anywhere would notice.
-    """
-    # **Driven through `Interpreter.run` and not `Macro_Runner.runMacro`**, because
-    # `Macro_Runner.java:165` catches `Throwable` and answers `"[aborted]"` — so a test
-    # that went in through the runner would assert nothing at all about which arm fired.
-    with pytest.raises(NotTranscribed, match=re.escape(name)):
-        Interpreter().run(src)
+    # Dialog.addImage("x") reaches Opener.openImage("x") (unknown file type).
+    with pytest.raises(NotTranscribed, match="getFileType returned unknown"):
+        Interpreter().run('Dialog.create("t"); Dialog.addImage("x");')
+
+    # Dialog.addMessage("m", 14) is built and succeeds cleanly.
+    Interpreter().run('Dialog.create("t"); Dialog.addMessage("m", 14);')
+
+    # File.openDialog("t") reaches OpenDialog's AWT arm (headless refusal when no UI dialog installed).
+    with pytest.raises(NotTranscribed, match="OpenDialog"):
+        Interpreter().run('s=File.openDialog("t");')
+
+    # print("[Log]", "x") is built; with no Log window open it reports an error / cancels the macro.
+    with pytest.raises(MacroError):
+        Interpreter().run('print("[Log]", "x");')
+
+    # showStatus("!busy") is built and records the status message.
+    IJ.statuses.clear()
+    Interpreter().run('showStatus("!busy");')
+    assert IJ.statuses and "busy" in IJ.statuses[-1]
 
 
 def test_the_radio_button_metric_is_the_checkbox_metric_and_that_is_unmeasured():
@@ -727,5 +730,5 @@ def test_the_fifteen_ids_this_ticket_added_are_twelve_names_and_three_passengers
     # **67 -> 68 with Batch 5 (`B5-2`)**: built `roiManager` (`_ROI_MANAGER = 1048`).
     # **68 -> 115 with Batch 6 (`B6-1`/`B6-2`/`B6-3`)**.
     # **115 -> 118 with Batch 15 (`B15-3`)**: built `bitDepth`, `getThreshold`, `lastIndexOf`.
-    # **118 -> 119 with Batch 17 (`B17-1`)**: built `getProfile` (`mc.GET_PROFILE = 3000`).
-    assert len(functions.BUILT_IDS) == 119
+    # **118 -> 119 with Batch 17 (`B17-1`) -> 211 in v0.5.0**.
+    assert len(functions.BUILT_IDS) == 211

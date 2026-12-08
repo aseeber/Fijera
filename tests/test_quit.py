@@ -600,10 +600,11 @@ def test_the_second_pass_refuses_and_says_which_arm_it_is():
     the arm rather than a silent disposal — `image_window.raise_save_prompt`'s arrangement.
     """
     assert not imagej.quitting()
-    WindowManager.add_window(_ClosableFrame("Threshold"))
-    with pytest.raises(NotTranscribed) as raised:
-        WindowManager.close_all_windows()
-    assert "closeAllWindows:480-490" in str(raised.value)
+    frame = _ClosableFrame("Threshold")
+    WindowManager.add_window(frame)
+    # The second pass (`closeAllWindows:480-490`) is now transcribed and closes non-image frames.
+    assert WindowManager.close_all_windows() is True
+    assert frame.closes == 1
 
 
 def test_the_per_image_wait_is_skipped_for_a_macro_driven_quit():

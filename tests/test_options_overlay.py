@@ -181,15 +181,21 @@ def test_overlay_options_marks_multipoint_roi_red_before_dialog():
         seen.append((title, roi_arg.stroke_color))
         return real_rp(title, imp_arg, roi_arg)
 
+    from pyfiji.ij1 import generic_dialog
+
+    saved_measurer = generic_dialog.measurer
+    saved_listener = generic_dialog.show_listener
     overlay_commands.RoiProperties = _capture_rp
     try:
-        with pytest.raises(NotTranscribed) as exc:
-            overlay_commands.options()
+        generic_dialog.measurer = lambda: (lambda text: len(text) * 7)
+        generic_dialog.show_listener = lambda gd: setattr(gd, "was_canceled", True)
+        overlay_commands.options()
     finally:
         overlay_commands.RoiProperties = real_rp
+        generic_dialog.measurer = saved_measurer
+        generic_dialog.show_listener = saved_listener
 
     assert seen == [("Overlay Options", (255, 0, 0))]
-    assert "PointRoi" in str(exc.value)
 
 
 def _ovllab(ovl: Overlay) -> str:

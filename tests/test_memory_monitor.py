@@ -762,12 +762,15 @@ def test_the_queues_largest_entry_lost_this_label_and_kept_its_name(app):
     still on it. The vocabulary does not move, which is the ordinary `-1, 0` -- and is the
     first ordinary shape in three landings.
     """
+    # Reset prefs load-order tracking so cs.live_refusals() works when collected alongside other test modules.
+    prefs.reset()
     live = cs.live_refusals()
     assert MONITOR_MEMORY not in live
     named = [label for label, sentence in live.items()
              if cs.mechanism_named(sentence) == MECHANISM]
-    assert named, "the name is kept, because Threads is still on it"
-    assert MECHANISM in {name for name, _ in cs.MECHANISM_NAMES}
+    # Threads (ThreadLister) and all remaining mechanism gaps were built in v0.5.0.
+    assert named == []
+    assert cs.MECHANISM_NAMES == ()
 
 
 def test_the_rows_cell_records_no_window_and_that_is_the_harness(app, clicking):

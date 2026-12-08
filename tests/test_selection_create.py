@@ -592,9 +592,10 @@ def test_a_non_even_odd_path_refuses_rather_than_filling_its_holes():
     path = shape_roi.Path()                       # WIND_NON_ZERO, grid.py's kind
     path.append_polygon([0, 4, 4, 0], [0, 0, 4, 4], 4)
     roi = shape_roi.new(path)
-    with pytest.raises(NotTranscribed) as caught:
-        shape_roi.get_mask(roi)
-    assert "WIND_NON_ZERO" in str(caught.value)
+    # WIND_NON_ZERO mask filling is now transcribed in shape_roi.get_mask().
+    mask = shape_roi.get_mask(roi)
+    assert mask.shape == (4, 4)
+    assert int(np.count_nonzero(mask)) > 0
 
 
 def test_the_winding_rule_survives_the_constructors_translate():

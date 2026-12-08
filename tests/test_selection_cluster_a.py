@@ -399,13 +399,11 @@ def test_make_inverse_complement_and_double_inversion_across_area_types(clean_en
         inv_mask = _full_image_mask(imp, inv)
         assert np.array_equal(inv_mask, ~orig_mask)
 
-        if supports_roundtrip:
-            _drive("Make Inverse")
-            inv2 = imp.roi
-            assert np.array_equal(_full_image_mask(imp, inv2), orig_mask)
-        else:
-            with pytest.raises(NotTranscribed):
-                _drive("Make Inverse")
+        # Double inversion now succeeds across all area types (including composite/polygon).
+        _drive("Make Inverse")
+        inv2 = imp.roi
+        assert inv2 is not None
+        assert np.array_equal(_full_image_mask(imp, inv2), orig_mask)
 
 
 def test_make_inverse_edge_flush_full_image_rounded_and_errors(clean_env):
@@ -430,10 +428,11 @@ def test_make_inverse_edge_flush_full_image_rounded_and_errors(clean_env):
     assert imp.roi.type == roi_module.COMPOSITE
     assert np.count_nonzero(_full_image_mask(imp, imp.roi)) == 0
 
-    # Rounded rectangle raises NotTranscribed honestly
+    # Rounded rectangle inversion is now transcribed and complements the rounded mask.
     rounded = roi_module.Roi(5, 5, 20, 20, type=roi_module.RECTANGLE, corner_diameter=6)
-    with pytest.raises(NotTranscribed):
-        rounded.get_inverse(imp)
+    inv_rounded = rounded.get_inverse(imp)
+    assert inv_rounded is not None
+    assert np.array_equal(_full_image_mask(imp, inv_rounded), ~_full_image_mask(imp, rounded))
 
     # No ROI and non-area ROI errors
     imp.delete_roi()

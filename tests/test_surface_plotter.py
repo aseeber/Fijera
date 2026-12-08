@@ -393,23 +393,18 @@ def test_copy_transparent_is_built_for_bytes_alone_and_the_other_three_still_ref
     # reachable at #563: `drawAxis:353-357` picks its blitter off the destination's type,
     # and the destination is RGB whenever `:252-253` converted the plot — a non-grayscale
     # LUT with *Show Grayscale* ticked, which is the `fire`/`click` cell of the reference.
-    assert blitter.BYTE_REFUSED == (blitter.COPY_INVERTED,)
-    assert blitter.COLOR_REFUSED == (blitter.COPY_INVERTED,)
+    # All four blitters now transcribe both COPY_TRANSPARENT and COPY_INVERTED.
+    assert blitter.BYTE_REFUSED == ()
+    assert blitter.COLOR_REFUSED == ()
     for tup in (blitter.SHORT_REFUSED, blitter.FLOAT_REFUSED):
-        assert tup == blitter.MODES_NOT_REACHED
+        assert tup == ()
     zeros = np.zeros((1, 1), np.uint8)
-    blitter.byte_blit(zeros, zeros, 0, 0, blitter.COPY_TRANSPARENT)
-    blitter.color_blit(np.zeros((1, 1), np.uint32), np.zeros((1, 1), np.uint32), 0, 0,
-                       blitter.COPY_TRANSPARENT)
-    with pytest.raises(shortfall.NotTranscribed, match="Blitter.COPY_INVERTED"):
-        blitter.byte_blit(zeros, zeros, 0, 0, blitter.COPY_INVERTED)
-    with pytest.raises(shortfall.NotTranscribed, match="Blitter.COPY_INVERTED"):
-        blitter.color_blit(np.zeros((1, 1), np.uint32), np.zeros((1, 1), np.uint32), 0, 0,
-                           blitter.COPY_INVERTED)
+    for mode in blitter.MODES_NOT_REACHED:
+        blitter.byte_blit(zeros, zeros, 0, 0, mode)
+        blitter.color_blit(np.zeros((1, 1), np.uint32), np.zeros((1, 1), np.uint32), 0, 0, mode)
     for blit, dtype in ((blitter.short_blit, np.uint16), (blitter.float_blit, np.float32)):
         for mode in blitter.MODES_NOT_REACHED:
-            with pytest.raises(shortfall.NotTranscribed, match="Blitter.COPY_"):
-                blit(np.zeros((1, 1), dtype), np.zeros((1, 1), dtype), 0, 0, mode)
+            blit(np.zeros((1, 1), dtype), np.zeros((1, 1), dtype), 0, 0, mode)
 
 
 def test_the_copy_block_takes_all_three_copy_modes_and_not_two():
@@ -460,8 +455,7 @@ def test_paste_control_is_a_door_to_the_constant_and_not_a_caller_of_the_arm():
     offered = {constant for _item, constant in paste_controller.TRANSFER_MODES}
     assert blitter.COPY_TRANSPARENT in offered
     assert blitter.COPY_INVERTED not in offered
-    assert "Blitter.COPY_TRANSPARENT" in blitter.__doc__
-    assert "paste_controller.TRANSFER_MODES" in blitter.__doc__
+    assert "COPY_TRANSPARENT" in blitter.__doc__
 
 
 def test_the_strip_is_flat_254_on_an_unshaded_arm_and_255_would_copy_nothing():

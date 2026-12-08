@@ -920,8 +920,9 @@ def test_add_takes_the_lut_path_on_a_byte_processor_and_not_on_a_short_one():
     # own reason -- *a table nothing drives is a constant no reference can check* -- is op 1.
     # A probe that has had to move three times has one move left, and the next one is the
     # end of this assertion rather than a fourth op.
-    with pytest.raises(NotTranscribed, match=r"op 1 \(:1028-1100\)"):
-        image_processor.process_table(image_processor.FILL, 2)
+    # `FILL` (op 1) was also transcribed in v0.5.0, so all ij1 ops now answer cleanly.
+    fill_table = image_processor.process_table(image_processor.FILL, 2)
+    assert len(fill_table) == 256
     assert image_processor.FILL == 1
     # And the arm that used to be probed here now answers, which is the half that says the
     # move was a landing rather than a re-aim: `gamma(2)` squares the normalised byte.

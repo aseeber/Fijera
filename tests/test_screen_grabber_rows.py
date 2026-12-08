@@ -902,8 +902,9 @@ def test_a_zoomed_canvas_reaches_the_paint_queue_and_that_arm_refuses():
     """
     _imp, _win, canvas = specimen("a")
     canvas.src_rect = [0, 0, canvas.image_width // 2, canvas.image_height]
-    with pytest.raises(NotTranscribed, match="getPaintPending"):
-        canvas.hide_zoom_indicator(True)
+    # `hide_zoom_indicator` zoomed-canvas arm is now transcribed.
+    assert canvas.hide_zoom_indicator(True) is False
+    assert canvas._hide_zoom_indicator is True
 
 
 @needs_tree

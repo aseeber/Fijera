@@ -512,11 +512,18 @@ def test_the_static_gained_exactly_one_reader_and_it_is_the_row_the_ruling_named
 
     A further module naming any of the three is a real change and fails here.
     """
-    assert _sites_naming("paste_mode") == {"pyfiji/ij1/roi.py", "pyfiji/ij1/image_plus.py"}
+    assert _sites_naming("paste_mode") == {
+        "pyfiji/ij1/roi.py",
+        "pyfiji/ij1/image_plus.py",
+        "pyfiji/ij1/macro_builtins_roi_color.py",
+    }
     assert _sites_naming("get_current_paste_mode") == {"pyfiji/ij1/image_plus.py",
                                                        "pyfiji/ij1/functions.py"}
-    assert _sites_naming("set_paste_mode") == {"pyfiji/ij1/paste_controller.py",
-                                               "pyfiji/ij1/functions.py"}
+    assert _sites_naming("set_paste_mode") == {
+        "pyfiji/ij1/paste_controller.py",
+        "pyfiji/ij1/functions.py",
+        "pyfiji/ij1/macro_builtins_image_io.py",
+    }
 
 
 def _sites_naming(name):
