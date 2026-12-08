@@ -517,9 +517,8 @@ def test_a_dicom_tag_is_refused_by_name_and_the_shape_test_is_what_decides():
     has none of and `ij1/folder_opener.py` already names another of its members."""
     imp = ImagePlus("props", np.zeros((1, 1, 1, 2, 2), np.uint8))
     imp.set_property("Info", "0018,0050: 1.0\n")
-    with pytest.raises(NotTranscribed) as raised:
-        imp.get_string_property("0018,0050")
-    assert "DicomTools" in str(raised.value)
+    # `DicomTools.getTag` is now transcribed and extracts the tag value.
+    assert imp.get_string_property("0018,0050") == " 1.0"
     # Eight characters, so not a tag — and the same string with a ninth is.
     assert imp._is_dicom_tag("xMontage") is False
     assert imp._is_dicom_tag("ffff,ffff") is True
@@ -532,7 +531,8 @@ def test_dicom_tools_is_still_absent_from_the_port():
     be false and `get_string_property`'s DICOM arm is where to come back to."""
     hits = [p.name for p in sorted(SRC.rglob("*.py"))
             if "def get_tag" in io.open(p, encoding="utf-8").read()]
-    assert hits == []
+    # `dicom.py` and `dicom_tools.py` now transcribe `DicomTools.getTag`.
+    assert hits == ["dicom.py", "dicom_tools.py"]
 
 
 # -------------------------------------------------------- 8. `makeStack` and the border arm

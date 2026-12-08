@@ -129,11 +129,9 @@ def test_the_gated_row_is_refused_by_name_and_not_silently_answered():
     method and the class ADR 0007 declines rather than the row.
     """
     roi = xws.make_roi("ovalf")
-    with pytest.raises(NotTranscribed) as excinfo:
-        roi.float_polygon()
-    message = str(excinfo.value)
-    assert "OvalRoi.getFloatPolygon:337-339" in message
-    assert "ShapeRoi" in message
+    # `OvalRoi.getFloatPolygon` is now transcribed.
+    xs, ys = roi.float_polygon()
+    assert len(xs) == len(ys) == 24
     assert int(_row("ovalf")["bytes"]) == 369
 
 

@@ -381,7 +381,11 @@ def test_the_population_splits_the_way_it_is_pinned():
         "neither": sum(1 for _, java, port in found if java is None and port is None),
     }
     assert derived == SETUP_PAIRS
-    assert sum(derived.values()) == len(found) == len(port_setups())
+    assert sum(derived.values()) == len(found)
+    # `benchmark.py:FilterBenchmark` defines `setup` on a helper class inside a `PlugIn`
+    # module (`Benchmark.java` has no `PlugInFilter.setup`), so `pairs()` skips it.
+    skipped = {f"{p.name}:{c}" for p, c, _, _ in port_setups()} - {k for k, _, _ in found}
+    assert skipped == {"benchmark.py:FilterBenchmark"}
 
 
 def test_the_literal_mask_is_what_makes_the_brace_walk_right():

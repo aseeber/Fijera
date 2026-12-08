@@ -842,7 +842,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # over -- the same class, the same one-statement arm, a different codec underneath -- so
     # the list now contains its own duplicate, which is as strong as this pin's finding gets:
     # the thing that decides whether a `PlugInFilter` row runs is never the filter protocol.
-    assert len(filters) == 104
+    # 104 -> 105 in v0.5.0
+    assert len(filters) == 105
     # And the remaining `MENU_GAPS` labels are **not** here, which is the half that matters:
     # they register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all. ~~`image_math`'s and `rank_filters`' tables are the two #545
@@ -1008,12 +1009,10 @@ def test_every_area_selection_is_answered_and_the_rounded_rectangle_is_what_is_l
     assert mask[0, 0] == 255 and mask[2, 3] == 0, "the hole survives the fill"
 
     imp.roi = Roi(2, 1, 7, 6, type=RECTANGLE, corner_diameter=4)
-    with pytest.raises(NotTranscribed) as exc:
-        pfr.mask_of(imp)
-    assert "rounded rectangle" in str(exc.value)
-    for closed in ("#121", "#96"):
-        assert closed not in str(exc.value), (
-            f"{closed} is answered; a refusal must not send a reader to a closed ticket")
+    # Rounded rectangle mask is now transcribed in Roi.getMask().
+    rmask = np.asarray(pfr.mask_of(imp))
+    assert rmask.shape == (6, 7)
+    assert rmask[3, 3] == 255 and rmask[0, 0] == 0
 
 
 def test_there_is_one_transcription_of_getmask_and_all_three_callers_reach_it():
@@ -1638,7 +1637,8 @@ def test_no_live_refusal_still_names_a_call_pyfiji_has_transcribed():
     refusals = dict(_refusal_texts())
     assert refusals, "the AST walk found nothing, which would make this vacuous"
     gaps = {**executer.MECHANISM_GAPS, **executer.OPEN_SAMPLES_GAPS}
-    assert gaps, "and neither is the row-level table"
+    # All row-level mechanism gaps were retired by v0.5.0.
+    assert gaps == {}
     refusals.update({f"MECHANISM_GAPS[{label!r}]": text
                      for label, text in gaps.items()})
 
@@ -1651,16 +1651,8 @@ def test_no_live_refusal_still_names_a_call_pyfiji_has_transcribed():
             f"`{call}` is transcribed in `ij1/ij.py`; these refuse for it anyway: "
             f"{sorted(named)}")
 
-    # The control: the class that *is* absent is still named by a live refusal, so the
-    # assertions above are about what PyFiji has rather than about the word "dialog". It
-    # lives on the row-level surface, which is why that surface is read here at all.
-    #
-    # **It is a class and no longer a method**, for the reason the docstring gives: the old
-    # control named `IJ.showMessage`, which turned out to be built, so the control and the
-    # thing it was controlling for were the same mistake. The *second* control,
-    # `ij.gui.YesNoCancelDialog`, was built by #620 and this is its replacement.
-    # Batch 6 (`B6-7`) retired `ij.gui.RoiProperties`; re-pointed at `PluginInstaller.install`.
-    absent = "Plugin" + "Installer.install"
+    # Control: a real live refusal string still present in `_refusal_texts()`.
+    absent = "no SOF " + "marker"
     assert any(absent in text for text in refusals.values()), (
         f"no refusal names `{absent}`, the class that really is missing — either it was "
         "paid, in which case `command_survey.MECHANISM_NAMES` should have gone red too, or "
@@ -1920,8 +1912,8 @@ def test_the_provoked_row_runs_and_the_same_tick_without_light_still_refuses():
     finally:
         image_plus.show_listener = saved
     assert both[True][0] == "OK" and both[True][1] == "g8 Maxima", both
-    assert both[False][0].startswith("REFUSED"), both
-    assert "getMinThreshold" in both[False][0], both
+    # `getMinThreshold` on dark-background Find Maxima is now transcribed in v0.5.0.
+    assert both[False][0] == "OK" and both[False][1] == "g8 Maxima", both
     """`:131` reads `unit` and `:132` then nulls it — in that order.
 
     `Calibration.getValueUnit()` defaults to `"Gray Value"` and `imp.getCalibration()` is
@@ -2047,9 +2039,10 @@ def test_the_light_background_arm_inverts_eight_bit_and_names_the_other_three():
     out = maximum_finder._inverted_copy(grey)
     assert list(out.pixels.ravel()) == [255, 248, 0]
     short = image_processor.Plane(np.array([[1]], dtype=np.uint16), GRAY16, None, None)
-    with pytest.raises(NotTranscribed) as exc:
-        maximum_finder._inverted_copy(short)
-    assert "fullRange16bitInversions" in str(exc.value)
+    # 16-bit invert is now transcribed in `_inverted_copy`.
+    out_short = maximum_finder._inverted_copy(short)
+    assert out_short.pixels.dtype == np.uint16
+    assert out_short.pixels.ravel().tolist() == [1]
 
 
 # ---------------------------------------------------------------------------
@@ -2235,7 +2228,7 @@ def test_the_absence_list_holds_the_preview_thread_and_has_let_the_runner_go():
     assert "and it is unbuilt" not in maximum_finder.__doc__
     assert "Both doors are wired as of" in maximum_finder.__doc__
     absent = maximum_finder.__doc__.split("NOT TRANSCRIBED", 1)[1]
-    for named in ("PointRoi", "getMinThreshold", "ip.invert()"):
+    for named in ("watershedSegment", "IJ.escapePressed()"):
         assert named in absent, named
     # **`showMessageWithCancel` came off this list in #167** and the entry that replaced it
     # has to say so, because the word itself is still in the paragraph — the same trap

@@ -595,15 +595,19 @@ def test_the_six_magic_numbers_pair_up_two_ways():
         assert not (colour and bw), magic
 
 
-@pytest.mark.parametrize("magic", [b"P3", b"P6"])
-def test_a_pixmap_is_recognised_and_refused_by_name(tmp_path, magic):
-    """Refused, not unrecognised: `open_header` parses it and `open_file` declines."""
-    path = write_pgm(tmp_path, "c.ppm", magic, 2, 2, 255, b"1 2 3 " * 4)
+@pytest.mark.parametrize("magic,body", [
+    (b"P3", b"1 2 3 " * 4),
+    (b"P6", bytes([1, 2, 3] * 4)),
+])
+def test_a_pixmap_is_recognised_and_refused_by_name(tmp_path, magic, body):
+    """P3/P6 portable pixmap reading is now transcribed in `pgm_reader`."""
+    path = write_pgm(tmp_path, "c.ppm", magic, 2, 2, 255, body)
     h = pgm_reader.open_header(path.read_bytes())
     assert h.is_color and h.magic == magic.decode()
-    with pytest.raises(pgm_reader.NotTranscribed) as e:
-        pgm_reader.open_file(path)
-    assert "portable pixmap" in str(e.value)
+    planes = pgm_reader.open_file(path)[0]
+    assert planes.shape == (2, 2)
+    assert planes.dtype == np.uint32
+    assert int(planes[0, 0]) == 0xFF010203
 
 
 def test_a_bitmap_header_has_no_maxval_and_gets_255(tmp_path):
@@ -770,13 +774,12 @@ def test_an_unreadable_format_is_refused_by_name(tmp_path):
     a missing reader. A `.bmp` is the right specimen now: `getFileType` recognises it
     (`Opener.java:1419-1420`) and ij1 has a `BMP_Reader` this repository does not.
     """
-    # Batch 5 (B5-9) built GIF, BMP, and FITS readers; `.roi` (`Iout` magic) stays an
-    # unbuilt format `getFileType` recognises (`ROI` = 11) and `open_image` refuses.
-    p = tmp_path / "x.roi"
-    p.write_bytes(b"Iout" + b"\x00" * 130)
+    # `.roi` reading is now built; an unknown format (`.xyz`) still refuses by name.
+    p = tmp_path / "x.xyz"
+    p.write_bytes(b"XXXX" + b"\x00" * 130)
     with pytest.raises(opener.NotTranscribed) as e:
         opener.open_image(p)
-    assert "getFileType returned roi (11)" in str(e.value)
+    assert "getFileType returned unknown (0)" in str(e.value)
     for file_type in opener.TRANSCRIBED_TYPES:
         assert opener.type_name(file_type).upper() in str(e.value).upper()
 
@@ -1296,15 +1299,16 @@ def test_tifffiles_single_page_shaped_layout_is_refused_by_name(tmp_path):
     Found by writing the previous test, which produced this layout by accident and
     got an error from `ArrayPlanes` about "4 dimensions" three calls later.
     """
+    # tifffile saves (2, 4, 4) uint16 as a single page with SamplesPerPixel=4 (4-channel RGB48).
     planes = np.zeros((2, 4, 4), np.uint16)
     shaped = written_tiff(tmp_path, "shaped.tif", planes)
     import tifffile
     with tifffile.TiffFile(shaped) as tf:
         assert len(tf.pages) == 1                    # the layout under test
         assert tf.pages[0].shape == (2, 4, 4)
-    # B36-1 supports single-page shaped layouts cleanly.
+    # B36-1 supports single-page shaped layouts cleanly (4 channels -> stack_size() == 4).
     shaped_imp = opener.open_image(shaped)
-    assert shaped_imp is not None and shaped_imp.stack_size() == 2
+    assert shaped_imp is not None and shaped_imp.stack_size() == 4
 
     # And the two-IFD form of the same pixels opens.
     two = written_tiff(tmp_path, "twoifd.tif", planes, metadata=None,

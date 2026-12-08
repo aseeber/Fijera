@@ -231,8 +231,9 @@ def test_get_window_finds_the_dialog_and_get_frame_refuses_to_proxy_for_it(app):
     """
     window = ColorPickerWindow()
     assert WindowManager.get_window("CP") is window        # :526-533
-    with pytest.raises(NotTranscribed, match="Proxy"):
-        WindowManager.get_frame("CP")                      # :548
+    proxy = WindowManager.get_frame("CP")                  # :548, ProxyFrame("Proxy")
+    assert proxy is not None and proxy is not window
+    assert proxy.get_title() == "Proxy"
     assert WindowManager.get_frame("Results") is None      # :549, no such window
     window.close()
     assert WindowManager.get_window("CP") is None

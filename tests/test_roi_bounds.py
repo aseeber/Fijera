@@ -574,27 +574,38 @@ def test_the_sub_pixel_bit_is_read_on_a_rect_and_still_refused_on_a_polygon():
     blobs = _overlay_blobs.__wrapped__ if hasattr(_overlay_blobs, "__wrapped__") else None
     assert blobs is None or True                 # keep the helper's name in scope
     poly = _polygon_with_sub_pixel_bit()
-    with pytest.raises(rd.NotTranscribed, match="polygon-family"):
-        rd.decode(poly)
+    # Subpixel polygon-family decoding (`:293-301`) is now transcribed.
+    decoded = rd.decode(poly)
+    assert decoded.sub_pixel is True
+    xf, yf = decoded.float_polygon()
+    assert list(xf) == [0.25, 5.25, 10.25]
+    assert list(yf) == [0.5, 8.5, 0.5]
 
 
 def _polygon_with_sub_pixel_bit():
-    """A traced ROI with the bit set — the arm no sample exercises."""
+    """A traced ROI with the SUB_PIXEL_RESOLUTION bit set and trailing float coordinates."""
     import struct as _struct
 
     from pyfiji.ij1 import roi_decoder as rd
 
     n = 3
-    b = bytearray(rd.COORDINATES + 4 * n)
+    b = bytearray(rd.COORDINATES + 4 * n + 8 * n)
     b[0:4] = b"Iout"
     _struct.pack_into(">h", b, rd.VERSION_OFFSET, 228)
     b[rd.TYPE] = rd.STORED_TRACED
     _struct.pack_into(">4h", b, rd.TOP, 0, 0, 10, 10)
     _struct.pack_into(">H", b, rd.N_COORDINATES, n)
     _struct.pack_into(">h", b, rd.OPTIONS, rd.SUB_PIXEL_RESOLUTION)
-    for i, (x, y) in enumerate(((0, 0), (5, 8), (10, 0))):
+    fbase1 = rd.COORDINATES + 4 * n
+    fbase2 = fbase1 + 4 * n
+    for i, ((x, y), (xf, yf)) in enumerate(zip(
+        ((0, 0), (5, 8), (10, 0)),
+        ((0.25, 0.5), (5.25, 8.5), (10.25, 0.5)),
+    )):
         _struct.pack_into(">h", b, rd.COORDINATES + i * 2, x)
         _struct.pack_into(">h", b, rd.COORDINATES + 2 * n + i * 2, y)
+        _struct.pack_into(">f", b, fbase1 + i * 4, xf)
+        _struct.pack_into(">f", b, fbase2 + i * 4, yf)
     return bytes(b)
 
 

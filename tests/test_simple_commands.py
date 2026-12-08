@@ -1288,13 +1288,18 @@ def test_a_tool_a_click_installs_still_cannot_run_and_says_so_by_name():
     Not a `MENU_GAPS` entry, because no click of this row reaches it — which is #599's
     shape and the fourth row of this class to have a refusal inside a row that runs.
     """
+    from pyfiji.ij1.interpreter import MacroError
+
     toolbar.reset_slots()
     simple_commands.SimpleCommands().run("magic")
     runner = toolbar.tool_runners[toolbar.CUSTOM1]
-    with pytest.raises(NotTranscribed, match="MacroRunner"):
+    # `MacroRunner` is now transcribed: running a macro tool with no image open executes
+    # the macro until it aborts (`MacroError`) or reports `IJ.error`, rather than raising `NotTranscribed`.
+    with pytest.raises(MacroError):
         runner.run_macro_tool("Auto Montage Action Tool")
-    with pytest.raises(NotTranscribed, match="MacroRunner"):
-        runner.run_menu_tool("Magic Montage Menu Tool", "Copy")
+    IJ.get_error_message()
+    runner.run_menu_tool("Magic Montage Menu Tool", "Copy")
+    assert IJ.get_error_message() == "There are no images open"
     # The two accessors that are not refusals answer for the installer they were handed.
     assert runner.get_macro_count() == len(menus.macro_names())
     assert sorted(runner.get_macro_program()) == ["Magic Montage Menu Tool", "Popup Menu"]
