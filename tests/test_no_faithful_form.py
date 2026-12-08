@@ -144,12 +144,12 @@ def test_a_row_that_waits_for_a_ticket_still_gets_the_other_sentence():
     """
     from pyfiji.ij1.ij import IJ
 
-    assert executer.COMMANDS["Threads"][0] in executer.REFUSALS
+    assert executer.COMMANDS["Compile and Run..."][0] in executer.REFUSALS
     IJ.logs.clear()
     IJ.statuses.clear()
-    executer.report_shortfall("Threads",
+    executer.report_shortfall("Compile and Run...",
                               NotTranscribed("ij1 answers this row with x"))
-    assert IJ.statuses[-1] == "Not built yet: Threads"
+    assert IJ.statuses[-1] == "Not built yet: Compile and Run..."
     assert "is not transcribed" in IJ.logs[-1]
 
 

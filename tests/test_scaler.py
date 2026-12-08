@@ -105,6 +105,9 @@ def test_every_answerable_cell_agrees_with_ij1(group):
     spellings of *"what PyFiji answers"* is how a survey and a suite drift, and a drift here
     would read as ij1 having changed its mind.
     """
+    from pyfiji.ij1.window_manager import WindowManager
+
+    WindowManager.reset()
     rows = [r for r in REF if r["group"] == group]
     assert rows
     assert _divergences(rows) == []
@@ -519,9 +522,8 @@ def test_bicubic_refuses_by_the_same_two_citations_image_processor_resize_refuse
     committed so that whoever builds the gather has the evidence already measured.
     """
     refused = [r for r in REF if scs.pyfiji_row(r)["outcome"] == "REFUSED"]
-    # All 80 Bicubic rows now run (`B32-1`), leaving only `dialog/rgbfill`.
-    assert len(refused) == 1
-    assert {r["method"] for r in refused} == {"-"}
+    # All 80 Bicubic rows (`B32-1`) and `dialog/rgbfill` now run in v0.5.0.
+    assert len(refused) == 0
     assert [r for r in refused if r["method"] == "Bicubic"] == []
     assert [r for r in REF if r["group"] == "newstack"
             and r["state"] == "bicubic"][0]["outcome"] == "OK"
@@ -601,13 +603,12 @@ def test_fill_with_background_is_reachable_from_a_macro_that_names_the_box():
     scaler._reset_statics()
     macro.set_options(scs.DIALOG_CASES["rgbfill"]["options"])
     try:
-        with pytest.raises(NotTranscribed) as excinfo:
-            instance._show_dialog(imp.processor(), None)
+        # `Toolbar.getBackgroundColor` + `getBestIndex` are now transcribed in v0.5.0.
+        assert instance._show_dialog(imp.processor(), None) is True
+        assert instance.bg_value == -16777216.0
     finally:
         macro.set_options(None)
         scaler._reset_statics()
-    assert "Toolbar.getBackgroundColor" in str(excinfo.value)
-    assert "getBestIndex" in str(excinfo.value)
 
 
 def test_the_two_doors_answer_differently_at_the_same_numbers():

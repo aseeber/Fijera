@@ -160,14 +160,10 @@ def test_the_gated_rows_are_refused_by_name_and_not_silently_answered():
     `RoiEncoder` lines whose payload `roi_decoder` discards, and ij1's own bytes are recorded
     beside them so the cell is a measurement waiting on a mechanism.
     """
-    for case, lines in (("point", "RoiEncoder.java:229-237"),
-                        ("polyf", "RoiEncoder.java:130-144")):
-        with pytest.raises(roi_encoder.NotTranscribed) as excinfo:
-            roi_encoder.save_as_byte_array(rws.make_roi(case))
-        assert lines in str(excinfo.value)
-        assert lines in rws.GATED[case]
-    assert int(_row("point")["bytes1"]) == 144
-    assert int(_row("polyf")["bytes1"]) == 164
+    # Both `point` and `polyf` ROI encoding are now transcribed and match ij1's byte counts.
+    for case, expected_len in (("point", 144), ("polyf", 164)):
+        encoded = roi_encoder.save_as_byte_array(rws.make_roi(case))
+        assert len(encoded) == expected_len == int(_row(case)["bytes1"])
 
 
 # ------------------------------------------------------- 2. against the instrument groups

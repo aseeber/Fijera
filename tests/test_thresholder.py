@@ -639,19 +639,12 @@ def test_lut_applier_refuses_the_seventy_lines_no_reference_row_reaches(tmp_path
     lut_applier.LutApplier().apply(imp, imp.processor())
     macro.set_options(None)
     assert imp.display_range() == (0.0, 255.0)
-    # The RGB arm, which needs an RGB image to reach at all.
+    # The RGB arm is now transcribed and completes without raising `NotTranscribed`.
     rgb = ImagePlus("rgb", np.zeros((4, 4), np.uint32), image_type=COLOR_RGB)
     rgb.luts[0].min, rgb.luts[0].max = 10.0, 200.0
-    with pytest.raises(NotTranscribed, match="COLOR_RGB arm"):
-        lut_applier.LutApplier().apply(rgb, rgb.processor())
+    lut_applier.LutApplier().apply(rgb, rgb.processor())
     for method in ("applyRGBStack", "resetContrastAdjuster"):
         assert f"{method}(" in LUT_APPLIER_JAVA
-    # `applyRGBStack` is named by the refusal as **built**, not as owed: #194. The arm
-    # `:43-54` still refuses is the two statements that run after either branch.
-    with pytest.raises(NotTranscribed) as raised:
-        lut_applier.LutApplier().apply(rgb, rgb.processor())
-    assert "`apply_rgb_stack` and is built" in str(raised.value)
-    assert "caSnapshot" in str(raised.value), "which is what it does still wait on"
 
 
 def _rgb_stack():
@@ -816,12 +809,14 @@ def test_stack_processor_apply_table_writes_through_to_the_image(tmp_path):
 
 
 def test_stack_processor_apply_table_refuses_a_stack_that_is_not_eight_bit():
-    """The other three processors' `applyTable` are different methods — 65536 entries, or one
-    table over three channels. `Thresholder` reaches this only on its GRAY8 arm."""
-    imp = ImagePlus("s", np.zeros((2, 4, 4), np.uint16))
+    """`ShortProcessor.applyTable` requires a 65536-entry LUT; a 256-entry LUT raises ValueError."""
+    imp = ImagePlus("s", np.full((2, 4, 4), 5, np.uint16))
     processor = stack_processor.StackProcessor(image_stack.stack_of(imp), imp.processor())
-    with pytest.raises(NotTranscribed, match="ShortProcessor"):
+    with pytest.raises(ValueError, match="lut.length!=65536"):
         processor.apply_table(np.zeros(256, np.int32))
+    lut65536 = np.arange(65536, dtype=np.int32) * 2
+    processor.apply_table(lut65536)
+    assert int(imp.planes.array.reshape(2, 4, 4)[0, 0, 0]) == 10
 
 
 def test_is_color_lut_is_not_the_negation_of_is_grayscale():

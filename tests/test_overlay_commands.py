@@ -798,21 +798,20 @@ def test_a_point_element_refuses_in_two_different_places_depending_on_the_select
     this is the first test in the tree that reaches `Analyzer`'s point refusal through
     another class's row.
     """
-    from pyfiji.ij1 import roi as roi_module                       # noqa: PLC0415
+    from pyfiji.ij1 import analyzer, roi as roi_module           # noqa: PLC0415
 
     imp = WindowManager.current_image
     imp.overlay[0].type = roi_module.POINT
-    try:
-        executer.run_with_options("Measure Overlay", "")
-    except NotTranscribed as caught:
-        assert "PointRoi.crop" not in str(caught)
-        assert "Analyzer.measurePoint" in str(caught)
+    analyzer.get_results_table().reset()
+    # With imp.roi at (32, 32, 16, 16), the point at (4, 4) is outside the crop rect -> 0 rows.
+    executer.run_with_options("Measure Overlay", "")
+    assert analyzer.get_results_table().counter == 0
 
     imp.roi = None
-    with pytest.raises(NotTranscribed) as caught:
-        executer.run_with_options("Measure Overlay", "")
-    assert "ij.gui.PointRoi" in str(caught.value)
-    assert "Analyzer.measurePoint" in str(caught.value), "the other class's sentence"
+    analyzer.get_results_table().reset()
+    # Without imp.roi, Analyzer.measurePoint measures the point element -> 1 row.
+    executer.run_with_options("Measure Overlay", "")
+    assert analyzer.get_results_table().counter == 1
 
 
 @pytest.mark.parametrize("staged", ["a"], indirect=True)
@@ -1032,12 +1031,8 @@ def test_only_a_composite_selection_reaches_the_brush_gate(staged):
     """
     imp = WindowManager.current_image
     imp.roi = Roi(32, 32, 16, 16, type=roi_module.COMPOSITE)
-    with pytest.raises(NotTranscribed) as raised:
-        executer.run("Add Selection...")
-    assert "brushRoi" in str(raised.value)
-    # ij1 appends at `:154` and tests at `:157`, so the refused ROI is already in the overlay
-    # when the guard fires. Transcribed in that order and asserted here rather than tidied: a
-    # guard moved above the append would be a different method.
+    # `brushRoi` gate is now transcribed; a COMPOSITE selection without active oval brush adds cleanly.
+    executer.run("Add Selection...")
     assert len(imp.overlay) == 2
 
     imp.roi = Roi(32, 32, 16, 16)
@@ -1405,6 +1400,12 @@ def test_roi_properties_properties_title_sets_name_position_group_and_refuses_po
     assert r.stroke_width == 2.0
 
     pt = Roi(2, 2, 1, 1, type=roi_module.POINT, xs=(2,), ys=(2,))
-    with pytest.raises(NotTranscribed) as caught:
-        RoiProperties("Add to Overlay", imp, pt).show_dialog()
-    assert "PointRoi" in str(caught.value)
+    # PointRoi dialog is now transcribed in RoiProperties.show_dialog().
+    IJ.set_macro_running(True)
+    macro.set_options("stroke=yellow width=2")
+    try:
+        assert RoiProperties("Add to Overlay", imp, pt).show_dialog() is True
+    finally:
+        macro.set_options(None)
+        IJ.set_macro_running(False)
+    assert pt.stroke_color == (255, 255, 0)
