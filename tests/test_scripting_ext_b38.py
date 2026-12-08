@@ -33,6 +33,9 @@ from pyfiji.ij1.window_manager import WindowManager
 @pytest.fixture(autouse=True)
 def _isolated_session(tmp_path):
     """Keep IJ1 session state, ROI manager, ResultsTable, and extensions clean per test."""
+    from pyfiji.ij1 import threshold_adjuster
+
+    saved_ta_method = threshold_adjuster.method
     prefs.reset()
     prefs.set_home_dir(str(tmp_path))
     WindowManager.reset()
@@ -47,6 +50,7 @@ def _isolated_session(tmp_path):
     try:
         yield
     finally:
+        threshold_adjuster.method = saved_ta_method
         WindowManager.reset()
         IJ.cleanup()
         IJ.logs.clear()

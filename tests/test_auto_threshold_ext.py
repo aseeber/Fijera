@@ -24,12 +24,16 @@ def _bimodal_image(title: str = "blobs.tif") -> ImagePlus:
 
 @pytest.fixture(autouse=True)
 def _clean_state():
+    from pyfiji.ij1 import threshold_adjuster
+
     saved_cmd = executer.COMMANDS.get("Auto Threshold")
     saved_derived = executer.DERIVED_FROM.get("Auto Threshold")
+    saved_ta_method = threshold_adjuster.method
     WindowManager.reset()
     IJ.logs.clear()
     macro.reset()
     yield
+    threshold_adjuster.method = saved_ta_method
     WindowManager.reset()
     IJ.logs.clear()
     macro.reset()
