@@ -70,8 +70,7 @@ import numpy as np
 from PySide6.QtCore import QPoint
 from PySide6.QtGui import QGuiApplication, QImage
 
-from pyfiji.ij1 import awt_image
-from pyfiji.ij1 import screen_grabber as screen_grabber_ij1
+from pyfiji.ij1 import awt_image, screen_grabber as screen_grabber_ij1
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ui.command_thread import marshal, marshal_thread_is_current
 
@@ -171,7 +170,7 @@ def _do_capture(box):
                 f"0001's target reports a ratio of 1 -- so the rescale is declined rather "
                 f"than guessed")
         box["image"] = awt_image.from_screen_capture(_to_rgb(image))
-    except BaseException as exc:                      # noqa: BLE001 — carried, not swallowed
+    except BaseException as exc:
         box["error"] = exc
     finally:
         box["done"].set()

@@ -64,15 +64,42 @@ import threading
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QPushButton, QScrollBar, QSizePolicy, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollBar,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
-from pyfiji.ij1 import (analyzer, generic_dialog, gui, image_statistics, imagej, prefs,
-                        results_table, threshold_adjuster, thresholder)
+from pyfiji.ij1 import (
+    analyzer,
+    generic_dialog,
+    gui,
+    image_statistics,
+    imagej,
+    prefs,
+    results_table,
+    threshold_adjuster,
+    thresholder,
+)
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, NO_THRESHOLD,
-                                   java_int_cast, java_round_to_int)
+from pyfiji.ij1.image_plus import (
+    COLOR_256,
+    COLOR_RGB,
+    GRAY8,
+    GRAY16,
+    GRAY32,
+    NO_THRESHOLD,
+    java_int_cast,
+    java_round_to_int,
+)
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.generic_dialog import _imagej_screen
@@ -227,7 +254,7 @@ class ThresholdPlot(QWidget):
             rect = roi.bounds_rect()
         if imp_stats is None:                                      # :1120-1121
             from pyfiji.ij1 import plugin_filter_runner
-            from pyfiji.ij1.measurements import (AREA, MEAN, MIN_MAX, MODE, STD_DEV)
+            from pyfiji.ij1.measurements import AREA, MEAN, MIN_MAX, MODE, STD_DEV
             imp_stats = image_statistics.get_statistics(
                 plane, AREA + MEAN + MODE + STD_DEV + MIN_MAX, None, rect,
                 plugin_filter_runner.mask_of(imp))

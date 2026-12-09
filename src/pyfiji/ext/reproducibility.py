@@ -34,9 +34,9 @@ from pyfiji.ij1.image_plus import (
 )
 
 __all__ = [
-    "session_info",
-    "image_metadata",
     "export_report",
+    "image_metadata",
+    "session_info",
 ]
 
 _CORE_PACKAGES: tuple[tuple[str, str], ...] = (

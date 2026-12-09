@@ -13,7 +13,6 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 from __future__ import annotations
 
 import math
-from typing import Any
 
 import numpy as np
 
@@ -22,8 +21,8 @@ from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
 
 __all__ = [
-    "estimate_shift",
     "apply_shift",
+    "estimate_shift",
     "register_stack",
 ]
 
@@ -41,7 +40,7 @@ def _local_upsampled_idft(
     half = region_size // 2
     offsets = np.arange(region_size, dtype=np.float64) - half
     data: np.ndarray = spectrum
-    for axis_len, c_val in zip(spectrum.shape, center):
+    for axis_len, c_val in zip(spectrum.shape, center, strict=False):
         freqs = np.fft.fftfreq(axis_len)
         coords = float(c_val) + offsets / float(upsample_factor)
         kernel = np.exp(2j * np.pi * np.outer(coords, freqs))
@@ -95,7 +94,7 @@ def estimate_shift(
     peak_idx = np.unravel_index(int(np.argmax(cc)), cc.shape)
     shifts = [
         float(idx - dim) if idx > dim // 2 else float(idx)
-        for idx, dim in zip(peak_idx, ref.shape)
+        for idx, dim in zip(peak_idx, ref.shape, strict=False)
     ]
 
     if factor == 1:
@@ -109,7 +108,7 @@ def estimate_shift(
     half1 = m1 // 2
     shifts = [
         s + (int(idx) - half1) / float(stage1_factor)
-        for s, idx in zip(shifts, sub1)
+        for s, idx in zip(shifts, sub1, strict=False)
     ]
 
     if factor > 20:
@@ -120,7 +119,7 @@ def estimate_shift(
         half2 = m2 // 2
         shifts = [
             s + (int(idx) - half2) / float(factor)
-            for s, idx in zip(shifts, sub2)
+            for s, idx in zip(shifts, sub2, strict=False)
         ]
 
     return tuple(float(s) for s in shifts)
@@ -331,7 +330,6 @@ def register_stack(
         for z in range(nZ)
     ]
 
-    n_frames = len(ref_planes)
     shifts: list[tuple[float, float]] = []
 
     if reference == "first":

@@ -667,7 +667,7 @@ def _clamp_chunks(chunks: tuple[int, ...] | None, shape: tuple[int, ...]) -> tup
             f"chunks has {len(chunks)} dimensions, expected {len(shape)} to match axes shape {shape}"
         )
     clamped: list[int] = []
-    for c, s in zip(chunks, shape):
+    for c, s in zip(chunks, shape, strict=False):
         ci = int(c)
         if ci < 1:
             raise ValueError(f"chunk sizes must be >= 1; got {chunks!r}")
@@ -750,7 +750,7 @@ def _write_virtual_levels(
         for lvl, h_k, w_k in level_specs:
             lvl_shape = tuple(
                 h_k if ax == "y" else (w_k if ax == "x" else dim)
-                for ax, dim in zip(axes_names, base_shape)
+                for ax, dim in zip(axes_names, base_shape, strict=False)
             )
             lvl_chunks = _clamp_chunks(chunks, lvl_shape)
             ds = _create_zarr_array(
@@ -807,7 +807,7 @@ def _write_virtual_levels(
 
 def _default_chunks(shape: tuple[int, ...], axes_names: list[str]) -> tuple[int, ...]:
     chunks: list[int] = []
-    for ax, dim in zip(axes_names, shape):
+    for ax, dim in zip(axes_names, shape, strict=False):
         if ax in ("y", "x"):
             chunks.append(max(1, min(int(dim), 256)))
         else:
@@ -823,7 +823,7 @@ def _little_endian_dtype(dtype: np.dtype) -> np.dtype:
 
 
 def _iter_chunk_indices(shape: tuple[int, ...], chunk_shape: tuple[int, ...]) -> Iterable[tuple[int, ...]]:
-    counts = [max(1, math.ceil(int(s) / int(c))) for s, c in zip(shape, chunk_shape)]
+    counts = [max(1, math.ceil(int(s) / int(c))) for s, c in zip(shape, chunk_shape, strict=False)]
     return itertools.product(*(range(n) for n in counts))
 
 
@@ -834,7 +834,7 @@ def _chunk_bounds(
 ) -> tuple[tuple[slice, ...], tuple[int, ...]]:
     slices = tuple(
         slice(k * c, min((k + 1) * c, s))
-        for k, c, s in zip(idx, chunk_shape, shape)
+        for k, c, s in zip(idx, chunk_shape, shape, strict=False)
     )
     sub_shape = tuple(sl.stop - sl.start for sl in slices)
     return slices, sub_shape
@@ -941,7 +941,7 @@ class _PureZarrArrayWriter:
 
         ranges: list[tuple[int, int]] = []
         squeezed_axes: list[int] = []
-        for ax, (sel, dim) in enumerate(zip(key, self.shape)):
+        for ax, (sel, dim) in enumerate(zip(key, self.shape, strict=False)):
             if isinstance(sel, (int, np.integer)):
                 pos = int(sel)
                 if pos < 0:
@@ -968,7 +968,7 @@ class _PureZarrArrayWriter:
 
         chunk_ranges = [
             range(start // cs, max(start // cs + 1, math.ceil(stop / cs)))
-            for (start, stop), cs in zip(ranges, self.chunks)
+            for (start, stop), cs in zip(ranges, self.chunks, strict=False)
             if start < stop
         ]
         if len(chunk_ranges) != len(self.shape):
@@ -984,7 +984,7 @@ class _PureZarrArrayWriter:
 
             local_dst: list[slice] = []
             local_src: list[slice] = []
-            for c_sl, (r_start, r_stop) in zip(c_slices, ranges):
+            for c_sl, (r_start, r_stop) in zip(c_slices, ranges, strict=False):
                 inter_start = max(c_sl.start, r_start)
                 inter_stop = min(c_sl.stop, r_stop)
                 local_dst.append(slice(inter_start - c_sl.start, inter_stop - c_sl.start))

@@ -16,9 +16,9 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-import math
 from typing import Any
 
 import numpy as np
@@ -28,15 +28,15 @@ from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
 
 __all__ = [
-    "TilePlacement",
     "StitchResult",
+    "TilePlacement",
+    "blend_tiles",
+    "estimate_rigid_transform",
     "estimate_tile_offset",
     "optimize_tile_positions",
-    "blend_tiles",
+    "register_rigid_stack",
     "stitch_grid",
     "warp_affine_2d",
-    "estimate_rigid_transform",
-    "register_rigid_stack",
 ]
 
 _VALID_BLENDS = ("linear", "cosine", "max", "overwrite")
@@ -134,7 +134,7 @@ def _upsampled_idft_2d(
     half = region_size // 2
     offsets = np.arange(region_size, dtype=np.float64) - half
     data: np.ndarray = spectrum
-    for axis_len, c_val in zip(spectrum.shape, center):
+    for axis_len, c_val in zip(spectrum.shape, center, strict=False):
         freqs = np.fft.fftfreq(axis_len)
         coords = float(c_val) + offsets / float(upsample_factor)
         kernel = np.exp(2j * np.pi * np.outer(coords, freqs))
@@ -492,7 +492,7 @@ def _normalize_tiles_and_positions(
             raise ValueError(
                 f"tiles length ({len(tile_seq)}) != positions length ({len(pos_seq)})"
             )
-        items = list(zip(tile_seq, pos_seq))
+        items = list(zip(tile_seq, pos_seq, strict=False))
 
     if not items:
         raise ValueError("Cannot blend an empty collection of tiles")

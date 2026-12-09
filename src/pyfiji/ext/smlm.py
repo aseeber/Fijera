@@ -21,9 +21,9 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-import math
 
 import numpy as np
 
@@ -33,13 +33,13 @@ from pyfiji.ij1.results_table import ResultsTable
 __all__ = [
     "Emitter",
     "FRCResult",
+    "correct_smlm_drift",
+    "emitters_to_results_table",
     "fit_gaussian_emitter_2d",
+    "fourier_ring_correlation",
     "localize_emitters",
     "merge_blinking_emitters",
-    "correct_smlm_drift",
     "render_superres",
-    "fourier_ring_correlation",
-    "emitters_to_results_table",
 ]
 
 _VALID_FIT_METHODS = ("lsq", "wlsq", "mle", "radial_symmetry")
@@ -808,12 +808,12 @@ def _combine_emitter_group(members: list[Emitter]) -> Emitter:
     weights = [max(float(m.photons), 0.0) for m in members]
     sum_w = sum(weights)
     if sum_w > 0.0:
-        x_val = sum(w * m.x for w, m in zip(weights, members)) / sum_w
-        y_val = sum(w * m.y for w, m in zip(weights, members)) / sum_w
-        bg_val = sum(w * m.background for w, m in zip(weights, members)) / sum_w
-        sx_val = sum(w * m.sigma_x for w, m in zip(weights, members)) / sum_w
-        sy_val = sum(w * m.sigma_y for w, m in zip(weights, members)) / sum_w
-        chi2_val = sum(w * m.chi_squared for w, m in zip(weights, members)) / sum_w
+        x_val = sum(w * m.x for w, m in zip(weights, members, strict=False)) / sum_w
+        y_val = sum(w * m.y for w, m in zip(weights, members, strict=False)) / sum_w
+        bg_val = sum(w * m.background for w, m in zip(weights, members, strict=False)) / sum_w
+        sx_val = sum(w * m.sigma_x for w, m in zip(weights, members, strict=False)) / sum_w
+        sy_val = sum(w * m.sigma_y for w, m in zip(weights, members, strict=False)) / sum_w
+        chi2_val = sum(w * m.chi_squared for w, m in zip(weights, members, strict=False)) / sum_w
     else:
         n_m = float(len(members))
         x_val = sum(m.x for m in members) / n_m

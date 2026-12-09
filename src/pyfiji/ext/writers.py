@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import gzip
 import importlib
-import math
 import os
 import pathlib
 import struct
