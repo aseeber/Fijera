@@ -162,6 +162,7 @@ times in this class and nowhere in PyFiji.
 """
 from __future__ import annotations
 
+import os
 import pathlib
 import threading
 import traceback

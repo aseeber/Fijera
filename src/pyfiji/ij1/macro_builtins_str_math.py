@@ -637,6 +637,8 @@ def do_string(func) -> str | None:
         func.interp.get_parens()                                  # :5068
         return clipboard.paste_text()                             # :5072-5074
     if name == "copyResults":                                     # :4969-4970, :5077-5085
+        from pyfiji.ij1.ij import IJ
+
         func.interp.get_parens()                                  # :5078
         if not IJ.is_results_window():                            # :5079
             func.interp.error("No results")                       # :5080
@@ -651,6 +653,7 @@ def do_string(func) -> str | None:
 def _copy_text_panel_selection(tp) -> int:
     """`TextPanel.copySelection`, TextPanel.java:768-822 (and `copyAll`, `:814-822`)."""
     from pyfiji.ij1 import analyzer, clipboard, options, prefs
+    from pyfiji.ij1.ij import IJ
 
     def _copy_selected() -> str:
         rt2 = tp.get_results_table()                              # :774
