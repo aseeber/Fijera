@@ -325,16 +325,23 @@ def _values(plane):
     `uint8`/`uint16`/`float32` (`image_processor.Plane`'s own docstring), so the mask is the
     dtype and the widening is the cast.
 
-    `COLOR_RGB` and `COLOR_256` raise rather than guess. The first is excluded by the flags
-    above; the second is an 8-bit image with a palette, which `DOES_8G` **does** admit in ij1
-    — and the raise is still right here, because nothing in this port reaches this class with
-    one and a silently-wrong answer is worse than a named one.
+    **`COLOR_256` is the fourth type and it is `GRAY8` here**, which the refusal that used to
+    stand in its place got wrong. An 8-bit indexed-colour image is a `ByteProcessor` carrying
+    an `IndexColorModel`, `DOES_8G` admits it, and `ByteProcessor.getf` is
+    `pixels[y*width+x]&0xff` whatever the colour model is (`ByteProcessor.java:266-268`) — the
+    palette is a *display* table that `getf` never reads. So the only honest difference
+    between a `GRAY8` plane and a `COLOR_256` one at this line is none, and the cast below
+    serves both.
+
+    **`COLOR_RGB` still raises**, because `setup:420` excludes it: `DOES_RGB` is not in the
+    flags, so `PlugInFilterRunner` never hands this class a `ColorProcessor` and ij1 has no
+    answer here to transcribe.
     """
-    if plane.image_type in (image_plus.COLOR_RGB, image_plus.COLOR_256):
+    if plane.image_type == image_plus.COLOR_RGB:
         raise NotTranscribed(
-            "PyFiji has no ThresholdToSelection over a packed or palette processor: "
+            "PyFiji has no ThresholdToSelection over a packed processor: "
             f"setup:420 returns DOES_8G|DOES_16|DOES_32|NO_CHANGES ({SETUP_FLAGS}), which "
-            "excludes COLOR_RGB, and no caller here reaches it with a COLOR_256 plane yet")
+            "excludes COLOR_RGB — ij1 refuses this image before the plugin runs")
     return np.asarray(plane.pixels).astype(np.float32)
 
 
