@@ -32,12 +32,11 @@ def _subprocess_env() -> dict[str, str]:
 
 
 def test_fijera_alias_identity_and_live_mutation_roundtrip():
+    import fijera
     import fijera.api
     import fijera.ext.deconvolution
     import fijera.ij1
     import fijera.ij1.macro as fijera_macro
-
-    import fijera
     import pyfiji
     import pyfiji.api
     from pyfiji.ij1 import macro as pyfiji_macro

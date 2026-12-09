@@ -30,7 +30,6 @@ from pyfiji.ij1 import (
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroError
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 
@@ -78,12 +77,15 @@ def test_frame_commands_macro_items_run_via_macro_runner(monkeypatch):
     assert frame_commands.item_selected(entries, 0) == "Debug Mode"
     assert options.debug_mode is True
 
-    # Hyperstack macro arm routes through IJ.run_macro (not frame_commands._refuse)
+    # Hyperstack macro arm routes through IJ.run_macro and builds a labeled Hyperstack (W1-2)
     Interpreter.set_batch_mode(True)
-    with pytest.raises(NotTranscribed) as real_exc:
-        frame_commands.item_selected(entries, 1)
-    assert "HyperStackMaker.labelHyperstack" in str(real_exc.value)
-    assert "Interpreter" not in str(real_exc.value)
+    try:
+        assert frame_commands.item_selected(entries, 1) == "Hyperstack"
+        cur_hs = WindowManager.temp_current_image or WindowManager.current_image
+        assert cur_hs is not None and cur_hs.n_channels >= 1
+    finally:
+        Interpreter.set_batch_mode(False)
+        WindowManager.reset()
 
     seen_macros = []
     monkeypatch.setattr(IJ, "run_macro", lambda macro, arg="": seen_macros.append((macro, arg)) or "")
@@ -302,10 +304,19 @@ def test_toolbar_builtin_tools_set_prefs_and_extra_slots():
 # 6. macro_builtins_fit_plot.py: Plot.enableLive & makeHighResolution preserved
 # ---------------------------------------------------------------------------
 
-def test_plot_enable_live_wired_and_make_high_resolution_refused():
-    # makeHighResolution MUST remain refused under #18 / ADR 0001
-    with pytest.raises(NotTranscribed, match="makeHighResolution"):
-        Interpreter().run('Plot.create("P", "X", "Y"); Plot.makeHighResolution("Hi", 2.0);')
+def test_plot_enable_live_and_make_high_resolution_wired():
+    # Plot.makeHighResolution is now transcribed (W2-1) and produces a 2x scaled plot image
+    try:
+        Interpreter().run_with_argument(
+            'setBatchMode(true); x = newArray(0, 1, 2); y = newArray(0, 1, 4); '
+            'Plot.create("P", "X", "Y", x, y); Plot.setFontSize(9); Plot.show(); '
+            'Plot.makeHighResolution("Hi", 2.0);',
+            None,
+        )
+        assert "Hi" in WindowManager.get_image_titles()
+    finally:
+        Interpreter.set_batch_mode(False)
+        WindowManager.reset()
 
     # Live plot wiring with a PlotMaker & source image
     src_imp = ImagePlus("src", np.arange(16, dtype=np.uint8).reshape(4, 4))
