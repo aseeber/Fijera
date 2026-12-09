@@ -329,3 +329,50 @@ def test_the_launcher_passes_the_environment_it_builds():
     source = open(REPO / "tools" / "fiji_locks.py", encoding="utf-8").read()
     call = source[source.index("done = subprocess.run(argv"):]
     assert "env=env" in call[:200], "the launcher builds an environment and must pass it"
+
+
+# ---------------------------------------------------------------------------
+# #214: the `--check` seam, one planted fault per tag
+#
+# `check_clauses` grades a clause by whether its `bad.append(...)` RUNS while this module
+# runs. `--check` reads two committed tables off disk, so without the texts and the key
+# list as arguments none of these five could be planted in-process.
+# ---------------------------------------------------------------------------
+
+def test_findings_is_silent_when_the_two_texts_and_the_key_list_agree():
+    assert cej.findings("a\nb\n", "a\nb\n", keys=(cej.KEYS, cej.EXTRA_KEYS)) == []
+
+
+def test_findings_names_a_key_list_that_moved_off_the_instruments():
+    bad = cej.findings("a", "a", keys=(("moved",), cej.EXTRA_KEYS))
+    assert [b.split(":")[0] for b in bad] == ["keys"]
+    assert "command_effects.js" in bad[0]
+
+
+def test_findings_names_an_instrument_it_cannot_read(monkeypatch):
+    def refuse():
+        raise cej.Refusal("command_effects.js has no KEYS array any more")
+
+    monkeypatch.setattr(cej, "keys_in_instrument", refuse)
+    bad = cej.findings("a", "a")
+    assert [b.split(":")[0] for b in bad] == ["unreadable"]
+    assert "no KEYS array" in bad[0]
+
+
+def test_findings_names_a_line_count_that_does_not_match():
+    bad = cej.findings("a\nb\nc", "a\nb", keys=(cej.KEYS, cej.EXTRA_KEYS))
+    assert bad[0].split(":")[0] == "lines"
+    assert "3 lines" in bad[0] and "produces 2" in bad[0]
+
+
+def test_findings_names_the_first_five_lines_that_differ_and_stops():
+    committed = "\n".join(str(i) for i in range(20))
+    joined = "\n".join("x" + str(i) for i in range(20))
+    bad = cej.findings(committed, joined, keys=(cej.KEYS, cej.EXTRA_KEYS))
+    assert [b.split(":")[0] for b in bad] == ["differs"] * 5, "five, then stop"
+
+
+def test_findings_names_an_env_table_that_is_not_the_merge():
+    bad = cej.findings("a", "a", "what\tvalue\n", "what\tother\n",
+                       keys=(cej.KEYS, cej.EXTRA_KEYS))
+    assert [b.split(":")[0] for b in bad] == ["env"]

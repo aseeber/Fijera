@@ -999,31 +999,53 @@ def digests(rows, stress: bool) -> int:
     return 1 if (bad or missing) else 0
 
 
-def check(rows) -> int:
-    """Join the JVM probe against the running-Fiji effect reference."""
-    targets = effects_targets()
-    bad = 0
+def findings(rows, targets=None) -> list[str]:
+    """Where the JVM probe and the running-Fiji effect reference disagree, tagged (#214).
+
+    `rows` and `targets` are both arguments so a fault can be planted in-process: the real
+    pair needs a `--probe` run against an install and a committed `command-effects.tsv`, so
+    a clause reachable only through disk is a clause no test can tell from being deleted.
+    """
+    targets = effects_targets() if targets is None else targets
+    bad: list[str] = []
     for r in rows:
         t = targets.get(r["label"])
         if t is None:
-            print(f"  {r['label']}: NOT IN command-effects.tsv")
-            bad += 1
+            bad.append(f"absent: {r['label']} is not a row of command-effects.tsv")
             continue
         fired = r["ij.grayjpeg"] == "yes"
         bd = r["ij.bdafter"] if fired else r["ij.bd"]
         px = r["ij.pxafter"] if fired else r["ij.px"]
-        ok = bd == t["img.bd"] and px == t["img.px"]
         # `img.lut` is only printed when it moved off the specimen's, so absence is not
         # a disagreement — CONTEXT.md's after-side-of-the-union rule.
+        lut_differs = t["img.lut"] != "-" and t["img.lut"] != r["ij.lut"]
+        if bd != t["img.bd"] or px != t["img.px"] or lut_differs:
+            bad.append(f"disagrees: {r['label']} reads bd {bd}/px {px}/lut {r['ij.lut']} and "
+                       f"the reference holds bd {t['img.bd']}/px {t['img.px']}/lut "
+                       f"{t['img.lut']}")
+    return bad
+
+
+def check(rows) -> int:
+    """Join the JVM probe against the running-Fiji effect reference."""
+    targets = effects_targets()
+    bad = findings(rows, targets)
+    hot = {line.split(": ", 1)[1].split(" is not a row")[0].split(" reads bd")[0]
+           for line in bad}
+    for r in rows:
+        t = targets.get(r["label"])
+        if t is None:
+            print(f"  {r['label']}: NOT IN command-effects.tsv")
+            continue
+        fired = r["ij.grayjpeg"] == "yes"
+        bd = r["ij.bdafter"] if fired else r["ij.bd"]
+        px = r["ij.pxafter"] if fired else r["ij.px"]
         lut = "n/a" if t["img.lut"] == "-" else ("ok" if t["img.lut"] == r["ij.lut"] else "DIFF")
-        if lut == "DIFF":
-            ok = False
-        if not ok:
-            bad += 1
+        ok = r["label"] not in hot
         print(f"  {'ok ' if ok else 'BAD'} {r['label']:26} bd {bd}=={t['img.bd']}  "
               f"px {px}=={t['img.px']}  lut {lut}"
               f"{'  (convertGrayJpegTo8Bits fired)' if fired else ''}")
-    print(f"\n{len(rows) - bad}/{len(rows)} rows of the headless probe agree with the "
+    print(f"\n{len(rows) - len(bad)}/{len(rows)} rows of the headless probe agree with the "
           f"running Fiji's effect reference")
     return 1 if bad else 0
 

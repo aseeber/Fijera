@@ -136,3 +136,27 @@ def test_the_shim_delegates_rather_than_carrying_the_check():
     assert "tools/tracked_size.py" in ts.HOOK_SOURCE
     assert "--check" in ts.HOOK_SOURCE
     assert "TRACKED" not in ts.HOOK_SOURCE and "0.05" not in ts.HOOK_SOURCE
+
+
+# ---------------------------------------------------------------------------
+# #214: the `--check` seam, one planted fault per tag
+#
+# `check_clauses` grades a clause by whether its `bad.append(...)` RUNS while this module
+# runs. Both numbers are arguments for `over_tolerance`'s own reason, so a drift can be
+# planted without writing to the index this tool measures.
+# ---------------------------------------------------------------------------
+
+def test_findings_names_the_drift_when_the_figure_has_crossed_the_band():
+    bad = ts.findings(11_000_000, recorded=10_000_000)
+    assert [b.split(":")[0] for b in bad] == ["drift"]
+    assert "10.0%" in bad[0] and "TRACKED_BYTES" in bad[0]
+
+
+def test_findings_is_silent_inside_the_band():
+    assert ts.findings(10_100_000, recorded=10_000_000) == []
+
+
+def test_an_unmeasurable_tree_is_not_an_oversized_one():
+    """`tracked_bytes` refuses to guess on a conflicted index, and a hook must not turn
+    that refusal into a blocked commit."""
+    assert ts.findings(None) == []

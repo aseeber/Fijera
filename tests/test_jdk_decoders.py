@@ -930,3 +930,50 @@ def test_the_committed_tables_two_arms_agree_with_a_fresh_decode_of_the_three_sp
             assert exact == (table_row[f"{arm}.verdict"] == "exact"), (
                 f"{row['label']} {arm}: the committed table says "
                 f"{table_row[f'{arm}.verdict']!r} and a fresh decode disagrees")
+
+
+# ---------------------------------------------------------------------------
+# #214: the `--check` seam, one planted fault per tag
+#
+# `check_clauses` grades a clause by whether its `bad.append(...)` RUNS while this module
+# runs. The real pair needs a `--probe` run against an install and a committed
+# `command-effects.tsv`, so `rows` and `targets` are both arguments or neither clause
+# could be planted here at all.
+# ---------------------------------------------------------------------------
+
+def _probe_row(label="Smooth", bd="8", px="0", lut="direct", grayjpeg="no"):
+    return {"label": label, "ij.bd": bd, "ij.px": px, "ij.lut": lut,
+            "ij.grayjpeg": grayjpeg, "ij.bdafter": "24", "ij.pxafter": "99"}
+
+
+def _target(bd="8", px="0", lut="-"):
+    return {"img.bd": bd, "img.px": px, "img.lut": lut}
+
+
+def test_findings_is_silent_when_the_probe_and_the_reference_agree():
+    rows = [_probe_row()]
+    assert jd.findings(rows, {"Smooth": _target()}) == []
+
+
+def test_findings_names_a_probe_row_the_effect_reference_does_not_hold():
+    bad = jd.findings([_probe_row(label="Nowhere")], {})
+    assert [b.split(":")[0] for b in bad] == ["absent"]
+    assert "Nowhere" in bad[0] and "command-effects.tsv" in bad[0]
+
+
+def test_findings_names_a_row_whose_bit_depth_disagrees():
+    bad = jd.findings([_probe_row(bd="8")], {"Smooth": _target(bd="16")})
+    assert [b.split(":")[0] for b in bad] == ["disagrees"]
+    assert "bd 8" in bad[0] and "bd 16" in bad[0]
+
+
+def test_an_absent_lut_in_the_reference_is_not_a_disagreement():
+    """CONTEXT.md's after-side-of-the-union rule: `img.lut` is printed only when it moved."""
+    assert jd.findings([_probe_row(lut="fire")], {"Smooth": _target(lut="-")}) == []
+    assert jd.findings([_probe_row(lut="fire")], {"Smooth": _target(lut="grays")})
+
+
+def test_a_fired_grayjpeg_row_is_judged_on_its_after_columns():
+    """`convertGrayJpegTo8Bits` fired, so `ij.bdafter`/`ij.pxafter` are the comparable pair."""
+    rows = [_probe_row(grayjpeg="yes")]
+    assert jd.findings(rows, {"Smooth": _target(bd="24", px="99")}) == []
