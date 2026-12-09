@@ -432,6 +432,118 @@ function ij1Exif(imp) {
 
 // ------------------------------------------------------------------ writers
 function w8(path) { return new OutputStreamWriter(new FileOutputStream(path), "UTF-8"); }
+
+// ------------------------------------------------------- W1: the specimens #53 refused
+// `-- w1` measures the fifteen committed specimens `tools/jdk_decoders.py --synthesize`
+// writes, and **exits before the sixteen-row pass**: those rows need `build/samples/`,
+// and a run without that cache would overwrite `docs/wayfinder/jdk-decoders.tsv` with a
+// column of throws. Three shapes, each one a refusal `src/pyfiji/ij1/awt_image.py` names:
+// an Adam7 interlaced PNG, a PNG `(colour_type, bit_depth)` pair no specimen covered, and
+// a GIF whose global colour table is shorter than 256 entries.
+var W1MODE = false;
+try { W1MODE = (typeof $ARG !== "undefined" && $ARG.length > 0 && String($ARG[0]) === "w1"); } catch (e) { }
+if (W1MODE) {
+    var WDIR = "docs/wayfinder/jdk-specimens/";
+    var WOUT = "build/jdk-decoders/w1/";
+    var WTSV = "docs/wayfinder/jdk-decoders-w1.tsv";
+    new JFile(WOUT).mkdirs();
+
+    // The same column names as the stress pane, because `tools/jdk_decoders.py`'s
+    // `compare_row` reads this table with the reader it already had — one routing rule,
+    // not a second one that could drift from it.
+    var WCOLS = ["label", "file", "fmt", "png.ihdr", "w", "h",
+                 "tk.cm", "tk.map", "tk.transparent", "tk.lut", "tk.ramp", "tk.native",
+                 "io.type", "io.cm", "io.bands", "io.dt", "io.map", "io.lut", "io.alpha",
+                 "ij.type", "ij.bd", "ij.ip", "ij.lut", "ij.px", "ij.isgray", "ij.grayjpeg",
+                 "ij.bdafter", "ij.pxafter",
+                 "ijio.type", "ijio.bd", "ijio.ip", "ijio.lut", "ijio.px", "ijio.n",
+                 "ij.route", "ij.exif", "dump.ij", "dump.ijpal", "err"];
+    var ww = w8(WTSV);
+    ww.write(WCOLS.join("\t") + "\n"); ww.flush();
+
+    // The IHDR bytes this run actually read, so a specimen that was not written the way
+    // `_w1_png` claims is visible here rather than assumed from its name.
+    function pngIHDR(path) {
+        var fis = new FileInputStream(path);
+        var buf = new ByteArray(29);
+        fis.read(buf); fis.close();
+        function u8(i) { return buf[i] & 255; }
+        var w = (u8(16) << 24) | (u8(17) << 16) | (u8(18) << 8) | u8(19);
+        var h = (u8(20) << 24) | (u8(21) << 16) | (u8(22) << 8) | u8(23);
+        return w + "x" + h + "/depth" + u8(24) + "/colour" + u8(25) + "/interlace" + u8(28);
+    }
+
+    var wnames = new JFile(WDIR).list();
+    var wcases = [];
+    for (var wi = 0; wi < wnames.length; wi++) {
+        var wn = String(wnames[wi]);
+        if (wn.indexOf("w-") !== 0) continue;             // only this ticket's specimens
+        wcases.push(wn);
+    }
+    wcases.sort();                 // Nashorn cannot pick a java.util.Arrays.sort overload
+
+    for (var wj = 0; wj < wcases.length; wj++) {
+        var wname = wcases[wj];
+        var wpath = WDIR + wname;
+        var wfmt = wname.lastIndexOf(".png") === wname.length - 4 ? "PNG" : "GIF";
+        var r1 = {};
+        for (var wc = 0; wc < WCOLS.length; wc++) r1[WCOLS[wc]] = "-";
+        r1["label"] = wname.substring(0, wname.lastIndexOf("."));
+        r1["file"] = wpath; r1["fmt"] = wfmt;
+        try {
+            r1["png.ihdr"] = wfmt === "PNG" ? pngIHDR(wpath) : "n/a";
+            var wim = loadToolkit(wpath);
+            var WW = wim.getWidth(null), WH = wim.getHeight(null);
+            r1["w"] = "" + WW; r1["h"] = "" + WH;
+            var wg = new PixelGrabber(wim, 0, 0, WW, WH, false); wg.grabPixels();
+            var wtc = wg.getColorModel(), wna = wg.getPixels();
+            r1["tk.cm"] = cmName(wtc);
+            r1["tk.map"] = (wtc instanceof IndexColorModel) ? "" + wtc.getMapSize() : "0";
+            r1["tk.transparent"] = (wtc instanceof IndexColorModel) ? "" + wtc.getTransparentPixel() : "n/a";
+            r1["tk.lut"] = lutStr(wtc);
+            r1["tk.ramp"] = identityRamp(wtc);
+            r1["tk.native"] = String(wna.getClass().getName());
+
+            var wbi = ImageIO.read(new JFile(wpath));
+            var wbc = wbi.getColorModel();
+            r1["io.type"] = "" + wbi.getType(); r1["io.cm"] = cmName(wbc);
+            r1["io.bands"] = "" + wbi.getSampleModel().getNumBands();
+            r1["io.dt"] = "" + wbi.getSampleModel().getDataType();
+            r1["io.map"] = (wbc instanceof IndexColorModel) ? "" + wbc.getMapSize() : "0";
+            r1["io.lut"] = lutStr(wbc);
+            r1["io.alpha"] = "" + wbc.hasAlpha();
+
+            var wv = ij1JpegOrGif(WDIR, wname);
+            r1["ij.type"] = wv.before.type; r1["ij.bd"] = wv.before.bd; r1["ij.ip"] = wv.before.ip;
+            r1["ij.lut"] = (wv.fired === "yes") ? wv.after.lut : wv.before.lut;
+            r1["ij.px"] = wv.before.px; r1["ij.isgray"] = wv.before.gray;
+            r1["ij.grayjpeg"] = wv.fired;
+            r1["ij.bdafter"] = wv.after.bd; r1["ij.pxafter"] = wv.after.px;
+            var wvio = ij1ImageIO(wpath);
+            r1["ijio.type"] = wvio.view.type; r1["ijio.bd"] = wvio.view.bd;
+            r1["ijio.ip"] = wvio.view.ip; r1["ijio.lut"] = wvio.view.lut;
+            r1["ijio.px"] = wvio.view.px; r1["ijio.n"] = wvio.view.n;
+            r1["ij.route"] = ij1Route(wfmt);
+            r1["ij.exif"] = ij1Exif(r1["ij.route"] === "imageio" ? wvio.imp : wv.imp);
+            var wbase = WOUT + r1["label"];
+            var wd = dumpImagePlus(wbase, r1["ij.route"] === "imageio" ? wvio.imp : wv.imp);
+            r1["dump.ij"] = wd.px; r1["dump.ijpal"] = wd.pal;
+        } catch (e) {
+            r1["err"] = String(e).replace(/[\t\r\n]+/g, " ");
+        }
+        var wln = [];
+        for (var wc2 = 0; wc2 < WCOLS.length; wc2++) wln.push(r1[WCOLS[wc2]]);
+        ww.write(wln.join("\t") + "\n"); ww.flush();
+        print(r1["label"] + "  io.type=" + r1["io.type"] + " io.map=" + r1["io.map"] +
+              " io.bands=" + r1["io.bands"] + " io.dt=" + r1["io.dt"] +
+              " tk.map=" + r1["tk.map"] + " ij.bd=" + r1["ij.bd"] + "/" + r1["ij.ip"] +
+              " ijio.bd=" + r1["ijio.bd"] + "/" + r1["ijio.ip"] + "  " + r1["err"]);
+    }
+    ww.close();
+    print("wrote " + WTSV + " (" + wcases.length + " specimens)");
+    System.exit(0);
+}
+
 var COLS = ["label", "file", "fmt", "bytes", "sha256", "sof",
             "tk.decoder", "io.reader",
             "w", "h",
