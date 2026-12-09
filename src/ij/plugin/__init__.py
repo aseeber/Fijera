@@ -10,18 +10,19 @@ from __future__ import annotations
 
 from typing import Any
 
-from pyfiji.ij1 import channel_splitter as _ij1_cs
-from pyfiji.ij1 import concatenator as _ij1_concat
-from pyfiji.ij1 import duplicator as _ij1_dup
-from pyfiji.ij1 import folder_opener as _ij1_fo
-from pyfiji.ij1 import hyper_stack_converter as _ij1_hsc
-from pyfiji.ij1 import image_calculator as _ij1_calc
-from pyfiji.ij1 import montage_maker as _ij1_mm
-from pyfiji.ij1 import rgb_stack_merge as _ij1_merge
-from pyfiji.ij1 import z_projector as _ij1_zp
-
 from ij._wrap import _Wrapper, unwrap, wrap_imp
 from ij.plugin import filter, frame
+from pyfiji.ij1 import (
+    channel_splitter as _ij1_cs,
+    concatenator as _ij1_concat,
+    duplicator as _ij1_dup,
+    folder_opener as _ij1_fo,
+    hyper_stack_converter as _ij1_hsc,
+    image_calculator as _ij1_calc,
+    montage_maker as _ij1_mm,
+    rgb_stack_merge as _ij1_merge,
+    z_projector as _ij1_zp,
+)
 
 
 class PlugIn:
