@@ -1,11 +1,15 @@
-# PyFiji Unbuilt & Refusal Inventory
+# Fijera Unbuilt & Refusal Inventory
 
-PyFiji transcribes ImageJ 1.x (`ij.*`) faithfully and refuses honestly with
+Fijera (formerly PyFiji) transcribes ImageJ 1.x (`ij.*`) faithfully and refuses honestly with
 `NotTranscribed` (or `NeedsMechanism` / `NotBuilt` / `NoFaithfulForm`) wherever a
 mechanism, branch, or platform feature has not been transcribed. Rather than guessing or
 silently returning wrong pixels, unbuilt paths fail by naming what is missing.
 
-Because PyFiji's code and refusal tables move with every batch, run the live census tools
+The canonical implementation modules are `pyfiji.ij1.*`; `fijera.ij1.*` aliases them, and the
+Fiji compatibility shims under `ij.*` (see [`scripting.md`](scripting.md)) raise the same
+exceptions from the same transcriptions.
+
+Because Fijera's code and refusal tables move with every batch, run the live census tools
 in this repository whenever you want exact current counts:
 
 - Menu backlog and partition: `python tools/command_survey.py --pane backlog`
@@ -66,7 +70,7 @@ Menu leaves without a command-table entry fall through `Executer.else_branch`:
 
 ## 2. Deliberate Non-Goals & Fiji-Only Items
 
-These items are intentionally out of scope for PyFiji or refused to match ImageJ 1.x /
+These items are intentionally out of scope for Fijera or refused to match ImageJ 1.x /
 Fiji boundaries:
 
 - **`Help > Update ImageJ...` (`executer.NO_FAITHFUL_FORM`, `NoFaithfulForm`)**:
@@ -75,10 +79,12 @@ Fiji boundaries:
 - **Non-Python / JVM script engines (`executer.SCRIPT_LANGUAGES`)**:
   `.js` (JavaScript), `.bsh` (BeanShell), `.rb` (Ruby / JRuby), `.clj` (Clojure),
   `.java` (Java compiler), and `.py` Jython scripts (`Python (Jython) interpreter`)
-  refuse by name.
+  refuse by name. Fiji-style *Python* scripts are not affected: `from ij import ...`
+  scripts run on the `ij.*` compatibility surface documented in
+  [`scripting.md`](scripting.md), without a JVM.
 - **Undeclared `plugins/*.py` Jython files (ADR 0020)**:
   Under [ADR 0020](adr/0020-python-plugin-contract.md) and [docs/plugins.md](plugins.md),
-  PyFiji plugins must live in a subdirectory under `plugins/` with a `pyfiji.config`
+  Fijera plugins must live in a subdirectory under `plugins/` with a `pyfiji.config`
   manifest. Bare or undeclared `.py` files under `plugins/` are treated as Fiji Jython
   scripts and are deliberately not imported or executed; they continue to refuse by name.
 - **TIFF compression 7 (JPEG-in-TIFF)**:
@@ -110,6 +116,24 @@ python tools/port_barrier.py --census    # live module, def, branch-refusal, and
 python tools/port_barrier.py --method FileSaver.saveAsTiff   # refusal paths below one method
 python tools/silent_arms.py              # live census of named absences in docstrings
 ```
+
+### Recently retired branch refusals
+
+Each of these raised `NotTranscribed` in an earlier release and now runs, measured against
+ImageJ 1.54p; they are listed so that older notes and issue threads naming them can be read
+correctly, and the censuses above remain the authority on what is left:
+
+- `HyperStackMaker.label_hyperstack` (hyperstack label glyphs).
+- `Roi.get_group_color` / `Roi.set_group` (ADR 0017 group colours; still `"LUT not found"`
+  when the install carries no `Glasbey.lut`).
+- `ThresholdToSelection` `COLOR_256`.
+- `NewImage.fill_noise_int`.
+- `awt_image` PNG/GIF decoding arms: Adam7 interlace, sub-byte and sub-256 palettes, and
+  mixed bit depths.
+- `Plot.make_high_resolution`.
+- `RoiScaler.scaleText` with scaled `TextRoi` magnification.
+- `RasterPainter` crisp (non-antialiased) polygon, polyline, and path arms.
+- `ScaleBar` non-antialiased drawing and its `{0, 255}^3` corner-RGB overlay arms.
 
 On the automated workflow suite (`workflows/run.py`) with Layer-B extensions installed
 (`pyfiji.ext.auto_threshold.install()`), the only remaining miss outside `needs-network`

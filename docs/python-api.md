@@ -4,6 +4,11 @@
 
 `fijera.api` (`pyfiji.api`) provides a zero-copy NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask and non-destructive overlay helpers, Napari/`xarray`/`pandas` interop, 3D morphology, spectral unmixing & FRET/FRAP kinetics, grid stitching & rigid alignment, filament/skeleton analysis, cell segmentation & spatial statistics, 2D optical flow/PIV & elastic registration, Single-Molecule Localization Microscopy (SMLM), kymograph/radial/orientation profiling, 3D volume resampling/projection/reslicing, edge-preserving denoising & EDOF, time-series bleach/deflicker & calcium/voltage transient analysis, brightfield pathology stain unmixing & H-score, 2D/3D local thickness & trabecular/Sholl/fractal morphometry, trainable pixel/object classification, Fourier destriping, *à trous* wavelets, Gabor filter banks, phasor analysis & TIE phase retrieval, declarative headless pipelines, headless folder batch processing, offline synthetic sample datasets, QUAREP-LiMi-aligned reproducibility reporting, and synchronous command execution without launching a JVM or requiring a display.
 
+> **Scripting surfaces:** this document is the reference for the native `fijera.api` surface.
+> For ImageJ `.ijm` macros, Fiji-style `from ij import ...` Python scripts (`ij`, `ij.process`,
+> `ij.gui`, `ij.io`, `ij.measure`, `ij.plugin`, `ij.plugin.filter`, `ij.plugin.frame`), and how
+> to mix all three in one script, see [`docs/scripting.md`](scripting.md).
+
 ---
 
 ## 1. Core `pyfiji.api` Workflows
