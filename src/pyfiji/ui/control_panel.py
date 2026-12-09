@@ -25,8 +25,14 @@ why `command-effects.tsv:389` is `-` on both specimens with the window open on s
 why `tests/test_control_panel.py` asserts the empty cell *and* the window in the same test.
 """
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtWidgets import (QAbstractItemView, QMenuBar, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QMenuBar,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from pyfiji.ij1 import control_panel, executer, imagej
 from pyfiji.ij1.window_manager import WindowManager

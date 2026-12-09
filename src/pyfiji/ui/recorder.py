@@ -64,8 +64,16 @@ not: a click on `Record...` builds this window and stops, so the row's mechanism
 window and naming anything behind it would have filed the row under something it reaches
 only afterwards.
 """
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit,
-                               QPushButton, QComboBox, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from pyfiji.ij1 import fonts as ij1_fonts, gui, imagej, prefs, recorder
 from pyfiji.ij1.ij import IJ

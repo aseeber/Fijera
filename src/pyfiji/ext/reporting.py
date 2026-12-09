@@ -29,8 +29,7 @@ from typing import Any
 
 import numpy as np
 
-from pyfiji import __version__ as _PYFIJI_VERSION
-from pyfiji import api
+from pyfiji import __version__ as _PYFIJI_VERSION, api
 from pyfiji.ij1.image_plus import (
     COLOR_256,
     COLOR_RGB,
@@ -532,7 +531,7 @@ def build_bids_sidecar(
 
         shape = [int(d) for d in imp.planes.shape]
         if imp.image_type == COLOR_RGB:
-            shape = shape + [3]
+            shape = [*shape, 3]
         axes = "TZCYXS" if imp.image_type == COLOR_RGB else "TZCYX"
         dims = {
             "x": int(imp.width),

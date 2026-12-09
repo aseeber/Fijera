@@ -19,9 +19,9 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-import math
 from typing import Any
 
 import numpy as np
@@ -30,15 +30,15 @@ from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut, grayscale
 
 __all__ = [
-    "estimate_mixing_matrix",
-    "unmix_spectral",
-    "correct_bleedthrough",
-    "compute_fret_ratio",
-    "compute_fret_efficiency",
-    "FrapFitResult",
-    "fit_frap_recovery",
     "DecayFitResult",
+    "FrapFitResult",
+    "compute_fret_efficiency",
+    "compute_fret_ratio",
+    "correct_bleedthrough",
+    "estimate_mixing_matrix",
     "fit_exponential_decay",
+    "fit_frap_recovery",
+    "unmix_spectral",
 ]
 
 _EPS = 1e-12
@@ -460,7 +460,7 @@ def unmix_spectral(
     y_mat = y_sub.reshape(n_channels, -1)
 
     x_mat, rms = _unmix_pixel_matrix(y_mat, m_arr, method_norm, iters)
-    out_arr = x_mat.reshape((n_fluor,) + arr.shape[1:])
+    out_arr = x_mat.reshape((n_fluor, *arr.shape[1:]))
     return out_arr, rms
 
 
@@ -989,11 +989,11 @@ def fit_exponential_decay(
 
     amp_sum = sum(amps_sorted)
     if abs(amp_sum) > _EPS:
-        tau_weighted = sum(a * tv for a, tv in zip(amps_sorted, taus_sorted)) / amp_sum
+        tau_weighted = sum(a * tv for a, tv in zip(amps_sorted, taus_sorted, strict=False)) / amp_sum
     else:
         abs_sum = sum(abs(a) for a in amps_sorted)
         if abs_sum > _EPS:
-            tau_weighted = sum(abs(a) * tv for a, tv in zip(amps_sorted, taus_sorted)) / abs_sum
+            tau_weighted = sum(abs(a) * tv for a, tv in zip(amps_sorted, taus_sorted, strict=False)) / abs_sum
         else:
             tau_weighted = float(np.mean(taus_sorted))
 

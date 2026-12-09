@@ -17,7 +17,8 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 from __future__ import annotations
 
 import math
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
@@ -26,11 +27,11 @@ from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
 
 __all__ = [
-    "bilateral_filter_2d",
     "anisotropic_diffusion_2d",
-    "non_local_means_2d",
     "anscombe_denoise",
+    "bilateral_filter_2d",
     "extended_depth_of_field",
+    "non_local_means_2d",
 ]
 
 _EPS = 1e-12

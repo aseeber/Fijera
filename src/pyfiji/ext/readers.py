@@ -19,6 +19,7 @@ This module sits on the extension side of PyFiji's one-way import boundary:
 from __future__ import annotations
 
 import bz2
+import gzip
 import importlib
 import itertools
 import json
@@ -31,7 +32,6 @@ import struct
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
-import gzip
 from collections.abc import Sequence
 from typing import Any
 
@@ -1445,7 +1445,7 @@ def _extract_ngff_metadata(
                     if isinstance(tr, dict) and tr.get("type") == "scale":
                         scale = tr.get("scale") or []
                         if len(scale) == len(axes_names):
-                            scale_map = dict(zip(axes_names, scale))
+                            scale_map = dict(zip(axes_names, scale, strict=False))
                             px = _parse_positive_float(str(scale_map["X"])) if "X" in scale_map else None
                             py = _parse_positive_float(str(scale_map["Y"])) if "Y" in scale_map else None
                             pz = _parse_positive_float(str(scale_map["Z"])) if "Z" in scale_map else None
@@ -1528,7 +1528,7 @@ def _read_pure_zarr_v2_array(arr_dir: pathlib.Path) -> np.ndarray:
             return np.frombuffer(buf, dtype=dtype).reshape((), order=order).copy()
         return out
 
-    counts = [max(1, math.ceil(s / c)) for s, c in zip(shape, chunk_shape)]
+    counts = [max(1, math.ceil(s / c)) for s, c in zip(shape, chunk_shape, strict=False)]
     for idx in itertools.product(*(range(n) for n in counts)):
         rel = sep.join(str(k) for k in idx)
         chunk_file = arr_dir.joinpath(*rel.split("/")) if "/" in rel else arr_dir / rel
@@ -1536,7 +1536,7 @@ def _read_pure_zarr_v2_array(arr_dir: pathlib.Path) -> np.ndarray:
             continue
         raw = _decompress_bytes(chunk_file.read_bytes(), codec_id)
         chunk_arr = np.frombuffer(raw, dtype=dtype).reshape(chunk_shape, order=order)
-        slices = tuple(slice(k * c, min((k + 1) * c, s)) for k, c, s in zip(idx, chunk_shape, shape))
+        slices = tuple(slice(k * c, min((k + 1) * c, s)) for k, c, s in zip(idx, chunk_shape, shape, strict=False))
         sub_slices = tuple(slice(0, sl.stop - sl.start) for sl in slices)
         out[slices] = chunk_arr[sub_slices]
 
@@ -1629,7 +1629,7 @@ def _read_pure_zarr_v3_array(arr_dir: pathlib.Path) -> np.ndarray:
             return np.asarray(arr, dtype=native_dtype).copy()
         return out
 
-    counts = [max(1, math.ceil(s / c)) for s, c in zip(shape, chunk_shape)]
+    counts = [max(1, math.ceil(s / c)) for s, c in zip(shape, chunk_shape, strict=False)]
     for idx in itertools.product(*(range(n) for n in counts)):
         if enc_name == "default":
             parts = ["c"] + [str(k) for k in idx]
@@ -1640,7 +1640,7 @@ def _read_pure_zarr_v3_array(arr_dir: pathlib.Path) -> np.ndarray:
         if not chunk_file.is_file():
             continue
         chunk_arr = _decode_v3_chunk(chunk_file.read_bytes(), codecs, chunk_shape, dtype)
-        slices = tuple(slice(k * c, min((k + 1) * c, s)) for k, c, s in zip(idx, chunk_shape, shape))
+        slices = tuple(slice(k * c, min((k + 1) * c, s)) for k, c, s in zip(idx, chunk_shape, shape, strict=False))
         sub_slices = tuple(slice(0, sl.stop - sl.start) for sl in slices)
         out[slices] = chunk_arr[sub_slices]
 
@@ -1885,7 +1885,7 @@ def _dims_from_shape_axes(shape: list[int] | None, axes: str | None) -> dict[str
     if not shape:
         return dims
     if axes and len(axes) == len(shape):
-        for ax, size in zip(axes.upper(), shape):
+        for ax, size in zip(axes.upper(), shape, strict=False):
             val = int(size)
             if ax == "X":
                 dims["x"] = val
@@ -2087,9 +2087,9 @@ def _inspect_tiff_metadata(p: pathlib.Path) -> dict[str, Any]:
                 finterval = _parse_positive_float(ij_props.get("finterval"))
                 if finterval is not None:
                     pt = finterval
-                if "unit" in ij_props and ij_props["unit"]:
+                if ij_props.get("unit"):
                     unit = _normalize_unit(ij_props["unit"])
-                if "tunit" in ij_props and ij_props["tunit"]:
+                if ij_props.get("tunit"):
                     time_unit = ij_props["tunit"]
 
             tags = page0.tags

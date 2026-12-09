@@ -18,14 +18,13 @@ import numpy as np
 import tifffile
 
 from pyfiji.ext import readers
-from pyfiji.ij1 import composite_image, opener, roi_decoder
+from pyfiji.ij1 import opener, roi_decoder
 from pyfiji.ij1.color_processor import pack_rgb
 from pyfiji.ij1.file_info import FileInfo
 from pyfiji.ij1.ij import add_separator
 from pyfiji.ij1.image_plus import (
     BIT_DEPTH,
     COLOR_RGB,
-    DTYPE,
     GRAY8,
     GRAY16,
     GRAY32,
@@ -33,7 +32,7 @@ from pyfiji.ij1.image_plus import (
 )
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.lut import Lut, grayscale, inverting
-from pyfiji.ij1.virtual_stack import TYPE_FOR_BIT_DEPTH, VirtualStack
+from pyfiji.ij1.virtual_stack import VirtualStack
 
 __all__ = [
     "TiffVirtualStack",
@@ -242,7 +241,7 @@ class TiffVirtualStack(VirtualStack):
         """Close the underlying `tifffile.TiffFile` handle and clear cached planes."""
         self._state.close()
 
-    def __enter__(self) -> "TiffVirtualStack":
+    def __enter__(self) -> TiffVirtualStack:
         return self
 
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
@@ -365,7 +364,7 @@ class VirtualImagePlus(ImagePlus):
             if callable(close_fn):
                 close_fn()
 
-    def __enter__(self) -> "VirtualImagePlus":
+    def __enter__(self) -> VirtualImagePlus:
         return self
 
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:

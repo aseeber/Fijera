@@ -17,9 +17,9 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-import math
 from typing import Any
 
 import numpy as np
@@ -30,14 +30,14 @@ from pyfiji.ij1.roi import Roi
 
 __all__ = [
     "ColocResult",
-    "pearson_r",
-    "manders_coefficients",
-    "li_icq",
-    "costes_threshold",
-    "costes_significance",
-    "cytofluorogram",
-    "colocalize",
     "coloc_to_results_table",
+    "colocalize",
+    "costes_significance",
+    "costes_threshold",
+    "cytofluorogram",
+    "li_icq",
+    "manders_coefficients",
+    "pearson_r",
 ]
 
 
@@ -310,7 +310,7 @@ def _resolve_block_shape(
     for v in raw:
         if v < 1:
             raise ValueError(f"psf_radius entries must be >= 1; got {psf_radius!r}")
-    return tuple(min(v, dim) for v, dim in zip(raw, shape))
+    return tuple(min(v, dim) for v, dim in zip(raw, shape, strict=False))
 
 
 def _shuffle_ch2_blocks_unmasked(
@@ -320,7 +320,7 @@ def _shuffle_ch2_blocks_unmasked(
 ) -> np.ndarray:
     """Shuffle `arr2` in PSF-sized spatial blocks (plus remainder voxels) without a mask."""
     ndim = arr2.ndim
-    counts = tuple(dim // b for dim, b in zip(arr2.shape, block_shape))
+    counts = tuple(dim // b for dim, b in zip(arr2.shape, block_shape, strict=False))
     n_blocks = 1
     for c in counts:
         n_blocks *= c
@@ -330,7 +330,7 @@ def _shuffle_ch2_blocks_unmasked(
     while n_blocks < 2 and any(b > 1 for b in eff_b):
         max_axis = max(range(ndim), key=lambda ax: eff_b[ax])
         eff_b[max_axis] = max(1, eff_b[max_axis] // 2)
-        counts = tuple(dim // b for dim, b in zip(arr2.shape, eff_b))
+        counts = tuple(dim // b for dim, b in zip(arr2.shape, eff_b, strict=False))
         n_blocks = 1
         for c in counts:
             n_blocks *= c
@@ -338,7 +338,7 @@ def _shuffle_ch2_blocks_unmasked(
     if n_blocks < 2:
         return rng.permutation(arr2.ravel()).reshape(arr2.shape)
 
-    core_slices = tuple(slice(0, c * b) for c, b in zip(counts, eff_b))
+    core_slices = tuple(slice(0, c * b) for c, b in zip(counts, eff_b, strict=False))
     out = arr2.copy()
 
     if ndim == 2:
@@ -365,7 +365,7 @@ def _shuffle_ch2_blocks_unmasked(
         )
 
     # Shuffle any edge remainder voxels outside the full-block core so all pixels randomize.
-    if any(c * b < dim for c, b, dim in zip(counts, eff_b, arr2.shape)):
+    if any(c * b < dim for c, b, dim in zip(counts, eff_b, arr2.shape, strict=False)):
         rem_mask = np.ones(arr2.shape, dtype=bool)
         rem_mask[core_slices] = False
         rem_vals = out[rem_mask]
@@ -383,13 +383,13 @@ def _shuffle_ch2_blocks_masked(
 ) -> np.ndarray:
     """Shuffle `arr2[mask]` in PSF-sized interior blocks while keeping values strictly inside `mask`."""
     ndim = arr2.ndim
-    counts = tuple(dim // b for dim, b in zip(arr2.shape, block_shape))
+    counts = tuple(dim // b for dim, b in zip(arr2.shape, block_shape, strict=False))
     eff_b = list(block_shape)
     if any(c == 0 for c in counts):
-        eff_b = [min(b, dim) for b, dim in zip(eff_b, arr2.shape)]
-        counts = tuple(dim // b for dim, b in zip(arr2.shape, eff_b))
+        eff_b = [min(b, dim) for b, dim in zip(eff_b, arr2.shape, strict=False)]
+        counts = tuple(dim // b for dim, b in zip(arr2.shape, eff_b, strict=False))
 
-    core_slices = tuple(slice(0, c * b) for c, b in zip(counts, eff_b))
+    core_slices = tuple(slice(0, c * b) for c, b in zip(counts, eff_b, strict=False))
     full_block_indices: np.ndarray | None = None
 
     if all(c >= 1 for c in counts):

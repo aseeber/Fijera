@@ -24,9 +24,9 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-import math
 from typing import Any
 
 import numpy as np
@@ -38,15 +38,15 @@ from pyfiji.ij1.roi import RECTANGLE, Roi, get_mask
 
 __all__ = [
     "BleachCorrectionResult",
-    "TransientEvent",
     "TransientAnalysisResult",
-    "correct_bleaching",
-    "deflicker_stack",
-    "extract_roi_traces",
+    "TransientEvent",
     "compute_dff",
-    "detect_transients",
-    "deconvolve_calcium_ar1",
+    "correct_bleaching",
     "correlate_traces",
+    "deconvolve_calcium_ar1",
+    "deflicker_stack",
+    "detect_transients",
+    "extract_roi_traces",
 ]
 
 _EPS = 1e-12
@@ -422,13 +422,12 @@ def _fit_exponential_varpro(y: np.ndarray) -> tuple[float, float, float, float]:
     candidates = np.concatenate(([0.0], np.geomspace(k_lo, k_hi, 80)))
 
     best_idx = 0
-    best_a, best_c, best_sse = _eval_k(0.0)
+    best_a, _best_c, best_sse = _eval_k(0.0)
     for idx in range(1, len(candidates)):
-        a_cand, c_cand, sse_cand = _eval_k(float(candidates[idx]))
+        a_cand, _c_cand, sse_cand = _eval_k(float(candidates[idx]))
         if sse_cand < best_sse and a_cand > 0.0:
             best_sse = sse_cand
             best_a = a_cand
-            best_c = c_cand
             best_idx = idx
 
     if best_idx == 0 or best_a <= 0.0:

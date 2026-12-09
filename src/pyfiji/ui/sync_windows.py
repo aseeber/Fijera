@@ -55,9 +55,17 @@ widget: `ij1/sync_windows.display_changed` writes positions onto other `ImagePlu
 other slice change in this port does. It also arrives on the GUI thread already — its one
 publisher is a selector drag.
 """
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QGridLayout, QLabel,
-                               QListWidget, QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
+    QGridLayout,
+    QLabel,
+    QListWidget,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from pyfiji.ij1 import executer, image_plus, imagej, sync_windows
 from pyfiji.ij1.ij import IJ
