@@ -5004,7 +5004,8 @@ def _draw_string2(plane: Plane, text: str, cx: int, cy: int, size: int, style: s
         raise shortfall.NotTranscribed(
             f"no measured glyph coverage for {style} {size}px antialiased={arm_a}, or "
             f"a code point outside it in {text!r} -- src/pyfiji/ij1/glyph_pixels.txt carries "
-            f"sizes 9, 12, 14 and 18, which is narrower than font_advances.txt on purpose "
+            f"sizes 9, 12, 14, 15, 18 and 24, which is narrower than font_advances.txt on "
+            f"purpose "
             f"(a glyph's pixels are three orders of magnitude more than its box); extending "
             f"it means running tools/glyph_pixels_reference.js rather than interpolating")
     glyphs, _advance = placed
