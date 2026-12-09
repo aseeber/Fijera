@@ -132,7 +132,7 @@ class Lock:
         self.path = LOCKS / f"{kind}.lock"
         self._fd = None
 
-    def acquire(self) -> "Lock":
+    def acquire(self) -> Lock:
         LOCKS.mkdir(parents=True, exist_ok=True)
         while True:
             try:
@@ -144,7 +144,7 @@ class Lock:
                     raise Held(
                         f"the {self.kind} lock is held by pid {holder} ({self.path}). "
                         f"Two of these on one output file produce a table that looks "
-                        f"complete — #61. Wait, or kill that process.")
+                        f"complete — #61. Wait, or kill that process.") from None
                 print(f"taking over a stale {self.kind} lock (holder "
                       f"{holder!r} is not running)")
                 self.path.unlink(missing_ok=True)
@@ -306,7 +306,7 @@ def measured_need() -> dict[str, str]:
     out = {}
     for line in SESSION_NEED.read_text(encoding="utf-8").splitlines()[1:]:
         if line:
-            rel, outcome, _, _ = (line.split("\t") + ["", ""])[:4]
+            rel, outcome, _, _ = ([*line.split("\t"), "", ""])[:4]
             out[rel] = outcome
     return out
 

@@ -48,10 +48,18 @@ import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from pyfiji.ij1 import (byte_processor, image_plus, image_processor,  # noqa: E402
-                        image_stack, java_random, macro, new_image, strict_math)
-from pyfiji.ij1 import ij as ij_module                                              # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                               # noqa: E402
+from pyfiji.ij1 import (
+    byte_processor,
+    ij as ij_module,
+    image_plus,
+    image_processor,
+    image_stack,
+    java_random,
+    macro,
+    new_image,
+    strict_math,
+)
+from pyfiji.ij1.shortfall import NotTranscribed
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 REFERENCE = WAYFINDER / "new-image-reference.tsv"
@@ -199,7 +207,7 @@ def _volume(imp):
     then t, which is exactly C order over those axes — so a reshape is the flattening, and
     `image_plus.stack_index`'s own derivation is why (ADR 0007).
     """
-    nT, nZ, nC, h, w = imp.planes.shape
+    nT, nZ, nC, _h, _w = imp.planes.shape
     return np.stack([imp.plane(c=c + 1, z=z + 1, t=t + 1)
                      for t in range(nT) for z in range(nZ) for c in range(nC)])
 

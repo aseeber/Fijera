@@ -26,7 +26,7 @@ import sys
 import tempfile
 import time
 import tracemalloc
-from typing import Callable
+from collections.abc import Callable
 
 import numpy as np
 import tifffile
@@ -603,7 +603,7 @@ class MacroSpec:
     title: str
     setup: Callable[[pathlib.Path], None]
     ijm: str
-    check: Callable[["MacroRunResult"], tuple[bool, str]]
+    check: Callable[[MacroRunResult], tuple[bool, str]]
     fiji_compatible: bool = False
     compare_keys: tuple[str, ...] = ()
     compare_tol: float = 1e-3
@@ -827,7 +827,7 @@ def _setup_12(d: pathlib.Path) -> None:
     mask = np.zeros((100, 100), dtype=np.uint8)
     protein = np.full((100, 100), 10, dtype=np.uint8)
     intensities = (40, 140, 210, 50)  # 2 positive (>100), 2 negative
-    for (cx, cy, rad, _), inten in zip(centers, intensities):
+    for (cx, cy, rad, _), inten in zip(centers, intensities, strict=False):
         m = (xx - cx) ** 2 + (yy - cy) ** 2 <= rad * rad
         mask[m] = 255
         protein[m] = inten
@@ -987,7 +987,7 @@ def _check_21(r: MacroRunResult) -> tuple[bool, str]:
 
 
 def _setup_22(d: pathlib.Path) -> None:
-    yy, xx = np.mgrid[0:64, 0:96]
+    _yy, _xx = np.mgrid[0:64, 0:96]
     arr = np.full((64, 96), 20, dtype=np.uint8)
     arr[10:28, 12:40] = 200
     arr[36:54, 52:84] = 140
@@ -1188,7 +1188,7 @@ def _check_29(r: MacroRunResult) -> tuple[bool, str]:
 
 
 def _setup_30(d: pathlib.Path) -> None:
-    yy, xx = np.mgrid[0:96, 0:96]
+    _yy, xx = np.mgrid[0:96, 0:96]
     # Vertical Gaussian membrane stripe centered at x=48, sigma=5.0 -> theoretical FWHM = 11.774 px
     profile = 20.0 + 220.0 * np.exp(-((xx - 48.0) ** 2) / (2.0 * 5.0 ** 2))
     _write_tif(d / "psf_line.tif", _u8(profile))
@@ -1479,7 +1479,7 @@ def _setup_41(d: pathlib.Path) -> None:
     planes = []
     for t in range(2):
         for z in range(2):
-            for c, amp in enumerate((180, 120, 60)):
+            for _c, amp in enumerate((180, 120, 60)):
                 p = np.full((32, 32), 10 + t * 5 + z * 3, dtype=np.uint8)
                 p[spot] = amp
                 planes.append(p)
@@ -2153,6 +2153,7 @@ def _setup_64(d: pathlib.Path) -> None:
 def _check_64(r: MacroRunResult) -> tuple[bool, str]:
     import io
     import struct
+
     from PIL import Image
 
     re_slices = int(round(_f(r.metrics, "re_slices")))
@@ -2216,7 +2217,7 @@ def _setup_65(d: pathlib.Path) -> None:
     yy, xx = np.mgrid[0:112, 0:112]
     mask = np.zeros((112, 112), dtype=np.uint8)
     sig = np.full((112, 112), 18, dtype=np.uint8)
-    for idx, (cx, cy, val) in enumerate(((26, 28, 120), (80, 28, 160), (28, 82, 200), (82, 84, 240))):
+    for _idx, (cx, cy, val) in enumerate(((26, 28, 120), (80, 28, 160), (28, 82, 200), (82, 84, 240))):
         m = (xx - cx) ** 2 + (yy - cy) ** 2 <= 9 ** 2
         mask[m] = 255
         sig[m] = val
@@ -3897,7 +3898,7 @@ def _check_125(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_126(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY8
+    from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 
     hs_t = np.zeros((4, 1, 2, 24, 24), dtype=np.uint8)
     for t in range(4):
@@ -3932,7 +3933,7 @@ def _check_126(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_127(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY16
+    from pyfiji.ij1.image_plus import GRAY16, ImagePlus
 
     arr = np.zeros((3, 4, 3, 12, 12), dtype=np.uint16)
     for t in range(3):
@@ -4294,7 +4295,7 @@ def _check_139(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_140(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY8
+    from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 
     seq = d / "e2e_seq_140"
     seq.mkdir(parents=True, exist_ok=True)
@@ -4342,6 +4343,7 @@ def _jpeg_with_exif_orientation(arr: np.ndarray, orientation: int, endian: str =
     """Encode a JPEG and inject an APP1/Exif IFD0 Orientation (0x0112) segment."""
     import io
     import struct
+
     from PIL import Image
 
     buf = io.BytesIO()
@@ -4443,6 +4445,7 @@ def _build_synthetic_avi_frames(
 ) -> bytes:
     """Assemble a multi-frame RIFF/AVI file with 'hdrl' + 'movi' + 'idx1'."""
     import struct
+
     from pyfiji.ij1 import avi_reader as ar
 
     n_frames = len(frames_bytes)
@@ -4602,7 +4605,7 @@ def _check_144(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_145(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY16
+    from pyfiji.ij1.image_plus import GRAY16, ImagePlus
 
     arr = np.zeros((2, 1, 3, 24, 24), dtype=np.uint16)
     for t in range(2):
@@ -4861,6 +4864,7 @@ def _check_153(r: MacroRunResult) -> tuple[bool, str]:
 def _setup_154(d: pathlib.Path) -> None:
     import io
     import struct
+
     from PIL import Image
 
     # 1) 2-frame 4:2:2 YUY2 AVI (8x4)
@@ -5225,6 +5229,7 @@ def _check_162(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_163(d: pathlib.Path) -> None:
     import zipfile
+
     from pyfiji.ij1 import executer, functions as fn_mod, menus
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.macro_runner import Macro_Runner
@@ -5504,7 +5509,7 @@ def _check_166(r: MacroRunResult) -> tuple[bool, str]:
 def _setup_167(d: pathlib.Path) -> None:
     from pyfiji.ij1 import functions as fn_mod
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY8
+    from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 
     fn_mod.caps_lock_listener = lambda: True
 
@@ -5619,7 +5624,7 @@ def _check_169(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_170(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY16
+    from pyfiji.ij1.image_plus import GRAY16, ImagePlus
 
     n_frames = 6
     arr = np.zeros((n_frames, 1, 3, 32, 32), dtype=np.uint16)
@@ -5882,7 +5887,7 @@ def _check_176(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_177(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY8
+    from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 
     yy, xx = np.mgrid[0:64, 0:64]
     ch1 = np.full((64, 64), 18, dtype=np.uint8)
@@ -5917,12 +5922,12 @@ def _check_177(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_178(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY8
+    from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 
     yy, xx = np.mgrid[0:64, 0:64]
     nuc = np.full((64, 64), 10, dtype=np.uint8)
     sig = np.full((64, 64), 20, dtype=np.uint8)
-    for idx, (cx, cy, nuc_sig, cyto_sig) in enumerate(((18, 20, 220, 55), (46, 42, 60, 200))):
+    for _idx, (cx, cy, nuc_sig, cyto_sig) in enumerate(((18, 20, 220, 55), (46, 42, 60, 200))):
         dist2 = (xx - cx) ** 2 + (yy - cy) ** 2
         nuc[dist2 <= 5 ** 2] = 230
         sig[dist2 <= 5 ** 2] = nuc_sig
@@ -5952,7 +5957,7 @@ def _setup_179(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
     from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
 
-    yy, xx = np.mgrid[0:24, 0:48]
+    _yy, xx = np.mgrid[0:24, 0:48]
     frames = []
     for t in range(12):
         front_x = 8.0 + t * 2.5
@@ -5979,7 +5984,15 @@ def _check_179(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_180(d: pathlib.Path) -> None:
     import zipfile
-    from pyfiji.ij1 import executer, functions as fn_mod, generic_dialog, menus, open_dialog, plugin_filter
+
+    from pyfiji.ij1 import (
+        executer,
+        functions as fn_mod,
+        generic_dialog,
+        menus,
+        open_dialog,
+        plugin_filter,
+    )
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.macro_runner import Macro_Runner
 
@@ -6089,7 +6102,7 @@ def _check_180(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_181(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY16
+    from pyfiji.ij1.image_plus import GRAY16, ImagePlus
 
     yy, xx = np.mgrid[0:48, 0:48]
     ch1 = np.full((48, 48), 40.0, dtype=np.float64)
@@ -6155,7 +6168,7 @@ def _check_181(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_182(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY16
+    from pyfiji.ij1.image_plus import GRAY16, ImagePlus
 
     zz, yy, xx = np.mgrid[0:6, 0:32, 0:32]
     spot = np.exp(-((zz - 2.5) ** 2 / (2.0 * 1.2 ** 2) + (yy - 16) ** 2 / 12.0 + (xx - 16) ** 2 / 12.0))
@@ -6736,7 +6749,7 @@ def _check_193(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_194(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY16
+    from pyfiji.ij1.image_plus import GRAY16, ImagePlus
 
     n_frames = 8
     yy, xx = np.mgrid[0:32, 0:32]
@@ -6807,7 +6820,7 @@ def _check_194(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_195(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY16
+    from pyfiji.ij1.image_plus import GRAY16, ImagePlus
 
     yy, xx = np.mgrid[0:48, 0:48]
     bleach_spot = ((xx - 24) ** 2 + (yy - 24) ** 2) <= 5 ** 2
@@ -6852,7 +6865,7 @@ def _check_195(r: MacroRunResult) -> tuple[bool, str]:
 
 def _setup_196(d: pathlib.Path) -> None:
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY8
+    from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 
     yy, xx = np.mgrid[0:64, 0:64]
     c1 = np.full((64, 64), 10, dtype=np.uint8)
@@ -7027,7 +7040,7 @@ def _setup_199(d: pathlib.Path) -> None:
     from pyfiji.ext import deconvolution
     from pyfiji.ij1.calibration import Calibration
 
-    zz, yy, xx = np.mgrid[0:9, 0:32, 0:32]
+    _zz, _yy, _xx = np.mgrid[0:9, 0:32, 0:32]
     truth = np.full((9, 32, 32), 4.0, dtype=np.float64)
     truth[4, 16, 16] = 2500.0
     psf3 = deconvolution.gaussian_psf((5, 9, 9), sigma=(1.0, 1.4, 1.4))
@@ -7346,7 +7359,7 @@ def _setup_203(d: pathlib.Path) -> None:
     from pyfiji.ij1.calibration import Calibration
     from pyfiji.ij1.file_saver import FileSaver
 
-    zz, yy, xx = np.mgrid[0:14, 0:28, 0:28]
+    _zz, _yy, _xx = np.mgrid[0:14, 0:28, 0:28]
     lbl = np.zeros((14, 28, 28), dtype=np.uint16)
     # Object 1: physical cube 5um x 5um x 5um (high sphericity ~ 0.806)
     lbl[2:7, 4:14, 4:14] = 1
@@ -7409,7 +7422,7 @@ def _check_203(r: MacroRunResult) -> tuple[bool, str]:
 def _setup_204(d: pathlib.Path) -> None:
     from pyfiji.ij1.calibration import Calibration
     from pyfiji.ij1.file_saver import FileSaver
-    from pyfiji.ij1.image_plus import ImagePlus, GRAY32
+    from pyfiji.ij1.image_plus import GRAY32, ImagePlus
 
     s1 = np.array([0.75, 0.20, 0.05], dtype=np.float64)
     s2 = np.array([0.05, 0.30, 0.65], dtype=np.float64)
@@ -7600,7 +7613,7 @@ def _setup_207(d: pathlib.Path) -> None:
     y_mono = 30.0 + 800.0 * np.exp(-t / 2.4)
     y_bi = 25.0 + 600.0 * np.exp(-t / 0.6) + 400.0 * np.exp(-t / 3.2)
     lines = ["t,mono,bi"]
-    for ti, ym, yb in zip(t, y_mono, y_bi):
+    for ti, ym, yb in zip(t, y_mono, y_bi, strict=False):
         lines.append(f"{ti:.6f},{ym:.6f},{yb:.6f}")
     (d / "flim_207.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -7855,7 +7868,7 @@ def _setup_211(d: pathlib.Path) -> None:
     img2 += (200.0 * np.exp(-(((xx - 36.0) ** 2 + (yy - 36.0) ** 2) / (2.0 * 2.5 ** 2)))).astype(np.float32)
     FileSaver(api.from_numpy(img2, title="vessels2d_211.tif")).save_as_tiff(str(d / "vessels2d_211.tif"))
 
-    zz3, yy3, xx3 = np.mgrid[0:14, 0:28, 0:28]
+    zz3, yy3, _xx3 = np.mgrid[0:14, 0:28, 0:28]
     vol3 = (5.0 + 200.0 * np.exp(-(((zz3 - 7.0) ** 2 + (yy3 - 14.0) ** 2) / (2.0 * 1.4 ** 2)))).astype(np.float32)
     cal = Calibration(pixel_width=0.5, pixel_height=0.5, pixel_depth=0.5)
     cal.set_unit("um")
@@ -8402,7 +8415,7 @@ def _setup_220(d: pathlib.Path) -> None:
     FileSaver(api.from_numpy(t1, title="tile1_220.tif")).save_as_tiff(str(d / "tile1_220.tif"))
 
     # 3) Curved vessel for filaments
-    yyv, xxv = np.mgrid[0:24, 0:24]
+    _yyv, xxv = np.mgrid[0:24, 0:24]
     ves = np.full((24, 24), 5.0, dtype=np.float32)
     ves += (200.0 * np.exp(-((xxv - 12.0) ** 2) / (2.0 * 1.2 ** 2))).astype(np.float32)
     FileSaver(api.from_numpy(ves, title="vessel_220.tif")).save_as_tiff(str(d / "vessel_220.tif"))
@@ -9285,7 +9298,7 @@ def _check_233(r: MacroRunResult) -> tuple[bool, str]:
         and int(round(_f(r.metrics, "view_h"))) == 68
         and int(round(_f(r.metrics, "tif_ok"))) == 1
     )
-    return ok, f"iso_z=32, ortho_view=68x68, res_z=16"
+    return ok, "iso_z=32, ortho_view=68x68, res_z=16"
 
 
 def _setup_234(d: pathlib.Path) -> None:
@@ -9342,7 +9355,7 @@ def _setup_235(d: pathlib.Path) -> None:
     from pyfiji.ij1.calibration import Calibration
     from pyfiji.ij1.file_saver import FileSaver
 
-    zz, yy, xx = np.mgrid[0:24, 0:32, 0:32].astype(np.float64)
+    zz, yy, _xx = np.mgrid[0:24, 0:32, 0:32].astype(np.float64)
     # Tilted bright slab centered on z - 12 - 0.5*(y - 16) = 0
     dist = (zz - 12.0 - 0.5 * (yy - 16.0)) / math.sqrt(1.25)
     vol = (10.0 + 220.0 * np.exp(-(dist ** 2) / (2.0 * 1.5 ** 2))).astype(np.float32)
@@ -19373,7 +19386,7 @@ def run_single_macro(
             exc_err: str | None = None
             try:
                 Interpreter().run(src)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 exc_err = f"{type(exc).__name__}: {exc}"
             wall_ms = (time.perf_counter() - t0) * 1000.0
             peak_kb: float | None = None
@@ -19432,7 +19445,7 @@ def run_single_macro(
                 )
                 try:
                     passed, detail = spec.check(tmp_res)
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     passed = False
                     detail = f"check failed: {type(exc).__name__}: {exc}"
 

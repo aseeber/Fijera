@@ -47,7 +47,6 @@ import argparse
 import hashlib
 import pathlib
 import re
-import sys
 
 import numpy as np
 
@@ -81,7 +80,7 @@ def _rows(path: pathlib.Path) -> list[dict[str, str]]:
             continue
         cells = line.split("\t")
         cells += [""] * (len(head) - len(cells))
-        out.append(dict(zip(head, cells)))
+        out.append(dict(zip(head, cells, strict=False)))
     return out
 
 
@@ -214,7 +213,7 @@ def check() -> bool:
         else:
             print(f"  {case:<9} band {stored:>3} = {terms}")
 
-        top, left, bot, right = insets(geo(case, "window insets", table))
+        top, left, bot, _right = insets(geo(case, "window insets", table))
         _, _, _, canvas_h = bounds(geo(case, "canvas bounds", table))
         predicted = top + bot + 2 * vgap(table) + canvas_h + again
         actual = bounds(geo(case, "window bounds", table))[3]
@@ -348,7 +347,7 @@ def main() -> int:
     print()
     print(f"{'case':<9} {'image':<22} {'sel':>3} {'band':>5} {'frame':>12}  subtitle")
     for case in CASES:
-        x, y, w, h = bounds(geo(case, "window bounds", table))
+        _x, _y, w, h = bounds(geo(case, "window bounds", table))
         print(f"{case:<9} {geo(case, 'image', table):<22}"
               f" {geo(case, 'selector count', table):>3}"
               f" {geo(case, 'sliderHeight field', table):>5}"

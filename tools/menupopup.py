@@ -192,6 +192,7 @@ fade.
 import csv
 import ctypes as C
 import ctypes.wintypes as W
+import itertools
 import os
 import sys
 import time
@@ -723,7 +724,7 @@ def capture_submenu(timeout=180.0, out=sys.stdout):
     if len(found) != 1:
         print(f"  expected exactly one popup, found {len(found)}", file=out)
         return None
-    phwnd, prect = found[0]
+    phwnd, _prect = found[0]
     index = submenu_parent_index(u32.SendMessageW(phwnd, MN_GETHMENU, 0, 0))
     if index is None:
         print("  that popup has no MF_POPUP item to open", file=out)
@@ -756,7 +757,7 @@ def capture_submenu(timeout=180.0, out=sys.stdout):
              max(parent[1][3], child[1][3]) + REFERENCE_MARGIN)
     canvas = np.full((union[3] - union[1], union[2] - union[0], 3),
                      fiji_menubar.POPUP_BACKGROUND, np.uint8)
-    for measured, (_, rect) in zip(result[:2], (parent, child)):
+    for measured, (_, rect) in zip(result[:2], (parent, child), strict=False):
         dc = measured["window_dc"]
         if dc is None or not dc.any():
             canvas = None
@@ -877,8 +878,7 @@ def capture_accel_probe(items=ACCEL_ITEMS, margin=REFERENCE_MARGIN):
     """
     # Imported here rather than at module scope so the rest of this module keeps
     # working when `tools/` is not on the path -- the tests import neither.
-    from menuband import (DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _WNDCLASSW,
-                          _arial_hfont)
+    from menuband import _WNDCLASSW, DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _arial_hfont
     k32 = C.WinDLL("kernel32", use_last_error=True)
     u32.CreateWindowExW.restype = W.HWND
     u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, C.c_int,
@@ -1048,8 +1048,7 @@ def probe_submenu(at, sub_items=SUBMENU_ITEMS, out=sys.stdout):
     dispatched inside `TrackPopupMenu`'s own modal loop -- the same messages the Fiji
     driver uses, here going to a window we created.
     """
-    from menuband import (DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _WNDCLASSW,
-                          _arial_hfont)
+    from menuband import _WNDCLASSW, DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _arial_hfont
     k32 = C.WinDLL("kernel32", use_last_error=True)
     u32.CreateWindowExW.restype = W.HWND
     u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, C.c_int,
@@ -1290,8 +1289,8 @@ def report_accel(measured, out=sys.stdout):
           f"{fiji_menubar.popup_width_pad(separator=True)}"
           f" = {want}   granted {client}   "
           f"{'agree' if client == want else 'DISAGREE'}", file=out)
-    print(f"  -- so the pad survives an accelerator; #20 measured it on a popup with a "
-          f"separator too, and --width-probe is where the two terms come from", file=out)
+    print("  -- so the pad survives an accelerator; #20 measured it on a popup with a "
+          "separator too, and --width-probe is where the two terms come from", file=out)
     heights = sorted({h for _, k, _, _, _, h in measured["items"] if k == "item"})
     print(f"  item heights {heights}   "
           f"{'agree' if heights == [fiji_menubar.POPUP_ITEM_H] else 'DISAGREE'}",
@@ -1462,7 +1461,7 @@ def click_bar_item(item, hwnd):
     flags = (MOUSEEVENTF_MOVE | base, MOUSEEVENTF_LEFTDOWN | base,
              MOUSEEVENTF_LEFTUP | base)
     buf = (INPUT * len(flags))()
-    for slot, flag in zip(buf, flags):
+    for slot, flag in zip(buf, flags, strict=False):
         slot.type = INPUT_MOUSE
         slot.mi = MOUSEINPUT(int((x - origin[0]) * 65535 / (span[0] - 1)),
                              int((y - origin[1]) * 65535 / (span[1] - 1)), 0, flag, 0, None)
@@ -1570,8 +1569,7 @@ def capture_dropdown_probe(index=2, at=(40, 40), items=None, bar=None, rows=None
     # width, so the default path stays literally #25's and the sweep's Fiji-shaped bar
     # subtracts `ITEM_PADDING_X` itself rather than this instrument re-deriving it.
     bar = bar or tuple((label, fiji_menubar.LABEL_WIDTHS[label]) for label in BAR_LABELS)
-    from menuband import (DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _WNDCLASSW,
-                          _arial_hfont)
+    from menuband import _WNDCLASSW, DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _arial_hfont
     k32 = C.WinDLL("kernel32", use_last_error=True)
     u32.CreateWindowExW.restype = W.HWND
     u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, C.c_int,
@@ -1774,8 +1772,8 @@ def report_dropdown_probe(out=sys.stdout):
         size = (pw[2] - pw[0], pw[3] - pw[1])
         want = fiji_menubar.dropdown_origin(item, size, mon)
         verdict = dropdown_probe_verdict(name, item, pw[:2], want)
-        print(f"  {name:14} item {str(item):26} popup {str(pw):26} "
-              f"{size[0]}x{size[1]}  rule {str(want):14} {verdict}", file=out)
+        print(f"  {name:14} item {item!s:26} popup {pw!s:26} "
+              f"{size[0]}x{size[1]}  rule {want!s:14} {verdict}", file=out)
     print("\n  (the bar item rect Windows reports is the 19 px band, which is what\n"
           "   `dropdown_origin` takes -- not the 20 px footprint Qt measures)", file=out)
     print("  (`fits neither` is EXPECTED to diverge: the rule is Fiji's, whose drop-down\n"
@@ -1794,7 +1792,7 @@ def report_dropdown_probe(out=sys.stdout):
 #: `WM_MEASUREITEM`, not from the string, so relabelling costs the measurement nothing.
 FIJI_SHAPED_BAR = tuple(zip("ABCDEFGH",
                             (w - fiji_menubar.ITEM_PADDING_X
-                             for w in fiji_menubar.ITEM_WIDTHS)))
+                             for w in fiji_menubar.ITEM_WIDTHS), strict=False))
 FIJI_PARKED_AT = (1552, 1137)
 #: `Plugins`: bar index 5, 47 rows with separators at 7 and 40, and a 180 px widest request,
 #: which is what makes the popup 216 px wide and 1194 px tall -- Fiji's own numbers.
@@ -1858,8 +1856,8 @@ def sweep_dropdown(case, out=sys.stdout):
     row = {"case": name, "how": how, "item": item, "size": size, "at": pw[:2],
            "edge": edge, "rule": fiji_menubar.dropdown_origin(item, size, mon),
            "monitor": mon}
-    print(f"  {name:33}{how:11} item {str(item):26} {size[0]}x{size[1]:<5} "
-          f"at {str(pw[:2]):13} {edge:5} edge   rule {row['rule']}", file=out)
+    print(f"  {name:33}{how:11} item {item!s:26} {size[0]}x{size[1]:<5} "
+          f"at {pw[:2]!s:13} {edge:5} edge   rule {row['rule']}", file=out)
     return row
 
 
@@ -1872,8 +1870,8 @@ def report_dropdown_sweep(out=sys.stdout, path=DROPDOWN_SWEEP_TSV):
     next session as a question nobody asked.
     """
     print("\nDROP-DOWN PLACEMENT SWEEP -- one variable at a time (#108)", file=out)
-    print(f"  Fiji put its 216x1194 `Plugins` drop-down at (1886, 246) off the item\n"
-          f"  (1824,1168)-(1886,1187): the item's RIGHT edge, and the monitor's bottom.",
+    print("  Fiji put its 216x1194 `Plugins` drop-down at (1886, 246) off the item\n"
+          "  (1824,1168)-(1886,1187): the item's RIGHT edge, and the monitor's bottom.",
           file=out)
     rows = [sweep_dropdown(case, out) for case in DROPDOWN_SWEEP_CASES]
     columns = ("case", "how", "item", "size", "at", "edge", "rule", "monitor")
@@ -2339,7 +2337,7 @@ def report_dropdown_drive(measured, out=sys.stdout, path=DROPDOWN_DRIVE_TSV):
     # happened. That is a property of the install rather than of the code, so it is
     # checked here on every run instead of being argued once.
     launched = [r for r in rows if r["case"] == "as launched" and r.get("size")]
-    adjacent = [(a["menu"], b["menu"]) for a, b in zip(launched, launched[1:])
+    adjacent = [(a["menu"], b["menu"]) for a, b in itertools.pairwise(launched)
                 if a["popup"] == b["popup"]]
     print(f"  {len(launched)} of {len(BAR_LABELS)} bar items opened; adjacent pairs "
           f"sharing a drop-down rect: {adjacent or 'none'}", file=out)
@@ -2371,7 +2369,7 @@ def dropdown_branch(item, size, screen):
     return "above" if item[1] - size[1] >= screen[1] else "fits neither"
 
 
-def bar_index_of(hwnd, phwnd, count=len(BAR_LABELS)):
+def bar_index_of(hwnd, phwnd, count=None):
     """Which bar item this open popup belongs to, by `HMENU` and by nothing else.
 
     Returns the index, or None for a popup that is not one of the frame's own drop-downs --
@@ -2381,6 +2379,7 @@ def bar_index_of(hwnd, phwnd, count=len(BAR_LABELS)):
     (`docs/wayfinder/menu-geometry.md` §3). The mask is the signedness rule from
     `_await_popup`.
     """
+    count = len(BAR_LABELS) if count is None else count
     got = u32.SendMessageW(phwnd, MN_GETHMENU, 0, 0) & 0xFFFFFFFFFFFFFFFF
     bar = u32.GetMenu(hwnd)
     for index in range(count):
@@ -2424,7 +2423,7 @@ def clicked_park_round(hwnd, hmenu, park, why, deadline, grace=12.0, out=sys.std
               "driven": [], "clicked": []}
     print(f"\n=== PARK {frame[:2]}   {why}", file=out)
     print(f"monitor {round_['monitor']}   work area {round_['work']}", file=out)
-    for label, r in zip(BAR_LABELS, round_["items"]):
+    for label, r in zip(BAR_LABELS, round_["items"], strict=False):
         print(f"  {label:9} {r}  w={r[2] - r[0]}", file=out)
     print("\nCONTROLS -- all eight by message, nobody at the desk:", file=out, flush=True)
     for index in range(len(BAR_LABELS)):
@@ -2804,7 +2803,7 @@ def watch_fiji_dropdown(timeout=900.0, grace=10.0, out=sys.stdout):
                         for i in range(len(BAR_LABELS))],
               "popups": []}
     print("Fiji's own menu bar:", file=out)
-    for label, r in zip(BAR_LABELS, result["items"]):
+    for label, r in zip(BAR_LABELS, result["items"], strict=False):
         print(f"  {label:9} {r}  w={r[2]-r[0]} h={r[3]-r[1]}", file=out)
     print("  pinned ITEM_WIDTHS "
           f"{fiji_menubar.ITEM_WIDTHS}   BAND_HEIGHT {fiji_menubar.BAND_HEIGHT}",
@@ -2836,7 +2835,7 @@ def watch_fiji_dropdown(timeout=900.0, grace=10.0, out=sys.stdout):
 def report_fiji_dropdown(measured, out=sys.stdout):
     """Every drop-down the person opened, against `fiji_menubar.dropdown_origin`."""
     print("\nDROP-DOWN PLACEMENT -- Fiji's own menu bar", file=out)
-    items = dict(zip(measured["labels"], measured["items"]))
+    items = dict(zip(measured["labels"], measured["items"], strict=False))
     for i, p in enumerate(measured["popups"]):
         pw, mon = p["window"], p["monitor"]
         size = (pw[2] - pw[0], pw[3] - pw[1])
@@ -2917,8 +2916,7 @@ def capture_scroll_probe(count, separators=(), at=(240, 40)):
     request AWT makes — `MF_OWNERDRAW`, `MeasureSelf`'s height — so Windows takes the
     same path it takes for Fiji, which `--scroll` then confirms at rung 1.
     """
-    from menuband import (DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _WNDCLASSW,
-                          _arial_hfont)
+    from menuband import _WNDCLASSW, DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _arial_hfont
     k32 = C.WinDLL("kernel32", use_last_error=True)
     u32.CreateWindowExW.restype = W.HWND
     u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, C.c_int,
@@ -3130,8 +3128,7 @@ def width_cases():
                                     if key else None))
              for lab, key, shift, _ in ACCEL_ITEMS if lab != "-"]
     cases = [
-        ("nine labels, one separator", _width_spec(WIDTH_ITEMS[:4] + ("-",)
-                                                   + WIDTH_ITEMS[4:]),
+        ("nine labels, one separator", _width_spec((*WIDTH_ITEMS[:4], "-", *WIDTH_ITEMS[4:])),
          "what #20 measured: 111 -> 147"),
         ("nine labels, no separator", _width_spec(WIDTH_ITEMS),
          "the same request, 22 px narrower -- the pair that isolates the term"),
@@ -3139,16 +3136,16 @@ def width_cases():
          _width_spec(WIDTH_ITEMS[:1] + ("-",) * 5 + WIDTH_ITEMS[1:]),
          "per popup and not per separator"),
         ("three wide labels", _width_spec(WIDTH_WIDE), "155 -> 169"),
-        ("...and a separator", _width_spec(WIDTH_WIDE + ("-",)),
+        ("...and a separator", _width_spec((*WIDTH_WIDE, "-",)),
          "the same 22 at a different magnitude, so it widens rather than floors"),
         ("...and a STRING row instead",
-         _width_spec(WIDTH_WIDE) + [dict(label="x", kind="string")],
+         [*_width_spec(WIDTH_WIDE), dict(label="x", kind="string")],
          "the real predicate: any row Windows measures itself"),
         ("...and an MF_POPUP item",
-         _width_spec(WIDTH_WIDE) + [dict(label="Adjust", sub=list(WIDTH_WIDE))],
+         [*_width_spec(WIDTH_WIDE), dict(label="Adjust", sub=list(WIDTH_WIDE))],
          "the arrow column ruled out"),
         ("...and a checked item",
-         _width_spec(WIDTH_WIDE) + [dict(label="Size...", checked=True)],
+         [*_width_spec(WIDTH_WIDE), dict(label="Size...", checked=True)],
          "the check column ruled out"),
         ("...and twelve more rows", _width_spec(WIDTH_WIDE + WIDTH_ITEMS + WIDTH_ITEMS[:5]),
          "the row count ruled out"),
@@ -3178,8 +3175,7 @@ def capture_width_probe(spec, at=(240, 240), sub_at=None):
     a separator" against "is a submenu" -- the one confound Fiji's own two popups cannot
     separate, since they differ in both at once.
     """
-    from menuband import (DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _WNDCLASSW,
-                          _arial_hfont)
+    from menuband import _WNDCLASSW, DRAWITEMSTRUCT, MEASUREITEMSTRUCT, WNDPROC, _arial_hfont
     k32 = C.WinDLL("kernel32", use_last_error=True)
     u32.CreateWindowExW.restype = W.HWND
     u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, C.c_int,
@@ -3329,8 +3325,7 @@ def report_width_probe(out=sys.stdout):
           file=out)
     for parent_sep in (False, True):
         for child_sep in (False, True):
-            parent = (_width_spec(WIDTH_ITEMS + (("-",) if parent_sep else ()))
-                      + [dict(label="Adjust",
+            parent = ([*_width_spec(WIDTH_ITEMS + (("-",) if parent_sep else ())), dict(label="Adjust",
                               sub=list(WIDTH_WIDE) + (["-"] if child_sep else []))])
             got = capture_width_probe(parent, sub_at=len(parent) - 1)
             name = (f"parent {'sep' if parent_sep else '---'}, "
@@ -3432,10 +3427,10 @@ def render_fiji_window_rows():
     from PySide6.QtGui import QImage
     from PySide6.QtWidgets import QApplication
 
+    from pyfiji.ij1 import menus as ij1_menus
     from pyfiji.ui.fonts import ij_font
     from pyfiji.ui.menu import Ij1Menu
     from pyfiji.ui.menu_style import Ij1MenuStyle
-    from pyfiji.ij1 import menus as ij1_menus
     QApplication.instance() or QApplication([])
     style = Ij1MenuStyle()
     menu = Ij1Menu("Window")

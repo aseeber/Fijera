@@ -516,7 +516,7 @@ def digest_short(slices: list) -> str:
     """`stackDigest` over a 16-bit stack: sha256 of the big-endian shorts, first four bytes."""
     md = hashlib.sha256()
     for px in slices:
-        md.update(struct.pack(">%dH" % len(px), *px))
+        md.update(struct.pack(f">{len(px)}H", *px))
     return md.hexdigest()[:8]
 
 
@@ -571,7 +571,7 @@ def eight_bit() -> dict:
 
 # ------------------------------------------------------------------ the tables
 def rows(path: pathlib.Path = EFFECTS) -> list:
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle, delimiter="\t"))
 
 
@@ -582,8 +582,7 @@ def _git_show(relative: str) -> str:
         proc = subprocess.run(["git", "show", OLD_REF + ":" + relative],
                               cwd=str(ROOT), capture_output=True, encoding="utf-8")
         if proc.returncode or not proc.stdout:
-            raise Refusal("could not read %s at %s: %s"
-                          % (relative, OLD_REF, (proc.stderr or "")[:200]))
+            raise Refusal(f"could not read {relative} at {OLD_REF}: {(proc.stderr or '')[:200]}")
         _CACHE[key] = proc.stdout
     return _CACHE[key]
 
@@ -595,7 +594,7 @@ def old_rows() -> list:
 
 
 def env(path: pathlib.Path) -> dict:
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         return {r["what"]: r["value"] for r in csv.DictReader(handle, delimiter="\t")}
 
 
@@ -611,14 +610,14 @@ def resume_boundaries() -> dict:
     zero, or the current reference has a resume boundary of its own and its cells are not one JVM's.
     """
     out = {"old": int(old_env()[RESUMED])}
-    for half, path in zip("ab", ENV_HALVES):
+    for half, path in zip("ab", ENV_HALVES, strict=False):
         out[half] = int(env(path)[RESUMED])
     return out
 
 
 def census_labels() -> set:
     """The labels `cell_reproducibility` records as not reproducing across two sweeps."""
-    with io.open(CENSUS, encoding="utf-8", newline="") as handle:
+    with open(CENSUS, encoding="utf-8", newline="") as handle:
         return {r["label"] for r in csv.DictReader(handle, delimiter="\t")
                 if r["reproduces"] == "no"}
 
@@ -639,7 +638,7 @@ def experiment() -> dict:
                       "positional comparison the experiment rests on is not available")
     boundary = resume_boundaries()["old"]
     moved, tail = [], 0
-    for i, (a, b) in enumerate(zip(old, new)):
+    for i, (a, b) in enumerate(zip(old, new, strict=False)):
         if i + 1 <= boundary:
             continue
         tail += 1
@@ -659,9 +658,8 @@ def sources() -> dict:
     """`{simple class name: text}` over the pinned tree. Raises if the tree is not unpacked."""
     if "sources" not in _CACHE:
         if not TREE.is_dir():
-            raise Refusal("no ij1 source tree at %s; unpack build/ij1src/ij154p.tar.gz"
-                          % TREE.relative_to(ROOT).as_posix())
-        _CACHE["sources"] = {p.stem: io.open(p, encoding="utf-8", errors="replace").read()
+            raise Refusal(f"no ij1 source tree at {TREE.relative_to(ROOT).as_posix()}; unpack build/ij1src/ij154p.tar.gz")
+        _CACHE["sources"] = {p.stem: open(p, encoding="utf-8", errors="replace").read()
                              for p in TREE.rglob("*.java")}
     return _CACHE["sources"]
 
@@ -939,7 +937,7 @@ def dispatch_split() -> dict:
                 ghost += 1
         for method, args in sorted(dispatch_map(simple, body).items()):
             if len(args) > 1:
-                collapsed.append("%s.%s" % (simple, method))
+                collapsed.append(f"{simple}.{method}")
     return {"declared": declared, "ghost": ghost, "collapsed": tuple(sorted(collapsed))}
 
 
@@ -978,7 +976,7 @@ def adr_figures(path: pathlib.Path | None = None) -> dict:
     if not path.exists():
         return {}
     out = {}
-    for line in io.open(path, encoding="utf-8", errors="replace").read().split("\n"):
+    for line in open(path, encoding="utf-8", errors="replace").read().split("\n"):
         if not line.startswith("|") or not line.rstrip().endswith("|"):
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
@@ -1040,12 +1038,13 @@ def checkbox_writes(table: list | None = None) -> list:
             args = dispatch.get(method) or frozenset()
             arg = "+".join(sorted(args)) if args else None
             writers = _carriers(mine, args) if args else []
+            site_line = body[:pos].count("\n") + 1
             out.append({
                 "klass": klass,
                 "owner": owner,
                 "field": field,
-                "target": "%s.%s" % (owner, field),
-                "site": "%s.java:%d" % (simple, body[:pos].count("\n") + 1),
+                "target": f"{owner}.{field}",
+                "site": f"{simple}.java:{site_line}",
                 "method": method,
                 "arg": arg if arg is not None else "",
                 "default": statics[(owner, field)],
@@ -1097,7 +1096,7 @@ def escapes_to_prefs(write: dict) -> bool:
     for match in _PREFS_SET.finditer(window):
         var = match.group(1)
         for line in window.split("\n"):
-            if write["field"] in line and re.search(r"\b%s\b" % re.escape(var), line) \
+            if write["field"] in line and re.search(rf"\b{re.escape(var)}\b", line) \
                     and "Prefs.set(" not in line:
                 return True
     return False
@@ -1141,7 +1140,7 @@ def build() -> list:
     # write actually moved. `findings()`'s `residue` clause is what holds it to being one row --
     # asserting that here would make the clause untestable, which is a clause nothing can tell
     # from a deletion.
-    residue = {label for _, label, _ in exp["residue"]}
+    _residue = {label for _, label, _ in exp["residue"]}
     out = []
     for write in changing(checkbox_writes(table)):
         scope = scope_of(write)
@@ -1210,14 +1209,14 @@ def render(entries: list) -> str:
 
 
 def committed(path: pathlib.Path = ASSET) -> list:
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle, delimiter="\t"))
 
 
 def write() -> int:
     entries = build()
-    io.open(ASSET, "w", encoding="utf-8", newline="\n").write(render(entries))
-    print("wrote %s  (%d writes)" % (ASSET.relative_to(ROOT).as_posix(), len(entries)))
+    open(ASSET, "w", encoding="utf-8", newline="\n").write(render(entries))
+    print(f"wrote {ASSET.relative_to(ROOT).as_posix()}  ({len(entries)} writes)")
     return 0
 
 
@@ -1235,7 +1234,7 @@ def spelled() -> list:
             out.append((name, phrase, None))
             continue
         out.append((name, phrase,
-                    phrase in io.open(path, encoding="utf-8", errors="replace").read()))
+                    phrase in open(path, encoding="utf-8", errors="replace").read()))
     return out
 
 
@@ -1262,49 +1261,46 @@ def report() -> str:
     n = counts(entries)
     arm = eight_bit()
     bounds = resume_boundaries()
-    out = ["static-writers: %d checkbox writes to a static across the reference's classes; "
-           "%d are the" % (n["writes"], n["identity"]),
-           "identity because the static already defaulted to false. %d change something, over %d "
-           "classes," % (n["changing"], n["classes"]),
-           "and %d of those escape the row that made them." % n["outliving"], ""]
+    out = [f"static-writers: {n['writes']} checkbox writes to a static across the reference's classes; "
+           f"{n['identity']} are the",
+           f"identity because the static already defaulted to false. {n['changing']} change something, over {n['classes']} "
+           f"classes,",
+           f"and {n['outliving']} of those escape the row that made them.", ""]
     out.append("THE MEASUREMENT, from the bytes and with no launch:")
-    out.append("  %-14s -> %s   before-value %s, reproduced from the same model"
-               % ("doScaling=true", arm[True], arm["before"]))
-    out.append("  %-14s -> %s   %s" % ("doScaling=false", arm[False],
-                                       "every pixel clamped to 255" if arm["flat"] else "?"))
+    out.append(f"  {'doScaling=true'!s:<14} -> {arm[True]}   before-value {arm['before']}, reproduced from the same model")
+    out.append(f"  {'doScaling=false'!s:<14} -> {arm[False]}   {('every pixel clamped to 255' if arm['flat'] else '?')}")
     out.append("")
-    out.append("THE EXPERIMENT nobody designed: the replaced reference resumed after %d rows, so "
-               "its" % bounds["old"])
-    out.append("last launch never ran the writers before that point. %d rows were measured under "
-               "two" % n["tail"])
-    out.append("values of those flags; %d pixel cells moved; %d survives subtracting "
-               "cell_reproducibility's" % (n["moved"], n["residue"]))
-    out.append("census of cells that do not reproduce. Both halves of the current reference read "
-               "%d there," % bounds["a"])
+    out.append(f"THE EXPERIMENT nobody designed: the replaced reference resumed after {bounds['old']} rows, so "
+               f"its")
+    out.append(f"last launch never ran the writers before that point. {n['tail']} rows were measured under "
+               f"two")
+    out.append(f"values of those flags; {n['moved']} pixel cells moved; {n['residue']} survives subtracting "
+               f"cell_reproducibility's")
+    out.append(f"census of cells that do not reproduce. Both halves of the current reference read "
+               f"{bounds['a']} there,")
     out.append("which is what makes their cells one JVM's.")
     out.append("")
     for verdict in VERDICTS:
         mine = [e for e in entries if e["verdict"] == verdict]
         if not mine:
             continue
-        out.append("  %s  (%d)" % (verdict, len(mine)))
+        out.append(f"  {verdict}  ({len(mine)})")
         for e in mine:
-            out.append("      %-24s %-34s %-26s +%d rows"
-                       % (e["writer"][:23], e["target"], e["site"], int(e["rows_after"])))
+            out.append(f"      {e['writer'][:23]!s:<24} {e['target']!s:<34} {e['site']!s:<26} +{int(e['rows_after'])} rows")
         out.append("")
     reading = regex_reading()
     split = dispatch_split()
     out.append("THE ATTRIBUTION, and #233's three closed channels: the superseded regex reading "
                "of")
-    out.append("which method a line is in makes %d matches over these classes, %d of them not a "
-               "method" % (reading["matches"], reading["bogus"]))
-    out.append("at all and %d beyond what a keyword list could refuse; the two readings disagree "
-               "about" % reading["unfiltered"])
-    out.append("%d of the %d writes, and %d bogus name is also a dispatch key. Of the raw dispatch "
-               "map's" % (reading["moved"], n["writes"], reading["collisions"]))
-    out.append("%d entries, %d name no method their class declares. Reached from more than one "
-               "arg:" % (split["declared"] + split["ghost"], split["ghost"]))
-    out.append("  %s" % (", ".join(split["collapsed"]) or "none"))
+    out.append(f"which method a line is in makes {reading['matches']} matches over these classes, {reading['bogus']} of them not a "
+               f"method")
+    out.append(f"at all and {reading['unfiltered']} beyond what a keyword list could refuse; the two readings disagree "
+               f"about")
+    out.append(f"{reading['moved']} of the {n['writes']} writes, and {reading['collisions']} bogus name is also a dispatch key. Of the raw dispatch "
+               f"map's")
+    out.append(f"{split['declared'] + split['ghost']} entries, {split['ghost']} name no method their class declares. Reached from more than one "
+               f"arg:")
+    out.append(f"  {', '.join(split['collapsed']) or 'none'}")
     out.append("")
     out.append("A write absent from this census is not certified harmless: the scan is one level "
                "deep,")
@@ -1317,15 +1313,15 @@ def arm_report() -> str:
     arm = eight_bit()
     table = {r["label"]: r for r in rows()}
     committed_after = _PX.search(table[MEASURED_ROW]["obs_b"])
-    out = ["The arithmetic for %r on specimen b, with no Fiji:" % MEASURED_ROW, ""]
-    out.append("  input digest committed by the reference   %s" % committed_after.group(1))
-    out.append("  input digest this model computes          %s" % arm["before"])
+    out = [f"The arithmetic for {MEASURED_ROW!r} on specimen b, with no Fiji:", ""]
+    out.append(f"  input digest committed by the reference   {committed_after.group(1)}")
+    out.append(f"  input digest this model computes          {arm['before']}")
     out.append("")
-    out.append("  doScaling=true   %s" % arm[True])
-    out.append("  doScaling=false  %s" % arm[False])
+    out.append(f"  doScaling=true   {arm[True]}")
+    out.append(f"  doScaling=false  {arm[False]}")
     out.append("")
-    out.append("  the committed after-value                 %s" % committed_after.group(2))
-    out.append("  every unscaled pixel clamps to 255        %s" % arm["flat"])
+    out.append(f"  the committed after-value                 {committed_after.group(2)}")
+    out.append(f"  every unscaled pixel clamps to 255        {arm['flat']}")
     return "\n".join(out)
 
 
@@ -1440,7 +1436,7 @@ def findings(entries: list | None = None) -> list:
 
     shadowed = []
     statics = boolean_statics(sources())
-    for klass, mine in sorted(labels_by_class().items()):
+    for klass, _mine in sorted(labels_by_class().items()):
         simple = klass.rsplit(".", 1)[-1]
         body = sources().get(simple)
         if body is None:
@@ -1455,8 +1451,7 @@ def findings(entries: list | None = None) -> list:
             if "." in target or (simple, target) not in statics:
                 continue
             if _shadowed(body, target, match.start()):
-                shadowed.append("%s.java:%d" % (klass.rsplit(".", 1)[-1],
-                                                body[:match.start()].count(_NL) + 1))
+                shadowed.append(f"{klass.rsplit('.', 1)[-1]}.java:{body[:match.start()].count(_NL) + 1}")
     if tuple(sorted(shadowed)) != tuple(sorted(SHADOWED)):
         bad.append(f"shadow: the local-shadowing check removes {sorted(shadowed)} and SHADOWED "
                    f"pins {sorted(SHADOWED)}. An exclusion nothing counts is how a scan narrows.")
@@ -1528,16 +1523,16 @@ def main(argv=None) -> int:
         print(arm_report())
         return 0
     if not ASSET.exists():
-        print("REFUSING: no census at %s; run --write" % ASSET.name)
+        print(f"REFUSING: no census at {ASSET.name}; run --write")
         return 1
     if args.check:
         bad = findings()
         for line in bad:
             print("  " + line)
         n = counts()
-        print("ok %d changing writes, %d escaping their row, %d covered by the experiment, "
-              "residue %d" % (n["changing"], n["outliving"], n["covered"], n["residue"])
-              if not bad else "%d finding(s)" % len(bad))
+        print(f"ok {n['changing']} changing writes, {n['outliving']} escaping their row, {n['covered']} covered by the experiment, "
+              f"residue {n['residue']}"
+              if not bad else f"{len(bad)} finding(s)")
         return 1 if bad else 0
     print(report())
     return 0

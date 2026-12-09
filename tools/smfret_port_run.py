@@ -127,9 +127,9 @@ REF = ROOT / "docs" / "wayfinder" / "smfret-reference"
 
 sys.path.insert(0, str(ROOT / "src"))
 
-from pyfiji import plugins                                       # noqa: E402
-from pyfiji.ij1 import executer, macro, menus, prefs             # noqa: E402
-from pyfiji.ij1.ij import IJ                                     # noqa: E402
+from pyfiji import plugins
+from pyfiji.ij1 import executer, macro, menus, prefs
+from pyfiji.ij1.ij import IJ
 
 #: The specimen's name without `.tif`, which every output is prefixed with.
 STEM = "hel1"
@@ -305,7 +305,7 @@ def manifest_digest(suffix: str) -> str:
     lines = (REF / "output-manifest.tsv").read_text(encoding="utf-8").splitlines()
     head = lines[0].split("\t")
     for line in lines[1:]:
-        row = dict(zip(head, line.split("\t")))
+        row = dict(zip(head, line.split("\t"), strict=False))
         if row["suffix"] == suffix:
             return row["canonical_sha256"]
     raise KeyError(f"{suffix} is not in the reference manifest")

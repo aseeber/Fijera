@@ -86,15 +86,15 @@ preference file is touched.
 import csv
 import ctypes
 import ctypes.wintypes as wt
-import io
 import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-import menutree                                                     # noqa: E402
-from pyfiji import fiji_menubar                                     # noqa: E402
+import menutree
+
+from pyfiji import fiji_menubar
 
 #: `tools/check_sweep.py` reads this (#196). `--check` re-takes the tree off a real
 #: install and diffs, so a bare one prints its own message and returns 2 rather than
@@ -176,7 +176,7 @@ def dropdown_arms(item, size, screen):
     """
     got = fiji_menubar.dropdown_origin(item, size, screen)
     arms = []
-    for coordinate, axis in zip(got, dropdown_formulas(item, size, screen)):
+    for coordinate, axis in zip(got, dropdown_formulas(item, size, screen), strict=False):
         hits = [name for name, value in axis.items() if value == coordinate]
         arms.append(hits[0] if len(hits) == 1 else "ambiguous")
     return tuple(arms)
@@ -413,14 +413,14 @@ def sweep(ijpath, out=sys.stdout):
             print(f"park {park} for {target[0]}{nth}, solved on {path} ({key})", file=out)
 
     rows, missed = [], []
-    for park, why, wanted_on in plan:
+    for park, why, _wanted_on in plan:
         rows.extend(_round(QTest, Qt, win, subjects, watcher, park, why, screen,
                            missed, out))
     # A park is solved from the rule and the tree's offsets, so a park that does not put its
     # subject in the arm it was solved for is a **loud** failure and never a quiet pass: it
     # says the model and the shown tree disagree, which is the one thing that would make the
     # whole round agree with itself.
-    for park, why, wanted_on in plan:
+    for _park, why, wanted_on in plan:
         if wanted_on is None:
             continue
         got = next((r for r in rows if r["why"] == why and r["key"] == wanted_on), None)
@@ -624,7 +624,7 @@ def _env(app, win, subjects, plan, rows, screen):
     from PySide6.QtCore import qVersion
     env = [("qt", qVersion()), ("pyside6", pyside_version),
            ("main_window", f"{win.width()}x{win.height()}"),
-           ("primary_monitor", "%d,%d,%d,%d" % screen),
+           ("primary_monitor", "{},{},{},{}".format(*screen)),
            ("screens", " | ".join(
                f"{s.geometry().getRect()} dpr={s.devicePixelRatio()}" for s in app.screens())),
            ("dropdowns", str(sum(1 for s in subjects if s["surface"] == "dropdown"))),
@@ -652,7 +652,7 @@ def write(rows, env):
     for path, columns, table in ((ROWS, COLUMNS, rows),
                                  (ENV, ("key", "value"),
                                   [dict(key=k, value=v) for k, v in env])):
-        with io.open(path, "w", encoding="utf-8", newline="\n") as handle:
+        with open(path, "w", encoding="utf-8", newline="\n") as handle:
             writer = csv.DictWriter(handle, columns, delimiter="\t",
                                     lineterminator="\n", extrasaction="raise")
             writer.writeheader()
@@ -660,7 +660,7 @@ def write(rows, env):
 
 
 def read(path=ROWS):
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle, delimiter="\t"))
 
 
@@ -672,7 +672,6 @@ def report(rows=None, out=sys.stdout):
     `submenu_origin` can be re-run against it with no Qt and no window -- and the reading it
     is held to is **Windows'** `GetWindowRect`, not Qt's opinion of where it put things.
     """
-    import menutree
     rows = read() if rows is None else rows
     bad, census = [], {}
     for row in rows:

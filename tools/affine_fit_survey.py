@@ -186,7 +186,7 @@ def probe_rows():
     for line in PROBE_TSV.read_text(encoding="utf-8").splitlines()[1:]:
         if not line:
             continue
-        g, s, k, v = (line.split("\t") + ["", "", "", ""])[:4]
+        g, s, k, v = ([*line.split("\t"), "", "", "", ""])[:4]
         out[(g, s, k)] = v
     return out
 
@@ -508,7 +508,7 @@ def fit_from_port_mapping(path):
     `read_pixels` says so rather than saying `no`, which would put it beside
     `skimage.estimate` and mean the opposite thing.
     """
-    def fit(source, target, initial):                        # noqa: ARG001 — one signature
+    def fit(source, target, initial):
         import json
         m = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
         return matrix_through(m["source points"][:3], m["target points"][:3]), \
@@ -738,12 +738,12 @@ def survey(port_mapping):
     row("fit", "-", "reference_spots", len(spots))
 
     initial = tgt_pts.copy()                               # the plugin's own start, :266-268
-    candidates = FIT_CANDIDATES + [(PORT_SUBJECT, fit_from_port_mapping(port_mapping))]
+    candidates = [*FIT_CANDIDATES, (PORT_SUBJECT, fit_from_port_mapping(port_mapping))]
     fits = []                                              # (name, M), for the `qc` group
     for name, fn in candidates:
         try:
             M, extra = fn(source, target, initial)
-        except Exception as exc:                           # noqa: BLE001 — a row, not a stop
+        except Exception as exc:
             row("fit", name, "THREW", f"{type(exc).__name__}: {exc}")
             continue
         fits.append((name, M))

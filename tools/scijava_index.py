@@ -83,11 +83,9 @@ from __future__ import annotations
 
 import argparse
 import collections
-import io
 import json
 import os
 import pathlib
-import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 INVENTORY = ROOT / "docs" / "wayfinder" / "command-inventory.tsv"
@@ -289,7 +287,7 @@ def measured_command_rows(inventory=INVENTORY):
     import csv
 
     out = {}
-    with io.open(inventory, encoding="utf-8", newline="") as f:
+    with open(inventory, encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
             if row["menu"] != "<popup>" and row["entry"].startswith("command:"):
                 out[row["entry"][len("command:"):]] = row["path"]

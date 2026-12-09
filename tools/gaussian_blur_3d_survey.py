@@ -472,7 +472,7 @@ def _java_bool(value) -> str:
 
 
 def _slab(name: str, slab: str) -> tuple[int, int, int, int, int, int]:
-    bits, d, h, w = SPECIMENS[name][:4]
+    _bits, d, h, w = SPECIMENS[name][:4]
     x0, y0, z0, sw, sh, sd = SLABS[slab]
     return (x0, y0, z0, w if sw == -1 else sw, h if sh == -1 else sh,
             d if sd == -1 else sd)
@@ -701,7 +701,7 @@ def _drive_composite(row: dict[str, str]) -> dict:
 
     module = _module()
     name = row["specimen"]
-    bits = SPECIMENS[name][0]
+    _bits = SPECIMENS[name][0]
     channels, slices = (int(n) for n in row["state"].replace("z", "").split("c"))
     reset_statics()
     imp = _image(name, None, channels=channels, slices=slices, composite=True)

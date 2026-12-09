@@ -68,7 +68,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import io
 import pathlib
 import subprocess
 import sys
@@ -173,7 +172,7 @@ MACRO_FLAG_CORPUS_ROWS = 132
 
 def read(name: str) -> list[dict]:
     p = WAY / name
-    with io.open(p, encoding="utf-8", newline="") as fh:
+    with open(p, encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh, delimiter="\t"))
 
 
@@ -278,7 +277,7 @@ def findings() -> list[str]:
     for run in RUNS:
         a, b = T[f"{run}.a"], T[f"{run}.b"]
         cols = [c for c in a[0] if c not in ("spec", "ms")]
-        differ = sorted({c for x, y in zip(a, b) for c in cols if x[c] != y[c]})
+        differ = sorted({c for x, y in zip(a, b, strict=False) for c in cols if x[c] != y[c]})
         if differ != ["menubar", "winmenu"]:
             out.append(f"{run}: columns differing across specimens are {differ}, expected "
                        f"['menubar', 'winmenu'] -- and only because ij1 writes each open "
@@ -429,7 +428,7 @@ def findings() -> list[str]:
         if "ARMED" not in ca:
             out.append(f"{key}: the click path left macroinst `{ca}`; Executer.run() does not "
                        f"set IJ.macroRunning, so MacroInstaller.java:112 must park the AutoRun")
-        rb, ra = halves(d["first" if key.startswith("rm") else "second"]["macroinst"])
+        _rb, ra = halves(d["first" if key.startswith("rm") else "second"]["macroinst"])
         if "ARMED" in ra:
             out.append(f"{key}: the IJ.run path left macroinst `{ra}`; IJ.java:324 sets "
                        f"macroRunning, so the branch must NOT be taken")

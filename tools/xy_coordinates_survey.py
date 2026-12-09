@@ -429,7 +429,7 @@ def answers(name: str, case: dict) -> dict[str, str]:
         else:
             values = xy_coordinates.read_dialog(imp)
             xy_coordinates.write_coordinates(imp, target, *values, line_separator=CRLF)
-    except Exception as e:                                      # noqa: BLE001
+    except Exception as e:
         row["outcome"] = "THREW"
         row["threw"] = f"{type(e).__name__}: {e}"
     finally:

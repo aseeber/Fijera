@@ -258,8 +258,7 @@ def specimen(name: str):
     """
     import numpy as np
 
-    from pyfiji.ij1 import image_plus as ip_mod
-    from pyfiji.ij1 import lut as lut_module
+    from pyfiji.ij1 import image_plus as ip_mod, lut as lut_module
     from pyfiji.ij1.image_processor import NO_LUT_UPDATE
 
     def grey():
@@ -434,7 +433,7 @@ def _scale(le, case: str, field: str) -> str:
                                  "SplineFitting": 2}[method]])
         else:
             by_name[method](reds, greens, blues, new_size, map_size)
-    except Exception as exc:                                    # noqa: BLE001
+    except Exception as exc:
         return f"THREW:{type(exc).__name__}"
     if field in ("outcome", "dispatch.outcome"):
         return "OK"
@@ -501,7 +500,7 @@ def _apply(le, case: str, field: str) -> str:
                                      "SplineFitting": 2}[method]]
     try:
         panel.apply_lut()
-    except Exception as exc:                                    # noqa: BLE001
+    except Exception as exc:
         return f"THREW:{type(exc).__name__}"
     if field == "outcome":
         return "OK"
@@ -539,8 +538,7 @@ def _cancel(le, case: str, field: str) -> str:
 def _updatelut(le, case: str, field: str) -> str:
     import numpy as np
 
-    from pyfiji.ij1 import image_processor
-    from pyfiji.ij1 import lut as lut_module
+    from pyfiji.ij1 import image_processor, lut as lut_module
 
     imp = specimen("fire")
     panel = le.ColorPanel(imp)
@@ -569,7 +567,7 @@ def compare() -> int:
             port = port_answer(row)
         except SystemExit:
             raise
-        except Exception as exc:                                # noqa: BLE001
+        except Exception as exc:
             port = f"RAISED:{type(exc).__name__}: {exc}"
         if port != unescape(row["value"]):
             differ.append((row, port))

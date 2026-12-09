@@ -53,21 +53,18 @@ import argparse
 import csv
 import hashlib
 import io
-import os
 import pathlib
 import subprocess
 import sys
-import tempfile
 
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from pyfiji.ij1 import (analyzer, calibration as cal_mod, file_saver, image_plus,  # noqa: E402
-                        lut as lut_mod, prefs)
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus, java_double_string  # noqa: E402
-from pyfiji.ij1.measurements import SCIENTIFIC_NOTATION  # noqa: E402
+from pyfiji.ij1 import analyzer, calibration as cal_mod, file_saver, lut as lut_mod, prefs
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus, java_double_string
+from pyfiji.ij1.measurements import SCIENTIFIC_NOTATION
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 OUT = REPO / "build" / "plain-writers-py"
@@ -376,7 +373,7 @@ def run_row(row: dict, separator: str) -> dict:
         out["title"] = imp.title
         out["changes"] = _java_bool(imp.changes)
         out["disp"] = display_description(imp)
-    except Exception as error:                                # noqa: BLE001 — the cell
+    except Exception as error:
         out["threw"] = _java_name(error)
         out["message"] = str(error) or "<null>"
     finally:

@@ -45,13 +45,20 @@ import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from pyfiji.ij1 import composite_image, prefs                      # noqa: E402
-from pyfiji.ij1.calibration import Calibration, STRAIGHT_LINE      # noqa: E402
-from pyfiji.ij1.file_saver import FileSaver                        # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed              # noqa: E402
-from pyfiji.ij1.image_plus import (BIT_DEPTH, COLOR_256, COLOR_RGB, GRAY8, GRAY16,
-                                   GRAY32, ImagePlus)              # noqa: E402
-from pyfiji.ij1.lut import SIZE as LUT_SIZE, Lut                   # noqa: E402
+from pyfiji.ij1 import composite_image, prefs
+from pyfiji.ij1.calibration import STRAIGHT_LINE, Calibration
+from pyfiji.ij1.file_saver import FileSaver
+from pyfiji.ij1.image_plus import (
+    BIT_DEPTH,
+    COLOR_256,
+    COLOR_RGB,
+    GRAY8,
+    GRAY16,
+    GRAY32,
+    ImagePlus,
+)
+from pyfiji.ij1.lut import SIZE as LUT_SIZE, Lut
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 REFERENCE = REPO / "docs" / "wayfinder" / "tiff-writer-reference.tsv"

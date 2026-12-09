@@ -321,7 +321,7 @@ def pyfiji_row(row: dict[str, str]) -> dict[str, str]:
     except NotTranscribed as exc:
         return {"outcome": "REFUSED", "out_md5": "-", "value": "-", "probe": "-",
                 "note": _cell_text(exc)}
-    except Exception as exc:                         # noqa: BLE001 -- see the docstring
+    except Exception as exc:
         # **`THREW` is a cell, not a crash, and on 28 rows it is the measurement.**
         # `ImageProcessor.scale` has no `resizeLinearly` and no guard, so a 1xN or Nx1
         # image with any interpolation but None reads off the end of the pixel array;

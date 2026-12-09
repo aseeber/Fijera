@@ -87,7 +87,7 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import fixture                                                    # noqa: E402
+import fixture
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
@@ -121,7 +121,7 @@ def read_tsv(name):
         if path.exists():
             lines = path.read_text(encoding="utf-8").splitlines()
             header = lines[0].split("\t")
-            return [dict(zip(header, line.split("\t"))) for line in lines[1:]]
+            return [dict(zip(header, line.split("\t"), strict=False)) for line in lines[1:]]
     raise SystemExit(f"{name} is in neither {WAYFINDER} nor {BUILD}; run the .js first")
 
 
@@ -150,13 +150,13 @@ class Report:
 
 
 def pane_menu(report):
-    from pyfiji.ij1 import executer, menus
-
     # The sibling tool's predicate rather than one of ours -- see the module docstring.
     # Imported here and not at the top because it pulls in numpy and `run_order_tiers`,
     # and because it reads `sys.argv` for `--ijpath` at import time: an option this tool
     # does not have, and must not grow one that means something else.
     import command_survey
+
+    from pyfiji.ij1 import executer, menus
 
     print("\n== menu: File > Import, ij1's twelve of Fiji's 53 ==")
     measured = read_tsv("import-menu.tsv")
@@ -185,7 +185,7 @@ def pane_menu(report):
             want.append(row["label"])
     got = menus.menu_rows("File > Import")
     report.row("row count", len(got), len(want))
-    for i, (g, w) in enumerate(zip(got, want), 1):
+    for i, (g, w) in enumerate(zip(got, want, strict=False), 1):
         if g != w:
             report.row(f"row {i}", g, w)
     if got == want:
@@ -206,7 +206,7 @@ def pane_menu(report):
             answer[row["label"]] = "runs"
         else:
             answer[row["label"]] = entry[0].__name__
-    kinds = ("runs",) + command_survey.REFUSALS
+    kinds = ("runs", *command_survey.REFUSALS)
     report.row("the twelve, every one answered",
                sorted(l for l, a in answer.items() if a not in kinds), [])
     for kind in kinds:

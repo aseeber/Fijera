@@ -483,8 +483,7 @@ def pyfiji_row(row: dict[str, str]) -> dict[str, str]:
     `--compare` counts those under the note rather than diffing them, which is how a named
     absence stays visible instead of turning into a divergence.
     """
-    from pyfiji.ij1 import contrast_enhancer as ce
-    from pyfiji.ij1 import image_statistics, measurements
+    from pyfiji.ij1 import contrast_enhancer as ce, image_statistics, measurements
 
     door = row["door"]
     name = row["specimen"]

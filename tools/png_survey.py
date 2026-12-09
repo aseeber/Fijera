@@ -122,6 +122,7 @@ def build(kind: str, pat: str, w: int, h: int, seed: int, trans: int):
     plane, so neither side has to know the other's array layout to agree about it.
     """
     import numpy as np
+
     from pyfiji.ij1 import png_image_writer as enc
 
     p = pattern(pat, w, h, seed)
@@ -180,18 +181,18 @@ def trans_of(c) -> int:
 def read_reference() -> dict[str, dict[str, str]]:
     """`case -> {field: value}` out of the committed TSV."""
     rows = {}
-    with io.open(REFERENCE, encoding="utf-8") as handle:
+    with open(REFERENCE, encoding="utf-8") as handle:
         header = handle.readline().rstrip("\n").split("\t")
         for line in handle:
             cells = line.rstrip("\n").split("\t")
-            record = dict(zip(header, cells))
+            record = dict(zip(header, cells, strict=False))
             rows.setdefault(record["case"], {})[record["field"]] = record["value"]
     return rows
 
 
 def read_env() -> dict[str, str]:
     env = {}
-    with io.open(ENV, encoding="utf-8") as handle:
+    with open(ENV, encoding="utf-8") as handle:
         handle.readline()
         for line in handle:
             key, _, value = line.rstrip("\n").partition("\t")

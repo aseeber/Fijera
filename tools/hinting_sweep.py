@@ -34,11 +34,11 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from PySide6.QtGui import QFont, QFontMetrics                    # noqa: E402
-from PySide6.QtWidgets import QApplication                       # noqa: E402
+from PySide6.QtGui import QFont, QFontMetrics
+from PySide6.QtWidgets import QApplication
 
-from pyfiji.ij1 import fonts as ij1_fonts                        # noqa: E402
-from pyfiji.ui.fonts import EXACT_HINTING_MAX_PX, hinting_for    # noqa: E402
+from pyfiji.ij1 import fonts as ij1_fonts
+from pyfiji.ui.fonts import EXACT_HINTING_MAX_PX, hinting_for
 
 REF = pathlib.Path(__file__).resolve().parent.parent / "docs/wayfinder/java2d-advances.txt"
 
@@ -81,7 +81,7 @@ def band(out=sys.stdout):
     for size in sorted(java):
         cells = []
         for pref in (QFont.PreferFullHinting, QFont.PreferNoHinting):
-            d = [a - b for a, b in zip(qt_advances(size, pref), java[size])]
+            d = [a - b for a, b in zip(qt_advances(size, pref), java[size], strict=False)]
             bad = sum(1 for x in d if x)
             worst = max(abs(x) for x in d)
             cells.append(f"{bad:2d}/12 max{worst:+2d}" if bad else "   exact    ")
@@ -103,7 +103,7 @@ def glyphs(out=sys.stdout):
     where Java2D draws seven — the same defect as the ten-row chevron it was
     chosen to avoid.
     """
-    cases = [(12, c) for c in "DSL"] + [(10, c) for c in "evtkUT"] + [(19, ">"), (19, ">>")]
+    cases = [*([(12, c) for c in "DSL"] + [(10, c) for c in "evtkUT"]), (19, ">"), (19, ">>")]
     print("advance per glyph, at the toolbar's own sizes\n", file=out)
     print(f"{'glyph':>9}  {'full':>5} {'none':>5}   (Java2D column needs jjs; see "
           f"tools/glyph_ref.js)", file=out)
