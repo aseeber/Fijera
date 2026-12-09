@@ -1,10 +1,11 @@
 cff-version: 1.2.0
-message: "If you use PyFiji in your research, please cite it as below."
-title: "PyFiji"
+message: "If you use Fijera in your research, please cite it as below."
+title: "Fijera"
 type: software
 abstract: >-
-  An independent, pure-Python reimplementation of ImageJ 1.x with a Fiji-style
-  desktop GUI and a zero-copy NumPy API, built on PySide6 and NumPy with no JVM.
+  Fijera (formerly PyFiji) is an independent, pure-Python reimplementation of
+  ImageJ 1.x with a Fiji-style desktop GUI and a zero-copy NumPy API, built on
+  PySide6 and NumPy with no JVM.
 authors:
   - family-names: "Seeber"
     given-names: "Andrew"

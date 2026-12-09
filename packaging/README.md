@@ -1,6 +1,6 @@
-# Packaging PyFiji
+# Packaging Fijera (formerly PyFiji)
 
-PyFiji is licensed under the MIT License (`LICENSE`) and ships Qt via `PySide6-Essentials`
+Fijera is licensed under the MIT License (`LICENSE`) and ships Qt via `PySide6-Essentials`
 under LGPLv3 (`licenses/NOTICE.md`, `licenses/LGPL-3.0.txt`, `licenses/GPL-3.0.txt`).
 Per [ADR 0004](../docs/adr/0004-lgpl-compliance.md), standalone binaries are always built
 as a **one-folder** (`COLLECT`) distribution so the Qt shared libraries stay replaceable on
@@ -8,8 +8,8 @@ disk, never as a one-file bundle.
 
 ## Python Wheel
 
-The wheel backend is `hatchling` (configured in `pyproject.toml`). It packages both
-`pyfiji` and the Fiji-compatible `ij` shim alongside `pyfiji/licenses/*` and `LICENSE`.
+The wheel backend is `hatchling` (configured in `pyproject.toml`). It packages `fijera`,
+`pyfiji`, and the Fiji-compatible `ij` shim alongside `pyfiji/licenses/*` and `LICENSE`.
 
 Using `pip`:
 
@@ -25,7 +25,7 @@ hatch build
 
 ## Cross-Platform One-Folder Bundles (PyInstaller)
 
-`packaging/pyfiji.spec` and `packaging/build_onefolder.py` build a standalone **one-folder**
+`packaging/fijera.spec` and `packaging/build_onefolder.py` build a standalone **one-folder**
 (`COLLECT`) bundle on **Windows**, **Linux (Ubuntu)**, and **macOS** with `console=True`
 (so `--batch` and `--version` write cleanly to stdout), `argv_emulation=False`, dynamically
 linked replaceable Qt6 shared libraries (LGPLv3 §4(d)(1)), and the required license notices
@@ -33,9 +33,9 @@ linked replaceable Qt6 shared libraries (LGPLv3 §4(d)(1)), and the required lic
 
 | Platform | Launcher executable | Replaceable Qt6 shared libraries verified |
 | --- | --- | --- |
-| Windows | `dist\pyfiji\pyfiji.exe` | `Qt6Core.dll`, `Qt6Gui.dll`, `Qt6Widgets.dll` |
-| Linux (Ubuntu) | `dist/pyfiji/pyfiji` | `libQt6Core.so*`, `libQt6Gui.so*`, `libQt6Widgets.so*` |
-| macOS | `dist/pyfiji/pyfiji` | `QtCore`/`QtGui`/`QtWidgets` (`Qt*.framework` or `libQt6*.dylib`) |
+| Windows | `dist\fijera\fijera.exe` | `Qt6Core.dll`, `Qt6Gui.dll`, `Qt6Widgets.dll` |
+| Linux (Ubuntu) | `dist/fijera/fijera` | `libQt6Core.so*`, `libQt6Gui.so*`, `libQt6Widgets.so*` |
+| macOS | `dist/fijera/fijera` | `QtCore`/`QtGui`/`QtWidgets` (`Qt*.framework` or `libQt6*.dylib`) |
 
 ### Common Build Steps (All Platforms)
 
@@ -57,7 +57,7 @@ linked replaceable Qt6 shared libraries (LGPLv3 §4(d)(1)), and the required lic
    python packaging/build_onefolder.py
    ```
 
-This invokes `PyInstaller --noconfirm --clean packaging/pyfiji.spec` and then runs
+This invokes `PyInstaller --noconfirm --clean packaging/fijera.spec` and then runs
 `verify_bundle()` to verify the platform launcher executable, replaceable Qt6 shared
 libraries, and license files.
 
@@ -69,7 +69,7 @@ python packaging/build_onefolder.py --check
 python packaging/build_onefolder.py
 
 # Headless batch run from the built folder:
-dist\pyfiji\pyfiji.exe --no-prefs --batch path\to\script.ijm
+dist\fijera\fijera.exe --no-prefs --batch path\to\script.ijm
 ```
 
 ### Linux (Ubuntu)
@@ -87,7 +87,7 @@ python packaging/build_onefolder.py --check
 python packaging/build_onefolder.py
 
 # Headless batch run (use QT_QPA_PLATFORM=offscreen when no display server is present):
-QT_QPA_PLATFORM=offscreen dist/pyfiji/pyfiji --no-prefs --batch path/to/script.ijm
+QT_QPA_PLATFORM=offscreen dist/fijera/fijera --no-prefs --batch path/to/script.ijm
 ```
 
 ### macOS
@@ -98,7 +98,7 @@ python packaging/build_onefolder.py --check
 python packaging/build_onefolder.py
 
 # Headless batch run from the built folder:
-dist/pyfiji/pyfiji --no-prefs --batch path/to/script.ijm
+dist/fijera/fijera --no-prefs --batch path/to/script.ijm
 ```
 
 On macOS and Ubuntu global-menu desktops, `MainWindow` sets `setNativeMenuBar(False)` so
@@ -116,8 +116,8 @@ pip install -e ".[packaging,codecs]"
 python packaging/build_onefolder.py
 ```
 
-`packaging/pyfiji.spec` detects `imagecodecs` automatically (via `importlib.util.find_spec`)
-and collects its submodules, dynamic libraries, and data files into `dist/pyfiji/` so
+`packaging/fijera.spec` detects `imagecodecs` automatically (via `importlib.util.find_spec`)
+and collects its submodules, dynamic libraries, and data files into `dist/fijera/` so
 standalone Windows distributions decode LZW TIFFs out of the box. Validation via
 `python packaging/build_onefolder.py --check` continues to work even when neither
 `pyinstaller` nor `imagecodecs` is installed.

@@ -31,6 +31,9 @@ def test_changelog_has_v050_v040_v030_v021_v020_and_v010_sections():
     )
 
     for expected in (
+        "Fijera",
+        "pip install fijera",
+        "fijera.plugins",
         "423",
         "240/240",
         "examples/plugins/bioimaging_suite/",
@@ -85,8 +88,13 @@ def test_release_notes_and_imagesc_announcement_draft():
 
         assert f"GitHub Release Notes (`{version}`)" in text
         assert "Image.sc Community Announcement Draft" in text
-        assert 'pip install pyfiji' in text
-        assert 'pip install "pyfiji[codecs,formats]"' in text
+        if version == "v0.5.0":
+            assert "Fijera" in text
+            assert "pip install fijera" in text
+            assert 'pip install "fijera[codecs,formats]"' in text
+        else:
+            assert "pip install pyfiji" in text
+            assert 'pip install "pyfiji[codecs,formats]"' in text
         assert "api.open_image" in text
         assert "virtual=True" in text
 
@@ -150,6 +158,8 @@ def test_release_notes_and_imagesc_announcement_draft():
     for expected in (
         "docs/python-api.md",
         "docs/validation.md",
+        "Fijera",
+        "fijera-0.5.0-py3-none-any.whl",
         "423",
         "240/240",
         "examples/plugins/bioimaging_suite/",
@@ -189,6 +199,8 @@ def test_readme_links_and_release_highlights():
     ):
         assert target in readme, f"README.md missing reference to {target!r}"
 
+    assert "Fijera" in readme
+    assert "pip install fijera" in readme
     assert "--version" in readme
     assert "--batch-folder" in readme
     assert "--pipeline" in readme

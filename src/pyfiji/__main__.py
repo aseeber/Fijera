@@ -181,6 +181,7 @@ def collect_info(ijpath: str | None = None) -> dict[str, Any]:
     plugins_dir, dir_plugins = _discover_directory_plugins(ijpath)
     ep_plugins = _discover_entry_point_plugins()
     return {
+        "fijera_version": __version__,
         "pyfiji_version": __version__,
         "python_version": platform.python_version(),
         "platform": f"{sys.platform} ({platform.platform()})",
@@ -206,7 +207,12 @@ def collect_plugins(ijpath: str | None = None) -> dict[str, Any]:
     }
 
 
-def format_info_text(info: dict[str, Any]) -> str:
+def format_info_text(
+    info: dict[str, Any],
+    *,
+    brand: str = "PyFiji",
+    prog: str = "pyfiji",
+) -> str:
     """Format environment diagnostics as a crisp human-readable report."""
     qt = info["qt"]
     if qt["installed"]:
@@ -218,8 +224,9 @@ def format_info_text(info: dict[str, Any]) -> str:
     else:
         qt_str = "not installed"
 
+    version_val = info.get("fijera_version", info.get("pyfiji_version", ""))
     lines = [
-        f"PyFiji {info['pyfiji_version']}",
+        f"{brand} {version_val}",
         f"Python: {info['python_version']}",
         f"Platform: {info['platform']}",
         f"Qt: {qt_str}",
@@ -230,7 +237,7 @@ def format_info_text(info: dict[str, Any]) -> str:
         tag = "optional, " if details["optional"] else ""
         lines.append(f"  {name} ({tag}{details['purpose']}): {status}")
 
-    lines.append("Optional formats (pyfiji[formats]):")
+    lines.append(f"Optional formats ({prog}[formats]):")
     for name, details in info["optional_formats"].items():
         status = details["version"] if details["installed"] else "not installed"
         exts = ", ".join(details["extensions"])
@@ -239,7 +246,8 @@ def format_info_text(info: dict[str, Any]) -> str:
     lines.append(f"Supported extensions: {', '.join(info['supported_extensions'])}")
     ep_names = ", ".join(info["entry_point_plugins"]) or "(none)"
     dir_names = ", ".join(info["directory_plugins"]) or "(none)"
-    lines.append(f"Entry-point plugins (pyfiji.plugins): {ep_names}")
+    ep_label = "fijera.plugins / pyfiji.plugins" if prog == "fijera" else "pyfiji.plugins"
+    lines.append(f"Entry-point plugins ({ep_label}): {ep_names}")
     if info.get("plugins_dir"):
         lines.append(f"Directory plugins ({info['plugins_dir']}): {dir_names}")
     else:
@@ -247,7 +255,11 @@ def format_info_text(info: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def format_plugins_text(plugins_info: dict[str, Any]) -> str:
+def format_plugins_text(
+    plugins_info: dict[str, Any],
+    *,
+    show_fijera_group: bool = False,
+) -> str:
     """Format discovered directory and entry-point plugins as human-readable text."""
     plugins_dir = plugins_info["plugins_dir"]
     lines = [
@@ -261,7 +273,8 @@ def format_plugins_text(plugins_info: dict[str, Any]) -> str:
     else:
         lines.append("  (none)")
 
-    lines.append("Entry-point plugins (pyfiji.plugins):")
+    ep_label = "fijera.plugins / pyfiji.plugins" if show_fijera_group else "pyfiji.plugins"
+    lines.append(f"Entry-point plugins ({ep_label}):")
     ep_plugins = plugins_info["entry_point_plugins"]
     if ep_plugins:
         for item in ep_plugins:
@@ -351,7 +364,7 @@ def _run_batch(script_args, eval_code=None, run_cmd=None):
     return 0                                                     # ImageJ.java:798
 
 
-def _run_batch_folder(args):
+def _run_batch_folder(args, *, prog: str = "pyfiji"):
     """Run `--batch-folder` headlessly across a directory without Qt."""
     from pyfiji.ext.batch import format_batch_text, run_batch_folder
 
@@ -383,14 +396,14 @@ def _run_batch_folder(args):
             downsample_mode=args.downsample_mode,
         )
     except (FileNotFoundError, NotADirectoryError, ValueError) as exc:
-        print(f"pyfiji: error: {exc}", file=sys.stderr)
+        print(f"{prog}: error: {exc}", file=sys.stderr)
         return 1
 
     print(json.dumps(summary, indent=2) if args.json else format_batch_text(summary))
     return 0 if summary["failed"] == 0 else 1
 
 
-def _run_pipeline_cli(args):
+def _run_pipeline_cli(args, *, prog: str = "pyfiji"):
     """Run `--pipeline` headlessly without Qt."""
     from pyfiji.ext.pipeline import (
         format_pipeline_text,
@@ -408,7 +421,7 @@ def _run_pipeline_cli(args):
             report_path=args.report,
         )
     except (FileNotFoundError, NotADirectoryError, ValueError, RuntimeError, OSError) as exc:
-        print(f"pyfiji: error: {exc}", file=sys.stderr)
+        print(f"{prog}: error: {exc}", file=sys.stderr)
         return 1
 
     payload = pipeline_result_to_dict(result)
@@ -416,14 +429,14 @@ def _run_pipeline_cli(args):
     return 0
 
 
-def main(argv=None):
+def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     from pyfiji import __version__
 
     ap = argparse.ArgumentParser(
-        prog="pyfiji",
-        description="PyFiji — a pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI.")
+        prog=prog,
+        description=f"{brand} — a pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI.")
     ap.add_argument("-V", "--version", action="version",
-                    version=f"PyFiji {__version__}")
+                    version=f"{brand} {__version__}")
     diag_group = ap.add_mutually_exclusive_group()
     diag_group.add_argument("--info", action="store_true",
                             help="print environment and extension diagnostics and exit")
@@ -498,11 +511,15 @@ def main(argv=None):
         ap.error("--qc-report requires --batch-folder or --inspect")
     if args.info:
         info = collect_info(ijpath=args.ijpath)
-        print(json.dumps(info, indent=2) if args.json else format_info_text(info))
+        print(json.dumps(info, indent=2) if args.json else format_info_text(info, brand=brand, prog=prog))
         return 0
     if args.list_plugins:
         plugins_info = collect_plugins(ijpath=args.ijpath)
-        print(json.dumps(plugins_info, indent=2) if args.json else format_plugins_text(plugins_info))
+        print(
+            json.dumps(plugins_info, indent=2)
+            if args.json
+            else format_plugins_text(plugins_info, show_fijera_group=(prog == "fijera"))
+        )
         return 0
     if args.inspect is not None:
         from pyfiji.ext import readers
@@ -510,7 +527,7 @@ def main(argv=None):
         try:
             meta = readers.inspect_metadata(args.inspect)
         except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as exc:
-            print(f"pyfiji: error: {exc}", file=sys.stderr)
+            print(f"{prog}: error: {exc}", file=sys.stderr)
             return 1
         if args.qc_report is not None:
             from pyfiji import api
@@ -532,11 +549,11 @@ def main(argv=None):
                 export_qc_report(
                     items,
                     args.qc_report,
-                    title=f"PyFiji QC Report - {meta.get('name') or args.inspect}",
+                    title=f"{brand} QC Report - {meta.get('name') or args.inspect}",
                     metadata=meta,
                 )
             except (FileNotFoundError, NotADirectoryError, ValueError, OSError) as exc:
-                print(f"pyfiji: error: {exc}", file=sys.stderr)
+                print(f"{prog}: error: {exc}", file=sys.stderr)
                 return 1
             finally:
                 if imp is not None:
@@ -599,9 +616,9 @@ def main(argv=None):
     if args.batch is not None:
         return _run_batch(args.batch, eval_code=args.eval, run_cmd=args.run)
     if args.batch_folder is not None:
-        return _run_batch_folder(args)
+        return _run_batch_folder(args, prog=prog)
     if args.pipeline is not None:
-        return _run_pipeline_cli(args)
+        return _run_pipeline_cli(args, prog=prog)
 
     from PySide6.QtWidgets import QApplication
 

@@ -1,7 +1,7 @@
-"""Pre-release verification gate for PyFiji.
+"""Pre-release verification gate for Fijera (formerly PyFiji).
 
     python packaging/release_check.py
-    python packaging/release_check.py --wheel dist/pyfiji-0.5.0-py3-none-any.whl
+    python packaging/release_check.py --wheel dist/fijera-0.5.0-py3-none-any.whl
     python packaging/release_check.py --dist dist
 
 Verifies version consistency, required license and governance files, one-folder
@@ -48,6 +48,10 @@ REQUIRED_GOVERNANCE_AND_LICENSE_FILES = (
 )
 
 PUBLIC_DISPLAY_FREE_MODULES = (
+    "fijera",
+    "fijera.api",
+    "fijera.ext",
+    "fijera.ij1",
     "pyfiji",
     "pyfiji.api",
     "pyfiji.ext",
@@ -115,27 +119,35 @@ def _load_build_onefolder() -> Any:
 
 
 def check_version_consistency() -> tuple[list[str], str]:
-    """Verify pyproject.toml version matches pyfiji.__version__."""
+    """Verify pyproject.toml name/version matches fijera.__version__ and pyfiji.__version__."""
     _ensure_src_on_path()
     errors: list[str] = []
     if not PYPROJECT_PATH.is_file():
         return [f"missing {PYPROJECT_PATH.relative_to(REPO_ROOT).as_posix()}"], ""
 
     data = tomllib.loads(PYPROJECT_PATH.read_text(encoding="utf-8"))
-    pyproject_version = data.get("project", {}).get("version")
+    project = data.get("project", {})
+    pyproject_name = project.get("name")
+    pyproject_version = project.get("version")
 
+    import fijera
     import pyfiji
 
+    fijera_version = getattr(fijera, "__version__", None)
     pkg_version = getattr(pyfiji, "__version__", None)
-    if not pyproject_version or not pkg_version:
+    if pyproject_name != "fijera":
+        errors.append(
+            f"unexpected project.name: pyproject.toml={pyproject_name!r}, expected 'fijera'"
+        )
+    if not pyproject_version or not pkg_version or not fijera_version:
         errors.append(
             f"missing version string: pyproject.toml={pyproject_version!r}, "
-            f"pyfiji.__version__={pkg_version!r}"
+            f"fijera.__version__={fijera_version!r}, pyfiji.__version__={pkg_version!r}"
         )
-    elif pyproject_version != pkg_version:
+    elif pyproject_version != pkg_version or fijera_version != pkg_version:
         errors.append(
-            f"version mismatch: pyproject.toml={pyproject_version!r} != "
-            f"pyfiji.__version__={pkg_version!r}"
+            f"version mismatch: pyproject.toml={pyproject_version!r}, "
+            f"fijera.__version__={fijera_version!r}, pyfiji.__version__={pkg_version!r}"
         )
     return errors, str(pkg_version or "")
 
@@ -218,30 +230,34 @@ def check_cli_smoke(expected_version: str) -> list[str]:
     errors: list[str] = []
     env = _subprocess_env()
 
-    ver_proc = subprocess.run(
-        [sys.executable, "-m", "pyfiji", "--version"],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-    expected_banner = f"PyFiji {expected_version}"
-    if ver_proc.returncode != 0:
-        errors.append(
-            f"`python -m pyfiji --version` exited {ver_proc.returncode}: {ver_proc.stderr.strip()}"
+    for mod_name, expected_banner in (
+        ("fijera", f"Fijera {expected_version}"),
+        ("pyfiji", f"PyFiji {expected_version}"),
+    ):
+        ver_proc = subprocess.run(
+            [sys.executable, "-m", mod_name, "--version"],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
         )
-    elif ver_proc.stdout.strip() != expected_banner:
-        errors.append(
-            f"`python -m pyfiji --version` printed {ver_proc.stdout.strip()!r}, "
-            f"expected {expected_banner!r}"
-        )
+        if ver_proc.returncode != 0:
+            errors.append(
+                f"`python -m {mod_name} --version` exited {ver_proc.returncode}: "
+                f"{ver_proc.stderr.strip()}"
+            )
+        elif ver_proc.stdout.strip() != expected_banner:
+            errors.append(
+                f"`python -m {mod_name} --version` printed {ver_proc.stdout.strip()!r}, "
+                f"expected {expected_banner!r}"
+            )
 
     batch_proc = subprocess.run(
         [
             sys.executable,
             "-m",
-            "pyfiji",
+            "fijera",
             "--no-prefs",
             "--batch",
             "--eval",
@@ -255,7 +271,7 @@ def check_cli_smoke(expected_version: str) -> list[str]:
     )
     if batch_proc.returncode != 0:
         errors.append(
-            f"`python -m pyfiji --no-prefs --batch --eval 'print(1+2);'` exited "
+            f"`python -m fijera --no-prefs --batch --eval 'print(1+2);'` exited "
             f"{batch_proc.returncode}: {batch_proc.stderr.strip()}"
         )
     elif "3" not in [line.strip() for line in batch_proc.stdout.splitlines()]:
@@ -287,7 +303,7 @@ def run_release_checks(
     _record(
         "version",
         ver_errs,
-        f"{version} (pyproject.toml == pyfiji.__version__)",
+        f"{version} (pyproject.toml == fijera.__version__ == pyfiji.__version__)",
     )
 
     gov_errs = check_governance_and_licenses()
@@ -301,7 +317,7 @@ def run_release_checks(
     _record(
         "one-folder prerequisites",
         prereq_errs,
-        "packaging/pyfiji.spec and packaging paths valid",
+        "packaging/fijera.spec and packaging paths valid",
     )
 
     wf_errs = check_release_workflow()
@@ -322,7 +338,7 @@ def run_release_checks(
     _record(
         "cli smoke",
         cli_errs,
-        f"--version ('PyFiji {version}') and --batch --eval ('3')",
+        f"--version ('Fijera {version}' / 'PyFiji {version}') and --batch --eval ('3')",
     )
 
     if wheel_path is not None:
@@ -340,7 +356,7 @@ def run_release_checks(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Run the PyFiji pre-release verification gate."
+        description="Run the Fijera pre-release verification gate."
     )
     parser.add_argument(
         "--wheel",
@@ -352,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
         "--dist",
         type=pathlib.Path,
         default=None,
-        help="optional path to a PyInstaller dist root (containing pyfiji/) to verify",
+        help="optional path to a PyInstaller dist root (containing fijera/) to verify",
     )
     args = parser.parse_args(argv)
 

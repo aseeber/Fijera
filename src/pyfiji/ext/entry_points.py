@@ -33,8 +33,10 @@ from pyfiji import plugins as dir_plugins
 from pyfiji.ij1 import executer
 from pyfiji.ij1.ij import IJ
 
-#: `importlib.metadata.entry_points` group name for PyFiji Layer-B plugins.
+#: `importlib.metadata.entry_points` group names for Fijera / PyFiji Layer-B plugins.
 GROUP = "pyfiji.plugins"
+FIJERA_GROUP = "fijera.plugins"
+GROUPS = (FIJERA_GROUP, GROUP)
 
 #: Command-table entry prefix written into `menus.get_commands()` for Layer-B rows.
 ENTRY_PREFIX = "ext:"
@@ -69,12 +71,24 @@ def discover(entry_points_provider=None) -> list:
         items = list(eps)
     else:
         raw = importlib.metadata.entry_points()
-        if hasattr(raw, "select"):
-            items = list(raw.select(group=GROUP))
-        elif isinstance(raw, dict):
-            items = list(raw.get(GROUP, ()))
-        else:
-            items = [ep for ep in raw if getattr(ep, "group", None) == GROUP]
+        items = []
+        seen: set[tuple[object, str, str]] = set()
+        for group in GROUPS:
+            if hasattr(raw, "select"):
+                group_eps = list(raw.select(group=group))
+            elif isinstance(raw, dict):
+                group_eps = list(raw.get(group, ()))
+            else:
+                group_eps = [ep for ep in raw if getattr(ep, "group", None) == group]
+            for ep in group_eps:
+                key = (
+                    getattr(ep, "group", group),
+                    str(getattr(ep, "name", "")),
+                    str(getattr(ep, "value", "")),
+                )
+                if key not in seen:
+                    seen.add(key)
+                    items.append(ep)
     return sorted(items, key=lambda ep: (str(getattr(ep, "name", "")),
                                          str(getattr(ep, "value", ""))))
 

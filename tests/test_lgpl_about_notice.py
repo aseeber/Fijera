@@ -120,8 +120,8 @@ def test_readme_and_contributing_include_non_affiliation_and_cleanroom_policy():
 
     # README covers two-layer positioning, quickstart, and CONTRIBUTING link.
     assert "Layer A" in readme and "Layer B" in readme
-    assert "pyfiji.api" in readme and "to_numpy" in readme and "from_numpy" in readme
-    assert "pyfiji[codecs,formats]" in readme
+    assert "fijera.api" in readme and "to_numpy" in readme and "from_numpy" in readme
+    assert "fijera[codecs,formats]" in readme
     assert "entry_points" in readme
     assert "CONTRIBUTING.md" in readme
 
