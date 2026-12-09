@@ -38,13 +38,13 @@ def _make_synthetic_bundle(
     omit_license: str | None = None,
     omit_top_license: bool = False,
 ) -> pathlib.Path:
-    """Create a synthetic PyInstaller 6 one-folder bundle under ``dist_root/pyfiji``."""
-    bundle_dir = dist_root / "pyfiji"
+    """Create a synthetic PyInstaller 6 one-folder bundle under ``dist_root/fijera``."""
+    bundle_dir = dist_root / "fijera"
     internal = bundle_dir / "_internal"
     licenses_dir = internal / "pyfiji" / "licenses"
     licenses_dir.mkdir(parents=True, exist_ok=True)
 
-    exe_name = "pyfiji.exe" if platform == "win32" else "pyfiji"
+    exe_name = "fijera.exe" if platform == "win32" else "fijera"
     if not omit_exe:
         (bundle_dir / exe_name).write_bytes(b"binary-launcher")
 
@@ -168,9 +168,9 @@ def test_ij_font_uses_arial_when_available_and_falls_back_when_absent(
 
 def test_executable_name_across_platforms() -> None:
     mod = _load_build_onefolder()
-    assert mod.executable_name("win32") == "pyfiji.exe"
-    assert mod.executable_name("linux") == "pyfiji"
-    assert mod.executable_name("darwin") == "pyfiji"
+    assert mod.executable_name("win32") == "fijera.exe"
+    assert mod.executable_name("linux") == "fijera"
+    assert mod.executable_name("darwin") == "fijera"
 
 
 @pytest.mark.parametrize("platform", ["win32", "linux", "darwin"])
@@ -202,7 +202,7 @@ def test_verify_bundle_rejects_missing_executable_qt_lib_and_licenses(
     # Missing executable
     no_exe = _make_synthetic_bundle(tmp_path / f"no_exe_{platform}", platform, omit_exe=True)
     exe_errs = mod.verify_bundle(no_exe, platform=platform)
-    expected_exe = "pyfiji.exe" if platform == "win32" else "pyfiji"
+    expected_exe = "fijera.exe" if platform == "win32" else "fijera"
     assert any(expected_exe in e and "executable" in e for e in exe_errs), exe_errs
 
     # Missing replaceable Qt6Widgets shared library (LGPLv3 §4(d)(1))
@@ -231,8 +231,8 @@ def test_packaging_readme_documents_all_three_platforms() -> None:
     text = PACKAGING_README.read_text(encoding="utf-8")
     for heading in ("### Windows", "### Linux (Ubuntu)", "### macOS"):
         assert heading in text, f"packaging/README.md missing {heading!r}"
-    assert "dist\\pyfiji\\pyfiji.exe" in text
-    assert "dist/pyfiji/pyfiji" in text
+    assert "dist\\fijera\\fijera.exe" in text
+    assert "dist/fijera/fijera" in text
     assert "libQt6Core.so*" in text
     assert "Qt6Core.dll" in text
 
@@ -281,11 +281,11 @@ def _write_dist_info(root: pathlib.Path, name: str, version: str, licence: str |
 
 def test_dependency_licences_found_in_bundle(tmp_path: pathlib.Path) -> None:
     mod = _load_build_onefolder()
-    internal = tmp_path / "pyfiji" / "_internal"
+    internal = tmp_path / "fijera" / "_internal"
     for name in mod.BUNDLED_DISTRIBUTIONS:
         _write_dist_info(internal, name, "1.0", licence="LICENSE")
-    assert mod.find_missing_dependency_licenses(tmp_path / "pyfiji") == []
-    found = mod.dependency_licence_files(tmp_path / "pyfiji")
+    assert mod.find_missing_dependency_licenses(tmp_path / "fijera") == []
+    found = mod.dependency_licence_files(tmp_path / "fijera")
     assert {name: [f.name for f in files] for name, files in found.items()} == {
         name: ["LICENSE"] for name in mod.BUNDLED_DISTRIBUTIONS
     }
@@ -293,13 +293,13 @@ def test_dependency_licences_found_in_bundle(tmp_path: pathlib.Path) -> None:
 
 def test_dependency_licences_name_what_is_missing(tmp_path: pathlib.Path) -> None:
     mod = _load_build_onefolder()
-    internal = tmp_path / "pyfiji" / "_internal"
+    internal = tmp_path / "fijera" / "_internal"
     absent, unlicensed, *rest = mod.BUNDLED_DISTRIBUTIONS
     # Present but carrying no licence file, and spelled the way a wheel may spell it.
     _write_dist_info(internal, unlicensed.capitalize(), "2.0", licence=None)
     for name in rest:
         _write_dist_info(internal, name, "1.0", licence="COPYING.txt")
-    errors = mod.find_missing_dependency_licenses(tmp_path / "pyfiji")
+    errors = mod.find_missing_dependency_licenses(tmp_path / "fijera")
     assert len(errors) == 2
     assert f"no {absent}-*.dist-info" in errors[0]
     assert errors[1].startswith(f"missing {unlicensed} licence notices") and "no licence file" in errors[1]

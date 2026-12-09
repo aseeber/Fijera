@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""Cross-platform PyInstaller one-folder spec for PyFiji (Windows, Linux, macOS).
+"""Cross-platform PyInstaller one-folder spec for Fijera (Windows, Linux, macOS).
 
 ADR 0004 requires a one-folder (COLLECT) distribution so the Qt/PySide6 shared
 libraries (Qt6Core/Gui/Widgets as .dll on Windows, libQt6*.so* on Linux, and
@@ -7,8 +7,8 @@ Qt*.framework or libQt6*.dylib on macOS) remain separate replaceable files under
 LGPLv3 section 4(d)(1). Never convert this spec to a one-file bundle.
 
 Cross-platform invariants enforced by ``packaging/build_onefolder.py --check``:
-- ``COLLECT`` one-folder output (``dist/pyfiji/pyfiji.exe`` on Windows,
-  ``dist/pyfiji/pyfiji`` on Linux and macOS)
+- ``COLLECT`` one-folder output (``dist/fijera/fijera.exe`` on Windows,
+  ``dist/fijera/fijera`` on Linux and macOS)
 - ``exclude_binaries=True`` on ``EXE``
 - ``console=True`` so ``--batch`` and ``--version`` write cleanly to stdout on all OSes
 - ``argv_emulation=False`` so macOS builds do not inject Carbon/AppKit argv shims
@@ -34,6 +34,7 @@ binaries = []
 datas = [
     ("../licenses", "pyfiji/licenses"),
     ("../LICENSE", "."),
+    *collect_data_files("fijera"),
     *collect_data_files("pyfiji"),
     *collect_data_files("ij"),
 ]
@@ -48,11 +49,12 @@ for _dist in BUNDLED_DISTRIBUTIONS:
     datas += copy_metadata(_dist)
 
 hiddenimports = (
-    collect_submodules("pyfiji")
+    collect_submodules("fijera")
+    + collect_submodules("pyfiji")
     + collect_submodules("ij")
 )
 
-# When `imagecodecs` is installed in the build environment (`pyfiji[codecs]`),
+# When `imagecodecs` is installed in the build environment (`fijera[codecs]`),
 # collect its native extension modules, shared libraries, and data files so the
 # standalone one-folder bundle supports LZW-compressed TIFFs out of the box.
 if importlib.util.find_spec("imagecodecs") is not None:
@@ -62,7 +64,7 @@ if importlib.util.find_spec("imagecodecs") is not None:
     hiddenimports += collect_submodules("imagecodecs")
 
 a = Analysis(
-    ["../src/pyfiji/__main__.py"],
+    ["../src/fijera/__main__.py"],
     pathex=["../src"],
     binaries=binaries,
     datas=datas,
@@ -86,7 +88,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="pyfiji",
+    name="fijera",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -106,5 +108,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name="pyfiji",
+    name="fijera",
 )

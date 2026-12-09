@@ -1,7 +1,8 @@
-# Writing a PyFiji plugin
+# Writing a Fijera (formerly PyFiji) plugin
 
-PyFiji runs third-party Python plugins out of the same `plugins/` folder ImageJ and Fiji
-use. A plugin is a **directory** with a **`pyfiji.config`** in it:
+> **Namespace note (`v0.5.0`):** Starting in `v0.5.0`, packages can target `[project.entry-points."fijera.plugins"]` (recommended) or `"pyfiji.plugins"`, and plugin code may import from `fijera.api` / `fijera.ij1` or `pyfiji.api` / `pyfiji.ij1`. Directory plugins continue to use `pyfiji.config`.
+
+Fijera runs third-party Python plugins out of the same `plugins/` folder ImageJ and Fiji use. A plugin is a **directory** with a **`pyfiji.config`** in it:
 
 ```
 <imagej dir>/plugins/

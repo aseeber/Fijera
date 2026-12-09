@@ -135,8 +135,8 @@ def test_release_workflow_verify_build_dist_and_3os_onefolder_jobs() -> None:
     assert "python packaging/build_onefolder.py" in onefolder_blk
 
     # Smoke tests & per-OS archive names + SHA256SUMS.txt
-    assert "dist/pyfiji/pyfiji.exe" in onefolder_blk
-    assert "dist/pyfiji/pyfiji" in onefolder_blk
+    assert "dist/fijera/fijera.exe" in onefolder_blk
+    assert "dist/fijera/fijera" in onefolder_blk
     assert "--version" in onefolder_blk
     assert '--batch --eval "print(1+2);"' in onefolder_blk
     assert "windows-x64.zip" in onefolder_blk

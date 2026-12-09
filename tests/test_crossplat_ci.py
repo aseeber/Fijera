@@ -106,6 +106,8 @@ def test_ci_workflow_exists_uses_lf_and_parses_cleanly() -> None:
     assert "packaging/build_onefolder.py --check" in text
     assert "pip wheel --no-deps" in text
     for wheel_entry in (
+        "fijera/__init__.py",
+        "fijera/__main__.py",
         "pyfiji/licenses/NOTICE.md",
         "pyfiji/licenses/LGPL-3.0.txt",
         "pyfiji/licenses/GPL-3.0.txt",

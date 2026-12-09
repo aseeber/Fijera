@@ -1,0 +1,139 @@
+"""NOT A TRANSCRIPTION — Live module-alias finder redirecting `fijera.*` to `pyfiji.*`.
+
+Exposes ``fijera.api``, ``fijera.ext``, ``fijera.ij1``, ``fijera.ui``, ``fijera.plugins``,
+``fijera.painter``, and ``fijera.demo`` as live proxy modules backed by the canonical
+``pyfiji.*`` modules without copying source files or importing ``PySide6`` eagerly.
+"""
+from __future__ import annotations
+
+import importlib
+import importlib.abc
+import importlib.machinery
+import importlib.util
+import sys
+import types
+
+_ALLOWED_ROOTS = frozenset({"api", "ext", "ij1", "ui", "plugins", "painter", "demo"})
+_OWN_ATTRS = frozenset(
+    {
+        "__name__",
+        "__loader__",
+        "__package__",
+        "__spec__",
+        "__path__",
+        "__file__",
+        "__cached__",
+        "__doc__",
+        "__all__",
+        "_target_name",
+        "_target",
+    }
+)
+
+
+class _AliasModule(types.ModuleType):
+    """Live proxy module forwarding attribute access and mutations to ``pyfiji.*``."""
+
+    def __init__(self, alias_name: str, target_name: str) -> None:
+        super().__init__(alias_name)
+        object.__setattr__(self, "_target_name", target_name)
+        object.__setattr__(self, "_target", None)
+
+    def _load(self) -> types.ModuleType:
+        target = object.__getattribute__(self, "_target")
+        if target is None:
+            target = importlib.import_module(object.__getattribute__(self, "_target_name"))
+            object.__setattr__(self, "_target", target)
+        return target
+
+    def __getattr__(self, name: str):
+        if name in _OWN_ATTRS:
+            raise AttributeError(name)
+        target = self._load()
+        try:
+            return getattr(target, name)
+        except AttributeError:
+            pass
+        if object.__getattribute__(self, "__spec__").submodule_search_locations is not None:
+            alias_name = object.__getattribute__(self, "__name__")
+            sub_alias = f"{alias_name}.{name}"
+            target_sub = f"{object.__getattribute__(self, '_target_name')}.{name}"
+            if importlib.util.find_spec(target_sub) is not None:
+                return importlib.import_module(sub_alias)
+        raise AttributeError(
+            f"module {object.__getattribute__(self, '__name__')!r} has no attribute {name!r}"
+        )
+
+    def __setattr__(self, name: str, value) -> None:
+        if name in _OWN_ATTRS or isinstance(value, _AliasModule):
+            object.__setattr__(self, name, value)
+            return
+        setattr(self._load(), name, value)
+
+    def __delattr__(self, name: str) -> None:
+        if name in _OWN_ATTRS:
+            object.__delattr__(self, name)
+            return
+        delattr(self._load(), name)
+
+    def __dir__(self) -> list[str]:
+        target = self._load()
+        return sorted(set(object.__dir__(self)) | set(dir(target)))
+
+
+class _AliasLoader(importlib.abc.Loader):
+    """Loader returning an `_AliasModule` bound to a canonical `pyfiji.*` module."""
+
+    def __init__(self, target_name: str) -> None:
+        self.target_name = target_name
+
+    def create_module(self, spec: importlib.machinery.ModuleSpec) -> types.ModuleType:
+        mod = _AliasModule(spec.name, self.target_name)
+        if spec.submodule_search_locations is not None:
+            object.__setattr__(mod, "__path__", [])
+        return mod
+
+    def exec_module(self, module: types.ModuleType) -> None:
+        target = module._load()
+        doc = getattr(target, "__doc__", None)
+        if doc is not None:
+            object.__setattr__(module, "__doc__", doc)
+        target_all = getattr(target, "__all__", None)
+        if target_all is not None:
+            exports = list(target_all)
+        else:
+            exports = [k for k in vars(target) if not k.startswith("_")]
+        object.__setattr__(module, "__all__", exports)
+
+
+class _FijeraAliasFinder(importlib.abc.MetaPathFinder):
+    """`sys.meta_path` finder resolving `fijera.<root>(.*)` against `pyfiji.<root>(.*)`."""
+
+    def find_spec(self, fullname: str, path=None, target=None):
+        if not fullname.startswith("fijera."):
+            return None
+        rest = fullname[len("fijera.") :]
+        root = rest.split(".", 1)[0]
+        if root not in _ALLOWED_ROOTS:
+            return None
+        target_name = f"pyfiji.{rest}"
+        target_spec = importlib.util.find_spec(target_name)
+        if target_spec is None:
+            return None
+        is_pkg = target_spec.submodule_search_locations is not None
+        spec = importlib.machinery.ModuleSpec(
+            fullname,
+            _AliasLoader(target_name),
+            is_package=is_pkg,
+        )
+        if is_pkg:
+            spec.submodule_search_locations = []
+        return spec
+
+
+def install() -> None:
+    """Idempotently register `_FijeraAliasFinder` on `sys.meta_path`."""
+    for finder in sys.meta_path:
+        if isinstance(finder, _FijeraAliasFinder):
+            return
+    sys.meta_path.insert(0, _FijeraAliasFinder())

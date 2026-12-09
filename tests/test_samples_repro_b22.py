@@ -271,7 +271,7 @@ def test_session_info_image_metadata_and_export_report_roundtrip(tmp_path: pathl
 
     citation = info["citation"]
     assert isinstance(citation, dict)
-    assert citation["title"] == "PyFiji"
+    assert citation["title"] == "Fijera"
     assert citation["license"] == "MIT"
     assert citation["authors"]
 

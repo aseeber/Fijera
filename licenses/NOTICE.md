@@ -73,7 +73,7 @@ Every PyFiji installation declares the core runtime dependencies in
 [`pyproject.toml`](../pyproject.toml) (`PySide6-Essentials` / `shiboken6`, `numpy`,
 `tifffile`, `Pillow`, and `simplejpeg`). When installed with `pip`, each distribution is
 installed separately with its own licence metadata. Standalone one-folder distributions
-built via [`packaging/pyfiji.spec`](../packaging/pyfiji.spec) and
+built via [`packaging/fijera.spec`](../packaging/fijera.spec) and
 [`packaging/build_onefolder.py`](../packaging/build_onefolder.py) bundle these runtime
 libraries together with each wheel's `*.dist-info` licence files (and fail the build if
 any required notice or licence file is missing):

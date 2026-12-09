@@ -237,7 +237,8 @@ jobs:
             tests/test_macro_corpus_b41.py \
             tests/test_bioimaging_suite_plugin.py \
             tests/test_layer_b_validation.py \
-            tests/test_perf_b42.py
+            tests/test_perf_b42.py \
+            tests/test_fijera_brand.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})
@@ -287,9 +288,9 @@ jobs:
           import pathlib
           import zipfile
 
-          wheels = sorted(pathlib.Path("dist").glob("pyfiji-*.whl"))
+          wheels = sorted(pathlib.Path("dist").glob("fijera-*.whl"))
           if not wheels:
-              raise SystemExit("no pyfiji wheel built under dist/")
+              raise SystemExit("no fijera wheel built under dist/")
           wheel_path = wheels[-1]
 
           spec = importlib.util.spec_from_file_location(
@@ -305,6 +306,8 @@ jobs:
               names = set(zf.namelist())
 
           required = (
+              "fijera/__init__.py",
+              "fijera/__main__.py",
               "pyfiji/__init__.py",
               "ij/__init__.py",
               "pyfiji/licenses/NOTICE.md",
@@ -324,5 +327,6 @@ jobs:
           else
             venv_py="${smoke_venv}/bin/python"
           fi
-          "${venv_py}" -m pip install --no-deps dist/pyfiji-*.whl
+          "${venv_py}" -m pip install --no-deps dist/fijera-*.whl
+          PYTHONPATH="" "${venv_py}" -m fijera --version
           PYTHONPATH="" "${venv_py}" -m pyfiji --version

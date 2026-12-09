@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "pyfiji"
+name = "fijera"
 version = "0.5.0"
-description = "A pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI"
+description = "Fijera — a pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI and bioimaging suite"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
@@ -91,11 +91,18 @@ packaging = ["pyinstaller>=6.0"]
 # Nikon (.nd2), Zeiss (.czi), Leica (.lif), and OME-NGFF (.ome.zarr / .zarr).
 formats = ["nd2>=0.10", "czifile>=2019.7", "readlif>=0.6.5", "zarr>=2.16"]
 
+[project.urls]
+Homepage = "https://github.com/aseeber/PyFiji"
+Repository = "https://github.com/aseeber/PyFiji"
+Issues = "https://github.com/aseeber/PyFiji/issues"
+Changelog = "https://github.com/aseeber/PyFiji/blob/main/CHANGELOG.md"
+
 [project.scripts]
+fijera = "fijera.__main__:main"
 pyfiji = "pyfiji.__main__:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pyfiji", "src/ij"]
+packages = ["src/fijera", "src/pyfiji", "src/ij"]
 # LGPLv3 s4(a)/(b) and OFL 1.1 both require their notices to travel with the
 # artifact, so licences/ is not optional packaging metadata — see ADR 0004.
 force-include = { "licenses" = "pyfiji/licenses" }

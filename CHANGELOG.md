@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to PyFiji are documented in this file.
+All notable changes to Fijera (formerly PyFiji) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.0] - 2026-12-07
 
 ### Added
+
+- **Rebrand to Fijera (`pip install fijera`, `import fijera`, `fijera` CLI):**
+  - Published the top-level **Fijera** public identity (`name = "fijera"`, `fijera.api`, `fijera.ext`, `fijera.ij1`, `fijera` CLI, `fijera.plugins` entry points, `packaging/fijera.spec`, `packaging/conda-recipe/meta.yaml`, wordmark SVGs, and `CITATION.cff`) while preserving `import pyfiji`, the `pyfiji` CLI, `pyfiji.plugins`, and `src/pyfiji/` compatibility in `v0.5.0`.
 
 - **Layer-A ImageJ 1.x Parity Expansion (Batches 26–37, `423` running menu rows):**
   - Transcribed `ParticleAnalyzer` raster `show=` outputs (`Masks`, `Count Masks`, `Outlines`, `Bare Outlines`, `Ellipses` + `EllipseFitter.draw_ellipse`), `in_situ`, circularity filtering, and 4-connected `four` wand mode, plus `RoiManager` `split` / `multi_plot` / `interpolate_rois` (`BinaryInterpolator`, `RoiInterpolator`, `ShapeRoi.get_rois`).
@@ -140,7 +143,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Microscope & scientific format intake (`pyfiji.ext.readers`)**:
   - Wired `Opener`'s `HandleExtraFileTypes` and TIFF postprocessor seams so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical pixel calibration (`PhysicalSizeX/Y/Z`, units, channel names), `.npy`/`.npz`, and `.bmp`/`.webp`.
   - Added optional `pip install "pyfiji[formats]"` extra for Nikon `.nd2`, Zeiss `.czi`, Leica `.lif`, and OME-NGFF `.ome.zarr` / `.zarr`.
-  - Updated [`packaging/pyfiji.spec`](packaging/pyfiji.spec) to automatically bundle `imagecodecs` for LZW-compressed TIFF support in standalone one-folder distributions when installed.
+  - Updated [`packaging/pyfiji.spec`](packaging/fijera.spec) to automatically bundle `imagecodecs` for LZW-compressed TIFF support in standalone one-folder distributions when installed.
 - **Lazy O(1)-RAM `VirtualStack` (`pyfiji.ext.virtual_stack`)**:
   - Added `TiffVirtualStack` and `open_virtual_tiff` / `pyfiji.api.open_image(path, virtual=True)` with bounded LRU slice caching (`cache_size=4`), OME-XML and ImageJ calibration support, and deterministic file-handle cleanup on Windows (measured 50 MB 100-slice × 512×512 uint16 stack in 2.60 MB peak Python RAM via `tracemalloc`).
 - **Cross-platform CI, governance, benchmarks, & release tooling**:
@@ -160,4 +163,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial pure-Python ImageJ 1.54p / Fiji desktop GUI (`PySide6-Essentials` + `NumPy`, no JVM), macro engine, and `ij` camelCase compatibility package.
 - Interactive `Canvas` selection tools, `Wand` tracing & `IJ.do_wand`, `Roi` handle move/resize geometry, and built-in `Editor` `Run` execution for `.ijm` macros and `.py` scripts.
 - CLI startup and headless script runner (`--open`, `--demo`, `--no-prefs`, `--ijpath`, `--batch`, `--macro`, `--eval`, `--run`).
-- Tracked 10-workflow IJ1 acceptance suite (`workflows/run.py`, **247/249 graded workflows passing**), derived refusal inventory ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)), MIT [`LICENSE`](LICENSE), LGPLv3 compliance notices ([`licenses/NOTICE.md`](licenses/NOTICE.md)), and Windows one-folder PyInstaller packaging spec ([`packaging/pyfiji.spec`](packaging/pyfiji.spec), [`packaging/build_onefolder.py`](packaging/build_onefolder.py)).
+- Tracked 10-workflow IJ1 acceptance suite (`workflows/run.py`, **247/249 graded workflows passing**), derived refusal inventory ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)), MIT [`LICENSE`](LICENSE), LGPLv3 compliance notices ([`licenses/NOTICE.md`](licenses/NOTICE.md)), and Windows one-folder PyInstaller packaging spec ([`packaging/pyfiji.spec`](packaging/fijera.spec), [`packaging/build_onefolder.py`](packaging/build_onefolder.py)).

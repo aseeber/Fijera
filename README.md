@@ -1,56 +1,61 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-wordmark-dark.svg">
-    <img alt="PyFiji" src="docs/images/logo-wordmark-light.svg" width="320">
+    <img alt="Fijera" src="docs/images/logo-wordmark-light.svg" width="320">
   </picture>
 </p>
 
 [![CI](https://github.com/aseeber/PyFiji/actions/workflows/ci.yml/badge.svg)](https://github.com/aseeber/PyFiji/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 
-**ImageJ, rewritten in Python.** PyFiji is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI that closely matches Fiji's as it looks on Windows. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
+**ImageJ, rewritten in Python.** **Fijera** (formerly PyFiji) is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI that closely matches Fiji's as it looks on Windows. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
 
-![Fiji's toolbar (top) and PyFiji's (bottom), captured and compared pixel by pixel](docs/images/toolbar-fiji-vs-pyfiji.png)
+![Fiji's toolbar (top) and Fijera's (bottom), captured and compared pixel by pixel](docs/images/toolbar-fiji-vs-pyfiji.png)
 
-<sub>Fiji 2.14.0's toolbar above PyFiji's. The black cell is a gap Fiji's renderer never paints; the full cell-by-cell comparison is in [`docs/wayfinder/toolbar-pyfiji-vs-fiji.png`](docs/wayfinder/toolbar-pyfiji-vs-fiji.png).</sub>
+<sub>Fiji 2.14.0's toolbar above Fijera's. The black cell is a gap Fiji's renderer never paints; the full cell-by-cell comparison is in [`docs/wayfinder/toolbar-pyfiji-vs-fiji.png`](docs/wayfinder/toolbar-pyfiji-vs-fiji.png).</sub>
 
-> **Status: alpha (v0.5.0).** Much of everyday ImageJ 1.x works — opening and saving images, processing, ROIs, measurements and the macro language. Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; PyFiji runs on Windows, macOS and Linux.
+> **Status: alpha (v0.5.0).** Fijera (formerly PyFiji) implements everyday ImageJ 1.x — opening and saving images, processing, ROIs, measurements and the macro language — alongside a 32-module cleanroom bioimaging suite (`fijera.api` / `fijera.ext`). Commands that are not ported yet raise `NotTranscribed`, naming the ImageJ method they are missing, instead of guessing ([`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md)). The GUI is matched to Fiji as it looks on Windows; Fijera runs on Windows, macOS and Linux. (`import pyfiji`, the `pyfiji` CLI, and `pyfiji.plugins` remain supported for compatibility in `v0.5.0`.)
 
-## Why PyFiji?
+## Why Fijera?
 
-ImageJ is one of the most widely used tools in bioimage analysis, but it runs on Java. PyFiji is for people who want ImageJ's behaviour — its menus, dialogs, macro language and image math, verified against measurements from a real Fiji — inside an ordinary Python environment: no JVM to install, and the same operations available on NumPy arrays.
+ImageJ is one of the most widely used tools in bioimage analysis, but it runs on Java. Fijera is for people who want ImageJ's behaviour — its menus, dialogs, macro language and image math, verified against measurements from a real Fiji — inside an ordinary Python environment: no JVM to install, and the same operations available on NumPy arrays.
 
 How it relates to tools you may already use:
 
-- **[Fiji](https://fiji.sc/)** is the reference PyFiji measures itself against. Use Fiji when you need its bundled plugins (TrackMate, Bio-Formats and the rest) or exact Java behaviour for every command — PyFiji does not reimplement those plugins.
-- **[pyimagej](https://github.com/imagej/pyimagej)** runs the real ImageJ2/Fiji in a JVM and drives it from Python. Use it when you need Fiji itself from Python and can run Java; PyFiji is a reimplementation with no Java at all.
-- **[napari](https://napari.org/)** is a Python n-dimensional viewer with its own plugin ecosystem. It does not run ImageJ macros or reproduce ImageJ's menus; PyFiji does, and can hand images to napari with `to_napari_layer`.
+- **[Fiji](https://fiji.sc/)** is the reference Fijera measures itself against. Use Fiji when you need its bundled plugins (TrackMate, Bio-Formats and the rest) or exact Java behaviour for every command — Fijera does not reimplement those plugins.
+- **[pyimagej](https://github.com/imagej/pyimagej)** runs the real ImageJ2/Fiji in a JVM and drives it from Python. Use it when you need Fiji itself from Python and can run Java; Fijera is a reimplementation with no Java at all.
+- **[napari](https://napari.org/)** is a Python n-dimensional viewer with its own plugin ecosystem. It does not run ImageJ macros or reproduce ImageJ's menus; Fijera does, and can hand images to napari with `to_napari_layer`.
 
 ## Known Limitations
 
 - **Alpha.** Interfaces may change between releases.
 - **Not every ImageJ 1.x command is ported yet.** Unported commands, options and branches raise `NotTranscribed` naming what is missing; [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md) lists them.
-- **Fiji's bundled plugins are not included.** PyFiji covers ImageJ 1.x itself plus its own Python extensions.
+- **Fiji's bundled plugins are not included.** Fijera covers ImageJ 1.x itself plus its own cleanroom Python extensions.
 - **The look is Fiji on Windows.** The GUI is matched by eye to Fiji 2.14.0 on Windows ([ADR 0001](docs/adr/0001-fidelity-target.md)); on macOS and Linux it draws the same Windows-style widgets inside the operating system's own window frames.
 - **No Bio-Formats.** Vendor formats come from optional pure-Python readers (`.nd2`, `.czi`, `.lif`, OME-Zarr) via the `formats` extra.
 - **Performance differs from Java ImageJ.** [`benchmarks/README.md`](benchmarks/README.md) has measured timings against headless ImageJ 1.54p.
 
 ## Install
 
-PyFiji needs Python 3.10 or newer.
+Fijera needs Python 3.10 or newer.
 
-**Standalone app** — download the Windows, macOS or Linux build from the [latest release](https://github.com/aseeber/PyFiji/releases/latest), unpack it, and run `pyfiji` (`pyfiji.exe` on Windows) from the `pyfiji` folder.
+**Standalone app** — download the Windows, macOS or Linux build from the [latest release](https://github.com/aseeber/PyFiji/releases/latest), unpack it, and run `fijera` (`fijera.exe` on Windows) from the `fijera` folder.
 
-**With pip**, from GitHub:
+**With pip**:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install "pyfiji[codecs,formats] @ git+https://github.com/aseeber/PyFiji.git"
+pip install fijera
+pip install "fijera[codecs,formats]"
 ```
 
-> **PyFiji is not on PyPI yet.** `pip install pyfiji` installs an unrelated package that already uses the name — install from GitHub as above, or from the wheel attached to each release.
+Until `v0.5.0` is published on PyPI, you can install directly from GitHub or from a wheel attached to each release:
 
-**From a checkout**, to work on PyFiji itself:
+```bash
+pip install "fijera[codecs,formats] @ git+https://github.com/aseeber/PyFiji.git"
+```
+
+**From a checkout**, to work on Fijera itself:
 
 ```bash
 git clone https://github.com/aseeber/PyFiji.git
@@ -73,11 +78,11 @@ Core runtime dependencies are `PySide6-Essentials` (deliberately not the `PySide
 
 ### 1. Desktop app & headless CLI
 
-Launch the GUI with the `pyfiji` command (or `python -m pyfiji`):
+Launch the GUI with the `fijera` command (or `python -m fijera`; `pyfiji` remains as a compatibility alias):
 
 ```bash
-pyfiji
-pyfiji --demo       # open a synthetic 16-bit image with a sample ROI
+fijera
+fijera --demo       # open a synthetic 16-bit image with a sample ROI
 ```
 
 Startup options:
@@ -85,28 +90,28 @@ Startup options:
 - `--open FILE` — open an image on startup (TIFF, OME-TIFF, PNG/JPEG/GIF/PGM, `.npy`/`.npz`, or `[formats]` files)
 - `--demo` — open a synthetic 2048x2048 16-bit image with a sample ROI
 - `--no-prefs` — ignore `IJ_Prefs.txt` / `PyFiji_Prefs.txt` and run on ij1's defaults
-- `--ijpath DIR` — point PyFiji at an ImageJ directory for plugins, macros, preferences, and `IJ.getDirectory("imagej")` (from a checkout, try `--ijpath docs/wayfinder/ij-fixture` with no Fiji installed)
+- `--ijpath DIR` — point Fijera at an ImageJ directory for plugins, macros, preferences, and `IJ.getDirectory("imagej")` (from a checkout, try `--ijpath docs/wayfinder/ij-fixture` with no Fiji installed)
 
 Run ImageJ macros, Python scripts, or commands from the command line:
 
 ```bash
-pyfiji --version                                  # print PyFiji version and exit
-pyfiji --info [--json]                            # print display-free environment/codec/plugin diagnostics
-pyfiji --list-plugins [--json]                    # list discovered directory and entry-point plugins
-pyfiji --inspect PATH [--qc-report QC.html] [--json]  # inspect image/OME-Zarr metadata & optional HTML QC report
-pyfiji --batch SCRIPT [ARG]                       # run headless in batch mode and exit
-pyfiji --batch-folder DIR --macro seg.ijm --pattern "*.ome.tif,*.tif" --out-dir ./out --resume --json
-pyfiji --pipeline workflow.yaml [--set KEY=VAL] [--dry-run] [--json]  # run declarative JSON/YAML pipeline headless
-pyfiji --macro SCRIPT [ARG]                       # run after GUI startup
-pyfiji --eval CODE                                # evaluate a macro string and print return value
-pyfiji --run COMMAND                              # run a menu command
+fijera --version                                  # print Fijera version and exit
+fijera --info [--json]                            # print display-free environment/codec/plugin diagnostics
+fijera --list-plugins [--json]                    # list discovered directory and entry-point plugins
+fijera --inspect PATH [--qc-report QC.html] [--json]  # inspect image/OME-Zarr metadata & optional HTML QC report
+fijera --batch SCRIPT [ARG]                       # run headless in batch mode and exit
+fijera --batch-folder DIR --macro seg.ijm --pattern "*.ome.tif,*.tif" --out-dir ./out --resume --json
+fijera --pipeline workflow.yaml [--set KEY=VAL] [--dry-run] [--json]  # run declarative JSON/YAML pipeline headless
+fijera --macro SCRIPT [ARG]                       # run after GUI startup
+fijera --eval CODE                                # evaluate a macro string and print return value
+fijera --run COMMAND                              # run a menu command
 ```
 
 `--eval` and `--run` combine with `--batch` to execute headlessly without opening Qt windows.
 
-### 2. ImageJ-style Python scripting (`ij` & `pyfiji.ij1`)
+### 2. ImageJ-style Python scripting (`ij`, `fijera.ij1` & `pyfiji.ij1`)
 
-Existing Fiji/ImageJ Python scripts work via the `ij` compatibility facade or `pyfiji.ij1` directly:
+Existing Fiji/ImageJ Python scripts work via the `ij` compatibility facade, `fijera.ij1`, or `pyfiji.ij1`:
 
 ```python
 from ij import IJ
@@ -115,13 +120,13 @@ imp = IJ.getImage()
 IJ.run(imp, "Gaussian Blur...", "sigma=2")
 ```
 
-Run `.py` scripts from **`Plugins > Macros > Run...`**, the built-in **Editor** (`File > Open...` → `Run`), or `pyfiji --batch script.py`.
+Run `.py` scripts from **`Plugins > Macros > Run...`**, the built-in **Editor** (`File > Open...` → `Run`), or `fijera --batch script.py`.
 
-### 3. Zero-copy NumPy & `ImagePlus` workflow (`pyfiji.api`)
+### 3. Zero-copy NumPy & `ImagePlus` workflow (`fijera.api`)
 
 ```python
 import numpy as np
-from pyfiji import api
+from fijera import api
 
 imp = api.open_image("sample.tif")       # supports TIFF, OME-TIFF, .npy/.npz, and [formats]
 arr = api.to_numpy(imp)                  # zero-copy NumPy view of ImagePlus pixel data
@@ -130,7 +135,7 @@ out = api.from_numpy(scaled, title="Scaled", show=True)
 
 # Save as a calibrated OME-TIFF or OME-Zarr pyramid, then stream lazily in O(1) RAM:
 api.save_ome_tiff(out, "large_stack.ome.tif", compression="deflate")
-api.save_ome_zarr(out, "large_stack.ome.zarr", levels=3)   # requires pyfiji[formats]
+api.save_ome_zarr(out, "large_stack.ome.zarr", levels=3)   # requires fijera[formats]
 vstack = api.open_image("large_stack.ome.tif", virtual=True)
 slice1 = api.to_numpy(vstack, slice_index=1)
 ```
@@ -139,17 +144,17 @@ See [`docs/python-api.md`](docs/python-api.md) for the full Python API, virtual-
 
 ### 4. Write & install a `pip` plugin (`entry_points`)
 
-Publish any Python package declaring the `pyfiji.plugins` entry-point group in its `pyproject.toml`:
+Publish any Python package declaring the `fijera.plugins` (or `pyfiji.plugins`) entry-point group in its `pyproject.toml`:
 
 ```toml
-[project.entry-points."pyfiji.plugins"]
+[project.entry-points."fijera.plugins"]
 my_filter = "my_pkg.plugin:register_pyfiji_plugin"
 ```
 
 ```python
 # my_pkg/plugin.py
-from pyfiji import api
-from pyfiji.ij1.ij import IJ
+from fijera import api
+from fijera.ij1.ij import IJ
 
 
 class NormalizeContrast:
@@ -168,7 +173,7 @@ def register_pyfiji_plugin():
     ]
 ```
 
-Once `pip install`ed into the same Python environment, `Plugins > MyLab > Normalize Contrast` appears in the PyFiji GUI menu bar and works from `IJ.run("Normalize Contrast")` and macros. See [`docs/plugins.md`](docs/plugins.md) for both `entry_points` and `plugins/*/pyfiji.config` contracts, and browse the cleanroom flagship reference plugins under [`examples/plugins/`](examples/plugins/):
+Once `pip install`ed into the same Python environment, `Plugins > MyLab > Normalize Contrast` appears in the Fijera GUI menu bar and works from `IJ.run("Normalize Contrast")` and macros. See [`docs/plugins.md`](docs/plugins.md) for both `entry_points` and `plugins/*/pyfiji.config` contracts, and browse the cleanroom flagship reference plugins under [`examples/plugins/`](examples/plugins/):
 
 - [`examples/plugins/bioimaging_suite/`](examples/plugins/bioimaging_suite/README.md) — **PyFiji Bioimaging Suite** (8 Layer-B `GenericDialog` workflows under `Plugins > PyFiji Bioimaging`: RL-TV/Wiener deconvolution, colocalization & Costes, 3D segmentation & morphology, LAP tracking, stain deconvolution & H-score, 2D stitching & registration, trainable pixel classifier, and declarative pipeline runner)
 - [`examples/plugins/seg_demo/`](examples/plugins/seg_demo/README.md) — **Nuclei Segmentation Demo** (Otsu / optional Cellpose or scikit-image segmentation, ROI Manager & overlay output, `ResultsTable` measurements)
@@ -181,29 +186,29 @@ Once `pip install`ed into the same Python environment, `Plugins > MyLab > Normal
 
 ### Fidelity & positioning
 
-PyFiji separates two kinds of parity deliberately:
+Fijera separates two kinds of parity deliberately:
 
 - **Exact measured IJ1 image math & digests (Layer A):** Image processing, pixel types, calibrations, ROI geometry, measurements, macro evaluation, and supported I/O codecs are transcribed from public-domain ImageJ 1.54p source and verified bit-for-bit or by digest against reference Fiji measurements committed in [`docs/wayfinder/`](docs/wayfinder/).
-- **Perceptually matched Windows Qt GUI chrome (`pyfiji.ui`):** Menus, toolbars, dialogs, and image windows are built with `PySide6-Essentials` and matched to Fiji's Windows layout, fonts, and geometry ([ADR 0001](docs/adr/0001-fidelity-target.md), [ADR 0002](docs/adr/0002-gui-toolkit.md)) rather than claiming identical OS window-manager chrome across platforms and themes.
+- **Perceptually matched Windows Qt GUI chrome (`fijera.ui` / `pyfiji.ui`):** Menus, toolbars, dialogs, and image windows are built with `PySide6-Essentials` and matched to Fiji's Windows layout, fonts, and geometry ([ADR 0001](docs/adr/0001-fidelity-target.md), [ADR 0002](docs/adr/0002-gui-toolkit.md)) rather than claiming identical OS window-manager chrome across platforms and themes.
 
-Where an ImageJ 1.x command, option, or branch is not yet transcribed, PyFiji raises `NotTranscribed` naming the missing ImageJ method or mechanism rather than silently guessing. See [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md).
+Where an ImageJ 1.x command, option, or branch is not yet transcribed, Fijera raises `NotTranscribed` naming the missing ImageJ method or mechanism rather than silently guessing. See [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md).
 
 What has been verified against ImageJ, how, and where the evidence lives is summarised in [`docs/validation.md`](docs/validation.md).
 
 ### Two-layer architecture
 
-PyFiji keeps its public-domain transcription core strictly separated from permissive-Python extensions (one-way dependency: `pyfiji.ij1` never imports `pyfiji.ext` or `pyfiji.api`):
+Fijera keeps its public-domain transcription core strictly separated from permissive-Python extensions (one-way dependency: `pyfiji.ij1` never imports `pyfiji.ext` or `pyfiji.api`):
 
-- **Layer A (`pyfiji.ij1` + `ij` compatibility package):**
+- **Layer A (`fijera.ij1` / `pyfiji.ij1` + `ij` compatibility package):**
   Public-domain ImageJ 1.54p transcription, macro interpreter, `ResultsTable`, `RoiManager`, and `from ij import IJ` compatibility facade. Every module cites the ImageJ source file and line numbers it transcribes.
-- **Layer B (`pyfiji.ext` + `pyfiji.api`):**
+- **Layer B (`fijera.ext` / `pyfiji.ext` + `fijera.api` / `pyfiji.api`):**
   Cleanroom, MIT-compatible Python extensions usable directly from the GUI, macros, and Python scripts — implemented from published mathematics or permissive libraries without copying GPL-licensed Fiji Java source:
   - **Cleanroom GUI algorithms:** e.g., `Image > Adjust > Auto Threshold` (`pyfiji.ext.auto_threshold`), built on all 17 public-domain `AutoThresholder` methods.
-  - **Microscope & scientific format readers (`pyfiji.ext.readers` + `[formats]`):** Wired into `Opener`'s `HandleExtraFileTypes` seam so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical calibration metadata enrichment, `.npy`/`.npz`, `.bmp`/`.webp`, and optional vendor formats via `pip install "pyfiji[formats]"` (`.nd2`, `.czi`, `.lif`, `.ome.zarr`/`.zarr`), alongside LZW-compressed TIFFs via `pip install "pyfiji[codecs]"`.
-  - **`pip`-installable plugins (`entry_points`):** Third-party packages declaring `[project.entry-points."pyfiji.plugins"]` register directly onto the GUI menu bar and `IJ.run` / `executer.COMMANDS` alongside `<imagej dir>/plugins/<Name>/pyfiji.config` directory plugins ([`docs/plugins.md`](docs/plugins.md)).
-  - **32-module Bioimaging & Zero-Copy NumPy API (`pyfiji.ext` + `pyfiji.api`, 157 API exports):** Direct `to_numpy` / `from_numpy`, `get_calibration` / `set_calibration`, `roi_to_mask` / `mask_to_roi`, `labels_to_rois` / `rois_to_labels`, `to_napari_layer` / `from_napari_layer`, lazy `to_xarray` / `from_xarray`, `results_to_dicts` / `dicts_to_results`, `open_image` (including `virtual=True` lazy O(1)-RAM stacks via `pyfiji.ext.virtual_stack`), `save_ome_tiff`, `save_ome_zarr`, pure-Python NIfTI-1/MRC/NRRD volume I/O, and cleanroom pure-NumPy workflows for colocalization, LAP tracking, RL-TV/Wiener deconvolution, 3D morphology, spectral unmixing/FRET/FRAP, 2D stitching & registration, filament tracing, cell segmentation, optical flow/PIV, SMLM, profiling, 3D volume reslicing/projections, denoising/EDOF, calcium timeseries, pathology H-score, 2D/3D morphometry, trainable pixel/object classification, Fourier/wavelets/phasors/TIE, and declarative pipelines ([`docs/python-api.md`](docs/python-api.md)).
+  - **Microscope & scientific format readers (`fijera.ext.readers` + `[formats]`):** Wired into `Opener`'s `HandleExtraFileTypes` seam so GUI `File > Open...`, drag-and-drop, `IJ.open()`, and `--open` support OME-TIFF physical calibration metadata enrichment, `.npy`/`.npz`, `.bmp`/`.webp`, and optional vendor formats via `pip install "fijera[formats]"` (`.nd2`, `.czi`, `.lif`, `.ome.zarr`/`.zarr`), alongside LZW-compressed TIFFs via `pip install "fijera[codecs]"`.
+  - **`pip`-installable plugins (`entry_points`):** Third-party packages declaring `[project.entry-points."fijera.plugins"]` (or `"pyfiji.plugins"`) register directly onto the GUI menu bar and `IJ.run` / `executer.COMMANDS` alongside `<imagej dir>/plugins/<Name>/pyfiji.config` directory plugins ([`docs/plugins.md`](docs/plugins.md)).
+  - **32-module Bioimaging & Zero-Copy NumPy API (`fijera.ext` + `fijera.api`, 157 API exports):** Direct `to_numpy` / `from_numpy`, `get_calibration` / `set_calibration`, `roi_to_mask` / `mask_to_roi`, `labels_to_rois` / `rois_to_labels`, `to_napari_layer` / `from_napari_layer`, lazy `to_xarray` / `from_xarray`, `results_to_dicts` / `dicts_to_results`, `open_image` (including `virtual=True` lazy O(1)-RAM stacks via `fijera.ext.virtual_stack`), `save_ome_tiff`, `save_ome_zarr`, pure-Python NIfTI-1/MRC/NRRD volume I/O, and cleanroom pure-NumPy workflows for colocalization, LAP tracking, RL-TV/Wiener deconvolution, 3D morphology, spectral unmixing/FRET/FRAP, 2D stitching & registration, filament tracing, cell segmentation, optical flow/PIV, SMLM, profiling, 3D volume reslicing/projections, denoising/EDOF, calcium timeseries, pathology H-score, 2D/3D morphometry, trainable pixel/object classification, Fourier/wavelets/phasors/TIE, and declarative pipelines ([`docs/python-api.md`](docs/python-api.md)).
 
-Until PyFiji is on PyPI, add extras to the GitHub install instead — for example `pip install "pyfiji[formats] @ git+https://github.com/aseeber/PyFiji.git"` (see [Install](#install)).
+To install directly from GitHub with extras, run `pip install "fijera[formats] @ git+https://github.com/aseeber/PyFiji.git"` (see [Install](#install)).
 
 ## Workflow Suite, Benchmarks & Verification
 
@@ -240,9 +245,9 @@ To run CI's whole fast tier, the test files listed in [`.github/workflows/ci.yml
 
 (The Qt test suite runs on the native platform without calling `.show()` on widgets so font metrics remain accurate without opening windows on screen.)
 
-## How PyFiji Is Built
+## How Fijera Is Built
 
-PyFiji is written almost entirely by AI coding agents, and says so:
+Fijera (formerly PyFiji) is written almost entirely by AI coding agents, and says so:
 
 - **Tools and models.** [Claude Code](https://claude.com/claude-code) running Claude Opus 5 and 5.5, and Gemini 4 models through Gemini CLI. Commit trailers record which: of the 696 commits on `main` as of November 2026, 469 credit Claude, 121 credit Gemini (two credit both) and 108 credit neither.
 - **What the agents write.** Most of the code, the tests, the documentation and the GitHub issues, which double as their work tickets. Their standing instructions are [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md) and [`.claude/`](.claude/).
@@ -256,7 +261,7 @@ What keeps that honest is measurement rather than trust: every module opens with
 For users:
 
 - [`docs/validation.md`](docs/validation.md) — what has been checked against ImageJ 1.54p and Fiji, how, and the known differences
-- [`docs/python-api.md`](docs/python-api.md) — `pyfiji.api`, OME-TIFF / OME-Zarr / virtual stacks, `--batch-folder` & headless CLI diagnostics, and `scikit-image` / `napari` / `xarray` ecosystem guide
+- [`docs/python-api.md`](docs/python-api.md) — `fijera.api` (`pyfiji.api`), OME-TIFF / OME-Zarr / virtual stacks, `--batch-folder` & headless CLI diagnostics, and `scikit-image` / `napari` / `xarray` ecosystem guide
 - [`docs/plugins.md`](docs/plugins.md) and [`examples/plugins/`](examples/plugins/) — writing directory (`pyfiji.config`) and `pip` (`entry_points`) plugins
 - [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/v0.5.0.md`](docs/releases/v0.5.0.md), [`docs/releases/v0.4.0.md`](docs/releases/v0.4.0.md), [`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md), and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.5.0` / `v0.4.0` / `v0.3.0` / `v0.2.0` highlights, and community launch notes
 - [`benchmarks/README.md`](benchmarks/README.md) — **240-macro** community `.ijm` benchmark corpus (**240/240 passing**), 22 display-free Python API benchmarks, and headless ImageJ 1.54p parity results
@@ -269,24 +274,24 @@ For contributors:
 - [`docs/agents/measuring.md`](docs/agents/measuring.md) — required reading before taking new measurements against a reference Fiji install
 - [`CONTEXT.md`](CONTEXT.md) — the project glossary; it is large, so search it rather than reading it end to end
 
-## Citing PyFiji
+## Citing Fijera
 
-If PyFiji helps your research, please cite it. [`CITATION.cff`](CITATION.cff) holds the citation details, and GitHub's **Cite this repository** button formats them.
+If Fijera helps your research, please cite it. [`CITATION.cff`](CITATION.cff) holds the citation details, and GitHub's **Cite this repository** button formats them.
 
 ## Licence & Third-Party Notices
 
-PyFiji itself is licensed under the **MIT License** — see [`LICENSE`](LICENSE).
+Fijera itself is licensed under the **MIT License** — see [`LICENSE`](LICENSE).
 
 Third-party notices and full licence texts ship in [`licenses/`](licenses/):
 
 - [`licenses/NOTICE.md`](licenses/NOTICE.md) — third-party copyright and LGPLv3 compliance notices
-- [`licenses/LGPL-3.0.txt`](licenses/LGPL-3.0.txt) and [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt) — PyFiji uses Qt via `PySide6-Essentials` under **LGPLv3** ([ADR 0004](docs/adr/0004-lgpl-compliance.md)). Qt shared libraries remain replaceable by the user, which is why standalone distributions ship as a one-folder bundle rather than a single frozen executable.
+- [`licenses/LGPL-3.0.txt`](licenses/LGPL-3.0.txt) and [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt) — Fijera uses Qt via `PySide6-Essentials` under **LGPLv3** ([ADR 0004](docs/adr/0004-lgpl-compliance.md)). Qt shared libraries remain replaceable by the user, which is why standalone distributions ship as a one-folder bundle rather than a single frozen executable.
 
-ImageJ 1.x itself is in the public domain, which permits faithful Layer-A transcription from its source. Layer-B extensions (`pyfiji.ext`, `pyfiji.api`) follow a strict cleanroom / permissive-Python policy and never copy GPL-licensed Fiji Java plugin source.
+ImageJ 1.x itself is in the public domain, which permits faithful Layer-A transcription from its source. Layer-B extensions (`fijera.ext` / `pyfiji.ext`, `fijera.api` / `pyfiji.api`) follow a strict cleanroom / permissive-Python policy and never copy GPL-licensed Fiji Java plugin source.
 
 ## Independence & Trademark Notice
 
-PyFiji is an **independent open-source project** and is **not affiliated with, sponsored by, or endorsed by** the ImageJ project (US National Institutes of Health) or the Fiji project. "ImageJ" and "Fiji" are names/trademarks of their respective upstream projects and are referenced solely to document compatibility and public-domain ImageJ 1.x transcription provenance.
+Fijera is an **independent open-source project** and is **not affiliated with, sponsored by, or endorsed by** the ImageJ project (US National Institutes of Health) or the Fiji project. "ImageJ" and "Fiji" are names/trademarks of their respective upstream projects and are referenced solely to document compatibility and public-domain ImageJ 1.x transcription provenance.
 
 ## Contributing
 

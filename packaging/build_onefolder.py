@@ -1,7 +1,7 @@
-"""Build or validate the PyFiji PyInstaller one-folder distribution (Windows, Linux, macOS).
+"""Build or validate the Fijera PyInstaller one-folder distribution (Windows, Linux, macOS).
 
     python packaging/build_onefolder.py --check   # validate spec and paths (no PyInstaller required)
-    python packaging/build_onefolder.py           # build dist/pyfiji/pyfiji(.exe) via PyInstaller
+    python packaging/build_onefolder.py           # build dist/fijera/fijera(.exe) via PyInstaller
 
 One-folder (COLLECT) packaging keeps the Qt/PySide6 shared libraries as separate
 replaceable files as required by LGPLv3 section 4(d)(1) (see docs/adr/0004-lgpl-compliance.md).
@@ -19,7 +19,7 @@ import zipfile
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 PACKAGING_DIR = REPO_ROOT / "packaging"
-SPEC_PATH = PACKAGING_DIR / "pyfiji.spec"
+SPEC_PATH = PACKAGING_DIR / "fijera.spec"
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 LICENSE_PATH = REPO_ROOT / "LICENSE"
 LICENSES_DIR = REPO_ROOT / "licenses"
@@ -27,18 +27,22 @@ REQUIRED_LICENSE_FILES = ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.t
 REQUIRED_QT_MODULES = ("Core", "Gui", "Widgets")
 #: Third-party distributions frozen into the bundle whose licences — BSD-3-Clause,
 #: MIT-CMU, MIT, and the notices of native libraries vendored into their wheels —
-#: require the notice to travel with a binary redistribution. `pyfiji.spec` copies
+#: require the notice to travel with a binary redistribution. `fijera.spec` copies
 #: each one's ``.dist-info`` (which holds its licence files) with ``copy_metadata``,
 #: and `find_missing_dependency_licenses` checks that they arrived. Qt is covered
 #: separately by ``licenses/`` (ADR 0004).
 BUNDLED_DISTRIBUTIONS = ("numpy", "pillow", "tifffile", "simplejpeg")
 _LICENCE_FILE = re.compile(r"^(LICEN[CS]E|COPYING|NOTICE)", re.IGNORECASE)
 REQUIRED_WHEEL_ENTRIES = (
+    "fijera/__init__.py",
+    "fijera/__main__.py",
     "pyfiji/__init__.py",
     "ij/__init__.py",
     *(f"pyfiji/licenses/{fname}" for fname in REQUIRED_LICENSE_FILES),
 )
 REQUIRED_SRC_PATHS = (
+    REPO_ROOT / "src" / "fijera" / "__init__.py",
+    REPO_ROOT / "src" / "fijera" / "__main__.py",
     REPO_ROOT / "src" / "pyfiji" / "__main__.py",
     REPO_ROOT / "src" / "pyfiji" / "__init__.py",
     REPO_ROOT / "src" / "ij" / "__init__.py",
@@ -127,8 +131,8 @@ def _normalize_platform(platform: str | None = None) -> str:
 
 
 def executable_name(platform: str | None = None) -> str:
-    """Return the platform-appropriate launcher filename (``'pyfiji.exe'`` or ``'pyfiji'``)."""
-    return "pyfiji.exe" if _normalize_platform(platform) == "win32" else "pyfiji"
+    """Return the platform-appropriate launcher filename (``'fijera.exe'`` or ``'fijera'``)."""
+    return "fijera.exe" if _normalize_platform(platform) == "win32" else "fijera"
 
 
 def _find_missing_qt_libraries(bundle_dir: pathlib.Path, norm_platform: str) -> list[str]:
@@ -178,9 +182,9 @@ def _find_missing_qt_libraries(bundle_dir: pathlib.Path, norm_platform: str) -> 
 
 
 def verify_bundle(dist_root: pathlib.Path, platform: str | None = None) -> list[str]:
-    """Verify the produced one-folder bundle structure under ``dist_root/pyfiji``."""
+    """Verify the produced one-folder bundle structure under ``dist_root/fijera``."""
     errors: list[str] = []
-    bundle_dir = pathlib.Path(dist_root) / "pyfiji"
+    bundle_dir = pathlib.Path(dist_root) / "fijera"
     if not bundle_dir.is_dir():
         return [f"missing output folder: {bundle_dir}"]
 
@@ -314,7 +318,7 @@ def verify_wheel(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Validate or build the PyFiji PyInstaller one-folder bundle."
+        description="Validate or build the Fijera PyInstaller one-folder bundle."
     )
     parser.add_argument(
         "--check",
@@ -362,15 +366,15 @@ def main(argv: list[str] | None = None) -> int:
         return result.returncode
 
     bundle_errors = verify_bundle(args.distpath)
-    bundle_errors += find_missing_dependency_licenses(args.distpath / "pyfiji")
+    bundle_errors += find_missing_dependency_licenses(args.distpath / "fijera")
     if bundle_errors:
         for err in bundle_errors:
             print(f"ERROR: {err}", file=sys.stderr)
         return 1
 
-    for dist, files in dependency_licence_files(args.distpath / "pyfiji").items():
+    for dist, files in dependency_licence_files(args.distpath / "fijera").items():
         print(f"licence notices for {dist}: " + ", ".join(f.name for f in files or []))
-    print(f"OK: one-folder bundle built at {args.distpath / 'pyfiji'}")
+    print(f"OK: one-folder bundle built at {args.distpath / 'fijera'}")
     return 0
 
 

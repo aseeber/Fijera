@@ -1,5 +1,5 @@
-{% set name = "pyfiji" %}
-{% set version = "0.4.0" %}
+{% set name = "fijera" %}
+{% set version = "0.5.0" %}
 
 package:
   name: {{ name|lower }}
@@ -8,8 +8,7 @@ package:
 source:
   # Preview recipe for conda-forge staged-recipes.
   # Before submitting to conda-forge/staged-recipes:
-  #   1. Update `version` (e.g. 0.5.0) and `name` if PyPI adopts e.g. `pyfiji-bio`.
-  #   2. Replace `path: ../..` with the published sdist `url` and `sha256`:
+  #   1. Replace `path: ../..` with the published sdist `url` and `sha256`:
   #      url: https://pypi.org/packages/source/{{ name[0] }}/{{ name }}/{{ name }}-{{ version }}.tar.gz
   #      sha256: <sdist-sha256>
   path: ../..
@@ -19,6 +18,7 @@ build:
   number: 0
   script: {{ PYTHON }} -m pip install . --no-deps --no-build-isolation -vv
   entry_points:
+    - fijera = fijera.__main__:main
     - pyfiji = pyfiji.__main__:main
 
 requirements:
@@ -38,10 +38,13 @@ requirements:
 
 test:
   imports:
+    - fijera
+    - fijera.api
     - pyfiji
     - pyfiji.api
     - ij
   commands:
+    - fijera --version
     - pyfiji --version
     # Note: `pip check` is omitted in this preview because pyproject.toml lists
     # `PySide6-Essentials` while conda-forge satisfies Qt via `pyside6`.
@@ -49,10 +52,11 @@ test:
 
 about:
   home: https://github.com/aseeber/PyFiji
-  summary: A pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI
+  summary: A pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI and bioimaging suite
   description: |
-    PyFiji is an independent, pure-Python reimplementation of ImageJ 1.x with a
-    Fiji-style desktop GUI (PySide6) and a zero-copy NumPy API, with no JVM.
+    Fijera (formerly PyFiji) is an independent, pure-Python reimplementation of
+    ImageJ 1.x with a Fiji-style desktop GUI (PySide6) and a zero-copy NumPy API,
+    with no JVM.
   license: MIT
   license_family: MIT
   license_file:
