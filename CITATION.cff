@@ -9,7 +9,7 @@ abstract: >-
 authors:
   - family-names: "Seeber"
     given-names: "Andrew"
-repository-code: "https://github.com/aseeber/PyFiji"
+repository-code: "https://github.com/aseeber/Fijera"
 license: MIT
 keywords:
   - ImageJ
