@@ -658,7 +658,7 @@ class Plot(_Wrapper):
     def makeHighResolution(
         self, title: str, scale: float, antialiasedText: bool = True, showIt: bool = False
     ):
-        """``Plot.makeHighResolution``, Plot.java:1795-1832, as a rescaled re-render."""
+        """``Plot.makeHighResolution``, Plot.java:1757-1782, as a rescaled re-render."""
         inner = self._inner
         width, height = inner.pp.width, inner.pp.height
         saved_ip, saved_imp = inner.ip, inner.imp

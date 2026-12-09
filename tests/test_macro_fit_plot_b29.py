@@ -363,12 +363,15 @@ def test_plot_unbuilt_refusals_and_errors():
         "Index out of bounds",
     )
 
-    unbuilt_calls = [
-        ("makeHighResolution", 'Plot.makeHighResolution("Hi", 2.0);'),
-    ]
-    for name, stmt in unbuilt_calls:
-        with pytest.raises(NotTranscribed, match=f"Plot\\.{name}"):
-            _run(f'Plot.create("P", "X", "Y"); {stmt}')
+    # Plot.makeHighResolution is transcribed (W2-1) at measured scaled font sizes (e.g. 12*2=24),
+    # while unmeasured scaled font sizes (e.g. default 14*2=28) still refuse honestly.
+    assert _run(
+        'setBatchMode(true); Plot.create("P", "X", "Y"); '
+        'Plot.setFontSize(12); Plot.setAxisLabelSize(12); '
+        'Plot.makeHighResolution("Hi", 2.0); setBatchMode(false);'
+    ) is not None
+    with pytest.raises(NotTranscribed, match=r"Plot\.makeHighResolution"):
+        _run('Plot.create("P", "X", "Y"); Plot.makeHighResolution("Hi", 2.0);')
     assert _run('Plot.create("P", "X", "Y"); Plot.enableLive(true);') is not None
 
 
