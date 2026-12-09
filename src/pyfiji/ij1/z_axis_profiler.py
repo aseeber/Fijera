@@ -162,8 +162,13 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import (image_stack, image_statistics, plugin_filter_runner, profile_plot,
-                        roi_defaults_dialog)
+from pyfiji.ij1 import (
+    image_stack,
+    image_statistics,
+    plugin_filter_runner,
+    profile_plot,
+    roi_defaults_dialog,
+)
 from pyfiji.ij1.analyzer import Analyzer, get_measurements
 from pyfiji.ij1.float_processor import java_float
 from pyfiji.ij1.generic_dialog import GenericDialog

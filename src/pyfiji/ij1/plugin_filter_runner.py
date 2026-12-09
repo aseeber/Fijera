@@ -156,7 +156,7 @@ import time
 
 import numpy as np
 
-from pyfiji.ij1 import image_processor, oval_mask, plugin_filter, prefs, undo
+from pyfiji.ij1 import image_processor, plugin_filter, prefs, undo
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import NO_THRESHOLD
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -300,7 +300,7 @@ def mask_of(imp):
     roi = None if imp is None else imp.roi
     if roi is None or not roi.is_area():
         return None
-    from pyfiji.ij1 import roi as roi_module                   # noqa: PLC0415
+    from pyfiji.ij1 import roi as roi_module
 
     return roi_module.get_mask(roi)
 

@@ -124,8 +124,14 @@ THREE PLACES A CAREFUL READER WOULD WRITE SOMETHING ELSE
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (duplicator, generic_dialog, image_processor, image_stack, overlay
-                        as overlay_module, roi as roi_module, shape_roi)
+from pyfiji.ij1 import (
+    duplicator,
+    image_processor,
+    image_stack,
+    overlay as overlay_module,
+    roi as roi_module,
+    shape_roi,
+)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import java_round

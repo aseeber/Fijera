@@ -652,7 +652,7 @@ def read(path) -> AwtImage:
         raise NotTranscribed(
             f"{getattr(path, 'name', path)}: `openUsingImageIO` is reached only by "
             "`getFileType`'s `case PNG` (Opener.java:359-360), and this is not a PNG")
-    depth, colour, interlace = _png_header(raw)
+    depth, colour, _interlace = _png_header(raw)
     # **Adam7 is a transport encoding and nothing else**, which is the W1 measurement
     # rather than a reading of the spec: `w-il-g8`, `w-il-p4` and `w-il-rgb8` are the same
     # rasters as `p-gry8`-style, `w-p4` and `w-rgb8`-style progressions written over seven

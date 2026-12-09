@@ -95,9 +95,17 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import (byte_processor, edm, flood_filler, generic_dialog,
-                        image_processor, plugin_filter, prefs, rank_filters,
-                        threshold_adjuster)
+from pyfiji.ij1 import (
+    byte_processor,
+    edm,
+    flood_filler,
+    generic_dialog,
+    image_processor,
+    plugin_filter,
+    prefs,
+    rank_filters,
+    threshold_adjuster,
+)
 
 #: `:15` — the ceiling `dialogItemChanged` clamps *Iterations* to.
 MAX_ITERATIONS = 100

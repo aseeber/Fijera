@@ -376,8 +376,7 @@ class PlotsCanvas:
 
     def mouse_pressed(self, x, y=None) -> None:
         """`PlotsCanvas.mousePressed(MouseEvent)`, `GelAnalyzer.java:522-565`."""
-        from pyfiji.ij1 import analyzer as analyzer_module
-        from pyfiji.ij1 import toolbar, wand_tool_options
+        from pyfiji.ij1 import analyzer as analyzer_module, toolbar, wand_tool_options
 
         if y is None:
             px = int(x.x() if callable(getattr(x, "x", None)) else getattr(x, "x", 0))
@@ -504,8 +503,7 @@ class PlotsCanvas:
 
     def display_percentages(self) -> None:
         """`PlotsCanvas.displayPercentages()`, `GelAnalyzer.java:621-639`."""
-        from pyfiji.ij1 import analyzer as analyzer_module
-        from pyfiji.ij1 import options as options_mod
+        from pyfiji.ij1 import analyzer as analyzer_module, options as options_mod
 
         rt = analyzer_module.get_results_table()                  # :622
         rt.reset()                                                # :623
@@ -1106,8 +1104,14 @@ def plot_lanes(imp, replot: bool = False) -> None:
     GelAnalyzer().plot_lanes(imp, replot)
 
 
-def outline_lanes() -> None:
-    """Module-level entry for `GelAnalyzer.outline_lanes`."""
+def run_outline_lanes() -> None:
+    """`outlineLanes()`, `GelAnalyzer.java:410-447`, as a module-level entry.
+
+    **Not named for the method**, unlike `plot_lanes` above: `outlineLanes` is also the
+    static of `:33` this module declares at the top, and ij1 keeps the field and the
+    method in two namespaces where Python has one. The entry takes the `run_` prefix so
+    the flag keeps its ij1 name — the flag is what `_load_statics` maintains.
+    """
     GelAnalyzer().outline_lanes()
 
 

@@ -259,9 +259,7 @@ class LutViewer:
         Everything from `:28` to `:112` is drawn. `:116` is where it stops, and the module
         docstring says what is on the other side of that statement.
         """
-        from pyfiji.ij1 import image_plus as image_plus_module
-        from pyfiji.ij1 import lut as lut_module
-        from pyfiji.ij1 import lut_window
+        from pyfiji.ij1 import image_plus as image_plus_module, lut as lut_module, lut_window
         from pyfiji.ij1.image_plus import java_round_to_int
         from pyfiji.raster_painter import RasterPainter
 

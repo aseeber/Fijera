@@ -96,16 +96,40 @@ import threading
 from typing import TYPE_CHECKING
 
 from pyfiji.ij1 import image_processor
-from pyfiji.ij1.histogram_plot import (BAR_HEIGHT, BLACK, BLUE, FONT_SIZE, FONT_STYLE,
-                                       GREEN, HIST_HEIGHT, HIST_WIDTH, INTENSITY1,
-                                       INTENSITY2, RED, RGB, SCALE, WHITE, WIN_HEIGHT,
-                                       WIN_WIDTH, XMARGIN, YMARGIN,
-                                       _rgb_histogram, draw_unscaled_color_bar,
-                                       long_histogram)
+from pyfiji.ij1.histogram_plot import (
+    BAR_HEIGHT,
+    BLACK,
+    BLUE,
+    FONT_SIZE,
+    FONT_STYLE,
+    GREEN,
+    HIST_HEIGHT,
+    HIST_WIDTH,
+    INTENSITY1,
+    INTENSITY2,
+    RED,
+    RGB,
+    SCALE,
+    WHITE,
+    WIN_HEIGHT,
+    WIN_WIDTH,
+    XMARGIN,
+    YMARGIN,
+    _rgb_histogram,
+    draw_unscaled_color_bar,
+    long_histogram,
+)
 from pyfiji.ij1.ij import IJ, d2s
-from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, ImagePlus,
-                                   NO_THRESHOLD, add_image_listener, java_int_cast,
-                                   remove_image_listener)
+from pyfiji.ij1.image_plus import (
+    COLOR_256,
+    COLOR_RGB,
+    GRAY8,
+    NO_THRESHOLD,
+    ImagePlus,
+    add_image_listener,
+    java_int_cast,
+    remove_image_listener,
+)
 from pyfiji.ij1.measurements import AREA, LIMIT, MEAN, MIN_MAX, MODE
 from pyfiji.ij1.roi import add_roi_listener, remove_roi_listener
 
@@ -180,8 +204,7 @@ def _deferred():
     `ij1/distribution.py`. The four are bundled into one function so the reason is written
     once per module rather than once per name.
     """
-    from pyfiji.ij1 import analyzer, color_processor, new_image
-    from pyfiji.ij1 import lut as lut_module
+    from pyfiji.ij1 import analyzer, color_processor, lut as lut_module, new_image
     return analyzer, color_processor, lut_module, new_image
 
 
@@ -916,7 +939,7 @@ class HistogramWindow:
                                                 FONT_STYLE, True)
 
     # -- the reader the macro language gets ----------------------------------
-    def get_results_table(self) -> "ResultsTable":
+    def get_results_table(self) -> ResultsTable:
         """`getResultsTable()`, `:502-524` — and `:508` is the whole of its consequence.
 
             String vheading = stats.binSize==1.0?"value":"bin start";

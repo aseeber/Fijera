@@ -108,8 +108,7 @@ NOT TRANSCRIBED
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import ij as ij_module
-from pyfiji.ij1 import macro, open_dialog, prefs, recorder
+from pyfiji.ij1 import ij as ij_module, macro, open_dialog, recorder
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 

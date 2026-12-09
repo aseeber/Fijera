@@ -69,10 +69,19 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import (channel_splitter, generic_dialog, image_plus, image_processor,
-                        image_stack, macro, measurements, rgb_stack_merge, toolbar)
-from pyfiji.ij1.image_statistics import get_statistics
+from pyfiji.ij1 import (
+    channel_splitter,
+    generic_dialog,
+    image_plus,
+    image_processor,
+    image_stack,
+    macro,
+    measurements,
+    rgb_stack_merge,
+    toolbar,
+)
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_statistics import get_statistics
 
 #: `private static final int defaultFontSize = 12`, `:19`. The only field of the twelve with an
 #: initialiser that is not Java's own zero, and `:143` is what puts `FONT_SIZE` back to it.

@@ -91,9 +91,14 @@ import urllib.request
 
 import numpy as np
 
-from pyfiji.ij1 import composite_image, image_processor, image_stack, menus
-from pyfiji.ij1 import ij as ij_module
-from pyfiji.ij1 import lut as lut_module
+from pyfiji.ij1 import (
+    composite_image,
+    ij as ij_module,
+    image_processor,
+    image_stack,
+    lut as lut_module,
+    menus,
+)
 from pyfiji.ij1.file_info import FileInfo
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus

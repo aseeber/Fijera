@@ -80,9 +80,18 @@ import math
 
 import numpy as np
 
-from pyfiji.ij1 import (generic_dialog, ij as ij_module, image_plus, image_processor,
-                        image_stack, macro, new_image, prefs, results_table,
-                        roi as roi_module)
+from pyfiji.ij1 import (
+    generic_dialog,
+    ij as ij_module,
+    image_plus,
+    image_processor,
+    image_stack,
+    macro,
+    new_image,
+    prefs,
+    results_table,
+    roi as roi_module,
+)
 from pyfiji.ij1.float_processor import java_float, java_int, java_int_div
 from pyfiji.ij1.ij import IJ
 

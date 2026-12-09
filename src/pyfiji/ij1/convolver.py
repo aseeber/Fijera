@@ -160,16 +160,14 @@ selection a `Cell` cannot hold; and the dialog's **picture**, which reaches
 """
 from __future__ import annotations
 
-import io
-
 import numpy as np
 
-from pyfiji.ij1 import (generic_dialog, gui, image_plus, image_processor, macro,
-                        plugin_filter)
+from pyfiji.ij1 import generic_dialog, gui, image_plus, image_processor, macro, plugin_filter
 from pyfiji.ij1.ij import d2s
 from pyfiji.ij1.open_dialog import OpenDialog
 from pyfiji.ij1.save_dialog import SaveDialog
 from pyfiji.ij1.text_reader import TextReader, default_charset
+
 # ~~`from pyfiji.ij1.shortfall import NotTranscribed`~~ — **this module imports no
 # shortfall as of [#562](https://github.com/aseeber/PyFiji/issues/562)**, and that is the
 # plainest statement of what the landing did: `BUTTONS_ABSENT` was its one refusal sentence
@@ -657,7 +655,7 @@ class Convolver:
             raise ValueError("FloatProcessor required")      # :233
         if self.canceled:                                    # :234
             return plane
-        height, width = plane.pixels.shape                   # :235-236
+        _height, _width = plane.pixels.shape                 # :235-236
         x1, y1, w, h = image_processor.set_roi(plane, roi)   # :237-241
         x2, y2 = x1 + w, y1 + h
         uc, vc = kw // 2, kh // 2                            # :242-243
@@ -1005,7 +1003,7 @@ class Convolver:
             return                                            # :384
         directory = sd.get_directory()                        # :385
         try:
-            stream = io.open(directory + name, "w",           # :387-389
+            stream = open(directory + name, "w",           # :387-389
                              encoding=default_charset(), newline="")
         except OSError as exc:                                # :392
             IJ.error("" + str(exc))                           # :393

@@ -636,7 +636,7 @@ def convolve3x3(pixels, kernel, roi=None):
     if rw <= 0 or rh <= 0:
         return out
     total = np.zeros((rh, rw), dtype=np.int64)
-    for coefficient, values in zip(k, window):               # :725-727
+    for coefficient, values in zip(k, window, strict=False):               # :725-727
         total = float_processor.java_int_sum(
             total + float_processor.java_int_sum(coefficient * values.astype(np.int64)))
     total = float_processor.java_int_div(

@@ -186,8 +186,17 @@ from __future__ import annotations
 import pathlib
 import threading
 
-from pyfiji.ij1 import (browser_launcher, executer, generic_dialog, image_plus,
-                        opener, outside, prefs, results_table, undo)
+from pyfiji.ij1 import (
+    browser_launcher,
+    executer,
+    generic_dialog,
+    image_plus,
+    opener,
+    outside,
+    prefs,
+    results_table,
+    undo,
+)
 from pyfiji.ij1.control_panel import MAIN_PANEL_KEY
 from pyfiji.ij1.ij import IJ, URL2, get_directory
 from pyfiji.ij1.shortfall import NotTranscribed

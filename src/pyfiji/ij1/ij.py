@@ -966,8 +966,7 @@ def setup_dialog(imp, flags):
     the only writer). So the arm is transcribed with the mode test intact rather than
     named, because the test is the part that decides it and PyFiji can evaluate the test.
     """
-    from pyfiji.ij1 import (composite_image, macro, plugin_filter, recorder,
-                            yes_no_cancel_dialog)
+    from pyfiji.ij1 import composite_image, macro, plugin_filter, recorder, yes_no_cancel_dialog
 
     if imp is None:                                                  # :1251-1254
         # `ij.hotkey` is the second disjunct and is the named absence above.
@@ -1121,7 +1120,6 @@ class Ij:
     # -- IJ.showStatus, IJ.java:452-531 ------------------------------------
     def show_status(self, s, options=None):
         """`IJ.showStatus(String)` (`:452-470`) and `IJ.showStatus(String, String)` (`:476-531`)."""
-        import threading
         from pyfiji.ij1 import interpreter
 
         cur_thread = threading.current_thread()
@@ -1939,8 +1937,7 @@ class Ij:
 
     def rename_results(self, old_title, new_title=None):
         """`IJ.renameResults(String)` & `IJ.renameResults(String, String)`, `IJ.java:644-675`."""
-        from . import analyzer, text_window
-        from . import macro_builtins_array_table as arr_tbl
+        from . import analyzer, macro_builtins_array_table as arr_tbl, text_window
         from .window_manager import WindowManager
 
         if new_title is None:                                     # :644-658
@@ -2174,6 +2171,7 @@ class Ij:
     def handle_exception(self, exc):
         """`IJ.handleException(Throwable)`, IJ.java:2492-2514."""
         import traceback
+
         from pyfiji.ij1 import macro
 
         if str(exc) == macro.MACRO_CANCELED:                  # :2497
@@ -2667,7 +2665,6 @@ class Ij:
         to raise to the front, and it is reachable only from a macro spelling
         `selectWindow("ImageJ")`, which no macro in `ij.jar` does.
         """
-        from pyfiji.ij1 import window_manager
         from pyfiji.ij1.window_manager import WindowManager
 
         if title == "ImageJ":                                     # :1619-1622
@@ -3033,6 +3030,7 @@ class Ij:
     def open_url_as_string(self, url, max_length=5242880):
         """`IJ.openUrlAsString(String)`, `IJ.java:2009-2036`."""
         import urllib.request
+
         from pyfiji.ij1 import opener
 
         url = opener.update_url(str(url))                         # :2011
@@ -3102,6 +3100,7 @@ class Ij:
         `ColorProcessor.java:165-186`, `:644-679`.
         """
         import numpy as np
+
         from pyfiji.ij1 import color_processor
 
         if maximum < minimum:                              # :166
@@ -3313,7 +3312,7 @@ class Ij:
         exceeds the height, so ij1's answer is an all-black plane with the text clipped away
         entirely and slice labels of the form `"1,2,1"` **with the quotes in them**.
         """
-        from pyfiji.ij1 import composite_image, hyper_stack_maker, new_image
+        from pyfiji.ij1 import composite_image, hyper_stack_maker
 
         labelling = "label" in type_string                            # :2336
         if labelling:
@@ -3511,7 +3510,6 @@ class Ij:
         The empty-path arm (`:2224-2229`) opens `OpenDialog("Open Text File", "")`,
         returning `None` if canceled or reading the selected path otherwise.
         """
-        import io
         import os
 
         if path is None or path == "":                              # :2224-2229
@@ -3526,7 +3524,7 @@ class Ij:
         if not os.path.exists(path):                                # :2231-2233
             return "Error: file not found"
         try:                                                        # :2235-2247
-            with io.open(path, encoding="cp1252", newline=None) as fh:
+            with open(path, encoding="cp1252", newline=None) as fh:
                 lines = fh.read().splitlines()                      # :2239-2241
             return "".join(line + "\n" for line in lines)           # :2242
         except Exception as e:                                      # :2248-2250

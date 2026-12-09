@@ -128,7 +128,7 @@ class Random:
     observe would be a transcription of noise.
     """
 
-    __slots__ = ("_seed", "_next_gaussian", "_have_next_gaussian")
+    __slots__ = ("_have_next_gaussian", "_next_gaussian", "_seed")
 
     def __init__(self, seed: int | None = None) -> None:
         if seed is None:

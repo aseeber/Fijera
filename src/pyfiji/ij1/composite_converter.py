@@ -85,8 +85,14 @@ NOT TRANSCRIBED
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (color_processor, composite_image, generic_dialog,
-                        image_stack, image_window, macro)
+from pyfiji.ij1 import (
+    color_processor,
+    composite_image,
+    generic_dialog,
+    image_stack,
+    image_window,
+    macro,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 from pyfiji.ij1.window_manager import WindowManager

@@ -96,8 +96,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from pyfiji.ij1 import executer
-from pyfiji.ij1 import window_manager
+from pyfiji.ij1 import executer, window_manager
 
 #: CommandFinder.java:44-45. The table is 640 px wide and shows 18 rows; ij1 gets
 #: its height from `table.getRowHeight()*TABLE_ROWS` (`:531`) rather than from a
@@ -205,7 +204,7 @@ def sorted_commands(actions=None):
     ASCII, so the orders are identical; the *reason* they are is worth stating
     because a label with an accent would need checking rather than assuming.
     """
-    return sorted((command_actions() if actions is None else actions))
+    return sorted(command_actions() if actions is None else actions)
 
 
 def make_row(command, ca):

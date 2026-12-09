@@ -119,8 +119,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import (blitter, float_processor, image_plus, image_processor,
-                        maximum_finder, plugin_filter, prefs)
+from pyfiji.ij1 import (
+    blitter,
+    float_processor,
+    image_plus,
+    image_processor,
+    maximum_finder,
+    plugin_filter,
+    prefs,
+)
 from pyfiji.ij1.image_processor import Plane
 
 #: `:57-63` — the four output types, and the first is *"overwrite current 8-bit image"*.
@@ -392,7 +399,7 @@ class EDM:
         """
         if self.interrupted:                                 # :162
             return plane
-        height, width = plane.pixels.shape                   # :163-164
+        _height, _width = plane.pixels.shape                 # :163-164
         if self.process_type == VORONOI:                     # :166-168
             background_value = 0 if self.background255 else 255
         else:

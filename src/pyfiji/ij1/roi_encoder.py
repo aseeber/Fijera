@@ -74,8 +74,19 @@ from __future__ import annotations
 import struct
 
 from pyfiji.ij1 import roi_decoder, shortfall
-from pyfiji.ij1.roi import (ANGLE, COMPOSITE, FREELINE, FREEROI, LINE, OVAL, POINT,
-                            POLYGON, POLYLINE, RECTANGLE, TRACED_ROI)
+from pyfiji.ij1.roi import (
+    ANGLE,
+    COMPOSITE,
+    FREELINE,
+    FREEROI,
+    LINE,
+    OVAL,
+    POINT,
+    POLYGON,
+    POLYLINE,
+    RECTANGLE,
+    TRACED_ROI,
+)
 
 #: `RoiEncoder.java:16-18`.
 HEADER_SIZE = 64
@@ -248,7 +259,7 @@ def write(roi, path) -> bytes:
 
 def _save_shape_roi(roi, options: int, name_units, prop_units) -> bytes | None:
     """`RoiEncoder.saveShapeRoi`, `RoiEncoder.java:304-336`."""
-    from pyfiji.ij1 import shape_roi                                         # noqa: PLC0415
+    from pyfiji.ij1 import shape_roi
 
     shape_array = shape_roi.get_shape_as_array(roi)                          # :305
     if shape_array is None:                                                  # :306
@@ -279,7 +290,7 @@ def _save_shape_roi(roi, options: int, name_units, prop_units) -> bytes | None:
 
 def _save_text_roi(header_bytes: bytearray, roi, options: int, name_units, prop_units) -> bytes:
     """`RoiEncoder.saveTextRoi`, `RoiEncoder.java:354-382`."""
-    from pyfiji.ij1 import text_roi                                          # noqa: PLC0415
+    from pyfiji.ij1 import text_roi
 
     font_name, font_style_str, font_size = (
         roi.text_font if roi.text_font is not None
@@ -314,7 +325,7 @@ def _save_text_roi(header_bytes: bytearray, roi, options: int, name_units, prop_
 
 def _save_image_roi(header_bytes: bytearray, roi, options: int, name_units, prop_units) -> bytes:
     """`RoiEncoder.saveImageRoi`, `RoiEncoder.java:384-401`."""
-    from pyfiji.ij1 import image_roi                                         # noqa: PLC0415
+    from pyfiji.ij1 import image_roi
 
     raw_bytes = image_roi.get_serialized_image(roi) or b""                   # :385
     image_size = len(raw_bytes)                                              # :386
@@ -337,8 +348,8 @@ def _save_image_roi(header_bytes: bytearray, roi, options: int, name_units, prop
 
 def _write(roi) -> bytes:
     """`RoiEncoder.write(Roi, OutputStream)`, `RoiEncoder.java:80-290`, in its own order."""
-    from pyfiji.ij1 import roi as roi_module, shape_roi                      # noqa: PLC0415
-    from pyfiji.ij1.ij import IJ                                             # noqa: PLC0415
+    from pyfiji.ij1 import roi as roi_module, shape_roi
+    from pyfiji.ij1.ij import IJ
 
     x, y, width, height = roi.bounds_rect()
 

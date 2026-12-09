@@ -53,9 +53,17 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from pyfiji.ij1 import (blitter, composite_image, generic_dialog, image_processor,
-                        image_stack, lut as lut_mod, plugin_filter, recorder,
-                        undo)
+from pyfiji.ij1 import (
+    blitter,
+    composite_image,
+    generic_dialog,
+    image_processor,
+    image_stack,
+    lut as lut_mod,
+    plugin_filter,
+    recorder,
+    undo,
+)
 from pyfiji.ij1.ij import IJ, URL2, setup_dialog
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.window_manager import WindowManager

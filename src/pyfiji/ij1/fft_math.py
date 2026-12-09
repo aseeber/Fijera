@@ -64,8 +64,7 @@ asymmetry between `FHT.multiply` and `FHT.divide` is `ij1/fht.py`'s subject.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (calibration, fht, generic_dialog, image_processor, image_plus,
-                        window_manager)
+from pyfiji.ij1 import calibration, fht, generic_dialog, image_plus, image_processor, window_manager
 from pyfiji.ij1.ij import IJ, URL2
 
 #: `:13` — the three frequency-domain operations, in the order the *Operation:* choice
