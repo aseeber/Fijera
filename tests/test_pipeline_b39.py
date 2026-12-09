@@ -13,8 +13,7 @@ import numpy as np
 import pytest
 import tifffile
 
-from pyfiji import __main__ as entry
-from pyfiji import api
+from pyfiji import __main__ as entry, api
 from pyfiji.ext import pipeline, readers
 from pyfiji.ij1 import analyzer, imagej, macro
 from pyfiji.ij1.ij import IJ

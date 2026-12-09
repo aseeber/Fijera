@@ -30,14 +30,21 @@ import types
 
 import pytest
 
-from pyfiji.ij1 import fonts, generic_dialog, macro, prefs, roi as roi_module, toolbar
-from pyfiji.ij1 import roi_defaults_dialog as rdd
+from pyfiji.ij1 import (
+    fonts,
+    generic_dialog,
+    macro,
+    prefs,
+    roi as roi_module,
+    roi_defaults_dialog as rdd,
+    toolbar,
+)
 from pyfiji.ij1.executer import COMMANDS, MECHANISM_GAPS, NeedsMechanism, is_built
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                      # noqa: E402
+import command_survey as cs
 
 JAVA = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
         / "ImageJ-1.54p" / "ij" / "gui" / "RoiDefaultsDialog.java").read_text()

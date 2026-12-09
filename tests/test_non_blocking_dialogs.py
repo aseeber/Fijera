@@ -54,12 +54,21 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import executer, gaussian_blur, gui, image_math    # noqa: E402
-from pyfiji.ij1 import generic_dialog, ij, image_plus, macro, plugin_filter, prefs  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    gaussian_blur,
+    generic_dialog,
+    gui,
+    ij,
+    image_math,
+    image_plus,
+    macro,
+    plugin_filter,
+    prefs,
+)
+from pyfiji.ij1.window_manager import WindowManager
 
 #: The three rows this ticket lifted, as `(label, argument)`.
 LIFTED = (("Gaussian Blur...", ""), ("Multiply...", "mul"), ("Divide...", "div"))
@@ -351,6 +360,7 @@ def test_a_stack_takes_the_macro_arm_or_opens_the_box():
     message.
     """
     import numpy as np
+
     from pyfiji.ij1 import yes_no_cancel_dialog
 
     stack = image_plus.ImagePlus.from_array("st", np.zeros((3, 4, 4), np.uint8))
@@ -445,6 +455,7 @@ def test_gaussian_blurs_dialog_offers_scaled_units_only_off_the_plural_form():
     branch needs a specimen built to show it.
     """
     import numpy as np
+
     from pyfiji.ij1.calibration import Calibration
 
     assert Calibration().get_units() == "pixels"
@@ -532,6 +543,7 @@ def test_the_two_listeners_take_opposite_sides_of_the_veto():
     untouched rather than the dialog refusing to close.
     """
     import numpy as np
+
     from pyfiji.ij1.ij import IJ
 
     imp = image_plus.ImagePlus.from_array("x", np.zeros((8, 8), np.uint8))
@@ -603,6 +615,7 @@ def test_multiply_confines_itself_to_the_rois_rectangle():
     assertion for.
     """
     import numpy as np
+
     from pyfiji.ij1 import image_processor
 
     pixels = np.arange(64, dtype=np.uint16).reshape(8, 8) * 100

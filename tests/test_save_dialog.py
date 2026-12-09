@@ -44,14 +44,25 @@ import threading
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import executer, macro, open_dialog, opener, prefs   # noqa: E402
-from pyfiji.ij1 import save_dialog as sd_module                      # noqa: E402
-from pyfiji.ij1 import (avi_writer, file_saver, measurements_writer, new_plugin,
-                        roi_writer, writer, xy_writer)               # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    avi_writer,
+    executer,
+    file_saver,
+    macro,
+    measurements_writer,
+    new_plugin,
+    open_dialog,
+    opener,
+    prefs,
+    roi_writer,
+    save_dialog as sd_module,
+    writer,
+    xy_writer,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "io" / "SaveDialog.java"

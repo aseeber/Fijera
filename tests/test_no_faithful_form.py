@@ -37,7 +37,7 @@ from pyfiji.ij1 import executer, menus, prefs
 from pyfiji.ij1.shortfall import NotTranscribed
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
 #: The one row, spelled once. Every test below that needs the label reads it from
 #: `NO_FAITHFUL_FORM` instead — a second spelling of the population is the drift the whole

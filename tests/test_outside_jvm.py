@@ -38,7 +38,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import outside_jvm as oj                                          # noqa: E402
+import outside_jvm as oj
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -113,7 +113,7 @@ def test_a_new_row_in_a_door_class_joins_without_an_edit():
     fresh = dict(rows[0])
     fresh.update({"label": "Show Folder > Nonesuch", "paths": "File > Show Folder > Nonesuch",
                   "klass": "ij.plugin.SimpleCommands", "arg": "nonesuch"})
-    built = oj.build(rows + [fresh])
+    built = oj.build([*rows, fresh])
     assert len(built) == CANDIDATES + 1
     mine = next(r for r in built if r["arg"] == "nonesuch")
     assert mine["reaches"] == "no"
@@ -122,7 +122,7 @@ def test_a_new_row_in_a_door_class_joins_without_an_edit():
     # `startup` is one of IJ.getDirectory's real keys (IJ.java:1883-1884), so this is the shape
     # a row ij1 could actually grow rather than an invented one.
     fresh2.update({"label": "Show Folder > startup", "arg": "showdirStartup"})
-    built2 = oj.build(rows + [fresh2])
+    built2 = oj.build([*rows, fresh2])
     assert next(r for r in built2 if r["arg"] == "showdirStartup")["reaches"] == "yes"
 
 
@@ -191,7 +191,7 @@ def test_the_candidate_pin_fires_on_its_own(monkeypatch):
     fresh = dict(rows[0])
     fresh.update({"label": "Nonesuch", "paths": "File > Nonesuch",
                   "klass": "ij.plugin.LutLoader", "arg": "nonesuch"})
-    monkeypatch.setattr(oj, "effects", lambda path=oj.EFFECTS: rows + [fresh])
+    monkeypatch.setattr(oj, "effects", lambda path=oj.EFFECTS: [*rows, fresh])
     fired = tags()
     assert "population" in fired
     # ...and the asset clauses fire too, because the table grew a row. Both are correct: the
@@ -246,7 +246,7 @@ def test_the_showdir_prefix_is_showdir_and_not_show(monkeypatch):
     fresh = dict(rows[0])
     fresh.update({"label": "Show Something", "paths": "File > Show Something",
                   "klass": "ij.plugin.SimpleCommands", "arg": "showsomething"})
-    built = oj.build(rows + [fresh])
+    built = oj.build([*rows, fresh])
     assert next(r for r in built if r["arg"] == "showsomething")["reaches"] == "no"
 
 
@@ -645,8 +645,8 @@ def test_the_door_has_no_single_spelling_and_the_product_does_not_move_with_it()
     assert [c[3] for c in counts.values()] == [41, 49, 52]
     assert {c[4] for c in counts.values()} == {len(oj.RAISE_USEFUL)} == {1}
     # The widening is monotone in every scanned column, which is what makes them comparable.
-    for wider, narrower in zip(list(counts.values())[1:], list(counts.values())):
-        assert all(a >= b for a, b in zip(wider[:4], narrower[:4]))
+    for wider, narrower in zip(list(counts.values())[1:], list(counts.values()), strict=False):
+        assert all(a >= b for a, b in zip(wider[:4], narrower[:4], strict=False))
 
 
 def test_the_spelling_admits_an_arm_no_row_drives_and_misses_the_arm_that_raises():

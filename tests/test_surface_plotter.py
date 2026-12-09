@@ -63,14 +63,18 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import surface_plotter_survey as sv  # noqa: E402
+import surface_plotter_survey as sv
 
-from pyfiji.ij1 import (  # noqa: E402
-    blitter, executer, image_plus, image_processor, paste_controller, shortfall,
+from pyfiji.ij1 import (
+    blitter,
+    executer,
+    image_plus,
+    image_processor,
+    paste_controller,
     surface_plotter,
 )
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.image_processor import Plane  # noqa: E402
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_processor import Plane
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 SP_JAVA = IJ1 / "plugin" / "SurfacePlotter.java"
@@ -280,7 +284,6 @@ def test_no_surviving_sentence_names_a_mechanism():
     (`a modal message box`) instead of restating it. `stack_labeler`'s `overlay` and `font`
     are the precedent for a key that is not a mechanism.
     """
-    import command_survey as cs
 
     # Batch 33 (`B33-4`): `stacks` landed; `NOT_TRANSCRIBED` is empty.
     assert set(surface_plotter.NOT_TRANSCRIBED) == set()
@@ -728,7 +731,6 @@ def test_the_three_guards_above_the_dialog_are_transcribed():
     latch writes a static before the dialog is built.
     """
     from pyfiji.ij1 import window_manager
-    from pyfiji.ij1.roi import Roi
 
     plugin = surface_plotter.SurfacePlotter()
     before = window_manager.WindowManager.current_image
@@ -750,7 +752,7 @@ def test_the_three_guards_above_the_dialog_are_transcribed():
         assert surface_plotter.white_background is False
         # `:54`'s `showDialog()` has no listener installed here, so the latch is all that
         # runs before the call raises — which is the statement order being asserted.
-        with pytest.raises(Exception):
+        with pytest.raises(ValueError):
             plugin.run("")
         assert surface_plotter.first_time is False
         assert surface_plotter.white_background is True

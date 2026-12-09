@@ -29,8 +29,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-from pyfiji.ij1 import yes_no_cancel_dialog as ynd                   # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
+from pyfiji.ij1 import yes_no_cancel_dialog as ynd
+from pyfiji.ij1.ij import IJ
 
 #: ij1's own file, read for every literal below.
 SOURCE = (ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "gui"
@@ -492,10 +492,10 @@ def test_the_host_lays_out_the_two_flow_layouts_ij1_declares(hosted):
 
     assert (ui_ynd.MESSAGE_HGAP, ui_ynd.MESSAGE_VGAP) == (10, 10)
     assert (ui_ynd.BUTTON_HGAP, ui_ynd.BUTTON_VGAP) == (15, 8)
-    assert "FlowLayout(FlowLayout.LEFT, %d, %d)" % (
-        ui_ynd.MESSAGE_HGAP, ui_ynd.MESSAGE_VGAP) in line_of(25)
-    assert "FlowLayout(FlowLayout.RIGHT, %d, %d)" % (
-        ui_ynd.BUTTON_HGAP, ui_ynd.BUTTON_VGAP) in line_of(32)
+    assert (f"FlowLayout(FlowLayout.LEFT, {ui_ynd.MESSAGE_HGAP}, "
+            f"{ui_ynd.MESSAGE_VGAP})") in line_of(25)
+    assert (f"FlowLayout(FlowLayout.RIGHT, {ui_ynd.BUTTON_HGAP}, "
+            f"{ui_ynd.BUTTON_VGAP})") in line_of(32)
 
     built = hosted(lambda dlg: dlg._buttons["no"].click())
     ynd.YesNoCancelDialog(None, "T", "m")

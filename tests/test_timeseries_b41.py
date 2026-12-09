@@ -4,21 +4,20 @@ from __future__ import annotations
 import ast
 import math
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from pyfiji.ext import timeseries
 from pyfiji.ext.timeseries import (
     BleachCorrectionResult,
     TransientAnalysisResult,
     TransientEvent,
     compute_dff,
-    correlate_traces,
     correct_bleaching,
+    correlate_traces,
     deconvolve_calcium_ar1,
     deflicker_stack,
     detect_transients,

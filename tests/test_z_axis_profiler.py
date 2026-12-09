@@ -25,7 +25,6 @@ import csv
 import hashlib
 import math
 import pathlib
-import re
 import sys
 import threading
 
@@ -34,12 +33,18 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import z_axis_profiler_survey as zs                              # noqa: E402
+import z_axis_profiler_survey as zs
 
-from pyfiji.ij1 import analyzer, executer, image_statistics      # noqa: E402
-from pyfiji.ij1 import image_stack, macro, measurements          # noqa: E402
-from pyfiji.ij1 import z_axis_profiler as zap                    # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                  # noqa: E402
+from pyfiji.ij1 import (
+    analyzer,
+    executer,
+    image_stack,
+    image_statistics,
+    macro,
+    measurements,
+    z_axis_profiler as zap,
+)
+from pyfiji.ij1.shortfall import NotTranscribed
 
 LABEL = "Plot Z-axis Profile"
 
@@ -694,8 +699,7 @@ def test_the_running_fijis_own_digest_comes_back_out_of_this_port(name, column, 
     `Plot.set_image_plus` writes `thePlot` on both, and `Profiler.run:28`'s `"Label"` is the
     other row's and not this one's.
     """
-    from pyfiji.ij1 import plot as plot_module
-    from pyfiji.ij1 import plot_window
+    from pyfiji.ij1 import plot as plot_module, plot_window
     from pyfiji.ij1.window_manager import WindowManager
 
     zs._reset()

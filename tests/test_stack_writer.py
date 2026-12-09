@@ -13,24 +13,18 @@ Covers:
 """
 from __future__ import annotations
 
-import pathlib
 import numpy as np
 import pytest
 
 from pyfiji.ij1 import (
     executer,
-    folder_opener,
-    generic_dialog as gd,
-    image_plus,
     macro,
     prefs,
-    stack_writer,
     window_manager,
 )
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.roi import Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.stack_writer import StackWriter
 
 
@@ -67,7 +61,7 @@ def test_workflow_3_17_save_image_sequence_and_3_18_import_roundtrip(tmp_path):
     """
     seq_dir = tmp_path / "seq"
     seq_dir.mkdir()
-    imp, original_data = _make_stack(10, width=8, height=8, title="seqsrc.tif")
+    _imp, original_data = _make_stack(10, width=8, height=8, title="seqsrc.tif")
 
     # 3.17 Save as image sequence
     options = f"dir=[{seq_dir}] format=TIFF name=img_ start=0 digits=4"
@@ -94,7 +88,7 @@ def test_workflow_3_17_save_image_sequence_and_3_18_import_roundtrip(tmp_path):
 
 def test_digits_formatting_and_clamping(tmp_path):
     """Digits parameter controls zero padding and is clamped to 1..8."""
-    imp, _ = _make_stack(3, width=4, height=4, title="test.tif")
+    _imp, _ = _make_stack(3, width=4, height=4, title="test.tif")
 
     # digits = 2
     d2 = tmp_path / "d2"
@@ -118,7 +112,7 @@ def test_digits_formatting_and_clamping(tmp_path):
 def test_error_when_more_images_than_digits_allow(tmp_path):
     """If stack_size > 10**ndigits and not using slice labels, IJ.error is raised."""
     # 11 slices with digits=1 (max 10 images)
-    imp, _ = _make_stack(11, width=4, height=4, title="oversize.tif")
+    _imp, _ = _make_stack(11, width=4, height=4, title="oversize.tif")
 
     d = tmp_path / "over"
     d.mkdir()
@@ -134,7 +128,7 @@ def test_error_when_more_images_than_digits_allow(tmp_path):
 
 def test_start_at_offset(tmp_path):
     """start= parameter offsets the starting numbering index."""
-    imp, _ = _make_stack(3, width=4, height=4, title="start.tif")
+    _imp, _ = _make_stack(3, width=4, height=4, title="start.tif")
 
     d = tmp_path / "start"
     d.mkdir()
@@ -184,7 +178,7 @@ def test_use_slice_labels_as_filenames(tmp_path):
 ])
 def test_supported_formats(tmp_path, fmt, ext):
     """Formats built in IJ.save_as write valid sequence files."""
-    imp, _ = _make_stack(2, width=4, height=4, title=f"fmt_{fmt}.tif")
+    _imp, _ = _make_stack(2, width=4, height=4, title=f"fmt_{fmt}.tif")
     d = tmp_path / fmt
     d.mkdir()
     executer.run_with_options("Image Sequence... ", f"dir=[{d}] format={fmt} name=img_ start=0 digits=2")
@@ -195,7 +189,7 @@ def test_supported_formats(tmp_path, fmt, ext):
 
 def test_gif_format_writes_sequence(tmp_path):
     """Batch 5 (B5-9) built GifWriter so Image Sequence format=GIF writes valid GIF frames."""
-    imp, _ = _make_stack(2, width=4, height=4, title="gif_test.tif")
+    _imp, _ = _make_stack(2, width=4, height=4, title="gif_test.tif")
     d = tmp_path / "gif"
     d.mkdir()
     executer.run_with_options("Image Sequence... ", f"dir=[{d}] format=GIF name=img_ start=0 digits=2")
@@ -241,7 +235,7 @@ def test_error_when_single_image_and_not_macro():
 
 def test_error_when_directory_not_found():
     """Non-existent directory reports 'Directory not found: ...'."""
-    imp, _ = _make_stack(2, width=4, height=4, title="nodir.tif")
+    _imp, _ = _make_stack(2, width=4, height=4, title="nodir.tif")
     non_existent = "F:/non_existent_path_42/does_not_exist/"
     executer.run_with_options("Image Sequence... ", f"dir=[{non_existent}] format=TIFF name=img_")
     assert any("Directory not found" in log for log in IJ.logs)

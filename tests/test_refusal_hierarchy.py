@@ -165,7 +165,7 @@ def test_the_three_that_were_outside_now_reach_the_refusal_path(module):
     were caught by the `catch (Throwable)` recovery instead and logged as tracebacks —
     indistinguishable, to a plugin and to a person, from PyFiji falling over.
     """
-    exc = getattr(importlib.import_module(f"pyfiji.ij1.{module}"), "NotTranscribed")
+    exc = importlib.import_module(f"pyfiji.ij1.{module}").NotTranscribed
 
     class Raiser:
         def run(self, arg):

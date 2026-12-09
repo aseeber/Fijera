@@ -13,7 +13,7 @@ import tifffile
 
 from ij import IJ as CompatIJ
 from pyfiji import api, ext
-from pyfiji.ext import readers, writers
+from pyfiji.ext import writers
 from pyfiji.ij1 import executer, menus, opener, prefs
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32

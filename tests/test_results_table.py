@@ -11,9 +11,9 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from pyfiji.ij1 import results_table as rt_mod, text_window  # noqa: E402
-from pyfiji.ij1.results_table import DEFAULT_HEADINGS, MAX_COLUMNS, ResultsTable  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
+from pyfiji.ij1 import text_window
+from pyfiji.ij1.results_table import DEFAULT_HEADINGS, MAX_COLUMNS, ResultsTable
+from pyfiji.ij1.window_manager import WindowManager
 
 
 @pytest.fixture(autouse=True)

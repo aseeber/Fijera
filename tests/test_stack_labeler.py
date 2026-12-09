@@ -33,7 +33,6 @@ from __future__ import annotations
 import csv
 import hashlib
 import pathlib
-import re
 import sys
 import threading
 from unittest import mock
@@ -45,16 +44,25 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import stack_labeler_survey as sv  # noqa: E402
+import stack_labeler_survey as sv
 
-from pyfiji.ij1 import (  # noqa: E402
-    executer, fonts, generic_dialog, image_processor as IP, image_stack, macro, prefs,
-    shortfall, stack_labeler, toolbar, undo, window_manager,
+from pyfiji.ij1 import (
+    executer,
+    fonts,
+    generic_dialog,
+    image_processor as IP,
+    image_stack,
+    macro,
+    prefs,
+    stack_labeler,
+    toolbar,
+    undo,
+    window_manager,
 )
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus  # noqa: E402
-from pyfiji.ij1.image_processor import NO_LUT_UPDATE  # noqa: E402
-from pyfiji.ij1.roi import Roi  # noqa: E402
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.image_processor import NO_LUT_UPDATE
+from pyfiji.ij1.roi import Roi
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 SL_JAVA = IJ1 / "plugin" / "filter" / "StackLabeler.java"
@@ -260,7 +268,6 @@ def test_the_mechanism_this_row_waited_on_is_named_nowhere_in_it_now():
     omission: `command_survey.py:1187-1192` rules `ij.gui.TextRoi` out as a name, and
     neither surviving site is a row, so neither has a mechanism to wait on.
     """
-    import command_survey as cs
 
     # Batch 33 (`B33-4`): `overlay` and `font` both landed; `NOT_TRANSCRIBED` is empty.
     assert set(stack_labeler.NOT_TRANSCRIBED) == set()

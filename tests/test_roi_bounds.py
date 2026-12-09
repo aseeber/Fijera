@@ -20,6 +20,7 @@ own column for exactly that reason; see `docs/wayfinder/roi-bounds.md` §1.
 
 import csv
 import io
+import itertools
 import math
 import pathlib
 import sys
@@ -129,7 +130,7 @@ def test_every_overlay_roi_decodes_to_the_bounds_ij1_reports(cached_sample, labe
     blobs = _overlay_blobs(cached_sample, label)
     want = REF[label]
     assert len(blobs) == len(want)
-    for i, (blob, ref) in enumerate(zip(blobs, want)):
+    for i, (blob, ref) in enumerate(zip(blobs, want, strict=False)):
         got = roi_decoder.decode(blob)
         assert (got.type, got.x, got.y, got.width, got.height) == (
             int(ref["type"]), int(ref["x"]), int(ref["y"]),
@@ -465,7 +466,7 @@ def test_no_linear_model_reproduces_the_advances_which_is_why_it_is_a_table():
     inversions = [(style, chr(c), a, b)
                   for style in ("PLAIN", "BOLD")
                   for c in range(32, 127)
-                  for a, b in zip(sizes, sizes[1:])
+                  for a, b in itertools.pairwise(sizes)
                   if adv(chr(c), a, style) > adv(chr(c), b, style)]
     assert len(inversions) == 34, inversions[:10]
 
@@ -479,7 +480,7 @@ def test_an_unmeasured_font_size_refuses_by_name_rather_than_guessing():
     A size outside the table cannot be interpolated — see the test above — so the honest
     answer is a refusal that says which probe to run. 200 px is not in the table and 14 is.
     """
-    with pytest.raises(text_roi.NotTranscribed, match="font_advances.txt"):
+    with pytest.raises(text_roi.NotTranscribed, match=r"font_advances\.txt"):
         text_roi.update_bounds(0, 0, 10, 10, "x\n", 200)
     assert text_roi.update_bounds(0, 0, 10, 10, "x\n", 14)[3] == 21
 
@@ -600,7 +601,7 @@ def _polygon_with_sub_pixel_bit():
     fbase2 = fbase1 + 4 * n
     for i, ((x, y), (xf, yf)) in enumerate(zip(
         ((0, 0), (5, 8), (10, 0)),
-        ((0.25, 0.5), (5.25, 8.5), (10.25, 0.5)),
+        ((0.25, 0.5), (5.25, 8.5), (10.25, 0.5)), strict=False,
     )):
         _struct.pack_into(">h", b, rd.COORDINATES + i * 2, x)
         _struct.pack_into(">h", b, rd.COORDINATES + 2 * n + i * 2, y)
@@ -709,7 +710,7 @@ def test_the_size_terms_are_integral_so_ceiling_them_is_inert_at_mag_one():
     for size, style, text in ((14, "PLAIN", 'Press "I" (Image>Show Info) for information'),
                               (60, "PLAIN", "Image with Overlay"),
                               (14, "BOLD", "15 \u00b5m")):
-        x, y, w, h = text_roi.update_bounds(0, 0, 10, 10, text + "\n", size, style=style)
+        _x, _y, w, h = text_roi.update_bounds(0, 0, 10, 10, text + "\n", size, style=style)
         assert w == fonts.java_string_bounds_width(text, size, style) + 2
         assert h == fonts.java_font_metrics(size)[3] + 2
     with pytest.raises(text_roi.NotTranscribed, match="magnification"):
@@ -755,7 +756,7 @@ def test_a_character_outside_the_measured_range_refuses_rather_than_being_skippe
     assert fonts.java_string_bounds_width("\u4e2d", 14) is None
     assert fonts.java_string_bounds_width("a\u4e2db", 14) is None
     assert fonts.java_string_bounds_width("ab", 14) is not None
-    with pytest.raises(text_roi.NotTranscribed, match="font_advances.txt"):
+    with pytest.raises(text_roi.NotTranscribed, match=r"font_advances\.txt"):
         text_roi.update_bounds(0, 0, 10, 10, "\u4e2d\n", 14)
 
 

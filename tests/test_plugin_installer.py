@@ -29,7 +29,8 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                      # noqa: E402
+import command_survey as cs
+
 from pyfiji.ij1 import executer, macro, menus, opener, plugin_installer, prefs
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -45,7 +46,7 @@ FIJI_PLUGINS = pathlib.Path(r"C:\Utility\Fiji.app\plugins")
 @pytest.fixture(autouse=True)
 def _clean(tmp_path):
     """Isolate `IJ.logs`, macro state, prefs, and menus between tests."""
-    from pyfiji.ij1 import open_dialog, save_dialog             # noqa: PLC0415
+    from pyfiji.ij1 import open_dialog, save_dialog
 
     saved_logs = list(IJ.logs)
     saved_open = open_dialog.show_listener
@@ -71,7 +72,7 @@ def _clean(tmp_path):
 @pytest.fixture
 def picked():
     """Substitute `open_dialog.show_listener` for click-path tests."""
-    from pyfiji.ij1 import open_dialog                            # noqa: PLC0415
+    from pyfiji.ij1 import open_dialog
 
     saved = open_dialog.show_listener
 
@@ -85,7 +86,7 @@ def picked():
 @pytest.fixture
 def saved_to():
     """Substitute `save_dialog.show_listener` and record every `(title, dir, name)` call."""
-    from pyfiji.ij1 import save_dialog                            # noqa: PLC0415
+    from pyfiji.ij1 import save_dialog
 
     saved = save_dialog.show_listener
     calls: list[tuple[str, str | None, str | None]] = []
@@ -124,7 +125,7 @@ def _lines(relative):
     path = IJ1 / relative
     if not path.exists():
         pytest.skip(f"pinned ij1 tree not unpacked: {path}")
-    return [""] + path.read_text(encoding="utf-8", errors="replace").splitlines()
+    return ["", *path.read_text(encoding="utf-8", errors="replace").splitlines()]
 
 
 def _cell():
@@ -157,7 +158,7 @@ def test_the_row_is_built_and_menu_gaps_is_empty():
 
 def test_the_row_one_trailing_space_away_belongs_to_another_class():
     """`Plugins ▸ Macros ▸ Install...` is `ij.plugin.MacroInstaller` and is distinct."""
-    from pyfiji.ij1 import macro_installer                       # noqa: PLC0415
+    from pyfiji.ij1 import macro_installer
 
     assert LABEL.strip() in macro_installer.MENU_ROWS
     assert LABEL not in macro_installer.MENU_ROWS

@@ -25,8 +25,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import samples_survey as ss                                        # noqa: E402
-import tracked_size as ts                                          # noqa: E402
+import samples_survey as ss
+import tracked_size as ts
 
 
 def test_the_figure_seven_documents_divide_by_still_matches_the_index():
@@ -119,9 +119,9 @@ def test_this_checkout_commits_through_the_hook():
     if path is None:
         pytest.skip("not a git checkout, so there is no hooks directory")
     assert path.exists(), (
-        f"the tracked-size ratchet is not installed in this checkout — run "
-        f"`python tools/tracked_size.py --install-hook`. See that file for why #117 made "
-        f"this a hook rather than a seventh restatement of a note.")
+        "the tracked-size ratchet is not installed in this checkout — run "
+        "`python tools/tracked_size.py --install-hook`. See that file for why #117 made "
+        "this a hook rather than a seventh restatement of a note.")
     assert path.read_text(encoding="utf-8") == ts.HOOK_SOURCE, (
         f"{path} is not the shim this tool installs — run "
         f"`python tools/tracked_size.py --install-hook` to bring it up to date")

@@ -383,7 +383,7 @@ def test_show_all_raises_the_registered_non_image_windows_between_the_two(monkey
             order.append("finder")
 
     monkeypatch.setattr(imagej, "to_front_listener", lambda: order.append("main"))
-    imp, win = shown(16, 16)
+    _imp, win = shown(16, 16)
     win.to_front = lambda: order.append("image")
     WindowManager.add_window(Registered())
     wo.show_all(WindowManager.get_id_list())
@@ -549,7 +549,7 @@ def test_set_location_moves_without_freezing_the_size():
     _imp, win = shown(64, 64)
     before = win.bounds()[2:]
     win.set_location(11, 22)
-    assert win.bounds() == (11, 22) + before
+    assert win.bounds() == (11, 22, *before)
     win.canvas.zoom_out(0, 0)
     assert win.bounds()[2:] != before
 
@@ -564,8 +564,9 @@ def test_to_front_is_counted_and_the_extended_state_is_recorded():
 
 
 def test_image_plus_hands_back_the_window_it_was_shown_in():
-    from pyfiji.ij1.image_plus import GRAY8, ImagePlus
     import numpy as np
+
+    from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 
     imp = ImagePlus("x", np.zeros((4, 4), dtype=np.uint8), GRAY8)
     assert imp.get_window() is None

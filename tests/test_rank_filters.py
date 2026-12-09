@@ -31,16 +31,19 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                         # noqa: E402
-import histogram_survey                                             # noqa: E402,F401
-import rank_filters_survey as rfs                                   # noqa: E402
+import command_survey as cs
+import histogram_survey  # noqa: F401
+import rank_filters_survey as rfs
 
-from pyfiji.ij1 import executer, generic_dialog, macro              # noqa: E402
-from pyfiji.ij1 import plugin_filter, prefs                         # noqa: E402
-from pyfiji.ij1 import image_plus, image_processor                  # noqa: E402
-from pyfiji.ij1 import rank_filters as rf                           # noqa: E402
-from pyfiji.ij1.image_processor import Plane                        # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                     # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    image_plus,
+    macro,
+    plugin_filter,
+    prefs,
+    rank_filters as rf,
+)
+from pyfiji.ij1.image_processor import Plane
 
 REF = rfs.read_reference()
 GROUPS = sorted({r["group"] for r in REF})

@@ -3,36 +3,29 @@
 from __future__ import annotations
 
 import ast
-import inspect
-import math
 from pathlib import Path
-import types
 
 import numpy as np
 import pytest
 
 from pyfiji.ij1 import (
-    color_processor,
     image_canvas,
     image_plus,
-    image_processor,
     image_roi,
     macro,
     overlay as overlay_module,
-    overlay_labels,
     prefs,
     recorder,
     roi as roi_module,
     roi_decoder,
     roi_manager,
-    text_roi,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.window_manager import WindowManager
-from pyfiji.ij1.image_plus import ImagePlus, UPDATED
+from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.roi import Roi
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.raster_painter import RasterPainter
 
 

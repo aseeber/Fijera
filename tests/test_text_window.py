@@ -41,13 +41,13 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import command_lister, executer, text_window       # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.text_panel import NO_SELECTION, TextPanel          # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
-from pyfiji.ui.text_window import TextWindow                       # noqa: E402
+from pyfiji.ij1 import command_lister, executer, text_window
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.text_panel import NO_SELECTION, TextPanel
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.text_window import TextWindow
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 

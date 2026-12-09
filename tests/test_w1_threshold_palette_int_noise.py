@@ -26,12 +26,11 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import new_image_survey as ns                                      # noqa: E402
+import new_image_survey as ns
 
-from pyfiji.ij1 import float_processor, image_plus, image_stack     # noqa: E402
-from pyfiji.ij1 import new_image, threshold_to_selection            # noqa: E402
-from pyfiji.ij1.image_processor import Plane                        # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                     # noqa: E402
+from pyfiji.ij1 import float_processor, image_plus, image_stack, new_image, threshold_to_selection
+from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REF = ns.read_rows(ns.REFERENCE)
 

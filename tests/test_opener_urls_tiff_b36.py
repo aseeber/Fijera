@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import io
-import pathlib
 import struct
 import zipfile
 
@@ -13,7 +12,7 @@ from PIL import Image, ImageOps
 
 from pyfiji.ij1 import composite_image, editor, image_plus, macro, opener
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ArrayPlanes, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ImagePlus
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.editor import Editor

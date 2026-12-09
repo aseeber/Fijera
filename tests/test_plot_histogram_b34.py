@@ -29,7 +29,7 @@ from pyfiji.ij1 import (
     prefs,
     roi,
 )
-from pyfiji.ij1.image_plus import GRAY16, GRAY8, ImagePlus
+from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus
 from pyfiji.ij1.macro_runner import Macro_Runner
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager

@@ -19,7 +19,6 @@ from pyfiji.ij1 import (
     prefs,
     roi as roi_module,
     roi_decoder,
-    roi_enlarger,
     roi_rotator,
     selection,
     shape_roi,

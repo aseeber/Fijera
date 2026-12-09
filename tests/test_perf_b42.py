@@ -15,11 +15,11 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from benchmarks import api_bench  # noqa: E402
-from pyfiji import api  # noqa: E402
-from pyfiji.ext import analysis3d, morphometry, timeseries  # noqa: E402
-from pyfiji.ij1 import image_processor, threshold_to_selection  # noqa: E402
-from pyfiji.ij1.image_plus import GRAY8  # noqa: E402
+from benchmarks import api_bench
+from pyfiji import api
+from pyfiji.ext import analysis3d, morphometry, timeseries
+from pyfiji.ij1 import image_processor, threshold_to_selection
+from pyfiji.ij1.image_plus import GRAY8
 
 B41_BENCH_NAMES = (
     "timeseries",
@@ -160,7 +160,7 @@ def test_labels_to_rois_exact_equivalence_and_roundtrip():
     expected_ids = [2, 5, 9, 14, 20]
     assert [r.name for r in rois] == [f"label-{lid}" for lid in expected_ids]
 
-    for roi_opt, lid in zip(rois, expected_ids):
+    for roi_opt, lid in zip(rois, expected_ids, strict=False):
         mask = labels == lid
         roi_ref = _uncropped_mask_to_roi(mask)
         _assert_roi_exact_match(roi_opt, roi_ref, (h, w))

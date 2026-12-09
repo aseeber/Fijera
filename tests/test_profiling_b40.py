@@ -3,14 +3,13 @@ from __future__ import annotations
 
 import math
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from pyfiji.ext import profiling
 from pyfiji.ext.profiling import (
     DirectionalityResult,
     KymographVelocityResult,
@@ -25,7 +24,7 @@ from pyfiji.ext.profiling import (
 )
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, ArrayPlanes, ImagePlus
-from pyfiji.ij1.roi import FREELINE, LINE, POLYLINE, RECTANGLE, Roi, line_roi
+from pyfiji.ij1.roi import FREELINE, POLYLINE, RECTANGLE, Roi, line_roi
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 

@@ -11,7 +11,6 @@ import numpy as np
 import pytest
 
 from pyfiji import api
-from pyfiji.ext import scripting
 from pyfiji.ext.scripting import (
     PythonMacroExtension,
     macro_extension,
@@ -24,9 +23,8 @@ from pyfiji.ext.scripting import (
 from pyfiji.ij1 import analyzer, prefs, roi_manager
 from pyfiji.ij1.functions import MacroExtension
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import GRAY8, ArrayPlanes, ImagePlus
-from pyfiji.ij1.interpreter import Interpreter
-from pyfiji.ij1.results_table import ResultsTable
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.interpreter import Interpreter, MacroError
 from pyfiji.ij1.window_manager import WindowManager
 
 
@@ -371,7 +369,7 @@ def test_register_python_extensions_dict_and_unannotated():
 
     unregister_python_extensions()
     interp2 = Interpreter()
-    with pytest.raises(Exception):
+    with pytest.raises(MacroError):
         interp2.run('Ext.install("PythonExtensions");\n')
 
 

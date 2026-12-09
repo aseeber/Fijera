@@ -17,14 +17,20 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                      # noqa: E402
-from pyfiji.ij1 import (                                         # noqa: E402
-    analyzer, colors, executer, macro, overlay as overlay_module, overlay_labels,
+import command_survey as cs
+
+from pyfiji.ij1 import (
+    analyzer,
+    colors,
+    executer,
+    macro,
+    overlay as overlay_module,
+    overlay_labels,
 )
-from pyfiji.ij1.image_plus import ImagePlus                      # noqa: E402
-from pyfiji.ij1.overlay import Overlay                           # noqa: E402
-from pyfiji.ij1.roi import Roi                                   # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager              # noqa: E402
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.overlay import Overlay
+from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Labels..."
 
@@ -36,7 +42,7 @@ IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
 def _clean(sample_row_state):
     """Restore process-wide `default_overlay`, `analyzer._draw_labels`, and macro options."""
     saved_default = overlay_labels.default_overlay.duplicate()
-    saved_analyzer = analyzer._draw_labels                       # noqa: SLF001
+    saved_analyzer = analyzer._draw_labels
     yield
     overlay_labels.default_overlay = saved_default
     analyzer.draw_labels(saved_analyzer)
@@ -48,7 +54,7 @@ def _lines(relative):
     path = IJ1 / relative
     if not path.exists():
         pytest.skip(f"pinned ij1 tree not unpacked: {path}")
-    return [""] + path.read_text(encoding="utf-8", errors="replace").splitlines()
+    return ["", *path.read_text(encoding="utf-8", errors="replace").splitlines()]
 
 
 def _shown_image(overlay=None):
@@ -75,7 +81,7 @@ def test_labels_is_registered_in_menu_rows_and_runs_overlay_labels():
 
 
 def test_the_row_is_not_claimed_by_the_class_next_door():
-    from pyfiji.ij1 import overlay_commands                      # noqa: PLC0415
+    from pyfiji.ij1 import overlay_commands
 
     assert LABEL not in overlay_commands.MENU_ROWS
     assert LABEL not in overlay_commands.MENU_GAPS
@@ -123,7 +129,7 @@ def test_command_effects_invariant_cell_under_default_macro_options():
     assert imp.overlay.get_draw_backgrounds() is False
     assert imp.overlay.get_label_color() is None
     assert imp.overlay.get_label_font() is None
-    assert analyzer._draw_labels is True                         # noqa: SLF001
+    assert analyzer._draw_labels is True
     assert draws == [], "unchanged dialog skips the write block and does not repaint"
 
 
@@ -155,7 +161,7 @@ def test_changed_macro_options_sync_overlay_defaults_analyzer_and_repaint():
     assert overlay_labels.default_overlay.get_label_font() == ("SansSerif", "BOLD", 14)
 
     # Sync to Analyzer.drawLabels (:94) and repaint (:109)
-    assert analyzer._draw_labels is True                         # noqa: SLF001
+    assert analyzer._draw_labels is True
     assert draws == [imp]
 
 
@@ -170,7 +176,7 @@ def test_disabling_labels_syncs_analyzer_draw_labels_false():
     executer.Executer(LABEL).run()
 
     assert imp.overlay.get_draw_labels() is False
-    assert analyzer._draw_labels is False                        # noqa: SLF001
+    assert analyzer._draw_labels is False
     assert overlay_labels.default_overlay.get_draw_labels() is False
 
 
@@ -290,7 +296,7 @@ def test_create_overlay_is_a_fresh_overlay_copying_default_properties():
 
 
 def test_add_selection_reaches_create_overlay_and_produces_overlay_instance():
-    from pyfiji.ij1 import overlay_commands                      # noqa: PLC0415
+    from pyfiji.ij1 import overlay_commands
 
     imp = _shown_image(overlay=None)
     imp.roi = Roi(2, 2, 3, 3)

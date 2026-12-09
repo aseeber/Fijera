@@ -17,8 +17,8 @@ from pyfiji.ij1 import (
     plot as plot_mod,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.plot import FAMILY, STYLE, Plot
 from pyfiji.ij1.interpreter import Interpreter
+from pyfiji.ij1.plot import FAMILY, STYLE, Plot
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 

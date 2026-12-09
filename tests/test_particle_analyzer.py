@@ -48,19 +48,25 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import command_survey as cs  # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (  # noqa: E402
-    analyzer, executer, fonts, generic_dialog, macro, particle_analyzer as pa, prefs,
+from pyfiji.ij1 import (
+    analyzer,
+    executer,
+    fonts,
+    generic_dialog,
+    macro,
+    particle_analyzer as pa,
+    prefs,
     text_window,
 )
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus  # noqa: E402
-from pyfiji.ij1.image_processor import NO_LUT_UPDATE  # noqa: E402
-from pyfiji.ij1.results_table import ResultsTable  # noqa: E402
-from pyfiji.ij1.roi import Roi  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.image_processor import NO_LUT_UPDATE
+from pyfiji.ij1.results_table import ResultsTable
+from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Analyze Particles..."
 PATH = "Analyze > Analyze Particles..."
@@ -303,8 +309,12 @@ def seed_results_window():
 
     text_window.show_listener = TextWindow
     rt = ResultsTable()
-    rt.increment_counter(); rt.add_value("X", 1); rt.add_value("Y", 2)
-    rt.increment_counter(); rt.add_value("X", 3); rt.add_value("Y", 4)
+    rt.increment_counter()
+    rt.add_value("X", 1)
+    rt.add_value("Y", 2)
+    rt.increment_counter()
+    rt.add_value("X", 3)
+    rt.add_value("Y", 4)
     analyzer.set_results_table(rt)
     rt.show("Results")
     return rt
@@ -349,7 +359,7 @@ def test_the_committed_cell_is_reproduced_on_both_specimens(staged):
     back, it opens a `ResultsTable`, and it runs under a `PlugInFilterRunner` that would arm
     the undo slot for any filter not carrying `NO_CHANGES`.
     """
-    which, imp, directory = staged
+    _which, imp, directory = staged
     before_pixels = imp.plane().copy()
     before_images = len(WindowManager.images)
     system_rows = analyzer.get_results_table().size()
@@ -374,7 +384,7 @@ def test_the_selection_is_deleted_and_not_restored_because_this_is_slice_one_of_
     """`:282`'s guard, driven rather than predicated. `restores_selection` is the one-line
     form `tests/test_analyze_rows.py` grades; this is the same claim with the whole runner
     behind it, and it is what says `save_roi` was taken and then not spent."""
-    which, imp, directory = staged
+    _which, imp, _directory = staged
     plugin = pa.ParticleAnalyzer()
     threading.current_thread().name = "Run$_test_particle_analyzer"
     macro.set_options("path=x")
@@ -423,7 +433,7 @@ def test_the_particles_account_for_every_in_threshold_pixel_of_the_selection(sta
     It is a **closure** property and not a reference: it would survive a wand and a filler
     that were wrong together. The file docstring says what that costs.
     """
-    which, imp, directory = staged
+    _which, imp, _directory = staged
     plugin, out = analyse(imp, rect=(32, 32, 16, 16))
     box = imp.plane()[32:48, 32:48]
     inside = int(((box >= imp.min_threshold) & (box <= imp.max_threshold)).sum())
@@ -447,7 +457,7 @@ def test_the_measurements_are_the_same_ones_numpy_takes_of_the_same_pixels(stage
     and disagree on `Mean` the moment one had any. `test_a_ring_loses_its_hole_unless_the_box_is_ticked`
     is the case where the two answers differ; this is the case where they must not.
     """
-    which, imp, directory = staged
+    _which, imp, _directory = staged
     _plugin, out = analyse(imp, rect=(32, 32, 16, 16))
     box = imp.plane()[32:48, 32:48].astype(np.float64)
     keep = box[(box >= imp.min_threshold) & (box <= imp.max_threshold)]
@@ -550,7 +560,7 @@ def test_a_one_pixel_particle_is_measured_over_its_box_because_no_mask_was_set()
     missing `else` correct. The single pixel at `(2,9)` traces a 1x1 box, so `pf.getMask` is
     never called — and the statistics must still be of that one pixel and not of the
     *previous* particle's mask, which is what a processor that kept a stale one would give."""
-    plugin, out = analyse(thresholded(board()))
+    _plugin, out = analyse(thresholded(board()))
     ones = [r for r in range(out.size()) if out.get_column("Area")[r] == 1.0]
     assert len(ones) == 1
     assert out.get_column("Mean")[ones[0]] == 200.0
@@ -574,7 +584,7 @@ def test_record_starts_writes_the_wands_seed_by_heading():
     walk meets."""
     _plugin, out = analyse(thresholded(board()), pa.RECORD_STARTS)
     assert out.column_exists("XStart") and out.column_exists("YStart")
-    seeds = sorted(zip(out.get_column("XStart"), out.get_column("YStart")))
+    seeds = sorted(zip(out.get_column("XStart"), out.get_column("YStart"), strict=False))
     assert (1.0, 1.0) in seeds and (2.0, 9.0) in seeds
 
 
@@ -758,7 +768,7 @@ def test_the_grid_is_handed_ten_slots_and_the_tenth_is_a_spacer():
     see exactly nine checkboxes, because a spacer consumes a default value and adds none.
     """
     gd = generic_dialog.GenericDialog("probe")
-    gd.add_checkbox_group(5, 2, list(pa.CHECKBOX_LABELS) + [None],
+    gd.add_checkbox_group(5, 2, [*list(pa.CHECKBOX_LABELS), None],
                           [False] * 9 + [False])
     assert len(gd.checkbox) == 9
     assert [c.text for c in gd.checkbox] == list(pa.CHECKBOX_LABELS)
@@ -1061,6 +1071,7 @@ def test_summarize_single_slice_matches_oracle_case_1(app):
 def test_summarize_stack_with_empty_slice_matches_oracle_case_2(app):
     """2-slice stack Summarize with 0-particle slice matches IJ1 1.54p oracle Case 2."""
     import math
+
     from pyfiji.ij1 import measurements
     from pyfiji.ui.text_window import TextWindow
 
@@ -1208,6 +1219,7 @@ def test_summarize_total_area_with_roi_mask_and_calibration():
 def test_add_means_covers_all_columns_slice_window_and_nan_handling():
     """`add_means` / `add_mean` handle every column bit, `start` slice window, and `NaN`s."""
     import math
+
     from pyfiji.ij1 import measurements
 
     rt = ResultsTable()
