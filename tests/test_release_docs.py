@@ -177,6 +177,47 @@ def test_release_notes_and_imagesc_announcement_draft():
         )
 
 
+def test_scripting_guide_documents_all_three_surfaces():
+    """docs/scripting.md exists, uses LF endings, and covers macros, `ij.*`, and `fijera.api`."""
+    guide_path = ROOT / "docs" / "scripting.md"
+    assert guide_path.is_file(), "missing docs/scripting.md"
+    raw = guide_path.read_bytes()
+    assert b"\r\n" not in raw, "docs/scripting.md must use LF line endings"
+    text = raw.decode("utf-8")
+
+    for expected in (
+        "fijera",
+        "from fijera import api",
+        "ImageStack",
+        "ij.process",
+        "ij.gui",
+        "ij.io",
+        "ij.measure",
+        "ij.plugin",
+        "ij.plugin.filter",
+        "ij.plugin.frame",
+        "from ij import",
+        "--batch-folder",
+        "--macro",
+        "240/240",
+        "50/50",
+        "NotTranscribed",
+        "to_numpy",
+        "toNumpy",
+    ):
+        assert expected in text, f"docs/scripting.md missing {expected!r}"
+
+    # Cross-linked from the API reference, and every relative link resolves on disk
+    api_text = (ROOT / "docs" / "python-api.md").read_text(encoding="utf-8")
+    assert "scripting.md" in api_text, "docs/python-api.md must link to docs/scripting.md"
+    for match in re.finditer(r"\[[^\]]+\]\(([^)]+)\)", text):
+        target = match.group(1).split("#", 1)[0].strip()
+        if not target or "://" in target or target.startswith("mailto:"):
+            continue
+        resolved = (guide_path.parent / target).resolve()
+        assert resolved.exists(), f"docs/scripting.md broken link: {target!r} -> {resolved}"
+
+
 def test_readme_links_and_release_highlights():
     """README.md links to CHANGELOG, CONTRIBUTING, examples/plugins, benchmarks, and release notes."""
     readme_path = ROOT / "README.md"
