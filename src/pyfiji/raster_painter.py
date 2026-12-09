@@ -115,6 +115,7 @@ and nothing fits.
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 
 import numpy as np
 
@@ -448,7 +449,7 @@ class RasterPainter(Painter):
             self._fill(x - half, y - half, k, k)
             return
         pts = _oval_polyline(x, y, w, h, flatness=0.5)
-        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        for (ax, ay), (bx, by) in pairwise(pts):
             ix1, iy1 = int(math.floor(ax + 0.5)), int(math.floor(ay + 0.5))
             ix2, iy2 = int(math.floor(bx + 0.5)), int(math.floor(by + 0.5))
             if ix1 == ix2 and iy1 == iy2:
@@ -467,7 +468,7 @@ class RasterPainter(Painter):
         if w <= 0 or h <= 0:
             return
         pts = _oval_polyline(x, y, w, h, flatness=0.5)
-        edges = list(zip(pts, pts[1:]))
+        edges = list(pairwise(pts))
         for py in range(y, y + h + 1):
             xs: list[float] = []
             for (x1, y1), (x2, y2) in edges:
@@ -512,7 +513,7 @@ class RasterPainter(Painter):
             # `drawPolyline`/`drawPolygon` with 0 or 1 points ink nothing: measured, a
             # blank 20x20 raster for `((5,5))` either way.
             return
-        segs = list(zip(pts, pts[1:]))
+        segs = list(pairwise(pts))
         if closed:
             segs.append((pts[-1], pts[0]))
         slanted = [s for s in segs if s[0][0] != s[1][0] and s[0][1] != s[1][1]]
@@ -571,7 +572,7 @@ class RasterPainter(Painter):
             # Two points enclose no area and `fillPolygon` inks nothing: measured, a
             # blank raster for `((4,4),(12,9))`.
             return
-        edges = list(zip(pts, pts[1:])) + [(pts[-1], pts[0])]
+        edges = [*pairwise(pts), (pts[-1], pts[0])]
         slanted = [e for e in edges if e[0][0] != e[1][0] and e[0][1] != e[1][1]]
         if self.antialias:                    # `_draw_segments` says why, not just slants
             raise _not_transcribed("a polygon", "44 distinct colours for drawPolygon",
@@ -632,7 +633,7 @@ class RasterPainter(Painter):
         is `fill_oval:455-459`'s rule and the same one.
         """
         edges = []
-        for (x1, y1), (x2, y2) in list(zip(pts, pts[1:])) + [(pts[-1], pts[0])]:
+        for (x1, y1), (x2, y2) in [*pairwise(pts), (pts[-1], pts[0])]:
             if y1 == y2:
                 continue                      # a horizontal edge crosses no scanline
             up = y2 < y1

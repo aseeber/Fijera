@@ -11,20 +11,21 @@ from __future__ import annotations
 
 from typing import Any
 
-from pyfiji.ij1 import analyzer as _ij1_analyzer
-from pyfiji.ij1 import background_subtracter as _ij1_bs
-from pyfiji.ij1 import convolver as _ij1_convolver
-from pyfiji.ij1 import edm as _ij1_edm
-from pyfiji.ij1 import gaussian_blur as _ij1_gb
-from pyfiji.ij1 import image_plus as _ij1_ip
-from pyfiji.ij1 import image_processor as _ij1_iproc
-from pyfiji.ij1 import maximum_finder as _ij1_mf
-from pyfiji.ij1 import particle_analyzer as _ij1_pa
-from pyfiji.ij1 import plugin_filter as _ij1_pf
-from pyfiji.ij1 import rank_filters as _ij1_rank
-
 from ij._wrap import _Wrapper, unwrap, wrap_imp, wrap_results_table
 from ij.measure import Measurements
+from pyfiji.ij1 import (
+    analyzer as _ij1_analyzer,
+    background_subtracter as _ij1_bs,
+    convolver as _ij1_convolver,
+    edm as _ij1_edm,
+    gaussian_blur as _ij1_gb,
+    image_plus as _ij1_ip,
+    image_processor as _ij1_iproc,
+    maximum_finder as _ij1_mf,
+    particle_analyzer as _ij1_pa,
+    plugin_filter as _ij1_pf,
+    rank_filters as _ij1_rank,
+)
 
 _NO_THRESHOLD = _ij1_mf.NO_THRESHOLD
 

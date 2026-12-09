@@ -29,6 +29,10 @@ ignore = [
     "RUF001",
     "RUF002",
     "RUF003",
+    # In `pyfiji.ij1` and NumPy code, `round(x)` on a `np.float32`/`np.float64`
+    # returns a `numpy.floating` scalar, not a Python `int`, so the `int(...)`
+    # in `int(round(x))` is load-bearing for slice indices and integer contracts.
+    "RUF046",
 ]
 
 [lint.per-file-ignores]
@@ -60,6 +64,7 @@ ignore = [
 ]
 # Package front matter intentionally exposes version and layer metadata.
 "src/pyfiji/__init__.py" = ["F401"]
+"src/fijera/__init__.py" = ["F401"]
 # Tests, tools, benchmarks, workflows, and examples often adjust sys.path or
 # call pytest.importorskip() before importing project modules.
 "tests/**/*.py" = ["E402", "E741", "RUF012"]
@@ -69,7 +74,7 @@ ignore = [
 "examples/**/*.py" = ["E402"]
 
 [lint.isort]
-known-first-party = ["pyfiji", "ij"]
+known-first-party = ["fijera", "pyfiji", "ij"]
 combine-as-imports = true
 
 [format]

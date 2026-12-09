@@ -172,8 +172,7 @@ class _HeadlessEditor:
 def install_hooks():
     """Record every option key a dialog looks up, and every macro error message."""
     from pyfiji import ext
-    from pyfiji.ij1 import editor, macro, generic_dialog
-    from pyfiji.ij1 import image_plus, interpreter, text_window
+    from pyfiji.ij1 import editor, generic_dialog, image_plus, interpreter, macro, text_window
 
     ext.install(None)
 
@@ -234,7 +233,7 @@ def install_hooks():
             defs.MACRO_END.clear()
             defs.MACRO_END.update(cur=W.current_image, titles=ts,
                                   images={t: W.get_image_by_title(t) for t in ts})
-        except Exception as e:                                                # noqa: BLE001
+        except Exception as e:
             defs.MACRO_END.update(error=repr(e))
         return orig_finish(self)
     interpreter.Interpreter.finish_up = finish_up
@@ -273,7 +272,7 @@ def where(exc):
 def parse_logged_traceback(text):
     """Executer.run swallows a crash into IJ.log as 'Exception\\n \\n<traceback>'."""
     files = re.findall(r'File "([^"]+)", line (\d+)', text)
-    last = [l for l in text.strip().splitlines() if l.strip()][-1] if text.strip() else ""
+    last = [ln for ln in text.strip().splitlines() if ln.strip()][-1] if text.strip() else ""
     typ, _, msg = last.partition(":")
     loc = ""
     if files:
@@ -354,7 +353,7 @@ class StepThread:
             fn, box, ev = q.get()
             try:
                 box["value"] = fn()
-            except BaseException as e:          # noqa: BLE001 -- graded, not swallowed
+            except BaseException as e:
                 box["exc"] = e
             ev.set()
 
@@ -380,8 +379,8 @@ def in_thread(fn, timeout):
 
 
 def classify_exception(e, rec):
+    from pyfiji.ij1.interpreter import MacroCanceled, MacroError
     from pyfiji.ij1.shortfall import NotTranscribed
-    from pyfiji.ij1.interpreter import MacroError, MacroCanceled
     rec["exc_type"] = type(e).__name__
     rec["where"] = where(e)
     if isinstance(e, NotTranscribed):
@@ -403,7 +402,7 @@ def _run_main(fn):
     """Run ``fn`` directly on the worker's main thread (required for Qt widgets)."""
     try:
         return "ok", fn()
-    except BaseException as e:                                                  # noqa: BLE001
+    except BaseException as e:
         return "exc", e
 
 
@@ -471,7 +470,7 @@ def grade_step(ctx, st, wf_id, idx, main_thread=False):
             rec["notes"].append(f"image {lk[0]!r} left locked after the exception")
     else:
         logs = ctx.logs_since(b)
-        crash = [l for l in logs if isinstance(l, str) and l.startswith("Exception")]
+        crash = [ln for ln in logs if isinstance(ln, str) and ln.startswith("Exception")]
         if crash:
             typ, msg, loc = parse_logged_traceback(crash[-1])
             if typ == "NotTranscribed":
@@ -479,7 +478,7 @@ def grade_step(ctx, st, wf_id, idx, main_thread=False):
             else:
                 rec.update(outcome="error", exc_type=typ, message=f"{typ}: {msg[:180]}", where=loc)
             rec["notes"].append("exception caught by Executer and logged (ij1's catch Throwable)")
-    ij_errors = [l for l in ctx.logs_since(b) if isinstance(l, str) and l.startswith("<<error>>")]
+    ij_errors = [ln for ln in ctx.logs_since(b) if isinstance(ln, str) and ln.startswith("<<error>>")]
     if ij_errors:
         rec["ij_error"] = ij_errors[-1][:200]
     if rec["outcome"] is None:
@@ -535,14 +534,14 @@ def grade_probe(ctx, p, idx):
             return rec
     _, b = in_thread(lambda: snapshot(ctx), 60)
     status, val = in_thread(lambda: defs.run_macro(code), 30)
-    logs = [str(l) for l in ctx.logs_since(b)]
+    logs = [str(ln) for ln in ctx.logs_since(b)]
     if status == "timeout":
         rec.update(outcome="timeout", observed="no return within 30 s")
         return rec
     from pyfiji.ij1.interpreter import MacroCanceled, MacroError
     if status == "exc":
         if p["expect"] == "EXIT" and isinstance(val, MacroCanceled) and not isinstance(val, MacroError):
-            good = not any("after" in l for l in logs)
+            good = not any("after" in ln for ln in logs)
             rec.update(outcome="pass" if good else "wrong", observed=f"exit stopped the macro; log {logs[-1:]}")
             return rec
         classify_exception(val, rec)
@@ -562,7 +561,7 @@ def grade_probe(ctx, p, idx):
         else:
             last = logs[-1] if logs else ""
             good, obs = bool(p["expect"].fullmatch(last)), f"log {last!r}"
-    except Exception as e:                                                    # noqa: BLE001
+    except Exception as e:
         good, obs = False, f"check raised {type(e).__name__}: {e}"[:200]
     rec.update(outcome="pass" if good else "wrong", observed=str(obs)[:200])
     return rec
@@ -575,7 +574,7 @@ def worker(wf_id, out):
     os.chdir(tmp)
     from pyfiji.ij1 import prefs
     prefs.set_pyfiji_prefs_dir(tmp / "prefs")
-    from pyfiji.ij1 import executer, macro                                     # noqa: F401
+    from pyfiji.ij1 import executer, macro  # noqa: F401
     macro.batch_mode = True
     install_hooks()
     defs = _import_defs()
@@ -598,7 +597,7 @@ def worker(wf_id, out):
     for i, st in enumerate(wf["steps"]):
         try:
             emit(grade_step(ctx, st, wf_id, i, main_thread=main_thread))
-        except Exception as e:                                                # noqa: BLE001
+        except Exception as e:
             emit(dict(wf=str(wf_id), idx=i, name=st["name"], label=st["label"], outcome="error",
                       message=f"runner: {type(e).__name__}: {e}"[:200], where=where(e), notes=["runner fault"]))
     if wf_id == 7:
@@ -608,7 +607,7 @@ def worker(wf_id, out):
                 emit(grade_probe(ctx, p, i) if status == "ok" else
                      dict(wf="7L", idx=i, name=f"macro: {p['name']}", outcome="blocked",
                           observed=f"probe setup failed: {val!r}"[:200], notes=[]))
-            except Exception as e:                                            # noqa: BLE001
+            except Exception as e:
                 emit(dict(wf="7L", idx=i, name=f"macro: {p['name']}", outcome="error",
                           message=f"runner: {type(e).__name__}: {e}"[:200], where=where(e), notes=["runner fault"]))
     fh.close()
@@ -654,7 +653,7 @@ def run_workflows(ids, out_dir, parallel=3):
                 done = True
             if done:
                 log.close()
-                recs = [json.loads(l) for l in out.read_text(encoding="utf-8").splitlines() if l.strip()] if out.exists() else []
+                recs = [json.loads(ln) for ln in out.read_text(encoding="utf-8").splitlines() if ln.strip()] if out.exists() else []
                 seen = {(r["wf"], r["idx"]) for r in recs}
                 for wf, i, name, _ in step_names(w):
                     if (wf, i) not in seen:
@@ -808,8 +807,8 @@ def main(argv=None):
     for w in sorted(defs.WORKFLOWS):        # merge every workflow on disk, so `run.py --out-dir D 3` keeps the rest
         f = tmp_root / f"w{w}" / "steps.jsonl"
         if f.exists():
-            results[w] = [json.loads(l) for l in f.read_text(encoding="utf-8").splitlines() if l.strip()]
-    tot, ranked = write_reports(results, out_dir)
+            results[w] = [json.loads(ln) for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    tot, _ranked = write_reports(results, out_dir)
     print(f"total {tot['steps']} steps: " + ", ".join(f"{k} {tot[k]}" for k in OUTCOMES))
     print(f"wrote {out_dir / 'scoreboard.md'}")
 

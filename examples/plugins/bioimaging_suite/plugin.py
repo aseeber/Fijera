@@ -483,7 +483,7 @@ class ColocalizationCostesPlugin:
                 arr1, arr2, bins=256, mask=mask_cyto
             )
             cyto_img = np.flipud(np.log1p(hist2d.T)).astype(np.float32)
-            cyto_imp = _display_image(
+            _display_image(
                 api.from_numpy(
                     cyto_img,
                     title=f"Cytofluorogram ({pair_label})",
@@ -1094,7 +1094,7 @@ class TrainablePixelClassifierPlugin:
 
         default_img = active.title if active is not None else titles[0]
         other_titles = [t for t in titles if t != default_img]
-        label_choices = ["None"] + titles
+        label_choices = ["None", *titles]
         default_label = other_titles[0] if other_titles else "None"
 
         injected_options = False
@@ -1234,7 +1234,7 @@ class TrainablePixelClassifierPlugin:
         mean_iou = float(metrics.mean_iou) if metrics is not None else math.nan
 
         rows = []
-        for cid, cname in zip(model.classes, model.class_names):
+        for cid, cname in zip(model.classes, model.class_names, strict=False):
             count = int(np.count_nonzero(pred_labels == cid))
             rows.append(
                 {

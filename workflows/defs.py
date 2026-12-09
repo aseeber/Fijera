@@ -24,7 +24,6 @@ Plain data plus small functions.
 """
 from __future__ import annotations
 
-import os
 import pathlib
 import re
 import subprocess
@@ -102,7 +101,7 @@ def components(mask, conn=8):
     nb = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)] if conn == 8 \
         else [(-1, 0), (1, 0), (0, -1), (0, 1)]
     n = 0
-    for y, x in zip(*np.nonzero(m)):
+    for y, x in zip(*np.nonzero(m), strict=False):
         if seen[y, x]:
             continue
         n += 1
@@ -175,7 +174,7 @@ def select(title):
 def show(title, arr, rgb=False, window=False, **kw):
     """Setup: put a numpy array on screen as an image (not graded)."""
     from pyfiji.ij1 import macro
-    from pyfiji.ij1.image_plus import ImagePlus, COLOR_RGB
+    from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
     if rgb:
         from pyfiji.ij1.color_processor import pack_rgb
         imp = ImagePlus.from_array(title, pack_rgb(np.asarray(arr)), image_type=COLOR_RGB, **kw)
@@ -422,7 +421,8 @@ def _mask_fallback(ctx):
     b = ctx.last_before
     lo, hi = b["thr"]
     if lo is None or lo < 0:
-        lo = float(np.percentile(b["px"], 80)); hi = float(b["px"].max())
+        lo = float(np.percentile(b["px"], 80))
+        hi = float(b["px"].max())
     m = np.where((b["px"] >= lo) & (b["px"] <= hi), 255, 0).astype(np.uint8)
     show("mask-fallback", m)
 
@@ -477,7 +477,7 @@ def _csv_check(path):
         p = pathlib.Path(tmp(ctx, path))
         if not p.exists():
             return False, "file not written"
-        lines = [l for l in p.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()]
+        lines = [ln for ln in p.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
         n = nres()
         return ok(len(lines) - 1 == n and n > 0, f"{len(lines) - 1} data lines, table has {n} rows; header {lines[0][:60]!r}")
     return c
@@ -490,7 +490,8 @@ def _ensure_results(ctx):
     if nres() == 0:
         t = rt()
         for v in (1.0, 2.0):
-            t.increment_counter(); t.add_value("Area", v)
+            t.increment_counter()
+            t.add_value("Area", v)
         ctx.store["results_fallback"] = True
 
 
@@ -588,7 +589,9 @@ def _measure_check(area=None, rel=0.0, mean_mask=None, length=None):
 
 def _rect_mask(x, y, w, h):
     def m(ctx):
-        z = np.zeros((256, 256), bool); z[y:y + h, x:x + w] = True; return z
+        z = np.zeros((256, 256), bool)
+        z[y:y + h, x:x + w] = True
+        return z
     return m
 
 
@@ -603,7 +606,7 @@ def _poly_mask(xs, ys):
     def m(ctx):
         from PIL import Image, ImageDraw
         im = Image.new("L", (256, 256), 0)
-        ImageDraw.Draw(im).polygon(list(zip(xs, ys)), fill=1)
+        ImageDraw.Draw(im).polygon(list(zip(xs, ys, strict=False)), fill=1)
         return np.asarray(im, bool)
     return m
 
@@ -647,7 +650,9 @@ def _zip_check(ctx, b):
 def _ensure_rows(ctx):
     select(REG)
     if nres() == 0:
-        t = rt(); t.increment_counter(); t.add_value("x", 1.0)
+        t = rt()
+        t.increment_counter()
+        t.add_value("x", 1.0)
 
 
 W2 = dict(name="Measure regions", setup=_w2_setup, steps=[
@@ -757,7 +762,8 @@ def _only_split_images(ctx):
 def _write_seq(ctx):
     """Fallback: write the ten slices with tifffile so the import step is graded on its own."""
     import tifffile
-    d = ctx.tmp / "seq"; d.mkdir(exist_ok=True)
+    d = ctx.tmp / "seq"
+    d.mkdir(exist_ok=True)
     for k, a in enumerate(ctx.store["stack"]):
         tifffile.imwrite(str(d / f"seq{k:04d}.tif"), a)
 
@@ -1164,7 +1170,8 @@ setBatchMode(false);
 def _w7_setup(ctx):
     import tifffile
     d_in, d_out = ctx.tmp / "in", ctx.tmp / "out"
-    d_in.mkdir(exist_ok=True); d_out.mkdir(exist_ok=True)
+    d_in.mkdir(exist_ok=True)
+    d_out.mkdir(exist_ok=True)
     for k in range(3):
         a = (blobs(seed=60 + k, n=25, size=128) * 100 + 500).astype(np.uint16)
         tifffile.imwrite(str(d_in / f"img{k}.tif"), a)
@@ -1174,7 +1181,8 @@ def _w7_setup(ctx):
 
 def _w7_check(ctx, b):
     out = ctx.tmp / "out"
-    csv = sorted(out.glob("*.csv")); masks = sorted(out.glob("*_mask.tif"))
+    csv = sorted(out.glob("*.csv"))
+    masks = sorted(out.glob("*_mask.tif"))
     errs = ctx.macro_errors_since(b)
     if errs:
         return False, f"macro stopped: {errs[-1][:160]}"
@@ -1414,10 +1422,10 @@ _py_go, _py_check = _subproc("pyfiji_style.py", _py_ok)
 
 W8 = dict(name="Python scripts", setup=_w8_setup, steps=[
     S(".py handed to Plugins>Macros>Run...", "Run...", "path=[{tmp}/hello.py]",
-      check=lambda c, b: ok(any("hello from python" in str(l) for l in c.logs_since(b)), "log: " + repr(c.logs_since(b)[-1:])),
+      check=lambda c, b: ok(any("hello from python" in str(ln) for ln in c.logs_since(b)), "log: " + repr(c.logs_since(b)[-1:])),
       expect="the script runs and logs"),
     S(".py handed to File>Open...", "Open...", "path=[{tmp}/hello.py]",
-      check=lambda c, b: ok(any("hello from python" in str(l) for l in c.logs_since(b)) or len(_wm().get_non_image_titles()) > len(b["nonimg"]),
+      check=lambda c, b: ok(any("hello from python" in str(ln) for ln in c.logs_since(b)) or len(_wm().get_non_image_titles()) > len(b["nonimg"]),
                             f"log {c.logs_since(b)[-1:]}, windows {_wm().get_non_image_titles()}"),
       expect="the script opens in an editor or runs"),
     S("python -m pyfiji option that runs a script", api=lambda c: _main_options(c), api_desc="read src/pyfiji/__main__.py",
@@ -1532,6 +1540,7 @@ def _qt_mouse(etype, x, y, button=None, buttons=None, mods=None):
 
 def _w10_select_tool(ctx, slot):
     from PySide6.QtCore import QEvent
+
     from pyfiji.ij1 import toolbar as ij_tb
     tb = ctx.store["main_win"].toolbar
     tb.mousePressEvent(_qt_mouse(QEvent.MouseButtonPress, ij_tb.button_x(slot) + 2, 12))
@@ -1565,7 +1574,8 @@ def _w10_drag_path(canvas, points):
 
 def _w10_setup(ctx):
     from PySide6.QtWidgets import QApplication
-    from pyfiji.ij1 import image_plus, text_window
+
+    from pyfiji.ij1 import text_window
     from pyfiji.ij1.image_plus import ImagePlus
     from pyfiji.ij1.window_manager import WindowManager
     from pyfiji.ui.image_window import ImageWindow as QtImageWindow
@@ -1614,6 +1624,7 @@ def _w10_oval(ctx):
 
 def _w10_polygon(ctx):
     from PySide6.QtCore import QEvent
+
     from pyfiji.ij1 import toolbar as ij_tb
     c = ctx.store["canvas"]
     ctx.store["imp"].delete_roi()
@@ -1653,6 +1664,7 @@ def _w10_wand(ctx):
 
 def _w10_zoom(ctx):
     from PySide6.QtCore import Qt
+
     from pyfiji.ij1 import toolbar as ij_tb
     c = ctx.store["canvas"]
     _w10_select_tool(ctx, ij_tb.tool_index(ij_tb.MAGNIFIER))
@@ -1795,7 +1807,7 @@ W10 = dict(name="Interactive tools", main_thread=True, setup=_w10_setup, steps=[
                             f"rows={c.store['w10_measure'][0]} Area={c.store['w10_measure'][1]} Mean={c.store['w10_measure'][2]}"),
       expect="Area 1600, Mean 200"),
     S("Editor opens, edits, and runs (.ijm and .py)", api=_w10_editor_run, api_desc="Qt Editor open + edit + Run button click (.ijm & .py)",
-      check=lambda c, b: ok(any("w10_ijm_ok" in str(l) for l in c.logs_since(b)) and any("w10_py_ok" in str(l) for l in c.logs_since(b)),
+      check=lambda c, b: ok(any("w10_ijm_ok" in str(ln) for ln in c.logs_since(b)) and any("w10_py_ok" in str(ln) for ln in c.logs_since(b)),
                             f"logs={c.logs_since(b)}"),
       expect="both edited .ijm and .py run from Editor Run button"),
 ])

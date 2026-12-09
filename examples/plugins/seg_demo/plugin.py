@@ -79,7 +79,7 @@ def connected_components(binary_mask: np.ndarray) -> tuple[np.ndarray, int]:
         (1, -1),  (1, 0),  (1, 1),
     )
 
-    for y0, x0 in zip(ys.tolist(), xs.tolist()):
+    for y0, x0 in zip(ys.tolist(), xs.tolist(), strict=False):
         if labels[y0, x0] != 0:
             continue
         current_label += 1
