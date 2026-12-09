@@ -68,22 +68,36 @@ load-bearing and is `opener`'s to decide, not this module's.
 
 WHAT IS REFUSED BY NAME, AND WHY EACH REFUSAL IS NOT A SHORTCUT
 ==============================================================
-Three shapes the JDK reads and no specimen here measures. ADR 0012's rule is that a
+Two shapes the JDK reads and this module does not produce. ADR 0012's rule is that a
 transcription with no specimen is a guess wearing a citation, and the same holds a fortiori
-for a *reproduction* of another implementation:
+for a *reproduction* of another implementation — and W1 added the converse case, where the
+specimen exists and is what rules the shape out:
 
 * **A CMYK or Adobe-APP14 JPEG** (`Nf` neither 1 nor 3). `openJpegOrGif` has an error
   message naming exactly this case — *"ImageJ cannot open CMYK JPEGs"*, `Opener.java:705` —
   so ij1 expects to fail on it too.
-* **An interlaced PNG.** All seven PNG specimens are `interlace=0`, and `PNGImageReader`'s
-  Adam7 path is the largest untouched corner of the PNG claim (findings §12) — it rests on
-  **one** real row as it is.
-* **A GIF whose global colour table is shorter than 256 entries.** All six GIF specimens
-  carry a full 256-entry GCT and all six record `tk.map=256`, so whether `GifImageDecoder`
-  pads a short table or builds a short model is *unmeasured here*. Padding with zeros
-  would be the obvious guess and it would be a guess.
+* **A 16-bit PNG that is not greyscale** — `(2,16)`, `(4,16)` and `(6,16)`. These three
+  were *measured* by W1 and refuse **because** of the measurement rather than for want of
+  one: `ImageIO` gives a `TYPE_CUSTOM` ushort raster (`io.dt=1`) and ij1 keeps a
+  three-slice 16-bit stack for `(2,16)`, while Pillow has no 16-bit colour mode and hands
+  back eight-bit `RGB`/`RGBA`. The low byte is gone before this module sees it, which is
+  `p-gry16`'s loss on three more shapes.
 
-None of the three touches a `File ▸ Open Samples` row.
+**Two refusals this file carried are retired, and the measurement that retired them is
+`docs/wayfinder/jdk-decoders-w1.tsv`** — fifteen 7x5 specimens written by
+`tools/jdk_decoders.py --synthesize` and measured by `tools/jdk_decoders.js -- w1` on the
+same headless JDK 8 as the sixteen rows:
+
+* **An interlaced PNG.** `w-il-g8`, `w-il-p4` and `w-il-rgb8` carry `IHDR` interlace byte
+  1 over all seven Adam7 passes, and the JDK reports the same `io.type`, `io.map` and
+  pixel digest for each as for its sequential twin. Adam7 is transport, not
+  representation.
+* **A GIF whose global colour table is shorter than 256 entries.** `w-gct2` and `w-gct16`
+  measure `tk.map=2` and `tk.map=16`: `GifImageDecoder` builds a model of **exactly** the
+  table's size and does not pad. The guess the previous paragraph here declined to make —
+  padding with zeros — would have been wrong on both.
+
+None of this touches a `File ▸ Open Samples` row.
 """
 from __future__ import annotations
 
@@ -151,8 +165,36 @@ def bilevel_palette() -> np.ndarray:
     `p-bilevel` is the only specimen that can show this. The real row,
     `centipede-mivart.png`, carries a `PLTE` chunk and so arrives as mode `P` with its two
     entries intact — a distinction one PNG could never have drawn.
+
+    The one-bit case of `sub_byte_grey_palette`, kept under its own name because that is
+    the name `read` carried through three tickets and `2:47e37c66` is the digest measured
+    against it.
     """
-    return np.array([[0, 0, 0], [255, 255, 255]], dtype=np.uint8)
+    return sub_byte_grey_palette(1)
+
+
+def sub_byte_grey_palette(depth: int) -> np.ndarray:
+    """`ImageIO`'s grey `IndexColorModel` for a `(0, depth)` PNG — `2**depth` entries.
+
+    `PNGImageReader` cannot give a `DataBuffer` fewer than eight bits per sample, so a
+    greyscale PNG at 1, 2 or 4 bits arrives as **indices into a synthesised ramp** rather
+    than as grey levels: `io.type` is 12 (`TYPE_BYTE_BINARY`) and `io.map` is 2, 4 or 16
+    on all three (`docs/wayfinder/jdk-decoders-w1.tsv`, rows `w-g2` and `w-g4`).
+
+    The entries are `i * 255 / (2**depth - 1)` — the ramp stretched to full range, not
+    truncated. Measured, from the probe's own palette dump:
+
+        depth 1   (0,0,0) (255,255,255)                       digest 2:47e37c66
+        depth 2   0 85 170 255                                digest 4:97088966
+        depth 4   0 17 34 ... 255                              digest 16:ff0286c8
+
+    Pillow reports these files as mode `L` with the **same stretch already applied to the
+    samples**, which is why `read` divides rather than reading indices off: Pillow's 102 is
+    index 6 of 16, and handing 102 to a four-bit palette would index past its end.
+    """
+    n = (1 << depth) - 1
+    i = (np.arange(n + 1, dtype=np.uint16) * 255 // n).astype(np.uint8)
+    return np.stack([i, i, i], axis=1)
 
 
 @dataclass(frozen=True)
@@ -203,6 +245,12 @@ class AwtImage:
         """
         if self.palette is not None:
             return self.transparent != -1
+        if self.bi_type == TYPE_CUSTOM and self.n_bands == 2:
+            # A grey+alpha PNG, `(4, 8)`. `ImageIO` builds a two-band
+            # `ComponentColorModel` with no standard type, and `w-ga8` measures
+            # `io.alpha=true` on it — the second band *is* the alpha, which is the whole
+            # reason the model has two.
+            return True
         return self.bi_type == TYPE_4BYTE_ABGR or self.bi_type == TYPE_INT_ARGB
 
     @property
@@ -424,31 +472,80 @@ def _png_header(raw: bytes) -> tuple[int, int, int]:
 
 
 #: The `BufferedImage` type `ImageIO` materialises a PNG as, keyed by
-#: `(colour_type, bit_depth)`. **Measured, not read**: every entry is one of the seven PNG
-#: specimens' own `io.type` column, and `test_jdk_decoders.py` asserts the mapping against
-#: it. `PNGImageReader` has other combinations — 2/16, 4/8, 6/16, 3/2, 3/4 — and they are
-#: absent here rather than guessed, so an unmeasured PNG refuses by name.
+#: `(colour_type, bit_depth)`. **Measured, not read**: every entry is one specimen's own
+#: `io.type` column, and `test_jdk_decoders.py` asserts the mapping against it. The first
+#: seven came from `jdk-decoders-stress.tsv`; the five after them from
+#: `docs/wayfinder/jdk-decoders-w1.tsv`, measured on the 7x5 specimens
+#: `tools/jdk_decoders.py --synthesize` writes.
+#:
+#: **The three 16-bit non-grey pairs stay out** — `(2,16)`, `(4,16)` and `(6,16)` are
+#: measured (`io.type=0`, `io.dt=1`, 3, 2 and 4 bands) and still refuse, because the
+#: measurement is what rules them out: Pillow hands back eight-bit `RGB`/`RGBA` for all
+#: three, so the low byte of every sample is already gone before this module sees it.
+#: That is `p-gry16`'s loss again on three more shapes, and a `ShortProcessor` built from
+#: it would be wrong rather than unmeasured — `w-rgb16` ends as a **three-slice 16-bit
+#: stack** (`ijio.ip=ShortProcessor`, `ijio.n=3`), which no eight-bit decode reaches.
 _PNG_BI_TYPE = {
     (0, 1): TYPE_BYTE_BINARY,       # p-bilevel, and a 2-entry model ImageIO synthesises
+    (0, 2): TYPE_BYTE_BINARY,       # w-g2  — io.map=4,  lut 4:97088966
+    (0, 4): TYPE_BYTE_BINARY,       # w-g4  — io.map=16, lut 16:ff0286c8
     (0, 8): TYPE_BYTE_GRAY,         # p-gry8
     (0, 16): TYPE_USHORT_GRAY,      # p-gry16 — the one place the two PNG decoders differ
-    (2, 8): TYPE_3BYTE_BGR,         # p-rgb8
+    (2, 8): TYPE_3BYTE_BGR,         # p-rgb8, and w-il-rgb8 interlaced
     (3, 1): TYPE_BYTE_BINARY,       # centipede-mivart.png, the real row
+    (3, 2): TYPE_BYTE_BINARY,       # w-p2  — io.map=4,  lut 4:9d119248
+    (3, 4): TYPE_BYTE_BINARY,       # w-p4, w-il-p4 — io.map=16, lut 16:a52650e0
     (3, 8): TYPE_BYTE_INDEXED,      # i-opaque.png, i-trans.png
+    (4, 8): TYPE_CUSTOM,            # w-ga8 — ComponentColorModel, 2 bands, hasAlpha=true
     (6, 8): TYPE_4BYTE_ABGR,        # p-argb
 }
 
+#: `(colour_type, bit_depth)` pairs the probe measured and this module still refuses, with
+#: the measurement that refuses them. A pair absent from **both** tables is simply
+#: unmeasured; a pair here was measured and found unreachable through Pillow.
+_PNG_MEASURED_LOSS = {
+    (2, 16): "io.type=0 io.dt=1 io.bands=3, and ij1 keeps a three-slice 16-bit stack "
+             "(ijio.ip=ShortProcessor, ijio.n=3, ijio.px=e3453d52)",
+    (4, 16): "io.type=0 io.dt=1 io.bands=2 (ijio.px=3a45225d)",
+    (6, 16): "io.type=0 io.dt=1 io.bands=4 (ijio.px=1d4eba88)",
+}
 
-def _palette_of(im, size: int | None = None) -> np.ndarray:
-    """Pillow's flat palette as an (n, 3) uint8, refusing a table shorter than `size`."""
+#: The sizes a GIF's colour table can have: `2**(k+1)` for the three-bit `Size of Global
+#: Color Table` field (GIF89a spec 18), so eight values and nothing between them.
+#: Measured at 2, 16 and 256 — `w-gct2`, `w-gct16` and the six 256-entry specimens —
+#: and the rule they establish is that `GifImageDecoder` builds a model of **exactly the
+#: table's size** rather than padding to 256.
+_GIF_TABLE_SIZES = frozenset(1 << k for k in range(1, 9))
+
+
+def _palette_of(im) -> np.ndarray:
+    """Pillow's flat palette as an (n, 3) uint8, at the table's own size."""
     flat = im.getpalette()
     n = len(flat) // 3
-    pal = np.array(flat[:n * 3], dtype=np.uint8).reshape(n, 3)
-    if size is not None and n != size:
+    return np.array(flat[:n * 3], dtype=np.uint8).reshape(n, 3)
+
+
+def _gif_palette_of(im) -> np.ndarray:
+    """The colour table a GIF's decoder builds — `tk.map` entries, **not padded to 256**.
+
+    The refusal this replaces said *"what the JDK's decoder builds for a short table is
+    unmeasured here"*, and `docs/wayfinder/jdk-decoders-w1.tsv` is the measurement:
+    `w-gct2` reports `tk.map=2` and `w-gct16` reports `tk.map=16`, each with a `tk.lut`
+    digest over exactly that many entries (`2:e7d57e3a`, `16:a52650e0`). Padding with
+    zeros — the obvious guess the module docstring named — would have produced a
+    256-entry model and a different digest on both.
+
+    What stays refused is a table whose size is not one of the eight the spec's three-bit
+    field can express, because then Pillow has padded or truncated and the number here is
+    its arithmetic rather than the file's.
+    """
+    pal = _palette_of(im)
+    if len(pal) not in _GIF_TABLE_SIZES:
         raise NotTranscribed(
-            f"this file's colour table holds {n} entries where every measured specimen "
-            f"holds {size}; what the JDK's decoder builds for a short table is "
-            "unmeasured here (see the module docstring)")
+            f"Pillow reports a {len(pal)}-entry colour table for this GIF, and the "
+            "Size of Global Color Table field holds three bits (spec 18), so a conforming "
+            "file's table is 2, 4, 8 ... 256 entries — this number is Pillow's padding "
+            "rather than the file's, and what GifImageDecoder built for it is unmeasured")
     return pal
 
 
@@ -512,7 +609,7 @@ def create_image(path, raw=None) -> AwtImage:
             rgb = im if mode == "RGB" else im.convert("RGB")
             return AwtImage(np.asarray(rgb, dtype=np.uint8), None)
         if mode == "P":
-            pal = _palette_of(im, size=256)
+            pal = _gif_palette_of(im)
         elif mode == "L":
             # Pillow drops the palette when a GIF's GCT *is* the grey ramp, and the JDK's
             # model is the real 256-entry thing. Not an assertion: the probe's `tk.ramp`
@@ -556,20 +653,52 @@ def read(path) -> AwtImage:
             f"{getattr(path, 'name', path)}: `openUsingImageIO` is reached only by "
             "`getFileType`'s `case PNG` (Opener.java:359-360), and this is not a PNG")
     depth, colour, interlace = _png_header(raw)
-    if interlace:
-        raise NotTranscribed(
-            "this PNG is interlaced, and `PNGImageReader`'s Adam7 path is unmeasured "
-            "here — all seven PNG specimens are interlace=0 (findings §12)")
+    # **Adam7 is a transport encoding and nothing else**, which is the W1 measurement
+    # rather than a reading of the spec: `w-il-g8`, `w-il-p4` and `w-il-rgb8` are the same
+    # rasters as `p-gry8`-style, `w-p4` and `w-rgb8`-style progressions written over seven
+    # passes, and `PNGImageReader` reports the identical `io.type`, `io.map` and `ij.px`
+    # for the interlaced file as for the sequential one — `w-il-p4` and `w-p4` both end on
+    # `a2599876`. So the interlace byte decides nothing below it, and the refusal that
+    # stood here (*"`PNGImageReader`'s Adam7 path is unmeasured"*) is retired rather than
+    # moved: Pillow reassembles the passes, and the digests say it reassembles them the
+    # way the JDK does.
     bi_type = _PNG_BI_TYPE.get((colour, depth))
     if bi_type is None:
+        loss = _PNG_MEASURED_LOSS.get((colour, depth))
+        if loss is not None:
+            raise NotTranscribed(
+                f"a PNG with colour type {colour} at {depth} bits per sample is "
+                f"**measured** rather than unknown — {loss} — and it refuses because of "
+                "the measurement: Pillow has no 16-bit colour mode and hands back 8-bit "
+                "RGB/RGBA, so the low byte of every sample is gone before this module "
+                "sees it (ADR 0015, docs/wayfinder/jdk-decoders-w1.tsv)")
         raise NotTranscribed(
-            f"a PNG with colour type {colour} at {depth} bits per sample: the seven "
-            "measured specimens cover (0,1) (0,8) (0,16) (2,8) (3,1) (3,8) and (6,8), "
-            "and what `ImageIO` materialises for the rest is unmeasured here")
+            f"a PNG with colour type {colour} at {depth} bits per sample: the measured "
+            "specimens cover (0,1) (0,2) (0,4) (0,8) (0,16) (2,8) (3,1) (3,2) (3,4) "
+            "(3,8) (4,8) and (6,8), and what `ImageIO` materialises for the rest is "
+            "unmeasured here")
 
     with Image.open(io.BytesIO(raw)) as im:
         im.load()
         mode = im.mode
+        if colour == 0 and depth in (2, 4):
+            # Greyscale below eight bits. `PNGImageReader` keeps the **index** and
+            # synthesises the ramp (`w-g2`: io.map=4, ij.px=71e97717 over the values
+            # 0..3); Pillow applies that same ramp to the samples and returns `L`. So
+            # undo the stretch — `255 // (2**depth - 1)` is exactly the step the ramp
+            # climbs by — rather than handing a stretched sample to a four-entry palette.
+            step = 255 // ((1 << depth) - 1)
+            a = (np.asarray(im, dtype=np.uint8) // step).astype(np.uint8)
+            return AwtImage(a, sub_byte_grey_palette(depth), -1, bi_type)
+        if mode == "LA":
+            # Greyscale + alpha, `(4, 8)`. `ImageIO` has no standard `BufferedImage` type
+            # for it: `w-ga8` reports `io.type=0` with a two-band `ComponentColorModel`
+            # and `hasAlpha=true`, so `openUsingImageIO` composites it onto white by
+            # **both** of its tests at once (`Opener.java:760-761`) — `custom8Bit` is
+            # true here for the first time any specimen has made it true. The two bands
+            # are kept as they arrive, as `(6,8)`'s four are, and the composite is
+            # `composite_onto_white`'s to do.
+            return AwtImage(np.asarray(im, dtype=np.uint8), None, -1, bi_type)
         if mode == "P":
             # An indexed PNG. `tRNS` is what makes `hasAlpha()` true and so decides
             # `ColorProcessor` against `ByteProcessor` — the trap, and `i-trans.png` is
@@ -628,6 +757,28 @@ def from_screen_capture(rgb: np.ndarray) -> AwtImage:
     return AwtImage(pixels=rgb, palette=None, transparent=-1, bi_type=TYPE_INT_RGB)
 
 
+def linear_grey_to_srgb(grey: np.ndarray) -> np.ndarray:
+    """`ColorSpace.CS_GRAY` to sRGB — the gamma a two-band `ComponentColorModel` carries.
+
+    **The finding `w-ga8` exists to catch**, and it is a colour-space difference rather
+    than a decoder one. `PNGImageReader` materialises a `(4, 8)` grey+alpha PNG as a
+    `ComponentColorModel` over `CS_GRAY`, which is **linear**; every other representation
+    in this module is already sRGB. So when `Opener.java:766`'s `g.drawImage` asks that
+    model for a pixel, the JDK encodes the linear sample before compositing, and a
+    straight copy of the raster is wrong by up to 27 of 255 — measured: sample 108 with
+    alpha 104 lands on 222, not the 195 a straight copy gives.
+
+    The encoding is sRGB's own transfer function (IEC 61966-2-1), rounded to eight bits,
+    and it reproduces all 35 of `w-ga8`'s samples exactly — `ijio.px=dfb175db`.
+
+    Scalar arithmetic on a normalised float array rather than a 256-entry lookup, because
+    the JDK's own `tosRGB8LUT` is the lookup and the function is what builds it.
+    """
+    g = grey.astype(np.float64) / 255.0
+    s = np.where(g <= 0.0031308, g * 12.92, 1.055 * np.power(g, 1 / 2.4) - 0.055)
+    return np.round(s * 255.0).astype(np.uint8)
+
+
 def composite_onto_white(awt: AwtImage) -> AwtImage:
     """`Opener.java:762-768` — fill white, draw over it, keep the ARGB result.
 
@@ -655,6 +806,13 @@ def composite_onto_white(awt: AwtImage) -> AwtImage:
             alpha[src == awt.transparent] = 0
     elif src.ndim == 3 and src.shape[2] == 4:
         rgb, alpha = src[..., :3], src[..., 3]
+    elif src.ndim == 3 and src.shape[2] == 2:
+        # Grey + alpha, `(4, 8)`. Two bands, and the grey one feeds all three channels —
+        # reading band 0 as a red channel would leave green and blue at the alpha's value.
+        # **Through the gamma, not straight**, which `w-ga8` is the specimen for: see
+        # `linear_grey_to_srgb`.
+        grey = linear_grey_to_srgb(src[..., 0])
+        rgb, alpha = np.repeat(grey[..., None], 3, axis=2), src[..., 1]
     elif src.ndim == 3:
         rgb, alpha = src, np.full(src.shape[:2], 255, dtype=np.uint8)
     else:
