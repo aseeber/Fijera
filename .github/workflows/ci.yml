@@ -104,6 +104,13 @@ jobs:
         run: |
           python benchmarks/macro_corpus.py
 
+      - name: Run Python script corpus benchmark
+        shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          python benchmarks/python_script_corpus.py
+
       - name: Run Tier-1 fast pytest suite
         shell: bash
         env:
@@ -251,7 +258,21 @@ jobs:
             tests/test_bioimaging_suite_plugin.py \
             tests/test_layer_b_validation.py \
             tests/test_perf_b42.py \
-            tests/test_fijera_brand.py
+            tests/test_fijera_brand.py \
+            tests/test_w1_f821_and_roi_group.py \
+            tests/test_hyper_stack_maker_labels.py \
+            tests/test_w1_threshold_palette_int_noise.py \
+            tests/test_awt_image_codecs_w1.py \
+            tests/test_plot_hires_w2.py \
+            tests/test_text_roi_scale_w2.py \
+            tests/test_raster_painter_polygons_w2.py \
+            tests/test_scale_bar_overlay_arms_w2.py \
+            tests/test_ij_compat_process.py \
+            tests/test_ij_compat_stack_gui.py \
+            tests/test_ij_compat_plugins.py \
+            tests/test_python_script_corpus.py \
+            tests/test_cell_reproducibility.py \
+            tests/test_ij_fixture.py
 
   packaging:
     name: Packaging & License Verification (${{ matrix.os }})
