@@ -27,16 +27,18 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-from pyfiji.ij1 import file_info as fi_module, opener, virtual_stack   # noqa: E402
-from pyfiji.ij1.file_info_virtual_stack import (BIO_FORMATS_SENTENCE,  # noqa: E402
-                                                ERROR_TITLE,
-                                                FileInfoVirtualStack,
-                                                NOT_A_TIFF_STACK,
-                                                ZIP_UNSUPPORTED)
-from pyfiji.ij1.file_saver import FileSaver                            # noqa: E402
-from pyfiji.ij1.ij import IJ                                           # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                            # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                        # noqa: E402
+from pyfiji.ij1 import file_info as fi_module, opener, virtual_stack
+from pyfiji.ij1.file_info_virtual_stack import (
+    BIO_FORMATS_SENTENCE,
+    ERROR_TITLE,
+    NOT_A_TIFF_STACK,
+    ZIP_UNSUPPORTED,
+    FileInfoVirtualStack,
+)
+from pyfiji.ij1.file_saver import FileSaver
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.shortfall import NotTranscribed
 
 
 def ramp(n_slices: int, h: int = 4, w: int = 5) -> np.ndarray:

@@ -4,8 +4,7 @@ import math
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import roi as roi_mod
-from pyfiji.ij1 import shape_roi
+from pyfiji.ij1 import roi as roi_mod, shape_roi
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.roi import (

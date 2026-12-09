@@ -165,9 +165,9 @@ def test_the_two_flavours_differ_in_exactly_three_named_cells(reference):
     scripts. Every resolution agrees to the character; the differences are the row Fiji
     supplies, the listener Fiji installs, and the instance a headless JVM lacks."""
     ij1 = _rows("repeat-command-ij1.tsv")
-    differing = {(a["case"],) for a, b in zip(reference, ij1) if a != b}
+    differing = {(a["case"],) for a, b in zip(reference, ij1, strict=False) if a != b}
     env_a, env_b = _rows("repeat-command-env-fiji.tsv"), _rows("repeat-command-env-ij1.tsv")
-    differing |= {(a["what"],) for a, b in zip(env_a, env_b) if a != b}
+    differing |= {(a["what"],) for a, b in zip(env_a, env_b, strict=False) if a != b}
     assert differing == FLAVOUR_DIFFERENCES
 
 

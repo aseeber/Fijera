@@ -43,8 +43,7 @@ import re
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import commands, frame_commands, imagej
-from pyfiji.ij1 import generic_dialog as gd_module
+from pyfiji.ij1 import commands, frame_commands, generic_dialog as gd_module, imagej
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -466,9 +465,13 @@ def test_save_window_locations_answers_the_titles_and_writes_nothing():
     same observable for 600 tickets, and only paying the prohibition could tell them apart.
     [#657](https://github.com/aseeber/PyFiji/issues/657) is the ticket that pays the other.
     """
-    from pyfiji.ij1 import contrast_adjuster, prefs, roi_manager
-    from pyfiji.ij1 import text_window as tw
-    from pyfiji.ij1 import threshold_adjuster
+    from pyfiji.ij1 import (
+        contrast_adjuster,
+        prefs,
+        roi_manager,
+        text_window as tw,
+        threshold_adjuster,
+    )
 
     WindowManager.add_window(_Frame("Log"))
     WindowManager.add_window(_Frame("B&C"))

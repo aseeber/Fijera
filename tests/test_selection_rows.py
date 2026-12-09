@@ -47,15 +47,23 @@ import threading
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (executer, generic_dialog, macro, prefs,    # noqa: E402
-                        roi as roi_module, roi_enlarger, roi_scaler,
-                        specify_roi, straightener)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.undo import NOTHING, ROI, Undo                     # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    generic_dialog,
+    macro,
+    prefs,
+    roi as roi_module,
+    roi_enlarger,
+    roi_scaler,
+    specify_roi,
+    straightener,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.undo import NOTHING, ROI, Undo
+from pyfiji.ij1.window_manager import WindowManager
 
 ENLARGE = "Enlarge..."
 SCALE = "Scale... "                    # the trailing space is IJ_Props.txt:84's
@@ -383,8 +391,9 @@ def test_specifys_no_selection_defaults_use_integer_division_for_two_of_four_lin
     and ij1 gives 32 and 16.0. Unreachable from the reference, whose specimens are even and
     whose precondition always has a selection, so it is asserted directly.
     """
-    from pyfiji.ij1.image_plus import ImagePlus
     import numpy as np
+
+    from pyfiji.ij1.image_plus import ImagePlus
 
     imp = ImagePlus.from_array("odd", np.zeros((3, 64, 65), np.uint8))
     plugin = specify_roi.SpecifyROI()

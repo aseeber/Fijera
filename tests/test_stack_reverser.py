@@ -40,16 +40,20 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (composite_image, executer, image_stack,    # noqa: E402
-                        macro, stack_reverser)
-from pyfiji.ij1 import calibration as calibration_module           # noqa: E402
-from pyfiji.ij1.calibration import Calibration                     # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus         # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    calibration as calibration_module,
+    composite_image,
+    executer,
+    image_stack,
+    macro,
+    stack_reverser,
+)
+from pyfiji.ij1.calibration import Calibration
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
 
 LABELS = ("Reverse", "Flip Z")
 
@@ -246,7 +250,10 @@ def test_nothing_the_reference_can_see_moved_but_those_three_keys(ran):
     assert {key for key in cs.PRODUCED if before[key] != after[key]} == moved
 
 
-def _precondition_snapshot(which, _cache={}):
+_PRECONDITION_CACHE = {}
+
+
+def _precondition_snapshot(which, _cache=_PRECONDITION_CACHE):
     """Every produced key of a fresh precondition, built once per specimen.
 
     Not a fixture: the comparison above wants the state *before* its own `ran` fixture ran,

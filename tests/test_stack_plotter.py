@@ -47,7 +47,6 @@ row that otherwise completes, because `:24` tests *not null*.
 from __future__ import annotations
 
 import hashlib
-import io
 import pathlib
 import sys
 
@@ -58,15 +57,22 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import stack_plotter_survey as sv  # noqa: E402
-import surface_plotter_survey as sp  # noqa: E402
+import stack_plotter_survey as sv
+import surface_plotter_survey as sp
 
-from pyfiji.ij1 import (  # noqa: E402
-    executer, image_plus, image_stack, macro, plot_window, profile_plot, shortfall,
-    stack_plotter, window_manager,
+from pyfiji.ij1 import (
+    executer,
+    image_plus,
+    image_stack,
+    macro,
+    plot_window,
+    profile_plot,
+    roi as roi_module,
+    shortfall,
+    stack_plotter,
+    window_manager,
 )
-from pyfiji.ij1 import roi as roi_module  # noqa: E402
-from pyfiji.ij1.ij import IJ  # noqa: E402
+from pyfiji.ij1.ij import IJ
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 SP_JAVA = IJ1 / "plugin" / "StackPlotter.java"
@@ -89,7 +95,7 @@ RUNNING_FIJI_PLOT = ("696", "405")
 
 def java(path: pathlib.Path, first: int, last: int) -> str:
     """Lines `first..last` of an ij1 source file, 1-based and inclusive."""
-    lines = io.open(path, encoding="utf-8", newline="").read().split("\n")
+    lines = open(path, encoding="utf-8", newline="").read().split("\n")
     return "\n".join(lines[first - 1:last])
 
 
@@ -254,7 +260,7 @@ def test_the_row_is_a_built_row_and_the_props_file_keys_it():
     a row whose measured arm runs*. This row has no reachable `NotTranscribed` at all on a
     rectangle, which is what both committed specimens carry.
     """
-    props = io.open(PROPS, encoding="utf-8", newline="").read()
+    props = open(PROPS, encoding="utf-8", newline="").read()
     assert 'tools_08="Plot XY Profile",ij.plugin.StackPlotter' in props
     assert set(stack_plotter.MENU_ROWS) == {LABEL}
     assert stack_plotter.MENU_ROWS[LABEL] == ""      # IJ_Props.txt sends no argument
@@ -289,7 +295,7 @@ def test_the_mechanism_this_row_named_for_three_tickets_was_five_lines_of_java()
     citation lived in that tool's *"carry no claim any clause can read"* majority for three
     tickets. [#579](https://github.com/aseeber/PyFiji/issues/579)'s own body repeats it.
     """
-    plot_java = io.open(IJ1 / "gui" / "Plot.java",
+    plot_java = open(IJ1 / "gui" / "Plot.java",
                         encoding="utf-8", newline="").read().split("\n")
     first = next(i for i, line in enumerate(plot_java, 1)
                  if line.strip() == "public Dimension getSize() {")
@@ -334,7 +340,7 @@ def test_the_vocabulary_kept_the_name_for_one_ticket_and_then_lost_it():
     assertion below is that no live sentence uses the old entry's phrase at all.
     """
     sys.path.insert(0, str(ROOT / "tools"))
-    import command_survey  # noqa: E402
+    import command_survey
 
     names = [name for name, _pattern in command_survey.MECHANISM_NAMES]
     assert "ij.gui.ProfilePlot" not in names, (
@@ -548,7 +554,7 @@ def test_the_plot_size_is_still_what_command_effects_records():
     That is the reading this reference buys: the plot the row builds is the same image
     whether a `PlotWindow` is wrapped around it or the batch table holds it.
     """
-    rows = io.open(EFFECTS, encoding="utf-8", newline="").read().split("\n")
+    rows = open(EFFECTS, encoding="utf-8", newline="").read().split("\n")
     line = next(r for r in rows if r.startswith("Plot XY Profile\t"))
     assert "img.w=696" in line and "img.h=405" in line
     reference_rows = sv.read_reference()
@@ -755,9 +761,9 @@ def adr0014_specimen(name):
 
 def effects_terms(column):
     """`command-effects.tsv:203`'s observation column, as a dict."""
-    rows = io.open(EFFECTS, encoding="utf-8", newline="").read().split("\n")
+    rows = open(EFFECTS, encoding="utf-8", newline="").read().split("\n")
     line = next(r for r in rows if r.startswith(LABEL + "\t"))
-    header = io.open(EFFECTS, encoding="utf-8", newline="").read().split("\n")[0]
+    header = open(EFFECTS, encoding="utf-8", newline="").read().split("\n")[0]
     cell = line.split("\t")[header.split("\t").index(column)]
     return {k.strip(): v.strip() for k, v in
             (p.split("=", 1) for p in cell.split(";") if "=" in p)}

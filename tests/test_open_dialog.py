@@ -49,14 +49,13 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import commands, executer, macro, open_dialog        # noqa: E402
-from pyfiji.ij1 import opener, prefs                                 # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
-from pyfiji.ui import open_dialog as open_dialog_ui                  # noqa: E402
+from pyfiji.ij1 import commands, executer, macro, open_dialog, opener, prefs
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import open_dialog as open_dialog_ui
 
 pytestmark = pytest.mark.usefixtures("open_dialog_state")
 
@@ -722,7 +721,7 @@ def test_the_dialog_refuses_by_name_when_no_ui_is_installed():
     a machine with no display, which is a worse message than a refusal.
     """
     open_dialog.show_listener = None
-    with pytest.raises(NotTranscribed, match="ui/open_dialog.install"):
+    with pytest.raises(NotTranscribed, match=r"ui/open_dialog\.install"):
         opener.open()
 
 
@@ -919,7 +918,7 @@ def _table(name):
     lines = (ROOT / "docs" / "wayfinder" / name).read_text(
         encoding="utf-8").splitlines()
     header, *body = [ln.split("\t") for ln in lines if ln]
-    return [dict(zip(header, row)) for row in body]
+    return [dict(zip(header, row, strict=False)) for row in body]
 
 
 def env_value(key):

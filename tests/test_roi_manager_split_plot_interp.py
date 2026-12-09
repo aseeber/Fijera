@@ -17,7 +17,6 @@ from pyfiji.ij1 import (
     prefs,
     profile_plot,
     roi as roi_module,
-    roi_interpolator,
     roi_manager,
     shape_roi,
     threshold_to_selection,
@@ -26,7 +25,6 @@ from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 from pyfiji.ij1.image_stack import Stack
 from pyfiji.ij1.roi import COMPOSITE, OVAL, POLYGON, RECTANGLE, TRACED_ROI, Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 

@@ -48,7 +48,7 @@ ref = ss.read_reference(REF)
 
 def quirks() -> list[tuple[str, str, str]]:
     lines = QUIRKS.read_text(encoding="utf-8").splitlines()[1:]
-    return [tuple((ln.split("\t") + ["", ""])[:3]) for ln in lines if ln.strip()]
+    return [tuple(([*ln.split("\t"), "", ""])[:3]) for ln in lines if ln.strip()]
 
 
 def quirk(what: str, inp: str = "") -> str:

@@ -9,7 +9,6 @@ import sys
 import numpy as np
 import pytest
 
-from pyfiji.ext import segmentation
 from pyfiji.ext.segmentation import (
     clark_evans_index,
     expand_labels,
@@ -181,7 +180,7 @@ def test_expand_labels_bounded_radius_voronoi_invariance_and_mask():
 def test_segment_cytoplasm_translocation_measurement_and_results_table():
     """Cytoplasm partitioning and N/C measurement separate nuclear vs cytoplasmic translocation."""
     shape = (80, 120)
-    yy, xx = np.mgrid[0:80, 0:120]
+    _yy, _xx = np.mgrid[0:80, 0:120]
 
     # Two cells: Cell 1 centered at (40, 30), Cell 2 centered at (40, 90)
     nuc_img = _make_disk_image(
@@ -353,8 +352,8 @@ def test_spatial_point_pattern_ripley_k_and_clark_evans():
     assert r_clustered < r_csr < r_uniform
 
     radii = np.array([2.0, 4.0, 6.0, 8.0])
-    k_clust, l_clust = ripley_k(clustered, radii, bounds=bounds)
-    k_csr, l_csr = ripley_k(csr, radii, bounds=bounds)
+    _k_clust, l_clust = ripley_k(clustered, radii, bounds=bounds)
+    _k_csr, l_csr = ripley_k(csr, radii, bounds=bounds)
     k_unif, l_unif = ripley_k(uniform, radii, bounds=bounds)
 
     # At r = 4.0, 6.0, 8.0 (< lattice spacing 10):
@@ -393,7 +392,7 @@ def test_imageplus_inputs_supported_everywhere():
     exp = expand_labels(nuc_lbl_imp, distance=4.0)
     assert np.array_equal(exp, expand_labels(nuc_lbl, distance=4.0))
 
-    cell_lbl, cyto_lbl = segment_cytoplasm(nuc_lbl_imp, cyto_imp, max_radius=12.0)
+    _cell_lbl, cyto_lbl = segment_cytoplasm(nuc_lbl_imp, cyto_imp, max_radius=12.0)
     rows = measure_nuc_cyto_ratio(sig_imp, nuc_lbl, cyto_lbl)
     assert len(rows) == 2
     assert all(r["nuc_cyto_ratio"] > 1.0 for r in rows)

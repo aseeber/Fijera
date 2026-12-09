@@ -5,12 +5,10 @@ import numpy as np
 import pytest
 
 from pyfiji.ij1 import analyzer, image_plus, macro, overlay_labels
-from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroError
 from pyfiji.ij1.macro_builtins_image_io import OVERLAY_MEMBERS, OVERLAY_MEMBERS_ABSENT
 from pyfiji.ij1.overlay import Overlay
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 

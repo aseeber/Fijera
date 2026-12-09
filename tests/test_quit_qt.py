@@ -41,14 +41,14 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QEvent, QObject                      # noqa: E402
-from PySide6.QtWidgets import QApplication                      # noqa: E402
+from PySide6.QtCore import QEvent, QObject
+from PySide6.QtWidgets import QApplication
 
-from pyfiji.ij1 import executer, gui, imagej, prefs             # noqa: E402
-from pyfiji.ij1.undo import NOTHING, Undo                       # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager             # noqa: E402
-from pyfiji.ui import command_thread                            # noqa: E402
-from pyfiji.ui.main_window import MainWindow                    # noqa: E402
+from pyfiji.ij1 import executer, gui, imagej, prefs
+from pyfiji.ij1.undo import NOTHING, Undo
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import command_thread
+from pyfiji.ui.main_window import MainWindow
 
 
 @pytest.fixture(autouse=True)
@@ -73,7 +73,7 @@ class _CloseSpy(QObject):
         super().__init__()
         self.closes = 0
 
-    def eventFilter(self, obj, event):                          # noqa: N802 — Qt's name
+    def eventFilter(self, obj, event):
         if event.type() == QEvent.Close:
             self.closes += 1
         return False

@@ -28,12 +28,10 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import salt_and_pepper_survey as sps                                  # noqa: E402
+import salt_and_pepper_survey as sps
 
-from pyfiji.ij1 import executer, image_plus, java_random              # noqa: E402
-from pyfiji.ij1 import plugin_filter, salt_and_pepper                 # noqa: E402
-from pyfiji.ij1.image_processor import Plane                          # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                       # noqa: E402
+from pyfiji.ij1 import executer, image_plus, java_random, plugin_filter, salt_and_pepper
+from pyfiji.ij1.image_processor import Plane
 
 REF = sps.read_reference()
 ENV = sps.read_env()

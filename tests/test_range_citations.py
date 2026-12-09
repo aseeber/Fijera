@@ -27,8 +27,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import line_citations as lc                                          # noqa: E402
-import range_citations as rc                                         # noqa: E402
+import line_citations as lc
+import range_citations as rc
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -182,7 +182,7 @@ def test_a_debt_that_grew_fires_debt_grew():
     key = "Menus.addPlugInItem@443-447"
     a = {k: [] for k in rc.BUCKETS}
     cite = rc.Cite("build/filler.md", 1, "Menus", [(443, 447)], "", 0, 0)
-    a["method"] = _filler() + [rc.Verdict(cite, "METHOD", key, "one more site")]
+    a["method"] = [*_filler(), rc.Verdict(cite, "METHOD", key, "one more site")]
     assert tags(a) == {"DEBT GREW"}
 
 

@@ -35,13 +35,12 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QEvent                         # noqa: E402
-from PySide6.QtGui import QFontInfo                       # noqa: E402
-from PySide6.QtWidgets import QApplication                # noqa: E402
+from PySide6.QtCore import QEvent
+from PySide6.QtGui import QFontInfo
+from PySide6.QtWidgets import QApplication
 
-from pyfiji.ij1 import binary, executer, fonts, menus, prefs   # noqa: E402
-from pyfiji.ui.fonts import ij_font                       # noqa: E402
-
+from pyfiji.ij1 import binary, executer, fonts, menus, prefs
+from pyfiji.ui.fonts import ij_font
 
 #: Tests in `tests/test_launch_provenance.py` that spawn `jjs` or `C:\Utility\Fiji.app`
 #: executables. Skipped by default so a bare `pytest` cannot stall on an external JVM/Fiji
@@ -148,7 +147,8 @@ def pytest_unconfigure(config):
         import shiboken6
         _is_valid = shiboken6.isValid
     except ImportError:  # pragma: no cover - defensive fallback
-        _is_valid = lambda _obj: True
+        def _is_valid(_obj):
+            return True
 
     # 1. Clear all module-level *_listener hooks in pyfiji.ij1.*, IJ class listeners
     #    (status/log/progress/beep bound to Marshal SignalInstances), and ui.* globals.
@@ -958,8 +958,16 @@ def _no_leaked_clipboard_door():
 @pytest.fixture(autouse=True)
 def _no_leaked_b35_state():
     """Reset lightweight Batch 35/36/37 session slots and IJ status-bar protection around every test."""
-    from pyfiji.ij1 import color_thresholder, function_finder, functions, html_dialog, image_window, overlay_commands, plot_window
-    from pyfiji.ij1 import roi as roi_mod
+    from pyfiji.ij1 import (
+        color_thresholder,
+        function_finder,
+        functions,
+        html_dialog,
+        image_window,
+        overlay_commands,
+        plot_window,
+        roi as roi_mod,
+    )
     from pyfiji.ij1.ij import IJ
 
     saved_roi_color = roi_mod.ROI_COLOR
@@ -1224,7 +1232,7 @@ def cached_sample():
             return path
         try:
             path.write_bytes(ss.fetch(row["url"]))
-        except Exception as e:                                     # noqa: BLE001
+        except Exception as e:
             pytest.fail(f"[{label}] {row['file']} is {why} and re-fetching "
                         f"{row['url']} failed: {type(e).__name__}: {e}. Run "
                         f"`python tools/samples_survey.py --fetch`")
@@ -1261,7 +1269,7 @@ def fetched_url():
         if why is not None:
             try:
                 path.write_bytes(us.fetch(url))
-            except Exception as e:                                 # noqa: BLE001
+            except Exception as e:
                 pytest.fail(f"{row['file']} is {why} and re-fetching {url} failed: "
                             f"{type(e).__name__}: {e}. Run "
                             "`python tools/url_open_survey.py --fetch`")

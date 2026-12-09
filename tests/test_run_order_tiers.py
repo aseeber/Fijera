@@ -38,7 +38,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import run_order_tiers as rot                                            # noqa: E402
+import run_order_tiers as rot
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -160,8 +160,7 @@ def test_the_reference_now_agrees_with_the_independent_re_drive_it_used_to_contr
     `SETTLED` rather than deleted.
     """
     import csv
-    import io
-    with io.open(REPO / "docs" / "wayfinder" / "recorded-defaults.tsv",
+    with open(REPO / "docs" / "wayfinder" / "recorded-defaults.tsv",
                  encoding="utf-8", newline="") as handle:
         redrive = {r["label"]: r for r in csv.DictReader(handle, delimiter="\t")}
     reference = {r["label"]: r for r in rot.read_rows()}
@@ -279,7 +278,7 @@ def test_a_new_unlicensed_row_is_a_finding(live):
     planted = rot.classify(row(label="Nobody's Row", after_a="wins=Results|B&C",
                                after_b="wins=Results", obs_a="wins=Results>Results|B&C"),
                            {"a": {}, "b": {}})
-    widened = rot.Audit(live.verdicts + (planted,), live.harvest, live.rows)
+    widened = rot.Audit((*live.verdicts, planted), live.harvest, live.rows)
     bad = rot.findings(widened)
     assert any("NEW UNLICENSED TIER" in b and "Nobody's Row" in b for b in bad), bad
 
@@ -296,7 +295,7 @@ def test_a_settled_row_that_comes_back_is_its_own_finding(live):
         planted = rot.classify(row(label=label, after_a="wins=Results|B&C",
                                    after_b="wins=Results", obs_a="wins=Results>Results|B&C"),
                                {"a": {}, "b": {}})
-        widened = rot.Audit(live.verdicts + (planted,), live.harvest, live.rows)
+        widened = rot.Audit((*live.verdicts, planted), live.harvest, live.rows)
         bad = rot.findings(widened)
         assert any("SETTLED ROW IS BACK" in b and label in b for b in bad), (label, bad)
         assert not any("NEW UNLICENSED TIER" in b and label in b for b in bad),             f"{label} must read as a regression, not as an unknown row"
@@ -378,7 +377,7 @@ def test_the_precondition_is_read_twice_and_the_readings_agree(rows):
 
 def test_a_precondition_that_reads_two_ways_raises(rows):
     """The oracle must refuse, not pick a winner. `img.fi` is why the guard exists."""
-    poisoned = list(rows) + [row(after_a="img.px=deadbeef", obs_a="-")]
+    poisoned = [*list(rows), row(after_a="img.px=deadbeef", obs_a="-")]
     with pytest.raises(AssertionError, match="reads two ways"):
         rot.precondition(poisoned)
 
@@ -431,7 +430,7 @@ def test_the_controls_are_left_out_of_the_grading(rows):
     assert not graded & set(rot.CONTROLS)
     broken = row(label=rot.CONTROLS[0], after_a="wins=Results|B&C", after_b="wins=Results",
                  obs_a="wins=Results>Results|B&C")
-    graded = {v.label for v in rot.audit(list(rows) + [broken]).verdicts}
+    graded = {v.label for v in rot.audit([*list(rows), broken]).verdicts}
     assert not graded & set(rot.CONTROLS)
 
 
@@ -442,10 +441,10 @@ def test_a_pass_that_did_not_return_ok_is_not_harvested(rows):
     an inert guard is one somebody deletes. Planted as the poison it would let through.
     """
     poison = row(outcome_a="THREW", after_a="img.px=deadbeef", obs_a="-")
-    pre, _ = rot.precondition(list(rows) + [poison])
+    pre, _ = rot.precondition([*list(rows), poison])
     assert pre["a"]["img.px"] != "deadbeef"
     with pytest.raises(AssertionError, match="reads two ways"):
-        rot.precondition(list(rows) + [row(after_a="img.px=deadbeef", obs_a="-")])
+        rot.precondition([*list(rows), row(after_a="img.px=deadbeef", obs_a="-")])
 
 
 def test_every_graded_row_is_specimen_dependent(live, rows):

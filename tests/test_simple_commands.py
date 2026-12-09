@@ -42,19 +42,30 @@ import sys
 import threading
 
 import numpy as np
-
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (browser_launcher, control_panel, executer,  # noqa: E402
-                        image_plus, macro, macro_installer, macro_tool_runner,
-                        menus, outside, prefs, simple_commands, toolbar, undo)
-from pyfiji.ui.control_panel import TreePanel                      # noqa: E402
-from pyfiji.ij1.ij import IJ, NAMED_DIRECTORY_TITLES, get_directory  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    browser_launcher,
+    control_panel,
+    executer,
+    image_plus,
+    macro,
+    macro_installer,
+    macro_tool_runner,
+    menus,
+    outside,
+    prefs,
+    simple_commands,
+    toolbar,
+    undo,
+)
+from pyfiji.ij1.ij import IJ, NAMED_DIRECTORY_TITLES, get_directory
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.control_panel import TreePanel
 
 ROWS = {r["label"]: r for r in cs.effects()}
 
@@ -1380,7 +1391,7 @@ def test_the_installation_chain_is_ij1s_three_arms_and_not_this_machines_one():
             # `test_browser_launcher.py`. Patching the instance works either way.
             for name in pages:
                 if name is not None:
-                    mp.setattr(IJ, name, lambda n=name: n == live)
+                    mp.setattr(IJ, name, lambda n=name, live=live: n == live)
             mp.setattr(browser_launcher.BrowserLauncher, "run",
                        lambda self, the_url: handed.append(the_url))
             simple_commands.SimpleCommands().run("install")
@@ -1838,8 +1849,12 @@ def seed_system_table():
     from pyfiji.ij1.results_table import ResultsTable
 
     rt = ResultsTable()
-    rt.increment_counter(); rt.add_value("X", 1); rt.add_value("Y", 2)
-    rt.increment_counter(); rt.add_value("X", 3); rt.add_value("Y", 4)
+    rt.increment_counter()
+    rt.add_value("X", 1)
+    rt.add_value("Y", 2)
+    rt.increment_counter()
+    rt.add_value("X", 3)
+    rt.add_value("Y", 4)
     analyzer.set_results_table(rt)
     rt.show("Results")
     return rt
@@ -1953,10 +1968,10 @@ def test_image_to_results_reproduces_its_three_table_keys(which, tmp_path,
     seen = observe_table()
     cell = ROWS["Image to Results"]["after_" + which]
     assert seen["rtn"] == "16"
-    assert seen["rthead"] == " , ," + ",".join("X%d" % x for x in range(32, 48))
+    assert seen["rthead"] == " , ," + ",".join(f"X{x}" for x in range(32, 48))
     assert seen["rt"] == ("ae781335" if which == "a" else "a78f49c0")
     for key, value in seen.items():
-        assert "%s=%s" % (key, value) in cell, key
+        assert f"{key}={value}" in cell, key
 
 
 def test_the_nan_arm_is_unreachable_here_because_roi_contains_is_the_bounding_box():
@@ -2021,8 +2036,12 @@ def test_get_table_as_image_compacts_live_columns_rather_than_reshaping():
     from pyfiji.ij1.results_table import ResultsTable
 
     dense = ResultsTable()
-    dense.increment_counter(); dense.add_value("A", 1); dense.add_value("B", 2)
-    dense.increment_counter(); dense.add_value("A", 3); dense.add_value("B", 4)
+    dense.increment_counter()
+    dense.add_value("A", 1)
+    dense.add_value("B", 2)
+    dense.increment_counter()
+    dense.add_value("A", 3)
+    dense.add_value("B", 4)
     ip = dense.get_table_as_image()
     assert ip.shape == (2, 2) and ip.dtype == np.float32
     assert ip.tolist() == [[1.0, 2.0], [3.0, 4.0]]
@@ -2033,7 +2052,8 @@ def test_get_table_as_image_compacts_live_columns_rather_than_reshaping():
     holed = ResultsTable()
     holed.set_default_headings()
     holed.increment_counter()
-    holed.add_value("Mean", 7); holed.add_value("Max", 9)
+    holed.add_value("Mean", 7)
+    holed.add_value("Max", 9)
     assert holed.get_last_column() == 5, "the named-and-empty slots are really there"
     assert holed.get_column_headings() == " \tMean\tMax"
     holed_ip = holed.get_table_as_image()

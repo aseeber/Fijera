@@ -12,8 +12,7 @@ import numpy as np
 import pytest
 import tifffile
 
-from pyfiji.ij1 import image_plus, interpreter, macro, opener
-from pyfiji.ij1 import roi_manager as rm_module
+from pyfiji.ij1 import image_plus, interpreter, macro, opener, roi_manager as rm_module
 from pyfiji.ij1.file_saver import FileSaver
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus

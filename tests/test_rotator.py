@@ -40,7 +40,6 @@ the divergence is the only cause by re-driving with ij1's measured sine, and
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
@@ -51,11 +50,16 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import rotator_survey as sv  # noqa: E402
+import rotator_survey as sv
 
-from pyfiji.ij1 import (  # noqa: E402
-    executer, generic_dialog, image_plus, image_processor, roi as roi_module, rotator,
-    shape_roi, shortfall,
+from pyfiji.ij1 import (
+    executer,
+    generic_dialog,
+    image_plus,
+    image_processor,
+    roi as roi_module,
+    rotator,
+    shape_roi,
 )
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -80,7 +84,7 @@ LABEL = "Rotate... "
 
 def java(path: pathlib.Path, first: int, last: int) -> str:
     """Lines `first..last` of an ij1 source file, 1-based and inclusive."""
-    lines = io.open(path, encoding="utf-8", newline="").read().split("\n")
+    lines = open(path, encoding="utf-8", newline="").read().split("\n")
     return "\n".join(lines[first - 1:last])
 
 
@@ -256,7 +260,7 @@ def test_the_rgb_bicubic_arm_leaves_into_filter_rgb():
 
 def test_the_label_carries_a_trailing_space_and_the_selection_rotator_does_not():
     """`IJ_Props.txt` keeps two `Rotate...` rows apart with a character nobody can see."""
-    props = io.open(PROPS, encoding="utf-8", newline="").read()
+    props = open(PROPS, encoding="utf-8", newline="").read()
     assert 'transform06="Rotate... ",ij.plugin.filter.Rotator' in props
     assert 'selection16="Rotate...",ij.plugin.Selection("rotate")' in props
     assert LABEL in rotator.MENU_ROWS
@@ -434,7 +438,7 @@ def test_a_line_selection_is_not_a_selection_and_still_allows_enlarging():
 
 def test_enlarge_canvas_sizes_image_via_ij_run():
     """`enlargeCanvas` now runs end-to-end via `IJ.run` (`B31-3`)."""
-    from pyfiji.ij1 import executer, image_plus, window_manager
+    from pyfiji.ij1 import image_plus, window_manager
 
     executer.register_menu_rows()
     imp = image_plus.ImagePlus("rot", np.zeros((10, 12), dtype=np.uint8))

@@ -35,19 +35,23 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                          # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (auto_thresholder, binary, executer, prefs,   # noqa: E402
-                        threshold_adjuster, undo)
-from pyfiji.ij1 import results_table                                 # noqa: E402
-from pyfiji.ij1 import thresholder as thresholder_module             # noqa: E402
-from pyfiji.ij1 import ij as ij_module                               # noqa: E402
-from pyfiji.ij1.image_plus import (ImagePlus, NO_THRESHOLD,          # noqa: E402
-                                   java_round_to_int)
-from pyfiji.ij1.image_processor import NO_LUT_UPDATE                 # noqa: E402
-from pyfiji.ij1.roi import Roi                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    auto_thresholder,
+    binary,
+    executer,
+    ij as ij_module,
+    prefs,
+    results_table,
+    threshold_adjuster,
+    thresholder as thresholder_module,
+    undo,
+)
+from pyfiji.ij1.image_plus import NO_THRESHOLD, ImagePlus, java_round_to_int
+from pyfiji.ij1.image_processor import NO_LUT_UPDATE
+from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.window_manager import WindowManager
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"

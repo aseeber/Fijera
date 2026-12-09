@@ -19,11 +19,22 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from pyfiji.ij1 import roi_decoder, roi_encoder                         # noqa: E402
-from pyfiji.ij1.roi import (ANGLE, COMPOSITE, FREELINE, FREEROI, LINE,   # noqa: E402
-                            OVAL, POINT, POLYGON, POLYLINE, RECTANGLE, Roi,
-                            TRACED_ROI)
-from tools import roi_encoder_survey as survey                          # noqa: E402
+from pyfiji.ij1 import roi_decoder, roi_encoder
+from pyfiji.ij1.roi import (
+    ANGLE,
+    COMPOSITE,
+    FREELINE,
+    FREEROI,
+    LINE,
+    OVAL,
+    POINT,
+    POLYGON,
+    POLYLINE,
+    RECTANGLE,
+    TRACED_ROI,
+    Roi,
+)
+from tools import roi_encoder_survey as survey
 
 
 # ---------------------------------------------------------------------------
@@ -218,6 +229,7 @@ def test_previously_refused_subtypes_are_now_built_and_encoded():
 def test_the_image_subtype_is_now_built_and_encodes_cleanly():
     """`SUBTYPE_IMAGE` now encodes cleanly via `ImageRoi.getSerializedImage` and `FileSaver.serialize`."""
     import numpy as np
+
     from pyfiji.ij1 import image_roi
     from pyfiji.ij1.image_processor import GRAY8, Plane
 
@@ -276,8 +288,8 @@ def test_the_spot_boxs_corner_diameter_is_eight_and_the_plain_rectangle_is_a_dif
 
     a, b = bytes.fromhex(spot["hex"]), bytes.fromhex(plain["hex"])
     assert len(a) == len(b) == 128
-    assert sum(1 for x, y in zip(a, b) if x != y) == 9
-    differ = {i for i, (p_, q_) in enumerate(zip(a, b)) if p_ != q_}
+    assert sum(1 for x, y in zip(a, b, strict=False) if x != y) == 9
+    differ = {i for i, (p_, q_) in enumerate(zip(a, b, strict=False)) if p_ != q_}
     assert differ <= set(range(roi_decoder.XD, roi_decoder.HEIGHTD + 4)) | {
         roi_decoder.OPTIONS + 1, roi_decoder.ROUNDED_RECT_ARC_SIZE + 1}
 
@@ -303,7 +315,7 @@ def test_alpha_is_the_one_thing_answered_wrongly_and_it_is_answered_on_purpose()
     ij1 = bytes.fromhex(row["hex"])
     ours = roi_encoder.save_as_byte_array(survey.build(row))
     assert len(ours) == len(ij1)
-    differ = [i for i, (x, y) in enumerate(zip(ours, ij1)) if x != y]
+    differ = [i for i, (x, y) in enumerate(zip(ours, ij1, strict=False)) if x != y]
     assert differ == [roi_decoder.FILL_COLOR], "the alpha byte of the fill colour, alone"
     assert ij1[roi_decoder.FILL_COLOR] == 0x80 and ours[roi_decoder.FILL_COLOR] == 0xFF
 

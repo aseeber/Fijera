@@ -37,7 +37,6 @@ exists — `tests/test_writer.py`'s arrangement, copied deliberately.
 from __future__ import annotations
 
 import hashlib
-import io
 import pathlib
 import re
 import sys
@@ -46,11 +45,11 @@ import zlib
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                         # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import executer, file_saver, macro, writer          # noqa: E402
-from pyfiji.ij1.ij import IJ, update_extension                      # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                     # noqa: E402
+from pyfiji.ij1 import executer, file_saver, macro, writer
+from pyfiji.ij1.ij import IJ, update_extension
+from pyfiji.ij1.shortfall import NotTranscribed
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -63,7 +62,7 @@ ROWS = {r["label"]: r for r in cs.effects()}
 
 
 def java(relative):
-    return io.open(IJ1 / relative, encoding="utf-8", errors="replace").read()
+    return open(IJ1 / relative, encoding="utf-8", errors="replace").read()
 
 
 def _span(span):
@@ -117,7 +116,7 @@ def test_every_format_ij1_dispatches_on_is_an_arm_the_port_answers():
             IJ.save_as(None, format_, "/nowhere/x.dat")
         except NotTranscribed:
             pass                                 # an arm that runs and stops lower down
-        except Exception as caught:              # noqa: BLE001
+        except Exception as caught:
             # Anything else is this arm reaching real work with no image behind it, which is
             # a different outcome from the one being asserted against and is not a miss.
             assert not isinstance(caught, AssertionError), format_
@@ -157,7 +156,7 @@ def test_the_thirteen_re_entering_arms_rewrite_the_path_the_way_ij1_does():
 
     # The port, driven: a path with a wrong extension comes back rewritten for every arm
     # that rewrites, and untouched for `raw`.
-    for format_, extension in sorted(rewrites.items()):
+    for _format, extension in sorted(rewrites.items()):
         assert update_extension("/tmp/image.xyz", extension) == "/tmp/image" + extension
     assert update_extension("/tmp/image.xyz", ".raw") == "/tmp/image.raw"
 
@@ -273,7 +272,7 @@ def test_end_paste_writes_a_field_ij1_never_reads():
     """
     hits = 0
     for path in sorted(IJ1.rglob("*.java")):
-        hits += io.open(path, encoding="utf-8", errors="replace").read().count(
+        hits += open(path, encoding="utf-8", errors="replace").read().count(
             "activeOverlayRoi")
     assert hits == 2, (
         "the field gained a reader, so endPaste's second statement is observable and "
