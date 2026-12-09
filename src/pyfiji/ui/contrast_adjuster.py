@@ -64,12 +64,31 @@ import threading
 import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton,
-                               QScrollBar, QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QComboBox,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollBar,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
-from pyfiji.ij1 import (color_processor, composite_image, contrast_adjuster,
-                        generic_dialog, gui, image_processor, imagej,
-                        plugin_filter_runner, prefs, undo, yes_no_cancel_dialog)
+from pyfiji.ij1 import (
+    color_processor,
+    composite_image,
+    contrast_adjuster,
+    generic_dialog,
+    gui,
+    image_processor,
+    imagej,
+    plugin_filter_runner,
+    prefs,
+    undo,
+    yes_no_cancel_dialog,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
 from pyfiji.ij1.window_manager import WindowManager

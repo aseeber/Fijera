@@ -24,11 +24,11 @@ from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.results_table import ResultsTable
 
 __all__ = [
-    "label_objects_3d",
     "distance_transform_3d",
-    "watershed_3d",
+    "label_objects_3d",
     "measure_objects_3d",
     "objects_3d_to_results_table",
+    "watershed_3d",
 ]
 
 _VALID_CONNECTIVITIES = (6, 18, 26)
@@ -112,7 +112,6 @@ def label_objects_3d(
     fg, is_2d = _as_3d_bool(mask)
     Z, Y, X = fg.shape
     if Z == 0 or Y == 0 or X == 0 or not np.any(fg):
-        out_shape = mask.shape if hasattr(mask, "shape") else fg.shape
         out = np.zeros((Y, X) if is_2d else (Z, Y, X), dtype=np.int32)
         return out, 0
 
@@ -568,7 +567,7 @@ def watershed_3d(
     counter = itertools.count()
 
     seed_zs, seed_ys, seed_xs = np.nonzero(seeds)
-    for sz_i, sy_i, sx_i in zip(seed_zs.tolist(), seed_ys.tolist(), seed_xs.tolist()):
+    for sz_i, sy_i, sx_i in zip(seed_zs.tolist(), seed_ys.tolist(), seed_xs.tolist(), strict=False):
         s_idx = (sz_i + 1) * sz_p + (sy_i + 1) * sy_p + (sx_i + 1)
         s_lbl = lbl_pad[s_idx]
         for d in deltas:
@@ -779,7 +778,7 @@ def objects_3d_to_results_table(
             if key == "bbox" and isinstance(val, (tuple, list)) and len(val) == 6:
                 for b_name, b_val in zip(
                     ("bbox_z0", "bbox_y0", "bbox_x0", "bbox_z1", "bbox_y1", "bbox_x1"),
-                    val,
+                    val, strict=False
                 ):
                     rt.add_value(b_name, float(b_val))
             elif val is None:

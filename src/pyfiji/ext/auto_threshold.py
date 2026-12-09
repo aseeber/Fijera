@@ -25,7 +25,7 @@ from pyfiji.ij1.image_processor import NO_LUT_UPDATE, RED_LUT
 
 #: Dialog choice items: `"Try all"` followed by the seventeen `AutoThresholder.Method` names
 #: in declaration order.
-METHODS: tuple[str, ...] = ("Try all",) + auto_thresholder.METHODS
+METHODS: tuple[str, ...] = ("Try all", *auto_thresholder.METHODS)
 
 #: Session-sticky defaults for interactive dialog invocations (macro calls read from the
 #: options string without mutating these defaults).

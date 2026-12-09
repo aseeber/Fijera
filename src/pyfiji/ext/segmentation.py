@@ -21,11 +21,11 @@ Implemented in 100% pure NumPy and Python stdlib using only `pyfiji.ij1` types
 """
 from __future__ import annotations
 
-from collections import deque
-from collections.abc import Sequence
 import heapq
 import itertools
 import math
+from collections import deque
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -34,15 +34,15 @@ from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
 
 __all__ = [
-    "segment_nuclei",
-    "expand_labels",
-    "segment_cytoplasm",
-    "measure_nuc_cyto_ratio",
-    "nuc_cyto_to_results_table",
-    "glcm_features",
-    "nearest_neighbor_distances",
-    "ripley_k",
     "clark_evans_index",
+    "expand_labels",
+    "glcm_features",
+    "measure_nuc_cyto_ratio",
+    "nearest_neighbor_distances",
+    "nuc_cyto_to_results_table",
+    "ripley_k",
+    "segment_cytoplasm",
+    "segment_nuclei",
 ]
 
 _NEIGHBORS_8: tuple[tuple[int, int], ...] = (
@@ -420,7 +420,7 @@ def _regional_maxima_2d(edt: np.ndarray, fg: np.ndarray) -> np.ndarray:
             edt_list = edt.tolist()
             q: deque[tuple[int, int]] = deque()
             ys_eq, xs_eq = np.nonzero(equal_plateau)
-            for y0, x0 in zip(ys_eq.tolist(), xs_eq.tolist()):
+            for y0, x0 in zip(ys_eq.tolist(), xs_eq.tolist(), strict=False):
                 val = edt_list[y0][x0]
                 for dy, dx in _NEIGHBORS_8:
                     ny, nx = y0 + dy, x0 + dx
@@ -529,7 +529,7 @@ def _watershed_2d(fg: np.ndarray, edt: np.ndarray, seeds: np.ndarray) -> np.ndar
     heappop = heapq.heappop
 
     sy, sx = np.nonzero(seeds)
-    for y0, x0 in zip(sy.tolist(), sx.tolist()):
+    for y0, x0 in zip(sy.tolist(), sx.tolist(), strict=False):
         s_idx = (y0 + 1) * stride + (x0 + 1)
         s_lbl = lbl_pad[s_idx]
         for d in deltas:
@@ -670,13 +670,12 @@ def _expand_labels_masked(
     mask_pad = np.pad(fg_mask, 1, mode="constant", constant_values=False).ravel().tolist()
     d2_pad = np.pad(best_d2, 1, mode="constant", constant_values=-1.0).ravel().tolist()
 
-    deltas = tuple(dy * stride + dx for dy, dx in _NEIGHBORS_8)
     heap: list[tuple[float, int, int, int, int, int]] = []
     heappush = heapq.heappush
     heappop = heapq.heappop
 
     sy_arr, sx_arr = np.nonzero(lbl > 0)
-    for sy_i, sx_i in zip(sy_arr.tolist(), sx_arr.tolist()):
+    for sy_i, sx_i in zip(sy_arr.tolist(), sx_arr.tolist(), strict=False):
         s_idx = (sy_i + 1) * stride + (sx_i + 1)
         s_lbl = lbl_pad[s_idx]
         for dy, dx in _NEIGHBORS_8:
@@ -864,7 +863,7 @@ def segment_cytoplasm(
                 heappop = heapq.heappop
 
                 sy, sx = np.nonzero(nuc > 0)
-                for y0, x0 in zip(sy.tolist(), sx.tolist()):
+                for y0, x0 in zip(sy.tolist(), sx.tolist(), strict=False):
                     s_idx = (y0 + 1) * stride + (x0 + 1)
                     s_lbl = lbl_pad[s_idx]
                     for d in deltas:

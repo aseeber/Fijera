@@ -60,7 +60,11 @@ import traceback
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QGuiApplication, QTextCursor
 from PySide6.QtWidgets import (
-    QHBoxLayout, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
+    QHBoxLayout,
+    QPlainTextEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
 )
 
 from pyfiji.ij1 import editor
@@ -381,7 +385,7 @@ class Editor(PlugInFrame):
         self.installer = installer
         installer.set_file_name(self.get_title())                 # :380
         if self.macros_menu is not None:
-            rows, count = macro_installer.install(
+            _rows, count = macro_installer.install(
                 text, macros_menu=self.macros_menu, installer=installer,
             )                                                     # :381
             if install_in_plugins_menu or count > 0:              # :382
@@ -1334,6 +1338,7 @@ class Editor(PlugInFrame):
         """`Editor.print()`, `Editor.java:654-665` — print text via Qt `QPrintDialog`/`QPrinter`."""
         from PySide6.QtGui import QPainter
         from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+
         from pyfiji.ij1.ij import IJ
 
         qprinter = QPrinter(QPrinter.PrinterMode.ScreenResolution)

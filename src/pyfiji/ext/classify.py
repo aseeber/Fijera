@@ -17,33 +17,32 @@ Implemented in 100% pure NumPy and Python stdlib using only `pyfiji.ij1` types
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 import json
 import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from pyfiji.ij1 import image_processor
-from pyfiji.ij1 import roi as roi_module
+from pyfiji.ij1 import image_processor, roi as roi_module
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
 
 __all__ = [
     "ClassificationMetrics",
-    "PixelClassifierModel",
     "ObjectClassifierModel",
+    "PixelClassifierModel",
+    "classifier_from_json",
+    "classifier_to_json",
     "extract_pixel_features_2d",
     "extract_pixel_features_3d",
-    "train_pixel_classifier",
-    "predict_pixel_probabilities",
-    "predict_pixel_labels",
-    "train_object_classifier",
     "predict_object_classes",
-    "classifier_to_json",
-    "classifier_from_json",
+    "predict_pixel_labels",
+    "predict_pixel_probabilities",
+    "train_object_classifier",
+    "train_pixel_classifier",
 ]
 
 _VALID_FEATURES: tuple[str, ...] = (
@@ -257,7 +256,7 @@ def _extract_channels_2d(image: ImagePlus | np.ndarray) -> np.ndarray:
     if arr.ndim == 2:
         return arr[None, :, :]
     if arr.ndim == 3:
-        h, w, d2 = arr.shape
+        _h, _w, d2 = arr.shape
         if d2 in (3, 4) and (arr.shape[0] > 4 or arr.shape[0] == arr.shape[1]):
             rgb = np.moveaxis(arr[:, :, :3], 2, 0)
             return np.ascontiguousarray(rgb, dtype=np.float64)
@@ -1140,7 +1139,7 @@ def predict_pixel_probabilities(
             end = min(n_pixels, start + chunk_size)
             probs_flat[start:end] = _evaluate_forest(model.trees, f_rows[:, start:end])
 
-    out = probs_flat.T.reshape((n_classes,) + spatial_shape)
+    out = probs_flat.T.reshape((n_classes, *spatial_shape))
     return np.ascontiguousarray(out, dtype=np.float32)
 
 

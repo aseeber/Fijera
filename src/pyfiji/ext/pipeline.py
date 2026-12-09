@@ -15,8 +15,6 @@ or Python dictionaries headlessly without importing Qt (`PySide6`):
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field, is_dataclass
 import datetime
 import hashlib
 import heapq
@@ -26,6 +24,8 @@ import os
 import pathlib
 import re
 import time
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field, is_dataclass
 from typing import Any
 
 import numpy as np
@@ -37,19 +37,19 @@ from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
 
 __all__ = [
-    "PipelineStep",
     "PipelineResult",
-    "register_step",
-    "unregister_step",
-    "list_steps",
+    "PipelineStep",
     "clear_custom_steps",
-    "load_pipeline",
-    "save_pipeline",
-    "validate_pipeline",
-    "run_pipeline",
     "format_pipeline_text",
-    "pipeline_result_to_dict",
+    "list_steps",
+    "load_pipeline",
     "parse_cli_variables",
+    "pipeline_result_to_dict",
+    "register_step",
+    "run_pipeline",
+    "save_pipeline",
+    "unregister_step",
+    "validate_pipeline",
 ]
 
 _REF_PATTERN = re.compile(r"\$\{([A-Za-z0-9_.\-]+)\}")
@@ -1200,7 +1200,7 @@ def _invoke_callable(fn: Callable[..., Any], inputs: Any, params: Mapping[str, A
             if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
         ]
         # Avoid double-binding if kw_args also contains the first positional param name
-        for idx, p in enumerate(positional_params[: len(pos_args)]):
+        for p in positional_params[: len(pos_args)]:
             kw_args.pop(p.name, None)
 
     return fn(*pos_args, **kw_args)

@@ -98,9 +98,18 @@ import threading
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFontMetrics, QGuiApplication, QPalette
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QLabel,
-                               QLineEdit, QPlainTextEdit, QPushButton, QRadioButton,
-                               QWidget)
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QFileDialog,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QRadioButton,
+    QWidget,
+)
 
 from pyfiji.ij1 import browser_launcher, generic_dialog, gui, html_dialog, open_dialog
 from pyfiji.ij1.ij import IJ

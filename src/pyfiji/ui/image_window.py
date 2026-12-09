@@ -203,7 +203,8 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
         footer_band = self._about_notice_band(c.dst_width)
         content_w = (max(c.dst_width, image_window.SELECTOR_MIN_WIDTH)
                      if self.about_notice is not None else c.dst_width)
-        return self.frame_origin + (
+        return (
+            *self.frame_origin,
             content_w + 2 * image_window.HGAP,
             image_window.window_height(c.dst_height,
                                        self.get_slider_height() + footer_band,
@@ -781,7 +782,7 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
                          self.text_gap + image_window.VGAP)
         heights = [s.height() for s in self.selectors]
         for sel, y in zip(self.selectors,
-                          image_window.selector_origins(ch, heights)):
+                          image_window.selector_origins(ch, heights), strict=False):
             sel.setGeometry(image_window.HGAP, y,
                             image_window.selector_width(cw), sel.height())
         footer_band = 0
