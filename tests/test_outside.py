@@ -29,10 +29,10 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import outside_jvm as oj                                          # noqa: E402
+import outside_jvm as oj
 
-from pyfiji.ij1 import browser_launcher, executer, outside, simple_commands  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                   # noqa: E402
+from pyfiji.ij1 import browser_launcher, executer, outside, simple_commands
+from pyfiji.ij1.shortfall import NotTranscribed
 
 #: The doors `tools/outside_jvm.py` greps ij1 for. `outside.py` serves two of them; the other
 #: three are named so that a `Handoff` inventing a fourth spelling fails rather than passing.

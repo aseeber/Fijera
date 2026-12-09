@@ -45,7 +45,7 @@ def _rows(path):
     out = {}
     for line in path.read_text(encoding="utf-8").splitlines()[1:]:
         if line:
-            g, s, k, v = (line.split("\t") + ["", "", "", ""])[:4]
+            g, s, k, v = ([*line.split("\t"), "", "", "", ""])[:4]
             out[(g, s, k)] = v
     return out
 
@@ -56,7 +56,7 @@ def probe():
 
 
 @pytest.fixture(scope="module")
-def python(): # noqa: A001 — the reference's name, not the language's
+def python():
     return _rows(PYTHON)
 
 
@@ -297,7 +297,7 @@ def test_the_criterion_is_flat_so_matching_the_landmarks_is_the_wrong_bar(python
     scored = [float(python[("fit", n, "mean_square")])
               for n in ("SimpleITK.MeanSquares+affine", "cv2.findTransformECC(AFFINE)",
                         "scipy.least_squares(lm)+pyramid")]
-    assert max(scored + [turbo]) / min(scored + [turbo]) < 1.01, "flat, within 1%"
+    assert max([*scored, turbo]) / min([*scored, turbo]) < 1.01, "flat, within 1%"
     assert python[("fit", "scipy.least_squares(lm)+pyramid",
                    "beats_turboregs_mean_square")] == "True"
 

@@ -29,7 +29,6 @@ SEVEN TIERS
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import re
 import sys
@@ -37,8 +36,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import write_census as wc                                          # noqa: E402
-import outside_jvm as oj                                           # noqa: E402
+import outside_jvm as oj
+import write_census as wc
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 HARNESS = REPO / "tools" / "command_effects.js"
@@ -60,7 +59,7 @@ def rows():
 
 @pytest.fixture(scope="module")
 def js():
-    return io.open(HARNESS, encoding="utf-8").read()
+    return open(HARNESS, encoding="utf-8").read()
 
 
 # --------------------------------------------------------------- 1. the ruling
@@ -149,7 +148,7 @@ def test_the_scan_regexes_require_a_literal_key():
 
 def test_dir_keys_are_ij1s_own_fourteen():
     """Every key the module names must appear in `IJ.getDirectory`'s switch, and none be invented."""
-    src = io.open(REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "IJ.java",
+    src = open(REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "IJ.java",
                   encoding="utf-8").read()
     for key in wc.DIR_KEYS:
         assert f'"{key}"' in src, key
@@ -276,7 +275,7 @@ def test_a_moved_cache_file_is_named_not_counted(monkeypatch):
     for r in poisoned:
         if r["when"] == "after":
             first = r["cache"].split(";")[0]
-            name, rest = first.split(":", 1)
+            name, _rest = first.split(":", 1)
             r["cache"] = r["cache"].replace(first, f"{name}:0:deadbeef", 1)
     monkeypatch.setattr(wc, "samples", lambda: poisoned)
     ok, moved = wc.samples_idempotent()
@@ -393,7 +392,7 @@ def test_the_install_agrees_with_a_table_fetched_three_weeks_before_this_ticket(
     ij = pathlib.Path("C:/Utility/Fiji.app")
     if not ij.exists():
         pytest.skip("the fidelity target is not on this box")
-    import samples_survey as ss                                    # noqa: E402
+    import samples_survey as ss
     digests = {r["file"]: r for r in wc._read_tsv(ss.DIGESTS)}
     snaps = {r["when"]: r for r in wc.samples()}
     cache = wc.samples_files(snaps["after"])

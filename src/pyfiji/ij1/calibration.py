@@ -726,7 +726,7 @@ class Calibration:
             equal = False
         return equal                                                      # :485
 
-    def copy(self) -> "Calibration":
+    def copy(self) -> Calibration:
         """Calibration.copy, Calibration.java:465-467 — `(Calibration)clone()`.
 
         A **shallow** clone, which matters for exactly one field: `coefficients` is a

@@ -82,7 +82,7 @@ import numpy as np
 
 from pyfiji.ij1 import plugin_filter
 from pyfiji.ij1.float_processor import java_float
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, NO_THRESHOLD
+from pyfiji.ij1.image_plus import NO_THRESHOLD
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `:21` — `maximum extrapolation in x (pixels) to find the same curve`. Read off ij1's own
@@ -422,7 +422,7 @@ class PlotData:
     `docs/wayfinder/line-graph-reference.tsv` grades all five of these.
     """
 
-    __slots__ = ("title", "x_label", "y_label", "x_values", "curves")
+    __slots__ = ("curves", "title", "x_label", "x_values", "y_label")
 
     def __init__(self, title, x_label, y_label, x_values, curves):
         self.title = title

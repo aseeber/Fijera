@@ -510,7 +510,7 @@ def _drive_size(row: dict[str, str]) -> dict:
         values = (1.0, 0.5, 0.25, 1.3, 2.0, 0.05, 100.0, 0.0, -0.7)
         answers = {"outcome": "OK"}
         for v in values:
-            answers[f"d2s({repr(float(v))})"] = instance.d2s(v)
+            answers[f"d2s({float(v)!r})"] = instance.d2s(v)
         return answers
     in_spacing, out_spacing, count = row["options"].split("/")
     imp = _build_big(row["specimen"])

@@ -79,7 +79,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import io
 import struct
 import subprocess
 import sys
@@ -372,9 +371,8 @@ def pyfiji_scale(row: dict) -> dict:
 
 
 def pyfiji_guard(row: dict) -> dict:
-    from pyfiji.ij1 import fht, image_processor
+    from pyfiji.ij1 import fht, image_processor, plugin_filter
     from pyfiji.ij1.image_plus import GRAY32
-    from pyfiji.ij1 import plugin_filter
 
     door, arg = row["door"], row["arg"]
     if door == "getProperty":

@@ -3,14 +3,13 @@ from __future__ import annotations
 
 import math
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from pyfiji.ext import smlm
 from pyfiji.ext.smlm import (
     Emitter,
     FRCResult,
@@ -184,7 +183,7 @@ def test_localize_emitters_ndarray_2d_3d_and_calibrated_imageplus():
     imp_cal.calibration.set_unit("um")
     ems_cal = localize_emitters(imp_cal, sigma_psf=1.3, method="lsq")
     assert len(ems_cal) == 4
-    for eu, ec in zip(ems_uncal, ems_cal):
+    for eu, ec in zip(ems_uncal, ems_cal, strict=False):
         assert ec.x == pytest.approx(eu.x, abs=1e-5)
         assert ec.y == pytest.approx(eu.y, abs=1e-5)
         assert ec.uncertainty_xy == pytest.approx(0.1 * eu.uncertainty_xy, rel=1e-4)
@@ -279,7 +278,7 @@ def test_correct_smlm_drift_linear_and_curved():
                 Emitter(f, bx + true_cx[f] + jx, by + true_cy[f] + jy, 1500.0, 10.0, 1.3, 1.3, 0.03, 20.0)
             )
 
-    corr_curv, drift_curv = correct_smlm_drift(
+    _corr_curv, drift_curv = correct_smlm_drift(
         curved_ems, n_bins=6, pixel_size_hist=0.2, max_shift=8.0
     )
     assert drift_curv.shape == (n_frames, 2)

@@ -37,11 +37,13 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import itertools
 
-from pyfiji.ij1 import executer, gui, memory_monitor, prefs        # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
-from pyfiji.ui.memory_monitor import MemoryMonitorWindow           # noqa: E402
+import command_survey as cs
+
+from pyfiji.ij1 import executer, gui, memory_monitor, prefs
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.memory_monitor import MemoryMonitorWindow
 
 #: The row. Two paths -- `Plugins > Utilities` and the image popup -- and one label.
 MONITOR_MEMORY = "Monitor Memory..."
@@ -320,7 +322,7 @@ def test_the_plots_pixels_are_the_polyline_and_nothing_else(app, monkeypatch):
 
     from pyfiji.raster_painter import _bresenham
     expected = set()
-    for (x1, y1), (x2, y2) in zip(points, points[1:]):
+    for (x1, y1), (x2, y2) in itertools.pairwise(points):
         expected.update(_bresenham(x1, y1, x2, y2))
     expected = {(x, y) for x, y in expected
                 if 0 <= x < memory_monitor.WIDTH and 0 <= y < memory_monitor.HEIGHT}
@@ -658,7 +660,7 @@ def test_r1_is_graded_from_both_ends(app, monkeypatch):
     # The forward half's teeth: a fact added to the tuple with no ruling raises rather than
     # answering `None`, which is `system_properties.printed_name`'s rule and its reason --
     # a fact outside the three classes is a transcription error, not an absent one.
-    monkeypatch.setattr(memory_monitor, "RUNTIME_FACTS", facts + ("Runtime.availableProcessors",))
+    monkeypatch.setattr(memory_monitor, "RUNTIME_FACTS", (*facts, "Runtime.availableProcessors"))
     with pytest.raises(KeyError):
         memory_monitor.classify("Runtime.availableProcessors")
 

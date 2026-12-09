@@ -142,7 +142,7 @@ def compare() -> int:
         painter.set_color(tuple(int(v) for v in row["fg"].split(",")))
         try:
             painter.draw_string(row["string"], int(row["x"]), int(row["y"]))
-        except Exception as exc:                                   # noqa: BLE001
+        except Exception as exc:
             print(f"FAIL {row['string']!r} {row['style']} {row['size']}: {exc}")
             bad += 1
             continue

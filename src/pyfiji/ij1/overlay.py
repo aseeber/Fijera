@@ -48,7 +48,7 @@ _UNSET = object()
 
 def _line_polygon_contains(roi, x: int, y: int, stroke_width: float) -> bool:
     """`Line.getFloatPolygon(strokeWidth).contains(x, y)` (`Line.java:514-538`)."""
-    from pyfiji.ij1 import roi as roi_module                    # noqa: PLC0415
+    from pyfiji.ij1 import roi as roi_module
 
     x1d, y1d, x2d, y2d = roi_module.line_ends(roi)
     dx = x2d - x1d                                              # Line.java:520
@@ -208,7 +208,7 @@ class Overlay(list):
     @staticmethod
     def _contains_point(roi, x: int, y: int) -> bool:
         """`Overlay.contains(Roi, int, int)`, `Overlay.java:135-141`."""
-        from pyfiji.ij1 import roi as roi_module                # noqa: PLC0415
+        from pyfiji.ij1 import roi as roi_module
 
         if roi is None:                                         # :136
             return False
@@ -261,8 +261,8 @@ class Overlay(list):
 
     def measure(self, imp):
         """`Overlay.measure(ImagePlus)`, `Overlay.java:204-215`."""
-        from pyfiji.ij1.analyzer import Analyzer                # noqa: PLC0415
-        from pyfiji.ij1.results_table import ResultsTable       # noqa: PLC0415
+        from pyfiji.ij1.analyzer import Analyzer
+        from pyfiji.ij1.results_table import ResultsTable
 
         rt = ResultsTable()                                     # :205
         rt.show_row_numbers(True)                               # :206
@@ -350,7 +350,7 @@ class Overlay(list):
 
     def xor(self, indexes):
         """`Overlay.xor(int[])`, `Overlay.java:315-317` — delegates to `Roi.xor`."""
-        from pyfiji.ij1 import roi as roi_module                # noqa: PLC0415
+        from pyfiji.ij1 import roi as roi_module
 
         return roi_module.Roi.xor(self.to_array(indexes))       # :316
 
@@ -377,7 +377,7 @@ class Overlay(list):
 
     def scale(self, xscale: float, yscale: float) -> Overlay:
         """`Overlay.scale(double, double)`, `Overlay.java:343-353` — returns a new `Overlay`."""
-        from pyfiji.ij1 import roi_scaler                       # noqa: PLC0415
+        from pyfiji.ij1 import roi_scaler
 
         overlay2 = self.create()                                # :344
         for i in range(self.size()):                            # :345
@@ -390,7 +390,7 @@ class Overlay(list):
 
     def rotate(self, angle: float, xcenter: float, ycenter: float) -> Overlay:
         """`Overlay.rotate(double, double, double)`, `Overlay.java:356-368`."""
-        from pyfiji.ij1 import roi_rotator, rotator             # noqa: PLC0415
+        from pyfiji.ij1 import roi_rotator, rotator
 
         overlay2 = self.create()                                # :358
         for i in range(self.size()):                            # :359
@@ -468,7 +468,7 @@ class Overlay(list):
 
     def fill(self, imp, foreground, background) -> None:
         """`Overlay.fill(ImagePlus, Color, Color)`, `Overlay.java:445-459`."""
-        from pyfiji.ij1 import image_processor, roi as roi_module  # noqa: PLC0415
+        from pyfiji.ij1 import image_processor, roi as roi_module
 
         plane = imp.processor()                                 # :446
         if background is not None:                              # :447
@@ -508,7 +508,7 @@ class Overlay(list):
 
     def to_string(self) -> str:
         """`Overlay.toString()`, `Overlay.java:491-493`."""
-        from pyfiji.ij1 import colors                           # noqa: PLC0415
+        from pyfiji.ij1 import colors
 
         scale = "scale" if self._scalable_labels else ""
         color = colors.color_to_string(self.get_label_color())
@@ -517,7 +517,7 @@ class Overlay(list):
     @staticmethod
     def update_table_overlay(imp, first: int, last: int, table_size: int) -> None:
         """`Overlay.updateTableOverlay(ImagePlus, int, int, int)`, `Overlay.java:497-526`."""
-        from pyfiji.ij1.ij import IJ                            # noqa: PLC0415
+        from pyfiji.ij1.ij import IJ
 
         if imp is None:                                         # :498
             return                                              # :499

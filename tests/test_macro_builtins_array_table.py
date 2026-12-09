@@ -6,8 +6,7 @@ import pathlib
 
 import pytest
 
-from pyfiji.ij1 import analyzer
-from pyfiji.ij1 import macro_constants as mc
+from pyfiji.ij1 import analyzer, macro_constants as mc
 from pyfiji.ij1.functions import BUILT_IDS, Functions
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.interpreter import Interpreter, MacroError

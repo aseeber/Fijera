@@ -33,12 +33,11 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import analyzer, executer, measurements, menus, prefs   # noqa: E402
-from pyfiji.ij1 import plugin_filter, results_table                # noqa: E402
-from pyfiji.ij1.results_table import ResultsTable                  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
+from pyfiji.ij1 import analyzer, executer, measurements, menus, plugin_filter, prefs, results_table
+from pyfiji.ij1.results_table import ResultsTable
+from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `pyfiji_rows()` answers `(leaves, commands)`, and it must run before
 #: `menus.get_commands()` in any test — `prefs.load()` raises `PrefsLoadedTooLate`
@@ -101,8 +100,12 @@ def seed_system_table():
     `unsavedMeasurements`, and both are visible in the cells below.
     """
     rt = ResultsTable()
-    rt.increment_counter(); rt.add_value("X", 1); rt.add_value("Y", 2)
-    rt.increment_counter(); rt.add_value("X", 3); rt.add_value("Y", 4)
+    rt.increment_counter()
+    rt.add_value("X", 1)
+    rt.add_value("Y", 2)
+    rt.increment_counter()
+    rt.add_value("X", 3)
+    rt.add_value("Y", 4)
     analyzer.set_results_table(rt)
     rt.show("Results")
     return rt
@@ -261,8 +264,8 @@ def test_measure_writes_the_row_to_stdout_when_there_is_no_results_window(capsys
     """
     cs.precondition("a", tmp_path / "a")
     seed_system_table()
-    from pyfiji.ij1.window_manager import WindowManager
     from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
 
     assert IJ.is_results_window() is False
     imp = WindowManager.current_image
@@ -338,7 +341,8 @@ def test_summarize_under_two_rows_returns_and_over_zero_rows_raises():
     ij1's `Executer` swallows, not a no-op. Transcribed rather than guarded, because a
     guard would be PyFiji answering where ij1 throws."""
     rt = ResultsTable()
-    rt.increment_counter(); rt.add_value("X", 1)
+    rt.increment_counter()
+    rt.add_value("X", 1)
     analyzer.set_results_table(rt)
     analyzer.Analyzer().setup("sum", None)
     assert rt.size() == 1                                  # :892-893, returned
@@ -553,7 +557,7 @@ def test_the_bit_list_is_ij1s_list_in_ij1s_order():
     twenty-four checkboxes and the twenty-four bits, and ij1's own comment says so."""
     assert len(JAVA_LIST) == len(analyzer.LIST) == 24
     assert len(JAVA_LABELS) == 24
-    for name, bit in zip(JAVA_LIST, analyzer.LIST):
+    for name, bit in zip(JAVA_LIST, analyzer.LIST, strict=False):
         assert getattr(measurements, name) == bit, name
 
 
@@ -925,7 +929,8 @@ def test_get_column_heading_answers_none_above_the_last_column():
     ij1 indexes a 150-slot array and answers null; PyFiji's list is parallel to the columns,
     so index 37 of a two-column table used to raise."""
     rt = ResultsTable()
-    rt.increment_counter(); rt.add_value("X", 1)
+    rt.increment_counter()
+    rt.add_value("X", 1)
     assert rt.get_column_heading(0) == "X"
     assert rt.get_column_heading(37) is None
     with pytest.raises(ValueError):
@@ -988,6 +993,7 @@ def test_the_five_owned_rows_are_all_still_shown_and_none_is_unbuilt():
 def test_line_selection_measure_matches_ij1_oracle_bit_for_bit():
     """`Analyzer.measureLength` (`Analyzer.java:443-530`) on a 1px straight LINE."""
     import numpy as np
+
     from pyfiji.ij1 import calibration, image_plus, results_table, roi as roi_module
 
     ys, xs = np.mgrid[0:256, 0:256]
@@ -1035,6 +1041,7 @@ def test_line_selection_measure_matches_ij1_oracle_bit_for_bit():
 def test_line_selection_zero_measurements_fast_path_and_float32():
     """`measureLength` writes Length/Angle directly when no intensity bit is selected."""
     import numpy as np
+
     from pyfiji.ij1 import image_plus, results_table, roi as roi_module
 
     ys, xs = np.mgrid[0:64, 0:64]
@@ -1070,6 +1077,7 @@ def test_line_selection_zero_measurements_fast_path_and_float32():
 def test_line_selection_refuses_irregular_and_wide_lines():
     """`POLYLINE` and `FREELINE` refuse; Batch 33 (`B33-2`) built wide-line `measure_length`."""
     import numpy as np
+
     from pyfiji.ij1 import image_plus, results_table, roi as roi_module
 
     imp = image_plus.ImagePlus("b", np.zeros((16, 16), dtype=np.uint8), image_plus.GRAY8)
@@ -1093,7 +1101,9 @@ def test_line_selection_refuses_irregular_and_wide_lines():
 def test_unserved_cleared_and_options_refusal_retired():
     """`FERET` and `LIMIT` are now served; `UNSERVED == 0` and `"options"` is retired."""
     import math
+
     import numpy as np
+
     from pyfiji.ij1 import image_plus, results_table
 
     assert analyzer.UNSERVED == 0
@@ -1118,7 +1128,9 @@ def test_unserved_cleared_and_options_refusal_retired():
 def test_save_results_all_nine_new_statistics_bits_match_ij1_oracle():
     """All 5 IJ1 1.54p ground-truth oracle cases for CENTROID..SHAPE_DESCRIPTORS."""
     import math
+
     import numpy as np
+
     from pyfiji.ij1 import calibration, image_plus, results_table, roi as roi_module, wand
 
     ys, xs = np.mgrid[0:32, 0:32]

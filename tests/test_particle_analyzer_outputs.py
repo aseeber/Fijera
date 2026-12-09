@@ -14,7 +14,6 @@ from pyfiji.ij1 import (
     ellipse_fitter,
     executer,
     image_plus,
-    image_processor,
     macro,
     measurements as M,
     particle_analyzer as pa,
@@ -26,7 +25,6 @@ from pyfiji.ij1 import (
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus
 from pyfiji.ij1.image_processor import NO_LUT_UPDATE, Plane
 from pyfiji.ij1.results_table import ResultsTable
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Analyze Particles..."

@@ -39,13 +39,21 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import image_math_survey as ims                                     # noqa: E402
+import image_math_survey as ims
 
-from pyfiji.ij1 import byte_processor, color_processor              # noqa: E402
-from pyfiji.ij1 import executer, float_processor, image_math, macro  # noqa: E402
-from pyfiji.ij1 import image_plus, image_processor, short_processor  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed               # noqa: E402
-from pyfiji.ij1.image_processor import Plane                        # noqa: E402
+from pyfiji.ij1 import (
+    byte_processor,
+    color_processor,
+    executer,
+    float_processor,
+    image_math,
+    image_plus,
+    image_processor,
+    macro,
+    short_processor,
+)
+from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REF = ims.read_reference()
 GROUPS = sorted({r["group"] for r in REF})
@@ -797,9 +805,10 @@ def test_nan_background_reproduces_the_error_the_reference_recorded(which, tmp_p
     `path=<tmp>/o.tif`), which is what puts `IJ.setupDialog` on its `macroOptions!=null`
     arm (`ij.setup_dialog`) instead of the stack dialog a click on a 17-slice image meets.
     """
-    import command_survey as cs                                  # noqa: PLC0415
-    from pyfiji.ij1.ij import IJ                                 # noqa: PLC0415
-    from pyfiji.ij1.window_manager import WindowManager          # noqa: PLC0415
+    import command_survey as cs
+
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
 
     directory = tmp_path / which
     cs.precondition(which, directory)

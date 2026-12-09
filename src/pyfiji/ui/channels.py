@@ -44,8 +44,15 @@ mode, each box reflects and toggles `CompositeImage.getActiveChannels()` (`:254-
 `COLOR` or `GRAYSCALE` mode, only the active channel's box is checked and clicking any box
 selects that channel (`:266`).
 """
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QMenu,
-                               QPushButton, QWidget)
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QGridLayout,
+    QHBoxLayout,
+    QMenu,
+    QPushButton,
+    QWidget,
+)
 
 from pyfiji.ij1 import channels, gui, html_dialog, imagej
 from pyfiji.ij1.window_manager import WindowManager
@@ -221,7 +228,7 @@ class ChannelsWindow(PlugInDialog):
         emits `toggled` whenever the state changes. Blocking signals per widget mirrors
         `_select_mode` so programmatic syncs never re-enter `_checkbox_toggled`.
         """
-        for box, state in zip(self.checkbox, states):
+        for box, state in zip(self.checkbox, states, strict=False):
             blocked = box.blockSignals(True)
             try:
                 box.setChecked(bool(state))                   # :147

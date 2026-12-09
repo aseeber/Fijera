@@ -135,9 +135,18 @@ import math
 
 import numpy as np
 
-from pyfiji.ij1 import (blitter, color_processor, composite_image,
-                        contrast_enhancer, fht, generic_dialog, image_plus,
-                        image_processor, plugin_filter, shortfall)
+from pyfiji.ij1 import (
+    blitter,
+    color_processor,
+    composite_image,
+    contrast_enhancer,
+    fht,
+    generic_dialog,
+    image_plus,
+    image_processor,
+    plugin_filter,
+    shortfall,
+)
 from pyfiji.ij1.ij import IJ, URL2
 from pyfiji.ij1.image_plus import COLOR_RGB
 

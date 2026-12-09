@@ -100,7 +100,6 @@ from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.undo import Undo
 from pyfiji.ij1.window_manager import WindowManager
 
-
 #: Empty — all eleven arguments of `Commands.run` (`Commands.java:17-48`) are now built,
 #: including `startup` (`openStartupMacros`, `Commands.java:149-169`).
 NOT_TRANSCRIBED = {}
@@ -279,7 +278,7 @@ class Commands:
             return imagej.quit()                         # :45
         return None
 
-    def open(self):                                      # noqa: A001 — ij1's own name
+    def open(self):
         """Commands' `"open"` branch, Commands.java:23-27 — **a fork, in two lines**.
 
             } else if (cmd.equals("open")) {
@@ -315,7 +314,7 @@ class Commands:
         else:
             opener.open()                                # :27
 
-    def new(self):                                        # noqa: A003 — ij1's own argument
+    def new(self):
         """Commands' `"new"` branch, Commands.java:18-22 — **a fork on the Alt key**.
 
             if (cmd.equals("new")) {
@@ -350,7 +349,7 @@ class Commands:
             return hyper_stack_maker.HyperStackMaker().run("")     # :20
         return new_image.NewImage().open_image()          # :22
 
-    def close(self):                                      # noqa: A003 — ij1's own name
+    def close(self):
         """Commands.close, Commands.java:79-92 — **five arms in Java and three here.**
 
             ImagePlus imp = WindowManager.getCurrentImage();

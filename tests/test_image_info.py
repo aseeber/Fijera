@@ -122,7 +122,7 @@ def test_get_image_info_gray8_defaults():
     info = image_info.ImageInfo().get_image_info(imp)
 
     lines = info.splitlines()
-    assert f"Title: blobs.gif" in lines
+    assert "Title: blobs.gif" in lines
     assert "Width:  2 pixels" in lines
     assert "Height:  2 pixels" in lines
     assert "Size:  0K" in lines

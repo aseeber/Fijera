@@ -1948,11 +1948,11 @@ def report(rows: list[dict[str, str]]) -> str:
 def report_rows(rows: list[dict[str, str]]) -> str:
     widths = (34, 26, 16, 22, 34)
     head = ("label", "class", "arg", "kind", "sub")
-    out = ["        " + "".join(h.ljust(w) for h, w in zip(head, widths))]
+    out = ["        " + "".join(h.ljust(w) for h, w in zip(head, widths, strict=False))]
     for row in rows:
         cells = (row["label"], row["klass"].replace("ij.plugin.", ""), row["arg"],
                  row["kind"] or "(no ruling)", row["sub"])
-        out.append("        " + "".join(c[:w - 1].ljust(w) for c, w in zip(cells, widths)))
+        out.append("        " + "".join(c[:w - 1].ljust(w) for c, w in zip(cells, widths, strict=False)))
     return "\n".join(out)
 
 
@@ -2018,7 +2018,7 @@ def check(quiet: bool = False) -> int:
                         f"label has moved")
 
     # ---- the vocabulary is closed, per kind
-    for label, (kind, sub, citation, discharge, why) in sorted(RULINGS.items()):
+    for label, (kind, sub, citation, discharge, _why) in sorted(RULINGS.items()):
         if kind not in KINDS:
             findings.append(f"{label!r}: kind {kind!r} is not one of KINDS")
             continue

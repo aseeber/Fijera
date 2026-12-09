@@ -812,7 +812,7 @@ class FHT:
 
     # -- the frequency-domain arithmetic ------------------------------------
 
-    def multiply(self, fht: "FHT", conjugate: bool = False) -> "FHT":
+    def multiply(self, fht: FHT, conjugate: bool = False) -> FHT:
         """`multiply(FHT)` / `conjugateMultiply(FHT)` / `multiply(FHT,boolean)`, :568-601.
 
             h2e = (h2[r][c] + h2[-r][-c]) / 2;      // the even part of the second transform
@@ -854,11 +854,11 @@ class FHT:
         out.is_frequency_domain = True                          # :599
         return out                                              # :600
 
-    def conjugate_multiply(self, fht: "FHT") -> "FHT":
+    def conjugate_multiply(self, fht: FHT) -> FHT:
         """`conjugateMultiply(FHT)`, :576-578 — correlation in the space domain."""
         return self.multiply(fht, True)
 
-    def divide(self, fht: "FHT") -> "FHT":
+    def divide(self, fht: FHT) -> FHT:
         """`divide(FHT)`, :607-629 — deconvolution, and **the halves are missing on purpose**.
 
             mag = h2[r][c]*h2[r][c] + h2[-r][-c]*h2[-r][-c];
@@ -897,7 +897,7 @@ class FHT:
 
     # -- the copy -----------------------------------------------------------
 
-    def get_copy(self) -> "FHT":
+    def get_copy(self) -> FHT:
         """`getCopy`, :637-649 — a duplicate plus all seven public fields.
 
         `FFT`'s `doFHTInverseTransform` is the only caller in the pinned tree and it is on an

@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-[![CI](https://github.com/aseeber/PyFiji/actions/workflows/ci.yml/badge.svg)](https://github.com/aseeber/PyFiji/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+[![CI](https://github.com/aseeber/Fijera/actions/workflows/ci.yml/badge.svg)](https://github.com/aseeber/Fijera/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 
 **ImageJ, rewritten in Python.** **Fijera** (formerly PyFiji) is an independent desktop app and Python library that reimplements [ImageJ 1.x](https://imagej.net/ij/) — the engine inside Fiji — in pure Python, with a GUI that closely matches Fiji's as it looks on Windows. It is built on **PySide6** and **NumPy**: no Java, no JVM, no `pyimagej`, no `scyjava`, no Bio-Formats.
 
@@ -38,7 +38,7 @@ How it relates to tools you may already use:
 
 Fijera needs Python 3.10 or newer.
 
-**Standalone app** — download the Windows, macOS or Linux build from the [latest release](https://github.com/aseeber/PyFiji/releases/latest), unpack it, and run `fijera` (`fijera.exe` on Windows) from the `fijera` folder.
+**Standalone app** — download the Windows, macOS or Linux build from the [latest release](https://github.com/aseeber/Fijera/releases/latest), unpack it, and run `fijera` (`fijera.exe` on Windows) from the `fijera` folder.
 
 **With pip**:
 
@@ -52,14 +52,14 @@ pip install "fijera[codecs,formats]"
 Until `v0.5.0` is published on PyPI, you can install directly from GitHub or from a wheel attached to each release:
 
 ```bash
-pip install "fijera[codecs,formats] @ git+https://github.com/aseeber/PyFiji.git"
+pip install "fijera[codecs,formats] @ git+https://github.com/aseeber/Fijera.git"
 ```
 
 **From a checkout**, to work on Fijera itself:
 
 ```bash
-git clone https://github.com/aseeber/PyFiji.git
-cd PyFiji
+git clone https://github.com/aseeber/Fijera.git
+cd Fijera
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e ".[dev,codecs,formats]"
@@ -208,7 +208,7 @@ Fijera keeps its public-domain transcription core strictly separated from permis
   - **`pip`-installable plugins (`entry_points`):** Third-party packages declaring `[project.entry-points."fijera.plugins"]` (or `"pyfiji.plugins"`) register directly onto the GUI menu bar and `IJ.run` / `executer.COMMANDS` alongside `<imagej dir>/plugins/<Name>/pyfiji.config` directory plugins ([`docs/plugins.md`](docs/plugins.md)).
   - **32-module Bioimaging & Zero-Copy NumPy API (`fijera.ext` + `fijera.api`, 157 API exports):** Direct `to_numpy` / `from_numpy`, `get_calibration` / `set_calibration`, `roi_to_mask` / `mask_to_roi`, `labels_to_rois` / `rois_to_labels`, `to_napari_layer` / `from_napari_layer`, lazy `to_xarray` / `from_xarray`, `results_to_dicts` / `dicts_to_results`, `open_image` (including `virtual=True` lazy O(1)-RAM stacks via `fijera.ext.virtual_stack`), `save_ome_tiff`, `save_ome_zarr`, pure-Python NIfTI-1/MRC/NRRD volume I/O, and cleanroom pure-NumPy workflows for colocalization, LAP tracking, RL-TV/Wiener deconvolution, 3D morphology, spectral unmixing/FRET/FRAP, 2D stitching & registration, filament tracing, cell segmentation, optical flow/PIV, SMLM, profiling, 3D volume reslicing/projections, denoising/EDOF, calcium timeseries, pathology H-score, 2D/3D morphometry, trainable pixel/object classification, Fourier/wavelets/phasors/TIE, and declarative pipelines ([`docs/python-api.md`](docs/python-api.md)).
 
-To install directly from GitHub with extras, run `pip install "fijera[formats] @ git+https://github.com/aseeber/PyFiji.git"` (see [Install](#install)).
+To install directly from GitHub with extras, run `pip install "fijera[formats] @ git+https://github.com/aseeber/Fijera.git"` (see [Install](#install)).
 
 ## Workflow Suite, Benchmarks & Verification
 
@@ -241,7 +241,7 @@ Check your setup quickly with two test files that CI runs on all three operating
 python -m pytest -q tests/test_api.py tests/test_provenance.py
 ```
 
-To run CI's whole fast tier, the test files listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), use `python -m pytest -q --tier1`. The complete suite (`python -m pytest -q`) runs every test file and takes over an hour; a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/PyFiji/issues/201).
+To run CI's whole fast tier, the test files listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), use `python -m pytest -q --tier1`. The complete suite (`python -m pytest -q`) runs every test file and takes over an hour; a few tests that depend on reference captures are known to fail and are tracked in [#201](https://github.com/aseeber/Fijera/issues/201).
 
 (The Qt test suite runs on the native platform without calling `.show()` on widgets so font metrics remain accurate without opening windows on screen.)
 

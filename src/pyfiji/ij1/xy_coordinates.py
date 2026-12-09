@@ -105,10 +105,8 @@ import pathlib
 import numpy as np
 
 from pyfiji.ij1 import generic_dialog, image_processor, macro
-from pyfiji.ij1.float_processor import java_float
 from pyfiji.ij1.ij import IJ, d2s
-from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY32, java_float_string,
-                                   java_int_cast)
+from pyfiji.ij1.image_plus import GRAY32, java_float_string, java_int_cast
 from pyfiji.ij1.results_table import ResultsTable
 from pyfiji.ij1.save_dialog import SaveDialog
 

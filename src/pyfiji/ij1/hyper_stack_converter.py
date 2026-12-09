@@ -110,8 +110,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import (composite_converter, composite_image, duplicator, image_plus,
-                        image_stack, lut, macro)
+from pyfiji.ij1 import (
+    composite_converter,
+    composite_image,
+    duplicator,
+    image_plus,
+    image_stack,
+    lut,
+    macro,
+)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, java_int_cast
@@ -706,7 +713,7 @@ class HyperStackConverter:
 
     def new_hyper_stack(self):
         """newHyperStack, HyperStackConverter.java:320-322 — opens the `HyperStackMaker` dialog."""
-        from pyfiji.ij1 import hyper_stack_maker                  # noqa: PLC0415
+        from pyfiji.ij1 import hyper_stack_maker
 
         hyper_stack_maker.HyperStackMaker().run("")               # :321
 

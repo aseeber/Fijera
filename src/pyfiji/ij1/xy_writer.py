@@ -181,13 +181,13 @@ def write_xy_coordinates(imp, path, *, line_separator: str | None = None) -> lis
     out: list[str] = []
     if sub_pixel_resolution(roi):                                  # :48
         xs, ys = roi.float_polygon()                               # :49
-        for x, y in zip(xs, ys):                                   # :50
+        for x, y in zip(xs, ys, strict=False):                                   # :50
             out.append(d2s(float(java_float(x)) * cal.pixel_width, 4) + "\t"    # :51
                        + d2s(float(java_float(y)) * cal.pixel_height, 4))
     else:
         xs, ys = roi.polygon()                                     # :53
         scaled = cal.scaled()                                      # :54
-        for x, y in zip(xs, ys):                                   # :55
+        for x, y in zip(xs, ys, strict=False):                                   # :55
             if scaled:                                             # :56
                 out.append(d2s(x * cal.pixel_width, 4) + "\t"      # :57
                            + d2s(y * cal.pixel_height, 4))

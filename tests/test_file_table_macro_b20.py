@@ -14,7 +14,6 @@ from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroError
 from pyfiji.ij1.macro_builtins_array_table import clear_named_tables
 from pyfiji.ij1.macro_runner import Macro_Runner
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent

@@ -24,12 +24,18 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 if str(REPO / "tools") not in sys.path:
     sys.path.insert(0, str(REPO / "tools"))
 
-import transformer_survey as survey                                  # noqa: E402
+import transformer_survey as survey
 
-from pyfiji.ij1 import (executer, image_processor, image_stack, macro,  # noqa: E402
-                        plugin_filter, shortfall, stack_processor, transformer)
-from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY8, GRAY16, GRAY32,  # noqa: E402
-                                   ImagePlus)
+from pyfiji.ij1 import (
+    executer,
+    image_processor,
+    image_stack,
+    macro,
+    plugin_filter,
+    stack_processor,
+    transformer,
+)
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 
 #: Read once. Every count below is derived from this list rather than typed twice.
 ROWS = survey.read_reference()
@@ -153,7 +159,7 @@ def test_the_rotations_ignore_the_selection_and_the_flips_do_not():
     the output then reports.
     """
     for specimen in survey.SPECIMEN_ORDER:
-        bits, h, w, _fills = survey.SPECIMENS[specimen]
+        _bits, h, w, _fills = survey.SPECIMENS[specimen]
         for door in ("rotateRight", "rotateLeft"):
             where = dict(group="roi", specimen=specimen, door=door)
             assert (value("out_w", **where), value("out_h", **where)) == (str(h), str(w))
@@ -413,8 +419,7 @@ def test_the_overlay_arm_refuses_by_name_and_nothing_without_an_overlay_reaches_
     `Overlay.translate` (`Overlay.java:196-199`, via `translate_double`) and installs
     the rotated overlay on `imp`.
     """
-    from pyfiji.ij1 import overlay as overlay_module
-    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1 import overlay as overlay_module, roi as roi_module
 
     plugin = transformer.Transformer()
     plugin.overlay = None

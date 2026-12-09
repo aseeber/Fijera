@@ -89,7 +89,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
-import macro_fork as mfk                                                        # noqa: E402
+import macro_fork as mfk
 
 EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
 ASSET = ROOT / "docs" / "wayfinder" / "recorded-defaults.tsv"
@@ -454,7 +454,7 @@ def write_plan(phase: str, directory: pathlib.Path | None = None,
     if smoke:
         head += (f"  SMOKE: {len(kept)} chosen of {len(rows)} rows, "
                  f"{len(rows) - len(kept)} dropped -- see SMOKE in recorded_defaults.py")
-    body = [head, f"#phase {phase}"] + [f"{label}\t{passes}" for label, passes in kept]
+    body = [head, f"#phase {phase}", *[f"{label}\t{passes}" for label, passes in kept]]
     path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
     return path
 

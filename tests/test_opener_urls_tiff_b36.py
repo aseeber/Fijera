@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import io
-import pathlib
 import struct
 import zipfile
 
@@ -13,7 +12,7 @@ from PIL import Image, ImageOps
 
 from pyfiji.ij1 import composite_image, editor, image_plus, macro, opener
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ArrayPlanes, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ImagePlus
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.editor import Editor
@@ -204,18 +203,18 @@ def test_open_png_using_url_error_branches_and_interlaced_refusal(served_urls, m
     assert opener.open_png_using_url("err.png", "http://x/err.png") is None
     assert any("socket reset" in line for line in IJ.logs)
 
-    # Interlaced PNG remains an honest NotTranscribed refusal and propagates through open_url.
-    buf = io.BytesIO()
-    im = Image.fromarray(np.zeros((4, 4), dtype=np.uint8))
-    from PIL import PngImagePlugin
-    info = PngImagePlugin.PngInfo()
-    im.save(buf, format="PNG", interlace=True, pnginfo=info)
-    # Pillow ignores interlace kwarg unless PNG encoder receives it; ensure Adam7 header byte if needed.
-    raw_png = bytearray(buf.getvalue())
-    raw_png[28] = 1  # IHDR interlace = 1
-    monkeypatch.setattr(opener, "url_bytes", lambda _u: bytes(raw_png))
-    with pytest.raises(NotTranscribed, match="interlaced"):
-        opener.open_url("http://x/adam7.png")
+    # Adam7 interlaced PNG now decodes cleanly (W1-4), while 16-bit RGB PNG remains an honest
+    # measured NotTranscribed refusal that propagates through open_url.
+    import pathlib
+
+    spec_dir = pathlib.Path(__file__).resolve().parents[1] / "docs" / "wayfinder" / "jdk-specimens"
+    monkeypatch.setattr(opener, "url_bytes", lambda _u: (spec_dir / "w-il-g8.png").read_bytes())
+    imp_il = opener.open_url("http://x/adam7.png")
+    assert imp_il is not None and (imp_il.width, imp_il.height) == (7, 5)
+
+    monkeypatch.setattr(opener, "url_bytes", lambda _u: (spec_dir / "w-rgb16.png").read_bytes())
+    with pytest.raises(NotTranscribed, match="16-bit"):
+        opener.open_url("http://x/rgb16.png")
 
 
 # ---------------------------------------------------------------------------

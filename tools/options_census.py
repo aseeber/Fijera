@@ -73,7 +73,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import io
 import pathlib
 import re
 import sys
@@ -207,7 +206,7 @@ def _read(name: str) -> list:
     p = DOCS / name
     if not p.exists():
         raise Refusal(f"missing committed table: {p}")
-    with io.open(p, encoding="utf-8", newline="") as fh:
+    with open(p, encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh, delimiter="\t"))
 
 
@@ -243,7 +242,7 @@ def bit_names() -> tuple:
     src = IJ_SRC / "Prefs.java"
     if not src.exists():
         return ({}, {})
-    text = io.open(src, encoding="utf-8").read()
+    text = open(src, encoding="utf-8").read()
 
     def block(first: str) -> dict:
         i = text.index(f"{first}=1<<0")
@@ -323,7 +322,7 @@ def findings() -> list:
     # ---- every specimen pair agrees on every column but `spec` and `ms`
     for arm in ARMS:
         A, B = T[f"{arm}.a"], T[f"{arm}.b"]
-        for ra, rb in zip(A, B):
+        for ra, rb in zip(A, B, strict=False):
             for col in ra:
                 if col in ("spec", "ms"):
                     continue
@@ -561,7 +560,7 @@ def findings() -> list:
     # ---- ij1's own restore list, read out of the jar's source when it is present
     src = IJ_SRC / "macro" / "Functions.java"
     if src.exists():
-        text = io.open(src, encoding="utf-8").read()
+        text = open(src, encoding="utf-8").read()
         body = text[text.index("\tvoid restoreSettings()"):]
         body = body[:body.index("\n\t}")]
         cap = text[text.index("\tvoid saveSettings()"):]

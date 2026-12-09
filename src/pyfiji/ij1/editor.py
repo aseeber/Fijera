@@ -389,7 +389,7 @@ def language_for(name):
     was — `Macro`, index 0, since `:155-157` adds them in order and AWT selects the first.
     The `break` is why this returns the **first** match and not the last.
     """
-    for language, extension in zip(LANGUAGES, EXTENSIONS):        # :327
+    for language, extension in zip(LANGUAGES, EXTENSIONS, strict=False):        # :327
         if name.endswith(extension):                              # :328
             return language                                       # :329
     return None
@@ -567,7 +567,7 @@ def position_window(screen, window):
     """
     global _xoffset, _yoffset, _n_windows
     screen_width, screen_height = screen
-    window_width, window_height = window
+    window_width, _window_height = window
     if window_width == 0:                                         # :265
         return None                                               # :266
     left = screen_width // 2 - window_width // 2                  # :267

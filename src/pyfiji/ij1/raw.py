@@ -123,7 +123,7 @@ class Raw:
         d.open_image()                                        # :20
 
 
-def open(file_path, fi):                                      # noqa: A001 — ij1's own name
+def open(file_path, fi):
     """open(String, FileInfo), Raw.java:24-31 — ij1's *"Opens the image at 'filePath' using
     the format specified by 'fi'."*
 

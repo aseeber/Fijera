@@ -6,7 +6,6 @@ import sys
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
@@ -14,10 +13,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-from pyfiji.ij1 import (  # noqa: E402
+from pyfiji.ij1 import (
     channel_arranger,
     color_picker,
-    color_processor,
     color_thresholder,
     composite_image,
     executer,
@@ -35,15 +33,15 @@ from pyfiji.ij1 import (  # noqa: E402
     slicer,
     toolbar,
 )
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus  # noqa: E402
-from pyfiji.ui import (  # noqa: E402
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
+from pyfiji.ui import (
     channel_arranger as ui_channel_arranger,
     color_picker as ui_color_picker,
     color_thresholder as ui_color_thresholder,
     lut_editor as ui_lut_editor,
 )
-from tests.recording_painter import RecordingPainter  # noqa: E402
+from tests.recording_painter import RecordingPainter
 
 
 @pytest.fixture(scope="module")

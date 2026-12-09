@@ -27,14 +27,13 @@ motivated the ticket.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import prose_pins as pp                                            # noqa: E402
+import prose_pins as pp
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -156,7 +155,7 @@ def test_the_past_tense_is_deliberately_not_checked():
 
 def test_the_present_tense_copulas_all_read():
     for copula in ("is", "reads", "holds", "=", "=="):
-        assert len(one("~ROWS~ %s 1278." % copula)) == 1, copula
+        assert len(one(f"~ROWS~ {copula} 1278.")) == 1, copula
 
 
 def test_a_copula_followed_by_now_still_reads():
@@ -171,7 +170,7 @@ def test_a_quantified_symbol_is_a_claim_about_the_value_at_it_not_about_it():
     are wrong with that match and this gate catches the general one.
     """
     for quantifier in ("every", "each", "any"):
-        assert one("with oldWidth == 0 %s ~CENTER~ is 234." % quantifier) == [], quantifier
+        assert one(f"with oldWidth == 0 {quantifier} ~CENTER~ is 234.") == [], quantifier
     assert len(one("~CENTER~ is 234.")) == 1
 
 
@@ -288,7 +287,7 @@ def test_the_defect_that_motivated_the_ticket_would_be_caught_again():
 
 def test_the_corrected_sentence_in_tree_closed_now_reads_the_live_value():
     """The fix is a claim the tool checks, not a number it cannot see — so it cannot rot."""
-    text = io.open(ROOT / "docs" / "wayfinder" / "tree-closed.md",
+    text = open(ROOT / "docs" / "wayfinder" / "tree-closed.md",
                    encoding="utf-8").read()
     assert "`ROWS_WITH_INSTALL` is **1286**" in text
     assert "`ROWS_WITH_INSTALL` stood at **1274**" in text
@@ -298,7 +297,7 @@ def test_the_two_no_class_sites_carry_no_number_any_more():
     """A count with no symbol beside it has no oracle, so #241 deleted both rather than
     updating them — the only fix that cannot go stale a third time."""
     for rel in ("docs/wayfinder/command-inventory.md", "tools/command_survey.py"):
-        text = io.open(ROOT / rel, encoding="utf-8").read()
+        text = open(ROOT / rel, encoding="utf-8").read()
         assert "105 rows have no class at all" not in text, rel
         assert "108 rows have no class at all" not in text, rel
         assert "resolved_rows" in text, rel

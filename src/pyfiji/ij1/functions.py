@@ -127,8 +127,7 @@ import math
 import re
 import sys
 
-from pyfiji.ij1 import java_math
-from pyfiji.ij1 import macro_constants as mc
+from pyfiji.ij1 import java_math, macro_constants as mc
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.variable import Variable
 
@@ -424,8 +423,8 @@ def _paste_string_from_clipboard() -> str:
 #: `NotTranscribed` from a stub and an id inside it does not. Two-way, which is the shape
 #: `docs/agents/testing-instruments.md` asks a declaration to have.
 BUILT_IDS = frozenset(
-    (mc.GET_PIXEL,) + tuple(_MATH1) + tuple(_MATH2)
-    + (mc.IS, mc.STACK, mc.NSLICES, mc.INDEX_OF, mc.STARTS_WITH, mc.ENDS_WITH,
+    (mc.GET_PIXEL, *_MATH1, *_MATH2,
+       mc.IS, mc.STACK, mc.NSLICES, mc.INDEX_OF, mc.STARTS_WITH, mc.ENDS_WITH,
        mc.PARSE_INT,
        mc.D2S, mc.SUBSTRING, mc.TO_LOWER_CASE, mc.TO_UPPER_CASE, mc.DIALOG,
        mc.GET_STRING, mc.GET_DIRECTORY, mc.GET_DIR, mc.GET_ARGUMENT, mc.FILE,
@@ -652,9 +651,11 @@ class Functions:
 
     def get_function_value(self, identifier: int) -> float:
         """`getFunctionValue`, `:196-249` — the `NUMERIC_FUNCTION` band."""
-        from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
-        from pyfiji.ij1 import macro_builtins_image_io as img_io
-        from pyfiji.ij1 import macro_builtins_str_math as str_math
+        from pyfiji.ij1 import (
+            macro_builtins_array_table as arr_tbl,
+            macro_builtins_image_io as img_io,
+            macro_builtins_str_math as str_math,
+        )
 
         if identifier == mc.GET_PIXEL:
             return self.get_pixel()
@@ -759,9 +760,11 @@ class Functions:
 
     def get_string_function(self, identifier: int) -> str:
         """`getStringFunction`, `:251-…` — the `STRING_FUNCTION` band."""
-        from pyfiji.ij1 import macro_builtins_array_table as arr_tbl
-        from pyfiji.ij1 import macro_builtins_image_io as img_io
-        from pyfiji.ij1 import macro_builtins_str_math as str_math
+        from pyfiji.ij1 import (
+            macro_builtins_array_table as arr_tbl,
+            macro_builtins_image_io as img_io,
+            macro_builtins_str_math as str_math,
+        )
 
         if identifier == mc.D2S:
             return self.d2s()
@@ -2427,10 +2430,9 @@ class Functions:
         `imp.updateAndDraw()` and `updateNeeded=false` at `:2039-2040` are the pair
         `update_display` above reads.
         """
-        from pyfiji.ij1 import image_processor
-        from pyfiji.ij1 import lut as lut_module
-
         import numpy as np
+
+        from pyfiji.ij1 import image_processor, lut as lut_module
 
         reds = self.get_first_array()
         greens = self.get_next_array()
@@ -2814,8 +2816,7 @@ class Functions:
 
     def set_active_channels(self, imp, channels: str) -> None:
         """`ImagePlus.setActiveChannels(String)`, `ImagePlus.java:368-380`, called at `:5413`."""
-        from pyfiji.ij1 import channels as channels_mod
-        from pyfiji.ij1 import composite_image
+        from pyfiji.ij1 import channels as channels_mod, composite_image
 
         if not imp.composite:                                     # ImagePlus.java:369-370
             return
@@ -2843,8 +2844,7 @@ class Functions:
 
     def toggle_channel(self, imp, channel: int) -> None:
         """`toggleChannel(ImagePlus, int)`, `:5538-5549`."""
-        from pyfiji.ij1 import channels as channels_mod
-        from pyfiji.ij1 import composite_image
+        from pyfiji.ij1 import channels as channels_mod, composite_image
 
         if not imp.composite:                                     # :5539-5540
             self.interp.error("Composite image required")
@@ -3043,7 +3043,7 @@ class Functions:
         normalized = prop_list.replace("\r\n", "\n").replace("\r", "\n")
         try:                                                      # :8287-8292
             parsed = prefs.parse_properties(normalized)
-        except Exception as exc:                                  # noqa: BLE001
+        except Exception as exc:
             self.interp.error(str(exc))
             return
         imp.props.update(parsed)
@@ -3907,9 +3907,19 @@ class Functions:
 
     def _settings_pairs(self):
         """All saved/restored fields (`:2914-2988`), as `(field, read, write)`."""
-        from pyfiji.ij1 import (analyzer, color_processor, file_saver, ij as ij_mod,
-                                image_converter, line, options, plot_window, prefs,
-                                roi, toolbar)
+        from pyfiji.ij1 import (
+            analyzer,
+            color_processor,
+            file_saver,
+            ij as ij_mod,
+            image_converter,
+            line,
+            options,
+            plot_window,
+            prefs,
+            roi,
+            toolbar,
+        )
 
         def _get_opt_bit(b):
             return prefs.bit(b)
@@ -4019,9 +4029,16 @@ class Functions:
 
     def set_option(self) -> None:
         """`setOption`, `:4704-4804` — all forty-one arms built."""
-        from pyfiji.ij1 import (analyzer, calibration, image_converter,
-                                image_processor, measurements, options,
-                                plot_window, prefs)
+        from pyfiji.ij1 import (
+            analyzer,
+            calibration,
+            image_converter,
+            image_processor,
+            measurements,
+            options,
+            plot_window,
+            prefs,
+        )
         from pyfiji.ij1.interpreter import _to_lower_us
 
         arg1 = self.get_first_string()                            # :4705
@@ -4717,7 +4734,6 @@ class Functions:
         (`:638-645`): an expandable array that grew its backing store answers with the
         elements it has, not with the slots.
         """
-        from pyfiji.ij1 import variable as variable_module
 
         self.interp.get_token()
         if (self.interp.token == mc.VARIABLE_FUNCTION
@@ -4824,8 +4840,7 @@ class Functions:
 
     def roi_manager(self) -> float:
         """`roiManager()`, `:3076-3151` — macro interface to `RoiManager`."""
-        from pyfiji.ij1 import executer
-        from pyfiji.ij1 import roi_manager as rm_module
+        from pyfiji.ij1 import executer, roi_manager as rm_module
         from pyfiji.ij1.interpreter import Interpreter
 
         cmd = self.get_first_string().lower()                     # :3077-3078
@@ -4905,8 +4920,7 @@ class Functions:
 
     def do_string(self) -> str | None:
         """`Functions.doString()`, `:4957-5098`."""
-        from pyfiji.ij1 import analyzer
-        from pyfiji.ij1 import macro_builtins_str_math as str_math
+        from pyfiji.ij1 import analyzer, macro_builtins_str_math as str_math
         from pyfiji.ij1.interpreter import _java_trim
 
         self.interp.get_token()                                   # :4958
@@ -5024,8 +5038,7 @@ class Functions:
 
     def do_ij(self) -> str | None:
         """`Functions.doIJ()`, `:6667-6700`."""
-        from pyfiji.ij1 import ij as ij_module
-        from pyfiji.ij1 import macro_builtins_str_math as str_math
+        from pyfiji.ij1 import ij as ij_module, macro_builtins_str_math as str_math
         from pyfiji.ij1.ij import IJ
 
         self.interp.get_token()                                   # :6668
@@ -5404,7 +5417,7 @@ class Functions:
         return None                                               # :4636
 
     @staticmethod
-    def register_extensions(extensions: "MacroExtension") -> None:
+    def register_extensions(extensions: MacroExtension) -> None:
         """`Functions.registerExtensions(MacroExtension)`, `Functions.java:5122-5135`."""
         from pyfiji.ij1 import options
         from pyfiji.ij1.ij import IJ
@@ -5469,7 +5482,7 @@ class MacroExtension:
         """`handleExtension(String, Object[])`, `MacroExtension.java:11`."""
         raise NotImplementedError
 
-    def get_extension_functions(self) -> list["ExtensionDescriptor"]:
+    def get_extension_functions(self) -> list[ExtensionDescriptor]:
         """`getExtensionFunctions()`, `MacroExtension.java:13`."""
         raise NotImplementedError
 
@@ -5487,7 +5500,7 @@ class ExtensionDescriptor:
         return self.arg_types
 
     @classmethod
-    def new_descriptor(cls, the_name: str, the_handler: MacroExtension, *types) -> "ExtensionDescriptor":
+    def new_descriptor(cls, the_name: str, the_handler: MacroExtension, *types) -> ExtensionDescriptor:
         """`ExtensionDescriptor.newDescriptor`, `ExtensionDescriptor.java:16-52`."""
         if len(types) == 1 and isinstance(types[0], (list, tuple)):
             arg_types = [int(t) for t in types[0]]                # :17-20, :46-49

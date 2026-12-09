@@ -39,7 +39,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import static_writers as sw                                       # noqa: E402
+import static_writers as sw
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -428,7 +428,7 @@ def test_no_snapshot_key_of_the_reference_records_any_of_these_statics(entries):
 
 def test_the_precondition_already_resets_one_classs_statics_by_reflection():
     """What makes the reset bounded rather than unbounded: the mechanism is already in `reset()`."""
-    text = io.open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
+    text = open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
     assert "resetWindowCascade" in text
     assert "xbase" in text and "getDeclaredField" in text
 
@@ -539,7 +539,7 @@ def test_the_shadow_check_removes_exactly_the_two_writes_that_do_not_happen():
     not as a shadow finding, which is the one that says why."""
     body = sw.sources()["Thresholder"]
     for line in (183, 184):
-        pos = sw._site_offset(body, {"site": "Thresholder.java:%d" % line})
+        pos = sw._site_offset(body, {"site": f"Thresholder.java:{line}"})
         field = "fill1" if line == 183 else "fill2"
         assert sw._shadowed(body, field, pos), line
     # The static exists, so this is shadowing and not a missing field.
@@ -564,7 +564,7 @@ def test_an_escaping_write_nothing_has_ruled_is_a_finding(monkeypatch):
     monkeypatch.setattr(sw, "AUTHORED", thinner)
     assert "authored" in tags()
     # And the placeholder is legal but loud, so nothing ships a quiet wrong answer.
-    row = [e for e in sw.build() if e["target"] == "Prefs.intelByteOrder"][0]
+    row = next(e for e in sw.build() if e["target"] == "Prefs.intelByteOrder")
     assert row["verdict"] in sw.VERDICTS
     assert "NOTHING HAS RULED THIS" in row["instead"]
 

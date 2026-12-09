@@ -33,16 +33,22 @@ WHAT THAT LEAVES OPEN, deliberately and by name:
   raw sample, so a colour image reads `value=4283782485`. Wrong, visible, and a
   different transcription — `getValueAsString` carries the calibration function with it.
 """
-from dataclasses import replace
 import math
+from dataclasses import replace
 
 import numpy as np
 from PySide6.QtCore import QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPen, QPixmap, QPolygon
 from PySide6.QtWidgets import QWidget
 
-from pyfiji.ij1 import awt_listener, image_canvas, image_plus, roi, wand_tool_options
-from pyfiji.ij1 import toolbar as image_canvas_toolbar
+from pyfiji.ij1 import (
+    awt_listener,
+    image_canvas,
+    image_plus,
+    roi,
+    toolbar as image_canvas_toolbar,
+    wand_tool_options,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ui import awt_events
 from pyfiji.ui.awt_events import dispatch
@@ -507,7 +513,7 @@ class Canvas(QWidget):
     def _paint_point_roi(self, qp, sel, sx, sy, mag, color):
         xs = sel.xs if sel.xs else (sel.x,)
         ys = sel.ys if sel.ys else (sel.y,)
-        for px, py in zip(xs, ys):
+        for px, py in zip(xs, ys, strict=False):
             cx = image_canvas.screen_x(sx, px, mag)
             cy = image_canvas.screen_x(sy, py, mag)
             qp.drawLine(cx - 4, cy, cx + 4, cy)
@@ -521,7 +527,7 @@ class Canvas(QWidget):
             return
         qpts = [QPoint(image_canvas.screen_x(sx, px, mag),
                        image_canvas.screen_x(sy, py, mag))
-                for px, py in zip(pts_x, pts_y)]
+                for px, py in zip(pts_x, pts_y, strict=False)]
         poly = QPolygon(qpts)
         closed = (sel.type in (roi.POLYGON, roi.FREEROI, roi.TRACED_ROI)
                   and sel.state != roi.CONSTRUCTING)
@@ -853,7 +859,7 @@ class Canvas(QWidget):
                     return
                 self.imp.roi = replace(
                     roi.polygon_roi_from_points(
-                        xs + (ox_i,), ys + (oy_i,), roi.POLYGON,
+                        (*xs, ox_i), (*ys, oy_i), roi.POLYGON,
                     ),
                     state=roi.CONSTRUCTING,
                 )

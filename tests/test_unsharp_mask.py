@@ -29,12 +29,17 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import unsharp_mask_survey as ums                                    # noqa: E402
+import unsharp_mask_survey as ums
 
-from pyfiji.ij1 import executer, gaussian_blur, image_plus            # noqa: E402
-from pyfiji.ij1 import image_processor, plugin_filter, unsharp_mask   # noqa: E402
-from pyfiji.ij1.image_plus import NO_THRESHOLD                        # noqa: E402
-from pyfiji.ij1.image_processor import Plane                          # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    gaussian_blur,
+    image_plus,
+    image_processor,
+    plugin_filter,
+    unsharp_mask,
+)
+from pyfiji.ij1.image_processor import Plane
 
 REF = ums.read_reference()
 ENV = ums.read_env()
@@ -261,8 +266,7 @@ def test_the_runner_hands_the_filter_the_snapshot_it_takes_in_the_float_arm():
     specimens whose roi spans the image: `sharpen_float` would raise instead, so the
     failure would read as a crash rather than as a dropped argument.
     """
-    from pyfiji.ij1 import macro
-    from pyfiji.ij1 import plugin_filter_runner as pfr
+    from pyfiji.ij1 import macro, plugin_filter_runner as pfr
     from pyfiji.ij1.window_manager import WindowManager
 
     seen = []
@@ -479,8 +483,7 @@ def test_a_macro_moves_the_remembered_defaults_because_nothing_guards_the_assign
         class copies into its statics only when `options` is `None`, so a macro leaves its
         remembered sigma alone and a macro here does not.
     """
-    from pyfiji.ij1 import macro
-    from pyfiji.ij1 import plugin_filter_runner as pfr
+    from pyfiji.ij1 import macro, plugin_filter_runner as pfr
     from pyfiji.ij1.window_manager import WindowManager
 
     imp = image_plus.ImagePlus.from_array("s", ums.build("plain8").copy())

@@ -143,13 +143,24 @@ from __future__ import annotations
 import copy
 import math
 
-from pyfiji.ij1 import (canvas_resizer, composite_image, generic_dialog, image_plus,
-                        image_processor, image_stack, macro, overlay as overlay_mod,
-                        prefs, recorder, roi_decoder, toolbar)
+from pyfiji.ij1 import (
+    canvas_resizer,
+    composite_image,
+    generic_dialog,
+    image_plus,
+    image_processor,
+    image_stack,
+    macro,
+    overlay as overlay_mod,
+    prefs,
+    recorder,
+    roi_decoder,
+    toolbar,
+)
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.roi import COMPOSITE, RECTANGLE, Roi
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `Duplicator.java:22-24` — three private statics that survive between clicks, and the
@@ -355,7 +366,7 @@ class Duplicator:
         command by ADR 0008's protocol, and a second method name would put this class outside
         it.
         """
-        if isinstance(imp, str) or imp is None and not args:
+        if isinstance(imp, str) or (imp is None and not args):
             return self.run_command(imp if isinstance(imp, str) else "")
         if not args:
             return self.run_image(imp)

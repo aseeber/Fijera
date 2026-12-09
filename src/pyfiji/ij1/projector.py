@@ -85,12 +85,24 @@ import math
 
 import numpy as np
 
-from pyfiji.ij1 import (channel_splitter, composite_image, concatenator, duplicator,
-                        generic_dialog, hyper_stack_converter, ij as ij_module, image_plus,
-                        image_processor, image_stack, new_image, prefs, rank_filters,
-                        rgb_stack_merge)
+from pyfiji.ij1 import (
+    channel_splitter,
+    composite_image,
+    concatenator,
+    duplicator,
+    generic_dialog,
+    hyper_stack_converter,
+    ij as ij_module,
+    image_plus,
+    image_processor,
+    image_stack,
+    new_image,
+    prefs,
+    rank_filters,
+    rgb_stack_merge,
+)
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8
 
 #: `showProgress:836-839` and the four `IJ.showProgress`/`IJ.showStatus` calls that reach it
 #: — **a divergence and not an absence**, which is why it is a sentence here rather than a
@@ -722,7 +734,7 @@ class Projector:
         if neg_inc:                                                  # :300
             self.angle_inc = -self.angle_inc
 
-        ip = imp.processor()                                         # :302
+        _ip = imp.processor()                                        # :302
         r = _processor_roi(imp)                                      # :303
         self.left = r[0]                                             # :304
         self.top = r[1]                                              # :305

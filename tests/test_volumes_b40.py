@@ -1,7 +1,6 @@
 """Comprehensive tests for `pyfiji.ext.volumes` (B40-4)."""
 from __future__ import annotations
 
-import math
 import os
 import pathlib
 import subprocess
@@ -12,7 +11,7 @@ import pytest
 
 from pyfiji.ext import volumes
 from pyfiji.ij1.calibration import Calibration
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, GRAY32, GRAY8, ArrayPlanes, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import grayscale
 
 

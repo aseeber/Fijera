@@ -31,9 +31,8 @@ from __future__ import annotations
 
 import csv
 import math
-import re
 import pathlib
-import struct
+import re
 import sys
 import threading
 
@@ -41,15 +40,23 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import new_image_survey as ns                                        # noqa: E402
+import new_image_survey as ns
 
-from pyfiji.ij1 import byte_processor, color_processor, image_plus    # noqa: E402
-from pyfiji.ij1 import image_processor                                # noqa: E402
-from pyfiji.ij1 import image_stack, java_random, macro, new_image     # noqa: E402
-from pyfiji.ij1 import prefs, short_processor, strict_math            # noqa: E402
-from pyfiji.ij1 import ij as ij_module                               # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
+from pyfiji.ij1 import (
+    byte_processor,
+    color_processor,
+    ij as ij_module,
+    image_plus,
+    image_processor,
+    image_stack,
+    java_random,
+    macro,
+    new_image,
+    prefs,
+    short_processor,
+    strict_math,
+)
+from pyfiji.ij1.ij import IJ
 
 REF = ns.read_rows(ns.REFERENCE)
 DLG = ns.read_rows(ns.DIALOG)
@@ -1189,21 +1196,38 @@ def test_every_refusal_names_its_ij1_lines():
     reason is a guess can cost more coverage than the thing it refused**, because nobody
     re-examines a gap that has a confident sentence attached.
     """
-    with pytest.raises(NotTranscribed, match=r"fillNoiseInt \(:265-271\)"):
-        new_image.create_image("n", 4, 3, 1, 24,
-                               new_image.FILL_NOISE | new_image.SIGNED_INT)
-    # **`createStack`'s own IntProcessor noise arm (`:101-102`) is reached only from outside.**
-    # `createIntImage` refuses its *first* plane before `createStack` runs, so the stack arm is
-    # unreachable through `create_image` — a shadowed refusal, and the reason this drives
-    # `create_stack` directly rather than asserting through the door (`CONTEXT.md`'s
-    # fortieth caution about a guard standing in front of the line it appears to protect).
+    # **Three of the five are now withdrawn too, by batch 2026-12-09 (W1-W3).**
+    # `NewImage.fillNoiseInt` (`NewImage.java:265-271`), `createStack`'s IntProcessor noise
+    # arm (`NewImage.java:101-102`) and `HyperStackMaker.labelHyperstack` were transcribed,
+    # so what used to be three `pytest.raises` blocks is three positive assertions. The
+    # citations stay because the arm each one covers is still the arm under test.
+    signed_noise = new_image.create_image("n", 4, 3, 1, 24,
+                                          new_image.FILL_NOISE | new_image.SIGNED_INT)
+    px = signed_noise.plane()
+    # `fillNoiseInt` writes a full 32-bit `Random.nextInt()` per pixel, so the plane is an
+    # int-width buffer and not the 8-bit-per-channel RGB the same `24` bit depth means
+    # without `SIGNED_INT`.
+    assert px.dtype.itemsize == 4
+    assert px.shape == (3, 4)
+    assert len(np.unique(px)) > 1, "an unseeded nextInt() stream does not repeat over 12 px"
     plane = np.zeros((3, 4), dtype=np.uint32)
     imp = image_plus.ImagePlus("i", plane)
-    with pytest.raises(NotTranscribed, match=r"createStack's IntProcessor noise arm"):
-        new_image.create_stack(imp, plane, 2, new_image.RGB_TYPE,
-                               new_image.FILL_NOISE | new_image.SIGNED_INT)
-    with pytest.raises(NotTranscribed, match=r"labelHyperstack"):
-        IJ.create_image_hyperstack("t", "8-bit label", 4, 3, 1, 2, 1)
+    assert new_image.create_stack(imp, plane, 2, new_image.RGB_TYPE,
+                                  new_image.FILL_NOISE | new_image.SIGNED_INT) is True
+    assert imp.image_stack_size() == 2
+    # Slice 1 is the caller's own (zeroed) plane and only slice 2 onward is drawn — the
+    # "noise is drawn per slice" reading in `create_stack`'s own docstring.
+    assert imp.plane(z=1).max() == 0
+    assert imp.plane(z=2).dtype.itemsize == 4
+    assert len(np.unique(imp.plane(z=2))) > 1
+    labelled = IJ.create_image_hyperstack("t", "8-bit label", 4, 3, 1, 2, 1)
+    # `labelHyperstack` labels every plane `"c,z,t"` **with the quotes**, and draws a
+    # `TextRoi` per plane into the overlay rather than into the pixels.
+    stack = labelled._stack
+    assert [stack.get_slice_label(i + 1) for i in range(2)] == ['"1,1,1"', '"1,2,1"']
+    assert len(labelled.overlay) == 2
+    assert [roi.text for roi in labelled.overlay] == ["0001", "0002"]
+    assert labelled.plane(z=1).max() == 0, "the label is an overlay, not ink"
 
 
 def test_the_five_preference_keys_are_persisted_at_both_ends():

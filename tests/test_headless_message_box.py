@@ -27,9 +27,8 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-from pyfiji.ij1 import ij as ij_module, macro, text_window       # noqa: E402
-from pyfiji.ij1.ij import IJ                                     # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                  # noqa: E402
+from pyfiji.ij1 import ij as ij_module, macro, text_window
+from pyfiji.ij1.ij import IJ
 
 #: The method this file is about, assembled at run time so the file is not its own first hit
 #: for `claim_audit`'s dotted-name lift or for any sweep over refusal prose.

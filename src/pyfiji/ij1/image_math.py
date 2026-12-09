@@ -69,8 +69,13 @@ from __future__ import annotations
 import numpy as np
 
 from pyfiji.ij1 import image_plus, image_processor
-from pyfiji.ij1.plugin_filter import (DOES_ALL, KEEP_PREVIEW, PARALLELIZE_STACKS,
-                                      SUPPORTS_MASKING)
+from pyfiji.ij1.plugin_filter import (
+    DOES_ALL,
+    DONE,
+    KEEP_PREVIEW,
+    PARALLELIZE_STACKS,
+    SUPPORTS_MASKING,
+)
 
 #: `ImageMath.java:11` — the preference key the `macro` arm's default comes out of, and the
 #: one it writes back to at `:257`. Transcribed as a name because the arm that uses it is not
@@ -1038,8 +1043,7 @@ class ImageMath:
         Returns a new `Plane`, where ij1 mutates `ip`'s array — `run`'s own contract, and
         the reason the two output buffers below are explicit rather than aliased.
         """
-        from pyfiji.ij1 import image_plus
-        from pyfiji.ij1 import prefs
+        from pyfiji.ij1 import image_plus, prefs
         from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.interpreter import Interpreter
         from pyfiji.ij1.java_math import cast_int
@@ -1376,7 +1380,7 @@ class ImageMath:
         # `showDialog` runs from `:436` to `:463` without opening anything and returns
         # `IJ.setupDialog`. The `gd!=null` half of the next test is what lets that happen.
         if self.gd is not None and self.gd.was_canceled:       # :463
-            return plugin_filter.DONE                         # :464
+            return DONE                                       # :464
         if interactive:                                       # :466-474
             LAST_ADD_VALUE = self.add_value                   # :467
             LAST_MUL_VALUE = self.mul_value                   # :468

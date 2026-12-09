@@ -313,8 +313,7 @@ def make_image(name: str):
     images it was given** — a shared specimen would make the second case of a group measure
     the first case's leftovers.
     """
-    from pyfiji.ij1 import composite_image, image_plus, image_stack
-    from pyfiji.ij1 import lut as lut_mod
+    from pyfiji.ij1 import composite_image, image_plus, image_stack, lut as lut_mod
     s = SPECIMENS[name]
     image_type = {8: image_plus.GRAY8, 16: image_plus.GRAY16, 32: image_plus.GRAY32,
                   24: image_plus.COLOR_RGB}[s["bits"]]
@@ -609,9 +608,9 @@ def _field_answer(door: str, name: str) -> str:
     """The `fields` group: one field initialiser per row, as Nashorn prints it."""
     from pyfiji.ij1 import concatenator
     if door == "static":
-        return {"all_option": concatenator._all_option,
+        return ({"all_option": concatenator._all_option,
                 "keep_option": concatenator._keep_option,
-                "im4D_option": concatenator._im4d_option}[name] and "true" or "false"
+                "im4D_option": concatenator._im4d_option}[name] and "true") or "false"
     conc = concatenator.Concatenator()
     values = {"pluginName": conc.plugin_name, "maxEntries": conc.max_entries,
               "newtitle": conc.newtitle, "im4D": conc.im4d, "keep": conc.keep,

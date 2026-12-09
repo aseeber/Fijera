@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -30,7 +30,7 @@ from pyfiji.ij1 import (
     yes_no_cancel_dialog,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import GRAY8, ImagePlus
+from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroCanceled, MacroError
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager

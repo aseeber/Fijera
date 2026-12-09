@@ -41,8 +41,7 @@ import pathlib
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import (composite_image, lut as lut_mod, opener,
-                        pgm_reader, prefs, shortfall)
+from pyfiji.ij1 import composite_image, lut as lut_mod, opener, pgm_reader, prefs, shortfall
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 
 WAYFINDER = pathlib.Path(__file__).resolve().parents[1] / "docs" / "wayfinder"
@@ -319,6 +318,7 @@ def test_the_lzw_specimens_decode_to_fijis_digest():
 def test_multipage_and_stream_lzw_tiffs_decode_every_slice_in_order(tmp_path):
     """Multi-page LZW TIFFs and BytesIO streams decode each frame in order."""
     import io
+
     from PIL import Image
 
     source = np.load(COMPR / "source.npy")

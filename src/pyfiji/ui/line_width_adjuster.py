@@ -125,7 +125,7 @@ class LineWidthAdjusterWindow(PlugInFrame):
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(0)
         for column, (widget, (left, right)) in enumerate(
-                zip((self.slider, self.text, self.checkbox), INSETS)):
+                zip((self.slider, self.text, self.checkbox), INSETS, strict=False)):
             grid.addWidget(widget, 0, column)              # :52, :59, :65
             grid.setColumnMinimumWidth(column, widget.sizeHint().width() + left + right)
         grid.setColumnMinimumWidth(

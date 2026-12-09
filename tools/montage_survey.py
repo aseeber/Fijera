@@ -478,8 +478,7 @@ def _drive(row: dict[str, str]) -> dict:
 
 def _drive_statics(row: dict[str, str]) -> dict:
     on_path()
-    from pyfiji.ij1 import montage_maker as mm
-    from pyfiji.ij1 import toolbar
+    from pyfiji.ij1 import montage_maker as mm, toolbar
 
     _reset()
     out = {"outcome": "OK"}

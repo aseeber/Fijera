@@ -39,12 +39,12 @@ import zlib
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
-import writer_survey as survey                                       # noqa: E402
+import command_survey as cs
+import writer_survey as survey
 
-from pyfiji.ij1 import executer, macro, zip_output_stream as zos     # noqa: E402
-from pyfiji.ij1.file_saver import FileSaver                          # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import executer, macro, zip_output_stream as zos
+from pyfiji.ij1.file_saver import FileSaver
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "io" / "FileSaver.java"
@@ -481,7 +481,7 @@ def test_the_committed_digest_is_this_ports_archive_with_fijis_clock_in_it(which
                 for part in dict(cs.cell_keys(ROW["after_" + which]))["files"].split(";"))
     assert f"{len(rebuilt)}:{hashlib.sha256(rebuilt).hexdigest()[:8]}" == fiji["o.tif.zip"]
     assert zos.dos_time_parts(stamp) == parts
-    assert zos.java_to_dos_time(time.mktime(parts + (0, 0, -1)) * 1000.0) == stamp
+    assert zos.java_to_dos_time(time.mktime((*parts, 0, 0, -1)) * 1000.0) == stamp
 
 
 def test_this_port_puts_the_clock_where_ij1_puts_it_and_nowhere_else():
@@ -500,7 +500,7 @@ def test_this_port_puts_the_clock_where_ij1_puts_it_and_nowhere_else():
         buf = io.BytesIO()
         stream = zos.ZipOutputStream(buf)
         entry = zos.ZipEntry("o.tif")
-        entry.set_time(time.mktime(when + (0, 0, -1)) * 1000.0)
+        entry.set_time(time.mktime((*when, 0, 0, -1)) * 1000.0)
         stream.put_next_entry(entry)
         stream.write(content)
         stream.finish()

@@ -1,7 +1,6 @@
 """End-to-end parity tests for Batch 39 Layer-B exports in `pyfiji.api` (B39-7)."""
 from __future__ import annotations
 
-import importlib
 import inspect
 import json
 import math

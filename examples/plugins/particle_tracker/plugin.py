@@ -203,7 +203,7 @@ def link_tracks(
         cand_m, cand_k = np.nonzero(dists <= max_disp)
         pairs = sorted(
             (float(dists[m, k]), int(m), int(k))
-            for m, k in zip(cand_m.tolist(), cand_k.tolist())
+            for m, k in zip(cand_m.tolist(), cand_k.tolist(), strict=False)
         )
 
         matched_m: set[int] = set()

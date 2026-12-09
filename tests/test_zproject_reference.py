@@ -32,7 +32,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import zproject_survey as zs                                       # noqa: E402
+import zproject_survey as zs
 
 REF = zs.read_reference()
 SRC = zs.read_source()

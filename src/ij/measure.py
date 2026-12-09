@@ -8,12 +8,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from pyfiji.ij1 import analyzer as _ij1_analyzer
-from pyfiji.ij1 import calibration as _ij1_calibration
-from pyfiji.ij1 import measurements as _ij1_measurements
-from pyfiji.ij1 import results_table as _ij1_rt
-
 from ij._wrap import _Wrapper, unwrap, wrap_results_table
+from pyfiji.ij1 import (
+    analyzer as _ij1_analyzer,
+    calibration as _ij1_calibration,
+    measurements as _ij1_measurements,
+    results_table as _ij1_rt,
+)
 
 
 class Measurements:
@@ -101,15 +102,15 @@ class ResultsTable(_Wrapper):
         super().__init__(_ij1_rt.ResultsTable(n_rows))
 
     @staticmethod
-    def getResultsTable() -> "ResultsTable":
+    def getResultsTable() -> ResultsTable:
         return wrap_results_table(_ij1_analyzer.get_results_table())
 
     @staticmethod
-    def open(path: str) -> "ResultsTable | None":
+    def open(path: str) -> ResultsTable | None:
         return wrap_results_table(_ij1_rt.ResultsTable.open(path))
 
     @staticmethod
-    def open2(path: str) -> "ResultsTable | None":
+    def open2(path: str) -> ResultsTable | None:
         return wrap_results_table(_ij1_rt.ResultsTable.open2(path))
 
     def incrementCounter(self) -> None:
@@ -188,7 +189,7 @@ class ResultsTable(_Wrapper):
     def saveAs(self, path: str) -> None:
         self._inner.save_as(path)
 
-    def clone(self) -> "ResultsTable":
+    def clone(self) -> ResultsTable:
         return wrap_results_table(self._inner.clone())
 
     def setPrecision(self, precision: int) -> None:
@@ -384,10 +385,10 @@ class Calibration(_Wrapper):
     def disableDensityCalibration(self) -> None:
         self._inner.disable_density_calibration()
 
-    def copy(self) -> "Calibration":
+    def copy(self) -> Calibration:
         return Calibration._from_inner(self._inner.copy())
 
-    def equals(self, cal: "Calibration | None") -> bool:
+    def equals(self, cal: Calibration | None) -> bool:
         return self._inner.equals(unwrap(cal))
 
 

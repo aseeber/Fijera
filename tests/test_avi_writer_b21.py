@@ -155,7 +155,7 @@ def test_uncompressed_png_and_jpeg_headers_fourcc_and_idx1(tmp_path):
     assert len(info_none["frames"]) == 3
     assert len(info_none["idx1"]) == 3
     for (fourcc, payload, rel_off), (ckid, flags, idx_off, idx_len) in zip(
-        info_none["frames"], info_none["idx1"]
+        info_none["frames"], info_none["idx1"], strict=False
     ):
         assert fourcc == b"00db"
         assert ckid == b"00db"
@@ -188,7 +188,7 @@ def test_uncompressed_png_and_jpeg_headers_fourcc_and_idx1(tmp_path):
     assert info_png["bi_clr_used"] == 0
     assert len(info_png["frames"]) == 3
     for i, ((fourcc, payload, rel_off), (ckid, flags, idx_off, idx_len)) in enumerate(
-        zip(info_png["frames"], info_png["idx1"])
+        zip(info_png["frames"], info_png["idx1"], strict=False)
     ):
         assert fourcc == b"00dc"
         assert ckid == b"00dc"
@@ -214,7 +214,7 @@ def test_uncompressed_png_and_jpeg_headers_fourcc_and_idx1(tmp_path):
     assert info_jpg["bi_size_image"] == 19 * 17 * 3
     assert len(info_jpg["frames"]) == 3
     for i, ((fourcc, payload, rel_off), (ckid, flags, idx_off, idx_len)) in enumerate(
-        zip(info_jpg["frames"], info_jpg["idx1"])
+        zip(info_jpg["frames"], info_jpg["idx1"], strict=False)
     ):
         assert fourcc == b"00dc"
         assert ckid == b"00dc"

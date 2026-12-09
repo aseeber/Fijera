@@ -5,8 +5,11 @@ Batch 29 (`B29-2`) and Batch 30 (`B30-1`) transcription of `Functions.fit()`
 together with the `Plot` helpers for `Plot.showValues`/`showValuesWithLabels`
 (`Plot.java:3823-4015`, `PlotWindow.java:767-775`).
 
-All `Plot.*` macro subcommands are wired except `makeHighResolution` (fractional font
-scaling refused per `#18`).
+Every `Plot.*` macro subcommand is wired, `makeHighResolution` included
+(`Functions.java:2666-2678` -> `Plot.make_high_resolution`). A scale whose product with
+the plot's font size has no measured row in `glyph_pixels.txt` still raises from
+`plot.sc_font` under `#18`, which is a *size* refusal and no longer a member refusal:
+this module has no `NotTranscribed` of its own.
 """
 from __future__ import annotations
 
@@ -15,9 +18,7 @@ import re
 
 import numpy as np
 
-from pyfiji.ij1 import java_math
-from pyfiji.ij1 import macro_constants as mc
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1 import java_math, macro_constants as mc
 from pyfiji.ij1.variable import Variable
 
 #: `Functions.plotID` (`Functions.java:37`) — ID of the last shown `PlotWindow`.
@@ -35,19 +36,13 @@ def _jint(v: float) -> int:
     return java_math.cast_int(v)
 
 
-def _refuse_plot_member(member: str, detail: str) -> None:
-    """Raise `NotTranscribed` naming an unbuilt `Plot.*` subcommand."""
-    raise NotTranscribed(f"`Plot.{member}` ({detail}) is not transcribed in PyFiji")
-
-
 # ---------------------------------------------------------------------------
 # Fit.* (`Functions.fit`, `Functions.java:5900-6025`)
 # ---------------------------------------------------------------------------
 
 def do_fit(func) -> float:
     """`Functions.fit()`, `Functions.java:5900-5947` — `Fit.<member>`."""
-    from pyfiji.ij1 import curve_fitter
-    from pyfiji.ij1 import fitter as fitter_mod
+    from pyfiji.ij1 import curve_fitter, fitter as fitter_mod
 
     func.interp.get_token()                                       # :5901
     if func.interp.token != ord('.'):                             # :5902
@@ -267,10 +262,7 @@ def do_plot(func) -> float:
             current_plot.update_image()                           # :2253
         return float("nan")                                       # :2254
     if name == "makeHighResolution":                              # :2255
-        _refuse_plot_member(
-            "makeHighResolution",
-            "Plot.makeHighResolution, Plot.java / Functions.java:2255-2256",
-        )
+        return _make_high_resolution(func, current_plot)          # :2256
     if name == "setColor":                                        # :2257
         return _set_plot_color(func, current_plot)                # :2258
     if name == "setBackgroundColor":                              # :2259-2260
@@ -355,9 +347,7 @@ def do_plot(func) -> float:
 
 def _get_plot_values(func) -> float:
     """`Functions.getPlotValues()`, `Functions.java:2348-2391`."""
-    from pyfiji.ij1 import histogram_window
-    from pyfiji.ij1 import plot as plot_mod
-    from pyfiji.ij1 import plot_window
+    from pyfiji.ij1 import histogram_window, plot as plot_mod, plot_window
 
     xvar = func.get_first_array_variable()                        # :2349
     yvar = func.get_last_array_variable()                         # :2350
@@ -400,8 +390,7 @@ def _get_plot_values(func) -> float:
 
 def _show_plot_values(func, use_labels: bool) -> float:
     """`Functions.showPlotValues(boolean)`, `Functions.java:2393-2412`."""
-    from pyfiji.ij1 import plot as plot_mod
-    from pyfiji.ij1 import plot_window
+    from pyfiji.ij1 import plot as plot_mod, plot_window
 
     title = "Results"                                             # :2394
     if func.interp.next_token() == ord('('):                      # :2395
@@ -553,6 +542,28 @@ def _get_plot_frame_bounds(func, plot_obj) -> float:
     func.get_next_variable().set_value(float(width))              # :2661
     func.get_last_variable().set_value(float(height))             # :2662
     return float("nan")                                           # :2663
+
+
+def _make_high_resolution(func, plot_obj) -> float:
+    """`Functions.makeHighResolution(Plot)`, `Functions.java:2666-2678`.
+
+    The third argument is optional and is read as a *string of options*, not a boolean:
+    only the substring `"disable"` is looked for, so `"disable antialiasing"` and
+    `"DISABLED"` both turn antialiased text off and anything else leaves it on.
+    `showIt` is hard-coded `true` at `:2676` — the macro call always opens a window.
+    """
+    title = func.get_first_string()                               # :2667
+    scale = func.get_next_arg()                                   # :2668
+    antialiased_text = True                                       # :2669
+    if func.interp.next_token() != ord(')'):                      # :2670
+        options = func.get_last_string().lower()                  # :2671
+        if "disable" in options:                                  # :2672
+            antialiased_text = False                              # :2673
+    else:
+        func.interp.get_right_paren()                             # :2675
+    plot_obj.make_high_resolution(                                # :2676
+        title, float(np.float32(scale)), antialiased_text, True)
+    return float("nan")                                           # :2677
 
 
 def _add_to_plot(func, current_plot) -> float:
@@ -869,8 +880,7 @@ def _replace_spaces_etc(s: str | None) -> str | None:
 
 def _get_precision(values) -> int:
     """`Plot.getPrecision(float[])`, `Plot.java:3990-4015`."""
-    from pyfiji.ij1 import analyzer, measurements
-    from pyfiji.ij1 import plot as plot_mod
+    from pyfiji.ij1 import analyzer, measurements, plot as plot_mod
 
     set_digits = analyzer.get_precision()                         # :3991
     meas = analyzer.get_measurements()                            # :3992

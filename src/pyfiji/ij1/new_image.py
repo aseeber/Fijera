@@ -87,10 +87,16 @@ import time
 
 import numpy as np
 
-from pyfiji.ij1 import (byte_processor, color_processor, float_processor, image_processor,
-                        image_stack, short_processor)
+from pyfiji.ij1 import (
+    byte_processor,
+    color_processor,
+    float_processor,
+    image_processor,
+    image_stack,
+    java_random,
+    short_processor,
+)
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import ImagePlus
 
 # ---------------------------------------------------------------------------
@@ -207,7 +213,7 @@ def get_size(width: int, height: int) -> int:
 # implementation is, so a divergence between two of them is structural.
 # ---------------------------------------------------------------------------
 
-def create_byte_image(title, width, height, slices, options) -> "ImagePlus | None":
+def create_byte_image(title, width, height, slices, options) -> ImagePlus | None:
     """createByteImage, NewImage.java:135-169 — 8-bit, and the plainest of the five.
 
         case FILL_WHITE: for (i) pixels[i] = (byte)255;
@@ -276,7 +282,7 @@ def _fill_noise_byte(pixels: np.ndarray) -> np.ndarray:
     return byte_processor.noise(byte_processor.add(pixels, 127), 31)   # :172-173
 
 
-def create_short_image(title, width, height, slices, options) -> "ImagePlus | None":
+def create_short_image(title, width, height, slices, options) -> ImagePlus | None:
     """createShortImage, NewImage.java:274-307 — 16-bit, and **white is an inverted LUT**.
 
         case FILL_WHITE: case FILL_BLACK: break;
@@ -357,7 +363,7 @@ def _fill_noise_short(pixels: np.ndarray):
     return short_processor.noise(short_processor.add(pixels, 32767), 7940)   # :310-311
 
 
-def create_float_image(title, width, height, slices, options) -> "ImagePlus | None":
+def create_float_image(title, width, height, slices, options) -> ImagePlus | None:
     """createFloatImage, NewImage.java:322-356 — 32-bit, and **the one fill that keeps its own
     range**.
 
@@ -419,7 +425,7 @@ def _float_ramp(width: int) -> np.ndarray:
     return float_processor.java_float(i * 1.0 / width)
 
 
-def create_rgb_image(title, width, height, slices, options) -> "ImagePlus | None":
+def create_rgb_image(title, width, height, slices, options) -> ImagePlus | None:
     """createRGBImage, NewImage.java:176-214 — 24-bit, and **black is not zero**.
 
         case FILL_WHITE: pixels[i] = -1;
@@ -526,7 +532,7 @@ def _fill_noise_rgb(pixels: np.ndarray) -> np.ndarray:
     return color_processor.set_channel(out, 3, bb)
 
 
-def create_int_image(title, width, height, slices, options) -> "ImagePlus | None":
+def create_int_image(title, width, height, slices, options) -> ImagePlus | None:
     """createIntImage, NewImage.java:216-246 — signed 32-bit, and **only two fills do anything**.
 
         switch (fill) {
@@ -544,11 +550,15 @@ def create_int_image(title, width, height, slices, options) -> "ImagePlus | None
     `(int)(MIN + i*inc)` — so width 4 gives `-2147483648, -1073741824, 0, 1073741823`, and the
     last is `MAX-…` short of `MAX` because the increment is a double the cast truncates.
 
-    **The noise arm cannot be seeded.** `fillNoiseInt` (`:265-271`) builds `new Random()`
-    rather than using `ImageProcessor`'s static, so `setRandomSeed` does not reach it and two
-    runs of the same call differ — measured, and the reason those rows carry `UNSEEDABLE`. It
-    is refused here rather than given an unreproducible answer, because a fill that cannot be
-    diffed cannot be transcribed and a plausible one would be worse than a refusal.
+    **The noise arm cannot be seeded *from ij1's door*.** `fillNoiseInt` (`:265-271`) builds
+    `new Random()` rather than using `ImageProcessor`'s static, so `setRandomSeed` does not
+    reach it and two runs of the same call differ — measured, and the reason those rows carry
+    `UNSEEDABLE` in `docs/wayfinder/new-image-reference.tsv`, where the pixels of a signed-int
+    noise image are still not compared. **That is a fact about the stream's seed, not about
+    the arithmetic**, which is what the refusal that used to stand here mistook it for: the
+    draw count, the `std` and the `(int)` narrowing are all fixed, so `fill_noise_int` below
+    transcribes them and takes an optional `seed` **a test** may pass to pin them against
+    `java.util.Random`. Production calls pass none and get `new Random()`'s arbitrary state.
 
     **`createStack` is called with `RGB` and not with a type of its own** (`:242`), which is
     what routes the `signedInt` flag through `stack.setOptions("32-bit int")` — see
@@ -561,13 +571,9 @@ def create_int_image(title, width, height, slices, options) -> "ImagePlus | None
     pixels = np.zeros((height, width), dtype=np.uint32)   # :220
     if fill == FILL_RAMP:                                 # :223
         pixels[...] = _int_ramp(width)                    # :224-233
-    elif fill == FILL_NOISE:                              # :236
-        raise NotTranscribed(
-            "NewImage.fillNoiseInt (:265-271) builds its own `new Random()` rather than "
-            "using ImageProcessor's static one, so ImageProcessor.setRandomSeed cannot "
-            "reach it and no two runs agree. docs/wayfinder/new-image-reference.tsv's "
-            "`signed` group records those rows as UNSEEDABLE; every other column of them "
-            "is measured. The other four noise fills are built.")
+    elif fill == FILL_NOISE:                              # :236-238
+        pixels[...] = (fill_noise_int(width, height).astype(np.int64)
+                       & 0xFFFFFFFF).astype(np.uint32)
     # `IntProcessor(width,height,pixels)` calls `makeDefaultColorModel()` (`IntProcessor:20`),
     # so a signed-int image carries the **grey ramp** where a `ColorProcessor` carries a
     # `DirectColorModel` and no palette at all. PyFiji's default is that grey ramp already;
@@ -595,6 +601,45 @@ def _int_ramp(width: int) -> np.ndarray:
     i = np.arange(width, dtype=np.float64)
     signed = float_processor.java_int(float(float_processor.INT_MIN) + i * inc)       # :227
     return (signed & 0xFFFFFFFF).astype(np.uint32)
+
+
+def fill_noise_int(width: int, height: int, *, seed: int | None = None) -> np.ndarray:
+    """fillNoiseInt, NewImage.java:265-271 — one `new Random()`, `n` draws, a `(int)` cast.
+
+        Random rnd = new Random();
+        int n = ip.getPixelCount();
+        double std = ((double)Integer.MAX_VALUE - (double)Integer.MIN_VALUE)*0.12;
+        for (int i=0; i<n; i++)
+            ip.set(i, (int)(rnd.nextGaussian()*std));
+
+    Three facts and one non-fact.
+
+    * **The generator is local.** `new Random()` (`:266`) is not `ImageProcessor`'s static, so
+      `ImageProcessor.setRandomSeed` cannot reach it and two runs of `File ▸ New ▸ Image...`
+      with `32-bit (signed int)` + `Noise` differ. `seed` here is **a test's door and not
+      ij1's**: it is keyword-only, defaults to `None`, and `None` is `new Random()` —
+      `java_random.Random()`'s own arbitrary state. Passing one pins the stream against
+      `java.util.Random(seed)`, which is how the arithmetic below is checked at all.
+    * **`std` is the whole signed span times 0.12** (`:268`), both ends widened to `double`
+      before subtracting exactly as `:225`'s ramp does, so it is `4294967295.0*0.12` and not
+      `4294967294.0*0.12` and not an int overflow.
+    * **The cast is Java's `d2i` and not numpy's** (`:270`): NaN to 0, out of range saturating
+      at `Integer.MIN_VALUE`/`MAX_VALUE` rather than wrapping, truncation toward zero. A
+      gaussian beyond ±4.1665 saturates, which happens roughly once in thirty thousand pixels
+      — rare enough to miss by sampling and certain in a megapixel plane, which is why it goes
+      through `float_processor.java_int` rather than `astype`.
+    * The non-fact: `ip.set(i, …)` walks **`i` in raster order** over `getPixelCount()`
+      (`:267`, `:269`), so pixel `(y, x)` is draw `y*width + x` and the reshape is the whole of
+      the index arithmetic. There is no roi and no mask here, unlike `ByteProcessor.noise`.
+    """
+    rnd = java_random.Random(seed)                        # :266
+    n = width * height                                    # :267 — ip.getPixelCount()
+    std = ((float(float_processor.INT_MAX)
+            - float(float_processor.INT_MIN)) * 0.12)     # :268
+    draws = np.empty(n, dtype=np.float64)
+    for i in range(n):                                    # :269
+        draws[i] = rnd.next_gaussian() * std              # :270
+    return float_processor.java_int(draws).astype(np.int32).reshape((height, width))
 
 
 # ---------------------------------------------------------------------------
@@ -711,7 +756,9 @@ def _noise_for(ntype, pixels2, signed_int):
     Each arm wraps the new zeroed array in a processor of the right class and noises it, so
     slice *n* is drawn from the generator's state after slice *n-1* — the shared static is
     what makes the slices differ. The RGB arm forks on `signedInt` (`:101-104`), and the
-    `IntProcessor` half of that fork is the unseedable one `create_int_image` refuses.
+    `IntProcessor` half of that fork is the one whose generator is **not** the shared static:
+    `fill_noise_int` builds a fresh `new Random()` per call (`:266`), so a signed-int noise
+    stack's slices differ because each draw differs and not because one stream is advancing.
     """
     if ntype == GRAY8_TYPE:                               # :87-89
         return _fill_noise_byte(pixels2)
@@ -720,9 +767,9 @@ def _noise_for(ntype, pixels2, signed_int):
     if ntype == GRAY32_TYPE:                              # :95-97
         return float_processor.noise(pixels2, 1)[0]
     if signed_int:                                        # :101-102
-        raise NotTranscribed(
-            "NewImage.createStack's IntProcessor noise arm (:101-102) reaches "
-            "fillNoiseInt, whose `new Random()` no seed can reach — see create_int_image")
+        height, width = np.asarray(pixels2).shape
+        return (fill_noise_int(width, height).astype(np.int64)
+                & 0xFFFFFFFF).astype(pixels2.dtype)
     return _fill_noise_rgb(pixels2)                       # :104
 
 
@@ -774,7 +821,7 @@ def _enough_memory(size: int, size2: str) -> bool:
     return True
 
 
-def create_image(title, width, height, n_slices, bit_depth, options) -> "ImagePlus | None":
+def create_image(title, width, height, n_slices, bit_depth, options) -> ImagePlus | None:
     """createImage, NewImage.java:385-400 — the switch every door funnels through.
 
         case 8:  createByteImage …
@@ -1007,7 +1054,7 @@ class NewImage:
         returns *before* the write-back, which is why a refused width leaves the previous
         width in place rather than storing the 0.
         """
-        from pyfiji.ij1 import generic_dialog, prefs
+        from pyfiji.ij1 import generic_dialog
 
         if STATICS["type"] < GRAY8_TYPE or STATICS["type"] > RGB_TYPE:     # :403
             STATICS["type"] = GRAY8_TYPE                                   # :404

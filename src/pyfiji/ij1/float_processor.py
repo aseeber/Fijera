@@ -230,7 +230,7 @@ def convolve3x3(pixels, kernel, roi=None):
     if rw <= 0 or rh <= 0:
         return out
     total = np.float32(k[0]) * window[0]                     # :652
-    for coefficient, values in zip(k[1:], window[1:]):
+    for coefficient, values in zip(k[1:], window[1:], strict=False):
         total = java_float(total + np.float32(coefficient) * values)
     out[ry:ry + rh, rx:rx + rw] = java_float(total * scale)  # :655-656
     return out
@@ -761,7 +761,7 @@ def _downsize_1d(fp, dst_width: int, dst_height: int, x_direction: bool, rect, m
     **`srcLine0` is the ROI's origin along the *other* axis** (`:977`), so a downsize of a
     selection reads the selection's rows and writes them from row 0 of the output.
     """
-    from pyfiji.ij1 import downsize_table, image_processor
+    from pyfiji.ij1 import downsize_table
 
     x, y, roi_width, roi_height = rect
     if x_direction:                                             # :979-981

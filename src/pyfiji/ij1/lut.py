@@ -221,10 +221,10 @@ class Lut:
         p = self.palette
         return np.concatenate([p[:, 0], p[:, 1], p[:, 2]])
 
-    def copy(self) -> "Lut":
+    def copy(self) -> Lut:
         return Lut(self.palette.copy(), self.min, self.max)
 
-    def create_inverted_lut(self) -> "Lut":
+    def create_inverted_lut(self) -> Lut:
         """LUT.createInvertedLut, LUT.java:63-80 — the palette reversed, **range dropped**.
 
             for (int i=0; i<mapSize; i++) reds2[i] = (byte)(reds[mapSize-i-1]&255);

@@ -80,7 +80,11 @@ from __future__ import annotations
 import math
 
 from pyfiji.ij1 import (
-    generic_dialog, image_processor, macro, overlay as overlay_module, plugin_filter,
+    generic_dialog,
+    image_processor,
+    macro,
+    overlay as overlay_module,
+    plugin_filter,
     shape_roi,
 )
 

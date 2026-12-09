@@ -116,7 +116,7 @@ class Plane:
             return float_processor.find_min_and_max(self.pixels)
         return float(self.pixels.min()), float(self.pixels.max())
 
-    def like(self, pixels, image_type=None, **kw) -> "Plane":
+    def like(self, pixels, image_type=None, **kw) -> Plane:
         """This plane's metadata over new pixels — `dataclasses.replace` with a name.
 
         Used by every conversion below, so that a converted plane keeps the colour model
@@ -127,7 +127,7 @@ class Plane:
                        image_type=self.image_type if image_type is None else image_type,
                        **kw)
 
-    def create_processor(self, width: int, height: int) -> "Plane":
+    def create_processor(self, width: int, height: int) -> Plane:
         """`createProcessor(int,int)`, one override per subclass — **and two rules**.
 
             ByteProcessor.java:136-143    zeros, same colour model, and
@@ -254,7 +254,7 @@ def set_roi_mask(plane: Plane, rect, mask):
     x, y, w, h = (int(v) for v in rect)
     if not (x < 0 or y < 0 or x + w > plane.width or y + h > plane.height):   # :856
         return mask                                          # `:874-875`, nothing to do
-    rx, ry, rw, rh = set_roi(plane, rect)
+    _rx, _ry, rw, rh = set_roi(plane, rect)
     if rw <= 0 or rh <= 0:                                   # :860-865
         return None
     mask = np.asarray(mask)
@@ -473,8 +473,7 @@ def convolve3x3(plane: Plane, kernel, roi=None) -> Plane:
     `roi` is `(x, y, w, h)` or `None`; it is put through `set_roi` here because ij1's
     processor holds a clipped rectangle and this transcription is handed a raw one.
     """
-    from pyfiji.ij1 import byte_processor, color_processor, float_processor
-    from pyfiji.ij1 import short_processor
+    from pyfiji.ij1 import byte_processor, color_processor, float_processor, short_processor
 
     rect = set_roi(plane, roi)
     if plane.image_type == COLOR_RGB:                        # ColorProcessor.java:1105
@@ -506,8 +505,7 @@ def filter_(plane: Plane, filter_type: int, roi=None, pixels2=None) -> Plane:
 
     Reached by `smooth` and `find_edges` below, and by nothing else in PyFiji.
     """
-    from pyfiji.ij1 import byte_processor, color_processor, float_processor
-    from pyfiji.ij1 import short_processor
+    from pyfiji.ij1 import byte_processor, color_processor, float_processor, short_processor
 
     rect = set_roi(plane, roi)
     if plane.image_type == COLOR_RGB:                        # ColorProcessor.java:1194
@@ -625,8 +623,7 @@ def invert(plane: Plane, roi=None) -> Plane:
     Returns a `Plane` whose `dmin`/`dmax` are what each override leaves behind, because on
     the 16-bit arm that pair *is* half the answer.
     """
-    from pyfiji.ij1 import byte_processor, color_processor, float_processor, prefs
-    from pyfiji.ij1 import short_processor
+    from pyfiji.ij1 import byte_processor, color_processor, float_processor, prefs, short_processor
 
     rect = set_roi(plane, roi)
     if plane.image_type == GRAY16:                           # ShortProcessor.java:582
@@ -678,8 +675,7 @@ def noise(plane: Plane, standard_deviation: float, roi=None) -> Plane:
     consumes is a property of the pixels it was given. The RGB arm consumes three such
     walks for one click, seeded once.
     """
-    from pyfiji.ij1 import byte_processor, color_processor, float_processor
-    from pyfiji.ij1 import short_processor
+    from pyfiji.ij1 import byte_processor, color_processor, float_processor, short_processor
 
     rect = set_roi(plane, roi)
     if plane.image_type == COLOR_RGB:                        # ColorProcessor.java:812
@@ -2657,8 +2653,7 @@ def copy_bits(dst: Plane, src: Plane, xloc: int, yloc: int, mode: int) -> Plane:
     `image_plus.display_range` uses for `float_processor`, and Java's own
     mutually-referencing classes are what force it.
     """
-    from pyfiji.ij1 import (byte_processor, color_processor, float_processor,
-                            short_processor)
+    from pyfiji.ij1 import byte_processor, color_processor, float_processor, short_processor
 
     if dst.image_type in (GRAY8, COLOR_256):
         return byte_processor.copy_bits(dst, src, xloc, yloc, mode)
@@ -3260,7 +3255,7 @@ def roi_mask(plane: Plane, roi):
     not of the processor, and three of this module's callers pass the plane they are about
     to fill. Dropping it would make every call site re-read as *the mask of nothing*.
     """
-    from pyfiji.ij1 import roi as roi_module                  # noqa: PLC0415
+    from pyfiji.ij1 import roi as roi_module
 
     if roi is None or not roi.is_area():                  # `Roi.isArea`
         return None
@@ -3892,7 +3887,7 @@ def get_n_channels(plane: Plane) -> int:
     return 3 if plane.image_type == COLOR_RGB else 1
 
 
-def _reuse(fp: "Plane | None", pixels: np.ndarray) -> np.ndarray:
+def _reuse(fp: Plane | None, pixels: np.ndarray) -> np.ndarray:
     """ij1's `fp` reuse, in the one place all four `toFloat` arms need it.
 
     *"Here a FloatProcessor can be supplied, or null. The FloatProcessor is overwritten by
@@ -3908,7 +3903,7 @@ def _reuse(fp: "Plane | None", pixels: np.ndarray) -> np.ndarray:
     return pixels
 
 
-def to_float(plane: Plane, channel: int = 0, fp: "Plane | None" = None) -> Plane:
+def to_float(plane: Plane, channel: int = 0, fp: Plane | None = None) -> Plane:
     """`toFloat(int channelNumber, FloatProcessor fp)`, one override per subclass.
 
         ByteProcessor.java:1249-1261    pixels[i]&0xff,   setMinAndMax(min, max)
@@ -4518,8 +4513,6 @@ def set_color_model(imp, new_lut):
     """
     from pyfiji.ij1 import lut as lut_module
 
-    from pyfiji.ij1.image_plus import NO_THRESHOLD
-
     if new_lut is None:                                      # :188's `cm!=null` guards
         imp.color_model = None
         _clear_threshold_caches(imp)                         # :193-196
@@ -5004,7 +4997,8 @@ def _draw_string2(plane: Plane, text: str, cx: int, cy: int, size: int, style: s
         raise shortfall.NotTranscribed(
             f"no measured glyph coverage for {style} {size}px antialiased={arm_a}, or "
             f"a code point outside it in {text!r} -- src/pyfiji/ij1/glyph_pixels.txt carries "
-            f"sizes 9, 12, 14 and 18, which is narrower than font_advances.txt on purpose "
+            f"sizes 9, 12, 14, 15, 18 and 24, which is narrower than font_advances.txt on "
+            f"purpose "
             f"(a glyph's pixels are three orders of magnitude more than its box); extending "
             f"it means running tools/glyph_pixels_reference.js rather than interpolating")
     glyphs, _advance = placed

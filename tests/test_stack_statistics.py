@@ -40,12 +40,11 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import stack_statistics_survey as sv                               # noqa: E402
+import stack_statistics_survey as sv
 
-from pyfiji.ij1 import (analyzer, executer, image_statistics,      # noqa: E402
-                        stack_statistics)
-from pyfiji.ij1.measurements import LIMIT                          # noqa: E402
-from pyfiji.ij1.roi import RECTANGLE                               # noqa: E402
+from pyfiji.ij1 import analyzer, executer, image_statistics, stack_statistics
+from pyfiji.ij1.measurements import LIMIT
+from pyfiji.ij1.roi import RECTANGLE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -112,7 +111,7 @@ def _differing(reference):
     for row in reference:
         try:
             answers = sv.case_answers(row)
-        except Exception as exc:                               # noqa: BLE001
+        except Exception as exc:
             answers = {"outcome": "THREW", "exception": f"{type(exc).__name__}: {exc}"}
             sv._CASES[(row["group"], row["specimen"], row["roi"], row["thr"],
                        row["limit"])] = answers

@@ -135,6 +135,7 @@ import math
 
 from pyfiji.ij1 import macro, recorder
 from pyfiji.ij1.ij import IJ, add_separator, d2s
+
 # The *same* class, not a parallel one. `Executer.run` re-raises `NotTranscribed` by
 # identity so the UI reports PyFiji's own shortfall in words (`:168-171` of
 # executer.py); a second class with the same name would be caught by the
@@ -966,12 +967,45 @@ class Cell:
     a snapshot per component is the same information in the shape a layout can read.
     """
 
-    __slots__ = ("kind", "text", "items", "columns", "selected", "children",
-                 "gridx", "gridy", "gridwidth", "anchor", "insets", "fill",
-                 "font", "color", "state", "hgap", "vgap", "align", "browse",
-                 "drop_target", "enabled", "grid", "bag", "ipadx", "rows", "action",
-                 "item_listener", "item_listeners", "text_listener", "text_listeners",
-                 "scrollbars", "caret_position", "x", "y", "w", "h", "screen_h")
+    __slots__ = (
+        "action",
+        "align",
+        "anchor",
+        "bag",
+        "browse",
+        "caret_position",
+        "children",
+        "color",
+        "columns",
+        "drop_target",
+        "enabled",
+        "fill",
+        "font",
+        "grid",
+        "gridwidth",
+        "gridx",
+        "gridy",
+        "h",
+        "hgap",
+        "insets",
+        "ipadx",
+        "item_listener",
+        "item_listeners",
+        "items",
+        "kind",
+        "rows",
+        "screen_h",
+        "scrollbars",
+        "selected",
+        "state",
+        "text",
+        "text_listener",
+        "text_listeners",
+        "vgap",
+        "w",
+        "x",
+        "y",
+    )
 
     def __init__(self, kind, gridx, gridy, gridwidth, anchor, insets,
                  text=None, items=None, columns=None, selected=0, children=(),
@@ -1653,7 +1687,7 @@ def arrange_grid(cells, measure):
                     rows_, cols_, hgap_, vgap_ = cell.grid
                     boxes = grid_layout_positions(cell.w, cell.h, len(cell.children),
                                                   rows_, cols_, hgap_, vgap_)
-                    for child, (cx, cy, cw, ch) in zip(cell.children, boxes):
+                    for child, (cx, cy, cw, ch) in zip(cell.children, boxes, strict=False):
                         child.x, child.y, child.w, child.h = cx, cy, cw, ch
                         child.screen_h = ch
                     continue
@@ -1663,7 +1697,7 @@ def arrange_grid(cells, measure):
                 # and a `java.awt.Panel`'s insets are zero. Zero at every built call
                 # site (`Cell.vgap`), so this term is the rule rather than a value
                 # anything here can tell from the constant it replaced.
-                for child, (cw, ch), cx in zip(cell.children, child_sizes, xs):
+                for child, (cw, ch), cx in zip(cell.children, child_sizes, xs, strict=False):
                     child.x, child.y, child.w, child.h = cx, cell.vgap, cw, ch
                     child.screen_h = ch
         y += row_h

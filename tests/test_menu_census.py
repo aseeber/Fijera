@@ -26,7 +26,6 @@ FIVE TIERS
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import re
 import sys
@@ -34,7 +33,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import menu_census as mc                                           # noqa: E402
+import menu_census as mc
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 INSTRUMENT = REPO / "tools" / "menu_census.js"
@@ -42,7 +41,7 @@ HARNESS = REPO / "tools" / "command_effects.js"
 
 
 def js() -> str:
-    return io.open(INSTRUMENT, encoding="utf-8").read()
+    return open(INSTRUMENT, encoding="utf-8").read()
 
 
 # ---------------------------------------------------------------- 1. the ruling holds
@@ -113,7 +112,7 @@ def test_the_help_menu_is_reached_by_the_plain_walk_and_not_counted_twice():
 def test_the_two_indices_are_the_corpus_rows_own_positions():
     import csv
     p = REPO / "docs" / "wayfinder" / "command-effects.a.tsv"
-    with io.open(p, encoding="utf-8", newline="") as fh:
+    with open(p, encoding="utf-8", newline="") as fh:
         rows = list(csv.DictReader(fh, delimiter="\t"))
     assert len(rows) == mc.CORPUS_ROWS
     for label, idx in mc.INDEX.items():
@@ -352,7 +351,7 @@ def test_the_invariant_digest_exists_because_the_whole_bar_one_is_not():
     for run in mc.RUNS:
         A, B = mc.tables()[f"{run}.a"], mc.tables()[f"{run}.b"]
         cols = [c for c in A[0] if c not in ("spec", "ms")]
-        differ = sorted({c for x, y in zip(A, B) for c in cols if x[c] != y[c]})
+        differ = sorted({c for x, y in zip(A, B, strict=False) for c in cols if x[c] != y[c]})
         assert differ == ["menubar", "winmenu"], differ
     src = js()
     assert 'var isWindow = lab === "Window";' in src
@@ -361,7 +360,7 @@ def test_the_invariant_digest_exists_because_the_whole_bar_one_is_not():
 def test_the_fourteen_new_terms_are_not_yet_keys_in_the_harness():
     """#202 owns the three-launch re-take a 43rd key costs. Until then `KEYS` is the anchor
     `command_effects_join`'s parse depends on, and this census is a separate table."""
-    src = io.open(HARNESS, encoding="utf-8").read()
+    src = open(HARNESS, encoding="utf-8").read()
     keys = re.search(r"var KEYS = \[(.*?)\];", src, re.S).group(1)
     # `tool` is the exception and it is the point: it is ALREADY one of the 42, which is why
     # "the row does not move `tool`" is a statement about the committed reference rather than

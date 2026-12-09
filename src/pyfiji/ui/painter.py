@@ -13,8 +13,7 @@ by reading a contract: stroke normalisation (see `_stroke`) and greyscale text
 from contextlib import contextmanager
 
 from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import (QColor, QImage, QPainter, QPainterPath, QPen, QPolygon,
-                           QPolygonF)
+from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPolygon, QPolygonF
 
 from pyfiji.ui.fonts import ij_font
 

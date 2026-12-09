@@ -41,14 +41,23 @@ import threading
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (executer, fonts, generic_dialog, macro,     # noqa: E402
-                        plot, plot_window, prefs, profile_plot, profiler,
-                        roi as roi_module)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    fonts,
+    generic_dialog,
+    macro,
+    plot,
+    plot_window,
+    prefs,
+    profile_plot,
+    profiler,
+    roi as roi_module,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
        / "ImageJ-1.54p" / "ij")
@@ -544,20 +553,19 @@ def test_the_two_writes_pyfiji_misses_are_the_two_both_committed_readings_name()
     Two assets measured this row independently and they agree on the same pair. Read here
     rather than restated in the module, so the module's sentence about them has an oracle.
     """
-    import io
 
     tsv = (pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
            / "static-writers.tsv")
     rows = [line.split("\t") for line
-            in io.open(tsv, encoding="utf-8").read().splitlines()[1:]]
-    header = io.open(tsv, encoding="utf-8").read().splitlines()[0].split("\t")
-    ours = [dict(zip(header, r)) for r in rows if r[0] == "Plots..."]
+            in open(tsv, encoding="utf-8").read().splitlines()[1:]]
+    header = open(tsv, encoding="utf-8").read().splitlines()[0].split("\t")
+    ours = [dict(zip(header, r, strict=False)) for r in rows if r[0] == "Plots..."]
     assert len(ours) == 1, "one committed write for this row, and it is interpolate"
     assert ours[0]["target"] == "PlotWindow.interpolate"
     assert ours[0]["site"] == "Profiler.java:96"
     assert (ours[0]["default"], ours[0]["wrote"]) == ("true", "false")
 
-    from empty_cells import RULINGS                                # noqa: E402
+    from empty_cells import RULINGS
 
     ruling = " ".join(RULINGS["Plots..."])
     assert "PlotWindow.noTicks from false to true" in ruling
@@ -897,12 +905,12 @@ def test_the_fixed_scale_checkbox_is_the_two_numbers_and_not_a_third_field():
     the dialog the row builds, which is the only place PyFiji computes it.
     """
     gd, ymin, ymax = profiler.plot_defaults_dialog()
-    tick = [c for c in gd.cells if c.text == "Fixed y-axis scale"][0]
+    tick = next(c for c in gd.cells if c.text == "Fixed y-axis scale")
     assert (ymin, ymax) == (0.0, 0.0) and tick.state is False
 
     profile_plot.set_min_and_max(0.0, 12.0)
     gd, ymin, ymax = profiler.plot_defaults_dialog()
-    tick = [c for c in gd.cells if c.text == "Fixed y-axis scale"][0]
+    tick = next(c for c in gd.cells if c.text == "Fixed y-axis scale")
     assert (ymin, ymax) == (0.0, 12.0) and tick.state is True, "an `or`, not an `and`"
     assert "Auto-scaling is used if min=max=0" in PP_JAVA
 
@@ -947,6 +955,7 @@ def _image_with(roi):
     a reader can see what the row would plot without running it.
     """
     import numpy as np
+
     from pyfiji.ij1 import image_plus
 
     x = np.arange(8)[None, :]
@@ -960,6 +969,7 @@ def _image_with(roi):
 def test_straight_line_profile_plot_and_roi_geometry():
     """`ProfilePlot` on a 1px `LINE` selection + `Roi.get_length` / `get_angle` / `get_pixels`."""
     import numpy as np
+
     from pyfiji.ij1 import calibration, image_plus, plot, profile_plot
 
     ys, xs = np.mgrid[0:256, 0:256]

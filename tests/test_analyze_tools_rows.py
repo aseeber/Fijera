@@ -43,7 +43,6 @@ silently stopped comparing is the shape `tools/check_sweep.py`'s `DECLINES` exis
 from __future__ import annotations
 
 import collections
-import io
 import pathlib
 import re
 import sys
@@ -52,12 +51,12 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import cell_reproducibility as cr                              # noqa: E402
-import command_survey as cs                                    # noqa: E402
-import macro_fork as mf                                        # noqa: E402
+import cell_reproducibility as cr
+import command_survey as cs
+import macro_fork as mf
 
-from pyfiji.ij1 import executer, fitter, roi_manager, sync_windows   # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
+from pyfiji.ij1 import executer, fitter, roi_manager, sync_windows
+from pyfiji.ij1.shortfall import NotTranscribed
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"

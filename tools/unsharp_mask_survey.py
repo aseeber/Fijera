@@ -565,8 +565,7 @@ def _runner_row(row, out, name: str, bits: int) -> None:
     drives the machine. See the module docstring on why the two sides are different shapes,
     and `plugin_filter_runner._process_one_image` on the two lines #448 changed.
     """
-    from pyfiji.ij1 import image_plus, macro, unsharp_mask
-    from pyfiji.ij1 import plugin_filter_runner as pfr
+    from pyfiji.ij1 import image_plus, macro, plugin_filter_runner as pfr, unsharp_mask
     from pyfiji.ij1.image_plus import NO_THRESHOLD
     from pyfiji.ij1.window_manager import WindowManager
 

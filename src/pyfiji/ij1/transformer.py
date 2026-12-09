@@ -121,8 +121,13 @@ with no Fiji running, built by `tools/transformer_reference.js` and diffed cell 
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (image_processor, image_stack, overlay as overlay_module,
-                        plugin_filter, stack_processor)
+from pyfiji.ij1 import (
+    image_processor,
+    image_stack,
+    overlay as overlay_module,
+    plugin_filter,
+    stack_processor,
+)
 
 #: `:22` — the flip arms' flag word, before `IJ.setupDialog` has had its say. `NO_UNDO`
 #: rather than nothing, so the *"There is no Undo"* note `setupDialog:1270` appends to its

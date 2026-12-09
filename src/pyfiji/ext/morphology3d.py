@@ -12,9 +12,9 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
+import math
 from collections import deque
 from dataclasses import dataclass
-import math
 from typing import Any
 
 import numpy as np
@@ -26,27 +26,27 @@ from pyfiji.ij1.lut import Lut, grayscale
 from pyfiji.ij1.results_table import ResultsTable
 
 __all__ = [
-    "ball_selem",
-    "ellipsoid_selem",
-    "cube_selem",
-    "cross_selem",
-    "erode_3d",
-    "dilate_3d",
-    "opening_3d",
-    "closing_3d",
-    "tophat_3d",
-    "blackhat_3d",
-    "morphological_gradient_3d",
-    "fill_holes_3d",
-    "clear_border_3d",
-    "gaussian_filter_3d",
-    "median_filter_3d",
-    "gradient_magnitude_3d",
-    "surface_area_3d",
-    "sphericity_3d",
     "Morphology3DMeasurement",
     "analyze_morphology_3d",
+    "ball_selem",
+    "blackhat_3d",
+    "clear_border_3d",
+    "closing_3d",
+    "cross_selem",
+    "cube_selem",
+    "dilate_3d",
+    "ellipsoid_selem",
+    "erode_3d",
+    "fill_holes_3d",
+    "gaussian_filter_3d",
+    "gradient_magnitude_3d",
+    "median_filter_3d",
+    "morphological_gradient_3d",
     "morphology_3d_to_results_table",
+    "opening_3d",
+    "sphericity_3d",
+    "surface_area_3d",
+    "tophat_3d",
 ]
 
 _VALID_CONNECTIVITIES = (6, 18, 26)
@@ -1095,7 +1095,7 @@ def surface_area_3d(
     if 0 in lbl3d.shape:
         return {}
     unique_labels, _, areas, _, _, _, _ = _surface_areas_by_label(lbl3d, vz, vy, vx)
-    return {int(lbl): float(area) for lbl, area in zip(unique_labels, areas)}
+    return {int(lbl): float(area) for lbl, area in zip(unique_labels, areas, strict=False)}
 
 
 def sphericity_3d(volume: float, surface_area: float) -> float:
@@ -1274,7 +1274,7 @@ def morphology_3d_to_results_table(
         )
         for col, bval in zip(
             ("bbox_z0", "bbox_y0", "bbox_x0", "bbox_z1", "bbox_y1", "bbox_x1"),
-            m.bbox_zyx,
+            m.bbox_zyx, strict=False
         ):
             table.add_value(col, float(bval))
 

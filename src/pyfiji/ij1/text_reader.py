@@ -65,14 +65,13 @@ WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
 """
 from __future__ import annotations
 
-import io
 import locale
 import math
 
 import numpy as np
 
-from pyfiji.ij1.image_plus import GRAY32, ImagePlus
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import GRAY32, ImagePlus
 from pyfiji.ij1.open_dialog import OpenDialog
 from pyfiji.ij1.results_table import parse_double
 
@@ -363,7 +362,7 @@ def open_text(path, charset=None, hide_error_messages=False):
     error here, and the row above it shows nothing at all.
     """
     try:
-        with io.open(path, "rb") as stream:                   # :56
+        with open(path, "rb") as stream:                   # :56
             raw = stream.read()
         text = raw.decode(charset or default_charset(), errors="replace")
         lines, width, _words = count_lines(text)              # :57

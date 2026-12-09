@@ -639,8 +639,8 @@ def compare_run() -> int:
     malformed *and* PNG-compressed, and dropping the arm would turn that into a `FAIL` with
     a misleading message rather than a gated row.
     """
-    from pyfiji.ij1.shortfall import NotTranscribed
     from pyfiji.ij1 import avi_reader
+    from pyfiji.ij1.shortfall import NotTranscribed
 
     rows = read_run_reference()
     by_file: dict[str, dict[str, str]] = {}

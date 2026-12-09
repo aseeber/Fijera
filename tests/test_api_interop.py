@@ -12,8 +12,7 @@ import pytest
 
 from pyfiji import api
 from pyfiji.ij1 import roi as roi_module, roi_manager
-from pyfiji.ij1.calibration import Calibration
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, GRAY32
 from pyfiji.ij1.roi import Roi
 from pyfiji.ij1.window_manager import WindowManager
 

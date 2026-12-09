@@ -38,8 +38,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 REF = ROOT / "docs" / "wayfinder" / "smfret-reference"
 
 sys.path.insert(0, str(ROOT / "tools"))
-import smfret_port_run as pr                                     # noqa: E402
-import smfret_reference as sr                                    # noqa: E402
+import smfret_port_run as pr
+import smfret_reference as sr
 
 
 @pytest.fixture(autouse=True)
@@ -76,7 +76,7 @@ def _manifest():
     rows = REF.joinpath("output-manifest.tsv").read_text(encoding="utf-8").splitlines()
     head = rows[0].split("\t")
     return {r["suffix"]: r for r in
-            (dict(zip(head, line.split("\t"))) for line in rows[1:] if line)}
+            (dict(zip(head, line.split("\t"), strict=False)) for line in rows[1:] if line)}
 
 
 # =============================================================================================
@@ -174,10 +174,10 @@ def test_every_label_is_the_one_the_reference_runs_dialog_would_have_shown():
     """
     tables = _reference_labels()
     assert len(tables) == 3, "reference-run.md's three parameter tables moved"
-    for stage, table in zip(pr.STAGES, tables):
+    for stage, table in zip(pr.STAGES, tables, strict=False):
         assert [p.scijava for p in stage.params] == [name for name, _ in table], (
             f"stage {stage.number}'s parameters are not the reference's, in order")
-        for p, (_, label) in zip(stage.params, table):
+        for p, (_, label) in zip(stage.params, table, strict=False):
             if label == "*(no label)*":
                 continue
             assert p.displayed == f"{label}:", (
@@ -446,7 +446,7 @@ def test_each_row_receives_its_own_stages_options(tmp_path, monkeypatch):
 
     pr.drive(plugins_dir, out)
 
-    for (label, options, _batch), stage in zip(_lines(log), pr.STAGES):
+    for (label, options, _batch), stage in zip(_lines(log), pr.STAGES, strict=False):
         assert label == stage.label
         # `get_options` pads with a trailing space, which `get_value` needs — so compare
         # against the padded form rather than stripping and hiding the padding's absence.

@@ -164,7 +164,6 @@ import argparse
 import ast
 import collections
 import dataclasses
-import io
 import os
 import pathlib
 import re
@@ -2650,7 +2649,8 @@ POPULATION_FLOOR = 482
 #: Batch 2026-12-05 (B35): retired 3 net ROW_EXPOSURE pins across `B35-1`..`B35-4` -> 238 -> 235 (529 absences over 170 files).
 #: Batch 2026-12-06 (B36): retired 3 net ROW_EXPOSURE pins across `B36-1`..`B36-8` -> 235 -> 232 (507 absences over 166 files).
 #: Batch 2026-12-06 (B37): retired 1 net ROW_EXPOSURE pin across `B37-1`..`B37-8` -> 232 -> 231 (501 absences over 164 files).
-ROW_EXPOSURE = 231
+#: Batch 2026-12-09 (W1-W3): retired 2 net ROW_EXPOSURE pins across waves 0-3 -> 231 -> 229 (500 absences over 163 files).
+ROW_EXPOSURE = 229
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -3050,7 +3050,7 @@ def corpus(root: pathlib.Path | None = None) -> list[tuple[str, str]]:
     root = ROOT if root is None else root
     pairs = []
     for rel in tracked(root):
-        with io.open(os.path.join(str(root), rel), "r", encoding="utf-8") as fh:
+        with open(os.path.join(str(root), rel), encoding="utf-8") as fh:
             pairs.append((rel, fh.read()))
     return pairs
 
@@ -3307,10 +3307,10 @@ def sites(pairs: list[tuple[str, str]] | None = None) -> list[Site]:
         scopes = _scopes(ast.parse(src))
         spans = prose_spans(src)
 
-        def bounds(i: int) -> tuple[int, int]:
+        def bounds(i: int, spans=spans, lines=lines) -> tuple[int, int]:
             return _span_of(spans, i, len(lines))
 
-        def at(lineno: int) -> tuple[str, str, bool, bool]:
+        def at(lineno: int, scopes=scopes) -> tuple[str, str, bool, bool]:
             best = None
             for sk, name, lo, hi, node in scopes:
                 if lo <= lineno <= hi and (best is None or lo > best[2]):
@@ -3511,7 +3511,7 @@ def collide(found: list[Site] | None = None) -> dict[str, int]:
 
 
 def _executer():
-    import pyfiji.ij1.executer as ex  # noqa: PLC0415
+    import pyfiji.ij1.executer as ex
     return ex
 
 
@@ -3522,7 +3522,7 @@ def exposure(found: list[Site] | None = None) -> dict:
     whether the absent call is on a given row's path is `mechanism_reach`'s question. #150
     measured that a per-class name scan is an upper bound and this is that scan one layer out.
     """
-    import claim_audit as ca  # noqa: PLC0415
+    import claim_audit as ca
     found = sites() if found is None else found
     stems = {pathlib.PurePosixPath(s.path).stem for s in found}
     mr = ca.module_rows()
@@ -3662,8 +3662,8 @@ def report(a: dict, out=None) -> None:
 
     arm = a["arms"]
     say(f"{len(a['sites'])} {INLINE_MARKER}(s) over {len(arm['files'])} file(s) in {CORPUS}")
-    say(f"  by marker: " + ", ".join(f"{k} {v}" for k, v in sorted(arm["by_marker"].items())))
-    say(f"  by scope:  " + ", ".join(f"{k} {v}" for k, v in sorted(arm["by_scope"].items())))
+    say("  by marker: " + ", ".join(f"{k} {v}" for k, v in sorted(arm["by_marker"].items())))
+    say("  by scope:  " + ", ".join(f"{k} {v}" for k, v in sorted(arm["by_scope"].items())))
     say(f"  in a scope where every path raises: {len(arm['refusing'])}   "
         f"where some path can:  {len(arm['reachable'])}")
     say(f"  sharing an item text with another site: {sum(arm['colliding'].values())} "
@@ -3725,8 +3725,7 @@ def main(argv=None) -> int:
                   "  to still be true. See this tool's docstring and CONTEXT.md's caution.",
                   file=sys.stderr)
             return 1
-        print("ok    %d %s(s), %d still absent where the module could call them"
-              % (len(a["sites"]), INLINE_MARKER, len(a["stale"])))
+        print(f"ok    {len(a['sites'])} {INLINE_MARKER}(s), {len(a['stale'])} still absent where the module could call them")
         return 0
 
     if args.sites:
@@ -3740,7 +3739,7 @@ def main(argv=None) -> int:
         ex = a["exposure"]
         for stem, rows in sorted(ex["modules"].items()):
             print(f"{stem}\t{len(rows)}\t" + ", ".join(sorted(rows)))
-        print(f"\nbacking no row: " + ", ".join(ex["silent_modules"]))
+        print("\nbacking no row: " + ", ".join(ex["silent_modules"]))
         return 0
 
     report(a)

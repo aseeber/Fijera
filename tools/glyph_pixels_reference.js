@@ -129,7 +129,15 @@ var PREF_KEYS_BEFORE = prefKeys();
 // is 15, measured at `stack-labeler-reference.tsv`'s `seed` group (`roi=32,32,16,16 | fontSize
 // = 15`). So the shipped default is the one size that row's own reference never draws, and a
 // grid picked off the field declaration covered every size but the graded one.
-var SIZES = [9, 12, 14, 15, 18];
+//
+// 24 IS #370's, AND IT IS A LITERAL IN THE ONLY ROW THAT REACHES IT.
+// `HyperStackMaker.java:119-120` is `new Font("SansSerif",Font.PLAIN,24)` followed by
+// `ip.setFont(font)`, and `:131`'s `ip.drawString(text, 5, yloc+27)` rasterises at that size
+// into every plane of `File > New > Hyperstack...` with `Label images` ticked. No dialog, no
+// preference and no roi reseeds it -- unlike 15 above, this size cannot move, so the grid
+// grows by exactly one entry. BOLD is measured alongside PLAIN because every other size here
+// carries both styles and `fonts.glyph_pixels` is keyed on the pair.
+var SIZES = [9, 12, 14, 15, 18, 24];
 var STYLES = [["PLAIN", Font.PLAIN], ["BOLD", Font.BOLD]];
 var FIRST_CHAR = 32;
 var LAST_CHAR = 255;

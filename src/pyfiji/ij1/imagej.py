@@ -76,6 +76,7 @@ def version():
     rather than an absent one.
     """
     import sys
+
     from pyfiji import __version__
 
     bits = " [64-bit]; " if sys.maxsize > 2 ** 32 else " [32-bit]; "
@@ -530,7 +531,7 @@ WINDOW_TITLES = (
 )
 
 
-def quit():                                               # noqa: A001 — ij1's own name
+def quit():
     """`quit()`, ImageJ.java:699-706 — ij1's own *"Called by ImageJ when the user selects
     Quit."*
 
@@ -645,7 +646,7 @@ def run():
     terms = (_window_closed, changes, WINDOW_MENU_RUNTIME_ROWS,
              IJ.macro_running(), len(WindowManager.images))
     asked = asks_before_quitting(*terms)                  # :848
-    quit_record.append(terms + (asked,))
+    quit_record.append((*terms, asked))
     if asked:
         gd = generic_dialog.GenericDialog(QUIT_DIALOG_TITLE)   # :849
         gd.add_message(ARE_YOU_SURE)                      # :850

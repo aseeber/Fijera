@@ -63,15 +63,28 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import (auto_thresholder, byte_processor, composite_image,
-                        gaussian_blur, ij as ij_module, image_plus,
-                        image_processor, image_stack, image_statistics, lut,
-                        macro, prefs, recorder, stack_processor, toolbar,
-                        type_converter, undo)
+from pyfiji.ij1 import (
+    auto_thresholder,
+    byte_processor,
+    composite_image,
+    gaussian_blur,
+    ij as ij_module,
+    image_plus,
+    image_processor,
+    image_stack,
+    image_statistics,
+    lut,
+    macro,
+    prefs,
+    recorder,
+    stack_processor,
+    toolbar,
+    type_converter,
+    undo,
+)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
-                                   NO_THRESHOLD)
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, NO_THRESHOLD
 from pyfiji.ij1.image_processor import NO_LUT_UPDATE, RED_LUT
 from pyfiji.ij1.measurements import AREA, MEAN, MIN_MAX, MODE, STD_DEV
 

@@ -47,8 +47,8 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from pyfiji import fiji_menubar                                   # noqa: E402
-from pyfiji.ij1 import menus                                      # noqa: E402
+from pyfiji import fiji_menubar
+from pyfiji.ij1 import menus
 
 u32 = C.WinDLL("user32", use_last_error=True)
 gdi = C.WinDLL("gdi32", use_last_error=True)
@@ -164,11 +164,11 @@ def report(out=sys.stdout):
 
     items, mh, win = pyfiji_items()
     exp = list(fiji_menubar.ITEM_WIDTHS)
-    print(f"\nPyFiji's QMenuBar", file=out)
+    print("\nPyFiji's QMenuBar", file=out)
     print(f"  item widths   {' '.join(f'{v:2d}' for v in items)}  total {sum(items)}", file=out)
     print(f"  native        {' '.join(f'{v:2d}' for v in exp)}  total "
           f"{fiji_menubar.TOTAL_ITEM_WIDTH}  "
-          f"{'MATCH' if items == exp else 'delta ' + str([a - b for a, b in zip(items, exp)])}",
+          f"{'MATCH' if items == exp else 'delta ' + str([a - b for a, b in zip(items, exp, strict=False)])}",
           file=out)
     print(f"  row height    {mh} px against the native footprint's "
           f"{fiji_menubar.FOOTPRINT_H} (band {fiji_menubar.BAND_HEIGHT} + border "

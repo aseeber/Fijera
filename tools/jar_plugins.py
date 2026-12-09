@@ -29,10 +29,8 @@ plugin lost and of a transcription bug. `tools/install_drift.py` is the check th
 which, per row; run it first when this one fails.
 """
 import argparse
-import io
 import os
 import sys
-import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
@@ -73,7 +71,7 @@ def rows(ijpath):
     jars = scan(ijpath)
     out = []
     unsorted_names = sorted((os.path.basename(j) for j in jars), key=str.casefold)
-    for i, name in enumerate(unsorted_names):
+    for _i, name in enumerate(unsorted_names):
         out.append(("listing", name, "", "", "", ""))
     for jar in jars:
         base = os.path.basename(jar)
@@ -123,7 +121,7 @@ def main(argv=None):
             ap.error("--check needs --ijpath: it compares the committed listing "
                      "against a real install")
         fresh = render(args.ijpath)
-        have = io.open(target, encoding="utf-8", newline="").read()
+        have = open(target, encoding="utf-8", newline="").read()
         if fresh == have:
             print(f"the committed listing is {args.ijpath}'s own, "
                   f"{EXPECTED['rows']} rows from {EXPECTED['contributing_jars']} jars")
@@ -131,7 +129,7 @@ def main(argv=None):
         print("MISMATCH: the committed listing is not this install's", file=sys.stderr)
         f, h = fresh.splitlines(), have.splitlines()
         print(f"  committed {len(h)} lines, rebuilt {len(f)}", file=sys.stderr)
-        for i, (a, b) in enumerate(zip(h, f)):
+        for i, (a, b) in enumerate(zip(h, f, strict=False)):
             if a != b:
                 print(f"  first difference at line {i + 1}:\n"
                       f"    committed {a!r}\n    rebuilt   {b!r}", file=sys.stderr)
@@ -145,7 +143,7 @@ def main(argv=None):
         return 1
     if not args.ijpath:
         ap.error("--ijpath is required")
-    io.open(target, "w", encoding="utf-8", newline="\n").write(render(args.ijpath))
+    open(target, "w", encoding="utf-8", newline="\n").write(render(args.ijpath))
     print(f"wrote {target}")
     return 0
 

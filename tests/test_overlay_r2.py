@@ -4,12 +4,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import colors, image_canvas, macro, overlay as overlay_module, roi
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
+from pyfiji.ij1 import colors, image_canvas, overlay as overlay_module, roi
+from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.roi import Roi
-from pyfiji.ij1.shortfall import NotTranscribed
-from pyfiji.raster_painter import RasterPainter
 
 
 class _RecordingPainter:
@@ -383,9 +381,9 @@ def test_flatten_inks_overlay_labels_when_enabled():
 # ---------------------------------------------------------------------------
 
 def test_ui_canvas_paint_overlay_renders_labels_offscreen(app):
-    from PySide6.QtGui import QImage, QPainter                   # noqa: PLC0415
+    from PySide6.QtGui import QImage, QPainter
 
-    from pyfiji.ui.canvas import Canvas                          # noqa: PLC0415
+    from pyfiji.ui.canvas import Canvas
 
     imp = ImagePlus.from_array("qt.tif", np.zeros((64, 64), np.uint8))
     ovl = Overlay([Roi(8, 8, 48, 48, name="Cell1")])

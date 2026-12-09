@@ -66,19 +66,23 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (converter, executer, generic_dialog,       # noqa: E402
-                        image_converter, image_stack, lut, macro, menus,
-                        stack_converter)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_converter import (ImageConverter,            # noqa: E402
-                                        UnsupportedConversion)
-from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8,    # noqa: E402
-                                   GRAY16, GRAY32, ImagePlus)
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.stack_converter import StackConverter              # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    converter,
+    executer,
+    generic_dialog,
+    image_converter,
+    image_stack,
+    lut,
+    macro,
+    menus,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_converter import ImageConverter, UnsupportedConversion
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
+from pyfiji.ij1.stack_converter import StackConverter
+from pyfiji.ij1.window_manager import WindowManager
 
 EFFECTS = {r["label"]: r for r in cs.effects()}
 

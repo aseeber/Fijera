@@ -6,6 +6,7 @@ import builtins
 import pathlib
 import sys
 import types
+from typing import Any
 
 import numpy as np
 import pytest
@@ -14,7 +15,7 @@ from PIL import Image
 
 from ij import IJ as CompatIJ
 from pyfiji.ext import readers
-from pyfiji.ij1 import folder_opener, image_plus, opener
+from pyfiji.ij1 import image_plus, opener
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
 from pyfiji.ij1.window_manager import WindowManager
@@ -384,7 +385,7 @@ def test_vendor_nd2_with_mocked_backend(
                 ]
             )
 
-        def __enter__(self) -> "_FakeND2File":
+        def __enter__(self) -> _FakeND2File:
             return self
 
         def __exit__(self, *exc: Any) -> None:
@@ -428,7 +429,7 @@ def test_vendor_czi_with_mocked_backend_and_zisrawfile_magic(
         def __init__(self, path: str) -> None:
             self.axes = "BCZYX0"
 
-        def __enter__(self) -> "_FakeCziFile":
+        def __enter__(self) -> _FakeCziFile:
             return self
 
         def __exit__(self, *exc: Any) -> None:

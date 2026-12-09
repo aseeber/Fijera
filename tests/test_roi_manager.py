@@ -41,16 +41,19 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                      # noqa: E402
-from pyfiji.ij1 import executer, overlay_commands                # noqa: E402
-from pyfiji.ij1 import roi as roi_module                         # noqa: E402
-from pyfiji.ij1 import roi_manager                               # noqa: E402
-from pyfiji.ij1.ij import IJ                                     # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                      # noqa: E402
-from pyfiji.ij1.roi import Roi                                   # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager              # noqa: E402
-from pyfiji.ui.roi_manager import RoiManagerWindow               # noqa: E402
+import command_survey as cs
+
+from pyfiji.ij1 import (
+    executer,
+    overlay_commands,
+    roi_manager,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.roi_manager import RoiManagerWindow
 
 ROWS = {r["label"]: r for r in cs.effects()}
 
@@ -610,7 +613,7 @@ def test_from_roi_manager_reproduces_fijis_threw_cell_on_both_specimens(staged):
     channel PyFiji records an error on (`IJ.get_error_message`, #92's ruling), the macro
     abort that is the `threw` term, and that the image is untouched.
     """
-    from pyfiji.ij1 import macro                                 # noqa: PLC0415
+    from pyfiji.ij1 import macro
 
     which, _ = staged
     row = ROWS[FROM_ROW]
@@ -1031,7 +1034,6 @@ def test_a_refusing_button_reports_rather_than_vanishing_into_qt():
     # All 24 popup items are wired as of B36-4; verify Qt's _action_performed still catches
     # any NotTranscribed raised inside a handler and reports it via executer.report_shortfall
     # without touching the ROI list, while normal Options... runs via macro options.
-    import pytest
     from pyfiji.ij1 import macro
 
     opts_actions = [a for a in manager.window.popup.actions() if a.text() == "Options..."]
@@ -1214,6 +1216,6 @@ def test_hide_overlay_now_reaches_the_manager_and_show_overlay_stops_on_a_verb(s
 
 def _blank(width=64, height=64, slices=1):
     """A plain 8-bit specimen, `(t, z, c, h, w)` as ADR 0007 shapes one."""
-    import numpy as np                                           # noqa: PLC0415
+    import numpy as np
 
     return np.zeros((1, slices, 1, height, width), dtype=np.uint8)

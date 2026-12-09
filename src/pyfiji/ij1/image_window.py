@@ -1169,7 +1169,7 @@ class ImageWindow(awt_listener.ListenerRegistries):
         reason it is not merely a cached size is written down.
         """
         if self._forced is not None:
-            return (self.x, self.y) + self._forced
+            return (self.x, self.y, *self._forced)
         w, h = packed_frame_size(
             self.imp.width, self.imp.height, self.canvas.magnification,
             self.canvas.dst_width, self.canvas.dst_height, self.selector_heights)
@@ -1567,7 +1567,7 @@ def place_window(cascade, img_w, img_h, window_count, main_bounds, max_window,
     next_loc = take_next_location()                             # :140-144
     if next_loc is not None:                                    # :140
         x, y = next_loc                                         # :141
-    return (x, y) + frame_size(img_w, img_h, mag, selector_heights), mag
+    return (x, y, *frame_size(img_w, img_h, mag, selector_heights)), mag
 
 
 class WindowCascade:

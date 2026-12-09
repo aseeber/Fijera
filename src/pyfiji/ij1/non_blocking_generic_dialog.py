@@ -102,7 +102,7 @@ from pyfiji.ij1.ij import IJ
 class _ImageCloseListener:
     """`WindowAdapter` / `ImageListener` closing the dialog when `imp` closes (`:38-43`)."""
 
-    def __init__(self, gd: "NonBlockingGenericDialog", imp):
+    def __init__(self, gd: NonBlockingGenericDialog, imp):
         self.gd = gd
         self.imp = imp
 

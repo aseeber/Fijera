@@ -14,8 +14,6 @@ from pyfiji.ij1 import (
     executer,
     generic_dialog as gd_module,
     image_plus,
-    image_processor,
-    image_stack,
     lut,
     macro,
     prefs,
@@ -129,7 +127,7 @@ def test_create_new_stack_with_calculate_and_isolated_show_listener():
         # Method, Background, use_local, one_slice, black_bg, list_thresholds, create_stack
         self.choice[0].selected = 0
         self.choice[1].selected = 0
-        for cb, val in zip(self.checkbox, (True, False, True, False, True)):
+        for cb, val in zip(self.checkbox, (True, False, True, False, True), strict=False):
             cb.state = val
         self.was_canceled = False
 

@@ -72,6 +72,24 @@ pixel per step of the major axis with the minor axis at `Math.round(i*minor/majo
 `_bresenham` below is that expression and `tests/test_flatten.py` grades it against all
 three rather than against an authored list.
 
+**The `drawPolygon` row is three rasterisers and not one**, which is what
+`tests/test_raster_painter_polygons_w2.py` measured when `draw_polyline`, `draw_polygon`,
+`fill_polygon` and `fill_path` stopped refusing their whole body. With the hint OFF all
+four are 2 colours, so:
+
+| primitive                    | what draws here                     | what still refuses      |
+| ---------------------------- | ----------------------------------- | ----------------------- |
+| `drawPolyline`, `drawPolygon`| `_bresenham` per segment, any slope | AA ON; `BasicStroke(k>1)` on a slanted segment |
+| `Graphics2D.fill(Shape)`     | `_fill_spans`, non-zero winding     | AA ON |
+| `Graphics.fillPolygon`       | `_fill_spans`, even-odd             | AA ON; a slanted edge either way |
+
+The third row is the finding: `fillPolygon(xs, ys, n)` and `fill(new Polygon(xs, ys, n))`
+of the same vertices are **different rasters** — 12 of 400 pixels apart on the triangle
+`(3,3),(16,5),(8,17)` with `KEY_ANTIALIASING` OFF — so ij1's `PolygonRoi.java:240` and its
+`:281-290` `GeneralPath` are two pipelines, and only the one `fill_path` names is
+transcribed. They were measured to agree on every pixel of an axis-aligned polygon, which
+is the arm `fill_polygon` draws.
+
 **Text is the one primitive the shape hint does not decide**, and it is the only one here
 that is drawn from a table rather than from coordinates. `java2d/off/drawString` is 2
 colours like everything else in that column — but it got there because the reference set no
@@ -97,6 +115,7 @@ and nothing fits.
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 
 import numpy as np
 
@@ -107,6 +126,11 @@ from pyfiji.painter import Painter
 #: used: a raster that never writes it would still answer every question this class is
 #: asked, and would stop being a transcription of `:3231`.
 OPAQUE = 0xFF000000
+
+#: One scanline step of a `ShapeSpanIterator` edge, in 1/65536ths of a pixel — see
+#: `RasterPainter._fill_spans` for the measurement that says the accumulator is fixed
+#: point at all, and that its slope truncates toward zero.
+_FX = 65536
 
 
 #: The hints a refusal names when the caller is not asked — `flatten`'s, because it was
@@ -425,7 +449,7 @@ class RasterPainter(Painter):
             self._fill(x - half, y - half, k, k)
             return
         pts = _oval_polyline(x, y, w, h, flatness=0.5)
-        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        for (ax, ay), (bx, by) in pairwise(pts):
             ix1, iy1 = int(math.floor(ax + 0.5)), int(math.floor(ay + 0.5))
             ix2, iy2 = int(math.floor(bx + 0.5)), int(math.floor(by + 0.5))
             if ix1 == ix2 and iy1 == iy2:
@@ -444,7 +468,7 @@ class RasterPainter(Painter):
         if w <= 0 or h <= 0:
             return
         pts = _oval_polyline(x, y, w, h, flatness=0.5)
-        edges = list(zip(pts, pts[1:]))
+        edges = list(pairwise(pts))
         for py in range(y, y + h + 1):
             xs: list[float] = []
             for (x1, y1), (x2, y2) in edges:
@@ -459,16 +483,183 @@ class RasterPainter(Painter):
                     self._fill(xl, py, xr - xl, 1)
 
     def draw_polyline(self, pts) -> None:
-        raise _not_transcribed("a polyline", "44 distinct colours for drawPolygon")
+        """`Graphics.drawPolyline` — `n-1` `drawLine`s, open, both endpoints inclusive.
+
+        Crisp at every slope with `KEY_ANTIALIASING` OFF, which is `LutViewer`'s hint and
+        Java2D's own default. Measured against headless OpenJDK 8
+        `Graphics2D.drawPolyline` at 0 differing pixels of 400 on a triangle, a 6-vertex
+        staircase and a 2-point degenerate, `k=1` and `k=3`. `flatten`'s ON refuses --
+        see `_draw_segments` for the caller that makes the axis-aligned case refuse too.
+        """
+        self._draw_segments(pts, False, "a polyline")
 
     def draw_polygon(self, pts) -> None:
-        raise _not_transcribed("a polygon", "44 distinct colours for drawPolygon")
+        """`Graphics.drawPolygon` — `drawPolyline` plus the closing segment.
+
+        `Polygon.java`'s own rule is that the path is closed by the caller's own last
+        point back to its first, and with two points that draws the segment **twice**,
+        once each way: `_bresenham` is not symmetric, so the union is one pixel wider
+        than the polyline at the step — measured (`drawPolygon((4,4),(12,9))` inks 10
+        pixels against `drawPolyline`'s 9) rather than reasoned about.
+        """
+        self._draw_segments(pts, True, "a polygon")
+
+    def _draw_segments(self, pts, closed: bool, what: str) -> None:
+        """The one body behind `draw_polyline` and `draw_polygon` (`:461-470`)."""
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        pts = [(int(px), int(py)) for px, py in pts]
+        if len(pts) < 2:
+            # `drawPolyline`/`drawPolygon` with 0 or 1 points ink nothing: measured, a
+            # blank 20x20 raster for `((5,5))` either way.
+            return
+        segs = list(pairwise(pts))
+        if closed:
+            segs.append((pts[-1], pts[0]))
+        slanted = [s for s in segs if s[0][0] != s[1][0] and s[0][1] != s[1][1]]
+        # **Every** polygon refuses while `KEY_ANTIALIASING` is ON, slanted or not, and
+        # the axis-aligned case is the one that had to be measured twice to see why.
+        # Java2D draws an axis-aligned polygon in 2 colours under either hint (a 6-vertex
+        # staircase and a rectangle, 0 differing pixels across the hint) -- but the only
+        # caller that hands this class one under `flatten`'s hint is
+        # `roi.py:_draw_round_rect_painter`, whose stepped polygon is PyFiji's **stand-in**
+        # for `Graphics.drawRoundRect`, and that row of the table above is 9 colours.
+        # Drawing the stand-in crisply would answer `rect-round` with a shape ij1 never
+        # drew (`tests/test_flatten.py`'s `rect-round` cells), which is the one thing a
+        # refusal exists to prevent.
+        if self.antialias:
+            raise _not_transcribed(what, "44 distinct colours for drawPolygon",
+                                   self.hints)
+        k = self._stroke_width
+        if slanted and k > 1:
+            raise NotTranscribed(
+                f"Java2D's {k} pixel pen around the joins of {what} is not transcribed. "
+                f"A wide stroke is a filled outline of the path (BasicStroke's CAP_SQUARE "
+                f"and JOIN_MITER), not a {k}x{k} stamp per Bresenham pixel: measured "
+                f"headless under VALUE_ANTIALIAS_OFF, drawPolyline((3,3),(16,5),(8,17)) "
+                f"with BasicStroke(3) differs from the stamp on 16 of 400 pixels, while "
+                f"an axis-aligned path agrees on all 400 -- so the miter is the thing "
+                f"that is missing and the slope is not")
+        half = (k - 1) // 2
+        for (x1, y1), (x2, y2) in segs:
+            if x1 == x2 and y1 == y2:
+                # A repeated vertex is `drawLine(x,y,x,y)`, one pixel — and `_bresenham`
+                # divides by its major axis, which is 0 here. `PolygonRoi`'s freehand
+                # points arrive doubled often enough that this is reached rather than
+                # guarded against in theory.
+                self._fill(x1 - half, y1 - half, k, k)
+                continue
+            for px, py in _bresenham(x1, y1, x2, y2):
+                self._fill(px - half, py - half, k, k)
 
     def fill_polygon(self, pts) -> None:
-        raise _not_transcribed("a polygon", "44 distinct colours for drawPolygon")
+        """`Graphics.fillPolygon`, which is **not** `Graphics2D.fill(Shape)`.
+
+        Measured headless under `VALUE_ANTIALIAS_OFF`, `fillPolygon(xs, ys, n)` and
+        `fill(new Polygon(xs, ys, n))` of the same vertices are different rasters —
+        `(3,3),(16,5),(8,17)` differs on 12 of 400 pixels — so ij1's two fills
+        (`PolygonRoi.java:240`'s `fillPolygon` and `:281-290`'s `GeneralPath`) are two
+        pipelines and not one. The arm transcribed here is the one where the two were
+        measured to agree pixel for pixel: an **axis-aligned** polygon, under the hint
+        either way (`rect` and a 6-vertex staircase, 0 differing pixels of 400 across
+        `fillPolygon`, `fill(Polygon)` and `fill(GeneralPath)`). A slanted edge refuses,
+        because `fillPolygon`'s own span rule is not derived yet.
+        """
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        pts = [(int(px), int(py)) for px, py in pts]
+        if len(pts) < 3:
+            # Two points enclose no area and `fillPolygon` inks nothing: measured, a
+            # blank raster for `((4,4),(12,9))`.
+            return
+        edges = [*pairwise(pts), (pts[-1], pts[0])]
+        slanted = [e for e in edges if e[0][0] != e[1][0] and e[0][1] != e[1][1]]
+        if self.antialias:                    # `_draw_segments` says why, not just slants
+            raise _not_transcribed("a polygon", "44 distinct colours for drawPolygon",
+                                   self.hints)
+        if slanted:
+            raise NotTranscribed(
+                "Java2D's fillPolygon of a slanted edge is not transcribed. "
+                "java.awt.Graphics.fillPolygon is a different rasteriser from "
+                "Graphics2D.fill(Shape) -- measured headless under VALUE_ANTIALIAS_OFF, "
+                "the triangle (3,3),(16,5),(8,17) differs on 12 of 400 pixels between "
+                "the two -- so the half-open scanline rule "
+                "fill_path transcribes (ShapeSpanIterator) is the wrong rule here and "
+                "the right one has not been measured. Axis-aligned polygons, where the "
+                "two were measured to agree on every pixel, are drawn")
+        self._fill_spans(pts, nonzero=False)
 
     def fill_path(self, pts) -> None:
-        raise _not_transcribed("a path", "44 distinct colours for drawPolygon")
+        """`Graphics2D.fill(GeneralPath)` — `PolygonRoi.java:281-290`'s spline fill.
+
+        The path is `moveTo` the first point, `lineTo` each of the rest and `lineTo`
+        back to the first (`:281-287`), so its winding rule is `GeneralPath`'s own
+        default, `WIND_NON_ZERO` — measured against `fillPolygon`'s even-odd on a
+        pentagram, whose core is solid here and hollow there.
+
+        With `KEY_ANTIALIASING` OFF the fill is two colours, and `_fill_spans` reproduces
+        it at 0 differing pixels of 400 over a triangle, a pentagon, a concave notch, a
+        bowtie, a pentagram, a staircase and a rectangle.
+        """
+        pts = [(int(px), int(py)) for px, py in pts]
+        if len(pts) < 3:
+            return
+        if self.antialias:                    # `_draw_segments` says why, not just slants
+            raise _not_transcribed("a path", "44 distinct colours for drawPolygon",
+                                   self.hints)
+        self._fill_spans(pts, nonzero=True)
+
+    def _fill_spans(self, pts, nonzero: bool) -> None:
+        """`sun.java2d.pipe.ShapeSpanIterator`'s un-antialiased spans, scanline by scanline.
+
+        Three rules, each one measured rather than assumed, by driving the same vertices
+        through headless OpenJDK 8 `Graphics2D` and diffing whole 20x20 rasters:
+
+        * **The scanline is sampled at integer `y`, not at a pixel centre `y+0.5`.** The
+          concave specimen `(2,2),(17,2),(17,17),(10,9),(2,17)` is the discriminator: its
+          notch vertex sits at `y=9`, where integer sampling gives one zero-width crossing
+          pair and a solid row, and centre sampling gives a two-pixel hole. Java2D draws
+          the solid row.
+        * **An edge spans `y1 <= y < y2`**, half-open at the bottom, which is why the row
+          through the lowest vertex is blank.
+        * **The crossing is a fixed-point accumulation, not a fresh interpolation.** The
+          edge carries `dx/dy` truncated **toward zero** at 1/65536 and adds it once per
+          scanline, so an inexact slope drifts away from the exact crossing by a fraction
+          of 1/65536 — and that drift is visible: on `(16,5)-(8,17)` the exact crossing at
+          `y=8` is 14.0 and Java2D inks pixel 14, which `ceil(14.0)` as an exclusive end
+          would not. Interpolating afresh misses 3 of that triangle's rows.
+
+        The span itself is then half-open on the pixel grid, `[ceil(xl), ceil(xr))`, which
+        is `fill_oval:455-459`'s rule and the same one.
+        """
+        edges = []
+        for (x1, y1), (x2, y2) in [*pairwise(pts), (pts[-1], pts[0])]:
+            if y1 == y2:
+                continue                      # a horizontal edge crosses no scanline
+            up = y2 < y1
+            (tx, ty), (bx, by) = ((x2, y2), (x1, y1)) if up else ((x1, y1), (x2, y2))
+            edges.append((ty, by, tx * _FX, int((bx - tx) * _FX / (by - ty)),
+                          -1 if up else 1))
+        if not edges:
+            return
+        for py in range(max(0, min(e[0] for e in edges)),
+                        min(self.height, max(e[1] for e in edges))):
+            xs = sorted((x0 + (py - ty) * slope, d)
+                        for ty, by, x0, slope, d in edges if ty <= py < by)
+            spans = []
+            if nonzero:                       # GeneralPath's WIND_NON_ZERO
+                wind, start = 0, 0
+                for x, d in xs:
+                    if wind == 0:
+                        start = x
+                    wind += d
+                    if wind == 0:
+                        spans.append((start, x))
+            else:                             # java.awt.Polygon's WIND_EVEN_ODD
+                spans = [(xs[i][0], xs[i + 1][0]) for i in range(0, len(xs) - 1, 2)]
+            for xl, xr in spans:
+                a, b = -(-xl // _FX), -(-xr // _FX)
+                self._fill(a, py, b - a, 1)
 
     def draw_string(self, s: str, x: int, y: int) -> None:
         """`Graphics.drawString(String,int,int)` — `x, y` is the pen at the **baseline**.

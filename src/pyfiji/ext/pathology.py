@@ -19,10 +19,10 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, PIL, s
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
 import math
 import re
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -31,17 +31,17 @@ from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
 
 __all__ = [
-    "StainUnmixResult",
     "HScoreResult",
-    "rgb_to_optical_density",
-    "optical_density_to_rgb",
-    "unmix_stains",
-    "reconstruct_stain_rgb",
+    "StainUnmixResult",
     "estimate_stain_vectors_macenko",
-    "normalize_stain_macenko",
     "normalize_color_reinhard",
-    "segment_tissue_foreground",
+    "normalize_stain_macenko",
+    "optical_density_to_rgb",
     "quantify_stain_hscore",
+    "reconstruct_stain_rgb",
+    "rgb_to_optical_density",
+    "segment_tissue_foreground",
+    "unmix_stains",
 ]
 
 _EPS = 1e-12

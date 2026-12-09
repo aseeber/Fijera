@@ -44,7 +44,6 @@ All of `ListVirtualStack.java:13-222` is transcribed: `open_url` (via
 """
 from __future__ import annotations
 
-import io
 import os
 
 import numpy as np
@@ -52,8 +51,15 @@ import numpy as np
 from pyfiji.ij1 import ij as ij_module, image_processor, type_converter
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, DTYPE, GRAY8, GRAY16,
-                                   GRAY32, ArrayPlanes, ImagePlus, Lut)
+from pyfiji.ij1.image_plus import (
+    COLOR_RGB,
+    DTYPE,
+    GRAY16,
+    GRAY32,
+    ArrayPlanes,
+    ImagePlus,
+    Lut,
+)
 from pyfiji.ij1.image_stack import Stack
 from pyfiji.ij1.open_dialog import OpenDialog
 from pyfiji.ij1.text_reader import default_charset
@@ -124,7 +130,7 @@ def open_list(path, charset=None):
         return open_url(path)                                 # :96
     entries = []                                              # :97
     try:
-        with io.open(path, "r", encoding=charset or default_charset(),
+        with open(path, encoding=charset or default_charset(),
                      errors="replace", newline=None) as stream:            # :100
             while True:                                       # :101
                 line = stream.readline()                      # :102

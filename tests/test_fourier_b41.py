@@ -4,9 +4,9 @@ from __future__ import annotations
 import ast
 import math
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -206,7 +206,7 @@ def test_bandpass_filter_2d_size_separation_and_stripes():
 
 def test_destripe_fourier_2d_arbitrary_angles_and_dc_preservation():
     """Rotated Gaussian wedge notch removes horizontal, vertical, and oblique curtain stripes."""
-    rng = np.random.default_rng(41)
+    _rng = np.random.default_rng(41)
     h, w = 128, 128
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
 
@@ -437,7 +437,7 @@ def test_compute_phasor_mono_bi_exponential_and_selection():
     phi_shift = 0.35
     mod_scale = 0.75
     raw_g = res.g[1, 1]
-    raw_s = res.s[1, 1]
+    _raw_s = res.s[1, 1]
     res_uncal = fourier.compute_phasor(
         stack,
         frequency_mhz=freq_mhz,

@@ -42,8 +42,9 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                      # noqa: E402
-import image_census as ic                                        # noqa: E402
+import command_survey as cs
+import image_census as ic
+
 from pyfiji.ij1 import executer, overlay_commands, prefs, roi as roi_module, undo
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.roi import Roi
@@ -131,7 +132,7 @@ def test_this_class_owns_fourteen_rows_over_thirteen_labels_and_none_answers_not
     Derived from `cs.leaves()` rather than from the two declarations, so a row this module
     forgot to declare shows up as a `NotBuilt` here rather than as a smaller total.
     """
-    from pyfiji.ij1 import image_canvas                          # noqa: PLC0415
+    from pyfiji.ij1 import image_canvas
 
     owned = [r for r in cs.leaves() if r["klass"] == "ij.plugin.OverlayCommands"]
     labels = {r["label"] for r in owned}
@@ -395,7 +396,7 @@ def test_add_image_reproduces_both_of_fijis_cells(staged):
     `addImage` on its macro arm: `:190-193` pins `opacity=100` and `zeroTransparent=false`,
     so `image_roi.set_opacity` is not called and `set_zero_transparent`'s guard is false.
     """
-    from pyfiji.ij1 import macro                                  # noqa: PLC0415
+    from pyfiji.ij1 import macro
 
     which, directory = staged
     cell = ROWS["Add Image..."]["after_a" if which == "a" else "after_b"]
@@ -435,7 +436,7 @@ def test_image_to_selection_installs_an_image_roi_the_reference_cannot_see(stage
     whether anything happened**, and both are right: one watches `getType()` and the other
     watches `getClass().getSimpleName()`.
     """
-    from pyfiji.ij1 import image_roi, macro, roi_decoder           # noqa: PLC0415
+    from pyfiji.ij1 import image_roi, macro, roi_decoder
 
     which, directory = staged
     cell = ROWS["Image to Selection..."]["after_a" if which == "a" else "after_b"]
@@ -497,8 +498,8 @@ def test_list_elements_opens_the_window_the_reference_recorded(app, staged):
     for (`command_survey.precondition`'s own note). So the title this row *adds* is the
     assertion and the one it inherits is spelled out of the cell rather than produced.
     """
-    from pyfiji.ij1 import text_window                             # noqa: PLC0415
-    from pyfiji.ui.text_window import TextWindow                   # noqa: PLC0415
+    from pyfiji.ij1 import text_window
+    from pyfiji.ui.text_window import TextWindow
 
     which, _directory = staged
     cell = ROWS["List Elements"]["after_a" if which == "a" else "after_b"]
@@ -547,8 +548,8 @@ def test_list_rois_writes_the_sixteen_columns_ij1_writes(app, staged):
     reference `null` (`:727`). `results_table.set_value` and `get_row_as_string` both gained
     the arm for this row, because it is the first caller in the tree that can produce one.
     """
-    from pyfiji.ij1 import text_window                             # noqa: PLC0415
-    from pyfiji.ui.text_window import TextWindow                   # noqa: PLC0415
+    from pyfiji.ij1 import text_window
+    from pyfiji.ui.text_window import TextWindow
 
     source = _source("plugin/OverlayCommands.java")
     body = _method(source, "public static void listRois(Roi[] rois)")
@@ -573,7 +574,7 @@ def test_list_rois_writes_the_sixteen_columns_ij1_writes(app, staged):
             win.close()
     # `showRowNumbers(true)` at `:428`, so the row opens with its own number.
     assert row[0] == "1"
-    assert dict(zip(expected, row[1:])) == {
+    assert dict(zip(expected, row[1:], strict=False)) == {
         "Index": "0", "Name": "null", "Type": "Rectangle", "Group": "none",
         "X": "4", "Y": "4", "Width": "8", "Height": "8", "Points": "4",
         "Color": "none", "Fill": "none", "LWidth": "0", "Pos": "0",
@@ -596,7 +597,7 @@ def test_an_image_roi_in_the_selection_is_deleted_after_being_added_to_the_overl
     so this is asserted directly against ij1's statement rather than read off a reference —
     and the control is the row's own normal behaviour, which keeps its rectangle.
     """
-    from pyfiji.ij1 import macro                                  # noqa: PLC0415
+    from pyfiji.ij1 import macro
 
     _which, directory = staged
     imp = WindowManager.current_image
@@ -646,7 +647,7 @@ def test_measure_overlay_reproduces_the_empty_cell_on_both_specimens(staged):
     door the reference used: `ms_a=0` and `ms_b=1` in that same row are the evidence, since
     a run that had taken `:90`'s `!IJ.isMacro()` arm would have slept three seconds.
     """
-    from pyfiji.ij1 import analyzer                                # noqa: PLC0415
+    from pyfiji.ij1 import analyzer
 
     which, _ = staged
     cell = ROWS["Measure Overlay"]["after_a" if which == "a" else "after_b"]
@@ -674,7 +675,7 @@ def test_the_centroid_is_what_decides_the_row_and_it_is_eight_and_eight(staged):
     reason the row cost four methods rather than the eight-bit sentence
     `image_statistics.NOT_TRANSCRIBED["options"]` still carries for the other seven.
     """
-    from pyfiji.ij1 import image_statistics, measurements          # noqa: PLC0415
+    from pyfiji.ij1 import image_statistics, measurements
 
     imp = WindowManager.current_image
     element = imp.overlay[0]
@@ -714,7 +715,7 @@ def test_an_element_whose_centroid_is_inside_the_selection_is_measured_and_fille
     is unchanged afterwards — which is why `:92-93` has to walk the overlay and clear fills
     that the clone-painting put nowhere. ij1's own slack, transcribed.
     """
-    from pyfiji.ij1 import analyzer                                # noqa: PLC0415
+    from pyfiji.ij1 import analyzer
 
     imp = WindowManager.current_image
     element = imp.overlay[0]
@@ -798,7 +799,7 @@ def test_a_point_element_refuses_in_two_different_places_depending_on_the_select
     this is the first test in the tree that reaches `Analyzer`'s point refusal through
     another class's row.
     """
-    from pyfiji.ij1 import analyzer, roi as roi_module           # noqa: PLC0415
+    from pyfiji.ij1 import analyzer, roi as roi_module
 
     imp = WindowManager.current_image
     imp.overlay[0].type = roi_module.POINT
@@ -939,9 +940,9 @@ def test_the_macro_fork_verdict_for_add_selection_is_needs_a_reading_over_four_s
     finding. What is asserted here is the verdict, the four sites, and that no other row of
     the class carries it.
     """
-    import csv                                                   # noqa: PLC0415
+    import csv
 
-    import macro_fork                                            # noqa: PLC0415
+    import macro_fork
 
     with open(macro_fork.ASSET, encoding="utf-8", newline="") as fh:
         rows = {r["label"]: r for r in csv.DictReader(fh, delimiter="\t")
@@ -980,7 +981,7 @@ def test_no_pyfiji_click_reaches_the_alt_arm_and_alt_click_drives_roi_properties
     Neither disjunct is true at a plain click, and setting `IJ.alt_key_down` opens the
     `"Add to Overlay"` `RoiProperties` dialog instead of refusing.
     """
-    from pyfiji.ij1 import generic_dialog                            # noqa: PLC0415
+    from pyfiji.ij1 import generic_dialog
 
     assert IJ.alt_key_down() is False
     assert IJ.macro_running() is False
@@ -1106,7 +1107,7 @@ def test_create_overlay_went_home_to_its_own_class_and_this_one_still_reaches_it
     binds the image's overlay rather than the class's static. `tests/test_overlay_labels.py`
     is where that is asserted.
     """
-    from pyfiji.ij1 import overlay_labels                        # noqa: PLC0415
+    from pyfiji.ij1 import overlay_labels
 
     assert overlay_labels.create_overlay() == []
     assert not hasattr(overlay_commands, "create_overlay")
@@ -1125,7 +1126,7 @@ def test_no_selection_with_an_overlay_offers_to_remove_it(staged):
     leave the overlay alone. Driven through `GenericDialog`'s headless door rather than a
     widget, which is `test_options`'s treatment of the same class.
     """
-    from pyfiji.ij1 import macro                                 # noqa: PLC0415
+    from pyfiji.ij1 import macro
 
     imp = WindowManager.current_image
     imp.roi = None
@@ -1173,7 +1174,7 @@ def test_the_macro_only_remove_arm_is_reachable_and_leaves_no_undo(staged):
     """
     imp = WindowManager.current_image
     imp.roi = None
-    from pyfiji.ij1 import macro                                 # noqa: PLC0415
+    from pyfiji.ij1 import macro
 
     undo.Undo.setup(undo.NOTHING, None)
     try:
@@ -1249,9 +1250,9 @@ class _StubWindow:
 
 def _shown_image(slices=1):
     """A small 8-bit image in the window manager, as the front one."""
-    import numpy as np                                           # noqa: PLC0415
+    import numpy as np
 
-    from pyfiji.ij1.image_plus import ImagePlus                  # noqa: PLC0415
+    from pyfiji.ij1.image_plus import ImagePlus
 
     WindowManager.reset()
     arr = np.zeros((slices, 8, 8), dtype=np.uint8) if slices > 1 else np.zeros((8, 8), np.uint8)
@@ -1266,7 +1267,7 @@ def _shown_image(slices=1):
 
 def test_add_selection_text_roi_macro_step_5_13():
     """Workflow step 5.13: adding a `SUBTYPE_TEXT` ROI via `run_with_options("", ...)`."""
-    from pyfiji.ij1 import roi_decoder, text_roi                 # noqa: PLC0415
+    from pyfiji.ij1 import roi_decoder, text_roi
 
     imp = _shown_image()
     r = Roi(
@@ -1317,7 +1318,7 @@ def test_add_selection_macro_options_set_stroke_width_fill_new_and_default_roi()
 
 def test_add_selection_text_roi_macro_options_update_font_angle_justification_and_text():
     """TextRoi options in `RoiProperties` update font size, angle, justification, AA, text."""
-    from pyfiji.ij1 import roi_decoder, text_roi                 # noqa: PLC0415
+    from pyfiji.ij1 import roi_decoder, text_roi
 
     imp = _shown_image()
     r = Roi(
@@ -1343,7 +1344,7 @@ def test_add_selection_text_roi_macro_options_update_font_angle_justification_an
 
 def test_add_selection_stack_position_checkbox_and_cancel_leave_state_accurate():
     """`Show on all Slices` updates `default_roi.position`; canceling aborts the add."""
-    from pyfiji.ij1 import generic_dialog                            # noqa: PLC0415
+    from pyfiji.ij1 import generic_dialog
 
     imp = _shown_image(slices=3)
     imp.set_slice(2)
@@ -1381,8 +1382,8 @@ def test_add_selection_stack_position_checkbox_and_cancel_leave_state_accurate()
 
 def test_roi_properties_properties_title_sets_name_position_group_and_refuses_point():
     """`RoiProperties("Properties...", imp, roi)` handles name/position/group & PointRoi."""
-    from pyfiji.ij1 import macro                                     # noqa: PLC0415
-    from pyfiji.ij1.roi_properties import RoiProperties              # noqa: PLC0415
+    from pyfiji.ij1 import macro
+    from pyfiji.ij1.roi_properties import RoiProperties
 
     imp = _shown_image(slices=4)
     r = Roi(1, 1, 4, 4)

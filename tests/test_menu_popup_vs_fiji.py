@@ -38,16 +38,15 @@ import numpy as np
 import pytest
 
 pytest.importorskip("PySide6")
-from PySide6.QtCore import Qt                            # noqa: E402
-from PySide6.QtGui import (QColor, QFontMetrics, QImage,  # noqa: E402
-                           QKeySequence, QPainter)
-from PySide6.QtWidgets import QStyle, QStyleOptionMenuItem   # noqa: E402
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFontMetrics, QImage, QKeySequence, QPainter
+from PySide6.QtWidgets import QStyle, QStyleOptionMenuItem
 
-from pyfiji import fiji_menubar                          # noqa: E402
-from pyfiji.ij1 import imagej, menus                     # noqa: E402
-from pyfiji.ui.fonts import ij_font                      # noqa: E402
-from pyfiji.ui.menu import Ij1Menu                    # noqa: E402
-from pyfiji.ui.menu_style import Ij1MenuStyle, _split    # noqa: E402
+from pyfiji import fiji_menubar
+from pyfiji.ij1 import imagej, menus
+from pyfiji.ui.fonts import ij_font
+from pyfiji.ui.menu import Ij1Menu
+from pyfiji.ui.menu_style import Ij1MenuStyle, _split
 
 
 @pytest.fixture(scope="module")
@@ -1101,7 +1100,7 @@ def test_a_submenu_with_no_room_below_is_mirrored_not_dropped_to_the_screen_edge
     case is 140 px lower. Not a rare branch: Fiji's `Image > Lookup Tables` has 52
     items, which overflows a 1080-tall screen.
     """
-    parent, item, child, size = _fiji_case("no room below")
+    _parent, item, child, size = _fiji_case("no room below")
     inset = fiji_menubar.POPUP_CLIENT_INSET
     assert child[1] + size[1] - inset == item[3]
     assert child[1] + size[1] < FIJI_MONITOR[3]
@@ -1444,7 +1443,7 @@ def test_the_measured_drop_down_heights_are_their_item_counts_alone(case):
     Nothing about this ticket needed it, which is what makes it evidence: three numbers
     pinned from a 239 px popup hold on one nearly five times taller.
     """
-    _, popup, size = _dropdown_case(FIJI_DROPDOWN, case)
+    _, _popup, size = _dropdown_case(FIJI_DROPDOWN, case)
     _, _, _, items, separators = FIJI_DROPDOWN[case]
     assert size[1] == _popup_height(items, separators)
 
@@ -1470,7 +1469,7 @@ def test_fijis_own_window_drop_down_is_the_width_pyfiji_asks_for():
     win = MainWindow()
     win.ensurePolished()
     win.layout().activate()
-    _KEEP_ALIVE.extend([win] + win.menubar.actions())
+    _KEEP_ALIVE.extend([win, *win.menubar.actions()])
     menu = next(a.menu() for a in win.menubar.actions() if a.text() == "Window")
     assert any("Show All" in a.text() for a in _live(menu))
     menu.resize(menu.sizeHint())
@@ -1589,7 +1588,7 @@ def test_fijis_own_window_drop_down_has_two_etches_nine_pixels_apart():
 
     # ...and where `FIJI_WINDOW_ROWS` says they are, walked from the frame.
     y, want = top + fiji_menubar.POPUP_CLIENT_INSET, []
-    for label, height in zip(FIJI_WINDOW_ROWS, _row_heights(FIJI_WINDOW_ROWS)):
+    for label, height in zip(FIJI_WINDOW_ROWS, _row_heights(FIJI_WINDOW_ROWS), strict=False):
         if label == "-":
             want.append(y + etch[0])
         y += height
@@ -1651,7 +1650,7 @@ def test_pyfijis_two_etches_are_fijis_own_pixels(real_fonts):
     assert not differs[:inset].any() and not differs[height - inset:].any(), \
         "the frame is not Fiji's"
     y = inset
-    for label, row in zip(labels, _row_heights(labels)):
+    for label, row in zip(labels, _row_heights(labels), strict=False):
         if label == "-":
             assert not differs[y:y + row].any(), f"the separator at y={y} is not Fiji's"
         y += row
@@ -1791,7 +1790,7 @@ def bar_win(real_fonts):
     w = MainWindow()
     w.ensurePolished()
     w.layout().activate()
-    _KEEP_ALIVE.extend([w] + w.menubar.actions())
+    _KEEP_ALIVE.extend([w, *w.menubar.actions()])
     return w
 
 
@@ -2206,7 +2205,7 @@ def test_pyfijis_clamped_popup_is_the_geometry_windows_gave_fijis(real_fonts):
     row starts, how many rows fit, and which arrow is live.
     """
     band = fiji_menubar.POPUP_SCROLL_BAND
-    parent, child, screen = _scrolling_menu()
+    _parent, child, screen = _scrolling_menu()
     assert len({child.actionGeometry(a).x() for a in child.actions()}) == 2, \
         "Qt no longer wraps a too-tall menu into columns; the fix may be moot"
 

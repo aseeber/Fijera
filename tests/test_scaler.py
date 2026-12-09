@@ -28,12 +28,11 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import scaler_survey as scs                                      # noqa: E402
+import scaler_survey as scs
 
-from pyfiji.ij1 import executer, image_plus, image_processor     # noqa: E402
-from pyfiji.ij1 import scaler, stack_processor                   # noqa: E402
-from pyfiji.ij1.image_processor import Plane                     # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                  # noqa: E402
+from pyfiji.ij1 import executer, image_plus, image_processor, scaler, stack_processor
+from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REF = scs.read_reference()
 ENV = scs.read_env()
@@ -218,7 +217,7 @@ def _cells_moved(answer):
     for row in PIXEL_ROWS:
         try:
             got = scs.digest(answer(row).pixels)
-        except Exception:                                # noqa: BLE001
+        except Exception:
             moved += 1
             continue
         if got != row["out_md5"]:
@@ -372,7 +371,7 @@ def test_the_unclamped_truncation_is_what_the_range_test_reads():
         args = _args(row)
         if not (args["x_scale"] < 1.0 or args["y_scale"] < 1.0):
             continue
-        x, y, w, h = image_processor.set_roi(plane, args["rect"])
+        _x, y, w, h = image_processor.set_roi(plane, args["rect"])
         if w == 0 or h == 0:
             continue
         y_center = y + h / 2.0
@@ -459,8 +458,8 @@ def test_a_height_of_zero_is_repaired_from_the_width_rather_than_refused():
     zero = _bundle_of("dialog", "zeroheight")
     assert zero["returned"] == "true"
     assert zero["newWidth"] == 10.0 and zero["newHeight"] == 7.0
-    assert [r for r in REF if r["group"] == "dialog"
-            and r["state"] == "zeroheight"][0]["note"] == "-"
+    assert next(r for r in REF if r["group"] == "dialog"
+            and r["state"] == "zeroheight")["note"] == "-"
 
 
 def test_the_statics_are_the_dialogs_memory_and_the_size_is_two_of_them():
@@ -525,8 +524,8 @@ def test_bicubic_refuses_by_the_same_two_citations_image_processor_resize_refuse
     # All 80 Bicubic rows (`B32-1`) and `dialog/rgbfill` now run in v0.5.0.
     assert len(refused) == 0
     assert [r for r in refused if r["method"] == "Bicubic"] == []
-    assert [r for r in REF if r["group"] == "newstack"
-            and r["state"] == "bicubic"][0]["outcome"] == "OK"
+    assert next(r for r in REF if r["group"] == "newstack"
+            and r["state"] == "bicubic")["outcome"] == "OK"
     grey = next(r for r in REF if r["specimen"] == "plain8" and r["group"] == "scale"
                 and r["method"] == "Bicubic")
     assert image_processor.scale(_plane(grey), **_args(grey)) is not None

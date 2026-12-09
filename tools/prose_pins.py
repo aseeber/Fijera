@@ -110,7 +110,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import io
 import os
 import pathlib
 import re
@@ -194,7 +193,7 @@ def _expr_pins_in(tree, literals):
                 if isinstance(n, ast.Constant) and isinstance(n.value, int)
                 and not isinstance(n.value, bool)}
         try:
-            seen.add(eval(compile(ast.Expression(value), "<pin>", "eval"),   # noqa: S307
+            seen.add(eval(compile(ast.Expression(value), "<pin>", "eval"),
                           {"__builtins__": {}}, dict(literals)))
         except Exception:                      # a name from elsewhere, or not arithmetic
             pass
@@ -210,7 +209,7 @@ def pins(paths=None, root=None):
     out = {}
     for rel in paths:
         try:
-            src = io.open(os.path.join(str(root), rel), encoding="utf-8").read()
+            src = open(os.path.join(str(root), rel), encoding="utf-8").read()
             tree = ast.parse(src)
         except (SyntaxError, UnicodeDecodeError, OSError):
             continue
@@ -231,7 +230,7 @@ class Claim:
         self.symbol, self.claimed, self.text = symbol, claimed, text
 
     def __repr__(self):
-        return "Claim(%s:%d, %s=%d)" % (self.path, self.line, self.symbol, self.claimed)
+        return f"Claim({self.path}:{self.line}, {self.symbol}={self.claimed})"
 
 
 def claims(corpus=None, root=None):
@@ -245,7 +244,7 @@ def claims(corpus=None, root=None):
         corpus = []
         for rel in tracked(SUFFIXES, root):
             try:
-                corpus.append((rel, io.open(os.path.join(str(root), rel),
+                corpus.append((rel, open(os.path.join(str(root), rel),
                                             encoding="utf-8").read()))
             except (UnicodeDecodeError, OSError):
                 continue
@@ -327,29 +326,27 @@ def report(a, out=None):
     def say(s=""):
         out.write(s + "\n")
 
-    say("%d prose claim(s) of the shape `SYMBOL` <copula> <number>" % len(a["claims"]))
-    say("  %d checkable -- the symbol is a module-level integer pin somewhere in the tree"
-        % len(a["checkable"]))
-    say("  %d naming no pin, so no oracle (see --unresolved)" % len(a["unresolved"]))
-    say("  %d DISAGREEING with every binding of their symbol" % len(a["stale"]))
+    say(f"{len(a['claims'])} prose claim(s) of the shape `SYMBOL` <copula> <number>")
+    say(f"  {len(a['checkable'])} checkable -- the symbol is a module-level integer pin somewhere in the tree")
+    say(f"  {len(a['unresolved'])} naming no pin, so no oracle (see --unresolved)")
+    say(f"  {len(a['stale'])} DISAGREEING with every binding of their symbol")
     say()
     for c, bindings in a["stale"]:
-        say("  %s:%d" % (c.path, c.line))
-        say("    says `%s` is %d" % (c.symbol, c.claimed))
-        say("    bound to %s" % ", ".join("%s=%s" % (m, v) for m, v in bindings))
-        say("    %s" % c.text[:110])
+        say(f"  {c.path}:{c.line}")
+        say(f"    says `{c.symbol}` is {c.claimed}")
+        say(f"    bound to {', '.join(f'{m}={v}' for m, v in bindings)}")
+        say(f"    {c.text[:110]}")
         say()
     if a["collisions"]:
-        say("%d symbol(s) bound to different values in different modules. A claim on one of"
-            % len(a["collisions"]))
+        say(f"{len(a['collisions'])} symbol(s) bound to different values in different modules. A claim on one of")
         say("these passes if ANY binding satisfies it, which makes the check weaker rather")
         say("than noisier -- `CENTER` is the worked case, in the module docstring:")
         for name, bindings in sorted(a["collisions"].items())[:12]:
-            say("  %-26s %s" % (name, ", ".join("%s=%s" % (m, v) for m, v in bindings)))
+            say(f"  {name!s:<26} {', '.join(f'{m}={v}' for m, v in bindings)}")
         if len(a["collisions"]) > 12:
-            say("  ... and %d more" % (len(a["collisions"]) - 12))
+            say(f"  ... and {len(a['collisions']) - 12} more")
         say()
-    say("%d integer pin(s) in the tree are the oracle" % len(a["pins"]))
+    say(f"{len(a['pins'])} integer pin(s) in the tree are the oracle")
 
 
 def main(argv=None):
@@ -362,14 +359,14 @@ def main(argv=None):
 
     corpus = None
     if args.file:
-        corpus = [(args.file, io.open(os.path.join(str(ROOT), args.file),
+        corpus = [(args.file, open(os.path.join(str(ROOT), args.file),
                                       encoding="utf-8").read())]
     a = audit(claims_=claims(corpus=corpus))
 
     if args.unresolved:
         for c in a["unresolved"]:
-            print("%s:%d  `%s` is %d" % (c.path, c.line, c.symbol, c.claimed))
-        print("-> %d claim(s) with no pin to check against" % len(a["unresolved"]))
+            print(f"{c.path}:{c.line}  `{c.symbol}` is {c.claimed}")
+        print(f"-> {len(a['unresolved'])} claim(s) with no pin to check against")
         return 0
 
     if args.check:
@@ -381,8 +378,8 @@ def main(argv=None):
                   "number\n  and point at what derives it -- docs/wayfinder/"
                   "the-stale-count.md's rule.", file=sys.stderr)
             return 1
-        print("ok    %d checkable claim(s) over %d pin(s), and every one still names the "
-              "value its pin holds" % (len(a["checkable"]), len(a["pins"])))
+        print(f"ok    {len(a['checkable'])} checkable claim(s) over {len(a['pins'])} pin(s), and every one still names the "
+              f"value its pin holds")
         return 0
 
     report(a)

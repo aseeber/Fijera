@@ -30,20 +30,19 @@ arms are tested, and the preference is **read and never written**
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
 import pytest
-from PySide6.QtWidgets import QApplication, QMenuBar, QTreeWidget
+from PySide6.QtWidgets import QMenuBar, QTreeWidget
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
-import window_census as wc                                         # noqa: E402
+import command_survey as cs
+import window_census as wc
 
-from pyfiji.ij1 import control_panel, executer, menus, prefs       # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
-from pyfiji.ui.control_panel import TreePanel                      # noqa: E402
+from pyfiji.ij1 import control_panel, executer, menus, prefs
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.control_panel import TreePanel
 
 DOCS = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIXTURE = DOCS / "ij-prefs-fixture.txt"
@@ -172,17 +171,17 @@ def test_the_trees_top_level_is_the_menu_bar_and_the_root_is_the_title(panels):
     assert panel.windowTitle() == control_panel.ROOT_LABEL
     assert control_panel.ROOT_LABEL not in top
     # One node per menu item that is not a separator, which is `:126`'s one test.
-    bar_plugins = [m for m in menus.menu_bar().menus if m.label == "Plugins"][0]
-    item = [panel.tree.topLevelItem(i)
+    bar_plugins = next(m for m in menus.menu_bar().menus if m.label == "Plugins")
+    item = next(panel.tree.topLevelItem(i)
             for i in range(panel.tree.topLevelItemCount())
-            if panel.tree.topLevelItem(i).text(0) == "Plugins"][0]
+            if panel.tree.topLevelItem(i).text(0) == "Plugins")
     assert item.childCount() == len([i for i in bar_plugins.items if not i.separator])
     # And a separator really is dropped, on whichever menu this bar has one in.
-    with_separator = [m for m in menus.menu_bar().menus
-                      if any(i.separator for i in m.items)][0]
-    node = [panel.tree.topLevelItem(i)
+    with_separator = next(m for m in menus.menu_bar().menus
+                      if any(i.separator for i in m.items))
+    node = next(panel.tree.topLevelItem(i)
             for i in range(panel.tree.topLevelItemCount())
-            if panel.tree.topLevelItem(i).text(0) == with_separator.label][0]
+            if panel.tree.topLevelItem(i).text(0) == with_separator.label)
     assert node.childCount() < len(with_separator.items)          # :126
 
 
@@ -281,8 +280,8 @@ def test_a_double_click_on_a_leaf_fires_the_rows_own_command(panels, monkeypatch
     fired = []
     monkeypatch.setattr("pyfiji.ui.control_panel.executer.do_command",
                         lambda cmd: fired.append(cmd))
-    image = [c for c in panel.root.children if c.name == "Image"][0]
-    leaf = [c for c in image.children if c.is_leaf][0]
+    image = next(c for c in panel.root.children if c.name == "Image")
+    leaf = next(c for c in image.children if c.is_leaf)
     panel.tree.setCurrentItem(panel._items[id(leaf)])
     panel.to_action()
     assert fired == [leaf.name]
@@ -311,7 +310,7 @@ def test_a_branch_torn_off_becomes_its_own_panel_and_the_branch_folds(panels):
     """tearOff (`:1014-1041`) — the drag gesture's one statement, and its registry key."""
     cp = control_panel.ControlPanel()
     panel = _panel(cp, panels)
-    plugins = [c for c in panel.root.children if c.name == "Plugins"][0]
+    plugins = next(c for c in panel.root.children if c.name == "Plugins")
     panel.tree.setCurrentItem(panel._items[id(plugins)])
     panel._items[id(plugins)].setExpanded(True)
     child = panel.tear_off()
@@ -320,7 +319,7 @@ def test_a_branch_torn_off_becomes_its_own_panel_and_the_branch_folds(panels):
     assert sorted(cp.panels) == ["Control_Panel", "Control_Panel.Plugins"]
     assert panel._items[id(plugins)].isExpanded() is False      # :1034
     # A leaf cannot be torn off, and neither can an empty submenu: both are `isLeaf()`.
-    leaf = [c for c in plugins.children if c.is_leaf][0]
+    leaf = next(c for c in plugins.children if c.is_leaf)
     panel.tree.setCurrentItem(panel._items[id(leaf)])
     assert panel.tear_off() is None                             # :1019
 
@@ -336,7 +335,7 @@ def test_show_parent_re_opens_the_panel_above_and_the_discarded_shell_cannot_be_
     """
     cp = control_panel.ControlPanel()
     panel = _panel(cp, panels)
-    plugins = [c for c in panel.root.children if c.name == "Plugins"][0]
+    plugins = next(c for c in panel.root.children if c.name == "Plugins")
     panel.tree.setCurrentItem(panel._items[id(plugins)])
     child = panel.tear_off()
     before = (sorted(cp.panels), sorted(cp.visible_panels))
@@ -364,7 +363,7 @@ def test_expanding_a_branch_records_it_and_closes_the_panel_that_duplicates_it(p
     """treeExpanded (`:973-989`) — and the key it builds is the torn-off panel's own."""
     cp = control_panel.ControlPanel()
     panel = _panel(cp, panels)
-    plugins = [c for c in panel.root.children if c.name == "Plugins"][0]
+    plugins = next(c for c in panel.root.children if c.name == "Plugins")
     panel._items[id(plugins)].setExpanded(True)
     assert cp.has_expanded_state_property("[Control Panel, Plugins]") is True
     panel._items[id(plugins)].setExpanded(False)                # :963-971
@@ -398,7 +397,7 @@ def test_the_geometry_a_close_writes_goes_into_the_table_and_never_into_ij1s_fil
     destination by name anyway (`tests/test_prefs.py`).
     """
     _load_fixture()
-    before = io.open(FIXTURE, encoding="utf-8").read()
+    before = open(FIXTURE, encoding="utf-8").read()
     cp = control_panel.ControlPanel()
     panel = _panel(cp, panels)
     assert cp.record_geometry(panel) == ("Control_Panel.@Main", "1212 247 136 402")
@@ -411,7 +410,7 @@ def test_the_geometry_a_close_writes_goes_into_the_table_and_never_into_ij1s_fil
         "entry that records is registerPanel's")
     assert prefs.file_value(".Control_Panel.@Main") == "51 22 136 426", (
         "the table ij1 mutates, which Prefs.savePreferences copies out at quit")
-    assert io.open(FIXTURE, encoding="utf-8").read() == before, (
+    assert open(FIXTURE, encoding="utf-8").read() == before, (
         "ADR 0011 section 1 is untouched: IJ_Prefs.txt is still read-only")
 
 

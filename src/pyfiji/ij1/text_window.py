@@ -665,8 +665,7 @@ def rename(window, new_title=None):
     """`TextWindow.rename(String)` + `TextPanel.rename(String)`,
     `TextWindow.java:342-344`, `TextPanel.java:642-684`.
     """
-    from . import analyzer
-    from . import macro_builtins_array_table as arr_tbl
+    from . import analyzer, macro_builtins_array_table as arr_tbl
     from .generic_dialog import GenericDialog
     from .ij import IJ
     from .window_manager import WindowManager

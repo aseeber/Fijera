@@ -16,7 +16,6 @@ from pyfiji.ij1 import (
     macro,
     open_dialog,
     opener,
-    results_table,
     roi_encoder,
     text_window,
 )

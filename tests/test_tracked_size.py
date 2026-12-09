@@ -25,8 +25,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import samples_survey as ss                                        # noqa: E402
-import tracked_size as ts                                          # noqa: E402
+import samples_survey as ss
+import tracked_size as ts
 
 
 def test_the_figure_seven_documents_divide_by_still_matches_the_index():
@@ -119,9 +119,9 @@ def test_this_checkout_commits_through_the_hook():
     if path is None:
         pytest.skip("not a git checkout, so there is no hooks directory")
     assert path.exists(), (
-        f"the tracked-size ratchet is not installed in this checkout — run "
-        f"`python tools/tracked_size.py --install-hook`. See that file for why #117 made "
-        f"this a hook rather than a seventh restatement of a note.")
+        "the tracked-size ratchet is not installed in this checkout — run "
+        "`python tools/tracked_size.py --install-hook`. See that file for why #117 made "
+        "this a hook rather than a seventh restatement of a note.")
     assert path.read_text(encoding="utf-8") == ts.HOOK_SOURCE, (
         f"{path} is not the shim this tool installs — run "
         f"`python tools/tracked_size.py --install-hook` to bring it up to date")
@@ -136,3 +136,27 @@ def test_the_shim_delegates_rather_than_carrying_the_check():
     assert "tools/tracked_size.py" in ts.HOOK_SOURCE
     assert "--check" in ts.HOOK_SOURCE
     assert "TRACKED" not in ts.HOOK_SOURCE and "0.05" not in ts.HOOK_SOURCE
+
+
+# ---------------------------------------------------------------------------
+# #214: the `--check` seam, one planted fault per tag
+#
+# `check_clauses` grades a clause by whether its `bad.append(...)` RUNS while this module
+# runs. Both numbers are arguments for `over_tolerance`'s own reason, so a drift can be
+# planted without writing to the index this tool measures.
+# ---------------------------------------------------------------------------
+
+def test_findings_names_the_drift_when_the_figure_has_crossed_the_band():
+    bad = ts.findings(11_000_000, recorded=10_000_000)
+    assert [b.split(":")[0] for b in bad] == ["drift"]
+    assert "10.0%" in bad[0] and "TRACKED_BYTES" in bad[0]
+
+
+def test_findings_is_silent_inside_the_band():
+    assert ts.findings(10_100_000, recorded=10_000_000) == []
+
+
+def test_an_unmeasurable_tree_is_not_an_oversized_one():
+    """`tracked_bytes` refuses to guess on a conflicted index, and a hook must not turn
+    that refusal into a blocked commit."""
+    assert ts.findings(None) == []

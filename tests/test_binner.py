@@ -43,19 +43,26 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (binner, executer, fonts, generic_dialog,   # noqa: E402
-                        image_canvas, image_plus, image_stack, image_window,
-                        macro)
-from pyfiji.ij1.calibration import Calibration                     # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32, ImagePlus  # noqa: E402
-from pyfiji.ij1.image_processor import Plane                       # noqa: E402
-from pyfiji.ij1.lut import Lut                                     # noqa: E402
-from pyfiji.ij1.roi import Roi                                     # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    binner,
+    executer,
+    fonts,
+    generic_dialog,
+    image_canvas,
+    image_plus,
+    image_stack,
+    image_window,
+    macro,
+)
+from pyfiji.ij1.calibration import Calibration
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import GRAY8, GRAY32, ImagePlus
+from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Bin..."
 
@@ -328,9 +335,9 @@ def test_the_canvas_re_reads_the_image_and_drops_back_to_1x():
 
 def test_update_image_refuses_a_different_image():
     """`if (imp!=this.imp) throw`, ImageWindow.java:485-486 — a guard, transcribed."""
-    imp, win, _canvas = shown(16, 16, 1)
+    _imp, win, _canvas = shown(16, 16, 1)
     other = ImagePlus.from_array("other", np.zeros((16, 16), np.uint8))
-    with pytest.raises(ValueError, match="imp!=this.imp"):
+    with pytest.raises(ValueError, match=r"imp!=this.imp"):
         win.update_image(other)
 
 

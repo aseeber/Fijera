@@ -120,8 +120,15 @@ from __future__ import annotations
 
 import os
 
-from pyfiji.ij1 import gui, menus, open_dialog, prefs, system_properties, text_window
-from pyfiji.ij1 import ij as ij_module
+from pyfiji.ij1 import (
+    gui,
+    ij as ij_module,
+    menus,
+    open_dialog,
+    prefs,
+    system_properties,
+    text_window,
+)
 from pyfiji.ij1.ij import IJ
 
 #: `show(...)`'s keys in `run`'s own order — `:16-23` then `:52-61`, with `line.separator`

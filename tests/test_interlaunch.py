@@ -34,8 +34,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import interlaunch as il                                          # noqa: E402
-import run_order_tiers                                            # noqa: E402
+import interlaunch as il
+import run_order_tiers
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 

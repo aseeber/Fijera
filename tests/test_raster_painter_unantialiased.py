@@ -17,11 +17,11 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from pyfiji.ij1 import executer, fonts, roi as roi_module, roi_decoder, text_roi  # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                                      # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                                  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                              # noqa: E402
-from pyfiji.raster_painter import OPAQUE, RasterPainter                          # noqa: E402
+from pyfiji.ij1 import executer, fonts, roi as roi_module, roi_decoder, text_roi
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.raster_painter import OPAQUE, RasterPainter
 
 ENV_PATH = (pathlib.Path(__file__).resolve().parent.parent
             / "docs" / "wayfinder" / "drawstring-unantialiased-env.tsv")
@@ -193,7 +193,7 @@ def test_unantialiased_refuses_missing_font_unmeasured_size_and_outside_code_poi
         _painter(size=None).draw_string("0", 4, 18)
     with pytest.raises(NotTranscribed, match="SansSerif PLAIN 13"):
         _painter(size=13).draw_string("0", 4, 18)
-    with pytest.raises(NotTranscribed, match="glyph_pixels.txt"):
+    with pytest.raises(NotTranscribed, match=r"glyph_pixels\.txt"):
         _painter().draw_string("中", 4, 18)
 
 

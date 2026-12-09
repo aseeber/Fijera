@@ -78,7 +78,6 @@ import collections
 import csv
 import glob
 import hashlib
-import io
 import os
 import sys
 
@@ -149,7 +148,7 @@ def measured_jar_rows(inventory=INVENTORY):
     `"` by default and `props_value` opens with one.
     """
     out = collections.defaultdict(list)
-    with io.open(inventory, encoding="utf-8", newline="") as f:
+    with open(inventory, encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
             if row["jar"]:
                 out[row["jar"].rsplit("/", 1)[-1]].append(row["label"])
@@ -181,7 +180,7 @@ def measured_luts(listing=LUTS):
     checked against the rule instead of assuming it.
     """
     out = {}
-    with io.open(listing, encoding="utf-8") as f:
+    with open(listing, encoding="utf-8") as f:
         for line in f:
             if line.startswith("#") or line.startswith("filename\t"):
                 continue
@@ -330,7 +329,7 @@ def measured_submenu_rows(path, inventory=INVENTORY):
     reads the nested declarations back as that one row.
     """
     out = {}
-    with io.open(inventory, encoding="utf-8", newline="") as f:
+    with open(inventory, encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
             if " > " not in row["path"] or not row["jar"]:
                 continue
@@ -432,7 +431,7 @@ def launcher_drift(ijpath, manifest=LAUNCHER_ENV):
         return [f"no committed launcher identity at {os.path.basename(manifest)} -- "
                 f"run tools/launch_forms.py --parse"]
     was = {}
-    with io.open(manifest, encoding="utf-8") as fh:
+    with open(manifest, encoding="utf-8") as fh:
         for line in fh.read().splitlines()[1:]:
             if line:
                 key, _, value = line.partition("\t")

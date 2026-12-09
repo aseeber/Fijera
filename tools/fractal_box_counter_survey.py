@@ -428,8 +428,7 @@ def pyfiji_row(row: dict[str, str]) -> dict[str, str]:
 
 def _statics_value(row) -> str:
     """The `statics` group's one cell: a string, a boolean or an int."""
-    from pyfiji.ij1 import fractal_box_counter as fbc
-    from pyfiji.ij1 import plugin_filter
+    from pyfiji.ij1 import fractal_box_counter as fbc, plugin_filter
 
     arg = row["arg"]
     if row["door"] == "field":

@@ -694,7 +694,7 @@ def transcribes(cls: str, method: str | None) -> bool:
     return _snake(method) not in refusing_functions(module)
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def refusing_functions(module: str) -> frozenset[str]:
     """The functions in a module whose whole body is a refusal — a `def` that is an address.
 
@@ -1205,6 +1205,30 @@ def report(result: Audit) -> str:
     return "\n".join(out)
 
 
+def findings(result: Audit, ceiling: int | None = None) -> list[str]:
+    """What `--check` sets its exit status from, tagged per clause (#214).
+
+    Deliberately *not* `audit()` renamed, and not `report()` either. `audit()` appends
+    `Finding` objects rather than strings and `report()` appends twenty lines of prose that
+    say nothing about whether the tree is red -- moving either under this name would mint
+    dozens of clauses no test could plant, which is `settle_and_sweep.sections()`'s
+    precedent. This wraps the two failure predicates `main()` already had and nothing else.
+
+    `ceiling` is an argument so a widened triage list can be planted without editing
+    `TRIAGE_CEILING`, the same reason `silent_arms` injects all five of its pins.
+    """
+    ceiling = TRIAGE_CEILING if ceiling is None else ceiling
+    bad: list[str] = []
+    for finding in result.findings:
+        bad.append(f"contradicted: {finding.where()} says {finding.target} and "
+                   f"{finding.module} transcribes it")
+    if len(result.triage) > ceiling:
+        bad.append(f"widened: {len(result.triage)} triage candidates against a ceiling of "
+                   f"{ceiling}. Name the ticket in the sentence, or raise the ceiling in "
+                   f"TRIAGE_CEILING and update TRIAGE_ADMITS beside it.")
+    return bad
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true",
@@ -1218,14 +1242,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.check:
         return 0
-    if result.findings:
-        return 1
-    if len(result.triage) > TRIAGE_CEILING:
-        print(f"\nTRIAGE WIDENED: {len(result.triage)} candidates against a ceiling of "
-              f"{TRIAGE_CEILING}. Name the ticket in the sentence, or raise the ceiling "
-              f"here and update TRIAGE_ADMITS beside it.")
-        return 1
-    return 0
+    bad = findings(result)
+    for line in bad:
+        if line.startswith("widened:"):
+            print(f"\nTRIAGE {line.upper().split(':', 1)[0]}: {line.split(': ', 1)[1]}")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

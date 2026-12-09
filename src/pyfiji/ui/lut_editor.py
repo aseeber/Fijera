@@ -101,7 +101,8 @@ class ColorPanelWidget(QWidget):
         pos = event.position()
         chooser = self.color_chooser
         if chooser is None and lut_editor.color_chooser_listener is None:
-            chooser = lambda title, rgb: qt_color_chooser(title, rgb, self)
+            def chooser(title, rgb):
+                return qt_color_chooser(title, rgb, self)
         self.panel.mouse_released(int(pos.x()), int(pos.y()), color_chooser=chooser)
         self.update()
 

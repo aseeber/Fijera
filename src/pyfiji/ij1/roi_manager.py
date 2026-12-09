@@ -174,8 +174,7 @@ from __future__ import annotations
 import pathlib
 import zipfile
 
-from pyfiji.ij1 import macro, window_manager, yes_no_cancel_dialog
-from pyfiji.ij1 import roi as roi_module
+from pyfiji.ij1 import macro, roi as roi_module, window_manager, yes_no_cancel_dialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.window_manager import WindowManager
@@ -1233,7 +1232,7 @@ class RoiManager:
 
     def rename(self, name2):
         """`rename(String)`, `RoiManager.java:653-680`."""
-        from pyfiji.ij1 import prefs                              # noqa: PLC0415
+        from pyfiji.ij1 import prefs
 
         index = self.get_selected_index()                         # :654
         if index < 0:                                             # :655
@@ -1273,7 +1272,7 @@ class RoiManager:
 
     def prompt_for_name(self, name):
         """`promptForName(String)`, `RoiManager.java:690-699`."""
-        from pyfiji.ij1.generic_dialog import GenericDialog       # noqa: PLC0415
+        from pyfiji.ij1.generic_dialog import GenericDialog
 
         gd = GenericDialog("ROI Manager")                         # :691
         gd.add_string_field("Rename As:", name, 20)               # :692
@@ -1463,8 +1462,11 @@ class RoiManager:
 
     def measure(self, imp):
         """`measure(ImagePlus)`, `RoiManager.java:1041-1078`."""
-        from pyfiji.ij1 import analyzer as analyzer_module
-        from pyfiji.ij1 import executer, measurements as measurements_module
+        from pyfiji.ij1 import (
+            analyzer as analyzer_module,
+            executer,
+            measurements as measurements_module,
+        )
 
         if imp is None:                                           # :1042
             return False                                          # :1043
@@ -1507,7 +1509,7 @@ class RoiManager:
 
     def list_rois(self):
         """`listRois()`, `RoiManager.java:1034-1039`."""
-        from pyfiji.ij1 import overlay_commands                   # noqa: PLC0415
+        from pyfiji.ij1 import overlay_commands
 
         rois = self.get_rois_as_array()                           # :1035
         overlay_commands.list_rois(rois)                          # :1036
@@ -1525,10 +1527,12 @@ class RoiManager:
             imp.delete_roi()                                      # :1088
             return rt                                             # :1089
 
-        from pyfiji.ij1 import analyzer as analyzer_module        # noqa: PLC0415
-        from pyfiji.ij1 import executer                           # noqa: PLC0415
-        from pyfiji.ij1 import measurements as measurements_module  # noqa: PLC0415
-        from pyfiji.ij1 import results_table                      # noqa: PLC0415
+        from pyfiji.ij1 import (
+            analyzer as analyzer_module,
+            executer,
+            measurements as measurements_module,
+            results_table,
+        )
 
         cmd = cmd_or_imp
         imp = self.get_image()                                    # :1101
@@ -1556,7 +1560,7 @@ class RoiManager:
                         _measure_all = True                       # :1122
                     _one_per_slice = True                         # :1123
             else:
-                from pyfiji.ij1.generic_dialog import GenericDialog  # noqa: PLC0415
+                from pyfiji.ij1.generic_dialog import GenericDialog
 
                 gd = GenericDialog("Multi Measure")               # :1126
                 if n_slices > 1:                                  # :1127
@@ -1626,8 +1630,10 @@ class RoiManager:
 
     def get_column_count(self, imp, measurements):
         """`getColumnCount(ImagePlus, int)`, `RoiManager.java:1252-1266`."""
-        from pyfiji.ij1 import analyzer as analyzer_module        # noqa: PLC0415
-        from pyfiji.ij1 import results_table                      # noqa: PLC0415
+        from pyfiji.ij1 import (
+            analyzer as analyzer_module,
+            results_table,
+        )
 
         stats = imp.get_statistics(measurements)                  # :1253
         rt = results_table.ResultsTable()                         # :1254
@@ -1644,7 +1650,7 @@ class RoiManager:
 
     def multi_plot(self):
         """`multiPlot()`, `RoiManager.java:1268-1336`."""
-        from pyfiji.ij1 import (                                  # noqa: PLC0415
+        from pyfiji.ij1 import (
             colors as colors_module,
             executer,
             plot as plot_module,
@@ -1732,7 +1738,7 @@ class RoiManager:
 
     def split(self):
         """`split()`, `RoiManager.java:1975-1991`."""
-        from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+        from pyfiji.ij1 import shape_roi
 
         imp = self.get_image()                                    # :1976
         if imp is None:                                           # :1977
@@ -1770,7 +1776,7 @@ class RoiManager:
     @staticmethod
     def _combine_rois(imp, rois):
         """`combineRois(ImagePlus, Roi[])`, `RoiManager.java:1683-1719`."""
-        from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+        from pyfiji.ij1 import shape_roi
 
         if len(rois) == 1:                                        # :1684
             roi2 = rois[0].clone()                                # :1685
@@ -1821,7 +1827,7 @@ class RoiManager:
 
     def and_(self):
         """`and()`, `RoiManager.java:1736-1781` — intersection of selected ROIs (or all ROIs)."""
-        from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+        from pyfiji.ij1 import shape_roi
 
         imp = self.get_image()                                    # :1737
         if imp is None:                                           # :1738
@@ -1858,7 +1864,7 @@ class RoiManager:
                 pys = point_roi.ys if point_roi.ys else (point_roi.y,)
                 kept_x = []
                 kept_y = []
-                for px, py in zip(pxs, pys):
+                for px, py in zip(pxs, pys, strict=False):
                     ix, iy = int(round(px)), int(round(py))
                     if acc.contains(ix, iy):
                         if mask is None or mask[iy - acc.y, ix - acc.x] > 0:
@@ -1876,13 +1882,13 @@ class RoiManager:
             else:
                 imp.set_roi(simplified)
         if self._record():                                        # :1779
-            from pyfiji.ij1 import recorder                       # noqa: PLC0415
+            from pyfiji.ij1 import recorder
 
             recorder.record("roiManager", "AND")                  # :1780
 
     def xor(self):
         """`xor()`, `RoiManager.java:1783-1794` — symmetric difference of selected ROIs (or all ROIs)."""
-        from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+        from pyfiji.ij1 import shape_roi
 
         imp = self.get_image()                                    # :1784
         if imp is None:                                           # :1785
@@ -1910,19 +1916,19 @@ class RoiManager:
             else:
                 imp.set_roi(simplified)
         if self._record():                                        # :1793
-            from pyfiji.ij1 import recorder                       # noqa: PLC0415
+            from pyfiji.ij1 import recorder
 
             recorder.record("roiManager", "XOR")                  # :1793
 
     def interpolate_rois(self):
         """`interpolateRois()`, `RoiManager.java:295-299`."""
-        from pyfiji.ij1 import roi_interpolator                   # noqa: PLC0415
+        from pyfiji.ij1 import roi_interpolator
 
         roi_interpolator.RoiInterpolator().run("")                # :296
 
     def draw_or_fill(self, mode):
         """`drawOrFill(int)`, `RoiManager.java:1465-1507`."""
-        from pyfiji.ij1 import image_processor, toolbar, undo     # noqa: PLC0415
+        from pyfiji.ij1 import image_processor, toolbar, undo
 
         indexes = self.get_indexes()                              # :1466
         imp = self.get_image()                                    # :1467
@@ -1975,7 +1981,7 @@ class RoiManager:
     @staticmethod
     def _fill_roi(plane, roi, value):
         """`ImageProcessor.fill(Roi)`, `ImageProcessor.java:1739-1753`."""
-        from pyfiji.ij1 import image_processor, roi_decoder       # noqa: PLC0415
+        from pyfiji.ij1 import image_processor, roi_decoder
 
         if roi.is_line():                                         # ImageProcessor.java:1740
             if (roi.type == roi_module.LINE and roi.stroke_width > 1
@@ -1995,7 +2001,7 @@ class RoiManager:
     @staticmethod
     def _draw_label(imp, plane, count, r):
         """`Filler.drawLabel(ImagePlus, ImageProcessor, int, Rectangle)`, `Filler.java:175-204`."""
-        from pyfiji.ij1 import fonts, image_processor, toolbar    # noqa: PLC0415
+        from pyfiji.ij1 import fonts, image_processor, toolbar
 
         foreground = toolbar.get_foreground_color()               # Filler.java:176
         background = toolbar.get_background_color()               # Filler.java:177
@@ -2026,7 +2032,7 @@ class RoiManager:
 
     def flatten(self):
         """`flatten()`, `RoiManager.java:1645-1654`."""
-        from pyfiji.ij1 import executer                           # noqa: PLC0415
+        from pyfiji.ij1 import executer
 
         imp = WindowManager.current_image                         # :1646
         if imp is None:                                           # :1647
@@ -2068,7 +2074,7 @@ class RoiManager:
         remove_slices = not (remove_channels or remove_frames)    # :1834
         imp = WindowManager.current_image                         # :1835
         if position == SHOW_DIALOG:                               # :1836
-            from pyfiji.ij1.generic_dialog import GenericDialog   # noqa: PLC0415
+            from pyfiji.ij1.generic_dialog import GenericDialog
 
             if imp is not None and not _is_hyper_stack(imp):      # :1837
                 _remove_channel = False                           # :1838
@@ -2393,7 +2399,7 @@ class RoiManager:
     # -- the overlay, :1993-2032 and :2686-2805 ----------------------------
     def new_overlay(self):
         """newOverlay(), RoiManager.java:2774-2789."""
-        from pyfiji.ij1 import colors, overlay_labels, prefs    # noqa: PLC0415
+        from pyfiji.ij1 import colors, overlay_labels, prefs
 
         overlay = overlay_labels.create_overlay()                 # :2775
         overlay.draw_labels(self.labels_state)                    # :2776
@@ -2643,7 +2649,7 @@ class RoiManager:
             elif label == "OR (Combine)":                         # :249
                 self.combine()                                    # :250
                 if self._record():                                # :251
-                    from pyfiji.ij1 import recorder               # noqa: PLC0415
+                    from pyfiji.ij1 import recorder
 
                     recorder.record("roiManager", "Combine")      # :251
             elif label == "Split":                                # :252
@@ -2797,7 +2803,7 @@ class RoiManager:
                 WindowManager.set_temp_current_image(None)        # :2331
 
         if line_width is not _UNSET:                              # :2543-2551, (cmd, hex, lw)
-            from pyfiji.ij1 import colors                         # noqa: PLC0415
+            from pyfiji.ij1 import colors
 
             hex_color = None if name is _UNSET else name
             if hex_color is None and line_width == 1.0 and (
@@ -2961,13 +2967,13 @@ class RoiManager:
 
     def _record(self):
         """`record()`, `RoiManager.java:2809-2811`."""
-        from pyfiji.ij1 import recorder                           # noqa: PLC0415
+        from pyfiji.ij1 import recorder
 
         return recorder.recording and self.allow_recording and not IJ.is_macro()
 
     def set_properties(self, color=None, line_width=-1, fill_color=None):
         """`setProperties(Color, int, Color)`, `RoiManager.java:1509-1643`."""
-        from pyfiji.ij1 import (                                  # noqa: PLC0415
+        from pyfiji.ij1 import (
             colors,
             image_roi,
             recorder,
@@ -2975,7 +2981,7 @@ class RoiManager:
             roi_decoder,
             text_roi,
         )
-        from pyfiji.ij1.roi_properties import RoiProperties       # noqa: PLC0415
+        from pyfiji.ij1.roi_properties import RoiProperties
 
         show_dialog = (color is None and line_width == -1
                        and fill_color is None)                    # :1510
@@ -3021,7 +3027,7 @@ class RoiManager:
         imp = WindowManager.current_image                         # :1560
         if (n == self.get_count() and n > 1 and not IJ.is_macro()
                 and imp is not None and imp.get_window() is not None):  # :1561
-            from pyfiji.ij1.generic_dialog import GenericDialog   # noqa: PLC0415
+            from pyfiji.ij1.generic_dialog import GenericDialog
 
             gd = GenericDialog("ROI Manager")                     # :1562
             gd.add_message(f"Apply changes to all {n} selections?")  # :1563
@@ -3126,13 +3132,13 @@ class RoiManager:
 
     def help(self):
         """`help()`, `RoiManager.java:1899-1902`."""
-        from pyfiji.ij1 import ij as ij_mod                       # noqa: PLC0415
+        from pyfiji.ij1 import ij as ij_mod
 
         IJ.run("URL...", f"url={ij_mod.URL2}/docs/menus/analyze.html#manager")  # :1900-1901
 
     def labels(self):
         """`labels()`, `RoiManager.java:1904-1916`."""
-        from pyfiji.ij1 import overlay_labels, prefs              # noqa: PLC0415
+        from pyfiji.ij1 import overlay_labels, prefs
 
         imp = WindowManager.current_image                         # :1905
         if imp is not None:                                       # :1906
@@ -3151,8 +3157,8 @@ class RoiManager:
         """`options()`, `RoiManager.java:1918-1959`."""
         global restore_centered
 
-        from pyfiji.ij1 import prefs, recorder                    # noqa: PLC0415
-        from pyfiji.ij1.generic_dialog import GenericDialog       # noqa: PLC0415
+        from pyfiji.ij1 import prefs, recorder
+        from pyfiji.ij1.generic_dialog import GenericDialog
 
         gd = GenericDialog("Options")                             # :1920
         gd.add_checkbox('Associate "Show All" ROIs with slices',  # :1922
@@ -3201,8 +3207,8 @@ class RoiManager:
         global _xscale, _yscale, _scale_centered
 
         if xscale is None and yscale is None:                     # :2407-2425
-            from pyfiji.ij1 import recorder                       # noqa: PLC0415
-            from pyfiji.ij1.generic_dialog import GenericDialog   # noqa: PLC0415
+            from pyfiji.ij1 import recorder
+            from pyfiji.ij1.generic_dialog import GenericDialog
 
             gd = GenericDialog("Scale")                           # :2408
             gd.add_numeric_field("X scale factor:", _xscale, 2, 4, "")  # :2409
@@ -3226,7 +3232,7 @@ class RoiManager:
                         f"RoiManager.scale({_xscale}, {_yscale}, {s_cent});\n"
                     )                                             # :2423
             return
-        from pyfiji.ij1 import roi_scaler                         # noqa: PLC0415
+        from pyfiji.ij1 import roi_scaler
 
         xs = _xscale if xscale is None else float(xscale)
         ys = _yscale if yscale is None else float(yscale)
@@ -3241,11 +3247,11 @@ class RoiManager:
     def rotate(self, angle=None, xcenter=None, ycenter=None):
         """`rotate()` (`:2437-2469`), `rotate(double)` (`:2471-2473`), `rotate(double, double, double)` (`:2475-2489`)."""
         global _angle
-        import math                                               # noqa: PLC0415
+        import math
 
         if angle is None:                                         # :2437-2469
-            from pyfiji.ij1 import recorder                       # noqa: PLC0415
-            from pyfiji.ij1.generic_dialog import GenericDialog   # noqa: PLC0415
+            from pyfiji.ij1 import recorder
+            from pyfiji.ij1.generic_dialog import GenericDialog
 
             xc = float("nan")                                     # :2438
             yc = float("nan")                                     # :2439
@@ -3280,7 +3286,7 @@ class RoiManager:
                             f"RoiManager.rotate({_angle}, {xc}, {yc});\n"
                         )
             return
-        from pyfiji.ij1 import roi_rotator                        # noqa: PLC0415
+        from pyfiji.ij1 import roi_rotator
 
         ang = float(angle)
         xc = float("nan") if xcenter is None else float(xcenter)
@@ -3301,8 +3307,8 @@ class RoiManager:
     def translate(self, dx=None, dy=None):
         """`translate()` (`RoiManager.java:2491-2507`) and `translate(double, double)` (`:2509-2517`)."""
         if dx is None and dy is None:                             # :2491-2507
-            from pyfiji.ij1 import recorder                       # noqa: PLC0415
-            from pyfiji.ij1.generic_dialog import GenericDialog   # noqa: PLC0415
+            from pyfiji.ij1 import recorder
+            from pyfiji.ij1.generic_dialog import GenericDialog
 
             gd = GenericDialog("Translate")                       # :2492
             gd.add_numeric_field("X offset (pixels): ", self.translate_x, 0)  # :2493
@@ -3334,13 +3340,18 @@ class RoiManager:
     def multi_crop(self, directory: str | None = None, options: str = ""):
         """`multiCrop()` (`:1338-1378`) and `multiCrop(String, String)` (`RoiManager.java:1380-1421`)."""
         import os
+
         import numpy as np
-        from pyfiji.ij1 import ij as ij_module  # noqa: PLC0415
-        from pyfiji.ij1 import image_stack, overlay as overlay_module  # noqa: PLC0415
+
+        from pyfiji.ij1 import (
+            ij as ij_module,
+            image_stack,
+            overlay as overlay_module,
+        )
 
         if directory is None:                                     # :1338-1378
-            from pyfiji.ij1 import prefs, recorder                # noqa: PLC0415
-            from pyfiji.ij1.generic_dialog import GenericDialog   # noqa: PLC0415
+            from pyfiji.ij1 import prefs, recorder
+            from pyfiji.ij1.generic_dialog import GenericDialog
 
             imp = self.get_image()                                # :1339
             if imp is None:                                       # :1340
@@ -3548,9 +3559,11 @@ def _pad_zeros(n: int, digits: int) -> str:
 
 def multi_measure(imp, rois, append_results=False):
     """`multiMeasure(ImagePlus, Roi[], boolean)`, `RoiManager.java:1209-1250`."""
-    from pyfiji.ij1 import analyzer as analyzer_module            # noqa: PLC0415
-    from pyfiji.ij1 import measurements as measurements_module    # noqa: PLC0415
-    from pyfiji.ij1 import results_table                          # noqa: PLC0415
+    from pyfiji.ij1 import (
+        analyzer as analyzer_module,
+        measurements as measurements_module,
+        results_table,
+    )
 
     n_slices = imp.stack_size()                                   # :1210
     if not _measure_all:                                          # :1211

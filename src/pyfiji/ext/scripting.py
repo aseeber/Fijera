@@ -26,7 +26,7 @@ import re
 import sys
 import types
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any, NamedTuple
+from typing import Any, ClassVar, NamedTuple
 
 import numpy as np
 
@@ -44,7 +44,6 @@ from pyfiji.ij1 import (
     macro,
     measurements as measurements_mod,
     opener as opener_mod,
-    overlay as overlay_mod,
     plugin_filter,
     roi as roi_mod,
     roi_manager as roi_manager_mod,
@@ -453,7 +452,7 @@ class _ImageStatisticsProxy(_BaseProxy):
 
     _wrapped_type = image_statistics.ImageStatistics
 
-    _CAMEL_MAP = {
+    _CAMEL_MAP: ClassVar[dict[str, str]] = {
         "pixelCount": "pixel_count",
         "longPixelCount": "long_pixel_count",
         "stdDev": "std_dev",
@@ -568,7 +567,7 @@ class ShimCalibration(_BaseProxy):
     def calibrated(self) -> bool:
         return self._target.calibrated()
 
-    def copy(self) -> "ShimCalibration":
+    def copy(self) -> ShimCalibration:
         return ShimCalibration(self._target.copy())
 
 
@@ -696,7 +695,7 @@ class ShimRoi(_BaseProxy):
         xs, ys = self._target.float_polygon()
         return _Polygon(xs, ys)
 
-    def clone(self) -> "ShimRoi":
+    def clone(self) -> ShimRoi:
         return ShimRoi(self._target.clone())
 
 
@@ -815,7 +814,7 @@ class ShimOverlay(_BaseProxy):
     def contains(self, roi: Any) -> bool:
         return bool(self._target.contains(_unwrap(roi)))
 
-    def duplicate(self) -> "ShimOverlay":
+    def duplicate(self) -> ShimOverlay:
         return ShimOverlay(self._target.duplicate())
 
     def toArray(self) -> list[ShimRoi]:
@@ -943,10 +942,10 @@ class ShimPlot(_BaseProxy):
     def draw(self) -> None:
         self._target.draw()
 
-    def getProcessor(self) -> "ShimImageProcessor":
+    def getProcessor(self) -> ShimImageProcessor:
         return _wrap_plane(self._target.get_processor())
 
-    def getImagePlus(self) -> "ShimImagePlus":
+    def getImagePlus(self) -> ShimImagePlus:
         return ShimImagePlus(self._target.get_image_plus())
 
     def show(self):
@@ -969,7 +968,7 @@ class ShimResultsTable(_BaseProxy):
             super().__init__(ResultsTable())
 
     @staticmethod
-    def getResultsTable(window_title: str | None = None) -> "ShimResultsTable":
+    def getResultsTable(window_title: str | None = None) -> ShimResultsTable:
         if window_title is None:
             return ShimResultsTable(analyzer.get_results_table())
         win = WindowManager.get_window(window_title)
@@ -1070,16 +1069,16 @@ class ShimRoiManager(_BaseProxy):
             super().__init__(mgr)
 
     @staticmethod
-    def getRoiManager() -> "ShimRoiManager":
+    def getRoiManager() -> ShimRoiManager:
         return ShimRoiManager(roi_manager_mod.get_roi_manager())
 
     @staticmethod
-    def getInstance() -> "ShimRoiManager | None":
+    def getInstance() -> ShimRoiManager | None:
         inst = roi_manager_mod.get_instance()
         return ShimRoiManager(inst) if inst is not None else None
 
     @staticmethod
-    def getInstance2() -> "ShimRoiManager | None":
+    def getInstance2() -> ShimRoiManager | None:
         inst = roi_manager_mod.get_instance2()
         return ShimRoiManager(inst) if inst is not None else None
 
@@ -1378,7 +1377,7 @@ class ShimImageProcessor(metaclass=_ProxyMeta):
         gb = GaussianBlur()
         gb.blur_gaussian(self._plane.pixels, float(sigma), float(sigma), 0.0002)
 
-    def duplicate(self) -> "ShimImageProcessor":
+    def duplicate(self) -> ShimImageProcessor:
         dup_plane = Plane(
             np.array(self._plane.pixels, copy=True),
             self._plane.image_type,
@@ -1389,16 +1388,16 @@ class ShimImageProcessor(metaclass=_ProxyMeta):
         )
         return _wrap_plane(dup_plane)
 
-    def convertToByte(self, do_scaling: bool = True) -> "ShimByteProcessor":
+    def convertToByte(self, do_scaling: bool = True) -> ShimByteProcessor:
         return ShimByteProcessor(image_processor.convert_to_byte(self._plane, bool(do_scaling)))
 
-    def convertToShort(self, do_scaling: bool = True) -> "ShimShortProcessor":
+    def convertToShort(self, do_scaling: bool = True) -> ShimShortProcessor:
         return ShimShortProcessor(image_processor.convert_to_short(self._plane, bool(do_scaling)))
 
-    def convertToFloat(self) -> "ShimFloatProcessor":
+    def convertToFloat(self) -> ShimFloatProcessor:
         return ShimFloatProcessor(image_processor.convert_to_float(self._plane))
 
-    def convertToRGB(self) -> "ShimColorProcessor":
+    def convertToRGB(self) -> ShimColorProcessor:
         return ShimColorProcessor(image_processor.convert_to_rgb(self._plane))
 
     def getStatistics(self) -> _ImageStatisticsProxy:
@@ -1581,7 +1580,7 @@ class ShimImageStack(_BaseProxy):
     def setSliceLabel(self, label: str | None, n: int) -> None:
         self._target.set_slice_label(label, int(n))
 
-    def duplicate(self) -> "ShimImageStack":
+    def duplicate(self) -> ShimImageStack:
         return ShimImageStack(self._target.duplicate())
 
     def isRGB(self) -> bool:
@@ -1789,13 +1788,13 @@ class ShimImagePlus(_BaseProxy):
     def isThreshold(self) -> bool:
         return bool(self._target.is_threshold())
 
-    def duplicate(self) -> "ShimImagePlus":
+    def duplicate(self) -> ShimImagePlus:
         return ShimImagePlus(self._target.duplicate())
 
-    def crop(self, options: str = "") -> "ShimImagePlus":
+    def crop(self, options: str = "") -> ShimImagePlus:
         return ShimImagePlus(self._target.crop(options) if options else self._target.crop())
 
-    def flatten(self) -> "ShimImagePlus":
+    def flatten(self) -> ShimImagePlus:
         return ShimImagePlus(self._target.flatten())
 
     def show(self, status_message: str = "") -> None:
@@ -2423,7 +2422,7 @@ def run_fiji_python(
 
 _DECORATED_EXTENSIONS: dict[str, Callable[..., Any]] = {}
 _REGISTERED_PLUGIN_NAMES: set[str] = set()
-_ACTIVE_EXTENSION: "PythonMacroExtension | None" = None
+_ACTIVE_EXTENSION: PythonMacroExtension | None = None
 
 
 def _infer_arg_type(param: inspect.Parameter) -> int | None:
@@ -2630,11 +2629,11 @@ class PythonMacroExtension(MacroExtension):
 
         if isinstance(res, tuple) and out_indices:
             if len(res) == len(out_indices):
-                for idx, val in zip(out_indices, res):
+                for idx, val in zip(out_indices, res, strict=False):
                     args[idx][0] = _coerce_output_box_value(val, effective_types[idx])
                 return None
             if len(res) == len(out_indices) + 1:
-                for idx, val in zip(out_indices, res[1:]):
+                for idx, val in zip(out_indices, res[1:], strict=False):
                     args[idx][0] = _coerce_output_box_value(val, effective_types[idx])
                 return _format_ext_return(res[0])
 
@@ -3506,7 +3505,7 @@ def macro_to_python(macro_code: str) -> str:
     try:
         ast.parse(full_code)
     except SyntaxError:
-        safe_lines = list(imports) + [""]
+        safe_lines = [*list(imports), ""]
         for ln in body_lines:
             try:
                 ast.parse(ln.lstrip())

@@ -113,8 +113,13 @@ from __future__ import annotations
 import os
 import pathlib
 
-from pyfiji.ij1 import (file_saver, folder_opener, hyper_stack_converter, opener,
-                        yes_no_cancel_dialog)
+from pyfiji.ij1 import (
+    file_saver,
+    folder_opener,
+    hyper_stack_converter,
+    opener,
+    yes_no_cancel_dialog,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
 

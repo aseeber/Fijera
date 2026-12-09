@@ -173,7 +173,6 @@ import collections
 import csv
 import io
 import pathlib
-import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -187,7 +186,7 @@ STRUCTURAL = ("submenu", "separator")
 class Site:
     """One lossy column-keyed build, as the AST reads it."""
 
-    __slots__ = ("tool", "func", "cols", "source", "where", "shape", "line")
+    __slots__ = ("cols", "func", "line", "shape", "source", "tool", "where")
 
     def __init__(self, tool, func, cols, source, where, shape, line):
         self.tool = tool
@@ -214,7 +213,7 @@ class Site:
 class Keyed:
     """One group, resolved: which table it keys over, or why there is no table to check."""
 
-    __slots__ = ("tool", "func", "cols", "source", "where", "spec", "note")
+    __slots__ = ("cols", "func", "note", "source", "spec", "tool", "where")
 
     def __init__(self, tool, func, cols, source, where, spec, *note):
         self.tool = tool
@@ -247,7 +246,7 @@ _MEASURED = ("asset", "old", "leaves", "reference_leaves")
 class Collision:
     """A group whose key is not a key, kept with its reason -- and both halves of the reason."""
 
-    __slots__ = ("tool", "func", "cols", "reads", "keys", "rows", "agree", "why")
+    __slots__ = ("agree", "cols", "func", "keys", "reads", "rows", "tool", "why")
 
     def __init__(self, tool, func, cols, reads, keys, rows, agree, why):
         self.tool = tool
@@ -312,7 +311,7 @@ class NotAKey:
     pin what you changed away from as well as what you declined.
     """
 
-    __slots__ = ("spec", "cols", "reads", "keys", "rows", "agree", "why")
+    __slots__ = ("agree", "cols", "keys", "reads", "rows", "spec", "why")
 
     def __init__(self, spec, cols, reads, keys, rows, agree, why):
         self.spec = spec
@@ -345,7 +344,7 @@ NOT_A_KEY = (
 class Read:
     """One read of a lossily-built dict, and what a miss at it becomes."""
 
-    __slots__ = ("tool", "func", "name", "key", "default", "kind", "line", "build", "hop")
+    __slots__ = ("build", "default", "func", "hop", "key", "kind", "line", "name", "tool")
 
     def __init__(self, tool, func, name, key, default, kind, line, build, hop):
         self.tool = tool
@@ -398,7 +397,7 @@ class Miss:
                                   question is a set difference and both sides are on disk.
     """
 
-    __slots__ = ("tool", "func", "name", "key", "default", "kind", "probe", "misses", "of", "why")
+    __slots__ = ("default", "func", "key", "kind", "misses", "name", "of", "probe", "tool", "why")
 
     def __init__(self, tool, func, name, key, default, kind, probe, misses, of, *why):
         self.tool = tool
@@ -2317,7 +2316,7 @@ def parse_tsv(text: str) -> list[dict[str, str]]:
 
 
 def read_asset(path: pathlib.Path) -> list[dict[str, str]]:
-    return parse_tsv(io.open(path, encoding="utf-8", newline="").read())
+    return parse_tsv(open(path, encoding="utf-8", newline="").read())
 
 
 def read_old(relative: str) -> list[dict[str, str]]:
@@ -2364,8 +2363,17 @@ def tables(spec: str) -> list[tuple[str, list[dict[str, str]]]]:
 class Reading:
     """One (table, key, filter) measured: rows kept, distinct keys, keys that collide."""
 
-    __slots__ = ("table", "cols", "where", "group", "rows", "distinct", "colliding", "in_rows",
-                 "worst")
+    __slots__ = (
+        "colliding",
+        "cols",
+        "distinct",
+        "group",
+        "in_rows",
+        "rows",
+        "table",
+        "where",
+        "worst",
+    )
 
     def __init__(self, table, cols, where, group, rows, distinct, colliding, in_rows, worst):
         self.table = table
@@ -2601,7 +2609,7 @@ def findings(found: list[Site] | None = None, read: list[Read] | None = None) ->
     # 4. every measured site's key is a key, unless COLLIDES says why not
     excused = {(c.tool, c.func, c.cols): c for c in COLLIDES}
     hit = 0
-    for keyed, members in seen["matched"]:
+    for keyed, _members in seen["matched"]:
         if keyed.kind not in _MEASURED:
             continue
         for reading in measure(keyed.spec, keyed.cols):
@@ -2659,7 +2667,7 @@ def findings(found: list[Site] | None = None, read: list[Read] | None = None) ->
     # 7. the READ side (#227): the three shapes, derived, against their pins. #192 asked whether
     #    a build lost a row; this asks whether a lookup found none, and no uniqueness check can
     #    see that.
-    by_build = {k.group: k for k in KEYED}
+    _by_build = {k.group: k for k in KEYED}
     seen_defaults = defaults(read)
     got_reads = {
         "reads": len(read),
@@ -2743,13 +2751,9 @@ def report(found: list[Site] | None = None, whole: bool = True) -> str:
     out.append("  A lossy column-keyed build keeps whichever row loaded LAST. This is every one")
     out.append("  of them in tools/, derived from the AST, with its table's key measured.")
     out.append("")
-    out.append("  %-40s %-16s %-38s %6s %6s %5s"
-               % ("site", "key", "table", "rows", "uniq", "coll"))
+    out.append(f"  {'site'!s:<40} {'key'!s:<16} {'table'!s:<38} {'rows'!s:6} {'uniq'!s:6} {'coll'!s:5}")
     for site, lines, cols, spec, table, n, uniq, coll in [r[:8] for r in rows]:
-        out.append("  %-40s %-16s %-38s %6s %6s %5s%s"
-                   % (f"{site}:{lines}"[:40], cols[:16],
-                      (table or parse_spec(spec)[0] + ": no committed table")[:38],
-                      n or "-", uniq or "-", coll or "-", "  <-- collides" if coll else ""))
+        out.append(f"  {f'{site}:{lines}'[:40]!s:<40} {cols[:16]!s:<16} {(table or parse_spec(spec)[0] + ': no committed table')[:38]!s:<38} {n or '-'!s:6} {uniq or '-'!s:6} {coll or '-'!s:5}{(' <-- collides' if coll else '')}")
     seen = resolve(found)
     out.append("")
     # Filtered only when the report itself is filtered. Two of the five counters live in tools
@@ -2759,25 +2763,17 @@ def report(found: list[Site] | None = None, whole: bool = True) -> str:
     # `docs/agents/testing-instruments.md` names: a figure no test asserts.
     shown = {s.tool for s in found}
     excluded = accumulators() if whole else [s for s in accumulators() if s.tool in shown]
-    out.append("  %d sites in %d file(s), %d groups, %d measured against %d table(s)"
-               % (len(found), len({s.tool for s in found}), len(groups(found)),
-                  sum(1 for k, _ in seen["matched"] if k.kind in _MEASURED),
-                  len({r[4] for r in rows if r[4]})))
-    out.append("  %d counter(s) excluded: the shape without the hazard --" % len(excluded))
+    out.append(f"  {len(found)} sites in {len({s.tool for s in found})} file(s), {len(groups(found))} groups, {sum(1 for k, _ in seen['matched'] if k.kind in _MEASURED)} measured against {len({r[4] for r in rows if r[4]})} table(s)")
+    out.append(f"  {len(excluded)} counter(s) excluded: the shape without the hazard --")
     for site in excluded:
-        out.append("    %s.%s:%d keyed on %s" % (site.tool, site.func, site.line,
-                                                 ".".join(site.cols)))
+        out.append(f"    {site.tool}.{site.func}:{site.line} keyed on {'.'.join(site.cols)}")
     for ruled in (NOT_A_KEY if whole else ()):
-        out.append("  NOT a key, and pinned so the reading outlives the fix: %s over %s -- "
-                   "%d colliding key(s) over %d row(s), %d agreeing on %s"
-                   % (".".join(ruled.cols), ruled.spec, ruled.keys, ruled.rows, ruled.agree,
-                      ",".join(ruled.reads)))
+        out.append(f"  NOT a key, and pinned so the reading outlives the fix: {'.'.join(ruled.cols)} over {ruled.spec} -- "
+                   f"{ruled.keys} colliding key(s) over {ruled.rows} row(s), {ruled.agree} agreeing on {','.join(ruled.reads)}")
     for keyed, members in seen["matched"]:
         if keyed.kind in _MEASURED:
             continue
-        out.append("  %s.%s:%s -- %s: %s"
-                   % (keyed.tool, keyed.func, ",".join(str(s.line) for s in members),
-                      keyed.kind, keyed.note))
+        out.append(f"  {keyed.tool}.{keyed.func}:{','.join(str(s.line) for s in members)} -- {keyed.kind}: {keyed.note}")
     return "\n".join(out)
 
 
@@ -2785,36 +2781,26 @@ def read_report(read: list[Read] | None = None) -> str:
     """The read side (#227): the three shapes, and every default with its miss measured."""
     read = reads() if read is None else read
     out = ["", "  THE READ SIDE (#227): what a miss at each of these becomes", ""]
-    out.append("    %-14s %5s   %s" % ("shape", "reads", "a miss becomes"))
+    out.append(f"    {'shape'!s:<14} {'reads'!s:5}   {'a miss becomes'}")
     for kind, spelling, what in (
             ("index", "d[k]", "a KeyError, which is the safe spelling"),
             ("branch", "d.get(k)", "None, and a branch"),
             ("default", "d.get(k, x)", "a value -- and a value printed or written is a claim")):
-        out.append("    %-14s %5d   %s"
-                   % (spelling, sum(1 for r in read if r.kind == kind), what))
-    out.append("    %d read(s) in %d tool(s); %d reached one hop, through a parameter"
-               % (len(read), len({r.tool for r in read}), sum(1 for r in read if r.hop)))
+        out.append(f"    {spelling!s:<14} {sum(1 for r in read if r.kind == kind):5d}   {what}")
+    out.append(f"    {len(read)} read(s) in {len({r.tool for r in read})} tool(s); {sum(1 for r in read if r.hop)} reached one hop, through a parameter")
     esc = escapes()
-    out.append("    %d lossy dict(s) handed to a call this module does not define: %s"
-               % (len(esc), ", ".join(sorted({e[1] for e in esc})) or "none"))
+    out.append(f"    {len(esc)} lossy dict(s) handed to a call this module does not define: {', '.join(sorted({e[1] for e in esc})) or 'none'}")
     out.append("")
-    out.append("  %-46s %-7s %-30s %s" % ("default", "kind", "joined side", "misses"))
+    out.append(f"  {'default'!s:<46} {'kind'!s:<7} {'joined side'!s:<30} {'misses'}")
     for miss, keyed, got, present in miss_rows(read):
         site = f"{miss.tool}.{miss.func}"
-        out.append("  %-46s %-7s %-30s %s%s"
-                   % (f"{site}: {miss.name}.get({miss.key})"[:46], miss.kind,
-                      (keyed.spec if keyed else "?")[:30],
-                      "-- no committed table" if got is None else f"{got[0]} of {got[1]}",
-                      "" if present else "   <-- NOT IN THE TREE"))
+        out.append(f"  {f'{site}: {miss.name}.get({miss.key})'[:46]!s:<46} {miss.kind!s:<7} {(keyed.spec if keyed else '?')[:30]!s:<30} {('-- no committed table' if got is None else f'{got[0]} of {got[1]}')}{('' if present else ' <-- NOT IN THE TREE')}")
     kinds = collections.Counter(m.kind for m in MISSES)
     out.append("")
-    out.append("  %d default(s) ruled: %s"
-               % (len(MISSES), ", ".join(f"{n} {k}" for k, n in sorted(kinds.items()))))
-    for miss, keyed, got, _present in miss_rows(read, REMOVED):
-        out.append("  REMOVED, and pinned so the reading outlives the fix: %s.%s's "
-                   "%s.get(%s, %s) was a %s -- the pair it answered over misses %s"
-                   % (miss.tool, miss.func, miss.name, miss.key, miss.default, miss.kind,
-                      "unmeasurable" if got is None else f"{got[0]} of {got[1]}"))
+    out.append(f"  {len(MISSES)} default(s) ruled: {', '.join(f'{n} {k}' for k, n in sorted(kinds.items()))}")
+    for miss, _keyed, got, _present in miss_rows(read, REMOVED):
+        out.append(f"  REMOVED, and pinned so the reading outlives the fix: {miss.tool}.{miss.func}'s "
+                   f"{miss.name}.get({miss.key}, {miss.default}) was a {miss.kind} -- the pair it answered over misses {('unmeasurable' if got is None else f'{got[0]} of {got[1]}')}")
     return "\n".join(out)
 
 

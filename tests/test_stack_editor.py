@@ -53,16 +53,23 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (commands, composite_image, executer,       # noqa: E402
-                        generic_dialog, image_plus, image_stack, image_window,
-                        macro, stack_editor)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                        # noqa: E402
-from pyfiji.ij1.image_processor import Plane                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    composite_image,
+    executer,
+    generic_dialog,
+    image_plus,
+    image_stack,
+    image_window,
+    macro,
+    stack_editor,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 ADD = "Add Slice"
 DELETE = "Delete Slice"

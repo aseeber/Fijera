@@ -29,7 +29,7 @@ from pyfiji.ij1 import (
     prefs,
     roi,
 )
-from pyfiji.ij1.image_plus import GRAY16, GRAY8, ImagePlus
+from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus
 from pyfiji.ij1.macro_runner import Macro_Runner
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
@@ -304,7 +304,13 @@ def test_macro_plot_builtins_b34():
     """
     assert _run_macro(from_script, "") is None
 
-    # makeHighResolution remains refused; enableLive now runs cleanly (`B36-6`)
+    # makeHighResolution (W2-1) and enableLive (B36-6) both run cleanly at measured scaled sizes
+    # (9*2=18); unmeasured default 14*2=28 remains an honest NotTranscribed refusal.
+    assert _run_macro(
+        'setBatchMode(true); Plot.create("R","x","y",newArray(0,1,2),newArray(0,1,4)); '
+        'Plot.setFontSize(9); Plot.show(); Plot.makeHighResolution("HR", 2.0);',
+        "",
+    ) is None
     with pytest.raises(NotTranscribed):
         _run_macro('Plot.create("R","x","y",newArray(0,1),newArray(0,1)); Plot.makeHighResolution("HR", 2.0);', "")
     assert _run_macro('Plot.create("R","x","y",newArray(0,1),newArray(0,1)); Plot.enableLive(true);', "") is None

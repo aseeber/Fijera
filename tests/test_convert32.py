@@ -40,11 +40,17 @@ def _tool(name):
 
 survey = _tool("convert32_survey")
 
-from pyfiji.ij1 import (calibration, composite_image, converter, curve_fitter,
-                        image_plus, macro, stack_converter)
+from pyfiji.ij1 import (
+    calibration,
+    composite_image,
+    converter,
+    curve_fitter,
+    image_plus,
+    macro,
+    stack_converter,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import ImageConverter
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 from pyfiji.ij1.stack_converter import StackConverter
 from pyfiji.ij1.window_manager import WindowManager
@@ -428,7 +434,7 @@ def test_the_hyperstack_cast_at_219_throws_after_the_conversion_has_landed(world
     """
     imp = survey.make_image("hyp8")
     assert imp.is_hyperstack() and not imp.composite
-    with pytest.raises(TypeError, match="cannot be cast to ij.CompositeImage"):
+    with pytest.raises(TypeError, match=r"cannot be cast to ij.CompositeImage"):
         StackConverter(imp).convert_to_gray32()
     # Half applied: 32-bit pixels, six slices, and no restored display range.
     assert imp.image_type == GRAY32 and imp.stack_size() == 6
@@ -977,7 +983,7 @@ def test_completeReset_decouples_the_captured_luts_before_the_ranges_are_rebuilt
     imp = survey.make_image("cmp8")
     captured = list(imp.luts)                      # references, deliberately
     composite_image.complete_reset(imp)
-    assert all(a is not b for a, b in zip(captured, imp.luts))
+    assert all(a is not b for a, b in zip(captured, imp.luts, strict=False))
     before = [(l.min, l.max) for l in captured]
     composite_image.reset_display_ranges(imp)
     assert [(l.min, l.max) for l in captured] == before

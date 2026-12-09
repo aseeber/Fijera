@@ -204,7 +204,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import outside_jvm  # noqa: E402
+import outside_jvm
 
 ROOT = HERE.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
@@ -300,7 +300,7 @@ KINDS = ("carry", "door", "unattributable", "reset", "race", "recovered", "owner
 
 # ---------------------------------------------------------------- reading a pair of halves
 def half(name: str, base: pathlib.Path = WAYFINDER) -> list[dict[str, str]]:
-    with (base / ("command-effects.%s.tsv" % name)).open(encoding="utf-8", newline="") as fh:
+    with (base / (f"command-effects.{name}.tsv")).open(encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh, delimiter="\t"))
 
 
@@ -424,7 +424,7 @@ def cells_carrying_key() -> list[tuple[str, str]]:
 def published_bytes() -> list[tuple[str, str]]:
     """The cross-process proof that `image:null` is the witness and not the channel."""
     a, b = half("a"), half("b")
-    return [("a published at row %d" % DOOR[1], reading(a[DOOR[1] - 1]) or ""),
+    return [(f"a published at row {DOOR[1]}", reading(a[DOOR[1] - 1]) or ""),
             ("a read at its last row", reading(a[-1]) or ""),
             ("b read at row 1, before any command", reading(b[0]) or "")]
 
@@ -469,14 +469,12 @@ def _four_launches() -> list[str]:
     out = []
     for tag, base in (("run 1", FIRST_RUN_DIR), ("committed", WAYFINDER)):
         if not (base / "command-effects.a.tsv").exists():
-            out.append("  %-14s halves absent from disk -- see FIRST_RUN" % tag)
+            out.append(f"  {tag!s:<14} halves absent from disk -- see FIRST_RUN")
             continue
         s = summarise(base)
         for name in ("a", "b"):
             r = s[name]
-            out.append("  %-14s %-24s %5d %6d %10d"
-                       % ("%s, %s" % (tag, name), r["carry"], r["unattributable"], r["race"],
-                          r["ownership"]))
+            out.append(f"  {f'{tag}, {name}'!s:<14} {r['carry']!s:<24} {r['unattributable']:5d} {r['race']:6d} {r['ownership']:10d}")
     return out
 
 
@@ -493,53 +491,47 @@ def sections() -> list[tuple[str, list[str]]]:
     groups: list[tuple[str, list[str]]] = []
 
     groups.append(("the trajectory of the committed pair", [
-        "%d movements over %d readings, in %d kinds" % (len(tr), READINGS, len(by_kind)),
-        *["  %-16s %d" % (k, by_kind[k]) for k in KINDS if by_kind[k]],
+        f"{len(tr)} movements over {READINGS} readings, in {len(by_kind)} kinds",
+        *[f"  {k!s:<16} {by_kind[k]}" for k in KINDS if by_kind[k]],
     ]))
 
     groups.append(("what no row explains", [
-        "%d value replacements inside a measured window whose class holds no clipboard door,"
-        % UNATTRIBUTABLE,
-        "and %d read that threw because a foreign process held the native clipboard open." % RACES,
-        *["  %s row %3s  %-22s %-26s -> %s"
-          % (m["half"], m["row"], m["label"][:22], m["klass"].split(".")[-1], m["to"])
+        f"{UNATTRIBUTABLE} value replacements inside a measured window whose class holds no clipboard door,",
+        f"and {RACES} read that threw because a foreign process held the native clipboard open.",
+        *[f"  {m['half']} row {m['row']!s:3}  {m['label'][:22]!s:<22} {m['klass'].split('.')[-1]!s:<26} -> {m['to']}"
           for m in tr if m["kind"] in ("unattributable", "race")],
         "a normalisation established at launch start does not survive that, which is what retires",
         "run_order_tiers' FIX rather than this module's own reading of it.",
     ]))
 
     groups.append(("the witness lies while the JVM owns the clipboard", [
-        "%d of %d readings are %r" % (sum(OWNED.values()), READINGS, OWNED_VALUE),
-        *["  half %s: %d" % (k, v) for k, v in sorted(OWNED.items())],
+        f"{sum(OWNED.values())} of {READINGS} readings are {OWNED_VALUE!r}",
+        *[f"  half {k}: {v}" for k, v in sorted(OWNED.items())],
         "and the next launch reads the bytes back, in another process, before running a command:",
-        *["  %-38s %s" % kv for kv in published_bytes()],
+        *[f"  {name!s:<38} {size}" for name, size in published_bytes()],
     ]))
 
     groups.append(("four launches of one design, four different desktops", [
-        "%-14s %-24s %s" % ("launch", "inherited at row 1", "foreign  races  ownership"),
+        f"{'launch'!s:<14} {'inherited at row 1'!s:<24} {'foreign races ownership'}",
         *_four_launches(),
         "both b launches inherited the a launch's crop before running a command; the door row's",
         "image half is the same in both runs and only its pre-value moved.",
     ]))
 
     groups.append(("the two rows", [
-        "%r (corpus %d) has no input the harness chose: half a found text left from before the"
-        % (READER[0], READER[1]),
+        f"{READER[0]!r} (corpus {READER[1]}) has no input the harness chose: half a found text left from before the",
         "launch and opened an Editor; half b found launch a's crop and opened it as an image.",
         "  specimen b's arm records specimen a's pixels, and the reference proves it against",
-        "  itself: img.px=...>%s there, and sysclip=...>image:16x16:%s on %r's a arm."
-        % (CROP["a"], CROP["a"], DOOR[0]),
-        "%r (corpus %d) stays in the walk: the only row evidencing the write door, excluding it"
-        % (DOOR[0], DOOR[1]),
+        f"  itself: img.px=...>{CROP['a']} there, and sysclip=...>image:16x16:{CROP['a']} on {DOOR[0]!r}'s a arm.",
+        f"{DOOR[0]!r} (corpus {DOOR[1]}) stays in the walk: the only row evidencing the write door, excluding it",
         "cannot change what launch b inherited at row 1, and its own cell reproduces.",
     ]))
 
     cells = cells_carrying_key()
     groups.append(("the witness had no reader, and the port's refusal already fires", [
-        "the key is in `after_all` on every snapshotting row of both halves, and on %d of %d rows"
-        % (len(cells), ROWS_PER_HALF),
+        f"the key is in `after_all` on every snapshotting row of both halves, and on {len(cells)} of {ROWS_PER_HALF} rows",
         "of the joined table, because the joined union is what a row MOVED:",
-        *["  %-24s %s" % (lab, kl) for lab, kl in cells],
+        *[f"  {lab!s:<24} {kl}" for lab, kl in cells],
         "the row that only READS the channel is by construction the row that cannot show it --",
         "and `command_survey.PRODUCED` does not answer the key, so a port meeting any of those",
         "four already gets `Unmeasured`. That is the right refusal; what to assert instead is #188.",
@@ -560,16 +552,14 @@ def report() -> str:
 def trace(base: pathlib.Path = WAYFINDER) -> str:
     out = []
     for name in ("a", "b"):
-        out.append("== half %s ==" % name)
+        out.append(f"== half {name} ==")
         prev = None
         for i, row in enumerate(half(name, base), 1):
             v = reading(row)
-            out.append("  %s %3d  %-30s %-18s %s"
-                       % (" " if v == prev else "*", i, row["label"][:30], row["arg"][:18],
-                          "<no snapshot>" if v is None else v))
+            out.append(f"  {(' ' if v == prev else '*')} {i:3d}  {row['label'][:30]!s:<30} {row['arg'][:18]!s:<18} {('<no snapshot>' if v is None else v)}")
             prev = v
         out.append("  census: "
-                   + ", ".join("%s=%d" % kv for kv in sorted(census(name, base).items())))
+                   + ", ".join(f"{key}={n}" for key, n in sorted(census(name, base).items())))
     return "\n".join(out)
 
 
@@ -681,16 +671,15 @@ def unchecked() -> list[str]:
     """What this module deliberately cannot settle, said out loud rather than passed over."""
     out: list[str] = []
     if not (FIRST_RUN_DIR / "command-effects.a.tsv").exists():
-        out.append("the first run's halves are gone from %s, so FIRST_RUN is a record and "
-                   "not a ratchet. They were never committed; that is why this is said "
-                   "rather than passed over." % FIRST_RUN_DIR.as_posix())
+        out.append(f"the first run's halves are gone from {FIRST_RUN_DIR.as_posix()}, so FIRST_RUN is a record and "
+                   f"not a ratchet. They were never committed; that is why this is said "
+                   f"rather than passed over.")
     out.append("whether a re-take reproduces any of it: the halves were driven with the old "
                "getter, so this instrument is ahead of its table (#209).")
     out.append("the class name in `image:null@...`. It is derived from Clipboard.java:106 "
                "passing `this`, and no committed byte measures it.")
-    out.append("whether a save-and-restore would be faithful for a clipboard that is not "
-               "plain text: %d of %d flavours nameable is one clipboard at one moment."
-               % (FLAVOURS_NAMEABLE, FLAVOURS))
+    out.append(f"whether a save-and-restore would be faithful for a clipboard that is not "
+               f"plain text: {FLAVOURS_NAMEABLE} of {FLAVOURS} flavours nameable is one clipboard at one moment.")
     return out
 
 
@@ -709,16 +698,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.run:
         base = pathlib.Path(args.run)
-        print("== %s ==" % base.as_posix())
+        print(f"== {base.as_posix()} ==")
         for name, r in sorted(summarise(base).items()):
-            print("  half %s  %s" % (name, r))
+            print(f"  half {name}  {r}")
         for m in trajectory(base):
-            print("  %s %3s  %-26s %-14s %s -> %s"
-                  % (m["half"], m["row"], m["label"][:26], m["kind"], m["from"] or "-", m["to"]))
+            print(f"  {m['half']} {m['row']!s:3}  {m['label'][:26]!s:<26} {m['kind']!s:<14} {m['from'] or '-'} -> {m['to']}")
         return 0
     if args.write:
-        print("wrote %s (%d rows)" % (write().name, len(table())))
-        print("digest %s" % digest_of())
+        print(f"wrote {write().name} ({len(table())} rows)")
+        print(f"digest {digest_of()}")
         return 0
     if args.trace:
         print(trace())

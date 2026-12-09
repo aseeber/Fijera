@@ -41,10 +41,10 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import clipboard_fidelity as cf                                  # noqa: E402
-import command_survey as cs                                      # noqa: E402
-from pyfiji.ij1 import (blitter, clipboard, executer, image_plus, image_processor,
-                        roi as roi_module)
+import clipboard_fidelity as cf
+import command_survey as cs
+
+from pyfiji.ij1 import blitter, clipboard, executer, image_plus, image_processor, roi as roi_module
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.roi import Roi
@@ -232,6 +232,7 @@ def test_the_retired_mechanism_is_gone_from_both_tables_and_still_absent_in_the_
     import inspect
 
     import mechanism_reach
+
     from pyfiji.ij1.roi import Roi as RoiClass
 
     assert "a floating paste selection" not in dict(cs.MECHANISM_NAMES)
@@ -585,8 +586,7 @@ def test_a_macro_driven_paste_blits_and_a_clicked_one_floats():
     three observables: the clipboard is on the `Roi`, the plane has *not* moved, and
     `Undo` is armed as `PASTE` rather than as anything else.
     """
-    from pyfiji.ij1 import roi as roi_module
-    from pyfiji.ij1 import undo as undo_module
+    from pyfiji.ij1 import roi as roi_module, undo as undo_module
 
     imp = ImagePlus.from_array("s", np.zeros((8, 8), np.uint8),
                                image_type=image_plus.GRAY8)
