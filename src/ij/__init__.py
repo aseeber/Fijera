@@ -1,7 +1,8 @@
 """NOT A TRANSCRIPTION — Top-level Fiji-style camelCase compatibility package.
 
-Delegates directly to ``pyfiji.ij1.*`` without copying ImageJ logic or adding
-camelCase methods onto ``pyfiji.ij1`` classes.
+Exposes ``IJ``, ``ImagePlus``, ``ImageStack``, ``VirtualStack``, ``CompositeImage``,
+``Prefs``, and ``WindowManager``, delegating directly to ``pyfiji.ij1.*`` without copying
+ImageJ logic or adding camelCase methods onto ``pyfiji.ij1`` classes.
 """
 from __future__ import annotations
 
@@ -9,15 +10,6 @@ import os
 from typing import Any
 
 import numpy as np
-from pyfiji.ij1 import executer as _ij1_executer
-from pyfiji.ij1 import ij as _ij1_ij_mod
-from pyfiji.ij1 import image_plus as _ij1_ip
-from pyfiji.ij1 import image_processor as _ij1_iproc
-from pyfiji.ij1 import interpreter as _ij1_interp
-from pyfiji.ij1 import macro_runner as _ij1_macro_runner
-from pyfiji.ij1 import opener as _ij1_opener
-from pyfiji.ij1 import prefs as _ij1_prefs
-from pyfiji.ij1 import window_manager as _ij1_wm
 
 from ij._wrap import (
     _Wrapper,
@@ -26,7 +18,23 @@ from ij._wrap import (
     wrap_imp,
     wrap_overlay,
     wrap_roi,
+    wrap_stack,
     wrap_statistics,
+)
+from pyfiji.ij1 import (
+    composite_image as _ij1_composite,
+    executer as _ij1_executer,
+    ij as _ij1_ij_mod,
+    image_plus as _ij1_ip,
+    image_processor as _ij1_iproc,
+    image_stack as _ij1_stack,
+    interpreter as _ij1_interp,
+    macro_runner as _ij1_macro_runner,
+    opener as _ij1_opener,
+    prefs as _ij1_prefs,
+    roi as _ij1_roi,
+    virtual_stack as _ij1_vstack,
+    window_manager as _ij1_wm,
 )
 
 _SENTINEL = object()
@@ -37,6 +45,211 @@ _DISPLAY_MODES = {
     "over": _ij1_iproc.OVER_UNDER_LUT,
     "no": _ij1_iproc.NO_LUT_UPDATE,
 }
+
+
+def _wrap_processor(plane: Any):
+    """Hand a ``pyfiji.ij1.image_processor.Plane`` to ``ij.process`` when that module exists.
+
+    ``W3-1`` adds ``ij/process.py`` with ``wrap_processor``; until it lands this returns the
+    bare ``Plane``, so ``ij`` stays importable on its own.
+    """
+    if plane is None:
+        return None
+    try:
+        from ij.process import wrap_processor
+    except ImportError:
+        return plane
+    return wrap_processor(plane)
+
+
+class ImageStack(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.image_stack.Stack``."""
+
+    def __init__(self, *args: Any) -> None:
+        if len(args) == 1 and isinstance(args[0], _ij1_stack.Stack):
+            super().__init__(args[0])
+            return
+        if len(args) == 1 and isinstance(args[0], ImagePlus):
+            super().__init__(_ij1_stack.stack_of(args[0]._inner))
+            return
+        if len(args) == 2:
+            width, height = args
+            super().__init__(_ij1_stack.Stack(int(width), int(height), None))
+            return
+        if len(args) == 3:
+            width, height, size = args
+            # ``new ImageStack(w,h,n)`` allocates ``n`` blank slices; ``image_stack.create``
+            # is PyFiji's allocator and wants a bit depth, so an 8-bit stack stands in for
+            # ij1's untyped ``null`` planes.
+            super().__init__(
+                _ij1_stack.create(int(width), int(height), int(size), 8)
+                if int(size) > 0
+                else _ij1_stack.Stack(int(width), int(height), None)
+            )
+            return
+        raise TypeError(
+            "ImageStack takes (width, height[, size]), an ij1 Stack, or an ij.ImagePlus; "
+            f"got {len(args)} arguments"
+        )
+
+    def getWidth(self) -> int:
+        return self._inner.width
+
+    def getHeight(self) -> int:
+        return self._inner.height
+
+    def getSize(self) -> int:
+        return self._inner.size()
+
+    def size(self) -> int:
+        return self._inner.size()
+
+    def getBitDepth(self) -> int:
+        return self._inner.bit_depth()
+
+    def getPixels(self, n: int):
+        return self._inner.get_pixels(n)
+
+    def setPixels(self, pixels: Any, n: int) -> None:
+        self._inner.set_pixels(pixels, n)
+
+    def getProcessor(self, n: int):
+        return _wrap_processor(self._inner.get_processor(n))
+
+    def getSliceLabel(self, n: int) -> str | None:
+        return self._inner.get_slice_label(n)
+
+    def setSliceLabel(self, label: str | None, n: int) -> None:
+        self._inner.set_slice_label(label, n)
+
+    def getShortSliceLabel(self, n: int) -> str | None:
+        return self._inner.get_short_slice_label(n)
+
+    def getSliceLabels(self) -> list[str | None] | None:
+        if self._inner.size() == 0:
+            return None
+        return list(self._inner.labels)
+
+    def _adopt_type(self, pixels: np.ndarray) -> None:
+        """ij1's ``addSlice(Object)`` derives ``getBitDepth()`` from the array it stored.
+
+        ``image_stack.Stack`` refuses to guess, so the first raw array handed to a typeless
+        stack fixes its type here instead.
+        """
+        if self._inner.image_type is not None:
+            return
+        for bit_depth, dtype in _ij1_stack.DTYPE.items():
+            if pixels.dtype == dtype:
+                self._inner.image_type = _ij1_stack.IMAGE_TYPE[bit_depth]
+                return
+        raise ValueError(f"ImageStack.addSlice: unsupported dtype {pixels.dtype}")
+
+    def addSlice(self, *args: Any) -> None:
+        if len(args) == 1:
+            self._inner.add_slice_processor(unwrap(args[0]), None)
+            return
+        if len(args) in (2, 3):
+            label, payload = args[0], args[1]
+            if isinstance(label, str) or label is None:
+                if isinstance(payload, np.ndarray):
+                    self._adopt_type(payload)
+                    self._inner.add_slice(payload, label)
+                elif len(args) == 3:
+                    self._inner.insert_slice_processor(
+                        unwrap(payload), label, int(args[2]) + 1
+                    )
+                else:
+                    self._inner.add_slice_processor(unwrap(payload), label)
+                return
+            raise TypeError("ImageStack.addSlice: first of two arguments must be a label")
+        raise TypeError(f"ImageStack.addSlice takes 1, 2, or 3 arguments, got {len(args)}")
+
+    def deleteSlice(self, n: int) -> None:
+        self._inner.delete_slice(n)
+
+    def deleteLastSlice(self) -> None:
+        self._inner.delete_last_slice()
+
+    def trim(self) -> None:
+        self._inner.trim()
+
+    def update(self, ip: Any) -> None:
+        self._inner.update(unwrap(ip))
+
+    def setOptions(self, options: str | None) -> None:
+        self._inner.set_options(options)
+
+    def duplicate(self) -> ImageStack:
+        return wrap_stack(self._inner.duplicate())
+
+    def crop(self, x: int, y: int, z: int, width: int, height: int, depth: int) -> ImageStack:
+        inner = self._inner
+        out = _ij1_stack.Stack(
+            int(width),
+            int(height),
+            inner.image_type,
+            [
+                np.array(inner.slices[i][y : y + height, x : x + width], copy=True)
+                for i in range(z, z + depth)
+            ],
+            inner.dmin,
+            inner.dmax,
+            inner.palette,
+        )
+        out.labels = list(inner.labels[z : z + depth])
+        return wrap_stack(out)
+
+    def isRGB(self) -> bool:
+        return self._inner.is_rgb()
+
+    def isHSB(self) -> bool:
+        return self._inner.is_hsb()
+
+    def isLab(self) -> bool:
+        return self._inner.is_lab()
+
+    def isVirtual(self) -> bool:
+        return self._inner.is_virtual()
+
+    def getVoxel(self, x: int, y: int, z: int) -> float:
+        return self._inner.get_voxel(x, y, z)
+
+    def setVoxel(self, x: int, y: int, z: int, value: float) -> None:
+        self._inner.set_voxel(x, y, z, value)
+
+    def __len__(self) -> int:
+        return self._inner.size()
+
+
+class VirtualStack(ImageStack):
+    """camelCase facade over ``pyfiji.ij1.virtual_stack.VirtualStack``."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        if len(args) == 1 and isinstance(args[0], _ij1_vstack.VirtualStack):
+            _Wrapper.__init__(self, args[0])
+            return
+        _Wrapper.__init__(self, _ij1_vstack.VirtualStack(*args, **kwargs))
+
+    def getProcessor(self, n: int):
+        return _wrap_processor(self._inner.get_processor(n))
+
+    def getDirectory(self) -> str | None:
+        return self._inner.get_directory()
+
+    def getFileName(self, n: int) -> str | None:
+        return self._inner.get_file_name(n)
+
+    def setBitDepth(self, bit_depth: int) -> None:
+        self._inner.set_bit_depth(bit_depth)
+
+    def isVirtual(self) -> bool:
+        return True
+
+    def duplicate(self) -> ImageStack:
+        raise NotImplementedError("ij.VirtualStack.duplicate: a virtual stack has no copy")
+
+    def crop(self, x: int, y: int, z: int, width: int, height: int, depth: int):
+        raise NotImplementedError("ij.VirtualStack.crop: a virtual stack has no crop")
 
 
 class ImagePlus(_Wrapper):
@@ -169,13 +382,13 @@ class ImagePlus(_Wrapper):
     def setOverlay(self, overlay: Any) -> None:
         self._inner.set_overlay(unwrap(overlay))
 
-    def flatten(self) -> "ImagePlus":
+    def flatten(self) -> ImagePlus:
         return wrap_imp(self._inner.flatten())
 
-    def duplicate(self) -> "ImagePlus":
+    def duplicate(self) -> ImagePlus:
         return wrap_imp(self._inner.duplicate())
 
-    def crop(self) -> "ImagePlus":
+    def crop(self) -> ImagePlus:
         return wrap_imp(self._inner.crop())
 
     def getCalibration(self):
@@ -247,6 +460,134 @@ class ImagePlus(_Wrapper):
 
     def isHyperStack(self) -> bool:
         return self._inner.is_hyperstack()
+
+    def getStack(self) -> ImageStack:
+        return wrap_stack(_ij1_stack.stack_of(self._inner))
+
+    def getImageStack(self) -> ImageStack:
+        return wrap_stack(_ij1_stack.stack_of(self._inner))
+
+    def createEmptyStack(self) -> ImageStack:
+        return ImageStack(self._inner.width, self._inner.height)
+
+    def setStack(self, title_or_stack: Any, stack: Any = None) -> None:
+        if stack is None:
+            target = unwrap(title_or_stack)
+            if isinstance(target, _ij1_stack.Stack):
+                _ij1_stack.set_stack(self._inner, target)
+                return
+            raise TypeError("ImagePlus.setStack: expected an ImageStack")
+        target = unwrap(stack)
+        _ij1_stack.set_stack(self._inner, target)
+        if title_or_stack is not None:
+            self._inner.set_title(title_or_stack)
+
+    def getProcessor(self):
+        return _wrap_processor(self._inner.processor())
+
+    def getChannelProcessor(self):
+        return _wrap_processor(self._inner.processor())
+
+    def setProcessor(self, title_or_ip: Any, ip: Any = None) -> None:
+        if ip is None:
+            title, proc = None, unwrap(title_or_ip)
+        else:
+            title, proc = title_or_ip, unwrap(ip)
+        pixels = getattr(proc, "pixels", proc)
+        self._inner.set_processor(title, pixels)
+
+    def getFileInfo(self):
+        return self._inner.get_file_info()
+
+    def getOriginalFileInfo(self):
+        return self._inner.original_file_info
+
+    def setLut(self, lut: Any) -> None:
+        self._inner.color_model = lut
+
+    def getLuts(self):
+        return self._inner.get_luts()
+
+    def isComposite(self) -> bool:
+        return bool(self._inner.composite)
+
+    def lock(self) -> bool:
+        return bool(self._inner.lock())
+
+    def lockSilently(self) -> bool:
+        return bool(self._inner.lock_silently())
+
+    def unlock(self) -> None:
+        self._inner.unlock()
+
+    def isLocked(self) -> bool:
+        return bool(self._inner.locked)
+
+    @property
+    def changes(self) -> bool:
+        return bool(self._inner.changes)
+
+    @changes.setter
+    def changes(self, value: bool) -> None:
+        self._inner.changes = bool(value)
+
+
+class CompositeImage(ImagePlus):
+    """camelCase facade for composite images over ``pyfiji.ij1.composite_image``."""
+
+    COMPOSITE = _ij1_composite.COMPOSITE
+    COLOR = _ij1_composite.COLOR
+    GRAYSCALE = _ij1_composite.GRAYSCALE
+    TRANSPARENT = _ij1_composite.TRANSPARENT
+    MAX_CHANNELS = _ij1_composite.MAX_CHANNELS
+
+    def __init__(self, imp: Any, mode: int = _ij1_composite.COLOR, channels: Any = None) -> None:
+        inner = unwrap(imp)
+        _Wrapper.__init__(self, _ij1_composite.wrap(inner, mode=mode, channels=channels))
+
+    def getMode(self) -> int:
+        return self._inner.display_mode
+
+    def getModeAsString(self) -> str:
+        return _ij1_composite.mode_as_string(self._inner)
+
+    def setMode(self, mode: int) -> None:
+        _ij1_composite.set_mode(self._inner, mode)
+
+    def getChannelLut(self, channel: int | None = None):
+        return _ij1_composite.get_channel_lut(self._inner, channel)
+
+    def setChannelLut(self, lut: Any, channel: int | None = None) -> None:
+        _ij1_composite.set_channel_lut(self._inner, lut, channel)
+
+    def getChannelProcessor(self, c: int | None = None):
+        if c is None:
+            return _wrap_processor(self._inner.processor())
+        _, z, t = self._inner.position
+        return _wrap_processor(self._inner.processor(c=c, z=z, t=t))
+
+    def getActiveChannels(self) -> list[bool]:
+        return _ij1_composite.get_active_channels(self._inner)
+
+    def setActiveChannels(self, flags: str | Any) -> list[bool]:
+        if isinstance(flags, str):
+            flags = [ch == "1" for ch in flags]
+        return _ij1_composite.set_active_channels(self._inner, flags)
+
+    def hasCustomLuts(self) -> bool:
+        return bool(_ij1_composite.has_custom_luts(self._inner))
+
+    def reset(self) -> None:
+        _ij1_composite.reset(self._inner)
+
+    def resetDisplayRanges(self) -> None:
+        _ij1_composite.reset_display_ranges(self._inner)
+
+    def copyLuts(self, source: Any) -> None:
+        _ij1_composite.copy_luts(self._inner, unwrap(source))
+
+    def isComposite(self) -> bool:
+        return True
 
 
 class _WindowManager:
@@ -663,6 +1004,15 @@ class _IJ:
         img = _ij1_ij_mod.IJ.get_image()
         img.set_roi(unwrap(poly), not _ij1_interp.Interpreter.is_batch_mode())
 
+    def doWand(self, *args: Any, **kwargs: Any) -> int:
+        """``IJ.doWand(x, y)``, ``doWand(x, y, tol, mode)`` or ``doWand(imp, x, y, tol, mode)``."""
+        if args and isinstance(args[0], (ImagePlus, _ij1_ip.ImagePlus)):
+            return _ij1_ij_mod.IJ.do_wand(unwrap(args[0]), *args[1:], **kwargs)
+        return _ij1_ij_mod.IJ.do_wand(*args, **kwargs)
+
+    def setPasteMode(self, mode: str) -> None:
+        _ij1_roi.set_paste_mode(mode)
+
     def setForegroundColor(self, r: int, g: int, b: int) -> None:
         _ij1_ij_mod.IJ.set_foreground_color(r, g, b)
 
@@ -717,4 +1067,12 @@ class _IJ:
 
 IJ = _IJ()
 
-__all__ = ["IJ", "ImagePlus", "Prefs", "WindowManager"]
+__all__ = [
+    "IJ",
+    "CompositeImage",
+    "ImagePlus",
+    "ImageStack",
+    "Prefs",
+    "VirtualStack",
+    "WindowManager",
+]

@@ -8,8 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pyfiji.ij1 import colors as _colors
-from pyfiji.ij1 import roi as _ij1_roi
+from pyfiji.ij1 import colors as _colors, roi as _ij1_roi, roi_decoder as _roi_decoder
 
 _MISSING_COLOR = object()
 
@@ -246,6 +245,11 @@ def wrap_imp(imp: Any):
     return ImagePlus._from_inner(imp)
 
 
+#: ``roi_decoder.SUBTYPE_TEXT`` / ``SUBTYPE_ARROW`` (``RoiDecoder.java:177-178``), read
+#: here so ``wrap_roi`` can pick ``TextRoi``/``Arrow`` without importing ``ij.gui``.
+_SUBTYPE_TEXT = _roi_decoder.SUBTYPE_TEXT
+_SUBTYPE_ARROW = _roi_decoder.SUBTYPE_ARROW
+
 _POLYGON_FAMILY_TYPES = (
     _ij1_roi.POLYGON,
     _ij1_roi.FREEROI,
@@ -260,11 +264,18 @@ def wrap_roi(r: Any):
     """Wrap a ``pyfiji.ij1.roi.Roi`` into the matching ``ij.gui`` subclass, preserving ``None``."""
     if r is None:
         return None
-    from ij.gui import Line, OvalRoi, PointRoi, PolygonRoi, Roi
+    from ij.gui import Arrow, Line, OvalRoi, PointRoi, PolygonRoi, Roi, ShapeRoi, TextRoi
 
     if isinstance(r, Roi):
         return r
+    subtype = getattr(r, "subtype", 0)
+    if subtype == _SUBTYPE_TEXT:
+        return TextRoi._from_inner(r)
+    if subtype == _SUBTYPE_ARROW:
+        return Arrow._from_inner(r)
     rtype = r.type
+    if rtype == _ij1_roi.COMPOSITE:
+        return ShapeRoi._from_inner(r)
     if rtype == _ij1_roi.OVAL:
         return OvalRoi._from_inner(r)
     if rtype == _ij1_roi.LINE:
@@ -274,6 +285,19 @@ def wrap_roi(r: Any):
     if rtype in _POLYGON_FAMILY_TYPES:
         return PolygonRoi._from_inner(r)
     return Roi._from_inner(r)
+
+
+def wrap_stack(stack: Any):
+    """Wrap a ``pyfiji.ij1.image_stack.Stack`` as ``ij.ImageStack``, preserving ``None``."""
+    if stack is None:
+        return None
+    from ij import ImageStack, VirtualStack
+
+    if isinstance(stack, ImageStack):
+        return stack
+    if type(stack).__name__ == "VirtualStack":
+        return VirtualStack._from_inner(stack)
+    return ImageStack._from_inner(stack)
 
 
 def wrap_overlay(ovl: Any):
