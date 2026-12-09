@@ -59,6 +59,7 @@ is ij1's answer and it is what `img.ovl` records, so it is reproduced rather tha
 """
 from __future__ import annotations
 
+import itertools
 import math
 import struct
 
@@ -340,7 +341,7 @@ def _accumulate_chain(chain, half, xs, ys):
         return
 
     directions, normals = [], []
-    for (px, py), (qx, qy) in zip(chain, chain[1:]):
+    for (px, py), (qx, qy) in itertools.pairwise(chain):
         dx, dy = qx - px, qy - py
         seg = math.hypot(dx, dy)
         directions.append((dx, dy))

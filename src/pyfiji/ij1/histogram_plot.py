@@ -86,8 +86,7 @@ import numpy as np
 
 from pyfiji.ij1 import image_processor
 from pyfiji.ij1.ij import d2s
-from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY32, NO_THRESHOLD,
-                                   ImagePlus)
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY32, NO_THRESHOLD, ImagePlus
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.measurements import AREA, LIMIT, MEAN, MIN_MAX, MODE
 
@@ -131,8 +130,7 @@ def _deferred():
     (`ImageJ.java:160`) into a red instrument two files away. The four are bundled into one
     function so the reason is written once.
     """
-    from pyfiji.ij1 import analyzer, color_processor, new_image
-    from pyfiji.ij1 import lut as lut_module
+    from pyfiji.ij1 import analyzer, color_processor, lut as lut_module, new_image
     return analyzer, color_processor, lut_module, new_image
 
 

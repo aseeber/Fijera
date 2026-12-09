@@ -89,7 +89,6 @@ the class.
 
 from __future__ import annotations
 
-import io
 import os
 import re
 
@@ -899,7 +898,7 @@ def open_file(path):
     if path is None:                                                 # :401
         return None                                                  # :401
     try:                                                             # :402
-        with io.open(path, encoding="latin-1") as handle:            # :404
+        with open(path, encoding="latin-1") as handle:            # :404
             lines = handle.read().splitlines()                       # :405-411
     except OSError as exc:                                           # :415
         IJ.error(str(exc))                                           # :416
@@ -1036,7 +1035,7 @@ class MacroInstaller:
         if not os.path.exists(full):                             # :426
             return None
         try:                                                     # :424
-            with io.open(full, encoding="latin-1", newline="") as handle:   # :427-433
+            with open(full, encoding="latin-1", newline="") as handle:   # :427-433
                 return handle.read()                             # :434
         except OSError:                                          # :436
             return None

@@ -168,9 +168,7 @@ import threading
 import traceback
 import urllib.parse
 
-from pyfiji.ij1 import executer
-from pyfiji.ij1 import ij as ij_module
-from pyfiji.ij1 import open_dialog
+from pyfiji.ij1 import executer, ij as ij_module, open_dialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager

@@ -64,11 +64,19 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import (color_processor, contrast_enhancer, fft_filter, fht,
-                        generic_dialog, image_processor, plugin_filter,
-                        shortfall, window_manager)
-from pyfiji.ij1.image_plus import COLOR_RGB
+from pyfiji.ij1 import (
+    color_processor,
+    contrast_enhancer,
+    fft_filter,
+    fht,
+    generic_dialog,
+    image_processor,
+    plugin_filter,
+    shortfall,
+    window_manager,
+)
 from pyfiji.ij1.ij import IJ, URL2
+from pyfiji.ij1.image_plus import COLOR_RGB
 
 #: **The base class and not a subclass** — `fft.NotTranscribed`'s ruling and its reason:
 #: `tests/test_refusal_hierarchy.py` keeps a closed list of the modules that narrow the

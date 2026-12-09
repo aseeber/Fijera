@@ -602,7 +602,7 @@ def _filter_line(values, width: int, cache, cache_pointers, k_points: int,
     from scratch. Without it a single NaN would blank the rest of the line, and `nan32` is
     the specimen that would have shown it.
     """
-    roi_x, roi_y, roi_w, roi_h = roi
+    roi_x, _roi_y, roi_w, _roi_h = roi
     values_p = roi_x + y * width if is_float else 0          # :531
     maximum = 0.0                                            # :532
     first = cache[cache_line_p]
@@ -1175,7 +1175,7 @@ class RankFilters:
         has nothing to do here, for the reason `image_math.ImageMath.setup` gives.
         """
         from pyfiji.ij1 import gui, ij as ij_module, macro
-        from pyfiji.ij1.ij import IJ, setup_dialog
+        from pyfiji.ij1.ij import setup_dialog
 
         global LAST_THRESHOLD, LAST_WHICH_OUTLIERS
         global LAST_LIGHT_BACKGROUND, LAST_DONT_SUBTRACT

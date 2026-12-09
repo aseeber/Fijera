@@ -249,7 +249,7 @@ class ChannelSplitter:
             imp.changes = False
             imp.close()
         out = []
-        for name, stack in zip(("red", "green", "blue"), channels):   # :42-57
+        for name, stack in zip(("red", "green", "blue"), channels, strict=False):   # :42-57
             imp2 = image_stack.image_of(f"{title} ({name})", stack)
             imp2.set_calibration(cal)
             imp2.show()

@@ -140,13 +140,23 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from pyfiji.ij1 import open_dialog, prefs, roi_decoder, shortfall
-from pyfiji.ij1.calibration import (Calibration, EXP_RECOVERY,
-                                    NONE as CALIBRATION_NONE, STRAIGHT_LINE,
-                                    UNCALIBRATED_OD)
-from pyfiji.ij1.ij import IJ, get_directory
-from pyfiji.ij1.image_plus import (BIT_DEPTH, GRAY8, GRAY16, GRAY32, COLOR_RGB,
-                                   ArrayPlanes, ImagePlus)
+from pyfiji.ij1.calibration import (
+    EXP_RECOVERY,
+    NONE as CALIBRATION_NONE,
+    STRAIGHT_LINE,
+    UNCALIBRATED_OD,
+)
 from pyfiji.ij1.file_info import FileInfo
+from pyfiji.ij1.ij import IJ, get_directory
+from pyfiji.ij1.image_plus import (
+    BIT_DEPTH,
+    COLOR_RGB,
+    GRAY8,
+    GRAY16,
+    GRAY32,
+    ArrayPlanes,
+    ImagePlus,
+)
 from pyfiji.ij1.lut import SIZE as LUT_SIZE, Lut, inverting
 
 # Opener.java:30-34, all twenty. Until #41 only the four PyFiji can *act* on were
@@ -1728,7 +1738,7 @@ def open_text_url(url: str) -> None:
     IJ.show_status("")                                         # :561
 
 
-def open(path=None):                                      # noqa: A001 — ij1's own name
+def open(path=None):
     """Opener.open — **both overloads**, and ij1's own File ▸ Open... entry point.
 
     ij1 has two methods called `open`, and Python has one name, so the argument's
@@ -1801,7 +1811,7 @@ def open(path=None):                                      # noqa: A001 — ij1's
         # the one place the three arms are separated, and a reader gets the gap their own
         # path actually meets. `NotTranscribed` still comes out of this statement; what
         # changed is that it is raised by the class `Opener.java:93` names.
-        from pyfiji.ij1.plugin_installer import PluginInstaller    # noqa: PLC0415
+        from pyfiji.ij1.plugin_installer import PluginInstaller
 
         PluginInstaller().install(path)                   # :93
         return None                                       # :94
@@ -1824,7 +1834,7 @@ def open(path=None):                                      # noqa: A001 — ij1's
         imp.show()                                        # :114
         return imp
     if file_type == LUT:                                  # :117
-        from pyfiji.ij1 import lut_loader                 # noqa: PLC0415
+        from pyfiji.ij1 import lut_loader
 
         loader = lut_loader.LutLoader()
         loader.run(path)                                  # :118
@@ -1836,7 +1846,7 @@ def open(path=None):                                      # noqa: A001 — ij1's
         _open_roi(path)                                   # :123
         return None
     if file_type in (JAVA_OR_TEXT, TEXT):                 # :125-144
-        from pyfiji.ij1 import editor, text_window        # noqa: PLC0415
+        from pyfiji.ij1 import editor, text_window
 
         if IJ.alt_key_down():                             # :126
             text_window.open_file_window(path, 400, 450)  # :127
@@ -1861,7 +1871,7 @@ def open(path=None):                                      # noqa: A001 — ij1's
         open_table(path)                                  # :149
         return None
     if file_type == RAW:                                  # :151
-        from pyfiji.ij1 import raw                        # noqa: PLC0415
+        from pyfiji.ij1 import raw
 
         raw.Raw().run(path)                               # :152
         return None
@@ -2107,6 +2117,7 @@ def _open_gif(path):
     (`GIF_Reader.java:39-40`).
     """
     from PIL import Image, ImageSequence
+
     from pyfiji.ij1 import prefs
     from pyfiji.ij1.color_processor import pack_rgb
     from pyfiji.ij1.image_plus import ImagePlus
@@ -2542,7 +2553,7 @@ def open_zip(path, silent_mode=False):
         return None
     if roi_set:                                           # :1039-1047
         if not silent_mode:                               # :1041
-            from pyfiji.ij1 import macro, roi_manager     # noqa: PLC0415
+            from pyfiji.ij1 import macro, roi_manager
 
             if (IJ.is_macro() and macro.is_batch_mode()
                     and roi_manager.get_instance() is None):  # :1042
@@ -2636,7 +2647,7 @@ def url_bytes(url):
     """
     import urllib.request
 
-    with urllib.request.urlopen(url, timeout=120) as response:     # noqa: S310
+    with urllib.request.urlopen(url, timeout=120) as response:
         return response.read()
 
 
@@ -2664,7 +2675,7 @@ def url_content_type(url: str) -> str | None:
 
     if url_bytes is not _REAL_URL_BYTES:
         return _sniff_content_type(url_bytes(url))
-    with urllib.request.urlopen(url, timeout=120) as response:     # noqa: S310
+    with urllib.request.urlopen(url, timeout=120) as response:
         ctype = response.headers.get_content_type()
         if not ctype or ctype == "application/octet-stream":
             head = response.read(16)

@@ -290,7 +290,7 @@ def tag2hex(tag: int) -> str:
     `Info` header — a TIFF ImageJ wrote after opening a DICOM — before this module existed,
     and Fiji's own dump of Cardio agrees character for character.
     """
-    return "%04X,%04X \x00" % ((tag >> 16) & 0xFFFF, tag & 0xFFFF)
+    return f"{(tag >> 16) & 0xFFFF:04X},{tag & 0xFFFF:04X} \x00"
 
 
 def java_trim(s: str) -> str:

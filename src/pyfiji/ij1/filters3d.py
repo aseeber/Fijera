@@ -88,8 +88,14 @@ import time
 
 import numpy as np
 
-from pyfiji.ij1 import channel_splitter, generic_dialog, image_stack
-from pyfiji.ij1 import prefs, rgb_stack_merge, stack_processor
+from pyfiji.ij1 import (
+    channel_splitter,
+    generic_dialog,
+    image_stack,
+    prefs,
+    rgb_stack_merge,
+    stack_processor,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
@@ -152,7 +158,7 @@ MENU_ROWS: dict[str, str] = {
 _radius = [2.0, 2.0, 2.0]
 
 
-def filter(stack: image_stack.Stack, which: int, vx, vy, vz,   # noqa: A001
+def filter(stack: image_stack.Stack, which: int, vx, vy, vz,
            threads: int | None = None) -> image_stack.Stack | None:
     """filter, Filters3D.java:75-117 — the public static, and smFRETanalyzer's one call.
 

@@ -96,8 +96,7 @@ Nothing in this module is refused now.
 
 from __future__ import annotations
 
-from pyfiji.ij1 import (composite_image, duplicator, generic_dialog, macro, prefs,
-                        results_table)
+from pyfiji.ij1 import composite_image, duplicator, generic_dialog, macro, prefs, results_table
 from pyfiji.ij1.ij import IJ
 
 #: `:10` — a `private static String` that nothing in the class assigns, so it is ij1's
@@ -258,9 +257,10 @@ class HyperStackMaker:
         WindowManager.check_for_duplicate_name = True         # :46
         imp.show()                                            # :47
         if macro.get_options() is None:                       # :48
-            defaults2 = "%s %s %d %d %d %d %d %s" % (
-                self.type, self.mode, self.width, self.height,
-                self.c, self.z, self.t, "1" if self.label else "0")    # :49
+            defaults2 = (
+                f"{self.type} {self.mode} {self.width} {self.height} "
+                f"{self.c} {self.z} {self.t} "
+                f"{'1' if self.label else '0'}")                       # :49
             prefs.set(prefs.HYPERSTACK_NEW, defaults2)        # :50
         return imp
 
@@ -439,8 +439,12 @@ def label_hyperstack(imp):
     `TextRoi` at `:148-158` is added on the first plane only, and only when the image is a
     hyperstack that is not RGB — the one case where the Channels tool has anything to say.
     """
-    from pyfiji.ij1 import image_processor as ip_mod           # noqa: PLC0415
-    from pyfiji.ij1 import image_stack, overlay as overlay_mod, text_roi   # noqa: PLC0415
+    from pyfiji.ij1 import (
+        image_processor as ip_mod,
+        image_stack,
+        overlay as overlay_mod,
+        text_roi,
+    )
 
     width = imp.width                                         # :91
     height = imp.height                                       # :92
@@ -454,7 +458,7 @@ def label_hyperstack(imp):
     rgb = imp.bit_depth() == 24                               # :100
     hyperstack = imp.is_hyperstack()                          # :101
     for i in range(1, n + 1):                                 # :102
-        label = '"%d,%d,%d"' % (channel, slice_, frame)       # :103
+        label = f'"{channel},{slice_},{frame}"'               # :103
         stack.set_slice_label(label, i)                       # :104
         # ij1 has one label array and `getStack()` hands it over; ADR 0007 splits it in two
         # and keeps the canonical copy on the image (`image_stack.stack_of`'s own note), so
@@ -485,8 +489,8 @@ def label_hyperstack(imp):
         # `:119-120` — `new Font("SansSerif",Font.PLAIN,24)` and `ip.setFont(font)`. The
         # triple is the argument `draw_string` and `text_roi.create` each take.
         font = ("SansSerif", "PLAIN", 24)                     # :119-120
-        text = "c=%s, z=%s, t=%s, i=%s" % (_pad(channel, 3), _pad(slice_, 3),
-                                           _pad(frame, 3), _pad(i, 4))   # :121
+        text = (f"c={_pad(channel, 3)}, z={_pad(slice_, 3)}, "
+                f"t={_pad(frame, 3)}, i={_pad(i, 4)}")                 # :121
         if not hyperstack:                                    # :122
             text = _pad(i, 4)                                 # :123
         roi = text_roi.create(5, yloc - 28, text, font)       # :124
@@ -506,7 +510,7 @@ def label_hyperstack(imp):
             yloc += 30                                        # :135
             size = EMBED_SIZE                                 # :136
             white = ip_mod.color_value(ip, (255, 255, 255))
-            for k, value in zip(EMBED_COLUMNS, (channel, slice_, frame, i)):
+            for k, value in zip(EMBED_COLUMNS, (channel, slice_, frame, i), strict=False):
                 box = ip_mod.set_roi(ip, (size * k, yloc, size, size))     # :137
                 ip = ip_mod.fill(ip, box, ip_mod.fill_value(ip, value))    # :137
                 ip = ip_mod.draw_rect(ip, size * k, yloc, size, size, white)   # :138

@@ -136,18 +136,27 @@ import math
 
 import numpy as np
 
-from pyfiji.ij1 import analyzer as analyzer_module
 from pyfiji.ij1 import (
-    image_processor, image_stack, image_statistics, lut as lut_module,
-    lut_loader, macro, measurements as measurements_module, prefs,
-    recorder as recorder_module, roi as roi_module, undo,
+    analyzer as analyzer_module,
+    image_processor,
+    image_stack,
+    image_statistics,
+    lut as lut_module,
+    lut_loader,
+    macro,
+    measurements as measurements_module,
+    plugin_filter,
+    prefs,
+    recorder as recorder_module,
+    roi as roi_module,
+    shape_roi,
+    threshold_to_selection,
+    undo,
 )
-from pyfiji.ij1 import plugin_filter
 from pyfiji.ij1.flood_filler import FloodFiller
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, URL2, d2s, get_directory
-from pyfiji.ij1 import shape_roi, threshold_to_selection
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus, NO_THRESHOLD, UPDATED
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, NO_THRESHOLD, UPDATED, ImagePlus
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.polygon_filler import traced_polygon_mask
@@ -800,8 +809,8 @@ class ParticleAnalyzer:
         # a convenience: `addCheckboxGroup`'s `:656` breaks on the *column-major* index, so
         # a 5x2 grid handed nine entries would stop on a different cell than this one does.
         states = checkbox_states(self.options)                    # :351-359
-        labels = list(CHECKBOX_LABELS) + [None]                   # :349
-        gd.add_checkbox_group(5, 2, labels, states + [False])     # :360
+        labels = [*CHECKBOX_LABELS, None]                         # :349
+        gd.add_checkbox_group(5, 2, labels, [*states, False])     # :360
         gd.add_help(URL2 + "/docs/menus/analyze.html#ap")         # :361
         self.pending = (f"{min_str}-{max_str}", circularity,
                         SHOW_STRINGS[self.show_choice], list(CHECKBOX_LABELS), states)
@@ -1487,7 +1496,7 @@ class ParticleAnalyzer:
         n = wand.npoints
         x1 = wand.xpoints[n - 1]                                  # :900
         y1 = wand.ypoints[n - 1]                                  # :901
-        height, width = work.shape
+        _height, _width = work.shape
         for i in range(n):                                        # :903
             x2 = wand.xpoints[i]                                  # :904
             y2 = wand.ypoints[i]                                  # :905

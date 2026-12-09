@@ -121,8 +121,15 @@ WHAT `run` DOES THAT THE TWO METHODS DO NOT
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (composite_image, duplicator, generic_dialog, image_processor,
-                        image_stack, lut, rgb_stack_converter)
+from pyfiji.ij1 import (
+    composite_image,
+    duplicator,
+    generic_dialog,
+    image_processor,
+    image_stack,
+    lut,
+    rgb_stack_converter,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
 

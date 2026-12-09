@@ -13,9 +13,9 @@ or scripted command sequences without spawning background GUI threads.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator
 import inspect
 import time
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
 from pyfiji.ij1 import variable as variable_module

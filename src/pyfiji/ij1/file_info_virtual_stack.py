@@ -110,8 +110,7 @@ import threading
 
 import numpy as np
 
-from pyfiji.ij1 import composite_image, opener as opener_module
-from pyfiji.ij1 import file_info as fi_module
+from pyfiji.ij1 import composite_image, file_info as fi_module, opener as opener_module
 from pyfiji.ij1.file_opener import FileOpener
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.open_dialog import OpenDialog
@@ -320,15 +319,16 @@ class FileInfoVirtualStack(VirtualStack):
         IJ.show_status("Decoding TIFF header...")             # :80
         try:
             self.info = opener_module.get_tiff_info(directory, name)   # :82
-        except OSError:                                       # :83
+        except OSError as exc:                                # :83
             add_separator(directory)                          # :85
-            raise NotTranscribed(f"PyFiji has no {BIO_FORMATS_SENTENCE} yet")   # :86
+            raise NotTranscribed(
+                f"PyFiji has no {BIO_FORMATS_SENTENCE} yet") from exc   # :86
         if not self.info:                                     # :89
             self.info = None
             IJ.error(ERROR_TITLE, NOT_A_TIFF_STACK)           # :90
             return                                            # :91
 
-    def open(self):                                           # noqa: A003
+    def open(self):
         """open(), FileInfoVirtualStack.java:97-149 — the clone loop, then the image.
 
         THE CLONE LOOP IS THE SHORT-CIRCUIT'S INVERSE
@@ -489,9 +489,9 @@ class FileInfoVirtualStack(VirtualStack):
         a depth-less virtual stack returns, and `open:120` is the statement that makes sure
         a depth has been set by the time any caller can ask.
         """
-        from pyfiji.ij1.image_processor import Plane
-        from pyfiji.ij1.ij import IJ
         from pyfiji.ij1 import image_plus
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.image_processor import Plane
 
         n = self.translate(n)                                 # :199
         if n < 1 or n > self.n_images:                        # :200

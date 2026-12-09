@@ -320,7 +320,7 @@ class PluginInstaller:
         `OpenDialog`'s macro arm decodes `path` without showing a dialog (`OpenDialog.java:37-45`),
         which is how `command-effects.tsv:410` reaches `:22-24` (`validExtension` rejection).
         """
-        from pyfiji.ij1.open_dialog import OpenDialog        # noqa: PLC0415
+        from pyfiji.ij1.open_dialog import OpenDialog
 
         od = OpenDialog("Install Plugin, Macro or Script...", arg)   # :17
         directory = od.get_directory()                      # :18
@@ -356,8 +356,8 @@ class PluginInstaller:
         inventing an unscanned directory (ADR 0020, ADR 0022 §5), so every install falls
         through to `:86` with `default_dir=None`.
         """
-        from pyfiji.ij1 import menus, opener                # noqa: PLC0415
-        from pyfiji.ij1.save_dialog import SaveDialog       # noqa: PLC0415
+        from pyfiji.ij1 import menus, opener
+        from pyfiji.ij1.save_dialog import SaveDialog
 
         is_url = "://" in path                              # :31
         lc_path = path.lower()                              # :32
@@ -423,7 +423,7 @@ class PluginInstaller:
         if not self.save_plugin(dest, data):                # :93
             return False                                    # :94
         if name.endswith(".java"):                          # :95
-            from pyfiji.ij1.compiler import Compiler        # noqa: PLC0415
+            from pyfiji.ij1.compiler import Compiler
 
             Compiler().run(dest)                            # :96
         menus.update_imagej_menus()                         # :97
@@ -491,8 +491,8 @@ class PluginInstaller:
         `STRING_CONSTANT`, reads that constant out of the symbol table, truncates it at
         `"Tool"` and replaces spaces with underscores before appending `".ijm"`.
         """
-        from pyfiji.ij1 import macro_constants as mc        # noqa: PLC0415
-        from pyfiji.ij1.tokenizer import Tokenizer          # noqa: PLC0415
+        from pyfiji.ij1 import macro_constants as mc
+        from pyfiji.ij1.tokenizer import Tokenizer
 
         text = data.decode("utf-8", errors="replace")       # :111
         name = None                                         # :112

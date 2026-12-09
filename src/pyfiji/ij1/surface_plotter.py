@@ -130,8 +130,16 @@ import math
 
 import numpy as np
 
-from pyfiji.ij1 import (blitter, fonts, ij as ij_module, image_plus, image_processor,
-                        lut, plugin_filter, window_manager)
+from pyfiji.ij1 import (
+    blitter,
+    fonts,
+    ij as ij_module,
+    image_plus,
+    image_processor,
+    lut,
+    plugin_filter,
+    window_manager,
+)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import java_int_cast

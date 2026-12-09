@@ -119,8 +119,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import (image_plus, image_processor, image_stack, macro, rank_filters,
-                        window_manager)
+from pyfiji.ij1 import image_plus, image_processor, image_stack, macro, rank_filters, window_manager
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 

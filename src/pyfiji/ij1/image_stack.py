@@ -247,7 +247,7 @@ class Stack:
     # ---------------------------------------------------------------- construction
 
     @classmethod
-    def of(cls, volume, image_type: int) -> "Stack":
+    def of(cls, volume, image_type: int) -> Stack:
         """A stack over a `(depth, height, width)` array, one slice per plane.
 
         Not an ij1 method — the two-line equivalent of `new ImageStack(w,h)` followed by
@@ -260,7 +260,7 @@ class Stack:
         depth, height, width = volume.shape
         return cls(width, height, image_type, [volume[z] for z in range(depth)])
 
-    def duplicate(self) -> "Stack":
+    def duplicate(self) -> Stack:
         """A copy nobody shares a slice with. Not ij1's `duplicate()`, which is `crop`."""
         out = Stack(self.width, self.height, self.image_type,
                     [np.array(s, copy=True) for s in self.slices],

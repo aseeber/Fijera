@@ -87,10 +87,16 @@ import time
 
 import numpy as np
 
-from pyfiji.ij1 import (byte_processor, color_processor, float_processor, image_processor,
-                        image_stack, java_random, short_processor)
+from pyfiji.ij1 import (
+    byte_processor,
+    color_processor,
+    float_processor,
+    image_processor,
+    image_stack,
+    java_random,
+    short_processor,
+)
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import ImagePlus
 
 # ---------------------------------------------------------------------------
@@ -207,7 +213,7 @@ def get_size(width: int, height: int) -> int:
 # implementation is, so a divergence between two of them is structural.
 # ---------------------------------------------------------------------------
 
-def create_byte_image(title, width, height, slices, options) -> "ImagePlus | None":
+def create_byte_image(title, width, height, slices, options) -> ImagePlus | None:
     """createByteImage, NewImage.java:135-169 — 8-bit, and the plainest of the five.
 
         case FILL_WHITE: for (i) pixels[i] = (byte)255;
@@ -276,7 +282,7 @@ def _fill_noise_byte(pixels: np.ndarray) -> np.ndarray:
     return byte_processor.noise(byte_processor.add(pixels, 127), 31)   # :172-173
 
 
-def create_short_image(title, width, height, slices, options) -> "ImagePlus | None":
+def create_short_image(title, width, height, slices, options) -> ImagePlus | None:
     """createShortImage, NewImage.java:274-307 — 16-bit, and **white is an inverted LUT**.
 
         case FILL_WHITE: case FILL_BLACK: break;
@@ -357,7 +363,7 @@ def _fill_noise_short(pixels: np.ndarray):
     return short_processor.noise(short_processor.add(pixels, 32767), 7940)   # :310-311
 
 
-def create_float_image(title, width, height, slices, options) -> "ImagePlus | None":
+def create_float_image(title, width, height, slices, options) -> ImagePlus | None:
     """createFloatImage, NewImage.java:322-356 — 32-bit, and **the one fill that keeps its own
     range**.
 
@@ -419,7 +425,7 @@ def _float_ramp(width: int) -> np.ndarray:
     return float_processor.java_float(i * 1.0 / width)
 
 
-def create_rgb_image(title, width, height, slices, options) -> "ImagePlus | None":
+def create_rgb_image(title, width, height, slices, options) -> ImagePlus | None:
     """createRGBImage, NewImage.java:176-214 — 24-bit, and **black is not zero**.
 
         case FILL_WHITE: pixels[i] = -1;
@@ -526,7 +532,7 @@ def _fill_noise_rgb(pixels: np.ndarray) -> np.ndarray:
     return color_processor.set_channel(out, 3, bb)
 
 
-def create_int_image(title, width, height, slices, options) -> "ImagePlus | None":
+def create_int_image(title, width, height, slices, options) -> ImagePlus | None:
     """createIntImage, NewImage.java:216-246 — signed 32-bit, and **only two fills do anything**.
 
         switch (fill) {
@@ -815,7 +821,7 @@ def _enough_memory(size: int, size2: str) -> bool:
     return True
 
 
-def create_image(title, width, height, n_slices, bit_depth, options) -> "ImagePlus | None":
+def create_image(title, width, height, n_slices, bit_depth, options) -> ImagePlus | None:
     """createImage, NewImage.java:385-400 — the switch every door funnels through.
 
         case 8:  createByteImage …
@@ -1048,7 +1054,7 @@ class NewImage:
         returns *before* the write-back, which is why a refused width leaves the previous
         width in place rather than storing the 0.
         """
-        from pyfiji.ij1 import generic_dialog, prefs
+        from pyfiji.ij1 import generic_dialog
 
         if STATICS["type"] < GRAY8_TYPE or STATICS["type"] > RGB_TYPE:     # :403
             STATICS["type"] = GRAY8_TYPE                                   # :404

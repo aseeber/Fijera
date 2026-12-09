@@ -13,12 +13,11 @@ import decimal
 import hashlib
 import math
 import os
-from pathlib import Path
 import re
 import time
+from pathlib import Path
 
-from pyfiji.ij1 import java_math
-from pyfiji.ij1 import macro_constants as mc
+from pyfiji.ij1 import java_math, macro_constants as mc
 from pyfiji.ij1.variable import Variable
 
 
@@ -226,8 +225,8 @@ def from_char_code(func) -> str:
 
 def do_to_string(func) -> str:
     """`Functions.doToString()`, `Functions.java:5642-5658`."""
-    from pyfiji.ij1.histogram import parse_double as tools_parse_double
     from pyfiji.ij1 import ij as ij_module
+    from pyfiji.ij1.histogram import parse_double as tools_parse_double
 
     func.interp.get_left_paren()                                  # :5643
     if func.interp.next_next_token() == ord(','):                 # :5644
@@ -550,8 +549,7 @@ def _pad(func) -> str:
 
 def _string_join(func) -> str:
     """`Functions.join()` and `joinArray()`, `Functions.java:5011-5038`."""
-    from pyfiji.ij1 import ij as ij_module
-    from pyfiji.ij1 import results_table
+    from pyfiji.ij1 import ij as ij_module, results_table
 
     func.interp.get_left_paren()                                  # :5012
     delimiter = ", "                                              # :5013
@@ -824,9 +822,9 @@ def _set_properties_from_string(func, props: dict[str, str]) -> None:
 
 def _list_set_measurements(func) -> None:
     """`Functions.setMeasurements()`, `Functions.java:5823-5847`."""
+    from pyfiji.ij1 import measurements
     from pyfiji.ij1.analyzer import Analyzer
     from pyfiji.ij1.interpreter import _to_lower_us
-    from pyfiji.ij1 import measurements
     from pyfiji.ij1.results_table import ResultsTable
 
     arg = ""                                                      # :5824
@@ -905,7 +903,7 @@ def do_list(func) -> str | None:
         if len(values) != len(keys):                              # :5762
             func.interp.error("Arrays must have same length")     # :5763
         func.props.clear()                                        # :5765
-        for k, v in zip(keys, values):                            # :5766
+        for k, v in zip(keys, values, strict=False):                            # :5766
             if k == "":                                           # :5767
                 func.interp.error("Key cannot be an empty string")  # :5768
             func.props[k] = v                                     # :5770

@@ -67,7 +67,7 @@ def get_color_name(color, default_name, capitalized=None):
         if c[3] != 255:
             return default_name
         c = c[:3]
-    for name, rgb in zip(color_names, AWT_COLORS):                # :90-102
+    for name, rgb in zip(color_names, AWT_COLORS, strict=False):                # :90-102
         if c == rgb:
             return name
     return default_name                                           # :103
@@ -298,9 +298,9 @@ class Colors:
 
     def show_dialog(self):
         """`Colors.showDialog()`, `Colors.java:26-73`."""
-        from pyfiji.ij1 import roi as roi_module, toolbar         # noqa: PLC0415
-        from pyfiji.ij1.generic_dialog import GenericDialog       # noqa: PLC0415
-        from pyfiji.ij1.window_manager import WindowManager       # noqa: PLC0415
+        from pyfiji.ij1 import roi as roi_module, toolbar
+        from pyfiji.ij1.generic_dialog import GenericDialog
+        from pyfiji.ij1.window_manager import WindowManager
 
         fc = toolbar.get_foreground_color()                       # :27
         fname = get_color_name(fc, "black")                       # :28
@@ -353,8 +353,8 @@ class Colors:
 
     def item_state_changed(self, choice):
         """`Colors.itemStateChanged(ItemEvent)`, `Colors.java:248-262`."""
-        from pyfiji.ij1 import roi as roi_module, toolbar         # noqa: PLC0415
-        from pyfiji.ij1.window_manager import WindowManager       # noqa: PLC0415
+        from pyfiji.ij1 import roi as roi_module, toolbar
+        from pyfiji.ij1.window_manager import WindowManager
 
         item = choice.items[choice.selected]                      # :250
         color = get_color(item, BLACK)                            # :251

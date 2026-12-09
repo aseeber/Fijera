@@ -129,7 +129,6 @@ from __future__ import annotations
 import numpy as np
 
 from pyfiji.ij1 import curve_fitter, image_processor, image_statistics, plugin_filter
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `:33` — `static String sizes = "2,3,4,6,8,12,16,32,64"`, the nine box widths the class
 #: javadoc describes as *"boxes that are 2 to 64 pixels wide"*.

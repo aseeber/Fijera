@@ -62,15 +62,18 @@ import numpy as np
 
 from pyfiji.ij1 import calibration, prefs
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32, COLOR_256, COLOR_RGB
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
 from pyfiji.ij1.lut import Lut, grayscale, inverting
+
 # The general refusal, raised by four of the branches below. It lived *here* until
 # [#118](https://github.com/aseeber/PyFiji/issues/118), for the reason `shortfall.py`
 # gives: `Converter` was PyFiji's first command, so a conversion PyFiji had not built
 # was the only shortfall there was. This module is one of its 30-odd callers now.
-from pyfiji.ij1.shortfall import NotTranscribed
-from pyfiji.ij1.type_converter import (convert_float_to_byte, convert_rgb_to_byte,
-                                       convert_short_to_byte)
+from pyfiji.ij1.type_converter import (
+    convert_float_to_byte,
+    convert_rgb_to_byte,
+    convert_short_to_byte,
+)
 
 
 class UnsupportedConversion(ValueError):

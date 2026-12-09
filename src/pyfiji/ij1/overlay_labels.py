@@ -81,7 +81,7 @@ class OverlayLabels:
 
     def run(self, arg):
         """`run(String)`, `OverlayLabels.java:24-44` — bind overlay, show dialog, copy defaults."""
-        from pyfiji.ij1.window_manager import WindowManager     # noqa: PLC0415
+        from pyfiji.ij1.window_manager import WindowManager
 
         self.imp = WindowManager.current_image                  # :25
         self.overlay = None                                     # :26
@@ -103,8 +103,8 @@ class OverlayLabels:
 
     def show_dialog(self):
         """`showDialog()`, `OverlayLabels.java:46-66`."""
-        from pyfiji.ij1 import colors                           # noqa: PLC0415
-        from pyfiji.ij1.generic_dialog import GenericDialog     # noqa: PLC0415
+        from pyfiji.ij1 import colors
+        from pyfiji.ij1.generic_dialog import GenericDialog
 
         self.show_labels = self.overlay.get_draw_labels()       # :47
         self.show_names = self.overlay.get_draw_names()         # :48
@@ -130,8 +130,8 @@ class OverlayLabels:
 
     def dialog_item_changed(self, gd, event):
         """`dialogItemChanged(GenericDialog, AWTEvent)`, `OverlayLabels.java:68-113`."""
-        from pyfiji.ij1 import analyzer, colors                 # noqa: PLC0415
-        from pyfiji.ij1.results_table import parse_double       # noqa: PLC0415
+        from pyfiji.ij1 import analyzer, colors
+        from pyfiji.ij1.results_table import parse_double
 
         if gd.was_canceled:                                     # :69
             return False

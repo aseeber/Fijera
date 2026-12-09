@@ -36,7 +36,7 @@ STRING = 2
 class Variable:
     """`:3-147`. One slot on `Interpreter`'s stack, or one element of an array."""
 
-    __slots__ = ("symTabIndex", "_value", "_str", "_array", "_arraySize")
+    __slots__ = ("_array", "_arraySize", "_str", "_value", "symTabIndex")
 
     def __init__(self, sym_tab_index: int = 0, value: float = 0.0,
                  string: str | None = None, array: list | None = None):

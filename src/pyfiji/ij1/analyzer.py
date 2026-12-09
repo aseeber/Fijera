@@ -198,7 +198,6 @@ from .measurements import (
     MEDIAN,
     MIN_MAX,
     MODE,
-    NaN_EMPTY_CELLS,
     PERIMETER,
     RECT,
     SCIENTIFIC_NOTATION,
@@ -206,6 +205,7 @@ from .measurements import (
     SKEWNESS,
     STACK_POSITION,
     STD_DEV,
+    NaN_EMPTY_CELLS,
 )
 from .plugin_filter import DOES_ALL, DONE, NO_CHANGES
 from .results_table import COLUMN_NOT_FOUND, LAST_HEADING, ResultsTable
@@ -785,8 +785,8 @@ class Analyzer:
         (`:133`) and `Toolbar.getBrushSize` (`:145`) are guarded via `getattr` until
         `ij1/roi.py` and `ij1/toolbar.py` add them.
         """
-        from pyfiji.ij1 import colors, toolbar             # noqa: PLC0415
-        from pyfiji.ij1.overlay import Overlay               # noqa: PLC0415
+        from pyfiji.ij1 import colors, toolbar
+        from pyfiji.ij1.overlay import Overlay
 
         if self.imp is None:
             return
@@ -1106,11 +1106,11 @@ class Analyzer:
         `:222-223` is the dialog's own and is the third clamp of three on a precision; see
         `set_precision`.
         """
+        from . import macro
+        from .float_processor import java_int
         from .generic_dialog import GenericDialog
         from .ij import URL2
-        from . import macro
         from .window_manager import WindowManager
-        from .float_processor import java_int
 
         global _redirect_target, _redirect_title, _redirect_image, precision
         none = "None"                                        # :150
@@ -1275,10 +1275,14 @@ class Analyzer:
                     maximum[col] = v
                 total[col] += v
                 total2[col] += v * v
-        self.rt.increment_counter(); self.rt.set_label("Mean", n + 0)    # :916
-        self.rt.increment_counter(); self.rt.set_label("SD", n + 1)      # :917
-        self.rt.increment_counter(); self.rt.set_label("Min", n + 2)     # :918
-        self.rt.increment_counter(); self.rt.set_label("Max", n + 3)     # :919
+        self.rt.increment_counter()                          # :916
+        self.rt.set_label("Mean", n + 0)                     # :916
+        self.rt.increment_counter()                          # :917
+        self.rt.set_label("SD", n + 1)                       # :917
+        self.rt.increment_counter()                          # :918
+        self.rt.set_label("Min", n + 2)                      # :918
+        self.rt.increment_counter()                          # :919
+        self.rt.set_label("Max", n + 3)                      # :919
         for col in range(first, columns):                    # :920-925
             self.rt.set_value(headings[col], n + 0, total[col] / n)
             self.rt.set_value(headings[col], n + 1,

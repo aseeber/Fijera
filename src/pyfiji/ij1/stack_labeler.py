@@ -117,11 +117,21 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import (image_processor, image_statistics, image_stack, macro, measurements,
-                        plugin_filter, prefs, rank_filters, text_roi, toolbar)
-from pyfiji.ij1.image_plus import java_int_cast
+from pyfiji.ij1 import (
+    image_processor,
+    image_stack,
+    image_statistics,
+    macro,
+    measurements,
+    plugin_filter,
+    prefs,
+    rank_filters,
+    text_roi,
+    toolbar,
+)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, URL2, d2s
+from pyfiji.ij1.image_plus import java_int_cast
 from pyfiji.ij1.overlay import Overlay
 
 #: `java.awt.Font`'s style bits as `fonts.py` spells them, which is the seam ADR 0007 puts

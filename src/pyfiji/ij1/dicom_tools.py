@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import dicom, image_stack, prefs
+from pyfiji.ij1 import dicom, image_stack
 from pyfiji.ij1.ij import d2s
 
 #: `DicomTools.java:8` — zero-pad width for numeric image-number and slice-index sort keys.

@@ -51,8 +51,7 @@ not make and the same reason every measuring script exits through `halt(0)`.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import ij as ij_module
-from pyfiji.ij1 import macro, prefs
+from pyfiji.ij1 import ij as ij_module, macro, prefs
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 

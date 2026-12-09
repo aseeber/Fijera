@@ -45,8 +45,16 @@ FOUR THINGS ONLY READING THE SOURCE SAYS
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (composite_image, duplicator, image_converter,
-                        image_processor, image_stack, image_window, overlay, undo)
+from pyfiji.ij1 import (
+    composite_image,
+    duplicator,
+    image_converter,
+    image_processor,
+    image_stack,
+    image_window,
+    overlay,
+    undo,
+)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, java_round_to_int

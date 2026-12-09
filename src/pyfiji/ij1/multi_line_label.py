@@ -82,7 +82,7 @@ class MultiLineLabel:
     already owns that seam (`generic_dialog.advance` and `FONT_METRICS_HEIGHTS`).
     """
 
-    __slots__ = ("lines", "num_lines", "min_width", "max_width", "line_height")
+    __slots__ = ("line_height", "lines", "max_width", "min_width", "num_lines")
 
     def __init__(self, label: str, minimum_width: int = 0):
         """`:18-25` and `init`, `:27-32`. `minimum_width` is the two-argument form."""

@@ -730,7 +730,7 @@ class PlaneSource:
         """
         raise NotImplementedError
 
-    def reshaped(self, nT: int, nZ: int, nC: int) -> "PlaneSource":
+    def reshaped(self, nT: int, nZ: int, nC: int) -> PlaneSource:
         """The same planes, re-cut into (nT, nZ, nC) — `ImagePlus.setDimensions`.
 
         A pure re-labelling, not a reordering: ij1's `setDimensions` changes three
@@ -2366,7 +2366,7 @@ class ImagePlus:
         statistics are the image's and its length is the number `saveResults` writes.
         """
         from pyfiji.ij1 import image_processor, image_statistics, plugin_filter_runner
-        from pyfiji.ij1.measurements import (AREA, MEAN, MIN_MAX, MODE, RECT, STD_DEV)
+        from pyfiji.ij1.measurements import AREA, MEAN, MIN_MAX, MODE, RECT, STD_DEV
 
         if m_options is None:                                 # :1093
             m_options = AREA + MEAN + STD_DEV + MODE + MIN_MAX + RECT
@@ -3226,7 +3226,7 @@ class ImagePlus:
         if value is None:
             self._overlay = None
             return
-        from pyfiji.ij1.overlay import Overlay                    # noqa: PLC0415
+        from pyfiji.ij1.overlay import Overlay
 
         self._overlay = value if isinstance(value, Overlay) else Overlay(value)
 
@@ -3808,8 +3808,12 @@ class ImagePlus:
         The last is the one that matters most — a 16-bit histogram's threshold is already an
         actual level, so scaling it would square the range.
         """
-        from pyfiji.ij1.image_processor import (BLACK_AND_WHITE_LUT, NO_LUT_UPDATE,
-                                                OVER_UNDER_LUT, RED_LUT)
+        from pyfiji.ij1.image_processor import (
+            BLACK_AND_WHITE_LUT,
+            NO_LUT_UPDATE,
+            OVER_UNDER_LUT,
+            RED_LUT,
+        )
 
         if options is None:                                  # :595-596
             raise ValueError("Null method")
@@ -3928,8 +3932,8 @@ class ImagePlus:
         `resetBinaryThreshold` (`PlugInFilterRunner.java:122-123` skips it for
         `KEEP_THRESHOLD`, and `watershed` is the one argument that sets that flag).
         """
-        from pyfiji.ij1.image_processor import NO_LUT_UPDATE
         from pyfiji.ij1 import prefs
+        from pyfiji.ij1.image_processor import NO_LUT_UPDATE
 
         if self.image_type not in (GRAY8, COLOR_256):        # :820
             return
@@ -4397,8 +4401,7 @@ class ImagePlus:
         reason `command-effects.tsv:244` records `img.n=17>1` on its input and `img.n=1`
         on its output.
         """
-        from pyfiji.ij1 import image_canvas as image_canvas_module
-        from pyfiji.ij1 import roi as roi_module
+        from pyfiji.ij1 import image_canvas as image_canvas_module, roi as roi_module
         from pyfiji.raster_painter import RasterPainter
 
         imp_copy = self
@@ -4755,9 +4758,7 @@ class ImagePlus:
         NOT TRANSCRIBED: `paste(int,int)` and `paste(int,int,String)` (`:2996-3025`), the two
         overloads that take a location — no row and no transcribed statement calls either.
         """
-        from pyfiji.ij1 import image_processor
-        from pyfiji.ij1 import roi as roi_module
-        from pyfiji.ij1 import undo as undo_module
+        from pyfiji.ij1 import image_processor, roi as roi_module, undo as undo_module
         from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.plugin_filter_runner import _reset_outside_mask, mask_of
         from pyfiji.ij1.undo import Undo
@@ -5569,7 +5570,7 @@ class ImagePlus:
                 "ImagePlus.show has no way to open a window: "
                 "image_plus.show_listener is unset. Install ui/main_window "
                 "(the application does) or call open_image directly (a test does).")
-        from pyfiji.ij1.ij import IJ         # as `_lock` does; see its call site
+        from pyfiji.ij1.ij import IJ  # as `_lock` does; see its call site
 
         self.win = show_listener(self)                    # :509-515
         IJ.show_status(status_message)                    # :519

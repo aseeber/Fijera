@@ -268,8 +268,8 @@ class StackProcessor:
         """
         import numpy as np
 
-        from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
         from pyfiji.ij1 import byte_processor, color_processor, short_processor
+        from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
 
         img_type = self.stack.image_type
         table_u32 = np.asarray(table, dtype=np.uint32) if img_type == COLOR_RGB else None

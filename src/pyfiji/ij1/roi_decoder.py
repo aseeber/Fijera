@@ -64,13 +64,26 @@ import io
 import math
 import struct
 
-from pyfiji.ij1 import arrow as arrow_module
-from pyfiji.ij1 import prefs
-from pyfiji.ij1 import roi as roi_module, shortfall
-from pyfiji.ij1 import shape_roi as shape_roi_module
-from pyfiji.ij1 import text_roi as text_roi_module
-from pyfiji.ij1.roi import (ANGLE, FREELINE, FREEROI, LINE, OVAL, POINT, POLYGON,
-                            POLYLINE, RECTANGLE, TRACED_ROI)
+from pyfiji.ij1 import (
+    arrow as arrow_module,
+    prefs,
+    roi as roi_module,
+    shape_roi as shape_roi_module,
+    shortfall,
+    text_roi as text_roi_module,
+)
+from pyfiji.ij1.roi import (
+    ANGLE,
+    FREELINE,
+    FREEROI,
+    LINE,
+    OVAL,
+    POINT,
+    POLYGON,
+    POLYLINE,
+    RECTANGLE,
+    TRACED_ROI,
+)
 
 
 class NotTranscribed(shortfall.NotTranscribed):
@@ -586,7 +599,7 @@ def decode(data: bytes, name: str | None = None) -> roi_module.Roi:
             # `Line`'s bounds are the endpoints' envelope, **not** the header's box, which
             # is why `left`/`top` are not consulted on this arm. `single.tif` has no line,
             # so the test builds one whose header box deliberately disagrees.
-            lx, ly = int(min(x1, x2)), int(min(y1, y2))
+            _lx, _ly = int(min(x1, x2)), int(min(y1, y2))
             # `Line.updateCoordinates` (`Line.java:350-364`) puts the endpoints'
             # envelope in `bounds` and then calls `setIntBounds`, which for a line
             # **rounds the origin and reaches one pixel further** — because an
@@ -682,7 +695,7 @@ def _image_roi(data: bytes, roi: roi_module.Roi, opacity: int, image_size: int, 
     """`RoiDecoder.getImageRoi`, `RoiDecoder.java:494-507`."""
     if image_size <= 0:                                                     # :495-496
         return roi
-    from pyfiji.ij1 import image_roi, opener                                # noqa: PLC0415
+    from pyfiji.ij1 import image_roi, opener
 
     blob = data[COORDINATES:COORDINATES + image_size]                       # :498-500
     imp = opener.open_tiff_stream(io.BytesIO(blob), "ImageRoi", silent_mode=True)  # :501

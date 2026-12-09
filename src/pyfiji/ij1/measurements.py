@@ -64,7 +64,7 @@ SLICE = 0x100000
 STACK_POSITION = 0x100000
 SCIENTIFIC_NOTATION = 0x200000
 ADD_TO_OVERLAY = 0x400000
-NaN_EMPTY_CELLS = 0x800000  # noqa: N816 — ij1's spelling, and it is public API
+NaN_EMPTY_CELLS = 0x800000
 
 #: `:13`, ij1's own *"Maximum number of calibration standard (20)"*.
 MAX_STANDARDS = 20

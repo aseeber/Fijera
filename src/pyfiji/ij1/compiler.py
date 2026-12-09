@@ -202,7 +202,7 @@ from __future__ import annotations
 import os
 
 from pyfiji.ij1 import editor, generic_dialog, prefs
-from pyfiji.ij1.ij import FONT10, URL2, IJ, add_separator, get_directory
+from pyfiji.ij1.ij import FONT10, IJ, URL2, add_separator, get_directory
 from pyfiji.ij1.open_dialog import OpenDialog
 from pyfiji.ij1.shortfall import NotTranscribed
 

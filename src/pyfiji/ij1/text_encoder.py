@@ -116,7 +116,7 @@ class TextEncoder:
         else:                                                       # :28-29
             plane = dataclasses.replace(plane, c_table=None)
         int_data = not calibrated and plane.image_type in _INT_TYPES  # :30
-        width, height = plane.width, plane.height                   # :31-32
+        _width, height = plane.width, plane.height                  # :31-32
         inc = height // 20                                          # :33
         if inc < 1:                                                 # :34
             inc = 1
