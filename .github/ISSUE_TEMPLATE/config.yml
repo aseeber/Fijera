@@ -2,7 +2,7 @@ blank_issues_enabled: false
 contact_links:
   - name: Ask a usage question on the image.sc forum
     url: https://forum.image.sc/
-    about: Questions about using PyFiji or ImageJ are answered there by the bioimage community.
+    about: Questions about using Fijera or ImageJ are answered there by the bioimage community.
   - name: Report a security vulnerability privately
-    url: https://github.com/aseeber/PyFiji/security/advisories/new
+    url: https://github.com/aseeber/Fijera/security/advisories/new
     about: Please don't open a public issue for security problems.
