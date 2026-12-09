@@ -33,13 +33,19 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import filters3d_survey as f3s                                      # noqa: E402
+import filters3d_survey as f3s
 
-from pyfiji.ij1 import array_util, executer, filters3d               # noqa: E402
-from pyfiji.ij1 import image_plus, image_stack, prefs                # noqa: E402
-from pyfiji.ij1 import stack_processor                               # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    array_util,
+    executer,
+    filters3d,
+    image_plus,
+    image_stack,
+    prefs,
+    stack_processor,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.window_manager import WindowManager
 
 REF = f3s.read_reference()
 GROUPS = sorted({r["group"] for r in REF})

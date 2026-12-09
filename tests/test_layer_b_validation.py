@@ -13,7 +13,6 @@ import math
 import numpy as np
 import pytest
 
-from pyfiji import api
 from pyfiji.ext import (
     analysis3d,
     colocalization,
@@ -27,7 +26,6 @@ from pyfiji.ext import (
     timeseries,
     tracking,
 )
-
 
 # ---------------------------------------------------------------------------
 # 1. Colocalization (Pearson, Manders, Li ICQ, Costes)

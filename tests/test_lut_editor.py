@@ -37,10 +37,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import lut_editor_survey as sv  # noqa: E402
+import lut_editor_survey as sv
 
-from pyfiji.ij1 import executer, lut_editor, macro, shortfall, spline_fitter  # noqa: E402
-from pyfiji.ij1.image_plus import NO_THRESHOLD  # noqa: E402
+from pyfiji.ij1 import executer, lut_editor, macro, spline_fitter
+from pyfiji.ij1.image_plus import NO_THRESHOLD
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 LE_JAVA = IJ1 / "plugin" / "LUT_Editor.java"

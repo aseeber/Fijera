@@ -41,7 +41,6 @@ because the two types answer it differently:
 """
 
 import csv
-import hashlib
 import pathlib
 import sys
 
@@ -53,10 +52,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 
 import canvas_pixels_survey as cps
 import command_survey as cs
-import samples_survey as ss
 
-from pyfiji.ij1 import (converter, float_processor, image_plus, opener,
-                        short_processor)
+from pyfiji.ij1 import converter, float_processor, image_plus, opener, short_processor
 from pyfiji.ui import canvas as ui_canvas
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs/wayfinder"
@@ -481,7 +478,7 @@ def test_findMinAndMax_skips_NaN_where_numpy_would_propagate_it():
     for r in rows:
         vals = np.array([float(v) for v in r["pixels"].split(",")], np.float32)
         lo, hi = float_processor.find_min_and_max(vals)
-        for got, want in zip((lo, hi), (float(r["found_min"]), float(r["found_max"]))):
+        for got, want in zip((lo, hi), (float(r["found_min"]), float(r["found_max"])), strict=False):
             assert (np.isnan(got) and np.isnan(want)) or got == want, r["case"]
         drawn = list(map(int, float_processor.to_display(vals, lo, hi)))
         assert drawn == [int(v) for v in r["drawn"].split(",")], r["case"]
@@ -552,7 +549,7 @@ def test_the_qt_canvas_draws_ij1s_raster_through_the_widget(
     drawn wrongly through. A stride error on a 64-wide image is invisible in the array and
     shears the picture.
     """
-    meta, want = cps.read_pane(pane)
+    _meta, want = cps.read_pane(pane)
     win, imp = _canvas_for(app, SPECIMENS / name)
     qimg = win.canvas._qimg
 

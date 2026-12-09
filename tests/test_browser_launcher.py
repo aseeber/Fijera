@@ -21,11 +21,11 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                       # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import browser_launcher, executer, outside         # noqa: E402
-from pyfiji.ij1.ij import IJ, URL2                                # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                   # noqa: E402
+from pyfiji.ij1 import browser_launcher, executer, outside
+from pyfiji.ij1.ij import IJ, URL2
+from pyfiji.ij1.shortfall import NotTranscribed
 
 JAVA = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
         / "ImageJ-1.54p" / "ij" / "plugin"
@@ -173,7 +173,7 @@ def test_the_mac_arm_refuses_by_naming_the_interpreter(monkeypatch):
     sentence a Mac user reads.
     """
     monkeypatch.setattr(IJ, "is_mac_osx", lambda: True)
-    with pytest.raises(NotTranscribed, match="ij.macro.Interpreter"):
+    with pytest.raises(NotTranscribed, match=r"ij.macro.Interpreter"):
         browser_launcher.open_url("http://x")
     assert outside.HANDOFFS == []
     assert "BrowserLauncher.java:89-90" in browser_launcher.MAC_ARM_GAP

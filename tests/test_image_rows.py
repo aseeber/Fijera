@@ -25,14 +25,25 @@ import re
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import (analyzer, generic_dialog, gui, image_info, image_properties,
-                        lut, macro, opener, overlay, roi, scale_dialog, thread_lister)
+from pyfiji.ij1 import (
+    analyzer,
+    generic_dialog,
+    gui,
+    image_info,
+    image_properties,
+    lut,
+    macro,
+    opener,
+    overlay,
+    roi,
+    scale_dialog,
+    thread_lister,
+)
 from pyfiji.ij1.calibration import Calibration
-from pyfiji.ij1.executer import COMMANDS, MECHANISM_GAPS, NeedsMechanism
+from pyfiji.ij1.executer import COMMANDS, MECHANISM_GAPS
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
-from pyfiji.ij1.plugin_filter import DOES_ALL, NO_CHANGES
 from pyfiji.ij1.shortfall import NotTranscribed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -756,7 +767,7 @@ def test_the_global_arm_of_the_apply_sets_global_calibration():
     cal = imp.calibration
     answers = _default_answers(imp)
     try:
-        image_properties.apply_properties(imp, cal, cal.copy(), answers[:-1] + [True])
+        image_properties.apply_properties(imp, cal, cal.copy(), [*answers[:-1], True])
         assert image_plus.get_global_calibration() is not None
         assert image_properties.apply_properties(imp, cal, cal.copy(), answers) == (
             False, False, False)

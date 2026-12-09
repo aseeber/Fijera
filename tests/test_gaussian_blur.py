@@ -31,11 +31,10 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import gaussian_blur_survey as gbs                                  # noqa: E402
+import gaussian_blur_survey as gbs
 
-from pyfiji.ij1 import executer, gaussian_blur as gb                # noqa: E402
-from pyfiji.ij1 import image_plus, image_processor, plugin_filter   # noqa: E402
-from pyfiji.ij1.image_processor import Plane                        # noqa: E402
+from pyfiji.ij1 import executer, gaussian_blur as gb, image_plus, image_processor, plugin_filter
+from pyfiji.ij1.image_processor import Plane
 
 REF = gbs.read_reference()
 GROUPS = sorted({r["group"] for r in REF})
@@ -569,7 +568,7 @@ def test_has_roi_asks_about_the_height_and_never_about_the_width():
     consequence — that the menu row's `run(ip)` does *not* throw on a full-height roi even
     with no snapshot — is the kind of thing a refactor quietly breaks.
     """
-    h, w = gbs.build("plain8").shape
+    h, _w = gbs.build("plain8").shape
     narrow = (8, 0, 6, h)
     row = gb.GaussianBlur(sigma=2.0, called_as_plugin=True)
     out = row.run(_plane("plain8"), roi=narrow)          # no snapshot, and no throw
@@ -649,7 +648,6 @@ def test_show_dialog_asks_the_factory_and_gets_the_plain_dialog():
     non-blocking arm needs a *displayed* image to reach at all.
     """
     from pyfiji.ij1 import generic_dialog, gui, prefs
-    from pyfiji.ij1.shortfall import NotTranscribed
 
     imp = image_plus.ImagePlus("x", gbs.build("plain8"), image_type=image_plus.GRAY8)
     assert prefs.bit(prefs.NON_BLOCKING_DIALOGS_BIT) is False, "term 1: the preference"

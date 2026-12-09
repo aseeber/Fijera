@@ -23,9 +23,18 @@ from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
 from PySide6.QtWidgets import QApplication
 
 from pyfiji import ext
-from pyfiji.ij1 import drag_and_drop as dnd
-from pyfiji.ij1 import editor, image_plus, macro, open_dialog, opener, roi as roi_module
-from pyfiji.ij1 import roi_encoder, roi_manager, text_window
+from pyfiji.ij1 import (
+    drag_and_drop as dnd,
+    editor,
+    image_plus,
+    macro,
+    open_dialog,
+    opener,
+    roi as roi_module,
+    roi_encoder,
+    roi_manager,
+    text_window,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
 from pyfiji.ij1.window_manager import WindowManager
@@ -215,7 +224,7 @@ def test_decode_mime_items_for_uri_list_and_plain_text_drops(app, tmp_path: path
     raw = (
         f"# comment\r\n\r\n{QUrl.fromLocalFile(str(f1)).toString()}\r\n"
         f"{QUrl.fromLocalFile(str(f2)).toString()}\r\n"
-    ).encode("utf-8")
+    ).encode()
     mime_uri.setData("text/uri-list", raw)
     items_uri = ui_dnd.decode_mime_items(mime_uri, handler)
     assert items_uri == [f1, f2]

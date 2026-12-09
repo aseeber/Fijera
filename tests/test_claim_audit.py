@@ -31,8 +31,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import claim_audit as ca                                          # noqa: E402
-import command_survey as cs                                       # noqa: E402
+import claim_audit as ca
+import command_survey as cs
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 

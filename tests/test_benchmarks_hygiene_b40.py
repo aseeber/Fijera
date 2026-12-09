@@ -13,7 +13,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from benchmarks import api_bench  # noqa: E402
+from benchmarks import api_bench
 
 CORE_NAMES = {
     "to_numpy_zero_copy",

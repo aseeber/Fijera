@@ -10,24 +10,22 @@ import sys
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import directory_chooser as _ij1_dc
-from pyfiji.ij1 import image_plus as _ij1_ip
-from pyfiji.ij1 import interpreter as _ij1_interp
-from pyfiji.ij1 import macro as _ij1_macro
-from pyfiji.ij1 import measurements as _ij1_measurements
-from pyfiji.ij1 import overlay as _ij1_overlay
-from pyfiji.ij1 import roi as _ij1_roi
-from pyfiji.ij1 import roi_manager as _ij1_rm
-from pyfiji.ij1 import shortfall as _ij1_shortfall
-from pyfiji.ij1 import window_manager as _ij1_wm
-
-import ij
 from ij import IJ, ImagePlus, Prefs, WindowManager
 from ij._wrap import unwrap, wrap_imp, wrap_roi
 from ij.gui import GenericDialog, Line, OvalRoi, Overlay, PointRoi, PolygonRoi, Roi
 from ij.io import DirectoryChooser, FileSaver, OpenDialog, Opener, SaveDialog
 from ij.measure import Calibration, Measurements, ResultsTable
 from ij.plugin.frame import RoiManager
+from pyfiji.ij1 import (
+    directory_chooser as _ij1_dc,
+    image_plus as _ij1_ip,
+    interpreter as _ij1_interp,
+    macro as _ij1_macro,
+    measurements as _ij1_measurements,
+    roi as _ij1_roi,
+    roi_manager as _ij1_rm,
+    window_manager as _ij1_wm,
+)
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -541,7 +539,7 @@ def test_wrappers_reject_unmapped_attrs_and_keep_ij1_clean() -> None:
         RoiManager(),
     ):
         with pytest.raises(AttributeError):
-            getattr(target, "nonExistentFijiMethod123")
+            _ = target.nonExistentFijiMethod123
 
     camel_attrs = [
         name

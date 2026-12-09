@@ -22,7 +22,7 @@ from pyfiji import api
 from pyfiji.ij1 import analyzer, roi as roi_module
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.file_saver import FileSaver
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
 from pyfiji.ij1.roi import Roi
 from pyfiji.ij1.window_manager import WindowManager
 

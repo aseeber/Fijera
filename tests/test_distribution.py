@@ -31,13 +31,20 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import surface_plotter_survey as sp  # noqa: E402
+import surface_plotter_survey as sp
 
-from pyfiji.ij1 import (analyzer, distribution, executer,  # noqa: E402
-                        histogram_plot, histogram_window, image_plus, macro,
-                        window_manager)
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.results_table import ResultsTable  # noqa: E402
+from pyfiji.ij1 import (
+    analyzer,
+    distribution,
+    executer,
+    histogram_plot,
+    histogram_window,
+    image_plus,
+    macro,
+    window_manager,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.results_table import ResultsTable
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 D_JAVA = IJ1 / "plugin" / "Distribution.java"
@@ -406,7 +413,7 @@ def test_draw_histogram_itself_really_is_three_statements_from_the_plots():
     assert len(plot) == len(window) + 1
     assert plot[1].strip().startswith('setTitle("Histogram of "')
     differ = [(a.strip(), b.strip())
-              for a, b in zip(window[1:], plot[2:]) if a.strip() != b.strip()]
+              for a, b in zip(window[1:], plot[2:], strict=False) if a.strip() != b.strip()]
     assert differ == [
         ("if (logScale || IJ.shiftKeyDown() && !liveMode())", "if (logScale)"),
         ("drawText(ip, x, y, fixedRange);", "drawText(ip, x, y);"),

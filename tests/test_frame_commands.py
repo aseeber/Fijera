@@ -25,7 +25,6 @@ narrowest thing that can be done without fixing the tool.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import re
 import sys
@@ -33,16 +32,14 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
+import numpy as np
 
-import numpy as np                                                 # noqa: E402
-
-from pyfiji.ij1 import channels, composite_image, executer, frame_commands   # noqa: E402
-from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus             # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
-from pyfiji.ui.channels import ChannelsWindow                      # noqa: E402
-from pyfiji.ui.frame_commands import CommandsWindow                # noqa: E402
+from pyfiji.ij1 import channels, composite_image, executer, frame_commands
+from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.channels import ChannelsWindow
+from pyfiji.ui.frame_commands import CommandsWindow
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TREE = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -114,7 +111,7 @@ def java(name: str) -> str:
     `ij/plugin/Commands.java` and `ij/plugin/frame/Commands.java` are different files and a
     helper keyed on `Commands.java` would silently pick the first.
     """
-    return io.open(TREE / "plugin" / "frame" / name, encoding="utf-8").read()
+    return open(TREE / "plugin" / "frame" / name, encoding="utf-8").read()
 
 
 def line_of(name: str, pattern: str) -> int:
@@ -681,7 +678,7 @@ def test_the_two_commands_java_files_are_different_files_of_different_lengths():
     not about, and one inside it is graded against the wrong code — which is worse, because it
     is silent.
     """
-    plugin = io.open(TREE / "plugin" / "Commands.java", encoding="utf-8").read()
+    plugin = open(TREE / "plugin" / "Commands.java", encoding="utf-8").read()
     frame = java("Commands.java")
     assert plugin != frame
     assert len(plugin.splitlines()) == 174
@@ -761,7 +758,7 @@ def test_the_accessor_is_declared_at_513_and_the_former_refusal_is_retired():
     `composite_image.get_active_channels` built and wired into `ij1/channels.py`,
     `ACTIVE_CHANNELS_SENTENCE` is retired.
     """
-    source = io.open(TREE / "CompositeImage.java", encoding="utf-8").read().splitlines()
+    source = open(TREE / "CompositeImage.java", encoding="utf-8").read().splitlines()
     assert source[512].strip() == "public boolean[] getActiveChannels() {"
     assert "getActiveChannels()" in source[614], ":615 is copyLuts' call, inside :616-619"
     assert getattr(channels, "ACTIVE_CHANNELS_SENTENCE", None) is None

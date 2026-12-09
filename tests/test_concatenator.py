@@ -32,11 +32,10 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import concatenator_survey as cs                                     # noqa: E402
+import concatenator_survey as cs
 
-from pyfiji.ij1 import composite_image, concatenator, executer       # noqa: E402
-from pyfiji.ij1 import image_plus, image_stack                       # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
+from pyfiji.ij1 import composite_image, concatenator, executer, image_plus, image_stack
+from pyfiji.ij1.ij import IJ
 
 REF = cs.read_reference()
 GROUPS = sorted({r["group"] for r in REF})
@@ -68,8 +67,7 @@ def dialog_state(sample_row_state):
       group reads all three back, so a dialog test that ticked "Keep" would make a reference
       row fail in whatever order pytest happened to choose.
     """
-    from pyfiji.ij1 import image_plus as ip_mod
-    from pyfiji.ij1 import macro
+    from pyfiji.ij1 import image_plus as ip_mod, macro
     from pyfiji.ij1.window_manager import WindowManager
 
     saved = (concatenator._all_option, concatenator._keep_option,

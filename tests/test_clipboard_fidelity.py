@@ -39,10 +39,10 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import clipboard_fidelity as cf                                   # noqa: E402
-import empty_cells                                                # noqa: E402
-import sampled_cells                                              # noqa: E402
-import unreset_channel                                            # noqa: E402
+import clipboard_fidelity as cf
+import empty_cells
+import sampled_cells
+import unreset_channel
 
 #: The figures the ruling, the resolution comment and `CONTEXT.md` all quote. Spelled here as
 #: well as in `PINS`, because a ratchet the suite cannot see is a ratchet the suite does not hold.
@@ -275,7 +275,7 @@ def test_a_ruling_for_an_arg_no_row_sends_is_a_finding(monkeypatch, asset_follow
 
 
 def test_a_behaviour_no_row_claims_is_a_finding(monkeypatch, asset_follows):
-    monkeypatch.setattr(cf, "BEHAVIOURS", cf.BEHAVIOURS + ("lazy but ROI-frozen",))
+    monkeypatch.setattr(cf, "BEHAVIOURS", (*cf.BEHAVIOURS, "lazy but ROI-frozen"))
     assert tags() == {"dead"}
 
 
@@ -331,7 +331,7 @@ def test_a_payload_that_can_no_longer_lie_about_its_format_is_a_finding(
 
 
 def test_a_seventh_arm_in_clipboard_run_is_a_finding(monkeypatch, asset_follows):
-    monkeypatch.setattr(cf, "arms", lambda: sorted(cf.RULINGS) + ["sparkle"])
+    monkeypatch.setattr(cf, "arms", lambda: [*sorted(cf.RULINGS), "sparkle"])
     assert tags() == {"arms"}
 
 

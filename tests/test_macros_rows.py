@@ -34,7 +34,6 @@ silently stopped comparing is the shape `tools/check_sweep.py`'s `DECLINES` exis
 """
 from __future__ import annotations
 
-import io
 import os
 import pathlib
 import re
@@ -44,13 +43,12 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                    # noqa: E402
-import macro_fork as mf                                        # noqa: E402
+import command_survey as cs
+import macro_fork as mf
 
-from pyfiji.ij1 import (executer, macro_installer, macro_runner,  # noqa: E402
-                        menus, open_dialog, recorder)
-from pyfiji.ij1.ij import IJ                                   # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
+from pyfiji.ij1 import executer, macro_installer, macro_runner, menus, open_dialog, recorder
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -94,7 +92,7 @@ INTERPRETER_WORD = "Interpret" + "er"
 
 
 def java(relative):
-    return io.open(IJ1 / relative, encoding="utf-8", errors="replace").read().splitlines()
+    return open(IJ1 / relative, encoding="utf-8", errors="replace").read().splitlines()
 
 
 @pytest.fixture(autouse=True)
@@ -541,7 +539,7 @@ def _modules_naming(word, skip=()):
         if relative in skip:
             continue
         total += 1
-        hits += word in io.open(path, encoding="utf-8").read()
+        hits += word in open(path, encoding="utf-8").read()
     return hits, total
 
 
@@ -2268,7 +2266,7 @@ def test_the_recorder_is_named_as_an_absence_by_the_module_that_owns_the_options
     The sentence it makes is the premise of §2, so a rewrite that dropped either name would
     leave the document's *"names two absences side by side"* true of nothing.
     """
-    doc = " ".join(io.open(SRC / "ij1" / "macro.py", encoding="utf-8").read().split())
+    doc = " ".join(open(SRC / "ij1" / "macro.py", encoding="utf-8").read().split())
     assert "the interpreter that would write this string and the" in doc
     assert "`" + RECORDER_WORD + "` that would record one. Neither is stubbed." in doc
 
@@ -2301,7 +2299,7 @@ def _open_dialog_sites():
             sites[(class_method.split(".")[0], int(line))] = None
     out = {}
     for (stem, line) in sorted(sites):
-        source = io.open(index[stem + ".java"], encoding="utf-8",
+        source = open(index[stem + ".java"], encoding="utf-8",
                          errors="replace").read().splitlines()
         blob = source[line - 1].split("new OpenDialog", 1)[1].split("(", 1)[1]
         out[(stem, line)] = _top_level_commas(blob) + 1
@@ -2413,7 +2411,7 @@ def _macros_menu(count=macro_installer.MACROS_MENU_COMMANDS):
     """
     menu = menus.Menu("Macros")
     for i in range(count):
-        menu.add(menus.MenuItem("props%02d" % (i + 1)))
+        menu.add(menus.MenuItem(f"props{i + 1:02d}"))
     return menu
 
 
@@ -2627,9 +2625,9 @@ def test_the_thread_rename_is_declared_and_not_applied():
     """
     assert macro_runner.THREAD_SUFFIX == "_Macro$"
     assert macro_runner.SCRIPT_THREAD_SUFFIX.endswith(macro_runner.THREAD_SUFFIX)
-    source = io.open(SRC / "ij1" / "macro_runner.py", encoding="utf-8").read()
+    source = open(SRC / "ij1" / "macro_runner.py", encoding="utf-8").read()
     assert "setName" not in source
-    ruling = io.open(SRC / "ij1" / "macro.py", encoding="utf-8").read()
+    ruling = open(SRC / "ij1" / "macro.py", encoding="utf-8").read()
     assert "no thread-*name* gate" in ruling
 
 
@@ -2649,12 +2647,12 @@ def test_the_two_doors_onto_a_macro_file_decode_it_differently_in_ij1():
     assert "ISO8859_1" not in "\n".join(installer)
     env = {r[0]: r[1] for r in
            (line.rstrip("\n").split("\t")
-            for line in io.open(ROOT / "docs" / "wayfinder" / "command-effects-env.tsv",
+            for line in open(ROOT / "docs" / "wayfinder" / "command-effects-env.tsv",
                                 encoding="utf-8"))
            if len(r) > 1}
     assert env["java.version"].startswith("1.8")
     for module in ("macro_installer", "menus"):
-        assert "latin-1" in io.open(SRC / "ij1" / (module + ".py"), encoding="utf-8").read()
+        assert "latin-1" in open(SRC / "ij1" / (module + ".py"), encoding="utf-8").read()
 
 
 # ===========================================================================

@@ -6,12 +6,10 @@ import math
 
 import pytest
 
-from pyfiji.ij1 import analyzer, ij as ij_module
-from pyfiji.ij1 import macro_constants as mc
+from pyfiji.ij1 import analyzer, ij as ij_module, macro_constants as mc
 from pyfiji.ij1.functions import BUILT_IDS, Functions
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.interpreter import Interpreter, MacroError
-from pyfiji.ij1.shortfall import NotTranscribed
 
 
 def _run_macro_logs(code: str) -> list[str]:

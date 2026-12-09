@@ -40,18 +40,24 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (composite_image, executer, image_plus as image_plus_module,  # noqa: E402
-                        image_processor, image_stack, lut as lut_module, lut_loader,
-                        macro, open_dialog)
-from pyfiji.ij1.file_saver import FileSaver                        # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY8, GRAY16,       # noqa: E402
-                                   ImagePlus)
-from pyfiji.ij1.lut import SIZE, Lut                               # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    composite_image,
+    executer,
+    image_plus as image_plus_module,
+    image_processor,
+    image_stack,
+    lut as lut_module,
+    lut_loader,
+    macro,
+    open_dialog,
+)
+from pyfiji.ij1.file_saver import FileSaver
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ImagePlus
+from pyfiji.ij1.lut import SIZE, Lut
+from pyfiji.ij1.window_manager import WindowManager
 
 ROWS = {r["label"]: r for r in cs.effects()}
 

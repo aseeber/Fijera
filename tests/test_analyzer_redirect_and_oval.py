@@ -5,15 +5,12 @@ Oracle values in this module were measured directly against headless ImageJ 1.54
 """
 from __future__ import annotations
 
-import math
-
 import numpy as np
 import pytest
 
 from pyfiji.ij1 import (
     analyzer,
     executer,
-    image_plus,
     image_processor,
     macro,
     measurements as M,

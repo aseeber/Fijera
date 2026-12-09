@@ -17,8 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pyfiji import __main__ as entry
-from pyfiji import __version__
+from pyfiji import __main__ as entry, __version__
 from pyfiji.ext import readers
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent

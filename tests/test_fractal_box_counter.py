@@ -28,7 +28,6 @@ specimen that refuses — a real Fiji, driven, recording that the selection went
 """
 from __future__ import annotations
 
-import io
 import math
 import struct
 import sys
@@ -40,11 +39,17 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-import fractal_box_counter_survey as fs                                  # noqa: E402
+import fractal_box_counter_survey as fs
 
-from pyfiji.ij1 import (analyzer, curve_fitter, executer, fractal_box_counter as fbc,  # noqa: E402
-                        image_processor, plugin_filter, roi as roi_module)
-from pyfiji.ij1.shortfall import NotTranscribed                          # noqa: E402
+from pyfiji.ij1 import (
+    analyzer,
+    curve_fitter,
+    executer,
+    fractal_box_counter as fbc,
+    image_processor,
+    plugin_filter,
+    roi as roi_module,
+)
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p"
 JAVA = IJ1 / "ij" / "plugin" / "filter" / "FractalBoxCounter.java"
@@ -59,7 +64,7 @@ ENV = fs.read_env()
 
 
 def java_lines():
-    return io.open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -563,7 +568,7 @@ def test_the_row_registers_a_command_and_declares_no_mechanism_gap():
 def test_the_props_row_is_the_label_and_the_class_the_registry_uses():
     """`IJ_Props.txt:359` — the label reaches the menu through the props table, not through
     this module, so a rename there and a rename here cannot drift apart silently."""
-    props = io.open(ROOT / "src" / "pyfiji" / "ij1" / "IJ_Props.txt",
+    props = open(ROOT / "src" / "pyfiji" / "ij1" / "IJ_Props.txt",
                     encoding="utf-8", newline="").read().splitlines()
     assert props[358] == f'tools02="{LABEL}",ij.plugin.filter.FractalBoxCounter'
 
@@ -844,7 +849,7 @@ def test_the_state_the_rt_group_normalises_is_the_state_a_fresh_import_gives():
     """
     from pyfiji.ij1 import analyzer, results_table
 
-    source = io.open(ROOT / "src" / "pyfiji" / "ij1" / "analyzer.py",
+    source = open(ROOT / "src" / "pyfiji" / "ij1" / "analyzer.py",
                      encoding="utf-8", newline="").read()
     assert "_system_rt.show_row_numbers(True)" in source, (
         "the survey normalises to this line's effect; if it goes, the normalisation is "

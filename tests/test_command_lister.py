@@ -45,16 +45,15 @@ live path covered without asking it that question.
 from __future__ import annotations
 
 import pathlib
-import re
 import sys
 
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_lister_survey as cls                                # noqa: E402
+import command_lister_survey as cls
 
-from pyfiji import fiji_menubar                                    # noqa: E402
-from pyfiji.ij1 import command_lister, executer, hotkeys, menus    # noqa: E402
+from pyfiji import fiji_menubar
+from pyfiji.ij1 import command_lister, executer, hotkeys, menus
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"

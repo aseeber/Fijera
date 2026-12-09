@@ -24,7 +24,7 @@ from pyfiji.ext.filaments import (
     tubeness_filter,
 )
 from pyfiji.ij1.calibration import Calibration
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, GRAY32, ArrayPlanes, ImagePlus
+from pyfiji.ij1.image_plus import GRAY16, GRAY32, ArrayPlanes, ImagePlus
 from pyfiji.ij1.results_table import ResultsTable
 
 
@@ -225,7 +225,7 @@ def test_tubeness_filter_2d_and_3d():
     assert float(t2[2, 2]) < 1e-4
 
     # 3D Tubeness matches sqrt(|l2 * l3|) where l2 < 0 and l3 < 0
-    zz3, yy3, xx3 = np.mgrid[:25, :25, :25].astype(np.float64)
+    _zz3, yy3, xx3 = np.mgrid[:25, :25, :25].astype(np.float64)
     tube3 = np.exp(-((yy3 - 12.0) ** 2 + (xx3 - 12.0) ** 2) / (2.0 * 1.5 ** 2))
     sheet3 = np.exp(-((xx3 - 12.0) ** 2) / (2.0 * 1.5 ** 2))
 
@@ -335,9 +335,9 @@ def test_analyze_skeleton_geometry_tortuosity_and_results_table():
     assert graph.total_length == pytest.approx(sum(b.geodesic_length for b in graph.branches))
 
     # Identify straight, diagonal, and curved branches
-    straight_b = [b for b in graph.branches if b.start[0] == 3][0]
-    diag_b = [b for b in graph.branches if b.start[0] == 10][0]
-    semi_b = [b for b in graph.branches if b.start[0] >= 20][0]
+    straight_b = next(b for b in graph.branches if b.start[0] == 3)
+    diag_b = next(b for b in graph.branches if b.start[0] == 10)
+    semi_b = next(b for b in graph.branches if b.start[0] >= 20)
 
     assert isinstance(straight_b, SkeletonBranch)
     assert straight_b.geodesic_length == pytest.approx(10.0 * px_size)
@@ -416,7 +416,7 @@ def test_image_plus_roundtrip_and_calibration_preservation():
     cal.set_unit("um")
     cal.set_z_unit("um")
 
-    yy, xx = np.mgrid[:36, :36].astype(np.float64)
+    yy, _xx = np.mgrid[:36, :36].astype(np.float64)
     fil2 = (500.0 * np.exp(-((yy - 18.0) ** 2) / (2.0 * 1.5 ** 2))).astype(np.uint16)
 
     imp2 = ImagePlus("fil2d", ArrayPlanes(fil2), image_type=GRAY16, calibration=cal)
@@ -445,7 +445,7 @@ def test_image_plus_roundtrip_and_calibration_preservation():
     assert np.all(np.abs(traced[:, 0] - 18) <= 1)
 
     # 3D Z-stack ImagePlus
-    zz3, yy3, xx3 = np.mgrid[:15, :25, :25].astype(np.float64)
+    _zz3, yy3, xx3 = np.mgrid[:15, :25, :25].astype(np.float64)
     tube3 = (1000.0 * np.exp(-((yy3 - 12.0) ** 2 + (xx3 - 12.0) ** 2) / (2.0 * 1.4 ** 2))).astype(
         np.uint16
     )

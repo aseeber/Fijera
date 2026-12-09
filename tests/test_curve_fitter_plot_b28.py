@@ -18,10 +18,17 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from pyfiji.ij1 import (curve_fitter, fitter, image_plus, image_processor,  # noqa: E402
-                        plot as plot_mod, plot_window, shortfall)
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
+from pyfiji.ij1 import (
+    curve_fitter,
+    fitter,
+    image_plus,
+    image_processor,
+    plot as plot_mod,
+    plot_window,
+    shortfall,
+)
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8
+from pyfiji.ij1.window_manager import WindowManager
 
 
 def _sha8(plane: image_processor.Plane) -> str:
@@ -81,7 +88,7 @@ def test_draw_string_byte_blue_and_non_corner_refusal():
     )
     assert _sha8(out) == "dfcc5f84"
 
-    with pytest.raises(shortfall.NotTranscribed, match="text_blend.txt"):
+    with pytest.raises(shortfall.NotTranscribed, match=r"text_blend.txt"):
         image_processor.draw_string(
             bp, "12", 20, 30, 12, "PLAIN", True, (128, 128, 128),
         )

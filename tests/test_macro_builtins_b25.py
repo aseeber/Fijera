@@ -1,7 +1,6 @@
 """Tests for Batch 25 (`B25-2`) retired macro built-in refusals in `functions.py`."""
 from __future__ import annotations
 
-import math
 import subprocess
 import sys
 
@@ -18,10 +17,8 @@ from pyfiji.ij1 import (
     text_panel,
 )
 from pyfiji.ij1.calibration import Calibration
-from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroError
-from pyfiji.ij1.lut import Lut
 from pyfiji.ij1.macro_runner import Macro_Runner
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
@@ -434,7 +431,7 @@ def test_roi_manager_translate_wires_when_present_and_refuses_if_absent():
     rm_module.instance = None
 
     if not hasattr(rm_module.RoiManager, "translate"):
-        with pytest.raises(NotTranscribed, match="RoiManager.translate"):
+        with pytest.raises(NotTranscribed, match=r"RoiManager.translate"):
             _run('roiManager("Translate", 1, 2);')
     else:
         imp = ImagePlus.from_array("tr.tif", np.zeros((100, 100), dtype=np.uint8))

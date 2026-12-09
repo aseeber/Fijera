@@ -12,7 +12,6 @@ tuple, and what the cell says the reference saw.
 from __future__ import annotations
 
 import csv
-import io
 import math
 import pathlib
 import sys
@@ -21,12 +20,18 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
 
-import command_survey as cs  # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import calibrator, curve_fitter, distribution, particle_analyzer, prefs
-from pyfiji.ij1 import scale_dialog
+from pyfiji.ij1 import (
+    calibrator,
+    curve_fitter,
+    distribution,
+    executer,
+    particle_analyzer,
+    prefs,
+    scale_dialog,
+)
 from pyfiji.ij1.calibration import Calibration
-from pyfiji.ij1 import executer
 from pyfiji.ij1.executer import COMMANDS, MECHANISM_GAPS, NeedsMechanism
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.roi import Roi
@@ -581,7 +586,7 @@ def test_the_refusal_and_the_dialog_method_are_one_object_and_not_two_equal_stri
 
 def read_fixture_key(key):
     """One key off the redacted copy of the team's `IJ_Prefs.txt`."""
-    for line in io.open(PREFS_FIXTURE, encoding="utf-8"):
+    for line in open(PREFS_FIXTURE, encoding="utf-8"):
         name, _, value = line.partition("=")
         if name == key:
             return value.strip()
@@ -599,12 +604,12 @@ def test_the_teams_options_word_ticks_four_boxes_where_ij1s_default_ticks_one():
 
     ticked = [label for label, state
               in zip(particle_analyzer.CHECKBOX_LABELS,
-                     particle_analyzer.checkbox_states(measured)) if state]
+                     particle_analyzer.checkbox_states(measured), strict=False) if state]
     assert ticked == ["Display results", "Clear results", "Overlay", "Add to Manager"]
 
     shipped = [label for label, state
                in zip(particle_analyzer.CHECKBOX_LABELS,
-                      particle_analyzer.checkbox_states(prefs.AP_OPTIONS.default)) if state]
+                      particle_analyzer.checkbox_states(prefs.AP_OPTIONS.default), strict=False) if state]
     assert shipped == ["Clear results"]
 
 
@@ -629,7 +634,7 @@ def test_the_selection_is_restored_only_on_the_last_slice_which_is_never_slice_o
     row = cells()["Analyze > Analyze Particles..."][0]
     sizes = []
     for term in (row["pre_a"], row["pre_b"]):
-        img = [t for t in term.split() if t.startswith("img=")][0]
+        img = next(t for t in term.split() if t.startswith("img="))
         sizes.append(int(img.split("x")[2].split(":")[0]))
     assert sizes == [17, 16]
     for size in sizes:

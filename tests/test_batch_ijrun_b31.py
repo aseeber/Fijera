@@ -11,13 +11,24 @@ import numpy as np
 import pytest
 
 from pyfiji.ij1 import (
-    analyzer, batch_converter, batch_measure, batch_processor, binner,
-    channel_splitter, composite_image, filters3d, image_processor, image_stack,
-    lut as lut_module, macro, rotator, save_dialog, undo,
+    analyzer,
+    batch_converter,
+    batch_measure,
+    batch_processor,
+    binner,
+    channel_splitter,
+    composite_image,
+    filters3d,
+    image_processor,
+    lut as lut_module,
+    macro,
+    rotator,
+    save_dialog,
+    undo,
 )
 from pyfiji.ij1.file_saver import FileSaver
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
+from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.interpreter import Interpreter
 from pyfiji.ij1.window_manager import WindowManager
 

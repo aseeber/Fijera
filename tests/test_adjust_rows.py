@@ -39,22 +39,35 @@ import threading
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import fonts                                       # noqa: E402
+from pyfiji.ij1 import fonts
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (analyzer, calibration as calibration_module,   # noqa: E402
-                        canvas_resizer, color_thresholder, coordinates, executer,
-                        generic_dialog, image_processor, image_stack,
-                        line_width_adjuster, macro, measurements, options, overlay,
-                        prefs, roi as roi_module, toolbar, undo as undo_module)
-from pyfiji.ij1.calibration import Calibration                     # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY8, GRAY16,       # noqa: E402
-                                   ImagePlus)
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    analyzer,
+    calibration as calibration_module,
+    canvas_resizer,
+    color_thresholder,
+    coordinates,
+    executer,
+    generic_dialog,
+    image_processor,
+    image_stack,
+    line_width_adjuster,
+    macro,
+    measurements,
+    options,
+    overlay,
+    prefs,
+    roi as roi_module,
+    toolbar,
+    undo as undo_module,
+)
+from pyfiji.ij1.calibration import Calibration
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
 
 #: The four labels this ticket owns, exactly as `IJ_Props.txt` spells them — **including the
 #: trailing space on `Line Width... `**, which is the only thing separating it from
@@ -163,7 +176,7 @@ def plane_of(width=5, height=4, bit_depth=8):
                            np.arange(width * height, dtype=dtype).reshape(height, width)))
 
 
-def _precondition_snapshot(which, _cache={}):
+def _precondition_snapshot(which, _cache={}):  # noqa: B006 - deliberate per-process memo
     """Every produced key of a fresh precondition, built once per specimen.
 
     `tests/test_stack_reverser.py`'s helper verbatim, and for its reason: the comparison

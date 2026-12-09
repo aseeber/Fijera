@@ -12,11 +12,8 @@ from __future__ import annotations
 
 import pytest
 
-from pyfiji.ij1 import (executer, folder_opener as fo, generic_dialog as gd,
-                        image_plus, macro, prefs)
+from pyfiji.ij1 import executer, folder_opener as fo, generic_dialog as gd, image_plus, macro, prefs
 from pyfiji.ij1.ij import IJ, add_separator, get_directory
-from pyfiji.ij1.shortfall import NotTranscribed
-
 from tests.test_generic_dialog import measure
 
 
@@ -415,8 +412,7 @@ def test_the_command_is_registered_against_folder_opener(app):
     # invariant tier**, and the loop below is what it did: three more rows run and four name
     # a mechanism, so ij1's twelve split **six and six** and the tuple that used to hold
     # `NotBuilt` labels here holds none.
-    from pyfiji.ij1 import (list_virtual_stack, text_reader,       # noqa: F401
-                            xy_reader)
+    from pyfiji.ij1 import list_virtual_stack, text_reader, xy_reader
 
     assert executer.COMMANDS["Text Image... "] == (text_reader.TextReader, "")
     assert executer.COMMANDS["XY Coordinates... "] == (xy_reader.XY_Reader, "")
@@ -433,8 +429,7 @@ def test_the_command_is_registered_against_folder_opener(app):
     # fourth constructor — so ij1's twelve now split **eight and four** and the loop below is
     # two labels. The paragraph's count is read off this population for that reason: the split
     # has moved twice since it was written and the sentence has never had to be retyped.
-    from pyfiji.ij1 import (file_info_virtual_stack, raw,              # noqa: F401
-                            text_file_reader)
+    from pyfiji.ij1 import file_info_virtual_stack, raw, text_file_reader
 
     assert executer.COMMANDS["Raw..."] == (raw.Raw, "")
     assert executer.COMMANDS["Text File... "] == (
@@ -454,7 +449,7 @@ def test_the_command_is_registered_against_folder_opener(app):
     # twelve. The empty loop is kept rather than deleted, for `test_analyze_tools_rows.py`'s
     # `REFUSING` reason — an assertion over nothing beside one over something is what goes
     # red the moment a thirteenth row arrives refusing.
-    from pyfiji.ij1 import avi_reader                                  # noqa: F401
+    from pyfiji.ij1 import avi_reader
 
     assert executer.COMMANDS["AVI..."] == (avi_reader.AVI_Reader, "")
     assert [label for label in rows if label in executer.MECHANISM_GAPS] == []

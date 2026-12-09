@@ -17,12 +17,27 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import (contrast_adjuster, executer, image_processor,
-                        lut_applier, macro, plugin_filter, prefs, roi, undo)
+from pyfiji.ij1 import (
+    contrast_adjuster,
+    executer,
+    image_processor,
+    lut_applier,
+    macro,
+    plugin_filter,
+    prefs,
+    roi,
+    undo,
+)
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16,
-                                   GRAY32, NO_THRESHOLD, ImagePlus)
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.image_plus import (
+    COLOR_256,
+    COLOR_RGB,
+    GRAY8,
+    GRAY16,
+    GRAY32,
+    NO_THRESHOLD,
+    ImagePlus,
+)
 from pyfiji.ij1.window_manager import WindowManager
 
 

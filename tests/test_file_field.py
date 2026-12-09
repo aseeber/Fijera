@@ -35,12 +35,13 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import file_field_survey as ffs                                      # noqa: E402
+import file_field_survey as ffs
 
-from pyfiji.ij1 import generic_dialog as gd                          # noqa: E402
-from pyfiji.ij1 import macro                                         # noqa: E402
-
-from tests.test_generic_dialog import GDI_ADVANCE_12                 # noqa: E402
+from pyfiji.ij1 import (
+    generic_dialog as gd,
+    macro,
+)
+from tests.test_generic_dialog import GDI_ADVANCE_12
 
 REF = ffs.rows(ffs.REFERENCE)
 WIDGETS = ffs.widgets_by_case()

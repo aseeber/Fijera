@@ -30,10 +30,10 @@ import pytest
 REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 
-import fiji_locks as fl                                                        # noqa: E402
-import install_drift as idr                                                    # noqa: E402
-import launch_forms as lfm                                                     # noqa: E402
-import session_witness as sw                                                   # noqa: E402
+import fiji_locks as fl
+import install_drift as idr
+import launch_forms as lfm
+import session_witness as sw
 
 PY = str(REPO / ".venv" / "Scripts" / "python.exe")
 

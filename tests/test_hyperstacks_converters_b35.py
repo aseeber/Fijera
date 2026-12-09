@@ -55,7 +55,7 @@ NO_NOT_TRANSCRIBED_MODULES = (
     "image_converter.py",
 )
 
-ALL_IJ1_WRITE_SET = NO_NOT_TRANSCRIBED_MODULES + ("image_window.py",)
+ALL_IJ1_WRITE_SET = (*NO_NOT_TRANSCRIBED_MODULES, "image_window.py")
 
 
 @pytest.fixture(autouse=True)
@@ -141,7 +141,7 @@ def test_sub_hyperstack_maker_parse_list_and_validation():
         sub_hyperstack_maker.parse_list("5", 4)
     with pytest.raises(ValueError, match="Invalid range"):
         sub_hyperstack_maker.parse_list("3-1", 4)
-    with pytest.raises(ValueError, match="Invalid integer|Invalid range"):
+    with pytest.raises(ValueError, match=r"Invalid integer|Invalid range"):
         sub_hyperstack_maker.parse_list("1-3-0", 4)
 
 
@@ -162,7 +162,7 @@ def test_sub_hyperstack_maker_slices_planes_luts_ranges_and_labels():
         composite_image.lut_from_color((0, 255, 0)),
         composite_image.lut_from_color((0, 0, 255)),
     ]
-    for ch, (lut_obj, rng) in enumerate(zip(luts, ((10.0, 500.0), (20.0, 800.0), (30.0, 900.0))), start=1):
+    for ch, (lut_obj, rng) in enumerate(zip(luts, ((10.0, 500.0), (20.0, 800.0), (30.0, 900.0)), strict=False), start=1):
         composite_image.set_channel_lut(imp, lut_obj, ch)
         imp.set_position(ch, 1, 1)
         imp.set_display_range(*rng)
@@ -602,7 +602,7 @@ def test_stack_processor_apply_table_all_types():
     stack_processor.StackProcessor(image_stack.stack_of(imp16)).apply_table(lut16)
     assert int(imp16.plane(1, 1, 1)[0, 0]) == 20
     assert int(imp16.plane(1, 1, 2)[1, 1]) == 160
-    with pytest.raises(ValueError, match="lut.length!=65536"):
+    with pytest.raises(ValueError, match=r"lut.length!=65536"):
         stack_processor.StackProcessor(image_stack.stack_of(imp16)).apply_table([0] * 256)
 
     # RGB

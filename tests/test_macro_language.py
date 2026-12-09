@@ -15,7 +15,6 @@ ones it has.
 from __future__ import annotations
 
 import csv
-import io
 import pathlib
 import re
 import sys
@@ -27,13 +26,16 @@ for _p in (ROOT / "src", ROOT / "tools"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-import macro_survey as ms                                              # noqa: E402
+import macro_survey as ms
 
-from pyfiji.ij1 import java_math, macro_constants as mc                # noqa: E402
-from pyfiji.ij1 import program as program_module                       # noqa: E402
-from pyfiji.ij1.interpreter import Interpreter, MacroError             # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                        # noqa: E402
-from pyfiji.ij1.tokenizer import Tokenizer                             # noqa: E402
+from pyfiji.ij1 import (
+    java_math,
+    macro_constants as mc,
+    program as program_module,
+)
+from pyfiji.ij1.interpreter import Interpreter, MacroError
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.tokenizer import Tokenizer
 
 REFERENCE = ROOT / "docs" / "wayfinder" / "macro-reference.tsv"
 ENV = ROOT / "docs" / "wayfinder" / "macro-env.tsv"
@@ -117,8 +119,7 @@ def test_the_running_fijis_own_digest_comes_back_out_of_this_port(name, column, 
     import numpy as np
     import surface_plotter_survey as sp
 
-    from pyfiji.ij1 import executer, image_plus, macro, prefs
-    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1 import executer, image_plus, macro, prefs, roi as roi_module
     from pyfiji.ij1.window_manager import WindowManager
 
     with (ROOT / "docs" / "wayfinder" / "command-effects.tsv").open(
@@ -368,7 +369,7 @@ def test_every_built_in_outside_the_slice_refuses_by_its_own_name():
     """
     from pyfiji.ij1.functions import BUILT_IDS, Functions
 
-    func = Functions(Interpreter(), program_module.Program())
+    Functions(Interpreter(), program_module.Program())
     # Batch 35 (`B35-3`) built `call` (`2023`) and `exec` (`2026`); Batch 36 (`B36-6`) built `Ext` (`2025`).
     assert {mc.CALL, mc.EXT, 2026} <= BUILT_IDS
     # And the built sixteen do **not** refuse, which is the other direction.
@@ -549,7 +550,7 @@ def test_the_macro_this_row_runs_is_the_jars_own_bytes_and_not_a_retyping():
     # And the port's own decode gives the characters the author wrote, not ij1's. Named
     # rather than taken off the loop above: `InvertAllLuts` is the one file with a
     # non-ASCII byte in it and the only one this assertion can be made about.
-    text = io.open(pathlib.Path(macro_runner.MACROS_DIR) / "InvertAllLuts.txt",
+    text = open(pathlib.Path(macro_runner.MACROS_DIR) / "InvertAllLuts.txt",
                    encoding=macro_runner.MACRO_CHARSET, newline="").read()
     assert "Nicol\u00e1s" in text
     assert "Nicol\u00c3\u00a1s" in _jar_macro("InvertAllLuts").decode("cp1252")
@@ -627,7 +628,7 @@ def test_built_ids_and_the_five_dispatchers_agree_in_both_directions():
                 refused = False
             except NotTranscribed as e:
                 refused = f"`{spelling}()`" in str(e)
-            except Exception:                        # noqa: BLE001 — any other failure is
+            except Exception:
                 refused = False                      # a parse, which means it dispatched
             assert refused == (identifier not in BUILT_IDS), (spelling, identifier)
             if not refused:
@@ -658,9 +659,9 @@ def test_the_running_fijis_own_lut_digest_comes_back_out_of_this_port():
     control: a LUT is 256 entries whether the pixels are 8-bit or 16-bit, so `6791bece`
     appearing for both is evidence that nothing in this path read a pixel.
     """
+    import command_survey as cs
     import surface_plotter_survey as sp
 
-    import command_survey as cs
     from pyfiji.ij1 import executer, image_plus, prefs
     from pyfiji.ij1.image_processor import NO_LUT_UPDATE
     from pyfiji.ij1.window_manager import WindowManager
@@ -739,9 +740,9 @@ def test_measure_stack_reproduces_its_committed_cell_on_both_specimens(which, tm
     measurement word back — so the session the test leaves behind is the one it found, and
     the next test in this file measures four columns again.
     """
-    import surface_plotter_survey as sp
 
     import command_survey as cs
+
     from pyfiji.ij1 import analyzer, executer, text_window
     from pyfiji.ij1.results_table import ResultsTable
     from pyfiji.ij1.window_manager import WindowManager
@@ -773,8 +774,12 @@ def test_measure_stack_reproduces_its_committed_cell_on_both_specimens(which, tm
         # `rt=2` term `cs.precondition` cannot make. `test_analyzer.seed_system_table` is
         # the same five lines; spelled here so this file does not import that one.
         rt = ResultsTable()
-        rt.increment_counter(); rt.add_value("X", 1); rt.add_value("Y", 2)
-        rt.increment_counter(); rt.add_value("X", 3); rt.add_value("Y", 4)
+        rt.increment_counter()
+        rt.add_value("X", 1)
+        rt.add_value("Y", 2)
+        rt.increment_counter()
+        rt.add_value("X", 3)
+        rt.add_value("Y", 4)
         analyzer.set_results_table(rt)
         rt.show("Results")
         assert _rt_terms()["rt"] == "768f60f7", "the precondition's own table digest"
@@ -828,10 +833,20 @@ def test_set_options_absent_arms_are_the_chain_minus_the_built_ones_and_in_order
     """
     import numpy as np
 
-    from pyfiji.ij1 import (analyzer, calibration, fits_reader,
-                            image_converter, image_plus, image_processor,
-                            options, plot_window, prefs, text_roi, wand)
-    from pyfiji.ij1.functions import BUILT_IDS, Functions
+    from pyfiji.ij1 import (
+        analyzer,
+        calibration,
+        fits_reader,
+        image_converter,
+        image_plus,
+        image_processor,
+        options,
+        plot_window,
+        prefs,
+        text_roi,
+        wand,
+    )
+    from pyfiji.ij1.functions import Functions
     from pyfiji.ij1.window_manager import WindowManager
 
     java = (ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "macro"
@@ -970,7 +985,7 @@ def test_dialog_and_table_declare_their_absent_members_against_ij1s_own_chains()
     Both directions, so neither half can rot: every declared-absent member is in ij1's
     chain, every built member is in ij1's chain, and the two sets do not overlap.
     """
-    from pyfiji.ij1.functions import BUILT_IDS, Functions
+    from pyfiji.ij1.functions import Functions
 
     java = (ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "macro"
             / "Functions.java").read_text(encoding="utf-8")
@@ -1059,8 +1074,12 @@ def test_the_hyperstack_arm_no_committed_cell_reaches_runs_under_macro_options(a
         # measurement and `displayResults` eats a row. The reference's own pre-state is two
         # rows ahead, which is why the cell test above needs no special case either.
         rt = ResultsTable()
-        rt.increment_counter(); rt.add_value("X", 1); rt.add_value("Y", 2)
-        rt.increment_counter(); rt.add_value("X", 3); rt.add_value("Y", 4)
+        rt.increment_counter()
+        rt.add_value("X", 1)
+        rt.add_value("Y", 2)
+        rt.increment_counter()
+        rt.add_value("X", 3)
+        rt.add_value("Y", 4)
         analyzer.set_results_table(rt)
         rt.show("Results")
         src = (ROOT / "src" / "pyfiji" / "ij1" / "macros"
@@ -1127,7 +1146,9 @@ def test_the_four_built_table_members_answer_and_a_calibrated_stack_reaches_the_
     saved = analyzer.get_measurements()
     try:
         rt = ResultsTable()
-        rt.increment_counter(); rt.add_value("X", 1); rt.add_value("Y", 2)
+        rt.increment_counter()
+        rt.add_value("X", 1)
+        rt.add_value("Y", 2)
         analyzer.set_results_table(rt)
         rt.show("Results")
         interp = Interpreter()
@@ -1181,7 +1202,7 @@ def test_save_and_restore_settings_are_one_pair_and_cannot_be_half_built():
     default nobody chose.
     """
     from pyfiji.ij1 import analyzer, measurements
-    from pyfiji.ij1.functions import BUILT_IDS, Functions
+    from pyfiji.ij1.functions import Functions
 
     saved = analyzer.get_measurements()
     try:
@@ -1225,6 +1246,7 @@ def test_a_one_word_macro_naming_a_menu_command_runs_it(tmp_path):
     that is not still reports an undefined variable.
     """
     import command_survey as cs
+
     from pyfiji.ij1 import menus
     from pyfiji.ij1.window_manager import WindowManager
 
@@ -1270,9 +1292,9 @@ def test_the_second_click_is_a_different_arm_of_the_same_chain():
     Graded against `macro-reference.tsv`'s `lut` group, measured on ij1 — so the claim is
     not *this port is self-consistent*.
     """
+    import command_survey as cs
     import surface_plotter_survey as sp
 
-    import command_survey as cs
     from pyfiji.ij1 import executer, image_plus, prefs
     from pyfiji.ij1.window_manager import WindowManager
 
@@ -1383,7 +1405,7 @@ def test_the_update_display_flag_is_set_by_the_dispatcher_and_not_by_the_method(
     """
     import numpy as np
 
-    from pyfiji.ij1.functions import BUILT_IDS, Functions
+    from pyfiji.ij1.functions import Functions
     from pyfiji.ij1.image_plus import ImagePlus
     from pyfiji.ij1.window_manager import WindowManager
 
@@ -1597,8 +1619,9 @@ def test_make_rectangle_deletes_on_a_zero_width_and_keeps_a_zero_height():
     slice, so the oracle has no way to ask. The two line citations are what this test is
     worth; the behaviour is ij1's and is asserted against `imp.roi` directly.
     """
-    from pyfiji.ij1 import image_plus
     import numpy as np
+
+    from pyfiji.ij1 import image_plus
 
     def roi_after(body):
         imp = image_plus.ImagePlus.from_array(

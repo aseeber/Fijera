@@ -32,11 +32,12 @@ def _subprocess_env() -> dict[str, str]:
 
 
 def test_fijera_alias_identity_and_live_mutation_roundtrip():
-    import fijera
     import fijera.api
     import fijera.ext.deconvolution
     import fijera.ij1
     import fijera.ij1.macro as fijera_macro
+
+    import fijera
     import pyfiji
     import pyfiji.api
     from pyfiji.ij1 import macro as pyfiji_macro
@@ -76,7 +77,7 @@ def test_fijera_alias_identity_and_live_mutation_roundtrip():
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module("fijera.nonexistent_submodule_xyz")
     with pytest.raises(AttributeError):
-        getattr(fijera, "nonexistent_root_xyz")
+        _ = fijera.nonexistent_root_xyz
 
 
 @pytest.mark.parametrize(

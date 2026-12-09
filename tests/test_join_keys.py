@@ -38,8 +38,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                       # noqa: E402
-import join_keys as jk                                            # noqa: E402
+import command_survey as cs
+import join_keys as jk
 
 
 def tags(found=None) -> set[str]:
@@ -729,7 +729,7 @@ def test_the_path_is_a_key_over_the_leaves_and_not_over_the_file():
     assert not_separators == ["Plugins > Utilities"]
     assert [r["kind"] for r in raw if r["path"] == "Plugins > Utilities"] == ["submenu"] * 2
     # and over the leaves it is a key, which is why `backlog_rows` may join on it
-    assert [r for r in jk.measure("leaves", ("path",))][0].colliding == 0
+    assert next(iter(jk.measure("leaves", ("path",)))).colliding == 0
 
 
 def test_the_one_key_that_is_unique_only_at_its_own_line():
@@ -856,14 +856,14 @@ def test_the_population_pin_fires_in_both_directions(monkeypatch):
 
 
 def test_an_unresolved_join_fires_its_own_clause(derived_pins):
-    found = jk.sites() + [_site()]
+    found = [*jk.sites(), _site()]
     derived_pins(found)
     assert tags(found) == {"unclassified"}
 
 
 def test_a_resolution_with_no_join_left_fires_its_own_clause(monkeypatch):
     spare = jk.Keyed("planted", "f", ("label",), "rows", "", "asset:command-effects.tsv")
-    monkeypatch.setattr(jk, "KEYED", jk.KEYED + (spare,))
+    monkeypatch.setattr(jk, "KEYED", (*jk.KEYED, spare))
     assert tags() == {"stale"}
 
 
@@ -918,7 +918,7 @@ def test_a_collision_whose_rows_stopped_agreeing_is_a_finding(monkeypatch):
 def test_an_exemption_whose_site_went_away_fires_its_own_clause(monkeypatch):
     bogus = jk.Collision("planted", "f", ("label",), ("path",), keys=1, rows=2, agree=0,
                          why="planted")
-    monkeypatch.setattr(jk, "COLLIDES", jk.COLLIDES + (bogus,))
+    monkeypatch.setattr(jk, "COLLIDES", (*jk.COLLIDES, bogus))
     assert tags() == {"unexcused"}
 
 
@@ -1182,21 +1182,21 @@ def test_the_read_population_pin_fires_in_both_directions(monkeypatch):
 
 
 def test_a_default_nobody_ruled_fires_its_own_clause(derived_read_pins):
-    read = jk.reads() + [_read()]
+    read = [*jk.reads(), _read()]
     derived_read_pins(read)
     assert {f.split(":", 1)[0] for f in jk.findings(read=read)} == {"unnamed-default"}
 
 
 def test_a_ruling_with_no_default_left_fires_its_own_clause(monkeypatch):
     spare = jk.Miss("planted", "f", "by", "'k'", "{}", "claim", "", None, None, "planted")
-    monkeypatch.setattr(jk, "MISSES", jk.MISSES + (spare,))
+    monkeypatch.setattr(jk, "MISSES", (*jk.MISSES, spare))
     assert tags() == {"stale-default"}
 
 
 def test_a_verdict_outside_the_closed_vocabulary_fires_its_own_clause(monkeypatch):
     """`empty_cells.SUBS`' move: a closed list is what stops a verdict becoming free text."""
     monkeypatch.setattr(jk, "MISSES",
-                        (_like(jk.MISSES[0], kind="harmless"),) + jk.MISSES[1:])
+                        (_like(jk.MISSES[0], kind="harmless"), *jk.MISSES[1:]))
     assert tags() == {"miss-kind"}
 
 
@@ -1204,18 +1204,18 @@ def test_a_ruling_that_pins_nothing_and_a_ruling_that_pins_too_much_both_fire(mo
     """Both arms of the shape clause: a probe owes two figures and an empty probe owes none."""
     probed = next(m for m in jk.MISSES if m.probe)
     rest = tuple(m for m in jk.MISSES if m is not probed)
-    monkeypatch.setattr(jk, "MISSES", rest + (_like(probed, probe=""),))
+    monkeypatch.setattr(jk, "MISSES", (*rest, _like(probed, probe="")))
     assert tags() == {"miss-shape"}
 
     bare = next(m for m in jk.MISSES if not m.probe)
     rest = tuple(m for m in jk.MISSES if m is not bare)
-    monkeypatch.setattr(jk, "MISSES", rest + (_like(bare, misses=0, of=1),))
+    monkeypatch.setattr(jk, "MISSES", (*rest, _like(bare, misses=0, of=1)))
     assert tags() == {"miss-shape"}
 
 
 def test_a_ruling_with_no_reason_is_a_label_and_fires(monkeypatch):
     rest = jk.MISSES[1:]
-    monkeypatch.setattr(jk, "MISSES", rest + (_like(jk.MISSES[0], why=""),))
+    monkeypatch.setattr(jk, "MISSES", (*rest, _like(jk.MISSES[0], why="")))
     assert tags() == {"miss-shape"}
 
 
@@ -1228,7 +1228,7 @@ def test_a_measured_miss_moving_fires_its_own_clause(monkeypatch):
     """
     named = next(m for m in jk.MISSES if m.kind == "named")
     rest = tuple(m for m in jk.MISSES if m is not named)
-    monkeypatch.setattr(jk, "MISSES", rest + (_like(named, misses=1),))
+    monkeypatch.setattr(jk, "MISSES", (*rest, _like(named, misses=1)))
     assert tags() == {"miss-moved"}
 
 
@@ -1272,7 +1272,7 @@ def test_the_tree_is_green(capsys):
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
     assert "36 counter(s) excluded" in out
     for site in jk.accumulators():
-        assert "%s.%s:%d" % (site.tool, site.func, site.line) in out
+        assert f"{site.tool}.{site.func}:{site.line:d}" in out
     # and the four that resolve to no committed table, each with its reason printed
     for kind in ("line:", "live:", "run:"):
         assert kind in out

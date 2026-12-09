@@ -42,7 +42,6 @@ the same second grades the unmutated module.
 """
 from __future__ import annotations
 
-import io
 import math
 import pathlib
 import sys
@@ -50,14 +49,17 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
-import measurements_writer_survey as mws                             # noqa: E402
+import command_survey as cs
+import measurements_writer_survey as mws
 
-from pyfiji.ij1 import analyzer, executer                            # noqa: E402
-from pyfiji.ij1 import measurements_writer as mw                     # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.results_table import ResultsTable                    # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    analyzer,
+    executer,
+    measurements_writer as mw,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.results_table import ResultsTable
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REFERENCE = mws.read_reference()
 ENV = mws.read_env()
@@ -72,7 +74,7 @@ def _row(name: str) -> dict:
 
 def _java(relative: str) -> list[str]:
     """One pinned 1.54p source file as lines, 1-indexed by the caller's own arithmetic."""
-    with io.open(SOURCE / relative, encoding="utf-8", newline="") as fh:
+    with open(SOURCE / relative, encoding="utf-8", newline="") as fh:
         return fh.read().splitlines()
 
 
@@ -187,7 +189,7 @@ def test_the_mirror_carries_six_fields_no_public_getter_would_have_shown():
     for field in ("title", "delimiter", "quoteCommas", "saveColumnHeaders", "precision",
                   "renameWhenSaving"):
         assert ENV[f"reflect.{field}"] == "true"
-        assert f"private" in _field_declaration(field)
+        assert "private" in _field_declaration(field)
 
 
 def _field_declaration(name: str) -> str:
@@ -234,7 +236,7 @@ def _catch_keeps_the_delimiter(self, path):
     try:
         self.save_as(path)
         return True
-    except OSError as e:                                            # noqa: BLE001
+    except OSError as e:
         IJ.error("Save As>Results", f"Error saving results:\n   {e}")
         return False
 
@@ -243,7 +245,7 @@ def _catch_says_it_saved(self, path):
     """`:1348`'s `return false` turned into a `true` — the throw swallowed whole."""
     try:
         self.save_as(path)
-    except OSError as e:                                            # noqa: BLE001
+    except OSError as e:
         self.delimiter = "\t"
         IJ.error("Save As>Results", f"Error saving results:\n   {e}")
     return True
@@ -413,7 +415,7 @@ def test_the_row_answers_an_empty_session_completely_and_refuses_a_full_one():
     # the arm that opens one, and with no toolkit installed the refusal names the installer
     # rather than the class. The pair is kept because the *ordering* is what this test is
     # about: `:29-37` answers before `:38` is asked, and only a table with rows gets here.
-    with pytest.raises(NotTranscribed, match="ui/save_dialog.install"):
+    with pytest.raises(NotTranscribed, match=r"ui/save_dialog.install"):
         mw.MeasurementsWriter().save("")
     # With a path in hand the same call runs the arm whole.
     path = _target("session.csv")
