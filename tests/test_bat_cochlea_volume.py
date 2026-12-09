@@ -69,16 +69,15 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
-import samples_survey as ss                                        # noqa: E402
+import command_survey as cs
+import samples_survey as ss
 
-from pyfiji.ij1 import executer, image_plus, image_window, opener  # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed              # noqa: E402
-from pyfiji.ij1.lut import Lut, grayscale                          # noqa: E402
-from pyfiji.ij1.roi import Roi                                     # noqa: E402
-from pyfiji.ij1.undo import FILTER, NOTHING, Undo                  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import executer, image_plus, image_window, opener
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.lut import Lut, grayscale
+from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.undo import FILTER, NOTHING, Undo
+from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Bat Cochlea Volume"
 ARGUMENT = "bat-cochlea-volume.zip"
@@ -281,7 +280,7 @@ def test_the_precondition_is_fijis_own(which, tmp_path):
     got = cs.precondition(which, tmp_path / which)
     got_terms, want_terms = got.split(" "), want.split(" ")
     assert len(got_terms) == len(want_terms)
-    differing = {g.split("=")[0] for g, w in zip(got_terms, want_terms) if g != w}
+    differing = {g.split("=")[0] for g, w in zip(got_terms, want_terms, strict=False) if g != w}
     assert differing == {"rt"}, got
 
 

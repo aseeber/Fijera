@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import ast
-import http.server
 import pathlib
 import sys
-import threading
 
 import numpy as np
 import pytest
@@ -248,11 +246,10 @@ def test_channels_invert_all_luts_and_help(app, monkeypatch):
 
 
 def test_macro_installer_run_tools_and_show_text_action_tool():
-    from pyfiji.ij1 import toolbar
+    from pyfiji.ij1 import editor, toolbar
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.interpreter import Interpreter
     from pyfiji.ij1.macro_installer import MacroInstaller
-    from pyfiji.ij1 import editor
 
     src = (
         'macro "Action Tool - C037T0710A" {\n'
@@ -369,6 +366,7 @@ def test_functions_options_settings_exec_and_call(tmp_path, monkeypatch):
 
 def test_editor_clipboard_evaluate_line_autoinstall_print(app, monkeypatch):
     from PySide6.QtGui import QTextCursor
+
     from pyfiji.ij1 import clipboard, editor, image_plus, menus
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.image_plus import ImagePlus
@@ -468,7 +466,6 @@ def test_desktop_plumbing_startup_url_dnd_events_wm_text_scaler(tmp_path, monkey
         image_plus,
         menus,
         outside,
-        prefs,
         scaler,
         startup,
         text,

@@ -30,7 +30,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import macro_fork as mfk                                          # noqa: E402
+import macro_fork as mfk
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -2205,12 +2205,7 @@ def test_the_stored_field_is_not_read_where_a_method_declares_its_own():
         "and the row keeps the site, which is the widening direction and the safe one")
 
     # A local declaration hides the field just as a parameter does.
-    local = lines[:6] + ["    private void readIt() {",
-                         '        String path = "other.avi";',
-                         '        if (path.equals("other.avi")) {',
-                         '            gd.addCheckbox("planted", true);',
-                         "        }",
-                         "    }", "}"]
+    local = [*lines[:6], "    private void readIt() {", '        String path = "other.avi";', '        if (path.equals("other.avi")) {', '            gd.addCheckbox("planted", true);', "        }", "    }", "}"]
     assert mfk._shadows(local, 7, 12, "path") is True
     assert mfk.reach(local).guard_at == {}
 

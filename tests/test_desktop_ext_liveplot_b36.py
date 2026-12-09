@@ -9,7 +9,6 @@ import numpy as np
 import pytest
 
 from pyfiji.ij1 import (
-    executer,
     frame_commands,
     functions,
     generic_dialog,
@@ -109,7 +108,7 @@ def test_do_wand_smooth_runs_smooth_wand_macro_and_ij_has_no_refusals():
     assert imp.roi is not None
     # SmoothWandTool replaces TRACED_ROI with polygon + Interpolate (FREEROI)
     assert imp.roi.type in (roi_module.FREEROI, roi_module.POLYGON)
-    bx, by, bw, bh = imp.roi.bounds_rect()
+    _bx, _by, bw, bh = imp.roi.bounds_rect()
     assert bw >= 8 and bh >= 8
 
     # Non-thresholded image clears smooth flag (`IJ.java:1737`) -> stays TRACED_ROI

@@ -1,7 +1,6 @@
 """Tests for Batch 27 (`B27-3`): `Roi.*`, `RoiManager.*`, `Image.*`, `Color.*` & core built-ins."""
 from __future__ import annotations
 
-import math
 import subprocess
 import sys
 
@@ -24,7 +23,7 @@ from pyfiji.ij1 import (
     toolbar,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import GRAY8, GRAY32, ImagePlus
+from pyfiji.ij1.image_plus import GRAY32, ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroError
 from pyfiji.ij1.macro_runner import Macro_Runner
 from pyfiji.ij1.shortfall import NotTranscribed

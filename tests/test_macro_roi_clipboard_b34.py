@@ -1,9 +1,6 @@
 """Regression and integration coverage for Brief B34-3 (macro, ROI, clipboard)."""
 from __future__ import annotations
 
-import pathlib
-import sys
-
 import numpy as np
 import pytest
 
@@ -16,15 +13,11 @@ from pyfiji.ij1 import (
     functions as functions_module,
     generic_dialog,
     ij as ij_mod,
-    image_plus,
-    image_processor,
     macro,
     macro_builtins_image_io as mb_io,
     open_dialog,
     options,
-    orthogonal_views,
     prefs,
-    results_table,
     roi as roi_module,
     roi_manager,
     selection,
@@ -40,7 +33,6 @@ from pyfiji.ij1.interpreter import Interpreter, MacroError
 from pyfiji.ij1.orthogonal_views import Orthogonal_Views
 from pyfiji.ij1.roi import Roi
 from pyfiji.ij1.roi_manager import RoiManager
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 
@@ -214,6 +206,7 @@ def test_show_system_clipboard_text_arm_and_string_copy_paste(monkeypatch):
 
     # Also test ui.clipboard._do_publish text arm directly
     import threading
+
     from pyfiji.ui import clipboard as ui_clipboard
 
     class _FakeQtClip:

@@ -39,11 +39,11 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import glyph_grey_survey as ggs                                   # noqa: E402
+import glyph_grey_survey as ggs
 
-from pyfiji.ij1 import fonts                                      # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                   # noqa: E402
-from pyfiji.raster_painter import RasterPainter                   # noqa: E402
+from pyfiji.ij1 import fonts
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.raster_painter import RasterPainter
 
 ENV = ggs.read_env()
 

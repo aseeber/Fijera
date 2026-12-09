@@ -88,8 +88,10 @@ import pytest
 from pyfiji import fiji_menubar as fm
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import menupopup as mp                                            # noqa: E402
-import menutree as mt                                              # noqa: E402
+import itertools
+
+import menupopup as mp
+import menutree as mt
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -152,7 +154,7 @@ def _reference(tree=None):
 
 def _bar(path=None):
     """A bar reference, split into its three kinds of row plus the gestures it records."""
-    rows = list(csv.DictReader(io.open(REPO / (path or mt.BAR), encoding="utf-8"),
+    rows = list(csv.DictReader(open(REPO / (path or mt.BAR), encoding="utf-8"),
                                delimiter="\t"))
     ambient = {r["kind"]: tuple(int(r[k]) for k in ("left", "top", "right", "bottom"))
                for r in rows if r["kind"] in ("frame", "client", "monitor")}
@@ -166,7 +168,7 @@ def _bar(path=None):
 
 def _sweep():
     """`docs/wayfinder/menupopup-dropdown-sweep.tsv`, one dict per case (#108)."""
-    rows = list(csv.DictReader(io.open(REPO / mp.DROPDOWN_SWEEP_TSV, encoding="utf-8"),
+    rows = list(csv.DictReader(open(REPO / mp.DROPDOWN_SWEEP_TSV, encoding="utf-8"),
                                delimiter="\t"))
     tuples = ("item", "size", "at", "rule", "monitor")
     return [{**r, **{k: tuple(int(v) for v in r[k].split(",")) for k in tuples}}
@@ -377,7 +379,7 @@ def test_fijis_menu_bar_is_still_the_eight_rects_the_port_carries():
     assert tuple(r[2] - r[0] for r in items) == fm.ITEM_WIDTHS
     assert {r[3] - r[1] for r in items} == {fm.BAND_HEIGHT}
     assert items[0][0] == ambient["frame"][0] + 8, "first item at the client's left"
-    assert all(a[2] == b[0] for a, b in zip(items, items[1:])), "the items abut"
+    assert all(a[2] == b[0] for a, b in itertools.pairwise(items)), "the items abut"
     assert ambient["monitor"] == (0, 0, 2560, 1440)
 
 
@@ -554,7 +556,7 @@ def test_pyfiji_reproduces_every_popup_fiji_granted_row_rect_for_row_rect():
         if len(theirs) != len(ours):
             row_bad.add(ref["path"])
             continue
-        for r, q in zip(theirs, ours):
+        for r, q in zip(theirs, ours, strict=False):
             assert (int(r["w"]), int(r["h"])) == (q.width(), q.height()), ref["path"]
     assert row_bad == set(MISSING_ROWS)
     assert width_bad == NARROWED_BY_A_MISSING_ROW
@@ -574,7 +576,7 @@ def test_no_row_of_fijis_popups_is_missing_from_pyfijis():
     """
     import difflib
 
-    tree, paths = _tree_with_install()
+    tree, _paths = _tree_with_install()
     popups, _rows, _ = _reference(tree)
     _win, mine, mine_paths = mt.pyfiji_popups()
     matched, _unmatched = mt.match_popups({k: popups[k]["path"] for k in popups},
@@ -785,7 +787,7 @@ DRIVEN_MONITOR = (0, 0, 2560, 1440)
 
 def _driven():
     """`docs/wayfinder/menubar-fiji-dropdown-drive.tsv`, one dict per row."""
-    rows = list(csv.DictReader(io.open(REPO / mp.DROPDOWN_DRIVE_TSV, encoding="utf-8"),
+    rows = list(csv.DictReader(open(REPO / mp.DROPDOWN_DRIVE_TSV, encoding="utf-8"),
                                delimiter="\t"))
     tuples = ("park", "frame", "item", "monitor", "popup", "client", "size", "rule")
     return [{**r, **{k: tuple(int(v) for v in r[k].split(",")) for k in tuples if r[k]}}
@@ -816,7 +818,7 @@ def test_every_drop_down_on_fijis_bar_opened_without_anybody_touching_the_mouse(
     assert len({r["popup"] for r in launched}) == 8, "eight distinct drop-downs"
     # The identification is the `HMENU`, never the rect -- but if two adjacent menus had
     # the same rect a reader could not tell the two apart in the asset either.
-    assert all(a["popup"] != b["popup"] for a, b in zip(launched, launched[1:]))
+    assert all(a["popup"] != b["popup"] for a, b in itertools.pairwise(launched))
     assert {r["park"] for r in launched} == {DRIVEN_PARK}
     assert {r["monitor"] for r in launched} == {DRIVEN_MONITOR}
     # And the frame went where each row ASKED it to, which is the one thing that makes the
@@ -1146,7 +1148,7 @@ def test_pyfiji_lays_out_the_four_popups_the_clicked_round_never_reached():
     subtree in the tree had no measurement behind it — a hole that reads as agreement, because
     *111 of 111 compared* is what a green run said. Row rect for row rect now, against Windows.
     """
-    tree, paths = _tree_with_install()
+    _tree, _paths = _tree_with_install()
     driven, driven_rows, _ = _driven_reference()
     _win, mine, mine_paths = mt.pyfiji_popups()
     matched, unmatched = mt.match_popups({k: driven[k]["path"] for k in driven}, mine_paths)
@@ -1163,7 +1165,7 @@ def test_pyfiji_lays_out_the_four_popups_the_clicked_round_never_reached():
         assert menu.width() == int(ref["client_w"]) + 2 * fm.POPUP_CLIENT_INSET
         theirs = driven_rows[index_path]
         assert len(theirs) == len(ours) == int(ref["rows"]), ref["path"]
-        for r, q in zip(theirs, ours):
+        for r, q in zip(theirs, ours, strict=False):
             assert (int(r["w"]), int(r["h"])) == (q.width(), q.height()), ref["path"]
         checked += 1
     assert checked == len(NEWLY_REACHED) == 4
@@ -1194,7 +1196,7 @@ def test_pyfiji_reproduces_all_115_of_the_driven_reference_row_rect_for_row_rect
         assert {r.width() for r in ours} == {int(ref["client_w"])}, ref["path"]
         theirs = driven_rows[index_path]
         assert len(theirs) == len(ours), ref["path"]
-        for r, q in zip(theirs, ours):
+        for r, q in zip(theirs, ours, strict=False):
             assert (int(r["w"]), int(r["h"])) == (q.width(), q.height()), ref["path"]
         rects += len(theirs)
     assert (len(driven), rects) == (DRIVEN_POPUPS, DRIVEN_ROW_RECTS) == (115, 1261)
@@ -1547,7 +1549,7 @@ def test_write_bar_stamps_the_gesture_on_every_row_of_the_file(tmp_path):
                             "shape": (47, (7, 40))}]}
     path = tmp_path / "bar.tsv"
     mt.write_bar(measured, path=str(path), out=io.StringIO())
-    rows = list(csv.DictReader(io.open(path, encoding="utf-8"), delimiter="\t"))
+    rows = list(csv.DictReader(open(path, encoding="utf-8"), delimiter="\t"))
     assert len(rows) == 3 + 8 + 1
     assert {r["gesture"] for r in rows} == {"message"}, "every row, not just the rounds"
     assert [r["kind"] for r in rows[:3]] == ["frame", "client", "monitor"]
@@ -1559,7 +1561,7 @@ def test_write_bar_stamps_the_gesture_on_every_row_of_the_file(tmp_path):
     # so a file written by anything predating #110 reads correctly rather than as `message`.
     del measured["gesture"]
     mt.write_bar(measured, path=str(path), out=io.StringIO())
-    rows = list(csv.DictReader(io.open(path, encoding="utf-8"), delimiter="\t"))
+    rows = list(csv.DictReader(open(path, encoding="utf-8"), delimiter="\t"))
     assert {r["gesture"] for r in rows} == {"click"} == {mt.CLICKED}
     assert mt.CLICKED != mt.DRIVEN, "two gestures, so two strings"
 
@@ -1617,7 +1619,7 @@ def _origin_cases(geometry, rows_path):
             continue
         case = mt.origin_case(popups, rows, index_path)
         if case is not None:
-            out[index_path] = (popups[index_path]["path"],) + case
+            out[index_path] = (popups[index_path]["path"], *case)
     return out
 
 
@@ -1982,12 +1984,12 @@ def test_report_origins_names_the_popup_and_fails_when_the_rule_disagrees(tmp_pa
     # describes: a reference written before the `parent not reached` row existed has three.
     # It is a named row rather than a silent omission, and rather than a comparison against a
     # parent rect somebody invented.
-    io.open(geometry, "w", encoding="utf-8", newline="\n").write("\n".join([
+    open(geometry, "w", encoding="utf-8", newline="\n").write("\n".join([
         header, row("0", "File", (100, 200), (216, 500)),
         row("0.0", "File > New", (310, 200), (90, 84)),
         row("0.1", "File > Import", (310, 230), (90, 84)),
         row("9.0", "Nowhere > Orphan", (10, 10), (90, 84))]) + "\n")
-    io.open(rows_path, "w", encoding="utf-8", newline="\n").write("\n".join(
+    open(rows_path, "w", encoding="utf-8", newline="\n").write("\n".join(
         ["\t".join(mt.ROW_COLUMNS)]
         + ["\t".join(("0", str(i), "item", "0", str(26 * i), "210", "26"))
            for i in range(2)]) + "\n")
@@ -2113,14 +2115,14 @@ def _fake_reference(tmp_path, popups, rows):
     """A geometry/rows pair on disk. `popups` is `{index_path: (label path, client_w)}`."""
     geometry = tmp_path / "geometry.tsv"
     rows_path = tmp_path / "rows.tsv"
-    with io.open(geometry, "w", encoding="utf-8", newline="") as fh:
+    with open(geometry, "w", encoding="utf-8", newline="") as fh:
         fh.write("\t".join(mt.GEOMETRY_COLUMNS) + "\n")
         for index_path, (label, client_w) in popups.items():
             cells = {c: "-" for c in mt.GEOMETRY_COLUMNS}
             cells.update(index_path=index_path, path=label, join="ok",
                          client_w=str(client_w), win_h="0", rows=str(len(rows[index_path])))
             fh.write("\t".join(cells[c] for c in mt.GEOMETRY_COLUMNS) + "\n")
-    with io.open(rows_path, "w", encoding="utf-8", newline="") as fh:
+    with open(rows_path, "w", encoding="utf-8", newline="") as fh:
         fh.write("\t".join(mt.ROW_COLUMNS) + "\n")
         for index_path, rects in rows.items():
             for idx, (w, h) in enumerate(rects):
@@ -2418,7 +2420,7 @@ def _parked_cases():
                 continue
             case = mt.origin_case(popups, rows, index_path)
             if case is not None:
-                cases[index_path] = (popups[index_path]["path"],) + case
+                cases[index_path] = (popups[index_path]["path"], *case)
         out[park] = cases
     return out
 
@@ -2427,10 +2429,10 @@ def _every_reading():
     """Every measured origin there is: six parks plus both un-parked references."""
     for park, cases in _parked_cases().items():
         for case in cases.values():
-            yield (park,) + case
+            yield (park, *case)
     for geometry, rows_path in _both_references():
         for case in _origin_cases(geometry, rows_path).values():
-            yield (geometry,) + case
+            yield (geometry, *case)
 
 
 def test_every_submenu_origin_at_every_park_is_where_submenu_origin_says():
@@ -2634,14 +2636,14 @@ def test_report_parks_refuses_without_a_control_park_and_names_a_size_that_moved
                       client_h=str(size[1] - 6), inset_x="3", inset_y="3",
                       at_x=str(at[0]), at_y=str(at[1]), mon_l="0", mon_t="0",
                       mon_r="2560", mon_b="1440", scrolled="no")
-        return "\t".join(values[c] for c in ("park",) + mt.GEOMETRY_COLUMNS)
+        return "\t".join(values[c] for c in ("park", *mt.GEOMETRY_COLUMNS))
 
-    io.open(geometry, "w", encoding="utf-8", newline="\n").write("\n".join([
-        "\t".join(("park",) + mt.GEOMETRY_COLUMNS),
+    open(geometry, "w", encoding="utf-8", newline="\n").write("\n".join([
+        "\t".join(("park", *mt.GEOMETRY_COLUMNS)),
         row("10,20", "0", "File", (100, 200), (216, 500)),
         row("10,20", "0.0", "File > New", (310, 200), (90, 84))]) + "\n")
-    io.open(rows_path, "w", encoding="utf-8", newline="\n").write("\n".join([
-        "\t".join(("park",) + mt.ROW_COLUMNS),
+    open(rows_path, "w", encoding="utf-8", newline="\n").write("\n".join([
+        "\t".join(("park", *mt.ROW_COLUMNS)),
         "\t".join(("10,20", "0", "0", "item", "0", "0", "210", "26"))]) + "\n")
 
     out = io.StringIO()
@@ -2747,16 +2749,16 @@ def _parked_file(tmp_path, rounds, name="p"):
                       client_h=str(size[1] - 6), inset_x="3", inset_y="3",
                       at_x=str(at[0]), at_y=str(at[1]), mon_l="0", mon_t="0",
                       mon_r="2560", mon_b="1440", scrolled="no")
-        return "\t".join(values[c] for c in ("park",) + mt.GEOMETRY_COLUMNS)
+        return "\t".join(values[c] for c in ("park", *mt.GEOMETRY_COLUMNS))
 
-    lines = ["\t".join(("park",) + mt.GEOMETRY_COLUMNS)]
-    row_lines = ["\t".join(("park",) + mt.ROW_COLUMNS)]
+    lines = ["\t".join(("park", *mt.GEOMETRY_COLUMNS))]
+    row_lines = ["\t".join(("park", *mt.ROW_COLUMNS))]
     for park, popups in rounds.items():
         for index_path, path, at, size in popups:
             lines.append(row(park, index_path, path, at, size))
             row_lines.append("\t".join((park, index_path, "0", "item", "0", "0", "213", "26")))
-    io.open(geometry, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
-    io.open(rows_path, "w", encoding="utf-8",
+    open(geometry, "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
+    open(rows_path, "w", encoding="utf-8",
             newline="\n").write("\n".join(row_lines) + "\n")
     return geometry, rows_path
 
@@ -2934,11 +2936,11 @@ def test_write_reference_and_read_parked_reference_round_trip_two_parks(tmp_path
     assert list(by_park["300,400"][2]) == ["1"]
     assert by_park["100,200"][2] == {}
     # And the header is written once, by whichever park went in first.
-    assert io.open(files[0], encoding="utf-8").read().count("index_path") == 1
-    assert io.open(files[1], encoding="utf-8").read().count("index_path") == 1
-    assert io.open(files[2], encoding="utf-8").read().count("gesture") == 1
+    assert open(files[0], encoding="utf-8").read().count("index_path") == 1
+    assert open(files[1], encoding="utf-8").read().count("index_path") == 1
+    assert open(files[2], encoding="utf-8").read().count("gesture") == 1
     bar = [line.split("\t") for line in
-           io.open(files[2], encoding="utf-8").read().splitlines()[1:]]
+           open(files[2], encoding="utf-8").read().splitlines()[1:]]
     assert {row[0] for row in bar} == {"100,200", "300,400"}
 
 
@@ -2986,7 +2988,7 @@ CLICKED_MONITOR, CLICKED_WORK = (0, 0, 2560, 1440), (0, 0, 2560, 1392)
 
 def _clicked_parks(path=None):
     """`{park: [row]}` from the clicked-park reference, tuple columns parsed."""
-    rows = list(csv.DictReader(io.open(path or (REPO / mp.CLICKED_PARK_TSV),
+    rows = list(csv.DictReader(open(path or (REPO / mp.CLICKED_PARK_TSV),
                                       encoding="utf-8"), delimiter="\t"))
     tuples = ("park", "asked", "frame", "item", "monitor", "work", "popup", "client",
               "size", "rule")
@@ -3007,7 +3009,7 @@ def _bar_offsets(path=None):
     ambient, items, rounds, _gestures = _bar(path or mt.BAR)
     frame = ambient["frame"]
     labels = mt.BAR_LABELS
-    off = {l: (it[0] - frame[0], it[2] - frame[0]) for l, it in zip(labels, items)}
+    off = {l: (it[0] - frame[0], it[2] - frame[0]) for l, it in zip(labels, items, strict=False)}
     size = {r["which"]: (r["at"][2] - r["at"][0], r["at"][3] - r["at"][1]) for r in rounds}
     return off, (items[0][1] - frame[1], items[0][3] - frame[1]), size, frame[2] - frame[0]
 
@@ -3223,7 +3225,7 @@ def test_no_park_can_reach_the_third_branchs_clamp_on_this_monitor():
     monitor = CLICKED_MONITOR[2] - CLICKED_MONITOR[0]
     assert 2 * width + item_width <= monitor, "the clamp would be reachable"
     # Which is the same statement as: no frame x puts both sides off the monitor.
-    off, band, size, _w = _bar_offsets()
+    off, _band, size, _w = _bar_offsets()
     assert size["Plugins"] == (width, 1194)
     reached = [px for px in range(-2000, 4000)
                if (px + off["Plugins"][1] + width > CLICKED_MONITOR[2]
@@ -3258,7 +3260,7 @@ def test_the_parks_are_arithmetic_against_a_reference_the_rule_already_reproduce
     arithmetic (CONTEXT.md's seventy-second caution).
     """
     ambient, items, rounds, _g = _bar()
-    for r, item in zip(rounds, items):
+    for r, item in zip(rounds, items, strict=False):
         size = (r["at"][2] - r["at"][0], r["at"][3] - r["at"][1])
         assert fm.dropdown_origin(item, size, ambient["monitor"]) == r["at"][:2], r["which"]
     off, band, _size, _w = _bar_offsets()
@@ -3267,7 +3269,7 @@ def test_the_parks_are_arithmetic_against_a_reference_the_rule_already_reproduce
             if r["item"] is None:
                 continue
             assert r["item"] == (px + off[r["menu"]][0], py + band[0],
-                                 px + off[r["menu"]][1], py + band[1]), (park, r["menu"])
+                                 px + off[r["menu"]][1], py + band[1]), ((px, py), r["menu"])
 
 
 def test_a_control_that_never_opened_is_not_a_control_that_diverged(tmp_path):
@@ -3456,10 +3458,10 @@ def test_a_row_that_never_opened_says_so_in_its_verdict_and_its_hypothesis(tmp_p
         if r["menu"] == "File":
             r["popup"] = r["client"] = None
     rows = mp.clicked_park_rows(round_)
-    lost = [r for r in rows if r["menu"] == "File"][0]
+    lost = next(r for r in rows if r["menu"] == "File")
     assert lost["verdict"] == "NO POPUP" and lost["hypothesis"] is None
     off = mp.clicked_park_rows(_synthetic_round((2041, 1137), 9999))
-    click = [r for r in off if r["by"] == "finger"][0]
+    click = next(r for r in off if r["by"] == "finger")
     assert click["hypothesis"] == "NONE OF THEM", click["hypothesis"]
     # And both survive the round trip into the committed table.
     mp.write_clicked_park(rows + off, path=str(tmp_path / "t.tsv"), out=io.StringIO())
@@ -3511,7 +3513,7 @@ def test_both_reporters_classify_a_branch_the_same_way_and_neither_asks_the_rule
     that. Re-running it over its own rows closes the gap and, incidentally, says the committed
     `branch` column is still what the code computes rather than what it computed once.
     """
-    rows = list(csv.DictReader(io.open(REPO / mp.DROPDOWN_DRIVE_TSV, encoding="utf-8"),
+    rows = list(csv.DictReader(open(REPO / mp.DROPDOWN_DRIVE_TSV, encoding="utf-8"),
                                delimiter="\t"))
     tuples = ("park", "frame", "item", "monitor", "popup", "client")
     measured = {"frame": (1552, 1137, 2177, 1253), "sizes": {},
@@ -3522,7 +3524,7 @@ def test_both_reporters_classify_a_branch_the_same_way_and_neither_asks_the_rule
     recomputed = mp.report_dropdown_drive(measured, out=out,
                                           path=str(tmp_path / "drive.tsv"))
     assert len(recomputed) == len(rows)
-    for was, now in zip(rows, recomputed):
+    for was, now in zip(rows, recomputed, strict=False):
         assert now.get("branch", was["branch"]) == was["branch"], (was["case"], was["menu"])
         if now.get("size"):
             assert mp.dropdown_branch(now["item"], now["size"],

@@ -28,14 +28,22 @@ import threading
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
-import settle_and_sweep as ss                                      # noqa: E402
+import command_survey as cs
+import settle_and_sweep as ss
 
-from pyfiji.ij1 import (executer, fonts, generic_dialog, roi_defaults_dialog,   # noqa: E402
-                        simple_commands, text, text_roi, toolbar, window_manager)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.non_blocking_generic_dialog import (                # noqa: E402
-    NonBlockingGenericDialog)
+from pyfiji.ij1 import (
+    executer,
+    fonts,
+    generic_dialog,
+    roi_defaults_dialog,
+    simple_commands,
+    text,
+    text_roi,
+    toolbar,
+    window_manager,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.non_blocking_generic_dialog import NonBlockingGenericDialog
 
 LABEL = "Fonts..."
 
@@ -248,7 +256,7 @@ def test_the_five_choices_open_on_the_statics_text_roi_holds():
     assert colour.items == list(roi_defaults_dialog.COLORS2)
     assert colour.items[colour.selected] == text.color_to_string2(
         toolbar.FOREGROUND_COLOR)
-    assert bkgd.items == ["None"] + list(roi_defaults_dialog.COLORS2)
+    assert bkgd.items == ["None", *list(roi_defaults_dialog.COLORS2)]
     assert bkgd.items[bkgd.selected] == "None"
 
 
@@ -361,8 +369,8 @@ def test_get_colors_keeps_only_hex_extras_and_the_literal_none():
     """
     thirteen = list(roi_defaults_dialog.COLORS2)
     assert text.get_colors("White") == thirteen
-    assert text.get_colors("None", None) == ["None"] + thirteen
-    assert text.get_colors("None", "#80ff00") == ["None", "#80ff00"] + thirteen
+    assert text.get_colors("None", None) == ["None", *thirteen]
+    assert text.get_colors("None", "#80ff00") == ["None", "#80ff00", *thirteen]
     assert text.get_colors("", None) == thirteen
 
 

@@ -42,15 +42,20 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                      # noqa: E402
-import flatten_survey as fs                                      # noqa: E402
-import mechanism_reach as mr                                     # noqa: E402
-from pyfiji.ij1 import executer, image_canvas, overlay_commands   # noqa: E402
-from pyfiji.ij1 import roi as roi_module                          # noqa: E402
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus     # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                   # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
-from pyfiji.raster_painter import RasterPainter                    # noqa: E402
+import command_survey as cs
+import flatten_survey as fs
+import mechanism_reach as mr
+
+from pyfiji.ij1 import (
+    executer,
+    image_canvas,
+    overlay_commands,
+    roi as roi_module,
+)
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.raster_painter import RasterPainter
 
 ROWS = {r["label"]: r for r in cs.effects()}
 

@@ -15,7 +15,6 @@ from pyfiji.ij1 import (
     measurements as M,
     roi as roi_mod,
 )
-from pyfiji.ij1.shortfall import NotTranscribed
 
 ALL_SHAPE_MOMENT = (
     M.AREA

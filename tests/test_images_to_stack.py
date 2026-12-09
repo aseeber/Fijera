@@ -48,7 +48,6 @@ from `build/ij1src` at run time.
 
 from __future__ import annotations
 
-import io
 import pathlib
 import re
 import sys
@@ -58,13 +57,19 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (executer, generic_dialog, image_plus,        # noqa: E402
-                        image_processor, image_stack, images_to_stack, macro)
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                          # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    generic_dialog,
+    image_plus,
+    image_stack,
+    images_to_stack,
+    macro,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -82,7 +87,7 @@ EFFECTS = {r["paths"]: r for r in cs.effects()}
 
 
 def java(relative):
-    return io.open(IJ1 / relative, encoding="utf-8").read()
+    return open(IJ1 / relative, encoding="utf-8").read()
 
 
 def line_of(text, n):
@@ -594,11 +599,11 @@ def test_calibration_equals_has_five_callers_in_1_54p_and_this_class_is_one():
         path.name for path in IJ1.rglob("*.java")
         if any(pattern.search(line) and "getXUnit" not in line and "getYUnit" not in line
                and "getZUnit" not in line and "DEFAULT_VALUE_UNIT" not in line
-               for line in io.open(path, encoding="utf-8", errors="replace"))
+               for line in open(path, encoding="utf-8", errors="replace"))
     })
     assert callers == ["Calibrator.java", "FFTMath.java", "ImageProperties.java",
                        "ImagesToStack.java", "ScaleDialog.java"]
-    doc = io.open(ROOT / "src" / "pyfiji" / "ij1" / "calibration.py",
+    doc = open(ROOT / "src" / "pyfiji" / "ij1" / "calibration.py",
                   encoding="utf-8").read()
     assert "Five callers in ij1" in doc
     assert "ImagesToStack:283" in doc

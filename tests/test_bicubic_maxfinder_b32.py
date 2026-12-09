@@ -15,8 +15,7 @@ import pytest
 
 from pyfiji.ij1 import color_processor, image_plus, image_processor, maximum_finder, prefs, roi
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
-from pyfiji.ij1.image_processor import BICUBIC, BILINEAR, NONE, Plane
-from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ij1.image_processor import BICUBIC, BILINEAR, Plane
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -299,14 +298,14 @@ def test_maximum_finder_light_background_16_32_rgb():
     mf = maximum_finder.MaximumFinder()
     mf.setup("", imp16)
     mf.run(imp16.processor())
-    assert list(zip(imp16.roi.xs, imp16.roi.ys)) == [(2, 2), (5, 5)]
+    assert list(zip(imp16.roi.xs, imp16.roi.ys, strict=False)) == [(2, 2), (5, 5)]
 
     prefs.set(prefs.FULL_RANGE_16BIT_INVERSIONS, True)
     imp16_full = ImagePlus.from_array("m16f", arr16)
     mf_full = maximum_finder.MaximumFinder()
     mf_full.setup("", imp16_full)
     mf_full.run(imp16_full.processor())
-    assert list(zip(imp16_full.roi.xs, imp16_full.roi.ys)) == [(2, 2), (5, 5)]
+    assert list(zip(imp16_full.roi.xs, imp16_full.roi.ys, strict=False)) == [(2, 2), (5, 5)]
 
     # 32-bit light background
     arr32 = np.full((7, 7), 10.0, dtype=np.float32)
@@ -317,7 +316,7 @@ def test_maximum_finder_light_background_16_32_rgb():
     mf32 = maximum_finder.MaximumFinder()
     mf32.setup("", imp32)
     mf32.run(imp32.processor())
-    assert list(zip(imp32.roi.xs, imp32.roi.ys)) == [(1, 4), (4, 1)]
+    assert list(zip(imp32.roi.xs, imp32.roi.ys, strict=False)) == [(1, 4), (4, 1)]
 
     # RGB light background
     arr_rgb = np.full((7, 7), 0xFFF0F0F0, dtype=np.uint32)
@@ -328,7 +327,7 @@ def test_maximum_finder_light_background_16_32_rgb():
     mf_rgb = maximum_finder.MaximumFinder()
     mf_rgb.setup("", imp_rgb)
     mf_rgb.run(imp_rgb.processor())
-    assert list(zip(imp_rgb.roi.xs, imp_rgb.roi.ys)) == [(3, 3), (1, 1)]
+    assert list(zip(imp_rgb.roi.xs, imp_rgb.roi.ys, strict=False)) == [(3, 3), (1, 1)]
 
 
 def test_maximum_finder_point_selection_save_roi_and_empty_maxima():
@@ -377,7 +376,7 @@ def test_maximum_finder_use_min_threshold():
     mf = maximum_finder.MaximumFinder()
     mf.setup("", imp)
     mf.run(imp.processor())
-    assert list(zip(imp.roi.xs, imp.roi.ys)) == [(2, 2), (5, 5)]
+    assert list(zip(imp.roi.xs, imp.roi.ys, strict=False)) == [(2, 2), (5, 5)]
 
 
 # ===========================================================================

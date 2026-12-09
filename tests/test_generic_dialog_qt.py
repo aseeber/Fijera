@@ -16,22 +16,24 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QEventLoop, Qt, QTimer                    # noqa: E402
-from PySide6.QtGui import QFontInfo, QFontMetrics                    # noqa: E402
-from PySide6.QtWidgets import (QApplication, QComboBox, QLabel,      # noqa: E402
-                               QLineEdit, QPlainTextEdit, QPushButton,
-                               QRadioButton, QWidget)
+from PySide6.QtCore import QEventLoop, Qt
+from PySide6.QtGui import QFontInfo, QFontMetrics
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QRadioButton,
+    QWidget,
+)
 
-from pyfiji.ij1 import generic_dialog as gd                          # noqa: E402
-from pyfiji.ij1 import macro                                         # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ui import command_thread                                 # noqa: E402
-from pyfiji.ui import generic_dialog as gdui                         # noqa: E402
-from pyfiji.ui.fonts import ij_font                                  # noqa: E402
-
-from tests.test_generic_dialog import (GDI_ADVANCE_10,               # noqa: E402
-                                       GDI_ADVANCE_12, METHODS, measure,
-                                       zprojection)
+from pyfiji.ij1 import generic_dialog as gd, macro
+from pyfiji.ij1.ij import IJ
+from pyfiji.ui import command_thread, generic_dialog as gdui
+from pyfiji.ui.fonts import ij_font
+from tests.test_generic_dialog import GDI_ADVANCE_10, GDI_ADVANCE_12, METHODS, zprojection
 
 #: What `docs/wayfinder/stackwin-widgets.tsv` records for the ZProjection dialog,
 #: client-relative: the boxes every widget must land in.
@@ -216,7 +218,7 @@ def test_every_widget_lands_in_fijis_box(app, real_arial):
     which is the same reason the client size is the comparable number."""
     d, dlg = qt_dialog(app)
     assert (dlg.width(), dlg.height()) == (226, 128)
-    for cell, (kind, cls, x, y, w, h) in zip(d.cells, EXPECTED):
+    for cell, (kind, cls, x, y, w, h) in zip(d.cells, EXPECTED, strict=False):
         widget = dlg._widgets[id(cell)]
         assert cell.kind == kind
         assert isinstance(widget, cls), f"{kind} became a {type(widget).__name__}"
@@ -273,7 +275,7 @@ def test_ok_is_the_default_button(app, real_arial):
     """Asserted rather than assumed: `QPushButton` has `autoDefault` in a dialog, so
     it is easy to *believe* Return works. ij1 binds Return to OK explicitly
     (`:1781-1785`), and this pins that PyFiji's does too."""
-    d, dlg = qt_dialog(app)
+    _d, dlg = qt_dialog(app)
     assert dlg._ok.isDefault()
     assert dlg._ok.text() == gd.OK_LABEL
 
@@ -283,7 +285,7 @@ def test_the_background_is_left_to_the_platform(app, real_arial):
     `GenericDialog` only assigns it under `Prefs.blackCanvas`, which this team does
     not set. So neither AWT nor PyFiji picks a colour, and a forced literal RGB here
     would replace a value that tracks the user's theme with one that does not."""
-    d, dlg = qt_dialog(app)
+    _d, dlg = qt_dialog(app)
     assert not dlg.autoFillBackground()
     assert dlg.styleSheet() == ""
 
@@ -355,8 +357,8 @@ def test_closing_the_window_is_a_cancel(app, real_arial):
 
 
 def _key(key, mods=Qt.NoModifier):
-    from PySide6.QtGui import QKeyEvent
     from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QKeyEvent
     return QKeyEvent(QEvent.KeyPress, key, mods)
 
 
@@ -722,8 +724,8 @@ def test_browse_opens_a_directory_chooser_titled_the_way_ij1_titles_it(
 
     monkeypatch.setattr(gdui.QFileDialog, "getExistingDirectory",
                         staticmethod(fake))
-    panel = [c for c in d.cells if c.kind == "Panel" and c.children
-             and c.children[-1].browse is not None][0]
+    panel = next(c for c in d.cells if c.kind == "Panel" and c.children
+             and c.children[-1].browse is not None)
     dlg._widgets[id(panel.children[-1])].click()
     assert calls == [("Select Dir", import_dir())]
     assert dlg._widgets[id(d.string_field[0])].text() == "E:/chosen"
@@ -735,8 +737,8 @@ def test_browse_leaves_the_field_alone_when_the_chooser_is_cancelled(
     d, dlg = import_qt(app)
     monkeypatch.setattr(gdui.QFileDialog, "getExistingDirectory",
                         staticmethod(lambda *a: ""))
-    panel = [c for c in d.cells if c.kind == "Panel" and c.children
-             and c.children[-1].browse is not None][0]
+    panel = next(c for c in d.cells if c.kind == "Panel" and c.children
+             and c.children[-1].browse is not None)
     dlg._widgets[id(panel.children[-1])].click()
     assert dlg._widgets[id(d.string_field[0])].text() == import_dir()
 
@@ -756,9 +758,9 @@ def test_help_hands_the_url_to_the_shell_and_makes_no_request(app, real_arial):
     from pyfiji.ij1 import folder_opener, outside
 
     d, dlg = import_qt(app)
-    help_button = [w for c in _every(d.cells)
+    help_button = next(w for c in _every(d.cells)
                    if c.kind == "Button" and c.text == gd.HELP_LABEL
-                   for w in [dlg._widgets[id(c)]]][0]
+                   for w in [dlg._widgets[id(c)]])
     help_button.click()
     handoff, = outside.HANDOFFS
     assert handoff.argv == ("rundll32", "url.dll,FileProtocolHandler", folder_opener.HELP_URL)
@@ -828,7 +830,7 @@ def test_the_import_command_runs_end_to_end_through_the_installed_application(
     that skipped the one field inside a panel. A test that builds the dialog itself
     would have missed all three.
     """
-    from pyfiji.ij1 import executer, folder_opener, prefs
+    from pyfiji.ij1 import executer, prefs
     from pyfiji.ui import generic_dialog as gdui_mod
     from pyfiji.ui.main_window import MainWindow
 
@@ -902,8 +904,8 @@ def file_field_dialog(app, label="Mapping JSON file:", default="D:/runs/spots.js
 
 def browse_button(d, dlg):
     """The `Browse` widget — found by `Cell.browse`, so OK/Cancel cannot match."""
-    panel = [c for c in d.cells if c.kind == "Panel" and c.children
-             and c.children[-1].browse is not None][0]
+    panel = next(c for c in d.cells if c.kind == "Panel" and c.children
+             and c.children[-1].browse is not None)
     return dlg._widgets[id(panel.children[-1])]
 
 

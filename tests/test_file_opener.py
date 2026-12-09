@@ -39,13 +39,15 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-from pyfiji.ij1 import file_info as fi_module                     # noqa: E402
-from pyfiji.ij1 import file_opener, image_reader                  # noqa: E402
-from pyfiji.ij1.file_info import FileInfo                         # noqa: E402
-from pyfiji.ij1.ij import IJ                                      # noqa: E402
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus  # noqa: E402
-from pyfiji.ij1.image_reader import ImageReader                   # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                   # noqa: E402
+from pyfiji.ij1 import (
+    file_info as fi_module,
+    file_opener,
+    image_reader,
+)
+from pyfiji.ij1.file_info import FileInfo
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import GRAY8, ImagePlus
+from pyfiji.ij1.image_reader import ImageReader
 
 IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
        / "ImageJ-1.54p" / "ij")
@@ -396,7 +398,7 @@ def test_a_file_type_with_no_case_answers_null_rather_than_raising():
     """
     fi = FileInfo(width=2, height=2, file_type=99)
     assert read(fi, bytes(16))[0] is None
-    with pytest.raises(ValueError, match="fi.fileType=99"):
+    with pytest.raises(ValueError, match=r"fi.fileType=99"):
         file_opener.FileOpener(fi).open(False)
 
 

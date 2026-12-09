@@ -15,9 +15,9 @@ import pytest
 
 import benchmarks.macro_corpus as _mc
 from benchmarks.macro_corpus import (
-    MACROS,
     _LOG_CAPTURE,
     _MACRO_ERRORS,
+    MACROS,
     ensure_headless_pyfiji,
     format_markdown_summary,
     main as corpus_main,

@@ -32,13 +32,20 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (executer, gel_analyzer, generic_dialog,    # noqa: E402
-                        macro, prefs, roi as roi_module, simple_commands,
-                        stack_inserter)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    gel_analyzer,
+    generic_dialog,
+    macro,
+    prefs,
+    roi as roi_module,
+    simple_commands,
+    stack_inserter,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
 
 ROWS = {r["label"]: r for r in cs.effects()}
 
@@ -162,7 +169,7 @@ def test_there_is_no_split_any_more_and_the_table_that_held_it_is_gone():
         "GAPS names three rows that now run, kept so the tests that drove them still can")
     assert not set(gel_analyzer.MENU_ROWS) & set(executer.MECHANISM_GAPS)
     for label in gel_analyzer.MENU_ROWS:
-        factory, arg = executer.COMMANDS[label]
+        factory, _arg = executer.COMMANDS[label]
         assert factory is gel_analyzer.GelAnalyzer, label
         assert executer.is_built(factory, label), label
 
@@ -222,7 +229,7 @@ def test_the_other_three_gaps_recorded_no_observable_on_either_specimen():
         assert row["tier"] == "invariant", label
 
 
-@pytest.mark.parametrize("label,arg", GAPS + (LANDED,))
+@pytest.mark.parametrize("label,arg", (*GAPS, LANDED))
 def test_all_four_rows_still_land_on_the_same_six_line_method(label, arg, staged, capsys):
     """**The finding, driven rather than argued — and the fix is what made it checkable.**
 

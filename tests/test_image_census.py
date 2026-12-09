@@ -27,14 +27,13 @@ FOUR TIERS
 from __future__ import annotations
 
 import csv
-import io
 import pathlib
 import sys
 
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import image_census as ic                                         # noqa: E402
+import image_census as ic
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 INSTRUMENT = REPO / "tools" / "image_census.js"
@@ -42,7 +41,7 @@ HARNESS = REPO / "tools" / "command_effects.js"
 
 
 def source() -> str:
-    return io.open(INSTRUMENT, encoding="utf-8").read()
+    return open(INSTRUMENT, encoding="utf-8").read()
 
 
 # ------------------------------------------------------------------ tier 1: the ruling holds
@@ -117,7 +116,7 @@ def test_the_guard_drop_is_refused_in_the_only_direction_that_could_contradict_i
 def test_the_guard_this_refusal_is_about_still_exists_in_the_harness():
     """The refusal is *about* `command_effects.js:856`'s `type != RECTANGLE` guard. If that guard
     is ever removed the refusal becomes a statement about code that is not there."""
-    src = io.open(HARNESS, encoding="utf-8").read()
+    src = open(HARNESS, encoding="utf-8").read()
     assert "roi.getType() !== Roi.RECTANGLE" in src, \
         "the guard #173 refused dropping is gone; the refusal needs re-reading, not keeping"
 
@@ -148,7 +147,7 @@ def test_the_leaks_blast_radius_is_read_off_the_corpus_and_not_asserted():
     """`LEAK_ROWS` is what makes the leak a cost rather than a curiosity, so it must be derivable.
     Row 0 of the reference is its own control, which is why the arithmetic is not `424 - 245`."""
     corpus = list(csv.DictReader(
-        io.open(REPO / "docs" / "wayfinder" / ic.CORPUS, encoding="utf-8"), delimiter="\t"))
+        open(REPO / "docs" / "wayfinder" / ic.CORPUS, encoding="utf-8"), delimiter="\t"))
     i = [n for n, r in enumerate(corpus) if r["label"] == "Overlay Options..."]
     assert i == [ic.LEAK_FROM], f"Overlay Options... is at {i}, pinned at {ic.LEAK_FROM}"
     assert len(corpus) - ic.LEAK_FROM - 1 == ic.LEAK_ROWS
@@ -170,7 +169,7 @@ def test_the_widening_cannot_spell_the_next_keys_marker():
     # And no committed cell contains the separator the reference's own encoder uses.
     for launch, rows in ic.tables().items():
         for row in rows:
-            for term in ic.WIDENED + ("ovllab",):
+            for term in (*ic.WIDENED, "ovllab"):
                 assert "; " not in row[term], \
                     f"{launch} {row['label']!r}: {term} holds the reference's separator"
 
@@ -179,9 +178,9 @@ def test_the_four_new_keys_are_named_and_none_of_them_is_in_the_harness_yet():
     """The keys are specified here and landed by #202. If one of them turns up in
     `command_effects.js`'s `KEYS` without this module noticing, the census and the harness have
     forked and `image_census.py --check` is measuring something the reference no longer needs."""
-    src = io.open(HARNESS, encoding="utf-8").read()
+    src = open(HARNESS, encoding="utf-8").read()
     keys_block = src.split("var KEYS = [", 1)[1].split("];", 1)[0]
-    for term, key in ic.KEY_NAMES.items():
+    for _term, key in ic.KEY_NAMES.items():
         assert f'"{key}"' not in keys_block, \
             f"{key!r} is already in the harness's KEYS; #173's pricing needs re-reading"
     assert keys_block.count('"') // 2 == 42, \

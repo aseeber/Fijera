@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import ast
 import os
-from pathlib import Path
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 import pytest

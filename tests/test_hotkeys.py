@@ -54,15 +54,26 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import itertools
 
-from pyfiji import fiji_hooks                                      # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (executer, fonts, generic_dialog, hotkeys,  # noqa: E402
-                        macro, menus, prefs, text_window, window_organizer,
-                        writer, z_projector)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
+from pyfiji import fiji_hooks
+from pyfiji.ij1 import (
+    executer,
+    fonts,
+    generic_dialog,
+    hotkeys,
+    macro,
+    menus,
+    prefs,
+    text_window,
+    window_organizer,
+    writer,
+    z_projector,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
 
 #: The mechanism `List Commands` refused on until
 #: [#493](https://github.com/aseeber/PyFiji/issues/493) retired it. **Spelled in halves**,
@@ -333,7 +344,7 @@ def test_the_offered_list_is_sorted_the_way_ij1_sorts_it():
     `test_the_removed_shortcut_is_decided_by_this_sort` below, where the ordering picks a row.
     """
     offered = hotkeys.get_all_commands()
-    for earlier, later in zip(offered, offered[1:]):
+    for earlier, later in itertools.pairwise(offered):
         assert earlier.upper() <= later.upper() or earlier.lower() <= later.lower(), (
             earlier, later)
     assert len(offered) == len(set(offered)), "a Hashtable's keys, so no duplicates"
@@ -794,7 +805,7 @@ def test_the_censuss_four_receipts_are_what_install_plugin_writes():
     port copied — and it is the hardest of the four to get right: `[9]` is `:1523`'s
     bracket arm, which only fires for a non-function key with a known code.
     """
-    (before_n, before), (after_n, after) = census_shortcuts()
+    (before_n, before), (after_n, _after) = census_shortcuts()
     assert (before_n, after_n) == (4, 3)
     assert the_teams_four() == before
     assert before[-1] == 'h,"*recent commands[9]",fiji.util.Recent_Commands'

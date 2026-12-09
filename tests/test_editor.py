@@ -31,16 +31,23 @@ import pytest
 from PySide6.QtGui import QTextCursor
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
-import mechanism_reach                                             # noqa: E402
-import port_barrier                                                # noqa: E402
-import silent_arms                                                 # noqa: E402
+import command_survey as cs
+import mechanism_reach
+import port_barrier
+import silent_arms
 
-from pyfiji.ij1 import (commands, compiler, editor, executer,      # noqa: E402
-                        macro, new_plugin, open_dialog, text_window)
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
-from pyfiji.ui.editor import Editor                                # noqa: E402
+from pyfiji.ij1 import (
+    commands,
+    compiler,
+    editor,
+    executer,
+    macro,
+    new_plugin,
+    open_dialog,
+    text_window,
+)
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.editor import Editor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 

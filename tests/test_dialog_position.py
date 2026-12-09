@@ -34,7 +34,7 @@ def rows(name):
     """One reference TSV as a list of dicts, keyed by its own header."""
     lines = (WAYFINDER / name).read_text(encoding="utf-8").splitlines()
     header = lines[0].split("\t")
-    return [dict(zip(header, line.split("\t"))) for line in lines[1:]]
+    return [dict(zip(header, line.split("\t"), strict=False)) for line in lines[1:]]
 
 
 def parse_rect(text):

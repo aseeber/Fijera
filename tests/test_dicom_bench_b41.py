@@ -16,8 +16,9 @@ TOOLS_DIR = REPO_ROOT / "tools"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from benchmarks import api_bench  # noqa: E402
-import dicom_dictionary  # noqa: E402
+import dicom_dictionary
+
+from benchmarks import api_bench
 
 B40_BENCH_NAMES = (
     "optical_flow",

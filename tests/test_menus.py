@@ -67,7 +67,6 @@ import collections
 import csv
 import hashlib
 import inspect
-import io
 import json
 import ntpath
 import pathlib
@@ -77,62 +76,157 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (about_box, analyzer, appearance_options, arrow_tool_options,
-                        avi_reader, avi_writer,
-                        background_subtracter,
-                        batch_converter, batch_measure,
-                        batch_processor, benchmark, binary, binner, browser_launcher,
-                        calibration_bar, calibrator, canvas_resizer, channel_arranger,
-                        channel_splitter,
-                        channels, circular_roi_maker,
-                        clipboard, color_picker, color_thresholder, colors,
-                        composite_converter, coordinates,
-                        command_finder, command_lister, commands, compiler,
-                        contrast_adjuster, contrast_enhancer,
-                        control_panel, convolver, edm,
-                        distribution,
-                        event_listener, executer, fft, fft_custom_filter, fft_filter,
-                        fft_math,
-                        file_info_virtual_stack, filler, filters, filters3d,
-                        fitter, image_info, image_properties, roi_manager, screen_grabber,
-                        images_to_stack, next_image_opener, shadows,
-                        stack_inserter, stack_maker,
-                        stack_writer, sync_windows, text_writer,
-                        fractal_box_counter, frame_commands, gaussian_blur_3d, gel_analyzer,
-                        grid, grouped_z_projector, histogram,
-                        hyper_stack_maker, lut_viewer,
-                        hyper_stack_converter, hyper_stack_reducer,
-                        rgb_stack_converter,
-                        hotkeys, image_math, imagej, imagej_updater, java_properties,
-                        list_virtual_stack,
-                        lut_applier, lut_editor,
-                        line_graph_analyzer,
-                        line_width_adjuster,
-                        lut_loader, macro_installer, macro_runner, measurements_writer,
-                        memory, memory_monitor, menus,
-                        montage_maker,
-                        new_plugin, options, orthogonal_views, paste_controller,
-                        plugin_installer, point_tool_options, proxy_settings, recorder,
-                        rect_tool_options,
-                        overlay_commands, overlay_labels, particle_analyzer, prefs,
-                        printer, profiler, projector, rank_filters, raw, resizer,
-                        roi_defaults_dialog,
-                        roi_enlarger, roi_scaler, roi_writer, rotator, salt_and_pepper,
-                        scale_bar, scale_dialog, scaler, selection, slicer, specify_roi,
-                        startup, straightener,
-                        simple_commands, stack_combiner, stack_editor, stack_labeler,
-                        stack_plotter,
-                        stack_reducer,
-                        stack_reverser,
-                        stack_statistics,
-                        substack_maker,
-                        surface_plotter,
-                        text_file_reader, text_reader,
-                        thread_lister, threshold_adjuster, thresholder, transformer,
-                        translator, unsharp_mask, wand_tool_options,
-                        window_organizer,
-                        writer, xy_coordinates, xy_reader, xy_writer, z_axis_profiler,
-                        zoom)
+from pyfiji.ij1 import (
+    about_box,
+    analyzer,
+    appearance_options,
+    arrow_tool_options,
+    avi_reader,
+    avi_writer,
+    background_subtracter,
+    batch_converter,
+    batch_measure,
+    batch_processor,
+    benchmark,
+    binary,
+    binner,
+    browser_launcher,
+    calibration_bar,
+    calibrator,
+    canvas_resizer,
+    channel_arranger,
+    channel_splitter,
+    channels,
+    circular_roi_maker,
+    clipboard,
+    color_picker,
+    color_thresholder,
+    colors,
+    command_finder,
+    command_lister,
+    commands,
+    compiler,
+    composite_converter,
+    contrast_adjuster,
+    contrast_enhancer,
+    control_panel,
+    convolver,
+    coordinates,
+    distribution,
+    edm,
+    event_listener,
+    executer,
+    fft,
+    fft_custom_filter,
+    fft_filter,
+    fft_math,
+    file_info_virtual_stack,
+    filler,
+    filters,
+    filters3d,
+    fitter,
+    fractal_box_counter,
+    frame_commands,
+    gaussian_blur_3d,
+    gel_analyzer,
+    grid,
+    grouped_z_projector,
+    histogram,
+    hotkeys,
+    hyper_stack_converter,
+    hyper_stack_maker,
+    hyper_stack_reducer,
+    image_info,
+    image_math,
+    image_properties,
+    imagej,
+    imagej_updater,
+    images_to_stack,
+    java_properties,
+    line_graph_analyzer,
+    line_width_adjuster,
+    list_virtual_stack,
+    lut_applier,
+    lut_editor,
+    lut_loader,
+    lut_viewer,
+    macro_installer,
+    macro_runner,
+    measurements_writer,
+    memory,
+    memory_monitor,
+    menus,
+    montage_maker,
+    new_plugin,
+    next_image_opener,
+    options,
+    orthogonal_views,
+    overlay_commands,
+    overlay_labels,
+    particle_analyzer,
+    paste_controller,
+    plugin_installer,
+    point_tool_options,
+    prefs,
+    printer,
+    profiler,
+    projector,
+    proxy_settings,
+    rank_filters,
+    raw,
+    recorder,
+    rect_tool_options,
+    resizer,
+    rgb_stack_converter,
+    roi_defaults_dialog,
+    roi_enlarger,
+    roi_manager,
+    roi_scaler,
+    roi_writer,
+    rotator,
+    salt_and_pepper,
+    scale_bar,
+    scale_dialog,
+    scaler,
+    screen_grabber,
+    selection,
+    shadows,
+    simple_commands,
+    slicer,
+    specify_roi,
+    stack_combiner,
+    stack_editor,
+    stack_inserter,
+    stack_labeler,
+    stack_maker,
+    stack_plotter,
+    stack_reducer,
+    stack_reverser,
+    stack_statistics,
+    stack_writer,
+    startup,
+    straightener,
+    substack_maker,
+    surface_plotter,
+    sync_windows,
+    text_file_reader,
+    text_reader,
+    text_writer,
+    thread_lister,
+    threshold_adjuster,
+    thresholder,
+    transformer,
+    translator,
+    unsharp_mask,
+    wand_tool_options,
+    window_organizer,
+    writer,
+    xy_coordinates,
+    xy_reader,
+    xy_writer,
+    z_axis_profiler,
+    zoom,
+)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -1292,7 +1386,7 @@ def test_the_index_mechanism_is_scoped_to_plugins_and_the_reason_is_measured():
     # and the loss question is asked of the whole class path, because the measurement has
     # no jar for these rows -- the `jar` column is empty for all 52.
     assert set(measured) <= set(install_drift.index_declares(str(FIJI_APP)))
-    with io.open(WAYFINDER / "command-inventory.tsv", encoding="utf-8", newline="") as f:
+    with open(WAYFINDER / "command-inventory.tsv", encoding="utf-8", newline="") as f:
         rows = [r for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
                 if r["entry"].startswith("command:")]
     assert {r["jar"] for r in rows} == {""}, "the empty column that forces the asymmetry"
@@ -1429,7 +1523,7 @@ def test_a_lut_directory_with_no_lut_files_still_gains_the_separator(tmp_path):
     prefs.reset()
     prefs.set_home_dir(str(tmp_path))
     assert menus.menu_rows("Image > Lookup Tables") == \
-        menus.menu_rows("Image > Lookup Tables")[:15] + ["-"]
+        [*menus.menu_rows("Image > Lookup Tables")[:15], "-"]
     prefs.reset()
     # No `luts/` at all: the `path==null`/`!exists()` returns at `:494` and `:499` fire
     # first, so there is no separator either.
@@ -1569,9 +1663,7 @@ def test_the_startup_macro_ladder_that_finds_fijis_file_is_toolbars_and_not_menu
     assert menus.install_startup_macro_set() is None, "ij1's ladder cannot find .fiji.ijm"
     assert menus.menu_rows("Plugins > Macros") == props_rows
     toolbar.restore_tools()
-    assert menus.menu_rows("Plugins > Macros") == props_rows + [
-        "Set Drawing Color...", "-", "About Startup Macros...",
-        "Save As JPEG... [j]", "Save Inverted FITS"]
+    assert menus.menu_rows("Plugins > Macros") == [*props_rows, "Set Drawing Color...", "-", "About Startup Macros...", "Save As JPEG... [j]", "Save Inverted FITS"]
     prefs.reset()
 
 
@@ -1715,9 +1807,9 @@ def test_installing_a_second_macro_set_replaces_the_first_rows(tmp_path):
     props_rows = menus.menu_rows("Plugins > Macros")
     assert len(props_rows) == mi.MACROS_MENU_COMMANDS
     mi.install('macro "First" {}')
-    assert menus.menu_rows("Plugins > Macros") == props_rows + ["First"]
+    assert menus.menu_rows("Plugins > Macros") == [*props_rows, "First"]
     mi.install('macro "Second" {}')
-    assert menus.menu_rows("Plugins > Macros") == props_rows + ["Second"]
+    assert menus.menu_rows("Plugins > Macros") == [*props_rows, "Second"]
     prefs.reset()
 
 
@@ -1851,13 +1943,13 @@ def test_the_checkbox_state_follows_the_preference_into_the_tree():
     hard-coding the measured `false`."""
     from pyfiji.ij1 import imagej
     prefs.reset()
-    autorun = [i for p, i in menus.menu_bar().leaves() if i.label == "Autorun Examples"][0]
+    autorun = next(i for p, i in menus.menu_bar().leaves() if i.label == "Autorun Examples")
     assert autorun.state is False
     imagej.item_state_changed("Autorun Examples", True)
     # `Help ▸ Refresh Menus` is a rebuild, not a patch (`reset_menu_bar` is
     # `Menus.java:99-107`), and rebuilding is the only thing that re-reads the field.
     menus.reset_menu_bar()
-    autorun = [i for p, i in menus.menu_bar().leaves() if i.label == "Autorun Examples"][0]
+    autorun = next(i for p, i in menus.menu_bar().leaves() if i.label == "Autorun Examples")
     assert autorun.state is True
     prefs.reset()
 
@@ -1924,8 +2016,8 @@ def test_is_tool_needs_both_halves_of_its_and(tmp_path):
     prefs.reset()
     menus.menu_bar()
     props_rows = menus.menu_rows("Plugins > Macros")
-    rows, count = mi.install('macro "Circle Tool" {}\nmacro "Pencil Tool Selected" {}')
-    assert menus.menu_rows("Plugins > Macros") == props_rows + ["Circle Tool"]
+    _rows, count = mi.install('macro "Circle Tool" {}\nmacro "Pencil Tool Selected" {}')
+    assert menus.menu_rows("Plugins > Macros") == [*props_rows, "Circle Tool"]
     assert count == 2, "both are counted; only one is shown"
     prefs.reset()
 
@@ -2013,7 +2105,7 @@ def jar_listing():
     rows = [line.rstrip("\n").split("\t")
             for line in path.read_text(encoding="utf-8").splitlines()]
     assert rows[0] == ["kind", "jar", "arm", "menu", "label", "class"]
-    return [dict(zip(rows[0], r)) for r in rows[1:]]
+    return [dict(zip(rows[0], r, strict=False)) for r in rows[1:]]
 
 
 def test_the_measured_jar_listing_reconciles_398_lines_to_384_rows():
@@ -2392,7 +2484,7 @@ def test_install_macros_is_transcribed_and_not_called():
                                        .endswith("_") else "")
                  for name in _macro_files_of(FIJI_APP)]
     assert sum(1 for label in untrimmed if label in measured) == 24
-    absent = [n for n, label in zip(_macro_files_of(FIJI_APP), untrimmed)
+    absent = [n for n, label in zip(_macro_files_of(FIJI_APP), untrimmed, strict=False)
               if label not in measured]
     assert len(absent) == 8 and all(n.endswith(".txt") for n in absent), absent
     prefs.reset()
@@ -2556,10 +2648,9 @@ def popup_macro_text(labels=None, name="Popup Menu"):
     screen. Fiji's call spans four lines (`StartupMacros.fiji.ijm:63-66`) and so does this.
     """
     labels = measured_popup() if labels is None else labels
-    items = ",\n    ".join('"%s"' % label for label in labels)
-    return ('var pmCmds = newMenu("%s",\n    newArray(%s));\n\n'
-            'macro "%s" {\n    cmd = getArgument();\n    run(cmd);\n}\n'
-            % (name, items, name))
+    items = ",\n    ".join(f'"{label}"' for label in labels)
+    return (f'var pmCmds = newMenu("{name}",\n    newArray({items}));\n\n'
+            f'macro "{name}" {{\n    cmd = getArgument();\n    run(cmd);\n}}\n')
 
 
 def test_the_props_popup_family_is_read_by_a_method_of_its_own():
@@ -2741,8 +2832,7 @@ def test_a_newMenu_by_another_name_leaves_the_popup_alone():
     preferences. Asserted here rather than worked around, because it is the one wall a
     one-tool macro file hits and the popup claim above it is still true past it.
     """
-    from pyfiji.ij1 import macro_installer as mi
-    from pyfiji.ij1 import toolbar as ij1_toolbar
+    from pyfiji.ij1 import macro_installer as mi, toolbar as ij1_toolbar
     menus.install_popup_menu()
     ij1_toolbar.reset_slots()
     text = ('var stacks = newMenu("Stacks Menu Tool", newArray("Add Slice"));\n'
@@ -2833,7 +2923,7 @@ def test_fijis_own_macro_file_declares_the_measured_popup():
 # redaction is the half where getting it wrong publishes a teammate's drive.
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey                                            # noqa: E402
+import command_survey
 
 #: The measurement's **menu-bar** rows, structure included: 1265 = 1057 leaves + 108 submenu
 #: titles + 100 separators, the popup's 13 excluded. Every other constant in this file is over
@@ -4448,7 +4538,7 @@ def test_the_comparison_fails_on_a_dropped_row_an_invented_one_and_a_swap(app):
     assert [r["path"] for r in dropped.missing if r["path"] == "Image > Crop"]
 
     extra = dict(rows[at], path="Image > Cropp", label="Cropp")
-    invented = command_survey.compare_trees(ref, rows[:at] + [extra] + rows[at:])
+    invented = command_survey.compare_trees(ref, [*rows[:at], extra, *rows[at:]])
     assert [r["path"] for r in invented.invented] == ["Image > Cropp"]
 
     swapped = list(rows)
@@ -11395,13 +11485,15 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # seventeenth emptied it: `len(MENU_GAPS)` is 0, the identity still holds, and it holds
     # over a departure whose reason — *the project changed its mind* — is the seventh and
     # the only one that is not about ij1, about the port, or about somebody's reading.
-    assert sum(1 for r in backlog if r["klass"] == hub) == 0 == len(simple_commands.MENU_GAPS)
+    assert sum(1 for r in backlog if r["klass"] == "ij.plugin.SimpleCommands") == 0 == len(
+        simple_commands.MENU_GAPS
+    )
     # The other twenty are registered and running, which is the half the backlog cannot
     # show -- asserted here so the pair of numbers above is a partition of the 24 and not a
     # shrinkage. Twelve of them predate #516; the identity has held through every one of the
     # twelve landings.
-    assert (sum(1 for r in backlog if r["klass"] == hub) + len(simple_commands.BUILT_LABELS)
-            == 24)
+    assert (sum(1 for r in backlog if r["klass"] == "ij.plugin.SimpleCommands")
+            + len(simple_commands.BUILT_LABELS) == 24)
     # And that the sharing is symmetric, which is what makes `shares_with` usable as a queue:
     # if A shares a class with B then B shares one with A, so a ticket reading either row of the
     # pair sees the other.

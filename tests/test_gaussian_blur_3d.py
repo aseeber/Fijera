@@ -52,10 +52,9 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import gaussian_blur_3d_survey as sv                               # noqa: E402
+import gaussian_blur_3d_survey as sv
 
-from pyfiji.ij1 import (executer, gaussian_blur, gaussian_blur_3d,  # noqa: E402
-                        image_stack)
+from pyfiji.ij1 import executer, gaussian_blur, gaussian_blur_3d, image_stack
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -158,7 +157,7 @@ def _differing(reference):
     for row in reference:
         try:
             answers = sv.case_answers(row)
-        except Exception as exc:                               # noqa: BLE001
+        except Exception as exc:
             answers = {"outcome": "THREW", "exception": f"{type(exc).__name__}: {exc}"}
             sv._CASES[sv.case_key(row)] = answers
         if answers["outcome"] != row["outcome"]:

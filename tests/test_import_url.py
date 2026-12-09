@@ -32,15 +32,14 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
-import samples_survey as ss                                        # noqa: E402
-import url_open_survey as us                                       # noqa: E402
+import command_survey as cs
+import samples_survey as ss
+import url_open_survey as us
 
-from pyfiji.ij1 import (executer, generic_dialog, image_plus, macro,   # noqa: E402
-                        opener, prefs, url_opener)
-from pyfiji.ij1.ij import IJ, URL2                                  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed               # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                 # noqa: E402
+from pyfiji.ij1 import executer, generic_dialog, image_plus, macro, opener, prefs, url_opener
+from pyfiji.ij1.ij import IJ, URL2
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 #: The row, as the command table and the reference both name it.
 LABEL = "URL..."

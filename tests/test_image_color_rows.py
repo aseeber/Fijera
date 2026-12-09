@@ -42,15 +42,24 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
-import mechanism_reach as mr                                       # noqa: E402
+import command_survey as cs
+import mechanism_reach as mr
 
-from pyfiji.ij1 import (channel_arranger, channel_splitter, channels,   # noqa: E402
-                        color_picker, composite_image, executer, filters3d,
-                        image_stack, lut_viewer, macro, rgb_stack_converter)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus      # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
+from pyfiji.ij1 import (
+    channel_arranger,
+    channel_splitter,
+    channels,
+    color_picker,
+    composite_image,
+    executer,
+    filters3d,
+    image_stack,
+    lut_viewer,
+    macro,
+    rgb_stack_converter,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
 
 ROWS = {r["label"]: r for r in cs.effects()}
 
@@ -309,7 +318,7 @@ def test_keep_source_decides_whether_the_stack_you_handed_in_survives():
     channels_eaten = channel_splitter.split_rgb_stack(eaten, False)
     assert eaten.size() == 0, "emptied from the front, one slice per iteration"
     assert [c.size() for c in channels_eaten] == [4, 4, 4]
-    for kept_channel, eaten_channel in zip(channels_kept, channels_eaten):
+    for kept_channel, eaten_channel in zip(channels_kept, channels_eaten, strict=False):
         for n in range(1, 5):
             assert np.array_equal(kept_channel.get_pixels(n),
                                   eaten_channel.get_pixels(n)), (
@@ -882,8 +891,8 @@ def test_the_converters_three_live_arms_end_at_two_places_and_one_of_them_is_sha
     unlocking cleanly, matching the composite arm (`Stack to RGB`).
     """
     from pyfiji.ij1 import image_plus
-    from pyfiji.ij1.window_manager import WindowManager
     from pyfiji.ij1.image_plus import GRAY16
+    from pyfiji.ij1.window_manager import WindowManager
 
     shown = []
     monkeypatch.setattr(image_plus, "show_listener", shown.append)
@@ -908,8 +917,8 @@ def test_the_converters_second_guard_refuses_a_32_bit_stack():
     16-bit. Both specimens fail the *first* guard, so this one has never been measured, and
     it is transcribed because it is two lines and the alternative is a silent fall-through
     into an arm that would build nonsense."""
-    from pyfiji.ij1.window_manager import WindowManager
     from pyfiji.ij1.image_plus import GRAY32
+    from pyfiji.ij1.window_manager import WindowManager
 
     imp = ImagePlus("f", np.zeros((1, 3, 1, 4, 4), dtype=np.float32), GRAY32)
     WindowManager.set_current_image(imp)

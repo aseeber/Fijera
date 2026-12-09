@@ -29,15 +29,28 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
 
-import command_survey as cs  # noqa: E402
+import itertools
 
-from pyfiji.ij1 import about_box, fonts, gui, image_window, ij as ij_module  # noqa: E402
-from pyfiji.ij1 import imagej_updater, menus, text_roi  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
-from pyfiji.ij1.executer import COMMANDS, MECHANISM_GAPS, NO_FAITHFUL_FORM  # noqa: E402
-from pyfiji.ij1.executer import NeedsMechanism  # noqa: E402
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
+import command_survey as cs
+
+from pyfiji.ij1 import (
+    about_box,
+    fonts,
+    gui,
+    ij as ij_module,
+    image_window,
+    imagej_updater,
+    menus,
+    text_roi,
+)
+from pyfiji.ij1.executer import (
+    COMMANDS,
+    MECHANISM_GAPS,
+    NO_FAITHFUL_FORM,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 WAYFINDER = ROOT / "docs" / "wayfinder"
@@ -472,7 +485,7 @@ def test_the_plan_is_seven_entries_and_the_gaps_are_one_45_and_a_run_of_27s():
     assert baselines == [60, 105, 132, 159, 186, 213, 416]
     # The run is over the five `CENTER` lines, so four gaps of 27 between six baselines,
     # and the 45 is the one that separates `LARGE_FONT`'s line from the rest.
-    assert [b - a for a, b in zip(baselines[1:-2], baselines[2:-1])] == [27, 27, 27, 27]
+    assert [b - a for a, b in itertools.pairwise(baselines[1:-1])] == [27, 27, 27, 27]
     assert baselines[1] - baselines[0] == 45
     assert baselines[-1] == 426 - 10
 
@@ -509,11 +522,11 @@ def test_five_of_the_seven_boxes_reproduce_the_cell_exactly():
     plan = plan_for_the_cell()
     recorded = cell_boxes()
     reproduced = []
-    for (index, x, baseline, size, just), cell in zip(plan, recorded):
+    for (index, x, baseline, size, just), cell in zip(plan, recorded, strict=False):
         if IJ1_TEXT[index] is None or size == about_box.LARGE_FONT:
             continue
         bounds = about_box.text_roi_bounds(IJ1_TEXT[index], x, baseline, size, just)
-        assert "%d,%d,%d,%d" % bounds == cell, (index, IJ1_TEXT[index])
+        assert "{:d},{:d},{:d},{:d}".format(*bounds) == cell, (index, IJ1_TEXT[index])
         reproduced.append(index)
     assert reproduced == [1, 2, 3, 4, 6]
 

@@ -24,8 +24,7 @@ import threading
 
 import pytest
 
-from pyfiji.ij1 import generic_dialog as gd
-from pyfiji.ij1 import macro
+from pyfiji.ij1 import generic_dialog as gd, macro
 
 WAYFINDER = pathlib.Path(__file__).resolve().parents[1] / "docs" / "wayfinder"
 
@@ -287,7 +286,7 @@ def test_the_window_insets_are_windows_grown_by_ten_a_side():
     """`getInsets()` is `super.getInsets()` plus 10 (`GenericDialog.java:1820-1823`),
     and `super`'s is the bare `java.awt.Dialog`'s — measured 31,8,8,8 — which gives
     the measured 41,18,18,18. The one piece of the frame ij1 owns."""
-    bare = [r for r in _peer_rows() if r["kind"] == "Dialog"][0]
+    bare = next(r for r in _peer_rows() if r["kind"] == "Dialog")
     assert gd.DIALOG_INSETS == (int(bare["prefW"]), int(bare["prefH"]),
                                 int(bare["minW"]), int(bare["minH"]))
     assert gd.GenericDialog.window_insets() == (41, 18, 18, 18)
@@ -312,7 +311,7 @@ def test_every_component_lands_where_fiji_put_it():
         flat.extend((child, True) for child in cell.children)
     rows = _widget_rows("zprojection")
     assert len(flat) == len(rows)
-    for (cell, nested), want in zip(flat, rows):
+    for (cell, nested), want in zip(flat, rows, strict=False):
         x, y = (cell.x, cell.y) if nested else (cell.x + left, cell.y + top)
         assert (x, y, cell.w, cell.screen_h) == (
             int(want["x"]), int(want["y"]), int(want["w"]), int(want["h"])
@@ -925,7 +924,7 @@ def test_the_import_dialog_matches_fiji_on_every_one_of_its_27_components():
     assert len(got) == len(rows) == 27
 
     top, left, _, _ = d.window_insets()
-    for row, (depth, cell) in zip(rows, got):
+    for row, (depth, cell) in zip(rows, got, strict=False):
         who = f"row {row['idx']} {row['class']} {row['text'][:30]!r}"
         assert int(row["depth"]) == depth, who
         # Depth-0 bounds are in frame coordinates; a child's are inside its panel.

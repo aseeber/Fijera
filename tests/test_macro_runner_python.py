@@ -9,7 +9,6 @@ import pytest
 from pyfiji.ij1 import executer, open_dialog, prefs
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
-from pyfiji.ij1.interpreter import MacroCanceled
 from pyfiji.ij1.macro_runner import Macro_Runner
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager

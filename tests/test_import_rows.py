@@ -35,7 +35,6 @@ WHAT EACH SECTION GRADES
 from __future__ import annotations
 
 import ast
-import io
 import pathlib
 import sys
 
@@ -43,18 +42,27 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (avi_reader, executer, file_info_virtual_stack,      # noqa: E402
-                        list_virtual_stack, lut_loader, macro, prefs,
-                        raw as raw_module,
-                        text_file_reader, text_reader, xy_reader)
-from pyfiji.ij1.file_info import FileInfo                          # noqa: E402
-from pyfiji.ij1.file_saver import FileSaver                        # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                        # noqa: E402
-from pyfiji.ij1.lut import SIZE                                    # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
+from pyfiji.ij1 import (
+    avi_reader,
+    executer,
+    file_info_virtual_stack,
+    list_virtual_stack,
+    lut_loader,
+    macro,
+    prefs,
+    raw as raw_module,
+    text_file_reader,
+    text_reader,
+    xy_reader,
+)
+from pyfiji.ij1.file_info import FileInfo
+from pyfiji.ij1.file_saver import FileSaver
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.lut import SIZE
+from pyfiji.ij1.shortfall import NotTranscribed
 
 ROWS = {r["label"]: r for r in cs.effects()}
 
@@ -275,7 +283,7 @@ def test_the_guard_is_reached_under_every_candidate_charset(tmp_path):
 
 def write(tmp_path, name, text):
     path = tmp_path / name
-    io.open(path, "w", encoding="utf-8", newline="").write(text)
+    open(path, "w", encoding="utf-8", newline="").write(text)
     return path
 
 
@@ -842,7 +850,7 @@ def test_the_four_column_and_header_variants_are_cropped_the_way_ij1_crops_them(
     row, keeping the last.
     """
     body = [f"{i}\t{i}\t{255 - i}\t0" for i in range(SIZE)]
-    path = write(tmp_path, "q.lut", "\n".join(["Index\tR\tG\tB"] + body) + "\n")
+    _path = write(tmp_path, "q.lut", "\n".join(["Index\tR\tG\tB", *body]) + "\n")
     fi = FileInfo(directory=str(tmp_path) + "/", file_name="q.lut",
                   palette=np.zeros((SIZE, 3), dtype=np.uint8))
     assert lut_loader.LutLoader()._open_text_lut(fi) == SIZE
@@ -940,7 +948,6 @@ def test_the_fourth_constructor_is_not_create_and_nine_statements_say_so(app, tm
     absences, because a list of absences cannot tell a constructor that skipped `create` from
     a port that never built those statements.
     """
-    from pyfiji.ij1 import text_window
     from pyfiji.ui.text_window import TextWindow
 
     path = o_tif(tmp_path)
@@ -1021,7 +1028,6 @@ def test_a_file_that_cannot_be_read_leaves_a_window_titled_with_the_empty_string
     Driven at a directory, because a directory is the one path a `read_bytes` refuses on every
     platform and a chooser could really hand over.
     """
-    from pyfiji.ij1 import text_window
     from pyfiji.ij1.window_manager import WindowManager
     from pyfiji.ui.text_window import TextWindow
 
