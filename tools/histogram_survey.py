@@ -229,7 +229,7 @@ def _image(name: str):
     from pyfiji.ij1.calibration import STRAIGHT_LINE
     from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 
-    w, h, n, depth, kind, labels, calibrated = SPECIMENS[name]
+    w, h, n, _depth, kind, labels, calibrated = SPECIMENS[name]
     idx = np.arange(w * h, dtype=np.int64)
     if kind == "byte":
         dtype, image_type = np.uint8, GRAY8
@@ -354,7 +354,7 @@ def _drive_statics(row: dict[str, str]) -> dict:
 
 
 def _drive_door(row: dict[str, str]) -> dict:
-    histogram, macro, IJ = _reset_ambient()
+    _histogram, macro, IJ = _reset_ambient()
     state = dict(part.split("=") for part in row["state"].split("|"))
     _alt, mr, opt = state["alt"] == "1", state["mr"] == "1", state["opt"] == "1"
     imp = _image(row["specimen"])
@@ -389,11 +389,10 @@ def _drive_nodialog(row: dict[str, str]) -> dict:
 
 
 def _drive_setuparm(row: dict[str, str]) -> dict:
-    histogram, macro, IJ = _reset_ambient()
+    histogram, macro, _IJ = _reset_ambient()
     if row["door"] != "setupDialog:160-183":
         return {}
-    from pyfiji.ij1 import ij as ij_module
-    from pyfiji.ij1 import plugin_filter
+    from pyfiji.ij1 import ij as ij_module, plugin_filter
     from pyfiji.ij1.shortfall import NotTranscribed
 
     imp = _image(row["specimen"])
@@ -548,8 +547,7 @@ def _drive_plot(row: dict[str, str]) -> dict:
         return hashlib.sha256(np.asarray(arr, dtype=">i8").tobytes()).hexdigest()[:8]
 
     captions = {
-        "capN": "N: %d" % (st.long_pixel_count if st.long_pixel_count > 0
-                           else st.pixel_count),
+        "capN": f"N: {(st.long_pixel_count if st.long_pixel_count > 0 else st.pixel_count)}",
         "capMin": "Min: " + plot._d2s(st.min),
         "capMean": "Mean: " + plot._d2s(st.mean),
         "capMax": "Max: " + plot._d2s(st.max),
@@ -579,7 +577,7 @@ def _drive_plot(row: dict[str, str]) -> dict:
         # `java.awt.Rectangle.toString`, which the oracle writes through `jstr`. A
         # `Plane` has no `Rectangle`, so the four integers are formatted here — the cell
         # is the frame's geometry and the class name is the oracle's spelling of it.
-        "frame": "java.awt.Rectangle[x=%d,y=%d,width=%d,height=%d]" % plot.frame,
+        "frame": "java.awt.Rectangle[x={},y={},width={},height={}]".format(*plot.frame),
         "col1": plot.col1,
         "col2": plot.col2,
         "row1": plot.row1,

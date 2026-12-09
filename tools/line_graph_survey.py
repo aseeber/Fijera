@@ -278,8 +278,7 @@ def _reset() -> None:
 def image(name: str, spec: dict):
     """The specimen as an `ImagePlus`, thresholded, calibrated and selected."""
     on_path()
-    from pyfiji.ij1 import calibration as cal_module
-    from pyfiji.ij1 import image_processor, roi as roi_module
+    from pyfiji.ij1 import calibration as cal_module, image_processor, roi as roi_module
     from pyfiji.ij1.image_plus import ImagePlus
     from pyfiji.ij1.image_processor import NO_LUT_UPDATE
 

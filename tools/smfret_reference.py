@@ -305,7 +305,7 @@ _END_TO_END_PREDICTIONS: dict[tuple[int, str, str], Prediction] = {
 _END_TO_END_PREDICTIONS.update({
     (stage, "bytes", suffix): _FIT_DIVERGENCE
     for stage, suffix, _why in MANIFEST
-    if suffix not in ("_mapping.json", ".h5", "_mapping_qc_image.tif") + _FIT_INDEPENDENT
+    if suffix not in ("_mapping.json", ".h5", "_mapping_qc_image.tif", *_FIT_INDEPENDENT)
 })
 
 
@@ -565,7 +565,7 @@ VERDICT_COLUMNS = Verdict._fields
 def _tsv(path: pathlib.Path) -> list[dict[str, str]]:
     lines = path.read_text(encoding="utf-8").splitlines()
     head = lines[0].split("\t")
-    return [dict(zip(head, line.split("\t"))) for line in lines[1:] if line]
+    return [dict(zip(head, line.split("\t"), strict=False)) for line in lines[1:] if line]
 
 
 def _solve3(rows: list[list[float]], rhs: list[float]) -> list[float]:

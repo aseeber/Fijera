@@ -40,7 +40,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from pyfiji import fiji_toolset
-from pyfiji.ij1 import imagej, toolbar
+from pyfiji.ij1 import toolbar
 
 REFERENCE = "docs/wayfinder/toolbar-fiji-609x31.png"
 SHEET = "docs/wayfinder/toolbar-pyfiji-vs-fiji.png"
@@ -60,6 +60,7 @@ def render_pyfiji(current_tool=0):
     database on Windows and every text measurement there is meaningless.
     """
     from PySide6.QtWidgets import QApplication
+
     from pyfiji.ui.toolbar import Toolbar
 
     QApplication.instance() or QApplication([])
@@ -189,7 +190,7 @@ def report(mine=None, ref=None, out=sys.stdout):
         nb = int((bev[sl] & (am[sl] != ar[sl]).any(-1)).sum())
         same = "=" if a["bbox"] == b["bbox"] else " "
         w(f"{i:2d} {slot_label(i):22} {a['mass']:8.0f} {b['mass']:8.0f} "
-          f"{dm:+7.1f} {dc:5.2f} {str(a['bbox']):>16} {str(b['bbox']):>16}{same} "
+          f"{dm:+7.1f} {dc:5.2f} {a['bbox']!s:>16} {b['bbox']!s:>16}{same} "
           f"{nb:4d}")
 
 

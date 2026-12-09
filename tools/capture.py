@@ -134,6 +134,7 @@ def force_foreground(hwnd):
 
 def _screen_grab(hwnd, pump, settle=0.45):
     import time
+
     from PIL import ImageGrab
     set_topmost(hwnd, True)
     force_foreground(hwnd)

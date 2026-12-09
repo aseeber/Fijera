@@ -235,8 +235,7 @@ def _reset():
     before it.
     """
     on_path()
-    from pyfiji.ij1 import macro, prefs, profile_plot
-    from pyfiji.ij1 import z_axis_profiler as zap
+    from pyfiji.ij1 import macro, prefs, profile_plot, z_axis_profiler as zap
     from pyfiji.ij1.window_manager import WindowManager
 
     WindowManager.reset()
@@ -389,7 +388,7 @@ def case_answers(row: dict[str, str]) -> dict:
         # different drives of this port — `get_plot` against the whole click — and the four
         # columns `case_key` reads happen not to separate them today only because no synth
         # specimen is called `a`.
-        key = ("cell",) + key
+        key = ("cell", *key)
         if key not in _CASES:
             _CASES[key] = _drive_cell(row)
         return _CASES[key]
@@ -400,8 +399,7 @@ def case_answers(row: dict[str, str]) -> dict:
 
 def _drive_statics() -> dict:
     on_path()
-    from pyfiji.ij1 import analyzer, image_plus, profile_plot
-    from pyfiji.ij1 import z_axis_profiler as zap
+    from pyfiji.ij1 import analyzer, image_plus, profile_plot, z_axis_profiler as zap
 
     _reset()
     fresh = zap.ZAxisProfiler()
@@ -435,8 +433,8 @@ def cell_specimen(which: str):
     """
     on_path()
     import surface_plotter_survey as sp
-    from pyfiji.ij1 import image_plus
-    from pyfiji.ij1 import roi as roi_module
+
+    from pyfiji.ij1 import image_plus, roi as roi_module
 
     planes = sp.specimen_pixels(which).copy()
     n, h, w = planes.shape
@@ -512,8 +510,7 @@ def plot_module_key() -> str:
 def _drive(row: dict[str, str]) -> dict:
     """One case: the shape decision, the x axis, the title — and the gate the profile hits."""
     on_path()
-    from pyfiji.ij1 import macro
-    from pyfiji.ij1 import z_axis_profiler as zap
+    from pyfiji.ij1 import macro, z_axis_profiler as zap
     from pyfiji.ij1.shortfall import NotTranscribed
 
     _reset()

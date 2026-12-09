@@ -576,30 +576,23 @@ def report(seen: dict[str, dict] | None = None) -> str:
     out.append("  A clause whose append never runs during its own tool's tests is a GUARANTEED")
     out.append("  mutation survivor -- deleting it changes nothing the suite observes.")
     out.append("")
-    out.append("  %-24s %7s %6s %6s %6s" % ("tool", "clauses", "fire", "never", "pinned"))
+    out.append(f"  {'tool'!s:<24} {'clauses'!s:7} {'fire'!s:6} {'never'!s:6} {'pinned'!s:6}")
     total = never = 0
     for tool in sorted(seen, key=lambda t: (-len(seen[t]["never"]), t)):
         found, nev = seen[tool]["clauses"], seen[tool]["never"]
         total += len(found)
         never += len(nev)
         moved = "" if len(nev) == CLAUSE_DEBT.get(tool) else "  <-- moved"
-        out.append("  %-24s %7d %6d %6d %6s%s"
-                   % (tool, len(found), len(found) - len(nev) - len(seen[tool]["unfireable"]),
-                      len(nev), CLAUSE_DEBT.get(tool, "-"), moved))
-    out.append("  %-24s %7d %6d %6d" % ("", total, total - never, never))
+        out.append(f"  {tool!s:<24} {len(found):7d} {len(found) - len(nev) - len(seen[tool]['unfireable']):6d} {len(nev):6d} {CLAUSE_DEBT.get(tool, '-')!s:6}{moved}")
+    out.append(f"  {''!s:<24} {total:7d} {total - never:6d} {never:6d}")
     out.append("")
     got = residue()
     out.append("  NOT SWEPT, and named rather than implied:")
-    out.append("    %d --check tools hold their complaints inline in main(), so there is no seam"
-               % len(got["inline_check"]))
-    out.append("      %d of those have a test module beside them and are OWED a seam (#214): %s"
-               % (len(got["seam_owed"]), ", ".join(got["seam_owed"]) or "(none)"))
-    out.append("      the other %d have no test module, so a seam would move them onto the row"
-               % len(got["no_test_first"]))
+    out.append(f"    {len(got['inline_check'])} --check tools hold their complaints inline in main(), so there is no seam")
+    out.append(f"      {len(got['seam_owed'])} of those have a test module beside them and are OWED a seam (#214): {', '.join(got['seam_owed']) or '(none)'}")
+    out.append(f"      the other {len(got['no_test_first'])} have no test module, so a seam would move them onto the row")
     out.append("      below rather than into the sweep -- there the test module is the half owed")
-    out.append("    %s have a seam and no test_<tool>.py beside it, so between them their %d"
-               % (", ".join(got["no_test_module"]),
-                  sum(len(clauses(t)) for t in got["no_test_module"])))
+    out.append(f"    {', '.join(got['no_test_module'])} have a seam and no test_<tool>.py beside it, so between them their {sum(len(clauses(t)) for t in got['no_test_module'])}")
     out.append("      clauses have returned no verdict at all -- what a seam buys without a pair")
     out.append("")
     out.append("  WHAT THIS CANNOT SEE: a clause that fires into a findings() list a test then")
@@ -643,8 +636,7 @@ def main(argv: list[str] | None = None) -> int:
         for c in seen[args.tool]["clauses"]:
             state = ("unfireable" if c.unfireable else
                      "fires" if c.line in hot else "NEVER FIRES")
-            print("  %s:%-6d %-12s %-16s %s"
-                  % (c.seam, c.line, state, c.tag or "(untagged)", c.text[:42]))
+            print(f"  {c.seam}:{c.line:<6d} {state!s:<12} {c.tag or '(untagged)'!s:<16} {c.text[:42]}")
         return 0
     if args.check:
         return check()

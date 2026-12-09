@@ -708,7 +708,7 @@ def candidates(rows: list[dict[str, str]] | None = None) -> list[dict[str, str]]
 UNRULED = None
 
 
-def arm_for(klass: str) -> "Arm":
+def arm_for(klass: str) -> Arm:
     """The ruling for a class, or a placeholder that `check()` reports rather than crashes on."""
     global UNRULED
     if klass in ARMS:
@@ -1087,7 +1087,7 @@ def findings() -> list[str]:
     # rows: a wider reading of "ask the window manager" must admit at least as much...
     previous = None
     for name, counts in RAISE_SPELLING_COUNTS.items():
-        if previous is not None and any(a < b for a, b in zip(counts[:4], previous[1][:4])):
+        if previous is not None and any(a < b for a, b in zip(counts[:4], previous[1][:4], strict=False)):
             bad.append(f"raise-spelling: {name!r} is a wider reading than {previous[0]!r} and "
                        f"admits less: {counts} against {previous[1]}")
         previous = (name, counts)

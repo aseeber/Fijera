@@ -522,7 +522,7 @@ def case_answers(name: str, case: dict) -> dict[str, str]:
                 WindowManager.set_temp_current_image(imp)
             macro.set_options(case["options"])
             stack_reducer.StackReducer().run("")
-    except Exception as e:                                          # noqa: BLE001
+    except Exception as e:
         row["outcome"] = "THREW"
         row["note"] = f"{type(e).__name__}: {e}"
     finally:

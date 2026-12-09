@@ -60,7 +60,7 @@ import numpy as np
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import fixture                                                    # noqa: E402
+import fixture
 
 #: The team's own slice folder, which no checkout carries. `None` when this machine
 #: has not been told where it is, and `--slice` overrides either way. See
@@ -102,7 +102,7 @@ def read_reference(path: pathlib.Path) -> dict[str, dict]:
             continue
         cells = line.split("\t")
         cells += [""] * (len(head) - len(cells))
-        r = dict(zip(head, cells))
+        r = dict(zip(head, cells, strict=False))
         r["planeMd5"] = [d for d in r["planeMd5"].split(",") if d]
         rows[r["file"]] = r
     return rows
@@ -114,7 +114,7 @@ def read_reference(path: pathlib.Path) -> dict[str, dict]:
 def have(mod: str):
     try:
         return importlib.import_module(mod)
-    except Exception:                                          # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -182,7 +182,7 @@ def read_imageio(path: pathlib.Path) -> list[dict]:
         return [{"reader": "imageio", "note": "not importable"}]
     try:
         arr = iio.imread(path)
-    except Exception as e:                                     # noqa: BLE001
+    except Exception as e:
         return [{"reader": "imageio", "note": f"{type(e).__name__}: {e}"}]
     return [{"reader": "imageio", "planes": [arr] if arr.ndim == 2 else list(arr),
              "note": f"-> {arr.shape}"}]
@@ -292,7 +292,7 @@ def instrument_record(slice_dir: pathlib.Path) -> dict[str, dict]:
     out = {}
     for ln in body[1:]:
         cells = ln.split(",")
-        r = dict(zip(head, cells))
+        r = dict(zip(head, cells, strict=False))
         out[r["file"]] = {"mean": float(r["mean"]), "max": int(r["max"]),
                           "z_dac": int(r["z_dac"]), "led": r["led"],
                           "camera": r["camera"]}

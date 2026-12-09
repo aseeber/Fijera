@@ -411,7 +411,7 @@ def answers(name: str, case: dict) -> dict[str, str]:
                 measurements_writer.MeasurementsWriter().save(str(target)))
         else:                                                   # pragma: no cover
             raise AssertionError(f"unknown door {case['door']}")
-    except Exception as e:                                      # noqa: BLE001
+    except Exception as e:
         row["outcome"] = "THREW"
         row["threw"] = type(e).__name__
     # Read once and last: `get_error_message` clears the slot as it reads, so a second reader

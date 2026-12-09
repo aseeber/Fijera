@@ -136,6 +136,7 @@ def build(kind: str, pat: str, w: int, h: int, seed: int):
     layout to agree about it.
     """
     import numpy as np
+
     from pyfiji.ij1 import jpeg_image_writer as enc
 
     p = pattern(pat, w, h, seed)

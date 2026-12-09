@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import io
 import pathlib
 import re
 import sys
@@ -128,13 +127,13 @@ class Finding(Exception):
 
 def read(arm: str) -> list[dict]:
     path = WAYFINDER / f"window-census.{arm}.tsv"
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle, delimiter="\t"))
 
 
 def read_env(arm: str) -> dict[str, str]:
     path = WAYFINDER / f"window-census-env.{arm}.tsv"
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         return {r["what"]: r["value"] for r in csv.DictReader(handle, delimiter="\t")}
 
 
@@ -161,13 +160,13 @@ def reference_order() -> dict[str, int]:
     reference's walk a cell was measured -- and a hand-typed index that drifted would make a
     run-order artefact unreadable while still looking like a measurement.
     """
-    with io.open(EFFECTS, encoding="utf-8", newline="") as handle:
+    with open(EFFECTS, encoding="utf-8", newline="") as handle:
         return {row["label"]: i for i, row in enumerate(csv.DictReader(handle, delimiter="\t"))}
 
 
 def instrument_rows() -> list[tuple[int, str]]:
     """`(order, label)` as `window_census.js` declares them, read out of the instrument."""
-    source = io.open(INSTRUMENT, encoding="utf-8").read()
+    source = open(INSTRUMENT, encoding="utf-8").read()
     match = re.search(r"^var ROWS = \[(.*?)^\];", source, re.M | re.S)
     if match is None:
         raise Finding("window_census.js declares no `var ROWS = [...]`")
@@ -321,7 +320,7 @@ def findings() -> list[str]:
     # them and refuse on disagreement. The reading is the patcher's replaced `createMacro` body;
     # the measurement is nine committed `wins` cells nobody had to re-drive.
     try:
-        with io.open(EFFECTS, encoding="utf-8", newline="") as handle:
+        with open(EFFECTS, encoding="utf-8", newline="") as handle:
             plugin_rows = [r for r in csv.DictReader(handle, delimiter="\t")
                            if r["klass"] == "ij.plugin.NewPlugin"]
     except OSError as problem:

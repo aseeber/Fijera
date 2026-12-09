@@ -204,7 +204,6 @@ import argparse
 import collections
 import csv
 import dataclasses
-import io
 import pathlib
 import sys
 
@@ -384,7 +383,7 @@ def fields(cell):
 
 
 def read_rows(path=EFFECTS):
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle, delimiter="\t"))
 
 

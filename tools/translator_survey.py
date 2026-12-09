@@ -455,9 +455,7 @@ def _drive_overlay(row: dict[str, str]) -> dict:
     row's — see the module docstring on why `compare` counts the two separately.
     """
     on_path()
-    from pyfiji.ij1 import overlay as overlay_module
-    from pyfiji.ij1 import roi as roi_module
-    from pyfiji.ij1 import shortfall
+    from pyfiji.ij1 import overlay as overlay_module, roi as roi_module, shortfall
     from pyfiji.ij1.java_math import double_string
 
     kind = row["state"].split(" @")[0].split("|")[0].strip()

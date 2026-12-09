@@ -42,16 +42,21 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-from pyfiji.ij1 import (calibration as cal_mod, color_processor, composite_image,  # noqa: E402
-                        duplicator, generic_dialog, image_plus, image_processor,
-                        image_stack, macro, overlay as overlay_mod)
-from pyfiji.ij1.calibration import Calibration, STRAIGHT_LINE  # noqa: E402
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16,  # noqa: E402
-                                   GRAY32, ImagePlus, java_double_string)
-from pyfiji.ij1.lut import Lut  # noqa: E402
-from pyfiji.ij1.roi import COMPOSITE, LINE, OVAL, POLYGON, RECTANGLE, Roi  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
+from pyfiji.ij1 import (
+    color_processor,
+    composite_image,
+    duplicator,
+    generic_dialog,
+    image_processor,
+    image_stack,
+    macro,
+    overlay as overlay_mod,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, java_double_string
+from pyfiji.ij1.lut import Lut
+from pyfiji.ij1.roi import LINE, OVAL, POLYGON, RECTANGLE, Roi
+from pyfiji.ij1.window_manager import WindowManager
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REFERENCE = os.path.join(REPO, "docs", "wayfinder", "duplicator-reference.tsv")
@@ -664,7 +669,7 @@ def _dup_row(r):
         # itself and explained nothing.
         return dict(pre, outcome="REFUSED", answer=f"{type(e).__name__}: {e}",
                     in_md5=in_md5)
-    except Exception as e:                                  # noqa: BLE001 — a row, not a crash
+    except Exception as e:
         cells = {"outcome": "THREW",
                  "answer": f"{_java_name(e)}: {e}" if str(e) else _java_name(e)}
     cal = imp.calibration
@@ -805,7 +810,7 @@ def _croproi_row(r):
     except duplicator.UnclippableRoi as e:
         return {"outcome": "REFUSED", "answer": f"{type(e).__name__}: {e}",
                 "inroi": _roi_cell(roi)}
-    except Exception as e:                                  # noqa: BLE001
+    except Exception as e:
         answer = f"THREW {_java_name(e)}: {e}"
     # The JS reads the ambient three here too (`:1164`) and on no other non-image group, which
     # is right: `cropRoi` is the one funnel that can throw, and a throw is where a stray abort
@@ -1010,7 +1015,7 @@ def compare(paths=(REFERENCE, INTERACTIVE)) -> int:
     for reason, n in unmeasured.most_common():
         print(f"    {n:4d}  NO REFERENCE  {reason}: "
               f"{NO_REFERENCE_ANSWER.get(reason, '')[:120]}")
-    for r, got, diff in declared:
+    for r, _got, diff in declared:
         for c in diff:
             print(f'  DECLARED  {r["group"]}/{r["door"]}/{r["specimen"]} {c}: '
                   f'{KNOWN_DIVERGENCES[(r["group"], r["door"], r["specimen"], c)][:120]}')

@@ -387,7 +387,7 @@ def _seg_text(seg) -> str:
     on_path()
     from pyfiji.ij1.shape_roi import float_text
 
-    return " ".join([seg[0]] + [float_text(v) for v in seg[1:]])
+    return " ".join([seg[0], *[float_text(v) for v in seg[1:]]])
 
 
 def _d2s(value) -> str:
@@ -418,7 +418,7 @@ def _state_cells(plugin, imp) -> dict:
              "pixel_width", "pixel_height", "units", "is_macro", "type",
              "area_per_point", "color", "bold", "random_offset", "centered"]
     out: dict = {}
-    for name, attr in zip(names, attrs):
+    for name, attr in zip(names, attrs, strict=False):
         value = getattr(plugin, attr)
         out[name] = str(value).lower() if isinstance(value, bool) else value
     out["nodes"] = str(plugin.lines_v * plugin.lines_h)

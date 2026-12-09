@@ -802,7 +802,7 @@ def audit(paths: list[str] | None = None) -> Audit:
         for line in text.splitlines(keepends=True):
             starts.append(starts[-1] + len(line))
 
-        def line_of(offset: int) -> int:
+        def line_of(offset: int, starts: list[int] = starts) -> int:
             lo, hi = 0, len(starts) - 1
             while lo < hi - 1:
                 mid = (lo + hi) // 2
@@ -860,7 +860,7 @@ def findings(a: Audit) -> list[str]:
                    f"named. Read the sentence, not the number.")
     for ordinal, lines in sorted(a.tags.items()):
         out.append(f"BARE TAG: `CONTEXT.md` names ticket {ordinal} as a bare parenthesised number "
-                   f"at {', '.join(':%d' % line for line in lines)}, which is the notation the "
+                   f"at {', '.join(f':{line}' for line in lines)}, which is the notation the "
                    f"caution numbering uses. #218 converted the last 35 of these to the link form "
                    f"precisely so a reader could not take one for an ordinal; write "
                    f"[#{ordinal}](https://github.com/aseeber/PyFiji/issues/{ordinal}) instead.")
@@ -945,7 +945,7 @@ def report(a: Audit) -> str:
             where = linked.get(ordinal)
             if where:
                 out.append(f"        {' ':10s}  a ticket link names {ordinal} at "
-                           f"{', '.join(':%d' % link.line for link in where)}, which is the other "
+                           f"{', '.join(f':{link.line}' for link in where)}, which is the other "
                            f"identifier space and says so in its own notation")
 
     if a.once_hidden:

@@ -694,7 +694,7 @@ def transcribes(cls: str, method: str | None) -> bool:
     return _snake(method) not in refusing_functions(module)
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def refusing_functions(module: str) -> frozenset[str]:
     """The functions in a module whose whole body is a refusal — a `def` that is an address.
 

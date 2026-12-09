@@ -46,7 +46,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.metadata as md
-import io
 import pathlib
 import sys
 import warnings
@@ -209,7 +208,7 @@ def verdict(got, spec: str, src: np.ndarray) -> dict:
         if h in pool:
             pool.remove(h)
             matched += 1
-    ordered = sum(int(a == b) for a, b in zip(have, want))
+    ordered = sum(int(a == b) for a, b in zip(have, want, strict=False))
     return {"planes": f"{len(p)}/{n_src}",
             "content": f"{matched}/{len(have)}",
             "order": "exact" if ordered == n_src == len(have)
@@ -284,7 +283,7 @@ def read_pyometiff(path):
 def read_ome_types(path):
     import ome_types
     o = (ome_types.from_tiff(path) if path.suffix in (".tif", ".tiff")
-         else ome_types.from_xml(io.open(path, encoding="utf-8").read()))
+         else ome_types.from_xml(open(path, encoding="utf-8").read()))
     px = o.images[0].pixels
     return None, {"series": len(o.images),
                   "cal": (px.physical_size_x, px.physical_size_y,
@@ -455,7 +454,7 @@ def report_readback(ref, out):
         print(f"  {tsv} absent -- run tools/bf_reference.js", file=out)
         return
     rows = [ln.rstrip("\n").split("\t")
-            for ln in io.open(tsv, encoding="utf-8")][1:]
+            for ln in open(tsv, encoding="utf-8")][1:]
     # Planes are counted per *file*, summed over its series. Per row, a
     # two-series file's first row looks like half the specimen and reads as a
     # loss when nothing was lost.
@@ -492,8 +491,8 @@ def report_readers(ref, have, out):
             continue
         for f in files:
             if exts is not None and not (f.suffix in exts
-                                         or f.name.endswith(".ome.tif")
-                                         and ".tif" in exts):
+                                         or (f.name.endswith(".ome.tif")
+                                         and ".tif" in exts)):
                 continue
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")

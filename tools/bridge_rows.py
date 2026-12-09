@@ -229,14 +229,13 @@ def render_census(census):
     out = ["  language        files  rows"]
     for ext, (f, r) in sorted(census.items(), key=lambda kv: (-kv[1][0], kv[0])):
         flag = "" if ext not in NOT_A_FOREIGN_ENGINE else "   (not a foreign engine)"
-        out.append("  %-14s %5d %5d%s" % (ext, f, r, flag))
+        out.append(f"  {ext!s:<14} {f:5d} {r:5d}{flag}")
     foreign = sum(f for e, (f, _r) in census.items() if e not in NOT_A_FOREIGN_ENGINE)
     total_f = sum(f for f, _r in census.values())
     total_r = sum(r for _f, r in census.values())
-    out.append("  %-14s %5d %5d" % ("all", total_f, total_r))
-    out.append("  %d foreign-engine files over %d languages; the %d-row figure is the same "
-               "files counted per menu row" % (foreign, len(census) - len(NOT_A_FOREIGN_ENGINE),
-                                               total_r))
+    out.append(f"  {'all'!s:<14} {total_f:5d} {total_r:5d}")
+    out.append(f"  {foreign} foreign-engine files over {len(census) - len(NOT_A_FOREIGN_ENGINE)} languages; the {total_r}-row figure is the same "
+               f"files counted per menu row")
     return out
 
 
@@ -246,7 +245,7 @@ def inventory():
     `QUOTE_NONE` for the reason `tests/test_menus.py` gives: Python's csv reader would
     strip the leading `"` off every `props_value`.
     """
-    with io.open(INVENTORY, encoding="utf-8", newline="") as f:
+    with open(INVENTORY, encoding="utf-8", newline="") as f:
         return [r for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
                 if r["menu"] != "<popup>"]
 
@@ -473,7 +472,7 @@ def derive(ijpath):
             return
         dirs = [d.replace("_", " ") for d in parts[:-1]]
         lead = [] if root_is_menu_path else ["Plugins"]
-        found[" > ".join(lead + dirs + [label_of(base)])] = "script:" + rel
+        found[" > ".join([*(lead + dirs), label_of(base)])] = "script:" + rel
 
     scripts_root = app / "plugins" / "Scripts"
     for dirpath, _dirs, files in os.walk(scripts_root):
@@ -517,13 +516,12 @@ def command_derivation(ijpath, table):
     findings, covered = [], 0
     for klass in sorted(want):
         if klass not in declared:
-            findings.append("    no index on the class path names %s, whose row the table "
-                            "has at %r" % (klass, want[klass]))
+            findings.append(f"    no index on the class path names {klass}, whose row the table "
+                            f"has at {want[klass]!r}")
             continue
         covered += 1
         if not scijava_index.agrees(declared[klass], want[klass]):
-            findings.append("    %s: table %r, the install's own index %r"
-                            % (klass, want[klass], declared[klass]))
+            findings.append(f"    {klass}: table {want[klass]!r}, the install's own index {declared[klass]!r}")
     return covered, findings
 
 
@@ -593,26 +591,17 @@ def jar_sweep_report(ijpath, repeats=3):
     ok = sorted(carrying) == sorted(by_zip) and all(
         carrying[j] == by_zip[j] for j in carrying)
     lines = [
-        "the jar root's trade, re-measured (best of %d, %d class-path jars over %.0f MB)"
-        % (repeats, len(jars), size),
-        "  bytes pre-test over the class path        %7.1f ms  -> %d candidate(s)"
-        % (pre_ms, len(candidates)),
-        "  the zipfile opens that confirm them       %7.1f ms  -> %d carrying scripts/"
-        % (confirm_ms, len(carrying)),
-        "  both together, timed as one walk          %7.1f ms  -> %d carrying scripts/"
-        % (both_ms, len(carrying)),
-        "  zipfile over the same class path          %7.1f ms  -> %d carrying scripts/"
-        % (naive_ms, len(by_zip)),
-        "  the two readers agree: %s" % ("yes" if ok else "NO"),
+        f"the jar root's trade, re-measured (best of {repeats}, {len(jars)} class-path jars over {size:.0f} MB)",
+        f"  bytes pre-test over the class path        {pre_ms:7.1f} ms  -> {len(candidates)} candidate(s)",
+        f"  the zipfile opens that confirm them       {confirm_ms:7.1f} ms  -> {len(carrying)} carrying scripts/",
+        f"  both together, timed as one walk          {both_ms:7.1f} ms  -> {len(carrying)} carrying scripts/",
+        f"  zipfile over the same class path          {naive_ms:7.1f} ms  -> {len(by_zip)} carrying scripts/",
+        f"  the two readers agree: {('yes' if ok else 'NO')}",
     ]
     for jar in candidates:
-        lines.append("    %-46s %s" % (
-            os.path.basename(str(jar)),
-            "%d member(s)" % len(carrying[jar]) if jar in carrying
-            else "disproved by the zip open -- a nested scripts/"))
+        lines.append(f"    {os.path.basename(str(jar))!s:<46} {(f'{len(carrying[jar])} member(s)' if jar in carrying else 'disproved by the zip open -- a nested scripts/')}")
     if not ok:
-        lines.append("    the pre-test lost a jar the zipfile sweep found: %s"
-                     % sorted(str(j) for j in set(by_zip) - set(carrying)))
+        lines.append(f"    the pre-test lost a jar the zipfile sweep found: {sorted(str(j) for j in set(by_zip) - set(carrying))}")
     return lines, ok
 
 
@@ -629,8 +618,7 @@ def render(table):
     out.write("# `Spirals `, `chess `, `downsample ` -- so nothing here may be stripped.\n")
     out.write("parent\tkind\tlabel\tentry\tij1\n")
     for r in table:
-        out.write("%s\t%s\t%s\t%s\t%s\n"
-                  % (r["parent"], r["kind"], r["label"], r["entry"], r["ij1"]))
+        out.write(f"{r['parent']}\t{r['kind']}\t{r['label']}\t{r['entry']}\t{r['ij1']}\n")
     return out.getvalue()
 
 
@@ -685,13 +673,13 @@ def main(argv=None):
 
     text = render(table)
     if not args.check:
-        io.open(TABLE, "w", encoding="utf-8", newline="").write(text)
-        print("wrote %s, %d rows" % (TABLE.relative_to(ROOT), got["rows"]))
+        open(TABLE, "w", encoding="utf-8", newline="").write(text)
+        print(f"wrote {TABLE.relative_to(ROOT)}, {got['rows']} rows")
         return 0
 
     # `newline=""`, so a CRLF checkout is a difference rather than being normalised away
     # — the same reason `.gitattributes` marks this file `-text`.
-    have = (io.open(TABLE, encoding="utf-8", newline="").read()
+    have = (open(TABLE, encoding="utf-8", newline="").read()
             if TABLE.exists() else "")
     if have != text:
         print("the committed table is not what command-inventory.tsv measures")
@@ -700,19 +688,18 @@ def main(argv=None):
             a = h[i] if i < len(h) else "(missing)"
             b = t[i] if i < len(t) else "(extra)"
             if a != b:
-                print("   line %d\n     committed %r\n     measured  %r" % (i + 1, a, b))
+                print(f"   line {i + 1}\n     committed {a!r}\n     measured  {b!r}")
                 break
         return 1
 
     if not args.ijpath:
-        print("DECLINED derive: the committed table is command-inventory.tsv's own, %d rows "
-              "(%d leaves); pass --ijpath to run the derivation"
-              % (got["rows"], got["leaves"]))
+        print(f"DECLINED derive: the committed table is command-inventory.tsv's own, {got['rows']} rows "
+              f"({got['leaves']} leaves); pass --ijpath to run the derivation")
         print(*render_census(census), sep="\n")
         return 0
 
     if not os.path.isdir(args.ijpath):
-        print("no install at %s" % args.ijpath)
+        print(f"no install at {args.ijpath}")
         return 1
     want = {r["parent"] + " > " + r["label"]: r["entry"]
             for r in table if r["entry"].startswith("script:")}
@@ -733,7 +720,7 @@ def main(argv=None):
         for p in absent:
             print("    the table has a script row the install does not:", p)
         for p in wrong:
-            print("    %s: table %s, install %s" % (p, want[p], derived[p]))
+            print(f"    {p}: table {want[p]}, install {derived[p]}")
         for line in command_bad:
             print(line)
         return 1
@@ -751,10 +738,9 @@ def main(argv=None):
     # `tests/test_bridge_rows.py` holds the identity, which is where a third entry shape
     # would break it.
     scripts = len(want)
-    print("the committed table is command-inventory.tsv's own, %d rows (%d leaves), and "
-          "all %d of its %d leaves are the install's own: %d script rows from its directories "
-          "and jars, %d command rows from its annotation index"
-          % (got["rows"], got["leaves"], scripts + covered, got["leaves"], scripts, covered))
+    print(f"the committed table is command-inventory.tsv's own, {got['rows']} rows ({got['leaves']} leaves), and "
+          f"all {scripts + covered} of its {got['leaves']} leaves are the install's own: {scripts} script rows from its directories "
+          f"and jars, {covered} command rows from its annotation index")
     print(*render_census(census), sep="\n")
     return 0
 

@@ -343,8 +343,8 @@ def stack_of(name: str):
     """
     on_path()
     from pyfiji.ij1 import image_stack
-    from pyfiji.ij1.image_processor import Plane
     from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
+    from pyfiji.ij1.image_processor import Plane
 
     itype = {8: GRAY8, 16: GRAY16, 24: COLOR_RGB, 32: GRAY32}
     bits, w, h, depth, inv = SPECIMENS[name]
@@ -443,7 +443,7 @@ def probes_agree(want: str, got) -> bool:
     wants, gots = str(want).split(), str(got).split()
     if len(wants) != len(gots):
         return False
-    for w, g in zip(wants, gots):
+    for w, g in zip(wants, gots, strict=False):
         wk, _, wv = w.partition("=")
         gk, _, gv = g.partition("=")
         if wk != gk or not agrees(wv, gv):
