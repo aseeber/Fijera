@@ -14,26 +14,48 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import ext, fiji_bridge, fiji_hooks, fiji_menubar, plugins
-from pyfiji.ij1 import (channels, color_picker, command_finder, contrast_adjuster,
-                        control_panel, editor,
-                        executer, fitter, frame_commands, gui, histogram_window, image_canvas,
-                        image_plus, imagej, line_width_adjuster, lut_window,
-                        macro_installer, memory_monitor, menus, paste_controller, recorder,
-                        roi_manager,
-                        sync_windows, text_window, threshold_adjuster)
-from pyfiji.ij1 import toolbar as ij1_toolbar
+from pyfiji.ij1 import (
+    channels,
+    color_picker,
+    command_finder,
+    contrast_adjuster,
+    control_panel,
+    editor,
+    executer,
+    fitter,
+    frame_commands,
+    gui,
+    histogram_window,
+    image_canvas,
+    image_plus,
+    imagej,
+    line_width_adjuster,
+    lut_window,
+    macro_installer,
+    memory_monitor,
+    menus,
+    paste_controller,
+    recorder,
+    roi_manager,
+    sync_windows,
+    text_window,
+    threshold_adjuster,
+    toolbar as ij1_toolbar,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
-from pyfiji.ui import clipboard as clipboard_ui
-from pyfiji.ui import directory_chooser as directory_chooser_ui
-from pyfiji.ui import drag_and_drop as drag_and_drop_ui
-from pyfiji.ui import generic_dialog as generic_dialog_ui
-from pyfiji.ui import open_dialog as open_dialog_ui
-from pyfiji.ui import printer_qt as printer_qt_ui
-from pyfiji.ui import save_dialog as save_dialog_ui
-from pyfiji.ui import screen_grabber as screen_grabber_ui
-from pyfiji.ui import yes_no_cancel_dialog as yes_no_cancel_ui
+from pyfiji.ui import (
+    clipboard as clipboard_ui,
+    directory_chooser as directory_chooser_ui,
+    drag_and_drop as drag_and_drop_ui,
+    generic_dialog as generic_dialog_ui,
+    open_dialog as open_dialog_ui,
+    printer_qt as printer_qt_ui,
+    save_dialog as save_dialog_ui,
+    screen_grabber as screen_grabber_ui,
+    yes_no_cancel_dialog as yes_no_cancel_ui,
+)
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.menu import Ij1Menu
@@ -879,7 +901,7 @@ class MainWindow(QWidget):
             command = item.action_command or item.label
             act.setData(command)
             act.triggered.connect(                               # Menus.java:1521
-                lambda _checked=False, l=command: self._run_added(l))
+                lambda _checked=False, cmd=command: self._run_added(cmd))
         self._place(qmenu, act, index)
         return act
 
@@ -1218,7 +1240,7 @@ class MainWindow(QWidget):
         """
         if not executer.answers(label):
             return
-        act.triggered.connect(lambda _checked=False, l=label: self._run(l))
+        act.triggered.connect(lambda _checked=False, lbl=label: self._run(lbl))
 
     def _run(self, label):
         """Start a command on its own thread and return at once.
@@ -1333,7 +1355,7 @@ class MainWindow(QWidget):
             self.command_finder.show()
             self.command_finder.raise_()
             box["win"] = self.command_finder
-        except BaseException as e:                          # noqa: BLE001
+        except BaseException as e:
             box["error"] = e
         finally:
             box["done"].set()
@@ -1389,7 +1411,7 @@ class MainWindow(QWidget):
                 win.show()                                  # LineWidthAdjuster.java:79
                 win.raise_()
             box["win"] = win
-        except BaseException as e:                          # noqa: BLE001
+        except BaseException as e:
             box["error"] = e
         finally:
             box["done"].set()
@@ -1967,7 +1989,7 @@ class MainWindow(QWidget):
         imp, box = payload
         try:
             box["win"] = self.open_image(imp, factory=box.get("factory"))
-        except BaseException as e:                          # noqa: BLE001
+        except BaseException as e:
             box["error"] = e
         finally:
             box["done"].set()

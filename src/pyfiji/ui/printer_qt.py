@@ -54,7 +54,7 @@ _parent = None
 
 #: Single GUI-thread bridge for marshalling worker-thread clicks (`executer.do_command`)
 #: onto the GUI thread without touching `Marshal` in `ui/command_thread.py`.
-_bridge: "_PrintBridge | None" = None
+_bridge: _PrintBridge | None = None
 
 
 class _PrintBridge(QObject):
@@ -83,7 +83,7 @@ def _on_requested(payload):
         box["printed"] = show_print_dialog_and_paint(
             imp, parent=_parent, macro_running=macro_running
         )
-    except BaseException as exc:  # noqa: BLE001 — carried back to caller
+    except BaseException as exc:
         box["error"] = exc
     finally:
         box["done"].set()

@@ -16,25 +16,24 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
 from pyfiji.ij1 import color_processor
-from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut, grayscale
 
 __all__ = [
     "OrthoSlices",
-    "resample_volume_3d",
-    "make_isotropic_3d",
-    "extract_ortho_slices",
     "compose_ortho_view",
-    "project_volume_3d",
     "depth_coded_projection",
+    "extract_ortho_slices",
+    "make_isotropic_3d",
+    "project_volume_3d",
+    "resample_volume_3d",
     "reslice_oblique_3d",
 ]
 

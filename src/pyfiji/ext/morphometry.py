@@ -12,9 +12,9 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, PIL, s
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-import math
 from typing import Any
 
 import numpy as np
@@ -23,16 +23,16 @@ from pyfiji.ext import analysis3d
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 
 __all__ = [
-    "TrabecularMetrics",
-    "ShollResult",
     "FractalResult",
+    "ShollResult",
+    "TrabecularMetrics",
+    "anisotropy_mil",
+    "euler_characteristic",
+    "fractal_lacunarity",
     "local_thickness_2d",
     "local_thickness_3d",
-    "euler_characteristic",
-    "trabecular_metrics",
-    "anisotropy_mil",
     "sholl_analysis",
-    "fractal_lacunarity",
+    "trabecular_metrics",
 ]
 
 
@@ -295,7 +295,7 @@ def local_thickness_2d(
                 seed_box[ys - y0, xs - x0] = True
                 covered = np.zeros((bh, bw), dtype=bool)
                 oy_idx, ox_idx = np.nonzero(disk)
-                for oy_i, ox_i in zip((oy_idx - ry).tolist(), (ox_idx - rx).tolist()):
+                for oy_i, ox_i in zip((oy_idx - ry).tolist(), (ox_idx - rx).tolist(), strict=False):
                     dy0 = max(0, oy_i)
                     dy1 = bh + min(0, oy_i)
                     sy0 = max(0, -oy_i)
@@ -308,7 +308,7 @@ def local_thickness_2d(
                 sub = thick[y0:y1, x0:x1]
                 sub[covered & (sub == 0.0)] = diam
             else:
-                for cy, cx in zip(ys.tolist(), xs.tolist()):
+                for cy, cx in zip(ys.tolist(), xs.tolist(), strict=False):
                     cy0 = max(0, cy - ry)
                     cy1 = min(h, cy + ry + 1)
                     cx0 = max(0, cx - rx)
@@ -423,7 +423,7 @@ def local_thickness_3d(
                 for oz_i, oy_i, ox_i in zip(
                     (oz_idx - rz).tolist(),
                     (oy_idx - ry).tolist(),
-                    (ox_idx - rx).tolist(),
+                    (ox_idx - rx).tolist(), strict=False
                 ):
                     dz0 = max(0, oz_i)
                     dz1 = bz + min(0, oz_i)
@@ -441,7 +441,7 @@ def local_thickness_3d(
                 sub = thick[z0:z1, y0:y1, x0:x1]
                 sub[covered & (sub == 0.0)] = diam
             else:
-                for cz, cy, cx in zip(zs.tolist(), ys.tolist(), xs.tolist()):
+                for cz, cy, cx in zip(zs.tolist(), ys.tolist(), xs.tolist(), strict=False):
                     cz0 = max(0, cz - rz)
                     cz1 = min(depth, cz + rz + 1)
                     cy0 = max(0, cy - ry)

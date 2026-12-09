@@ -51,8 +51,15 @@ import threading
 
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QTextCursor
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QPlainTextEdit,
-                               QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QHBoxLayout,
+    QPlainTextEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from pyfiji.ij1 import fitter, fonts as ij1_fonts, gui, imagej
 from pyfiji.ij1.ij import IJ
@@ -328,7 +335,7 @@ class FitterWindow(PlugInFrame):
         """
         try:
             self.model.do_fit(fit_type_code)                     # :252
-        except BaseException as error:                           # noqa: BLE001
+        except BaseException as error:
             self.fit_error = error
             IJ.log(str(error))
         finally:

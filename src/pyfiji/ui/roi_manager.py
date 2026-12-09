@@ -59,8 +59,15 @@ button cannot tell them. `mousePressed:2705-2709` shows it on a right-click anyw
 frame and `actionPerformed:245-248` shows it under the `More »` button; both are here.
 """
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QListWidget,
-                               QMenu, QPushButton, QVBoxLayout)
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
+    QHBoxLayout,
+    QListWidget,
+    QMenu,
+    QPushButton,
+    QVBoxLayout,
+)
 
 from pyfiji.ij1 import executer, gui, imagej, roi_manager
 from pyfiji.ij1.shortfall import NotTranscribed

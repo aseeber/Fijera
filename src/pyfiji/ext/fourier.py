@@ -17,9 +17,9 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-import math
 from typing import Any
 
 import numpy as np
@@ -30,15 +30,15 @@ from pyfiji.ij1.lut import Lut
 
 __all__ = [
     "PhasorResult",
-    "bandpass_filter_2d",
-    "destripe_fourier_2d",
     "atrous_decompose_2d",
     "atrous_reconstruct_2d",
-    "wavelet_denoise_2d",
-    "gabor_filter_bank_2d",
+    "bandpass_filter_2d",
     "compute_phasor",
-    "select_phasor_region",
+    "destripe_fourier_2d",
+    "gabor_filter_bank_2d",
     "retrieve_phase_tie",
+    "select_phasor_region",
+    "wavelet_denoise_2d",
 ]
 
 _EPS = 1e-12

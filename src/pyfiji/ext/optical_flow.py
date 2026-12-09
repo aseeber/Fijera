@@ -21,9 +21,9 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-import math
 from typing import Any
 
 import numpy as np
@@ -33,15 +33,15 @@ from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
 
 __all__ = [
-    "PIVResult",
     "FlowKinematics",
-    "optical_flow_lk",
+    "PIVResult",
+    "flow_kinematics",
     "optical_flow_hs",
+    "optical_flow_lk",
     "optical_flow_pyramid",
     "piv_flow",
-    "warp_flow_2d",
-    "flow_kinematics",
     "register_elastic_stack",
+    "warp_flow_2d",
 ]
 
 _VALID_FLOW_METHODS = ("lk", "hs")

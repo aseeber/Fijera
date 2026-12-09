@@ -10,7 +10,7 @@ If you find yourself writing `QFont(...)` anywhere else, that is the bug.
 from __future__ import annotations
 
 import pathlib
-from typing import Iterable, Sequence
+from collections.abc import Iterable, Sequence
 
 from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication

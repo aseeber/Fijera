@@ -26,12 +26,12 @@ from pyfiji.ij1.image_plus import COLOR_RGB, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import Lut
 
 __all__ = [
-    "gaussian_psf",
     "airy_psf",
     "convolve_fft",
     "deconvolve_rl",
     "deconvolve_wiener",
     "estimate_shading",
+    "gaussian_psf",
     "shading_correction",
 ]
 
@@ -131,7 +131,7 @@ def gaussian_psf(
             raise ValueError(f"sigma values must be finite and >= 0; got {sigma!r}")
 
     psf = np.array(1.0, dtype=np.float64)
-    for dim, s in zip(dims, sigmas):
+    for dim, s in zip(dims, sigmas, strict=False):
         center = 0.5 * float(dim - 1)
         coords = np.arange(dim, dtype=np.float64) - center
         if s == 0.0:
@@ -248,14 +248,14 @@ def _compute_pad_and_fft_shape(
     extra_pad: int = 0,
 ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]:
     """Compute `(pad_before, pad_after, fft_shape)` for linear/circular FFT ops."""
-    if boundary == "wrap" and all(k <= n for n, k in zip(img_shape, psf_shape)) and extra_pad == 0:
+    if boundary == "wrap" and all(k <= n for n, k in zip(img_shape, psf_shape, strict=False)) and extra_pad == 0:
         zeros = tuple(0 for _ in img_shape)
         return zeros, zeros, img_shape
 
     pad_before: list[int] = []
     pad_after: list[int] = []
     fft_shape: list[int] = []
-    for n, k in zip(img_shape, psf_shape):
+    for n, k in zip(img_shape, psf_shape, strict=False):
         p_min = max(k // 2, extra_pad)
         if boundary == "wrap":
             # Periodic wrap requires an integer multiple or >= n + 2*p_min
@@ -280,9 +280,9 @@ def _pad_array(
     boundary: str,
 ) -> np.ndarray:
     """Pad `arr` with `(pad_before, pad_after)` using `boundary`."""
-    if all(b == 0 and a == 0 for b, a in zip(pad_before, pad_after)):
+    if all(b == 0 and a == 0 for b, a in zip(pad_before, pad_after, strict=False)):
         return arr
-    pad_width = tuple((b, a) for b, a in zip(pad_before, pad_after))
+    pad_width = tuple((b, a) for b, a in zip(pad_before, pad_after, strict=False))
     if boundary == "constant":
         return np.pad(arr, pad_width, mode="constant", constant_values=0.0)
     return np.pad(arr, pad_width, mode=boundary)
@@ -301,11 +301,11 @@ def _convolve_with_fft(
     padded = _pad_array(arr, pad_before, pad_after, boundary)
     if padded.shape != fft_shape:
         # Zero-pad remainder when wrap padding did not fill `fft_shape`
-        extra = tuple((0, f - p) for f, p in zip(fft_shape, padded.shape))
+        extra = tuple((0, f - p) for f, p in zip(fft_shape, padded.shape, strict=False))
         padded = np.pad(padded, extra, mode="constant", constant_values=0.0)
     axes = tuple(range(len(fft_shape)))
     out_full = np.fft.irfftn(np.fft.rfftn(padded, axes=axes) * psf_fft, s=fft_shape, axes=axes)
-    crop = tuple(slice(b, b + n) for b, n in zip(pad_before, img_shape))
+    crop = tuple(slice(b, b + n) for b, n in zip(pad_before, img_shape, strict=False))
     return out_full[crop]
 
 
@@ -339,22 +339,22 @@ def convolve_fft(
     bmode = _validate_boundary(boundary)
     img, ker = _validate_image_and_psf(image, psf)
 
-    if bmode == "wrap" and all(k <= n for n, k in zip(img.shape, ker.shape)):
+    if bmode == "wrap" and all(k <= n for n, k in zip(img.shape, ker.shape, strict=False)):
         axes = tuple(range(img.ndim))
         psf_fft = _prepare_fft_kernel(ker, img.shape)
         return np.fft.irfftn(np.fft.rfftn(img, axes=axes) * psf_fft, s=img.shape, axes=axes)
 
     pad_before = tuple(k // 2 for k in ker.shape)
     pad_after = tuple(k // 2 for k in ker.shape)
-    fft_shape = tuple(_next_fast_len(n + b + a) for n, b, a in zip(img.shape, pad_before, pad_after))
+    fft_shape = tuple(_next_fast_len(n + b + a) for n, b, a in zip(img.shape, pad_before, pad_after, strict=False))
     padded = _pad_array(img, pad_before, pad_after, bmode)
     if padded.shape != fft_shape:
-        extra = tuple((0, f - p) for f, p in zip(fft_shape, padded.shape))
+        extra = tuple((0, f - p) for f, p in zip(fft_shape, padded.shape, strict=False))
         padded = np.pad(padded, extra, mode="constant", constant_values=0.0)
     psf_fft = _prepare_fft_kernel(ker, fft_shape)
     axes = tuple(range(img.ndim))
     out_full = np.fft.irfftn(np.fft.rfftn(padded, axes=axes) * psf_fft, s=fft_shape, axes=axes)
-    crop = tuple(slice(b, b + n) for b, n in zip(pad_before, img.shape))
+    crop = tuple(slice(b, b + n) for b, n in zip(pad_before, img.shape, strict=False))
     return out_full[crop]
 
 
@@ -431,7 +431,7 @@ def _deconvolve_rl_array(
     if n_iter == 0 or float(np.max(np.abs(y))) == 0.0:
         return y
 
-    if bmode == "wrap" and all(k <= n for n, k in zip(y.shape, ker.shape)):
+    if bmode == "wrap" and all(k <= n for n, k in zip(y.shape, ker.shape, strict=False)):
         pad_before = tuple(0 for _ in y.shape)
         pad_after = tuple(0 for _ in y.shape)
         fft_shape = y.shape
@@ -439,7 +439,7 @@ def _deconvolve_rl_array(
         pad_before = tuple(k // 2 for k in ker.shape)
         pad_after = tuple(k // 2 for k in ker.shape)
         fft_shape = tuple(
-            _next_fast_len(n + b + a) for n, b, a in zip(y.shape, pad_before, pad_after)
+            _next_fast_len(n + b + a) for n, b, a in zip(y.shape, pad_before, pad_after, strict=False)
         )
 
     psf_fft = _prepare_fft_kernel(ker, fft_shape)
@@ -500,7 +500,7 @@ def _deconvolve_wiener_array(
     if not math.isfinite(bal) or bal < 0.0:
         raise ValueError(f"balance must be finite and >= 0; got {balance!r}")
 
-    if bmode == "wrap" and all(k <= n for n, k in zip(img.shape, ker.shape)):
+    if bmode == "wrap" and all(k <= n for n, k in zip(img.shape, ker.shape, strict=False)):
         fft_shape = img.shape
         axes = tuple(range(img.ndim))
         psf_fft = _prepare_fft_kernel(ker, fft_shape)
@@ -514,7 +514,7 @@ def _deconvolve_wiener_array(
     )
     padded = _pad_array(img, pad_before, pad_after, bmode)
     if padded.shape != fft_shape:
-        extra = tuple((0, f - p) for f, p in zip(fft_shape, padded.shape))
+        extra = tuple((0, f - p) for f, p in zip(fft_shape, padded.shape, strict=False))
         padded = np.pad(padded, extra, mode="constant", constant_values=0.0)
     axes = tuple(range(img.ndim))
     psf_fft = _prepare_fft_kernel(ker, fft_shape)
@@ -522,7 +522,7 @@ def _deconvolve_wiener_array(
     power = psf_fft.real * psf_fft.real + psf_fft.imag * psf_fft.imag
     denom = np.maximum(power + bal, _EPS)
     out_full = np.fft.irfftn(img_fft * np.conj(psf_fft) / denom, s=fft_shape, axes=axes)
-    crop = tuple(slice(b, b + n) for b, n in zip(pad_before, img.shape))
+    crop = tuple(slice(b, b + n) for b, n in zip(pad_before, img.shape, strict=False))
     return out_full[crop]
 
 
