@@ -12,14 +12,14 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtGui import QImage, QPainter                 # noqa: E402
-from PySide6.QtWidgets import QApplication                 # noqa: E402
+from PySide6.QtGui import QImage, QPainter
+from PySide6.QtWidgets import QApplication
 
-from pyfiji import fiji_status_bar as fsb                   # noqa: E402
-from pyfiji.ij1 import progress_bar, toolbar                # noqa: E402
-from pyfiji.ui.main_window import WINDOW_TITLE, MainWindow  # noqa: E402
-from pyfiji.ui.painter import QtPainter                     # noqa: E402
-from pyfiji.ui.status_bar import StatusBar                  # noqa: E402
+from pyfiji import fiji_status_bar as fsb
+from pyfiji.ij1 import progress_bar, toolbar
+from pyfiji.ui.main_window import WINDOW_TITLE, MainWindow
+from pyfiji.ui.painter import QtPainter
+from pyfiji.ui.status_bar import StatusBar
 
 
 @pytest.fixture(scope="module")

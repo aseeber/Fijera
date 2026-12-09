@@ -22,7 +22,6 @@ with it. Keeping the double means this file needs no `QApplication`, which is th
 from __future__ import annotations
 
 import csv
-import io
 import pathlib
 import sys
 
@@ -107,7 +106,7 @@ def _listener(rows, columns, font_size, options):
 
 def reference_rows():
     """`command-effects.tsv`'s nine `ij.plugin.NewPlugin` rows, keyed by argument."""
-    with io.open(EFFECTS, encoding="utf-8", newline="") as handle:
+    with open(EFFECTS, encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle, delimiter="\t"))
     return {r["arg"]: r for r in rows if r["klass"] == "ij.plugin.NewPlugin"}
 

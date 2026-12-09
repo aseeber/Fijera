@@ -20,7 +20,6 @@ Four tiers, failing differently on purpose.
 """
 from __future__ import annotations
 
-import io
 import math
 import pathlib
 import sys
@@ -29,11 +28,16 @@ import threading
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import projector_survey as ps                                       # noqa: E402
+import projector_survey as ps
 
-from pyfiji.ij1 import executer, image_plus, macro, prefs            # noqa: E402
-from pyfiji.ij1 import projector as pj                               # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    image_plus,
+    macro,
+    prefs,
+    projector as pj,
+)
+from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "3D Project..."
 REFERENCE = ps.read_reference()
@@ -51,7 +55,7 @@ DRIVE_KEYS = list(DRIVES)
 
 
 def java_lines():
-    return io.open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
 
 
 def java_line(n: int) -> str:

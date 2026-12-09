@@ -49,10 +49,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import command_survey as cs  # noqa: E402
-import orthogonal_views_survey as sv  # noqa: E402
+import command_survey as cs
+import orthogonal_views_survey as sv
 
-from pyfiji.ij1 import executer, orthogonal_views as ov  # noqa: E402
+from pyfiji.ij1 import executer, orthogonal_views as ov
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 OV_JAVA = IJ1 / "plugin" / "Orthogonal_Views.java"
@@ -134,7 +134,7 @@ def _views(specimen):
     `tools/orthogonal_views_reference.js` uses on ij1's side — the fields `run:82-119` would
     have set, then the method by name. One spelling of that setup, not two.
     """
-    imp, stack, plugin, made = sv._prepared(specimen, False, False)
+    _imp, stack, plugin, made = sv._prepared(specimen, False, False)
     assert made
     point = sv.points_for(specimen)["mid"]
     return point, plugin.update_views(point, stack)
@@ -438,7 +438,7 @@ def test_the_resize_fires_only_where_az_moves_a_dimension(reference):
     heights = {r["specimen"]: int(r["value"]) for r in reference
                if r["group"] == "views" and r["field"] == "xz.h"
                and r["arm"] == "plain" and r["point"] == "mid"}
-    for name, (_, w, h, n, pw, ph, pd, unit) in sv.SPECIMENS.items():
+    for name, (_, _w, _h, n, _pw, _ph, _pd, _unit) in sv.SPECIMENS.items():
         expected = max(1, ov._java_round(n * sv.az_of(name)))
         assert heights[name] == expected, name
     assert heights["thin"] == 1               # :253's floor, round(11*0.02) is 0

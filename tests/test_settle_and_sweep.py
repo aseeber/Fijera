@@ -26,7 +26,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import settle_and_sweep as ss                                    # noqa: E402
+import settle_and_sweep as ss
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 HARNESS = REPO / "tools" / "command_effects.js"
@@ -51,7 +51,7 @@ def harness_code_lines() -> list[str]:
     and calls it the defect. Search code, and assert the warning separately.
     """
     out = []
-    for line in io.open(HARNESS, encoding="utf-8").read().splitlines():
+    for line in open(HARNESS, encoding="utf-8").read().splitlines():
         stripped = line.strip()
         if stripped.startswith("//") or not stripped:
             continue
@@ -117,7 +117,7 @@ def test_the_unseen_state_triple_refutes_187s_hypothesis():
     after = [r for r in ss.arm("verbatim") if not ss.sighted(r)]
     assert after
     for row in after:
-        wins, showing, sightings = row["state"].split("/")
+        _wins, showing, sightings = row["state"].split("/")
         assert showing == "1", "a modal dialog IS showing while the sweep records nothing"
         assert sightings == "0"
         assert row["state"] == ss.UNSEEN
@@ -404,7 +404,7 @@ def test_a_hand_edit_of_the_measured_table_fires_digest_alone(monkeypatch):
 
 
 def test_a_renamed_column_fires_columns_alone(monkeypatch):
-    monkeypatch.setattr(ss, "COLUMNS", ss.COLUMNS + ("nonesuch",))
+    monkeypatch.setattr(ss, "COLUMNS", (*ss.COLUMNS, "nonesuch"))
     assert tags() == {"columns"}
 
 
@@ -415,7 +415,7 @@ def test_a_lost_driven_row_fires_rows_alone(monkeypatch):
 
 def test_a_third_arm_fires_arms_alone(monkeypatch):
     """The arms are the experiment: a third one means the table is no longer two conditions."""
-    monkeypatch.setattr(ss, "ARMS", ss.ARMS + ("third",))
+    monkeypatch.setattr(ss, "ARMS", (*ss.ARMS, "third"))
     assert tags() == {"arms"}
 
 
@@ -452,7 +452,7 @@ def test_a_parked_thread_in_another_state_fires_parked_state_alone(monkeypatch):
 def test_a_frame_missing_from_the_stack_fires_parked_frame_alone(monkeypatch):
     """Planted on `PARKED_FRAMES` rather than on the stack: the rule follows from the three
     frames, so a fourth frame the report does not name is exactly the fault to plant."""
-    monkeypatch.setattr(ss, "PARKED_FRAMES", ss.PARKED_FRAMES + ("Nonesuch.doDispose",))
+    monkeypatch.setattr(ss, "PARKED_FRAMES", (*ss.PARKED_FRAMES, "Nonesuch.doDispose"))
     assert tags() == {"parked-frame"}
 
 
@@ -577,7 +577,7 @@ def test_a_fonts_drive_that_no_longer_returns_early_fires_fonts_ms_alone(monkeyp
 
 def test_a_moved_latency_fires_fonts_latency_alone(monkeypatch):
     monkeypatch.setattr(ss, "FONTS_LATENCY_MS",
-                        ss.FONTS_LATENCY_MS[:-1] + (ss.FONTS_LATENCY_MS[-1] + 1,))
+                        (*ss.FONTS_LATENCY_MS[:-1], ss.FONTS_LATENCY_MS[-1] + 1))
     assert tags() == {"fonts-latency"}
 
 

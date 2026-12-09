@@ -14,7 +14,6 @@ import pytest
 from pyfiji.ext import pathology
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ArrayPlanes, ImagePlus
-from pyfiji.ij1.lut import grayscale
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 _PATHOLOGY_PATH = _REPO_ROOT / "src" / "pyfiji" / "ext" / "pathology.py"

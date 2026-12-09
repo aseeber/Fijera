@@ -26,23 +26,28 @@ from __future__ import annotations
 import pathlib
 import re
 import sys
-import threading
 
 import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import fiji_rows                                                     # noqa: E402
-import zproject_survey as zs                                         # noqa: E402
+import fiji_rows
+import zproject_survey as zs
 
-from pyfiji.ij1 import executer, image_plus, macro, menus            # noqa: E402
-from pyfiji.ij1 import orthogonal_views, prefs                       # noqa: E402
-from pyfiji.ij1 import z_projector as zp                             # noqa: E402
-from pyfiji.ij1.ij import IJ                                        # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                          # noqa: E402
-from pyfiji.ij1.undo import NOTHING, TYPE_CONVERSION, Undo           # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    image_plus,
+    macro,
+    menus,
+    orthogonal_views,
+    prefs,
+    z_projector as zp,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.undo import NOTHING, TYPE_CONVERSION, Undo
+from pyfiji.ij1.window_manager import WindowManager
 
 REF = zs.read_reference()
 
@@ -1206,7 +1211,7 @@ def test_the_stacks_submenu_has_fijis_twenty_seven_rows_in_fijis_order(app):
     assert len(fiji_rows.measured("Image > Stacks")) == 27
     # And row by row against the second reading of the same file, which carries the kind
     # column — so a separator is asserted as a separator rather than as the string `"-"`.
-    for (idx, kind, label, _shortcut, _key, _value), row in zip(MEASURED, live):
+    for (idx, kind, label, _shortcut, _key, _value), row in zip(MEASURED, live, strict=False):
         if kind == "separator":
             assert row == "-", idx
             continue

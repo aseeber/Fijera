@@ -32,12 +32,17 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-from pyfiji.ij1 import executer, maximum_finder, plugin_filter, prefs  # noqa: E402
-from pyfiji.ij1 import plugin_filter_runner as pfr  # noqa: E402
-from pyfiji.ij1.generic_dialog import GenericDialog  # noqa: E402
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    maximum_finder,
+    plugin_filter,
+    plugin_filter_runner as pfr,
+    prefs,
+)
+from pyfiji.ij1.generic_dialog import GenericDialog
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 REFERENCE = ROOT / "docs" / "wayfinder" / "pfr-reference.tsv"
 TRACE = ROOT / "docs" / "wayfinder" / "pfr-trace.tsv"
@@ -334,16 +339,38 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     cost of getting it wrong is that a `PlugIn` gets handed to the runner and fails inside
     it with a message about flags.
     """
-    from pyfiji.ij1 import analyzer, background_subtracter, binary, edm
-    from pyfiji.ij1 import fft_custom_filter, fft_filter, image_math
-    from pyfiji.ij1 import filler as filler_module
-    from pyfiji.ij1 import filters as filters_module
-    from pyfiji.ij1 import rank_filters, salt_and_pepper, shadows, transformer
-    from pyfiji.ij1 import fractal_box_counter, line_graph_analyzer, unsharp_mask
-    from pyfiji.ij1 import avi_writer, roi_writer, writer, xy_writer
-    from pyfiji.ij1 import image_properties, particle_analyzer, printer
-    from pyfiji.ij1 import rotator, scale_dialog, translator
-    from pyfiji.ij1 import calibrator, convolver, lut_viewer, stack_labeler
+    from pyfiji.ij1 import (
+        analyzer,
+        avi_writer,
+        background_subtracter,
+        binary,
+        calibrator,
+        convolver,
+        edm,
+        fft_custom_filter,
+        fft_filter,
+        filler as filler_module,
+        filters as filters_module,
+        fractal_box_counter,
+        image_math,
+        image_properties,
+        line_graph_analyzer,
+        lut_viewer,
+        particle_analyzer,
+        printer,
+        rank_filters,
+        roi_writer,
+        rotator,
+        salt_and_pepper,
+        scale_dialog,
+        shadows,
+        stack_labeler,
+        transformer,
+        translator,
+        unsharp_mask,
+        writer,
+        xy_writer,
+    )
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -965,8 +992,7 @@ def test_every_area_selection_is_answered_and_the_rounded_rectangle_is_what_is_l
     **rounded** rectangle, which is the one arm of `Roi.getMask()` ij1 does not answer with
     null and which goes through `java.awt.geom`.
     """
-    from pyfiji.ij1.roi import (COMPOSITE, FREEROI, LINE, OVAL, POLYGON, RECTANGLE,
-                                TRACED_ROI, Roi)
+    from pyfiji.ij1.roi import COMPOSITE, FREEROI, LINE, OVAL, POLYGON, RECTANGLE, TRACED_ROI, Roi
 
     survey = _survey()
     imp = survey.specimen("g8")
@@ -1039,8 +1065,7 @@ def test_there_is_one_transcription_of_getmask_and_all_three_callers_reach_it():
     """
     import hashlib
 
-    from pyfiji.ij1 import image_processor
-    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1 import image_processor, roi as roi_module
     from pyfiji.ij1.image_plus import GRAY8
     from pyfiji.ij1.image_processor import Plane
     from pyfiji.ij1.roi import POLYGON, Roi
@@ -2032,7 +2057,7 @@ def test_the_light_background_arm_inverts_eight_bit_and_names_the_other_three():
     measured one.
     """
     from pyfiji.ij1 import image_processor
-    from pyfiji.ij1.image_plus import GRAY16, GRAY8
+    from pyfiji.ij1.image_plus import GRAY8, GRAY16
 
     grey = image_processor.Plane(np.array([[0, 7, 255]], dtype=np.uint8), GRAY8,
                                  None, None)
@@ -2133,8 +2158,7 @@ def test_show_dialog_is_what_tells_the_runner_to_listen():
     through `show_dialog` rather than by calling `set_dialog`, because the mutant that
     deleted the call survived a test that called it directly.
     """
-    from pyfiji.ij1 import generic_dialog as gd_module
-    from pyfiji.ij1 import macro
+    from pyfiji.ij1 import generic_dialog as gd_module, macro
 
     told = []
 

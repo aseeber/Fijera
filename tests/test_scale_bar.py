@@ -22,7 +22,6 @@ is committed.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
@@ -30,13 +29,21 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import scale_bar_survey as ss                                        # noqa: E402
+import scale_bar_survey as ss
 
-from pyfiji.ij1 import (calibration, executer, fonts, generic_dialog,  # noqa: E402
-                        image_plus, image_processor, roi_decoder, scale_bar, text_roi)
-from pyfiji.ij1.image_processor import Plane                         # noqa: E402
-from pyfiji.ij1.roi import Roi                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    calibration,
+    executer,
+    fonts,
+    image_plus,
+    image_processor,
+    roi_decoder,
+    scale_bar,
+    text_roi,
+)
+from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REFERENCE = ss.read_tsv(ss.REFERENCE)
 ENV = ss.read_env()
@@ -53,7 +60,7 @@ CASE_KEYS = list(CASES)
 
 
 def java_lines():
-    return io.open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -138,7 +145,7 @@ def test_the_ink_table_is_keyed_by_antialiasing_and_the_two_halves_differ():
         aa = fonts.glyph_ink(size, "BOLD", True)
         no_aa = fonts.glyph_ink(size, "BOLD", False)
         assert aa is not None and no_aa is not None
-        differing = sum(1 for a, b in zip(aa[1], no_aa[1]) if a != b)
+        differing = sum(1 for a, b in zip(aa[1], no_aa[1], strict=False) if a != b)
         assert differing == 224, f"size {size} moved {differing} of 224"
 
 
@@ -340,7 +347,7 @@ def test_draw_overlay_on_processor_8bit_greyscale_and_invlut():
     got = imp.plane()
     assert np.array_equal(got, burned.pixels)
     # Background rect is 0, bar rect is 255, and antialiased glyph pixels take intermediate greys.
-    bg, bar_roi, text_roi_el = bar
+    _bg, bar_roi, text_roi_el = bar
     assert np.all(got[bar_roi.y:bar_roi.y + bar_roi.height,
                       bar_roi.x:bar_roi.x + bar_roi.width] == 255)
     t_patch = got[text_roi_el.y:text_roi_el.y + text_roi_el.height,
@@ -617,7 +624,7 @@ def test_the_default_that_makes_the_row_reachable_is_in_the_source():
 
 def test_get_string_width_takes_the_max_of_two_rulers_in_the_pinned_tree():
     """The statement `glyph_ink.txt` exists for, in `ImageProcessor` rather than here."""
-    ip = io.open(TREE / "process" / "ImageProcessor.java",
+    ip = open(TREE / "process" / "ImageProcessor.java",
                  encoding="utf-8", newline="").read().splitlines()
     assert "Rectangle2D rect = getStringBounds(s);" == ip[1607].strip()
     assert ip[1608].strip().startswith("return (int)Math.max(")
@@ -629,7 +636,7 @@ def test_get_string_width_takes_the_max_of_two_rulers_in_the_pinned_tree():
 def test_the_row_is_registered_at_the_props_entry_the_survey_names():
     assert scale_bar.MENU_ROWS == {"Scale Bar...": ""}
     assert scale_bar.MENU_COMMAND is scale_bar.ScaleBar
-    props = io.open(pathlib.Path(executer.__file__).with_name("IJ_Props.txt"),
+    props = open(pathlib.Path(executer.__file__).with_name("IJ_Props.txt"),
                     encoding="utf-8", newline="").read()
     assert 'tools06="Scale Bar...",ij.plugin.ScaleBar' in props
 

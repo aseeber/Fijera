@@ -15,18 +15,13 @@ from pyfiji.ij1 import (
     colors,
     duplicator,
     file_saver,
-    generic_dialog,
-    ij as ij_mod,
     image_roi,
     macro,
-    macro_builtins_roi_color,
     opener,
     overlay_commands,
     point_tool_options,
-    prefs,
     recorder,
     resizer,
-    results_table,
     roi as roi_mod,
     roi_decoder,
     roi_encoder,
@@ -35,13 +30,12 @@ from pyfiji.ij1 import (
     shape_roi,
     straightener,
     text_panel,
-    text_roi,
     text_window,
     toolbar,
     xy_reader,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
+from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.interpreter import Interpreter
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -282,7 +276,7 @@ def test_roi_non_aa_arms_float_polygon_mask_inverse_and_line_handles():
     assert len(ox) > 4 and len(ox) == len(oy)
 
     rr = roi_mod.Roi(2, 2, 12, 10, type=roi_mod.RECTANGLE, corner_diameter=6)
-    rx, ry = rr.float_polygon()
+    rx, _ry = rr.float_polygon()
     assert len(rx) > 4
     rmask = roi_mod.get_mask(rr)
     assert rmask.shape == (10, 12)

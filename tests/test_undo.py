@@ -35,7 +35,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import fixture                                                    # noqa: E402
+import fixture
 
 from pyfiji.ij1 import commands, executer, image_plus, menus, prefs
 from pyfiji.ij1.calibration import Calibration
@@ -43,11 +43,18 @@ from pyfiji.ij1.commands import Commands
 from pyfiji.ij1.converter import Converter
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import UnsupportedConversion
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import COLOR_256, GRAY8, GRAY16, ImagePlus
-from pyfiji.ij1.undo import (COMPOUND_FILTER, COMPOUND_FILTER_DONE, FILTER,
-                             NOTHING, OVERLAY_ADDITION, TRANSFORM,
-                             TYPE_CONVERSION, Undo)
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.undo import (
+    COMPOUND_FILTER,
+    COMPOUND_FILTER_DONE,
+    FILTER,
+    NOTHING,
+    OVERLAY_ADDITION,
+    TRANSFORM,
+    TYPE_CONVERSION,
+    Undo,
+)
 from pyfiji.ij1.window_manager import WindowManager
 
 #: The private specimen folder no checkout carries; `None` when this machine has not
@@ -526,7 +533,7 @@ def test_undo_with_no_image_open_says_so_and_empties_the_slot():
     """Two rules at once. `Commands.undo` (`Commands.java:74-77`) is what produces
     the *"no images open"* message — `Undo.undo()` alone is silent — and
     `Undo.java:125-130`'s null path is the one branch of the mismatch that resets."""
-    imp = gray16(np.zeros((4, 4), np.uint16))
+    _imp = gray16(np.zeros((4, 4), np.uint16))
     executer.run("8-bit")
     assert Undo.what == TYPE_CONVERSION
 
@@ -567,7 +574,7 @@ def test_switching_the_current_image_discards_undo():
     """`WindowManager.java:48`. One global slot cannot belong to two images, so
     activating another has to empty it — which is why undo does not survive a
     window switch in Fiji."""
-    imp = gray16(np.arange(16, dtype=np.uint16).reshape(4, 4))
+    _imp = gray16(np.arange(16, dtype=np.uint16).reshape(4, 4))
     executer.run("8-bit")
     assert Undo.what == TYPE_CONVERSION
 
@@ -694,7 +701,7 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
             Commands().run(arg)
         assert str(raised.value) == f"PyFiji has no {commands.NOT_TRANSCRIBED[arg]} yet"
     assert Commands().run("ij") is None
-    with pytest.raises(NotTranscribed, match="Commands.run"):
+    with pytest.raises(NotTranscribed, match=r"Commands\.run"):
         Commands().run("<no-such-argument>")
 
 

@@ -17,15 +17,13 @@ Six tiers that fail differently:
    Fiji measurement earned its conclusion by watching ij1's own bar move at the same
    time, and so does the test here.
 """
-import io
 import re
 from pathlib import Path
 
 import pytest
 
 from pyfiji import fiji_status_bar as fsb
-from pyfiji.ij1 import command_finder as cf
-from pyfiji.ij1 import executer, imagej
+from pyfiji.ij1 import command_finder as cf, executer, imagej
 from pyfiji.ij1.ij import IJ, free_memory
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
@@ -42,7 +40,7 @@ def _reference(name):
     worth stating rather than rediscovering.
     """
     rows = {}
-    with io.open(REFERENCE / name, encoding="utf-8") as handle:
+    with open(REFERENCE / name, encoding="utf-8") as handle:
         for line in handle:
             parts = line.rstrip("\n").split("\t")
             if parts and parts[0]:

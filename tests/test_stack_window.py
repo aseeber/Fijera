@@ -14,21 +14,18 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import Qt                                  # noqa: E402
-from PySide6.QtWidgets import QApplication                     # noqa: E402
+import recording_painter
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
 
-import recording_painter                                       # noqa: E402
-from pyfiji.ij1 import (animator, calibration, executer,        # noqa: E402
-                        image_window, prefs)
-from pyfiji.ij1.ij import IJ                                   # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed          # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager            # noqa: E402
-from pyfiji.ui import command_thread                           # noqa: E402
-from pyfiji.ui.image_window import ImageWindow                 # noqa: E402
-from pyfiji.ui.main_window import MainWindow                   # noqa: E402
-from pyfiji.ui.stack_window import (PlayPauseIcon, ScrollbarWithLabel,  # noqa: E402
-                                    StackWindow)
+from pyfiji.ij1 import animator, calibration, executer, image_window, prefs
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import command_thread
+from pyfiji.ui.image_window import ImageWindow
+from pyfiji.ui.main_window import MainWindow
+from pyfiji.ui.stack_window import PlayPauseIcon, ScrollbarWithLabel, StackWindow
 
 
 @pytest.fixture(autouse=True)
@@ -473,8 +470,7 @@ def test_set_slices_label_carries_the_range_and_the_range_is_not_a_check(app):
 
 def test_set_slice_cancelled_moves_nothing(app):
     """`:386` — the guard, and the arm the dismisser takes on a real Fiji."""
-    from pyfiji.ij1 import generic_dialog
-    from pyfiji.ij1 import macro
+    from pyfiji.ij1 import generic_dialog, macro
 
     imp = shown(stack())
     imp.set_slice(3)

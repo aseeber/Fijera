@@ -17,7 +17,7 @@ from pyfiji import api
 from pyfiji.ext import reproducibility, samples
 from pyfiji.ij1 import analyzer, macro, roi_manager
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16
+from pyfiji.ij1.image_plus import GRAY8, GRAY16
 from pyfiji.ij1.roi import Roi
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -267,7 +267,7 @@ def test_session_info_image_metadata_and_export_report_roundtrip(tmp_path: pathl
 
     pkgs = info["packages"]
     for core_pkg in ("numpy", "Pillow", "tifffile"):
-        assert core_pkg in pkgs and pkgs[core_pkg]
+        assert pkgs.get(core_pkg)
 
     citation = info["citation"]
     assert isinstance(citation, dict)

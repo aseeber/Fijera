@@ -1,7 +1,6 @@
 """Tests for cleanroom Layer-B OME-NGFF / `.ome.zarr` writer (`pyfiji.ext.zarr_writer` & `pyfiji.api.save_ome_zarr`)."""
 from __future__ import annotations
 
-import builtins
 import importlib.util
 import json
 import pathlib
@@ -17,7 +16,7 @@ from pyfiji import api
 from pyfiji.ext import readers, zarr_writer
 from pyfiji.ij1 import composite_image, opener
 from pyfiji.ij1.calibration import Calibration
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
+from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32, ImagePlus
 from pyfiji.ij1.lut import inverting
 
 

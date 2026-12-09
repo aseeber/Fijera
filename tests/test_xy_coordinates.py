@@ -29,7 +29,6 @@ records beside each number is which cases moved, because that is the part a coun
 """
 from __future__ import annotations
 
-import io
 import math
 import pathlib
 import struct
@@ -39,14 +38,18 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
-import xy_coordinates_survey as xcs                                  # noqa: E402
+import command_survey as cs
+import xy_coordinates_survey as xcs
 
-from pyfiji.ij1 import executer, macro, prefs                        # noqa: E402
-from pyfiji.ij1 import xy_coordinates as xy                          # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_plus import java_float_string                  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    macro,
+    prefs,
+    xy_coordinates as xy,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import java_float_string
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REFERENCE = xcs.read_reference()
 ENV = xcs.read_env()
@@ -650,7 +653,7 @@ def test_the_row_runs_and_the_only_door_that_still_raises_is_the_one_no_cell_too
     assert "Save XY Coordinates..." not in executer.MECHANISM_GAPS
     assert not hasattr(xy, "NOT_TRANSCRIBED_SENTENCE")
     assert not hasattr(xy, "_refuse")
-    assert "raise NotTranscribed" not in io.open(
+    assert "raise NotTranscribed" not in open(
         xy.__file__, encoding="utf-8", newline="").read()
 
 
@@ -719,8 +722,7 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     *spread* is this row's claim and the count never was. Two labels called `XY Coordinates`
     now sit on this mechanism in two different submenus, backed by two unrelated classes.
     """
-    from pyfiji.ij1 import (avi_writer, measurements_writer, roi_writer, writer,
-                            xy_writer)
+    from pyfiji.ij1 import avi_writer, measurements_writer, roi_writer, writer, xy_writer
 
     # The name is gone from the vocabulary, so nothing can be on it and nothing can name it.
     assert "ij.io." + "SaveDialog" not in [name for name, _pattern in cs.MECHANISM_NAMES]
@@ -1226,7 +1228,7 @@ def test_the_measured_door_writes_fijis_own_bytes_once_the_sweeps_own_preference
     # The cell the row reproduces, read off the reference rather than repeated.
     cell = next(r for r in cs.effects()
                 if r["label"] == "Save XY Coordinates...")["after_" + which]
-    assert cell.startswith("files=o.tif:%d:%s;" % (size, digest))
+    assert cell.startswith(f"files=o.tif:{size}:{digest};")
 
 
 def test_the_dialog_this_row_builds_is_refused_at_layout_and_not_at_add_message():

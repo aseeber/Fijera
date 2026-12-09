@@ -36,11 +36,11 @@ from PySide6.QtWidgets import QWidget
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                    # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import executer, image_stack, image_plus, sync_windows   # noqa: E402
-from pyfiji.ij1.ij import IJ                                   # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager            # noqa: E402
+from pyfiji.ij1 import executer, image_plus, image_stack, sync_windows
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.window_manager import WindowManager
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 JAVA = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"

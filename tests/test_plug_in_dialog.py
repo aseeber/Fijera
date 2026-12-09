@@ -30,14 +30,13 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import color_picker, executer, prefs, toolbar      # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager, is_frame      # noqa: E402
-from pyfiji.ui.color_picker import ColorPickerWindow               # noqa: E402
-from pyfiji.ui.plug_in_dialog import PlugInDialog                  # noqa: E402
-from pyfiji.ui.plug_in_frame import PlugInFrame                    # noqa: E402
+from pyfiji.ij1 import color_picker, executer, prefs, toolbar
+from pyfiji.ij1.window_manager import WindowManager, is_frame
+from pyfiji.ui.color_picker import ColorPickerWindow
+from pyfiji.ui.plug_in_dialog import PlugInDialog
+from pyfiji.ui.plug_in_frame import PlugInFrame
 
 #: The row this ticket frees.
 COLOR_PICKER = "Color Picker..."

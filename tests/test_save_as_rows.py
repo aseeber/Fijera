@@ -40,7 +40,6 @@ file needs are extracted from `build/ij1src` at run time rather than typed.
 
 from __future__ import annotations
 
-import io
 import os
 import pathlib
 import re
@@ -49,14 +48,15 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                         # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (executer, macro, prefs, stack_writer,       # noqa: E402
-                        text_panel, text_writer, writer)
-from pyfiji.ij1.ij import IJ                                        # noqa: E402
-from pyfiji.ij1.ij import NAMED_DIRECTORY_TITLES, get_directory      # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
-from pyfiji.ij1.window_manager import WindowManagerState             # noqa: E402
+from pyfiji.ij1 import executer, macro, prefs, stack_writer, text_panel, text_writer, writer
+from pyfiji.ij1.ij import (
+    IJ,
+    NAMED_DIRECTORY_TITLES,
+    get_directory,
+)
+from pyfiji.ij1.window_manager import WindowManagerState
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -78,7 +78,7 @@ EFFECTS = {r["paths"]: r for r in cs.effects()}
 
 
 def java(relative):
-    return io.open(IJ1 / relative, encoding="utf-8").read()
+    return open(IJ1 / relative, encoding="utf-8").read()
 
 
 def line_of(text, n):
@@ -346,7 +346,7 @@ def test_every_downloads_site_in_the_tree_is_inside_a_prefs_get_argument():
     call = "getDir" + f'("{arm}")'
     sites, wrapped = [], []
     for path in sorted(IJ1.rglob("*.java")):
-        text = io.open(path, encoding="utf-8", errors="replace").read()
+        text = open(path, encoding="utf-8", errors="replace").read()
         for hit in re.finditer(re.escape(call), text):
             where = (path.relative_to(IJ1).as_posix(), text[:hit.start()].count("\n") + 1)
             sites.append(where)
@@ -481,7 +481,7 @@ def test_no_other_class_in_the_tree_mentions_either_of_these(name):
     others = [p.relative_to(IJ1).as_posix() for p in sorted(IJ1.rglob("*.java"))
               if p.name != name + ".java"
               and re.search(r"\b" + name + r"\b",
-                            io.open(p, encoding="utf-8", errors="replace").read())]
+                            open(p, encoding="utf-8", errors="replace").read())]
     assert others == []
 
 
@@ -579,7 +579,7 @@ def test_where_each_instanceof_subject_lives_in_this_port(name):
     """
     defined = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
                if re.search(r"^class " + name + r"\b",
-                            io.open(p, encoding="utf-8").read(), re.M)]
+                            open(p, encoding="utf-8").read(), re.M)]
     assert defined == CLASS_HOMES[name]
 
 
@@ -604,7 +604,7 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     """
     assert WindowManagerState().front_window is None
     writers = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
-               if "_front_window =" in io.open(p, encoding="utf-8").read()]
+               if "_front_window =" in open(p, encoding="utf-8").read()]
     assert writers == ["ij1/window_manager.py"]
     # `ui/text_window.changeEvent` reaches it through `WindowManager.set_window`, the public
     # door — and it carries `TextWindow.java:292`'s guard that `PlugInFrame` has not: a window
@@ -613,7 +613,7 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # `getFrame(title)` answered, `Log` included, and the guard lives on the *activation* path
     # rather than on this one.
     callers = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
-               if "WindowManager.set_window(" in io.open(p, encoding="utf-8").read()]
+               if "WindowManager.set_window(" in open(p, encoding="utf-8").read()]
     # **`ui/editor.py` is a fourth caller as of
     # [#495](https://github.com/aseeber/PyFiji/issues/495)**, and it reaches the door twice --
     # `create:351` and `display:439`, ij1's own two, both after the window has been given its
@@ -696,7 +696,7 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
                        "ui/image_window.py", "ui/plug_in_dialog.py", "ui/plug_in_frame.py",
                        "ui/recorder.py", "ui/text_window.py"]
     clearing = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
-                if "set_window(None)" in io.open(p, encoding="utf-8").read()]
+                if "set_window(None)" in open(p, encoding="utf-8").read()]
     # **`ij1/ij.py` JOINS THE CLEARING LIST WITH
     # [#612](https://github.com/aseeber/PyFiji/issues/612)**, and it is the first entry
     # here that clears the slot without a window closing. `IJ.selectWindow(int)`'s batch
@@ -798,8 +798,7 @@ def test_the_else_is_taken_for_ij1s_reason_as_well_as_for_this_ports(app):
     the registry — it answers `get_title`/`to_front` and neither `get_text_panel` nor
     `get_text_area`.
     """
-    from pyfiji.ij1 import editor as ij1_editor
-    from pyfiji.ij1 import text_window
+    from pyfiji.ij1 import editor as ij1_editor, text_window
     from pyfiji.ij1.window_manager import WindowManager
     from pyfiji.ui.plug_in_frame import PlugInFrame
 
@@ -949,10 +948,8 @@ def test_the_editors_default_directory_is_chosen_by_the_titles_suffix(app, tmp_p
     *next* editor reads — `ij1/editor.set_default_dir` against `set_default_directory`, two
     writers for one field and one trailing separator between them.
     """
-    from pyfiji.ij1 import editor as ij1_editor
-    from pyfiji.ij1 import menus
+    from pyfiji.ij1 import editor as ij1_editor, menus, save_dialog
     from pyfiji.ui.editor import Editor
-    from pyfiji.ij1 import save_dialog
 
     seen = []
     ed = Editor()
@@ -1000,7 +997,7 @@ def test_update_class_name_warns_above_the_guard_that_returns(app, capsys):
     `index+13` at `:1373` is `"public class "` spelled as a number twice in one expression,
     and only the **first** occurrence is renamed.
     """
-    from pyfiji.ui.editor import Editor, CLASS_DECLARATION
+    from pyfiji.ui.editor import CLASS_DECLARATION, Editor
 
     ed = Editor()
     try:

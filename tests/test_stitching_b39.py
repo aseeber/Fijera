@@ -9,10 +9,8 @@ import sys
 import numpy as np
 import pytest
 
-from pyfiji.ext import stitching
 from pyfiji.ext.stitching import (
     StitchResult,
-    TilePlacement,
     blend_tiles,
     estimate_rigid_transform,
     estimate_tile_offset,

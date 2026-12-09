@@ -27,7 +27,6 @@ docstring: it is the one figure this ticket could not measure.
 """
 from __future__ import annotations
 
-import io
 import os
 import pathlib
 import re
@@ -37,17 +36,23 @@ import threading
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import duplicator, executer, functions              # noqa: E402
-from pyfiji.ij1 import generic_dialog as gd_module                  # noqa: E402
-from pyfiji.ij1 import ij as ij_module                              # noqa: E402
-from pyfiji.ij1 import macro_constants as mc                        # noqa: E402
-from pyfiji.ij1 import macro, macro_runner, simple_commands         # noqa: E402
-from pyfiji.ij1.functions import Functions                          # noqa: E402
-from pyfiji.ij1.ij import IJ                                        # noqa: E402
-from pyfiji.ij1.interpreter import Interpreter, MacroCanceled       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                     # noqa: E402
+from pyfiji.ij1 import (
+    duplicator,
+    executer,
+    functions,
+    generic_dialog as gd_module,
+    ij as ij_module,
+    macro,
+    macro_constants as mc,
+    macro_runner,
+    simple_commands,
+)
+from pyfiji.ij1.functions import Functions
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.interpreter import Interpreter, MacroCanceled
+from pyfiji.ij1.shortfall import NotTranscribed
 
 LABEL = "Search..."
 
@@ -276,7 +281,7 @@ def test_the_macro_file_is_the_jars_own_bytes():
     import hashlib
 
     reference = {}
-    for line in io.open("docs/wayfinder/macro-reference.tsv",
+    for line in open("docs/wayfinder/macro-reference.tsv",
                         encoding="utf-8", newline="").read().splitlines():
         parts = line.split("\t")
         if len(parts) == 4 and parts[0] == "jar" and parts[1] == "Search":
@@ -434,13 +439,13 @@ def test_the_whole_search_runs_over_a_scratch_folder(tmp_path):
     one wrong read-back changes it.
     """
     (tmp_path / "sub").mkdir()
-    io.open(tmp_path / "a.txt", "w", encoding="utf-8", newline="").write(
+    open(tmp_path / "a.txt", "w", encoding="utf-8", newline="").write(
         "alpha\nBETA needle here\ngamma\n")
-    io.open(tmp_path / "b.ijm", "w", encoding="utf-8", newline="").write("no match\n")
-    io.open(tmp_path / "sub" / "needle_name.txt", "w", encoding="utf-8",
+    open(tmp_path / "b.ijm", "w", encoding="utf-8", newline="").write("no match\n")
+    open(tmp_path / "sub" / "needle_name.txt", "w", encoding="utf-8",
             newline="").write("nothing\n")
-    io.open(tmp_path / "skip.bin", "w", encoding="utf-8", newline="").write("needle\n")
-    io.open(tmp_path / ".hidden.txt", "w", encoding="utf-8", newline="").write("needle\n")
+    open(tmp_path / "skip.bin", "w", encoding="utf-8", newline="").write("needle\n")
+    open(tmp_path / ".hidden.txt", "w", encoding="utf-8", newline="").write("needle\n")
 
     root = str(tmp_path) + os.sep
     real = ij_module.get_directory
@@ -539,14 +544,11 @@ def test_get_file_list_makes_four_edits_to_the_folder(tmp_path):
     empty array for everything that is not a readable directory."""
     (tmp_path / "d").mkdir()
     for name in ("z.txt", ".dot", "Thumbs.db", "a.txt"):
-        io.open(tmp_path / name, "w", encoding="utf-8", newline="").write("x")
-    rtn, logged = _run('a=getFileList("%s"); for(i=0;i<a.length;i++) print(a[i]);'
-                       % str(tmp_path).replace("\\", "/"))
+        open(tmp_path / name, "w", encoding="utf-8", newline="").write("x")
+    _rtn, logged = _run('a=getFileList("{}"); for(i=0;i<a.length;i++) print(a[i]);'.format(str(tmp_path).replace("\\", "/")))
     assert sorted(logged) == ["a.txt", "d/", "z.txt"]
-    assert _run('a=getFileList("%s"); print(""+a.length);'
-                % str(tmp_path / "nope").replace("\\", "/"))[1] == ["0"]
-    assert _run('a=getFileList("%s"); print(""+a.length);'
-                % str(tmp_path / "a.txt").replace("\\", "/"))[1] == ["0"], "a file, not a dir"
+    assert _run('a=getFileList("{}"); print(""+a.length);'.format(str(tmp_path / "nope").replace("\\", "/")))[1] == ["0"]
+    assert _run('a=getFileList("{}"); print(""+a.length);'.format(str(tmp_path / "a.txt").replace("\\", "/")))[1] == ["0"], "a file, not a dir"
 
 
 def test_get_argument_turns_a_missing_argument_into_an_empty_string():
@@ -569,10 +571,10 @@ def test_file_exists_answers_the_strings_one_and_zero(tmp_path):
     predicate comes back as text and the language coerces it where `Search.txt:41` uses
     it as a condition."""
     p = tmp_path / "f.txt"
-    io.open(p, "w", encoding="utf-8", newline="").write("x")
+    open(p, "w", encoding="utf-8", newline="").write("x")
     q = str(p).replace("\\", "/")
-    assert _run('print("["+File.exists("%s")+"]");' % q)[1] == ["[1]"]
-    assert _run('print("["+File.exists("%s.nope")+"]");' % q)[1] == ["[0]"]
+    assert _run(f'print("["+File.exists("{q}")+"]");')[1] == ["[1]"]
+    assert _run(f'print("["+File.exists("{q}.nope")+"]");')[1] == ["[0]"]
 
 
 def test_open_as_string_normalises_line_endings_and_adds_a_final_newline(tmp_path):
@@ -583,7 +585,7 @@ def test_open_as_string_normalises_line_endings_and_adds_a_final_newline(tmp_pat
     wrong and a port that used `splitlines()` alone would get the second.
     """
     p = tmp_path / "f.txt"
-    io.open(p, "wb").write(b"a\r\nb")
+    open(p, "wb").write(b"a\r\nb")
     assert IJ.open_as_string(str(p)) == "a\nb\n"
 
 
@@ -600,8 +602,7 @@ def test_open_as_string_returns_an_error_string_and_the_caller_untangles_it(tmp_
     assert IJ.open_as_string(str(tmp_path / "nope")) == "Error: file not found"
     interp = Interpreter()
     with pytest.raises(MacroCanceled):
-        interp.run('s=File.openAsString("%s");'
-                   % str(tmp_path / "nope").replace("\\", "/"))
+        interp.run('s=File.openAsString("{}");'.format(str(tmp_path / "nope").replace("\\", "/")))
     assert interp.errorMessage == "Error: file not found"
 
 
@@ -636,7 +637,6 @@ def test_the_declared_dialog_and_file_members_split_the_two_namespaces_exactly()
         "build/ij1src/ImageJ-1.54p/ij/macro/Functions.java").read_text(encoding="utf-8")
     if not java:
         pytest.skip("no pinned ij1 source")
-    import re
 
     body = java[java.index("String doDialog()"):java.index("void addCheckboxGroup(")]
     declared = set(Functions.DIALOG_MEMBERS) | set(Functions.DIALOG_MEMBERS_ABSENT)
@@ -694,7 +694,7 @@ def test_the_radio_button_metric_is_the_checkbox_metric_and_that_is_unmeasured()
     for text in ("Macros", "ImageJ folder", "Choose..."):
         assert (gd_module.radio_button_size(text, measure)
                 == gd_module.checkbox_size(text, measure))
-    rows = io.open("docs/wayfinder/awt-peer-metrics.tsv",
+    rows = open("docs/wayfinder/awt-peer-metrics.tsv",
                    encoding="utf-8", newline="").read()
     assert "sweep:CheckboxGrouped" not in rows, (
         "the measurement that would retire radio_button_size's assumption")

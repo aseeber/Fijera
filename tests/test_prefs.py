@@ -115,7 +115,7 @@ def test_the_colours_and_the_menu_size_match_fijis_own_getters():
 
 
 def _hex(rgb):
-    return "#%02X%02X%02X" % rgb
+    return "#{:02X}{:02X}{:02X}".format(*rgb)
 
 
 def test_the_shortcuts_submenu_matches_fijis_ten_rows_less_the_one_an_install_supplies():
@@ -855,6 +855,7 @@ def test_the_answer_is_the_working_directory_with_one_separator():
     """TIER 2. `Prefs.java:389` is `ijPath + File.separator` over a rung holding
     `user.dir`, so the whole function is the working directory plus a separator."""
     import os
+
     from pyfiji.ij1 import ij
     assert prefs.imagej_dir() == os.getcwd() + ij.FILE_SEPARATOR
 
@@ -867,6 +868,7 @@ def test_the_drive_root_doubling_is_reproduced_not_smoothed_over(monkeypatch):
     that the case is real.
     """
     import os
+
     from pyfiji.ij1 import ij
     root = "C:" + ij.FILE_SEPARATOR
     prefs.reset()                                # a launch, so the capture is fresh
@@ -888,6 +890,7 @@ def test_a_caller_concatenating_samples_lands_on_the_right_thing():
     separator glues the directory to the folder name and an extra one doubles it.
     """
     import os
+
     from pyfiji.ij1 import ij
     assert ij.get_directory("imagej") + "samples" == os.path.join(os.getcwd(),
                                                                  "samples")

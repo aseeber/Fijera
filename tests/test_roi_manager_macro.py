@@ -12,7 +12,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from pyfiji.ij1 import (  # noqa: E402
+from pyfiji.ij1 import (
     analyzer,
     executer,
     generic_dialog,
@@ -25,13 +25,12 @@ from pyfiji.ij1 import (  # noqa: E402
     text_panel,
     text_window,
 )
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus  # noqa: E402
-from pyfiji.ij1.image_processor import NO_LUT_UPDATE  # noqa: E402
-from pyfiji.ij1.results_table import ResultsTable  # noqa: E402
-from pyfiji.ij1.roi import Roi  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.image_processor import NO_LUT_UPDATE
+from pyfiji.ij1.results_table import ResultsTable
+from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.window_manager import WindowManager
 
 
 @pytest.fixture(autouse=True)

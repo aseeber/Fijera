@@ -14,11 +14,24 @@ import threading
 
 import pytest
 
-from pyfiji.ij1 import (benchmark, command_finder, control_panel, event_listener,
-                        executer, frame_commands, image_plus, java_properties,
-                        memory_monitor, menus, prefs, progress_bar, roi,
-                        system_properties, thread_lister)
-from pyfiji.ij1 import ij as ij_module
+from pyfiji.ij1 import (
+    benchmark,
+    command_finder,
+    control_panel,
+    event_listener,
+    executer,
+    frame_commands,
+    ij as ij_module,
+    image_plus,
+    java_properties,
+    memory_monitor,
+    menus,
+    prefs,
+    progress_bar,
+    roi,
+    system_properties,
+    thread_lister,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
@@ -712,7 +725,7 @@ def test_the_properties_row_runs_and_leaves_the_window_the_reference_recorded(ap
         dir_lines = [i for i, line in enumerate(lines) if line.startswith('  IJ.getDir(')]
         assert len(dir_lines) == 11
         assert dir_lines == list(range(dir_lines[0], dir_lines[0] + 11))
-        for title, i in zip(java_properties.GET_DIR_TITLES, dir_lines):
+        for title, i in zip(java_properties.GET_DIR_TITLES, dir_lines, strict=False):
             assert lines[i].startswith(f'  IJ.getDir("{title}"): ')
         # R1's two dropped `IJ.` lines and three dropped keys are absent by name.
         text = "\n".join(lines)

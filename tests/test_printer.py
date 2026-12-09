@@ -42,23 +42,29 @@ import threading
 
 import numpy as np
 import pytest
-
 from PySide6.QtGui import QColor, QImage, QPageLayout, QPageSize, QPainter
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (executer, fft, fonts, generic_dialog,      # noqa: E402
-                        macro, overlay_commands, printer, profiler,
-                        roi as roi_module, roi_defaults_dialog)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY8, GRAY16,       # noqa: E402
-                                   GRAY32, ImagePlus)
-from pyfiji.ij1.generic_dialog import GenericDialog                # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
-from pyfiji.ui import printer_qt                                   # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    fft,
+    fonts,
+    generic_dialog,
+    macro,
+    printer,
+    profiler,
+    roi as roi_module,
+    roi_defaults_dialog,
+)
+from pyfiji.ij1.generic_dialog import GenericDialog
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import printer_qt
 
 IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
        / "ImageJ-1.54p" / "ij")
@@ -291,7 +297,7 @@ def test_the_other_four_rows_still_refuse_under_the_zero_measurer():
     result = roi_defaults_dialog.roi_defaults_dialog()
     others["Roi Defaults..."] = result[0] if isinstance(result, tuple) else result
 
-    for label, dialog in others.items():
+    for _label, dialog in others.items():
         dialog._add_buttons()
         with pytest.raises(NotTranscribed, match="column-growth"):
             dialog.layout(zero)

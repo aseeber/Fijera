@@ -24,10 +24,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))), "tools"))
 
 pytest.importorskip("PySide6")
-from PySide6.QtWidgets import QApplication            # noqa: E402
+import toolbar_diff as td
+from PySide6.QtWidgets import QApplication
 
-import toolbar_diff as td                             # noqa: E402
-from pyfiji.ij1 import toolbar                        # noqa: E402
+from pyfiji.ij1 import toolbar
 
 
 @pytest.fixture(scope="module")
@@ -211,8 +211,12 @@ def test_more_tools_icon_decodes_to_the_documented_constants():
     """The ">>" is an icon *string* and goes through the interpreter, which is
     what put it in the right place. These constants are now derived facts about
     that string rather than inputs, so they should agree with it."""
-    from pyfiji.ij1.toolbar import (MORE_TOOLS_COLOR, MORE_TOOLS_FONT_SIZE,
-                                    MORE_TOOLS_ICON, icon_digit)
+    from pyfiji.ij1.toolbar import (
+        MORE_TOOLS_COLOR,
+        MORE_TOOLS_FONT_SIZE,
+        MORE_TOOLS_ICON,
+        icon_digit,
+    )
     assert MORE_TOOLS_ICON == "C900T0d18>T6d18>"
     v = [icon_digit(c) for c in "900"]
     assert tuple(x * 16 for x in v) == MORE_TOOLS_COLOR

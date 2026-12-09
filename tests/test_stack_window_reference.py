@@ -28,7 +28,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import stackwindow_survey as sw                                    # noqa: E402
+import stackwindow_survey as sw
 
 GEO = sw.geometry()
 DARK_GRAY = (64, 64, 64)          # java.awt.Color.darkGray
@@ -262,7 +262,7 @@ def test_the_import_dialog_carries_a_class_that_is_not_awts():
     classes = {r["class"] for r in rows}
     assert "ij.gui.TrimmedButton" in classes
     assert len({c.split(".")[-1] for c in classes}) == 7
-    dir_panel = [r for r in rows if r["idx"] == "1"][0]
+    dir_panel = next(r for r in rows if r["idx"] == "1")
     assert dir_panel["layout"] == "FlowLayout align=0 hgap=0 vgap=0"
     kids = [r for r in rows if r["parent"] == "row1"]
     assert [int(r["w"]) for r in kids] == [444, 56]
@@ -277,9 +277,9 @@ def test_the_import_dialogs_count_field_reads_three_dashes():
     quirk #35 read out of the source, here on screen, with the reason beside it.
     """
     rows = sw.dialog("importsequence")
-    count = [r for r in rows if r["idx"] == "13"][0]
+    count = next(r for r in rows if r["idx"] == "13")
     assert count["text"] == "---"
-    dir_field = [r for r in rows if r["idx"] == "2"][0]
+    dir_field = next(r for r in rows if r["idx"] == "2")
     assert "exists=false" in dir_field["text"]
     assert dir_field["text"].startswith("<path, redacted")
 
@@ -366,7 +366,7 @@ def test_z_project_is_the_twelfth_row_and_carries_no_menu_shortcut():
     Project...` has `u`; nothing in the menu shows it, because ij1 dispatches
     those itself rather than through AWT.
     """
-    row = [r for r in sw.menu() if r["idx"] == "12"][0]
+    row = next(r for r in sw.menu() if r["idx"] == "12")
     assert row["label"] == "Z Project..."
     assert row["props_value"] == '"Z Project...",ij.plugin.ZProjector'
     assert row["shortcut"] == ""
@@ -669,8 +669,8 @@ def test_the_stroke_normalisation_is_what_makes_the_bars_match(app):
     the extent short by a row. `ui/painter.QtPainter._stroke` is where the +0.5 lives,
     and this test is why it must stay applied to a 2-wide pen and not only a 1-wide one.
     """
-    from PySide6.QtGui import QImage, QPainter, QPen
     from PySide6.QtCore import Qt
+    from PySide6.QtGui import QImage, QPainter, QPen
 
     from pyfiji.ij1 import image_window as ij1_window
 

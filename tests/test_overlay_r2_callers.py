@@ -4,9 +4,17 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import (analyzer, calibration_bar, colors, executer,
-                        gel_analyzer, overlay_labels, particle_analyzer,
-                        roi_manager, toolbar)
+from pyfiji.ij1 import (
+    analyzer,
+    calibration_bar,
+    colors,
+    executer,
+    gel_analyzer,
+    overlay_labels,
+    particle_analyzer,
+    roi_manager,
+    toolbar,
+)
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.image_processor import NO_LUT_UPDATE
 from pyfiji.ij1.overlay import Overlay

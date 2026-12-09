@@ -35,9 +35,9 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import cell_reproducibility as cr                                 # noqa: E402
-import command_effects_join as join                               # noqa: E402
-import sampled_cells as sc                                        # noqa: E402
+import cell_reproducibility as cr
+import command_effects_join as join
+import sampled_cells as sc
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -340,7 +340,7 @@ def test_a_ruling_for_a_row_the_census_does_not_hold_is_a_finding(monkeypatch, a
 
 
 def test_a_discharge_no_row_claims_is_a_finding(monkeypatch, asset_follows):
-    monkeypatch.setattr(sc, "DISCHARGES", sc.DISCHARGES + ("assert the phase of the moon",))
+    monkeypatch.setattr(sc, "DISCHARGES", (*sc.DISCHARGES, "assert the phase of the moon"))
     assert tags() == {"dead"}
 
 

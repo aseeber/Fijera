@@ -50,7 +50,7 @@ from pyfiji import fiji_menubar as fm
 from pyfiji.ij1 import prefs
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import qt_origins as qo                                          # noqa: E402
+import qt_origins as qo
 
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
 
@@ -62,12 +62,12 @@ SUBJECTS = 86           # 8 drop-downs + 79 submenus, less those no park could o
 
 
 def reference():
-    with io.open(pathlib.Path(qo.ROWS), encoding="utf-8", newline="") as handle:
+    with open(pathlib.Path(qo.ROWS), encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle, delimiter="\t"))
 
 
 def environment():
-    with io.open(pathlib.Path(qo.ENV), encoding="utf-8", newline="") as handle:
+    with open(pathlib.Path(qo.ENV), encoding="utf-8", newline="") as handle:
         return {r["key"]: r["value"] for r in csv.DictReader(handle, delimiter="\t")}
 
 
@@ -389,6 +389,7 @@ def test_show_event_moves_the_popup_off_a_sentinel_and_onto_the_rules_answer(app
     ordinary path had no direct guard at all.
     """
     from PySide6.QtCore import Qt
+
     from pyfiji.ui.fonts import ij_font
     from pyfiji.ui.menu import Ij1Menu
     sentinel = (7, 9)
@@ -441,6 +442,7 @@ def test_the_reading_expires_loudly_if_the_tree_or_the_monitor_has_moved(app, re
     if not FIJI_APP.exists():
         pytest.skip(f"no install at {FIJI_APP}: the tree's rows come off it")
     from PySide6.QtGui import QGuiApplication
+
     from pyfiji.ui.main_window import MainWindow
     env = environment()
     remedy = ("re-take it: python tools/qt_origins.py --sweep "

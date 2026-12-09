@@ -42,13 +42,13 @@ REF = ROOT / "docs" / "wayfinder" / "smfret-reference"
 WAY = ROOT / "docs" / "wayfinder"
 
 sys.path.insert(0, str(ROOT / "tools"))
-import smfret_reference as sr                                    # noqa: E402
+import smfret_reference as sr
 
 
 def _tsv(path):
     lines = path.read_text(encoding="utf-8").splitlines()
     head = lines[0].split("\t")
-    return [dict(zip(head, line.split("\t"))) for line in lines[1:] if line]
+    return [dict(zip(head, line.split("\t"), strict=False)) for line in lines[1:] if line]
 
 
 def _env(name="smfret-verdict-env.tsv"):
@@ -306,8 +306,8 @@ def test_the_recovery_reproduces_turbo_regs_own_matrix():
             if r["subject"] == "turboreg"}
     want = [[float(v) for v in rows[k].split()] for k in ("M0", "M1")]
     got = sr.affine_from_mapping(_reference_mapping())
-    for w, g in zip(want, got):
-        for a, b in zip(w, g):
+    for w, g in zip(want, got, strict=False):
+        for a, b in zip(w, g, strict=False):
             assert abs(a - b) <= 1e-11 * max(abs(a), 1e-4), (w, g)
 
 

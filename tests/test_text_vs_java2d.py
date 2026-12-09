@@ -39,13 +39,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))), "tools"))
 
 pytest.importorskip("PySide6")
-from PySide6.QtWidgets import QApplication            # noqa: E402
+import hinting_sweep as hs
+import text_diff as tx
+from PySide6.QtWidgets import QApplication
 
-import hinting_sweep as hs                            # noqa: E402
-import text_diff as tx                                # noqa: E402
-
-from pyfiji import fiji_status_bar as fsb              # noqa: E402
-from pyfiji.ij1 import imagej                          # noqa: E402
+from pyfiji import fiji_status_bar as fsb
+from pyfiji.ij1 import imagej
 
 
 @pytest.fixture(scope="module")
@@ -203,7 +202,7 @@ def test_hinting_band_is_what_was_measured(app):
     java = hs.java_advances()
     for size in range(7, EXACT_HINTING_MAX_PX + 1):
         d = [a - b for a, b in zip(hs.qt_advances(size, QFont.PreferFullHinting),
-                                   java[size])]
+                                   java[size], strict=False)]
         # 10 px is one pixel out on one string, and always has been -- recorded in
         # hinting_for rather than smoothed over.
         allowed = 1 if size == 10 else 0
@@ -214,7 +213,7 @@ def test_hinting_band_is_what_was_measured(app):
     # And the boundary is real: the size just above it is NOT exact, which is the
     # whole reason the band has an upper end.
     above = EXACT_HINTING_MAX_PX + 1
-    d = [a - b for a, b in zip(hs.qt_advances(above, QFont.PreferFullHinting), java[above])]
+    d = [a - b for a, b in zip(hs.qt_advances(above, QFont.PreferFullHinting), java[above], strict=False)]
     assert any(d), f"{above} px now matches too -- the band should be widened"
     assert hinting_for(above) == QFont.PreferNoHinting
 
@@ -279,6 +278,7 @@ def test_the_agreement_is_a_cancellation_of_two_wrong_numbers(app):
     `fm.getAscent()`; Qt centres its own smaller height and adds its own smaller
     ascent. Neither of Qt's two numbers is Java2D's, and the errors cancel."""
     from PySide6.QtGui import QFontMetrics
+
     from pyfiji.ij1 import fonts as ij_fonts
     from pyfiji.ui.fonts import ij_font
 

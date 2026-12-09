@@ -24,13 +24,13 @@ import pytest
 REF = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder" / "smfret-reference"
 
 sys.path.insert(0, str(REF.parent.parent.parent / "tools"))
-import smfret_reference as sr                                   # noqa: E402  the comparator
+import smfret_reference as sr
 
 
 def _read_tsv(path):
     rows = path.read_text(encoding="utf-8").splitlines()
     header = rows[0].split("\t")
-    return [dict(zip(header, r.split("\t"))) for r in rows[1:] if r]
+    return [dict(zip(header, r.split("\t"), strict=False)) for r in rows[1:] if r]
 
 
 def _tsv(name):
@@ -335,7 +335,7 @@ def test_the_affine_fits_target_points_are_the_landmarks_the_dimensions_predict(
     # And the source points are a real fit: close to the targets, but not equal to them.
     source = fit["source points"][:3]
     assert source != fit["target points"][:3], "a fit that returned the landmarks is no fit"
-    for (sx, sy), (tx, ty) in zip(source, expected):
+    for (sx, sy), (tx, ty) in zip(source, expected, strict=False):
         assert abs(sx - tx) < 10 and abs(sy - ty) < 10, (
             "the fit should be a small correction, not a different image")
 
@@ -355,7 +355,7 @@ def test_the_canonical_finding_json_carries_the_parameters_and_no_paths():
     text = REF.joinpath("hel1_spotf_finding.canonical.json").read_text(encoding="utf-8")
     assert not re.search(r"[A-Za-z]:\\|/Users/|AppData", text), "a path survived redaction"
     obj = json.loads(text)
-    assert list(obj)[0] == "spot threshold", (
+    assert next(iter(obj)) == "spot threshold", (
         "the canonical copy keeps the plugin's own key order; sorted would start at "
         "`camera black`, and that difference is the whole reason this file was rewritten")
 

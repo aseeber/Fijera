@@ -32,14 +32,18 @@ import threading
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import batch_processor, generic_dialog, gui, macro   # noqa: E402
-from pyfiji.ij1 import non_blocking_generic_dialog as nbgd           # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
-
-from tests.test_generic_dialog import METHODS, measure               # noqa: E402
+from pyfiji.ij1 import (
+    batch_processor,
+    generic_dialog,
+    gui,
+    macro,
+    non_blocking_generic_dialog as nbgd,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.window_manager import WindowManager
+from tests.test_generic_dialog import METHODS, measure
 
 IJ1 = (pathlib.Path(__file__).resolve().parent.parent
        / "build" / "ij1src" / "ImageJ-1.54p" / "ij")
@@ -121,6 +125,7 @@ def test_the_subclass_declares_the_two_fields_ij1_declares_and_neither_has_a_wri
     assert not hasattr(nbgd, "IMAGE_LISTENER_ABSENT")
     # B36-6 wired `gui.new_non_blocking_dialog` + `NonBlockingGenericDialog._ImageCloseListener`.
     import numpy as np
+
     from pyfiji.ij1 import prefs
     from pyfiji.ij1.image_plus import ImagePlus
     imp = ImagePlus("nb", np.zeros((4, 4), dtype=np.uint8), image_type=0)
