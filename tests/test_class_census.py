@@ -775,3 +775,58 @@ def test_the_new_clauses_do_not_run_without_an_install(census):
     assert "this install's own" not in joined
     for tag in ("INVENTORY:", "ABSENT:", "AMBIGUOUS:"):
         assert tag not in "\n".join(complained)
+
+
+# ---------------------------------------------------------------------------
+# #214: the offline tier's `--check` seam, one planted fault per tag
+#
+# `check_clauses` grades a clause by whether its `bad.append(...)` RUNS while this module
+# runs. `bases` and `claims` are arguments rather than the module constants for the reason
+# `scijava_index` records: both are figures taken over the committed census, so a
+# synthetic hierarchy trips every clause at once and no one of them could be planted
+# alone. The install tier stays in `check()` — a clause behind `--ijpath` returns no
+# verdict in a checkout with no Fiji (#161).
+# ---------------------------------------------------------------------------
+
+def _claim(value=0, of=None, pattern="x", sites=(), says="a pinned claim"):
+    return {"value": value, "of": of or (lambda hierarchy: value),
+            "pattern": pattern, "says": says, "sites": tuple(sites)}
+
+
+def test_findings_is_silent_over_the_committed_census(census):
+    assert cc.findings(census, ROOT) == []
+
+
+def test_findings_names_a_vocabulary_that_is_not_the_censuss_own(census):
+    bad = cc.findings(census, ROOT, bases=("ij.plugin.NotAType",), claims={})
+    assert [b.split(":")[0] for b in bad] == ["VOCABULARY"]
+    assert "ij.plugin.NotAType" in bad[0]
+
+
+def test_findings_names_a_base_order_that_first_match_wins_cannot_use(census):
+    """`classify` takes the first `isAssignableFrom` match and stops."""
+    bad = cc.findings(census, ROOT, bases=tuple(reversed(cc.INVENTORY_BASES)), claims={})
+    assert {b.split(":")[0] for b in bad} == {"ORDER"}
+    assert "unreachable" in bad[0]
+
+
+def test_findings_names_a_claim_the_census_no_longer_holds(census):
+    bad = cc.findings(census, ROOT,
+                      claims={"roi_subclasses": _claim(value=-1, of=lambda h: 11)})
+    assert [b.split(":")[0] for b in bad] == ["MOVED"]
+    assert "roi_subclasses is 11 in the census and CLAIMS pins -1" in bad[0]
+
+
+def test_findings_names_a_site_that_quotes_a_claim_and_is_not_there(census):
+    bad = cc.findings(census, ROOT,
+                      claims={"x": _claim(sites=("docs/no-such-file.md",))})
+    assert [b.split(":")[0] for b in bad] == ["MISSING SITE"]
+    assert "docs/no-such-file.md" in bad[0]
+
+
+def test_findings_names_a_site_that_no_longer_spells_the_claim(census):
+    bad = cc.findings(census, ROOT,
+                      claims={"x": _claim(pattern="zzz-nothing-spells-this",
+                                          sites=("CONTEXT.md",))})
+    assert [b.split(":")[0] for b in bad] == ["UNQUOTED"]
+    assert "CONTEXT.md" in bad[0]

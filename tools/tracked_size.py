@@ -140,6 +140,22 @@ def report(measured: int, recorded: int | None = None) -> str:
         f"this one.")
 
 
+def findings(measured: int | None, recorded: int | None = None) -> list[str]:
+    """What `--check` fails on, tagged so a test can say *which* clause fired (#214).
+
+    `measured` and `recorded` are both arguments for `over_tolerance`'s own reason: the
+    verdict stays a pure function of two numbers, so a test can plant a drift without
+    writing to the index this tool measures. An unmeasurable tree is not an oversized one,
+    so `None` is no complaint at all — that branch is `pane_check`'s, and it exits 0.
+    """
+    bad: list[str] = []
+    if measured is None:
+        return bad
+    if over_tolerance(measured, recorded):
+        bad.append(f"drift: {report(measured, recorded)}")
+    return bad
+
+
 def hooks_dir() -> pathlib.Path | None:
     """Git's own answer, not `.git/hooks` spelled out.
 
@@ -195,12 +211,13 @@ def pane_check() -> int:
         # commit — an unmeasurable tree is not an oversized one.
         print("tracked size: not measurable here, so not checked")
         return 0
-    text = report(measured)
-    if over_tolerance(measured):
-        print(f"TRACKED SIZE: {text}")
+    bad = findings(measured)
+    if bad:
+        for line in bad:
+            print(f"TRACKED SIZE: {line.split(': ', 1)[1]}")
         print("  (`git commit --no-verify` skips this check.)")
         return 1
-    print(f"tracked size: {text.splitlines()[0]}")
+    print(f"tracked size: {report(measured).splitlines()[0]}")
     return 0
 
 

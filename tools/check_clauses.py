@@ -61,10 +61,18 @@ them, 7 of the 28, and no others.** Not the tool, and not the asset it publishes
 
 The reason is the question at the top of this file. A clause verdict here is *did this append run
 while the tool's own test module ran?* -- so with no module there is nothing to run, and a seam
-records nothing. That is measured rather than predicted: `NO_TEST_MODULE` holds the two tools that
-have had a seam and no test module since they were written, they hold **7 clauses** between them,
-and those seven have returned **no verdict, ever**. A seam on the other 21 would move them from
-one opaque count into that one.
+records nothing. That was measured rather than predicted: `NO_TEST_MODULE` held the two tools that
+had had a seam and no test module since they were written, they held **7 clauses** between them,
+and those seven had returned **no verdict, ever**. A seam on the other 21 would have moved them
+from one opaque count into that one.
+
+**Both tuples are empty as of #214's close, and the emptying is what each was for.** The six tools
+in `SEAM_OWED` grew a tagged `findings()` with injectable populations and a fault-planting test per
+tag; the two in `NO_TEST_MODULE` gained the half actually owed, a test module. All eight came back
+at **0 never-firing clauses on the first run**, which is the pattern every tool at zero in
+`CLAUSE_DEBT` shares and the only thing that has ever paid this debt down. The residue the ruling
+was *about* is untouched: 21 `--check` tools still have neither a seam nor a pair, and for them the
+test module is still the half that is owed.
 
 **The alternative worth naming, because it is the one #214's own body proposed**, is *a tool grows
 a seam iff some other thing reads its asset* -- derivable, greppable, and parallel to #142's move
@@ -142,11 +150,21 @@ CLAUSE_DEBT = {
     # `bullet_citations`' tags have a fixture that plants a fault only that tag catches, and
     # the two-directional debt pair is plantable because `findings()` takes its `debt` as an
     # argument -- its one live entry is a file no test may write to (#216).
+    # The eight #214 left owed, all 0 from the first run of their seam. Six grew a
+    # `findings()` with injectable populations, and two -- `cell_reproducibility` and
+    # `ij_fixture` -- had had a seam since they were written and gained the half that was
+    # actually owed, a test module. `tracked_size` carries one clause because `--check` has
+    # one failure predicate: an unmeasurable tree is not an oversized one, so that branch
+    # exits 0 and is no complaint at all.
+    "bridge_rows": 0,
     "bullet_citations": 0,
     "cause_bounds": 0,
+    "cell_reproducibility": 0,
     "caution_numbers": 0,
     "check_clauses": 0,
     "check_sweep": 0,
+    "claim_audit": 0,
+    "class_census": 0,
     # 0 from the first run of a new tool (#211). Twenty-one clauses with a fault-planting test
     # each and one `NOTE` marked unfireable. One of the twenty-one had to be **re-derived** to
     # get there: the `arms` clause first compared ij1's own branch ladder against the authored
@@ -154,6 +172,7 @@ CLAUSE_DEBT = {
     # `unruled` or `spare`. Joined to the committed table's args instead, it is a clause about
     # ij1 rather than about the ruling, and the two plants are clean.
     "clipboard_fidelity": 0,
+    "command_effects_join": 0,
     "empty_cells": 7,
     # 0 from the first run, and it is the tool #214 converted to show what the ruling costs:
     # three complaints that were three `print`s and an `int` counter in `main()`, so this proxy
@@ -163,8 +182,10 @@ CLAUSE_DEBT = {
     # shape `scijava_index` and `prose_pins` record, in the other direction: there a synthetic
     # corpus tripped everything, here the real one trips nothing.
     "fiji_locks": 0,
+    "ij_fixture": 0,
     "image_census": 40,
     "interlaunch": 0,
+    "jdk_decoders": 0,
     "join_keys": 0,
     "line_citations": 0,
     # 12 until [#225](https://github.com/aseeber/PyFiji/issues/225), which added two clauses
@@ -264,6 +285,7 @@ CLAUSE_DEBT = {
     # (#195).
     "silent_arms": 0,
     "static_writers": 0,
+    "tracked_size": 0,
     "unreset_channel": 0,
     "window_census": 17,
     "write_census": 25,
@@ -280,7 +302,13 @@ RED_ON_PURPOSE = {
 
 # Tools with a seam but no `test_<tool>.py` beside them, so no module whose passing could address
 # a clause. Derived by `residue()`; pinned by name so a new one is visible.
-NO_TEST_MODULE = ("cell_reproducibility", "ij_fixture")
+#
+# **Empty since [#214](https://github.com/aseeber/PyFiji/issues/214) was closed out**, and the
+# emptying is the measurement the paragraph above asked for rather than a relaxation: the two
+# tools that had held a seam and no module since they were written -- `cell_reproducibility`
+# (6 clauses) and `ij_fixture` (1) -- got one each, and all seven returned a verdict on the
+# first run. A new entry here is a new tool that grew a seam before a pair.
+NO_TEST_MODULE: tuple[str, ...] = ()
 
 # Tools taking `--check` with no `findings()`/`check()` seam at all -- their complaints are inline
 # in `main()`, so there is nothing here to enumerate. This was ONE count of 28 until
@@ -293,12 +321,20 @@ NO_TEST_MODULE = ("cell_reproducibility", "ij_fixture")
 # So: a tool with a test module and no seam is a queue entry, named. A tool with neither is
 # blocked on the test module, which is the half that is actually owed, and counted.
 #
-# **Measured, not predicted**: `NO_TEST_MODULE` below holds the two tools that have had a seam
+# **Measured, not predicted**: `NO_TEST_MODULE` below held the two tools that had had a seam
 # and no test module since they were written. They hold 7 enumerable clauses between them
-# (`cell_reproducibility` 6, `ij_fixture` 1) and have contributed **zero** clause verdicts, ever.
+# (`cell_reproducibility` 6, `ij_fixture` 1) and had contributed **zero** clause verdicts, ever.
 # That is exactly what a seam bought without a module, and it is why the other 21 do not get one.
-SEAM_OWED = ("bridge_rows", "claim_audit", "class_census", "command_effects_join",
-             "jdk_decoders", "tracked_size")
+# Both have a pair since #214's close, all seven clauses fire, and the tuple is empty -- the
+# ruling held, and what it ruled out is still ruled out.
+# **The queue is empty, and that is what #214 was for.** All six tools named here grew a
+# `findings()` seam with a tagged clause and a fault-planting test per tag, and all six came
+# back at zero on the first run. Two of them are the shape #214's own body predicted would be
+# the expensive part: `claim_audit` already had a `report()` whose twenty prose `out.append`
+# lines and an `audit()` appending `Finding` OBJECTS both sat one rename away from this seam,
+# and renaming either would have minted dozens of clauses nothing could plant --
+# `settle_and_sweep.sections()`'s precedent, taken again rather than re-argued.
+SEAM_OWED: tuple[str, ...] = ()
 
 # The residue, counted rather than named because the names move as surveys are added and the
 # reason is derived per tool rather than judged: no `tests/test_<tool>.py` exists. A reader can
@@ -592,8 +628,12 @@ def report(seen: dict[str, dict] | None = None) -> str:
     out.append(f"      {len(got['seam_owed'])} of those have a test module beside them and are OWED a seam (#214): {', '.join(got['seam_owed']) or '(none)'}")
     out.append(f"      the other {len(got['no_test_first'])} have no test module, so a seam would move them onto the row")
     out.append("      below rather than into the sweep -- there the test module is the half owed")
-    out.append(f"    {', '.join(got['no_test_module'])} have a seam and no test_<tool>.py beside it, so between them their {sum(len(clauses(t)) for t in got['no_test_module'])}")
-    out.append("      clauses have returned no verdict at all -- what a seam buys without a pair")
+    if got["no_test_module"]:
+        out.append(f"    {', '.join(got['no_test_module'])} have a seam and no test_<tool>.py beside it, so between them their {sum(len(clauses(t)) for t in got['no_test_module'])}")
+        out.append("      clauses have returned no verdict at all -- what a seam buys without a pair")
+    else:
+        out.append("    no tool has a seam without a test_<tool>.py beside it (#214), so every")
+        out.append("      clause in this tree has returned a verdict at least once")
     out.append("")
     out.append("  WHAT THIS CANNOT SEE: a clause that fires into a findings() list a test then")
     out.append("    ignores. #180 measured that gap against 32 real mutants and found it empty --")
