@@ -741,6 +741,7 @@ def test_a_target_that_is_not_this_repos_issue_is_a_decision_and_not_a_match():
     plain = "https://github.com/aseeber/PyFiji/issues/41"
     corpus = {
         "trailing space inside the parens": (plain + "  ", 41),
+        "renamed repository's issue 41": ("https://github.com/aseeber/Fijera/issues/41", 41),
         "another repository's issue 41": ("https://github.com/torvalds/linux/issues/41", None),
         "a sub-resource of the issue": (plain + "/comments", None),
         "an anchor onto one comment": (plain + "#issuecomment-1", None),

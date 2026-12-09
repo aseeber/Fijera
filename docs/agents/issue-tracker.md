@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and PRDs for this repo live as GitHub issues on [`aseeber/PyFiji`](https://github.com/aseeber/PyFiji) (private). Use the `gh` CLI for all operations.
+Issues and PRDs for this repo live as GitHub issues on [`aseeber/Fijera`](https://github.com/aseeber/Fijera) (private). Use the `gh` CLI for all operations.
 
 ## Conventions
 
@@ -39,7 +39,7 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 
 - **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Fog body and a pointer to the tracked index, `docs/map/decisions.md`, which *was* the body's Decisions-so-far section until the body reached GitHub's 256 KiB ceiling (2026-09-14). `gh issue create --label wayfinder:map`.
 - **Child ticket**: an issue linked to the map as a GitHub sub-issue (`gh api` on the sub-issues endpoint). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
-- **Blocking**: GitHub's **native issue dependencies** — the canonical, UI-visible representation. Add an edge with `gh api --method POST repos/aseeber/PyFiji/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/aseeber/PyFiji/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). GitHub reports `issue_dependencies_summary.blocked_by` (open blockers only — the live gate). Where dependencies aren't available, fall back to a `Blocked by: #<n>, #<n>` line at the top of the child body. A ticket is unblocked when every blocker is closed.
+- **Blocking**: GitHub's **native issue dependencies** — the canonical, UI-visible representation. Add an edge with `gh api --method POST repos/aseeber/Fijera/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/aseeber/Fijera/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). GitHub reports `issue_dependencies_summary.blocked_by` (open blockers only — the live gate). Where dependencies aren't available, fall back to a `Blocked by: #<n>, #<n>` line at the top of the child body. A ticket is unblocked when every blocker is closed.
 
   **The summary is eventually consistent; the list endpoint is not.** Reading `issue_dependencies_summary` in the same command as the POST that created the edge returned `blocked_by: 0` while `issues/<n>/dependencies/blocked_by` already listed the blocker, and the summary caught up moments later ([#44](https://github.com/aseeber/PyFiji/issues/44)). It fails the same *quiet* way the pagination trap does: a freshly-wired ticket reads as unblocked and lands on the frontier. So **verify a new edge against the list endpoint**, not the summary.
 - **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (`issue_dependencies_summary.blocked_by > 0`, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.

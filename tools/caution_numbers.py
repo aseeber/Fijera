@@ -485,7 +485,7 @@ TICKET_LINK = re.compile(r"\[#(\d+)\]\((?P<target>[^)]*)\)")
 #: pointed somewhere else would otherwise be a link the disagreement check silently skips. Whole
 #: rather than anywhere-inside, because `…/issues/41/comments` and another repository's issue 41
 #: both contain this and are both a decision somebody has to make rather than a match.
-ISSUE_URL = re.compile(r"https://github\.com/aseeber/PyFiji/issues/(\d+)")
+ISSUE_URL = re.compile(r"https://github\.com/aseeber/(?:PyFiji|Fijera)/issues/(\d+)")
 
 #: Every live population figure this file's docstring states, pinned to an expression over the
 #: audit. `class_census.CLAIMS`' shape, and it is here because of the caution this tool serves:
