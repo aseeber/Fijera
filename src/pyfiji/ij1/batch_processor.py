@@ -122,13 +122,23 @@ import os
 import numpy as np
 
 from pyfiji.ij1 import (
-    folder_opener, generic_dialog, gui, image_stack, macro, open_dialog,
+    folder_opener,
+    generic_dialog,
+    gui,
+    image_stack,
+    macro,
+    open_dialog,
 )
 from pyfiji.ij1.batch_converter import (
-    FOLDER_FIELD_COLUMNS, INPUT_LABEL, INPUT_WORD, OUTPUT_LABEL, OUTPUT_WORD, PANEL_HGAP,
-    is_directory)
+    FOLDER_FIELD_COLUMNS,
+    INPUT_LABEL,
+    INPUT_WORD,
+    OUTPUT_LABEL,
+    OUTPUT_WORD,
+    PANEL_HGAP,
+    is_directory,
+)
 from pyfiji.ij1.batch_measure import file_list
-from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import FILE_SEPARATOR, IJ, get_directory
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.interpreter import Interpreter

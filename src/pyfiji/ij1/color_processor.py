@@ -781,7 +781,7 @@ def convolve3x3(pixels, kernel, roi=None):
     packed = np.full(window[4].shape, 0xFF000000, dtype=np.uint32)          # :1181
     for shift in (16, 8, 0):                                 # red, green, blue
         total = np.zeros(window[4].shape, dtype=np.int64)
-        for coefficient, values in zip(k, window):           # :1142-1150 and its twins
+        for coefficient, values in zip(k, window, strict=False):           # :1142-1150 and its twins
             channel = ((values >> np.uint32(shift)) & np.uint32(0xFF)).astype(np.int64)
             total = float_processor.java_int_sum(
                 total + float_processor.java_int_sum(coefficient * channel))

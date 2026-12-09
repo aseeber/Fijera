@@ -100,8 +100,13 @@ Every statement of `HyperStackReducer` is transcribed below, including
 
 from __future__ import annotations
 
-from pyfiji.ij1 import (composite_image, generic_dialog, image_processor, image_stack,
-                        overlay as overlay_module)
+from pyfiji.ij1 import (
+    composite_image,
+    generic_dialog,
+    image_processor,
+    image_stack,
+    overlay as overlay_module,
+)
 from pyfiji.ij1.hyper_stack_converter import is_composite
 from pyfiji.ij1.ij import IJ
 

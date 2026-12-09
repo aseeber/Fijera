@@ -379,6 +379,7 @@ class ContrastEnhancer:
         `RankFilters` and from any other caller of the public method.
         """
         from pyfiji.ij1 import generic_dialog, macro
+
         # **`URL2` is module state and not a field of `IJ`**, which `browser_launcher` also
         # imports this way (`browser_launcher.py:72`). ij1 has it as a static on the class,
         # so `IJ.URL2` is the spelling a reader of the Java writes — and it is an
@@ -458,7 +459,7 @@ class ContrastEnhancer:
         `int size = this.stackSize==0?stack.size():this.stackSize` (`:106`) is why the
         public door walks the whole stack: `stackSize` is only ever set by `run`.
         """
-        from pyfiji.ij1 import image_statistics, image_stack
+        from pyfiji.ij1 import image_stack, image_statistics
         from pyfiji.ij1.ij import IJ
 
         stats = None
@@ -770,8 +771,7 @@ class ContrastEnhancer:
         the processor's range, which for an image-backed plane is
         `imp.set_display_range`.
         """
-        from pyfiji.ij1 import byte_processor, color_processor, image_processor
-        from pyfiji.ij1 import short_processor
+        from pyfiji.ij1 import byte_processor, color_processor, image_processor, short_processor
 
         if plane.image_type == GRAY32:                          # FloatProcessor.java:444
             return plane
@@ -811,7 +811,7 @@ class ContrastEnhancer:
         `classicEqualization = IJ.altKeyDown()` (`:257`) is read here and nowhere else, so
         it is per-call state rather than a field a caller can set through the public API.
         """
-        from pyfiji.ij1 import image_statistics, image_stack
+        from pyfiji.ij1 import image_stack, image_statistics
         from pyfiji.ij1.ij import IJ
 
         if imp.bit_depth() == 32:                               # :253

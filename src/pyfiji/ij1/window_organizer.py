@@ -356,7 +356,7 @@ def tile_windows(w_list):
     # `:95-100` — `nColumns`, its `<=0` guard and `nRows`, all three read by nothing.
     hloc = XSTART                                             # :101
     vloc = YSTART                                             # :102
-    for i, image_id in enumerate(w_list):                     # :104
+    for _i, image_id in enumerate(w_list):                    # :104
         if hloc + tile_width > screen_w:                      # :105
             hloc = XSTART                                     # :106
             vloc = vloc + tile_height                         # :107

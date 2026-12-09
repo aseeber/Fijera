@@ -244,8 +244,7 @@ def new_non_blocking_dialog(title, imp):
     `Prefs.nonBlockingFilterDialogs` is true and `imp` has a window; otherwise
     plain `GenericDialog`).
     """
-    from pyfiji.ij1 import non_blocking_generic_dialog as nbgd
-    from pyfiji.ij1 import generic_dialog, prefs
+    from pyfiji.ij1 import generic_dialog, non_blocking_generic_dialog as nbgd, prefs
 
     if (prefs.bit(prefs.NON_BLOCKING_DIALOGS_BIT)                    # :287
             and imp is not None

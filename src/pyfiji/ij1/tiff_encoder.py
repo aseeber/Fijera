@@ -55,8 +55,7 @@ import struct
 
 import numpy as np
 
-from pyfiji.ij1 import file_info as fi_mod
-from pyfiji.ij1 import image_writer
+from pyfiji.ij1 import file_info as fi_mod, image_writer
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 

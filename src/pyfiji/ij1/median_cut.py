@@ -142,8 +142,18 @@ class Cube:
     be a pair of array bounds; `rmin..bmax` are the 8-bit origins `Shrink` tightened onto.
     """
 
-    __slots__ = ("lower", "upper", "count", "level",
-                 "rmin", "rmax", "gmin", "gmax", "bmin", "bmax")
+    __slots__ = (
+        "bmax",
+        "bmin",
+        "count",
+        "gmax",
+        "gmin",
+        "level",
+        "lower",
+        "rmax",
+        "rmin",
+        "upper",
+    )
 
     def __init__(self):
         self.lower = 0

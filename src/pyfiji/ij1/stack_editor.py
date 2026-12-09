@@ -123,8 +123,14 @@ argument is still the same shape and still takes that answer.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (composite_image, generic_dialog, image_plus, image_processor,
-                        image_stack, macro)
+from pyfiji.ij1 import (
+    composite_image,
+    generic_dialog,
+    image_plus,
+    image_processor,
+    image_stack,
+    macro,
+)
 from pyfiji.ij1.ij import IJ
 
 #: `Add`'s choice list, `StackEditor.java:78` — **and the order is the dialog's order**,
@@ -153,7 +159,7 @@ def delete_choices(channels, slices, frames):
     `GridBagLayout` column-growth pass), so `tests/test_stack_editor.py` would have had no
     door onto the rule at all.
     """
-    return [name for name, n in zip(CHOICES, (channels, slices, frames)) if n > 1]
+    return [name for name, n in zip(CHOICES, (channels, slices, frames), strict=False) if n > 1]
 
 
 def default_choice(first, slices, frames):

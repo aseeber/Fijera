@@ -242,8 +242,8 @@ def choice_items():
     ij1 and an `IndexError` here — which is the assertion `tests/test_fitter.py` §2 makes
     against the pinned file rather than against this function.
     """
-    return tuple(curve_fitter.FIT_LIST[curve_fitter.SORTED_TYPES[i]]
-                 for i in range(len(curve_fitter.FIT_LIST))) + (USER_DEFINED_ITEM,)   # :47-49
+    return (*(curve_fitter.FIT_LIST[curve_fitter.SORTED_TYPES[i]]
+              for i in range(len(curve_fitter.FIT_LIST))), USER_DEFINED_ITEM)   # :47-49
 
 
 def demo_text():
@@ -673,7 +673,7 @@ class Fitter:
         self.window.select_all()                              # :212
         self.window.set_text("")                              # :213
         try:
-            with open(path, "r", encoding="utf-8", errors="replace") as handle:  # :215
+            with open(path, encoding="utf-8", errors="replace") as handle:  # :215
                 for line in handle.read().splitlines():       # :216-217
                     if len(line) > 100:                       # :218
                         break                                 # :219

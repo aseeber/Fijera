@@ -589,7 +589,7 @@ class ColorPanel:
         self.imp.update_and_draw()                                         # :435
 
 
-class LUT_Editor:                                     # noqa: N801 — ij1's own name
+class LUT_Editor:
     """LUT_Editor, LUT_Editor.java:13-89. A `PlugIn` and an `ActionListener`."""
 
     def __init__(self) -> None:
@@ -675,7 +675,7 @@ class LUT_Editor:                                     # noqa: N801 — ij1's own
 
 #: Re-exported so callers and the survey spell the property key once. `LUT.nameKey` is
 #: `CurrentLUT`, and `:67-69` is the only writer of it in this class.
-__all__ = ["CHOICES", "ColorPanel", "LUT_Editor", "NAME_KEY", "scale", "get_mouse_zone"]
+__all__ = ["CHOICES", "NAME_KEY", "ColorPanel", "LUT_Editor", "get_mouse_zone", "scale"]
 
 
 # ---------------------------------------------------------------------------

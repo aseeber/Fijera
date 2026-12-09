@@ -15,9 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from pyfiji.ij1 import functions as fn_mod
-from pyfiji.ij1 import macro_builtins_image_io as img_io
-from pyfiji.ij1 import macro_constants as mc
+from pyfiji.ij1 import functions as fn_mod, macro_builtins_image_io as img_io, macro_constants as mc
 
 #: `FunctionFinder.java:18` / `Menus.java:246`.
 FUNCTIONS_URL = "https://wsr.imagej.net/developer/macro/functions.html"
@@ -112,7 +110,8 @@ def _namespace_specs(program=None):
                 if key not in ext_members:
                     ext_members.append(key)
 
-    file_members = tuple(Functions.FILE_MEMBERS) + (
+    file_members = (
+        *Functions.FILE_MEMBERS,
         "setDefaultDirectory", "getDefaultDirectory",
     )
     return (

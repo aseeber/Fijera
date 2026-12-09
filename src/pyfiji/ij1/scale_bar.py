@@ -95,10 +95,19 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from pyfiji.ij1 import (fonts, generic_dialog, image_plus, image_processor,
-                        image_stack, macro, image_properties,
-                        roi as roi_module, roi_decoder, text_roi)
-from pyfiji.ij1 import ij as ij_module
+from pyfiji.ij1 import (
+    fonts,
+    generic_dialog,
+    ij as ij_module,
+    image_plus,
+    image_processor,
+    image_properties,
+    image_stack,
+    macro,
+    roi as roi_module,
+    roi_decoder,
+    text_roi,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.raster_painter import RasterPainter
@@ -187,7 +196,7 @@ class ScaleBarConfiguration:
     font_size: int = 14                                            # :786
     label_all: bool = False                                        # :787
 
-    def update_from(self, model: "ScaleBarConfiguration") -> None:
+    def update_from(self, model: ScaleBarConfiguration) -> None:
         """`updateFrom`, `:797-814` — **and the seventeenth line is a constant.**
 
             this.location = locations[LOWER_RIGHT];                # :805
@@ -220,7 +229,7 @@ class ScaleBarConfiguration:
         self.font_size = model.font_size                            # :812
         self.label_all = model.label_all                            # :813
 
-    def copy(self) -> "ScaleBarConfiguration":
+    def copy(self) -> ScaleBarConfiguration:
         """`ScaleBarConfiguration(ScaleBarConfiguration model)`, `:793-795` — which is a
         fresh default object with `updateFrom` run over it, and therefore loses `location`
         exactly as `update_from` does. Java's copy constructor calls `this.updateFrom(model)`
@@ -1116,7 +1125,7 @@ def _jdiv(numerator: int, denominator: int) -> int:
     return quotient if (numerator >= 0) == (denominator >= 0) else -quotient
 
 
-def _rect_roi(rect: _Rect, fill) -> "roi_module.Roi":
+def _rect_roi(rect: _Rect, fill) -> roi_module.Roi:
     """`new Roi(x, y, width, height)` with `setFillColor` — `:304-306`, `:316-318` and their
     vertical twins. Tagged `|SB|` at the `overlay.add(roi, SCALE_BAR)` call, which PyFiji
     puts on the ROI's own `name` because an overlay here is a list."""
@@ -1124,7 +1133,7 @@ def _rect_roi(rect: _Rect, fill) -> "roi_module.Roi":
                           fill_color=fill, name=SCALE_BAR)
 
 
-def _text_roi(x, y, text, family, style, size, stroke, angle=0.0) -> "roi_module.Roi":
+def _text_roi(x, y, text, family, style, size, stroke, angle=0.0) -> roi_module.Roi:
     """`new TextRoi(x, y, text, font)` — `TextRoi.java:71-74`, whose `init` ends in
     `updateBounds()` (`:112`).
 
@@ -1173,7 +1182,7 @@ class _BarDialogListener:
     number and two labels.
     """
 
-    def __init__(self, plugin: "ScaleBar", multiple_slices: bool):
+    def __init__(self, plugin: ScaleBar, multiple_slices: bool):
         self.plugin = plugin
         self.multiple_slices = multiple_slices                      # :695
 

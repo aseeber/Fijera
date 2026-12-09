@@ -112,9 +112,16 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import (animator, byte_processor, image_converter,
-                        image_plus as ip_mod, image_stack, lut as lut_mod,
-                        overlay as overlay_mod, prefs)
+from pyfiji.ij1 import (
+    animator,
+    byte_processor,
+    image_converter,
+    image_plus as ip_mod,
+    image_stack,
+    lut as lut_mod,
+    overlay as overlay_mod,
+    prefs,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.save_dialog import SaveDialog
 
@@ -444,13 +451,13 @@ class AnimatedGifEncoder2:
                               "Set to Index", "Set to index with specified color",
                               "Set to the index that is closest to specified color"]
         _setdelay = self.delay * 10                               # :346
-        gct_type = 0                                              # :347
+        _gct_type = 0                                             # :347
         if self.gct_loaded_external:                              # :349
-            gct_type = 2
+            _gct_type = 2
         if self.gct_extracted and self.gct_loaded_external:       # :350
-            gct_type = 3
+            _gct_type = 3
         if self.gctused and not (self.gct_extracted or self.gct_loaded_external):   # :351
-            gct_type = 1
+            _gct_type = 1
         set_trans = 1                                             # :352
         if not (self.autotransparent or self.gct_set_transparent   # :353
                 or self.gct_overide_index or self.gct_overide_color):

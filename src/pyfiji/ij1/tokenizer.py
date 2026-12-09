@@ -55,9 +55,7 @@ NOT TRANSCRIBED
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import java_math
-from pyfiji.ij1 import java_stream_tokenizer as jst
-from pyfiji.ij1 import macro_constants as mc
+from pyfiji.ij1 import java_math, java_stream_tokenizer as jst, macro_constants as mc
 from pyfiji.ij1.program import Program
 from pyfiji.ij1.symbol import Symbol
 

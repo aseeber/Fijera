@@ -110,7 +110,6 @@ this repo has a non-ASCII macro file in it.
 """
 from __future__ import annotations
 
-import io
 import os
 import zipfile
 
@@ -329,7 +328,7 @@ class Macro_Runner:
     #: built-in is still refused. Written rather than named absent because the statement
     #: that writes it is now transcribed, and a field assigned by a built body is a
     #: different thing from a field nobody assigns.
-    file_path: "str | None" = None
+    file_path: str | None = None
 
     def run_macro(self, macro, arg):
         """`runMacro(String, String)`, `:161-177` — build an interpreter and hand it the
@@ -507,7 +506,7 @@ class Macro_Runner:
         path = os.path.join(MACROS_DIR, name + ".txt")            # :218
         if not os.path.exists(path):                              # :219
             return self.run_macro_file(name, arg)                 # :220
-        with io.open(path, encoding=MACRO_CHARSET, newline="") as fh:   # :221-226
+        with open(path, encoding=MACRO_CHARSET, newline="") as fh:   # :221-226
             macro = fh.read()
         return self.run_macro(macro, arg)                         # :237
 
@@ -541,7 +540,7 @@ class Macro_Runner:
             IJ.error("RunMacro", f"Macro or script not found:\n \n{name}")
             return None
         Macro_Runner.file_path = path                             # :129
-        with io.open(path, encoding=MACRO_CHARSET, newline="") as fh:   # :131-135
+        with open(path, encoding=MACRO_CHARSET, newline="") as fh:   # :131-135
             macro = fh.read()
         open_dialog.set_last_directory(os.path.dirname(path) + os.sep)  # :137
         open_dialog.set_last_name(os.path.basename(path))         # :138

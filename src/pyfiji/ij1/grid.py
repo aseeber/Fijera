@@ -491,7 +491,7 @@ class Grid:
         leave one grid rather than two. That is the one place this row depends on that pair
         being deliberately asymmetric.
         """
-        from pyfiji.ij1.roi_defaults_dialog import get_color     # Colors.getColor(String,Color)
+        from pyfiji.ij1.roi_defaults_dialog import get_color  # Colors.getColor(String,Color)
 
         if shape is None:                                        # :117
             overlay = self.imp.overlay                           # :118

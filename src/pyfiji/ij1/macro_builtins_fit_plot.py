@@ -18,8 +18,7 @@ import re
 
 import numpy as np
 
-from pyfiji.ij1 import java_math
-from pyfiji.ij1 import macro_constants as mc
+from pyfiji.ij1 import java_math, macro_constants as mc
 from pyfiji.ij1.variable import Variable
 
 #: `Functions.plotID` (`Functions.java:37`) — ID of the last shown `PlotWindow`.
@@ -43,8 +42,7 @@ def _jint(v: float) -> int:
 
 def do_fit(func) -> float:
     """`Functions.fit()`, `Functions.java:5900-5947` — `Fit.<member>`."""
-    from pyfiji.ij1 import curve_fitter
-    from pyfiji.ij1 import fitter as fitter_mod
+    from pyfiji.ij1 import curve_fitter, fitter as fitter_mod
 
     func.interp.get_token()                                       # :5901
     if func.interp.token != ord('.'):                             # :5902
@@ -349,9 +347,7 @@ def do_plot(func) -> float:
 
 def _get_plot_values(func) -> float:
     """`Functions.getPlotValues()`, `Functions.java:2348-2391`."""
-    from pyfiji.ij1 import histogram_window
-    from pyfiji.ij1 import plot as plot_mod
-    from pyfiji.ij1 import plot_window
+    from pyfiji.ij1 import histogram_window, plot as plot_mod, plot_window
 
     xvar = func.get_first_array_variable()                        # :2349
     yvar = func.get_last_array_variable()                         # :2350
@@ -394,8 +390,7 @@ def _get_plot_values(func) -> float:
 
 def _show_plot_values(func, use_labels: bool) -> float:
     """`Functions.showPlotValues(boolean)`, `Functions.java:2393-2412`."""
-    from pyfiji.ij1 import plot as plot_mod
-    from pyfiji.ij1 import plot_window
+    from pyfiji.ij1 import plot as plot_mod, plot_window
 
     title = "Results"                                             # :2394
     if func.interp.next_token() == ord('('):                      # :2395
@@ -885,8 +880,7 @@ def _replace_spaces_etc(s: str | None) -> str | None:
 
 def _get_precision(values) -> int:
     """`Plot.getPrecision(float[])`, `Plot.java:3990-4015`."""
-    from pyfiji.ij1 import analyzer, measurements
-    from pyfiji.ij1 import plot as plot_mod
+    from pyfiji.ij1 import analyzer, measurements, plot as plot_mod
 
     set_digits = analyzer.get_precision()                         # :3991
     meas = analyzer.get_measurements()                            # :3992

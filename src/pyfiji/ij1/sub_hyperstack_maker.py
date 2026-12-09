@@ -9,7 +9,6 @@ image is a hyperstack or a composite image (``SubstackMaker.java:37-39``).
 """
 
 import re
-from collections.abc import Sequence
 
 from pyfiji.ij1 import composite_image, image_processor, image_stack
 from pyfiji.ij1.generic_dialog import GenericDialog

@@ -868,7 +868,7 @@ def _roi_bool_mask(roi):
         w = max(ixs) - x0 + 1
         h = max(iys) - y0 + 1
         mask = np.zeros((h, w), dtype=bool)
-        for px, py in zip(ixs, iys):
+        for px, py in zip(ixs, iys, strict=False):
             mask[py - y0, px - x0] = True
         return x0, y0, mask
     if roi.width <= 0 or roi.height <= 0:
@@ -890,6 +890,7 @@ def _roi_bool_mask(roi):
 def _trace_bool_mask(gx0, gy0, out_mask):
     """Trace a boolean mask at ``(gx0, gy0)`` back into an IJ1 ``Roi`` or ``None``."""
     import numpy as np
+
     from pyfiji.ij1 import image_plus, threshold_to_selection
     from pyfiji.ij1.image_processor import Plane
 

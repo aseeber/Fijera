@@ -47,13 +47,19 @@ the image over rather than sharing it.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (byte_processor, color_processor, contrast_adjuster,
-                        image_processor, plugin_filter, plugin_filter_runner,
-                        short_processor, undo)
+from pyfiji.ij1 import (
+    byte_processor,
+    color_processor,
+    contrast_adjuster,
+    image_processor,
+    plugin_filter,
+    plugin_filter_runner,
+    short_processor,
+    undo,
+)
 from pyfiji.ij1.ij import IJ, setup_dialog
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16
 from pyfiji.ij1.thresholder import Thresholder
-
 
 #: `:112-115`, with `n` left as a field so the message is one string rather than three.
 #: **The `"\n \n"` is ij1's paragraph spacing** — a newline, a lone space, a

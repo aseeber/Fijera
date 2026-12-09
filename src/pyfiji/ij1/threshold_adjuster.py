@@ -572,7 +572,7 @@ def lut_color(display_mode):
     constant rather than a method writing a field, because the only reader is the argument of a
     `setThreshold`.
     """
-    from pyfiji.ij1.image_processor import (BLACK_AND_WHITE_LUT, OVER_UNDER_LUT, RED_LUT)
+    from pyfiji.ij1.image_processor import BLACK_AND_WHITE_LUT, OVER_UNDER_LUT, RED_LUT
 
     if display_mode == BLACK_AND_WHITE:                              # :373-375
         return BLACK_AND_WHITE_LUT
@@ -795,8 +795,8 @@ class ThresholdAdjuster:
         """
         global instance
 
-        from pyfiji.ij1.ij import IJ
         from pyfiji.ij1 import window_manager
+        from pyfiji.ij1.ij import IJ
         from pyfiji.ij1.window_manager import WindowManager
 
         cimp = WindowManager.current_image                           # :75

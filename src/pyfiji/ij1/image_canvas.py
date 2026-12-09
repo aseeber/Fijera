@@ -528,8 +528,8 @@ class ImageCanvas(awt_listener.ListenerRegistries):
         `label_rects` stays `None` and no label is drawn, preserving every existing
         `docs/wayfinder/flatten-reference.tsv` digest byte for byte.
         """
-        from pyfiji.ij1.image_plus import FLATTEN_TITLE           # noqa: PLC0415
-        from pyfiji.ij1.overlay import Overlay                    # noqa: PLC0415
+        from pyfiji.ij1.image_plus import FLATTEN_TITLE
+        from pyfiji.ij1.overlay import Overlay
 
         if self.imp is not None and self.imp.get_hide_overlay() and overlay is not self.show_all_list:
             return                                                # :295-296
@@ -631,7 +631,7 @@ class ImageCanvas(awt_listener.ListenerRegistries):
 
     def _draw_roi_label(self, p, index, element):
         """`ImageCanvas.drawRoiLabel(Graphics, int, Roi)`, `ImageCanvas.java:436-502`."""
-        from pyfiji.ij1 import fonts                              # noqa: PLC0415
+        from pyfiji.ij1 import fonts
 
         if getattr(element, "is_cursor", False):                  # :437-438
             return
@@ -1082,7 +1082,7 @@ class ImageCanvas(awt_listener.ListenerRegistries):
 
         `getParent().doLayout()` (`:788`) is the widget's and belongs to the caller.
         """
-        from pyfiji.ij1.image_window import HGAP, VGAP   # see `can_enlarge`
+        from pyfiji.ij1.image_window import HGAP, VGAP  # see `can_enlarge`
 
         win = self.window
         if win is None:                                           # :774-775

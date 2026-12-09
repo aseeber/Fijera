@@ -145,8 +145,15 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from pyfiji.ij1 import (awt_listener, composite_image, image_plus, image_processor,
-                        image_stack, shape_roi, window_manager)
+from pyfiji.ij1 import (
+    awt_listener,
+    composite_image,
+    image_plus,
+    image_processor,
+    image_stack,
+    shape_roi,
+    window_manager,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_processor import Plane
 
@@ -254,7 +261,7 @@ class Views:
     cal_xz: object
 
 
-class Orthogonal_Views:                                           # noqa: N801
+class Orthogonal_Views:
     """Orthogonal_Views, `:21-1033` — a `PlugIn` and **ten listener interfaces**.
 
     The spelling is ij1's, underscore and all, for `macro_runner.Macro_Runner`'s reason: the
@@ -1299,7 +1306,6 @@ class Orthogonal_Views:                                           # noqa: N801
         shape [#607](https://github.com/aseeber/PyFiji/issues/607) found two defects inside,
         and a declared absence is cheaper than five statements no reader can check.
         """
-        from pyfiji.ij1 import macro
 
         self.imp = imp = IJ.get_image()                           # :60
         if imp is None:

@@ -203,7 +203,7 @@ class VirtualStack(PlaneSource):
         n = int(np.ravel_multi_index((t, z, c), (n_t, n_z, n_c))) + 1
         return self.get_processor(n).pixels
 
-    def reshaped(self, nT: int, nZ: int, nC: int) -> "VirtualStack":
+    def reshaped(self, nT: int, nZ: int, nC: int) -> VirtualStack:
         """The same stack, re-cut into `(nT, nZ, nC)` — `ImagePlus.setDimensions`.
 
         **A shallow copy, not a mutation**, and ij1 is why: `setDimensions` writes three
@@ -300,9 +300,9 @@ class VirtualStack(PlaneSource):
         pads to `(width, height)`.
         """
         if self.path is None:                                 # :150-180
-            from pyfiji.ij1 import image_processor              # noqa: PLC0415
-            from pyfiji.ij1.ij import IJ                      # noqa: PLC0415
-            from pyfiji.ij1.window_manager import WindowManager  # noqa: PLC0415
+            from pyfiji.ij1 import image_processor
+            from pyfiji.ij1.ij import IJ
+            from pyfiji.ij1.window_manager import WindowManager
 
             w, h = self.get_width(), self.get_height()        # :152
             bit_depth = self.get_bit_depth()
@@ -341,8 +341,12 @@ class VirtualStack(PlaneSource):
                 IJ.wait(self.delay)                           # :178
             return ip                                         # :179
 
-        from pyfiji.ij1 import (folder_opener, image_processor,  # noqa: PLC0415
-                              opener as opener_module, type_converter)
+        from pyfiji.ij1 import (
+            folder_opener,
+            image_processor,
+            opener as opener_module,
+            type_converter,
+        )
 
         n = self.translate(n)                                 # :181
         imp = opener_module.open_temp_image(                  # :182-186
@@ -388,7 +392,7 @@ class VirtualStack(PlaneSource):
 
     def _label(self, ip, msg: str, color):
         """label(ImageProcessor, String, Color), VirtualStack.java:234-242."""
-        from pyfiji.ij1 import image_processor                # noqa: PLC0415
+        from pyfiji.ij1 import image_processor
 
         size = self.get_height() // 20                        # :235
         if size < 9:                                          # :236

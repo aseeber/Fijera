@@ -57,7 +57,7 @@ import numpy as np
 
 from pyfiji.ij1 import calibration as cal_mod
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32, COLOR_256, java_double_string
+from pyfiji.ij1.image_plus import COLOR_256, GRAY8, GRAY16, GRAY32, java_double_string
 from pyfiji.ij1.save_dialog import SaveDialog
 
 #: `:76` and `:343` — FITS' block size, and the only number in the class that is not a card
@@ -275,11 +275,13 @@ class FitsWriter:
             return None
 
         lines = _java_split_lines(content)                         # :247
-        for istart, line in enumerate(lines):                      # :252-254
+        istart = len(lines)                                        # :251, :255's sentinel
+        for i, line in enumerate(lines):                           # :252-254
             if line.startswith("SIMPLE"):
+                istart = i
                 break
-        else:
-            return None                                            # :255
+        if istart == len(lines):                                   # :255
+            return None
         for iend in range(istart + 1, len(lines)):                 # :257-261
             stripped = lines[iend].strip()
             if stripped == "END" or stripped.startswith("END "):
