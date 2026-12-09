@@ -1,19 +1,31 @@
 """NOT A TRANSCRIPTION — Fiji-style camelCase compatibility shim for ``ij.gui``.
 
-Exposes ``GenericDialog``, ``Roi``, ``OvalRoi``, ``PolygonRoi``, ``Line``,
-``PointRoi``, and ``Overlay`` delegating directly to ``pyfiji.ij1.generic_dialog``,
-``pyfiji.ij1.roi``, and ``pyfiji.ij1.overlay``.
+Exposes ``GenericDialog``, ``NonBlockingGenericDialog``, ``WaitForUserDialog``, ``Roi``,
+``OvalRoi``, ``PolygonRoi``, ``Line``, ``PointRoi``, ``ShapeRoi``, ``TextRoi``, ``Arrow``,
+``Wand``, ``Plot``, ``ProfilePlot``, and ``Overlay`` delegating directly to
+``pyfiji.ij1.generic_dialog``, ``pyfiji.ij1.roi``, ``pyfiji.ij1.shape_roi``,
+``pyfiji.ij1.text_roi``, ``pyfiji.ij1.arrow``, ``pyfiji.ij1.wand``, ``pyfiji.ij1.plot``,
+``pyfiji.ij1.profile_plot``, and ``pyfiji.ij1.overlay``.
 """
 from __future__ import annotations
 
 from dataclasses import replace as _dc_replace
 from typing import Any
 
-from pyfiji.ij1 import generic_dialog as _ij1_gd
-from pyfiji.ij1 import overlay as _ij1_overlay
-from pyfiji.ij1 import roi as _ij1_roi
-
-from ij._wrap import _Wrapper, coerce_color, unwrap, wrap_roi
+from ij._wrap import _Wrapper, coerce_color, unwrap, wrap_imp, wrap_roi
+from pyfiji.ij1 import (
+    arrow as _ij1_arrow,
+    generic_dialog as _ij1_gd,
+    non_blocking_generic_dialog as _ij1_nbgd,
+    overlay as _ij1_overlay,
+    plot as _ij1_plot,
+    profile_plot as _ij1_profile,
+    roi as _ij1_roi,
+    roi_decoder as _ij1_roi_decoder,
+    shape_roi as _ij1_shape,
+    text_roi as _ij1_text,
+    wand as _ij1_wand,
+)
 
 
 class GenericDialog(_Wrapper):
@@ -228,7 +240,7 @@ class Roi(_Wrapper):
     def translate(self, dx: int, dy: int) -> None:
         self._inner.translate(dx, dy)
 
-    def clone(self) -> "Roi":
+    def clone(self) -> Roi:
         return wrap_roi(self._inner.clone())
 
     def setName(self, name: str | None) -> None:
@@ -378,6 +390,364 @@ class PointRoi(PolygonRoi):
         _Wrapper.__init__(self, inner)
 
 
+class ShapeRoi(Roi):
+    """camelCase facade for composite ROIs over ``pyfiji.ij1.shape_roi``."""
+
+    OR = _ij1_shape.OR
+    AND = _ij1_shape.AND
+    XOR = _ij1_shape.XOR
+    NOT = _ij1_shape.NOT
+
+    def __init__(self, roi: Any) -> None:
+        r = unwrap(roi)
+        if isinstance(r, _ij1_roi.Roi) and r.type == _ij1_roi.COMPOSITE:
+            _Wrapper.__init__(self, r)
+            return
+        # ``ShapeRoi(Roi)``, ShapeRoi.java:103-111: the ROI becomes a path, and
+        # ``shape_roi.new`` is the constructor that stamps ``type = COMPOSITE``.
+        shape = _ij1_shape.get_shape(r)
+        if shape is None:
+            xs, ys = r.float_polygon()
+            shape = _ij1_shape.Path()
+            shape.append_polygon(xs, ys, len(xs))
+            shape.close_path()
+        _Wrapper.__init__(self, _ij1_shape.new(shape))
+
+    def _combine(self, other: Any, op: int) -> ShapeRoi:
+        result = _ij1_shape.unary_op(self._inner, unwrap(other), op)
+        if result is not None:
+            self._inner = result
+        return self
+
+    def or_(self, sr: Any) -> ShapeRoi:
+        return self._combine(sr, _ij1_shape.OR)
+
+    def and_(self, sr: Any) -> ShapeRoi:
+        return self._combine(sr, _ij1_shape.AND)
+
+    def xor(self, sr: Any) -> ShapeRoi:
+        return self._combine(sr, _ij1_shape.XOR)
+
+    def not_(self, sr: Any) -> ShapeRoi:
+        return self._combine(sr, _ij1_shape.NOT)
+
+    def getRois(self) -> list[Roi]:
+        return [wrap_roi(r) for r in _ij1_shape.get_rois(self._inner)]
+
+    def getShapeAsArray(self):
+        return _ij1_shape.get_shape_as_array(self._inner)
+
+    def trySimplify(self) -> Roi:
+        return wrap_roi(_ij1_shape.try_simplify(self._inner))
+
+    def getMask(self):
+        return _ij1_shape.get_mask(self._inner)
+
+
+# Jython spells these ``s1.and(s2)`` / ``s1.or(s2)`` / ``s1.not(s2)``; those are Python
+# keywords, so the only reach is ``getattr(s1, "and")(s2)`` — which needs the names bound.
+setattr(ShapeRoi, "and", ShapeRoi.and_)
+setattr(ShapeRoi, "or", ShapeRoi.or_)
+setattr(ShapeRoi, "not", ShapeRoi.not_)
+
+
+class TextRoi(Roi):
+    """camelCase facade for text ROIs over ``pyfiji.ij1.text_roi``."""
+
+    LEFT = _ij1_text.LEFT
+    CENTER = _ij1_text.CENTER
+    RIGHT = _ij1_text.RIGHT
+
+    def __init__(self, x: int, y: int, text: str, font: Any = None) -> None:
+        _Wrapper.__init__(self, _ij1_text.create(int(x), int(y), text, font=font))
+
+    def getText(self) -> str | None:
+        return self._inner.text
+
+    def setText(self, text: str) -> None:
+        self._inner.text = text
+
+    def getJustification(self) -> int:
+        return self._inner.justification
+
+    def setJustification(self, j: int) -> None:
+        self._inner.justification = int(j)
+
+    def getAngle(self) -> float:
+        return self._inner.angle
+
+    def setAngle(self, a: float) -> None:
+        self._inner.angle = float(a)
+
+    def setAntiAlias(self, b: bool) -> None:
+        self._inner.anti_alias = bool(b)
+
+    def getAntiAlias(self) -> bool:
+        return bool(self._inner.anti_alias)
+
+    def getCurrentFont(self):
+        return self._inner.text_font
+
+
+class Arrow(Line):
+    """camelCase facade for arrow ROIs over ``pyfiji.ij1.arrow``."""
+
+    FILLED = _ij1_arrow.FILLED
+    NOTCHED = _ij1_arrow.NOTCHED
+    OPEN = _ij1_arrow.OPEN
+    HEADLESS = _ij1_arrow.HEADLESS
+    BAR = _ij1_arrow.BAR
+
+    def __init__(
+        self, x1: int | float, y1: int | float, x2: int | float, y2: int | float
+    ) -> None:
+        Line.__init__(self, x1, y1, x2, y2)
+        self._inner.subtype = _ij1_roi_decoder.SUBTYPE_ARROW
+        self._inner.head_size = _ij1_arrow.DEFAULT_HEAD_SIZE
+
+    def setStyle(self, style: int) -> None:
+        self._inner.arrow_style = int(style)
+
+    def getStyle(self) -> int:
+        return self._inner.arrow_style
+
+    def setHeadSize(self, head_size: float) -> None:
+        self._inner.head_size = float(head_size)
+
+    def getHeadSize(self) -> float:
+        return float(self._inner.head_size)
+
+    def setDoubleHeaded(self, b: bool) -> None:
+        self._inner.double_headed = bool(b)
+
+    def getDoubleHeaded(self) -> bool:
+        return bool(self._inner.double_headed)
+
+    def getPoints(self):
+        x1, y1, x2, y2 = self._inner.bounds
+        return _ij1_arrow.calculate_points(
+            x1,
+            y1,
+            x2,
+            y2,
+            style=self._inner.arrow_style,
+            head_size=self._inner.head_size,
+            double_headed=self._inner.double_headed,
+        )
+
+
+class Wand(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.wand.Wand``."""
+
+    FOUR_CONNECTED = _ij1_wand.FOUR_CONNECTED
+    EIGHT_CONNECTED = _ij1_wand.EIGHT_CONNECTED
+    LEGACY_MODE = _ij1_wand.LEGACY_MODE
+    THRESHOLDED_MODE = _ij1_wand.THRESHOLDED_MODE
+
+    def __init__(self, ip: Any) -> None:
+        super().__init__(_ij1_wand.Wand(unwrap(ip)))
+
+    def autoOutline(self, startX: int, startY: int, *args: Any) -> None:
+        if len(args) == 0:
+            self._inner.auto_outline(startX, startY)
+        elif len(args) == 1:
+            self._inner.auto_outline(startX, startY, tolerance=args[0])
+        elif len(args) == 2 and isinstance(args[1], int) and args[1] >= _ij1_wand.LEGACY_MODE:
+            # ``autoOutline(x, y, double tolerance, int mode)`` with the mode folded in.
+            self._inner.auto_outline_mode(startX, startY, args[0], args[1])
+        elif len(args) == 2:
+            self._inner.auto_outline(startX, startY, args[0], args[1])
+        elif len(args) == 3:
+            self._inner.auto_outline(startX, startY, args[0], args[1], mode=args[2])
+        else:
+            raise TypeError(f"Wand.autoOutline takes 2 to 5 arguments, got {2 + len(args)}")
+
+    @property
+    def npoints(self) -> int:
+        return self._inner.npoints
+
+    @property
+    def xpoints(self) -> list[int]:
+        return self._inner.xpoints
+
+    @property
+    def ypoints(self) -> list[int]:
+        return self._inner.ypoints
+
+
+class Plot(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.plot.Plot``."""
+
+    CIRCLE = _ij1_plot.CIRCLE
+    LINE = _ij1_plot.LINE
+    BOX = _ij1_plot.BOX
+    TRIANGLE = _ij1_plot.TRIANGLE
+    CROSS = _ij1_plot.CROSS
+    DOT = _ij1_plot.DOT
+    CONNECTED_CIRCLES = _ij1_plot.CONNECTED_CIRCLES
+
+    def __init__(
+        self,
+        title: str,
+        xLabel: str,
+        yLabel: str,
+        xValues: Any = None,
+        yValues: Any = None,
+        flags: Any = None,
+    ) -> None:
+        super().__init__(
+            _ij1_plot.Plot(title, xLabel, yLabel, x_values=xValues, y_values=yValues, flags=flags)
+        )
+
+    def add(self, type_str: str, xValues: Any, yValues: Any = None) -> None:
+        self._inner.add(type_str, xValues, yValues)
+
+    def addPoints(self, x: Any, y: Any, shape: Any = _ij1_plot.LINE) -> None:
+        self._inner.add_points(x, y, shape=shape)
+
+    def setColor(self, c: Any, c2: Any = None) -> None:
+        if c2 is None:
+            self._inner.set_color(coerce_color(c))
+        else:
+            self._inner.set_color(coerce_color(c), coerce_color(c2))
+
+    def setLineWidth(self, w: float) -> None:
+        self._inner.set_line_width(w)
+
+    def setLimits(self, xMin: float, xMax: float, yMin: float, yMax: float) -> None:
+        self._inner.set_limits(xMin, xMax, yMin, yMax)
+
+    def addLegend(self, labels: Any, options: str = "auto") -> None:
+        self._inner.add_legend(labels, options)
+
+    def addText(self, label: str, x: float, y: float) -> None:
+        self._inner.add_text(label, x, y)
+
+    def addLabel(self, x: float, y: float, label: str) -> None:
+        self._inner.add_label(x, y, label)
+
+    def setJustification(self, justification: int) -> None:
+        self._inner.set_justification(justification)
+
+    def setSize(self, width: int, height: int) -> None:
+        self._inner.set_size(width, height)
+
+    def setFrameSize(self, width: int, height: int) -> None:
+        self._inner.set_frame_size(width, height)
+
+    def setXYLabels(self, xLabel: str, yLabel: str) -> None:
+        self._inner.set_xy_labels(xLabel, yLabel)
+
+    def setLogScaleX(self, flag: bool = True) -> None:
+        self._inner.set_log_scale_x(flag)
+
+    def setLogScaleY(self, flag: bool = True) -> None:
+        self._inner.set_log_scale_y(flag)
+
+    def getProcessor(self):
+        from ij import _wrap_processor
+
+        return _wrap_processor(self._inner.get_processor())
+
+    def getImagePlus(self):
+        return wrap_imp(self._inner.get_image_plus())
+
+    def show(self):
+        return self._inner.show()
+
+    def makeHighResolution(
+        self, title: str, scale: float, antialiasedText: bool = True, showIt: bool = False
+    ):
+        """``Plot.makeHighResolution``, Plot.java:1795-1832, as a rescaled re-render."""
+        inner = self._inner
+        width, height = inner.pp.width, inner.pp.height
+        saved_ip, saved_imp = inner.ip, inner.imp
+        inner.imp = None
+        try:
+            inner.set_size(int(width * scale), int(height * scale))
+            imp = wrap_imp(inner.get_image_plus())
+        finally:
+            inner.imp = saved_imp
+            inner.set_size(width, height)
+            inner.ip = saved_ip
+        imp.setTitle(title)
+        if showIt:
+            imp.show()
+        return imp
+
+
+class ProfilePlot(_Wrapper):
+    """camelCase facade over ``pyfiji.ij1.profile_plot.ProfilePlot``."""
+
+    def __init__(self, imp: Any, averageHorizontally: bool = False) -> None:
+        super().__init__(_ij1_profile.ProfilePlot(unwrap(imp), averageHorizontally))
+
+    def getProfile(self):
+        return self._inner.get_profile()
+
+    def getPlot(self) -> Plot:
+        return Plot._from_inner(self._inner.get_plot())
+
+    def getMin(self) -> float:
+        return self._inner.get_min()
+
+    def getMax(self) -> float:
+        return self._inner.get_max()
+
+    def createWindow(self):
+        return self._inner.create_window()
+
+    def setMinAndMax(self, minValue: float, maxValue: float) -> None:
+        _ij1_profile.set_min_and_max(minValue, maxValue)
+
+    def getFixedMin(self) -> float:
+        return _ij1_profile.get_fixed_min()
+
+    def getFixedMax(self) -> float:
+        return _ij1_profile.get_fixed_max()
+
+
+class NonBlockingGenericDialog(GenericDialog):
+    """camelCase facade over ``pyfiji.ij1.non_blocking_generic_dialog``."""
+
+    def __init__(self, title: str, measure: Any = None) -> None:
+        _Wrapper.__init__(self, _ij1_nbgd.NonBlockingGenericDialog(title, measure=measure))
+
+    def dispose(self) -> None:
+        self._inner.dispose()
+
+
+class WaitForUserDialog(_Wrapper):
+    """camelCase facade for ``ij.gui.WaitForUserDialog``, which ``pyfiji.ij1.gui`` names.
+
+    Headless: ``show()`` records the call and returns rather than blocking on a window, so a
+    Jython script that pauses for the user runs to completion under the test harness.
+    """
+
+    def __init__(self, title: str, text: str | None = None) -> None:
+        if text is None:
+            title, text = "Action Required", title
+        super().__init__({"title": title, "text": text, "shown": False, "esc": False})
+
+    def getTitle(self) -> str:
+        return self._inner["title"]
+
+    def getText(self) -> str:
+        return self._inner["text"]
+
+    def show(self) -> None:
+        self._inner["shown"] = True
+
+    def wasShown(self) -> bool:
+        return self._inner["shown"]
+
+    def escPressed(self) -> bool:
+        return self._inner["esc"]
+
+    def close(self) -> None:
+        self._inner["shown"] = False
+
+
 class Overlay(_Wrapper):
     """camelCase facade over ``list[pyfiji.ij1.roi.Roi]`` and ``pyfiji.ij1.overlay``."""
 
@@ -424,7 +794,7 @@ class Overlay(_Wrapper):
     def getIndex(self, name: str | None) -> int:
         return _ij1_overlay.get_index(self._inner, name)
 
-    def duplicate(self) -> "Overlay":
+    def duplicate(self) -> Overlay:
         return Overlay._from_inner(_ij1_overlay.duplicate(self._inner))
 
     def toArray(self) -> list[Roi]:
@@ -443,11 +813,19 @@ class Overlay(_Wrapper):
 
 
 __all__ = [
+    "Arrow",
     "GenericDialog",
     "Line",
+    "NonBlockingGenericDialog",
     "OvalRoi",
     "Overlay",
+    "Plot",
     "PointRoi",
     "PolygonRoi",
+    "ProfilePlot",
     "Roi",
+    "ShapeRoi",
+    "TextRoi",
+    "WaitForUserDialog",
+    "Wand",
 ]
