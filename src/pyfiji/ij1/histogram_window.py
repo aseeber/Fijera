@@ -93,6 +93,7 @@ from __future__ import annotations
 
 import math
 import threading
+from typing import TYPE_CHECKING
 
 from pyfiji.ij1 import image_processor
 from pyfiji.ij1.histogram_plot import (BAR_HEIGHT, BLACK, BLUE, FONT_SIZE, FONT_STYLE,
@@ -107,6 +108,9 @@ from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, ImagePlus,
                                    remove_image_listener)
 from pyfiji.ij1.measurements import AREA, LIMIT, MEAN, MIN_MAX, MODE
 from pyfiji.ij1.roi import add_roi_listener, remove_roi_listener
+
+if TYPE_CHECKING:  # pragma: no cover - annotation only, keeps the runtime graph as is
+    from pyfiji.ij1.results_table import ResultsTable
 
 #: `:19-26` — every geometry constant is `HistogramPlot`'s, by assignment and not by a
 #: second spelling (`static final int HIST_WIDTH = HistogramPlot.HIST_WIDTH;`). Imported
