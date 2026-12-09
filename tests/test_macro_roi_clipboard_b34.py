@@ -292,9 +292,14 @@ def test_roi_update_add_subtract_points_and_kept_group_color_refusal():
     all_cov.update(False, True, imp=imp)
     assert imp.roi is None
 
-    # ADR 0017 pin must remain refused
-    with pytest.raises(NotTranscribed):
-        roi_module.get_group_color(1)
+    # ADR 0017 pin, now kept by a fallback rather than by a refusal: W1 (batch 2026-12-09)
+    # built `get_group_color`, and with no `luts/Glasbey.lut` installed it answers
+    # `ROI_COLOR` and logs rather than inventing a colour.
+    roi_module._glasbey_lut = None
+    try:
+        assert roi_module.get_group_color(1) == roi_module.ROI_COLOR
+    finally:
+        roi_module._glasbey_lut = None
 
 
 def test_generic_dialog_cancel_label_and_roi_manager_select_close(monkeypatch):
@@ -563,11 +568,16 @@ def test_draw_string_bg_set_value_color_value_and_make_selection():
     imp.set_display_range(0.0, 65535.0)
     WindowManager.set_current_image(imp)
 
-    Interpreter().run_with_argument(
-        'setFont("SansSerif", 9); setOption("AntialiasedText", false);'
-        'setColor(1234); drawString("A", 2, 16, "#ffffff");',
-        None,
-    )
+    try:
+        Interpreter().run_with_argument(
+            'setFont("SansSerif", 9); setOption("AntialiasedText", false);'
+            'setColor(1234); drawString("A", 2, 16, "#ffffff");',
+            None,
+        )
+    finally:
+        from pyfiji.ij1 import text_roi
+
+        text_roi.set_antialiased_text(True)
     arr = imp.plane()
     assert np.any(arr == 65535)
     assert np.any(arr == 1234)

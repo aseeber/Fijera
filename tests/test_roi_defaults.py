@@ -26,6 +26,7 @@ import inspect
 import pathlib
 import re
 import sys
+import types
 
 import pytest
 
@@ -511,9 +512,11 @@ def test_group_zero_and_group_256_are_out_of_range_in_two_different_ways():
     be stored as a name, which is what makes `RoiDefaultsDialog:62-67`'s rename branch safe
     on a fresh session.
 
-    `set_default_group`'s own range test is asserted through the **LUT** refusal for an
-    in-range value: 255 gets past `:1810` and stops at `:1814`'s colour, where -1 and 256 do
-    not get past the range at all. Two failures, two names, and the order is what they show.
+    `set_default_group`'s own range test used to be asserted through the **LUT** refusal for
+    an in-range value. W1 built `get_group_color` (ADR 0017: no palette on disk means
+    `ROI_COLOR` and a log line, never an invented colour), so 255 now runs all the way
+    through `:1814` and what separates it from -1 and 256 is that those two never leave
+    `:1811`. One failure, one name, and the in-range value answering is the other half.
     """
     roi_module.set_group_name(0, "0 = no group")
     roi_module.set_group_name(256, "past the end")
@@ -523,29 +526,47 @@ def test_group_zero_and_group_256_are_out_of_range_in_two_different_ways():
     for bad in (-1, 256):
         with pytest.raises(ValueError):
             roi_module.set_default_group(bad)
-    with pytest.raises(NotTranscribed):
-        roi_module.set_default_group(255)
+    roi_module._glasbey_lut = None
+    roi_module.set_default_group(255)
+    assert roi_module.get_default_group() == 255
+    assert roi_module.group_color == roi_module.ROI_COLOR, "no Glasbey.lut on this machine"
+    roi_module._glasbey_lut = None
     roi_module.set_default_group(0)
     assert roi_module.get_default_group() == 0
 
 
-def test_a_group_above_zero_wants_a_lut_loader_and_group_zero_does_not():
-    """`Roi.getGroupColor` is `ROIColor` for group 0 and the Glasbey LUT for anything else,
-    and PyFiji has the directory (#70) and not the loader. So `set_default_group(0)` — the
-    only value this dialog's identity arm ever writes — is built, and every other value in
-    range names its absence."""
+def test_a_group_above_zero_reads_the_glasbey_lut_and_group_zero_does_not():
+    """`Roi.getGroupColor` is `ROIColor` for group 0 and the Glasbey LUT for anything else.
+
+    ~~`ij.plugin.LutLoader.openLut`~~ was the absence this arm named until
+    [#372](https://github.com/aseeber/PyFiji/issues/372) built it, and the three lines
+    around the call — the `_glasbey_lut` cache, the lower-case retry, the *"LUT not found"*
+    log — were what was left until W1 (batch 2026-12-09). ADR 0017 is why no colour is
+    invented: the palette belongs to an *install*, so with no `luts/Glasbey.lut` on this
+    machine the answer falls back to `ROI_COLOR` and says so in the log, and a test that
+    wants a palette supplies one.
+    """
+    roi_module._glasbey_lut = None
+    IJ.logs.clear()
     roi_module.set_default_group(0)
     assert roi_module.group_color == (255, 255, 0)
-    with pytest.raises(NotTranscribed) as exc:
+    assert IJ.logs == [], "group 0 never reaches the loader (:1903)"
+
+    roi_module.set_default_group(7)
+    assert roi_module.group_color == roi_module.ROI_COLOR
+    assert len(IJ.logs) == 1
+    assert IJ.logs[0].startswith("LUT not found: ")
+    assert IJ.logs[0].endswith("glasbey.lut"), "the lower-case retry is the path logged"
+
+    # With a palette in the cache the same call reads entry `group` out of it.
+    roi_module._glasbey_lut = types.SimpleNamespace(
+        palette=tuple((i, 255 - i, (i * 3) % 256) for i in range(256)))
+    try:
         roi_module.set_default_group(7)
-    # ~~`ij.plugin.LutLoader.openLut`~~ was the absence this message named until
-    # [#372](https://github.com/aseeber/PyFiji/issues/372) built it. What is left is the
-    # three lines around the call, and the message says which — a refusal whose stated
-    # reason has gone false is worse than either building the arm or deleting it
-    # (`ij.get_directory`'s own paragraph on the same shape).
-    assert "lut_loader.open_lut" in str(exc.value)
-    assert "LUT.getRGB" in str(exc.value)
-    assert "Glasbey.lut" in str(exc.value)
+        assert roi_module.group_color == (7, 248, 21)
+    finally:
+        roi_module._glasbey_lut = None
+        roi_module.default_group = 0
 
 
 def test_the_stroke_width_clamp_is_what_makes_line_setwidth_unreachable():
@@ -844,8 +865,11 @@ def test_the_rename_arm_runs_and_the_group_change_arm_is_the_rows_one_unbuilt_ar
 
     # the `if` arm, which needs a group this session is not already on
     roi_module.default_group = 0
+    roi_module._glasbey_lut = None
     gd4, _ = rdd.roi_defaults_dialog()
     gd4.macro, gd4.macro_options = True, macro.get_options()
-    with pytest.raises(NotTranscribed, match="Roi.getGroupColor"):
-        dialog.dialog_item_changed(gd4, None)
+    # `Roi.getGroupColor` was this arm's one unbuilt line until W1 (batch 2026-12-09);
+    # with no `Glasbey.lut` installed it now falls back to `ROI_COLOR` (ADR 0017).
+    assert dialog.dialog_item_changed(gd4, None) is True
+    assert roi_module.group_color == roi_module.ROI_COLOR
 

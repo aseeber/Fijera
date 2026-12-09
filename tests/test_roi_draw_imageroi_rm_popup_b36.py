@@ -259,10 +259,14 @@ def test_roi_preservations_get_group_color_text_guard_and_single_class():
                     and getattr(sub.exc.func, "id", None) == "NotTranscribed"
                 ):
                     refusing.add(node.name)
-    assert refusing == {"get_group_color"}
+    # W1 (batch 2026-12-09) built `get_group_color`, so `roi.py` now holds no raise at all.
+    assert refusing == set()
 
-    with pytest.raises(NotTranscribed):
-        roi_module.get_group_color(3)
+    roi_module._glasbey_lut = None
+    try:
+        assert roi_module.get_group_color(3) == roi_module.ROI_COLOR
+    finally:
+        roi_module._glasbey_lut = None
 
     # #18 font-atlas guard on unmeasured TextRoi size / mag is still enforced in draw_roi & draw_pixels
     tr_bad = Roi(1, 1, 10, 10, subtype=roi_decoder.SUBTYPE_TEXT, text="Hi", text_font=("SansSerif", 0, 99))

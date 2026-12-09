@@ -70,8 +70,10 @@ def _clean():
     and the same reason the oracle restores it field by field.
     """
     scale_bar.reset_statics()
+    text_roi.set_antialiased_text(True)
     yield
     scale_bar.reset_statics()
+    text_roi.set_antialiased_text(True)
 
 
 # --------------------------------------------------------------------------- 1. reference
@@ -486,7 +488,13 @@ def test_draw_overlay_on_processor_partial_refusals():
     sb_vert.update_scalebar(True)
     assert np.any(sb_vert.imp.plane() == 255)
 
-    # Unsupported RGB text ink (Red not in text_blend.txt).
+    # RGB text ink, and the line now runs between the corners of the colour cube and the
+    # inside of it rather than between black/white and everything else.
+    #
+    # `Red` is `(255, 0, 0)`, a `{0, 255}^3` corner, and W2-4 showed those need no new
+    # measurement: LCD subpixel compositing is per channel, so each channel reads either
+    # `text_blend(True, 0)`'s row or `text_blend(True, 0xFFFFFF)`'s
+    # (`scale_bar._rgb_text_blend_table`). So Red burns. (batch 2026-12-09, W1-W3)
     rgb_imp = image_plus.ImagePlus(
         "rgb", np.zeros((1, 1, 1, 80, 120), dtype=np.uint32), image_type=image_plus.COLOR_RGB)
     rgb_imp.calibration = calibration.Calibration(1.0, 1.0, unit="um")
@@ -494,8 +502,18 @@ def test_draw_overlay_on_processor_partial_refusals():
     sb_rgb.config.use_overlay = False
     sb_rgb.config.color = "Red"
     sb_rgb.compute_default_bar_width(False)
-    with pytest.raises(NotTranscribed, match="text_blend"):
-        sb_rgb.update_scalebar(True)
+    sb_rgb.update_scalebar(True)
+    assert np.any(sb_rgb.imp.plane() != 0), "a corner ink burns"
+
+    # `Gray` is `(128, 128, 128)` — an ink from the *same* dialog menu with no channel at a
+    # corner, so its level x background row is a measurement nobody has taken and the arm
+    # still refuses. The refusal narrowed; it did not move.
+    sb_mid = scale_bar.ScaleBar(rgb_imp)
+    sb_mid.config.use_overlay = False
+    sb_mid.config.color = "Gray"
+    sb_mid.compute_default_bar_width(False)
+    with pytest.raises(NotTranscribed, match="no measured RGB LCD text blend"):
+        sb_mid.update_scalebar(True)
 
     # Unsupported 8-bit non-greyscale text ink under default ramp vs custom LUT.
     sb_col8 = scale_bar.ScaleBar(ss.image("cal8"))

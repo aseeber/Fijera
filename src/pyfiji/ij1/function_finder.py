@@ -59,7 +59,9 @@ _PLOT_MEMBERS = (
     "drawShapes", "drawGrid", "setLineWidth", "setJustification",
     "addHistogram", "appendToStack",
 )
-_PLOT_MEMBERS_ABSENT = frozenset({"makeHighResolution"})
+# batch 2026-12-09 W1-W3: W2-1 transcribed `Plot.makeHighResolution`
+# (Plot.java:1261), so no Plot member is absent from the port any more.
+_PLOT_MEMBERS_ABSENT: frozenset[str] = frozenset()
 
 _FIT_MEMBERS = (
     "doFit", "doWeightedFit", "getEquation", "nEquations", "showDialog",

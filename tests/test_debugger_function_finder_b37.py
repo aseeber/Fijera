@@ -293,12 +293,15 @@ def test_function_finder_catalog_and_namespaces():
     assert sin_entry.function_id == mc.SIN
     assert mc.SIN in fn_mod.BUILT_IDS
 
+    # batch 2026-12-09 W1-W3: W2-1 transcribed `Plot.makeHighResolution`
+    # (`Plot.java:1261` -> `ij1/plot.py:3440`), so it left
+    # `function_finder._PLOT_MEMBERS_ABSENT` and the catalog now calls it built.
     make_hr = next(e for e in catalog if e.name == "Plot.makeHighResolution")
-    assert make_hr.built is False
+    assert make_hr.built is True
 
     built_only = build_function_catalog(built_only=True)
     assert all(e.built for e in built_only)
-    assert not any(e.name == "Plot.makeHighResolution" for e in built_only)
+    assert any(e.name == "Plot.makeHighResolution" for e in built_only)
 
 
 def test_function_finder_filter_open_description_insert_and_seam(app):

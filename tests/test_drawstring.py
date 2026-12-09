@@ -3,12 +3,13 @@
 THREE KINDS OF EVIDENCE, AND THE FIRST IS THE ONE THAT MATTERS
 ==============================================================
 
-1. **ij1's own `drawString`, 1,920 times.** `docs/wayfinder/drawstring-reference.tsv` is
+1. **ij1's own `drawString`, 2,304 times.** `docs/wayfinder/drawstring-reference.tsv` is
    `ImageProcessor.drawString` driven under `jjs` with no Fiji running, over two processor
-   types, two styles, **five** sizes, two antialiasing settings, three justifications and
+   types, two styles, **six** sizes, two antialiasing settings, three justifications and
    sixteen strings, each row carrying a digest of the whole 180x60 result. It was 1,536 over
    four sizes until [#571](https://github.com/aseeber/PyFiji/issues/571) added 15 px, which
-   is the size `Image > Stacks > Label...`'s own committed cell draws at. This is not a
+   is the size `Image > Stacks > Label...`'s own committed cell draws at, and 1,920 until
+   batch 2026-12-09 (W1-W3) added 24 px for `HyperStackMaker.labelHyperstack`. This is not a
    test of the atlas; it is a test of the **method**, and it covers `drawString2`'s two
    arms, its justification arithmetic, its `convertToByte` round trip and its `insert`.
 
@@ -92,10 +93,12 @@ def test_the_reference_covers_both_arms_both_processors_and_every_justification(
     one atlas for both and was wrong on exactly those rows and on nothing else.
     """
     table = rows(GRADE)
-    assert len(table) == 1920
+    # 1920 -> 2304 (batch 2026-12-09, W1-W3): the sixth size, 24 px, was measured for
+    # `HyperStackMaker.labelHyperstack`, whose `TextRoi` font is `SansSerif PLAIN 24`.
+    assert len(table) == 2304
     assert {r["processor"] for r in table} == {"byte", "color"}
     assert {r["style"] for r in table} == {"PLAIN", "BOLD"}
-    assert {int(r["size"]) for r in table} == {9, 12, 14, 15, 18}
+    assert {int(r["size"]) for r in table} == {9, 12, 14, 15, 18, 24}
     assert {r["justify"] for r in table} == {"left", "center", "right"}
     assert {r["aa_got"] for r in table} == {"true", "false"}
     assert len({r["string"] for r in table}) == 16
@@ -169,10 +172,12 @@ def test_the_atlas_decomposed_and_the_run_said_so(env):
 
     Not safe to assume: the antialiased arm is `VALUE_TEXT_ANTIALIAS_LCD_HRGB`
     (`Java2.java:26`) and an LCD filter kernel spans its neighbours, so the pixels could
-    have bled where `glyph_ink.txt`'s boxes did not. 3,000 whole strings, drawn both ways —
-    600 per size, so #571's fifth size re-ran the check rather than inheriting it.
+    have bled where `glyph_ink.txt`'s boxes did not. 3,600 whole strings, drawn both ways —
+    600 per size, so #571's fifth size and W1-W3's sixth (24 px) each re-ran the check
+    rather than inheriting it.
     """
-    assert int(env["decompose.tested"]) == 3000
+    # 3000 -> 3600 (batch 2026-12-09, W1-W3): +600 for the sixth size, 24 px.
+    assert int(env["decompose.tested"]) == 3600
     assert int(env["decompose.failed"]) == 0
     assert int(env["atlas.clipped"]) == 0
     assert int(env["atlas.unknownLevel"]) == 0
@@ -190,23 +195,23 @@ def test_the_run_did_not_read_this_machines_preferences(env):
 
 
 def test_the_domain_is_narrower_than_its_two_siblings_and_the_edge_refuses():
-    """`glyph_pixels.txt` carries five sizes where `font_advances.txt` carries nineteen.
+    """`glyph_pixels.txt` carries six sizes where `font_advances.txt` carries nineteen.
 
     Deliberate and asserted at the edge: a box is four integers and a glyph's pixels are up
-    to three levels per pixel of that box. Sizes 10, 13 and 24 are in the two older tables
+    to three levels per pixel of that box. Sizes 10, 13 and 20 are in the two older tables
     and not in this one, so they are exactly the probe for *"a missing row is not the
     nearest one"*.
 
     **The grid grows one size at a time and only for a row that draws at it** (#571 added
-    15, for `Label...`). 24 stays out on purpose and is the control: it is the largest size
-    the `width` group of `stack-labeler-reference.tsv` *measures*, and no row in this tree
-    draws at it.
+    15, for `Label...`; batch 2026-12-09 W1-W3 added 24, for `labelHyperstack`'s
+    `SansSerif PLAIN 24` `TextRoi`). 20 is now the control in 24's place: it is in
+    `font_advances.txt` and no row in this tree draws at it.
     """
-    for size in (9, 12, 14, 15, 18):
+    for size in (9, 12, 14, 15, 18, 24):
         for style in ("PLAIN", "BOLD"):
             for aa in (False, True):
                 assert fonts.glyph_pixels(size, style, aa) is not None
-    for size in (10, 13, 24):
+    for size in (10, 13, 20):
         assert fonts.advances(size) is not None, "the sibling table should have it"
         assert fonts.glyph_pixels(size) is None
         plane = IP.Plane(np.full((40, 80), 255, np.uint8), GRAY8, 0.0, 255.0, None)
