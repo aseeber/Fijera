@@ -635,6 +635,37 @@ def counts(table):
     }
 
 
+def findings(got: dict, census: dict, committed: str | None = None,
+             measured: str | None = None, expected: dict | None = None,
+             language_files: dict | None = None,
+             language_rows: dict | None = None) -> list[str]:
+    """What the offline half of `--check` fails on, tagged per clause (#214).
+
+    The three pinned populations are arguments rather than the module constants for the
+    reason `scijava_index` records: a figure taken over the committed table trips on any
+    synthetic fixture, so without injecting them no other clause could be planted alone.
+    The install half stays in `main()` -- it needs an `--ijpath`, and a clause behind one
+    returns no verdict in a checkout with no Fiji.
+    """
+    expected = EXPECTED if expected is None else expected
+    language_files = LANGUAGE_FILES if language_files is None else language_files
+    language_rows = LANGUAGE_ROWS if language_rows is None else language_rows
+    bad: list[str] = []
+    for key, want in expected.items():
+        if got.get(key) != want:
+            bad.append(f"counts: {key}: {got.get(key)} against {want}")
+    for ext, (files, rws) in census.items():
+        pinned = (language_files.get(ext), language_rows.get(ext))
+        if (files, rws) != pinned:
+            bad.append(f"language: {ext}: {files} file(s) over {rws} row(s), "
+                       f"against {pinned[0]} over {pinned[1]}")
+    for ext in sorted(set(language_files) - set(census)):
+        bad.append(f"vanished: {ext}: no script row has this extension any more")
+    if committed is not None and measured is not None and committed != measured:
+        bad.append("table: the committed table is not what command-inventory.tsv measures")
+    return bad
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true",
@@ -656,15 +687,8 @@ def main(argv=None):
 
     table = rows()
     got = counts(table)
-    bad = [f"{k}: {got[k]} against {v}" for k, v in EXPECTED.items() if got[k] != v]
     census = language_census(table)
-    for ext, (files, rws) in census.items():
-        want = (LANGUAGE_FILES.get(ext), LANGUAGE_ROWS.get(ext))
-        if (files, rws) != want:
-            bad.append(f"{ext}: {files} file(s) over {rws} row(s), "
-                       f"against {want[0]} over {want[1]}")
-    for ext in set(LANGUAGE_FILES) - set(census):
-        bad.append(f"{ext}: no script row has this extension any more")
+    bad = findings(got, census)
     if bad:
         print("the measurement no longer holds:")
         for b in bad:
@@ -681,8 +705,9 @@ def main(argv=None):
     # — the same reason `.gitattributes` marks this file `-text`.
     have = (open(TABLE, encoding="utf-8", newline="").read()
             if TABLE.exists() else "")
-    if have != text:
-        print("the committed table is not what command-inventory.tsv measures")
+    stale = findings(got, census, committed=have, measured=text)
+    if stale:
+        print(*stale, sep="\n")
         h, t = have.splitlines(), text.splitlines()
         for i in range(max(len(h), len(t))):
             a = h[i] if i < len(h) else "(missing)"
