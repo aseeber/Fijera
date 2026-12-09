@@ -203,20 +203,19 @@ from __future__ import annotations
 
 import argparse
 import collections
-import io
 import pathlib
 import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-import cell_reproducibility as census_mod          # noqa: E402
-import interlaunch                                 # noqa: E402
-import outside_jvm                                 # noqa: E402
-import sampled_cells as sc                         # noqa: E402
-import settle_and_sweep                            # noqa: E402
-import unreset_channel                             # noqa: E402
-import write_census                                # noqa: E402
+import cell_reproducibility as census_mod
+import interlaunch
+import outside_jvm
+import sampled_cells as sc
+import settle_and_sweep
+import unreset_channel
+import write_census
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
@@ -492,7 +491,7 @@ MECHANISM_SCANS = {
 class Bound:
     """One cause: where its candidates come from, what the predicate keeps, and what it missed."""
 
-    __slots__ = ("cause", "source", "predicate", "candidates", "kept", "note")
+    __slots__ = ("candidates", "cause", "kept", "note", "predicate", "source")
 
     def __init__(self, cause, source, predicate, candidates, kept, note=""):
         self.cause = cause
@@ -603,10 +602,10 @@ def bound_random() -> Bound:
     return Bound(
         "unseeded pseudo-randomness",
         "the pinned tree: classes holding or calling an unseeded Random",
-        "the arm reaches `ip.noise()` (Filters.java:65,83) or `SaltAndPepper`'s field-initialised "
-        "`new Random()`. `NewImage`'s unseeded fill is the fourth path and is refused BY "
-        "MEASUREMENT: %s carry one pixel digest across two independently launched JVMs, which a "
-        "noise fill cannot do" % (", ".join(repr(r) for r in NEW_IMAGE_ROWS)),
+        f"the arm reaches `ip.noise()` (Filters.java:65,83) or `SaltAndPepper`'s field-initialised "
+        f"`new Random()`. `NewImage`'s unseeded fill is the fourth path and is refused BY "
+        f"MEASUREMENT: {', '.join(repr(r) for r in NEW_IMAGE_ROWS)} carry one pixel digest across two independently launched JVMs, which a "
+        f"noise fill cannot do",
         [r["label"] for r in rows], kept,
         "`Benchmark` is the counter-example `sampled_cells` already rests on: pseudo-random, "
         "seeded 12345 by ij1 itself, `invariant`, and absent from the census")
@@ -649,10 +648,9 @@ def bound_writers() -> Bound:
         "temp name it renames, or an append behind an unchecked delete -- three mechanisms, each "
         "grepped tree-wide, each returning a superset of the rows that reach it",
         [r["label"] for r in rows], kept,
-        "FITTED TO ITS CONTROL and worth less for it: the three mechanisms were found FROM the "
-        "three caught rows. #220's own looser predicate keeps %d of the 19, so what this module "
-        "actually knows is a bracket -- 0 to 15 rows missed -- and it publishes the tight end"
-        % len(loose_writers()))
+        f"FITTED TO ITS CONTROL and worth less for it: the three mechanisms were found FROM the "
+        f"three caught rows. #220's own looser predicate keeps {len(loose_writers())} of the 19, so what this module "
+        f"actually knows is a bracket -- 0 to 15 rows missed -- and it publishes the tight end")
 
 
 def window_openers() -> list[str]:
@@ -762,14 +760,12 @@ def bound_modal() -> Bound:
             if TREE.exists() else list(downstream))
     return Bound(
         "a modal the dismisser may not see",
-        "settle_and_sweep.downstream_labels(): the rows taken after the sweep thread parked at "
-        "corpus row %d" % settle_and_sweep.CHOOSER_INDEX,
-        "the row's class can put a modal up at all -- one of %s in the pinned tree" %
-        ", ".join(MODAL_DOORS),
+        f"settle_and_sweep.downstream_labels(): the rows taken after the sweep thread parked at "
+        f"corpus row {settle_and_sweep.CHOOSER_INDEX}",
+        f"the row's class can put a modal up at all -- one of {', '.join(MODAL_DOORS)} in the pinned tree",
         downstream, kept,
-        "handed to %s, which own it. The population is the contribution here: #220 recorded this "
-        "cause's candidate count as unknown and `settle_and_sweep` has derived it since #177"
-        % MODAL_OWNERS)
+        f"handed to {MODAL_OWNERS}, which own it. The population is the contribution here: #220 recorded this "
+        f"cause's candidate count as unknown and `settle_and_sweep` has derived it since #177")
 
 
 BOUNDS = (bound_network, bound_desktop, bound_random, bound_writers,
@@ -1064,7 +1060,7 @@ def findings(rows: list[dict[str, str]] | None = None,
                        "RoiManager.java, whose row backs a reference command and wrote zero "
                        "bytes, and that pair is what shows the scan was not narrowed until only "
                        "the answer remained")
-        for (klass, arg), (name, _why) in WRITE_MECHANISMS.items():
+        for (klass, arg), (_name, _why) in WRITE_MECHANISMS.items():
             if not any(r["klass"] == klass and r["arg"] == arg
                        for r in write_census.census()):
                 out.append(f"mechanism: WRITE_MECHANISMS rules ({klass}, {arg}) and no row of "
@@ -1130,7 +1126,7 @@ def main(argv=None) -> int:
 
     rows = build(bounds())
     if args.write:
-        io.open(ASSET, "w", encoding="utf-8", newline="\n").write(render(rows))
+        open(ASSET, "w", encoding="utf-8", newline="\n").write(render(rows))
         print(f"wrote {ASSET.relative_to(ROOT).as_posix()}  ({len(rows)} rows)")
         return 0
 

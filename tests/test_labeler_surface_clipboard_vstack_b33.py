@@ -14,13 +14,11 @@ import pytest
 from pyfiji.ij1 import (
     clipboard,
     color_processor,
-    executer,
     folder_opener as fo,
     generic_dialog as gd,
     image_plus,
     macro,
     options,
-    prefs,
     roi as roi_module,
     roi_decoder,
     roi_encoder,
@@ -32,7 +30,7 @@ from pyfiji.ij1 import (
     virtual_stack,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, ImagePlus
 from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.plugin_filter_runner import PlugInFilterRunner
 from pyfiji.ij1.roi import Roi

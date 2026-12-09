@@ -207,7 +207,7 @@ class ZipEntry:
         self.xdostime = java_to_dos_time(millis)
 
     def __repr__(self):
-        return "ZipEntry(%r)" % (self.name,)
+        return f"ZipEntry({self.name!r})"
 
 
 class ZipOutputStream:
@@ -283,8 +283,8 @@ class ZipOutputStream:
             self._deflater = zlib.compressobj(zlib.Z_DEFAULT_COMPRESSION, zlib.DEFLATED, -15)
         else:
             raise NotTranscribed(
-                "java.util.zip.ZipOutputStream with method %r: only STORED and DEFLATED "
-                "are transcribed" % (entry.method,))
+                f"java.util.zip.ZipOutputStream with method {entry.method!r}: only STORED "
+                "and DEFLATED are transcribed")
         offset = self.written
         self._write_loc(entry)
         self.current = (entry, offset)

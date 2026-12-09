@@ -768,6 +768,7 @@ class ImageReader:
     def read_jpeg(self, stream):
         """readJPEG, ImageReader.java:502-506."""
         from PIL import Image
+
         from pyfiji.ij1 import color_processor
 
         img = Image.open(stream).convert("RGB")

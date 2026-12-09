@@ -18,7 +18,6 @@ Six tiers, and the order is the argument:
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
@@ -26,11 +25,11 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                      # noqa: E402
-import outside_jvm as oj                                         # noqa: E402
-import run_order_tiers as rot                                    # noqa: E402
-import settle_and_sweep as ss                                    # noqa: E402
-import unreset_channel as uc                                     # noqa: E402
+import command_survey as cs
+import outside_jvm as oj
+import run_order_tiers as rot
+import settle_and_sweep as ss
+import unreset_channel as uc
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 HARNESS = REPO / "tools" / "command_effects.js"
@@ -50,7 +49,7 @@ def harness_code_lines() -> list[str]:
     calls it the code. Search code; assert the comment separately.
     """
     out = []
-    for line in io.open(HARNESS, encoding="utf-8").read().splitlines():
+    for line in open(HARNESS, encoding="utf-8").read().splitlines():
         stripped = line.strip()
         if stripped.startswith("//") or not stripped:
             continue
@@ -225,7 +224,7 @@ def test_the_read_retries_a_lost_race_and_counts_it_where_a_count_belongs():
     code = "\n".join(harness_code_lines())
     assert "SYSCLIP_TRIES" in code and "SYSCLIP_RETRY_MS" in code
     assert "sysclipRetries++" in code and "sysclipGaveUp++" in code
-    whole = io.open(HARNESS, encoding="utf-8").read()
+    whole = open(HARNESS, encoding="utf-8").read()
     assert 'env("OS clipboard reads that lost a race"' in whole, "the env table is where it goes"
 
 
@@ -271,7 +270,7 @@ def test_the_asset_re_derives_and_the_check_is_green():
 
 def test_the_instrument_is_ahead_of_its_table_and_says_so():
     """Goes red the day #209 re-drives, which is better than going stale."""
-    found, unchecked = uc.check()
+    _found, unchecked = uc.check()
     assert any("ahead of its table" in u for u in unchecked)
     for name in ("a", "b"):
         assert all(uc.OWNED_VALUE == v or "@" not in (v or "")

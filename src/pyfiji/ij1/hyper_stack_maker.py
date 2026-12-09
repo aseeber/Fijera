@@ -40,11 +40,11 @@ AND THE DIALOG'S OWN DEFAULT IS THE OTHER ARM
 =============================================
 `defaults` is `"8-bit Color 400 300 3 4 5 1"` (`:10`) and the eighth field **is** `label`
 (`:32-33`), so a click that opens the dialog and presses OK without touching anything takes
-`type2 += " ramp label"` at `:37-38` and reaches
-`HyperStackMaker.labelHyperstack` — which `label_hyperstack` below refuses, naming
-`java.awt.Graphics2D`'s own rasterisation. This is the opposite of the usual relationship
-between a dialog's default and its measured cell: here the harness's arm is the buildable
-one and **the row's own shipped default is not**.
+`type2 += " ramp label"` at `:37-38` and reaches `HyperStackMaker.labelHyperstack` — which
+`label_hyperstack` below used to refuse, naming `java.awt.Graphics2D`'s own rasterisation.
+It runs now: #370's second half measured the 24 px SansSerif row of the glyph atlas that
+`:119`'s font needs, and that was the whole of the shortfall. So the row's own shipped
+default and the harness's arm are both buildable, and the two differ only in the pixels.
 
 `BUILT_LABELS` says both labels run, and `ij1/commands.py:282-288` is where that
 instrument's limit was written down first: it is keyed on the label, so it can say nothing
@@ -80,21 +80,24 @@ it, which is the refusal this ticket retires rather than moves. `IJ.alt_key_down
 false for every PyFiji gesture, so nothing on screen changes — what changes is that the
 sentence promising a ticket has had its ticket.
 
-NOT TRANSCRIBED
-===============
-**`labelHyperstack`'s body** (`:90-171`), and it is the whole of what these two rows cannot
-do. See `label_hyperstack` for the reading; the short form is that `:131`'s
-`ip.drawString(text, 5, yloc+27)` goes through `ImageProcessor.drawString2`
-(`ImageProcessor.java:1439-1467`), which rasterises into a `BufferedImage` through a
-`Graphics2D` under `Java2.setAntialiasedText` — the mechanism
-[#335](https://github.com/aseeber/PyFiji/issues/335) named for `Image ▸ Color ▸ Show LUT`.
+AND `labelHyperstack` IS NOW THE FOURTH
+=======================================
+`:90-171` is transcribed (`label_hyperstack`), so the whole class is. It needed one thing
+that was not arithmetic either: `:119`'s `new Font("SansSerif",Font.PLAIN,24)`, the one
+24 px literal in the pinned tree. `:131`'s `ip.drawString(text, 5, yloc+27)` goes through
+`ImageProcessor.drawString2` (`ImageProcessor.java:1439-1467`), which `image_processor`
+transcribes over a *measured* glyph atlas rather than rasterising — and the atlas stopped at
+18 px. `tools/glyph_pixels_reference.js`' `SIZES` now ends `…, 18, 24`
+(`docs/wayfinder/glyph-pixels-env.tsv:7`, 24 atlas rows and 5376 glyphs), which is the whole
+of what #370's second half did.
+
+Nothing in this module is refused now.
 """
 
 from __future__ import annotations
 
-from pyfiji.ij1 import duplicator, generic_dialog, macro, prefs, results_table
+from pyfiji.ij1 import composite_image, duplicator, generic_dialog, macro, prefs, results_table
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `:10` — a `private static String` that nothing in the class assigns, so it is ij1's
 #: shipped default rather than a remembered value. Eight fields: type, display mode, width,
@@ -254,9 +257,10 @@ class HyperStackMaker:
         WindowManager.check_for_duplicate_name = True         # :46
         imp.show()                                            # :47
         if macro.get_options() is None:                       # :48
-            defaults2 = "%s %s %d %d %d %d %d %s" % (
-                self.type, self.mode, self.width, self.height,
-                self.c, self.z, self.t, "1" if self.label else "0")    # :49
+            defaults2 = (
+                f"{self.type} {self.mode} {self.width} {self.height} "
+                f"{self.c} {self.z} {self.t} "
+                f"{'1' if self.label else '0'}")                       # :49
             prefs.set(prefs.HYPERSTACK_NEW, defaults2)        # :50
         return imp
 
@@ -345,11 +349,47 @@ class HyperStackMaker:
         return True                                                 # :87
 
 
-def label_hyperstack(imp):
-    """labelHyperstack, HyperStackMaker.java:90-171 — **NOT transcribed**, and the mechanism
-    is the text.
+#: `CompositeImage.java:15` — `public static final Color[] colors`, read here at `:115-118`
+#: and nowhere else in this class. **Eight slots, seven colours**: entries 3 and 7 are both
+#: `Color.white`, so an eight-channel RGB hyperstack labels channels 4 and 8 identically.
+#: Aliased rather than restated because `composite_image.COLORS` is where the constant lives
+#: and `:115`'s guard is on that array's own `length`.
+COMPOSITE_COLORS = composite_image.COLORS                     # CompositeImage.java:15
 
-    Eighty-one lines over every plane of the stack, and four kinds of write::
+#: `:135-136`'s `yloc += 30` and `int size = 20` as the four boxes' grid: the `k` of
+#: `setRoi(size*k, yloc, size, size)` at `:137`, `:139`, `:141` and `:143`. **Odd multiples
+#: only**, so the boxes are 20 px wide with a 20 px gap and the last one ends at x=160 — a
+#: 180-wide plane holds all four and a narrower one clips the right-hand ones away.
+EMBED_SIZE = 20                                               # :136
+EMBED_COLUMNS = (1, 3, 5, 7)                                  # :137, :139, :141, :143
+
+#: `:149-152`'s four-line `msg`, trailing newline included — `TextRoi` splits on `\n` and the
+#: trailing one is what makes this a four-line box rather than a three-line one with a tail.
+HELP_MESSAGE = ("Press shift-z (Image>Color>Channels Tool)\n"
+                "to open the \"Channels\" window, which will\n"
+                "allow you switch to composite color mode\n"
+                "and to enable/disable channels.\n")           # :149-152
+
+
+def _pad(n: int, digits: int) -> str:
+    """`IJ.pad(int, int)`, IJ.java:1053-1059 — left zero-fill, and it never truncates.
+
+        String str = ""+n;
+        while (str.length()<digits) str = "0"+str;
+
+    A number already `digits` long comes back unchanged, so `IJ.pad(1000, 3)` is `"1000"`
+    and a 1000-plane hyperstack's `i=` field is four characters where `c=` is three.
+    `roi_manager._pad_zeros` is the same six lines; this one is local because
+    `hyper_stack_maker` importing `roi_manager` would pull the whole manager in for a loop.
+    """
+    s = str(int(n))
+    while len(s) < digits:                                    # IJ.java:1056-1057
+        s = "0" + s
+    return s
+
+
+def label_hyperstack(imp):
+    """labelHyperstack, HyperStackMaker.java:90-171 — **four kinds of write per plane**.
 
         stack.setSliceLabel("\\""+channel+","+slice+","+frame+"\\"", i);   // :103-104
         ip.setColor(Color.black); ip.setRoi(0,0,width,yloc); ip.fill();  // :109-113
@@ -357,47 +397,152 @@ def label_hyperstack(imp):
         ip.setValue(channel); ip.setRoi(size,yloc,size,size); ip.fill(); // :137-144
         imp.setOverlay(overlay);                                        // :170
 
-    Three of the four are here already — `image_stack.Stack.set_slice_label`,
-    `image_processor.set_roi`/`fill`, and `ij1/overlay.py` with `ij1/text_roi.py` for the
-    sixty `TextRoi`s. **The fourth is not, and it is not a font table either.**
-    `ImageProcessor.drawString` reaches `drawString2` (`ImageProcessor.java:1439-1467`),
-    which allocates a `BufferedImage`, takes a `Graphics2D`, turns on
-    `Java2.setAntialiasedText`, draws the string and reads the rasterised pixels **back into
-    the processor**. That is `java.awt.Graphics2D`'s own rasterisation — the mechanism
-    [#335](https://github.com/aseeber/PyFiji/issues/335) named for `Image ▸ Color ▸ Show LUT`
-    and `ij1/lut_viewer.py` refuses on — reached here through a processor instead of through
-    an `Image`.
+    **The `drawString` is what kept this refusing, and #370's answer was a measurement
+    rather than an argument.** `ImageProcessor.drawString` reaches `drawString2`
+    (`ImageProcessor.java:1439-1467`), which allocates a `BufferedImage`, takes a
+    `Graphics2D`, turns on `Java2.setAntialiasedText`, draws the string and reads the
+    rasterised pixels back into the processor — `java.awt.Graphics2D`'s own rasterisation.
+    `image_processor.draw_string` has transcribed that composite since #563 by reading a
+    *measured* glyph atlas instead of rasterising; the only thing missing here was the
+    atlas's 24 px row, because `:119`'s `new Font("SansSerif",Font.PLAIN,24)` is the one
+    literal in the pinned tree at that size. `tools/glyph_pixels_reference.js`' `SIZES` now
+    carries it (`glyph-pixels-env.tsv:7`), and nothing else about this method was ever the
+    obstacle.
 
-    **A version without the `drawString` would pass the only reference there is**, which is
-    the reason this refuses whole rather than building the other three writes.
-    `docs/wayfinder/new-image-reference.tsv:776-778` are `IJ.createImage7`'s label rows at
-    5x3, and on that geometry `yloc=30` exceeds the height, so the two `fill`s cover the
-    plane and the text is clipped away entirely: row 776's `slices_md5` is
-    `3449c9e5|3449c9e5`, **the same digest as the unlabelled 8-bit rows at `:759`**. So the
-    one committed measurement of this method cannot see the call that makes it unbuildable,
-    and a transcription graded against it would be green at 5x3 and wrong at 400x300 — the
-    shape `stack_editor.convert_stack_to_images` refused for the same reason.
+    **Two bands black, one 25-pixel strip untouched.** `:110-113` fills `0..yloc` and
+    `yloc+25..height`, which on the shipped 400x300 leaves rows 30..54 of the ramp showing
+    behind the text. On `new-image-reference.tsv:776-778`'s 5x3 geometry `yloc=30` is past
+    the bottom, so `setRoi` clips the first band to the whole plane and the second to
+    nothing: that is why row 776's `slices_md5` is `3449c9e5|3449c9e5`, **the same digest as
+    the unlabelled 8-bit rows at `:759`**, and why the one committed measurement of this
+    method cannot see the `drawString` at all. It still pins the part that survives: the
+    slice labels are `"1,1,1"`, `"2,1,1"`, … **with the quotes inside the string**, digest
+    `795c8580` down a 3/4/5 stack against the `c9b4c75d` of the sixty `null`s
+    `command-effects.tsv:5` records. `tests/test_hyper_stack_maker_labels.py` grades the
+    400x300 case the reference cannot reach.
 
-    What the reference *does* pin is the part that survives the clipping: the slice labels
-    are `"1,1,1"`, `"2,1,1"`, … **with the quotes inside the string**, and their digest down
-    a 3/4/5 stack is `795c8580`, against the `c9b4c75d` of the sixty `null`s the committed
-    cell records. That pair is what proves which arm `command-effects.tsv:5` holds.
+    **`setValue` and `setColor` are not the same setter, and `:137-144` alternates them**
+    eight times. `setValue(channel)` is `fill_value` — the raw number, clamped per depth —
+    so the embedded squares carry 1, 2, 3 … literally on 8-, 16- and 32-bit. `setColor(
+    Color.white)` is `color_value`, which goes through `getBestIndex` and then back out
+    through the *display range* on 16- and 32-bit (`ShortProcessor.java:987-1000`), so the
+    outline of a 16-bit square is not 65535 and not 255 but whatever that range maps 255 to.
+    Both are one call each here because `Plane` is frozen (ADR 0007).
 
-    This function exists rather than being absent because `IJ.create_image_hyperstack` calls
-    it (`IJ.java:2350-2351`), which is `stack_editor.convert_stack_to_images`' rule: an arm
-    that reached no callable would fall out of the chain silently.
+    **The text is not always the `c=…, z=…, t=…` one** (`:122-123`): a stack that is not a
+    hyperstack gets `IJ.pad(i,4)` alone, four characters wide. And the `TextRoi`'s position
+    forks on a *different* predicate one line later (`:126`) — `hyperstack || c>1`, so a
+    `c=2, z=1, t=1` stack is not a hyperstack by `isHyperStack` (three dimensions, not four)
+    yet still gets a `(c, z, t)` position on a bare `i` label.
+
+    `imp.setOverlay(overlay)` at `:170` is the single write outside the loop; the help
+    `TextRoi` at `:148-158` is added on the first plane only, and only when the image is a
+    hyperstack that is not RGB — the one case where the Channels tool has anything to say.
     """
-    raise NotTranscribed(
-        "HyperStackMaker.labelHyperstack (HyperStackMaker.java:90-171) draws a 24px "
-        "SansSerif string into every plane at :131, and ImageProcessor.drawString "
-        "rasterises it through a BufferedImage and a Graphics2D under "
-        "Java2.setAntialiasedText (ImageProcessor.java:1439-1467) — java.awt.Graphics2D's "
-        "own rasterisation, which Image > Color > Show LUT names too. The hyperstack "
-        f"itself is built: {imp.width}x{imp.height}, "
-        f"{imp.n_channels}/{imp.n_slices}/{imp.n_frames}. "
-        "docs/wayfinder/new-image-reference.tsv:776-778 carry ij1's answer at 5x3, where "
-        'the text is clipped away entirely and only the "1,2,1" slice labels — quotes '
-        "included — survive.")
+    from pyfiji.ij1 import (
+        image_processor as ip_mod,
+        image_stack,
+        overlay as overlay_mod,
+        text_roi,
+    )
+
+    width = imp.width                                         # :91
+    height = imp.height                                       # :92
+    c = imp.n_channels                                        # :93
+    z = imp.n_slices                                          # :94
+    t = imp.n_frames                                          # :95
+    stack = image_stack.stack_of(imp)                         # :96
+    overlay = overlay_mod.Overlay()                           # :97
+    n = stack.size()                                          # :98
+    channel, slice_, frame = 1, 1, 1                          # :99
+    rgb = imp.bit_depth() == 24                               # :100
+    hyperstack = imp.is_hyperstack()                          # :101
+    for i in range(1, n + 1):                                 # :102
+        label = f'"{channel},{slice_},{frame}"'               # :103
+        stack.set_slice_label(label, i)                       # :104
+        # ij1 has one label array and `getStack()` hands it over; ADR 0007 splits it in two
+        # and keeps the canonical copy on the image (`image_stack.stack_of`'s own note), so
+        # `:104` is written through both doors. `ImagePlus.set_slice_label` is the second,
+        # and skipping it left `new-image-reference.tsv`'s `labels` column reading `~|~`
+        # where ij1 records `"1,1,1"|"1,2,1"`.
+        imp.set_slice_label(label, i)
+        yloc = 30                                             # :105
+        IJ.show_progress_index(i, n)                          # :106
+        ip = stack.get_processor(i)                           # :107
+        # `:108` — `ip.setAntialiasedText(true)`, which is a *request*: `:1592-1595`'s gate
+        # grants it to an RGB processor and to an 8-bit one whose display range is 0..255,
+        # and `setupFontMetrics` clears it outright for 16- and 32-bit (`:1406-1407`). So
+        # the 24 px text is antialiased on the 8-bit and RGB arms and aliased on the other
+        # two, from one unconditional call.
+        antialiased = ip_mod.antialiased_text(ip, 24, True)   # :108
+        black = ip_mod.color_value(ip, (0, 0, 0))             # :109
+        band = ip_mod.set_roi(ip, (0, 0, width, yloc))        # :110
+        ip = ip_mod.fill(ip, band, black)                     # :111
+        band = ip_mod.set_roi(ip, (0, yloc + 25, width,
+                                   height - (yloc + 25)))     # :112
+        ip = ip_mod.fill(ip, band, black)                     # :113
+
+        if rgb and channel <= len(COMPOSITE_COLORS):          # :115
+            ink = COMPOSITE_COLORS[channel - 1]               # :116
+        else:                                                 # :117
+            ink = (255, 255, 255)                             # :118
+        # `:119-120` — `new Font("SansSerif",Font.PLAIN,24)` and `ip.setFont(font)`. The
+        # triple is the argument `draw_string` and `text_roi.create` each take.
+        font = ("SansSerif", "PLAIN", 24)                     # :119-120
+        text = (f"c={_pad(channel, 3)}, z={_pad(slice_, 3)}, "
+                f"t={_pad(frame, 3)}, i={_pad(i, 4)}")                 # :121
+        if not hyperstack:                                    # :122
+            text = _pad(i, 4)                                 # :123
+        roi = text_roi.create(5, yloc - 28, text, font)       # :124
+        roi.stroke_color = (255, 255, 255)                    # :125
+        if hyperstack or c > 1:                               # :126
+            roi.set_position(channel, slice_, frame)          # :127
+        else:                                                 # :128
+            roi.set_position(i)                               # :129
+        overlay.add(roi)                                      # :130
+        ip, _cy = ip_mod.draw_string(ip, text, 5, yloc + 27, 24, "PLAIN",
+                                     antialiased=antialiased, color=ink)   # :131
+
+        if not rgb:                                           # :133
+            # `:134` — ij1's own comment: embed channel, slice, frame and stack index into
+            # pixel data. The four values are read back by `tests/test_hyper_stack_maker_
+            # labels.py` the same way a user would, off the squares.
+            yloc += 30                                        # :135
+            size = EMBED_SIZE                                 # :136
+            white = ip_mod.color_value(ip, (255, 255, 255))
+            for k, value in zip(EMBED_COLUMNS, (channel, slice_, frame, i), strict=False):
+                box = ip_mod.set_roi(ip, (size * k, yloc, size, size))     # :137
+                ip = ip_mod.fill(ip, box, ip_mod.fill_value(ip, value))    # :137
+                ip = ip_mod.draw_rect(ip, size * k, yloc, size, size, white)   # :138
+
+        yloc = 90                                             # :147
+        if i == 1 and hyperstack and not rgb:                 # :148
+            msg = HELP_MESSAGE                                # :149-152
+            help_font = ("SansSerif", "PLAIN", 14 if imp.width > 399 else 12)   # :153
+            help_roi = text_roi.create(25, yloc, msg, help_font)   # :154
+            help_roi.stroke_color = (255, 255, 255)           # :155
+            help_roi.set_position(0, 1, 1)                    # :156
+            overlay.add(help_roi)                             # :157
+        # ij1's processor hands back the stack's own array, so every write above has already
+        # landed; a frozen `Plane` cannot, so the plane goes back by hand (ADR 0007).
+        #
+        # **In place, and `set_pixels` would have been wrong.** `image_stack.stack_of`'s
+        # docstring is explicit that the slices are *views into the image's own plane
+        # source*; `setPixels` swaps the slot for a fresh array, which detaches the view and
+        # leaves `imp.planes` holding the unlabelled pixels. That is invisible through the
+        # `Stack` and visible through every other reader — `new-image-reference.tsv`'s `ij7`
+        # rows read `imp.plane(c,z,t)` and are what caught it.
+        stack.get_pixels(i)[...] = ip.pixels
+        channel += 1                                          # :159
+        if channel > c:                                       # :160
+            channel = 1                                       # :161
+            slice_ += 1                                       # :162
+            if slice_ > z:                                    # :163
+                slice_ = 1                                    # :164
+                frame += 1                                    # :165
+                if frame > t:                                 # :166
+                    frame = 1
+    imp.set_overlay(overlay)                                  # :170
 
 
 #: Both rows, both props entries, both with an empty argument — `File ▸ New` and
@@ -415,9 +560,10 @@ MENU_COMMAND = HyperStackMaker
 #: `an unbuilt arm` and stays in the backlog (`command_survey.classify_row`).
 #:
 #: **And this is the second module to record what that predicate cannot say.** It is keyed
-#: on the label, so it speaks for the row and not for the `Label images` checkbox inside it:
-#: leave that ticked — which is what the shipped default does — and `label_hyperstack`
-#: refuses. `ij1/commands.py:282-288` wrote the same limit down for two arms neither of which
-#: a PyFiji click can select at all; this one is selected by pressing OK, on a row that needs
-#: no image to have been opened first.
+#: on the label, so it speaks for the row and not for the `Label images` checkbox inside it.
+#: Both of that checkbox's arms now run — #370's second half built `label_hyperstack` — so
+#: the limit here is no longer load-bearing for this row and is kept as the statement of what
+#: the instrument can and cannot see. `ij1/commands.py:282-288` wrote the same limit down for
+#: two arms neither of which a PyFiji click can select at all; this one is selected by
+#: pressing OK, on a row that needs no image to have been opened first.
 BUILT_LABELS = tuple(MENU_ROWS)

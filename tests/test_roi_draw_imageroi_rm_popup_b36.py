@@ -3,36 +3,29 @@
 from __future__ import annotations
 
 import ast
-import inspect
-import math
 from pathlib import Path
-import types
 
 import numpy as np
 import pytest
 
 from pyfiji.ij1 import (
-    color_processor,
     image_canvas,
     image_plus,
-    image_processor,
     image_roi,
     macro,
     overlay as overlay_module,
-    overlay_labels,
     prefs,
     recorder,
     roi as roi_module,
     roi_decoder,
     roi_manager,
-    text_roi,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.window_manager import WindowManager
-from pyfiji.ij1.image_plus import ImagePlus, UPDATED
+from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.roi import Roi
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.raster_painter import RasterPainter
 
 
@@ -259,10 +252,14 @@ def test_roi_preservations_get_group_color_text_guard_and_single_class():
                     and getattr(sub.exc.func, "id", None) == "NotTranscribed"
                 ):
                     refusing.add(node.name)
-    assert refusing == {"get_group_color"}
+    # W1 (batch 2026-12-09) built `get_group_color`, so `roi.py` now holds no raise at all.
+    assert refusing == set()
 
-    with pytest.raises(NotTranscribed):
-        roi_module.get_group_color(3)
+    roi_module._glasbey_lut = None
+    try:
+        assert roi_module.get_group_color(3) == roi_module.ROI_COLOR
+    finally:
+        roi_module._glasbey_lut = None
 
     # #18 font-atlas guard on unmeasured TextRoi size / mag is still enforced in draw_roi & draw_pixels
     tr_bad = Roi(1, 1, 10, 10, subtype=roi_decoder.SUBTYPE_TEXT, text="Hi", text_font=("SansSerif", 0, 99))

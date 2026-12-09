@@ -598,7 +598,7 @@ def compare() -> int:
             raised += 1
         try:
             got = case_answers(row).get(row["field"], MISSING)
-        except Exception as exc:                        # noqa: BLE001 — the cell is the report
+        except Exception as exc:
             got = f"{type(exc).__name__}"
         if agrees(want, got):
             agreed += 1

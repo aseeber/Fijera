@@ -20,10 +20,9 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-import math
-from typing import Any
 
 import numpy as np
 
@@ -32,16 +31,16 @@ from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, ArrayPlanes, ImagePlus
 from pyfiji.ij1.roi import FREELINE, LINE, POLYLINE, Roi, line_ends
 
 __all__ = [
-    "KymographVelocityResult",
-    "RadialProfileResult",
-    "OrientationField",
     "DirectionalityResult",
+    "KymographVelocityResult",
+    "OrientationField",
+    "RadialProfileResult",
+    "azimuthal_profile",
     "build_kymograph",
+    "directionality_histogram",
     "estimate_kymograph_velocities",
     "radial_profile",
-    "azimuthal_profile",
     "structure_tensor_orientation",
-    "directionality_histogram",
 ]
 
 _VALID_SUMMARIES = ("mean", "max", "sum", "median")
@@ -132,7 +131,7 @@ def _plane_to_float64(plane: np.ndarray, is_rgb: bool) -> np.ndarray:
 def _extract_2d_image(image: np.ndarray | ImagePlus) -> np.ndarray:
     """Extract a validated 2D `(H, W)` `float64` array from `np.ndarray` or `ImagePlus`."""
     if isinstance(image, ImagePlus):
-        n_t, n_z, n_c, h, w = image.planes.shape
+        n_t, n_z, n_c, _h, _w = image.planes.shape
         if n_t != 1 or n_z != 1:
             raise ValueError(
                 f"Expected single-plane 2D ImagePlus; got nT={n_t}, nZ={n_z}"
@@ -730,7 +729,7 @@ def radial_profile(
         if statistic == "max":
             profile[uniq_bins] = np.maximum.reduceat(v_sorted, start_pos)
         else:
-            for b_id, start_i, cnt in zip(uniq_bins, start_pos, bin_counts):
+            for b_id, start_i, cnt in zip(uniq_bins, start_pos, bin_counts, strict=False):
                 profile[int(b_id)] = float(np.median(v_sorted[start_i : start_i + cnt]))
 
     return RadialProfileResult(
@@ -873,7 +872,6 @@ def structure_tensor_orientation(
 
     evals, evecs = np.linalg.eigh(mat)
     l1 = np.maximum(evals[..., 0], 0.0)
-    l2 = np.maximum(evals[..., 1], 0.0)
     l3 = np.maximum(evals[..., 2], 0.0)
 
     # 3D directional coherency: (l2 - l1) / (l2 + l1) for 1D tubular fibers, or (l3 - l1) / (l3 + l1)

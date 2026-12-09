@@ -39,10 +39,11 @@ no window and no screenshot. That matters more than usual here: on the
 development machine `PrintWindow` returns black for every toolkit tried, so
 capture-and-compare is not a reliable check.
 """
-from typing import Protocol, Sequence, Tuple, runtime_checkable
+from collections.abc import Sequence
+from typing import Protocol, runtime_checkable
 
-RGB = Tuple[int, int, int]
-Point = Tuple[int, int]
+RGB = tuple[int, int, int]
+Point = tuple[int, int]
 
 
 @runtime_checkable

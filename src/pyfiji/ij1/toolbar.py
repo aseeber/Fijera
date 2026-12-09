@@ -11,8 +11,7 @@ module out of the bake-off prototype; two had drifted and are corrected
 
 import os
 
-from pyfiji.ij1 import prefs
-from pyfiji.ij1 import roi as roi_module
+from pyfiji.ij1 import prefs, roi as roi_module
 from pyfiji.ij1.imagej import BACKGROUND
 from pyfiji.painter import Painter
 
@@ -388,12 +387,12 @@ def _point_ops(cx, cy):
 
 # Toolbar.java:411-412 — drawPoint(1,3) (9,0) (15,5) (10,11) (2,13). No colour
 # reset before the triangle: drawTriangle sets triangleColor itself.
-MULTI_POINT_ICON = (
-    [("OFF", 0, 0)]
-    + _point_ops(1, 3) + _point_ops(9, 0) + _point_ops(15, 5)
-    + _point_ops(10, 11) + _point_ops(2, 13)
-    + [("TRI", 16, 16)]
-)
+MULTI_POINT_ICON = [
+    ("OFF", 0, 0),
+    *_point_ops(1, 3), *_point_ops(9, 0), *_point_ops(15, 5),
+    *_point_ops(10, 11), *_point_ops(2, 13),
+    ("TRI", 16, 16),
+]
 
 # Toolbar.java:414-420 — the single large crosshair with a 3x3 ROI-colour centre.
 SINGLE_POINT_ICON = [
@@ -1030,7 +1029,7 @@ def macro_tool_icons():
         if icons[tool] is None:
             continue
         menu = tool_menus[tool]
-        has_menu = (menu is not None and menu.item_count > 0    # :576
+        has_menu = ((menu is not None and menu.item_count > 0)    # :576
                     or tool in seeded_menus)
         out[tool_index(tool)] = (icons[tool], has_menu)
     return out

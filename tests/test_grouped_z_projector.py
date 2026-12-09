@@ -20,7 +20,6 @@ is `ZProjector`'s and so are its tests.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
@@ -28,14 +27,20 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import grouped_z_project_survey as gs                                # noqa: E402
+import grouped_z_project_survey as gs
 
-from pyfiji.ij1 import executer, generic_dialog, image_plus, macro   # noqa: E402
-from pyfiji.ij1 import grouped_z_projector as gz                     # noqa: E402
-from pyfiji.ij1 import prefs, z_projector                            # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                          # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    generic_dialog,
+    grouped_z_projector as gz,
+    image_plus,
+    macro,
+    prefs,
+    z_projector,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
 
 REFERENCE = gs.read_reference()
 ENV = gs.read_env()
@@ -51,7 +56,7 @@ CASE_KEYS = list(CASES)
 
 
 def java_lines():
-    return io.open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -351,11 +356,11 @@ def test_every_method_of_the_class_is_here_and_none_of_them_refuses():
     `z_projector.do_hyper_stack_projection` where ij1 makes the calls — not here, because a
     refusal written in this module would be claiming an absence of this class's own.
     """
-    source = io.open(JAVA, encoding="utf-8", newline="").read()
+    source = open(JAVA, encoding="utf-8", newline="").read()
     for name in ("public void run(", "public ImagePlus groupZProject(",
                  "boolean showDialog("):
         assert name in source
-    ours = io.open(gz.__file__, encoding="utf-8", newline="").read()
+    ours = open(gz.__file__, encoding="utf-8", newline="").read()
     assert "NotTranscribed" not in ours
 
 
@@ -457,7 +462,7 @@ def test_a_t_series_comes_back_a_t_series():
 # ---------------------------------------------------------------- 4. the menu row
 def test_the_row_is_registered_at_the_props_entry_the_survey_names():
     """`IJ_Props.txt`'s `tools_03`, a bare class name and therefore an empty argument."""
-    props = io.open(pathlib.Path(z_projector.__file__).with_name("IJ_Props.txt"),
+    props = open(pathlib.Path(z_projector.__file__).with_name("IJ_Props.txt"),
                     encoding="utf-8", newline="").read().splitlines()
     entry = [line for line in props if line.startswith("tools_03=")]
     assert entry == ['tools_03="Grouped Z Project...",ij.plugin.GroupedZProjector']

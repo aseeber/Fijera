@@ -26,7 +26,6 @@ import pytest
 from pyfiji import fiji_hooks
 from pyfiji.ij1 import executer, menus, prefs
 
-
 # --------------------------------------------------------------- 1. the class-path scan
 
 

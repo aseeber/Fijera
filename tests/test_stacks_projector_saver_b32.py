@@ -32,8 +32,7 @@ from pyfiji.ij1 import (
     window_manager,
     yes_no_cancel_dialog,
 )
-from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32, ImagePlus
-
+from pyfiji.ij1.image_plus import GRAY8, GRAY32, ImagePlus
 
 REPO = Path(__file__).resolve().parent.parent
 

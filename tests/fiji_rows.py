@@ -116,9 +116,8 @@ def build():
     `conftest._fresh_menu_bar` undoes all of it after the test, which is what makes calling
     this per test safe — and it costs about a quarter of a second after the first.
     """
-    from pyfiji.ui.main_window import MainWindow
-
     from pyfiji.ij1 import menus, prefs
+    from pyfiji.ui.main_window import MainWindow
 
     prefs.reset()
     prefs.set_home_dir(str(FIJI_APP))

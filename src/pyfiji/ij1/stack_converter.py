@@ -78,8 +78,7 @@ import numpy as np
 from pyfiji.ij1 import image_converter, prefs
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import UnsupportedConversion, get_do_scaling
-from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
-                                   ArrayPlanes)
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, ArrayPlanes
 
 
 class StackConverter:
@@ -95,8 +94,13 @@ class StackConverter:
 
     def convert_to_gray8(self):
         """StackConverter.convertToGray8, StackConverter.java:26-91."""
-        from pyfiji.ij1 import (composite_image, image_processor, image_stack,
-                                lut as lut_mod, type_converter)
+        from pyfiji.ij1 import (
+            composite_image,
+            image_processor,
+            image_stack,
+            lut as lut_mod,
+            type_converter,
+        )
         from pyfiji.ij1.image_processor import Plane
 
         imp = self.imp

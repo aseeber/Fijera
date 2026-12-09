@@ -40,14 +40,20 @@ import threading
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (batch_converter, batch_processor,          # noqa: E402
-                        executer, generic_dialog, macro, scale_dialog)
-from pyfiji.ij1.calibration import Calibration                     # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    batch_converter,
+    batch_processor,
+    executer,
+    generic_dialog,
+    macro,
+    scale_dialog,
+)
+from pyfiji.ij1.calibration import Calibration
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Set Scale..."
 
@@ -523,6 +529,7 @@ def test_a_caller_action_folds_the_widgets_in_and_pushes_them_back_out(app):
     laid out (§5) and `Ij1Dialog.__init__` needs a client size.
     """
     from PySide6.QtWidgets import QLineEdit
+
     from pyfiji.ui import generic_dialog as gdui
 
     gd = generic_dialog.GenericDialog("Seam", gdui.measurer())

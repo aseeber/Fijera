@@ -46,10 +46,13 @@ plus auto-placement, bottom-up, transparent), log axes, scientific notation
 (`drawExpString`), category axes (`{a,b,c}`), super-/subscript axis labels (`^^`/`!!`),
 plot stacks (`PlotVirtualStack`), and frozen updates are transcribed.
 
-Only two fractional-font mechanisms remain in `NOT_TRANSCRIBED`: `"smallfont"`
-(`scFontMedium`, 10/12 of font size when tick numbers overflow) and `"scale"`
-(`makeHighResolution` / `scale != 1.0`), per `#18`'s integer glyph-size rule in
-`glyph_pixels.txt` (`9, 12, 14, 15, 18`).
+`makeHighResolution` (`:1757-1786`) and `setScale` (`:588-594`) are transcribed, and
+`scFont` draws every scaled size `glyph_pixels.txt` has a measured row for (`9, 12, 14,
+15, 18`) — a 9 px font at scale 2 is an 18 px font. What remains in `NOT_TRANSCRIBED` is
+the *unmeasured* size: `"smallfont"` (`scFontMedium`, 10/12 of the font size when tick
+numbers overflow) and `"scale"` (a scaled size that is fractional, or integer with no row
+— 28 px, the default 14 doubled), per `#18`'s rule that a missing row is not the nearest
+one.
 
     Plot(title, x_label, y_label, x, y, flags)   :251-259      the one ProfilePlot builds
     get_default_flags()                          :705-712      and what PlotWindow's two
@@ -92,6 +95,7 @@ the data.
 """
 from __future__ import annotations
 
+import copy
 import math
 
 import numpy as np
@@ -249,15 +253,19 @@ NOT_TRANSCRIBED = {
         "row is not the nearest one, reached from a size ij1 computes rather than one a "
         "caller asked for. None of the 112 cases of plot-reference.tsv gets here"),
     "scale": (
-        "ij.gui.Plot's high-resolution scale -- makeHighResolution:1757-1786 and the "
-        "scale!=1 arm of scFont:1892-1895, which derives every font at a fractional size. "
-        "ADR 0001 pins the GUI scale at 1.0 and Plot.scale is 1.0f for every plot this "
-        "port can build, so sc() is a rounding and scFont is the identity"),
+        "measured glyph row for the scaled font size `Plot.makeHighResolution`:1757-1786 "
+        "asks for -- the "
+        "scale!=1 arm of scFont:1892-1895 derives the plot's font at size*scale, and "
+        "setScale:588-594 has exactly one caller in ij1, makeHighResolution:1766. An "
+        "integer product src/pyfiji/ij1/glyph_pixels.txt holds a row for is drawn (9 at "
+        "scale 2 is 18); a fractional product, or an integer one with no measured row "
+        "(28, the default 14 doubled), raises here rather than reaching for the nearest "
+        "size -- #18's rule that a missing row is not the nearest one"),
 }
 
 
-def _refuse(key: str):
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+def _refuse(key: str, detail: str = ""):
+    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet{detail}")
 
 
 def get_default_flags() -> int:
@@ -822,6 +830,26 @@ class PlotProperties:
             return self.legend
         return None
 
+    def clone(self) -> PlotProperties:                        # :4155-4162
+        """`PlotProperties.clone()` — `super.clone()`, so arrays and objects are shared.
+
+        `makeHighResolution:1764` wants exactly this: the hi-res plot needs its **own**
+        `width`/`height` for `setScale` to multiply, and shares the `frame`, the two
+        labels and the legend with the plot it was cloned from.
+        """
+        pp2 = PlotProperties()
+        pp2.frame = self.frame
+        pp2.x_label = self.x_label
+        pp2.y_label = self.y_label
+        pp2.legend = self.legend
+        pp2.width = self.width
+        pp2.height = self.height
+        pp2.axis_flags = self.axis_flags
+        pp2.range_min_max = self.range_min_max
+        pp2.antialiased_text = self.antialiased_text
+        pp2.is_frozen = self.is_frozen
+        return pp2
+
     def deep_clone(self) -> PlotProperties:                   # :4166-4174
         pp2 = PlotProperties()
         pp2.frame = None if self.frame is None else self.frame.deep_clone()
@@ -924,10 +952,34 @@ class Plot:
         return 1 if pixels < 1 else pixels
 
     def sc_font(self, font):
-        """`:1892-1895` — the identity at scale 1, which ADR 0001 pins it at."""
-        if self.scale != 1:
-            _refuse("scale")
-        return font
+        """`:1892-1895` — `font.deriveFont(size*scale)`, and the identity at scale 1.
+
+        Two statements in ij1 and a measurement question here. `deriveFont(float)` takes
+        **any** size, including `11.666667`; `glyph_pixels.txt` is keyed on an *integer*
+        pixel size and holds the rows that were actually measured (`9, 12, 14, 15, 18`).
+        So this returns a derived font exactly when the product lands on a measured row —
+        `9` at scale `2` is `18`, which `font_advances.txt` and `glyph_pixels.txt` both
+        answer for — and raises `NOT_TRANSCRIBED["scale"]` naming the size it would have
+        had to invent otherwise. `#18`'s rule: a missing row is not the nearest one.
+
+        The exactness test is `abs(scaled - round(scaled)) < 1e-6` and not `is_integer()`,
+        because `scale` arrives as a Java `float` and `0.1f*30f` is not `3.0`.
+        """
+        from pyfiji.ij1 import fonts
+
+        if self.scale == 1:                                   # :1894
+            return font
+        family, style, size = font
+        scaled_size = float(size) * float(self.scale)         # :1894 `size*scale`
+        rounded = int(round(scaled_size))
+        # `font_advances.txt` measures `SansSerif` only; ADR 0003 and the module docstring
+        # are why that is the row an `Arial` plot reads, so the family is left at its
+        # default here where `glyph_pixels.txt` is asked for the atlas itself.
+        if (abs(scaled_size - rounded) < 1e-6
+                and fonts.glyph_pixels(rounded, style) is not None
+                and fonts.advances(rounded, style) is not None):
+            return (family, style, float(rounded))            # :1894 `deriveFont`
+        _refuse("scale", f": {size} px x scale {self.scale} is {scaled_size} px")
 
     def has_flag(self, what: int) -> bool:                    # :4018-4020
         return (self.pp.axis_flags & what) != 0
@@ -955,6 +1007,36 @@ class Plot:
         self.ip = None                                        # :452
         if self.plot_drawn:                                   # :453
             self.update_image()
+
+    def set_scale(self, scale: float) -> None:
+        """`:588-595` — **and both clamps are dead code.**
+
+        `this.scale = scale` is the *first* statement; the `>20f` and `<0.7f` tests that
+        follow assign to the **parameter**, which nothing reads again. `sc()` below takes
+        the field, so `setScale(100)` really does multiply `pp.width` by a hundred and the
+        javadoc's 0.7..20 range is a promise ij1 does not keep. Transcribed as written,
+        because a port that honoured the clamp would disagree with Fiji on every scale
+        outside it.
+
+        `pp.width` is `0` until a plot is drawn (`:1982-1985` is where it is first set),
+        so `sc(0)` is `1` here and a hi-res plot made from an *undrawn* plot gets a 1x1
+        canvas. That too is ij1's, and `makeHighResolution:1765` only calls
+        `getInitialMinAndMax` in that case, not `getBlankProcessor`.
+        """
+        self.scale = float(scale)                             # :589
+        if scale > 20.0:                                      # :590 (dead: `scale` is the
+            scale = 20.0                                      #       parameter, not the field)
+        if scale < 0.7:                                       # :591 (dead, as above)
+            scale = 0.7
+        self.pp.width = self.sc(self.pp.width)                # :592
+        self.pp.height = self.sc(self.pp.height)              # :593
+        self.plot_drawn = False                               # :594
+
+    def set_antialiased_text(self, antialiased_text: bool) -> None:  # :1193-1195
+        self.pp.antialiased_text = bool(antialiased_text)     # :1194
+
+    def get_title(self) -> str:                               # :354-356
+        return self.title if self.imp is None else self.imp.title
 
     def set_frame_size(self, width: int, height: int) -> None:  # :471-482
         if self.pp.width <= 0:                                # :472-475
@@ -3354,6 +3436,67 @@ class Plot:
                         self.ip.image_type)
         self.set_image_plus(imp)                              # :1579
         return imp
+
+    def make_high_resolution(self, title, scale, antialiased_text=True,
+                             show_it=True) -> ImagePlus:
+        """`:1757-1786` — **a shallow clone is the whole mechanism.**
+
+        `(Plot)clone()` shares `allPlotObjects`, `currentMinMax` and the `PlotObject`s
+        inside `pp` with the plot it came from; only `ip`, `imp` and `pp` are replaced, so
+        the hi-res plot draws *the same data* with its own size, scale and canvas and the
+        original keeps its own drawn image. `copy.copy` is `super.clone()`: a new instance
+        with the same `__dict__`, references and all.
+
+        The two clones are deliberately different depths. `pp.clone()` (`:1764`) is the
+        **shallow** `PlotProperties.clone`, because `setScale` is about to overwrite
+        `pp.width`/`pp.height` and must not touch the original's; the fonts and colours
+        inside `pp.frame` stay shared and `scFont` scales them at draw time without
+        writing them back.
+
+        `defaultMinMax = currentMinMax.clone()` (`:1768`) pins the range the original is
+        *currently* showing — a user who zoomed before asking for a high-resolution plot
+        gets the zoomed range, not the data's full extent — and `:1765`'s
+        `getInitialMinAndMax` is the undrawn case, where there is no current range yet.
+
+        `dispose()` at `:1780` runs **after** `getProcessor`, so the returned `ImagePlus`
+        keeps the pixels and the throwaway `Plot` keeps nothing.
+        """
+        from pyfiji.ij1.window_manager import WindowManager
+
+        hires_plot = copy.copy(self)                          # :1760 shallow clone
+        hires_plot.ip = None                                  # :1762
+        hires_plot.imp = None                                 # :1763
+        hires_plot.pp = self.pp.clone()                       # :1764
+        if not self.plot_drawn:                               # :1765
+            hires_plot.get_initial_min_and_max()
+        hires_plot.set_scale(scale)                           # :1766
+        hires_plot.set_antialiased_text(antialiased_text)     # :1767
+        hires_plot.default_min_max = list(hires_plot.current_min_max)            # :1768
+        hires_ip = hires_plot.get_processor()                 # :1769
+        if title is None or len(title) == 0:                  # :1770-1771
+            title = self.get_title() + "_HiRes"
+        title = WindowManager.make_unique_name(title)         # :1772
+        hires_imp = ImagePlus(title, hires_ip.pixels[None, None, None, :, :],
+                              hires_ip.image_type)            # :1773
+        cal = hires_imp.get_calibration()                     # :1774
+        hires_plot.adjust_calibration(cal)                    # :1775
+        if show_it:                                           # :1776-1779
+            hires_imp.set_ignore_global_calibration(True)
+            hires_imp.show()
+        hires_plot.dispose()                                  # :1780
+        return hires_imp                                      # :1781
+
+    def dispose(self) -> None:
+        """`:1787-1793` — drops the `ImagePlus` and the `ImageProcessor`.
+
+        `setProperty(PROPERTY_KEY, null)` is the one that matters: `ImagePlus` holds the
+        plot under `"thePlot"` and the plot holds the `ImagePlus`, so clearing the
+        property is what breaks the cycle ij1's javadoc names.
+        """
+        if self.imp is not None:                              # :1789-1790
+            self.imp.set_property(PROPERTY_KEY, None)
+        self.imp = None                                       # :1791
+        self.ip = None                                        # :1792
 
     def set_plot_maker(self, plot_maker) -> None:             # :3798-3800
         self.plot_maker = plot_maker

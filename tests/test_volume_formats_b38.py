@@ -8,7 +8,6 @@ import pathlib
 import struct
 import subprocess
 import sys
-import zipfile
 from typing import Any
 
 import numpy as np

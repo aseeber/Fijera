@@ -22,7 +22,6 @@ first caller that walked into it.
 """
 from __future__ import annotations
 
-import io
 import math
 import pathlib
 import sys
@@ -31,14 +30,19 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import montage_survey as ms                                          # noqa: E402
+import montage_survey as ms
 
-from pyfiji.ij1 import executer, image_plus, macro, prefs, toolbar   # noqa: E402
-from pyfiji.ij1 import montage_maker as mm                           # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                          # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    image_plus,
+    macro,
+    montage_maker as mm,
+    prefs,
+    toolbar,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
 
 REFERENCE = ms.read_reference()
 ENV = ms.read_env()
@@ -54,7 +58,7 @@ CASE_KEYS = list(CASES)
 
 
 def java_lines():
-    return io.open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -398,7 +402,7 @@ def test_the_module_refuses_exactly_two_things_and_both_are_named():
     """Both `drawLabel` and composite `run` now run (Batch 34, `B34-1`); `montage_maker.py`
     contains zero `NotTranscribed` raises.
     """
-    ours = io.open(mm.__file__, encoding="utf-8", newline="").read()
+    ours = open(mm.__file__, encoding="utf-8", newline="").read()
     assert ours.count("raise shortfall.NotTranscribed") == 0
     assert not hasattr(mm, "LABEL_ABSENT")
     assert not hasattr(mm, "COMPOSITE_ABSENT")
@@ -460,7 +464,7 @@ def test_a_multi_channel_hyperstack_keeps_its_channels_and_loses_its_z():
 # ---------------------------------------------------------------- 4. the menu row
 def test_the_row_is_registered_at_the_props_entry_the_survey_names():
     """`IJ_Props.txt`'s `stacks09`, a bare class name and therefore an empty argument."""
-    props = io.open(pathlib.Path(mm.__file__).with_name("IJ_Props.txt"),
+    props = open(pathlib.Path(mm.__file__).with_name("IJ_Props.txt"),
                     encoding="utf-8", newline="").read().splitlines()
     entry = [line for line in props if line.startswith("stacks09=")]
     assert entry == ['stacks09="Make Montage...",ij.plugin.MontageMaker']

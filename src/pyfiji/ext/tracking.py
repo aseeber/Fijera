@@ -16,11 +16,11 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 from __future__ import annotations
 
 import csv
-from dataclasses import dataclass
 import itertools
 import math
-from pathlib import Path
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -30,13 +30,13 @@ from pyfiji.ij1.results_table import ResultsTable
 __all__ = [
     "Spot",
     "Track",
+    "compute_msd",
     "detect_spots",
+    "export_trackmate_xml",
+    "export_tracks_csv",
     "link_tracks",
     "track_spots",
-    "compute_msd",
     "tracks_to_results_table",
-    "export_tracks_csv",
-    "export_trackmate_xml",
 ]
 
 _VALID_METHODS = ("log", "dog")
@@ -284,7 +284,7 @@ def _detect_frame_spots(
     for offsets in itertools.product((-1, 0, 1), repeat=resp.ndim):
         if all(o == 0 for o in offsets):
             continue
-        slices = tuple(slice(1 + o, 1 + o + s) for o, s in zip(offsets, resp.shape))
+        slices = tuple(slice(1 + o, 1 + o + s) for o, s in zip(offsets, resp.shape, strict=False))
         is_max &= resp >= padded[slices]
 
     coords = np.argwhere(is_max)
@@ -297,7 +297,7 @@ def _detect_frame_spots(
         qual = float(resp[idx])
         if subpixel:
             deltas = _subpixel_quadratic_offset(resp, idx)
-            refined = tuple(float(c) + d for c, d in zip(idx, deltas))
+            refined = tuple(float(c) + d for c, d in zip(idx, deltas, strict=False))
         else:
             refined = tuple(float(c) for c in idx)
         candidates.append((qual, refined, idx))
@@ -313,7 +313,7 @@ def _detect_frame_spots(
         if min_sep > 0.0 and kept_coords:
             too_close = False
             for kc in kept_coords:
-                d2 = sum((a - b) ** 2 for a, b in zip(refined, kc))
+                d2 = sum((a - b) ** 2 for a, b in zip(refined, kc, strict=False))
                 if d2 < min_sep_sq:
                     too_close = True
                     break

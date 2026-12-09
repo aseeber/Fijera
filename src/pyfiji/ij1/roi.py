@@ -26,6 +26,7 @@ Read it off `tools/class_census.py`, which is the census that owns it; this
 sentence names it only because that tool lists this file as a site quoting it,
 and goes red if the number moves and this line does not.
 """
+import itertools
 import math
 import struct
 from dataclasses import dataclass, field, replace
@@ -33,7 +34,6 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from pyfiji.ij1 import blitter, prefs
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.painter import Painter
 
@@ -171,6 +171,11 @@ default_group: int = 0
 #: `None` is ij1's — an uninitialised `Color` static — and it is what a session that has
 #: never opened the dialog has.
 group_color: tuple[int, int, int] | None = None
+
+#: `Roi.glasbeyLut` (`:79`) — the palette `getGroupColor` reads group colours out of,
+#: loaded once per session and cached in a static (`Roi.java:1904`). `None` is ij1's
+#: uninitialised static, and tests reset this attribute to get the load back.
+_glasbey_lut = None
 
 #: `Roi.defaultStrokeWidth` (`:79`). A `double`, and 0.0 rather than 1.0: `defaultStrokeWidth()`
 #: at `:1386-1390` is the one that substitutes a width, not this field.
@@ -397,7 +402,7 @@ def set_default_stroke_width(width):
     ij1's other caller of the same clear is `Prefs.setGuiScale` (`Prefs.java:731`), which is
     the one that can move it, and `handle_size_for`'s docstring already says 7 is pinned.
     """
-    from pyfiji.ij1 import line                       # imports this module; see line.py
+    from pyfiji.ij1 import line  # imports this module; see line.py
 
     global default_stroke_width
     default_stroke_width = 0.0 if width < 0.0 else float(width)   # :1792
@@ -443,55 +448,49 @@ def get_group_color(group):
     caches the result in a static, retries the lower-case spelling, and logs *"LUT not
     found"* if both miss — then takes `glasbeyLut.getRGB(group)` as the colour.
 
-    **PyFiji has the directory and the loader, and this branch is still not built.**
-    ~~*"`ij.plugin.LutLoader` is not transcribed at all"*~~ was the reason until
-    [#372](https://github.com/aseeber/PyFiji/issues/372), which built
-    `lut_loader.open_lut` — the exact call this sentence named, `noerror:` prefix included,
-    and its silence on a missing file is `test_a_missing_lut_file_is_silent_because_noerror
-    _covers_that_arm`. So what is left of `:1904-1915` is three lines and none of them is a
-    file reader: the `static` that caches the palette across calls, `IJ.log("LUT not
-    found")`, and `glasbeyLut.getRGB(group)`.
+    **The branch is built as of this ticket**, on the two halves
+    [#372](https://github.com/aseeber/PyFiji/issues/372) and #70 left here:
+    `lut_loader.open_lut` reads the file (the `noerror:` prefix included, and its silence
+    on a missing one is `test_a_missing_lut_file_is_silent_because_noerror_covers_that_arm`)
+    and `ij.get_directory("luts")` answers the directory. What this adds is ij1's other
+    three lines — the module-level cache `_glasbey_lut` where ij1 has a `static`, the
+    lower-case retry, and the `IJ.log("LUT not found: ...")` when both spellings miss.
 
-    It is **not** built, deliberately, and #353's rule was why: `set_default_group` is this
-    method's only caller, ~~the `Roi Defaults...` row above it is refused
-    (`roi_defaults_dialog.MENU_GAPS`)~~, and nothing else in the tree reads a group colour —
-    so building it would change a number nothing reads and re-verdict no row. The other
-    half of the reason is the *reading*: the palette would come out of the install's
-    `luts/` directory rather than out of this repository, so the first test of it would be
-    asserting against somebody's Fiji.app. `IJ.get_directory("luts")` is built (#70,
-    `ij.py:228-232`) and answers this desktop's path.
+    **Where the palette comes from is still the install, not this repository**, which is
+    why nothing here invents a colour: with no `luts/Glasbey.lut` on the machine both
+    `open_lut` calls answer `None`, the log line goes out, and the answer falls back to
+    `ROI_COLOR` exactly as `:1902` left it. That is the arm the tests drive; a test that
+    wants a palette supplies one by setting `_glasbey_lut`, so no assertion in this tree
+    reads a number out of somebody's `Fiji.app/luts/` (ADR 0017).
 
-    **The struck clause stopped being true at
-    [#539](https://github.com/aseeber/PyFiji/issues/539)** and the conclusion did not move.
-    `Roi Defaults...` runs, and `RoiDefaultsDialog.dialogItemChanged:58` calls
-    `Roi.setDefaultGroup(group)` — so this raise is now an **unbuilt arm inside a row that
-    runs**, reachable by a macro string naming `group=N` for an `N` above 0 that is not the
-    session's current group. It is **not** reachable by a click on that row's own defaults:
-    `default_group` starts at 0 and `:57`'s `group != currentGroup` sends an unchanged group
-    down the rename arm, which is the arm the committed cell was measured on and the arm
-    `tests/test_menu_marks.py` drives. The second half of the reason above is untouched and
-    is now the whole of it: this would be the only number in the tree read out of somebody's
-    `Fiji.app/luts/`, and ADR 0017's line between *the install* and *this repository* is
-    where it belongs.
+    `getRGB(group)` is `glasbeyLut`'s entry `group`, returned as the `(r, g, b)` triple
+    every other colour in this module is stored as (`ROI_COLOR`, `stroke_color`). A
+    palette shorter than `group+1` entries cannot index — ij1's `IndexColorModel` is
+    always 256 entries and `lut_loader` pads to `SIZE` — so a short one falls back rather
+    than raising.
 
-    A colour invented for group 3 would still be a confident wrong answer of the kind
-    `roi_decoder` refuses to give, which is why the branch is named rather than guessed at.
-
-    Reached only from `set_default_group` here. ij1's other caller is the *instance*
-    `setGroup` (`:1892`), which has no counterpart because PyFiji's `Roi` has no `group`
-    field — see the block comment above.
+    Called from `set_default_group` (`:1814`) and from the instance `set_group` (`:1892`).
     """
+    color = ROI_COLOR                                            # :1902
+    global _glasbey_lut
     if group > 0:                                                # :1903
-        raise NotTranscribed(
-            "Roi.getGroupColor:1904-1915 turns a group above 0 into a colour by opening "
-            "IJ.getDir(\"luts\")+\"Glasbey.lut\" and taking entry `group` of the palette, "
-            "and PyFiji has both halves of that as of #372 -- lut_loader.open_lut and "
-            "ij.get_directory(\"luts\"). What is not built is the three lines around them: "
-            "the static that caches the palette, the \"LUT not found\" log, and "
-            "LUT.getRGB. Left unbuilt on purpose, because set_default_group is the only "
-            "caller and the Roi Defaults... row above it refuses -- and because the "
-            "palette would come out of the install rather than out of this repository")
-    return ROI_COLOR                                             # :1902, :1917
+        from pyfiji.ij1 import ij as ij_module, lut_loader
+        from pyfiji.ij1.ij import IJ
+
+        if _glasbey_lut is None:                                 # :1904
+            path = (ij_module.get_directory("luts") or "") + "Glasbey.lut"   # :1905
+            _glasbey_lut = lut_loader.open_lut("noerror:" + path)            # :1906
+            if _glasbey_lut is None:                             # :1907
+                path = (ij_module.get_directory("luts") or "") + "glasbey.lut"  # :1908
+                _glasbey_lut = lut_loader.open_lut("noerror:" + path)        # :1909
+            if _glasbey_lut is None:                             # :1911
+                IJ.log("LUT not found: " + path)                 # :1912
+        if _glasbey_lut is not None:                             # :1914
+            palette = _glasbey_lut.palette
+            if group < len(palette):
+                entry = palette[group]                           # :1915
+                color = (int(entry[0]), int(entry[1]), int(entry[2]))
+    return color                                                 # :1917
 
 
 def get_current_paste_mode():
@@ -1155,7 +1154,7 @@ class Roi:
 
     def _sync_arrow_bounds(self) -> None:
         if self.is_arrow and self.bounds is not None and len(self.bounds) == 4:
-            from pyfiji.ij1 import arrow as arrow_mod             # noqa: PLC0415
+            from pyfiji.ij1 import arrow as arrow_mod
 
             x1, y1, x2, y2 = self.bounds
             ax, ay, aw, ah = arrow_mod.bounds(
@@ -1451,7 +1450,7 @@ class Roi:
         reference while this column would have said `Image`: `getType()` is 0 for all
         three and only this method tells them apart.
         """
-        from pyfiji.ij1 import roi_decoder                        # noqa: PLC0415
+        from pyfiji.ij1 import roi_decoder
 
         if self.type == POLYGON:                                  # :2336
             s = "Polygon"                                         # :2336
@@ -1721,7 +1720,7 @@ class Roi:
         rectangle complements and duplicate full-image subpath cancellation so double-inversion
         round-trips to the original selection).
         """
-        from pyfiji.ij1 import shape_roi, shortfall
+        from pyfiji.ij1 import shape_roi
 
         if not self.is_area():                                    # :1550
             return None
@@ -1747,17 +1746,17 @@ class Roi:
             if rx == 0.0 and rw == float(fw):
                 if ry == 0.0 and 0.0 < rh < float(fh):
                     return (Roi(0, int(rh), fw, fh - int(rh)) if rh.is_integer()
-                            else float_roi(0.0, rh, float(fw), float(fh) - rh))
+                            else of_doubles(0.0, rh, float(fw), float(fh) - rh))
                 if ry > 0.0 and ry + rh == float(fh):
                     return (Roi(0, 0, fw, int(ry)) if ry.is_integer()
-                            else float_roi(0.0, 0.0, float(fw), ry))
+                            else of_doubles(0.0, 0.0, float(fw), ry))
             if ry == 0.0 and rh == float(fh):
                 if rx == 0.0 and 0.0 < rw < float(fw):
                     return (Roi(int(rw), 0, fw - int(rw), fh) if rw.is_integer()
-                            else float_roi(rw, 0.0, float(fw) - rw, float(fh)))
+                            else of_doubles(rw, 0.0, float(fw) - rw, float(fh)))
                 if rx > 0.0 and rx + rw == float(fw):
                     return (Roi(0, 0, int(rx), fh) if rx.is_integer()
-                            else float_roi(0.0, 0.0, rx, float(fh)))
+                            else of_doubles(0.0, 0.0, rx, float(fh)))
             xs, ys = [rx, rx + rw, rx + rw, rx], [ry, ry, ry + rh, ry + rh]
             path = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)
             path.append_polygon([0.0, float(fw), float(fw), 0.0],
@@ -1800,7 +1799,7 @@ class Roi:
                                     [0.0, 0.0, float(fh), float(fh)], 4)
                 sub_x: list[float] = []
                 sub_y: list[float] = []
-                for px, py in zip(fxs, fys):
+                for px, py in zip(fxs, fys, strict=False):
                     if math.isnan(px) or math.isnan(py):
                         if sub_x:
                             path.append_polygon(sub_x, sub_y, len(sub_x))
@@ -2140,14 +2139,14 @@ class Roi:
         if self.type == LINE:                                     # Line:509-539
             return line_polygon(self)
         if self.type == COMPOSITE:                                # ShapeRoi:1187-1189
-            from pyfiji.ij1 import shape_roi                      # noqa: PLC0415
+            from pyfiji.ij1 import shape_roi
 
             res = shape_roi.get_float_polygon(self, shape_roi.FLATNESS, False, False, True)
             if res is None:
                 return [], []
             return list(res[0]), list(res[1])
         if self.corner_diameter > 0:                              # :574-576
-            from pyfiji.ij1 import shape_roi                      # noqa: PLC0415
+            from pyfiji.ij1 import shape_roi
 
             rr_path = _round_rect_path(
                 float(self.x), float(self.y),
@@ -2201,6 +2200,34 @@ class Roi:
         self.set_stroke_width(other.stroke_width)                 # :2024
         self.name = other.name                                    # :2025, `setName`
         self.group = other.group                                  # :2026
+
+    def set_group(self, group):
+        """`Roi.setGroup(int)`, Roi.java:1887-1898 — the group, **and the stroke colour**.
+
+        ij1's own javadoc: *"Sets the group of this Roi, and updates stroke color
+        accordingly."* The two writes are not symmetric: a group above 0 takes
+        `getGroupColor(group)` (`:1892`), and only a move *from* a non-zero group back to 0
+        clears the colour (`:1893-1894`) — so setting group 0 on a ROI that was already in
+        group 0 leaves a hand-set stroke colour alone.
+
+        The range is 0..255 inclusive and `ValueError` stands in for ij1's
+        `IllegalArgumentException` (`:1889-1890`), the same substitution
+        `set_default_group` above makes.
+
+        The colour goes to the field rather than through a setter, which is what
+        `copy_attributes` above does too, and for the same reason: PyFiji's `Roi` has no
+        `setStrokeColor` listener to fire.
+
+        NOT TRANSCRIBED: `if (imp!=null) imp.draw()` (`:1896-1897`). ADR 0007's `Roi` holds
+        no `ImagePlus`, so there is no image here to repaint.
+        """
+        if group < 0 or group > 255:                              # :1889
+            raise ValueError(f"Invalid group: {group}")           # :1890
+        if group > 0:                                             # :1891
+            self.stroke_color = get_group_color(group)            # :1892
+        if group == 0 and self.group > 0:                         # :1893
+            self.stroke_color = None                              # :1894
+        self.group = group                                        # :1895
 
     def set_location(self, x, y):
         """`Roi.setLocation(int,int)`, Roi.java:255-270 — the part that moves the box.
@@ -2399,7 +2426,7 @@ class Roi:
         The float arm calls `set_location_double` (`Roi.setLocation(double,double)`,
         `:272-291`) to update `bounds`, `sub_pixel`, and float/polygon/line coordinates.
         """
-        from pyfiji.ij1.float_processor import java_int               # Java's `(int)`
+        from pyfiji.ij1.float_processor import java_int  # Java's `(int)`
 
         int_args = (java_int(dx) == dx and java_int(dy) == dy)        # :294
         if self.sub_pixel_resolution() or not int_args:               # :295
@@ -2490,7 +2517,7 @@ class Roi:
         `RoiManager.addRoi:418` is its one caller in this tree, and the position it writes is
         what `RoiManager.restore` reads back to move the image to the right slice.
         """
-        from pyfiji.ij1.composite_image import COMPOSITE          # noqa: PLC0415
+        from pyfiji.ij1.composite_image import COMPOSITE
 
         if imp is None:                                           # :2239
             return                                                # :2240
@@ -2652,7 +2679,7 @@ class Roi:
         if sw == 0.0:                                             # :1269
             sw = get_default_stroke_width()                       # :1270
             if sw <= 1.0:
-                from pyfiji.ij1 import prefs                      # noqa: PLC0415
+                from pyfiji.ij1 import prefs
 
                 gs = float(prefs.get(prefs.GUI_SCALE))
                 if gs > 1.0:
@@ -2855,7 +2882,7 @@ class Roi:
     @staticmethod
     def xor(rois):
         """`Roi.xor(Roi[])`, `Roi.java:2896-2918` — sequential exclusive-or of ROIs."""
-        from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+        from pyfiji.ij1 import shape_roi
 
         if rois is None:
             return None
@@ -2909,8 +2936,8 @@ class Roi:
 
     def add_point(self, imp, ox, oy):
         """`PointRoi.addPoint(ImagePlus, double, double)`, `PointRoi.java:342-365`."""
-        fxs = tuple(_f32(v) for v in self.xs) + (_f32(ox),)
-        fys = tuple(_f32(v) for v in self.ys) + (_f32(oy),)
+        fxs = (*(_f32(v) for v in self.xs), _f32(ox))
+        fys = (*(_f32(v) for v in self.ys), _f32(oy))
         bx, by = min(fxs), min(fys)
         bw, bh = max(fxs) - bx, max(fys) - by
         ix, iy, iw, ih = int_bounds(bx, by, bw, bh, True)
@@ -2976,7 +3003,7 @@ class Roi:
             return None
         kept_x = []
         kept_y = []
-        for px, py in zip(self.xs, self.ys):
+        for px, py in zip(self.xs, self.ys, strict=False):
             if not area_roi.contains_point(px, py):
                 kept_x.append(px)
                 kept_y.append(py)
@@ -3192,7 +3219,7 @@ def _draw_round_rect_painter(p: Painter, sx: int, sy: int, sw: int, sh: int,
     if hasattr(p, "draw_round_rect"):
         p.draw_round_rect(sx, sy, sw, sh, arc_w, arc_h)
     elif hasattr(p, "qp"):
-        from PySide6.QtCore import QRectF                        # noqa: PLC0415
+        from PySide6.QtCore import QRectF
 
         p._stroke(
             lambda: p._outline(lambda: p.qp.drawRoundedRect(
@@ -3202,7 +3229,7 @@ def _draw_round_rect_painter(p: Painter, sx: int, sy: int, sw: int, sh: int,
         )
     else:
         xs, ys = _rounded_rect_points(sx, sy, sw, sh, arc_w)
-        p.draw_polygon(list(zip(xs, ys)))
+        p.draw_polygon(list(zip(xs, ys, strict=False)))
 
 
 def _fill_round_rect_painter(p: Painter, sx: int, sy: int, sw: int, sh: int,
@@ -3211,7 +3238,7 @@ def _fill_round_rect_painter(p: Painter, sx: int, sy: int, sw: int, sh: int,
     if hasattr(p, "fill_round_rect"):
         p.fill_round_rect(sx, sy, sw, sh, arc_w, arc_h)
     elif hasattr(p, "qp"):
-        from PySide6.QtCore import QRectF, Qt                    # noqa: PLC0415
+        from PySide6.QtCore import QRectF, Qt
 
         old_pen = p.qp.pen()
         p.qp.setPen(Qt.NoPen)
@@ -3221,7 +3248,7 @@ def _fill_round_rect_painter(p: Painter, sx: int, sy: int, sw: int, sh: int,
             p.qp.setPen(old_pen)
     else:
         xs, ys = _rounded_rect_points(sx, sy, sw, sh, arc_w)
-        p.fill_polygon(list(zip(xs, ys)))
+        p.fill_polygon(list(zip(xs, ys, strict=False)))
 
 
 def _draw_rect_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
@@ -3272,17 +3299,17 @@ def draw_roi(p: Painter, sx, sy, sw, sh, mag, show_handles=True, roi=None,
         _rect_handles(p, sx, sy, sw, sh, outer, inner)
         return
 
-    from pyfiji.ij1 import roi_decoder                        # noqa: PLC0415
+    from pyfiji.ij1 import roi_decoder
 
     if roi.subtype == roi_decoder.SUBTYPE_IMAGE:                  # ImageRoi.java:34-58
-        from pyfiji.ij1 import image_roi                          # noqa: PLC0415
+        from pyfiji.ij1 import image_roi
 
         image_roi.draw(roi, p, sx=sx, sy=sy, sw=sw, sh=sh, mag=mag,
                        overlay=not show_handles)
         return
 
     if roi.subtype == roi_decoder.SUBTYPE_TEXT:                   # TextRoi.java:245-272
-        from pyfiji.ij1 import text_roi                           # noqa: PLC0415
+        from pyfiji.ij1 import text_roi
 
         if show_handles:
             # `TextRoi.draw`:249-267: box in `getColor()`, then clipped `drawText`.
@@ -3462,7 +3489,7 @@ def _draw_line_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
 def _draw_polygon_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
                       default_color=None):
     """`PolygonRoi.draw` (`PolygonRoi.java:195-267`), `EllipseRoi.draw`, `RotatedRectRoi.draw`."""
-    from pyfiji.ij1 import roi_decoder                        # noqa: PLC0415
+    from pyfiji.ij1 import roi_decoder
 
     colour = roi.stroke_color if roi.stroke_color is not None else (
         ROI_COLOR if default_color is None else default_color)    # :197
@@ -3482,7 +3509,7 @@ def _draw_polygon_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
     scr_pts = [
         (sx + int(math.floor((float(px) - roi.x) * mag + 0.5)),
          sy + int(math.floor((float(py) - roi.y) * mag + 0.5)))
-        for px, py in zip(pts_x, pts_y)
+        for px, py in zip(pts_x, pts_y, strict=False)
     ]
     if is_line_type or (roi.state == CONSTRUCTING
                         and roi.subtype != roi_decoder.SUBTYPE_ROTATED_RECT):  # :218, :228
@@ -3544,7 +3571,7 @@ def _draw_point_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
 
     base_color = roi.stroke_color if roi.stroke_color is not None else (
         ROI_COLOR if default_color is None else default_color)    # :253
-    for i, (px, py) in enumerate(zip(pts_x, pts_y)):
+    for i, (px, py) in enumerate(zip(pts_x, pts_y, strict=False)):
         x = sx + int(math.floor((float(px) - roi.x) * mag + 0.5))
         y = sy + int(math.floor((float(py) - roi.y) * mag + 0.5))
         color = base_color
@@ -3617,7 +3644,7 @@ def _arrow_outline_width(pts, roi) -> float:
 def _draw_arrow_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
                     default_color=None):
     """`Arrow.draw(Graphics)`, `Arrow.java:52-95`."""
-    from pyfiji.ij1 import arrow as arrow_mod                   # noqa: PLC0415
+    from pyfiji.ij1 import arrow as arrow_mod
 
     x1, y1, x2, y2 = line_ends(roi)
     sw_val = float(roi.stroke_width) if roi.stroke_width > 0 else 1.0
@@ -3682,7 +3709,7 @@ def _draw_arrow_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
 
 def _shape_subpaths(shape, flat_sq: float):
     """Yield `(pts, closed)` subpaths from a `shape_roi.Path` in shape-local coords."""
-    from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+    from pyfiji.ij1 import shape_roi
 
     if shape is None or not getattr(shape, "segments", None):
         return
@@ -3707,7 +3734,7 @@ def _shape_subpaths(shape, flat_sq: float):
             shape_roi._flatten_quad(
                 qx, qy, cur_x, cur_y, seg[1], seg[2], seg[3], seg[4], flat_sq
             )
-            pts.extend(zip(qx, qy))
+            pts.extend(zip(qx, qy, strict=False))
             cur_x, cur_y = float(seg[3]), float(seg[4])
         elif op == "C":
             cx: list[float] = []
@@ -3716,7 +3743,7 @@ def _shape_subpaths(shape, flat_sq: float):
                 cx, cy, cur_x, cur_y,
                 seg[1], seg[2], seg[3], seg[4], seg[5], seg[6], flat_sq,
             )
-            pts.extend(zip(cx, cy))
+            pts.extend(zip(cx, cy, strict=False))
             cur_x, cur_y = float(seg[5]), float(seg[6])
         elif op == "Z":
             if pts:
@@ -3730,7 +3757,7 @@ def _shape_subpaths(shape, flat_sq: float):
 def _draw_shape_roi(p: Painter, roi, sx, sy, sw, sh, mag, show_handles,
                     default_color=None):
     """`ShapeRoi.draw(Graphics)`, `ShapeRoi.java:932-976`."""
-    from pyfiji.ij1 import shape_roi                          # noqa: PLC0415
+    from pyfiji.ij1 import shape_roi
 
     colour = roi.stroke_color if roi.stroke_color is not None else (
         ROI_COLOR if default_color is None else default_color)    # :933
@@ -3834,7 +3861,7 @@ def _stroke_line_width(roi, line_width: int) -> int:
 
 def _is_traced_polygon(roi: Roi) -> bool:
     """`PolygonRoi.isTraced()` (`PolygonRoi.java:1420-1448`)."""
-    from pyfiji.ij1 import roi_decoder                        # noqa: PLC0415
+    from pyfiji.ij1 import roi_decoder
 
     if roi.type == TRACED_ROI:
         return True
@@ -4249,8 +4276,8 @@ def get_mask(roi):
 
     Returns an `(h, w)` `uint8` array of 0 and 255, or `None` where ij1 returns null.
     """
-    from pyfiji.ij1 import oval_mask, shape_roi, shortfall        # noqa: PLC0415
-    from pyfiji.ij1.polygon_filler import PolygonFiller           # noqa: PLC0415
+    from pyfiji.ij1 import oval_mask, shape_roi
+    from pyfiji.ij1.polygon_filler import PolygonFiller
 
     if roi is None:
         return None
@@ -4381,9 +4408,14 @@ def line_area_mask(roi):
 def _draw_arrow_pixels(plane, roi, value, line_width: int = 1):
     """`Arrow.drawPixels(ImageProcessor)`, `Arrow.java:262-282`."""
     import numpy as np
-    from pyfiji.ij1 import (arrow as arrow_mod, image_plus,     # noqa: PLC0415
-                            image_processor, polygon_filler,
-                            threshold_to_selection)
+
+    from pyfiji.ij1 import (
+        arrow as arrow_mod,
+        image_plus,
+        image_processor,
+        polygon_filler,
+        threshold_to_selection,
+    )
 
     x1, y1, x2, y2 = line_ends(roi)
     sw_val = float(roi.stroke_width) if roi.stroke_width > 0 else 1.0
@@ -4407,7 +4439,7 @@ def _draw_arrow_pixels(plane, roi, value, line_width: int = 1):
         for chain in arrow_mod.subpaths(apts, roi.arrow_style):
             normals = []
             dirs = []
-            for (px, py), (qx, qy) in zip(chain, chain[1:]):
+            for (px, py), (qx, qy) in itertools.pairwise(chain):
                 dx, dy = qx - px, qy - py
                 seg = math.hypot(dx, dy)
                 dirs.append((dx, dy))
@@ -4480,8 +4512,7 @@ def _draw_arrow_pixels(plane, roi, value, line_width: int = 1):
 
 def _draw_text_pixels(plane, roi, value):
     """`TextRoi.drawPixels(ImageProcessor)`, `TextRoi.java:213-242`."""
-    from pyfiji.ij1 import (fonts, image_plus, image_processor,  # noqa: PLC0415
-                            text_roi, toolbar)
+    from pyfiji.ij1 import fonts, image_plus, image_processor, text_roi, toolbar
 
     if not roi.text:
         return plane
@@ -4532,8 +4563,7 @@ def _draw_text_pixels(plane, roi, value):
 
 def draw_pixels(plane, roi, value, line_width: int = 1):
     """`Roi.drawPixels(ImageProcessor)` and subclass overrides, dispatched on `type`/`subtype`."""
-    from pyfiji.ij1 import (analyzer, image_processor, line as line_module,
-                            roi_decoder, shape_roi)
+    from pyfiji.ij1 import analyzer, image_processor, line as line_module, roi_decoder, shape_roi
 
     if roi is None:
         # `Filler.draw:118` dereferences this, and ij1 answers with a
@@ -4853,7 +4883,7 @@ def _get_interpolated_polygon(
     px: list[float], py: list[float], interval: float, is_line: bool
 ) -> tuple[list[float], list[float]]:
     """`Roi.getInterpolatedPolygon(FloatPolygon, double, boolean)`, `Roi.java:639-736`."""
-    from pyfiji.ij1.ij import IJ                                  # noqa: PLC0415
+    from pyfiji.ij1.ij import IJ
 
     allow_to_adjust = interval < 0                                # :640
     interval = abs(interval)                                      # :641
@@ -4868,8 +4898,8 @@ def _get_interpolated_polygon(
         length += math.hypot(px[i + 1] - px[i], py[i + 1] - py[i])
     if not is_line:
         length += math.hypot(px[0] - px[npoints - 1], py[0] - py[npoints - 1])
-        px = list(px) + [px[0]]                                   # :653-658
-        py = list(py) + [py[0]]
+        px = [*px, px[0]]                                         # :653-658
+        py = [*py, py[0]]
         npoints += 1
     else:
         px = list(px)
@@ -4947,7 +4977,7 @@ def make_rotated_rect_roi(
     x1: float, y1: float, x2: float, y2: float, rect_width: float
 ) -> Roi:
     """`new RotatedRectRoi(x1, y1, x2, y2, rectWidth)`, `RotatedRectRoi.java:16-22, 81-98, 139-151`."""
-    from pyfiji.ij1 import roi_decoder                            # noqa: PLC0415
+    from pyfiji.ij1 import roi_decoder
 
     length = math.hypot(x2 - x1, y2 - y1)                         # :82
     if length == 0.0:
@@ -5031,9 +5061,9 @@ def convert_line_to_area(line_roi: Roi) -> Roi | None:
         roi2 = make_rotated_rect_roi(x1, y1, x2, y2, line_width)  # :2760
         line_roi.set_stroke_width(line_width)                     # :2761
     else:                                                         # :2762-2843
-        from pyfiji.ij1 import image_plus, threshold_to_selection   # noqa: PLC0415
-        from pyfiji.ij1.image_processor import Plane                # noqa: PLC0415
-        from pyfiji.ij1.polygon_filler import PolygonFiller       # noqa: PLC0415
+        from pyfiji.ij1 import image_plus, threshold_to_selection
+        from pyfiji.ij1.image_processor import Plane
+        from pyfiji.ij1.polygon_filler import PolygonFiller
 
         bx, by, bw, bh = line_roi.bounds_rect()                   # :2763
         iw = max(int(math.floor(bx + bw + line_width + 0.5)), 1)  # :2764-2766
@@ -5109,7 +5139,7 @@ def crop_points(point_roi: Roi, area_roi: Roi) -> Roi | None:
     mask = get_mask(area_roi) if area_roi.is_area() else None
     kept_x = []
     kept_y = []
-    for i, (ix, iy) in enumerate(zip(px, py)):                    # :993
+    for i, (ix, iy) in enumerate(zip(px, py, strict=False)):                    # :993
         if not area_roi.contains(ix, iy):                         # :994
             continue
         if mask is not None:
@@ -5157,7 +5187,7 @@ def handle_positions(r: Roi, src_x: int, src_y: int, mag: float) -> list[tuple[i
     * Other types (`POINT`, `FREEROI`, `TRACED_ROI`, `FREELINE`, `COMPOSITE`) or floating
       paste (`r.clipboard is not None`): `[]`.
     """
-    from pyfiji.ij1 import image_canvas                           # noqa: PLC0415
+    from pyfiji.ij1 import image_canvas
 
     if r.clipboard is not None:                                   # Roi.java:1561
         return []
@@ -5214,7 +5244,7 @@ def handle_positions(r: Roi, src_x: int, src_y: int, mag: float) -> list[tuple[i
         return [
             (image_canvas.screen_x(src_x, px, mag),
              image_canvas.screen_x(src_y, py, mag))
-            for px, py in zip(r.xs, r.ys)
+            for px, py in zip(r.xs, r.ys, strict=False)
         ]
     return []
 
@@ -5446,7 +5476,7 @@ def resize_roi_by_handle(r: Roi, handle: int, ox: float, oy: float) -> Roi:
 
 def _round_rect_path(rx: float, ry: float, rw: float, rh: float, arc_diam: float):
     """Build a `shape_roi.Path` matching `java.awt.geom.RoundRectangle2D.Double`."""
-    from pyfiji.ij1 import shape_roi                              # noqa: PLC0415
+    from pyfiji.ij1 import shape_roi
 
     aw = min(rw, abs(arc_diam))
     ah = min(rh, abs(arc_diam))
@@ -5492,7 +5522,7 @@ def make_arrow_roi(
     outline: bool = False,
 ) -> Roi:
     """`new Arrow(double, double, double, double)`, `Arrow.java:36-39, :287-292`."""
-    from pyfiji.ij1 import arrow as arrow_mod, roi_decoder      # noqa: PLC0415
+    from pyfiji.ij1 import arrow as arrow_mod, roi_decoder
 
     ax, ay, aw, ah = arrow_mod.bounds(
         float(x1), float(y1), float(x2), float(y2),
@@ -5519,7 +5549,7 @@ def make_ellipse_roi(
     x1: float, y1: float, x2: float, y2: float, aspect_ratio: float = 0.6
 ) -> Roi:
     """`new EllipseRoi(x1, y1, x2, y2, aspectRatio)`, `EllipseRoi.java:18-26, 55-81, 121-132`."""
-    from pyfiji.ij1 import roi_decoder                            # noqa: PLC0415
+    from pyfiji.ij1 import roi_decoder
 
     ratio = min(max(float(aspect_ratio), 0.0), 1.0)               # :20-21
     vertices = 72                                                 # :12

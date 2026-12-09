@@ -37,14 +37,13 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (executer, line, line_width_adjuster,       # noqa: E402
-                        roi as roi_module)
-from pyfiji.ij1.image_plus import ImagePlus                        # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
-from pyfiji.ui.line_width_adjuster import LineWidthAdjusterWindow  # noqa: E402
-from pyfiji.ui.plug_in_frame import PlugInFrame                    # noqa: E402
+from pyfiji.ij1 import executer, line, line_width_adjuster, roi as roi_module
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.line_width_adjuster import LineWidthAdjusterWindow
+from pyfiji.ui.plug_in_frame import PlugInFrame
 
 #: The row, spelled `"Line Width..." + " "` so that an editor stripping trailing whitespace
 #: from this file cannot silently change what is asserted -- `tests/test_adjust_rows.py`'s

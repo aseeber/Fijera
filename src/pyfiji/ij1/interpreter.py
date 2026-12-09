@@ -101,9 +101,7 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import java_math
-from pyfiji.ij1 import macro_constants as mc
-from pyfiji.ij1 import variable as variable_module
+from pyfiji.ij1 import java_math, macro_constants as mc, variable as variable_module
 from pyfiji.ij1.macro_exception import MacroException, ReturnException
 from pyfiji.ij1.tokenizer import Tokenizer
 from pyfiji.ij1.variable import Variable
@@ -188,7 +186,7 @@ class Interpreter:
     #: reason it is static there: `Interpreter.getInstance()` is how the rest of ij1 asks
     #: whether a macro is running, and `plot.py`/`histogram_plot.py` already read a
     #: `batch_mode` flag of the same shape.
-    instance: "Interpreter | None" = None
+    instance: Interpreter | None = None
     #: `:41`'s `public static boolean batchMode` is **`macro.batch_mode`**, not an attribute
     #: here. It was both until [#612](https://github.com/aseeber/PyFiji/issues/612): this
     #: class declared its own and `ImagePlus.show` read `macro`'s, so one ij1 static had two

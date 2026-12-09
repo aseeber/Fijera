@@ -195,8 +195,7 @@ def build(name: str):
     a TIFF arrives carrying a display range and this row reads one at `:93-94`.
     """
     on_path()
-    from pyfiji.ij1 import calibration as calibration_mod
-    from pyfiji.ij1 import image_plus
+    from pyfiji.ij1 import calibration as calibration_mod, image_plus
 
     kind, w, h, n, pw, ph, pd, unit = SPECIMENS[name]
     z = np.arange(1, n + 1)[:, None, None]
@@ -241,17 +240,17 @@ def build(name: str):
 
 
 def az_of(name: str) -> float:
-    kind, w, h, n, pw, ph, pd, unit = SPECIMENS[name]
+    _kind, _w, _h, _n, pw, _ph, pd, _unit = SPECIMENS[name]
     return pd / pw
 
 
 def ay_of(name: str) -> float:
-    kind, w, h, n, pw, ph, pd, unit = SPECIMENS[name]
+    _kind, _w, _h, _n, pw, ph, _pd, _unit = SPECIMENS[name]
     return ph / pw
 
 
 def points_for(name: str):
-    kind, w, h, n, pw, ph, pd, unit = SPECIMENS[name]
+    _kind, w, h, _n, _pw, _ph, _pd, _unit = SPECIMENS[name]
     return {"mid": (w // 2, h // 2), "corner": (w - 1, 0)}
 
 
@@ -349,7 +348,7 @@ def _overlay_cells(prefix: str, imp) -> dict:
         return {f"{prefix}.ovl": "null"}
     parts = [f"{r.type}:{r.x},{r.y},{r.width},{r.height}:"
              f"{'-' if r.name is None else r.name}" for r in marks]
-    return {f"{prefix}.ovl": ";".join([str(len(marks))] + parts)}
+    return {f"{prefix}.ovl": ";".join([str(len(marks)), *parts])}
 
 
 def _cal_cells(prefix: str, cal, imp) -> dict:
@@ -378,7 +377,7 @@ def _cal_cells(prefix: str, cal, imp) -> dict:
 
 def _path_cell(path) -> str:
     """The oracle's `pathCell` spelling: `M0.0,32.0 L17.0,32.0 …`, space separated."""
-    return " ".join(f"{op}{repr(float(np.float32(px)))},{repr(float(np.float32(py)))}"
+    return " ".join(f"{op}{float(np.float32(px))!r},{float(np.float32(py))!r}"
                     for op, px, py in path)
 
 
@@ -534,8 +533,8 @@ def _same(field: str, ours: str, theirs: str) -> bool:
             return False
         return all(x[0] == y[0]
                    and all(_num(u) == _num(v)
-                           for u, v in zip(x[1:].split(","), y[1:].split(",")))
-                   for x, y in zip(a, b))
+                           for u, v in zip(x[1:].split(","), y[1:].split(","), strict=False))
+                   for x, y in zip(a, b, strict=False))
     na, nb = _num(ours), _num(theirs)
     return na is not None and nb is not None and na == nb
 

@@ -19,15 +19,15 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QApplication                    # noqa: E402
+from PySide6.QtWidgets import QApplication
 
-from pyfiji.ij1 import executer, prefs                        # noqa: E402
-from pyfiji.ij1.ij import IJ                                  # noqa: E402
-from pyfiji.ij1.image_plus import GRAY8, ImagePlus            # noqa: E402
-from pyfiji.ij1.undo import NOTHING, Undo  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager           # noqa: E402
-from pyfiji.ui import command_thread                          # noqa: E402
-from pyfiji.ui.main_window import MainWindow                  # noqa: E402
+from pyfiji.ij1 import executer, prefs
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import GRAY8, ImagePlus
+from pyfiji.ij1.undo import NOTHING, Undo
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import command_thread
+from pyfiji.ui.main_window import MainWindow
 
 
 @pytest.fixture(autouse=True)

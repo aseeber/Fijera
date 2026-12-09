@@ -47,13 +47,20 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (commands, executer, generic_dialog,        # noqa: E402
-                        hyper_stack_maker, image_plus, image_stack, macro, prefs)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    commands,
+    executer,
+    generic_dialog,
+    hyper_stack_maker,
+    image_plus,
+    image_stack,
+    macro,
+    prefs,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.window_manager import WindowManager
 
 NEW = "Hyperstack..."
 HYPERSTACKS = "New Hyperstack..."
@@ -206,7 +213,7 @@ def test_the_labelled_arms_digest_is_a_different_number():
     """
     labels, c, z, t = [], 1, 1, 1
     for _ in range(60):
-        labels.append('"%d,%d,%d"' % (c, z, t))
+        labels.append(f'"{c:d},{z:d},{t:d}"')
         c += 1
         if c > 3:
             c, z = 1, z + 1
@@ -227,7 +234,8 @@ def test_the_rest_of_the_cell_is_reproduced_too(label):
     assert str(imp.height) == cell("img.h", label)
     assert str(imp.bit_depth()) == cell("img.bd", label)
     assert str(imp.stack_size()) == cell("img.n", label)
-    assert "%d,%d,%d" % (imp.n_channels, imp.n_slices, imp.n_frames) == cell("img.dims", label)
+    assert (f"{imp.n_channels:d},{imp.n_slices:d},{imp.n_frames:d}"
+            == cell("img.dims", label))
     assert imp.title == cell("img.title", label)
     assert cell("img.ovl", label) == "none", "no overlay, which the labelled arm sets at :170"
     assert imp.overlay is None
@@ -269,37 +277,55 @@ def test_the_shipped_default_ticks_the_box_the_harness_read_clear():
     assert maker.label is True, "a click that touches nothing leaves the box ticked"
 
 
-def test_the_label_arm_refuses_and_names_the_mechanism():
-    """`label_hyperstack`, and the refusal is `Show LUT`'s mechanism reached another way.
+def test_the_label_arm_runs_and_draws_the_labels_it_used_to_refuse():
+    """`label_hyperstack`, and the mechanism `Show LUT` refuses on turned out not to be it.
 
     `ImageProcessor.drawString` rasterises through a `BufferedImage` and a `Graphics2D`
-    (`ImageProcessor.java:1439-1467`), so what this arm needs is not a font table —
-    `ij1/fonts.py` has one — but the same `java.awt.Graphics2D` rasterisation
-    `ij1/lut_viewer.py` refuses on.
+    (`ImageProcessor.java:1439-1467`), and this arm used to refuse by naming that. Batch
+    2026-12-09 (W1-W3) measured the 24 px face into `glyph_pixels.txt` — the size
+    `labelHyperstack`'s `TextRoi` uses — so the arm now draws through the atlas instead,
+    and the refusal was retired rather than relocated.
     """
     maker = hyper_stack_maker.HyperStackMaker()
     macro.set_options(None)
     generic_dialog.measurer = lambda: _crude
     generic_dialog.show_listener = lambda dialog: None
-    with pytest.raises(NotTranscribed) as raised:
-        maker.run("")
-    message = str(raised.value)
-    assert "Graphics2D" in message and "drawString" in message
-    assert "400x300, 3/4/5" in message, "the built half is reported, not hidden"
+    shown = []
+    image_plus.show_listener = shown.append
+    maker.run("")
+    assert len(shown) == 1
+    imp = shown[0]
+    # The dialog's shipped defaults, which the refusal message used to report as "the built
+    # half": 400x300 over 3 channels, 4 slices, 5 frames.
+    assert (imp.width, imp.height) == (400, 300)
+    assert imp.image_stack_size() == 3 * 4 * 5
+    # One `TextRoi` per plane plus the single `Channels` instruction roi `:147-166` adds
+    # once for the whole stack — 60 + 1, not 60 and not 1.
+    assert len(imp.overlay) == 3 * 4 * 5 + 1
+    texts = [roi.text for roi in imp.overlay]
+    assert texts[0] == "c=001, z=001, t=001, i=0001"
+    assert texts[-1] == "c=003, z=004, t=005, i=0060"
+    assert sum(t.startswith("Press shift-z") for t in texts) == 1
 
 
-def test_the_refusal_is_reached_through_the_door_ij1_calls_it_through():
+def test_the_label_arm_is_reached_through_the_door_ij1_calls_it_through():
     """`IJ.java:2351` is `HyperStackMaker.labelHyperstack(imp)`, and PyFiji's is a call too.
 
     Before #370 the sentence lived inline in `IJ.create_image_hyperstack`, because the class
-    did not exist. Asserting the **call** rather than the message is what keeps the two doors
-    — a `label` type string and a ticked checkbox — answering with one sentence.
+    did not exist. Asserting through the **call** rather than through a message is what keeps
+    the two doors — a `label` type string and a ticked checkbox — answering as one.
     """
-    with pytest.raises(NotTranscribed, match="labelHyperstack"):
-        IJ.create_image_hyperstack("t", "8-bit label", 5, 3, 1, 2, 1)
-    with pytest.raises(NotTranscribed, match="labelHyperstack"):
-        hyper_stack_maker.label_hyperstack(
-            IJ.create_image_hyperstack("t", "8-bit", 5, 3, 1, 2, 1))
+    through_type = IJ.create_image_hyperstack("t", "8-bit label", 5, 3, 1, 2, 1)
+    assert [through_type._stack.get_slice_label(i + 1) for i in range(2)] == [
+        '"1,1,1"', '"1,2,1"'], "the quotes are inside the label (HyperStackMaker.java:168)"
+    assert len(through_type.overlay) == 2
+
+    direct = IJ.create_image_hyperstack("t", "8-bit", 5, 3, 1, 2, 1)
+    assert direct.overlay is None or len(direct.overlay) == 0
+    hyper_stack_maker.label_hyperstack(direct)
+    assert [direct._stack.get_slice_label(i + 1) for i in range(2)] == [
+        '"1,1,1"', '"1,2,1"']
+    assert len(direct.overlay) == 2
 
 
 def test_the_reference_for_the_labelled_arm_cannot_see_the_call_that_stops_it():

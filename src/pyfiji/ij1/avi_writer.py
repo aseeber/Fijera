@@ -68,10 +68,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import animator, image_processor, image_stack
-from pyfiji.ij1 import hyper_stack_converter
-from pyfiji.ij1.image_plus import COLOR_RGB, java_round
+from pyfiji.ij1 import animator, hyper_stack_converter, image_processor, image_stack
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_RGB, java_round
 from pyfiji.ij1.save_dialog import SaveDialog
 
 #: `AVI_Writer.java:54-56` — the three `biCompression` values `writeImage` accepts. The two
@@ -155,7 +154,7 @@ class _Random:
         return bytes(self._buf)
 
 
-class AVI_Writer:                                             # noqa: N801 — ij1's own name
+class AVI_Writer:
     """AVI_Writer, AVI_Writer.java:49-631. `PlugInFilter`, and one public writer.
 
     The class name keeps ij1's underscore because that is what `IJ_Props.txt` names
@@ -674,6 +673,7 @@ class AVI_Writer:                                             # noqa: N801 — i
     def _write_compressed_frame(self, ip) -> None:
         """writeCompressedFrame, AVI_Writer.java:530-539 — JPEG and PNG frames via PIL."""
         import io
+
         from PIL import Image
 
         if self._bi_compression == JPEG_COMPRESSION:
@@ -716,9 +716,11 @@ class AVI_Writer:                                             # noqa: N801 — i
         if not is_composite:
             return imp.flatten().processor()
 
-        from pyfiji.ij1 import image_canvas as image_canvas_module
-        from pyfiji.ij1 import overlay as overlay_mod
-        from pyfiji.ij1 import roi as roi_module
+        from pyfiji.ij1 import (
+            image_canvas as image_canvas_module,
+            overlay as overlay_mod,
+            roi as roi_module,
+        )
         from pyfiji.ij1.image_plus import ANTIALIAS_RENDERING, FLATTEN_TITLE
         from pyfiji.raster_painter import RasterPainter
 

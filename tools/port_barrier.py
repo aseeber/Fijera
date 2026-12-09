@@ -4172,8 +4172,9 @@ MODULES = 383               # .py files under src/pyfiji that parse
 # Batch 2026-12-04 (B33): `REFUSING_DEFS` 264 -> 248 (-16 net across B33-1..4); `WHOLE_BODY_REFUSALS` 49 -> 40; barrier census 1077/1600/7 (2684) -> 1082/1611/7 (2700).
 # Batch 2026-12-05 (B34): `REFUSING_DEFS` 248 -> 212 (-36 net across B34-1..4); `WHOLE_BODY_REFUSALS` 40 -> 32; barrier census 1082/1611/7 (2700) -> 1136/1651/7 (2794).
 # Batch 2026-12-05 (B35): `MODULES` 350 -> 354; `REFUSING_DEFS` 212 -> 139 (-73 net across B35-1..4); `WHOLE_BODY_REFUSALS` 32 -> 20; barrier census 1136/1651/7 (2794) -> 1174/1663/7 (2844).
-REFUSING_DEFS = 90          # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 11    # of those, the ones `claim_audit.refusing_functions` also sees
+# batch 2026-12-09 W1-W3: `REFUSING_DEFS` 90 -> 87 and `WHOLE_BODY_REFUSALS` 11 -> 9 as waves 1-3 retired `Roi.get_group_color`/`set_group`, `HyperStackMaker.label_hyperstack`, `ThresholdToSelection` `COLOR_256`, `NewImage.fill_noise_int`, the `awt_image` decoders, `Plot.make_high_resolution`, `RoiScaler.scaleText` and `ScaleBar`'s corner-RGB text; `MODULES` flat at 383; barrier census 1161/1796/10 (2967) -> 1165/1798/10 (2973).
+REFUSING_DEFS = 87          # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 9     # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
@@ -4181,7 +4182,7 @@ WHOLE_BODY_REFUSALS = 11    # of those, the ones `claim_audit.refusing_functions
 class Func:
     """One `def` in the package: where it is, whether it refuses, and what it calls."""
 
-    __slots__ = ("module", "qualname", "refuses", "whole_body", "calls", "lineno", "sentence")
+    __slots__ = ("calls", "lineno", "module", "qualname", "refuses", "sentence", "whole_body")
 
     def __init__(self, module: str, qualname: str, lineno: int) -> None:
         self.module = module
@@ -4446,7 +4447,7 @@ class Graph:
         return "by-name", list(self.by_name[attr])
 
     # -- the barrier --------------------------------------------------------
-    @functools.lru_cache(maxsize=None)
+    @functools.cache  # noqa: B019 -- the memo is per-run; the barrier dies with the process
     def verdict(self, node: tuple[str, str]) -> str:
         """`built`, `refuses` or `unresolved` for one Python function, over its own reach.
 
@@ -4456,7 +4457,7 @@ class Graph:
         """
         return self.walk(node)[0]
 
-    @functools.lru_cache(maxsize=None)
+    @functools.cache  # noqa: B019 -- the memo is per-run; the barrier dies with the process
     def walk(self, node: tuple[str, str]) -> tuple[str, tuple[tuple[str, str], ...]]:
         """`(verdict, every refusing function behind this one)`, nearest first.
 
@@ -4556,7 +4557,7 @@ def transcribed_methods(g: Graph | None = None) -> list[tuple[str, str, str]]:
             if mod != module or "." not in qual:
                 continue
             owner, _, name = qual.rpartition(".")
-            if owner != cls or name.startswith("__") and name != "__init__":
+            if owner != cls or (name.startswith("__") and name != "__init__"):
                 continue
             method = "<init>" if name == "__init__" else name
             out.append((cls, method, g.verdict((mod, qual))))
@@ -4599,13 +4600,13 @@ def report_census(strict: bool = False) -> str:
             f"granularity",
             f"  `claim_audit.refusing_functions` answers at. The other "
             f"{len(refusing) - len(whole)} are the reason this walk needs its",
-            f"  own predicate: a real transcription that refuses on a branch, which is exactly "
-            f"`file_saver.save_as_tiff`.",
+            "  own predicate: a real transcription that refuses on a branch, which is exactly "
+            "`file_saver.save_as_tiff`.",
             "",
             f"  ({len([f for f in g.funcs.values() if f.whole_body])} defs are a whole-body raise "
             f"of *any* exception, which is the set `refusing_functions` returns;",
-            f"  `--check` holds this tool's restatement of that predicate to it, module by "
-            f"module.)"]
+            "  `--check` holds this tool's restatement of that predicate to it, module by "
+            "module.)"]
     return "\n".join(out)
 
 

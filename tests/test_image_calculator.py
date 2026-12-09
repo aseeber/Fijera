@@ -26,12 +26,20 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 
-import image_calculator_survey as survey          # noqa: E402
+import image_calculator_survey as survey
 
-from pyfiji.ij1 import (blitter, calibration, executer, image_calculator,  # noqa: E402
-                        image_plus, image_processor, prefs, type_converter, undo)
-from pyfiji.ij1.shortfall import NotTranscribed                     # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                               # noqa: E402
+from pyfiji.ij1 import (
+    blitter,
+    calibration,
+    executer,
+    image_calculator,
+    image_plus,
+    image_processor,
+    prefs,
+    type_converter,
+    undo,
+)
+from pyfiji.ij1.image_plus import ImagePlus
 
 
 @pytest.fixture(autouse=True)

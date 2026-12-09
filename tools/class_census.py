@@ -129,7 +129,6 @@ measurement that says why it declines the third.
 """
 import argparse
 import collections
-import io
 import os
 import re
 import struct
@@ -317,7 +316,7 @@ def render(hierarchy):
 def load(asset_path):
     """The committed census."""
     out = {}
-    with io.open(asset_path, encoding="utf-8", newline="") as fh:
+    with open(asset_path, encoding="utf-8", newline="") as fh:
         for n, line in enumerate(fh):
             if n == 0:
                 continue
@@ -486,9 +485,9 @@ def inventory_rows(root):
     [#165](https://github.com/aseeber/PyFiji/issues/165)'s defect and what
     `tools/join_keys.py` exists to catch. Every reader below iterates.
     """
-    with io.open(os.path.join(root, INVENTORY), encoding="utf-8", newline="") as fh:
+    with open(os.path.join(root, INVENTORY), encoding="utf-8", newline="") as fh:
         head = fh.readline().rstrip("\n").split("\t")
-        return [dict(zip(head, line.rstrip("\n").split("\t"))) for line in fh]
+        return [dict(zip(head, line.rstrip("\n").split("\t"), strict=False)) for line in fh]
 
 
 def resolved_rows(rows):
@@ -688,10 +687,20 @@ def report(hierarchy, out=print):
         out(f"  {mark} {name:30} {live:>4}   {claim['says']}")
 
 
-def check(hierarchy, root, ijpath=None, out=print, err=None):
-    """The two tiers. Returns the finding count."""
-    err = err or (lambda s: print(s, file=sys.stderr))
-    findings = 0
+def findings(hierarchy, root, bases=None, claims=None) -> list[str]:
+    """The offline tier of `--check`, tagged so a test can say *which* clause fired (#214).
+
+    `bases` and `claims` are arguments rather than the module constants for the reason
+    `scijava_index` records: both are figures taken over the committed census, so a
+    synthetic hierarchy trips every clause at once and no one of them can be planted alone.
+
+    The install tier stays in `check()`. It needs an `--ijpath`, and a clause behind one
+    returns no verdict in a checkout with no Fiji -- #161 measured that only 3 of 25
+    Fiji-side instruments reproduce their table off a machine with no install.
+    """
+    bases = INVENTORY_BASES if bases is None else bases
+    claims = CLAIMS if claims is None else claims
+    bad: list[str] = []
 
     # The vocabulary, before the claims. A name missing from `INVENTORY_BASES` makes the
     # `iface` column answer a narrower question than it reads; a name above a type of its
@@ -700,45 +709,46 @@ def check(hierarchy, root, ijpath=None, out=print, err=None):
     # `derive_bases`. A failure here is a reason to regenerate the reference, not to edit
     # a cell: the column is this list's output.
     derived = derive_bases(hierarchy)
-    missing = sorted(set(derived) - set(INVENTORY_BASES))
-    spurious = sorted(set(INVENTORY_BASES) - set(derived))
+    missing = sorted(set(derived) - set(bases))
+    spurious = sorted(set(bases) - set(derived))
     if missing or spurious:
-        findings += 1
-        err("VOCABULARY: command_inventory.js's IFACE_NAMES is not the census's own set")
-        for t in missing:
-            err(f"  a base type in the jar and not in the list: {t}")
-        for t in spurious:
-            err(f"  in the list and not a base type in the jar: {t}")
-    out_of_order = bases_out_of_order(hierarchy, INVENTORY_BASES)
-    if out_of_order:
-        findings += 1
-        err("ORDER: `classify` takes the first isAssignableFrom match and stops, so an "
-            "earlier name must not catch a later one")
-        for a, b in out_of_order:
-            err(f"  {a} precedes {b} and catches it, so {b} is unreachable")
-    if not (missing or spurious or out_of_order):
-        out(f"the {len(derived)} base types are the census's own, most-specific-first")
+        bad.append("VOCABULARY: command_inventory.js's IFACE_NAMES is not the census's own "
+                   f"set; in the jar and not the list {missing}, in the list and not the "
+                   f"jar {spurious}")
+    for a, b in bases_out_of_order(hierarchy, bases):
+        bad.append(f"ORDER: `classify` takes the first isAssignableFrom match and stops, so "
+                   f"{a} precedes {b} and catches it, leaving {b} unreachable")
 
-    for name, claim in CLAIMS.items():
+    for name, claim in claims.items():
         live = claim["of"](hierarchy)
         if live != claim["value"]:
-            findings += 1
-            err(f"MOVED: {name} is {live} in the census and CLAIMS pins {claim['value']}")
-            err(f"  {claim['says']}")
-            err(f"  re-read, in order: {', '.join(claim['sites'])}")
+            bad.append(f"MOVED: {name} is {live} in the census and CLAIMS pins "
+                       f"{claim['value']} -- {claim['says']}; re-read, in order: "
+                       f"{', '.join(claim['sites'])}")
             continue
         for site in claim["sites"]:
             path = os.path.join(root, site)
             if not os.path.exists(path):
-                findings += 1
-                err(f"MISSING SITE: {site} quotes {name} and is not there")
+                bad.append(f"MISSING SITE: {site} quotes {name} and is not there")
                 continue
-            text = io.open(path, encoding="utf-8").read()
+            text = open(path, encoding="utf-8").read()
             if not re.search(claim["pattern"], text, re.I):
-                findings += 1
-                err(f"UNQUOTED: {site} is listed as quoting {name}={claim['value']} "
-                    f"and matches none of /{claim['pattern']}/")
-    if not findings:
+                bad.append(f"UNQUOTED: {site} is listed as quoting {name}={claim['value']} "
+                           f"and matches none of /{claim['pattern']}/")
+    return bad
+
+
+def check(hierarchy, root, ijpath=None, out=print, err=None):
+    """The two tiers. Returns the finding count."""
+    err = err or (lambda s: print(s, file=sys.stderr))
+    offline = findings(hierarchy, root)
+    for line in offline:
+        err(line)
+    tally = len(offline)
+    if not any(line.startswith(("VOCABULARY:", "ORDER:")) for line in offline):
+        out(f"the {len(derive_bases(hierarchy))} base types are the census's own, "
+            f"most-specific-first")
+    if not tally:
         out(f"{len(CLAIMS)} pinned claims hold over {len(hierarchy)} classes, and every "
             f"site quoting one still spells it")
 
@@ -746,17 +756,17 @@ def check(hierarchy, root, ijpath=None, out=print, err=None):
         jar = jar_in(ijpath)
         if not os.path.exists(jar):
             err(f"NO JAR: {jar}")
-            return findings + 1
+            return tally + 1
         fresh = render(read_jar(jar))
-        have = io.open(os.path.join(root, ASSET), encoding="utf-8", newline="").read()
+        have = open(os.path.join(root, ASSET), encoding="utf-8", newline="").read()
         if fresh == have:
             out(f"and the committed census is {jar}'s own")
         else:
-            findings += 1
+            tally += 1
             err(f"MISMATCH: the committed census is not {jar}'s")
             f, h = fresh.splitlines(), have.splitlines()
             err(f"  committed {len(h)} lines, rebuilt {len(f)}")
-            for i, (a, b) in enumerate(zip(h, f)):
+            for i, (a, b) in enumerate(zip(h, f, strict=False)):
                 if a != b:
                     err(f"  first difference at line {i + 1}:\n"
                         f"    committed {a!r}\n    rebuilt   {b!r}")
@@ -777,7 +787,7 @@ def check(hierarchy, root, ijpath=None, out=print, err=None):
         install, conflicts = scan_install(ijpath)
         ambiguous = sorted({r["klass"] for r in rows} & set(conflicts))
         if ambiguous:
-            findings += 1
+            tally += 1
             err("AMBIGUOUS: a class backing a menu row is in more than one classpath jar "
                 "with a different hierarchy, so the rebuilt cell is a choice and not a "
                 "reading")
@@ -789,27 +799,27 @@ def check(hierarchy, root, ijpath=None, out=print, err=None):
         absent = [d for d in bad if d[1] == "klass"]
         cells = [d for d in bad if d[1] != "klass"]
         if absent:
-            findings += 1
+            tally += 1
             err(f"ABSENT: {len(absent)} of {len(rows)} rows name a class no jar under "
                 f"{', '.join(d + '/' for d in CLASSPATH_DIRS)} of {ijpath} holds")
             for row, _column, klass, _rebuilt in absent:
                 err(f"  {klass}  ({row['path']})")
         if cells:
-            findings += 1
+            tally += 1
             err(f"INVENTORY: {len(cells)} cells over {len(rows)} rows disagree with "
                 f"{ijpath}'s bytes. The first, with both readings:")
             row, column, committed, rebuilt = cells[0]
             err(f"  {row['path']}")
             err(f"  {row['klass']}")
             err(f"  {column}: committed {committed!r}, rebuilt {rebuilt!r}")
-            err(f"\n  The columns are this install's output, so a disagreement is a "
-                f"regenerated\n  asset or a moved install and never a cell to edit: "
-                f"re-run tools/command_inventory.js.")
+            err("\n  The columns are this install's output, so a disagreement is a "
+                "regenerated\n  asset or a moved install and never a cell to edit: "
+                "re-run tools/command_inventory.js.")
         if not (ambiguous or bad):
             out(f"and the inventory's iface and super are this install's own over "
                 f"{len(rows)} rows, {len({r['klass'] for r in rows})} classes, "
                 f"{len(install)} on the classpath")
-    return findings
+    return tally
 
 
 def main(argv=None):
@@ -826,7 +836,7 @@ def main(argv=None):
     if args.write:
         if not args.ijpath:
             ap.error("--write needs --ijpath: the census is a jar's own")
-        io.open(asset, "w", encoding="utf-8", newline="\n").write(
+        open(asset, "w", encoding="utf-8", newline="\n").write(
             render(read_jar(jar_in(args.ijpath))))
         print(f"wrote {asset}")
         return 0

@@ -15,7 +15,6 @@ import struct
 import sys
 
 import numpy as np
-
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
@@ -387,7 +386,7 @@ def test_image_with_overlays_thirteen_rois_are_three_stored_types_and_two_subtyp
 
     # The five that come from the header and the coordinates alone, unchanged from #54.
     plain = {(r.type, r.x, r.y, r.width, r.height)
-             for r, sub in zip(decoded, subtypes) if sub == 0}
+             for r, sub in zip(decoded, subtypes, strict=False) if sub == 0}
     assert plain == {
         (roi.TRACED_ROI, 402, 99, 110, 162),
         (roi.TRACED_ROI, 230, 112, 144, 122),

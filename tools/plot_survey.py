@@ -90,6 +90,7 @@ def series(name: str):
 def source_plane(w: int, h: int):
     """The oracle's `buildSource` -- `(x*4 + y*7 + 11) % 256` on an 8-bit plane."""
     import numpy as np
+
     from pyfiji.ij1.image_plus import GRAY8
     from pyfiji.ij1.image_processor import Plane
 
@@ -110,10 +111,9 @@ def _specimen(which: str):
     oracle's `buildSpecimen` is the third spelling of it; the `source` cell of the `cell`
     group is what proves the three agree.
     """
-    import numpy as np
     import surface_plotter_survey as sp
-    from pyfiji.ij1 import image_plus
-    from pyfiji.ij1 import roi as roi_module
+
+    from pyfiji.ij1 import image_plus, roi as roi_module
 
     planes = sp.specimen_pixels(which).copy()
     n, h, w = planes.shape
@@ -227,8 +227,8 @@ def measure() -> int:
 def _plot_case(name: str, size: int, no_ticks: bool, no_grid: bool, labels):
     """One `plot` row of the reference, out of this port."""
     import numpy as np
-    from pyfiji.ij1 import plot as plot_module
-    from pyfiji.ij1 import plot_window
+
+    from pyfiji.ij1 import plot as plot_module, plot_window
 
     plot_window.no_ticks = no_ticks
     plot_window.no_grid_lines = no_grid
@@ -316,9 +316,10 @@ def compare(verbose: bool = False) -> int:
     plot_window.reset()
 
     # ---- the two font spellings -----------------------------------------
+    import numpy as np
+
     from pyfiji.ij1.image_plus import GRAY8
     from pyfiji.ij1.image_processor import Plane
-    import numpy as np
     probe = Plane(np.zeros((8, 8), np.uint8), GRAY8)
     for (group, case), fields in sorted(ref.items()):
         if group == "family":
@@ -347,8 +348,7 @@ def compare(verbose: bool = False) -> int:
                  fields["stringWidth"])
 
     # ---- ProfilePlot -----------------------------------------------------
-    from pyfiji.ij1 import image_plus
-    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1 import image_plus, roi as roi_module
     plane = source_plane(24, 24)
     for (group, case), fields in sorted(ref.items()):
         if group != "profile":

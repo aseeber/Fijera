@@ -19,7 +19,7 @@ the join — the harness chose them — and everything else is diffed, including
 `createImage` merely passes through, and a pass-through can be dropped).
 
 Three columns are dropped by rule rather than by row, each with the reason at
-`DROPPED_COLUMNS`; two cells diverge by decision and are listed in `KNOWN_DIVERGENCES`. A
+`DROPPED_COLUMNS`; five cells diverge by decision and are listed in `KNOWN_DIVERGENCES`. A
 divergence that is merely tolerated becomes a divergence nobody remembers.
 
 WHY `ipclass` IS COMPARED WHEN PyFiji HAS NO PROCESSOR CLASSES
@@ -48,10 +48,18 @@ import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from pyfiji.ij1 import (byte_processor, image_plus, image_processor,  # noqa: E402
-                        image_stack, java_random, macro, new_image, strict_math)
-from pyfiji.ij1 import ij as ij_module                                              # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                               # noqa: E402
+from pyfiji.ij1 import (
+    byte_processor,
+    ij as ij_module,
+    image_plus,
+    image_processor,
+    image_stack,
+    java_random,
+    macro,
+    new_image,
+    strict_math,
+)
+from pyfiji.ij1.shortfall import NotTranscribed
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 REFERENCE = WAYFINDER / "new-image-reference.tsv"
@@ -85,7 +93,7 @@ RESULT_COLUMNS = ("outcome", "title", "type", "bits", "size", "dims",
 #: named where; the named tests in `test_new_image.py` pin the two throws that matter.
 THREW_COLUMNS = tuple(c for c in RESULT_COLUMNS if c != "answer")
 
-#: Two cells PyFiji is expected to disagree on, each keyed `(group, note, column)` and printed
+#: Five cells PyFiji is expected to disagree on, each keyed `(group, note, column)` and printed
 #: as a named line by `--compare`.
 KNOWN_DIVERGENCES = {
     ("mem", "overflows", "error"): (
@@ -106,6 +114,20 @@ KNOWN_DIVERGENCES = {
         "came out of Nashorn's class writer — so the arm is a declared divergence and "
         "`ImageStack.trim`'s arithmetic, which is the rule, is compared exactly in the "
         "`trim` group."),
+    ("signed", "UNSEEDABLE", "out_md5"): (
+        "`NewImage.fillNoiseInt` (`NewImage.java:265-271`) draws from `new Random()` — a "
+        "generator it constructs itself, seeded from the clock, with no `setSeed` reachable "
+        "from any door. The reference marks these rows `UNSEEDABLE` for that reason. So the "
+        "ij1 cell is a digest of one unrepeatable draw: ij1 itself would not reproduce it on "
+        "a second run, and a cell no second run of the *subject* can match is not a "
+        "comparison. Everything about the row that is a rule — `outcome`, `ipclass` "
+        "(`IntProcessor`, the `signed_int` fork), `bits`, `dims`, `range`, `signedint` — is "
+        "compared exactly; `test_new_image.py` pins the arm's shape (int-width plane, "
+        "per-slice draw) by hand. (batch 2026-12-09 W1-W3)"),
+    ("signed", "UNSEEDABLE", "slices_md5"): (
+        "Same unseeded `new Random()` as `out_md5` above, per slice."),
+    ("signed", "UNSEEDABLE", "firstrow"): (
+        "Same unseeded `new Random()` as `out_md5` above, as raw ints."),
 }
 
 
@@ -124,8 +146,15 @@ def group_has_no_image(row: dict[str, str]) -> bool:
 def read_rows(path: pathlib.Path) -> list[dict[str, str]]:
     if not path.exists():
         raise SystemExit(f"no reference at {path} — run the jjs step first")
+    # `quoting=csv.QUOTE_NONE` because the jjs harness never quotes or escapes a cell: it
+    # joins with `\t` and prints. The default `QUOTE_MINIMAL` reader does treat `"` as a
+    # quote character, and that is not a cosmetic difference — `labelHyperstack` labels a
+    # plane `"1,1,1"` **with the quotes** (`HyperStackMaker.java:168`), so the `ij7` `labels`
+    # cell `"1,1,1"|"1,2,1"` came back as `1,1,1|"1,2,1"`: the reader ate the first pair and
+    # left the rest, because only a leading `"` opens a field. Over the whole reference this
+    # one flag changes exactly those three cells. (batch 2026-12-09 W1-W3)
     with path.open(encoding="utf-8", newline="") as fh:
-        return list(csv.DictReader(fh, delimiter="\t"))
+        return list(csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE))
 
 
 def read_env() -> dict[str, str]:
@@ -178,7 +207,7 @@ def _volume(imp):
     then t, which is exactly C order over those axes — so a reshape is the flattening, and
     `image_plus.stack_index`'s own derivation is why (ADR 0007).
     """
-    nT, nZ, nC, h, w = imp.planes.shape
+    nT, nZ, nC, _h, _w = imp.planes.shape
     return np.stack([imp.plane(c=c + 1, z=z + 1, t=t + 1)
                      for t in range(nT) for z in range(nZ) for c in range(nC)])
 

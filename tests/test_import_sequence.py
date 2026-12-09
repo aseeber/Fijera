@@ -34,10 +34,9 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import fixture                                                    # noqa: E402
+import fixture
 
-from pyfiji.ij1 import (executer, folder_opener as fo, image_plus, macro, menus,
-                        opener)
+from pyfiji.ij1 import executer, folder_opener as fo, image_plus, macro, menus, opener
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -50,7 +49,7 @@ def rows(name):
     """One reference TSV as a list of dicts, keyed by its own header."""
     lines = (WAYFINDER / name).read_text(encoding="utf-8").splitlines()
     header = lines[0].split("\t")
-    return [dict(zip(header, line.split("\t"))) for line in lines[1:]]
+    return [dict(zip(header, line.split("\t"), strict=False)) for line in lines[1:]]
 
 
 def quirk(what):
@@ -137,7 +136,7 @@ def test_ij1s_twelve_rows_come_from_the_props_table_and_not_from_a_list():
     measured = rows("import-menu.tsv")[:12]
     parsed = menus.props_rows("Import")
     assert len(parsed) == 12
-    for row, (label, _token, _shift, class_name) in zip(measured, parsed):
+    for row, (label, _token, _shift, class_name) in zip(measured, parsed, strict=False):
         assert label == row["label"]
         assert row["props_value"].startswith(f'"{label}"')
         assert class_name and class_name in row["props_value"]
@@ -766,7 +765,7 @@ def test_the_import_feeds_the_projection_and_the_max_window_is_fijis_own_bytes()
     `zproject-reference.tsv` — the map's Destination in one number.
     """
     _needs_folder()
-    from pyfiji.ij1 import window_manager, z_projector                  # noqa: F401
+    from pyfiji.ij1 import window_manager, z_projector  # noqa: F401
 
     shown = []
     image_plus.show_listener = lambda imp: (

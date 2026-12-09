@@ -36,18 +36,24 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import duplicator_survey as ds                                       # noqa: E402
+import duplicator_survey as ds
 
-from pyfiji.ij1 import (composite_image, duplicator, generic_dialog,  # noqa: E402
-                        image_plus, image_processor, image_stack, macro)
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16  # noqa: E402
-from pyfiji.ij1.roi import RECTANGLE, Roi                            # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    composite_image,
+    duplicator,
+    generic_dialog,
+    image_plus,
+    image_processor,
+    image_stack,
+    macro,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16
+from pyfiji.ij1.window_manager import WindowManager
 
 REF = ds.read_reference(ds.REFERENCE)
 INTR = ds.read_reference(ds.INTERACTIVE)
-GROUPS = sorted({r["group"] for r in REF}) + ["intr"]
+GROUPS = [*sorted({r["group"] for r in REF}), "intr"]
 
 #: The sizes of the twelve windowless groups plus the modal one. Asserted rather than
 #: derived, because each number is what says a door was driven at all — see
@@ -237,9 +243,7 @@ def test_the_references_own_shape_is_asserted_and_not_only_its_cells():
     for path in (ds.REFERENCE, ds.INTERACTIVE):
         with open(path, encoding="utf-8", newline="") as fh:
             header = next(csv.reader(fh, delimiter="\t"))
-        assert header == list(ds.INPUT_COLUMNS[:5]) + ["in_md5", "intype", "inrange",
-                                                      "indims", "inroi", "inpal"] + \
-            list(ds.RESULT_COLUMNS[:-1]) + ["answer", "note"], path
+        assert header == [*list(ds.INPUT_COLUMNS[:5]), "in_md5", "intype", "inrange", "indims", "inroi", "inpal", *list(ds.RESULT_COLUMNS[:-1]), "answer", "note"], path
     # Every result column is *populated* on some row, or a column nobody fills is a column
     # nobody can disagree about — except the two that are `-` everywhere **by measurement**,
     # which the next test names and explains rather than excusing.
@@ -815,7 +819,7 @@ def test_the_only_absence_a_reference_row_reaches_refuses_by_name(world):
     assert {r["roi"] for r in refused} == {"poly"}
     imp = ds.make_image("g8")
     imp.roi = ds.ROIS["poly"]()
-    with pytest.raises(duplicator.UnclippableRoi, match="java.awt.geom.Area"):
+    with pytest.raises(duplicator.UnclippableRoi, match=r"java.awt.geom.Area"):
         duplicator.Duplicator().crop_roi(imp, imp.roi)
     # A rectangle hanging off the edge is the arithmetic case and does *not* refuse.
     imp.roi = ds.ROIS["rpart"]()

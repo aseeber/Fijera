@@ -48,13 +48,20 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
-import mechanism_reach as mr                                         # noqa: E402
+import command_survey as cs
+import mechanism_reach as mr
 
-from pyfiji.ij1 import (animator, executer, file_saver as fs_mod,     # noqa: E402
-                        gif_writer, image_plus as ip_mod, macro, median_cut, prefs,
-                        writer)
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    animator,
+    executer,
+    file_saver as fs_mod,
+    gif_writer,
+    image_plus as ip_mod,
+    macro,
+    median_cut,
+    prefs,
+    writer,
+)
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "plugin" / "GifWriter.java"

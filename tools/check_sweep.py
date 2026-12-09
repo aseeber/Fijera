@@ -540,15 +540,13 @@ def report(rows: list[dict]) -> str:
     out = ["EVERY --check IN THIS REPO, RUN -- declared beside measured (#196)", ""]
     out.append(f"  {len(rows)} tools in tools/*.py take --check, derived from the tree.")
     out.append("")
-    out.append("  %-24s %-10s %6s %7s  %s" % ("tool", "measured", "exit", "sec", "declared"))
+    out.append(f"  {'tool'!s:<24} {'measured'!s:<10} {'exit'!s:6} {'sec'!s:7}  {'declared'}")
     for row in sorted(rows, key=lambda r: (r["outcome"] == "green", r["tool"])):
         kind, why = marks.get(row["tool"], ("", ""))
         note = f"{kind}: {why}" if kind else ""
         loud = f"  <-- over {LOUD_SECONDS:.0f} s and not declared slow:" if (
             row["seconds"] >= LOUD_SECONDS and kind != "slow") else ""
-        out.append("  %-24s %-10s %6s %7s  %s%s"
-                   % (row["tool"], row["outcome"], row["exit"] if row["exit"] is not None
-                      else "-", row["seconds"], note[:70], loud))
+        out.append(f"  {row['tool']!s:<24} {row['outcome']!s:<10} {(row['exit'] if row['exit'] is not None else '-')!s:6} {row['seconds']!s:7}  {note[:70]}{loud}")
     out.append("")
     for name in sorted({r["outcome"] for r in rows}):
         names = [r["tool"] for r in rows if r["outcome"] == name]
@@ -583,11 +581,9 @@ def decline_census(rows: list[dict]) -> list[str]:
     out = [f"  COMPARISONS DECLINED BY THESE RUNS -- {len(fired)} of "
            f"{sum(len(e) for e in spec.values())} declared, over {len(spec)} tools (#228)"]
     for tool, tag in fired:
-        out.append(f"    ran, declined  %-22s %-12s %s"
-                   % (tool, tag, spec.get(tool, {}).get(tag, "(undeclared)")[:78]))
+        out.append(f"    ran, declined  {tool!s:<22} {tag!s:<12} {spec.get(tool, {}).get(tag, '(undeclared)')[:78]}")
     for tool, tag in silent:
-        out.append(f"    declared only  %-22s %-12s %s"
-                   % (tool, tag, spec[tool][tag][:78]))
+        out.append(f"    declared only  {tool!s:<22} {tag!s:<12} {spec[tool][tag][:78]}")
     out.append("    an omission, not a pass -- samples_survey's wording, and the definition: a "
                "comparison")
     out.append("    this run could have made and did not, naming what would restore it.")

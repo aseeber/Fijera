@@ -10,7 +10,6 @@ import pytest
 from pyfiji.ij1 import colors, interpreter, prefs, roi_manager
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.roi import LINE, OVAL, POLYGON, RECTANGLE, Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 

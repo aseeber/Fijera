@@ -26,15 +26,12 @@ from pyfiji.ij1 import (
     roi_decoder,
     roi_manager,
     selection,
-    shape_roi,
     undo,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.roi_manager import RoiManagerWindow
 from tools import command_survey as cs
-
 
 CLUSTER_A_ROWS = {
     "Add to Manager": "add",
@@ -315,7 +312,7 @@ def test_convex_hull_concave_polygon_and_polyline_and_line_rejection(clean_env):
     assert hull.type == roi_module.POLYGON
     assert hull.sub_pixel is True
     assert len(hull.xs) == 5
-    assert (30.0, 30.0) not in set(zip(hull.xs, hull.ys))
+    assert (30.0, 30.0) not in set(zip(hull.xs, hull.ys, strict=False))
     assert hull.stroke_color == (0, 255, 0)
     assert hull.stroke_width == 3.0
 
@@ -387,7 +384,7 @@ def test_make_inverse_complement_and_double_inversion_across_area_types(clean_en
             False,
         ),
     ]
-    for orig, supports_roundtrip in rois:
+    for orig, _supports_roundtrip in rois:
         orig.stroke_color = (10, 20, 30)
         imp.roi = orig
         orig_mask = _full_image_mask(imp, orig)

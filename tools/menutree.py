@@ -147,7 +147,6 @@ import csv
 import ctypes as C
 import ctypes.wintypes as W
 import difflib
-import io
 import os
 import pathlib
 import sys
@@ -156,13 +155,30 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from menupopup import (DROPDOWN_DONE, DROPDOWN_MARKER, MENUITEMINFOW,  # noqa: E402
-                       MFT_SEPARATOR, MIIM_SUBMENU, MIIM_TYPE, MN_CANCELMENUS,
-                       MN_GETHMENU, cancel_open_menus, client_rect, find_frame,
-                       monitor_rect, open_fiji_dropdown, open_hierarchy,
-                       open_popups, park_frame, rect_tuple, u32, window_rect)
-from pyfiji import fiji_menubar                                     # noqa: E402
-from pyfiji.ij1 import menus                                        # noqa: E402
+from menupopup import (
+    DROPDOWN_DONE,
+    DROPDOWN_MARKER,
+    MENUITEMINFOW,
+    MFT_SEPARATOR,
+    MIIM_SUBMENU,
+    MIIM_TYPE,
+    MN_CANCELMENUS,
+    MN_GETHMENU,
+    cancel_open_menus,
+    client_rect,
+    find_frame,
+    monitor_rect,
+    open_fiji_dropdown,
+    open_hierarchy,
+    open_popups,
+    park_frame,
+    rect_tuple,
+    u32,
+    window_rect,
+)
+
+from pyfiji import fiji_menubar
+from pyfiji.ij1 import menus
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`.
@@ -335,7 +351,7 @@ def nested_inventory(path=INVENTORY):
     roots = [{"kind": "submenu", "label": label, "accel": "", "items": []}
              for label in BAR_LABELS]
     stack = {}
-    for row in csv.DictReader(io.open(path, encoding="utf-8"), delimiter="\t"):
+    for row in csv.DictReader(open(path, encoding="utf-8"), delimiter="\t"):
         if row["menu"] == "<popup>":
             continue
         depth = int(row["depth"])
@@ -513,7 +529,7 @@ def live_recent_rows(rows):
     if live is None or len(live.items) != len(rows):
         return rows
     return [(idx, kind, item.label, accel)
-            for (idx, kind, _, accel), item in zip(rows, live.items)]
+            for (idx, kind, _, accel), item in zip(rows, live.items, strict=False)]
 
 
 def predict(tree, screen_height=None):
@@ -851,7 +867,7 @@ def measure(tree=None, out=sys.stdout, timeout=CLICK_TIMEOUT):
     hmenus = bar_hmenus(hwnd)
     result = dict(state, gesture=CLICKED, popups={}, lost=[])
     print("\nFiji's menu bar:", file=out)
-    for label, r in zip(BAR_LABELS, items):
+    for label, r in zip(BAR_LABELS, items, strict=False):
         print(f"  {label:9} {r}  w={r[2] - r[0]} h={r[3] - r[1]}", file=out)
     print(f"\nOpen each menu in turn and then LEAVE THE MOUSE ALONE — every submenu "
           f"under it\nis walked by message, which takes a few seconds. Escape between "
@@ -898,7 +914,7 @@ def measure(tree=None, out=sys.stdout, timeout=CLICK_TIMEOUT):
         deadline = time.time() + timeout
         while open_popups(minimum=8):
             time.sleep(0.1)
-    with io.open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:   # lets Fiji halt(0)
+    with open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:   # lets Fiji halt(0)
         fh.write("done\n")
     return result
 
@@ -990,7 +1006,7 @@ def drive(tree=None, out=sys.stdout, timeout=CLICK_TIMEOUT):
         return drive_rounds(hwnd, hmenu, bar_hmenus(hwnd), tree, out)
     finally:
         cancel_open_menus()
-        with io.open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:  # lets Fiji halt(0)
+        with open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:  # lets Fiji halt(0)
             fh.write("done\n")
 
 
@@ -1008,7 +1024,7 @@ def drive_rounds(hwnd, hmenu, hmenus, tree, out):
     items, monitor = state["items"], state["monitor"]
     result = dict(state, gesture=DRIVEN, popups={}, lost=[])
     print("\nFiji's menu bar:", file=out)
-    for label, r in zip(BAR_LABELS, items):
+    for label, r in zip(BAR_LABELS, items, strict=False):
         print(f"  {label:9} {r}  w={r[2] - r[0]} h={r[3] - r[1]}", file=out)
     print(f"\nOpening all {len(BAR_LABELS)} drop-downs by message. Nobody need touch "
           f"anything.", file=out, flush=True)
@@ -1098,7 +1114,7 @@ def drive_parks(tree=None, out=sys.stdout, timeout=CLICK_TIMEOUT, parks=PARKS,
     finally:
         cancel_open_menus()
         park_frame(hwnd, *was[:2])          # leave it where the launch put it
-        with io.open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:  # lets Fiji halt(0)
+        with open(DROPDOWN_DONE, "w", encoding="utf-8") as fh:  # lets Fiji halt(0)
             fh.write("done\n")
     return rounds
 
@@ -1164,8 +1180,8 @@ def write_reference(measured, tree, paths, geometry=GEOMETRY, rows_path=ROWS,
     prefix = () if park is None else (park,)
     named = () if park is None else ("park",)
     mode = "a" if append else "w"
-    with io.open(geometry, mode, encoding="utf-8", newline="\n") as gh, \
-            io.open(rows_path, mode, encoding="utf-8", newline="\n") as rh:
+    with open(geometry, mode, encoding="utf-8", newline="\n") as gh, \
+            open(rows_path, mode, encoding="utf-8", newline="\n") as rh:
         if not append:
             gh.write("\t".join(named + GEOMETRY_COLUMNS) + "\n")
             rh.write("\t".join(named + ROW_COLUMNS) + "\n")
@@ -1190,8 +1206,7 @@ def write_reference(measured, tree, paths, geometry=GEOMETRY, rows_path=ROWS,
         for index_path in sorted(lost, key=lambda p: [int(x) for x in p.split(".")]):
             gh.write("\t".join([*prefix, index_path, paths.get(index_path, "?"),
                                 f"NOT REACHED: {lost[index_path]}",
-                                str(index_path.count(".") + 1)]
-                               + ["-"] * (len(GEOMETRY_COLUMNS) - 4)) + "\n")
+                                str(index_path.count(".") + 1), *(["-"] * (len(GEOMETRY_COLUMNS) - 4))]) + "\n")
     print(f"wrote {geometry} ({len(order)} popups measured, {len(lost)} NOT reached) "
           f"and {rows_path}{'' if park is None else f'   park {park}'}", file=out)
     write_bar(measured, path=bar_path, out=out, park=park, append=append)
@@ -1220,7 +1235,7 @@ def write_bar(measured, path=BAR, out=sys.stdout, park=None, append=False):
     gesture = measured.get("gesture", CLICKED)
     prefix = () if park is None else (park,)
     named = () if park is None else ("park",)
-    with io.open(path, "a" if append else "w", encoding="utf-8", newline="\n") as fh:
+    with open(path, "a" if append else "w", encoding="utf-8", newline="\n") as fh:
         if not append:
             fh.write("\t".join(named + columns) + "\n")
         for kind, which, rect in (("frame", "-", measured["frame"]),
@@ -1267,7 +1282,7 @@ def read_reference(geometry=GEOMETRY, rows_path=ROWS, tree=None):
     popups and report on 115.
     """
     popups, unreached = {}, {}
-    for r in csv.DictReader(io.open(geometry, encoding="utf-8"), delimiter="\t"):
+    for r in csv.DictReader(open(geometry, encoding="utf-8"), delimiter="\t"):
         (unreached if r["join"].startswith("NOT REACHED") else popups)[
             r["index_path"]] = r
     for index_path in (tree or ()):
@@ -1275,7 +1290,7 @@ def read_reference(geometry=GEOMETRY, rows_path=ROWS, tree=None):
             unreached[index_path] = {"index_path": index_path, "path": "?",
                                      "join": ABSENT_FROM_THE_REFERENCE}
     rows = {}
-    for r in csv.DictReader(io.open(rows_path, encoding="utf-8"), delimiter="\t"):
+    for r in csv.DictReader(open(rows_path, encoding="utf-8"), delimiter="\t"):
         rows.setdefault(r["index_path"], []).append(r)
     return popups, rows, unreached
 
@@ -1289,13 +1304,13 @@ def read_parked_reference(geometry=PARKED_GEOMETRY, rows_path=PARKED_ROWS, tree=
     the one that has to reproduce the driven reference.
     """
     by_park = {}
-    for r in csv.DictReader(io.open(geometry, encoding="utf-8"), delimiter="\t"):
+    for r in csv.DictReader(open(geometry, encoding="utf-8"), delimiter="\t"):
         popups, _rows, unreached = by_park.setdefault(r["park"], ({}, {}, {}))
         (unreached if r["join"].startswith("NOT REACHED") else popups)[
             r["index_path"]] = r
-    for r in csv.DictReader(io.open(rows_path, encoding="utf-8"), delimiter="\t"):
+    for r in csv.DictReader(open(rows_path, encoding="utf-8"), delimiter="\t"):
         by_park[r["park"]][1].setdefault(r["index_path"], []).append(r)
-    for park, (popups, _rows, unreached) in by_park.items():
+    for _park, (popups, _rows, unreached) in by_park.items():
         for index_path in (tree or ()):
             if index_path not in popups and index_path not in unreached:
                 unreached[index_path] = {"index_path": index_path, "path": "?",
@@ -1438,7 +1453,7 @@ def origin_arms(parent, item, size, screen):
     """
     got = fiji_menubar.submenu_origin(parent, item, size, screen)
     arms = []
-    for coordinate, axis in zip(got, origin_formulas(parent, item, size, screen)):
+    for coordinate, axis in zip(got, origin_formulas(parent, item, size, screen), strict=False):
         hits = [name for name, value in axis.items() if value == coordinate]
         arms.append(hits[0] if len(hits) == 1 else "ambiguous")
     return tuple(arms)
@@ -1546,7 +1561,7 @@ def print_census(census, discriminating, tightest, out=sys.stdout, subjects=None
     cell closed on one side and open on the other.
     """
     for axis, all_arms in ((0, ORIGIN_X_ARMS), (1, ORIGIN_Y_ARMS)):
-        for arm in all_arms + ("ambiguous",):
+        for arm in (*all_arms, "ambiguous",):
             got = sum(n for arms, n in census.items() if arms[axis] == arm)
             alone = discriminating.get((axis, arm), 0)
             print(f"  {'xy'[axis]}  {arm:15} {got:4d} reached, {alone:4d} discriminating"
@@ -1982,7 +1997,7 @@ def report_check(paths, tree=None, out=sys.stdout, geometry=GEOMETRY, rows_path=
     if predicted is None:
         predicted = predict(tree, 1440) if tree else {}
     stale = expired(popups, predicted, paths)
-    for index_path, why in stale.items():
+    for _index_path, why in stale.items():
         print(f"  EXPIRED, so not compared: {why}", file=out)
     _win, mine, mine_paths = pyfiji_popups() if pyfiji is None else pyfiji
     ref_paths = {k: (popups[k]["path"] if popups[k]["path"] != "?" else paths.get(k, k))
@@ -2040,7 +2055,7 @@ def report_check(paths, tree=None, out=sys.stdout, geometry=GEOMETRY, rows_path=
             # The excuse did not apply, so nothing is dropped: a popup whose row count already
             # agrees is compared whole, outgrown submenus included, rather than compared short.
             kept = ours
-        for r, q in zip(theirs, kept):
+        for r, q in zip(theirs, kept, strict=False):
             if (int(r["w"]), int(r["h"])) != (q.width(), q.height()):
                 row_bad.append((name, f"row {r['idx']} {r['w']}x{r['h']} against "
                                       f"{q.width()}x{q.height()}"))

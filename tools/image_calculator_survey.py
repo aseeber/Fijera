@@ -82,9 +82,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from pyfiji.ij1 import (color_processor, image_calculator,   # noqa: E402
-                        image_plus, prefs)
-from pyfiji.ij1.image_plus import ImagePlus                  # noqa: E402
+from pyfiji.ij1 import color_processor, image_calculator, image_plus, prefs
+from pyfiji.ij1.image_plus import ImagePlus
 
 REPO = Path(__file__).resolve().parent.parent
 SYNTH = REPO / "build" / "image-calculator-synth"
@@ -418,18 +417,18 @@ def compare(rows=None):
         try:
             res = image_calculator.run(img1, img2, row["options"])
             cells = _result_cells(res, img1)
-        except Exception as exc:                                # noqa: BLE001
+        except Exception as exc:
             cells = {"outcome": "THREW", "note": f"{type(exc).__name__}: {exc}"}
         for column in RESULT_COLUMNS:
             theirs = row[column]
             ours = cells.get(column, "-")
             if column == "probes" and theirs != "-" and ours != "-":
-                pairs = zip(_parse_probes(theirs), ours)
+                pairs = zip(_parse_probes(theirs), ours, strict=False)
                 if all(_same_probe(o, t) for t, o in pairs):
                     continue
                 ours = " ".join(
                     "-" if v is None else f"{x},{y}:{v}"
-                    for (x, y), v in zip(PROBES, ours))
+                    for (x, y), v in zip(PROBES, ours, strict=False))
             elif theirs == ours:
                 continue
             findings.append((i, row["img1"], row["img2"], row["options"], column,

@@ -139,8 +139,8 @@ import math
 import numpy as np
 
 from pyfiji.ij1 import plugin_filter
-from pyfiji.ij1.shortfall import NotTranscribed as _CommandNotTranscribed
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, NO_THRESHOLD
+from pyfiji.ij1.shortfall import NotTranscribed as _CommandNotTranscribed
 
 #: `Double.MAX_VALUE`, `makeGaussianKernel`'s seed for the edge-correction slope
 #: (`:527`). A sentinel rather than a bound: the first candidate always beats it.

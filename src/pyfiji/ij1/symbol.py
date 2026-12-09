@@ -26,7 +26,7 @@ class Symbol:
     which is exactly what `Tokenizer.addToken:183`'s `new Symbol(tokenValue)` leaves.
     """
 
-    __slots__ = ("type", "value", "str")
+    __slots__ = ("str", "type", "value")
 
     def __init__(self, token: int = 0, string: str | None = None, *, value: float = 0.0):
         self.type = token & 0xFFFF                                    # :10

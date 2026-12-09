@@ -29,7 +29,6 @@ toolbar's right edge in `tests/test_drag_and_drop.py`.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
@@ -39,12 +38,14 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import avi_reader_survey as ars                                      # noqa: E402
-import avi_writer_survey as aws                                      # noqa: E402
+import avi_reader_survey as ars
+import avi_writer_survey as aws
 
-from pyfiji.ij1 import avi_reader as ar                              # noqa: E402
-from pyfiji.ij1 import executer                                      # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    avi_reader as ar,
+    executer,
+)
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 REFERENCE = ars.read_reference()
@@ -53,13 +54,13 @@ SPECIMENS = ars.SPECIMENS
 JAVA = REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "plugin" / "AVI_Reader.java"
 
 ROW_KEYS = [r["case"] for r in REFERENCE]
-ROWS = {k: r for k, r in zip(ROW_KEYS, REFERENCE)}
+ROWS = {k: r for k, r in zip(ROW_KEYS, REFERENCE, strict=False)}
 GATED = [k for k in ROW_KEYS if ars.GATED_ARMS.get(ROWS[k]["gated"]) is not None]
 UNGATED = [k for k in ROW_KEYS if k not in GATED]
 
 
 def java_line(n: int) -> str:
-    return io.open(JAVA, encoding="utf-8", newline="").read().splitlines()[n - 1].strip()
+    return open(JAVA, encoding="utf-8", newline="").read().splitlines()[n - 1].strip()
 
 
 # ---------------------------------------------------------------- the reference
@@ -420,7 +421,7 @@ def test_every_four_character_code_is_the_int_ij1_spells_in_hex():
     """
     import re
 
-    source = io.open(JAVA, encoding="utf-8", newline="").read()
+    source = open(JAVA, encoding="utf-8", newline="").read()
     pattern = re.compile(
         r"private final static int\s+(\w+)\s*=\s*(0x[0-9a-fA-F]+);\s*//'(.{4})'")
     pairs = pattern.findall(source)
@@ -446,7 +447,7 @@ def test_the_classs_shape_is_what_this_module_transcribes():
     because nothing can reach it, and the `raInputStream` inner class is the MJPG Huffman
     splice that only `readCompressedFrame` builds.
     """
-    source = io.open(JAVA, encoding="utf-8", newline="").read()
+    source = open(JAVA, encoding="utf-8", newline="").read()
     ported = ("run", "showDialog", "makeStack", "readAVI", "openAndReadHeader", "readAVIX",
               "findFourccAndRead", "findFourccAndSkip", "readContents", "readAviHeader",
               "readStreamHeader", "readOldFrameIndex", "readBitMapInfo", "readMovieData",
@@ -485,7 +486,7 @@ def test_every_reader_state_column_names_an_attribute_that_exists():
     for column, attribute in ars._STATE_COLUMNS.items():
         assert column in ars.ANSWERS, column
         assert hasattr(reader, attribute), (column, attribute)
-    header = io.open(ars.REFERENCE, encoding="utf-8").readline().rstrip("\n").split("\t")
+    header = open(ars.REFERENCE, encoding="utf-8").readline().rstrip("\n").split("\t")
     for column in ars._STATE_COLUMNS:
         assert column in header, column
 
@@ -515,7 +516,7 @@ def test_the_oracle_measured_ij1_rather_than_this_machine():
 RUN = ars.read_run_reference()
 RUN_ENV = ars.read_run_env()
 RUN_KEYS = [f"{r['case']}/{r['virtual']}" for r in RUN]
-RUN_ROWS = {k: r for k, r in zip(RUN_KEYS, RUN)}
+RUN_ROWS = {k: r for k, r in zip(RUN_KEYS, RUN, strict=False)}
 RUN_DRIVEN = [k for k in RUN_KEYS
               if RUN_ROWS[k]["outcome"] != "SKIPPED"
               and ars.GATED_ARMS.get(RUN_ROWS[k]["gated"]) is None]

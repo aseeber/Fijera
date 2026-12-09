@@ -85,8 +85,8 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import fiji_locks  # noqa: E402
-import fixture  # noqa: E402
+import fiji_locks
+import fixture
 
 REPO = fiji_locks.REPO
 FIJI = fiji_locks.FIJI
@@ -488,7 +488,7 @@ def retake() -> list[str]:
     """Run each `technique-free` instrument under `jjs` and compare, one JVM per instrument."""
     have = committed()
     scripts: dict[str, str] = {}
-    for base, (rel, outdir) in RETAKEN.items():
+    for _base, (rel, outdir) in RETAKEN.items():
         scripts[rel] = outdir
     findings = []
     for rel, outdir in sorted(scripts.items()):
@@ -627,7 +627,7 @@ def sweep_one(rel: str, have: dict[str, pathlib.Path],
                            f"matched: {', '.join(kinds[:4])}")
     if unmatched:
         return "partial", (f"{len(matched)} of {len(tables)} reproduced; "
-                           f"{', '.join(f'{b} {k}' for b, k in zip(unmatched, kinds))[:120]}")
+                           f"{', '.join(f'{b} {k}' for b, k in zip(unmatched, kinds, strict=False))[:120]}")
     return "reproduced", f"all {len(matched)} identical"
 
 
@@ -682,7 +682,7 @@ def read_sweep() -> list[tuple[str, ...]]:
 
 
 def write_sweep(rows: list[tuple[str, str, str]]) -> None:
-    SWEEP.write_text("\n".join(["instrument\toutcome\tdetail"] + ["\t".join(r) for r in rows])
+    SWEEP.write_text("\n".join(["instrument\toutcome\tdetail", *["\t".join(r) for r in rows]])
                      + "\n", encoding="utf-8")
 
 
@@ -985,7 +985,7 @@ def sweep_freshness(swept: list[tuple[str, ...]] | None = None,
 
     used: set[str] = set()
     for row in swept:
-        rel, outcome, detail = (list(row) + ["", "", ""])[:3]
+        rel, outcome, detail = ([*list(row), "", "", ""])[:3]
         used.add(outcome)
         tables = owned.get(rel, [])
         if outcome not in vocabulary:
@@ -1050,7 +1050,7 @@ def fresh_coverage(swept: list[tuple[str, ...]] | None = None,
     owned = owned_tables() if owned is None else owned
     out = {"rows": len(swept), "decided": 0, "counted": 0, "cited": 0, "uncorroborated": 0}
     for row in swept:
-        rel, outcome, detail = (list(row) + ["", "", ""])[:3]
+        rel, outcome, detail = ([*list(row), "", "", ""])[:3]
         seen = False
         if (REPO / rel).exists() and decided_offline(rel) is not None:
             out["decided"] += 1
@@ -1095,7 +1095,7 @@ def _citation_findings(rel: str, detail: str) -> list[str]:
                    f"of line {line} is a line of a file nothing else has")
     lines = src.splitlines()
     if line > len(lines):
-        return bad + [f"cite: {rel}'s detail cites tools/{name}:{line} and the file has "
+        return [*bad, f"cite: {rel}'s detail cites tools/{name}:{line} and the file has "
                       f"{len(lines)} lines"]
     where = statement_at(lines, line - 1)
     call = NO_SUCH_FUNCTION.search(detail)
@@ -1143,8 +1143,7 @@ def read_reference() -> list[tuple[str, ...]]:
 
 def write() -> None:
     body = rows() + digests()
-    REFERENCE.write_text("\n".join(["table\tverdict\twitness\tnamed_by"]
-                                   + ["\t".join(r) for r in body]) + "\n", encoding="utf-8")
+    REFERENCE.write_text("\n".join(["table\tverdict\twitness\tnamed_by", *["\t".join(r) for r in body]]) + "\n", encoding="utf-8")
 
 
 def compare() -> list[str]:

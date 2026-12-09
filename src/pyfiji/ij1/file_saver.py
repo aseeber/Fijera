@@ -104,17 +104,30 @@ import os
 
 import numpy as np
 
-from pyfiji.ij1 import (analyzer, bmp_writer, composite_image, file_info as fi_mod,
-                        fits_writer, gif_writer, image_writer, jpeg_writer, lut as lut_mod,
-                        png_writer, pnm_writer, prefs, roi_encoder, text_encoder,
-                        tiff_encoder, zip_output_stream)
-from pyfiji.ij1.save_dialog import SaveDialog
+from pyfiji.ij1 import (
+    analyzer,
+    bmp_writer,
+    composite_image,
+    file_info as fi_mod,
+    fits_writer,
+    gif_writer,
+    image_writer,
+    jpeg_writer,
+    lut as lut_mod,
+    png_writer,
+    pnm_writer,
+    prefs,
+    roi_encoder,
+    text_encoder,
+    tiff_encoder,
+    zip_output_stream,
+)
 from pyfiji.ij1.calibration import CUSTOM
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, java_double_string
 from pyfiji.ij1.image_stack import stack_of
 from pyfiji.ij1.measurements import SCIENTIFIC_NOTATION
-from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
-                                   java_double_string)
+from pyfiji.ij1.save_dialog import SaveDialog
 
 #: `FileSaver.java:22` — the `BufferedOutputStream` buffer, 32 K by default and settable
 #: through `setBufferSize` (`:839-842`, floor 2048). Kept because the floor is a real

@@ -498,11 +498,27 @@ tool, and not the asset it publishes.
 
 It follows from the question the proxy asks. A clause verdict is *did this append run while the
 tool's own test module ran?*, so with no module there is nothing to run and a seam records
-nothing. That is **measured, not predicted**: `NO_TEST_MODULE` names the two tools that have had
+nothing. That was **measured, not predicted**: `NO_TEST_MODULE` named the two tools that had had
 a seam and no test module since they were written, they hold **7 enumerable clauses** between
-them, and those seven have returned **no verdict, ever**. A seam on the other 21 moves them from
+them, and those seven had returned **no verdict, ever**. A seam on the other 21 moves them from
 one opaque count into that one. What those 21 are owed is a test module, and `NO_TEST_FIRST`
 counts them as blocked rather than as ruled safe.
+
+**Both queues are empty as of #214's close, and the emptying is the ruling working rather than
+being relaxed.** The six tools in `SEAM_OWED` grew a tagged `findings()` whose pinned populations
+are all injectable arguments, with a fault-planting test per tag; the two in `NO_TEST_MODULE` —
+`cell_reproducibility` and `ij_fixture` — gained the half that was actually owed, a test module
+importing the tool **in-process** under its bare stem. All eight came back at **0 never-firing
+clauses on the first run**, which is the only thing that has ever paid this debt down. Two of the
+six are the shape the ticket predicted would be expensive: `claim_audit` already had a `report()`
+whose twenty prose `out.append` lines and an `audit()` appending `Finding` *objects* each sat one
+rename away from the seam, and `class_census` and `jdk_decoders` each had a `check()` already —
+renaming any of them would have minted dozens of clauses nothing could plant, so each kept its
+name and a narrow `findings()` was added beside it. That is `settle_and_sweep.sections()`'s
+precedent, taken again rather than re-argued. The residue the ruling was *about* is untouched:
+21 `--check` tools still have neither a seam nor a pair, and `NO_TEST_FIRST` still counts 21.
+Both tuples stay pinned, because an entry in either is still a finding — the clause tests plant
+one synthetically for exactly that reason.
 
 **The alternative to name, because it is the one the ticket itself proposed**, is *a tool grows a
 seam iff some other thing reads its committed asset* — derivable, greppable, and the same move

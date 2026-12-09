@@ -39,7 +39,6 @@ time. The spans are taken apart with `split` rather than written, which is why
 from __future__ import annotations
 
 import importlib
-import io
 import pathlib
 import re
 import sys
@@ -47,16 +46,21 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import writer_survey as survey                                      # noqa: E402
+import writer_survey as survey
 
-from pyfiji.ij1 import executer, file_saver, plugin_filter, writer   # noqa: E402
-from pyfiji.ij1 import save_dialog as sd_module                      # noqa: E402
-from pyfiji.ij1.file_saver import FileSaver                          # noqa: E402
-from pyfiji.ij1.ij import IJ                                        # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    file_saver,
+    plugin_filter,
+    save_dialog as sd_module,
+    writer,
+)
+from pyfiji.ij1.file_saver import FileSaver
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
+import command_survey as cs
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -67,7 +71,7 @@ needs_tree = pytest.mark.skipif(
 
 
 def java(relative):
-    return io.open(IJ1 / relative, encoding="utf-8", errors="replace").read()
+    return open(IJ1 / relative, encoding="utf-8", errors="replace").read()
 
 
 def lines_of(text, span):
@@ -264,7 +268,7 @@ def test_every_other_arm_reaches_the_chooser_and_stops_for_want_of_a_dialog(arg)
     the difference is visible in the sentence: it names an installer, not a class.
     """
     assert "ij.io." + "SaveDialog" not in dict(cs.MECHANISM_NAMES)
-    with pytest.raises(NotTranscribed, match="ui/save_dialog.install"):
+    with pytest.raises(NotTranscribed, match=r"ui/save_dialog\.install"):
         getattr(FileSaver(survey.build("g8")), writer.ARGUMENTS[arg])()
 
 
@@ -368,7 +372,7 @@ def test_the_type_and_extension_pyfiji_hands_the_chooser_are_the_ones_in_the_tre
     are still read out of the `getPath(...)` call in the arm's own span; nine are literals and
     the two that are not are checked as the expressions they are.
     """
-    method, span, _beyond = writer.DIALOG_ARMS[arg]
+    _method, span, _beyond = writer.DIALOG_ARMS[arg]
     source = lines_of(java("io/FileSaver.java"), span)
     call = re.search(r'getPath\(([^;]*)\)', source).group(1)
 
@@ -443,7 +447,7 @@ def test_the_eleven_labels_are_the_props_files_own_spelling():
     table for the same reason: `save07` and `save08` really do carry trailing spaces, and a
     slice by prefix would have taken them.
     """
-    props = io.open(ROOT / "src" / "pyfiji" / "ij1" / "IJ_Props.txt",
+    props = open(ROOT / "src" / "pyfiji" / "ij1" / "IJ_Props.txt",
                     encoding="utf-8").read()
     for arg, label in writer.LABELS.items():
         assert f'"{label}",ij.plugin.filter.Writer("{arg}")' in props

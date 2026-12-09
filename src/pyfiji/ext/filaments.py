@@ -19,11 +19,12 @@ Implemented in 100% pure NumPy and Python stdlib (no SciPy, scikit-image, or PyS
 """
 from __future__ import annotations
 
+import heapq
+import itertools
+import math
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
-import heapq
-import math
 from typing import Any
 
 import numpy as np
@@ -34,14 +35,14 @@ from pyfiji.ij1.results_table import ResultsTable
 __all__ = [
     "SkeletonBranch",
     "SkeletonGraph",
+    "analyze_skeleton",
+    "frangi_vesselness",
     "hessian_eigenvalues_2d",
     "hessian_eigenvalues_3d",
-    "frangi_vesselness",
-    "tubeness_filter",
-    "skeletonize_2d",
-    "analyze_skeleton",
     "skeleton_to_results_table",
+    "skeletonize_2d",
     "trace_filament",
+    "tubeness_filter",
 ]
 
 _EPS = 1e-12
@@ -682,9 +683,9 @@ def _shortest_path_in_cluster(
         for nb in _neighbors_8(cy, cx, sk):
             if nb in cluster and nb not in visited:
                 if nb == dst:
-                    return path + [nb]
+                    return [*path, nb]
                 visited.add(nb)
-                queue.append(path + [nb])
+                queue.append([*path, nb])
     return [src, dst]
 
 
@@ -696,7 +697,7 @@ def _build_branch(
 ) -> SkeletonBranch:
     """Construct a :class:`SkeletonBranch` with geodesic/Euclidean lengths and tortuosity."""
     geodesic = 0.0
-    for (y0, x0), (y1, x1) in zip(path[:-1], path[1:]):
+    for (y0, x0), (y1, x1) in itertools.pairwise(path):
         step = _SQRT2 if (y0 != y1 and x0 != x1) else 1.0
         geodesic += step * pixel_size
     sy, sx = path[0]
@@ -761,7 +762,7 @@ def analyze_skeleton(
     seen_tree: set[tuple[int, int]] = set()
     n_trees = 0
     fg_ys, fg_xs = np.where(sk)
-    for y, x in zip(fg_ys.tolist(), fg_xs.tolist()):
+    for y, x in zip(fg_ys.tolist(), fg_xs.tolist(), strict=False):
         pt = (y, x)
         if pt in seen_tree:
             continue
@@ -776,11 +777,11 @@ def analyze_skeleton(
                     q.append(nb)
 
     ep_ys, ep_xs = np.where(sk & (deg_arr == 1))
-    endpoints = sorted((int(y), int(x)) for y, x in zip(ep_ys.tolist(), ep_xs.tolist()))
+    endpoints = sorted((int(y), int(x)) for y, x in zip(ep_ys.tolist(), ep_xs.tolist(), strict=False))
     ep_set = set(endpoints)
 
     jp_ys, jp_xs = np.where(sk & (deg_arr >= 3))
-    junc_pixels = {(int(y), int(x)) for y, x in zip(jp_ys.tolist(), jp_xs.tolist())}
+    junc_pixels = {(int(y), int(x)) for y, x in zip(jp_ys.tolist(), jp_xs.tolist(), strict=False)}
 
     # Collapse 8-connected clusters of degree >= 3 pixels into single junction nodes.
     junc_cluster_id: dict[tuple[int, int], int] = {}
@@ -834,7 +835,7 @@ def analyze_skeleton(
             cid = junc_cluster_id[nbr]
             rep = junc_reps[cid]
             tail = _shortest_path_in_cluster(junc_clusters[cid], nbr, rep, sk)
-            branches.append(_build_branch([ep] + tail, px_size, is_loop=False))
+            branches.append(_build_branch([ep, *tail], px_size, is_loop=False))
             continue
         if nbr in deg2_visited:
             continue
@@ -877,7 +878,7 @@ def analyze_skeleton(
                 ):
                     continue
                 head = _shortest_path_in_cluster(comp, rep, q_px, sk)
-                path = head + [nbr]
+                path = [*head, nbr]
                 deg2_visited.add(nbr)
                 prev, cur = q_px, nbr
                 while True:
@@ -906,7 +907,7 @@ def analyze_skeleton(
 
     # 3. Trace isolated closed loops (components with all pixels degree 2).
     d2_ys, d2_xs = np.where(sk & (deg_arr == 2))
-    all_deg2 = sorted((int(y), int(x)) for y, x in zip(d2_ys.tolist(), d2_xs.tolist()))
+    all_deg2 = sorted((int(y), int(x)) for y, x in zip(d2_ys.tolist(), d2_xs.tolist(), strict=False))
     for start_px in all_deg2:
         if start_px in deg2_visited:
             continue

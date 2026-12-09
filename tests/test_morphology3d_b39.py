@@ -12,7 +12,7 @@ import pytest
 from pyfiji import api
 from pyfiji.ext import analysis3d, morphology3d
 from pyfiji.ij1.calibration import Calibration
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, GRAY32, GRAY8, ArrayPlanes, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ArrayPlanes, ImagePlus
 from pyfiji.ij1.lut import grayscale
 from pyfiji.ij1.results_table import ResultsTable
 

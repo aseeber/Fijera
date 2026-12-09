@@ -9,13 +9,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from pyfiji.ij1 import directory_chooser as _ij1_dc
-from pyfiji.ij1 import file_saver as _ij1_fs
-from pyfiji.ij1 import open_dialog as _ij1_od
-from pyfiji.ij1 import opener as _ij1_opener
-from pyfiji.ij1 import save_dialog as _ij1_sd
-
 from ij._wrap import _Wrapper, unwrap, wrap_imp
+from pyfiji.ij1 import (
+    directory_chooser as _ij1_dc,
+    file_saver as _ij1_fs,
+    open_dialog as _ij1_od,
+    opener as _ij1_opener,
+    save_dialog as _ij1_sd,
+)
 
 
 class Opener:

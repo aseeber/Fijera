@@ -16,7 +16,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 
-from pyfiji.ij1 import (  # noqa: E402
+from pyfiji.ij1 import (
     analyzer,
     calibration,
     gel_analyzer,
@@ -33,14 +33,14 @@ from pyfiji.ij1 import (  # noqa: E402
     roi as roi_module,
     toolbar,
 )
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ImagePlus  # noqa: E402
-from pyfiji.ij1.image_processor import Plane  # noqa: E402
-from pyfiji.ij1.plugin_filter import DONE  # noqa: E402
-from pyfiji.ij1.plugin_filter_runner import PlugInFilterRunner  # noqa: E402
-from pyfiji.ij1.results_table import ResultsTable  # noqa: E402
-from pyfiji.ij1.roi import Roi  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
+from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.plugin_filter import DONE
+from pyfiji.ij1.plugin_filter_runner import PlugInFilterRunner
+from pyfiji.ij1.results_table import ResultsTable
+from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.window_manager import WindowManager
 
 WAYFINDER = ROOT / "docs" / "wayfinder"
 

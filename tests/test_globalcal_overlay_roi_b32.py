@@ -32,7 +32,6 @@ from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ImagePlus
 from pyfiji.ij1.roi import FREELINE, LINE, OVAL, POINT, POLYGON, POLYLINE, Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 WORKTREE_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -341,9 +340,9 @@ def test_overlay_commands_list_rois_sixteen_columns(monkeypatch):
     ]
     assert headings == expected
     assert win.panel.get_line_count() == 3
-    row0 = dict(zip(expected, win.panel.get_line(0).split("\t")[1:]))
-    row1 = dict(zip(expected, win.panel.get_line(1).split("\t")[1:]))
-    row2 = dict(zip(expected, win.panel.get_line(2).split("\t")[1:]))
+    row0 = dict(zip(expected, win.panel.get_line(0).split("\t")[1:], strict=False))
+    row1 = dict(zip(expected, win.panel.get_line(1).split("\t")[1:], strict=False))
+    row2 = dict(zip(expected, win.panel.get_line(2).split("\t")[1:], strict=False))
     assert row0["Name"] == "box" and row0["Type"] == "Rectangle"
     assert row0["Group"] == "2" and row0["LWidth"] == "1.5"
     assert row1["Type"] == "Point" and row1["X"] == "10" and row1["Y"] == "13"

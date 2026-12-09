@@ -76,6 +76,7 @@ def build(name):
     ij1's. `FILL_RAMP` on both sides, so the pixels are the same — which the `asks` group did
     not need and the `bytes` group grades to the byte."""
     import numpy as np
+
     from pyfiji.ij1 import lut, new_image
     from pyfiji.ij1.image_plus import COLOR_256
 
@@ -314,7 +315,7 @@ def case_answers(row):
 
 
 def _answer(row):
-    from pyfiji.ij1 import file_saver, macro, writer
+    from pyfiji.ij1 import file_saver, macro
 
     group, case = row["group"], row["case"]
 
@@ -400,7 +401,8 @@ def _bytes_answer(row) -> dict[str, str]:
     """
     import hashlib
     import tempfile
-    from pyfiji.ij1 import animator, file_saver, gif_writer, prefs, writer
+
+    from pyfiji.ij1 import animator, file_saver, prefs, writer
     from pyfiji.ij1.file_saver import FileSaver
     from pyfiji.ij1.shortfall import NotTranscribed
 

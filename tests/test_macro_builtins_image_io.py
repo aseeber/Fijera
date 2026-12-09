@@ -1,21 +1,16 @@
 """Tests for Batch 6 (`B6-3`) macro built-ins: image, pixels, ROIs, thresholds, I/O & `Overlay.*`."""
 from __future__ import annotations
 
-import math
-
 import numpy as np
 import pytest
 import tifffile
 
-from pyfiji.ij1 import analyzer
-from pyfiji.ij1 import macro_constants as mc
-from pyfiji.ij1 import roi as roi_module
+from pyfiji.ij1 import analyzer, macro_constants as mc, roi as roi_module
 from pyfiji.ij1.functions import BUILT_IDS
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroError
 from pyfiji.ij1.macro_builtins_image_io import OVERLAY_MEMBERS, OVERLAY_MEMBERS_ABSENT
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 

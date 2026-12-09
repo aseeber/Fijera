@@ -34,14 +34,19 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import avi_writer_survey as aws                                      # noqa: E402
-import command_survey as cs                                          # noqa: E402
+import avi_writer_survey as aws
+import command_survey as cs
 
-from pyfiji.ij1 import avi_writer as aw                              # noqa: E402
-from pyfiji.ij1 import animator, executer, image_stack, macro, prefs  # noqa: E402
-from pyfiji.ij1.image_plus import GRAY16, java_round                 # noqa: E402
-from pyfiji.ij1.image_processor import Plane                         # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    animator,
+    avi_writer as aw,
+    executer,
+    image_stack,
+    macro,
+    prefs,
+)
+from pyfiji.ij1.image_plus import GRAY16, java_round
+from pyfiji.ij1.image_processor import Plane
 
 REFERENCE = aws.read_reference()
 ENV = aws.read_env()
@@ -51,7 +56,7 @@ JAVA = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src" /
 #: One key per reference row — the table is one row per call already, so the parametrisation
 #: is the table itself rather than a gathering of it.
 ROW_KEYS = [(r["specimen"], r["compression"]) for r in REFERENCE]
-ROWS = {k: r for k, r in zip(ROW_KEYS, REFERENCE)}
+ROWS = {k: r for k, r in zip(ROW_KEYS, REFERENCE, strict=False)}
 UNGATED = [k for k in ROW_KEYS if ROWS[k]["gated"] == "-" and ROWS[k]["compression"] != "bogus"]
 GATED = [k for k in ROW_KEYS if k not in UNGATED]
 
@@ -72,7 +77,7 @@ def _overlaid_specimen():
 
 
 def java_lines():
-    return io.open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -614,7 +619,7 @@ def test_the_classs_shape_is_what_this_module_transcribes():
     which is only a shim from an `OutputStream` onto the `RandomAccessFile`. Neither has a
     counterpart because `_write_compressed_frame` refuses one statement above both.
     """
-    source = io.open(JAVA, encoding="utf-8", newline="").read()
+    source = open(JAVA, encoding="utf-8", newline="").read()
     ported = ("setup", "run", "showDialog", "writeImage", "chunkSizeHere",
               "chunkEndWriteSize", "writeMainIndxEntry", "writeByteFrame", "writeRGBFrame",
               "writeCompressedFrame", "writeLUT", "getFrameRate", "writeString", "writeLong",
@@ -733,7 +738,7 @@ def test_the_setup_flags_are_the_pair_the_other_save_as_rows_use():
 
 def test_the_module_leaves_no_refusal_authored():
     """All arms of `avi_writer` are built, leaving zero `NotTranscribed` raises."""
-    source = io.open(aw.__file__, encoding="utf-8", newline="").read()
+    source = open(aw.__file__, encoding="utf-8", newline="").read()
     assert source.count("raise NotTranscribed") == 0
     assert "_refuse(" not in source
 
@@ -846,7 +851,7 @@ def test_compression_png_writes_valid_chunks_readable_cleanly(tmp_path):
 
     chunks_rgb = _parse_avi_movi_chunks(p_rgb.read_bytes())
     assert len(chunks_rgb) == imp_rgb.stack_size() == 2
-    for i, (fourcc, data) in enumerate(chunks_rgb):
+    for fourcc, data in chunks_rgb:
         assert fourcc == b"00dc"
         assert data[:8] == b"\x89PNG\r\n\x1a\n"
         im = Image.open(io.BytesIO(data))

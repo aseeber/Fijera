@@ -19,8 +19,15 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 from pyfiji.ij1 import prefs
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.image_plus import (
-    COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
-    ArrayPlanes, FilePlanes, ImagePlus, title_bar, type_for_dtype,
+    COLOR_256,
+    COLOR_RGB,
+    GRAY8,
+    GRAY16,
+    ArrayPlanes,
+    FilePlanes,
+    ImagePlus,
+    title_bar,
+    type_for_dtype,
 )
 from pyfiji.ij1.lut import Lut, grayscale, inverting
 
@@ -620,7 +627,6 @@ def test_the_null_calibration_is_load_bearing_and_cal8_is_what_measures_it():
     import histogram_survey as sv
 
     from pyfiji.ij1.measurements import AREA, MEAN, MIN_MAX, MODE, STD_DEV
-    from pyfiji.ij1.shortfall import NotTranscribed
 
     want = _plot_statistics()["cal8"]
     stats = sv._image("cal8").get_raw_statistics()

@@ -604,7 +604,7 @@ def _record_1_string(method, arg):
     if not recording_enabled():                                      # :218-219
         return
     sw = method == "selectWindow" or method == "selectImage"         # :220
-    if script_output and sw or command_name is not None and sw:      # :221
+    if (script_output and sw) or (command_name is not None and sw):      # :221
         return
     if script_output and method == "roiManager":                     # :222-223
         _append(f'rm.runCommand(imp,"{arg}");\n')

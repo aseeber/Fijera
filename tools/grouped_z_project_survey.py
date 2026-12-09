@@ -379,8 +379,7 @@ def _drive(row: dict[str, str]) -> dict:
 
 def _drive_statics(row: dict[str, str]) -> dict:
     on_path()
-    from pyfiji.ij1 import grouped_z_projector as gz
-    from pyfiji.ij1 import z_projector as zp
+    from pyfiji.ij1 import grouped_z_projector as gz, z_projector as zp
 
     _reset()
     if row["door"] == "fields":
@@ -460,8 +459,7 @@ class _Recorded:
 
 def _drive_dialog(row: dict[str, str]) -> dict:
     on_path()
-    from pyfiji.ij1 import generic_dialog, macro
-    from pyfiji.ij1 import grouped_z_projector as gz
+    from pyfiji.ij1 import generic_dialog, grouped_z_projector as gz, macro
     from pyfiji.ij1.ij import IJ
 
     _reset()
@@ -503,8 +501,7 @@ def _drive_dialog(row: dict[str, str]) -> dict:
 
 def _drive_run(row: dict[str, str]) -> dict:
     on_path()
-    from pyfiji.ij1 import image_plus, macro
-    from pyfiji.ij1 import grouped_z_projector as gz
+    from pyfiji.ij1 import grouped_z_projector as gz, image_plus, macro
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.shortfall import NotTranscribed
     from pyfiji.ij1.window_manager import WindowManager

@@ -30,6 +30,7 @@ import csv
 import hashlib
 import io
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -359,6 +360,256 @@ def upsampling() -> int:
     return 0
 
 
+# ------------------------------------------------------- W1: synthesising specimens
+#: Every specimen this module writes is `7x5`, which is deliberate on three counts: it is
+#: under ADR 0015's size ceiling, it is odd on both axes so a sub-byte scanline needs
+#: padding bits, and `7 < 8` so **five of Adam7's seven passes are empty or one pixel
+#: wide** — the edge cases a 256x256 interlaced specimen would never reach.
+W1_W, W1_H = 7, 5
+W1 = REPO / "docs" / "wayfinder" / "jdk-specimens"
+W1TSV = REPO / "docs" / "wayfinder" / "jdk-decoders-w1.tsv"
+
+#: Adam7's seven passes — PNG spec 8.2, Figure 7.2's `xstart, ystart, xstep, ystep`.
+ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
+         (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
+
+
+def _chunk(tag: bytes, payload: bytes) -> bytes:
+    """One PNG chunk — length, type, payload, CRC-32 over type+payload (spec 5.3)."""
+    import zlib
+    return (struct.pack(">I", len(payload)) + tag + payload
+            + struct.pack(">I", zlib.crc32(tag + payload) & 0xFFFFFFFF))
+
+
+def _pack_row(samples, depth: int) -> bytes:
+    """One scanline's samples at `depth` bits, MSB first, padded to a byte (spec 7.2)."""
+    if depth == 16:
+        return b"".join(struct.pack(">H", int(s)) for s in samples)
+    if depth == 8:
+        return bytes(int(s) & 0xFF for s in samples)
+    out, acc, nbits = bytearray(), 0, 0
+    for s in samples:
+        acc = (acc << depth) | (int(s) & ((1 << depth) - 1))
+        nbits += depth
+        if nbits == 8:
+            out.append(acc)
+            acc, nbits = 0, 0
+    if nbits:                                        # pad the last byte with zero bits
+        out.append(acc << (8 - nbits))
+    return bytes(out)
+
+
+def _w1_sample(x: int, y: int, chan: int, maxv: int) -> int:
+    """A deterministic, non-constant value per `(x, y, channel)` in `0..maxv`.
+
+    Non-constant on **both** axes and across channels, because a specimen whose rows all
+    agree cannot tell a correct Adam7 reassembly from a wrong one, and one whose channels
+    agree cannot tell `(4, 8)`'s grey+alpha from a plain grey.
+    """
+    return ((x * 3 + y * 5 + chan * 7) * (maxv // 7 or 1)) % (maxv + 1)
+
+
+def _w1_png(colour: int, depth: int, interlace: int) -> bytes:
+    """A PNG with exactly this `(colour_type, bit_depth, interlace)` in its IHDR.
+
+    Written here rather than by Pillow because **Pillow cannot write most of these**:
+    `Image.save(..., interlace=True)` leaves the IHDR interlace byte at `0`, and no
+    Pillow mode maps onto `(0,2)`, `(0,4)`, `(3,2)`, `(3,4)` or 16-bit colour. `zlib` and
+    `struct` reach the exact byte that `PNGImageReader` dispatches on, and nothing else
+    does.
+
+    Filter type `0` (None) on every scanline, so the IDAT body is the sample bytes
+    themselves and a reader of this function can check a specimen by hand.
+    """
+    import zlib
+    nchan = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[colour]
+    maxv = (1 << depth) - 1
+    w, h = W1_W, W1_H
+
+    def samples(x, y):
+        if colour == 3:                               # palette indices, not colours
+            return [(x + y) % (maxv + 1)]
+        return [_w1_sample(x, y, c, maxv) for c in range(nchan)]
+
+    body = bytearray()
+    passes = ADAM7 if interlace else ((0, 0, 1, 1),)
+    for xs, ys, xst, yst in passes:
+        rows = [y for y in range(ys, h, yst)]
+        cols = [x for x in range(xs, w, xst)]
+        if not rows or not cols:                      # an empty Adam7 pass emits nothing
+            continue
+        for y in rows:
+            flat = []
+            for x in cols:
+                flat.extend(samples(x, y))
+            body += b"\x00" + _pack_row(flat, depth)
+
+    out = bytearray(b"\x89PNG\r\n\x1a\n")
+    out += _chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, depth, colour, 0, 0, interlace))
+    if colour == 3:
+        # `PLTE` holds `2**depth` entries at most (spec 11.2.3), and the model
+        # `PNGImageReader` builds takes its size from this chunk's length.
+        n = maxv + 1
+        out += _chunk(b"PLTE", bytes(v for i in range(n)
+                                     for v in (i * 255 // maxv, 255 - i * 255 // maxv,
+                                               (i * 37) & 0xFF)))
+    out += _chunk(b"IDAT", zlib.compress(bytes(body), 9))
+    out += _chunk(b"IEND", b"")
+    return bytes(out)
+
+
+def _w1_gif(ncolours: int, transparent: int | None) -> bytes:
+    """A GIF with a global colour table of exactly `ncolours` entries.
+
+    The short table is the whole point — `_palette_of`'s refusal is reached because every
+    GIF specimen measured before this one carried a full 256 entries. A GIF's `Size of
+    Global Color Table` field is three bits holding `log2(n) - 1` (spec 18), so `n` is a
+    power of two and `2` and `16` are the two this measures.
+
+    Pillow writes the table it likes rather than the one asked for, so the bytes are laid
+    out here; the image data is one LZW block in **uncompressed** form — a clear code
+    before every literal, which the spec permits and every decoder accepts.
+    """
+    w, h = W1_W, W1_H
+    bits = max(1, ncolours.bit_length() - 1)          # log2(n)
+    gct = bytearray()
+    for i in range(ncolours):
+        gct += bytes((i * 255 // (ncolours - 1), 255 - i * 255 // (ncolours - 1),
+                      (i * 37) & 0xFF))
+    out = bytearray(b"GIF89a" if transparent is not None else b"GIF87a")
+    out += struct.pack("<HH", w, h)
+    out += bytes((0x80 | ((bits - 1) << 4) | (bits - 1), 0, 0))
+    out += gct
+    if transparent is not None:
+        # Graphic Control Extension, spec 23: block size 4, flags with the transparent
+        # colour flag set, delay 0, the index, terminator.
+        out += bytes((0x21, 0xF9, 4, 0x01, 0, 0, transparent, 0))
+    out += bytes((0x2C,)) + struct.pack("<HHHH", 0, 0, w, h) + bytes((0,))
+    lzw_min = max(2, bits)
+    clear, end = 1 << lzw_min, (1 << lzw_min) + 1
+    codes = []
+    for y in range(h):
+        for x in range(w):
+            codes.append(clear)
+            codes.append((x + y) % ncolours)
+    codes.append(clear)
+    codes.append(end)
+    acc, nbits, data = 0, 0, bytearray()
+    for code in codes:
+        acc |= code << nbits
+        nbits += lzw_min + 1
+        while nbits >= 8:
+            data.append(acc & 0xFF)
+            acc >>= 8
+            nbits -= 8
+    if nbits:
+        data.append(acc & 0xFF)
+    out += bytes((lzw_min,))
+    for i in range(0, len(data), 255):
+        block = data[i:i + 255]
+        out += bytes((len(block),)) + block
+    out += bytes((0, 0x3B))
+    return bytes(out)
+
+
+#: The fourteen W1 specimens, as `(name, bytes-maker)`. Named here rather than at the
+#: call site so `--synthesize` and `tests/test_awt_image_codecs_w1.py` agree on the set.
+W1_SPECIMENS = {
+    "w-g2.png": lambda: _w1_png(0, 2, 0),
+    "w-g4.png": lambda: _w1_png(0, 4, 0),
+    "w-p2.png": lambda: _w1_png(3, 2, 0),
+    "w-p4.png": lambda: _w1_png(3, 4, 0),
+    "w-rgb16.png": lambda: _w1_png(2, 16, 0),
+    "w-ga8.png": lambda: _w1_png(4, 8, 0),
+    "w-ga16.png": lambda: _w1_png(4, 16, 0),
+    "w-rgba16.png": lambda: _w1_png(6, 16, 0),
+    "w-il-rgb8.png": lambda: _w1_png(2, 8, 1),
+    # Indexed **at depth 4**, not 8: a 256-entry `PLTE` is 768 bytes on its own, three
+    # times ADR 0015's per-specimen ceiling, and interlace is orthogonal to the palette's
+    # size — what this specimen has to show is Adam7 reassembly of an indexed raster.
+    "w-il-p4.png": lambda: _w1_png(3, 4, 1),
+    "w-il-g8.png": lambda: _w1_png(0, 8, 1),
+    "w-gct2.gif": lambda: _w1_gif(2, None),
+    "w-gct2t.gif": lambda: _w1_gif(2, 1),
+    "w-gct16.gif": lambda: _w1_gif(16, None),
+    "w-gct16t.gif": lambda: _w1_gif(16, 3),
+}
+
+
+def synthesize() -> int:
+    """Write the W1 specimens under `docs/wayfinder/jdk-specimens/` and report their size.
+
+    Reproducible rather than archaeological: ADR 0015 commits these bytes, so the function
+    that made them travels beside them and a reader can regenerate and diff.
+    """
+    total = 0
+    for name, make in W1_SPECIMENS.items():
+        raw = make()
+        (W1 / name).write_bytes(raw)
+        total += len(raw)
+        print(f"  {name:16} {len(raw):4} bytes")
+    print(f"\n{len(W1_SPECIMENS)} specimens, {total} bytes total")
+    return 0 if total < 5120 else 1
+
+
+def w1_rows() -> list[dict]:
+    """The W1 probe's rows — what the JDK made of each new specimen."""
+    return _read_tsv(W1TSV)
+
+
+def w1_check() -> int:
+    """`src/pyfiji/ij1/awt_image.py`'s own decode against the W1 digests.
+
+    `digests` asks the same question of Pillow directly, which is the right question for
+    the sixteen rows and the wrong one here: three of these fifteen specimens are
+    representations Pillow does not hold (a sub-byte grey PNG arrives stretched, a short
+    GIF table arrives at its own size) and the arithmetic that lands them on the JDK's
+    array lives in `awt_image` rather than in the library. So this arm drives the reader.
+
+    A refused specimen is reported as `n/a` and is not a failure: `(2,16)`, `(4,16)` and
+    `(6,16)` refuse **because** of what this table measured, and a run that scored them bad
+    would be asking the reader to guess the low byte back.
+    """
+    from pyfiji.ij1 import awt_image
+    from pyfiji.ij1.shortfall import NotTranscribed
+
+    bad, refused = 0, 0
+    for r in w1_rows():
+        path = REPO / r["file"]
+        if not path.exists():
+            print(f"  BAD {r['label']:12} COMMITTED specimen absent: {path.name}")
+            bad += 1
+            continue
+        toolkit = r["ij.route"] == "toolkit"
+        try:
+            awt = awt_image.create_image(path) if toolkit else awt_image.read(path)
+        except NotTranscribed as exc:
+            print(f"  n/a {r['label']:12} refuses: {str(exc)[:60]}...")
+            refused += 1
+            continue
+        target = r["ij.px"] if toolkit else r["ijio.px"]
+        proc = r["ij.ip"] if toolkit else r["ijio.ip"]
+        px = awt
+        if not toolkit and (awt.has_alpha or awt.custom_8bit):
+            px = awt_image.composite_onto_white(awt)         # Opener.java:760-768
+        got = ij_px_digest(px.pixels, packed=(px.pixels.ndim == 3))
+        pal_ok = "n/a"
+        if px.palette is not None:
+            # `lutStr`'s digest is over n reds, then n greens, then n blues —
+            # `tools/jdk_decoders.js:149-157`, which is column-major of this (n, 3).
+            lut = f"{len(px.palette)}:{hex8(px.palette.T.tobytes(order='C'))}"
+            want = r["ij.lut"] if toolkit else r["ijio.lut"]
+            pal_ok = "ok" if lut == want else f"DIFF {lut} != {want}"
+        ok = got == target and not pal_ok.startswith("DIFF")
+        bad += 0 if ok else 1
+        print(f"  {'ok ' if ok else 'BAD'} {r['label']:12} {proc:14} px {got} "
+              f"{'==' if got == target else '!='} {target}  lut {pal_ok}")
+    n = len(w1_rows()) - refused
+    print(f"\n{n - bad}/{n} W1 specimens reproduce the array ij1 stored, digest for "
+          f"digest; {refused} refuse by name")
+    return 1 if bad else 0
+
+
 def env_pairs() -> list[tuple[str, str]]:
     """The versions the numbers were measured against, in file order.
 
@@ -455,11 +706,21 @@ def main(argv=None) -> int:
     ap.add_argument("--digests", action="store_true",
                     help="digest-only: needs build/samples/ and the committed TSV, no JVM "
                          "and none of build/jdk-decoders/'s 254 MB of dumps")
+    ap.add_argument("--synthesize", action="store_true",
+                    help="write the fourteen W1 specimens (interlaced PNGs, the eight "
+                         "missing (colour_type, bit_depth) pairs, short-GCT GIFs)")
+    ap.add_argument("--w1", action="store_true",
+                    help="check `awt_image`'s decode of the W1 specimens against the "
+                         "digests the JDK probe measured for them")
     ap.add_argument("--upsampling", action="store_true",
                     help="#59's pane: the 80 subsampling specimens with fancy upsampling "
                          "on and off, against the JDK. Needs the stress dumps")
     args = ap.parse_args(argv)
 
+    if args.synthesize:
+        return synthesize()
+    if args.w1:
+        return w1_check()
     if args.upsampling:
         return upsampling()
 
@@ -583,7 +844,7 @@ def main(argv=None) -> int:
                 rec["verdict"] = "EXACT" if exact else \
                     f"DIFFERS maxd={c['maxd']} on {c['frac']} of pixels" + \
                     ("" if pal_ok else " + palette")
-        except Exception as exc:                                    # noqa: BLE001
+        except Exception as exc:
             rec["verdict"] = f"THREW: {type(exc).__name__}: {exc}"
         out_rows.append(rec)
 
@@ -714,7 +975,7 @@ def digests(rows, stress: bool) -> int:
             continue
         try:
             got = compare_row(r, subject)
-        except Exception as exc:                                    # noqa: BLE001
+        except Exception as exc:
             print(f"  BAD {r['label']:26} {type(exc).__name__}: {exc}")
             bad += 1
             continue
@@ -738,31 +999,53 @@ def digests(rows, stress: bool) -> int:
     return 1 if (bad or missing) else 0
 
 
-def check(rows) -> int:
-    """Join the JVM probe against the running-Fiji effect reference."""
-    targets = effects_targets()
-    bad = 0
+def findings(rows, targets=None) -> list[str]:
+    """Where the JVM probe and the running-Fiji effect reference disagree, tagged (#214).
+
+    `rows` and `targets` are both arguments so a fault can be planted in-process: the real
+    pair needs a `--probe` run against an install and a committed `command-effects.tsv`, so
+    a clause reachable only through disk is a clause no test can tell from being deleted.
+    """
+    targets = effects_targets() if targets is None else targets
+    bad: list[str] = []
     for r in rows:
         t = targets.get(r["label"])
         if t is None:
-            print(f"  {r['label']}: NOT IN command-effects.tsv")
-            bad += 1
+            bad.append(f"absent: {r['label']} is not a row of command-effects.tsv")
             continue
         fired = r["ij.grayjpeg"] == "yes"
         bd = r["ij.bdafter"] if fired else r["ij.bd"]
         px = r["ij.pxafter"] if fired else r["ij.px"]
-        ok = bd == t["img.bd"] and px == t["img.px"]
         # `img.lut` is only printed when it moved off the specimen's, so absence is not
         # a disagreement — CONTEXT.md's after-side-of-the-union rule.
+        lut_differs = t["img.lut"] != "-" and t["img.lut"] != r["ij.lut"]
+        if bd != t["img.bd"] or px != t["img.px"] or lut_differs:
+            bad.append(f"disagrees: {r['label']} reads bd {bd}/px {px}/lut {r['ij.lut']} and "
+                       f"the reference holds bd {t['img.bd']}/px {t['img.px']}/lut "
+                       f"{t['img.lut']}")
+    return bad
+
+
+def check(rows) -> int:
+    """Join the JVM probe against the running-Fiji effect reference."""
+    targets = effects_targets()
+    bad = findings(rows, targets)
+    hot = {line.split(": ", 1)[1].split(" is not a row")[0].split(" reads bd")[0]
+           for line in bad}
+    for r in rows:
+        t = targets.get(r["label"])
+        if t is None:
+            print(f"  {r['label']}: NOT IN command-effects.tsv")
+            continue
+        fired = r["ij.grayjpeg"] == "yes"
+        bd = r["ij.bdafter"] if fired else r["ij.bd"]
+        px = r["ij.pxafter"] if fired else r["ij.px"]
         lut = "n/a" if t["img.lut"] == "-" else ("ok" if t["img.lut"] == r["ij.lut"] else "DIFF")
-        if lut == "DIFF":
-            ok = False
-        if not ok:
-            bad += 1
+        ok = r["label"] not in hot
         print(f"  {'ok ' if ok else 'BAD'} {r['label']:26} bd {bd}=={t['img.bd']}  "
               f"px {px}=={t['img.px']}  lut {lut}"
               f"{'  (convertGrayJpegTo8Bits fired)' if fired else ''}")
-    print(f"\n{len(rows) - bad}/{len(rows)} rows of the headless probe agree with the "
+    print(f"\n{len(rows) - len(bad)}/{len(rows)} rows of the headless probe agree with the "
           f"running Fiji's effect reference")
     return 1 if bad else 0
 

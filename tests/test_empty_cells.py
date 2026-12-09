@@ -29,7 +29,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import empty_cells as ec                                          # noqa: E402
+import empty_cells as ec
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -254,7 +254,7 @@ def test_check_fires_on_a_ruling_for_a_row_that_healed(monkeypatch):
 
 def test_check_fires_on_a_kind_outside_the_vocabulary(monkeypatch):
     bad = dict(ec.RULINGS)
-    kind, sub, c, d, w = bad["Rename..."]
+    _kind, sub, c, d, w = bad["Rename..."]
     bad["Rename..."] = ("probably fine", sub, c, d, w)
     status, out = _findings(monkeypatch, RULINGS=bad)
     assert status == 1
@@ -269,7 +269,7 @@ def test_check_fires_on_a_sub_outside_its_own_kinds_subs(monkeypatch):
     a check that accepted any kind's sub would have passed #148's own authoring mistake.
     """
     bad = dict(ec.RULINGS)
-    kind, sub, c, d, w = bad["Rename..."]
+    kind, _sub, c, d, w = bad["Rename..."]
     assert kind == "identity arm"
     bad["Rename..."] = (kind, "sampling race", c, d, w)
     status, out = _findings(monkeypatch, RULINGS=bad)

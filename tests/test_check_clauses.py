@@ -18,7 +18,7 @@ import sys
 import pytest  # noqa: F401
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import check_clauses as cc                                        # noqa: E402
+import check_clauses as cc
 
 
 def tags(bad: list[str]) -> set[str]:
@@ -162,14 +162,35 @@ def test_the_inline_half_is_split_by_the_question_that_decides_observability():
         assert not (cc.TESTS / f"test_{tool}.py").exists()
 
 
-def test_the_two_tools_with_a_seam_and_no_module_are_what_the_ruling_rests_on():
-    """The measurement that makes "a seam without a pair records nothing" a fact rather than an
-    argument: these two have had a seam since they were written, they hold clauses a reader can
-    enumerate, and none of those clauses has ever produced a verdict — because `pairs()` cannot
-    reach them. That is the state #214 declined to move 21 more tools into."""
-    assert set(cc.NO_TEST_MODULE) & set(cc.residue()["no_test_module"]) == set(cc.NO_TEST_MODULE)
-    assert sum(len(cc.clauses(t)) for t in cc.NO_TEST_MODULE) > 0
-    assert not set(cc.NO_TEST_MODULE) & set(cc.pairs())
+def test_both_queues_are_empty_and_the_residue_the_ruling_was_about_is_not():
+    """#214 closed out: the two pinned tuples are empty and the 21 are still 21.
+
+    The measurement that made *"a seam without a pair records nothing"* a fact was
+    `cell_reproducibility` and `ij_fixture` — a seam each since they were written, seven
+    enumerable clauses between them, and no verdict ever. Both now have a pair, so both
+    tuples are empty; what is asserted here is that the emptying is the two QUEUES draining
+    rather than the derivation going quiet. A tool in either tuple is still a finding,
+    which the clause tests below plant synthetically for exactly that reason.
+    """
+    assert cc.NO_TEST_MODULE == () and cc.SEAM_OWED == ()
+    assert cc.residue()["no_test_module"] == [] and cc.residue()["seam_owed"] == []
+    for tool in ("cell_reproducibility", "ij_fixture"):
+        assert tool in cc.pairs(), "the pair #214 bought, not a seam that went away"
+        assert cc.clauses(tool), "and it still has clauses to return a verdict on"
+    assert cc.NO_TEST_FIRST == 21, "the residue the ruling was about is untouched"
+
+
+def test_a_seam_without_a_pair_would_still_be_a_finding(monkeypatch):
+    """An emptied pin is a pin a reader stops reading, so the clause has to stay plantable.
+
+    Planted rather than measured, because there is nothing left in the tree to measure:
+    this is the shape the two real tools had, synthesised so the ruling that produced them
+    can still be told from being deleted.
+    """
+    monkeypatch.setattr(cc, "NO_TEST_MODULE", ("ij_fixture",))
+    fired = cc.findings(one())
+    assert tags(fired) == {"no-test"}
+    assert "ij_fixture" in fired[0]
 
 
 # ---------------------------------------------------------------- one clause per finding
@@ -182,7 +203,7 @@ def test_the_no_test_clause_fires_alone(monkeypatch):
 def test_the_owed_clause_fires_alone_when_the_queue_moves(monkeypatch):
     """Named rather than counted, so the finding says *which* tool is owed a seam — a count
     would report the same thing whether one was converted or a new one appeared."""
-    monkeypatch.setattr(cc, "SEAM_OWED", cc.SEAM_OWED + ("no_such_tool",))
+    monkeypatch.setattr(cc, "SEAM_OWED", (*cc.SEAM_OWED, "no_such_tool"))
     fired = cc.findings(one())
     assert tags(fired) == {"owed"}
     assert "no_such_tool" in fired[0], "the finding must name the pin it moved from"
@@ -200,9 +221,20 @@ def test_the_no_seam_clause_fires_alone_when_the_residue_moves(monkeypatch):
 def test_the_owed_clause_compares_membership_and_not_size(monkeypatch):
     """A survivor of #214's own mutation pass: `len(a) != len(b)` passes every ratchet test
     above, because converting one tool and gaining another moves the queue by zero. The pin is
-    named precisely so that this substitution is a finding, so something has to assert it."""
-    swapped = cc.SEAM_OWED[:-1] + ("no_such_tool",)
-    assert len(swapped) == len(cc.SEAM_OWED)
+    named precisely so that this substitution is a finding, so something has to assert it.
+
+    The real queue is empty since #214 closed out, so a same-sized substitution cannot be
+    planted against the tree any more: every plant into `SEAM_OWED` alone also moves its
+    length. `residue()` is therefore planted with it, which is the only shape that still
+    tells membership from size.
+    """
+    derived = dict(cc.residue(), seam_owed=["bridge_rows", "tracked_size"])
+    monkeypatch.setattr(cc, "residue", lambda: derived)
+    monkeypatch.setattr(cc, "SEAM_OWED", ("bridge_rows", "tracked_size"))
+    assert tags(cc.findings(one())) == set(), "the queue and the pin agree"
+
+    swapped = ("bridge_rows", "no_such_tool")
+    assert len(swapped) == len(derived["seam_owed"])
     monkeypatch.setattr(cc, "SEAM_OWED", swapped)
     assert tags(cc.findings(one())) == {"owed"}
 
@@ -212,7 +244,7 @@ def test_the_owed_and_no_seam_clauses_are_two_pins_and_not_one(monkeypatch):
     would be satisfied by either — #157's finding, arriving in the clause that replaced a count
     precisely because one number could not tell the two states apart."""
     assert tags(cc.findings(one())) == set()
-    monkeypatch.setattr(cc, "SEAM_OWED", cc.SEAM_OWED + ("no_such_tool",))
+    monkeypatch.setattr(cc, "SEAM_OWED", (*cc.SEAM_OWED, "no_such_tool"))
     assert tags(cc.findings(one())) == {"owed"}
     monkeypatch.setattr(cc, "SEAM_OWED", cc.SEAM_OWED[:-1])
     monkeypatch.setattr(cc, "NO_TEST_FIRST", cc.NO_TEST_FIRST - 1)
@@ -287,15 +319,24 @@ def test_the_report_names_both_things_the_proxy_cannot_see():
     assert "GUARANTEED" in text
 
 
-def test_the_report_prices_a_seam_without_a_pair_in_clauses_rather_than_in_words():
+def test_the_report_prices_a_seam_without_a_pair_in_clauses_rather_than_in_words(monkeypatch):
     """#214's ruling rests on one figure — how many enumerable clauses have returned no verdict
     because their tool has no test module — so the report has to carry it, not just assert it.
     A survivor of the mutation pass had the report print `0` there with everything else green."""
+    real = cc.residue()
     text = cc.report(one("macro_fork", never=cc.CLAUSE_DEBT["macro_fork"]))
-    priced = sum(len(cc.clauses(t)) for t in cc.NO_TEST_MODULE)
-    assert priced > 0
-    assert f"their {priced}" in text, "the report must price the seam-without-a-pair case"
+    assert "no tool has a seam without a test_<tool>.py beside it" in text, (
+        "an empty residue is a sentence a reader meets, not a line that vanishes")
     assert "OWED a seam" in text
+
+    # And when there IS one, the figure is clauses rather than words. Planted, because
+    # #214's close emptied the real list and a report line nothing exercises is the same
+    # guaranteed survivor this whole tool is about.
+    monkeypatch.setattr(cc, "residue", lambda: dict(real, no_test_module=["ij_fixture"]))
+    priced = len(cc.clauses("ij_fixture"))
+    assert priced > 0
+    assert f"their {priced}" in cc.report(one("macro_fork",
+                                              never=cc.CLAUSE_DEBT["macro_fork"]))
 
 
 def test_the_sweep_reproduces_a_real_pairs_pinned_count():

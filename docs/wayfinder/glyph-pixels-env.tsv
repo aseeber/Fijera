@@ -4,10 +4,10 @@ instrument	jjs (bundled Zulu 8 JRE), no Fiji running
 family	SansSerif
 firstChar	32
 lastChar	255
-sizes	9,12,14,15,18
+sizes	9,12,14,15,18,24
 styles	2
-atlas.rows	20
-atlas.chars	4480
+atlas.rows	24
+atlas.chars	5376
 atlas.clipped	0
 atlas.unknownLevel	0
 blend.levels.aaoff	2
@@ -17,9 +17,9 @@ blend.keyBackground.aaoff	255
 blend.keyBackground.aaon	254
 blend.conflicts	0
 blend.levelsFitBase36	true
-decompose.tested	3000
+decompose.tested	3600
 decompose.failed	0
-grade.rows	1920
+grade.rows	2304
 grade.threw	0
 prefs.keysBefore	0
 prefs.keysAfter	0

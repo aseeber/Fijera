@@ -30,13 +30,18 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import shadows_survey as shs                                        # noqa: E402
+import shadows_survey as shs
 
-from pyfiji.ij1 import executer, image_plus, image_processor        # noqa: E402
-from pyfiji.ij1 import float_processor, plugin_filter               # noqa: E402
-from pyfiji.ij1 import shadows                                      # noqa: E402
-from pyfiji.ij1.ij import IJ                                        # noqa: E402
-from pyfiji.ij1.image_processor import Plane                        # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    float_processor,
+    image_plus,
+    image_processor,
+    plugin_filter,
+    shadows,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_processor import Plane
 
 REF = shs.read_reference()
 ENV = shs.read_env()
@@ -223,7 +228,7 @@ def _unrounded(plane, row, roi):
         return image_processor.convolve3x3(plane, kernel, roi=roi).pixels
     out = np.array(src, copy=True)
     total = np.zeros((rh, rw), dtype=np.int64)
-    for coefficient, values in zip(kernel, window):
+    for coefficient, values in zip(kernel, window, strict=False):
         total += coefficient * values.astype(np.int64)
     total = float_processor.java_int_div(total, scale)
     ceiling = 255 if plane.image_type == image_plus.GRAY8 else 65535
@@ -245,7 +250,7 @@ def test_the_float_arm_divides_by_a_reciprocal_and_a_plain_divide_is_not_the_sam
         out = np.array(src, dtype=np.float32, copy=True)
         window, (rx, ry, rw, rh) = image_processor.neighbourhood_3x3(src, roi)
         total = np.float32(kernel[0]) * window[0]
-        for coefficient, values in zip(kernel[1:], window[1:]):
+        for coefficient, values in zip(kernel[1:], window[1:], strict=False):
             total = float_processor.java_float(total + np.float32(coefficient) * values)
         out[ry:ry + rh, rx:rx + rw] = float_processor.java_float(total / scale)
         return out
@@ -389,8 +394,7 @@ def test_every_direction_row_goes_through_the_runner_and_writes_the_reference_pi
     what ij1 produced, so a runner that wrote the right array into the wrong place, or wrote
     nothing, fails here rather than in the arithmetic tests.
     """
-    from pyfiji.ij1 import macro
-    from pyfiji.ij1 import plugin_filter_runner as pfr
+    from pyfiji.ij1 import macro, plugin_filter_runner as pfr
     from pyfiji.ij1.window_manager import WindowManager
 
     wanted = {r["arg"]: r for r in REF

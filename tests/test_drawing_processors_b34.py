@@ -11,9 +11,9 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-import montage_survey as ms                                          # noqa: E402
+import montage_survey as ms
 
-from pyfiji.ij1 import (                                             # noqa: E402
+from pyfiji.ij1 import (
     analyzer,
     auto_thresholder,
     byte_processor,
@@ -35,9 +35,9 @@ from pyfiji.ij1 import (                                             # noqa: E40
     shortfall,
     toolbar,
 )
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                          # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
 
 
 @pytest.fixture(autouse=True)

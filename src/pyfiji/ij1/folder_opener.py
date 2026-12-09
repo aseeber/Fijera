@@ -79,8 +79,15 @@ from functools import cmp_to_key
 
 import numpy as np
 
-from pyfiji.ij1 import (generic_dialog, image_converter, image_processor, macro,
-                       opener, prefs, type_converter)
+from pyfiji.ij1 import (
+    generic_dialog,
+    image_converter,
+    image_processor,
+    macro,
+    opener,
+    prefs,
+    type_converter,
+)
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.file_info_virtual_stack import FileInfoVirtualStack
 from pyfiji.ij1.generic_dialog import GenericDialog
@@ -401,7 +408,7 @@ def compare_ignore_case(s1, s2):
     `Tools.rank` above spells the same order as `compareToIgnoreCase`. One comparator,
     two ij1 spellings, and the second one is what decides which shortcut
     `Remove Shortcut...` offers first."""
-    for c1, c2 in zip(s1, s2):
+    for c1, c2 in zip(s1, s2, strict=False):
         u1, u2 = c1.upper(), c2.upper()
         if u1 != u2:
             l1, l2 = u1.lower(), u2.lower()
@@ -745,13 +752,13 @@ class FolderOpener:
         # "no images here" error, `bitDepth`/`defaultBitDepth`, and the DICOM
         # sniff. Kept as ij1 wrote it, dead assignment included, because deleting
         # it would hide why `start` can invert which files are skipped.
-        width = height = 0
+        width = _height = 0
         dicom_images = False
         for name in file_list:                                 # :201-215
             imp = self._open(name)
             if imp is not None:
                 width = imp.width                              # dead; see above
-                height = imp.height                            # dead; see above
+                _height = imp.height                           # dead; see above
                 if self.bit_depth == 0:                        # :207-210
                     self.bit_depth = imp.bit_depth()
                     self.default_bit_depth = self.bit_depth
@@ -1121,7 +1128,7 @@ class FolderOpener:
 
 def _open_as_file_info_stack(stack: FileInfoVirtualStack, path: str, first_fi=None) -> None:
     """openAsFileInfoStack, FolderOpener.java:525-550."""
-    from pyfiji.ij1 import file_info as fi_module          # noqa: PLC0415
+    from pyfiji.ij1 import file_info as fi_module
 
     d = os.path.dirname(path)
     name = os.path.basename(path)

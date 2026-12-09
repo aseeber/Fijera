@@ -127,6 +127,7 @@ def _digest(pixels) -> str:
 def stage(kind: str):
     """The processor each grading row is drawn onto, built here and in the reference."""
     import numpy as np
+
     from pyfiji.ij1 import image_processor as ip_mod
     from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8
     if kind == "byte":
@@ -148,6 +149,7 @@ def specimen(w: int, h: int):
     the dimensions before it looks at a pixel.
     """
     import numpy as np
+
     from pyfiji.ij1 import image_processor as ip_mod
     from pyfiji.ij1.image_plus import GRAY8
     y, x = np.mgrid[0:h, 0:w]
@@ -177,7 +179,7 @@ def drawstring_disagreements() -> list[str]:
             out, _cy = ip_mod.draw_string(
                 plane, row["string"], int(row["x"]), int(row["y"]), int(row["size"]),
                 row["style"], row["aa_got"] == "true", (0, 0, 0), just[row["justify"]])
-        except Exception as exc:                                  # noqa: BLE001
+        except Exception as exc:
             bad.append(f"{where}: raised {type(exc).__name__}: {exc}")
             continue
         width = ip_mod.get_string_width(plane, row["string"], int(row["size"]),
@@ -193,8 +195,7 @@ def drawstring_disagreements() -> list[str]:
 def axis_disagreements() -> list[str]:
     """Every row of `surface-plot-axis.tsv` this port does not reproduce."""
     on_path()
-    from pyfiji.ij1 import calibration as cal_mod
-    from pyfiji.ij1 import surface_plotter as sp
+    from pyfiji.ij1 import calibration as cal_mod, surface_plotter as sp
     bad = []
     for row in _rows(AXIS):
         if not row["px"]:
@@ -222,7 +223,7 @@ def axis_disagreements() -> list[str]:
             plot = sp.make_surface_plot(specimen(w, h), roi=roi, calibration=cal,
                                         bit_depth=8, stack_size=1,
                                         source_range=(0.0, 255.0), inverted_lut=False)
-        except Exception as exc:                                  # noqa: BLE001
+        except Exception as exc:
             bad.append(f"{row['case']}: raised {type(exc).__name__}: {exc}")
             continue
         if (plot.width, plot.height) != (int(row["plotW"]), int(row["plotH"])):

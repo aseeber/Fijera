@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 
 from pyfiji.ij1 import macro, prefs
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY32, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, ImagePlus
 from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.roi import Roi
 from pyfiji.ij1.window_manager import WindowManager
@@ -228,7 +228,7 @@ def test_rgb_stack_sd_projection():
     out = zp.get_projection()
     assert out.image_type == COLOR_RGB
     assert out.title == "STD_rgb.tif"
-    r, g, b = _unpack_rgb(out.plane())
+    r, g, _b = _unpack_rgb(out.plane())
     # Verify non-uniform R/B channels produce non-zero values and constant G(0,1)=0
     assert g[0, 1] == 0
     assert g[1, 0] == 0

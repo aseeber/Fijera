@@ -245,7 +245,7 @@ def specimen_pixels(name: str):
     """
     import numpy as np
 
-    w, h, n, depth, _lut, _cal, _inv = SPECIMENS[name]
+    w, h, n, _depth, _lut, _cal, _inv = SPECIMENS[name]
     x = np.arange(w)[None, :]
     y = np.arange(h)[:, None]
     if name == "b":
@@ -284,7 +284,7 @@ def _source(name: str):
     from pyfiji.ij1.calibration import Calibration
     from pyfiji.ij1.image_processor import Plane
 
-    w, h, n, depth, kind, calibrated, inverted = SPECIMENS[name]
+    _w, _h, n, depth, kind, calibrated, inverted = SPECIMENS[name]
     pixels = specimen_pixels(name)[0]
     table = _palette(kind)
     if depth == 16:
@@ -431,7 +431,7 @@ def _answer_geometry(row: dict[str, str]) -> dict:
     from pyfiji.ij1 import surface_plotter as sp
 
     plane, _kwargs = _source(row["specimen"])
-    x, y, w, h = _roi(row["roi"], plane)
+    _x, _y, w, h = _roi(row["roi"], plane)
     case = list(CASE_BY_NAME[row["case"]])
     case[4] = False
     _apply(tuple(case))
@@ -479,7 +479,7 @@ def _answer_blit(row: dict[str, str]) -> dict:
     from pyfiji.ij1 import blitter, image_plus, image_processor
     from pyfiji.ij1.image_processor import Plane
 
-    name, colour, xloc, yloc = next(c for c in BLIT_CASES if c[0] == row["case"])
+    _name, colour, xloc, yloc = next(c for c in BLIT_CASES if c[0] == row["case"])
     x = np.arange(8)[None, :]
     y = np.arange(6)[:, None]
     dst = np.broadcast_to(((x * 17 + y * 29) % 256).astype(np.uint8), (6, 8)).copy()

@@ -15,9 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from pyfiji.ij1 import functions as fn_mod
-from pyfiji.ij1 import macro_builtins_image_io as img_io
-from pyfiji.ij1 import macro_constants as mc
+from pyfiji.ij1 import functions as fn_mod, macro_builtins_image_io as img_io, macro_constants as mc
 
 #: `FunctionFinder.java:18` / `Menus.java:246`.
 FUNCTIONS_URL = "https://wsr.imagej.net/developer/macro/functions.html"
@@ -59,7 +57,9 @@ _PLOT_MEMBERS = (
     "drawShapes", "drawGrid", "setLineWidth", "setJustification",
     "addHistogram", "appendToStack",
 )
-_PLOT_MEMBERS_ABSENT = frozenset({"makeHighResolution"})
+# batch 2026-12-09 W1-W3: W2-1 transcribed `Plot.makeHighResolution`
+# (Plot.java:1261), so no Plot member is absent from the port any more.
+_PLOT_MEMBERS_ABSENT: frozenset[str] = frozenset()
 
 _FIT_MEMBERS = (
     "doFit", "doWeightedFit", "getEquation", "nEquations", "showDialog",
@@ -110,7 +110,8 @@ def _namespace_specs(program=None):
                 if key not in ext_members:
                     ext_members.append(key)
 
-    file_members = tuple(Functions.FILE_MEMBERS) + (
+    file_members = (
+        *Functions.FILE_MEMBERS,
         "setDefaultDirectory", "getDefaultDirectory",
     )
     return (

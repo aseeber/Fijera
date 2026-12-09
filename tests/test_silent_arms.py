@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import ast
 import importlib
-import io
 import pathlib
 import subprocess
 import sys
@@ -308,7 +307,7 @@ def test_the_live_tree_reports_no_stale_absence_outside_the_two_ruled_readings()
 
 def test_maximum_finder_no_longer_calls_a_built_method_absent():
     """The fix, asserted where it lives rather than only through the sweep."""
-    text = io.open(ROOT / "src" / "pyfiji" / "ij1" / "maximum_finder.py",
+    text = open(ROOT / "src" / "pyfiji" / "ij1" / "maximum_finder.py",
                    encoding="utf-8").read()
     where = text.index("`ip.resetBinaryThreshold()`")
     around = text[max(where - 300, 0):where + 700]
@@ -522,11 +521,10 @@ def _def_arities(path):
     imported so the test can fail when the tool's idea of an arity drifts from Python's.
     """
     import ast
-    import io as _io
     import pathlib
 
     root = pathlib.Path(__file__).resolve().parent.parent
-    tree = ast.parse(_io.open(root / path, encoding="utf-8").read())
+    tree = ast.parse(open(root / path, encoding="utf-8").read())
     out = {}
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -558,7 +556,7 @@ def test_neither_marker_is_spelled_in_this_file_or_in_the_tools_source():
     outside today's corpus. `prose_pins` and `range_citations` each shipped green and went red
     on the commit that landed their test module."""
     for rel in ("tests/test_silent_arms.py", "tools/silent_arms.py"):
-        text = io.open(ROOT / rel, encoding="utf-8").read()
+        text = open(ROOT / rel, encoding="utf-8").read()
         assert sa.BLOCK_MARKER not in text, f"{rel} spells the block marker literally"
         assert sa.INLINE_MARKER not in text, f"{rel} spells the inline marker literally"
 
@@ -583,7 +581,7 @@ def test_the_marker_outside_the_corpus_is_pinned_by_name_rather_than_assumed_abs
         if not rel.endswith(".py"):
             continue
         try:
-            text = io.open(ROOT / rel, encoding="utf-8").read()
+            text = open(ROOT / rel, encoding="utf-8").read()
         except (OSError, UnicodeDecodeError):
             continue
         if sa.BLOCK_MARKER in text:

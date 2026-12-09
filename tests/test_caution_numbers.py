@@ -53,7 +53,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import caution_numbers as cnum                                    # noqa: E402
+import caution_numbers as cnum
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -188,7 +188,7 @@ def test_nothing_is_ambiguous_and_the_oracle_still_works_when_something_is(audit
     assert not audit.ambiguous, "an ordinal resolves to two cautions again"
 
     twin = cnum.Definition(81, "Eighty-first", 9999)
-    planted = dataclasses.replace(audit, definitions=audit.definitions + [twin])
+    planted = dataclasses.replace(audit, definitions=[*audit.definitions, twin])
     assert set(planted.ambiguous) == {81}
     assert {(c.path, c.line) for c in planted.ambiguous[81]} == \
         {(c.path, c.line) for c in audit.citations if c.ordinal == 81}
@@ -439,7 +439,7 @@ def _planted(a: cnum.Audit, **changes) -> cnum.Audit:
 
 def test_a_new_duplicate_is_a_finding(audit: cnum.Audit):
     extra = cnum.Definition(95, "Ninety-fifth", 9999)
-    problems = cnum.findings(_planted(audit, definitions=audit.definitions + [extra]))
+    problems = cnum.findings(_planted(audit, definitions=[*audit.definitions, extra]))
     assert any("NEW DUPLICATE: 95" in p for p in problems)
     assert any(f"{audit.next_ordinal} is next" in p for p in problems), (
         "the finding has to say where to go instead")
@@ -455,7 +455,7 @@ def test_a_new_dangling_citation_is_a_finding(audit: cnum.Audit):
     planted = cnum.Citation(38, "docs/invented.md", 1, "thirty-eighth", "words")
     kept = [d for d in audit.definitions if d.ordinal != 38]
     problems = cnum.findings(_planted(audit, definitions=kept,
-                                      citations=audit.citations + [planted]))
+                                      citations=[*audit.citations, planted]))
     assert any("CITATION TO NOTHING" in p and "38" in p for p in problems)
 
 
@@ -468,7 +468,7 @@ def test_a_citation_of_a_dead_ordinal_is_a_finding_with_nothing_to_admit_it(audi
     pointer stops dangling and starts resolving to the wrong caution.
     """
     planted = cnum.Citation(26, "docs/invented.md", 1, "twenty-sixth", "words")
-    problems = cnum.findings(_planted(audit, citations=audit.citations + [planted]))
+    problems = cnum.findings(_planted(audit, citations=[*audit.citations, planted]))
     assert any("CITATION TO NOTHING" in p and "the 26 caution" in p for p in problems)
     assert any("Read the sentence, not the number." in p for p in problems), (
         "the finding has to say what the repair is, because the number is what misled the citer")
@@ -476,7 +476,7 @@ def test_a_citation_of_a_dead_ordinal_is_a_finding_with_nothing_to_admit_it(audi
 
 def test_a_dead_census_entry_is_a_finding_too(audit: cnum.Audit):
     """The direction a ratchet usually forgets: the file was fixed and the list was not."""
-    filled = audit.definitions + [cnum.Definition(26, "Twenty-sixth", 9999)]
+    filled = [*audit.definitions, cnum.Definition(26, "Twenty-sixth", 9999)]
     problems = cnum.findings(_planted(audit, definitions=filled))
     assert any("DEAD CENSUS" in p and "KNOWN_GAPS still reserves 26" in p for p in problems)
     assert any("check what every citation of it now resolves to" in p for p in problems), (
@@ -510,7 +510,7 @@ def test_a_moved_claim_is_a_finding(audit: cnum.Audit, monkeypatch: pytest.Monke
 
 def test_a_forward_citation_is_a_finding(audit: cnum.Audit):
     planted = cnum.Citation(199, "docs/invented.md", 1, "hundred and ninety-ninth", "words")
-    problems = cnum.findings(_planted(audit, citations=audit.citations + [planted]))
+    problems = cnum.findings(_planted(audit, citations=[*audit.citations, planted]))
     assert any("FORWARD CITATION" in p for p in problems)
 
 
@@ -623,7 +623,7 @@ def link(named: int, target: int | str | None = None) -> str:
     if target is None:
         target = named
     url = (target if isinstance(target, str)
-           else "https://github.com/aseeber/PyFiji/issues/%d" % target)
+           else f"https://github.com/aseeber/PyFiji/issues/{target:d}")
     return "[" + "#" + str(named) + "](" + url + ")"
 
 
@@ -648,7 +648,7 @@ def test_the_tag_namespace_is_gone_and_the_link_form_is_checked(audit: cnum.Audi
         f"a reader could not take one for a caution ordinal, and there is no census to admit one")
     assert cnum.tag_lines("nothing tagged here at all\n") == {}
 
-    planted = "**And a claim that came out of two tickets %s.** Some prose.\n" % tag(41, 90)
+    planted = f"**And a claim that came out of two tickets {tag(41, 90)}.** Some prose.\n"
     assert cnum.tag_lines(planted) == {41: [1], 90: [1]}, (
         "the tag reader stopped seeing a tag, which is how this clause goes quiet without failing")
     problems = cnum.findings(_planted(audit, tags=cnum.tag_lines(planted)))
@@ -677,10 +677,10 @@ def test_every_link_in_context_agrees_with_the_issue_it_opens(audit: cnum.Audit)
 def test_a_link_that_disagrees_with_its_own_target_is_a_finding(audit: cnum.Audit):
     """Fired at a planted transposition, because the tree holds none — that is the point of it."""
     bad = cnum.Link(41, "https://github.com/aseeber/PyFiji/issues/14", 9999)
-    problems = cnum.findings(_planted(audit, links=audit.links + [bad]))
+    problems = cnum.findings(_planted(audit, links=[*audit.links, bad]))
     assert any("LINK DISAGREES" in p and "#41" in p and "14" in p for p in problems)
 
-    read = cnum.ticket_links("a claim %s and its issue.\n" % link(41, 14))
+    read = cnum.ticket_links(f"a claim {link(41, 14)} and its issue.\n")
     assert [(x.named, x.points_at) for x in read] == [(41, 14)], (
         "the reader has to recover both numbers, or the comparison has nothing to compare")
 
@@ -693,7 +693,7 @@ def test_a_link_out_of_the_issue_space_is_a_finding_rather_than_a_link_nobody_re
     silently passes. Measured before the conversion: all 242 of `CONTEXT.md`'s links were this
     repo's issue URLs, so the reading has no exception to carry and a new one is a decision.
     """
-    elsewhere = cnum.ticket_links("see %s\n" % link(41, "https://example.invalid/41"))
+    elsewhere = cnum.ticket_links("see {}\n".format(link(41, "https://example.invalid/41")))
     assert [x.points_at for x in elsewhere] == [None]
     problems = cnum.findings(_planted(audit, links=audit.links + elsewhere))
     assert any("LINK OFF TARGET" in p and "#41" in p for p in problems)
@@ -741,6 +741,7 @@ def test_a_target_that_is_not_this_repos_issue_is_a_decision_and_not_a_match():
     plain = "https://github.com/aseeber/PyFiji/issues/41"
     corpus = {
         "trailing space inside the parens": (plain + "  ", 41),
+        "renamed repository's issue 41": ("https://github.com/aseeber/Fijera/issues/41", 41),
         "another repository's issue 41": ("https://github.com/torvalds/linux/issues/41", None),
         "a sub-resource of the issue": (plain + "/comments", None),
         "an anchor onto one comment": (plain + "#issuecomment-1", None),

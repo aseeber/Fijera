@@ -11,8 +11,8 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QBuffer, QEvent, QIODevice, QPoint, QPointF, QRect, Qt  # noqa: E402
-from PySide6.QtGui import (                                       # noqa: E402
+from PySide6.QtCore import QBuffer, QEvent, QIODevice, QPoint, QPointF, QRect, Qt
+from PySide6.QtGui import (
     QColor,
     QFont,
     QFontMetrics,
@@ -20,16 +20,21 @@ from PySide6.QtGui import (                                       # noqa: E402
     QMouseEvent,
 )
 
-from pyfiji.ij1 import about_box, fonts, image_plus, roi          # noqa: E402
-from pyfiji.ij1 import image_window as ij_iw                      # noqa: E402
-from pyfiji.ij1 import toolbar as ij1_toolbar                     # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                       # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager               # noqa: E402
-from pyfiji.ui import command_thread                              # noqa: E402
-from pyfiji.ui.canvas import Canvas, effective_dpr                # noqa: E402
-from pyfiji.ui.fonts import ij_font                               # noqa: E402
-from pyfiji.ui.image_window import ImageWindow                    # noqa: E402
-from pyfiji.ui.main_window import MainWindow                      # noqa: E402
+from pyfiji.ij1 import (
+    about_box,
+    fonts,
+    image_plus,
+    image_window as ij_iw,
+    roi,
+    toolbar as ij1_toolbar,
+)
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import command_thread
+from pyfiji.ui.canvas import Canvas, effective_dpr
+from pyfiji.ui.fonts import ij_font
+from pyfiji.ui.image_window import ImageWindow
+from pyfiji.ui.main_window import MainWindow
 
 DPRS = (1.0, 1.25, 1.5, 2.0)
 
@@ -81,6 +86,7 @@ def _buffer_rgb(img: QImage) -> np.ndarray:
     teardown corruption).
     """
     import io
+
     from PIL import Image as PilImage
 
     buf = QBuffer()

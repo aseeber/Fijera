@@ -47,12 +47,10 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
-import jdk_decoders as jd                                          # noqa: E402
+import command_survey as cs
+import jdk_decoders as jd
 
-from pyfiji.ij1 import awt_image, executer, opener, url_opener   # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed            # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import awt_image, executer, opener, url_opener
 
 #: The sixteen, in the order `jdk-decoders.tsv` holds them — which is the probe's own
 #: order and therefore not chosen here. Labels alone: the argument, the cells and the

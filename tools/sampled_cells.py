@@ -163,8 +163,6 @@ from __future__ import annotations
 import argparse
 import collections
 import csv
-import hashlib
-import io
 import pathlib
 import re
 import subprocess
@@ -172,8 +170,8 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-import cell_reproducibility as census_mod          # noqa: E402
-import command_effects_join as join                # noqa: E402
+import cell_reproducibility as census_mod
+import command_effects_join as join
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
@@ -365,7 +363,7 @@ HEX = re.compile(r"\b[0-9a-f]{8}\b")
 # ------------------------------------------------------------------ reading the committed halves
 
 def _read(path: pathlib.Path) -> dict:
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         return {r["label"]: r for r in csv.DictReader(handle, delimiter="\t")}
 
 
@@ -539,7 +537,7 @@ def spelled(values: dict | None = None) -> list:
         cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace")
     out = []
     for line in proc.stdout.splitlines():
-        path, number, text = (line.split(":", 2) + ["", ""])[:3]
+        path, number, text = ([*line.split(":", 2), "", ""])[:3]
         for value in values:
             if value in text:
                 out.append((path.replace("\\", "/"), number, value))
@@ -631,12 +629,12 @@ def render(rows: list) -> str:
 
 
 def committed() -> str:
-    return io.open(ASSET, encoding="utf-8", newline="").read() if ASSET.exists() else ""
+    return open(ASSET, encoding="utf-8", newline="").read() if ASSET.exists() else ""
 
 
 def write() -> str:
     text = render(build())
-    io.open(ASSET, "w", encoding="utf-8", newline="\n").write(text)
+    open(ASSET, "w", encoding="utf-8", newline="\n").write(text)
     return text
 
 

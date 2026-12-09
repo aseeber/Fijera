@@ -42,16 +42,22 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                          # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import calibration_bar as cb                         # noqa: E402
-from pyfiji.ij1 import executer, fonts, generic_dialog, roi_decoder  # noqa: E402
-from pyfiji.ij1 import ij as ij_module, macro                        # noqa: E402
-from pyfiji.ij1 import image_plus as image_plus_module               # noqa: E402
-from pyfiji.ij1 import text_roi                                      # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                          # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    calibration_bar as cb,
+    executer,
+    fonts,
+    generic_dialog,
+    ij as ij_module,
+    image_plus as image_plus_module,
+    macro,
+    roi_decoder,
+    text_roi,
+)
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -107,7 +113,7 @@ def source(*parts):
 
 def lines_of(*parts):
     """The file as a 1-based list, so an index is a citation."""
-    return [None] + source(*parts).split("\n")
+    return [None, *source(*parts).split("\n")]
 
 
 BAR = ("plugin", "CalibrationBar.java")

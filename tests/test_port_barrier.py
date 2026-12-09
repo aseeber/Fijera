@@ -28,11 +28,9 @@ import pathlib
 import sys
 import textwrap
 
-import pytest
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import claim_audit as ca                                             # noqa: E402
-import port_barrier as pb                                            # noqa: E402
+import claim_audit as ca
+import port_barrier as pb
 
 
 def _plant(tmp_path: pathlib.Path, **modules: str) -> pb.Graph:
@@ -675,7 +673,7 @@ def test_the_signals_clause_fires_on_a_qt_signal_inside_the_transcription_layer(
 def test_the_vocabulary_clause_fires_on_a_verdict_outside_the_four(tmp_path, monkeypatch):
     g = _plant(tmp_path, **_clean())
     _only(monkeypatch, g)
-    found = pb.findings(g, found=QUIET + [("FileSaver", "saveAsTiff", "probably")])
+    found = pb.findings(g, found=[*QUIET, ("FileSaver", "saveAsTiff", "probably")])
     assert _tags(found) == {"vocabulary"}, found
     assert "probably" in found[0]
 

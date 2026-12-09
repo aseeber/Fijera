@@ -49,7 +49,6 @@ about the running JVM's classloaders and not about disk.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import struct
 import sys
@@ -58,7 +57,7 @@ import zipfile
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import class_census as cc                                          # noqa: E402
+import class_census as cc
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -151,7 +150,7 @@ def test_every_row_round_trips_through_render_and_load(census, tmp_path):
     silently — it would follow a class named the empty string.
     """
     path = tmp_path / "round.tsv"
-    io.open(path, "w", encoding="utf-8", newline="\n").write(cc.render(census))
+    open(path, "w", encoding="utf-8", newline="\n").write(cc.render(census))
     assert cc.load(path) == census
     bare = [c for c in census if not census[c][1]]
     assert bare and all(cc.load(path)[c][1] == () for c in bare)
@@ -170,7 +169,7 @@ def test_the_one_entry_with_no_super_round_trips_as_none_and_not_as_empty(census
     assert census["module-info"] == (None, ())
     assert [c for c in census if census[c][0] is None] == ["module-info"]
     path = tmp_path / "one.tsv"
-    io.open(path, "w", encoding="utf-8", newline="\n").write(cc.render(census))
+    open(path, "w", encoding="utf-8", newline="\n").write(cc.render(census))
     assert cc.load(path)["module-info"][0] is None
 
 
@@ -429,10 +428,10 @@ def _install(tmp_path, jars=(), plugins=(), jre=()):
 
 def _inventory(tmp_path, rows, name="inv.tsv"):
     """A synthetic `command-inventory.tsv` carrying the committed file's own header."""
-    head = io.open(INVENTORY_PATH, encoding="utf-8", newline="").readline().rstrip("\n")
+    head = open(INVENTORY_PATH, encoding="utf-8", newline="").readline().rstrip("\n")
     cols = head.split("\t")
     path = tmp_path / name
-    io.open(path, "w", encoding="utf-8", newline="\n").writelines(
+    open(path, "w", encoding="utf-8", newline="\n").writelines(
         [head + "\n"] + ["\t".join(r.get(c, "") for c in cols) + "\n" for r in rows])
     return path
 
@@ -696,7 +695,7 @@ def _drive(census, tmp_path, monkeypatch, rows, extra_plugins=()):
     is `docs/agents/testing-instruments.md`'s rule: assert the tag, never the exit code.
     """
     root = _install(tmp_path, jars=[CONTRACTS],
-                    plugins=[dict(_hierarchy())] + list(extra_plugins))
+                    plugins=[dict(_hierarchy()), *list(extra_plugins)])
     _jar(root / "jars" / cc.JAR_NAME, CONTRACTS)
     monkeypatch.setattr(cc, "INVENTORY", str(_inventory(tmp_path, rows)))
     said, complained = [], []
@@ -705,7 +704,7 @@ def _drive(census, tmp_path, monkeypatch, rows, extra_plugins=()):
 
 
 def test_a_planted_iface_cell_takes_the_inventory_clause_red(census, tmp_path, monkeypatch):
-    said, complained = _drive(census, tmp_path, monkeypatch,
+    _said, complained = _drive(census, tmp_path, monkeypatch,
                               [_row("vib.Fake_Filter", "PlugIn", "java.lang.Object")])
     assert "INVENTORY:" in complained
     assert "'PlugIn'" in complained and "'PlugInFilter'" in complained
@@ -714,7 +713,7 @@ def test_a_planted_iface_cell_takes_the_inventory_clause_red(census, tmp_path, m
 
 
 def test_a_planted_super_cell_takes_the_inventory_clause_red(census, tmp_path, monkeypatch):
-    said, complained = _drive(census, tmp_path, monkeypatch,
+    _said, complained = _drive(census, tmp_path, monkeypatch,
                               [_row("ij.plugin.Fake", "PlugIn", "ij.plugin.Wrong")])
     assert "INVENTORY:" in complained
     assert "'ij.plugin.Wrong'" in complained and "'java.lang.Object'" in complained
@@ -723,7 +722,7 @@ def test_a_planted_super_cell_takes_the_inventory_clause_red(census, tmp_path, m
 
 def test_a_row_whose_class_no_jar_holds_takes_the_absent_clause_red(census, tmp_path,
                                                                    monkeypatch):
-    said, complained = _drive(census, tmp_path, monkeypatch,
+    _said, complained = _drive(census, tmp_path, monkeypatch,
                               [_row("nowhere.Missing_Plugin", "PlugIn", "java.lang.Object")])
     assert "ABSENT:" in complained
     assert "nowhere.Missing_Plugin" in complained
@@ -734,7 +733,7 @@ def test_a_conflict_that_backs_a_row_takes_the_ambiguous_clause_red(census, tmp_
                                                                    monkeypatch):
     """The clause fires on the conflict *reaching a row*, which is the only case where
     `scan_install`'s first-wins choice can reach a committed cell."""
-    said, complained = _drive(
+    _said, complained = _drive(
         census, tmp_path, monkeypatch,
         [_row("vib.Fake_Filter", "PlugInFilter", "java.lang.Object")],
         extra_plugins=[{"vib.Fake_Filter": ("java.lang.RuntimeException", ())}])
@@ -746,7 +745,7 @@ def test_a_conflict_no_row_names_leaves_the_ambiguous_clause_silent(census, tmp_
                                                                    monkeypatch):
     """This desktop's four conflicts are all of this kind, so the quiet direction is the
     measured one and a clause that fired on them would be off within a week."""
-    said, complained = _drive(
+    _said, complained = _drive(
         census, tmp_path, monkeypatch,
         [_row("ij.plugin.Fake", "PlugIn", "java.lang.Object")],
         extra_plugins=[{"org.apache.regexp.RE": ("java.lang.RuntimeException", ())},
@@ -776,3 +775,58 @@ def test_the_new_clauses_do_not_run_without_an_install(census):
     assert "this install's own" not in joined
     for tag in ("INVENTORY:", "ABSENT:", "AMBIGUOUS:"):
         assert tag not in "\n".join(complained)
+
+
+# ---------------------------------------------------------------------------
+# #214: the offline tier's `--check` seam, one planted fault per tag
+#
+# `check_clauses` grades a clause by whether its `bad.append(...)` RUNS while this module
+# runs. `bases` and `claims` are arguments rather than the module constants for the reason
+# `scijava_index` records: both are figures taken over the committed census, so a
+# synthetic hierarchy trips every clause at once and no one of them could be planted
+# alone. The install tier stays in `check()` — a clause behind `--ijpath` returns no
+# verdict in a checkout with no Fiji (#161).
+# ---------------------------------------------------------------------------
+
+def _claim(value=0, of=None, pattern="x", sites=(), says="a pinned claim"):
+    return {"value": value, "of": of or (lambda hierarchy: value),
+            "pattern": pattern, "says": says, "sites": tuple(sites)}
+
+
+def test_findings_is_silent_over_the_committed_census(census):
+    assert cc.findings(census, ROOT) == []
+
+
+def test_findings_names_a_vocabulary_that_is_not_the_censuss_own(census):
+    bad = cc.findings(census, ROOT, bases=("ij.plugin.NotAType",), claims={})
+    assert [b.split(":")[0] for b in bad] == ["VOCABULARY"]
+    assert "ij.plugin.NotAType" in bad[0]
+
+
+def test_findings_names_a_base_order_that_first_match_wins_cannot_use(census):
+    """`classify` takes the first `isAssignableFrom` match and stops."""
+    bad = cc.findings(census, ROOT, bases=tuple(reversed(cc.INVENTORY_BASES)), claims={})
+    assert {b.split(":")[0] for b in bad} == {"ORDER"}
+    assert "unreachable" in bad[0]
+
+
+def test_findings_names_a_claim_the_census_no_longer_holds(census):
+    bad = cc.findings(census, ROOT,
+                      claims={"roi_subclasses": _claim(value=-1, of=lambda h: 11)})
+    assert [b.split(":")[0] for b in bad] == ["MOVED"]
+    assert "roi_subclasses is 11 in the census and CLAIMS pins -1" in bad[0]
+
+
+def test_findings_names_a_site_that_quotes_a_claim_and_is_not_there(census):
+    bad = cc.findings(census, ROOT,
+                      claims={"x": _claim(sites=("docs/no-such-file.md",))})
+    assert [b.split(":")[0] for b in bad] == ["MISSING SITE"]
+    assert "docs/no-such-file.md" in bad[0]
+
+
+def test_findings_names_a_site_that_no_longer_spells_the_claim(census):
+    bad = cc.findings(census, ROOT,
+                      claims={"x": _claim(pattern="zzz-nothing-spells-this",
+                                          sites=("CONTEXT.md",))})
+    assert [b.split(":")[0] for b in bad] == ["UNQUOTED"]
+    assert "CONTEXT.md" in bad[0]

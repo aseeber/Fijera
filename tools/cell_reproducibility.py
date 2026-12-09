@@ -98,7 +98,6 @@ import argparse
 import collections
 import csv
 import hashlib
-import io
 import pathlib
 import sys
 
@@ -179,7 +178,7 @@ def digest(text: str) -> str:
 
 
 def read(path: pathlib.Path) -> dict:
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         return {r["label"]: r for r in csv.DictReader(handle, delimiter="\t")}
 
 
@@ -194,7 +193,7 @@ def fingerprint(row: dict) -> str:
 
 
 def load(path: pathlib.Path = ASSET) -> list:
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle, delimiter="\t"))
 
 
@@ -306,7 +305,7 @@ def main(argv=None) -> int:
             print(f"REFUSING: {first} does not exist")
             return 1
         rows = build(read(first), read(RUN_TWO))
-        io.open(ASSET, "w", encoding="utf-8", newline="\n").write(render(rows))
+        open(ASSET, "w", encoding="utf-8", newline="\n").write(render(rows))
         n = sum(1 for r in rows if r["reproduces"] == "no")
         print(f"wrote {ASSET.relative_to(ROOT).as_posix()}  ({len(rows)} rows, {n} differing)")
         return 0

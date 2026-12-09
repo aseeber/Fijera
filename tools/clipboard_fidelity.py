@@ -128,7 +128,6 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
-import io
 import pathlib
 import re
 import sys
@@ -136,7 +135,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import unreset_channel  # noqa: E402
+import unreset_channel
 
 ROOT = HERE.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
@@ -283,7 +282,7 @@ _SET_CONTENTS = re.compile(r"(\w+)\s*\.\s*setContents\s*\(\s*([A-Za-z_]\w*)\s*,"
 # ------------------------------------------------------------------------------- the population
 
 def _read(path: pathlib.Path) -> list[dict[str, str]]:
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle, delimiter="\t"))
 
 
@@ -318,7 +317,7 @@ def class_count() -> int:
 # ------------------------------------------------------------ ij1's own source, when it is here
 
 def _source(rel: str) -> str:
-    return io.open(TREE / rel, encoding="utf-8", newline="").read()
+    return open(TREE / rel, encoding="utf-8", newline="").read()
 
 
 def arms() -> list[str]:
@@ -347,7 +346,7 @@ def set_contents_sites() -> list[tuple[str, int, str, bool]]:
     """
     out = []
     for path in sorted(TREE.rglob("*.java")):
-        text = io.open(path, encoding="utf-8", newline="", errors="replace").read()
+        text = open(path, encoding="utf-8", newline="", errors="replace").read()
         if "setContents(" not in text:
             continue
         rel = path.relative_to(TREE).as_posix()
@@ -491,12 +490,12 @@ def render(built: list[dict[str, str]]) -> str:
 
 
 def committed() -> str:
-    return io.open(ASSET, encoding="utf-8", newline="").read() if ASSET.exists() else ""
+    return open(ASSET, encoding="utf-8", newline="").read() if ASSET.exists() else ""
 
 
 def write() -> str:
     text = render(build())
-    io.open(ASSET, "w", encoding="utf-8", newline="\n").write(text)
+    open(ASSET, "w", encoding="utf-8", newline="\n").write(text)
     return text
 
 

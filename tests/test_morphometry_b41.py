@@ -134,7 +134,7 @@ def test_local_thickness_3d_slab_tube_sphere_and_calibrated_imageplus():
     assert np.allclose(th2d_cal[slab2d_cal], 3.0)
 
     # Anisotropic 3D tube along Y: radius in physical units < 4.0 -> diameter = 8.0
-    zz_a, yy_a, xx_a = np.ogrid[:16, :16, :24]
+    zz_a, _yy_a, xx_a = np.ogrid[:16, :16, :24]
     tube_aniso = np.broadcast_to((((zz_a - 8) * 1.0) ** 2 + ((xx_a - 12) * 0.5) ** 2) < 4.0 ** 2, (16, 16, 24))
     th_aniso = morphometry.local_thickness_3d(tube_aniso, spacing=(1.0, 0.5, 0.5))
     assert math.isclose(float(th_aniso[8, 8, 12]), 8.0, rel_tol=1e-5)
@@ -186,7 +186,7 @@ def test_euler_characteristic_2d_and_3d_canonical_shapes():
 
     # 3D torus with 1 tunnel -> chi = 0
     r_major, r_minor = 8.0, 2.5
-    rho = np.sqrt((yy - 14) ** 2 + (xx - 14) ** 2)
+    _rho = np.sqrt((yy - 14) ** 2 + (xx - 14) ** 2)
     torus = np.zeros((28, 28, 28), dtype=bool)
     zz_t, yy_t, xx_t = np.ogrid[:28, :28, :28]
     rho_t = np.sqrt((yy_t - 14) ** 2 + (xx_t - 14) ** 2)

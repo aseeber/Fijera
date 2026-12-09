@@ -31,14 +31,13 @@ WHAT THIS FILE IS FOR
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import bullet_citations as bc                                        # noqa: E402
+import bullet_citations as bc
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -461,7 +460,7 @@ def test_this_test_module_cannot_be_its_own_hit():
     check `tests/test_prose_pins.py` did not have until the commit that landed it put eleven
     fixtures into the corpus at once."""
     rel = "tests/test_bullet_citations.py"
-    text = io.open(ROOT / rel, encoding="utf-8").read()
+    text = open(ROOT / rel, encoding="utf-8").read()
     assert list(bc.CITE.finditer(text)) == []
 
 

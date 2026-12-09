@@ -291,8 +291,8 @@ def tree() -> dict[str, bytes]:
     for name, kind in LUTS.items():
         out[f"luts/{name}"] = _lut_bytes(kind)
     out[f"luts/{LUT_DECOY}"] = (
-        "Not a .lut, so Menus.addLuts skips it. See tools/ij_fixture.py.\n"
-    ).encode()
+        b"Not a .lut, so Menus.addLuts skips it. See tools/ij_fixture.py.\n"
+    )
     out[f"plugins/{PLUGIN_DIR}/pyfiji.config"] = _PLUGIN_CONFIG.encode()
     for name, text in _PLUGIN_MODULES.items():
         out[f"plugins/{PLUGIN_DIR}/{name}"] = text.encode()

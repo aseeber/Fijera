@@ -79,7 +79,7 @@ from __future__ import annotations
 import argparse
 import ast
 import collections
-import io
+import itertools
 import pathlib
 import re
 import sys
@@ -116,7 +116,7 @@ def java(name: str) -> list[str] | None:
     """The vendored `<Name>.java` split into lines, or None where the tree has not got it."""
     if name not in _java:
         hits = sorted(TREE.rglob(name)) if TREE.exists() else []
-        _java[name] = (io.open(hits[0], encoding="utf-8", errors="replace").read().split("\n")
+        _java[name] = (open(hits[0], encoding="utf-8", errors="replace").read().split("\n")
                        if hits else None)
     return _java[name]
 
@@ -193,7 +193,7 @@ def citations(root: pathlib.Path | None = None) -> list[Cite]:
     """Every bare `# :NNN` under `src/pyfiji`, with its anchor, its literals and its call names."""
     out = []
     for path in sorted((root or SRC).rglob("*.py")):
-        text = io.open(path, encoding="utf-8").read()
+        text = open(path, encoding="utf-8").read()
         lines = text.split("\n")
         try:
             tree = ast.parse(text)
@@ -450,10 +450,10 @@ def report(a: dict, out=sys.stdout) -> None:
     by = collections.Counter(_key(v.cite) for v in a["drift"])
     files = collections.Counter(c.path.name for c in a["checked"])
     print(f"  checked over {len(files)} file(s); the five widest: "
-          f"{', '.join('%s %d' % kv for kv in files.most_common(5))}", file=out)
+          f"{', '.join(f'{name} {n}' for name, n in files.most_common(5))}", file=out)
     for key, n in by.most_common():
         debt = DRIFT_DEBT.get(key)
-        print("  %-40s %d%s" % (key, n, "  (debt: %s)" % debt[1] if debt else ""), file=out)
+        print(f"  {key!s:<40} {n}{(f' (debt: {debt[1]})' if debt else '')}", file=out)
 
 
 def landings(a: dict) -> dict[str, list[tuple[int, int | None]]]:
@@ -522,7 +522,7 @@ def shape_of(rows: list[tuple[int, int | None]]) -> str | None:
     if len(set(moved)) == 1 and not any(s == 0 for _, s in rows):
         return "CONSTANT"
     seq = [s for _, s in rows if s is not None]
-    if all(abs(b - a) <= 1 for a, b in zip(seq, seq[1:])):
+    if all(abs(b - a) <= 1 for a, b in itertools.pairwise(seq)):
         return "RUN"
     return "MIXED"
 
@@ -558,7 +558,7 @@ def print_shifts(a: dict, out=sys.stdout) -> None:
         for key, rows in per[shape]:
             hist = collections.Counter(s for _, s in rows)
             shown = {s: n for s, n in sorted(hist.items(), key=lambda x: (x[0] is None, x[0]))}
-            print("  %-9s %-40s %s" % (shape, key, shown), file=out)
+            print(f"  {shape!s:<9} {key!s:<40} {shown}", file=out)
 
 
 def main(argv=None) -> int:
@@ -585,9 +585,7 @@ def main(argv=None) -> int:
         for verdict in a["drift"]:
             if args.file in verdict.cite.path.name:
                 for literal, occ in verdict.drifted:
-                    print("%-30s %-28s cited %-10s %-28r at %s"
-                          % (verdict.cite.where, verdict.cite.func, verdict.cite.cited,
-                             literal, occ[:6]))
+                    print(f"{verdict.cite.where!s:<30} {verdict.cite.func!s:<28} cited {verdict.cite.cited!s:<10} {literal!r:<28} at {occ[:6]}")
     for line in bad:
         print(line)
     return 0

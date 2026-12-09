@@ -529,7 +529,7 @@ def statics_answers(name: str) -> dict[str, str]:
     return answers
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def all_answers() -> dict[tuple[str, str, str, str], dict[str, str]]:
     """Every case's answers, keyed the way the reference's four key columns key it.
 

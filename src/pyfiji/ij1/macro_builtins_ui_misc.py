@@ -59,8 +59,7 @@ def _macro_dialog_title(func) -> str:
 
 def make_text(func) -> None:
     """`Functions.makeText()`, `Functions.java:5867-5880`."""
-    from pyfiji.ij1 import roi as roi_module
-    from pyfiji.ij1 import roi_decoder, text_roi
+    from pyfiji.ij1 import roi as roi_module, roi_decoder, text_roi
     from pyfiji.ij1.functions import _FONT_STYLES
 
     text = func.get_first_string()                                # :5868
@@ -97,9 +96,7 @@ def make_text(func) -> None:
 
 def make_arrow(func) -> None:
     """`Functions.makeArrow()`, `Functions.java:851-863` & `Arrow.java:36-39, :329-347`."""
-    from pyfiji.ij1 import arrow as arrow_module
-    from pyfiji.ij1 import roi as roi_module
-    from pyfiji.ij1 import roi_decoder
+    from pyfiji.ij1 import arrow as arrow_module, roi as roi_module, roi_decoder
     from pyfiji.ij1.interpreter import _to_lower_us
 
     options = ""                                                  # :852

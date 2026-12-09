@@ -46,11 +46,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import command_survey as cs  # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import awt_listener, executer, orthogonal_views as ov  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
-from pyfiji.ui import awt_events  # noqa: E402
+from pyfiji.ij1 import awt_listener, executer, orthogonal_views as ov
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ui import awt_events
 
 LABEL = "Orthogonal Views"
 
@@ -477,6 +477,7 @@ def main(app):
 def _window(main):
     """One real `ui/image_window.ImageWindow` over a small stack, not shown."""
     import numpy as np
+
     from pyfiji.ij1.image_plus import ImagePlus
 
     imp = ImagePlus("qt.tif", np.zeros((3, 16, 12), np.uint8))
@@ -764,8 +765,9 @@ def test_the_wheel_body_still_does_what_ij1_wrote_when_it_is_handed_its_own_sour
     body and not the reach — `test_both_arms_of_the_wheel_handler_are_unreachable_in_ij1` is
     the reach.
     """
-    from pyfiji.ij1 import image_plus
     import numpy as np
+
+    from pyfiji.ij1 import image_plus
 
     plugin = ov.Orthogonal_Views()
     plugin.cross_loc = [10, 20]

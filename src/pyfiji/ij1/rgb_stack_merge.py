@@ -119,9 +119,17 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import color_processor, composite_converter, composite_image
-from pyfiji.ij1 import generic_dialog, image_processor, shortfall
-from pyfiji.ij1 import image_stack, lut, macro
+from pyfiji.ij1 import (
+    color_processor,
+    composite_converter,
+    composite_image,
+    generic_dialog,
+    image_processor,
+    image_stack,
+    lut,
+    macro,
+    shortfall,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
@@ -389,7 +397,7 @@ class RGBStackMerge:
         is_macro = options is not None
         if is_macro:                                         # :54-61
             create_composite = keep = self.ignore_luts = False       # :55
-            for word, key in zip(COLORS[:4], ("c1=", "c2=", "c3=", "c4=")):
+            for word, key in zip(COLORS[:4], ("c1=", "c2=", "c3=", "c4="), strict=False):
                 options = options.replace(f"{word}=", key)   # :56-59
             macro.set_options(options)                       # :60
 

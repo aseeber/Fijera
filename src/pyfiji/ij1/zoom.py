@@ -327,7 +327,7 @@ class Zoom:
         if x == -1:                                           # :163
             x = width // 2                                    # :164
             y = height // 2                                   # :165
-        src_x, src_y, src_w, src_h = ic.get_src_rect()        # :167
+        _src_x, _src_y, src_w, src_h = ic.get_src_rect()      # :167
         selection = imp.roi                                   # :168
         area_selection = False                                # :169
         if selection is not None:                             # :170
@@ -336,7 +336,7 @@ class Zoom:
             y = b_y + b_h // 2                                # :173
             area_selection = selection.is_area()              # :174
             if area_selection:                                # :175
-                src_x, src_y, src_w, src_h = b_x, b_y, b_w, b_h   # :176
+                _src_x, _src_y, src_w, src_h = b_x, b_y, b_w, b_h   # :176
         win = imp.win                                         # :178
         src_width, src_height = src_w, src_h                  # :179-180
         if mag == -1:                                         # :181

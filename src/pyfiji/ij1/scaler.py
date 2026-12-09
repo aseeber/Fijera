@@ -73,8 +73,15 @@ Fiji running, built by `tools/scaler_reference.js` and diffed cell for cell by
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (composite_image, duplicator, image_processor, image_stack,
-                        image_properties, macro, overlay as overlay_module)
+from pyfiji.ij1 import (
+    composite_image,
+    duplicator,
+    image_processor,
+    image_properties,
+    image_stack,
+    macro,
+    overlay as overlay_module,
+)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import java_round
@@ -232,7 +239,7 @@ class Scaler:
         if self.imp is None:                                    # `get_image`'s divergence
             return
         imp = self.imp
-        roi = imp.roi                                           # :40
+        _roi = imp.roi                                          # :40
         ip = imp.processor()                                    # :41
         # `:42-43` — `if (roi!=null && !roi.isArea()) ip.resetRoi()`. `getProcessor` has
         # already installed the image's ROI under exactly the same test

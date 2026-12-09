@@ -55,14 +55,20 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import histogram_survey as sv  # noqa: E402
-import surface_plotter_survey as sp  # noqa: E402
+import histogram_survey as sv
+import surface_plotter_survey as sp
 
-from pyfiji.ij1 import (distribution, executer, histogram,  # noqa: E402
-                        histogram_plot, histogram_window, image_plus, macro,
-                        shortfall)
-from pyfiji.ij1 import ij as ij_module  # noqa: E402
-from pyfiji.ij1.ij import IJ  # noqa: E402
+from pyfiji.ij1 import (
+    distribution,
+    executer,
+    histogram,
+    histogram_plot,
+    histogram_window,
+    ij as ij_module,
+    image_plus,
+    macro,
+)
+from pyfiji.ij1.ij import IJ
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 H_JAVA = IJ1 / "plugin" / "Histogram.java"
@@ -259,6 +265,7 @@ def test_the_running_fijis_own_digest_comes_back_out_of_this_port(
     import hashlib
 
     import numpy as np
+
     from pyfiji.ij1 import window_manager
 
     imp = specimen(name)
@@ -289,8 +296,8 @@ def test_the_one_pixel_edit_is_what_separates_the_two_specimens():
     import hashlib
 
     import numpy as np
-    from pyfiji.ij1 import roi as roi_module
-    from pyfiji.ij1 import window_manager
+
+    from pyfiji.ij1 import roi as roi_module, window_manager
 
     digests = {}
     for name in ("a", "b"):
@@ -718,8 +725,7 @@ def test_a_stack_with_no_options_asks_include_all_n_images():
     *Include all N images?* under the title *Histogram* where the shared helper asks
     *Process all N images?* under *Process Stack?*.
     """
-    from pyfiji.ij1 import ij as ij_module
-    from pyfiji.ij1 import plugin_filter, yes_no_cancel_dialog
+    from pyfiji.ij1 import ij as ij_module, plugin_filter, yes_no_cancel_dialog
 
     imp = sv._image("g8")
     macro.set_options(None)

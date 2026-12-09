@@ -47,13 +47,12 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                        # noqa: E402
-import run_order_tiers                                             # noqa: E402
-from pyfiji.ij1 import (contrast_adjuster, executer, image_stack,  # noqa: E402
-                        prefs, undo)
-from pyfiji.ij1.image_processor import NO_LUT_UPDATE               # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+import command_survey as cs
+import run_order_tiers
+
+from pyfiji.ij1 import contrast_adjuster, executer, image_stack, prefs, undo
+from pyfiji.ij1.image_processor import NO_LUT_UPDATE
+from pyfiji.ij1.window_manager import WindowManager
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
@@ -84,7 +83,7 @@ def _lines(relative):
     path = IJ1 / relative
     if not path.exists():
         pytest.skip(f"pinned ij1 tree not unpacked: {path}")
-    return [""] + path.read_text(encoding="utf-8", errors="replace").splitlines()
+    return ["", *path.read_text(encoding="utf-8", errors="replace").splitlines()]
 
 
 def _effects():

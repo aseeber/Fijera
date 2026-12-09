@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import collections
 import csv
-import io
 import pathlib
 import sys
 import zipfile
@@ -41,10 +40,11 @@ from pyfiji.ij1 import executer, menus, prefs
 from pyfiji.ij1.shortfall import NotTranscribed
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import bridge_rows                                                  # noqa: E402
+import bridge_rows
+
 # For `drifted_rows` — #105's install-vs-measurement allowance, which belongs beside the
 # tier-3 constants it guards rather than being written out a second time here.
-import test_menus                                                   # noqa: E402
+import test_menus
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -77,7 +77,7 @@ LEAVES_WITH_BRIDGE = LEAVES_WITH_INSTALL + BRIDGE_LEAVES
 
 
 def reference():
-    with io.open(ROOT / "docs" / "wayfinder" / "command-inventory.tsv",
+    with open(ROOT / "docs" / "wayfinder" / "command-inventory.tsv",
                  encoding="utf-8", newline="") as f:
         return [r for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
                 if r["menu"] != "<popup>"]
@@ -132,7 +132,7 @@ def test_the_committed_table_is_the_measurements_own():
     """
     table = bridge_rows.rows()
     assert bridge_rows.counts(table) == bridge_rows.EXPECTED
-    assert bridge_rows.render(table) == io.open(
+    assert bridge_rows.render(table) == open(
         bridge_rows.TABLE, encoding="utf-8", newline="").read()
 
 
@@ -696,7 +696,7 @@ def test_the_jar_sweep_reports_a_disagreement_and_exits_nonzero(tmp_path, monkey
 
     # the values differ: the same jars, read to different members
     monkeypatch.setattr(bridge_rows, "jar_scripts",
-                        lambda _p, _r=real: {j: n + ["scripts/ghost.py"]
+                        lambda _p, _r=real: {j: [*n, "scripts/ghost.py"]
                                              for j, n in _r.items()})
     lines, ok = bridge_rows.jar_sweep_report(str(app), repeats=1)
     assert not ok, "same jars, different members, and that is still a disagreement"
@@ -1010,3 +1010,46 @@ def test_registering_the_menu_rows_twice_changes_nothing():
     assert executer.COMMANDS == before
     assert executer.COMMANDS["Blobs"][0].__name__ == "URLOpener"
     prefs.reset()
+
+
+# ---------------------------------------------------------------------------
+# #214: the `--check` seam, one planted fault per tag
+#
+# `check_clauses` grades a clause by whether its `bad.append(...)` RUNS while this module
+# runs, so a clause only reachable through the committed table is a clause no test can
+# tell from being deleted. Every pinned population is an argument to `findings()` for that
+# reason, which is the lesson `scijava_index` records.
+# ---------------------------------------------------------------------------
+
+def test_findings_is_silent_over_the_committed_table():
+    """The real tree trips nothing -- which is what makes a planted fault readable."""
+    table = bridge_rows.rows()
+    assert bridge_rows.findings(bridge_rows.counts(table),
+                                bridge_rows.language_census(table)) == []
+
+
+def test_findings_names_a_count_that_moved():
+    bad = bridge_rows.findings({"rows": 3}, {}, expected={"rows": 4},
+                               language_files={}, language_rows={})
+    assert [b.split(":")[0] for b in bad] == ["counts"]
+    assert "3 against 4" in bad[0]
+
+
+def test_findings_names_a_language_whose_file_and_row_counts_moved():
+    bad = bridge_rows.findings({}, {".py": (1, 2)}, expected={},
+                               language_files={".py": 9}, language_rows={".py": 2})
+    assert [b.split(":")[0] for b in bad] == ["language"]
+    assert "1 file(s) over 2 row(s)" in bad[0]
+
+
+def test_findings_names_a_language_no_script_row_carries_any_more():
+    bad = bridge_rows.findings({}, {}, expected={},
+                               language_files={".bsh": 1}, language_rows={".bsh": 1})
+    assert [b.split(":")[0] for b in bad] == ["vanished"]
+    assert ".bsh" in bad[0]
+
+
+def test_findings_names_a_committed_table_that_is_not_the_measurement():
+    bad = bridge_rows.findings({}, {}, committed="a\n", measured="b\n", expected={},
+                               language_files={}, language_rows={})
+    assert [b.split(":")[0] for b in bad] == ["table"]

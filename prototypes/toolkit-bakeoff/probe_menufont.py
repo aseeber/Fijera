@@ -25,8 +25,10 @@ HERE = os.path.dirname(__file__)
 
 # The ij_spec.py this was written against has been absorbed into the package
 # (PyFiji issue #11). Rebound so the probe still runs unchanged below.
-from pyfiji.ij1 import menus as _menus                           # noqa: E402
-from pyfiji.ij1 import toolbar as _toolbar                       # noqa: E402
+from pyfiji.ij1 import (  # noqa: E402
+    menus as _menus,
+    toolbar as _toolbar,
+)
 
 # NB the family and size below are what the BAKE-OFF used, kept verbatim so the
 # archived probe still reproduces its recorded result. ADR 0003 later established
@@ -138,8 +140,8 @@ def probe_wx():
 
 def probe_qt():
     """Can a stylesheet bring Qt's menu bar down to ij1's 609 px window width?"""
-    from PySide6.QtWidgets import QApplication, QWidget, QMenuBar, QVBoxLayout
     from PySide6.QtGui import QFont
+    from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
     app = QApplication.instance() or QApplication(sys.argv)
     out = {}
     for label, css in (("default", ""),
@@ -195,7 +197,7 @@ if __name__ == "__main__":
     for name in which:
         try:
             RESULT[name] = probes[name]()
-        except Exception as e:                                    # noqa: BLE001
+        except Exception as e:
             RESULT[name] = {"error": f"{type(e).__name__}: {e}"}
         print(f"\n=== {name} ===")
         print(json.dumps(RESULT[name], indent=2))

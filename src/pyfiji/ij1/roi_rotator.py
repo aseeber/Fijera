@@ -112,7 +112,7 @@ def rotate(roi, angle: float, xcenter: float | None = None, ycenter: float | Non
 
     rxs = []
     rys = []
-    for x_pt, y_pt in zip(px, py):                                # :98-105
+    for x_pt, y_pt in zip(px, py, strict=False):                                # :98-105
         dx = x_pt - xcenter                                       # :99
         dy = ycenter - y_pt                                       # :100
         radius = math.sqrt(dx * dx + dy * dy)                     # :101

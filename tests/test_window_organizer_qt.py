@@ -17,17 +17,22 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import Qt                                 # noqa: E402
-from PySide6.QtGui import QHideEvent, QShowEvent              # noqa: E402
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QHideEvent, QShowEvent
 
-from pyfiji.ij1 import executer, gui, imagej, prefs         # noqa: E402
-from pyfiji.ij1 import image_window as iw                   # noqa: E402
-from pyfiji.ij1.ij import IJ                                  # noqa: E402
-from pyfiji.ij1.image_plus import GRAY8, ImagePlus            # noqa: E402
-from pyfiji.ij1.undo import NOTHING, Undo                     # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager           # noqa: E402
-from pyfiji.ui import command_thread                          # noqa: E402
-from pyfiji.ui.main_window import MainWindow                  # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    gui,
+    image_window as iw,
+    imagej,
+    prefs,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import GRAY8, ImagePlus
+from pyfiji.ij1.undo import NOTHING, Undo
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import command_thread
+from pyfiji.ui.main_window import MainWindow
 
 
 @pytest.fixture(autouse=True)
@@ -57,7 +62,7 @@ def test_the_main_window_installs_both_of_the_seams_this_ticket_added():
     window to ask, and `Window ▸ Main Window [enter]` has nothing else to call."""
     win = MainWindow()
     assert imagej.to_front_listener == win.to_front
-    x, y, w, h = gui.max_window_bounds()
+    _x, _y, w, h = gui.max_window_bounds()
     assert w > 0 and h > 0
 
 

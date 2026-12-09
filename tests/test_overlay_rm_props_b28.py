@@ -1,7 +1,6 @@
 """Unit and macro tests for B28-3: 8 Overlay.* built-ins and RoiManager Properties... dialog."""
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 
@@ -13,7 +12,6 @@ from pyfiji.ij1 import (
     generic_dialog,
     image_plus,
     image_roi,
-    interpreter,
     macro,
     opener,
     recorder,
@@ -424,7 +422,7 @@ def test_rm_properties_macro_options_single_and_multi_roi():
 
 def test_rm_properties_direct_dialog_ok_cancel_and_recording():
     """Direct GenericDialog interaction updates ROIs, records via Recorder, and respects Cancel."""
-    imp = _make_imp(slices=4)
+    _imp = _make_imp(slices=4)
     rm = roi_manager.RoiManager()
     rm.add_roi(Roi(4, 5, 10, 10, name="roi_a"))
     rm.set_selected_indexes([0])

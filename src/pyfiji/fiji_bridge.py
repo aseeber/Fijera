@@ -116,7 +116,6 @@ omitted it would be indistinguishable from a table that had missed it.
 from __future__ import annotations
 
 import csv
-import io
 import pathlib
 
 #: The measured table, beside this module so it ships in the wheel — the precedent is
@@ -138,7 +137,7 @@ def rows() -> list[dict]:
     """
     global _rows
     if _rows is None:
-        with io.open(TABLE, encoding="utf-8", newline="") as f:
+        with open(TABLE, encoding="utf-8", newline="") as f:
             lines = [ln for ln in f if not ln.startswith("#")]
         _rows = list(csv.DictReader(lines, delimiter="\t", quoting=csv.QUOTE_NONE))
     return _rows

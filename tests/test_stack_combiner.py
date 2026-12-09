@@ -21,7 +21,6 @@ and `GenericDialog`, and is labelled as reading rather than measurement.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
@@ -29,14 +28,22 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import stack_combiner_survey as ss                                   # noqa: E402
+import stack_combiner_survey as ss
 
-from pyfiji.ij1 import composite_image, executer, image_plus, image_stack   # noqa: E402
-from pyfiji.ij1 import lut, macro, prefs, toolbar                     # noqa: E402
-from pyfiji.ij1 import stack_combiner as sc                           # noqa: E402
-from pyfiji.ij1.ij import IJ                                          # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                           # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                   # noqa: E402
+from pyfiji.ij1 import (
+    composite_image,
+    executer,
+    image_plus,
+    image_stack,
+    lut,
+    macro,
+    prefs,
+    stack_combiner as sc,
+    toolbar,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
 
 REFERENCE = ss.read_reference()
 ENV = ss.read_env()
@@ -46,11 +53,11 @@ JAVA = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src" /
 #: One key per reference row — this table is one row per call already, so the parametrisation
 #: is the table itself rather than a gathering of it.
 ROW_KEYS = [(r["case"], r["direction"], r["background"]) for r in REFERENCE]
-ROWS = {k: r for k, r in zip(ROW_KEYS, REFERENCE)}
+ROWS = {k: r for k, r in zip(ROW_KEYS, REFERENCE, strict=False)}
 
 
 def java_lines():
-    return io.open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -419,7 +426,7 @@ def test_luts_differ_answers_false_for_everything_but_two_composites():
 # ---------------------------------------------------------------- 4. the menu row
 def test_the_row_is_registered_at_the_props_entry_the_module_names():
     """`IJ_Props.txt`'s `tools_01`, a bare class name and therefore an empty argument."""
-    props = io.open(pathlib.Path(image_stack.__file__).with_name("IJ_Props.txt"),
+    props = open(pathlib.Path(image_stack.__file__).with_name("IJ_Props.txt"),
                     encoding="utf-8", newline="").read().splitlines()
     entry = [line for line in props if line.startswith("tools_01=")]
     assert entry == ['tools_01="Combine...",ij.plugin.StackCombiner']

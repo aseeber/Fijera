@@ -63,14 +63,13 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (duplicator, executer, generic_dialog,      # noqa: E402
-                        image_stack, macro, substack_maker)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                        # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import duplicator, executer, generic_dialog, image_stack, macro, substack_maker
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 LABELS = ("Make Substack...", "Make Subset...")
 
@@ -322,7 +321,10 @@ def test_the_three_named_terms_are_reproduced_from_the_live_state(label, which, 
     assert len(IJ.logs) == 1 and IJ.logs[0].endswith(INVALID_INPUT)
 
 
-def _precondition_snapshot(which, _cache={}):
+_PRECONDITION_CACHE = {}
+
+
+def _precondition_snapshot(which, _cache=_PRECONDITION_CACHE):
     """Every produced key of a fresh precondition, built once per specimen.
 
     Not a fixture: the comparison above wants the state *before* its own `drive` ran, and
@@ -906,6 +908,7 @@ def test_the_refusal_is_reached_by_either_row_and_by_the_composite_half_too(monk
 def test_the_refusal_sentence_still_points_at_something_absent():
     """`SubHyperstackMaker` is now transcribed and `substack_maker` has 0 `NotTranscribed` sites."""
     import ast
+
     from pyfiji.ij1 import sub_hyperstack_maker
 
     assert hasattr(sub_hyperstack_maker, "SubHyperstackMaker")

@@ -58,13 +58,12 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
-import fiji_rows                                                   # noqa: E402
+import command_survey as cs
+import fiji_rows
 
-from pyfiji.ij1 import composite_image, executer, image_window      # noqa: E402
-from pyfiji.ij1 import opener, url_opener                           # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed              # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import composite_image, executer, image_window, opener, url_opener
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 #: The ten, in the order #50's own table lists them. Held as labels alone: everything else
 #: a test needs — the argument, the cells, the tier — comes out of the command table or the

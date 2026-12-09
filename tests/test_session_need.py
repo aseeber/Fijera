@@ -33,8 +33,8 @@ import pytest
 REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 
-import fiji_locks as fl                                                        # noqa: E402
-import session_witness as sw                                                   # noqa: E402
+import fiji_locks as fl
+import session_witness as sw
 
 
 def outcomes() -> dict[str, str]:
@@ -486,8 +486,7 @@ def test_five_rows_are_decided_before_a_jvm_starts_and_the_stale_one_was_one_of_
 def test_the_stale_clause_fires_on_the_row_that_actually_went_stale():
     """#172's finding, replayed: `command_effects.js` committed as `differs` while the source says
     `refused`. This is the clause that would have caught it, and it needs no JVM to say so."""
-    was = [("tools/command_effects.js", "differs",
-            "1 file(s) written, none of 14 committed matched: substantive(9)")] + base_rows()[1:]
+    was = [("tools/command_effects.js", "differs", "1 file(s) written, none of 14 committed matched: substantive(9)"), *base_rows()[1:]]
     assert fresh_tags(swept=was) == {"stale"}
     assert "source decides 'refused'" in "\n".join(fresh(swept=was))
 
@@ -502,15 +501,14 @@ def test_an_outcome_the_source_rules_out_fires_alone():
 def test_an_instrument_with_no_committed_table_cannot_wear_a_comparison_outcome():
     """`reproduced`, `differs`, `partial` and `no-output` all sit past `if not tables:`, so
     `menubar_fiji.js` — which commits none, and is in `NO_TABLE` for it — cannot be any of them."""
-    planted = base_rows()[:2] + [("tools/menubar_fiji.js", "differs", "1 file(s) written, "
-                                  "none of 0 committed matched: x")]
+    planted = [*base_rows()[:2], ("tools/menubar_fiji.js", "differs", "1 file(s) written, " "none of 0 committed matched: x")]
     assert fresh_tags(swept=planted) == {"ruled-out"}
 
 
 def test_an_outcome_no_sweep_function_returns_is_a_hand_edit():
     """`measured_need()` turns every outcome that is not `reproduced` into "the session was
     needed", so a typo reads as a session requirement and nothing else complains."""
-    planted = base_rows()[:2] + [("tools/menubar_fiji.js", "thew", "x")]
+    planted = [*base_rows()[:2], ("tools/menubar_fiji.js", "thew", "x")]
     assert fresh_tags(swept=planted) == {"vocab"}
 
 
@@ -571,9 +569,9 @@ def test_a_thrown_message_is_corroborated_by_the_line_it_is_cited_from():
     real = ("tools/image_census.js", "threw",
             "F:\\PyFiji\\build\\session-need\\image_census.js:136:4 "
             "java.lang.RuntimeException: PYFIJI_IC_ARM is 'null'; it must be 'pristine' or 'armed'")
-    assert fresh(swept=base_rows() + [real]) == []
+    assert fresh(swept=[*base_rows(), real]) == []
     wrong = (real[0], real[1], real[2].replace("PYFIJI_IC_ARM", "PYFIJI_XX_ARM"))
-    assert fresh_tags(swept=base_rows() + [wrong]) == {"cite"}
+    assert fresh_tags(swept=[*base_rows(), wrong]) == {"cite"}
 
 
 def test_a_repoint_that_moved_a_line_makes_every_citation_unreadable(monkeypatch):
@@ -601,7 +599,7 @@ def test_an_instrument_that_writes_down_its_own_sweep_outcome_is_joined_to_the_t
     row = ("tools/image_census.js", "threw",
            "F:\\PyFiji\\build\\session-need\\image_census.js:136:4 "
            "java.lang.RuntimeException: PYFIJI_IC_ARM is 'null'; it must be 'pristine'")
-    swept = base_rows() + [row]
+    swept = [*base_rows(), row]
     assert fresh_tags(swept=swept, declared={"tools/image_census.js": "differs"}) == {"declared"}
     assert fresh_tags(declared={"tools/image_census.js": "threw"}) == {"declared"}
 

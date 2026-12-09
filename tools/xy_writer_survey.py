@@ -458,7 +458,7 @@ def answers(name: str, case: dict) -> dict[str, str]:
            "scaled": "true" if imp.calibration.scaled() else "false"}
     try:
         xy_writer.write_xy_coordinates(imp, target, line_separator=CRLF)
-    except Exception as e:                                          # noqa: BLE001
+    except Exception as e:
         row["outcome"] = "THREW"
         row["message"] = _cell(str(e))
     if target.exists():
@@ -584,10 +584,10 @@ def polygon_check() -> tuple[int, int, int, list[str]]:
             if key.startswith("fpoly."):
                 xs, ys = roi.float_polygon()
                 got = ";".join(f"{java_float_string(x)},{java_float_string(y)}"
-                               for x, y in zip(xs, ys))
+                               for x, y in zip(xs, ys, strict=False))
             else:
                 xs, ys = roi.polygon()
-                got = ";".join(f"{int(x)},{int(y)}" for x, y in zip(xs, ys))
+                got = ";".join(f"{int(x)},{int(y)}" for x, y in zip(xs, ys, strict=False))
         except NotTranscribed as e:
             got = f"<refused: {e}>"
         if got == want:

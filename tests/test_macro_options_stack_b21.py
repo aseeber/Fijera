@@ -124,7 +124,7 @@ def test_stack_calibration_and_units_roundtrip_on_stack_and_single_slice():
         imp = _make_stack(slices=slices, title=f"s{slices}.tif")
         WindowManager.set_current_image(imp)
         repainted = []
-        imp.repaint_listener = lambda img: repainted.append(img.title)
+        imp.repaint_listener = lambda img, sink=repainted: sink.append(img.title)
 
         out = _run_macro_last(
             'Stack.setFrameRate(24.5);'

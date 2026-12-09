@@ -22,7 +22,6 @@ is committed.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
@@ -30,13 +29,21 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import scale_bar_survey as ss                                        # noqa: E402
+import scale_bar_survey as ss
 
-from pyfiji.ij1 import (calibration, executer, fonts, generic_dialog,  # noqa: E402
-                        image_plus, image_processor, roi_decoder, scale_bar, text_roi)
-from pyfiji.ij1.image_processor import Plane                         # noqa: E402
-from pyfiji.ij1.roi import Roi                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    calibration,
+    executer,
+    fonts,
+    image_plus,
+    image_processor,
+    roi_decoder,
+    scale_bar,
+    text_roi,
+)
+from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REFERENCE = ss.read_tsv(ss.REFERENCE)
 ENV = ss.read_env()
@@ -53,7 +60,7 @@ CASE_KEYS = list(CASES)
 
 
 def java_lines():
-    return io.open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -70,8 +77,10 @@ def _clean():
     and the same reason the oracle restores it field by field.
     """
     scale_bar.reset_statics()
+    text_roi.set_antialiased_text(True)
     yield
     scale_bar.reset_statics()
+    text_roi.set_antialiased_text(True)
 
 
 # --------------------------------------------------------------------------- 1. reference
@@ -136,7 +145,7 @@ def test_the_ink_table_is_keyed_by_antialiasing_and_the_two_halves_differ():
         aa = fonts.glyph_ink(size, "BOLD", True)
         no_aa = fonts.glyph_ink(size, "BOLD", False)
         assert aa is not None and no_aa is not None
-        differing = sum(1 for a, b in zip(aa[1], no_aa[1]) if a != b)
+        differing = sum(1 for a, b in zip(aa[1], no_aa[1], strict=False) if a != b)
         assert differing == 224, f"size {size} moved {differing} of 224"
 
 
@@ -338,7 +347,7 @@ def test_draw_overlay_on_processor_8bit_greyscale_and_invlut():
     got = imp.plane()
     assert np.array_equal(got, burned.pixels)
     # Background rect is 0, bar rect is 255, and antialiased glyph pixels take intermediate greys.
-    bg, bar_roi, text_roi_el = bar
+    _bg, bar_roi, text_roi_el = bar
     assert np.all(got[bar_roi.y:bar_roi.y + bar_roi.height,
                       bar_roi.x:bar_roi.x + bar_roi.width] == 255)
     t_patch = got[text_roi_el.y:text_roi_el.y + text_roi_el.height,
@@ -486,7 +495,13 @@ def test_draw_overlay_on_processor_partial_refusals():
     sb_vert.update_scalebar(True)
     assert np.any(sb_vert.imp.plane() == 255)
 
-    # Unsupported RGB text ink (Red not in text_blend.txt).
+    # RGB text ink, and the line now runs between the corners of the colour cube and the
+    # inside of it rather than between black/white and everything else.
+    #
+    # `Red` is `(255, 0, 0)`, a `{0, 255}^3` corner, and W2-4 showed those need no new
+    # measurement: LCD subpixel compositing is per channel, so each channel reads either
+    # `text_blend(True, 0)`'s row or `text_blend(True, 0xFFFFFF)`'s
+    # (`scale_bar._rgb_text_blend_table`). So Red burns. (batch 2026-12-09, W1-W3)
     rgb_imp = image_plus.ImagePlus(
         "rgb", np.zeros((1, 1, 1, 80, 120), dtype=np.uint32), image_type=image_plus.COLOR_RGB)
     rgb_imp.calibration = calibration.Calibration(1.0, 1.0, unit="um")
@@ -494,8 +509,18 @@ def test_draw_overlay_on_processor_partial_refusals():
     sb_rgb.config.use_overlay = False
     sb_rgb.config.color = "Red"
     sb_rgb.compute_default_bar_width(False)
-    with pytest.raises(NotTranscribed, match="text_blend"):
-        sb_rgb.update_scalebar(True)
+    sb_rgb.update_scalebar(True)
+    assert np.any(sb_rgb.imp.plane() != 0), "a corner ink burns"
+
+    # `Gray` is `(128, 128, 128)` — an ink from the *same* dialog menu with no channel at a
+    # corner, so its level x background row is a measurement nobody has taken and the arm
+    # still refuses. The refusal narrowed; it did not move.
+    sb_mid = scale_bar.ScaleBar(rgb_imp)
+    sb_mid.config.use_overlay = False
+    sb_mid.config.color = "Gray"
+    sb_mid.compute_default_bar_width(False)
+    with pytest.raises(NotTranscribed, match="no measured RGB LCD text blend"):
+        sb_mid.update_scalebar(True)
 
     # Unsupported 8-bit non-greyscale text ink under default ramp vs custom LUT.
     sb_col8 = scale_bar.ScaleBar(ss.image("cal8"))
@@ -599,7 +624,7 @@ def test_the_default_that_makes_the_row_reachable_is_in_the_source():
 
 def test_get_string_width_takes_the_max_of_two_rulers_in_the_pinned_tree():
     """The statement `glyph_ink.txt` exists for, in `ImageProcessor` rather than here."""
-    ip = io.open(TREE / "process" / "ImageProcessor.java",
+    ip = open(TREE / "process" / "ImageProcessor.java",
                  encoding="utf-8", newline="").read().splitlines()
     assert "Rectangle2D rect = getStringBounds(s);" == ip[1607].strip()
     assert ip[1608].strip().startswith("return (int)Math.max(")
@@ -611,7 +636,7 @@ def test_get_string_width_takes_the_max_of_two_rulers_in_the_pinned_tree():
 def test_the_row_is_registered_at_the_props_entry_the_survey_names():
     assert scale_bar.MENU_ROWS == {"Scale Bar...": ""}
     assert scale_bar.MENU_COMMAND is scale_bar.ScaleBar
-    props = io.open(pathlib.Path(executer.__file__).with_name("IJ_Props.txt"),
+    props = open(pathlib.Path(executer.__file__).with_name("IJ_Props.txt"),
                     encoding="utf-8", newline="").read()
     assert 'tools06="Scale Bar...",ij.plugin.ScaleBar' in props
 

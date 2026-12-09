@@ -26,7 +26,6 @@ FOUR TIERS
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import subprocess
 import sys
@@ -34,7 +33,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import window_census as wc                                        # noqa: E402
+import window_census as wc
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 INSTRUMENT = REPO / "tools" / "window_census.js"
@@ -74,7 +73,7 @@ def test_the_term_filters_on_showing_rather_than_carrying_visible():
     #172's own tables measure the size of it: the arm that closes nothing ends at 8 entries and
     the arm that disposes before every pass ends at 22, with the showing set down to 2.
     """
-    source = io.open(INSTRUMENT, encoding="utf-8").read()
+    source = open(INSTRUMENT, encoding="utf-8").read()
     body = source[source.index("function unregStr()"):source.index("function knownToManager")]
     assert "isShowing()" in body
     assert "isVisible" not in body, \
@@ -98,7 +97,7 @@ def test_the_exclusion_is_the_registry_and_not_a_class_name_prefix():
     standing in for a fact about what is already recorded. `CONTEXT.md`'s hundred-and-eighteenth
     caution is the general form.
     """
-    source = io.open(INSTRUMENT, encoding="utf-8").read()
+    source = open(INSTRUMENT, encoding="utf-8").read()
     body = source[source.index("function unregStr()"):source.index("function knownToManager")]
     assert "knownToManager(win)" in body
     assert "win === ij" in body, "the ij1 main window is excluded by identity"
@@ -214,7 +213,7 @@ def test_no_tracked_file_carries_double_encoded_text():
     read, binary, findings = 0, 0, []
     for rel in tracked:
         try:
-            text = io.open(REPO / rel, encoding="utf-8").read()
+            text = open(REPO / rel, encoding="utf-8").read()
         except (UnicodeDecodeError, OSError):
             binary += 1
             continue

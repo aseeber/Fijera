@@ -155,7 +155,7 @@ class Options:
         """miscOptions, Options.java:33-93 — `Edit ▸ Options ▸ Misc...`."""
         global set_ij_menu_bar, debug_mode
 
-        from pyfiji.ij1 import blitter, ij as ij_module          # noqa: PLC0415
+        from pyfiji.ij1 import blitter, ij as ij_module
 
         key = "command" if IJ.is_macintosh() else "control"    # :34
         gd = GenericDialog("Miscellaneous Options")            # :35
@@ -230,8 +230,8 @@ class Options:
 
     def line_width(self):
         """lineWidth, Options.java:95-114 — `Edit ▸ Options ▸ Line Width...`."""
-        from pyfiji.ij1 import line as line_module             # noqa: PLC0415
-        from pyfiji.ij1.window_manager import WindowManager    # noqa: PLC0415
+        from pyfiji.ij1 import line as line_module
+        from pyfiji.ij1.window_manager import WindowManager
 
         gd = GenericDialog("Default Line Width")               # :96
         gd.add_numeric_field("Line width: ", line_module.get_width(), 0)  # :97
@@ -258,7 +258,7 @@ class Options:
         """io, Options.java:117-166 — `Edit ▸ Options ▸ Input/Output...`."""
         global dont_save_headers, dont_save_row_numbers, jfile_chooser_setting_changed
 
-        from pyfiji.ij1 import analyzer, file_saver            # noqa: PLC0415
+        from pyfiji.ij1 import analyzer, file_saver
 
         gd = GenericDialog("I/O Options")                      # :118
         gd.add_numeric_field("JPEG quality (0-100):",
@@ -412,8 +412,8 @@ class Options:
 
     def fresh_start(self):
         """freshStart, Options.java:228-255 — `Edit ▸ Options ▸ Fresh Start`."""
-        from pyfiji.ij1 import analyzer, commands, macro, roi_manager  # noqa: PLC0415
-        from pyfiji.ij1.window_manager import WindowManager    # noqa: PLC0415
+        from pyfiji.ij1 import analyzer, commands, macro, roi_manager
+        from pyfiji.ij1.window_manager import WindowManager
 
         options = macro.get_options()                          # :229
         keep_images = False                                    # :230

@@ -76,7 +76,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import io
 import pathlib
 import re
 import sys
@@ -299,7 +298,7 @@ def verify_pass(row: dict, where: str) -> dict | None:
 
 def read_raw(path: pathlib.Path) -> list:
     """One launch's half, with its header asserted -- a shape change must not read as data."""
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
         if reader.fieldnames != RAW_HEADER:
             raise Refusal(f"{path.name}: header is {reader.fieldnames}, expected {RAW_HEADER}")
@@ -325,7 +324,7 @@ def join(rows_a: list, rows_b: list) -> list:
                       "order is what makes every pass a first invocation")
 
     out = []
-    for row_a, row_b in zip(rows_a, rows_b):
+    for row_a, row_b in zip(rows_a, rows_b, strict=False):
         label = row_a["label"]
         for column in WALK_COLUMNS:
             if row_a[column] != row_b[column]:
@@ -407,7 +406,7 @@ def join_env(env_a: list, env_b: list) -> list:
 
 
 def read_env(path: pathlib.Path) -> list:
-    with io.open(path, encoding="utf-8", newline="") as handle:
+    with open(path, encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
         if reader.fieldnames != ["what", "value"]:
             raise Refusal(f"{path.name}: header is {reader.fieldnames}")
@@ -427,7 +426,7 @@ def keys_in_instrument(source: str | None = None):
     the copy.
     """
     if source is None:
-        source = io.open(ROOT / "tools" / "command_effects.js", encoding="utf-8").read()
+        source = open(ROOT / "tools" / "command_effects.js", encoding="utf-8").read()
     found = []
     for name in ("KEYS", "EXTRA_KEYS"):
         match = re.search(r"^var " + name + r" = (\[.*?\]);", source, re.M | re.S)
@@ -456,6 +455,46 @@ def summarise(rows: list) -> list:
         agree = "AGREE" if row["after_a"] == row["after_b"] else "DIFFER"
         lines.append(f"  control {row['label']:<24} the two launches {agree}")
     return lines
+
+
+def findings(committed: str, joined: str, env_committed: str | None = None,
+             env_joined: str | None = None, keys: tuple | None = None) -> list[str]:
+    """What `--check` fails on, tagged so a test can say *which* clause fired (#214).
+
+    Every input is an argument: the two texts, the two env texts, and the instrument's own
+    key list -- which is read off `command_effects.js` when `keys` is None, the way
+    `--check` does. That is `scijava_index`'s lesson in this tool: a figure taken over the
+    committed tree trips on any synthetic fixture, so a clause that cannot be planted alone
+    is a clause no test can tell from being deleted.
+    """
+    bad: list[str] = []
+    if keys is None:
+        try:
+            keys = keys_in_instrument()
+        except Refusal as refusal:
+            bad.append(f"unreadable: {refusal}")
+            keys = (KEYS, EXTRA_KEYS)
+    js_keys, js_extra = keys
+    if js_keys != KEYS or js_extra != EXTRA_KEYS:
+        bad.append("keys: the key list here no longer matches command_effects.js's; the "
+                   "anchored parse of `after_all` is reading a shape that moved")
+    if committed != joined:
+        want = committed.split("\n")
+        got = joined.split("\n")
+        if len(want) != len(got):
+            bad.append(f"lines: the joined table has {len(want)} lines and the join "
+                       f"produces {len(got)}")
+        shown = 0
+        for i, (x, y) in enumerate(zip(want, got, strict=False)):
+            if x != y:
+                bad.append(f"differs: line {i + 1}: committed {x[:70]!r} vs joined {y[:70]!r}")
+                shown += 1
+                if shown >= 5:
+                    break
+    if env_joined is not None and env_committed is not None and env_committed != env_joined:
+        bad.append("env: command-effects-env.tsv is not the merge of the two halves' env "
+                   "tables")
+    return bad
 
 
 def main(argv=None) -> int:
@@ -509,30 +548,10 @@ def main(argv=None) -> int:
         return 1
 
     if args.check:
-        bad = []
-        try:
-            js_keys, js_extra = keys_in_instrument()
-            if js_keys != KEYS or js_extra != EXTRA_KEYS:
-                bad.append("the key list here no longer matches command_effects.js's; the "
-                           "anchored parse of `after_all` is reading a shape that moved")
-        except Refusal as refusal:
-            bad.append(str(refusal))
-        committed = io.open(JOINED, encoding="utf-8", newline="").read()
-        if committed != text:
-            want = committed.split("\n")
-            got = text.split("\n")
-            if len(want) != len(got):
-                bad.append(f"the joined table has {len(want)} lines and the join produces "
-                           f"{len(got)}")
-            for i, (x, y) in enumerate(zip(want, got)):
-                if x != y:
-                    bad.append(f"line {i + 1} differs: committed {x[:70]!r} vs joined {y[:70]!r}")
-                    if len([m for m in bad if m.startswith('line ')]) >= 5:
-                        break
-        if env_text is not None and JOINED_ENV.exists():
-            if io.open(JOINED_ENV, encoding="utf-8", newline="").read() != env_text:
-                bad.append("command-effects-env.tsv is not the merge of the two halves' env "
-                           "tables")
+        committed = open(JOINED, encoding="utf-8", newline="").read()
+        env_committed = (open(JOINED_ENV, encoding="utf-8", newline="").read()
+                         if env_text is not None and JOINED_ENV.exists() else None)
+        bad = findings(committed, text, env_committed, env_text)
         for line in bad:
             print(f"  FAIL  {line}")
         if bad:
@@ -542,17 +561,17 @@ def main(argv=None) -> int:
         return 0
 
     if args.write:
-        io.open(JOINED, "w", encoding="utf-8", newline="").write(text)
+        open(JOINED, "w", encoding="utf-8", newline="").write(text)
         print(f"wrote {JOINED.relative_to(ROOT)}  ({len(text):,} bytes)")
         if env_text is not None:
-            io.open(JOINED_ENV, "w", encoding="utf-8", newline="").write(env_text)
+            open(JOINED_ENV, "w", encoding="utf-8", newline="").write(env_text)
             print(f"wrote {JOINED_ENV.relative_to(ROOT)}")
         if args.src:
             for name in (RAW_A.name, RAW_B.name, RAW_ENV_A.name, RAW_ENV_B.name):
                 candidate = src / name
                 if candidate.exists():
-                    io.open(WAYFINDER / name, "w", encoding="utf-8", newline="").write(
-                        io.open(candidate, encoding="utf-8", newline="").read())
+                    open(WAYFINDER / name, "w", encoding="utf-8", newline="").write(
+                        open(candidate, encoding="utf-8", newline="").read())
                     print(f"copied {name} into docs/wayfinder")
     return 0
 

@@ -43,7 +43,6 @@ are inside it, so no mask digest can see them, and both get their own test here:
 from __future__ import annotations
 
 import hashlib
-import io
 import pathlib
 import re
 import sys
@@ -53,15 +52,22 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (executer, image_plus, macro, particle_analyzer,  # noqa: E402
-                        roi as roi_module, selection, shape_roi,
-                        threshold_to_selection)
-from pyfiji.ij1.image_processor import Plane                       # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    image_plus,
+    macro,
+    particle_analyzer,
+    roi as roi_module,
+    selection,
+    shape_roi,
+    threshold_to_selection,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Create Selection"
 ROWS = {r["label"]: r for r in cs.effects()}
@@ -286,7 +292,7 @@ def test_a_mask_that_is_neither_thresholded_nor_binary_gets_ij1s_own_four_line_m
     The message is five lines of Java string concatenation and one `\\n`-joined literal
     here, so the only honest oracle is `Selection.java` itself.
     """
-    source = io.open(IJ1_SOURCE / "ij" / "plugin" / "Selection.java",
+    source = open(IJ1_SOURCE / "ij" / "plugin" / "Selection.java",
                      encoding="utf-8").read()
     for line in selection.NOT_A_MASK.split("\n"):
         assert f'"{line}\\n"' in source or f'"{line}");' in source
@@ -478,7 +484,7 @@ def test_benchmarks_own_options_string_no_longer_stops_on_any_of_its_three_words
         assert not stops
         executer.run_with_options("Analyze Particles...", options)
     finally:
-        from pyfiji.ij1 import analyzer                                # noqa: PLC0415
+        from pyfiji.ij1 import analyzer
         analyzer.set_results_table(None)
         particle_analyzer._static_show_choice = saved_show_choice
 

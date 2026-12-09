@@ -523,14 +523,14 @@ class Animator:
             c, z, t = imp.position                            # :332
             animating = imp.get_animate()
             if (frames > 1                                    # :333
-                    and not ((slices > 1 or channels > 1)
+                    and not (((slices > 1 or channels > 1)
                              and (_control_key_down() or IJ.space_bar_down()
-                                  or IJ.alt_key_down())
+                                  or IJ.alt_key_down()))
                              or animating)):
                 t = min(max(t + pn, 1), frames)               # :334-336
             elif (slices > 1                                  # :337
-                  and not (channels > 1
-                           and (IJ.alt_key_down() or IJ.space_bar_down())
+                  and not ((channels > 1
+                           and (IJ.alt_key_down() or IJ.space_bar_down()))
                            or ((animating or _control_key_down())
                                and frames == 1))):
                 z = min(max(z + pn, 1), slices)               # :338-340

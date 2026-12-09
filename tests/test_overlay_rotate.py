@@ -8,7 +8,6 @@ from pyfiji.ij1 import colors, image_processor, roi, rotator, shape_roi, transfo
 from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 from pyfiji.ij1.overlay import Overlay
 from pyfiji.ij1.roi import Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 
 
 def _configured_overlay(*rois) -> Overlay:

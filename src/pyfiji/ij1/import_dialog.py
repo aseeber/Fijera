@@ -63,11 +63,9 @@ from __future__ import annotations
 import copy
 import pathlib
 
-from pyfiji.ij1 import file_info as fi_module
-from pyfiji.ij1 import macro, prefs
+from pyfiji.ij1 import file_info as fi_module, ij as ij_module, macro, prefs
 from pyfiji.ij1.file_opener import FileOpener
 from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1 import ij as ij_module
 from pyfiji.ij1.ij import IJ, add_separator
 from pyfiji.ij1.raw import TYPES
 
@@ -375,9 +373,10 @@ class ImportDialog:
         (`:152-157`) — so a folder whose second file is deeper gets a ragged pad, which is
         ij1's and is reproduced.
         """
-        from pyfiji.ij1 import folder_opener
-        from pyfiji.ij1.image_plus import GRAY16, GRAY32, ImagePlus
         import numpy as np
+
+        from pyfiji.ij1 import folder_opener
+        from pyfiji.ij1.image_plus import ImagePlus
 
         listing = folder_opener.trim_file_list(listing)        # :131
         # `fo.sortFileList(list)` is `StringSorter.sortNumerically(list)` and nothing else

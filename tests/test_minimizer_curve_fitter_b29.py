@@ -19,9 +19,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from pyfiji.ij1 import curve_fitter as cf_mod, generic_dialog, minimizer as min_mod  # noqa: E402
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
+from pyfiji.ij1 import curve_fitter as cf_mod, generic_dialog, minimizer as min_mod
 
 
 def test_minimizer_exports_and_rosenbrock_match_ij1():

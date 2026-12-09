@@ -179,8 +179,7 @@ nothing happened.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import roi as roi_module
-from pyfiji.ij1 import toolbar
+from pyfiji.ij1 import roi as roi_module, toolbar
 from pyfiji.ij1.generic_dialog import GenericDialog
 
 #: `Colors.colors`, `ij/plugin/Colors.java:14` — the thirteen names the Choice offers, in
@@ -290,7 +289,7 @@ def get_color_name(color, default_name, capitalized=None):
     if capitalized is None:                                      # :82, the public overload
         capitalized = bool(default_name) and default_name[0].isupper()
     names = COLORS2 if capitalized else COLOR_NAMES              # :89
-    for name, rgb in zip(names, AWT_COLORS):                     # :90-102
+    for name, rgb in zip(names, AWT_COLORS, strict=False):                     # :90-102
         if tuple(color) == rgb:
             return name
     return default_name                                          # :103

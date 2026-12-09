@@ -149,9 +149,19 @@ import numpy as np
 
 from pyfiji.ij1 import shortfall
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, NO_THRESHOLD
-from pyfiji.ij1.measurements import (AREA_FRACTION, CENTER_OF_MASS, CENTROID, ELLIPSE,
-                                     KURTOSIS, LIMIT, MEDIAN, MIN_MAX, MODE,
-                                     SHAPE_DESCRIPTORS, SKEWNESS)
+from pyfiji.ij1.measurements import (
+    AREA_FRACTION,
+    CENTER_OF_MASS,
+    CENTROID,
+    ELLIPSE,
+    KURTOSIS,
+    LIMIT,
+    MEDIAN,
+    MIN_MAX,
+    MODE,
+    SHAPE_DESCRIPTORS,
+    SKEWNESS,
+)
 
 #: **The base class and not a subclass of it** — `rank_filters`' ruling, for its reason:
 #: `tests/test_refusal_hierarchy.py` keeps a closed list of the modules that narrow the
@@ -746,7 +756,7 @@ def _short_statistics(plane, m_options, cal, rect, mask, hist_size=256,
         max_threshold = max(0, min(65535, int(threshold[1])))
     if limit_to_threshold:                               # :33-34
         st._save_threshold(min_threshold, max_threshold, cal)
-    x, y, w, h = image_processor.set_roi(plane, rect)
+    _x, _y, w, h = image_processor.set_roi(plane, rect)
     small_roi = w * h < 250000                           # :36
     hist = get_histogram2(plane, rect, mask) if small_roi else get_histogram(
         plane, rect, mask)                               # :37

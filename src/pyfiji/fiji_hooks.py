@@ -180,7 +180,7 @@ class ClassPath:
     a reproducible one is what makes a failure message the same twice.
     """
 
-    __slots__ = ("config_jars", "_classes")
+    __slots__ = ("_classes", "config_jars")
 
     def __init__(self, config_jars, classes):
         self.config_jars = config_jars
@@ -285,7 +285,7 @@ def class_path(home) -> ClassPath:
     # because a jar whose directory does not *contain* a name cannot hold it as one. **A
     # mutant that turns the pre-test off survives, and that is the evidence**: it is a pure
     # optimisation, so the mutation *is* the answer, three times slower.
-    needles = (config_bytes,) + tuple(wanted_bytes)
+    needles = (config_bytes, *tuple(wanted_bytes))
     for root in CLASS_PATH_ROOTS:
         for dirpath, dirnames, filenames in os.walk(os.path.join(home, root)):
             dirnames.sort()

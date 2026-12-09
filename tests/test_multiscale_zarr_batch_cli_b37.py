@@ -13,13 +13,12 @@ import pytest
 import tifffile
 from PIL import Image
 
-from pyfiji import __main__ as entry
-from pyfiji import api
+from pyfiji import __main__ as entry, api
 from pyfiji.ext import batch, readers, zarr_writer
 from pyfiji.ij1 import analyzer, fits_writer, imagej, macro
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
+from pyfiji.ij1.image_plus import GRAY8, GRAY32
 from pyfiji.ij1.window_manager import WindowManager
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent

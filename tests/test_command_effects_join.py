@@ -23,15 +23,13 @@ refusals never fire is a joiner that would paper over a bad half and stay green.
 """
 from __future__ import annotations
 
-import copy
-import io
 import pathlib
 import sys
 
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_effects_join as cej                                       # noqa: E402
+import command_effects_join as cej
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -98,7 +96,7 @@ def test_the_key_list_here_is_the_instruments_own():
 
 def test_the_joined_header_is_the_one_every_other_reader_expects():
     """17 columns in the instrument's own order, which is why no reader had to change."""
-    header = io.open(cej.JOINED, encoding="utf-8").readline().rstrip("\n").split("\t")
+    header = open(cej.JOINED, encoding="utf-8").readline().rstrip("\n").split("\t")
     assert header == cej.JOINED_HEADER
 
 
@@ -156,7 +154,7 @@ def test_a_pseudo_field_must_read_the_same_in_obs_and_after_all():
 
 
 def test_a_moved_field_must_end_obs_with_the_value_after_all_reports():
-    with pytest.raises(cej.Refusal, match="img.bd ends"):
+    with pytest.raises(cej.Refusal, match=r"img.bd ends"):
         cej.verify_pass(raw(changed="img.bd", obs="img.bd=8>16",
                             after_all=full({"img.bd": "32"})), "planted [a]")
 
@@ -200,7 +198,7 @@ def test_the_launches_must_agree_on_every_column_the_menu_walk_produced(column):
 
 def test_a_half_whose_header_moved_is_refused_rather_than_read_as_data(tmp_path):
     path = tmp_path / "command-effects.a.tsv"
-    io.open(path, "w", encoding="utf-8", newline="").write("label\tobs\nplanted\t-\n")
+    open(path, "w", encoding="utf-8", newline="").write("label\tobs\nplanted\t-\n")
     with pytest.raises(cej.Refusal, match="header is"):
         cej.read_raw(path)
 
@@ -301,7 +299,7 @@ def test_a_key_only_one_launch_wrote_survives_the_merge():
 # --------------------------------------------------- the instrument agrees with all this
 def test_the_instrument_requires_the_specimen_and_names_the_launcher():
     """A launch that does not say which specimen it drives writes a table nothing can attribute."""
-    source = io.open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
+    source = open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
     assert "PYFIJI_CEF_SPECIMEN" in source
     assert "the sweep needs PYFIJI_CEF_SPECIMEN" in source
     assert "command_effects_join.py" in source
@@ -309,7 +307,7 @@ def test_the_instrument_requires_the_specimen_and_names_the_launcher():
 
 def test_the_instrument_closes_a_plugindialog_through_its_own_close():
     """#163's mechanism, and eight of the nine unlicensed tiers. The branch is the fix."""
-    source = io.open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
+    source = open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
     assert "w instanceof PlugInDialog" in source
     assert source.index("w instanceof PlugInFrame") < source.index("w instanceof PlugInDialog"), \
         "PlugInFrame must be tested first: a class could extend either, and the frame branch " \
@@ -318,7 +316,7 @@ def test_the_instrument_closes_a_plugindialog_through_its_own_close():
 
 def test_a_leftover_redrive_plan_cannot_hijack_a_sweep():
     """#185 spent a launch on this: the plan sits outside the run directory and never expires."""
-    source = io.open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
+    source = open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
     assert "asks for a sweep and" in source
 
 
@@ -328,6 +326,53 @@ def test_the_launcher_passes_the_environment_it_builds():
     Asserted on the source rather than by launching Fiji, because the whole population of
     instruments this affects is launched the one way.
     """
-    source = io.open(REPO / "tools" / "fiji_locks.py", encoding="utf-8").read()
+    source = open(REPO / "tools" / "fiji_locks.py", encoding="utf-8").read()
     call = source[source.index("done = subprocess.run(argv"):]
     assert "env=env" in call[:200], "the launcher builds an environment and must pass it"
+
+
+# ---------------------------------------------------------------------------
+# #214: the `--check` seam, one planted fault per tag
+#
+# `check_clauses` grades a clause by whether its `bad.append(...)` RUNS while this module
+# runs. `--check` reads two committed tables off disk, so without the texts and the key
+# list as arguments none of these five could be planted in-process.
+# ---------------------------------------------------------------------------
+
+def test_findings_is_silent_when_the_two_texts_and_the_key_list_agree():
+    assert cej.findings("a\nb\n", "a\nb\n", keys=(cej.KEYS, cej.EXTRA_KEYS)) == []
+
+
+def test_findings_names_a_key_list_that_moved_off_the_instruments():
+    bad = cej.findings("a", "a", keys=(("moved",), cej.EXTRA_KEYS))
+    assert [b.split(":")[0] for b in bad] == ["keys"]
+    assert "command_effects.js" in bad[0]
+
+
+def test_findings_names_an_instrument_it_cannot_read(monkeypatch):
+    def refuse():
+        raise cej.Refusal("command_effects.js has no KEYS array any more")
+
+    monkeypatch.setattr(cej, "keys_in_instrument", refuse)
+    bad = cej.findings("a", "a")
+    assert [b.split(":")[0] for b in bad] == ["unreadable"]
+    assert "no KEYS array" in bad[0]
+
+
+def test_findings_names_a_line_count_that_does_not_match():
+    bad = cej.findings("a\nb\nc", "a\nb", keys=(cej.KEYS, cej.EXTRA_KEYS))
+    assert bad[0].split(":")[0] == "lines"
+    assert "3 lines" in bad[0] and "produces 2" in bad[0]
+
+
+def test_findings_names_the_first_five_lines_that_differ_and_stops():
+    committed = "\n".join(str(i) for i in range(20))
+    joined = "\n".join("x" + str(i) for i in range(20))
+    bad = cej.findings(committed, joined, keys=(cej.KEYS, cej.EXTRA_KEYS))
+    assert [b.split(":")[0] for b in bad] == ["differs"] * 5, "five, then stop"
+
+
+def test_findings_names_an_env_table_that_is_not_the_merge():
+    bad = cej.findings("a", "a", "what\tvalue\n", "what\tother\n",
+                       keys=(cej.KEYS, cej.EXTRA_KEYS))
+    assert [b.split(":")[0] for b in bad] == ["env"]

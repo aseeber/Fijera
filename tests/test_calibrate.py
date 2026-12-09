@@ -25,7 +25,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-import calibrate_survey as cal                                  # noqa: E402
+import calibrate_survey as cal
 
 pytestmark = pytest.mark.skipif(not cal.REFERENCE.exists(),
                                 reason="no committed calibrate reference")
@@ -301,7 +301,7 @@ def test_the_input_side_check_catches_a_specimen_the_two_languages_disagree_abou
     original = cal.SPECIMENS["b16"]["fills"]
     # One voxel, in a corner the conversion reads: enough to move `in_md5` and nothing else.
     cal.SPECIMENS["b16"] = dict(cal.SPECIMENS["b16"],
-                                fills=list(original[:-1]) + [(0, 1, 3, 4, 0, 1, 7)])
+                                fills=[*list(original[:-1]), (0, 1, 3, 4, 0, 1, 7)])
     try:
         answer = cal.pyfiji_row(row)
     finally:

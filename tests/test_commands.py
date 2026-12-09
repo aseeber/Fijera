@@ -35,11 +35,11 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import commands, executer, file_saver, menus       # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
+from pyfiji.ij1 import commands, executer, file_saver, menus
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
 
 IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
        / "ImageJ-1.54p" / "ij")
@@ -329,7 +329,7 @@ def test_put_behinds_whole_cell_comes_back_from_a_click(which, tmp_path):
     in this class: every other built argument answers a Python caller with no windows in
     front of it, and this one's body returns at `:502` unless something has shown two.
     """
-    from pyfiji.ij1.window_manager import WindowManager            # noqa: PLC0415
+    from pyfiji.ij1.window_manager import WindowManager
 
     cs.precondition(which, tmp_path / which)
     cell = ROWS["Put Behind [tab]"]["after_a" if which == "a" else "after_b"]
@@ -364,8 +364,8 @@ def test_put_behind_saves_the_outgoing_images_selection(which, tmp_path):
     leaves that rectangle in the slot — **cloned**, by `Roi.setPreviousRoi:2703`, which is
     what makes it survive the image it came off.
     """
-    from pyfiji.ij1 import roi as roi_module                        # noqa: PLC0415
-    from pyfiji.ij1.window_manager import WindowManager             # noqa: PLC0415
+    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1.window_manager import WindowManager
 
     cs.precondition(which, tmp_path / which)
     outgoing = WindowManager.current_image
@@ -394,7 +394,7 @@ def test_put_behind_returns_with_one_image_rather_than_reselecting_it(tmp_path):
     Driven through `WindowManager` rather than the label, because the point is the walk and
     the precondition's job is to leave exactly one image.
     """
-    from pyfiji.ij1.window_manager import WindowManager             # noqa: PLC0415
+    from pyfiji.ij1.window_manager import WindowManager
 
     cs.precondition("a", tmp_path / "a")
     only = WindowManager.current_image
@@ -423,11 +423,11 @@ def test_put_behind_walks_past_a_histogram_window(tmp_path):
     A two-image list could not show it — the counter at `:511` would end the walk first —
     and that is the whole reason this test opens a third window.
     """
-    import numpy as np                                              # noqa: PLC0415
+    import numpy as np
 
-    from pyfiji.ij1 import window_manager as wm                     # noqa: PLC0415
-    from pyfiji.ij1.image_plus import ImagePlus                     # noqa: PLC0415
-    from pyfiji.ij1.window_manager import WindowManager             # noqa: PLC0415
+    from pyfiji.ij1 import window_manager as wm
+    from pyfiji.ij1.image_plus import ImagePlus
+    from pyfiji.ij1.window_manager import WindowManager
 
     cs.precondition("a", tmp_path / "a")
     newest = ImagePlus("third", np.zeros((8, 8), np.uint8))
@@ -588,7 +588,7 @@ def test_save_s_measured_cell_took_the_arm_that_needs_no_dialog():
             "files on disk and the changes flag")
         assert moved["img.chg"] == "1>0"
         before, after = moved["files"].split(">")
-        changed = [(b, a) for b, a in zip(before.split(";"), after.split(";")) if b != a]
+        changed = [(b, a) for b, a in zip(before.split(";"), after.split(";"), strict=False) if b != a]
         assert len(changed) == 1, "exactly one file on disk was rewritten"
         (was, now), = changed
         assert was.split(":")[0] == now.split(":")[0] == "s.tif", "in place, same name"

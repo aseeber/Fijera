@@ -77,7 +77,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7"]
+dev = ["pytest>=7", "ruff==0.17.6"]
 # The one codec inside ij1's own set that tifffile cannot decode alone is LZW.
 # `ImageReader.uncompress` handles PackBits, LZW and Deflate and nothing else
 # (`ImageReader.java:946-952`), and of those tifffile does Deflate through stdlib
@@ -92,10 +92,10 @@ packaging = ["pyinstaller>=6.0"]
 formats = ["nd2>=0.10", "czifile>=2019.7", "readlif>=0.6.5", "zarr>=2.16"]
 
 [project.urls]
-Homepage = "https://github.com/aseeber/PyFiji"
-Repository = "https://github.com/aseeber/PyFiji"
-Issues = "https://github.com/aseeber/PyFiji/issues"
-Changelog = "https://github.com/aseeber/PyFiji/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/aseeber/Fijera"
+Repository = "https://github.com/aseeber/Fijera"
+Issues = "https://github.com/aseeber/Fijera/issues"
+Changelog = "https://github.com/aseeber/Fijera/blob/main/CHANGELOG.md"
 
 [project.scripts]
 fijera = "fijera.__main__:main"

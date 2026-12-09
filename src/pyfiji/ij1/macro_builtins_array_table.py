@@ -14,17 +14,15 @@ Covers:
 """
 from __future__ import annotations
 
-from datetime import datetime
 import math
 import os
 import pathlib
 import re
 import shutil
+from datetime import datetime
 
-from pyfiji.ij1 import java_math
-from pyfiji.ij1 import macro_constants as mc
+from pyfiji.ij1 import java_math, macro_constants as mc
 from pyfiji.ij1.variable import STRING as VAR_STRING, VALUE as VAR_VALUE, Variable
-
 
 # ---------------------------------------------------------------------------
 # Shared Variable / sorting / formatting helpers
@@ -62,8 +60,7 @@ def _rank_strings(data: list[str]) -> list[int]:
 
 def _join_array(a: list[Variable], delimiter: str) -> str:
     """`Functions.joinArray(Variable[], String)`, `Functions.java:5021-5038`."""
-    from pyfiji.ij1 import ij as ij_module
-    from pyfiji.ij1 import results_table
+    from pyfiji.ij1 import ij as ij_module, results_table
 
     parts = []
     for elem in a:                                                # :5024-5036
@@ -203,8 +200,7 @@ def _fourier_array(func) -> list[Variable]:
     """`Functions.fourierArray()`, `Functions.java:6205-6232`."""
     import numpy as np
 
-    from pyfiji.ij1 import fht as fht_module
-    from pyfiji.ij1 import image_processor
+    from pyfiji.ij1 import fht as fht_module, image_processor
     from pyfiji.ij1.image_plus import GRAY32
     from pyfiji.ij1.interpreter import _to_lower_us
 
@@ -934,7 +930,6 @@ def update_results(func) -> None:
 
 def do_table(func) -> Variable | None:
     """`Functions.doTable()`, `Functions.java:7222-7298`."""
-    from pyfiji.ij1.functions import Functions
 
     func.interp.get_token()                                       # :7223
     if func.interp.token != ord('.'):

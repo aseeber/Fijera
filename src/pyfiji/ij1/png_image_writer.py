@@ -86,11 +86,10 @@ NOT TRANSCRIBED, and each is a `NotTranscribed` below rather than a silence:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import binascii
-import io
 import struct
 import zlib
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -183,7 +182,7 @@ def write(image: BufferedImage, path) -> None:
     `port_barrier.MODULES` argues it; shaping a transcription's names to an instrument's
     resolver is the direction that was rejected.
     """
-    with io.open(path, "wb") as out:
+    with open(path, "wb") as out:
         out.write(encode(image))
 
 

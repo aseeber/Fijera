@@ -376,13 +376,13 @@ class RoiProperties:
                 all_integers = False
             title = imp.title                                    # :395
         if all_integers:                                         # :397-404
-            for xv, yv in zip(fpx, fpy):
+            for xv, yv in zip(fpx, fpy, strict=False):
                 if not float(xv).is_integer() or not float(yv).is_integer():
                     all_integers = False
                     break
         rt = results_table.ResultsTable()                        # :405
         rt.set_precision(0 if all_integers else analyzer.precision)  # :406
-        for xv, yv in zip(fpx, fpy):                             # :407-411
+        for xv, yv in zip(fpx, fpy, strict=False):                             # :407-411
             rt.increment_counter()
             rt.add_value("X", xv)
             rt.add_value("Y", yv)

@@ -51,7 +51,7 @@ test:
     # Either patch pyproject.toml in the feedstock or keep `pip check` omitted.
 
 about:
-  home: https://github.com/aseeber/PyFiji
+  home: https://github.com/aseeber/Fijera
   summary: A pure-Python reimplementation of ImageJ 1.x with a Fiji-style GUI and bioimaging suite
   description: |
     Fijera (formerly PyFiji) is an independent, pure-Python reimplementation of
@@ -65,8 +65,8 @@ about:
     - licenses/LGPL-3.0.txt
     - licenses/GPL-3.0.txt
     - licenses/OFL-1.1.txt
-  doc_url: https://github.com/aseeber/PyFiji/blob/main/README.md
-  dev_url: https://github.com/aseeber/PyFiji
+  doc_url: https://github.com/aseeber/Fijera/blob/main/README.md
+  dev_url: https://github.com/aseeber/Fijera
 
 extra:
   recipe-maintainers:

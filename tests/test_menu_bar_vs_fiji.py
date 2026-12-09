@@ -35,12 +35,12 @@ import numpy as np
 import pytest
 
 pytest.importorskip("PySide6")
-from PIL import Image                                  # noqa: E402
-from PySide6.QtGui import QFontMetrics                 # noqa: E402
+from PIL import Image
+from PySide6.QtGui import QFontMetrics
 
-from pyfiji import fiji_menubar                        # noqa: E402
-from pyfiji.ij1 import imagej, menus                   # noqa: E402
-from pyfiji.ui.fonts import ij_font                    # noqa: E402
+from pyfiji import fiji_menubar
+from pyfiji.ij1 import imagej, menus
+from pyfiji.ui.fonts import ij_font
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REFERENCE = os.path.join(REPO, "docs", "wayfinder", "menubar-native-609x20.png")
@@ -301,7 +301,7 @@ def test_the_pinned_ink_rows_are_the_references_own(bar):
         pytest.skip(f"no reference at {REFERENCE}")
     arr = np.asarray(Image.open(REFERENCE).convert("RGB"))
     left = 0
-    for label, width in zip(fiji_menubar.LABEL_WIDTHS, fiji_menubar.ITEM_WIDTHS):
+    for label, width in zip(fiji_menubar.LABEL_WIDTHS, fiji_menubar.ITEM_WIDTHS, strict=False):
         rows = _ink_rows(arr[:, left:left + width], fiji_menubar.BAND_BACKGROUND)
         assert rows == fiji_menubar.LABEL_INK_ROWS[label], label
         left += width

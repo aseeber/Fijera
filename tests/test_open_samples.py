@@ -34,9 +34,8 @@ from __future__ import annotations
 
 import pathlib
 
-import pytest
-
 import fiji_rows
+import pytest
 
 from pyfiji.ij1 import executer, menus, prefs
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -79,7 +78,7 @@ def rows(name):
     """One reference TSV as a list of dicts, keyed by its own header."""
     lines = (WAYFINDER / name).read_text(encoding="utf-8").splitlines()
     header = lines[0].split("\t")
-    return [dict(zip(header, line.split("\t"))) for line in lines[1:]]
+    return [dict(zip(header, line.split("\t"), strict=False)) for line in lines[1:]]
 
 
 def quirk(what):
@@ -253,7 +252,7 @@ def test_the_thirty_props_rows_are_the_files_own_and_fiji_moved_none():
     assert len(parsed) == 30
     assert int(quirk("open<NN> keys declared")) == 30
     assert int(quirk("first missing open<NN>")) == 31   # where addSubMenu breaks
-    for row, (label, _token, _shift, class_name) in zip(measured(), parsed):
+    for row, (label, _token, _shift, class_name) in zip(measured(), parsed, strict=False):
         assert row["props_value"].startswith(f'"{label}')
         assert class_name and class_name == row["entry"]
 

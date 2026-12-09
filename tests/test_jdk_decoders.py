@@ -55,7 +55,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import jdk_decoders as jd                                       # noqa: E402
+import jdk_decoders as jd
 
 # **No `importorskip` here, deliberately.** `conftest.py` guards PySide6 that way because
 # without Qt the suite cannot run at all; Pillow is different — it is exactly the library
@@ -67,8 +67,7 @@ import jdk_decoders as jd                                       # noqa: E402
 # 0012's 15.1 MB arithmetic is untouched"*, and `ij1/awt_image.py` imports it now. The
 # arithmetic is not untouched either — it was re-weighed against a measured 0.83 MiB
 # alternative, and ADR 0012's Consequences carry the result.
-from PIL import Image  # noqa: E402,F401
-
+from PIL import Image
 
 # -- 1. the nine representation specimens ---------------------------------------
 # Committed, so this section needs nothing: no network, no JVM, no Fiji, no
@@ -405,14 +404,13 @@ def test_the_second_divergence_is_a_lost_palette_and_it_is_not_a_pixel_one():
 # answer and picks a target column; `awt_image` knows nothing about the table and is handed
 # a file. If they agreed by sharing code, agreement would mean nothing.
 
-import struct                                                     # noqa: E402
+import struct
 
-import numpy as np                                                # noqa: E402
+import command_survey as cs
+import numpy as np
 
-import command_survey as cs                                       # noqa: E402
-from pyfiji.ij1 import awt_image, opener                           # noqa: E402
-from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY8, GRAY16,       # noqa: E402
-                                   ImagePlus)
+from pyfiji.ij1 import awt_image, opener
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ImagePlus
 
 #: `ij.ip`/`ijio.ip`'s vocabulary against PyFiji's image type. PyFiji has no processor
 #: object (ADR 0007), so the Java class name is a *derived* fact here — which is why it is
@@ -612,13 +610,18 @@ def test_the_bufferedimage_type_is_the_one_imageio_materialised():
 
 
 def test_the_shapes_no_specimen_measures_refuse_by_name(tmp_path):
-    """`awt_image`'s three refusals, each on a file built to reach it.
+    """`awt_image`'s remaining refusals, each on a file built to reach it.
 
     ADR 0012's rule is that a transcription with no specimen is a guess wearing a citation,
-    and it holds a fortiori for a *reproduction* of another implementation. None of the
-    three touches a `File ▸ Open Samples` row, so each costs nothing and avoids a wrong
+    and it holds a fortiori for a *reproduction* of another implementation. None of them
+    touches a `File ▸ Open Samples` row, so each costs nothing and avoids a wrong
     answer — and each is reached here by a hand-built header rather than by a fixture,
     because a fixture for a case nobody measured would be inventing the measurement.
+
+    **It was three and interlacing left** (batch 2026-12-09, W1-W3): the Adam7 path is
+    measured in `jdk-decoders-w1.tsv` now, so what stands in its place below is a positive
+    control. 16-bit truecolour still refuses, and the shape of *that* message changed
+    without the verdict changing — it is measured-but-unreproduced rather than unknown.
     """
     from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -634,13 +637,18 @@ def test_the_shapes_no_specimen_measures_refuse_by_name(tmp_path):
     with pytest.raises(NotTranscribed, match="CMYK"):
         awt_image.create_image(cmyk)
 
-    # An interlaced PNG. All seven PNG specimens are `interlace=0`, and `PNGImageReader`'s
-    # Adam7 path is the largest untouched corner of the PNG claim (findings §12).
+    # An interlaced PNG used to be the second refusal — all seven PNG specimens were
+    # `interlace=0` and `PNGImageReader`'s Adam7 path was the largest untouched corner of
+    # the PNG claim (findings §12). Batch 2026-12-09 (W1-W3) measured it into
+    # `jdk-decoders-w1.tsv`, so an Adam7 file now opens and this is a positive control
+    # standing where the refusal stood: the specimen that proves the refusal left.
     head = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\x0dIHDR"
     lace = tmp_path / "lace.png"
-    lace.write_bytes(head + struct.pack(">IIBBBBB", 8, 8, 8, 0, 0, 0, 1))
-    with pytest.raises(NotTranscribed, match="interlaced"):
-        awt_image.read(lace)
+    Image.new("RGB", (8, 8), (10, 20, 30)).save(lace, interlace=True)
+    laced = awt_image.read(lace)
+    assert laced.bi_type == awt_image.TYPE_3BYTE_BGR
+    assert np.asarray(laced.pixels).shape == (8, 8, 3)
+    assert tuple(np.asarray(laced.pixels)[0, 0]) == (10, 20, 30)
 
     # A colour-type/bit-depth pair no specimen covers — 16-bit truecolour. What `ImageIO`
     # materialises it as is unmeasured here, and guessing `TYPE_USHORT_565_RGB` would be a
@@ -657,25 +665,28 @@ def test_the_shapes_no_specimen_measures_refuse_by_name(tmp_path):
         awt_image.create_image(lace)
 
 
-def test_a_gif_with_a_short_colour_table_refuses_because_nothing_measured_one(tmp_path):
-    """The third refusal, and the one that is easiest to get wrong by guessing.
+def test_a_gif_with_a_short_colour_table_opens_with_the_table_it_was_given(tmp_path):
+    """The refusal that was easiest to get wrong by guessing, and the measurement that ended it.
 
-    All six GIF specimens carry a full 256-entry GCT and all six record `tk.map=256`, so
-    whether `GifImageDecoder` pads a short table or builds a short model is **unmeasured
-    here**. Padding with zeros is the obvious guess and it would be a guess that reached
-    `img.lut`, which is a digest over the whole table and so fails on the padding alone.
+    All six `Open Samples` GIF specimens carry a full 256-entry GCT and all six record
+    `tk.map=256`, so whether `GifImageDecoder` pads a short table or builds a short model
+    was **unmeasured** and the arm refused rather than guess — padding with zeros would
+    have been a guess that reached `img.lut`, a digest over the whole table, and so would
+    have failed on the padding alone. Batch 2026-12-09 (W1-W3) measured short tables into
+    `jdk-decoders-w1.tsv`: the model is built **at the table's own length**, not padded.
     """
-    from pyfiji.ij1.shortfall import NotTranscribed
-
     # A 1x1 GIF with a four-entry global colour table, written by Pillow so the file is
     # real rather than hand-assembled — the point is the table's length, not the bytes.
     small = tmp_path / "small.gif"
     im = Image.new("P", (1, 1))
     im.putpalette([0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255])
     im.save(small)
-    with pytest.raises(NotTranscribed, match="unmeasured here"):
-        awt_image.create_image(small)
-    # The measured six all have the full table, which is what makes the refusal narrow.
+    short = awt_image.create_image(small)
+    assert short.palette is not None
+    assert len(short.palette) == 4, "the model is the table's length, not 256"
+    assert np.asarray(short.pixels).shape == (1, 1)
+    # The measured six all still have the full table, which is what kept the old refusal
+    # narrow and is now the control the short specimen is read against.
     for row in jd.stress_rows() + jd.sample_rows():
         if row["fmt"] == "GIF":
             assert row["tk.map"] == "256", row["label"]
@@ -919,3 +930,50 @@ def test_the_committed_tables_two_arms_agree_with_a_fresh_decode_of_the_three_sp
             assert exact == (table_row[f"{arm}.verdict"] == "exact"), (
                 f"{row['label']} {arm}: the committed table says "
                 f"{table_row[f'{arm}.verdict']!r} and a fresh decode disagrees")
+
+
+# ---------------------------------------------------------------------------
+# #214: the `--check` seam, one planted fault per tag
+#
+# `check_clauses` grades a clause by whether its `bad.append(...)` RUNS while this module
+# runs. The real pair needs a `--probe` run against an install and a committed
+# `command-effects.tsv`, so `rows` and `targets` are both arguments or neither clause
+# could be planted here at all.
+# ---------------------------------------------------------------------------
+
+def _probe_row(label="Smooth", bd="8", px="0", lut="direct", grayjpeg="no"):
+    return {"label": label, "ij.bd": bd, "ij.px": px, "ij.lut": lut,
+            "ij.grayjpeg": grayjpeg, "ij.bdafter": "24", "ij.pxafter": "99"}
+
+
+def _target(bd="8", px="0", lut="-"):
+    return {"img.bd": bd, "img.px": px, "img.lut": lut}
+
+
+def test_findings_is_silent_when_the_probe_and_the_reference_agree():
+    rows = [_probe_row()]
+    assert jd.findings(rows, {"Smooth": _target()}) == []
+
+
+def test_findings_names_a_probe_row_the_effect_reference_does_not_hold():
+    bad = jd.findings([_probe_row(label="Nowhere")], {})
+    assert [b.split(":")[0] for b in bad] == ["absent"]
+    assert "Nowhere" in bad[0] and "command-effects.tsv" in bad[0]
+
+
+def test_findings_names_a_row_whose_bit_depth_disagrees():
+    bad = jd.findings([_probe_row(bd="8")], {"Smooth": _target(bd="16")})
+    assert [b.split(":")[0] for b in bad] == ["disagrees"]
+    assert "bd 8" in bad[0] and "bd 16" in bad[0]
+
+
+def test_an_absent_lut_in_the_reference_is_not_a_disagreement():
+    """CONTEXT.md's after-side-of-the-union rule: `img.lut` is printed only when it moved."""
+    assert jd.findings([_probe_row(lut="fire")], {"Smooth": _target(lut="-")}) == []
+    assert jd.findings([_probe_row(lut="fire")], {"Smooth": _target(lut="grays")})
+
+
+def test_a_fired_grayjpeg_row_is_judged_on_its_after_columns():
+    """`convertGrayJpegTo8Bits` fired, so `ij.bdafter`/`ij.pxafter` are the comparable pair."""
+    rows = [_probe_row(grayjpeg="yes")]
+    assert jd.findings(rows, {"Smooth": _target(bd="24", px="99")}) == []

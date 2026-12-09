@@ -62,7 +62,12 @@ row.
 
 WHAT IS REFUSED
 ===============
-Only `scaleText` (`:144-153`, `Font.deriveFont`) raises `NotTranscribed` (#18 / ADR 0003).
+Only one arm of `scaleText` (`:144-153`) raises `NotTranscribed` (#18 / ADR 0003), and it
+is the font table's arm rather than the method's: `font.deriveFont((float)(size*yscale))`
+at `:149` asks for a pixel size, and `src/pyfiji/ij1/font_advances.txt` carries 9..20, 24,
+30, 40, 45, 48, 59, 60 and 61. A derived size that is **whole and in that table** scales —
+`12 * 1.5 -> 18`, `9 * 2.0 -> 18`, `30 * 0.5 -> 15` — and one that is fractional or absent
+refuses naming the size, `16 * 0.5 -> 8` above all, because there is no measured 8.
 `scale_shape`, `centered` centroid scaling (`image_statistics.get_statistics`), `LINE` /
 `Arrow` / `POINT` scaling, `scale_image`, and non-integral sub-pixel polygon outputs are
 transcribed below.
@@ -71,11 +76,19 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import float_processor, image_processor, image_roi, image_statistics, roi as roi_module, shape_roi
+from pyfiji.ij1 import (
+    float_processor,
+    fonts,
+    image_processor,
+    image_roi,
+    image_statistics,
+    roi as roi_module,
+    shape_roi,
+    text_roi,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.measurements import CENTROID
-from pyfiji.ij1.roi import (COMPOSITE, FREEROI, LINE, OVAL, POINT, POLYGON, RECTANGLE,
-                            TRACED_ROI)
+from pyfiji.ij1.roi import COMPOSITE, FREEROI, LINE, OVAL, POINT, POLYGON, RECTANGLE, TRACED_ROI
 from pyfiji.ij1.roi_decoder import SUBTYPE_IMAGE, SUBTYPE_TEXT
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -107,8 +120,8 @@ def _float_bounds(xs, ys):
     """
     min_x = min(xs)                                             # :96, against Float.MAX_VALUE
     min_y = min(ys)
-    max_x = max([FLOAT_MIN_VALUE] + list(xs))                   # :92, :97
-    max_y = max([FLOAT_MIN_VALUE] + list(ys))
+    max_x = max([FLOAT_MIN_VALUE, *xs])                         # :92, :97
+    max_y = max([FLOAT_MIN_VALUE, *ys])
     return min_x, min_y, max_x - min_x, max_y - min_y
 
 
@@ -154,6 +167,68 @@ def _scale_shape(roi, xscale: float, yscale: float, centered: bool):
     return roi2
 
 
+def _scale_text(roi, xscale: float, yscale: float, centered: bool):
+    """`RoiScaler.scaleText`, `RoiScaler.java:144-153` — **and `centered` is ignored.**
+
+        Rectangle bounds = roi.getBounds();
+        int x = (int)Math.round(bounds.x*xscale);
+        int y = (int)Math.round(bounds.y*yscale);
+        Font font = roi.getCurrentFont();
+        font = font.deriveFont((float)(font.getSize()*yscale));
+        Roi roi2 = new TextRoi(x, y, roi.getText(), font);
+        roi2.copyAttributes(roi);
+        return roi2;
+
+    Seven statements and the third argument is read by none of them, so ticking *Centered*
+    on a text selection moves nothing — unlike `scale_shape` one function up, which
+    re-centres. Transcribed as written; the parameter stays in the signature because the
+    caller at `:58-59` passes it and a reader comparing the three private arms should see
+    which one drops it.
+
+    **The box is re-measured and not scaled.** `new TextRoi(x,y,text,font)` is the int
+    constructor at `TextRoi.java:71-74`, whose `init` ends in `updateBounds` (`:112`), so
+    only the *origin* here is arithmetic over `bounds`: the width and height come back out
+    of the derived font's own metrics. The reference says so — a size-12 `"Ab"` at `10,20`
+    measures `10,20,16,18` and scaling it by 1.5 gives `15,30,`**`23,26`**, which is the
+    size-18 box (`23 = 21 + 2`, `26 = 24 + 2`) and not `16*1.5, 18*1.5`.
+
+    **`yscale` alone derives the font**, so an anisotropic scale stretches the origin and
+    not the glyphs: `(10,20)` by `(2.0, 1.5)` lands at `20,30` with the same size-18 box.
+
+    **Justification and angle do not survive, and that is `copyAttributes`' doing.**
+    `Roi.java:2021-2027` copies five things — stroke colour, fill colour, stroke width,
+    name and group — and `TextRoi`'s `justification` field is initialised to `LEFT`
+    at its declaration (`TextRoi.java:31`; `:143`'s `globalJustification` read belongs to
+    the *text tool's* constructor, which is not this one). So a `RIGHT`-justified label
+    comes back `LEFT`, which the reference confirms (`just=0` on all seven probes) and
+    `text_roi.create` already does by construction. `antiAlias` likewise comes from the
+    `antialiasedText` static through `init:108`, not from the source ROI.
+
+    Raises `NotTranscribed` when the derived size is fractional or has no row in
+    `src/pyfiji/ij1/font_advances.txt`; see the module docstring.
+    """
+    bx, by, _, _ = roi.bounds_rect()                            # :145
+    x = int(math.floor(bx * xscale + 0.5))                      # :146, Math.round == floor(v+0.5)
+    y = int(math.floor(by * yscale + 0.5))                      # :147
+    family, style, size = roi.text_font if roi.text_font is not None else (
+        text_roi.DEFAULT_FAMILY, text_roi.DEFAULT_STYLE, text_roi.DEFAULT_SIZE)   # :148
+    derived = float(size) * float(yscale)                       # :149, deriveFont((float)…)
+    derived_size = int(math.floor(derived + 0.5))
+    if abs(derived - derived_size) > 1e-6 or fonts.advances(derived_size, style, family) is None:
+        raise NotTranscribed(
+            f"RoiScaler.scaleText:144-153 builds its ij.gui.TextRoi from a java.awt.Font "
+            f"derived at "
+            f"font.getSize()*yscale = {size}*{yscale} = {derived}, and PyFiji measures "
+            f"advances per whole pixel size: src/pyfiji/ij1/font_advances.txt has no row "
+            f"for {family} {style} {derived_size}. Java2D grid-fits advances through the "
+            f"face's own hinting, so the size cannot be interpolated -- extend the table "
+            f"with tools/roi_bounds_reference.js")
+    roi2 = text_roi.create(x, y, text_roi.get_text(roi.text or ""),
+                           (family, style, derived_size))       # :150
+    roi2.copy_attributes(roi)                                   # :151
+    return roi2                                                 # :152
+
+
 def _scale_image(roi, xscale: float, yscale: float, centered: bool):
     """`RoiScaler.scaleImage`, `RoiScaler.java:155-169`."""
     roi2 = image_roi.clone(roi)                                 # :156
@@ -174,11 +249,7 @@ def scale(roi, xscale: float, yscale: float, centered: bool):
     if roi.type == COMPOSITE:                                   # :56-57
         return _scale_shape(roi, xscale, yscale, centered)
     if roi.subtype == SUBTYPE_TEXT:                             # :58-59
-        raise NotTranscribed(
-            "RoiScaler.scaleText:144-153 scales a ij.gui.TextRoi by deriving a new "
-            "java.awt.Font at font.getSize()*yscale, and PyFiji has no TextRoi and no "
-            "deriveFont -- text_roi carries the box and the string. Only a text selection "
-            "reaches it")
+        return _scale_text(roi, xscale, yscale, centered)
     if roi.subtype == SUBTYPE_IMAGE:                            # :60-61
         return _scale_image(roi, xscale, yscale, centered)
     kind = roi.type                                             # :63

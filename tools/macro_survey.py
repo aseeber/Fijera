@@ -423,8 +423,7 @@ def compare_cell(cases, report) -> None:
     sys.path.insert(0, str(ROOT / "tools"))
     import surface_plotter_survey as sp
 
-    from pyfiji.ij1 import image_math, image_plus
-    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1 import image_math, image_plus, roi as roi_module
 
     def digest(imp):
         md = hashlib.sha256()

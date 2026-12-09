@@ -30,7 +30,6 @@ import pytest
 
 from pyfiji.ij1 import color_picker, event_listener, executer, image_plus, roi
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: The pinned ij1 tree. Absent wherever nobody unpacked the tarball, which is
 #: `mechanism_reach.DECLINES`' arrangement: the count tests skip rather than fail, because a

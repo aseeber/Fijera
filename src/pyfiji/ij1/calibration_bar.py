@@ -254,12 +254,18 @@ drawing arrived the only thing that moved was one `y`.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (byte_processor, fonts, ij as ij_module, image_plus,
-                        overlay as overlay_module, roi as roi_module, roi_decoder,
-                        text_roi)
+from pyfiji.ij1 import (
+    byte_processor,
+    fonts,
+    ij as ij_module,
+    image_plus,
+    overlay as overlay_module,
+    roi as roi_module,
+    roi_decoder,
+    text_roi,
+)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
 # ---------------------------------------------------------------------------
 # The constants, CalibrationBar.java:25-36
@@ -1018,7 +1024,7 @@ class CalibrationBar:
         9 and this does not, so the two disagree for `fontSize < 9`. `font_height` is
         maintained by `add_text` instead, at `:345`.
         """
-        style = "BOLD" if self.bold_text else "PLAIN"           # :387
+        _style = "BOLD" if self.bold_text else "PLAIN"          # :387
         return fonts.java_font_metrics(int(self.font_size * self.zoom))[3]    # :388-390
 
     def calculate_width(self):
