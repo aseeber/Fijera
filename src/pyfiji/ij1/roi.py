@@ -33,7 +33,6 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from pyfiji.ij1 import blitter, prefs
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.painter import Painter
 
@@ -171,6 +170,11 @@ default_group: int = 0
 #: `None` is ij1's — an uninitialised `Color` static — and it is what a session that has
 #: never opened the dialog has.
 group_color: tuple[int, int, int] | None = None
+
+#: `Roi.glasbeyLut` (`:79`) — the palette `getGroupColor` reads group colours out of,
+#: loaded once per session and cached in a static (`Roi.java:1904`). `None` is ij1's
+#: uninitialised static, and tests reset this attribute to get the load back.
+_glasbey_lut = None
 
 #: `Roi.defaultStrokeWidth` (`:79`). A `double`, and 0.0 rather than 1.0: `defaultStrokeWidth()`
 #: at `:1386-1390` is the one that substitutes a width, not this field.
@@ -443,55 +447,49 @@ def get_group_color(group):
     caches the result in a static, retries the lower-case spelling, and logs *"LUT not
     found"* if both miss — then takes `glasbeyLut.getRGB(group)` as the colour.
 
-    **PyFiji has the directory and the loader, and this branch is still not built.**
-    ~~*"`ij.plugin.LutLoader` is not transcribed at all"*~~ was the reason until
-    [#372](https://github.com/aseeber/PyFiji/issues/372), which built
-    `lut_loader.open_lut` — the exact call this sentence named, `noerror:` prefix included,
-    and its silence on a missing file is `test_a_missing_lut_file_is_silent_because_noerror
-    _covers_that_arm`. So what is left of `:1904-1915` is three lines and none of them is a
-    file reader: the `static` that caches the palette across calls, `IJ.log("LUT not
-    found")`, and `glasbeyLut.getRGB(group)`.
+    **The branch is built as of this ticket**, on the two halves
+    [#372](https://github.com/aseeber/PyFiji/issues/372) and #70 left here:
+    `lut_loader.open_lut` reads the file (the `noerror:` prefix included, and its silence
+    on a missing one is `test_a_missing_lut_file_is_silent_because_noerror_covers_that_arm`)
+    and `ij.get_directory("luts")` answers the directory. What this adds is ij1's other
+    three lines — the module-level cache `_glasbey_lut` where ij1 has a `static`, the
+    lower-case retry, and the `IJ.log("LUT not found: ...")` when both spellings miss.
 
-    It is **not** built, deliberately, and #353's rule was why: `set_default_group` is this
-    method's only caller, ~~the `Roi Defaults...` row above it is refused
-    (`roi_defaults_dialog.MENU_GAPS`)~~, and nothing else in the tree reads a group colour —
-    so building it would change a number nothing reads and re-verdict no row. The other
-    half of the reason is the *reading*: the palette would come out of the install's
-    `luts/` directory rather than out of this repository, so the first test of it would be
-    asserting against somebody's Fiji.app. `IJ.get_directory("luts")` is built (#70,
-    `ij.py:228-232`) and answers this desktop's path.
+    **Where the palette comes from is still the install, not this repository**, which is
+    why nothing here invents a colour: with no `luts/Glasbey.lut` on the machine both
+    `open_lut` calls answer `None`, the log line goes out, and the answer falls back to
+    `ROI_COLOR` exactly as `:1902` left it. That is the arm the tests drive; a test that
+    wants a palette supplies one by setting `_glasbey_lut`, so no assertion in this tree
+    reads a number out of somebody's `Fiji.app/luts/` (ADR 0017).
 
-    **The struck clause stopped being true at
-    [#539](https://github.com/aseeber/PyFiji/issues/539)** and the conclusion did not move.
-    `Roi Defaults...` runs, and `RoiDefaultsDialog.dialogItemChanged:58` calls
-    `Roi.setDefaultGroup(group)` — so this raise is now an **unbuilt arm inside a row that
-    runs**, reachable by a macro string naming `group=N` for an `N` above 0 that is not the
-    session's current group. It is **not** reachable by a click on that row's own defaults:
-    `default_group` starts at 0 and `:57`'s `group != currentGroup` sends an unchanged group
-    down the rename arm, which is the arm the committed cell was measured on and the arm
-    `tests/test_menu_marks.py` drives. The second half of the reason above is untouched and
-    is now the whole of it: this would be the only number in the tree read out of somebody's
-    `Fiji.app/luts/`, and ADR 0017's line between *the install* and *this repository* is
-    where it belongs.
+    `getRGB(group)` is `glasbeyLut`'s entry `group`, returned as the `(r, g, b)` triple
+    every other colour in this module is stored as (`ROI_COLOR`, `stroke_color`). A
+    palette shorter than `group+1` entries cannot index — ij1's `IndexColorModel` is
+    always 256 entries and `lut_loader` pads to `SIZE` — so a short one falls back rather
+    than raising.
 
-    A colour invented for group 3 would still be a confident wrong answer of the kind
-    `roi_decoder` refuses to give, which is why the branch is named rather than guessed at.
-
-    Reached only from `set_default_group` here. ij1's other caller is the *instance*
-    `setGroup` (`:1892`), which has no counterpart because PyFiji's `Roi` has no `group`
-    field — see the block comment above.
+    Called from `set_default_group` (`:1814`) and from the instance `set_group` (`:1892`).
     """
+    color = ROI_COLOR                                            # :1902
+    global _glasbey_lut
     if group > 0:                                                # :1903
-        raise NotTranscribed(
-            "Roi.getGroupColor:1904-1915 turns a group above 0 into a colour by opening "
-            "IJ.getDir(\"luts\")+\"Glasbey.lut\" and taking entry `group` of the palette, "
-            "and PyFiji has both halves of that as of #372 -- lut_loader.open_lut and "
-            "ij.get_directory(\"luts\"). What is not built is the three lines around them: "
-            "the static that caches the palette, the \"LUT not found\" log, and "
-            "LUT.getRGB. Left unbuilt on purpose, because set_default_group is the only "
-            "caller and the Roi Defaults... row above it refuses -- and because the "
-            "palette would come out of the install rather than out of this repository")
-    return ROI_COLOR                                             # :1902, :1917
+        from pyfiji.ij1 import ij as ij_module, lut_loader
+        from pyfiji.ij1.ij import IJ
+
+        if _glasbey_lut is None:                                 # :1904
+            path = (ij_module.get_directory("luts") or "") + "Glasbey.lut"   # :1905
+            _glasbey_lut = lut_loader.open_lut("noerror:" + path)            # :1906
+            if _glasbey_lut is None:                             # :1907
+                path = (ij_module.get_directory("luts") or "") + "glasbey.lut"  # :1908
+                _glasbey_lut = lut_loader.open_lut("noerror:" + path)        # :1909
+            if _glasbey_lut is None:                             # :1911
+                IJ.log("LUT not found: " + path)                 # :1912
+        if _glasbey_lut is not None:                             # :1914
+            palette = _glasbey_lut.palette
+            if group < len(palette):
+                entry = palette[group]                           # :1915
+                color = (int(entry[0]), int(entry[1]), int(entry[2]))
+    return color                                                 # :1917
 
 
 def get_current_paste_mode():
@@ -1747,17 +1745,17 @@ class Roi:
             if rx == 0.0 and rw == float(fw):
                 if ry == 0.0 and 0.0 < rh < float(fh):
                     return (Roi(0, int(rh), fw, fh - int(rh)) if rh.is_integer()
-                            else float_roi(0.0, rh, float(fw), float(fh) - rh))
+                            else of_doubles(0.0, rh, float(fw), float(fh) - rh))
                 if ry > 0.0 and ry + rh == float(fh):
                     return (Roi(0, 0, fw, int(ry)) if ry.is_integer()
-                            else float_roi(0.0, 0.0, float(fw), ry))
+                            else of_doubles(0.0, 0.0, float(fw), ry))
             if ry == 0.0 and rh == float(fh):
                 if rx == 0.0 and 0.0 < rw < float(fw):
                     return (Roi(int(rw), 0, fw - int(rw), fh) if rw.is_integer()
-                            else float_roi(rw, 0.0, float(fw) - rw, float(fh)))
+                            else of_doubles(rw, 0.0, float(fw) - rw, float(fh)))
                 if rx > 0.0 and rx + rw == float(fw):
                     return (Roi(0, 0, int(rx), fh) if rx.is_integer()
-                            else float_roi(0.0, 0.0, rx, float(fh)))
+                            else of_doubles(0.0, 0.0, rx, float(fh)))
             xs, ys = [rx, rx + rw, rx + rw, rx], [ry, ry, ry + rh, ry + rh]
             path = shape_roi.Path(winding=shape_roi.WIND_EVEN_ODD)
             path.append_polygon([0.0, float(fw), float(fw), 0.0],
@@ -2201,6 +2199,34 @@ class Roi:
         self.set_stroke_width(other.stroke_width)                 # :2024
         self.name = other.name                                    # :2025, `setName`
         self.group = other.group                                  # :2026
+
+    def set_group(self, group):
+        """`Roi.setGroup(int)`, Roi.java:1887-1898 — the group, **and the stroke colour**.
+
+        ij1's own javadoc: *"Sets the group of this Roi, and updates stroke color
+        accordingly."* The two writes are not symmetric: a group above 0 takes
+        `getGroupColor(group)` (`:1892`), and only a move *from* a non-zero group back to 0
+        clears the colour (`:1893-1894`) — so setting group 0 on a ROI that was already in
+        group 0 leaves a hand-set stroke colour alone.
+
+        The range is 0..255 inclusive and `ValueError` stands in for ij1's
+        `IllegalArgumentException` (`:1889-1890`), the same substitution
+        `set_default_group` above makes.
+
+        The colour goes to the field rather than through a setter, which is what
+        `copy_attributes` above does too, and for the same reason: PyFiji's `Roi` has no
+        `setStrokeColor` listener to fire.
+
+        NOT TRANSCRIBED: `if (imp!=null) imp.draw()` (`:1896-1897`). ADR 0007's `Roi` holds
+        no `ImagePlus`, so there is no image here to repaint.
+        """
+        if group < 0 or group > 255:                              # :1889
+            raise ValueError(f"Invalid group: {group}")           # :1890
+        if group > 0:                                             # :1891
+            self.stroke_color = get_group_color(group)            # :1892
+        if group == 0 and self.group > 0:                         # :1893
+            self.stroke_color = None                              # :1894
+        self.group = group                                        # :1895
 
     def set_location(self, x, y):
         """`Roi.setLocation(int,int)`, Roi.java:255-270 — the part that moves the box.
