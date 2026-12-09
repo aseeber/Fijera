@@ -3396,3 +3396,43 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             "figure is a transcription of the day it was measured")
     finally:
         ca.owed_by_a_prose_ruling.cache_clear()
+
+
+# ---------------------------------------------------------------------------
+# #214: the `--check` seam, one planted fault per tag
+#
+# `findings()` is deliberately NOT `audit()` or `report()` renamed. `audit()` appends
+# `Finding` objects rather than strings and `report()` appends twenty lines of prose that
+# say nothing about whether the tree is red, so either under this name would mint dozens
+# of clauses nothing could plant — `settle_and_sweep.sections()`'s precedent.
+# ---------------------------------------------------------------------------
+
+def _audit(findings=(), triage=()):
+    return ca.Audit(findings=list(findings), triage=list(triage), unread=[], checked=0)
+
+
+def test_findings_is_silent_on_an_audit_with_nothing_to_say():
+    assert ca.findings(_audit()) == []
+
+
+def test_findings_names_each_sentence_the_tree_contradicts():
+    finding = ca.Finding(path=pathlib.Path("docs/example.md"), lineno=7,
+                         line="PyFiji does not transcribe ij.gui.Roi",
+                         target="ij.gui.Roi", module="src/pyfiji/ij1/roi.py")
+    bad = ca.findings(_audit(findings=[finding]))
+    assert [b.split(":")[0] for b in bad] == ["contradicted"]
+    assert "docs/example.md:7" in bad[0] and "ij.gui.Roi" in bad[0]
+
+
+def test_findings_names_a_triage_list_that_widened_past_its_ceiling():
+    candidate = ca.Candidate(path=pathlib.Path("docs/example.md"), lineno=3,
+                             line="one day PyFiji may do this", idiom="may")
+    bad = ca.findings(_audit(triage=[candidate, candidate]), ceiling=1)
+    assert [b.split(":")[0] for b in bad] == ["widened"]
+    assert "2 triage candidates" in bad[0] and "TRIAGE_ADMITS" in bad[0]
+
+
+def test_the_ceiling_is_an_argument_so_a_widening_needs_no_edit_to_the_pin():
+    """`silent_arms`' rule: a figure taken over the real tree trips any synthetic fixture."""
+    candidate = ca.Candidate(path=pathlib.Path("x.md"), lineno=1, line="", idiom="may")
+    assert ca.findings(_audit(triage=[candidate]), ceiling=1) == []
