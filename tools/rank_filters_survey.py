@@ -437,8 +437,7 @@ def pyfiji_row(row: dict[str, str]) -> dict[str, str]:
     `--compare` counts those under the note rather than diffing them, which is how a
     named absence stays visible instead of turning into a divergence.
     """
-    from pyfiji.ij1 import rank_filters as rf
-    from pyfiji.ij1 import image_plus, image_processor
+    from pyfiji.ij1 import image_processor, rank_filters as rf
 
     door = row["door"]
     # The key columns are echoed rather than recomputed. `--compare` diffs a column
@@ -474,7 +473,7 @@ def pyfiji_row(row: dict[str, str]) -> dict[str, str]:
             out["npoints"] = str(_setup_flags(rf, row))
             return out
 
-        bits, h, w, invlut, _fills = SPECIMENS[row["specimen"]]
+        bits, _h, _w, _invlut, _fills = SPECIMENS[row["specimen"]]
         plane = image_processor.Plane(
             build(row["specimen"]), _IMAGE_TYPE[bits], palette=palette_of(row["specimen"]))
         roi = None
@@ -519,9 +518,9 @@ def _float_cell(v: float) -> str:
 
 def _setup_flags(rf, row) -> int:
     """`setup(arg, imp)`'s return, driven the way the reference drives it."""
-    from pyfiji.ij1 import image_plus, image_processor
+    from pyfiji.ij1 import image_plus
 
-    bits, h, w, invlut, _fills = SPECIMENS[row["specimen"]]
+    bits, _h, _w, _invlut, _fills = SPECIMENS[row["specimen"]]
     imp = None
     if row["value"] != "null":
         imp = image_plus.ImagePlus("s", build(row["specimen"]), _IMAGE_TYPE[bits])

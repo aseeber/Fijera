@@ -334,7 +334,7 @@ def _stats_case(name: str, roi_name: str, thr_on: bool, limit_on: bool) -> dict[
     analyzer.set_measurements((base | LIMIT) if limit_on else (base & ~LIMIT))
     try:
         st = image_statistics.stack_statistics(imp)
-    except Exception as exc:                                  # noqa: BLE001
+    except Exception as exc:
         return {"outcome": "THREW", "exception": f"{type(exc).__name__}: {exc}"}
     finally:
         analyzer.set_measurements(base)
@@ -356,7 +356,7 @@ def _row_case(name: str, roi_name: str, thr_on: bool, calibrated: bool) -> dict[
     wm.set_temp_current_image(imp)
     try:
         stack_statistics.Stack_Statistics().run("")
-    except Exception as exc:                                  # noqa: BLE001
+    except Exception as exc:
         return {"outcome": "THREW", "exception": f"{type(exc).__name__}: {exc}"}
     finally:
         wm.set_temp_current_image(None)

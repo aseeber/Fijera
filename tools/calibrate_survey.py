@@ -46,7 +46,6 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
-import io
 import pathlib
 import struct
 import sys
@@ -163,7 +162,7 @@ def make_image(name: str):
 
 def digest(imp) -> str:
     """The stack's bytes, little-endian, slice 1 first — `stackBytes`' order exactly."""
-    nT, nZ, nC, h, w = imp.planes.shape
+    nT, nZ, nC, _h, _w = imp.planes.shape
     buf = bytearray()
     for t in range(nT):
         for z in range(nZ):
@@ -218,7 +217,7 @@ def cells(imp) -> dict[str, str]:
 
 
 def read_reference() -> list[dict[str, str]]:
-    with io.open(REFERENCE, encoding="utf-8", newline="") as fh:
+    with open(REFERENCE, encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh, delimiter="\t"))
 
 

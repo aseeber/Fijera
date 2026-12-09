@@ -130,7 +130,7 @@ def report(out=sys.stdout):
             eq = int((np.asarray(mine) == np.asarray(ref)).all(-1).sum())
             jadv = JAVA_ADVANCE[size]
             w(f"{size:4d} {mode:>5} {surface:13} "
-              f"{adv:>6}/{jadv:<6} {str(a['bbox']):>20} "
+              f"{adv:>6}/{jadv:<6} {a['bbox']!s:>20} "
               f"{a['mass']:>7}/{b['mass']:<7} {a['fringed']:>6}/{b['fringed']:<6} "
               f"{eq:>6}/{W*H:<8} {100*eq/(W*H):5.1f}%")
     w("")
@@ -194,7 +194,7 @@ def report_metrics(out=sys.stdout):
             qt = (fm.ascent(), fm.descent(), fm.leading(), fm.height())
             flag = "OK" if got == want else "DELTA"
             bad += got != want
-            w(f"  {family:<11}{str(em):<20}{size:>5}  "
+            w(f"  {family:<11}{em!s:<20}{size:>5}  "
               f"{'/'.join(map(str, got)):<14}{'/'.join(map(str, want)):<14}"
               f"{'/'.join(map(str, qt)):<14}{flag}")
     w(f"  {'all exact' if not bad else str(bad) + ' MISMATCHES'}"
@@ -300,7 +300,7 @@ def sheet(path=SHEET, scale=4):
     """Java2D above PyFiji for every sample, at 4x, cropped to the ink. The
     reviewed artifact: ADR 0001 rules thresholds out, so a human judges this."""
     pad, lab, bg, fg, muted = 12, 20, (250, 250, 250), (20, 20, 20), (120, 120, 120)
-    f, fb, fsm = _font(14), _font(14, True), _font(11)
+    _f, fb, fsm = _font(14), _font(14, True), _font(11)
     rows = []
     for size, text, surface in SAMPLES:
         for mode in MODES:
@@ -321,7 +321,7 @@ def sheet(path=SHEET, scale=4):
     for title, crops in rows:
         d.text((pad, y), title, fill=fg, font=fb)
         y += lab
-        for who, c in zip(("Java2D", "PyFiji"), crops):
+        for who, c in zip(("Java2D", "PyFiji"), crops, strict=False):
             img.paste(c, (pad, y))
             d.rectangle([pad - 1, y - 1, pad + c.width, y + c.height],
                         outline=(200, 200, 200))

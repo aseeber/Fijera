@@ -31,7 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from pyfiji.ij1 import prefs  # noqa: E402  — after the path insert
+from pyfiji.ij1 import prefs
 
 DOC = ROOT / "docs" / "wayfinder" / "ij-prefs-audit.md"
 FIXTURE = ROOT / "docs" / "wayfinder" / "ij-prefs-fixture.txt"

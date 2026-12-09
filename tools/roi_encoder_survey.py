@@ -48,11 +48,24 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from pyfiji.ij1 import roi_decoder, roi_encoder, shape_roi          # noqa: E402
-from pyfiji.ij1.roi import (ANGLE, COMPOSITE, FREELINE, FREEROI, LINE,      # noqa: E402
-                            OVAL, POINT, POLYGON, POLYLINE, RECTANGLE, Roi,
-                            TRACED_ROI, make_ellipse_roi, make_point_roi,
-                            make_rotated_rect_roi)
+from pyfiji.ij1 import roi_decoder, roi_encoder, shape_roi
+from pyfiji.ij1.roi import (
+    ANGLE,
+    COMPOSITE,
+    FREELINE,
+    FREEROI,
+    LINE,
+    OVAL,
+    POINT,
+    POLYGON,
+    POLYLINE,
+    RECTANGLE,
+    TRACED_ROI,
+    Roi,
+    make_ellipse_roi,
+    make_point_roi,
+    make_rotated_rect_roi,
+)
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 REFERENCE = REPO / "docs" / "wayfinder" / "roi-encoder-reference.tsv"
@@ -328,7 +341,7 @@ def compare():
             continue
         try:
             got = run(row)
-        except Exception as exc:                                  # noqa: BLE001
+        except Exception as exc:
             bad.append(f"{case}: {type(exc).__name__}: {exc}")
             continue
         for column in RESULT_COLUMNS:

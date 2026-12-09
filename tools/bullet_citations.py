@@ -125,7 +125,6 @@ from __future__ import annotations
 
 import argparse
 import collections
-import io
 import os
 import pathlib
 import re
@@ -133,7 +132,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import caution_numbers as cn                                             # noqa: E402
+import caution_numbers as cn
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -173,7 +172,7 @@ ANCHOR_MIN = 6
 #: A quotation, in the forms this tree writes one: straight or curly, bare or wrapped in the
 #: emphasis markers a document quotes with. The negated body is what keeps it from spanning
 #: two separate quotations.
-_QUOTED = re.compile(r'"(?P<q>[^"]{%d,}?)"|“(?P<c>[^”]{%d,}?)”' % (ANCHOR_MIN, ANCHOR_MIN))
+_QUOTED = re.compile(rf'"(?P<q>[^"]{{{ANCHOR_MIN},}}?)"|“(?P<c>[^”]{{{ANCHOR_MIN},}}?)”')
 
 #: A code span, which is the WEAKER of the two and is why `report` prints the split. A quoted
 #: fragment is a deliberate act of copying; a code span next to a citation may be the citing
@@ -181,7 +180,7 @@ _QUOTED = re.compile(r'"(?P<q>[^"]{%d,}?)"|“(?P<c>[^”]{%d,}?)”' % (ANCHOR_
 #: `browser_launcher.py`'s anchor is `` `label -> argument` `` and there is no quotation
 #: anywhere near it — so a quotation WINS wherever both are in reach, and only the residue
 #: rests on a span.
-_SPAN = re.compile(r"`(?P<s>[^`]{%d,}?)`" % ANCHOR_MIN)
+_SPAN = re.compile(rf"`(?P<s>[^`]{{{ANCHOR_MIN},}}?)`")
 
 #: A line break and whatever continues it, folded to one space before the anchor search. This
 #: repository wraps at about 96 characters and quotes freely, so most quotations cross a line:
@@ -220,7 +219,7 @@ def corpus(root: pathlib.Path | None = None) -> list[tuple[str, str]]:
     out = []
     for rel in tracked(root):
         try:
-            out.append((rel, io.open(os.path.join(str(root), rel), encoding="utf-8").read()))
+            out.append((rel, open(os.path.join(str(root), rel), encoding="utf-8").read()))
         except (UnicodeDecodeError, OSError):
             continue
     return out
@@ -281,7 +280,7 @@ def _caution_block(ordinal: int, root: pathlib.Path | None = None) -> list[str] 
     path = (root or ROOT) / "CONTEXT.md"
     if not path.exists():
         return None
-    text = io.open(path, encoding="utf-8").read()
+    text = open(path, encoding="utf-8").read()
     defs, _ = cn.definitions(text)
     here = [d for d in defs if d.ordinal == ordinal]
     if len(here) != 1:                     # 0 is a dangling citation, 2 is a duplicate heading
@@ -764,40 +763,33 @@ def report(a: dict, out=None) -> None:
         out.write(s + "\n")
 
     kinds = collections.Counter(c.named.split(" ")[0] for c in a["all"])
-    say("%d positional bullet citation(s) over %d file(s)"
-        % (len(a["all"]), len({c.path for c in a["all"]})))
-    say("  by target: " + ", ".join("%s %d" % kv for kv in sorted(kinds.items())))
-    say("  %d checked -- anchored, and the target resolves in this tree" % len(a["checked"]))
-    say("  %d ANCHORED AT THE WRONG BULLET" % len(a["moved"]))
-    say("  %d naming a target that resolves to no list" % len(a["unresolved"]))
-    say("  %d quoting nothing from the bullet, so nothing can check them" % len(a["unanchored"]))
-    say("  %d pointing into a ticket body, which has no offline oracle" % len(a["ticket"]))
-    say("  %d naming a section of ANOTHER document, which is not resolved here (see `_ELSEWHERE`)"
-        % len(a["elsewhere"]))
-    say("  %d anchored but naming no target, so this tool cannot find the list"
-        % len(a["unnamed"]))
+    say(f"{len(a['all'])} positional bullet citation(s) over {len({c.path for c in a['all']})} file(s)")
+    say("  by target: " + ", ".join(f"{kind} {n}" for kind, n in sorted(kinds.items())))
+    say(f"  {len(a['checked'])} checked -- anchored, and the target resolves in this tree")
+    say(f"  {len(a['moved'])} ANCHORED AT THE WRONG BULLET")
+    say(f"  {len(a['unresolved'])} naming a target that resolves to no list")
+    say(f"  {len(a['unanchored'])} quoting nothing from the bullet, so nothing can check them")
+    say(f"  {len(a['ticket'])} pointing into a ticket body, which has no offline oracle")
+    say(f"  {len(a['elsewhere'])} naming a section of ANOTHER document, which is not resolved here (see `_ELSEWHERE`)")
+    say(f"  {len(a['unnamed'])} anchored but naming no target, so this tool cannot find the list")
     say()
     for verdict in a["moved"]:
-        say("  %s" % verdict.cite.where)
-        say("    bullet %s of %s" % (verdict.cite.ordinal, verdict.cite.named))
-        say("    quotes %r" % verdict.cite.anchor[:70])
-        say("    which is %s" % ("bullet %d" % verdict.elsewhere if verdict.elsewhere
-                                 else "in no bullet of that list"))
+        say(f"  {verdict.cite.where}")
+        say(f"    bullet {verdict.cite.ordinal} of {verdict.cite.named}")
+        say(f"    quotes {verdict.cite.anchor[:70]!r}")
+        say(f"    which is {(f'bullet {verdict.elsewhere}' if verdict.elsewhere else 'in no bullet of that list')}")
         say()
     if a["multi"]:
-        say("%d citation(s) count inside a block holding MORE THAN ONE list, where an ordinal"
-            % len(a["multi"]))
+        say(f"{len(a['multi'])} citation(s) count inside a block holding MORE THAN ONE list, where an ordinal")
         say("has two readings and this tool takes the items in document order:")
         for cite, resolved in a["multi"]:
-            say("  %-44s %d lists, %d items" % (cite.where, resolved.lists,
-                                                len(resolved.items)))
+            say(f"  {cite.where!s:<44} {resolved.lists} lists, {len(resolved.items)} items")
         say()
     reach = [c.distance for c in a["all"] if c.distance is not None]
     if reach:
         evidence = collections.Counter(c.evidence for c in a["all"] if c.evidence)
-        say("anchor distance: %d..%d characters, against a reach of %d" %
-            (min(reach), max(reach), ANCHOR_REACH))
-        say("anchor evidence: " + ", ".join("%s %d" % kv for kv in sorted(evidence.items()))
+        say(f"anchor distance: {min(reach)}..{max(reach)} characters, against a reach of {ANCHOR_REACH}")
+        say("anchor evidence: " + ", ".join(f"{kind} {n}" for kind, n in sorted(evidence.items()))
             + " -- a code span is the weaker of the two, see `_SPAN`")
 
 
@@ -807,14 +799,13 @@ def print_targets(a: dict, files: dict[str, str], out=None) -> None:
     for cite in a["all"]:
         resolved = resolve(cite, files)
         if resolved is None:
-            print("%-46s %-22s ticket body, no oracle" % (cite.where, cite.named), file=out)
+            print(f"{cite.where!s:<46} {cite.named!s:<22} ticket body, no oracle", file=out)
             continue
         here = resolved.nth(cite.position)
-        print("%-46s %-22s %s" % (cite.where, cite.named,
-                                  (here[:70] if here else resolved.why or "out of range")),
+        print(f"{cite.where!s:<46} {cite.named!s:<22} {(here[:70] if here else resolved.why or 'out of range')}",
               file=out)
         if cite.anchor:
-            print("%-46s   quotes %r" % ("", cite.anchor[:60]), file=out)
+            print(f"{''!s:<46}   quotes {cite.anchor[:60]!r}", file=out)
 
 
 def main(argv=None) -> int:
@@ -829,7 +820,7 @@ def main(argv=None) -> int:
     pairs = whole
     if args.file:
         pairs = [(p, t) for p, t in whole if p == args.file] or \
-                [(args.file, io.open(os.path.join(str(ROOT), args.file),
+                [(args.file, open(os.path.join(str(ROOT), args.file),
                                      encoding="utf-8").read())]
     a = audit(pairs=pairs, targets=whole + [p for p in pairs if p not in whole])
 
@@ -843,8 +834,7 @@ def main(argv=None) -> int:
                   "  a bullet is inserted above it, and nothing goes red. See this tool's\n"
                   "  docstring and CONTEXT.md's caution.", file=sys.stderr)
             return 1
-        print("ok    %d citation(s), %d checked against the bullet they name"
-              % (len(a["all"]), len(a["checked"])))
+        print(f"ok    {len(a['all'])} citation(s), {len(a['checked'])} checked against the bullet they name")
         return 0
 
     if args.targets:

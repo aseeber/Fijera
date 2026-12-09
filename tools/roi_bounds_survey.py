@@ -57,9 +57,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
 
-import command_survey as cs                                          # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import arrow, fonts, text_roi                        # noqa: E402
+from pyfiji.ij1 import arrow, fonts, text_roi
 
 WAYFINDER = ROOT / "docs/wayfinder"
 
@@ -177,8 +177,7 @@ def pane_overlay(report):
         by_row.setdefault(r["row"], []).append(r)
 
     for label, rows in sorted(by_row.items()):
-        got = ";".join([str(len(rows))] +
-                       [f'{r["type"]}:{r["x"]},{r["y"]},{r["w"]},{r["h"]}' for r in rows])
+        got = ";".join([str(len(rows)), *[f'{r["type"]}:{r["x"]},{r["y"]},{r["w"]},{r["h"]}' for r in rows]])
         cell = dict(cs.cell_keys(effects[label]["after_a"])).get("img.ovl")
         classes = {}
         for r in rows:

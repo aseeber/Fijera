@@ -520,7 +520,7 @@ def answers(name: str, case: dict) -> dict[str, str]:
            "name0": _name_cell(held), "roi0": roi_description(held)}
     try:
         roi_writer.write_roi(imp, target)
-    except Exception as e:                                          # noqa: BLE001
+    except Exception as e:
         row["outcome"] = "THREW"
         row["message"] = _cell(str(e))
     row.update(_blob_cells(target, "1"))
@@ -529,7 +529,7 @@ def answers(name: str, case: dict) -> dict[str, str]:
     if row["outcome"] == "OK":
         try:
             roi_writer.write_roi(imp, target)
-        except Exception as e:                                      # noqa: BLE001
+        except Exception as e:
             row["outcome"] = "THREW2"
             row["message"] = _cell(str(e))
     row.update(_blob_cells(target, "2"))

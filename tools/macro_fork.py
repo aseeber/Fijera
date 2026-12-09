@@ -1207,7 +1207,7 @@ def _overloads(lines: list[str]) -> dict[str, list[tuple[str, ...]]]:
     return dict(out)
 
 
-def _node_name(node: "str | tuple[str, str]") -> str:
+def _node_name(node: str | tuple[str, str]) -> str:
     """The method a call-graph node names, whether or not it carries a literal."""
     return node[0] if isinstance(node, tuple) else node
 
@@ -2074,7 +2074,7 @@ def _method_basis(arg: str, method: str, per_arg: dict[str, set[str]],
     return "class-level"
 
 
-def _basis(arg: str, method: str, line: int, r: "Reach") -> str:
+def _basis(arg: str, method: str, line: int, r: Reach) -> str:
     """Which of `BASES` covers **a site** at `line` in `method`, for the row `arg` backs.
 
     Two constraints, and #179 is the second one. The method's own reach comes first, unchanged
@@ -2205,7 +2205,7 @@ def outside_owner_tests(tree: pathlib.Path = TREE) -> list[OutsideTest]:
 
 def _shadows_here(lines: list[str], index: int, field: str) -> bool:
     """Whether the method occurrence containing `lines[index]` shadows `field`. See `_shadows`."""
-    for name, lo, hi in _walk_spans(lines):
+    for _name, lo, hi in _walk_spans(lines):
         if lo <= index + 1 <= hi:
             return _shadows(lines, lo, hi, field)
     return False
@@ -2249,7 +2249,7 @@ def guard_shapes(tree: pathlib.Path = TREE) -> dict[str, int]:
         ("tests", "guards", "dropped_negated", "dropped_assignment", "dropped_argument",
          "dropped_comment", "two_tests_and", "outside_field", "outside_owner",
          "refused_negation"), 0)
-    for klass, lines in _row_backing(tree):
+    for _klass, lines in _row_backing(tree):
         params, stored = dispatch_names(lines)
         owner_of: dict[int, str] = {}
         for owner, lo, hi in _walk_spans(lines):
@@ -2596,7 +2596,7 @@ def ctor_seed_price(effects: pathlib.Path = EFFECTS,
     classes: set[str] = set()
     for row in _read_tsv(effects):
         klass, arg = row["klass"], row["arg"]
-        for family, line, method in by_class.get(klass, ()):
+        for _family, line, method in by_class.get(klass, ()):
             if _basis(arg, method, line, now[klass]) == _basis(arg, method, line, seeded[klass]):
                 continue
             attributions += 1
@@ -2656,7 +2656,7 @@ def pass_through_price(effects: pathlib.Path = EFFECTS,
     classes: set[str] = set()
     for row in _read_tsv(effects):
         klass, arg = row["klass"], row["arg"]
-        for family, line, method in by_class.get(klass, ()):
+        for _family, line, method in by_class.get(klass, ()):
             if _basis(arg, method, line, now[klass]) == _basis(arg, method, line, wider[klass]):
                 continue
             attributions += 1
@@ -2845,7 +2845,7 @@ def outside_owner_share(effects: pathlib.Path = EFFECTS,
     attributions = 0
     for row in _read_tsv(effects):
         klass, arg = row["klass"], row["arg"]
-        for family, line, method in by_class.get(klass, ()):
+        for _family, line, method in by_class.get(klass, ()):
             if method not in _GUARD_OWNERS and _basis(arg, method, line, reaches[klass]):
                 attributions += 1
     return {"sites": n_sites, "attributions": attributions}
@@ -3196,7 +3196,7 @@ def report(rows: list[dict[str, str]], sites: dict | None = None) -> str:
     outs = collections.Counter(r["outcome"] for r in setup)
     owners = {r["klass"] for r in setup}
     bound = [r for r in rows if r["klass"] in owners and r not in setup]
-    out.append(f"\nthe class-level bound against the per-arm answer")
+    out.append("\nthe class-level bound against the per-arm answer")
     out.append(f"  rows on a class that holds an IJ.setupDialog site: {len(setup) + len(bound)}")
     out.append(f"  rows whose own argument reaches one:                {len(setup)}")
     out.append("  the difference, per row (all the bound holds):")
@@ -3281,8 +3281,8 @@ def report_outside(tests: list[OutsideTest]) -> str:
     out = [f"dispatch tests outside a guard owner: "
            f"{sum(len(t.tests) for t in read) + sum(len(t.tests) for t in residue)} tests on "
            f"{len(tests)} lines", ""]
-    out.append(f"READ by the statement walk since #212 — the class's own stored field, which is "
-               f"one variable")
+    out.append("READ by the statement walk since #212 — the class's own stored field, which is "
+               "one variable")
     out.append(f"in every method of the class: {sum(len(t.tests) for t in read)} tests on "
                f"{len(read)} lines")
     for t in sorted(read):
@@ -3350,7 +3350,7 @@ def settled() -> dict[str, str]:
         return {}
     head = lines[0].split("\t")
     for line in lines[1:]:
-        cells = dict(zip(head, line.split("\t")))
+        cells = dict(zip(head, line.split("\t"), strict=False))
         label = cells.get("label")
         if label is None:
             continue
