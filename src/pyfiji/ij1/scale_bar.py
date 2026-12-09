@@ -1227,18 +1227,35 @@ def _grey_lum(color: tuple[int, int, int]) -> tuple[int, int, int]:
     return (lum, lum, lum)
 
 
+def _measured_glyph_sizes(style: str, antialiased: bool) -> tuple[int, ...]:
+    """The font sizes `src/pyfiji/ij1/glyph_pixels.txt` actually carries for one row.
+
+    **Derived off the asset rather than written down**, because the written-down list was
+    already wrong: the atlas gained 15 after the sentence naming "9, 12, 14 and 18" was
+    written, and a refusal that names a size it *does* carry sends the next reader to
+    measure a row that is already there. `fonts.glyph_pixels` is the lookup and this is the
+    same table's key set, so the two cannot drift.
+    """
+    return tuple(sorted(size for st, size, aa in fonts._load_pixels()
+                        if st == style and aa == bool(antialiased)))
+
+
 def _validate_text_roi_for_atlas(roi) -> tuple[str, str, int]:
-    """Check `TextRoi` capabilities common to both measured glyph atlases."""
+    """Check `TextRoi` capabilities common to both measured glyph atlases.
+
+    **The antialiasing flag is no longer one of them.** `TextRoi.init:108` copies the
+    `antialiasedText` static into the ROI and `Edit ▸ Options ▸ Fonts...`'s *Antialiased*
+    checkbox writes that static, so `roi.anti_alias` is false for every label drawn after it
+    is unticked. `glyph_pixels.txt` carries the `aa=false` binary stencil beside the
+    `aa=true` coverage for the same (style, size) rows, so both arms read one atlas and the
+    only thing that changes is what a level means — see `_rgb_text_blend_table`.
+    """
     if roi.text is None:
         raise NotTranscribed("ScaleBar.draw_overlay_on_processor reached a SUBTYPE_TEXT Roi with no text")
     if roi.angle != 0.0:
         raise NotTranscribed(
             f"ScaleBar.draw_overlay_on_processor does not transcribe rotated TextRoi "
             f"(angle={roi.angle}) — vertical label rotation requires Java2D AffineTransform")
-    if not roi.anti_alias:
-        raise NotTranscribed(
-            "ScaleBar.draw_overlay_on_processor does not transcribe non-antialiased TextRoi "
-            "(Edit > Options > Fonts... Antialiased unticked)")
     family, style, size = (roi.text_font if roi.text_font is not None else
                            (text_roi.DEFAULT_FAMILY, text_roi.DEFAULT_STYLE, text_roi.DEFAULT_SIZE))
     if fonts.resolve_family(family).lower() not in ("dialog", "sansserif", "arial"):
@@ -1262,8 +1279,80 @@ def _text_roi_line_x(roi, line: str, sx: int, sw: int,
     return sx + sw - width
 
 
+def _rgb_text_blend_table(colour, antialiased: bool):
+    """How one glyph level and one background subpixel make a pixel, or `None`.
+
+    `ImageProcessor.drawOverlay:1804-1808` hands each ROI to `drawRoi:1787-1797`, which
+    paints `TextRoi.drawText`'s glyphs onto `ColorProcessor.createImage()`'s opaque
+    `DirectColorModel(24)` surface — so `Java2.setAntialiasedText(g, getAntiAlias())`
+    (`TextRoi.java:276`, `Java2.java:20-28`) decides between LCD_HRGB coverage and a binary
+    stencil, and the answer is a different table rather than a different code path.
+
+    **Three arms, and only the first is a direct lookup.**
+
+    *Measured ink* — `text_blend.txt` holds the whole level × background grid for black and
+    white, so those two are read straight out whichever the flag is.
+
+    *`{0, 255}^3` corner inks, antialiased* — identical to `image_processor._draw_string2`
+    (`image_processor.py:5018-5028`) and for its measured reason: LCD subpixel compositing
+    is per channel, so a channel whose ink is 0 follows `text_blend(True, 0)`'s row and one
+    whose ink is 255 follows `text_blend(True, 0xFFFFFF)`'s. That covers the default
+    `Roi.ROI_COLOR` yellow `(255, 255, 0)`, which is the ink a `TextRoi` carrying no
+    explicit stroke arrives with. An intermediate channel value is **not** covered and
+    still refuses: its row is a measurement `tools/glyph_pixels_reference.js` would have to
+    take.
+
+    *Any ink, non-antialiased* — with the text antialiasing hint off Java2D rasterizes two
+    coverage levels and nothing between (`glyph_pixels.txt`'s `aa=false` rows are `0`/`1`),
+    and the measured `false` rows say what that costs: `text_blend(False, 0)`'s level-1 row
+    is 0 at every one of the 256 backgrounds and `text_blend(False, 0xFFFFFF)`'s is 255 at
+    every one. A row that does not read its background is the ink written through, so every
+    `(r, g, b)` is covered here and not just the corners — there is no subpixel arithmetic
+    left for an intermediate value to change.
+    """
+    fg = (int(colour[0]) << 16) | (int(colour[1]) << 8) | int(colour[2])
+    blend = fonts.text_blend(antialiased, fg)
+    if blend is not None:
+        return np.frombuffer(b"".join(blend), dtype=np.uint8).reshape(len(blend), 256)
+    t_zero = fonts.text_blend(antialiased, 0)
+    t_full = fonts.text_blend(antialiased, 0xFFFFFF)
+    if t_zero is None or t_full is None:
+        return None
+    rgb_vals = tuple(int(v) for v in colour)
+    if antialiased:
+        if len(rgb_vals) != 3 or not all(v in (0, 255) for v in rgb_vals):
+            return None
+        return np.stack([
+            np.frombuffer(b"".join(t_zero if v == 0 else t_full),
+                          dtype=np.uint8).reshape(len(t_zero), 256)
+            for v in rgb_vals
+        ])
+    if len(rgb_vals) != 3 or len(t_zero) != 2 or len(t_full) != 2:
+        return None
+    identity = np.frombuffer(t_zero[0], dtype=np.uint8)
+    if not np.array_equal(identity, np.frombuffer(t_full[0], dtype=np.uint8)):
+        return None
+    if set(t_zero[1]) != {0} or set(t_full[1]) != {255}:
+        return None
+    channels = []
+    for v in rgb_vals:
+        table = np.empty((2, 256), dtype=np.uint8)
+        table[0] = identity
+        table[1] = np.uint8(v)
+        channels.append(table)
+    return np.stack(channels)
+
+
 def _draw_rgb_overlay(overlay, processor: image_processor.Plane) -> image_processor.Plane:
-    """`ColorProcessor.drawOverlay`, using LCD subpixel glyphs (`glyph_pixels.txt`)."""
+    """`ColorProcessor.drawOverlay`, using measured glyphs (`glyph_pixels.txt`).
+
+    **Both antialiasing arms, and the flag is the ROI's own.** `TextRoi.drawText:276` is
+    `Java2.setAntialiasedText(g, getAntiAlias())`, so the atlas row and the blend table both
+    follow `roi.anti_alias` rather than a constant: LCD_HRGB subpixel coverage when it is
+    set, the binary `0`/`1` stencil when *Edit ▸ Options ▸ Fonts...*'s *Antialiased* is
+    unticked. `_rgb_text_blend_table` is what the two levels then mean, and
+    `image_processor._composite` is one walk over the glyphs for either.
+    """
     h, w = processor.height, processor.width
     out = processor.pixels.copy()
     painter = RasterPainter(w, h, buffer=out)
@@ -1279,13 +1368,14 @@ def _draw_rgb_overlay(overlay, processor: image_processor.Plane) -> image_proces
         if r.fill_color is not None:
             painter.set_color(r.fill_color)
             painter.fill_rect(int(r.x), int(r.y), int(r.width), int(r.height))
-        fg = (int(colour[0]) << 16) | (int(colour[1]) << 8) | int(colour[2])
-        blend = fonts.text_blend(True, fg)
-        if blend is None:
+        table = _rgb_text_blend_table(colour, r.anti_alias)   # TextRoi.java:276
+        if table is None:
             raise NotTranscribed(
                 f"ScaleBar.draw_overlay_on_processor has no measured RGB LCD text blend "
-                f"for ink {colour!r} — src/pyfiji/ij1/text_blend.txt covers Black and White only")
-        table = np.frombuffer(b"".join(blend), dtype=np.uint8).reshape(len(blend), 256)
+                f"for ink {colour!r} — src/pyfiji/ij1/text_blend.txt measures the antialiased "
+                f"level × background grid for 0 and 0xFFFFFF, which covers {{0, 255}}^3 "
+                f"corner inks by channel independence and no intermediate channel value; "
+                f"tools/glyph_pixels_reference.js is what would widen it")
         _, descent, _, font_height = fonts.java_font_metrics(size, family)
         channels = np.empty((h, w, 3), dtype=np.uint8)
         channels[:, :, 0] = (out >> 16) & 0xFF
@@ -1295,12 +1385,14 @@ def _draw_rgb_overlay(overlay, processor: image_processor.Plane) -> image_proces
         sx, sy, sw = int(r.x), int(r.y), int(r.width)
         for line in text_roi.split_lines(r.text):
             px = _text_roi_line_x(r, line, sx, sw, family, style, size)
-            placed = image_processor._text_glyphs(line, size, style, True)
+            placed = image_processor._text_glyphs(line, size, style, r.anti_alias)
             if placed is None:
+                sizes = _measured_glyph_sizes(style, r.anti_alias)
                 raise NotTranscribed(
-                    f"ScaleBar.draw_overlay_on_processor has no measured RGB LCD glyphs for "
-                    f"{style} {size}px or code point in {line!r} — glyph_pixels.txt covers "
-                    f"sizes 9, 12, 14 and 18")
+                    f"ScaleBar.draw_overlay_on_processor has no measured RGB glyphs for "
+                    f"{style} {size}px antialiased={r.anti_alias} or a code point in "
+                    f"{line!r} — glyph_pixels.txt covers "
+                    f"sizes {', '.join(str(s) for s in sizes)}")
             glyphs, _ = placed
             shifted = [(px + pen, glyph) for pen, glyph in glyphs]
             image_processor._composite(channels, shifted, sy + font_height - descent, table)
