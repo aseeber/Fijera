@@ -190,8 +190,7 @@ def new_from_image(x, y, img):
 
 def _image_to_color_processor(img):
     """Convert a `Plane`, `ImagePlus`, `AwtImage`, or ndarray to a `COLOR_RGB` `Plane`."""
-    from pyfiji.ij1 import (color_processor, image_plus,             # noqa: PLC0415
-                            image_processor, type_converter)
+    from pyfiji.ij1 import color_processor, image_plus, image_processor
 
     if isinstance(img, image_processor.Plane):
         return _ensure_color_processor(img)
@@ -225,8 +224,13 @@ def _image_to_color_processor(img):
 
 def _ensure_color_processor(plane):
     """Return a `COLOR_RGB` `Plane` copy matching `new ColorProcessor(ip.createImage())`."""
-    from pyfiji.ij1 import (color_processor, image_plus,             # noqa: PLC0415
-                            image_processor, lut as lut_mod, type_converter)
+    from pyfiji.ij1 import (
+        color_processor,
+        image_plus,
+        image_processor,
+        lut as lut_mod,
+        type_converter,
+    )
 
     if plane.image_type == image_plus.COLOR_RGB:
         return image_processor.Plane(
@@ -262,7 +266,7 @@ def _ensure_color_processor(plane):
 
 def _make_zero_transparent(plane, transparent):
     """`ImageRoi.makeZeroTransparent(ImageProcessor, boolean)`, `ImageRoi.java:108-122`."""
-    from pyfiji.ij1 import color_processor, image_plus, image_processor  # noqa: PLC0415
+    from pyfiji.ij1 import color_processor, image_plus, image_processor
 
     cp = _ensure_color_processor(plane)
     if transparent:                                                # :109
@@ -304,7 +308,7 @@ def get_processor(roi):
     if getattr(roi, "image", None) is not None:                    # :135-137
         roi.processor = _image_to_color_processor(roi.image)
         return roi.processor
-    from pyfiji.ij1 import image_plus, image_processor             # noqa: PLC0415
+    from pyfiji.ij1 import image_plus, image_processor
 
     roi.processor = image_processor.Plane(                         # :136-137
         np.zeros((max(0, int(roi.height)), max(0, int(roi.width))), dtype=np.uint32),
@@ -374,7 +378,7 @@ def clone(roi):
 
 def get_serialized_image(roi):
     """`ImageRoi.getSerializedImage()`, ImageRoi.java:78-81 — TIFF-encoded bytes."""
-    from pyfiji.ij1 import file_saver, image_plus, lut as lut_mod  # noqa: PLC0415
+    from pyfiji.ij1 import file_saver, image_plus, lut as lut_mod
 
     plane = get_processor(roi)                                     # :79
     luts = (None if plane.palette is None
@@ -391,7 +395,7 @@ def draw(roi, graphics=None, sx=None, sy=None, sw=None, sh=None, mag=1.0,
     """`ImageRoi.draw(Graphics)`, `ImageRoi.java:34-58` — SRC_OVER alpha-composited draw."""
     if graphics is None:
         raise ValueError("ImageRoi.draw requires a graphics/Painter target")
-    from pyfiji.ij1 import image_processor                         # noqa: PLC0415
+    from pyfiji.ij1 import image_processor
 
     sx1 = int(roi.x) if sx is None else int(sx)                    # :54
     sy1 = int(roi.y) if sy is None else int(sy)
@@ -481,8 +485,8 @@ def _composite_onto_raster(painter, src_argb: np.ndarray, sx1: int, sy1: int,
 def _draw_onto_qt(painter, src_argb: np.ndarray, sx1: int, sy1: int,
                   dw: int, dh: int, opacity: float) -> None:
     """Draw `src_argb` onto `QtPainter.qp` with `opacity`."""
-    from PySide6.QtCore import QRectF                            # noqa: PLC0415
-    from PySide6.QtGui import QImage                             # noqa: PLC0415
+    from PySide6.QtCore import QRectF
+    from PySide6.QtGui import QImage
 
     h, w = src_argb.shape[:2]
     arr = np.ascontiguousarray(src_argb, dtype=np.uint32)

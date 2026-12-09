@@ -101,11 +101,17 @@ from dataclasses import replace
 
 import numpy as np
 
-from pyfiji.ij1 import (channel_splitter, composite_image, float_processor,
-                       generic_dialog, image_stack, prefs, rgb_stack_merge)
+from pyfiji.ij1 import (
+    channel_splitter,
+    composite_image,
+    float_processor,
+    generic_dialog,
+    image_stack,
+    prefs,
+    rgb_stack_merge,
+)
 from pyfiji.ij1.ij import IJ, d2s
-from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
-                                   ImagePlus)
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
 
 # ZProjector.java:18-25 — the six methods, and the order is the Choice's order.

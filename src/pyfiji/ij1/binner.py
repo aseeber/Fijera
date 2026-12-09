@@ -55,9 +55,17 @@ import time
 
 import numpy as np
 
-from pyfiji.ij1 import (channel_splitter, color_processor, duplicator, generic_dialog,
-                        image_plus, image_processor, image_stack, rank_filters,
-                        rgb_stack_merge)
+from pyfiji.ij1 import (
+    channel_splitter,
+    color_processor,
+    duplicator,
+    generic_dialog,
+    image_plus,
+    image_processor,
+    image_stack,
+    rank_filters,
+    rgb_stack_merge,
+)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY32

@@ -94,8 +94,14 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from pyfiji.ij1 import duplicator, generic_dialog, image_processor, image_stack, macro
-from pyfiji.ij1 import sub_hyperstack_maker
+from pyfiji.ij1 import (
+    duplicator,
+    generic_dialog,
+    image_processor,
+    image_stack,
+    macro,
+    sub_hyperstack_maker,
+)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 

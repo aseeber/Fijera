@@ -1182,7 +1182,6 @@ class PlotWindow:
     def more_menu_action(self, cmd: str, **kwargs):
         """Dispatch a `More >>` popup menu command (`PlotWindow.java:360-379, 426-475`)."""
         from pyfiji.ij1 import plot as plot_mod
-        from pyfiji.ij1.ij import IJ
 
         if cmd in ("Save Data...", "Copy 1st Data Set", "Copy All Data",
                    "List Values", "List (Simple Headings)"):

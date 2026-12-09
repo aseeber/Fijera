@@ -1702,8 +1702,7 @@ class ResultsTable:
         """
         import numpy as np
 
-        from . import analyzer as _analyzer
-        from . import image_plus, image_processor, image_statistics
+        from . import analyzer as _analyzer, image_plus, image_processor, image_statistics
 
         if roi is None and imp is not None:                  # :1136
             roi = imp.get_roi()
@@ -1956,7 +1955,7 @@ class ResultsTable:
             if window is not None:
                 window.update_display()                      # :1056, tp.updateDisplay()
 
-    def clone(self) -> "ResultsTable":
+    def clone(self) -> ResultsTable:
         """`clone()`, `:1408-1439` — *"Duplicates this ResultsTable."*
 
         `show:1124` is the caller this port has (`cloneNeeded`); `applyMacro:1643` is the other
@@ -2206,7 +2205,7 @@ class ResultsTable:
         table_type = _get_table_type(lines, cell_separator)  # :1255
         labels_index = 0 if table_type == 2 else 1           # :1258
         if lines[0].startswith("\t"):                        # :1259-1266
-            headings = [" "] + headings
+            headings = [" ", *headings]
             first_column = 1
         rt = ResultsTable()                                  # :1267
         if first_row >= len(lines):                          # :1268-1276
@@ -2363,7 +2362,7 @@ class _ComparableEntry:
     numbers and `"NaN "` sorts with the strings.
     """
 
-    __slots__ = ("index", "d_value", "s_value")
+    __slots__ = ("d_value", "index", "s_value")
 
     def __init__(self):
         #: `:1666-1668`. Java zero-initialises the first two and nulls the third; ij1

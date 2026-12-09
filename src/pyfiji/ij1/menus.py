@@ -348,8 +348,17 @@ class MenuItem:
     every row enabled and greys nothing — so the field is `True` for every row this port
     has drawn, and it is here so that the toolbar's popups can say otherwise.
     """
-    __slots__ = ("label", "shortcut", "shift", "checkbox", "action_command", "state",
-                 "parent", "listener", "enabled")
+    __slots__ = (
+        "action_command",
+        "checkbox",
+        "enabled",
+        "label",
+        "listener",
+        "parent",
+        "shift",
+        "shortcut",
+        "state",
+    )
 
     def __init__(self, label, shortcut=0, shift=False, checkbox=False,
                  action_command=None, state=False, listener=None, enabled=True):
@@ -511,7 +520,7 @@ class MenuBar:
     last anyway (`:242`, after `Window` at `:233`). So appending it reproduces the
     measured order, and keeping the separate reference is what says *why* it is last.
     """
-    __slots__ = ("menus", "help_menu")
+    __slots__ = ("help_menu", "menus")
 
     def __init__(self):
         self.menus = []
@@ -1189,7 +1198,7 @@ def parse_plugin_entry(value):
     item = parse_plugin_item(s)
     if item is None:
         return None
-    return (menu_code,) + item
+    return (menu_code, *item)
 
 
 def shortcut_token(code):
@@ -2662,7 +2671,6 @@ def check_subdirectory(path, dir_, v):
 
     `classCount`/`otherCount` exist only to gate that arm, so they are not counted.
     """
-    from pyfiji.ij1 import ij
 
     global _jar_files, _macro_files
     if dir_.endswith(".java"):                                       # :1099-1100
@@ -3807,8 +3815,8 @@ def update_imagej_menus():
     is `imagej_updater.UPDATE_IMAGEJ_MENUS`' entry rather than a silence: a JVM classloader
     this package has no analogue for and does not want one.
     """
-    from pyfiji.ij1 import imagej_updater                     # noqa: PLC0415
-    from pyfiji.ij1.ij import IJ                              # noqa: PLC0415
+    from pyfiji.ij1 import imagej_updater
+    from pyfiji.ij1.ij import IJ
 
     global _jar_files, _macro_files
     # `:1706` — the two scan caches, so `get_plugins` rescans the plugins directory rather
@@ -3885,8 +3893,7 @@ def checked_type_label():
     the difference is why they are written.
     """
     from pyfiji.ij1 import image_stack
-    from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16,
-                                       GRAY32)
+    from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
     from pyfiji.ij1.window_manager import WindowManager
 
     imp = WindowManager.current_image

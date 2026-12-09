@@ -164,7 +164,7 @@ class WindowManagerState:
         the five statements live on the method that is handed a window, and a caller that
         has one gets all of them.
         """
-        from pyfiji.ij1.undo import Undo    # imports this module; see below
+        from pyfiji.ij1.undo import Undo  # imports this module; see below
 
         Undo.reset()                                      # :48
         self._current = imp
@@ -337,7 +337,7 @@ class WindowManagerState:
         """
         from pyfiji.ij1 import menus, prefs, recorder
         from pyfiji.ij1.ij import IJ
-        from pyfiji.ij1.undo import Undo    # imports this module; see the module docstring
+        from pyfiji.ij1.undo import Undo  # imports this module; see the module docstring
 
         if win is None or win.closed or win.get_image_plus() is None:   # :32
             return                                            # :33

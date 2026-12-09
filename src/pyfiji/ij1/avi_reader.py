@@ -179,24 +179,24 @@ def _fourcc(s: str) -> int:
 FOURCC_RIFF = _fourcc("RIFF")                                 # :136
 FOURCC_AVI = _fourcc("AVI ")                                  # :137
 FOURCC_AVIX = _fourcc("AVIX")                                 # :138
-FOURCC_indx = _fourcc("indx")                                 # :139  # noqa: N816
-FOURCC_idx1 = _fourcc("idx1")                                 # :140  # noqa: N816
+FOURCC_indx = _fourcc("indx")                                 # :139
+FOURCC_idx1 = _fourcc("idx1")                                 # :140
 FOURCC_LIST = _fourcc("LIST")                                 # :141
-FOURCC_hdrl = _fourcc("hdrl")                                 # :142  # noqa: N816
-FOURCC_avih = _fourcc("avih")                                 # :143  # noqa: N816
-FOURCC_strl = _fourcc("strl")                                 # :144  # noqa: N816
-FOURCC_strh = _fourcc("strh")                                 # :145  # noqa: N816
-FOURCC_strf = _fourcc("strf")                                 # :146  # noqa: N816
-FOURCC_movi = _fourcc("movi")                                 # :147  # noqa: N816
+FOURCC_hdrl = _fourcc("hdrl")                                 # :142
+FOURCC_avih = _fourcc("avih")                                 # :143
+FOURCC_strl = _fourcc("strl")                                 # :144
+FOURCC_strh = _fourcc("strh")                                 # :145
+FOURCC_strf = _fourcc("strf")                                 # :146
+FOURCC_movi = _fourcc("movi")                                 # :147
 FOURCC_rec = _fourcc("rec ")                                  # :148
 FOURCC_JUNK = _fourcc("JUNK")                                 # :149
-FOURCC_vids = _fourcc("vids")                                 # :150  # noqa: N816
+FOURCC_vids = _fourcc("vids")                                 # :150
 FOURCC_00db = _fourcc("00db")                                 # :151
 FOURCC_00dc = _fourcc("00dc")                                 # :152
 
 #: `:134-135` — ij1 spells `ix00` as a field with no comment beside it; it is the per-stream
 #: AVI-2 sub-index `readAvi2Index` follows an `indx` entry to.
-FOURCC_ix00 = _fourcc("ix00")                                 # noqa: N816
+FOURCC_ix00 = _fourcc("ix00")
 
 # `:154-186` — the compression four-character codes, in ij1's own order and grouping.
 NO_COMPRESSION = 0                                            # :155
@@ -736,7 +736,7 @@ def default_path():
     return prefs.get(prefs.AVI_READER_PATH)                   # :513
 
 
-class AVI_Reader(VirtualStack):                               # noqa: N801 — ij1's own name
+class AVI_Reader(VirtualStack):
     """AVI_Reader, AVI_Reader.java:139-1634. `PlugIn` **and** `VirtualStack`.
 
     The class name keeps ij1's underscore because that is what `IJ_Props.txt` names
@@ -1784,7 +1784,9 @@ class AVI_Reader(VirtualStack):                               # noqa: N801 — i
     def read_compressed_frame(self, r_file, size):
         """readCompressedFrame, AVI_Reader.java:1171-1192 — JPEG/MJPG/PNG via Pillow/awt_image."""
         import io
+
         from PIL import Image, UnidentifiedImageError
+
         from pyfiji.ij1 import awt_image, image_processor, type_converter
 
         raw = r_file.read(size)                               # :1173

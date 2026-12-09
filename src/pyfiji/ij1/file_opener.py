@@ -69,11 +69,13 @@ import urllib.request
 
 import numpy as np
 
-from pyfiji.ij1 import composite_image
-from pyfiji.ij1 import file_info as fi_module
-from pyfiji.ij1 import lut as lut_module
-from pyfiji.ij1 import opener as opener_module
-from pyfiji.ij1 import roi_decoder
+from pyfiji.ij1 import (
+    composite_image,
+    file_info as fi_module,
+    lut as lut_module,
+    opener as opener_module,
+    roi_decoder,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 from pyfiji.ij1.image_reader import ImageReader, RandomAccessStream
@@ -337,7 +339,7 @@ class FileOpener:
         """
         return self.open(False)                                   # :53
 
-    def open(self, show=True):                                    # noqa: A003
+    def open(self, show=True):
         """open(boolean), FileOpener.java:64-176 — the switch, and everything after it.
 
         `open()` with no argument is ij1's `:59-61`, which is `open(true)`; the default

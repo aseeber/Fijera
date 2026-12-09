@@ -229,11 +229,21 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import fht as fht_module
-from pyfiji.ij1 import (color_processor, float_processor, generic_dialog, gui,
-                        image_plus, image_processor, image_stack,
-                        image_statistics, lut as lut_module, shortfall,
-                        type_converter, window_manager)
+from pyfiji.ij1 import (
+    color_processor,
+    fht as fht_module,
+    float_processor,
+    generic_dialog,
+    gui,
+    image_plus,
+    image_processor,
+    image_stack,
+    image_statistics,
+    lut as lut_module,
+    shortfall,
+    type_converter,
+    window_manager,
+)
 from pyfiji.ij1.ij import IJ, URL2
 from pyfiji.ij1.image_plus import COLOR_RGB
 

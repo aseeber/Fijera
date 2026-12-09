@@ -157,16 +157,11 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import histogram_plot
-from pyfiji.ij1 import histogram_window
-from pyfiji.ij1 import image_statistics
-from pyfiji.ij1 import macro
-from pyfiji.ij1 import plugin_filter
+from pyfiji.ij1 import histogram_plot, histogram_window, image_statistics, macro, plugin_filter
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.image_processor import get_n_channels
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `Histogram.java:17-21` — five statics and an image id, remembered between clicks and
 #: written to no preference file, so a JVM restart puts all six back. `staticXMin` and

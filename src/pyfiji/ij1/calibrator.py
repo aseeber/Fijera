@@ -86,22 +86,22 @@ filter that silently deletes every character but ten is on a path a click takes.
 """
 from __future__ import annotations
 
-import io
-
 import numpy as np
 
-from pyfiji.ij1 import analyzer
-from pyfiji.ij1 import calibration as cal_module
-from pyfiji.ij1 import curve_fitter
-from pyfiji.ij1 import file_opener
-from pyfiji.ij1 import fitter as fitter_mod
-from pyfiji.ij1 import generic_dialog
-from pyfiji.ij1 import ij as ij_module
-from pyfiji.ij1 import image_plus
-from pyfiji.ij1 import minimizer
-from pyfiji.ij1 import options as options_mod
-from pyfiji.ij1 import plot as plot_mod
-from pyfiji.ij1 import prefs
+from pyfiji.ij1 import (
+    analyzer,
+    calibration as cal_module,
+    curve_fitter,
+    file_opener,
+    fitter as fitter_mod,
+    generic_dialog,
+    ij as ij_module,
+    image_plus,
+    minimizer,
+    options as options_mod,
+    plot as plot_mod,
+    prefs,
+)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.image_plus import GRAY16, GRAY32
@@ -626,7 +626,7 @@ class Calibrator:
             return                                                # :412
         directory = sd.get_directory()                            # :413
         try:
-            stream = io.open(directory + name, "w",               # :416-418
+            stream = open(directory + name, "w",               # :416-418
                              encoding=default_charset(), newline="")
         except OSError as exc:                                    # :420
             IJ.error("" + str(exc))                               # :421

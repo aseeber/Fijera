@@ -108,9 +108,10 @@ from __future__ import annotations
 
 import math
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from pyfiji.ij1 import ij
 
@@ -1118,7 +1119,7 @@ def get(key: Key) -> Any:
     return key.default
 
 
-def set(key: Key, value: Any) -> None:      # noqa: A001 — ij1's name is setValue
+def set(key: Key, value: Any) -> None:
     """Change a setting for this session, in the **typed** registry.
 
     This is not `Prefs.set(String,String)` — that is `set_string` below, which is the
@@ -1904,9 +1905,18 @@ def save(path: Path | str | None = None, *, when: str | None = None) -> Path:
     which is ADR 0018's narrowing of a swallowing `catch`: a save that silently did nothing
     is the one outcome this ticket exists to make impossible.
     """
-    from pyfiji.ij1 import (analyzer, animator, blitter, file_saver, filters,
-                            import_dialog, menus, new_image, open_dialog,
-                            particle_analyzer)
+    from pyfiji.ij1 import (
+        analyzer,
+        animator,
+        blitter,
+        file_saver,
+        filters,
+        import_dialog,
+        menus,
+        new_image,
+        open_dialog,
+        particle_analyzer,
+    )
 
     props: dict[str, str] = {}                                      # :495
     directory = open_dialog.get_default_directory()                 # :496

@@ -501,7 +501,7 @@ def create(x: int, y: int, text: str, font=None):
     as a string or `java.awt.Font` int bitmask) or ``None`` (falling back to
     `DEFAULT_FAMILY`, `DEFAULT_STYLE`, 12 for `IJ.font12` at `:40`).
     """
-    from pyfiji.ij1 import roi as roi_module, roi_decoder       # noqa: PLC0415
+    from pyfiji.ij1 import roi as roi_module, roi_decoder
 
     if font is None:                                           # :103-106
         family, style_str, size = DEFAULT_FAMILY, DEFAULT_STYLE, 12
@@ -623,7 +623,7 @@ def draw_text(p, roi, sx, sy, sw, sh, mag=1.0, default_color=None):
     * **`:304`'s `int alpha = fillColor.getAlpha();`** — computed and read by nothing, ij1's
       own dead statement. Named rather than written, like `addText`'s `yLabelD`.
     """
-    from pyfiji.ij1 import roi as roi_module                     # noqa: PLC0415
+    from pyfiji.ij1 import roi as roi_module
 
     if roi.text is None:
         raise shortfall.NotTranscribed(

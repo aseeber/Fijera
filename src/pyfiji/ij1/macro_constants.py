@@ -326,7 +326,7 @@ VARIABLE_FUNCTIONS = (
 #: every symbol-table address. Keywords carry their own ids; the other five bands are typed
 #: by `Symbol.get_function_type` off the id alone.
 SYSTEM_TABLES = (
-    tuple(zip(KEYWORDS, KEYWORD_IDS)),
+    tuple(zip(KEYWORDS, KEYWORD_IDS, strict=False)),
     PREDEFINED_FUNCTIONS,
     NUMERIC_FUNCTIONS,
     STRING_FUNCTIONS,

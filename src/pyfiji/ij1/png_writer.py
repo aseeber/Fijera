@@ -78,8 +78,14 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import (image_converter, image_plus as image_plus_mod, image_processor,
-                        lut as lut_mod, png_image_writer, prefs)
+from pyfiji.ij1 import (
+    image_converter,
+    image_plus as image_plus_mod,
+    image_processor,
+    lut as lut_mod,
+    png_image_writer,
+    prefs,
+)
 from pyfiji.ij1.hyper_stack_converter import is_composite
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.save_dialog import SaveDialog

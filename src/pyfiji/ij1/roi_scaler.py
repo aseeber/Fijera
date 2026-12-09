@@ -76,12 +76,19 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import (float_processor, fonts, image_processor, image_roi, image_statistics,
-                        roi as roi_module, shape_roi, text_roi)
+from pyfiji.ij1 import (
+    float_processor,
+    fonts,
+    image_processor,
+    image_roi,
+    image_statistics,
+    roi as roi_module,
+    shape_roi,
+    text_roi,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.measurements import CENTROID
-from pyfiji.ij1.roi import (COMPOSITE, FREEROI, LINE, OVAL, POINT, POLYGON, RECTANGLE,
-                            TRACED_ROI)
+from pyfiji.ij1.roi import COMPOSITE, FREEROI, LINE, OVAL, POINT, POLYGON, RECTANGLE, TRACED_ROI
 from pyfiji.ij1.roi_decoder import SUBTYPE_IMAGE, SUBTYPE_TEXT
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -113,8 +120,8 @@ def _float_bounds(xs, ys):
     """
     min_x = min(xs)                                             # :96, against Float.MAX_VALUE
     min_y = min(ys)
-    max_x = max([FLOAT_MIN_VALUE] + list(xs))                   # :92, :97
-    max_y = max([FLOAT_MIN_VALUE] + list(ys))
+    max_x = max([FLOAT_MIN_VALUE, *xs])                         # :92, :97
+    max_y = max([FLOAT_MIN_VALUE, *ys])
     return min_x, min_y, max_x - min_x, max_y - min_y
 
 

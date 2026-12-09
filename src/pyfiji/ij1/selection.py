@@ -73,11 +73,30 @@ import time
 
 import numpy as np
 
-from pyfiji.ij1 import (blitter, convolver, edm, generic_dialog, image_plus,
-                        image_processor, image_statistics, macro, measurements,
-                        prefs, rank_filters, roi as roi_module, roi_decoder,
-                        roi_enlarger, roi_manager, roi_properties, roi_rotator,
-                        shape_roi, threshold_to_selection, toolbar, undo, wand)
+from pyfiji.ij1 import (
+    blitter,
+    convolver,
+    edm,
+    generic_dialog,
+    image_plus,
+    image_processor,
+    image_statistics,
+    macro,
+    measurements,
+    prefs,
+    rank_filters,
+    roi as roi_module,
+    roi_decoder,
+    roi_enlarger,
+    roi_manager,
+    roi_properties,
+    roi_rotator,
+    shape_roi,
+    threshold_to_selection,
+    toolbar,
+    undo,
+    wand,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import java_round_to_int
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -209,7 +228,7 @@ class Selection:
         if IJ.macro_running():                                    # :89
             options = macro.get_options()                         # :90
             if options is not None and ("grid=" in options or "interpolat" in options):  # :91
-                from pyfiji.ij1 import executer                   # noqa: PLC0415
+                from pyfiji.ij1 import executer
                 executer.run_with_options("Rotate... ", options, imp)  # :92
                 return                                            # :93
         roi_rotator.RoiRotator().run("")                          # :96
@@ -952,7 +971,7 @@ class Selection:
         roi = imp.roi                                             # :1072
         options = macro.get_options()                             # :1073
         if options is not None and "interpolation=" in options:   # :1074
-            from pyfiji.ij1 import executer                       # noqa: PLC0415
+            from pyfiji.ij1 import executer
             executer.run_with_options("Translate...", options, imp)  # :1075
             return                                                # :1076
         if roi is None:                                           # :1078

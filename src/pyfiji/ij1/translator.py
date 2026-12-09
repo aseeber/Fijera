@@ -75,8 +75,7 @@ no Fiji running, built by `tools/translator_reference.js` and diffed cell for ce
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import generic_dialog, image_processor, overlay as overlay_module
-from pyfiji.ij1 import plugin_filter
+from pyfiji.ij1 import generic_dialog, image_processor, overlay as overlay_module, plugin_filter
 
 #: `:12` — `private static double xOffset = 15`. The value a click starts from, and the one
 #: `:50` hands the **Y** field as well.

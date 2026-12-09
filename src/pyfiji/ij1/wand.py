@@ -414,7 +414,7 @@ class Wand:
         if self._is_rgb:                                           # `:314-317`
             if self._exact_pixel_value:                            # `:314-315`
                 return float(int(self.pixels[y, x]) & 0xFFFFFF)
-            from pyfiji.ij1 import color_processor                 # `:316-317`
+            from pyfiji.ij1 import color_processor  # `:316-317`
 
             c = int(self.pixels[y, x])
             r = (c & 0xFF0000) >> 16

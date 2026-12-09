@@ -15,9 +15,7 @@ from __future__ import annotations
 
 import math
 
-from pyfiji.ij1 import java_math
-from pyfiji.ij1 import macro_constants as mc
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1 import java_math, macro_constants as mc
 from pyfiji.ij1.variable import Variable
 
 #: `Functions.roiClipboard` (`Functions.java:54`) — shared across `Roi.copy` / `Roi.paste`.
@@ -228,10 +226,13 @@ def do_roi(func) -> Variable | None:
     """`Functions.doRoi()`, `Functions.java:7799-7986` (`Roi.<member>`)."""
     global _roi_clipboard
 
-    from pyfiji.ij1 import colors
-    from pyfiji.ij1 import macro_builtins_image_io as img_io
-    from pyfiji.ij1 import roi as roi_module
-    from pyfiji.ij1 import roi_decoder, text_roi
+    from pyfiji.ij1 import (
+        colors,
+        macro_builtins_image_io as img_io,
+        roi as roi_module,
+        roi_decoder,
+        text_roi,
+    )
     from pyfiji.ij1.interpreter import _to_lower_us
 
     func.interp.get_token()                                       # :7800
@@ -460,8 +461,7 @@ def _set_roi_manager_position(func, rm) -> None:
 
 def do_roi_manager(func) -> Variable | None:
     """`Functions.doRoiManager()`, `Functions.java:8128-8206` (`RoiManager.<member>`)."""
-    from pyfiji.ij1 import prefs, roi_rotator, roi_scaler
-    from pyfiji.ij1 import roi_manager as rm_module
+    from pyfiji.ij1 import prefs, roi_manager as rm_module, roi_rotator, roi_scaler
     from pyfiji.ij1.window_manager import WindowManager
 
     func.interp.get_token()                                       # :8129
@@ -584,8 +584,7 @@ def do_roi_manager(func) -> Variable | None:
 
 def _paste_at(imp, x: int, y: int, mode: str | None) -> None:
     """`ImagePlus.paste(int, int, String)`, `ImagePlus.java:3006-3025`."""
-    from pyfiji.ij1 import blitter, image_plus, image_processor
-    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1 import blitter, image_plus, image_processor, roi as roi_module
     from pyfiji.ij1.macro_builtins_image_io import string_to_paste_mode
     from pyfiji.ij1.plugin_filter_runner import _reset_outside_mask
 

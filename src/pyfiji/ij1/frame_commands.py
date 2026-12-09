@@ -259,7 +259,7 @@ def reset_list():
     list, which is the one thing `:46-52` and `divider_index` both depend on.
     """
     length = min(len(DEFAULT_COMMANDS), MAX_COMMANDS - 1)              # :169
-    return (DIVIDER,) + DEFAULT_COMMANDS[:length]                      # :168, :170-171
+    return (DIVIDER, *DEFAULT_COMMANDS[:length])                       # :168, :170-171
 
 
 def stored_list(preference):

@@ -134,7 +134,7 @@ def to_int_r(values):
     return tuple(int(math.floor(v + 0.5)) for v in values)
 
 
-class XY_Reader:                                              # noqa: N801 — ij1's own name
+class XY_Reader:
     """XY_Reader, XY_Reader.java:14-58. `PlugIn`, one row, no state.
 
     The class name keeps ij1's underscore because that is what `IJ_Props.txt` names

@@ -257,10 +257,7 @@ class ProfilePlot:
         are reachable only from a caller that did not check, because `Profiler.getPlot:33`
         tests the same predicate first.
         """
-        from pyfiji.ij1 import ij as ij_module
-        from pyfiji.ij1 import image_plus
-        from pyfiji.ij1 import roi as roi_module
-        from pyfiji.ij1 import roi_decoder
+        from pyfiji.ij1 import ij as ij_module, image_plus, roi as roi_module, roi_decoder
 
         self.imp = imp                                          # :46
         self.profile = None                                     # :22
@@ -346,6 +343,7 @@ class ProfilePlot:
         `1.0 - inc / 2.0` (`0.995`).
         """
         import math
+
         from pyfiji.ij1 import image_plus, plot_window
 
         interpolate = plot_window.interpolate                   # :250

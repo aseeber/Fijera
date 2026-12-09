@@ -572,8 +572,7 @@ def make_oval(func) -> None:
 
 def _new_line_roi(x1d: float, y1d: float, x2d: float, y2d: float):
     """`new Line(double, double, double, double)`, `Line.java:33-42, :350-364`."""
-    from pyfiji.ij1 import line as line_module
-    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1 import line as line_module, roi as roi_module
 
     bx = min(x1d, x2d)                                            # Line.java:355
     by = min(y1d, y2d)                                            # Line.java:356
@@ -758,8 +757,7 @@ def _get_interpolated_value(plane, x: float, y: float) -> float:
 
 def _ij_get_value(imp, measurement: str) -> float:
     """`IJ.getValue(ImagePlus, String)`, `IJ.java:699-725`."""
-    from pyfiji.ij1 import analyzer as analyzer_module
-    from pyfiji.ij1 import measurements as meas
+    from pyfiji.ij1 import analyzer as analyzer_module, measurements as meas
     from pyfiji.ij1.results_table import ResultsTable
 
     options = ""                                                  # :700
@@ -781,7 +779,7 @@ def _ij_get_value(imp, measurement: str) -> float:
         anz.measure()                                             # :717
         try:
             return float(rt.get_value(measurement, 0))            # :720
-        except Exception:                                         # noqa: BLE001, :721
+        except Exception:
             return float("nan")                                   # :718
     finally:
         if saved_cal is not None:                                 # :722
@@ -822,8 +820,7 @@ def _color_value(color: tuple[int, int, int]) -> float:
 
 def get_value(func) -> float:
     """`Functions.getValue()`, `Functions.java:5236-5314`."""
-    from pyfiji.ij1 import analyzer as analyzer_module
-    from pyfiji.ij1 import fonts, results_table, rotator, toolbar
+    from pyfiji.ij1 import analyzer as analyzer_module, fonts, results_table, rotator, toolbar
     from pyfiji.ij1.interpreter import Interpreter
 
     func.interp.get_left_paren()                                  # :5237
@@ -1408,10 +1405,12 @@ def _overlay_activate_selection(func, imp, overlay) -> float:
 
 def do_overlay(func) -> float:
     """`Functions.overlay()`, `Functions.java:6752-6937`."""
-    from pyfiji.ij1 import analyzer as analyzer_module
-    from pyfiji.ij1 import macro_constants as mc
-    from pyfiji.ij1 import overlay as overlay_module
-    from pyfiji.ij1 import overlay_commands
+    from pyfiji.ij1 import (
+        analyzer as analyzer_module,
+        macro_constants as mc,
+        overlay as overlay_module,
+        overlay_commands,
+    )
     from pyfiji.ij1.results_table import ResultsTable
 
     func.interp.get_token()                                       # :6753
@@ -2247,7 +2246,7 @@ def do_ip_method(func, identifier: int) -> None:
 def change_values(func) -> None:
     """`Functions.changeValues()`, `Functions.java:1135-1179`."""
     from pyfiji.ij1 import image_processor, plugin_filter_runner
-    from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
+    from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, GRAY32
 
     darg1 = func.get_first_arg()                                  # :1136
     darg2 = func.get_next_arg()                                   # :1137
@@ -2570,8 +2569,7 @@ def get_image_info(func) -> str:
 
 def make_selection(func) -> None:
     """`Functions.makeSelection()`, `Functions.java:2078-2185`."""
-    from pyfiji.ij1 import colors
-    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1 import colors, roi as roi_module
     from pyfiji.ij1.interpreter import _to_lower_us
 
     type_str = None                                               # :2079
@@ -2706,8 +2704,7 @@ def make_ellipse(func) -> None:
 
 def make_point(func) -> None:
     """`Functions.makePoint()`, `Functions.java:5849-5865`."""
-    from pyfiji.ij1 import colors
-    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1 import colors, roi as roi_module
 
     x = func.get_first_arg()                                      # :5850
     y = func.get_next_arg()                                       # :5851

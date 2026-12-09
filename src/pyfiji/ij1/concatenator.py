@@ -102,8 +102,17 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from pyfiji.ij1 import color_processor, composite_image, generic_dialog
-from pyfiji.ij1 import image_processor, image_stack, macro, menus, recorder, shortfall
+from pyfiji.ij1 import (
+    color_processor,
+    composite_image,
+    generic_dialog,
+    image_processor,
+    image_stack,
+    macro,
+    menus,
+    recorder,
+    shortfall,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
@@ -759,7 +768,7 @@ class Concatenator:
         # `:349-361` — ij1 writes `""` for an ID whose image `getImage` returned null, which
         # PyFiji's list cannot contain; the sentinel goes on the end of the second array.
         titles = [imp.title for imp in w_list]           # :351-359
-        titles_none = titles + [NONE]                    # :350, :361
+        titles_none = [*titles, NONE]                    # :350, :361
 
         gd = generic_dialog.GenericDialog(self.plugin_name)               # :363
         gd.add_checkbox("All_open windows", _all_option)                  # :364

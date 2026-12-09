@@ -146,8 +146,7 @@ from __future__ import annotations
 
 from collections import deque
 
-from pyfiji.ij1 import menus as menus_module
-from pyfiji.ij1 import prefs
+from pyfiji.ij1 import menus as menus_module, prefs
 from pyfiji.ij1.ij import IJ
 
 #: `:130-133` — the one label `recurseSubMenu` treats specially, and what it maps it to.
@@ -378,7 +377,7 @@ class Node:
     and is transcribed rather than guarded.
     """
 
-    __slots__ = ("name", "children", "parent")
+    __slots__ = ("children", "name", "parent")
 
     def __init__(self, name, children=(), parent=None):
         #: `setUserObject`/`toString` (`DefaultMutableTreeNode.java:1240-1245`) — the string

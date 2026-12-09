@@ -18,7 +18,6 @@ from pyfiji.ij1 import (
     auto_thresholder,
     color_processor,
     color_space_converter,
-    image_processor,
     java_color,
     prefs,
     recorder,

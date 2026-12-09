@@ -89,8 +89,15 @@ Fiji running, built by `tools/filler_reference.js` and diffed cell for cell by
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (fonts, image_processor, plugin_filter, roi as roi_module,
-                        roi_decoder, text_roi, toolbar)
+from pyfiji.ij1 import (
+    fonts,
+    image_processor,
+    plugin_filter,
+    roi as roi_module,
+    roi_decoder,
+    text_roi,
+    toolbar,
+)
 
 #: `Filler.java:30` — `int baseCapabilities = DOES_ALL+ROI_REQUIRED`, which is **1055**.
 #:

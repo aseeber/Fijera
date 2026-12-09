@@ -154,10 +154,10 @@ from __future__ import annotations
 import numpy as np
 
 from . import plugin_filter
-from .ij import IJ
 from .float_processor import java_float, java_int
-from .shortfall import NotTranscribed as CommandNotTranscribed
+from .ij import IJ
 from .polygon_filler import traced_polygon_mask
+from .shortfall import NotTranscribed as CommandNotTranscribed
 from .wand import Wand
 
 #: `IJ.URL2+"/docs/menus/process.html#find-maxima"`, `:146`. Spelled out for the reason
@@ -901,7 +901,7 @@ class MaximumFinder:
         i_values = java_int(java_float(java_float(f_values - global_min)   # `:621`
                                        * v_factor))
         max_points = [(int(iv) << 32) | int(off)                         # `:622`
-                      for iv, off in zip(i_values, offsets)]
+                      for iv, off in zip(i_values, offsets, strict=False)]
         max_points.sort()                                               # `:626`
         return max_points
 

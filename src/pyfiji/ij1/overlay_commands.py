@@ -228,8 +228,17 @@ NOT TRANSCRIBED, and each is an absence this module reaches rather than one it s
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (image_roi, line as line_module, macro, overlay_labels,
-                        prefs, roi as roi_module, roi_decoder, roi_manager, undo)
+from pyfiji.ij1 import (
+    image_roi,
+    line as line_module,
+    macro,
+    overlay_labels,
+    prefs,
+    roi as roi_module,
+    roi_decoder,
+    roi_manager,
+    undo,
+)
 from pyfiji.ij1.ij import IJ, d2s, setup_dialog
 from pyfiji.ij1.roi_properties import RoiProperties
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -481,7 +490,7 @@ def _delete_after_add(roi) -> bool:
       toolbar.OVAL`, and `toolbar.oval_type == toolbar.BRUSH_ROI` (whose `brush_size` is
       nonzero whenever selected).
     """
-    from pyfiji.ij1 import toolbar                             # noqa: PLC0415
+    from pyfiji.ij1 import toolbar
 
     points = roi.type == roi_module.POINT and len(roi.xs) > 1  # :136
     brush_roi = (                                              # :156
@@ -776,8 +785,8 @@ def add_image(create_image_roi):
     index choice at `:186`. The sweep's two windows are 64x64 (or 96x64) and 16x16 and there
     are exactly two of them, so the `:181-185` branch wins and neither error fires.
     """
-    from pyfiji.ij1.generic_dialog import GenericDialog         # noqa: PLC0415
-    from pyfiji.ij1.window_manager import WindowManager         # noqa: PLC0415
+    from pyfiji.ij1.generic_dialog import GenericDialog
+    from pyfiji.ij1.window_manager import WindowManager
 
     global opacity, zero_transparent
 
@@ -955,9 +964,9 @@ def list_rois(rois):
 
     NOT TRANSCRIBED: nothing; all sixteen columns are here.
     """
-    from pyfiji.ij1 import color_picker, results_table          # noqa: PLC0415
-    from pyfiji.ij1.image_plus import java_round                # noqa: PLC0415
-    from pyfiji.ij1.window_manager import WindowManager         # noqa: PLC0415
+    from pyfiji.ij1 import color_picker, results_table
+    from pyfiji.ij1.image_plus import java_round
+    from pyfiji.ij1.window_manager import WindowManager
 
     imp = WindowManager.current_image                          # :426
     rt = results_table.ResultsTable()                          # :427
@@ -1029,7 +1038,7 @@ def _java_int(value) -> int:
     pixel loop; `measure` casts two scalars and needs the same three arms, NaN to zero most
     of all.
     """
-    from pyfiji.ij1 import float_processor                     # noqa: PLC0415
+    from pyfiji.ij1 import float_processor
 
     return int(float_processor.java_int(value))
 
@@ -1098,7 +1107,7 @@ def measure():
     *bounding box* on this path. `_centroid_grid`'s docstring is the other end of the same
     sentence.
     """
-    from pyfiji.ij1 import executer, image_statistics, measurements    # noqa: PLC0415
+    from pyfiji.ij1 import executer, image_statistics, measurements
 
     imp = IJ.get_image()                                       # :56
     if imp is None:                                            # :57-58
@@ -1213,7 +1222,7 @@ def _show_flattened(imp):
     ij1 spells them out in both arms; here they are one function because the duplication
     is the only difference and a second copy is a second place for the rename to drift.
     """
-    from pyfiji.ij1.window_manager import WindowManager         # noqa: PLC0415
+    from pyfiji.ij1.window_manager import WindowManager
 
     imp2 = imp.flatten()                                       # :339
     imp2.set_title(WindowManager.get_unique_name(imp.title))   # :340
@@ -1328,7 +1337,7 @@ def options():
     *Hide* unchecked updates `overlay.draw_labels(labels)`, `analyzer.draw_labels(labels)`,
     `overlay.draw_backgrounds(True)`, and un-hides/redraws `imp` (`RoiProperties.java:240-251`).
     """
-    from pyfiji.ij1.window_manager import WindowManager         # noqa: PLC0415
+    from pyfiji.ij1.window_manager import WindowManager
 
     global default_roi
 
