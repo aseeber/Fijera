@@ -235,7 +235,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-import macro_fork as mf                                                          # noqa: E402
+import macro_fork as mf
 
 TREE = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
@@ -4144,7 +4144,7 @@ class Tree:
         """
         return self._walk(klass, arg, guards, sealed, partial, boundary or barrier)
 
-    @functools.lru_cache(maxsize=None)
+    @functools.cache  # noqa: B019 -- the memo is per-run; the walker dies with the process
     def _walk(self, klass: str, arg: str, guards: bool, sealed: bool, partial: bool, boundary
               ) -> dict[tuple[str, str], tuple[int, tuple[str, str] | None, int]]:
         """`walk`'s memo. Positional on purpose — one spelling per key.
@@ -4156,7 +4156,7 @@ class Tree:
         caller here, and the key includes `self`, so a planted `Tree` cannot inherit the real
         tree's answers.
         """
-        seeds = ([(klass, n) for n in ENTRY_FALLBACK + ("showDialog",)
+        seeds = ([(klass, n) for n in (*ENTRY_FALLBACK, "showDialog",)
                   if n in self.own.get(klass, ())] if partial else self.entries(klass))
         dist: dict[tuple[str, str], tuple[int, tuple[str, str] | None, int]] = \
             {s: (0, None, 0) for s in seeds}
@@ -4418,7 +4418,7 @@ def report(calibration: list[dict[str, str]]) -> str:
     out = ["== mechanism reach: six readings of one question, and none of them is a measurement =="]
     width = max(len(m) for m in SITES)
     out.append(f"\n  {'mechanism':{width}}  " + "  ".join(f"{r:>8}" for r in READINGS)
-               + "     (rows ruled out, of %s)" % calibration[0]["of_rows"])
+               + f"     (rows ruled out, of {calibration[0]['of_rows']})")
     per = collections.defaultdict(dict)
     for row in calibration:
         per[row["mechanism"]][row["reading"]] = row["ruled_out"]
@@ -4473,7 +4473,7 @@ def report_delta(tree: Tree, population: list[dict[str, str]] | None = None) -> 
     width = max((len(str(m["mechanism"])) for m in moved), default=0)
     for row in moved:
         gained, lost = row["gained"], row["lost"]                # type: ignore[index]
-        out.append(f"  {str(row['mechanism']):<{width}}  +{len(gained):<4} "
+        out.append(f"  {row['mechanism']!s:<{width}}  +{len(gained):<4} "
                    f"{'-' + str(len(lost)) if lost else '  '}")
     out.append("")
     for row in moved:

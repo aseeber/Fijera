@@ -337,8 +337,7 @@ def pyfiji_row(row: dict[str, str]) -> dict[str, str]:
     refused. Kept here rather than in the test so `--compare` and
     `tests/test_gaussian_blur.py` cannot drift apart on how a row is driven.
     """
-    from pyfiji.ij1 import gaussian_blur as gb
-    from pyfiji.ij1 import image_plus, image_processor
+    from pyfiji.ij1 import gaussian_blur as gb, image_plus, image_processor
 
     group = row["group"]
     blank = {c: "-" for c in RESULT_COLUMNS}

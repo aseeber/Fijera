@@ -48,7 +48,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import io
 import pathlib
 import sys
 
@@ -169,7 +168,7 @@ def _read(name: str) -> list:
     p = DOCS / name
     if not p.exists():
         raise Refusal(f"missing committed table: {p}")
-    with io.open(p, encoding="utf-8", newline="") as fh:
+    with open(p, encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh, delimiter="\t"))
 
 
@@ -236,7 +235,7 @@ def findings() -> list:
     # ---- every specimen pair agrees on every column but `spec` and `ms`
     for arm in ARMS:
         A, B = T[f"{arm}.a"], T[f"{arm}.b"]
-        for ra, rb in zip(A, B):
+        for ra, rb in zip(A, B, strict=False):
             for col in ra:
                 if col in ("spec", "ms"):
                     continue
@@ -437,7 +436,7 @@ def _terms() -> None:
     print()
     print("widenings -- NOT gated on #202 (KEYS is unchanged, so the anchored parse holds),")
     print("but each restates a value the committed reference already carries:")
-    for t in WIDENED + ("ovllab",):
+    for t in (*WIDENED, "ovllab",):
         key = WIDENING_KEYS[t]
         print(f"  {t:<11} -> widens {key} ({BLAST[key]} committed cells carry it, and none of "
               f"them is one of the nine)")

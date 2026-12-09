@@ -135,7 +135,6 @@ import argparse
 import collections
 import csv
 import hashlib
-import io
 import os
 import pathlib
 import re
@@ -640,7 +639,7 @@ def scan(tree: str, groups: dict[str, str]) -> tuple[int, dict[str, dict[str, tu
             files += 1
             path = os.path.join(root, name)
             fq = os.path.relpath(path, tree).replace("\\", "/")[:-5].replace("/", ".")
-            with io.open(path, encoding="utf-8", errors="replace") as fh:
+            with open(path, encoding="utf-8", errors="replace") as fh:
                 for i, line in enumerate(fh, 1):
                     stripped = line.lstrip()
                     if stripped.startswith("//") or stripped.startswith("*"):
@@ -921,7 +920,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if ok else 1
     if args.scan:
         nw, w = scan(args.scan, WRITERS)
-        nd, d = scan(args.scan, DESTINATIONS)
+        _nd, d = scan(args.scan, DESTINATIONS)
         print(f"# scanned {nw} .java files under {args.scan}/ij (committed: {SCANNED_FILES})")
         if nw != SCANNED_FILES:
             print(f"# WARNING: file count differs from the committed {SCANNED_FILES} -- "

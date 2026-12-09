@@ -4182,7 +4182,7 @@ WHOLE_BODY_REFUSALS = 9     # of those, the ones `claim_audit.refusing_functions
 class Func:
     """One `def` in the package: where it is, whether it refuses, and what it calls."""
 
-    __slots__ = ("module", "qualname", "refuses", "whole_body", "calls", "lineno", "sentence")
+    __slots__ = ("calls", "lineno", "module", "qualname", "refuses", "sentence", "whole_body")
 
     def __init__(self, module: str, qualname: str, lineno: int) -> None:
         self.module = module
@@ -4447,7 +4447,7 @@ class Graph:
         return "by-name", list(self.by_name[attr])
 
     # -- the barrier --------------------------------------------------------
-    @functools.lru_cache(maxsize=None)
+    @functools.cache  # noqa: B019 -- the memo is per-run; the barrier dies with the process
     def verdict(self, node: tuple[str, str]) -> str:
         """`built`, `refuses` or `unresolved` for one Python function, over its own reach.
 
@@ -4457,7 +4457,7 @@ class Graph:
         """
         return self.walk(node)[0]
 
-    @functools.lru_cache(maxsize=None)
+    @functools.cache  # noqa: B019 -- the memo is per-run; the barrier dies with the process
     def walk(self, node: tuple[str, str]) -> tuple[str, tuple[tuple[str, str], ...]]:
         """`(verdict, every refusing function behind this one)`, nearest first.
 
@@ -4557,7 +4557,7 @@ def transcribed_methods(g: Graph | None = None) -> list[tuple[str, str, str]]:
             if mod != module or "." not in qual:
                 continue
             owner, _, name = qual.rpartition(".")
-            if owner != cls or name.startswith("__") and name != "__init__":
+            if owner != cls or (name.startswith("__") and name != "__init__"):
                 continue
             method = "<init>" if name == "__init__" else name
             out.append((cls, method, g.verdict((mod, qual))))
@@ -4600,13 +4600,13 @@ def report_census(strict: bool = False) -> str:
             f"granularity",
             f"  `claim_audit.refusing_functions` answers at. The other "
             f"{len(refusing) - len(whole)} are the reason this walk needs its",
-            f"  own predicate: a real transcription that refuses on a branch, which is exactly "
-            f"`file_saver.save_as_tiff`.",
+            "  own predicate: a real transcription that refuses on a branch, which is exactly "
+            "`file_saver.save_as_tiff`.",
             "",
             f"  ({len([f for f in g.funcs.values() if f.whole_body])} defs are a whole-body raise "
             f"of *any* exception, which is the set `refusing_functions` returns;",
-            f"  `--check` holds this tool's restatement of that predicate to it, module by "
-            f"module.)"]
+            "  `--check` holds this tool's restatement of that predicate to it, module by "
+            "module.)"]
     return "\n".join(out)
 
 

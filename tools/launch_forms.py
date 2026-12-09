@@ -56,7 +56,7 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import fiji_locks  # noqa: E402  -- the launcher, the lock and the run directory all live there
+import fiji_locks
 
 REPO = fiji_locks.REPO
 FIJI = fiji_locks.FIJI
@@ -113,8 +113,7 @@ def redact(text: str) -> str:
 def argv_for(form: str, script: pathlib.Path = PROBE) -> list[str]:
     """The launcher's argv for one form, with `SCRIPT` resolved."""
     tokens = dict(FORMS)[form]
-    return [str(LAUNCHER)] + [str(script).replace("\\", "/") if t == SCRIPT else t
-                              for t in tokens]
+    return [str(LAUNCHER), *[str(script).replace("\\", "/") if t == SCRIPT else t for t in tokens]]
 
 
 def parse(form: str) -> dict[str, str]:
@@ -330,7 +329,7 @@ def without_stubs():
                     else:
                         os.chmod(target, stat.S_IWRITE)
                         target.replace(original)
-                except OSError as exc:                                   # noqa: PERF203
+                except OSError as exc:
                     print(f"note: could not tidy {target.name}: {exc}", flush=True)
     return _moved()
 
@@ -444,9 +443,9 @@ def write(rows: list[tuple[str, str, str, str]], keep_arms: tuple[str, ...] = ()
     """
     carried = [r for r in read_reference() if r[0] in keep_arms]
     body = sorted(rows + carried, key=lambda r: (r[0], r[1], r[2]))
-    lines = ["arm\tform\tkey\tvalue"] + ["\t".join(r) for r in body]
+    lines = ["arm\tform\tkey\tvalue", *["\t".join(r) for r in body]]
     REFERENCE.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    ENV_TSV.write_text("\n".join(["key\tvalue"] + [f"{k}\t{v}" for k, v in env_rows()]) + "\n",
+    ENV_TSV.write_text("\n".join(["key\tvalue", *[f"{k}\t{v}" for k, v in env_rows()]]) + "\n",
                        encoding="utf-8")
 
 

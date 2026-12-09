@@ -116,7 +116,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import run_order_tiers as rot                                                   # noqa: E402
+import run_order_tiers as rot
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
@@ -315,7 +315,7 @@ def read_tsv(name):
     # space*, and trimming merges nine distinct commands.
     lines = [l for l in re.split(r"\r?\n", p.read_text(encoding="utf-8")) if l != ""]
     header = lines[0].split("\t")
-    return [dict(zip(header, line.split("\t"))) for line in lines[1:]]
+    return [dict(zip(header, line.split("\t"), strict=False)) for line in lines[1:]]
 
 
 class Report:
@@ -341,7 +341,7 @@ def table(rows, widths):
     for row in rows:
         print("        " + "  ".join(
             str(c).ljust(w) if i < len(widths) - 1 else str(c)
-            for i, (c, w) in enumerate(zip(row, widths))))
+            for i, (c, w) in enumerate(zip(row, widths, strict=False))))
 
 
 # --------------------------------------------------------------------- panes
@@ -3596,7 +3596,7 @@ def pyfiji_tree():
     prefs.load()            # before importing anything that reads a pref at import
     from PySide6.QtWidgets import QApplication
 
-    from pyfiji.ij1 import executer, imagej
+    from pyfiji.ij1 import executer
     from pyfiji.ui.main_window import MainWindow
 
     QApplication.instance() or QApplication(sys.argv[:1])
@@ -4015,7 +4015,7 @@ def compare_trees(ref, ours, drifted=()):
         elif tag == "replace":
             unalignable.append((ref[i1:i2], ours[j1:j2]))
         else:
-            for want, got in zip(ref[i1:i2], ours[j1:j2]):
+            for want, got in zip(ref[i1:i2], ours[j1:j2], strict=False):
                 for what, theirs, mine in (
                         ("accelerator", accel_text(want), got["accel"]),
                         ("kind", want["kind"], got["kind"]),
@@ -4078,7 +4078,7 @@ def report_converse(report, ours, drifted):
     else:
         report.ok("every paired row's accelerator, checkbox state and enabled state is "
                   "Fiji's" + (", with nothing allowed for" if _IJPATH else ""))
-    for path, what, theirs, mine in gated:
+    for path, _what, theirs, mine in gated:
         report.note(f"DECLINED gated: {path}: Fiji {theirs!r}, ij1 and so a bare PyFiji {mine!r} "
                     f"— the mechanism is in the install; NOT asserted without --ijpath")
 
@@ -5034,9 +5034,9 @@ def report_backlog(report, ours, commands):
                 sum(1 for r in g["rows"] if r["moved_nothing"]), group_key(key))],
               [6, 5, 7, 8, 60])
     report.note()
-    report.note(f"`cls` is distinct ij1 classes in the group and `shares` is how many other "
-                f"groups hold one of them; `nothing` is rows the reference saw move nothing on "
-                f"either specimen.")
+    report.note("`cls` is distinct ij1 classes in the group and `shares` is how many other "
+                "groups hold one of them; `nothing` is rows the reference saw move nothing on "
+                "either specimen.")
 
     # Every group that shares a class, written out — the pairs a ticket has to look at before
     # claiming a group is self-contained. Ranked, and **not truncated**: a cap here would read
@@ -5221,8 +5221,8 @@ def report_tickets(report, ours, commands):
         report.fail(f"{len(split)} ij1 class(es) split across more than one ticket",
                     ", ".join(f"{k} in {len(v)}" for k, v in sorted(split.items())))
     else:
-        report.ok(f"no ij1 class is split across two tickets, so no two tickets edit one "
-                  f"module: the 147 shared-class group pairs are gone")
+        report.ok("no ij1 class is split across two tickets, so no two tickets edit one "
+                  "module: the 147 shared-class group pairs are gone")
 
     over = {k: t for k, t in queue.items() if t["references"] > 1}
     if over:
@@ -5230,8 +5230,8 @@ def report_tickets(report, ours, commands):
                     ", ".join(f"{ticket_name(k)} owes {t['references']}"
                               for k, t in sorted(over.items(), key=lambda kv: -kv[1]["references"])))
     else:
-        report.ok(f"no ticket owes more than one purpose-built reference (ADR 0014:141 — "
-                  f"at the specimen-dependent tier a reference is per class)")
+        report.ok("no ticket owes more than one purpose-built reference (ADR 0014:141 — "
+                  "at the specimen-dependent tier a reference is per class)")
 
     print("\n  the queue, ranked by rows -- one line is one ticket:")
     head = ("rows", "ref", "why", "cls", "sub", "tiers", "ticket")
@@ -5949,7 +5949,7 @@ MAX_WINDOW = (0, 0, 2560, 1392)
 # class has to be resolved when the `class` statement runs, so the lazy `on_path()` every
 # other importer here uses is not available.
 on_path()
-from pyfiji.ij1.awt_listener import ListenerRegistries as _ListenerRegistries  # noqa: E402
+from pyfiji.ij1.awt_listener import ListenerRegistries as _ListenerRegistries
 
 
 class _Window(_ListenerRegistries):
@@ -6095,7 +6095,7 @@ class _Window(_ListenerRegistries):
         is `place_window`'s and is not touched, which is `java.awt`'s own contract and
         matches `image_window.ImageWindow.set_location`.
         """
-        self._bounds = (x, y) + tuple(self._bounds[2:])
+        self._bounds = (x, y, *tuple(self._bounds[2:]))
 
     def to_front(self):
         """`java.awt.Window.toFront` — nothing to raise, and that is the whole method.

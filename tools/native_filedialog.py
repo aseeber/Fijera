@@ -61,7 +61,7 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from redaction_sweep import FORBIDDEN                                  # noqa: E402
+from redaction_sweep import FORBIDDEN
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 MARKERS = REPO / "build" / "open-dialog"
@@ -342,7 +342,7 @@ def _table(path):
         return None
     lines = path.read_text(encoding="utf-8").splitlines()
     header, *body = [ln.split("\t") for ln in lines if ln]
-    return header, [dict(zip(header, row)) for row in body]
+    return header, [dict(zip(header, row, strict=False)) for row in body]
 
 
 def check() -> int:
@@ -443,7 +443,7 @@ def check() -> int:
 
     # --- and the coupling to PyFiji's own bits
     sys.path.insert(0, str(REPO / "src"))
-    from pyfiji.ij1 import prefs                                       # noqa: PLC0415
+    from pyfiji.ij1 import prefs
 
     stored = int(env["IJ_Prefs.txt prefs.options"])
     if stored & prefs.JFILE_CHOOSER_BIT.mask:

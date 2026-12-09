@@ -58,7 +58,7 @@ import h5py
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from smfret_reference import _canonicalise                     # noqa: E402  the one rule
+from smfret_reference import _canonicalise
 
 #: `tools/check_sweep.py` reads this (#196). **Two preconditions and neither is a
 #: defect**: `--check` needs `--specimens`, and `import h5py` above fails under
@@ -236,8 +236,8 @@ def survey(specimens: pathlib.Path) -> tuple[list[tuple], dict[str, str]]:
 
 
 def _render(rows: list[tuple], env: dict[str, str]) -> tuple[str, str]:
-    table = "\n".join(["\t".join(COLUMNS)] + ["\t".join(r) for r in rows]) + "\n"
-    lines = ["key\tvalue"] + [f"{k}\t{v}" for k, v in env.items()]
+    table = "\n".join(["\t".join(COLUMNS), *["\t".join(r) for r in rows]]) + "\n"
+    lines = ["key\tvalue", *[f"{k}\t{v}" for k, v in env.items()]]
     return table, "\n".join(lines) + "\n"
 
 

@@ -69,7 +69,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools"))
 
-import samples_survey as ss                                          # noqa: E402
+import samples_survey as ss
 
 #: The whole of what git owns. It finds the checkout, finds a Python and hands over, so the
 #: tolerance and the constant live in one reviewable place and not in an untracked copy

@@ -115,13 +115,13 @@ def table(where: Path):
             try:
                 got = page.asarray()
                 tff = "exact" if (got == ref).all() else "decoded, values differ"
-            except Exception as e:                       # noqa: BLE001
+            except Exception as e:
                 tff = f"{type(e).__name__}: {str(e)[:34]}"
         try:
             got = np.asarray(Image.open(path))
             pil = ("exact" if (got.astype(ref.dtype) == ref).all()
                    else "decoded, values differ")
-        except Exception as e:                           # noqa: BLE001
+        except Exception as e:
             pil = f"{type(e).__name__}: {str(e)[:30]}"
         print(f"{name:14} {tag:26} {tff:46} {pil}")
 

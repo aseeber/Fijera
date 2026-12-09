@@ -844,7 +844,7 @@ def main(argv=None) -> int:
                 rec["verdict"] = "EXACT" if exact else \
                     f"DIFFERS maxd={c['maxd']} on {c['frac']} of pixels" + \
                     ("" if pal_ok else " + palette")
-        except Exception as exc:                                    # noqa: BLE001
+        except Exception as exc:
             rec["verdict"] = f"THREW: {type(exc).__name__}: {exc}"
         out_rows.append(rec)
 
@@ -975,7 +975,7 @@ def digests(rows, stress: bool) -> int:
             continue
         try:
             got = compare_row(r, subject)
-        except Exception as exc:                                    # noqa: BLE001
+        except Exception as exc:
             print(f"  BAD {r['label']:26} {type(exc).__name__}: {exc}")
             bad += 1
             continue

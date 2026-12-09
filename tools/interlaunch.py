@@ -236,7 +236,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import io
 import pathlib
 import re
 import sys
@@ -245,7 +244,7 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import run_order_tiers  # noqa: E402  -- the module whose UNCONTROLLED this one derives
+import run_order_tiers
 
 ROOT = HERE.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
@@ -393,7 +392,7 @@ COLUMNS = ("channel", "what", "named_by", "writer", "witness", "survives", "name
 
 # ---------------------------------------------------------------- the halves
 def half(name: str, base: pathlib.Path | None = None) -> list[dict[str, str]]:
-    path = (base or WAYFINDER) / ("command-effects.%s.tsv" % name)
+    path = (base or WAYFINDER) / (f"command-effects.{name}.tsv")
     with path.open(encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh, delimiter="\t"))
 
@@ -413,17 +412,15 @@ def control_row(name: str, base: pathlib.Path | None = None) -> dict[str, str]:
     """The `<no command>` row of one half, found by its label and asserted unique."""
     rows = [r for r in half(name, base) if r["label"] == CONTROL_LABEL]
     if len(rows) != 1:
-        raise ValueError("half %s has %d rows labelled %r; the precondition is whichever one of "
-                         "them ran no command, so there must be exactly one"
-                         % (name, len(rows), CONTROL_LABEL))
+        raise ValueError(f"half {name} has {len(rows)} rows labelled {CONTROL_LABEL!r}; the precondition is whichever one of "
+                         f"them ran no command, so there must be exactly one")
     row = rows[0]
     # Both control rows read `outcome=CONTROL`, so the outcome cannot tell them apart. What can is
     # that this one moved nothing: the other control sends an unrecognised command, which opens the
     # Log window and throws, and its snapshot is therefore taken after something happened.
     if row["outcome"] != "CONTROL" or row["obs"] not in ("", "-") or row["changed"]:
-        raise ValueError("half %s's %r row reads outcome=%r obs=%r changed=%r; a row that moved "
-                         "something is not a precondition"
-                         % (name, CONTROL_LABEL, row["outcome"], row["obs"], row["changed"]))
+        raise ValueError(f"half {name}'s {CONTROL_LABEL!r} row reads outcome={row['outcome']!r} obs={row['obs']!r} changed={row['changed']!r}; a row that moved "
+                         f"something is not a precondition")
     return row
 
 
@@ -440,17 +437,17 @@ def control_diff(base: pathlib.Path | None = None) -> dict[str, tuple[str, str]]
 
 
 def env(name: str, base: pathlib.Path | None = None) -> dict[str, str]:
-    path = (base or WAYFINDER) / ("command-effects-env.%s.tsv" % name)
+    path = (base or WAYFINDER) / (f"command-effects-env.{name}.tsv")
     with path.open(encoding="utf-8", newline="") as fh:
         return {r["what"]: r["value"] for r in csv.DictReader(fh, delimiter="\t")}
 
 
 def specimen(name: str, base: pathlib.Path | None = None) -> dict[str, object]:
     """The specimen this launch drove, off its own env table's one line about it."""
-    row = env(name, base)["specimen %s" % name]
+    row = env(name, base)[f"specimen {name}"]
     m = SPECIMEN_LINE.match(row)
     if m is None:
-        raise ValueError("env table's %r line is not a specimen: %r" % (name, row))
+        raise ValueError(f"env table's {name!r} line is not a specimen: {row!r}")
     w, h, n, bd, digest = m.groups()
     return {"w": int(w), "h": int(h), "n": int(n), "bd": int(bd), "digest": digest}
 
@@ -469,7 +466,7 @@ def predictions(name: str, base: pathlib.Path | None = None) -> dict[str, str]:
         "img.h": str(s["h"]),
         "img.n": str(n),
         "img.bd": str(bd),
-        "img.dims": "1,%d,1" % n,
+        "img.dims": f"1,{n},1",
         "img.dmax": str(2 ** bd - 1),
     }
 
@@ -487,9 +484,9 @@ def predicted(name: str, base: pathlib.Path | None = None) -> dict[str, tuple[st
     for key, want in predictions(name, base).items():
         actual = got.get(key, "")
         out[key] = (want, actual, actual == want)
-    clip, prefix = got.get("clip", ""), "16x16:%d:" % int(s["bd"])
+    clip, prefix = got.get("clip", ""), f"16x16:{int(s['bd'])}:"
     out["clip"] = (prefix + "...", clip, clip.startswith(prefix))
-    files, suffix = got.get("files", ""), ":%s" % s["digest"]
+    files, suffix = got.get("files", ""), f":{s['digest']}"
     out["files"] = ("s.tif:*" + suffix, files, "s.tif:" in files and files.endswith(suffix))
     return out
 
@@ -574,14 +571,13 @@ def cache_is_terminal() -> tuple[bool, str]:
     rows = samples_snapshots()
     when = {r["when"]: r for r in rows}
     if set(when) != {"before", "after", "end"}:
-        return False, "samples-cache.tsv has snapshots %s, not before/after/end" % sorted(when)
+        return False, f"samples-cache.tsv has snapshots {sorted(when)}, not before/after/end"
     keys = ("files", "bytes", "cache")
     first = tuple(when["before"][k] for k in keys)
     for stage in ("after", "end"):
         if tuple(when[stage][k] for k in keys) != first:
-            return False, "the %r snapshot differs from `before`" % stage
-    return True, "all three snapshots identical: %s files, %s bytes" % (
-        when["before"]["files"], when["before"]["bytes"])
+            return False, f"the {stage!r} snapshot differs from `before`"
+    return True, f"all three snapshots identical: {when['before']['files']} files, {when['before']['bytes']} bytes"
 
 
 def prefs_writers() -> dict[str, list[int]]:
@@ -609,8 +605,7 @@ def prefs_writers() -> dict[str, list[int]]:
 #: `myprops`, and dropping a **qualified** `x.props` is deliberate rather than convenient -- the
 #: qualified spelling of this field is `Prefs.props`, and `props_escapes()` is the scan for it, so
 #: the two together read every form. `=(?!=)` keeps `props ==` and `props !=` out.
-_PROPS_WRITE = re.compile(r"(?<![.\w$])props\s*(?:\.\s*(?:%s)\s*\(|=(?!=))"
-                          % "|".join(PROPS_MUTATORS))
+_PROPS_WRITE = re.compile(rf"(?<![.\w$])props\s*(?:\.\s*(?:{'|'.join(PROPS_MUTATORS)})\s*\(|=(?!=))")
 
 #: The two ways a class that is not `ij/Prefs.java` could name the field despite the scoping
 #: proof: spell it out, or import it. Both scanned over the whole tree, both expected empty.
@@ -670,9 +665,9 @@ def props_escapes() -> dict[str, list[str]]:
         rel = "ij/" + path.relative_to(TREE).as_posix()
         for n, line in enumerate(_tree_lines(path), 1):
             if rel != PROPS_HOME and _PROPS_QUALIFIED.search(line):
-                out["qualified"].append("%s:%d" % (rel, n))
+                out["qualified"].append(f"{rel}:{n}")
             if _PROPS_IMPORT.search(line):
-                out["static-import"].append("%s:%d" % (rel, n))
+                out["static-import"].append(f"{rel}:{n}")
     return out
 
 
@@ -691,7 +686,7 @@ def props_loaders() -> list[str]:
         rel = "ij/" + path.relative_to(TREE).as_posix()
         for n, line in enumerate(_tree_lines(path), 1):
             if pattern.search(line):
-                out.append("%s:%d" % (rel, n))
+                out.append(f"{rel}:{n}")
     return out
 
 
@@ -779,8 +774,8 @@ def specimens_agree(base: pathlib.Path | None = None) -> tuple[bool, str]:
     rows = ["specimen a", "specimen b"]
     bad = [r for r in rows if a.get(r) != b.get(r)]
     if bad:
-        return False, "the halves' env tables disagree on %s" % bad
-    return True, "; ".join("%s = %s" % (r, a[r]) for r in rows)
+        return False, f"the halves' env tables disagree on {bad}"
+    return True, "; ".join(f"{r} = {a[r]}" for r in rows)
 
 
 # ---------------------------------------------------------------- the channels
@@ -809,8 +804,7 @@ def channels() -> list[dict[str, str]]:
             "witness": "absolute: `sysclip`, on every snapshotting row of both halves",
             "survives": "yes", "named": "yes", "written": "yes",
             "differed": "yes" if "sysclip" in diff else "no",
-            "how": "the control rows read %s against %s, before either launch ran a command"
-                   % (diff.get("sysclip", ("-", "-"))[0], diff.get("sysclip", ("-", "-"))[1]),
+            "how": f"the control rows read {diff.get('sysclip', ('-', '-'))[0]} against {diff.get('sysclip', ('-', '-'))[1]}, before either launch ran a command",
         },
         {
             "channel": "samples",
@@ -820,9 +814,9 @@ def channels() -> list[dict[str, str]]:
             "witness": "none: the `files` key lists W and nothing else",
             "survives": "yes", "named": "yes", "written": "yes",
             "differed": "no" if terminal else "yes",
-            "how": "%s -- and the `before` snapshot is taken before the walk, so the row's own "
-                   "write returns the directory to the value it already had. Content idempotent, "
-                   "mtime not. %s" % (terminal_how, _live_samples(got)),
+            "how": f"{terminal_how} -- and the `before` snapshot is taken before the walk, so the row's own "
+                   f"write returns the directory to the value it already had. Content idempotent, "
+                   f"mtime not. {_live_samples(got)}",
         },
         {
             "channel": "temp",
@@ -832,9 +826,8 @@ def channels() -> list[dict[str, str]]:
             "witness": "none",
             "survives": "no", "named": "no", "written": "yes",
             "differed": "n/a",
-            "how": "%d of the %d names the census records are on this machine now; and a survivor "
-                   "could not be read anyway, because nothing in the next launch can name it"
-                   % (len(got.get("temp_present", [])), len(got.get("temp_names", []))),
+            "how": f"{len(got.get('temp_present', []))} of the {len(got.get('temp_names', []))} names the census records are on this machine now; and a survivor "
+                   f"could not be read anyway, because nothing in the next launch can name it",
         },
         {
             "channel": "stub",
@@ -845,11 +838,10 @@ def channels() -> list[dict[str, str]]:
             "witness": "none",
             "survives": "yes", "named": "yes", "written": "no",
             "differed": "no",
-            "how": "%s; every launch tries to hand its arguments to whatever it points at (#160's "
-                   "connect error, #162's measurement that an interactive Fiji registers none), "
-                   "and the file predates both halves, so both read the same one. The pair that "
-                   "would matter is serialised by the fiji-session pid lock. %s"
-                   % (_live_stub(got), _stub_age(got)),
+            "how": f"{_live_stub(got)}; every launch tries to hand its arguments to whatever it points at (#160's "
+                   f"connect error, #162's measurement that an interactive Fiji registers none), "
+                   f"and the file predates both halves, so both read the same one. The pair that "
+                   f"would matter is serialised by the fiji-session pid lock. {_stub_age(got)}",
         },
         {
             "channel": "prefs",
@@ -861,10 +853,8 @@ def channels() -> list[dict[str, str]]:
                        "and a digest beside it since #186",
             "survives": "yes", "named": "yes", "written": "no",
             "differed": "no",
-            "how": "%s; the rows are %s and all of them are NOT RUN in both halves%s; the exit is "
-                   "halt(0), which no quit path survives"
-                   % (_live_writers(writers), sorted(PREFS_WRITERS.values()),
-                      "" if not unexcluded else " EXCEPT %s" % unexcluded),
+            "how": f"{_live_writers(writers)}; the rows are {sorted(PREFS_WRITERS.values())} and all of them are NOT RUN in both halves{('' if not unexcluded else f' EXCEPT {unexcluded}')}; the exit is "
+                   f"halt(0), which no quit path survives",
         },
         {
             "channel": "rundir",
@@ -874,9 +864,9 @@ def channels() -> list[dict[str, str]]:
             "witness": "absolute, in the env table: each specimen's dimensions and digest",
             "survives": "yes", "named": "yes", "written": "no",
             "differed": "no" if agree else "yes",
-            "how": "%s. W is the counter-example in the same directory: reset() deletes and "
-                   "repopulates it before every row, and the control rows agree on "
-                   "o.tif:224:ff14f723" % agree_how,
+            "how": f"{agree_how}. W is the counter-example in the same directory: reset() deletes and "
+                   f"repopulates it before every row, and the control rows agree on "
+                   f"o.tif:224:ff14f723",
         },
     ]
     for row in rows:
@@ -889,13 +879,12 @@ def channels() -> list[dict[str, str]]:
 def _live_samples(got: dict[str, object]) -> str:
     if "samples_files" not in got:
         return "the install is absent, so the survival half is not measured here"
-    return ("%s files and %s bytes are on disk now, with every JVM that wrote them dead"
-            % (got["samples_files"], got["samples_bytes"]))
+    return (f"{got['samples_files']} files and {got['samples_bytes']} bytes are on disk now, with every JVM that wrote them dead")
 
 
 def _live_stub(got: dict[str, object]) -> str:
     stubs = got.get("stubs") or []
-    return "%d stub(s) in %%TEMP%% now" % len(stubs) if stubs else "no stub in %TEMP% now"
+    return f"{len(stubs)} stub(s) in %TEMP% now" if stubs else "no stub in %TEMP% now"
 
 
 def _stub_age(got: dict[str, object]) -> str:
@@ -904,8 +893,7 @@ def _stub_age(got: dict[str, object]) -> str:
     if not stubs or not table.exists():
         return ""
     newest = max((TEMP / n).stat().st_mtime for n in stubs)
-    return ("the newest stub is %s the a-half's env table"
-            % ("OLDER than" if newest < table.stat().st_mtime else "NEWER than"))
+    return (f"the newest stub is {('OLDER than' if newest < table.stat().st_mtime else 'NEWER than')} the a-half's env table")
 
 
 def hazards() -> list[str]:
@@ -1110,41 +1098,33 @@ def report() -> str:
     diff = control_diff()
     a = precondition("a")
     out.append("  the floor: the two preconditions, at row 1, before either ran a command")
-    out.append("    %d witnessed fields, %d differ, %d of them the specimen and %d a channel"
-               % (len(a), len(diff),
-                  sum(1 for k in diff if RULING.get(k, ("", ""))[0] != "a channel"),
-                  sum(1 for k in diff if RULING.get(k, ("", ""))[0] == "a channel")))
+    out.append(f"    {len(a)} witnessed fields, {len(diff)} differ, {sum(1 for k in diff if RULING.get(k, ('', ''))[0] != 'a channel')} of them the specimen and {sum(1 for k in diff if RULING.get(k, ('', ''))[0] == 'a channel')} a channel")
     for key, (va, vb) in diff.items():
-        kind, why = RULING.get(key, ("UNRULED", "nothing explains this field"))
-        out.append("    %-12s %-22s %-22s %s" % (key, va[:22], vb[:22], kind))
+        kind, _why = RULING.get(key, ("UNRULED", "nothing explains this field"))
+        out.append(f"    {key!s:<12} {va[:22]!s:<22} {vb[:22]!s:<22} {kind}")
     out.append("")
     out.append("  the predictions the env table's specimen line alone makes")
     for name in ("a", "b"):
         for key, (want, actual, holds) in sorted(predicted(name).items()):
-            out.append("    half %s  %-10s %-14s %s %s"
-                       % (name, key, want, "==" if holds else "!=", actual[:26]))
+            out.append(f"    half {name}  {key!s:<10} {want!s:<14} {('==' if holds else '!=')} {actual[:26]}")
     out.append("")
     out.append("  the ceiling: the channels, and the four conjuncts a hazard needs")
-    out.append("    %-10s %-9s %-6s %-8s %-9s %s"
-               % ("channel", *CONJUNCTS, "verdict"))
+    out.append("    {:<10} {:<9} {:<6} {:<8} {:<9} {}"
+               .format("channel", *CONJUNCTS, "verdict"))
     for row in channels():
-        out.append("    %-10s %-9s %-6s %-8s %-9s %s"
-                   % (row["channel"], row["survives"], row["named"], row["written"],
-                      row["differed"], row["verdict"]))
+        out.append(f"    {row['channel']!s:<10} {row['survives']!s:<9} {row['named']!s:<6} {row['written']!s:<8} {row['differed']!s:<9} {row['verdict']}")
     out.append("")
     out.append("  what the precondition owes each")
     for row in channels():
-        out.append("    %-10s %s" % (row["channel"], row["how"]))
+        out.append(f"    {row['channel']!s:<10} {row['how']}")
     out.append("")
     sites = props_sites()
     out.append("  the `props` column is a size, and the population that could move it (#219)")
-    out.append("    %-14s %d write(s) of a simple name `props`, %d of them ij.Prefs.props, %d "
-               "ruled foreign" % ("the field", len(sites),
-                                  sum(1 for s in sites if s["scope"] == "ij.Prefs.props"),
-                                  sum(1 for s in sites if s["scope"] == "foreign")))
-    out.append("    %-14s %s -- see --props" % ("the rows", props_rows() or "none: no row's class "
-                                                "holds a Prefs.load call site"))
-    out.append("    %-14s %s" % ("what it read", props_cells()))
+    out.append(f"    {'the field'!s:<14} {len(sites)} write(s) of a simple name `props`, {sum(1 for s in sites if s['scope'] == 'ij.Prefs.props')} of them ij.Prefs.props, {sum(1 for s in sites if s['scope'] == 'foreign')} "
+               f"ruled foreign")
+    rows_cell = props_rows() or "none: no row's class holds a Prefs.load call site"
+    out.append(f"    {'the rows'!s:<14} {rows_cell} -- see --props")
+    out.append(f"    {'what it read'!s:<14} {props_cells()}")
     return "\n".join(out)
 
 
@@ -1158,36 +1138,33 @@ def props_text() -> str:
         out.append("  the ij1 source tree is absent, so nothing below is derived here")
         return "\n".join(out)
     out.append("")
-    out.append("  the field: %d write(s) of a simple name `props` over the tree, %d of them ours"
-               % (len(sites), len(ours)))
+    out.append(f"  the field: {len(sites)} write(s) of a simple name `props` over the tree, {len(ours)} of them ours")
     for s in ours:
-        out.append("    %-24s %5d  %s" % (s["file"], s["line"], s["text"][:52]))
+        out.append(f"    {s['file']!s:<24} {s['line']:5d}  {s['text'][:52]}")
     out.append("")
-    out.append("  the %d foreign writes, by file, with what the identifier is there" % len(foreign))
+    out.append(f"  the {len(foreign)} foreign writes, by file, with what the identifier is there")
     for f in sorted({str(s["file"]) for s in foreign}):
         lines = [int(s["line"]) for s in foreign if s["file"] == f]
-        out.append("    %-36s %s" % (f, ",".join(str(n) for n in lines)))
-        out.append("    %-36s %s" % ("", PROPS_RULINGS.get(f, "UNRULED")))
+        out.append(f"    {f!s:<36} {','.join(str(n) for n in lines)}")
+        out.append(f"    {''!s:<36} {PROPS_RULINGS.get(f, 'UNRULED')}")
     out.append("")
     esc = props_escapes()
     out.append("  the two escapes the scoping proof needs empty")
     for kind in ("qualified", "static-import"):
-        out.append("    %-14s %s" % (kind, esc[kind] or "none"))
+        out.append(f"    {kind!s:<14} {esc[kind] or 'none'}")
     out.append("")
     out.append("  reachability: the writes are in Prefs.load, so the call sites are the question")
     for site in props_loaders():
-        out.append("    %-22s %s" % (site, PROPS_LOADERS.get(site, "UNRULED")))
-    out.append("    %-22s %s" % ("IJ.init() guards",
-                                 "%d of %d call sites carry the guard"
-                                 % (sum(1 for _, ok in init_guards() if ok), len(init_guards()))))
-    out.append("    %-22s %s" % ("the guard's second half",
-                                 "%s = %s in both halves' env tables"
-                                 % (COMMANDS_ROW, env("a").get(COMMANDS_ROW))))
-    out.append("    %-22s %s" % ("rows whose class holds one", props_rows() or "none"))
+        out.append(f"    {site!s:<22} {PROPS_LOADERS.get(site, 'UNRULED')}")
+    out.append(f"    {'IJ.init() guards'!s:<22} {f'{sum(1 for _, ok in init_guards() if ok)} of {len(init_guards())} call sites carry the guard'}")
+    second_half = "the guard's second half"
+    out.append(f"    {second_half!s:<22} "
+               f"{COMMANDS_ROW} = {env('a').get(COMMANDS_ROW)} in both halves' env tables")
+    out.append(f"    {'rows whose class holds one'!s:<22} {props_rows() or 'none'}")
     out.append("")
     out.append("  the observation: what the column actually read")
     for name, values in sorted(props_cells().items()):
-        out.append("    half %s  %s" % (name, values))
+        out.append(f"    half {name}  {values}")
     return "\n".join(out)
 
 
@@ -1196,26 +1173,24 @@ def diff_text() -> str:
     a, b = precondition("a"), precondition("b")
     for key in sorted(set(a) | set(b)):
         same = a.get(key) == b.get(key)
-        out.append("  %s %-12s a=%-28s b=%s"
-                   % (" " if same else "*", key, (a.get(key) or "")[:28], (b.get(key) or "")[:28]))
+        out.append(f"  {(' ' if same else '*')} {key!s:<12} a={(a.get(key) or '')[:28]!s:<28} b={(b.get(key) or '')[:28]}")
     return "\n".join(out)
 
 
 def probe_text() -> str:
     got = probe()
     out = ["== what is still on this machine, every reference JVM dead =="]
-    out.append("  samples   %s" % _live_samples(got))
-    out.append("  temp      %d of %d recorded names present: %s"
-               % (len(got["temp_present"]), len(got["temp_names"]), got["temp_present"] or "none"))
-    out.append("  stubs     %s  %s" % (got["stubs"] or "none", _stub_age(got)))
-    out.append("  prefs     %s" % _live_writers(prefs_writers()))
+    out.append(f"  samples   {_live_samples(got)}")
+    out.append(f"  temp      {len(got['temp_present'])} of {len(got['temp_names'])} recorded names present: {got['temp_present'] or 'none'}")
+    out.append(f"  stubs     {got['stubs'] or 'none'}  {_stub_age(got)}")
+    out.append(f"  prefs     {_live_writers(prefs_writers())}")
     return "\n".join(out)
 
 
 def _live_writers(writers: dict[str, list[int]]) -> str:
     if not writers:
         return "the ij1 source tree is absent, so the call sites are not derived here"
-    return ", ".join("%s:%s" % (p, ",".join(str(n) for n in ls)) for p, ls in sorted(
+    return ", ".join(f"{p}:{','.join(str(n) for n in ls)}" for p, ls in sorted(
         writers.items()))
 
 
@@ -1225,7 +1200,7 @@ def check(quiet: bool = False) -> int:
         print(report())
         print()
         for line in bad:
-            print("  %s  %s" % ("note" if line.startswith("NOTE ") else "FAIL", line))
+            print(f"  {('note' if line.startswith('NOTE ') else 'FAIL')}  {line}")
         if not hard(bad):
             print("  ok    one hazard, ruled; the other five fail a conjunct and say which")
     return 1 if hard(bad) else 0
@@ -1252,7 +1227,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.write:
         path = write()
-        print("wrote %s (%d channels)" % (path.relative_to(ROOT).as_posix(), len(table())))
+        print(f"wrote {path.relative_to(ROOT).as_posix()} ({len(table())} channels)")
         return 0
     if args.check:
         return check()

@@ -52,7 +52,6 @@ import argparse
 import hashlib
 import pathlib
 import sys
-import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WAYFINDER = ROOT / "docs" / "wayfinder"
@@ -85,7 +84,7 @@ def _rows(path: pathlib.Path) -> list[dict[str, str]]:
             continue
         cells = line.split("\t")
         cells += [""] * (len(header) - len(cells))
-        out.append(dict(zip(header, cells)))
+        out.append(dict(zip(header, cells, strict=False)))
     return out
 
 

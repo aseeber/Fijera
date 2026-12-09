@@ -46,14 +46,14 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from pyfiji.ij1 import (image_plus, image_processor, macro, maximum_finder,  # noqa: E402
-                        plugin_filter, prefs, undo)
-from pyfiji.ij1.generic_dialog import GenericDialog  # noqa: E402
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
-from pyfiji.ij1.plugin_filter_runner import PlugInFilterRunner  # noqa: E402
-from pyfiji.ij1.roi import OVAL, RECTANGLE, Roi  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
+from pyfiji.ij1 import image_plus, macro, maximum_finder, plugin_filter, prefs, undo
+from pyfiji.ij1.generic_dialog import GenericDialog
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.plugin_filter_runner import PlugInFilterRunner
+from pyfiji.ij1.roi import OVAL, RECTANGLE, Roi
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
+
 
 #: A `show()` that registers the image the way a window would, and nothing else.
 #:
@@ -258,7 +258,7 @@ def drive(group, name, **opts):
                                     opts.get("arg", ""))
     except NotTranscribed as exc:
         outcome = f"REFUSED {exc}"
-    except Exception as exc:                                        # noqa: BLE001
+    except Exception as exc:
         outcome = f"THREW {type(exc).__name__}: {exc}"
     produced = WindowManager.current_image
     WindowManager.set_temp_current_image(None)
@@ -458,7 +458,7 @@ def maxima_row(spec):
         PlugInFilterRunner(maximum_finder.MaximumFinder(), "Find Maxima...", "")
     except NotTranscribed as exc:
         outcome = f"REFUSED {exc}"
-    except Exception as exc:                                        # noqa: BLE001
+    except Exception as exc:
         outcome = f"THREW {type(exc).__name__}: {exc}"
     macro.set_options(None)
     # **Clear the temp slot before reading, and the reference is why.** `current_image`

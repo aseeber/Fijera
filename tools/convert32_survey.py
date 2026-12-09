@@ -289,9 +289,11 @@ def make_image(name: str):
     disable what was just installed), then `COLOR_256`, then the display range. Building it
     in a different order gives a different `bit_depth` and so a different cTable length.
     """
-    from pyfiji.ij1 import composite_image, image_plus, image_stack
-    from pyfiji.ij1 import calibration as cal_mod
-    from pyfiji.ij1 import lut as lut_mod
+    from pyfiji.ij1 import (
+        composite_image,
+        image_plus,
+        lut as lut_mod,
+    )
 
     s = SPECIMENS[name]
     image_type = {8: image_plus.GRAY8, 16: image_plus.GRAY16, 32: image_plus.GRAY32,
@@ -634,8 +636,8 @@ CMD_EXTRAS = {21: {"roi": True}, 22: {"changes": True}, 23: {"lock": True}}
 
 def pyfiji_row(row: dict[str, str], cmd_index: int | None = None) -> dict[str, str]:
     """PyFiji's answer for one reference row, as the same cells."""
-    from pyfiji.ij1.shortfall import NotTranscribed
     from pyfiji.ij1.roi import Roi
+    from pyfiji.ij1.shortfall import NotTranscribed
 
     blank = {c: "-" for c in RESULT_COLUMNS}
     group = row["group"]
@@ -677,7 +679,7 @@ def pyfiji_row(row: dict[str, str], cmd_index: int | None = None) -> dict[str, s
         cells = dict(blank, outcome="THREW", answer=type(exc).__name__)
         try:
             cells.update({k: v for k, v in image_cells(imp).items() if k != "outcome"})
-        except Exception:                                     # noqa: BLE001
+        except Exception:
             pass
         cells.update(_log_cells())
         cells.update(pre)
@@ -730,7 +732,7 @@ def _cal_answer(row: dict[str, str]) -> dict[str, str]:
         answer = "|".join((_js(cal.get_c_value(v)),
                            _js(cal.get_c_value_int(int(v))),
                            _js(cal.get_raw_value(v))))
-    except Exception as exc:                                  # noqa: BLE001
+    except Exception as exc:
         answer = f"THREW:{type(exc).__name__}"
     cells = {"outcome": "OK", "answer": answer}
     cells.update(_cal_cells(cal))
@@ -874,7 +876,7 @@ def compare() -> int:
           f"{sum(skipped.values())} not answerable")
     for reason, n in skipped.most_common():
         print(f"    {n:4d}  {reason}")
-    for r, got, diff in declared:
+    for r, _got, diff in declared:
         for c in diff:
             print(f'  DECLARED  {r["group"]}/{r["door"]}/{r["specimen"]} {c}: '
                   f'{KNOWN_DIVERGENCES[(r["group"], r["door"], r["specimen"], c)]}')

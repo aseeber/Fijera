@@ -49,8 +49,10 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from pyfiji.ij1 import generic_dialog as gd            # noqa: E402
-from pyfiji.ij1 import macro                           # noqa: E402
+from pyfiji.ij1 import (
+    generic_dialog as gd,
+    macro,
+)
 
 WAYFINDER = ROOT / "docs" / "wayfinder"
 REFERENCE = WAYFINDER / "file-field-reference.tsv"
@@ -223,7 +225,7 @@ def widget_pairs(case, want, measure):
     if len(got) != len(want):
         yield (f"{case}: cell count", len(got), len(want))
         return
-    for row, (depth, cell) in zip(want, got):
+    for row, (depth, cell) in zip(want, got, strict=False):
         who = f"{case}[{row['idx']}] {row['class']}"
         # Depth-0 bounds are the script's *frame* coordinates; a child's are inside
         # its own panel, which is where PyFiji's already are.

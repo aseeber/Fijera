@@ -130,7 +130,6 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
-import io
 import pathlib
 import re
 import sys
@@ -298,7 +297,7 @@ UNSEEN = "0/1/0"
 
 
 def _read(path: pathlib.Path) -> list[dict[str, str]]:
-    with io.open(path, encoding="utf-8", newline="") as fh:
+    with open(path, encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh, delimiter="\t"))
 
 
@@ -921,7 +920,7 @@ def findings() -> list[str]:
     if len(ruled) != DOWNSTREAM_RULED:
         bad.append(f"ruled: {len(ruled)} empty-cell rulings sit downstream, pinned "
                    f"{DOWNSTREAM_RULED}")
-    for label in (BOX, REFRESH) + GEL_ROWS:
+    for label in (BOX, REFRESH, *GEL_ROWS):
         if label not in ruled:
             bad.append(f"join: {label} is downstream of the park and carries no empty-cell "
                        f"ruling, so the join this module reports is not the join it computed")

@@ -43,10 +43,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
 
-import command_survey as cs                                          # noqa: E402
-import samples_survey as ss                                          # noqa: E402
+import command_survey as cs
+import samples_survey as ss
 
-from pyfiji.ij1 import float_processor, image_plus, opener            # noqa: E402
+from pyfiji.ij1 import float_processor, image_plus, opener
 
 WAYFINDER = ROOT / "docs/wayfinder"
 SPECIMENS = WAYFINDER / "tiff-specimens"
@@ -80,7 +80,7 @@ def read_table(name):
     with (WAYFINDER / name).open(encoding="utf-8") as fh:
         recs = [r for r in csv.reader(fh, delimiter="\t") if r and r[0] != "#"]
     header = recs[0]
-    return [dict(zip(header, r)) for r in recs[1:]]
+    return [dict(zip(header, r, strict=False)) for r in recs[1:]]
 
 
 def raster_digest(packed):
@@ -319,7 +319,7 @@ def pane_nan(report):
         vals = np.array([float(v) for v in r["pixels"].split(",")], np.float32)
         lo, hi = float_processor.find_min_and_max(vals)
         want = (float(r["found_min"]), float(r["found_max"]))
-        same = all(np.isnan(a) and np.isnan(b) or a == b
+        same = all((np.isnan(a) and np.isnan(b)) or a == b
                    for a, b in ((lo, want[0]), (hi, want[1])))
         drawn = list(map(int, float_processor.to_display(vals, lo, hi)))
         expect = [int(v) for v in r["drawn"].split(",")]

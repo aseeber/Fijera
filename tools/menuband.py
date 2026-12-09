@@ -398,7 +398,7 @@ def label_rows(strip, background, geo=None):
     """Ink extent per label. Items are laid out left to right with no gaps, so the
     native band's item rectangles are a running sum of ITEM_WIDTHS."""
     out, left = {}, 0
-    for label, width in zip(LABELS, fiji_menubar.ITEM_WIDTHS):
+    for label, width in zip(LABELS, fiji_menubar.ITEM_WIDTHS, strict=False):
         if geo is not None:
             label, left, width = geo[LABELS.index(label)]
         out[label] = ink_rows(strip[:, left:left + width], background)
@@ -420,11 +420,11 @@ def report(out=sys.stdout):
     print(f"  background {nbg}   pinned {fiji_menubar.BAND_BACKGROUND}"
           f"   {'agree' if nbg == fiji_menubar.BAND_BACKGROUND else 'DISAGREE'}", file=out)
     nat = label_rows(native, nbg)
-    print(f"  label ink rows: " + "  ".join(f"{k} {v}" for k, v in nat.items()), file=out)
+    print("  label ink rows: " + "  ".join(f"{k} {v}" for k, v in nat.items()), file=out)
 
     mine, height, geo = render_pyfiji()
     mbg = tuple(int(v) for v in mine[0, W_BAND - 1])
-    print(f"\nPYFIJI'S MENU ROW", file=out)
+    print("\nPYFIJI'S MENU ROW", file=out)
     print(f"  row height {height} px   pinned {fiji_menubar.FOOTPRINT_H}"
           f"   {'MATCH' if height == fiji_menubar.FOOTPRINT_H else 'DELTA'}", file=out)
     print(f"  background {mbg}   {'MATCH' if mbg == nbg else 'DELTA'}", file=out)
@@ -434,7 +434,7 @@ def report(out=sys.stdout):
         n, o = nat[label], ours[label]
         base = "exact" if n[1] == o[1] else f"{o[1] - n[1]:+d}"
         top = "exact" if n[0] == o[0] else f"{o[0] - n[0]:+d}"
-        print(f"  {label:9s} {str(n):>10s} {str(o):>10s}   bottom {base:5s}  "
+        print(f"  {label:9s} {n!s:>10s} {o!s:>10s}   bottom {base:5s}  "
               f"top {top}", file=out)
     # What is left once placement agrees: the shading inside the glyphs. Qt's
     # subpixel filter is not ClearType's, so the ink extents coincide while the

@@ -253,8 +253,8 @@ def image_of(name: str):
     """
     on_path()
     from pyfiji.ij1 import image_stack
-    from pyfiji.ij1.image_processor import Plane
     from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
+    from pyfiji.ij1.image_processor import Plane
 
     itype = {8: GRAY8, 16: GRAY16, 24: COLOR_RGB, 32: GRAY32}
     bits, w, h, depth, lut, fps = SPECIMENS[name]

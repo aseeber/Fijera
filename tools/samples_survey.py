@@ -1112,7 +1112,7 @@ def _rows(path: pathlib.Path) -> list[dict[str, str]]:
             continue
         cells = line.split("\t")
         cells += [""] * (len(header) - len(cells))
-        out.append(dict(zip(header, cells)))
+        out.append(dict(zip(header, cells, strict=False)))
     return out
 
 
@@ -1184,7 +1184,7 @@ def fetch(url: str) -> bytes:
     fixture that has to say *which* file it could not get and why. This is the repair
     path; `--fetch` below is the faithful one.
     """
-    with urllib.request.urlopen(url, timeout=120) as response:     # noqa: S310
+    with urllib.request.urlopen(url, timeout=120) as response:
         return response.read()
 
 
@@ -1293,7 +1293,7 @@ def pane_check(fiji_dir: str | None) -> int:
         return 0
     install = pathlib.Path(fiji_dir) / "samples"
     if not install.is_dir():
-        print(f"  FAIL — no samples/ under the directory given")
+        print("  FAIL — no samples/ under the directory given")
         return 1
     bad = [(row["file"], why) for row in rows
            if (why := matches(install / row["file"], row))]

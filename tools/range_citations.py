@@ -254,7 +254,6 @@ from __future__ import annotations
 import argparse
 import collections
 import difflib
-import io
 import os
 import pathlib
 import re
@@ -329,7 +328,7 @@ UNDERIVABLE = (
 
 
 def _run_git(args: list[str], cwd: pathlib.Path) -> str:
-    out = subprocess.run(["git"] + args, capture_output=True, cwd=str(cwd))
+    out = subprocess.run(["git", *args], capture_output=True, cwd=str(cwd))
     return out.stdout.decode("utf-8", errors="replace")
 
 
@@ -496,7 +495,7 @@ def java(name: str) -> Java | None:
     """The vendored `<Name>.java`, parsed once, or None where the tree has not got it."""
     if name not in _cache:
         hit = _tree_index().get(name)
-        _cache[name] = Java(io.open(hit, encoding="utf-8", errors="replace").read()) if hit \
+        _cache[name] = Java(open(hit, encoding="utf-8", errors="replace").read()) if hit \
             else None
     return _cache[name]
 
@@ -542,7 +541,7 @@ def citations(root: pathlib.Path | None = None,
         corpus = []
         for rel in tracked(root):
             try:
-                corpus.append((rel, io.open(os.path.join(str(root), rel),
+                corpus.append((rel, open(os.path.join(str(root), rel),
                                             encoding="utf-8").read()))
             except (UnicodeDecodeError, OSError):
                 continue
@@ -935,12 +934,12 @@ def report(a: dict, out=sys.stdout) -> None:
           f"   (disagreeing / claims)", file=out)
     ghosts = collections.Counter(c.anchor for c in a["no_tree"])
     print(f"  refused: {len(a['no_tree'])} citation(s) name a class the vendored tree has not "
-          f"got -- {', '.join('%s %d' % kv for kv in ghosts.most_common(6))}", file=out)
+          f"got -- {', '.join(f'{anchor} {n}' for anchor, n in ghosts.most_common(6))}", file=out)
     by = collections.Counter(v.key for v in a["off_end"] + a["site"] + a["method"]
                              + a["refusal"] + a["member"])
     for key, n in by.most_common():
         debt = CITATION_DEBT.get(key)
-        print("  %-46s %d site(s)%s" % (key, n, "  (debt)" if debt else "  ** UNDEBTED **"),
+        print(f"  {key!s:<46} {n} site(s){(' (debt)' if debt else ' ** UNDEBTED **')}",
               file=out)
 
 
@@ -998,12 +997,9 @@ def print_clusters(a: dict, out=sys.stdout) -> None:
     print(f"{len(rows)} (document, class) cluster(s) over the METHOD disagreements; "
           f"{len(reorder)} cannot be one alternate copy of the file", file=out)
     for c in rows:
-        print("  %-52s %-15s %s" % (c["path"], c["anchor"],
-                                    ", ".join("%s %+d" % (n, d)
-                                              for (n, _ca, _lo), d in zip(c["rows"],
-                                                                          c["deltas"]))),
+        print(f"  {c['path']!s:<52} {c['anchor']!s:<15} {', '.join(f'{n} {d:+d}' for (n, _ca, _lo), d in zip(c['rows'], c['deltas'], strict=False))}",
               file=out)
-        print("  %-68s %s" % ("", c["verdict"]), file=out)
+        print(f"  {''!s:<68} {c['verdict']}", file=out)
 
 
 def print_loose(a: dict, out=sys.stdout) -> None:
@@ -1017,7 +1013,7 @@ def print_loose(a: dict, out=sys.stdout) -> None:
     }
     for name, why in UNDERIVABLE:
         n = live.get(name)
-        print("  %-46s %s" % (name, "%d today -- %s" % (n, why) if n is not None else why),
+        print(f"  {name!s:<46} {(f'{n} today -- {why}' if n is not None else why)}",
               file=out)
 
 
@@ -1050,8 +1046,7 @@ def main(argv=None) -> int:
     if args.file:
         for verdict in a["off_end"] + a["site"] + a["method"] + a["refusal"] + a["member"]:
             if args.file in verdict.cite.path:
-                print("  %-34s %-12s %-40s %s" % (verdict.cite.where, verdict.kind,
-                                                  verdict.key, verdict.detail))
+                print(f"  {verdict.cite.where!s:<34} {verdict.kind!s:<12} {verdict.key!s:<40} {verdict.detail}")
     for line in bad:
         print(line)
     return 0

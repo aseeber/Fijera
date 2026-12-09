@@ -66,7 +66,6 @@ import argparse
 import pathlib
 import re
 import subprocess
-import sys
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 

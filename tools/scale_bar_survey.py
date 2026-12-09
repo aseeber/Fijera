@@ -289,7 +289,7 @@ JAVA_FIELDS = ("showHorizontal", "showVertical", "hBarWidth", "vBarHeight", "hDi
 PY_FIELDS = ("show_horizontal", "show_vertical", "h_bar_width", "v_bar_height", "h_digits",
              "v_digits", "bar_thickness_in_pixels", "location", "color", "bcolor",
              "bold_text", "hide_text", "serif_font", "use_overlay", "font_size", "label_all")
-JAVA_TO_PY = dict(zip(JAVA_FIELDS, PY_FIELDS))
+JAVA_TO_PY = dict(zip(JAVA_FIELDS, PY_FIELDS, strict=False))
 
 
 def _mutated_model():
@@ -346,7 +346,7 @@ def _drive_case(group, specimen, case):
             for i, v in enumerate(arr):
                 out[f"{nm}[{i}]"] = v
         cfg = _fresh_config()
-        for jn, pn in zip(JAVA_FIELDS, PY_FIELDS):
+        for jn, pn in zip(JAVA_FIELDS, PY_FIELDS, strict=False):
             out[f"default.{jn}"] = _jstr(getattr(cfg, pn))
         return out
 
@@ -358,7 +358,7 @@ def _drive_case(group, specimen, case):
             got = _fresh_config()
             got.update_from(model)
         out, kept, lost = {}, 0, 0
-        for jn, pn in zip(JAVA_FIELDS, PY_FIELDS):
+        for jn, pn in zip(JAVA_FIELDS, PY_FIELDS, strict=False):
             v = getattr(got, pn)
             out[jn] = _jstr(v)
             if _jstr(v) == _jstr(MUTATED[pn]):
@@ -375,14 +375,14 @@ def _drive_case(group, specimen, case):
         sb = scale_bar.ScaleBar()
         if case == "fieldInitialiser":
             return {f"afterCtor.{jn}": _jstr(getattr(sb.config, pn))
-                    for jn, pn in zip(JAVA_FIELDS, PY_FIELDS)}
+                    for jn, pn in zip(JAVA_FIELDS, PY_FIELDS, strict=False)}
         for pn, v in MUTATED.items():
             setattr(sb.config, pn, v)
         sb.persist_configuration()
         if case == "persistConfiguration":
             out, kept, lost = {}, 0, 0
             static = scale_bar.STATICS["sConfig"]
-            for jn, pn in zip(JAVA_FIELDS, PY_FIELDS):
+            for jn, pn in zip(JAVA_FIELDS, PY_FIELDS, strict=False):
                 v = getattr(static, pn)
                 out[f"sConfig.{jn}"] = _jstr(v)
                 if _jstr(v) == _jstr(MUTATED[pn]):
@@ -393,7 +393,7 @@ def _drive_case(group, specimen, case):
             return out
         nxt = scale_bar.ScaleBar()
         return {f"next.{jn}": _jstr(getattr(nxt.config, pn))
-                for jn, pn in zip(JAVA_FIELDS, PY_FIELDS)}
+                for jn, pn in zip(JAVA_FIELDS, PY_FIELDS, strict=False)}
 
     if group == "digits":
         if case == "doubles":
@@ -458,7 +458,7 @@ def _drive_case(group, specimen, case):
         out = {"hBarWidthInPixels": str(sb.h_bar_width_in_pixels),
                "vBarHeightInPixels": str(sb.v_bar_height_in_pixels),
                "hLabel": sb.get_h_label(), "vLabel": sb.get_v_label()}
-        for py_name, java_name in zip(RECTS, RECT_NAMES):
+        for py_name, java_name in zip(RECTS, RECT_NAMES, strict=False):
             r = getattr(sb, py_name)
             out[java_name] = f"{r.x},{r.y},{r.width},{r.height}"
         return out
@@ -587,7 +587,7 @@ def compare() -> int:
         spec = None if specimen == "-" else specimen
         try:
             ours = _drive_case(group, spec, case)
-        except Exception as exc:                     # noqa: BLE001 — reported, not hidden
+        except Exception as exc:
             gated += len(cells)
             failures.append((key, "(whole case)", "-", f"{type(exc).__name__}: {exc}"))
             continue

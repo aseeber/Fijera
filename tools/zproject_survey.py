@@ -55,7 +55,7 @@ WAYFINDER = ROOT / "docs" / "wayfinder"
 BUILD = ROOT / "build" / "zproject-reference"
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import fixture                                                    # noqa: E402
+import fixture
 
 #: The team's own folder, which no checkout carries. `None` when this machine has not
 #: been told where it is, and `--folder` overrides either way. `--check` skips loudly
@@ -82,7 +82,7 @@ def _rows(path: pathlib.Path) -> list[dict[str, str]]:
             continue
         cells = line.split("\t")
         cells += [""] * (len(head) - len(cells))
-        out.append(dict(zip(head, cells)))
+        out.append(dict(zip(head, cells, strict=False)))
     return out
 
 
@@ -217,7 +217,7 @@ def check(folder: pathlib.Path) -> int:
         # why it had to be found by reading and not by waiting for it to go wrong.
         named = [by_digest.get(d) for d in src]
         absent = sum(n is None for n in named)
-        agree = sum(n == p for n, p in zip(named, pgms))
+        agree = sum(n == p for n, p in zip(named, pgms, strict=False))
         print(f"slice-reference   names {agree}/{len(pgms)} slices identically "
               f"(cross-check, neither reference judging the other)"
               + (f"; {absent} plane(s) it does not hold at all" if absent else ""))

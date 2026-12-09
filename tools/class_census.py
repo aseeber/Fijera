@@ -129,7 +129,6 @@ measurement that says why it declines the third.
 """
 import argparse
 import collections
-import io
 import os
 import re
 import struct
@@ -317,7 +316,7 @@ def render(hierarchy):
 def load(asset_path):
     """The committed census."""
     out = {}
-    with io.open(asset_path, encoding="utf-8", newline="") as fh:
+    with open(asset_path, encoding="utf-8", newline="") as fh:
         for n, line in enumerate(fh):
             if n == 0:
                 continue
@@ -486,9 +485,9 @@ def inventory_rows(root):
     [#165](https://github.com/aseeber/PyFiji/issues/165)'s defect and what
     `tools/join_keys.py` exists to catch. Every reader below iterates.
     """
-    with io.open(os.path.join(root, INVENTORY), encoding="utf-8", newline="") as fh:
+    with open(os.path.join(root, INVENTORY), encoding="utf-8", newline="") as fh:
         head = fh.readline().rstrip("\n").split("\t")
-        return [dict(zip(head, line.rstrip("\n").split("\t"))) for line in fh]
+        return [dict(zip(head, line.rstrip("\n").split("\t"), strict=False)) for line in fh]
 
 
 def resolved_rows(rows):
@@ -733,7 +732,7 @@ def check(hierarchy, root, ijpath=None, out=print, err=None):
                 findings += 1
                 err(f"MISSING SITE: {site} quotes {name} and is not there")
                 continue
-            text = io.open(path, encoding="utf-8").read()
+            text = open(path, encoding="utf-8").read()
             if not re.search(claim["pattern"], text, re.I):
                 findings += 1
                 err(f"UNQUOTED: {site} is listed as quoting {name}={claim['value']} "
@@ -748,7 +747,7 @@ def check(hierarchy, root, ijpath=None, out=print, err=None):
             err(f"NO JAR: {jar}")
             return findings + 1
         fresh = render(read_jar(jar))
-        have = io.open(os.path.join(root, ASSET), encoding="utf-8", newline="").read()
+        have = open(os.path.join(root, ASSET), encoding="utf-8", newline="").read()
         if fresh == have:
             out(f"and the committed census is {jar}'s own")
         else:
@@ -756,7 +755,7 @@ def check(hierarchy, root, ijpath=None, out=print, err=None):
             err(f"MISMATCH: the committed census is not {jar}'s")
             f, h = fresh.splitlines(), have.splitlines()
             err(f"  committed {len(h)} lines, rebuilt {len(f)}")
-            for i, (a, b) in enumerate(zip(h, f)):
+            for i, (a, b) in enumerate(zip(h, f, strict=False)):
                 if a != b:
                     err(f"  first difference at line {i + 1}:\n"
                         f"    committed {a!r}\n    rebuilt   {b!r}")
@@ -802,9 +801,9 @@ def check(hierarchy, root, ijpath=None, out=print, err=None):
             err(f"  {row['path']}")
             err(f"  {row['klass']}")
             err(f"  {column}: committed {committed!r}, rebuilt {rebuilt!r}")
-            err(f"\n  The columns are this install's output, so a disagreement is a "
-                f"regenerated\n  asset or a moved install and never a cell to edit: "
-                f"re-run tools/command_inventory.js.")
+            err("\n  The columns are this install's output, so a disagreement is a "
+                "regenerated\n  asset or a moved install and never a cell to edit: "
+                "re-run tools/command_inventory.js.")
         if not (ambiguous or bad):
             out(f"and the inventory's iface and super are this install's own over "
                 f"{len(rows)} rows, {len({r['klass'] for r in rows})} classes, "
@@ -826,7 +825,7 @@ def main(argv=None):
     if args.write:
         if not args.ijpath:
             ap.error("--write needs --ijpath: the census is a jar's own")
-        io.open(asset, "w", encoding="utf-8", newline="\n").write(
+        open(asset, "w", encoding="utf-8", newline="\n").write(
             render(read_jar(jar_in(args.ijpath))))
         print(f"wrote {asset}")
         return 0
