@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 if sys.platform != "win32":
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -32,7 +32,7 @@ from pyfiji.ij1 import (
     text_window,
 )
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import GRAY8, ImagePlus
+from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 

@@ -41,7 +41,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 
-from pyfiji.ij1 import plugin_filter                                # noqa: E402
+from pyfiji.ij1 import plugin_filter
 
 IJ1 = pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src" / "ImageJ-1.54p"
 PORT = pathlib.Path(__file__).resolve().parent.parent / "src" / "pyfiji" / "ij1"
@@ -152,7 +152,7 @@ def fold_java(expressions):
     if identifiers - set(FLAG_NAMES):
         return None
     try:
-        value = eval(expressions[0], dict(FLAG_NAMES))                 # noqa: S307
+        value = eval(expressions[0], dict(FLAG_NAMES))
     except Exception:
         return None
     return value if isinstance(value, int) else None
@@ -212,7 +212,7 @@ def fold_port(path, setup_node):
             for alias in node.names:
                 namespace[alias.asname or alias.name] = getattr(imported, alias.name)
     try:
-        value = eval(compile(ast.Expression(returns[0].value), "<setup>", "eval"),   # noqa: S307
+        value = eval(compile(ast.Expression(returns[0].value), "<setup>", "eval"),
                      namespace)
     except Exception:
         return None

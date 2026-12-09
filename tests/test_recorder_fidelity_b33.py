@@ -16,13 +16,18 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-from pyfiji.ij1 import (                                      # noqa: E402
-    concatenator, directory_chooser, executer, macro, recorder, toolbar,
+from pyfiji.ij1 import (
+    concatenator,
+    directory_chooser,
+    executer,
+    macro,
+    recorder,
+    toolbar,
 )
-from pyfiji.ij1.image_plus import ImagePlus                   # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed               # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager           # noqa: E402
-from pyfiji.ui.recorder import RecorderWindow                 # noqa: E402
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.recorder import RecorderWindow
 
 WAYFINDER = ROOT / "docs" / "wayfinder"
 

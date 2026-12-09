@@ -24,20 +24,24 @@ ij1's source.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import stack_reducer_survey as ss                                    # noqa: E402
+import stack_reducer_survey as ss
 
-from pyfiji.ij1 import executer, image_stack, macro, prefs           # noqa: E402
-from pyfiji.ij1 import stack_reducer as sr                           # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_plus import java_int_cast                      # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    image_stack,
+    macro,
+    prefs,
+    stack_reducer as sr,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import java_int_cast
+from pyfiji.ij1.window_manager import WindowManager
 
 REFERENCE = ss.read_reference()
 ENV = ss.read_env()
@@ -51,7 +55,7 @@ ROWS = {r["case"]: r for r in REFERENCE}
 
 
 def java_lines():
-    return io.open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -185,7 +189,7 @@ def test_the_z_arm_rescales_the_depth_and_the_t_arm_rescales_nothing():
     assert z["scaled"] == t["scaled"] == "true"
     # `frameInterval` is not mentioned anywhere in the class, so the T arm's own axis is the
     # one number neither arm touches.
-    assert "frameInterval" not in io.open(JAVA, encoding="utf-8").read()
+    assert "frameInterval" not in open(JAVA, encoding="utf-8").read()
 
 
 def test_scaled_cannot_see_the_frame_interval_so_a_movie_is_not_calibrated():
@@ -231,7 +235,7 @@ def test_a_zero_factor_raises_through_one_door_and_would_hang_through_the_other(
     # run: `docs/wayfinder/stack-reducer-rows.md` §5 says why no case drives it.
     assert java_line(61) == "for (int i=1; i<=n; i+=factor) {"
     assert "i+=factor" in java_line(61)
-    source = io.open(JAVA, encoding="utf-8").read()
+    source = open(JAVA, encoding="utf-8").read()
     assert "factor = (int) gd.getNextNumber();" in source
     assert "factor<1" not in source and "factor==0" not in source
 
@@ -310,7 +314,7 @@ def test_the_virtual_stack_block_is_the_six_lines_the_port_replaces_with_a_comme
     assert java_line(27) == "if (stack.size()<previousSize)"
     assert java_line(28) == "return;"
     assert java_line(29) == "}"
-    port = io.open(pathlib.Path(sr.__file__), encoding="utf-8").read()
+    port = open(pathlib.Path(sr.__file__), encoding="utf-8").read()
     # the call is named in prose and is not a statement
     assert "((VirtualStack)stack).reduce(factor);" in port
     assert "stack.reduce(" not in port
@@ -322,10 +326,10 @@ def test_the_two_declared_locals_nothing_reads_are_still_there():
     assert java_line(43) == "int n = stack.size();"
     assert java_line(86) == "int count = 1;"
     assert java_line(93).startswith("//IJ.log(count++")
-    source = io.open(JAVA, encoding="utf-8").read()
+    source = open(JAVA, encoding="utf-8").read()
     # `count` appears exactly twice: its declaration and the commented log
     assert source.count("count") == 2
-    port = io.open(pathlib.Path(sr.__file__), encoding="utf-8").read()
+    port = open(pathlib.Path(sr.__file__), encoding="utf-8").read()
     assert "_n = stack.size()" in port
     assert "_count = 1" in port
 
@@ -335,13 +339,13 @@ def test_the_same_index_is_computed_twice_one_line_apart():
     assert java_line(90) == "int i = imp.getStackIndex(c, z, t);"
     assert java_line(92) == "ImageProcessor ip = stack.getProcessor(imp.getStackIndex(c, z, t));"
     assert java_line(94) == "stack2.addSlice(stack.getSliceLabel(i), ip);"
-    port = io.open(pathlib.Path(sr.__file__), encoding="utf-8").read()
+    port = open(pathlib.Path(sr.__file__), encoding="utf-8").read()
     assert port.count("imp.stack_index(c, z, t)") == 2
 
 
 def test_the_only_calibration_statement_in_the_class_names_the_depth():
     """§1 and §2, read off the source: one `pixelDepth`, two `scaled()`, no `frameInterval`."""
-    source = io.open(JAVA, encoding="utf-8").read()
+    source = open(JAVA, encoding="utf-8").read()
     assert source.count("pixelDepth") == 2          # :71 and :100
     assert source.count("cal.scaled()") == 2        # the guard on each
     assert "frameInterval" not in source
@@ -369,7 +373,7 @@ def test_every_method_the_class_declares_is_here():
 
 def test_the_row_is_registered_at_the_props_entry_the_module_names():
     props = (pathlib.Path(sr.__file__).parent / "IJ_Props.txt")
-    lines = io.open(props, encoding="utf-8").read().splitlines()
+    lines = open(props, encoding="utf-8").read().splitlines()
     assert lines[178] == 'tools_09="Reduce...",ij.plugin.StackReducer'
     assert sr.MENU_ROWS == {"Reduce...": ""}
     assert sr.MENU_COMMAND is sr.StackReducer

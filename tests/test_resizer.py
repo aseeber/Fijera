@@ -39,20 +39,31 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (downsize_table, executer, float_processor,  # noqa: E402
-                        fonts, generic_dialog, image_plus, image_processor,
-                        image_stack, macro, overlay as overlay_module, resizer,
-                        roi_scaler, stack_processor)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32  # noqa: E402
-from pyfiji.ij1.image_processor import BILINEAR, BICUBIC, NONE, Plane   # noqa: E402
-from pyfiji.ij1.roi import POINT, POLYGON, RECTANGLE, Roi          # noqa: E402
-from pyfiji.ij1.roi_decoder import SUBTYPE_TEXT                    # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.undo import Undo                                   # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    downsize_table,
+    executer,
+    float_processor,
+    fonts,
+    generic_dialog,
+    image_plus,
+    image_processor,
+    image_stack,
+    macro,
+    overlay as overlay_module,
+    resizer,
+    roi_scaler,
+    stack_processor,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
+from pyfiji.ij1.image_processor import BICUBIC, BILINEAR, NONE, Plane
+from pyfiji.ij1.roi import POINT, POLYGON, RECTANGLE, Roi
+from pyfiji.ij1.roi_decoder import SUBTYPE_TEXT
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.undo import Undo
+from pyfiji.ij1.window_manager import WindowManager
 
 CROP = "Crop"
 SIZE = "Size..."

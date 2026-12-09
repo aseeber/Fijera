@@ -36,7 +36,6 @@ the same second grades the unmutated module.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import struct
 import sys
@@ -44,14 +43,17 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
-import roi_writer_survey as rws                                      # noqa: E402
+import command_survey as cs
+import roi_writer_survey as rws
 
-from pyfiji.ij1 import executer                                      # noqa: E402
-from pyfiji.ij1 import roi as roi_module                             # noqa: E402
-from pyfiji.ij1 import roi_decoder, roi_encoder                      # noqa: E402
-from pyfiji.ij1 import roi_writer as rw                              # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    roi as roi_module,
+    roi_decoder,
+    roi_encoder,
+    roi_writer as rw,
+)
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REFERENCE = rws.read_reference()
 ENV = rws.read_env()
@@ -65,7 +67,7 @@ def _row(name: str) -> dict:
 
 def _java(relative: str) -> list[str]:
     """One pinned 1.54p source file as lines, 1-indexed by the caller's own arithmetic."""
-    with io.open(SOURCE / relative, encoding="utf-8", newline="") as fh:
+    with open(SOURCE / relative, encoding="utf-8", newline="") as fh:
         return fh.read().splitlines()
 
 

@@ -16,7 +16,6 @@ Three tiers, ADR 0017 §6's, and they answer different questions:
 """
 from __future__ import annotations
 
-import io
 import json
 import pathlib
 import sys
@@ -26,7 +25,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import scijava_index as si                                          # noqa: E402
+import scijava_index as si
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -81,7 +80,7 @@ def make_inventory(tmp_path, rows, name="command-inventory.tsv"):
     The **real** header, read off the committed file, so the reader under test meets the
     columns it meets in production rather than a hand-typed subset.
     """
-    with io.open(INVENTORY, encoding="utf-8", newline="") as f:
+    with open(INVENTORY, encoding="utf-8", newline="") as f:
         header = f.readline().rstrip("\n").split("\t")
     out = ["\t".join(header)]
     for i, (path, klass) in enumerate(rows.items()):
@@ -330,7 +329,7 @@ def test_the_popup_surface_is_excluded_and_a_synthetic_inventory_is_why(tmp_path
     own block-opening separator guard, and for the reason stated there: the difference
     between a line that cannot matter and a line nothing had tested.
     """
-    with io.open(INVENTORY, encoding="utf-8", newline="") as f:
+    with open(INVENTORY, encoding="utf-8", newline="") as f:
         header = f.readline().rstrip("\n").split("\t")
 
     def row(menu, path, klass):

@@ -236,7 +236,7 @@ def test_a_row_declared_into_an_existing_menu_gets_a_separator_ahead_of_it(tmp_p
         "the separator is added because the menu already had items")
     # And the converse, on the submenu this plugin brings into being: no leading separator,
     # because `getItemCount() > 0` is false the first time.
-    assert [i.label for i in menus.find_menu("Plugins > smFRET").items][0] == "Channel Mapper"
+    assert next(i.label for i in menus.find_menu("Plugins > smFRET").items) == "Channel Mapper"
 
 
 def test_the_help_about_rewrite_is_ij1s_and_a_plugin_can_reach_it(tmp_path):
@@ -625,7 +625,7 @@ def test_a_plugin_may_be_a_plug_in_filter_and_the_runner_takes_it(tmp_path):
                 def run(self, ip):
                     pass
             """})
-    factory, arg = executer.COMMANDS["Filter Row"]
+    factory, _arg = executer.COMMANDS["Filter Row"]
     assert executer.is_filter(factory())
 
 

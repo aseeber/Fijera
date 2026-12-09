@@ -48,7 +48,7 @@ def _roi_pixel_set(r: Roi | None) -> set[tuple[int, int]]:
             for x in range(r.x, r.x + r.width)
         }
     ys, xs = np.nonzero(mask > 0)
-    return {(r.x + int(x), r.y + int(y)) for y, x in zip(ys, xs)}
+    return {(r.x + int(x), r.y + int(y)) for y, x in zip(ys, xs, strict=False)}
 
 
 def _make_imp(width: int = 64, height: int = 64) -> ImagePlus:

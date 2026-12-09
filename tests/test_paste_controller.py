@@ -34,14 +34,18 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import blitter, executer, paste_controller          # noqa: E402
-from pyfiji.ij1 import roi as roi_module                           # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                        # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
-from pyfiji.ui.paste_controller import PasteControllerWindow       # noqa: E402
+from pyfiji.ij1 import (
+    blitter,
+    executer,
+    paste_controller,
+    roi as roi_module,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.paste_controller import PasteControllerWindow
 
 #: The row. No trailing space and no props key -- `Menus.java:146` hard-codes it in
 #: `addMenuBar`, unlike `Line Width... ` one menu away, whose trailing blank is what keeps it

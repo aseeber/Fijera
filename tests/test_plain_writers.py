@@ -44,7 +44,6 @@ module that owns it, and every span is taken apart with `_span` rather than writ
 from __future__ import annotations
 
 import hashlib
-import io
 import pathlib
 import sys
 import threading
@@ -52,11 +51,11 @@ import threading
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
-import plain_writers_survey as survey                              # noqa: E402
+import command_survey as cs
+import plain_writers_survey as survey
 
-from pyfiji.ij1 import executer, file_saver, macro, writer          # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
+from pyfiji.ij1 import executer, file_saver, macro, writer
+from pyfiji.ij1.ij import IJ
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -89,7 +88,7 @@ ROWS = {r["label"]: r for r in cs.effects()}
 
 
 def java(relative):
-    return io.open(IJ1 / relative, encoding="utf-8", errors="replace").read()
+    return open(IJ1 / relative, encoding="utf-8", errors="replace").read()
 
 
 def _span(span):

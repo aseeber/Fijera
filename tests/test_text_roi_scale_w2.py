@@ -23,8 +23,14 @@ from __future__ import annotations
 
 import pytest
 
-from pyfiji.ij1 import fonts, roi as roi_module, roi_decoder, roi_scaler, text_roi
-from pyfiji.ij1 import image_plus as image_plus_module
+from pyfiji.ij1 import (
+    fonts,
+    image_plus as image_plus_module,
+    roi as roi_module,
+    roi_decoder,
+    roi_scaler,
+    text_roi,
+)
 from pyfiji.ij1.shortfall import NotTranscribed
 
 

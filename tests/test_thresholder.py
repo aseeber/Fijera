@@ -52,16 +52,28 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (auto_thresholder, executer, image_plus, image_processor,   # noqa: E402
-                        image_stack, lut, lut_applier, macro, prefs, plugin_filter,
-                        plugin_filter_runner, stack_processor, thresholder, undo)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY8, GRAY16, NO_THRESHOLD,   # noqa: E402
-                                   ImagePlus)
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    auto_thresholder,
+    executer,
+    image_plus,
+    image_processor,
+    image_stack,
+    lut,
+    lut_applier,
+    macro,
+    plugin_filter,
+    plugin_filter_runner,
+    prefs,
+    stack_processor,
+    thresholder,
+    undo,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_RGB, NO_THRESHOLD, ImagePlus
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 ROWS = {r["label"]: r for r in cs.effects()}
 
@@ -496,7 +508,9 @@ def test_the_skip_argument_is_what_lets_apply_lut_work_on_a_single_image(tmp_pat
     # The bare argument now opens the legacy dialog (`B34-4`) rather than refusing.
     from pyfiji.ij1 import generic_dialog as gd_module
 
-    monkeypatch_layout = lambda self, measure=None: (0, 0)
+    def monkeypatch_layout(self, measure=None):
+        return (0, 0)
+
     saved_layout = gd_module.GenericDialog.layout
     gd_module.GenericDialog.layout = monkeypatch_layout
     saved_listener = gd_module.show_listener
@@ -563,7 +577,9 @@ def test_a_click_on_a_single_image_reaches_the_legacy_dialog_and_refuses(tmp_pat
     WindowManager.set_current_image(single)
     from pyfiji.ij1 import generic_dialog as gd_module
 
-    monkeypatch_layout = lambda self, measure=None: (0, 0)
+    def monkeypatch_layout(self, measure=None):
+        return (0, 0)
+
     saved_layout = gd_module.GenericDialog.layout
     gd_module.GenericDialog.layout = monkeypatch_layout
     saved_listener = gd_module.show_listener
@@ -812,7 +828,7 @@ def test_stack_processor_apply_table_refuses_a_stack_that_is_not_eight_bit():
     """`ShortProcessor.applyTable` requires a 65536-entry LUT; a 256-entry LUT raises ValueError."""
     imp = ImagePlus("s", np.full((2, 4, 4), 5, np.uint16))
     processor = stack_processor.StackProcessor(image_stack.stack_of(imp), imp.processor())
-    with pytest.raises(ValueError, match="lut.length!=65536"):
+    with pytest.raises(ValueError, match=r"lut\.length!=65536"):
         processor.apply_table(np.zeros(256, np.int32))
     lut65536 = np.arange(65536, dtype=np.int32) * 2
     processor.apply_table(lut65536)

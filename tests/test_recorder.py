@@ -49,13 +49,13 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                    # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import executer, generic_dialog, macro, recorder    # noqa: E402
-from pyfiji.ij1.ij import IJ                                   # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager            # noqa: E402
-from pyfiji.ui.recorder import RecorderWindow                  # noqa: E402
+from pyfiji.ij1 import executer, generic_dialog, macro, recorder
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.recorder import RecorderWindow
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 JAVA = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -285,8 +285,9 @@ def test_add_quotes_adds_brackets_and_strip_takes_them_off_again():
     assert recorder.add_quotes("Max Intensity") == "[Max Intensity]"
     assert recorder.add_quotes("None") == "None"
     assert recorder.add_quotes(None) == ""
-    assert recorder.strip("projection=[Max Intensity]") == "Max Intensity"
-    assert recorder.strip("save=/tmp/o.tif other=1") == "/tmp/o.tif"
+    # `recorder.strip` is `Recorder.strip`, not `str.strip`: B005 reads the name only.
+    assert recorder.strip("projection=[Max Intensity]") == "Max Intensity"  # noqa: B005
+    assert recorder.strip("save=/tmp/o.tif other=1") == "/tmp/o.tif"  # noqa: B005
 
 
 def test_fix_path_rewrites_separators_on_this_platform():

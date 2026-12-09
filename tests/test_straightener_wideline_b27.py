@@ -15,14 +15,10 @@ import pytest
 def _isolate_b27_globals():
     """Isolate image_plus.show_listener, WindowManager, IJ, macro, and straightener globals."""
     from pyfiji.ij1 import (
-        calibration,
-        composite_image,
-        executer,
         image_plus,
         interpreter,
         macro,
         plot_window,
-        prefs,
         straightener,
         text_window,
         window_manager,
@@ -104,7 +100,7 @@ def test_fit_spline_and_straightening_on_roi():
 
 
 def test_straightener_line_polyline_freeline_and_wide_get_pixels():
-    from pyfiji.ij1 import image_plus, profile_plot, roi as roi_module, straightener
+    from pyfiji.ij1 import image_plus, roi as roi_module, straightener
 
     arr = _horizontal_gradient(64, 40)
     imp = image_plus.ImagePlus.from_array("grad", arr, image_type=image_plus.GRAY8)
@@ -229,7 +225,6 @@ def test_straightener_run_guards_and_macro_execution():
         executer,
         image_plus,
         roi as roi_module,
-        shortfall,
         straightener,
         window_manager,
     )

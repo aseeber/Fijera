@@ -32,14 +32,21 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import rgb_stack_merge_survey as rsm                                 # noqa: E402
+import rgb_stack_merge_survey as rsm
 
-from pyfiji.ij1 import color_processor, composite_converter          # noqa: E402
-from pyfiji.ij1 import composite_image, executer, image_plus         # noqa: E402
-from pyfiji.ij1 import image_stack, lut as lut_mod, macro            # noqa: E402
-from pyfiji.ij1 import rgb_stack_merge as rgbm                       # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    color_processor,
+    composite_converter,
+    composite_image,
+    executer,
+    image_plus,
+    image_stack,
+    lut as lut_mod,
+    macro,
+    rgb_stack_merge as rgbm,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.window_manager import WindowManager
 
 REF = rsm.read_reference()
 GROUPS = sorted({r["group"] for r in REF})

@@ -7,7 +7,6 @@ import pytest
 from pyfiji.ij1 import (
     animator,
     calibration,
-    composite_image,
     executer,
     folder_opener as fo_mod,
     generic_dialog as gd_mod,
@@ -25,11 +24,9 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.file_saver import FileSaver
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, NO_THRESHOLD, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, NO_THRESHOLD, ImagePlus
 from pyfiji.ij1.image_processor import Plane
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
-
 
 _THRESHOLDER_STATICS = (
     "_static_use_local",

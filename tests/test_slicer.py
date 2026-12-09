@@ -20,7 +20,6 @@ Four tiers, failing differently on purpose.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 import threading
@@ -29,15 +28,21 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import slicer_survey as ss                                           # noqa: E402
+import slicer_survey as ss
 
-from pyfiji.ij1 import (executer, generic_dialog, image_plus,       # noqa: E402
-                        image_processor, macro, prefs)
-from pyfiji.ij1 import slicer as sl                                  # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                          # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    generic_dialog,
+    image_plus,
+    image_processor,
+    macro,
+    prefs,
+    slicer as sl,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Reslice [/]..."
 REFERENCE = ss.read_reference()
@@ -55,7 +60,7 @@ DRIVE_KEYS = list(DRIVES)
 
 
 def java_lines():
-    return io.open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
 
 
 def java_line(n: int) -> str:
@@ -264,7 +269,7 @@ def test_the_preference_this_row_reads_has_no_other_reader_in_the_whole_tree():
     """
     sites = []
     for path in sorted(IJ1.rglob("*.java")):
-        text = io.open(path, encoding="utf-8", errors="replace", newline="").read()
+        text = open(path, encoding="utf-8", errors="replace", newline="").read()
         if "avoidResliceInterpolation" in text and path.name != "Prefs.java":
             sites.append(path.name)
     assert sites == ["Slicer.java"]

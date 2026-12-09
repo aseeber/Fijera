@@ -62,7 +62,7 @@ def test_pfr_preview_on_tweak_and_off_restores_snapshot():
     flt = AddFilter()
     WindowManager.set_temp_current_image(imp)
     try:
-        runner = pfr.PlugInFilterRunner(flt, "Add Filter", "")
+        _runner = pfr.PlugInFilterRunner(flt, "Add Filter", "")
     finally:
         WindowManager.set_temp_current_image(None)
     assert flt.calls == 1

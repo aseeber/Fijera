@@ -42,13 +42,20 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
-import png_survey as survey                                         # noqa: E402
-import writer_survey as wsurvey                                     # noqa: E402
+import command_survey as cs
+import png_survey as survey
+import writer_survey as wsurvey
 
-from pyfiji.ij1 import (executer, image_plus as ip_mod, macro, png_image_writer as enc,
-                        png_writer, prefs, writer)                   # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    image_plus as ip_mod,
+    macro,
+    png_image_writer as enc,
+    png_writer,
+    prefs,
+    writer,
+)
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "plugin" / "PNG_Writer.java"
@@ -60,10 +67,10 @@ ROW = {r["label"]: r for r in cs.effects()}["PNG..."]
 def cells():
     """`case -> field -> value` over the whole of `png-reference.tsv`."""
     out: dict = {}
-    with io.open(survey.REFERENCE, encoding="utf-8") as handle:
+    with open(survey.REFERENCE, encoding="utf-8") as handle:
         header = handle.readline().rstrip("\n").split("\t")
         for line in handle:
-            record = dict(zip(header, line.rstrip("\n").split("\t")))
+            record = dict(zip(header, line.rstrip("\n").split("\t"), strict=False))
             out.setdefault(record["case"], {})[record["field"]] = record["value"]
             out[record["case"]]["_kind"] = record["kind"]
             out[record["case"]]["_h"] = int(record["h"])

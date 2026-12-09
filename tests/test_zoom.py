@@ -11,14 +11,12 @@ equals the reference's value for A, and likewise B. Cross-specimen identity is F
 property and is never re-derived here.
 """
 import csv
-import io
 import pathlib
 
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import (executer, image_canvas, image_plus, image_window, macro,
-                        roi, zoom)
+from pyfiji.ij1 import executer, image_canvas, image_plus, image_window, macro, roi, zoom
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -80,7 +78,7 @@ def observable(imp, win, canvas, before_roi, before_mag, before_bounds):
 
 def reference_rows():
     """`command-effects.tsv`'s eight `ij.plugin.Zoom` rows, keyed by argument."""
-    with io.open(EFFECTS, encoding="utf-8", newline="") as handle:
+    with open(EFFECTS, encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle, delimiter="\t"))
     return {r["arg"]: r for r in rows if r["klass"] == "ij.plugin.Zoom"}
 
@@ -148,8 +146,8 @@ def test_set_zoom_asks_for_two_widths_and_the_platform_returns_one():
     """
     requested = {}
     for which in ("a", "b"):
-        imp, win, canvas = specimen(which)
-        top, left, bottom, right = win.insets()
+        _imp, win, _canvas = specimen(which)
+        _top, left, _bottom, right = win.insets()
         # `Zoom.setZoom`'s area-selection branch, with the dialog's defaults: the
         # selection is 16 wide and the zoom field's default is `magnification*200`.
         requested[which] = int(16 * 2.0 + right + left + 2 * image_window.HGAP)
@@ -198,7 +196,7 @@ def test_original_scale_is_inert_only_because_the_precondition_was_at_one(which)
 @pytest.mark.parametrize("which", ("a", "b"))
 def test_view_100_percent_is_inert_only_because_the_precondition_was_at_one(which):
     """`zoom100Percent` returns at `magnification==1.0`, and works from anywhere else."""
-    imp, win, canvas = specimen(which)
+    imp, _win, canvas = specimen(which)
     WindowManager.set_current_image(imp)
     try:
         canvas.zoom_in(0, 0)
@@ -231,7 +229,7 @@ def test_scale_to_fit_is_a_toggle_the_reference_cannot_see():
 
 def test_zooming_in_clears_scale_to_fit():
     """`zoomIn`'s second line, and the third of the flag's four readers."""
-    imp, _win, canvas = specimen("a")
+    _imp, _win, canvas = specimen("a")
     canvas.set_scale_to_fit(True)
     canvas.zoom_in(0, 0)
     assert canvas.get_scale_to_fit() is False
@@ -451,12 +449,12 @@ def test_packed_frame_size_differs_when_the_canvas_shows_less():
 
 def test_pack_drops_a_forced_size():
     """`setBounds` overrules the layout and `pack()` is what gives it back."""
-    imp, win, canvas = specimen("a")
+    _imp, win, _canvas = specimen("a")
     packed = win.bounds()
     win.set_bounds(10, 20, 300, 400)
     assert win.bounds() == (10, 20, 300, 400)
     win.pack()
-    assert win.bounds() == (10, 20) + packed[2:]
+    assert win.bounds() == (10, 20, *packed[2:])
 
 
 # -- the registry ---------------------------------------------------------------

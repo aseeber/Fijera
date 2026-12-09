@@ -20,7 +20,6 @@ import pytest
 
 from pyfiji.ij1 import (
     ellipse_fitter,
-    image_plus,
     macro,
     overlay as overlay_module,
     plot_window,

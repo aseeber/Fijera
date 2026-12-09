@@ -14,7 +14,6 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.wand import (
     EIGHT_CONNECTED,
     FOUR_CONNECTED,

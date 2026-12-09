@@ -36,21 +36,22 @@ the same second grades the unmutated module.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
-import xy_writer_survey as xws                                       # noqa: E402
+import command_survey as cs
+import xy_writer_survey as xws
 
-from pyfiji.ij1 import executer                                      # noqa: E402
-from pyfiji.ij1 import roi as roi_module                             # noqa: E402
-from pyfiji.ij1 import xy_writer as xw                               # noqa: E402
-from pyfiji.ij1.ij import d2s                                        # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    roi as roi_module,
+    xy_writer as xw,
+)
+from pyfiji.ij1.ij import d2s
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REFERENCE = xws.read_reference()
 ENV = xws.read_env()
@@ -65,7 +66,7 @@ def _row(name: str) -> dict:
 
 def _java(relative: str) -> list[str]:
     """One pinned 1.54p source file as lines, 1-indexed by the caller's own arithmetic."""
-    with io.open(SOURCE / relative, encoding="utf-8", newline="") as fh:
+    with open(SOURCE / relative, encoding="utf-8", newline="") as fh:
         return fh.read().splitlines()
 
 
@@ -253,7 +254,7 @@ def _float_arm_asks_scaled(imp, path, *, line_separator=None):
         imp.calibration.pixel_width = imp.calibration.pixel_height = 1.0
         try:
             xs, ys = roi.float_polygon()
-            lines = [f"{int(x)}\t{int(y)}" for x, y in zip(xs, ys)]
+            lines = [f"{int(x)}\t{int(y)}" for x, y in zip(xs, ys, strict=False)]
         finally:
             imp.calibration.pixel_width, imp.calibration.pixel_height = flat
         separator = CRLF if line_separator is None else line_separator
@@ -270,7 +271,7 @@ def _int_arm_always_formats(imp, path, *, line_separator=None):
         xs, ys = roi.polygon()
         cal = imp.calibration
         lines = [d2s(x * cal.pixel_width, 4) + "\t" + d2s(y * cal.pixel_height, 4)
-                 for x, y in zip(xs, ys)]
+                 for x, y in zip(xs, ys, strict=False)]
         separator = CRLF if line_separator is None else line_separator
         xw._write_bytes(path, "".join(line + separator for line in lines))
         return lines

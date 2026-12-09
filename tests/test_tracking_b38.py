@@ -5,15 +5,14 @@ import csv
 import itertools
 import math
 import os
-from pathlib import Path
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from pyfiji.ext import tracking
 from pyfiji.ext.tracking import (
     Spot,
     Track,

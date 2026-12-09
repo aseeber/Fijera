@@ -59,14 +59,22 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import plot_survey as pv  # noqa: E402
-import surface_plotter_survey as sp  # noqa: E402
+import plot_survey as pv
+import surface_plotter_survey as sp
 
-from pyfiji.ij1 import (executer, fonts, image_plus, image_processor,  # noqa: E402
-                        plot as plot_module, plot_window, profile_plot, profiler,
-                        shortfall)
-from pyfiji.ij1 import roi as roi_module  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    fonts,
+    image_plus,
+    image_processor,
+    plot as plot_module,
+    plot_window,
+    profile_plot,
+    profiler,
+    roi as roi_module,
+    shortfall,
+)
+from pyfiji.ij1.window_manager import WindowManager
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 PLOT_JAVA = IJ1 / "gui" / "Plot.java"

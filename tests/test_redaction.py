@@ -29,7 +29,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import redaction_sweep as rs                                      # noqa: E402
+import redaction_sweep as rs
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 

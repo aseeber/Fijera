@@ -28,8 +28,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import macro_fork as mfk                                          # noqa: E402
-import recorded_defaults as rd                                    # noqa: E402
+import macro_fork as mfk
+import recorded_defaults as rd
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "tools" / "command_effects.js"

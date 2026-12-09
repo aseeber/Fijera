@@ -31,9 +31,8 @@ from __future__ import annotations
 
 import csv
 import math
-import re
 import pathlib
-import struct
+import re
 import sys
 import threading
 
@@ -41,15 +40,23 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import new_image_survey as ns                                        # noqa: E402
+import new_image_survey as ns
 
-from pyfiji.ij1 import byte_processor, color_processor, image_plus    # noqa: E402
-from pyfiji.ij1 import image_processor                                # noqa: E402
-from pyfiji.ij1 import image_stack, java_random, macro, new_image     # noqa: E402
-from pyfiji.ij1 import prefs, short_processor, strict_math            # noqa: E402
-from pyfiji.ij1 import ij as ij_module                               # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
+from pyfiji.ij1 import (
+    byte_processor,
+    color_processor,
+    ij as ij_module,
+    image_plus,
+    image_processor,
+    image_stack,
+    java_random,
+    macro,
+    new_image,
+    prefs,
+    short_processor,
+    strict_math,
+)
+from pyfiji.ij1.ij import IJ
 
 REF = ns.read_rows(ns.REFERENCE)
 DLG = ns.read_rows(ns.DIALOG)
