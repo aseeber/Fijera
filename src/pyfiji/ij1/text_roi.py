@@ -62,7 +62,10 @@ numbers from a font file, the other is a measurement.
   **1.0** and `getScaledFont` returns the font unscaled at its own `mag==1.0` arm
   (`TextRoi.java:200-201`). Both are transcribed anyway, as a parameter with that
   default, because the divisor is in the source and a reader who could not see it here
-  would have to go and check.
+  would have to go and check. Since
+  [#1058](https://github.com/aseeber/PyFiji/issues/1058) the *other* arm is built as
+  well, for the canvas that does have a magnification: `size*mag` is measured when it is
+  a whole pixel size the tables carry, and refuses when it is not.
 * **Antialiasing.** `updateBounds` sets it before asking for the metrics, and
   `Java2.setAntialiasedText(g, true)` leaves **LCD_HRGB** rather than `_ON`
   (`ij/util/Java2.java:26`, driven and read back in `roi-bounds-env.tsv`). That goes into
@@ -408,20 +411,38 @@ def update_bounds(x, y, width, height, text, size, style=DEFAULT_STYLE,
 
     Raises `NotTranscribed` naming the font when `fonts` has not measured it.
 
-    **A magnification other than 1.0 refuses.** The divisors below are ij1's and are
-    transcribed, but `getScaledFont` (`:196-204`) also derives the font at
-    `font.getSize()*mag` — a *fractional* pixel size, which the measured table has no row
-    for. Reproducing a zoomed remeasure means measuring fractional sizes, so the honest
-    answer is a refusal rather than dividing by `mag` while measuring at the unscaled size.
-    Every decoded overlay ROI has `mag == 1.0`, because `Roi.getMagnification` is
-    `ic!=null ? … : 1.0` and a decoded ROI has no canvas.
+    ## A magnification other than 1.0 measures at the scaled size, or refuses
+
+    ~~*"A magnification other than 1.0 refuses."*~~ — true until
+    [#1058](https://github.com/aseeber/PyFiji/issues/1058). `getScaledFont` (`:196-204`)
+    derives the font at `font.getSize()*mag`, and the divisors below then put the answer
+    back in image coordinates; the pair is only unbuildable when the product is a pixel
+    size `font_advances.txt` has no row for. **It often is not** — `9 * 2.0`, `12 * 1.5`
+    and `30 * 0.5` all land on measured sizes — so the arm now measures at `size*mag` and
+    divides, and refuses only on a *fractional* product or an unmeasured whole one. What
+    is not approximated is the font: no zoomed box is ever computed from the unscaled
+    metrics, which is the thing the old refusal was protecting and still the rule.
+
+    Every decoded overlay ROI still has `mag == 1.0`, because `Roi.getMagnification` is
+    `ic!=null ? … : 1.0` and a decoded ROI has no canvas; the zoomed arm is `ImageCanvas`'
+    and is reached from `roi.draw_roi`'s side.
     """
-    if mag != 1.0:
-        raise NotTranscribed(
-            f"TextRoi.updateBounds at magnification {mag}: getScaledFont "
-            "(TextRoi.java:196-204) derives the font at size*mag, a fractional pixel size "
-            "that src/pyfiji/ij1/font_advances.txt has no row for; PyFiji has not built it"
-        )
+    # `:196-204` — `getScaledFont`. The `mag==1.0` arm at `:199-200` returns the ROI's own
+    # font, so `font_size` is `size` and nothing below changes; the `else` at `:202-203`
+    # is `font.deriveFont((float)(font.getSize()*mag))`, and `Font.getSize()` reports a
+    # whole number, so a fractional product is a size this port has not measured.
+    font_size = size
+    if mag != 1.0:                                                     # :199-203
+        scaled = float(size) * float(mag)                              # :203
+        font_size = int(math.floor(scaled + 0.5))
+        if abs(scaled - font_size) > 1e-6:
+            raise NotTranscribed(
+                f"TextRoi.updateBounds at magnification {mag}: getScaledFont "
+                f"(TextRoi.java:196-204) derives the font at size*mag = {size}*{mag} = "
+                f"{scaled}, a fractional pixel size that "
+                f"src/pyfiji/ij1/font_advances.txt has no row for; PyFiji measures whole "
+                f"pixel sizes only"
+            )
     line_texts = split_lines(text)
     n_lines = len(line_texts)
 
@@ -433,19 +454,23 @@ def update_bounds(x, y, width, height, text, size, style=DEFAULT_STYLE,
 
     # `:498` — `double fontHeight = metrics.getHeight()/mag;`. Index 3 of the 4-tuple is
     # `getHeight()`, which is the sum of two separately rounded terms; see
-    # `fonts.java_font_metrics` for why it is not ascent+descent+leading.
-    font_height = fonts.java_font_metrics(size, family)[3] / mag
+    # `fonts.java_font_metrics` for why it is not ascent+descent+leading. `metrics` is
+    # `g.getFontMetrics(font)` at `:496` and `font` is the **scaled** one, so the height
+    # read here is the scaled font's and the divisor undoes the magnification.
+    font_height = fonts.java_font_metrics(font_size, family)[3] / mag
 
     # `:501-507` — the loop. `newWidth` starts at **10**, not 0, so a ROI whose every
     # line is narrower than 10 px still gets a 12-wide box. None of the five reaches it.
     new_width = 10.0
     for line in line_texts:
-        advance = fonts.java_string_bounds_width(line, size, style, family)
+        advance = fonts.java_string_bounds_width(line, font_size, style, family)
         if advance is None:
             raise NotTranscribed(
                 f"TextRoi.updateBounds re-measures this text through "
-                f"g.getFontMetrics (TextRoi.java:489-523) and PyFiji has no measured "
-                f"advance for {family} {style} {size}: Java2D grid-fits advances "
+                f"g.getFontMetrics (TextRoi.java:489-523) at magnification {mag}, where "
+                f"getScaledFont (TextRoi.java:196-204) asks for size*mag = {font_size}, "
+                f"and PyFiji has no measured "
+                f"advance for {family} {style} {font_size}: Java2D grid-fits advances "
                 f"through the face's own hinting, so they cannot be computed — extend "
                 f"src/pyfiji/ij1/font_advances.txt with tools/roi_bounds_reference.js"
             )
@@ -624,20 +649,28 @@ def draw_text(p, roi, sx, sy, sw, sh, mag=1.0, default_color=None):
         sx, sy, sw, sh = roi.bounds_rect()
     p.set_text_antialias(roi.anti_alias)                         # :276, Java2.java:20-28
 
+    # `:284`'s `getScaledFont` (`:196-204`). `nonScalable` takes the unscaled arm at `:200`
+    # together with `:290-293`'s unscaled box, which is why the guard reads both.
+    font_size = size
     if mag != 1.0 and not roi.non_scalable:                      # :200, :284, getScaledFont
-        raise NotTranscribed(
-            f"TextRoi.drawText at magnification {mag}: :284's getScaledFont "
-            f"(TextRoi.java:196-204) derives the font at size*mag, a fractional pixel size "
-            f"that src/pyfiji/ij1/glyph_pixels_grey.txt has no row for -- widening it means "
-            f"running tools/glyph_grey_survey.py --measure rather than interpolating. "
-            f"ImagePlus.flatten builds its canvas at 1.0 (ImagePlus.java:3219), so no "
-            f"flatten reaches this")
+        scaled = float(size) * float(mag)                        # :203, deriveFont(size*mag)
+        font_size = int(math.floor(scaled + 0.5))
+        if abs(scaled - font_size) > 1e-6 or fonts.glyph_pixels_grey(font_size, style) is None:
+            raise NotTranscribed(
+                f"TextRoi.drawText at magnification {mag}: :284's getScaledFont "
+                f"(TextRoi.java:196-204) derives the font at size*mag = {size}*{mag} = "
+                f"{scaled}, and src/pyfiji/ij1/glyph_pixels_grey.txt carries {family} "
+                f"PLAIN and BOLD at sizes 9, 12, 14, 15 and 18 only -- it has no row for "
+                f"{style} {font_size}. Widening it means running "
+                f"tools/glyph_grey_survey.py --measure rather than interpolating. "
+                f"ImagePlus.flatten builds its canvas at 1.0 (ImagePlus.java:3219), so no "
+                f"flatten reaches this")
     # `:285-287`. `getHeight()` is the sum of two separately rounded terms and `getDescent()`
     # is one of them; see `fonts.java_font_metrics`. Both are read at the **scaled** font,
     # which at mag 1.0 is the ROI's own.
-    metrics = fonts.java_font_metrics(size, family)
+    metrics = fonts.java_font_metrics(font_size, family)
     descent, font_height = metrics[1], metrics[3]                # :286-287
-    p.set_font(size, style == "BOLD")                            # :288, g.setFont
+    p.set_font(font_size, style == "BOLD")                       # :288, g.setFont
 
     if roi.angle != 0.0:                                         # :295
         raise NotTranscribed(
@@ -660,13 +693,14 @@ def draw_text(p, roi, sx, sy, sw, sh, mag=1.0, default_color=None):
         if roi.justification == LEFT:                            # :311-313
             px = sx
         else:
-            width = fonts.font_metrics_string_width(line, size, style, family)   # :315, :319
+            # `metrics` at `:285` is the **scaled** font's, so this reads `font_size`.
+            width = fonts.font_metrics_string_width(line, font_size, style, family)  # :315, :319
             if width is None:
                 raise NotTranscribed(
                     f"TextRoi.drawText's {'CENTER' if roi.justification == CENTER else 'RIGHT'} "
                     f"arm measures the line through FontMetrics.stringWidth "
                     f"(TextRoi.java:315, :319) and PyFiji has no measured advance for "
-                    f"{family} {style} {size}: extend src/pyfiji/ij1/font_advances.txt with "
+                    f"{family} {style} {font_size}: extend src/pyfiji/ij1/font_advances.txt with "
                     f"tools/roi_bounds_reference.js")
             if roi.justification == CENTER:                      # :314-317
                 # `(sw-tw)/2` over two `int`s, so Java truncates **toward zero** where
