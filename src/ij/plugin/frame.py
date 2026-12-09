@@ -6,9 +6,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from pyfiji.ij1 import roi_manager as _ij1_rm
-
 from ij._wrap import _Wrapper, unwrap, wrap_roi, wrap_roi_manager
+from pyfiji.ij1 import roi_manager as _ij1_rm
 
 
 class _StaticOrInstance:
@@ -29,19 +28,19 @@ class RoiManager(_Wrapper):
         super().__init__(_ij1_rm.RoiManager(show=show))
 
     @staticmethod
-    def getInstance() -> "RoiManager | None":
+    def getInstance() -> RoiManager | None:
         return wrap_roi_manager(_ij1_rm.get_instance())
 
     @staticmethod
-    def getInstance2() -> "RoiManager | None":
+    def getInstance2() -> RoiManager | None:
         return wrap_roi_manager(_ij1_rm.get_instance2())
 
     @staticmethod
-    def getRawInstance() -> "RoiManager | None":
+    def getRawInstance() -> RoiManager | None:
         return wrap_roi_manager(_ij1_rm.get_raw_instance())
 
     @staticmethod
-    def getRoiManager() -> "RoiManager":
+    def getRoiManager() -> RoiManager:
         return wrap_roi_manager(_ij1_rm.get_roi_manager())
 
     def add(self, *args: Any) -> Any:

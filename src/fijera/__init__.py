@@ -8,9 +8,8 @@ from __future__ import annotations
 
 import importlib
 
-from pyfiji import __version__
-
 from fijera import _alias
+from pyfiji import __version__
 
 _alias.install()
 
