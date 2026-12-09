@@ -39,14 +39,13 @@ import pytest
 pytest.importorskip("PySide6")
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                       # noqa: E402
+import command_survey as cs
+import fiji_rows
 
-import fiji_rows                                                  # noqa: E402
-
-from pyfiji import fiji_hooks, fiji_menubar                       # noqa: E402
-from pyfiji.ij1 import executer, hotkeys, macro, menus            # noqa: E402
-from pyfiji.ij1.ij import IJ                                      # noqa: E402
-from pyfiji.ui.main_window import MainWindow                      # noqa: E402
+from pyfiji import fiji_hooks, fiji_menubar
+from pyfiji.ij1 import executer, hotkeys, macro, menus
+from pyfiji.ij1.ij import IJ
+from pyfiji.ui.main_window import MainWindow
 
 #: The two labels this ticket moved out of `hotkeys.MENU_GAPS`, and the one it left —
 #: which [#655](https://github.com/aseeber/PyFiji/issues/655) has since taken as well, so
@@ -207,7 +206,7 @@ def test_the_index_spaces_hold_on_an_install_where_a_mechanism_already_added_row
 def _assert_parallel(win, menu):
     qmenu = win._qmenus[id(menu)]
     assert len(qmenu.actions()) == len(menu.items), menu.label
-    for item, act in zip(menu.items, qmenu.actions()):
+    for item, act in zip(menu.items, qmenu.actions(), strict=False):
         if item.separator:
             assert act.isSeparator(), (menu.label, item.label)
         elif isinstance(item, menus.Menu):

@@ -22,7 +22,6 @@ ij1's source and by the macro reference and by nothing that was driven through t
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import re
 import sys
@@ -32,15 +31,19 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                      # noqa: E402
-import macro_survey as ms                                        # noqa: E402
+import command_survey as cs
+import macro_survey as ms
 
-from pyfiji.ij1 import editor, executer, program                 # noqa: E402
-from pyfiji.ij1 import simple_commands                           # noqa: E402
-from pyfiji.ij1.interpreter import Interpreter                   # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager              # noqa: E402
-from pyfiji.ui.editor import Editor                              # noqa: E402
+from pyfiji.ij1 import (
+    editor,
+    executer,
+    program,
+    simple_commands,
+)
+from pyfiji.ij1.interpreter import Interpreter
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.editor import Editor
 
 LABEL = "Interactive Interpreter..."
 TITLE = "Interactive Interpreter"
@@ -57,8 +60,8 @@ def java_lines():
     """`Editor.java` as a 1-based line list, so a `:nnnn` citation indexes directly."""
     if not IJ1_EDITOR.exists():                                  # pragma: no cover
         pytest.skip(f"no pinned ij1 source at {IJ1_EDITOR}")
-    text = io.open(IJ1_EDITOR, encoding="utf-8", newline="").read()
-    return [""] + re.split(r"\r?\n", text)
+    text = open(IJ1_EDITOR, encoding="utf-8", newline="").read()
+    return ["", *re.split(r"\r?\n", text)]
 
 
 def java_string_literals(line):

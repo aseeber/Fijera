@@ -151,9 +151,9 @@ def test_label_rois_are_one_box_at_one_place():
     """`:124-127` — `new TextRoi(5, yloc-28, text, font)`, so every label is at `5, 2`."""
     imp = _make("8-bit", 180, 120, 2, 2, 2)
     overlay = imp.get_overlay()
-    labels = [overlay[0]] + list(overlay[2:])
+    labels = [overlay[0], *list(overlay[2:])]
     assert [r.text for r in labels] == [
-        "c=%03d, z=%03d, t=%03d, i=%04d" % czti for czti in (
+        "c={:03d}, z={:03d}, t={:03d}, i={:04d}".format(*czti) for czti in (
             (1, 1, 1, 1), (2, 1, 1, 2), (1, 2, 1, 3), (2, 2, 1, 4),
             (1, 1, 2, 5), (2, 1, 2, 6), (1, 2, 2, 7), (2, 2, 2, 8))]
     for roi in labels:

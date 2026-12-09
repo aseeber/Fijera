@@ -32,13 +32,18 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import contrast_enhancer_survey as ces                              # noqa: E402
+import contrast_enhancer_survey as ces
 
-from pyfiji.ij1 import contrast_enhancer as ce                      # noqa: E402
-from pyfiji.ij1 import analyzer, calibration, executer              # noqa: E402
-from pyfiji.ij1 import image_statistics                             # noqa: E402
-from pyfiji.ij1 import measurements, rank_filters                   # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                     # noqa: E402
+from pyfiji.ij1 import (
+    analyzer,
+    calibration,
+    contrast_enhancer as ce,
+    executer,
+    image_statistics,
+    measurements,
+    rank_filters,
+)
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REF = ces.read_reference()
 GROUPS = sorted({r["group"] for r in REF})
@@ -322,7 +327,7 @@ def test_the_square_root_weighting_is_the_algorithm_and_the_h_less_than_two_guar
     the difference is that this one *looks* load-bearing, sits on the hot path, and is the
     kind of line a reader would defend.
     """
-    real = ce.ContrastEnhancer._weighted_values
+    _real = ce.ContrastEnhancer._weighted_values
 
     def no_guard(self, histogram, top):
         h = np.asarray(histogram)[:top + 1].astype(np.float64)
@@ -691,7 +696,6 @@ def test_an_area_selection_overflows_the_dialog_on_the_only_font_pyfiji_can_draw
     the first column vanish, so **every** two-column span overflows and the cell the
     complaint names stops being evidence about which cell is the problem.
     """
-    from pyfiji.ij1.shortfall import NotTranscribed
 
     fits = _shown(monkeypatch, "rgb", True)
     assert fits.layout(_real) == (178.0, 130)

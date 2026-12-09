@@ -27,15 +27,23 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import batch_converter, batch_measure, batch_processor   # noqa: E402
-from pyfiji.ij1 import analyzer, directory_chooser, executer, generic_dialog, macro  # noqa: E402,E501
-from pyfiji.ij1 import ij as ij_module                             # noqa: E402
-from pyfiji.ij1.file_saver import FileSaver                        # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                        # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
+from pyfiji.ij1 import (
+    analyzer,
+    batch_converter,
+    batch_measure,
+    batch_processor,
+    directory_chooser,
+    executer,
+    generic_dialog,
+    ij as ij_module,
+    macro,
+)
+from pyfiji.ij1.file_saver import FileSaver
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.shortfall import NotTranscribed
 
 ROWS = {r["label"]: r for r in cs.effects()}
 

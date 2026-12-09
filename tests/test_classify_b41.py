@@ -5,14 +5,13 @@ import ast
 import json
 import math
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from pyfiji.ext import classify
 from pyfiji.ext.classify import (
     ClassificationMetrics,
     ObjectClassifierModel,
@@ -149,7 +148,7 @@ def test_extract_pixel_features_2d_shapes_names_and_physics():
             assert np.allclose(feats[f_idx], 0.0, atol=1e-4)
 
     # Horizontal bright ridge: high coherency, negative Hessian eigenvalue across ridge
-    yy, xx = np.mgrid[0:32, 0:40]
+    yy, _xx = np.mgrid[0:32, 0:40]
     ridge = 100.0 * np.exp(-0.5 * ((yy - 16.0) / 1.5) ** 2)
     f_ridge, n_ridge = extract_pixel_features_2d(
         ridge, sigmas=(1.0,), features=("hessian", "structure")

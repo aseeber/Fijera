@@ -29,7 +29,6 @@ The `!macro` arm of `run:23` and the `saveRadius` write at `:30`. Reaching eithe
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 import threading
@@ -40,13 +39,18 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import circular_roi_maker_survey as sv  # noqa: E402
+import circular_roi_maker_survey as sv
 
-from pyfiji.ij1 import (  # noqa: E402
-    circular_roi_maker, executer, generic_dialog, macro, roi as roi_module, rotator,
-    shortfall, translator, window_manager,
+from pyfiji.ij1 import (
+    circular_roi_maker,
+    executer,
+    generic_dialog,
+    macro,
+    roi as roi_module,
+    shortfall,
+    window_manager,
 )
-from pyfiji.ij1.ij import IJ, d2s  # noqa: E402
+from pyfiji.ij1.ij import IJ, d2s
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 CRM_JAVA = IJ1 / "plugin" / "CircularRoiMaker.java"
@@ -69,7 +73,7 @@ CELL_B = "1:24,8,48,48:b164b938"
 
 def java(path: pathlib.Path, first: int, last: int) -> str:
     """Lines `first..last` of an ij1 source file, 1-based and inclusive."""
-    lines = io.open(path, encoding="utf-8", newline="").read().split("\n")
+    lines = open(path, encoding="utf-8", newline="").read().split("\n")
     return "\n".join(lines[first - 1:last])
 
 
@@ -187,7 +191,7 @@ def test_every_cell_of_the_reference_agrees(reference):
 def test_the_row_is_a_command_on_the_built_slider_and_the_props_file_keys_it():
     """`MENU_ROWS` and no `MENU_GAPS` — `executer._register_module`'s invariant, flipped by
     [#545](https://github.com/aseeber/PyFiji/issues/545)."""
-    props = io.open(PROPS, encoding="utf-8", newline="").read()
+    props = open(PROPS, encoding="utf-8", newline="").read()
     assert 'fft10="Make Circular Selection...",ij.plugin.CircularRoiMaker' in props
     assert circular_roi_maker.MENU_ROWS == {LABEL: ""}
     assert not hasattr(circular_roi_maker, "MENU_GAPS")
@@ -399,7 +403,7 @@ def test_the_fork_is_get_options_and_not_is_macro():
     is asserted before it.
     """
     assert "Macro.getOptions()!=null" in java(CRM_JAVA, 22, 22)
-    assert "IJ.isMacro" not in io.open(CRM_JAVA, encoding="utf-8", newline="").read()
+    assert "IJ.isMacro" not in open(CRM_JAVA, encoding="utf-8", newline="").read()
     imp = sv._image("a")
     window_manager.WindowManager.set_temp_current_image(imp)
     try:
@@ -423,7 +427,7 @@ def test_the_statics_and_the_dead_field_are_what_a_fresh_instance_holds(referenc
     assert (fresh.imp, fresh.cal, fresh.b_abort) == (None, None, False)
     # `bAbort` is declared and never read or written anywhere in the class — the same dead
     # field `SpecifyROI.java:38` declares under the same name.
-    body = io.open(CRM_JAVA, encoding="utf-8", newline="").read()
+    body = open(CRM_JAVA, encoding="utf-8", newline="").read()
     assert body.count("bAbort") == 1
     assert "private boolean bAbort" in java(SPECIFY_JAVA, 38, 38)
 
@@ -455,7 +459,7 @@ def test_the_class_arms_nothing_that_could_reverse_the_circle():
     `docs/wayfinder/selection-rows.md` is where that claim was first written down and this
     is the second class it is true of.
     """
-    body = io.open(CRM_JAVA, encoding="utf-8", newline="").read()
+    body = open(CRM_JAVA, encoding="utf-8", newline="").read()
     assert "Undo." not in body
     assert "setPreviousRoi" not in body
 
@@ -498,7 +502,7 @@ def test_the_status_string_is_built_from_the_literals_ij1_spells():
     for literal in ('" radius = "', '"Infinity/c"', '" p/c"', '" " + units + "/c"',
                     '"FHT"'):
         assert literal.replace(" ", "") in body.replace(" ", ""), literal
-    mine = io.open(ROOT / "src" / "pyfiji" / "ij1" / "circular_roi_maker.py",
+    mine = open(ROOT / "src" / "pyfiji" / "ij1" / "circular_roi_maker.py",
                    encoding="utf-8", newline="").read()
     for literal in ('" radius = "', '"Infinity/c"', '" p/c"', '"FHT"'):
         assert literal in mine, literal

@@ -20,7 +20,6 @@ from pyfiji.ij1.interpreter import Interpreter, MacroError
 from pyfiji.ij1.macro_builtins_array_table import clear_named_tables
 from pyfiji.ij1.macro_runner import Macro_Runner
 from pyfiji.ij1.roi import Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 

@@ -28,22 +28,24 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import convert_survey as cs                                       # noqa: E402
+import convert_survey as cs
 
-from pyfiji.ij1 import menus, prefs                               # noqa: E402
-from pyfiji.ij1.converter import Converter, SUPPORTED_CONVERSIONS  # noqa: E402
-from pyfiji.ij1.ij import IJ, Ij, d2s                             # noqa: E402
-from pyfiji.ij1.roi import Roi                                    # noqa: E402
-from pyfiji.ij1.image_converter import (ImageConverter,           # noqa: E402
-                                        UnsupportedConversion)
-from pyfiji.ij1.shortfall import NotTranscribed                   # noqa: E402
-from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus, java_round  # noqa: E402
-from pyfiji.ij1 import lut as lut_mod                             # noqa: E402
-from pyfiji.ij1.lut import Lut                                    # noqa: E402
-from pyfiji.ij1.stack_converter import StackConverter             # noqa: E402
-from pyfiji.ij1.type_converter import convert_short_to_byte       # noqa: E402
-from pyfiji.ij1.undo import NOTHING, Undo  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager               # noqa: E402
+from pyfiji.ij1 import (
+    lut as lut_mod,
+    menus,
+    prefs,
+)
+from pyfiji.ij1.converter import SUPPORTED_CONVERSIONS, Converter
+from pyfiji.ij1.ij import IJ, Ij, d2s
+from pyfiji.ij1.image_converter import ImageConverter, UnsupportedConversion
+from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus, java_round
+from pyfiji.ij1.lut import Lut
+from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.stack_converter import StackConverter
+from pyfiji.ij1.type_converter import convert_short_to_byte
+from pyfiji.ij1.undo import NOTHING, Undo
+from pyfiji.ij1.window_manager import WindowManager
 
 REFERENCE = (pathlib.Path(__file__).resolve().parent.parent
              / "docs" / "wayfinder" / "convert-reference.tsv")
@@ -160,7 +162,7 @@ def test_the_broadcast_changes_the_exported_bytes_and_is_not_cosmetic():
     gives different bytes. This is ADR 0007's broadcast decision being observable
     rather than a modelling preference."""
     cases = by_case()
-    under_stack = [r for r in cases["stack_open"] if r["plane"] == "2"][0]
+    under_stack = next(r for r in cases["stack_open"] if r["plane"] == "2")
     under_own = cases["plane2_reset"][0]
     assert under_stack["in_md5"] == under_own["in_md5"]      # same input
     assert under_stack["scale_max"] != under_own["scale_max"]
@@ -263,6 +265,7 @@ def test_the_opener_reads_both_pages_where_imread_would_return_one():
     fixture's pages each carry their own shape, so tifffile sees two series and
     `imread()` returns series 0 alone."""
     import tifffile
+
     from pyfiji.ij1.opener import read_tiff_planes
     why = cs.fixture.absent(cs.FIXTURE)
     if why:
@@ -895,6 +898,7 @@ def test_a_single_32bit_image_converts_to_8bit_as_the_calibrate_reference_record
     digests differ because the set range is what the bytes are scaled through.
     """
     import calibrate_survey as cal
+
     from pyfiji.ij1.image_converter import get_do_scaling
 
     row = next(r for r in cal.read_reference()

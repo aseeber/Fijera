@@ -16,9 +16,9 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from pyfiji import fiji_menubar, fiji_status_bar          # noqa: E402
-from pyfiji.ij1.toolbar import TOOLBAR_H, TOOLBAR_W      # noqa: E402
-from pyfiji.ui.main_window import MainWindow              # noqa: E402
+from pyfiji import fiji_menubar, fiji_status_bar
+from pyfiji.ij1.toolbar import TOOLBAR_H, TOOLBAR_W
+from pyfiji.ui.main_window import MainWindow
 
 
 def test_main_window_client_width_matches_ij1(real_fonts):
@@ -222,6 +222,7 @@ def test_the_magnifier_is_the_one_tool_with_no_popup(app, monkeypatch):
     has its own use for the button.
     """
     from PySide6.QtCore import Qt
+
     from pyfiji.ij1 import toolbar as ij1_toolbar
     win = MainWindow()
     canvas = _canvas(win)
@@ -456,6 +457,7 @@ def test_a_left_press_schedules_the_long_click_and_a_release_cancels_it(app):
     (`:1600-1602`). Without the cancel every press would raise a popup a second later,
     which is the difference between a long click and a click."""
     from PySide6.QtCore import Qt
+
     from pyfiji.ij1 import image_canvas
     win = MainWindow()
     canvas = _canvas(win)

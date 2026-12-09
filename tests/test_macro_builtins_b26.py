@@ -12,7 +12,6 @@ import pytest
 from pyfiji.ij1 import (
     color_processor,
     ij as ij_module,
-    image_processor,
     java_random,
     macro,
     roi,
@@ -20,8 +19,7 @@ from pyfiji.ij1 import (
     undo,
 )
 from pyfiji.ij1.calibration import Calibration
-from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus, NO_THRESHOLD
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, NO_THRESHOLD, ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroError
 from pyfiji.ij1.window_manager import WindowManager
 

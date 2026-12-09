@@ -25,7 +25,7 @@ import pytest
 
 from pyfiji import ext
 from pyfiji.ext import entry_points
-from pyfiji.ij1 import executer, macro, menus, plugin_filter, prefs
+from pyfiji.ij1 import executer, menus, plugin_filter, prefs
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
@@ -289,6 +289,7 @@ def test_host_command_cannot_be_overwritten_and_broken_ep_is_logged():
 def test_qt_main_window_builds_entry_point_qaction_and_dispatches_click(monkeypatch):
     """`MainWindow` wires `ext.install(menus)` into `QMenuBar` without calling `.show()`."""
     from PySide6.QtWidgets import QApplication
+
     from pyfiji.ui.main_window import MainWindow
 
     clicked = []

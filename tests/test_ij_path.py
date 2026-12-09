@@ -40,7 +40,7 @@ import pytest
 from pyfiji.ij1 import ij, menus, prefs
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import ij_fixture as fx                                            # noqa: E402
+import ij_fixture as fx
 
 SEP = ij.FILE_SEPARATOR
 

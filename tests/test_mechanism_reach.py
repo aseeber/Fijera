@@ -29,8 +29,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
-import mechanism_reach as mr                                         # noqa: E402
+import command_survey as cs
+import mechanism_reach as mr
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 

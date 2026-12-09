@@ -36,10 +36,10 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import jdk_decoders as jd                                       # noqa: E402
+import jdk_decoders as jd
 
-from pyfiji.ij1 import awt_image                                # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                 # noqa: E402
+from pyfiji.ij1 import awt_image
+from pyfiji.ij1.shortfall import NotTranscribed
 
 ROWS = jd.w1_rows()
 BY_LABEL = {r["label"]: r for r in ROWS}

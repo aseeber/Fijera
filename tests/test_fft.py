@@ -50,14 +50,13 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (executer, fft, generic_dialog, image_processor,   # noqa: E402
-                        macro, overlay_commands)
-from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32  # noqa: E402
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import executer, fft, generic_dialog, image_processor, macro, overlay_commands
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
        / "ImageJ-1.54p" / "ij")
@@ -667,7 +666,7 @@ def test_an_unlabelled_two_slice_stack_throws_where_ij1_throws(staged):
     subject = fft.FFT()
     subject.imp = two_slice_stack(None)
     assert subject.imp.slice_label(1) is None
-    with pytest.raises(AttributeError, match="FFT.java:540"):
+    with pytest.raises(AttributeError, match=r"FFT.java:540"):
         subject.do_complex_inverse_transform()
     assert 'if (!stack.getSliceLabel(1).equals("Real"))' in JAVA
 

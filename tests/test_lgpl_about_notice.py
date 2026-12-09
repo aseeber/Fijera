@@ -8,12 +8,12 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtWidgets import QLabel                               # noqa: E402
+from PySide6.QtWidgets import QLabel
 
-from pyfiji.ij1 import about_box, image_plus, image_window as ij_iw, roi  # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                        # noqa: E402
-from pyfiji.ui import command_thread                               # noqa: E402
-from pyfiji.ui.image_window import ImageWindow, _licenses_dir      # noqa: E402
+from pyfiji.ij1 import about_box, image_plus, image_window as ij_iw, roi
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ui import command_thread
+from pyfiji.ui.image_window import ImageWindow, _licenses_dir
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -72,7 +72,7 @@ def test_about_image_window_shows_lgpl_notice_without_mutating_image(app):
     assert np.array_equal(imp.plane(), orig_pixels)
     assert imp.overlay is not None
     assert len(imp.overlay) == about_box.LINES == len(orig_overlay)
-    for got_roi, expected_roi in zip(imp.overlay, orig_overlay):
+    for got_roi, expected_roi in zip(imp.overlay, orig_overlay, strict=False):
         assert (got_roi.x, got_roi.y, got_roi.width, got_roi.height, got_roi.type) == (
             expected_roi.x, expected_roi.y, expected_roi.width, expected_roi.height,
             expected_roi.type,

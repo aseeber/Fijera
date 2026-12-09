@@ -23,15 +23,13 @@ refusals never fire is a joiner that would paper over a bad half and stay green.
 """
 from __future__ import annotations
 
-import copy
-import io
 import pathlib
 import sys
 
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_effects_join as cej                                       # noqa: E402
+import command_effects_join as cej
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -98,7 +96,7 @@ def test_the_key_list_here_is_the_instruments_own():
 
 def test_the_joined_header_is_the_one_every_other_reader_expects():
     """17 columns in the instrument's own order, which is why no reader had to change."""
-    header = io.open(cej.JOINED, encoding="utf-8").readline().rstrip("\n").split("\t")
+    header = open(cej.JOINED, encoding="utf-8").readline().rstrip("\n").split("\t")
     assert header == cej.JOINED_HEADER
 
 
@@ -156,7 +154,7 @@ def test_a_pseudo_field_must_read_the_same_in_obs_and_after_all():
 
 
 def test_a_moved_field_must_end_obs_with_the_value_after_all_reports():
-    with pytest.raises(cej.Refusal, match="img.bd ends"):
+    with pytest.raises(cej.Refusal, match=r"img.bd ends"):
         cej.verify_pass(raw(changed="img.bd", obs="img.bd=8>16",
                             after_all=full({"img.bd": "32"})), "planted [a]")
 
@@ -200,7 +198,7 @@ def test_the_launches_must_agree_on_every_column_the_menu_walk_produced(column):
 
 def test_a_half_whose_header_moved_is_refused_rather_than_read_as_data(tmp_path):
     path = tmp_path / "command-effects.a.tsv"
-    io.open(path, "w", encoding="utf-8", newline="").write("label\tobs\nplanted\t-\n")
+    open(path, "w", encoding="utf-8", newline="").write("label\tobs\nplanted\t-\n")
     with pytest.raises(cej.Refusal, match="header is"):
         cej.read_raw(path)
 
@@ -301,7 +299,7 @@ def test_a_key_only_one_launch_wrote_survives_the_merge():
 # --------------------------------------------------- the instrument agrees with all this
 def test_the_instrument_requires_the_specimen_and_names_the_launcher():
     """A launch that does not say which specimen it drives writes a table nothing can attribute."""
-    source = io.open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
+    source = open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
     assert "PYFIJI_CEF_SPECIMEN" in source
     assert "the sweep needs PYFIJI_CEF_SPECIMEN" in source
     assert "command_effects_join.py" in source
@@ -309,7 +307,7 @@ def test_the_instrument_requires_the_specimen_and_names_the_launcher():
 
 def test_the_instrument_closes_a_plugindialog_through_its_own_close():
     """#163's mechanism, and eight of the nine unlicensed tiers. The branch is the fix."""
-    source = io.open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
+    source = open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
     assert "w instanceof PlugInDialog" in source
     assert source.index("w instanceof PlugInFrame") < source.index("w instanceof PlugInDialog"), \
         "PlugInFrame must be tested first: a class could extend either, and the frame branch " \
@@ -318,7 +316,7 @@ def test_the_instrument_closes_a_plugindialog_through_its_own_close():
 
 def test_a_leftover_redrive_plan_cannot_hijack_a_sweep():
     """#185 spent a launch on this: the plan sits outside the run directory and never expires."""
-    source = io.open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
+    source = open(REPO / "tools" / "command_effects.js", encoding="utf-8").read()
     assert "asks for a sweep and" in source
 
 
@@ -328,6 +326,6 @@ def test_the_launcher_passes_the_environment_it_builds():
     Asserted on the source rather than by launching Fiji, because the whole population of
     instruments this affects is launched the one way.
     """
-    source = io.open(REPO / "tools" / "fiji_locks.py", encoding="utf-8").read()
+    source = open(REPO / "tools" / "fiji_locks.py", encoding="utf-8").read()
     call = source[source.index("done = subprocess.run(argv"):]
     assert "env=env" in call[:200], "the launcher builds an environment and must pass it"

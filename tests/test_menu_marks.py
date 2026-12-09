@@ -53,7 +53,7 @@ from pyfiji.ui.main_window import MainWindow, qt_label
 from pyfiji.ui.menu import Ij1Menu
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey                                            # noqa: E402
+import command_survey
 
 
 # ===========================================================================
@@ -762,7 +762,7 @@ def test_the_mark_is_paint_and_never_text(app, real_fonts):
         widgets = [a for a in qmenu.actions() if not a.isSeparator()]
         items = [i for i in menu.items if not i.separator]
         assert len(widgets) == len(items), f"{menu.label}: {len(widgets)} against {len(items)}"
-        for act, item in zip(widgets, items):
+        for act, item in zip(widgets, items, strict=False):
             assert act.text().split("\t")[0] == qt_label(item.label), (
                 f"the drawn label {act.text().split(chr(9))[0]!r} is not "
                 f"{qt_label(item.label)!r}, which is what the menu tree declares")
@@ -771,7 +771,7 @@ def test_the_mark_is_paint_and_never_text(app, real_fonts):
                 compare(act.menu(), item)
 
     for act, menu in zip([a for a in win.menubar.actions() if a.menu() is not None],
-                         menus.menu_bar().menus):
+                         menus.menu_bar().menus, strict=False):
         assert act.text() == qt_label(menu.label)
         compare(act.menu(), menu)
     assert checked > 500, f"only {checked} rows were compared"

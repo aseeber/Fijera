@@ -15,16 +15,21 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt        # noqa: E402
-from PySide6.QtGui import QImage, QKeyEvent, QMouseEvent      # noqa: E402
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QImage, QKeyEvent, QMouseEvent
 
-from pyfiji.ij1 import analyzer, executer, measurements       # noqa: E402
-from pyfiji.ij1 import oval_mask, roi, text_window            # noqa: E402
-from pyfiji.ij1 import toolbar as ij1_toolbar                 # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                   # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager           # noqa: E402
-from pyfiji.ui.main_window import MainWindow                  # noqa: E402
-
+from pyfiji.ij1 import (
+    analyzer,
+    executer,
+    measurements,
+    oval_mask,
+    roi,
+    text_window,
+    toolbar as ij1_toolbar,
+)
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.main_window import MainWindow
 
 # ---------------------------------------------------------------------------
 # Reusable headless Qt event harness (never calls .show())
@@ -406,7 +411,7 @@ def test_hand_tool_and_space_pan_when_zoomed_in(workspace):
 
 
 def test_key_release_dispatches_to_awt_listeners(workspace):
-    main_win, open_arr = workspace
+    _main_win, open_arr = workspace
     win, canvas, _imp = open_arr(np.zeros((64, 64), dtype=np.uint8))
     seen = []
 

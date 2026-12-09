@@ -14,10 +14,16 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(REPO / "tools"))
 
-import avi_reader_survey as ars                                      # noqa: E402
-from pyfiji.ij1 import avi_reader as ar                              # noqa: E402
-from pyfiji.ij1 import byte_processor, gif_writer, image_plus as ip_mod, lut as lut_mod  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+import avi_reader_survey as ars
+
+from pyfiji.ij1 import (
+    avi_reader as ar,
+    byte_processor,
+    gif_writer,
+    image_plus as ip_mod,
+    lut as lut_mod,
+)
+from pyfiji.ij1.shortfall import NotTranscribed
 
 
 # ---------------------------------------------------------------- helpers

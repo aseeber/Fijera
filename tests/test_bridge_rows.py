@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import collections
 import csv
-import io
 import pathlib
 import sys
 import zipfile
@@ -41,10 +40,11 @@ from pyfiji.ij1 import executer, menus, prefs
 from pyfiji.ij1.shortfall import NotTranscribed
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import bridge_rows                                                  # noqa: E402
+import bridge_rows
+
 # For `drifted_rows` — #105's install-vs-measurement allowance, which belongs beside the
 # tier-3 constants it guards rather than being written out a second time here.
-import test_menus                                                   # noqa: E402
+import test_menus
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -77,7 +77,7 @@ LEAVES_WITH_BRIDGE = LEAVES_WITH_INSTALL + BRIDGE_LEAVES
 
 
 def reference():
-    with io.open(ROOT / "docs" / "wayfinder" / "command-inventory.tsv",
+    with open(ROOT / "docs" / "wayfinder" / "command-inventory.tsv",
                  encoding="utf-8", newline="") as f:
         return [r for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
                 if r["menu"] != "<popup>"]
@@ -132,7 +132,7 @@ def test_the_committed_table_is_the_measurements_own():
     """
     table = bridge_rows.rows()
     assert bridge_rows.counts(table) == bridge_rows.EXPECTED
-    assert bridge_rows.render(table) == io.open(
+    assert bridge_rows.render(table) == open(
         bridge_rows.TABLE, encoding="utf-8", newline="").read()
 
 
@@ -696,7 +696,7 @@ def test_the_jar_sweep_reports_a_disagreement_and_exits_nonzero(tmp_path, monkey
 
     # the values differ: the same jars, read to different members
     monkeypatch.setattr(bridge_rows, "jar_scripts",
-                        lambda _p, _r=real: {j: n + ["scripts/ghost.py"]
+                        lambda _p, _r=real: {j: [*n, "scripts/ghost.py"]
                                              for j, n in _r.items()})
     lines, ok = bridge_rows.jar_sweep_report(str(app), repeats=1)
     assert not ok, "same jars, different members, and that is still a disagreement"

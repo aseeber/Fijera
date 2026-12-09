@@ -33,13 +33,18 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import filler_survey as fs                                           # noqa: E402
+import filler_survey as fs
 
-from pyfiji.ij1 import analyzer, executer, filler                    # noqa: E402
-from pyfiji.ij1 import image_processor, plugin_filter                # noqa: E402
-from pyfiji.ij1 import roi as roi_module, toolbar                    # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    analyzer,
+    executer,
+    filler,
+    image_processor,
+    plugin_filter,
+    roi as roi_module,
+    toolbar,
+)
+from pyfiji.ij1.ij import IJ
 
 REF = fs.read_reference()
 ENV = fs.read_env()
@@ -658,7 +663,7 @@ def test_the_float_arm_of_polygon_filler_has_a_caller_at_last():
     from pyfiji.ij1.polygon_filler import PolygonFiller
 
     line = fs.make_roi("wideline")
-    x0, y0, mask = roi_module.line_area_mask(line)
+    _x0, _y0, mask = roi_module.line_area_mask(line)
     assert mask.any()
     filler_ = PolygonFiller()
     xs, ys = roi_module.line_polygon(line)

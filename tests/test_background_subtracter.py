@@ -39,7 +39,6 @@ trips, under ADR 0015.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
@@ -50,9 +49,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import background_subtracter_survey as sv  # noqa: E402
+import background_subtracter_survey as sv
 
-from pyfiji.ij1 import (  # noqa: E402
+from pyfiji.ij1 import (
     background_subtracter as bs,
     color_processor,
     executer,
@@ -62,8 +61,7 @@ from pyfiji.ij1 import (  # noqa: E402
     plugin_filter,
     prefs,
 )
-from pyfiji.ij1.image_plus import GRAY8  # noqa: E402
-from pyfiji.ij1.image_processor import Plane  # noqa: E402
+from pyfiji.ij1.image_processor import Plane
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 BS_JAVA = IJ1 / "plugin" / "filter" / "BackgroundSubtracter.java"
@@ -76,7 +74,7 @@ COLOR_JAVA = IJ1 / "process" / "ColorProcessor.java"
 
 def java(path: pathlib.Path, first: int, last: int) -> str:
     """Lines `first..last` of an ij1 source file, 1-based and inclusive."""
-    lines = io.open(path, encoding="utf-8", newline="").read().split("\n")
+    lines = open(path, encoding="utf-8", newline="").read().split("\n")
     return "\n".join(lines[first - 1:last])
 
 
@@ -204,7 +202,7 @@ def test_the_field_assigned_to_itself_is_ij1s_and_is_transcribed_as_a_comment():
     code, the way `rotator.setup`'s unread `bitDepth` is kept as a field."""
     assert "this.shrinkFactor = shrinkFactor;" in java(BS_JAVA, 802, 812)
     assert "buildRollingBall(double ballradius, int arcTrimPer)" in java(BS_JAVA, 802, 802)
-    source = io.open(ROOT / "src" / "pyfiji" / "ij1" / "background_subtracter.py",
+    source = open(ROOT / "src" / "pyfiji" / "ij1" / "background_subtracter.py",
                      encoding="utf-8", newline="").read()
     assert "# `:809` — `this.shrinkFactor = shrinkFactor;`, the field assigned to itself." \
         in source
@@ -217,7 +215,7 @@ def test_tools_getminmax_is_assigned_and_never_read():
     passed — and the transcription is a sentence rather than a call. Asserted by counting the
     name in the **whole file**: one occurrence is a declaration with no reader.
     """
-    whole = io.open(BS_JAVA, encoding="utf-8", newline="").read()
+    whole = open(BS_JAVA, encoding="utf-8", newline="").read()
     assert "double[] minmax = Tools.getMinMax(pixels);" in java(BS_JAVA, 530, 540)
     assert whole.count("minmax") == 1
 
@@ -401,7 +399,7 @@ def test_the_two_deprecated_doors_are_misspelled_and_hard_code_three_arguments()
     assert "public void subtractRGBBackround(ColorProcessor ip, int ballRadius)" in block
     assert "public void subtractBackround(ImageProcessor ip, int ballRadius)" in block
     assert block.count("Depracated") == 2
-    whole = io.open(BS_JAVA, encoding="utf-8", newline="").read()
+    whole = open(BS_JAVA, encoding="utf-8", newline="").read()
     assert "subtractBackground" not in whole
     assert not hasattr(bs.BackgroundSubtracter, "subtract_backround")
 
@@ -670,7 +668,7 @@ def _cells_moved(reference) -> int:
     for row in reference:
         try:
             answers = sv.case_answers(row)
-        except Exception as exc:                             # noqa: BLE001
+        except Exception as exc:
             answers = {"outcome": f"{type(exc).__name__}"}
             sv._CASES[sv.case_key(row)] = answers
         if answers["outcome"] != row["outcome"]:

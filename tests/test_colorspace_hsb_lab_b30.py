@@ -20,7 +20,6 @@ from pyfiji.ij1 import (
     color_space_converter as csc_mod,
     composite_image,
     image_plus,
-    image_stack,
     macro,
     prefs,
 )
@@ -28,9 +27,8 @@ from pyfiji.ij1.color_space_converter import ColorSpaceConverter
 from pyfiji.ij1.converter import Converter
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import ImageConverter, UnsupportedConversion
-from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY32, ImagePlus
 from pyfiji.ij1.roi import Roi
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.stack_converter import StackConverter
 from pyfiji.ij1.undo import NOTHING, Undo
 from pyfiji.ij1.window_manager import WindowManager

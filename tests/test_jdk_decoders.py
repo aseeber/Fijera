@@ -55,7 +55,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import jdk_decoders as jd                                       # noqa: E402
+import jdk_decoders as jd
 
 # **No `importorskip` here, deliberately.** `conftest.py` guards PySide6 that way because
 # without Qt the suite cannot run at all; Pillow is different — it is exactly the library
@@ -67,8 +67,7 @@ import jdk_decoders as jd                                       # noqa: E402
 # 0012's 15.1 MB arithmetic is untouched"*, and `ij1/awt_image.py` imports it now. The
 # arithmetic is not untouched either — it was re-weighed against a measured 0.83 MiB
 # alternative, and ADR 0012's Consequences carry the result.
-from PIL import Image  # noqa: E402,F401
-
+from PIL import Image
 
 # -- 1. the nine representation specimens ---------------------------------------
 # Committed, so this section needs nothing: no network, no JVM, no Fiji, no
@@ -405,14 +404,13 @@ def test_the_second_divergence_is_a_lost_palette_and_it_is_not_a_pixel_one():
 # answer and picks a target column; `awt_image` knows nothing about the table and is handed
 # a file. If they agreed by sharing code, agreement would mean nothing.
 
-import struct                                                     # noqa: E402
+import struct
 
-import numpy as np                                                # noqa: E402
+import command_survey as cs
+import numpy as np
 
-import command_survey as cs                                       # noqa: E402
-from pyfiji.ij1 import awt_image, opener                           # noqa: E402
-from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY8, GRAY16,       # noqa: E402
-                                   ImagePlus)
+from pyfiji.ij1 import awt_image, opener
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ImagePlus
 
 #: `ij.ip`/`ijio.ip`'s vocabulary against PyFiji's image type. PyFiji has no processor
 #: object (ADR 0007), so the Java class name is a *derived* fact here — which is why it is

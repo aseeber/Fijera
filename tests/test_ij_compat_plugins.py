@@ -16,21 +16,6 @@ import sys
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import analyzer as _ij1_analyzer
-from pyfiji.ij1 import background_subtracter as _ij1_bs
-from pyfiji.ij1 import channel_splitter as _ij1_cs
-from pyfiji.ij1 import convolver as _ij1_convolver
-from pyfiji.ij1 import edm as _ij1_edm
-from pyfiji.ij1 import gaussian_blur as _ij1_gb
-from pyfiji.ij1 import image_calculator as _ij1_calc
-from pyfiji.ij1 import image_plus as _ij1_ip
-from pyfiji.ij1 import maximum_finder as _ij1_mf
-from pyfiji.ij1 import particle_analyzer as _ij1_pa
-from pyfiji.ij1 import plugin_filter as _ij1_pf
-from pyfiji.ij1 import rank_filters as _ij1_rank
-from pyfiji.ij1 import results_table as _ij1_rt
-from pyfiji.ij1 import z_projector as _ij1_zp
-
 import ij.plugin
 import ij.plugin.filter
 from ij import ImagePlus
@@ -58,6 +43,22 @@ from ij.plugin.filter import (
     ParticleAnalyzer,
     PlugInFilter,
     RankFilters,
+)
+from pyfiji.ij1 import (
+    analyzer as _ij1_analyzer,
+    background_subtracter as _ij1_bs,
+    channel_splitter as _ij1_cs,
+    convolver as _ij1_convolver,
+    edm as _ij1_edm,
+    gaussian_blur as _ij1_gb,
+    image_calculator as _ij1_calc,
+    image_plus as _ij1_ip,
+    maximum_finder as _ij1_mf,
+    particle_analyzer as _ij1_pa,
+    plugin_filter as _ij1_pf,
+    rank_filters as _ij1_rank,
+    results_table as _ij1_rt,
+    z_projector as _ij1_zp,
 )
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent

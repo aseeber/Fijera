@@ -27,13 +27,18 @@ from PySide6.QtGui import QImage
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-from pyfiji.ij1 import drag_and_drop as dnd                          # noqa: E402
-from pyfiji.ij1 import image_plus, imagej, opener, toolbar                       # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+import canvas_pixels_survey as cps
 
-import canvas_pixels_survey as cps                                   # noqa: E402
+from pyfiji.ij1 import (
+    drag_and_drop as dnd,
+    image_plus,
+    imagej,
+    opener,
+    toolbar,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 
@@ -721,7 +726,7 @@ def test_a_format_pyfiji_cannot_read_refuses_by_name(tmp_path):
     jpeg = tmp_path / "photo.jpg"
     jpeg.write_bytes(bytes([0xFF, 0xD8, 0xFF, 0xE0]) + b"\x00" * 16)
     h = dnd.DragAndDrop()
-    with pytest.raises(NotTranscribed, match="JPEG|jpeg|getFileType"):
+    with pytest.raises(NotTranscribed, match=r"JPEG|jpeg|getFileType"):
         h.open_file(jpeg)
 
 
@@ -986,8 +991,8 @@ def test_the_frame_width_the_rule_is_given_is_fijis_and_not_pyfijis(app, real_fo
     between two frames — and feeding the rule PyFiji's number would move the boundary
     16 px and half a toolbar button away from Fiji's.
     """
-    from pyfiji.ui.main_window import MainWindow
     from pyfiji.ui.drag_and_drop import frame_width
+    from pyfiji.ui.main_window import MainWindow
 
     win = MainWindow()
     assert frame_width() == 625
@@ -1017,8 +1022,7 @@ def _send(widget, kind, mime, x=5):
     real delivery path.
     """
     from PySide6.QtCore import QPoint, QPointF, Qt
-    from PySide6.QtGui import QDragEnterEvent, QDragLeaveEvent, QDragMoveEvent
-    from PySide6.QtGui import QDropEvent
+    from PySide6.QtGui import QDragEnterEvent, QDragLeaveEvent, QDragMoveEvent, QDropEvent
     from PySide6.QtWidgets import QApplication
 
     # The two drag events take a `QPoint` and the drop a `QPointF` — a Qt 6 asymmetry,

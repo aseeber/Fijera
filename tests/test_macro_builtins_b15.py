@@ -9,12 +9,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import analyzer
-from pyfiji.ij1 import macro_constants as mc
+from pyfiji.ij1 import analyzer, macro_constants as mc
 from pyfiji.ij1.calibration import STRAIGHT_LINE, Calibration
 from pyfiji.ij1.functions import BUILT_IDS, Functions
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import ImagePlus, NO_THRESHOLD
+from pyfiji.ij1.image_plus import NO_THRESHOLD, ImagePlus
 from pyfiji.ij1.image_processor import NO_LUT_UPDATE
 from pyfiji.ij1.interpreter import Interpreter, MacroError
 from pyfiji.ij1.macro_builtins_array_table import _java_file_name

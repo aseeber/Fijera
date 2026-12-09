@@ -38,12 +38,18 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
-import jpeg_survey as survey                                         # noqa: E402
+import command_survey as cs
+import jpeg_survey as survey
 
-from pyfiji.ij1 import (executer, file_saver, jpeg_image_writer as enc, jpeg_writer, macro,
-                        writer)                                      # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    file_saver,
+    jpeg_image_writer as enc,
+    jpeg_writer,
+    macro,
+    writer,
+)
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "plugin" / "JpegWriter.java"
@@ -55,10 +61,10 @@ ROW = {r["label"]: r for r in cs.effects()}["Jpeg..."]
 def cells():
     """`(group, case) -> field -> value` over the whole of `jpeg-reference.tsv`."""
     out: dict = {}
-    with io.open(survey.REFERENCE, encoding="utf-8") as handle:
+    with open(survey.REFERENCE, encoding="utf-8") as handle:
         header = handle.readline().rstrip("\n").split("\t")
         for line in handle:
-            record = dict(zip(header, line.rstrip("\n").split("\t")))
+            record = dict(zip(header, line.rstrip("\n").split("\t"), strict=False))
             out.setdefault((record["group"], record["case"]), {})[record["field"]] = \
                 record["value"]
     return out
@@ -145,7 +151,7 @@ def test_the_quantisation_tables_are_the_jdks_float_scaling_and_not_ijgs_integer
             assert bytes.fromhex(measured[index])[0] == index
             assert enc.quant_table(quality, index) == want
             if _ijg_integer_table(base, quality) != want:
-                ijg_misses += sum(1 for a, b in zip(_ijg_integer_table(base, quality), want)
+                ijg_misses += sum(1 for a, b in zip(_ijg_integer_table(base, quality), want, strict=False)
                                   if a != b)
                 qualities_wrong.add(quality)
     assert ijg_misses == 1032
@@ -165,7 +171,7 @@ def test_at_the_installs_own_quality_the_disagreement_is_four_rounding_ties():
     differing = [(base, got, want)
                  for base, got, want in zip(enc.K1_LUMINANCE,
                                             _ijg_integer_table(enc.K1_LUMINANCE, 85),
-                                            measured)
+                                            measured, strict=False)
                  if got != want]
     assert [(b, g, w) for b, g, w in differing] == [(35, 11, 10), (55, 17, 16),
                                                     (55, 17, 16), (95, 29, 28)]
@@ -199,7 +205,7 @@ def test_the_scale_is_seeded_from_the_float_quality_and_not_from_the_integer_per
         scale = from_percent(quality)
         for index, base in ((0, enc.K1_LUMINANCE), (1, enc.K2_CHROMINANCE)):
             want = tuple(bytes.fromhex(measured[index])[1:65])
-            for value, target in zip(base, want):
+            for value, target in zip(base, want, strict=False):
                 scaled = np.float32(value) * scale + np.float32(0.5)
                 got = 255 if not np.isfinite(scaled) else int(scaled)
                 if min(255, max(1, got)) != target:

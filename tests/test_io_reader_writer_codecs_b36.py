@@ -4,7 +4,6 @@ ImageWriter coverage, ZipOutputStream STORED, and LutLoader URL binary LUT."""
 from __future__ import annotations
 
 import io
-import pathlib
 import struct
 import zipfile
 import zlib
@@ -17,8 +16,6 @@ from pyfiji.ij1 import (
     file_info as fi_mod,
     file_opener,
     folder_opener as fo_mod,
-    image_plus,
-    image_reader,
     image_writer,
     lut_loader,
     plot as plot_mod,
@@ -26,11 +23,9 @@ from pyfiji.ij1 import (
     zip_output_stream as zos,
 )
 from pyfiji.ij1.file_info import FileInfo
-from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY32, ImagePlus
 from pyfiji.ij1.image_reader import ImageReader, RandomAccessStream
 from pyfiji.ij1.shortfall import NotTranscribed
-
 
 # ---------------------------------------------------------------------------
 # Helpers: TIFF LZW encoder, PackBits encoder, minimal Java ObjectOutputStream

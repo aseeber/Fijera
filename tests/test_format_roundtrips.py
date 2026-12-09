@@ -7,21 +7,19 @@ from __future__ import annotations
 
 import gzip
 import pathlib
-import struct
 
 import numpy as np
 import pytest
 
 from pyfiji.ij1 import (
     calibration as cal_mod,
-    file_info as fi_mod,
     file_saver,
     fits_reader,
     gif_writer,
     opener,
 )
 from pyfiji.ij1.color_processor import pack_rgb
-from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY16, GRAY32, GRAY8, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus
 from pyfiji.ij1.lut import Lut
 from pyfiji.ij1.roi import Roi
 

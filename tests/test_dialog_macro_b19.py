@@ -1,8 +1,6 @@
 """Tests for Batch 19 (`B19-1`) `Dialog.*` macro dialog built-ins (`Functions.do_dialog`)."""
 from __future__ import annotations
 
-import math
-
 import numpy as np
 import pytest
 
@@ -11,7 +9,6 @@ from pyfiji.ij1.functions import Functions
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.interpreter import Interpreter, MacroError
 from pyfiji.ij1.macro_runner import Macro_Runner
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 

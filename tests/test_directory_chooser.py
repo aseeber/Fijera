@@ -35,11 +35,16 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from pyfiji.ij1 import directory_chooser, macro, open_dialog, prefs   # noqa: E402
-from pyfiji.ij1 import ij as ij_module                                # noqa: E402
-from pyfiji.ij1.ij import IJ                                          # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                       # noqa: E402
-from pyfiji.ui import directory_chooser as dc_ui                      # noqa: E402
+from pyfiji.ij1 import (
+    directory_chooser,
+    ij as ij_module,
+    macro,
+    open_dialog,
+    prefs,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ui import directory_chooser as dc_ui
 
 TITLE = "Choose a Folder"
 

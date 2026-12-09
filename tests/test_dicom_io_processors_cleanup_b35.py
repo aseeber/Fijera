@@ -39,7 +39,6 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import (
-    COLOR_256,
     COLOR_RGB,
     GRAY8,
     GRAY16,

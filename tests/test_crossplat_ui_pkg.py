@@ -8,11 +8,11 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtGui import QFontDatabase, QFontInfo                 # noqa: E402
+from PySide6.QtGui import QFontDatabase, QFontInfo
 
-from pyfiji.ij1 import fonts as ij1_fonts                          # noqa: E402
-from pyfiji.ui import fonts as ui_fonts                            # noqa: E402
-from pyfiji.ui.main_window import MainWindow                       # noqa: E402
+from pyfiji.ij1 import fonts as ij1_fonts
+from pyfiji.ui import fonts as ui_fonts
+from pyfiji.ui.main_window import MainWindow
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci.yml"

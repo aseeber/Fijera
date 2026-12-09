@@ -15,10 +15,10 @@ from pyfiji.ij1 import fonts, imagej, menus
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtGui import QFontInfo, QFontMetrics      # noqa: E402
-from PySide6.QtWidgets import QApplication             # noqa: E402
+from PySide6.QtGui import QFontInfo, QFontMetrics
+from PySide6.QtWidgets import QApplication
 
-from pyfiji.ui.fonts import ij_font, mono_font         # noqa: E402
+from pyfiji.ui.fonts import ij_font, mono_font
 
 
 @pytest.fixture(scope="module")

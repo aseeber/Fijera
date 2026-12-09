@@ -23,14 +23,13 @@ minority of what those functions claim, which is the finding that ticket is real
 from __future__ import annotations
 
 import functools
-import io
 import pathlib
 import sys
 
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import line_citations as lc                                       # noqa: E402
+import line_citations as lc
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -69,7 +68,7 @@ def real() -> tuple:
 
 def audit() -> dict:
     return dict(zip(sorted(("all", "checked", "drift", "no_anchor", "no_call", "no_oracle",
-                            "no_tree")), real()))
+                            "no_tree")), real(), strict=False))
 
 
 def tags(a=None) -> set[str]:
@@ -175,7 +174,7 @@ def spelled(text: str) -> str:
 
 
 def _one(tmp_path, source: str) -> list[lc.Cite]:
-    io.open(tmp_path / "probe.py", "w", encoding="utf-8",
+    open(tmp_path / "probe.py", "w", encoding="utf-8",
             newline="\n").write(spelled(source))
     return lc.citations(tmp_path)
 

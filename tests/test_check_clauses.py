@@ -18,7 +18,7 @@ import sys
 import pytest  # noqa: F401
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import check_clauses as cc                                        # noqa: E402
+import check_clauses as cc
 
 
 def tags(bad: list[str]) -> set[str]:
@@ -182,7 +182,7 @@ def test_the_no_test_clause_fires_alone(monkeypatch):
 def test_the_owed_clause_fires_alone_when_the_queue_moves(monkeypatch):
     """Named rather than counted, so the finding says *which* tool is owed a seam — a count
     would report the same thing whether one was converted or a new one appeared."""
-    monkeypatch.setattr(cc, "SEAM_OWED", cc.SEAM_OWED + ("no_such_tool",))
+    monkeypatch.setattr(cc, "SEAM_OWED", (*cc.SEAM_OWED, "no_such_tool"))
     fired = cc.findings(one())
     assert tags(fired) == {"owed"}
     assert "no_such_tool" in fired[0], "the finding must name the pin it moved from"
@@ -201,7 +201,7 @@ def test_the_owed_clause_compares_membership_and_not_size(monkeypatch):
     """A survivor of #214's own mutation pass: `len(a) != len(b)` passes every ratchet test
     above, because converting one tool and gaining another moves the queue by zero. The pin is
     named precisely so that this substitution is a finding, so something has to assert it."""
-    swapped = cc.SEAM_OWED[:-1] + ("no_such_tool",)
+    swapped = (*cc.SEAM_OWED[:-1], "no_such_tool")
     assert len(swapped) == len(cc.SEAM_OWED)
     monkeypatch.setattr(cc, "SEAM_OWED", swapped)
     assert tags(cc.findings(one())) == {"owed"}
@@ -212,7 +212,7 @@ def test_the_owed_and_no_seam_clauses_are_two_pins_and_not_one(monkeypatch):
     would be satisfied by either — #157's finding, arriving in the clause that replaced a count
     precisely because one number could not tell the two states apart."""
     assert tags(cc.findings(one())) == set()
-    monkeypatch.setattr(cc, "SEAM_OWED", cc.SEAM_OWED + ("no_such_tool",))
+    monkeypatch.setattr(cc, "SEAM_OWED", (*cc.SEAM_OWED, "no_such_tool"))
     assert tags(cc.findings(one())) == {"owed"}
     monkeypatch.setattr(cc, "SEAM_OWED", cc.SEAM_OWED[:-1])
     monkeypatch.setattr(cc, "NO_TEST_FIRST", cc.NO_TEST_FIRST - 1)

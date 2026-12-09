@@ -42,11 +42,10 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import samples_survey as ss                                        # noqa: E402
+import fiji_rows
+import samples_survey as ss
 
-import fiji_rows                                                   # noqa: E402
-from pyfiji.ij1 import executer, menus, prefs, url_opener          # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed              # noqa: E402
+from pyfiji.ij1 import executer, menus, prefs, url_opener
 
 SUBMENU = "File > Open Samples"
 
@@ -94,7 +93,7 @@ def samples():
             continue
         try:
             data = ss.fetch(row["url"])
-        except Exception as e:                                     # noqa: BLE001
+        except Exception as e:
             failures[row["label"]] = f"fetch failed: {type(e).__name__}: {e}"
             continue
         path.write_bytes(data)
@@ -620,6 +619,7 @@ def test_the_one_arm_of_the_plugin_still_refusing_names_the_interpreter(monkeypa
     built; the `StartupMacros.txt` arm delegates to `MacroInstaller.install`."""
     import io
     import urllib.request
+
     from pyfiji.ij1 import macro_installer
 
     installed = []

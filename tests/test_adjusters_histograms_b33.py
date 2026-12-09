@@ -44,18 +44,17 @@ from pyfiji.ij1 import (
     thresholder,
     yes_no_cancel_dialog,
 )
-from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import (
     COLOR_RGB,
     GRAY16,
     GRAY32,
-    GRAY8,
     NO_THRESHOLD,
     ImagePlus,
 )
 from pyfiji.ij1.measurements import AREA, LIMIT, MEAN, MIN_MAX, MODE
 from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.contrast_adjuster import ContrastAdjusterWindow
 from pyfiji.ui.threshold_adjuster import ThresholdAdjusterWindow
 
@@ -183,7 +182,7 @@ def test_threshold_adjuster_runs_all_17_methods(app):
     win = ThresholdAdjusterWindow()
     try:
         _set_checked(win.dark_background, True)
-        for idx, method in enumerate(auto_thresholder.METHODS):
+        for _idx, method in enumerate(auto_thresholder.METHODS):
             win.worker_idle.clear()
             _set_text(win.method_choice, method)
             win._item_state_changed("method")
