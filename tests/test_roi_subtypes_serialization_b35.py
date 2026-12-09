@@ -144,14 +144,16 @@ def _refusing_defs(path: pathlib.Path) -> set[str]:
     [
         ("file_saver.py", set()),
         ("image_roi.py", set()),
-        ("roi.py", {"get_group_color"}),
+        # W1 (batch 2026-12-09) built `get_group_color`, so `roi.py` holds no raise at all.
+        ("roi.py", set()),
         ("shape_roi.py", set()),
         ("roi_decoder.py", set()),
         ("roi_encoder.py", set()),
         ("duplicator.py", set()),
         ("straightener.py", set()),
         ("resizer.py", set()),
-        ("roi_scaler.py", {"scale"}),
+        # W2-3 built `RoiScaler.scale`; `_scale_text` is the arm left refusing.
+        ("roi_scaler.py", {"_scale_text"}),
         ("roi_properties.py", set()),
         ("point_tool_options.py", set()),
         ("arrow_tool_options.py", set()),
@@ -213,10 +215,27 @@ def test_file_saver_serialize_returns_none_for_virtual_stack(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_get_group_color_preserves_adr_0017_refusal():
+def test_get_group_color_falls_back_to_roi_color_when_no_install_has_the_lut():
+    """ADR 0017 held the shape when this refused and still holds it now it runs.
+
+    W1 (batch 2026-12-09) built `Roi.getGroupColor` (`Roi.java:1900-1918`). The palette
+    belongs to a Fiji *install*, so with no `luts/Glasbey.lut` on disk both spellings miss,
+    `IJ.log` says *"LUT not found"*, and the answer is `ROI_COLOR` — the same thing `:1902`
+    gives group 0. No colour is invented and nothing is read out of somebody's `Fiji.app`.
+    """
+    from pyfiji.ij1.ij import IJ
+
+    roi_mod._glasbey_lut = None
+    IJ.logs.clear()
     assert roi_mod.get_group_color(0) == roi_mod.ROI_COLOR
-    with pytest.raises(NotTranscribed, match="Glasbey"):
-        roi_mod.get_group_color(3)
+    assert IJ.logs == [], "group 0 never reaches the loader (:1903)"
+    try:
+        assert roi_mod.get_group_color(3) == roi_mod.ROI_COLOR
+        assert len(IJ.logs) == 1
+        assert IJ.logs[0].startswith("LUT not found: ")
+        assert IJ.logs[0].endswith("glasbey.lut")
+    finally:
+        roi_mod._glasbey_lut = None
 
 
 def test_ellipse_arrow_point_and_polygon_factories():

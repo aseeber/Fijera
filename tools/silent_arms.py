@@ -2650,7 +2650,8 @@ POPULATION_FLOOR = 482
 #: Batch 2026-12-05 (B35): retired 3 net ROW_EXPOSURE pins across `B35-1`..`B35-4` -> 238 -> 235 (529 absences over 170 files).
 #: Batch 2026-12-06 (B36): retired 3 net ROW_EXPOSURE pins across `B36-1`..`B36-8` -> 235 -> 232 (507 absences over 166 files).
 #: Batch 2026-12-06 (B37): retired 1 net ROW_EXPOSURE pin across `B37-1`..`B37-8` -> 232 -> 231 (501 absences over 164 files).
-ROW_EXPOSURE = 231
+#: Batch 2026-12-09 (W1-W3): retired 2 net ROW_EXPOSURE pins across waves 0-3 -> 231 -> 229 (500 absences over 163 files).
+ROW_EXPOSURE = 229
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
