@@ -34,7 +34,6 @@ is silent about both, and the predicates are asserted directly instead.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 
@@ -42,25 +41,23 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (commands, executer, image_plus, image_window,  # noqa: E402
-                        stack_editor)
-from pyfiji.ij1.image_plus import ImagePlus                           # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                       # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                   # noqa: E402
+from pyfiji.ij1 import commands, executer, image_window, stack_editor
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 
 
 def java(relative):
-    return io.open(IJ1 / relative, encoding="utf-8").read()
+    return open(IJ1 / relative, encoding="utf-8").read()
 
 
 def lines(relative):
     """1-indexed, so a citation in a docstring is the index used here."""
-    return [""] + java(relative).split("\n")
+    return ["", *java(relative).split("\n")]
 
 
 ROWS = {r["label"]: r for r in cs.effects()}
@@ -528,7 +525,7 @@ def test_the_mechanism_is_gone_from_the_vocabulary_and_so_is_the_one_it_was_refi
     assert "ij.gui.ImageWindow.close" not in declared
     assert "ij.gui.ImageWindow's replacing constructor" not in declared
     refusals = cs.live_refusals()
-    for label in list(LANDED) + [REFILED]:
+    for label in [*list(LANDED), REFILED]:
         assert label not in refusals
 
 

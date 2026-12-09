@@ -32,18 +32,23 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
-import fft_filter_survey as ffs                                      # noqa: E402
+import command_survey as cs
+import fft_filter_survey as ffs
 
-from pyfiji.ij1 import executer, fft_custom_filter, fft_filter       # noqa: E402
-from pyfiji.ij1 import float_processor, image_plus, image_processor  # noqa: E402
-from pyfiji.ij1 import macro, plugin_filter                          # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY8, GRAY16, GRAY32,  # noqa: E402
-                                   NO_THRESHOLD, ImagePlus)
-from pyfiji.ij1.image_processor import Plane                         # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    fft_custom_filter,
+    fft_filter,
+    float_processor,
+    image_plus,
+    image_processor,
+    macro,
+    plugin_filter,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, NO_THRESHOLD, ImagePlus
+from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.window_manager import WindowManager
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 REF = ffs.read_reference()
@@ -222,7 +227,7 @@ def test_the_row_reproduces_every_watched_term_of_its_measured_cell(which, tmp_p
     macro.reset_abort()
     imp = WindowManager.current_image
     before = cs.stack_digest(imp)
-    assert CELL[f"obs_{which}"].startswith(f"img.") and before in CELL[f"obs_{which}"]
+    assert CELL[f"obs_{which}"].startswith("img.") and before in CELL[f"obs_{which}"]
 
     threading.current_thread().name = "Run$_test_fft_filter"
     macro.set_options(f"path={directory}/o.tif")
@@ -328,7 +333,7 @@ def test_the_pad_is_the_smallest_power_of_two_strictly_under_1_5_times_the_longe
     for row in REF:
         if row["group"] != "filter":
             continue
-        x, y, w, h = (int(v) for v in row["roi"].split(","))
+        _x, _y, w, h = (int(v) for v in row["roi"].split(","))
         assert pad(max(w, h)) == int(row["maxN"]), row["roi"]
 
 

@@ -19,7 +19,6 @@ from pyfiji.ij1 import browser_launcher, ij, outside, prefs, system_properties
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 
-
 # ---------------------------------------------------------------------------
 # 1. Platform predicates on IJ
 # ---------------------------------------------------------------------------
@@ -291,7 +290,7 @@ def test_browser_launcher_on_mocked_linux_survives_missing_which_binary(monkeypa
 def test_browser_launcher_on_mocked_darwin_takes_mac_arm(monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
 
-    with pytest.raises(NotTranscribed, match="ij.macro.Interpreter"):
+    with pytest.raises(NotTranscribed, match=r"ij.macro.Interpreter"):
         browser_launcher.open_url("https://imagej.net/ij")
     assert outside.HANDOFFS == []
 

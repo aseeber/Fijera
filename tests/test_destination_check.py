@@ -22,9 +22,9 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 sys.path.insert(0, str(REPO / ".claude" / "ralph"))
 
-import command_survey as cs          # noqa: E402
-import destination_check as oracle   # noqa: E402
-import emit_tickets as emitter       # noqa: E402
+import command_survey as cs
+import destination_check as oracle
+import emit_tickets as emitter
 
 THE_RULED_ROW = "Help > Update ImageJ..."
 

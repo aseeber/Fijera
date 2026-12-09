@@ -55,12 +55,11 @@ import zipfile
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                          # noqa: E402
-import dicom_dictionary as dd                                        # noqa: E402
+import command_survey as cs
+import dicom_dictionary as dd
 
-from pyfiji.ij1 import color_processor, dicom, executer              # noqa: E402
-from pyfiji.ij1 import image_plus, url_opener                        # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                  # noqa: E402
+from pyfiji.ij1 import color_processor, dicom, executer, image_plus, url_opener
+from pyfiji.ij1.window_manager import WindowManager
 
 CARDIO = "Cardio (RGB DICOM)"
 CT = "CT (16-bit DICOM)"

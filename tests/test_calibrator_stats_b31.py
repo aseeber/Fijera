@@ -19,7 +19,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from pyfiji.ij1 import (  # noqa: E402
+from pyfiji.ij1 import (
     analyzer,
     calibration as cal_mod,
     calibrator,
@@ -27,16 +27,14 @@ from pyfiji.ij1 import (  # noqa: E402
     fitter,
     image_plus,
     image_processor,
-    image_stack,
     image_statistics as is_,
     measurements as M,
     plot_window,
     results_table,
 )
-from pyfiji.ij1.ij import IJ  # noqa: E402
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, ImagePlus  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed  # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager  # noqa: E402
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32, ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
 
 ALL_STATS = (
     M.AREA | M.MEAN | M.STD_DEV | M.MODE | M.MIN_MAX | M.CENTROID

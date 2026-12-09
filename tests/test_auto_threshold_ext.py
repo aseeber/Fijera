@@ -217,8 +217,8 @@ def test_workflow_1_step_4_passes_with_auto_threshold_installed(tmp_path):
     """Workflow 1 steps 1.1 through 1.6 (`8-bit` -> `Subtract Background` -> `Gaussian Blur`
     -> `Auto Threshold` -> `IJ.setAutoThreshold` -> `Convert to Mask`) all pass with
     `auto_threshold.install()`."""
-    from workflows import defs
     import workflows.run as wr
+    from workflows import defs
 
     auto_threshold.install()
     macro.batch_mode = True

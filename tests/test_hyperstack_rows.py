@@ -34,9 +34,19 @@ import threading
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import (channel_splitter, composite_image, executer, generic_dialog,
-                        hyper_stack_converter, hyper_stack_reducer, image_plus, lut,
-                        macro, roi as roi_module, undo as undo_module)
+from pyfiji.ij1 import (
+    channel_splitter,
+    composite_image,
+    executer,
+    generic_dialog,
+    hyper_stack_converter,
+    hyper_stack_reducer,
+    image_plus,
+    lut,
+    macro,
+    roi as roi_module,
+    undo as undo_module,
+)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ImagePlus
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -628,8 +638,8 @@ def test_the_macro_forks_arm_is_one_neither_specimen_can_reach():
         encoding="utf-8").splitlines()
     assert java[180].strip() == "if (rgb) {", ":181 guards the checkbox"
     assert "addCheckbox" in java[182], ":183 is the fork site macro-fork.tsv names"
-    fork = [line for line in (WAYFINDER / "macro-fork.tsv").read_text(
-        encoding="utf-8").splitlines() if line.startswith("Stack to Hyperstack...\t")][0]
+    fork = next(line for line in (WAYFINDER / "macro-fork.tsv").read_text(
+        encoding="utf-8").splitlines() if line.startswith("Stack to Hyperstack...\t"))
     assert "arg:checkbox@HyperStackConverter.convertStackToHS:183" in fork
     cell = _effects_row("Stack to Hyperstack...")
     assert "8bit" in cell[6] and "16bit" in cell[11], "neither specimen is 24-bit"
@@ -671,6 +681,7 @@ def _cell_specimen(name):
     the Qt window, because the mechanism under test is the one that replaces it.
     """
     import command_survey as cs
+
     from pyfiji.ij1.image_processor import NO_LUT_UPDATE
 
     planes, labels, display_range = cs.specimen_planes(name)
@@ -752,8 +763,8 @@ def _after(name):
     lines = (WAYFINDER / f"command-effects.{name}.tsv").read_text(
         encoding="utf-8").splitlines()
     header = lines[0].split("\t")
-    row = [line.split("\t") for line in lines
-           if line.startswith("Stack to Hyperstack...\t")][0]
+    row = next(line.split("\t") for line in lines
+           if line.startswith("Stack to Hyperstack...\t"))
     column = row[header.index("after_all")]
     return {k.strip(): v.strip() for k, v in
             (p.split("=", 1) for p in column.split("; ") if "=" in p)}
@@ -1263,8 +1274,8 @@ def test_the_virtual_arm_of_the_ordering_branch_went_live_when_a_lazy_source_arr
     # A resident image and a virtual one over the same planes, reordered the same way.
     vol = (np.arange(12, dtype=np.uint8)[:, None, None] * 16
            + np.arange(4, dtype=np.uint8).reshape(2, 2))
-    from pyfiji.ij1.file_saver import FileSaver
     from pyfiji.ij1.file_info_virtual_stack import FileInfoVirtualStack
+    from pyfiji.ij1.file_saver import FileSaver
     path = tmp_path / "v.tif"
     # Written **first**: `shuffle` permutes `imp.planes.array` in place (`:288-289`), so the
     # resident image below rewrites `vol` and a TIFF saved after it would already be shuffled.

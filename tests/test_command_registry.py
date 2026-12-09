@@ -519,7 +519,7 @@ def test_every_label_outside_built_labels_refuses_by_name():
 # three of its own candidates' gated-row counts wrong, and the queue's input is
 # `MECHANISM_GAPS` — which is why the assertions live here rather than beside a pane.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
 
 def _queue_findings(monkeypatch, **attrs):

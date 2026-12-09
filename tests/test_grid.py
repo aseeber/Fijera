@@ -30,7 +30,6 @@ above it has run — which is what decides the branch a cancel would take.
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import sys
 import threading
@@ -41,13 +40,21 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import command_survey as cs  # noqa: E402
-import grid_survey as sv  # noqa: E402
-import mechanism_reach as mr  # noqa: E402
+import command_survey as cs
+import grid_survey as sv
+import mechanism_reach as mr
 
-from pyfiji.ij1 import (  # noqa: E402
-    duplicator, executer, generic_dialog, grid, macro, overlay as overlay_module, prefs,
-    roi as roi_module, shape_roi, shortfall, window_manager,
+from pyfiji.ij1 import (
+    duplicator,
+    executer,
+    generic_dialog,
+    grid,
+    macro,
+    overlay as overlay_module,
+    prefs,
+    roi as roi_module,
+    shape_roi,
+    window_manager,
 )
 
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -73,7 +80,7 @@ CELL_B = "img.ovl=2;0:4,4,8,8;9:0,0,96,64"
 
 def java(path: pathlib.Path, first: int, last: int) -> str:
     """Lines `first..last` of an ij1 source file, 1-based and inclusive."""
-    lines = io.open(path, encoding="utf-8", newline="").read().split("\n")
+    lines = open(path, encoding="utf-8", newline="").read().split("\n")
     return "\n".join(lines[first - 1:last])
 
 
@@ -164,7 +171,7 @@ def test_the_row_runs_and_the_props_file_keys_it():
     because gaps and rows share one `claimed` dict: a module naming `Grid...` in both would
     collide with itself at import and raise `MisdeclaredRows`.
     """
-    props = io.open(PROPS, encoding="utf-8", newline="").read()
+    props = open(PROPS, encoding="utf-8", newline="").read()
     assert 'tools09="Grid...",ij.plugin.Grid' in props
     assert grid.MENU_ROWS == {LABEL: ""}
     assert grid.MENU_COMMAND is grid.Grid
@@ -202,7 +209,7 @@ def test_the_mechanism_name_retired_with_the_row_and_the_arms_that_keep_it_are_n
     live = {label for label, sentence in executer.MECHANISM_GAPS.items()
             if "ShapeRoi" in sentence}
     assert live == set()
-    source = io.open(ROOT / "src" / "pyfiji" / "ij1" / "duplicator.py",
+    source = open(ROOT / "src" / "pyfiji" / "ij1" / "duplicator.py",
                      encoding="utf-8", newline="").read()
     assert '"ShapeRoi.and, through java.awt.geom.Area "' in source
     # `B30-4` implemented pixel-mask boolean `shape_roi.and_`; `duplicator.py` keeps its Area refusal.
@@ -285,7 +292,7 @@ def test_the_two_cells_are_still_what_command_effects_records():
     The running-Fiji spelling has no ROI names in it, so the join is the count, the type and
     the box — which is exactly the part both instruments can see.
     """
-    rows = io.open(EFFECTS, encoding="utf-8", newline="").read().split("\n")
+    rows = open(EFFECTS, encoding="utf-8", newline="").read().split("\n")
     row = next(r for r in rows if r.startswith("Grid...\t"))
     assert CELL_A in row and CELL_B in row
     for cell, jjs in ((CELL_A, "2;0:4,4,8,8:-;9:0,0,64,64:|GRID|"),

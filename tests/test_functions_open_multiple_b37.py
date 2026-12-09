@@ -10,7 +10,7 @@ import types
 import numpy as np
 import pytest
 
-from pyfiji.ij1 import commands, functions, image_plus, macro, open_dialog, opener, prefs
+from pyfiji.ij1 import commands, functions, image_plus, macro, open_dialog, prefs
 from pyfiji.ij1.file_saver import FileSaver
 from pyfiji.ij1.functions import Functions
 from pyfiji.ij1.ij import IJ
@@ -80,7 +80,7 @@ def test_functions_refuse_and_open_dialog_j_open_preserved():
     with pytest.raises(NotTranscribed):
         func._refuse(999999, "a built-in statement")
 
-    with pytest.raises(NotTranscribed, match="OpenDialog.java:94-102"):
+    with pytest.raises(NotTranscribed, match=r"OpenDialog.java:94-102"):
         open_dialog.j_open("Open", None, None)
 
 

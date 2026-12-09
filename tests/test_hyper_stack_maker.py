@@ -47,13 +47,20 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import (commands, executer, generic_dialog,        # noqa: E402
-                        hyper_stack_maker, image_plus, image_stack, macro, prefs)
-from pyfiji.ij1.ij import IJ                                       # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ij1 import (
+    commands,
+    executer,
+    generic_dialog,
+    hyper_stack_maker,
+    image_plus,
+    image_stack,
+    macro,
+    prefs,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.window_manager import WindowManager
 
 NEW = "Hyperstack..."
 HYPERSTACKS = "New Hyperstack..."
@@ -206,7 +213,7 @@ def test_the_labelled_arms_digest_is_a_different_number():
     """
     labels, c, z, t = [], 1, 1, 1
     for _ in range(60):
-        labels.append('"%d,%d,%d"' % (c, z, t))
+        labels.append(f'"{c:d},{z:d},{t:d}"')
         c += 1
         if c > 3:
             c, z = 1, z + 1
@@ -227,7 +234,8 @@ def test_the_rest_of_the_cell_is_reproduced_too(label):
     assert str(imp.height) == cell("img.h", label)
     assert str(imp.bit_depth()) == cell("img.bd", label)
     assert str(imp.stack_size()) == cell("img.n", label)
-    assert "%d,%d,%d" % (imp.n_channels, imp.n_slices, imp.n_frames) == cell("img.dims", label)
+    assert (f"{imp.n_channels:d},{imp.n_slices:d},{imp.n_frames:d}"
+            == cell("img.dims", label))
     assert imp.title == cell("img.title", label)
     assert cell("img.ovl", label) == "none", "no overlay, which the labelled arm sets at :170"
     assert imp.overlay is None

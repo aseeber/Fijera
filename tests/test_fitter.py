@@ -42,12 +42,11 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                    # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import curve_fitter, executer, fitter          # noqa: E402
-from pyfiji.ij1.ij import IJ, d2s                              # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager            # noqa: E402
+from pyfiji.ij1 import curve_fitter, executer, fitter
+from pyfiji.ij1.ij import IJ, d2s
+from pyfiji.ij1.window_manager import WindowManager
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 JAVA = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -532,7 +531,7 @@ def test_the_tokenizer_is_awts_and_not_str_split():
     assert fitter._tokenize("1, 2\t3\n") == ["1", "2", "3"]
     assert fitter._tokenize("  ") == []
     x, y = fitter.parse_data(fitter.demo_text())
-    assert list(zip(x.tolist(), y.tolist())) == [tuple(p) for p in fitter.DEMO_DATA]
+    assert list(zip(x.tolist(), y.tolist(), strict=False)) == [tuple(p) for p in fitter.DEMO_DATA]
 
 
 def test_pairs_come_off_a_flat_token_list_and_not_off_lines():

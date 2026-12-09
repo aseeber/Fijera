@@ -5,11 +5,9 @@ Headless-safe: no desktop windows are shown (`Editor` is never `.show()`n) and
 """
 from __future__ import annotations
 
-import pathlib
 import zipfile
 
 import pytest
-from PySide6.QtGui import QTextCursor
 
 from pyfiji.ij1 import (
     debugger,
@@ -31,7 +29,7 @@ from pyfiji.ij1.debugger import (
     TRACE,
     MacroDebugger,
 )
-from pyfiji.ij1.function_finder import FunctionFinder, build_function_catalog
+from pyfiji.ij1.function_finder import build_function_catalog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.interpreter import Interpreter
 from pyfiji.ij1.macro_runner import Macro_Runner

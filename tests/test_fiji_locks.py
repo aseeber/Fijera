@@ -27,9 +27,8 @@ import pytest
 REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 
-import fiji_locks as fl                                                        # noqa: E402
-import prefs_isolation as pi                                                   # noqa: E402
-
+import fiji_locks as fl
+import prefs_isolation as pi
 
 # ---------------------------------------------------------------------------------------
 # derived: the census, off the repo rather than off a list

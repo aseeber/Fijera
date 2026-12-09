@@ -36,12 +36,17 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import find_maxima_survey as fms                                   # noqa: E402
+import find_maxima_survey as fms
 
-from pyfiji.ij1 import image_plus, maximum_finder as mf            # noqa: E402
-from pyfiji.ij1 import plugin_filter_runner, polygon_filler        # noqa: E402
-from pyfiji.ij1 import roi as roi_module, wand as wand_module      # noqa: E402
-from pyfiji.ij1.roi import Roi                                     # noqa: E402
+from pyfiji.ij1 import (
+    image_plus,
+    maximum_finder as mf,
+    plugin_filter_runner,
+    polygon_filler,
+    roi as roi_module,
+    wand as wand_module,
+)
+from pyfiji.ij1.roi import Roi
 
 REF = fms.read_reference()
 PLANES = {name: fms.BUILDERS[name]() for name in fms.SPECIMENS}
@@ -108,7 +113,7 @@ def test_the_sweep_still_covers_every_factor_it_was_built_to_separate():
     for f in factors:
         buckets = {}
         for r in sweep:
-            key = tuple(r[g] for g in ("specimen",) + factors if g != f)
+            key = tuple(r[g] for g in ("specimen", *factors) if g != f)
             buckets.setdefault(key, set()).add(
                 tuple(r[c] for c in ("out_md5", "nonzero", "npoints", "coords_md5")))
         if not any(len(v) > 1 for v in buckets.values()):

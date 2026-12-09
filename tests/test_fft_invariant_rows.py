@@ -44,13 +44,21 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                             # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import executer, fft, fft_custom_filter, fft_filter     # noqa: E402
-from pyfiji.ij1 import fft_math, fht, image_processor, macro            # noqa: E402
-from pyfiji.ij1.image_plus import GRAY8, GRAY32, ImagePlus              # noqa: E402
-from pyfiji.ij1.ij import IJ                                            # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                     # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    fft,
+    fft_custom_filter,
+    fft_filter,
+    fft_math,
+    fht,
+    image_processor,
+    macro,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import GRAY8, GRAY32, ImagePlus
+from pyfiji.ij1.window_manager import WindowManager
 
 IJ1 = pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src" / "ImageJ-1.54p"
 FHT_JAVA = (IJ1 / "ij" / "process" / "FHT.java").read_text(encoding="utf-8")

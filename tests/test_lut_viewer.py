@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import pathlib
 import sys
-import tempfile
 
 import numpy as np
 import pytest
@@ -33,13 +32,13 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                       # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import executer, image_plus, lut_viewer, lut_window, macro   # noqa: E402
-from pyfiji.ij1.ij import IJ                                      # noqa: E402
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus     # noqa: E402
-from pyfiji.ij1.lut import Lut                                    # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager               # noqa: E402
+from pyfiji.ij1 import executer, image_plus, lut_viewer, lut_window, macro
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
+from pyfiji.ij1.lut import Lut
+from pyfiji.ij1.window_manager import WindowManager
 
 LABEL = "Show LUT"
 
@@ -299,7 +298,7 @@ def test_the_window_refuses_rather_than_keeping_the_picture_when_there_is_no_scr
     """
     lut_window.show_listener = None
     picture = ImagePlus("p", np.zeros((1, 1, 1, 2, 2), np.uint8), GRAY8)
-    with pytest.raises(RuntimeError, match="lut_window.show_listener is unset"):
+    with pytest.raises(RuntimeError, match=r"lut_window.show_listener is unset"):
         lut_window.open_window(picture, None)
 
 

@@ -31,15 +31,13 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.appearance_options import AppearanceOptions
 from pyfiji.ij1.arrow_tool_options import ArrowToolOptions
-from pyfiji.ij1.image_plus import GRAY16, ImagePlus
+from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.point_tool_options import PointToolOptions
 from pyfiji.ij1.proxy_settings import ProxySettings
 from pyfiji.ij1.rect_tool_options import RectToolOptions
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.startup import Startup
 from pyfiji.ij1.wand_tool_options import WandToolOptions
 from pyfiji.ij1.window_manager import WindowManager
-
 
 NO_BOXES = " "
 

@@ -31,15 +31,25 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import filters_survey as fs                                          # noqa: E402
+import filters_survey as fs
 
-from pyfiji.ij1 import byte_processor, color_processor, executer      # noqa: E402
-from pyfiji.ij1 import filters, float_processor, fonts, image_plus   # noqa: E402
-from pyfiji.ij1 import image_processor, macro, plugin_filter, prefs  # noqa: E402
-from pyfiji.ij1 import short_processor                               # noqa: E402
-from pyfiji.ij1.ij import IJ                                         # noqa: E402
-from pyfiji.ij1.image_processor import Plane                         # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    byte_processor,
+    color_processor,
+    executer,
+    filters,
+    float_processor,
+    fonts,
+    image_plus,
+    image_processor,
+    macro,
+    plugin_filter,
+    prefs,
+    short_processor,
+)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_processor import Plane
+from pyfiji.ij1.shortfall import NotTranscribed
 
 REF = fs.read_reference()
 ENV = fs.read_env()
@@ -441,7 +451,7 @@ def test_a_line_selection_makes_all_six_rows_filter_the_whole_image():
     """
     by_key = {(r["group"], r["arg"], r["specimen"], r["roi"]): r for r in REF}
     checked = 0
-    for arg in tuple(fs.ARGUMENTS) + (fs.UNKNOWN_ARGUMENT,):
+    for arg in (*tuple(fs.ARGUMENTS), fs.UNKNOWN_ARGUMENT):
         for name in fs.ROI_SPECIMENS:
             whole = by_key[("row", arg, name, "-")]
             reset = by_key[("noroi", arg, name, "inner")]
@@ -520,8 +530,7 @@ def test_the_snapshot_a_runner_hands_this_filter_equals_the_pixels_it_is_given()
     is no snapshot at all and `_copy_mode` returns `None`, which is the ordinary case and
     the one every row of `filters-reference.tsv` was measured in.
     """
-    from pyfiji.ij1 import image_plus, roi as roi_module
-    from pyfiji.ij1 import plugin_filter_runner as pfr
+    from pyfiji.ij1 import image_plus, plugin_filter_runner as pfr, roi as roi_module
     from pyfiji.ij1.window_manager import WindowManager
 
     pixels = fs.build("plain8")

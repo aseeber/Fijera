@@ -35,7 +35,6 @@ not unpacked — `tests/test_macros_rows.py`'s `needs_tree` idiom, and for its r
 """
 from __future__ import annotations
 
-import io
 import pathlib
 import re
 import sys
@@ -45,11 +44,11 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import command_survey as cs                                    # noqa: E402
+import command_survey as cs
 
-from pyfiji.ij1 import compiler, executer, generic_dialog, macro, prefs   # noqa: E402
-from pyfiji.ij1.ij import FONT10, IJ                           # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
+from pyfiji.ij1 import compiler, executer, generic_dialog, macro, prefs
+from pyfiji.ij1.ij import FONT10, IJ
+from pyfiji.ij1.shortfall import NotTranscribed
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -257,7 +256,7 @@ def test_this_row_is_the_second_of_the_two_three_argument_open_dialog_sites():
     the interpreter. So the arity decides the *outcome* and not the clock, which is the half
     of #320's reading a single pair could not show.
     """
-    source = io.open(ROOT / "tests" / "test_macros_rows.py", encoding="utf-8").read()
+    source = open(ROOT / "tests" / "test_macros_rows.py", encoding="utf-8").read()
     assert '[("Compiler", 219), ("MacroInstaller", 387)]' in source
     assert "assert len(sites) == 15" in source
     three_arg = (EFFECTS[EDIT], EFFECTS["Install..."])
@@ -284,7 +283,7 @@ def test_the_chooser_is_what_separates_this_classs_own_two_cells():
 def test_the_open_dialog_at_line_219_is_the_one_edit_reaches():
     """The site the split names is inside `open`, which `edit` is the only row-reachable
     caller of. Asserted against the pinned source so a renumbering is a failure here."""
-    java = io.open(IJ1 / "plugin" / "Compiler.java", encoding="utf-8").read().splitlines()
+    java = open(IJ1 / "plugin" / "Compiler.java", encoding="utf-8").read().splitlines()
     assert "new OpenDialog(msg, dir, name)" in java[218]
     assert "boolean open(String path, String msg)" in java[213]
 
@@ -338,7 +337,7 @@ def test_the_teams_preference_file_has_no_javac_line():
     own default written straight back out — `BINARY_COUNT`'s 1 exactly. Derived so that a
     fixture gaining the line is a failure rather than a silent change of meaning.
     """
-    fixture = io.open(DOCS / "ij-prefs-fixture.txt", encoding="utf-8").read()
+    fixture = open(DOCS / "ij-prefs-fixture.txt", encoding="utf-8").read()
     assert "javac" not in fixture
     prefs.load(DOCS / "ij-prefs-fixture.txt")
     assert prefs.get(prefs.JAVAC_TARGET) == 8.0
@@ -805,7 +804,7 @@ def test_get_class_path_refuses_on_the_property_table():
 
     assert system_properties.get_property("java.class.path") is None
     assert system_properties.get_property("python.path") is not None
-    with pytest.raises(NotTranscribed, match="java.class.path"):
+    with pytest.raises(NotTranscribed, match=r"java.class.path"):
         compiler.Compiler().get_class_path("C:\\x\\Foo.java")
 
 
@@ -817,7 +816,7 @@ def test_get_class_path_refuses_on_the_property_table():
 def test_the_info_message_is_ij1s_string_character_for_character():
     """Including the `" \\n"` blank line, which is why the message is one `addMessage` and not
     four — and therefore why the row stops where it does."""
-    java = io.open(IJ1 / "plugin" / "Compiler.java", encoding="utf-8").read()
+    java = open(IJ1 / "plugin" / "Compiler.java", encoding="utf-8").read()
     body = java.split('private static final String info = ', 1)[1].split(";", 1)[0]
     literal = "".join(part.split('"')[1] for part in body.split("+") if '"' in part)
     assert literal.replace("\\n", "\n") == compiler.INFO
@@ -827,7 +826,7 @@ def test_the_info_message_is_ij1s_string_character_for_character():
 @needs_tree
 def test_the_extension_gates_are_the_two_lists_ij1_tests():
     """`:226` and `:230`, read off the source rather than trusted from the module."""
-    java = io.open(IJ1 / "plugin" / "Compiler.java", encoding="utf-8").read()
+    java = open(IJ1 / "plugin" / "Compiler.java", encoding="utf-8").read()
     for ext in compiler.COMPILE_EXTENSIONS:
         assert 'lcName.endsWith("' + ext + '")' in java
     for ext in compiler.EDIT_EXTENSIONS:
@@ -843,7 +842,7 @@ def test_the_extension_gates_are_the_two_lists_ij1_tests():
 
 @needs_tree
 def test_the_target_key_is_the_string_ij1_spells():
-    java = io.open(IJ1 / "plugin" / "Compiler.java", encoding="utf-8").read()
+    java = open(IJ1 / "plugin" / "Compiler.java", encoding="utf-8").read()
     assert 'TARGET_KEY = "javac.target"' in java
     assert prefs.JAVAC_TARGET.name == "." + "javac.target"
     assert 'Prefs.get(TARGET_KEY, 8)' in java
@@ -858,7 +857,7 @@ def test_java_version_has_five_other_call_sites_so_a_general_one_is_not_this_tic
     """
     callers = {}
     for path in IJ1.rglob("*.java"):
-        text = io.open(path, encoding="utf-8", errors="replace").read()
+        text = open(path, encoding="utf-8", errors="replace").read()
         hits = text.count("IJ.javaVersion()")
         if hits:
             callers[path.name] = hits

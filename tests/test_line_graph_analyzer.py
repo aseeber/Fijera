@@ -24,7 +24,6 @@ say why rather than being removed.
 """
 from __future__ import annotations
 
-import io
 import math
 import pathlib
 import sys
@@ -33,12 +32,14 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import line_graph_survey as lgs                                      # noqa: E402
+import line_graph_survey as lgs
 
-from pyfiji.ij1 import executer, plugin_filter                       # noqa: E402
-from pyfiji.ij1 import line_graph_analyzer as lga                    # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus, NO_THRESHOLD            # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    executer,
+    line_graph_analyzer as lga,
+    plugin_filter,
+)
+from pyfiji.ij1.image_plus import NO_THRESHOLD, ImagePlus
 
 REFERENCE = lgs.read_reference()
 ENV = lgs.read_env()
@@ -48,11 +49,11 @@ PROPS = (pathlib.Path(__file__).resolve().parent.parent / "src" / "pyfiji" / "ij
          "IJ_Props.txt")
 
 ROW_KEYS = [(r["case"], r["series"]) for r in REFERENCE]
-ROWS = {k: r for k, r in zip(ROW_KEYS, REFERENCE)}
+ROWS = {k: r for k, r in zip(ROW_KEYS, REFERENCE, strict=False)}
 
 
 def java_lines():
-    return io.open(JAVA, encoding="utf-8", newline="").read().splitlines()
+    return open(JAVA, encoding="utf-8", newline="").read().splitlines()
 
 
 # --------------------------------------------------- 1. against the committed reference
@@ -538,7 +539,7 @@ def test_nothing_in_the_class_reports_progress():
 # ------------------------------------------------------------------------ 4. against the menu
 def test_the_row_is_registered_at_the_props_entry_this_module_names():
     """`IJ_Props.txt:360`, and the label the menu bar draws."""
-    line = io.open(PROPS, encoding="utf-8", newline="").read().splitlines()[359]
+    line = open(PROPS, encoding="utf-8", newline="").read().splitlines()[359]
     assert line == 'tools03="Analyze Line Graph",ij.plugin.filter.LineGraphAnalyzer'
     assert lga.MENU_ROWS == {"Analyze Line Graph": ""}
     assert lga.MENU_COMMAND is lga.LineGraphAnalyzer
@@ -589,5 +590,5 @@ def test_a_click_traces_the_whole_graph_and_then_refuses_at_the_plot(monkeypatch
 
 def test_the_refusal_is_authored_once():
     """`B30-1` retired the last `raise NotTranscribed` in `line_graph_analyzer.py`."""
-    source = io.open(pathlib.Path(lga.__file__), encoding="utf-8", newline="").read()
+    source = open(pathlib.Path(lga.__file__), encoding="utf-8", newline="").read()
     assert source.count("raise NotTranscribed") == 0

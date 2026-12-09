@@ -40,7 +40,7 @@ def test_off_screen_x2_is_floor_plus_half_not_bankers_rounding():
 def test_adjust_source_rect_adds_the_pixel_that_closes_the_seam():
     """100 px of canvas at 3x needs 34 source pixels, not 33: 33*3 == 99 leaves
     a 1 px strip down the right edge unpainted."""
-    x, y, w, h = ic.adjust_source_rect(3.0, 500, 500, 100, 100, 1000, 1000)
+    _x, _y, w, h = ic.adjust_source_rect(3.0, 500, 500, 100, 100, 1000, 1000)
     assert (w, h) == (34, 34)
     assert w * 3.0 >= 100
     assert int(math.floor(100 / 3.0 + 0.5)) == 33      # the uncorrected value
@@ -244,7 +244,6 @@ def test_the_hand_tool_is_the_one_tool_that_never_long_clicks():
 # ---- what the mutation pass found missing (#104) ----
 
 import csv
-import io
 import pathlib
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
@@ -257,7 +256,7 @@ def _reference():
     end in a space, and that space is the only thing separating `Edit ▸ Selection ▸
     Properties... ` from `Image ▸ Properties...`.
     """
-    with io.open(WAYFINDER / "roi-popup.tsv", encoding="utf-8", newline="") as fh:
+    with open(WAYFINDER / "roi-popup.tsv", encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh, delimiter="\t"))
 
 

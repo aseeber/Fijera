@@ -34,11 +34,17 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import convolver_survey as cs                                        # noqa: E402
+import convolver_survey as cs
 
-from pyfiji.ij1 import convolver, generic_dialog, image_plus, image_processor  # noqa: E402
-from pyfiji.ij1 import executer, macro, plugin_filter                # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1 import (
+    convolver,
+    executer,
+    generic_dialog,
+    image_plus,
+    image_processor,
+    macro,
+    plugin_filter,
+)
 
 REF = cs.read_reference()
 ENV = cs.read_env()
@@ -380,7 +386,7 @@ def test_a_convolution_inside_a_selection_reads_pixels_outside_it():
 
     plane = _plane("ramp32")
     pixels = np.array(plane.pixels, copy=True)
-    x, y, w, h = roi
+    x, y, _w, h = roi
     outside = (y - 1, x)                       # one row above the selection
     assert not (y <= outside[0] < y + h)
     pixels[outside] = np.float32(999.0)
@@ -629,7 +635,7 @@ def test_the_one_row_is_registered_built_and_out_of_the_queue():
     assert not hasattr(convolver, "BUILT_LABELS")
     assert tuple(convolver.MENU_ROWS) == ("Convolve...",)
     assert "Convolve..." not in executer.MECHANISM_GAPS
-    factory, arg = executer.COMMANDS["Convolve..."]
+    factory, _arg = executer.COMMANDS["Convolve..."]
     assert factory is convolver.Convolver
     assert executer.is_built(factory, "Convolve...")
 

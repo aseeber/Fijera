@@ -85,16 +85,20 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import command_survey as cs                                        # noqa: E402
-import fiji_rows                                                   # noqa: E402
+import command_survey as cs
+import fiji_rows
 
-from pyfiji.ij1 import composite_image, executer, image_window      # noqa: E402
-from pyfiji.ij1 import opener, url_opener                           # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed               # noqa: E402
-from pyfiji.ij1 import image_plus as image_plus_module              # noqa: E402
-from pyfiji.ij1.image_plus import ImagePlus                         # noqa: E402
-from pyfiji.ij1.lut import Lut, grayscale                           # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager                 # noqa: E402
+from pyfiji.ij1 import (
+    composite_image,
+    executer,
+    image_plus as image_plus_module,
+    image_window,
+    opener,
+    url_opener,
+)
+from pyfiji.ij1.image_plus import ImagePlus
+from pyfiji.ij1.lut import Lut, grayscale
+from pyfiji.ij1.window_manager import WindowManager
 
 #: The five that open, in the order #52's own §3 table lists them. `HeLa Cells (48-bit RGB)`
 #: is the sixth and is handled apart, because its overlay stops the open — see the module
@@ -121,7 +125,7 @@ def cached_six(cached_sample):
     which `Spindly-GFP.zip` alone is 34, so re-digesting them per test would be most of the
     suite's runtime.
     """
-    return [cached_sample(label) for label in FIVE + [HELA]]
+    return [cached_sample(label) for label in [*FIVE, HELA]]
 
 
 @pytest.fixture
@@ -192,7 +196,7 @@ def test_the_whole_cell_matches_fijis_own(ran):
     assert cs.observable(keys) == controlled
 
 
-@pytest.mark.parametrize("label", FIVE + [HELA])
+@pytest.mark.parametrize("label", [*FIVE, HELA])
 def test_every_key_of_every_cell_is_one_the_serialiser_produces(label):
     """The precondition for the test above — that nothing raises `Unmeasured`.
 
@@ -204,7 +208,7 @@ def test_every_key_of_every_cell_is_one_the_serialiser_produces(label):
         assert keys <= cs.PRODUCED, sorted(keys - cs.PRODUCED)
 
 
-@pytest.mark.parametrize("label", FIVE + [HELA])
+@pytest.mark.parametrize("label", [*FIVE, HELA])
 def test_both_recorded_cells_are_identical_which_is_fijis_property_not_ours(label):
     """The tier, read off the reference and never derived from PyFiji. See ADR 0014.
 
@@ -782,7 +786,7 @@ def test_every_key_of_helas_cell_is_asserted_or_named(cached_six):
     assert len(keys) == 23
     # And the nine really are compared, not merely listed here: the same call the test above
     # makes, over the same seam.
-    imp, header = _hela_read()
+    imp, _header = _hela_read()
     assert cs.stack_digest(imp) == cell["img.px"]
 
 

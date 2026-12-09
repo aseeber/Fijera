@@ -28,8 +28,8 @@ import pytest
 from pyfiji.ij1 import executer, opener, prefs, progress_bar
 from pyfiji.ij1.executer import Executer
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import GRAY8, ImagePlus
 from pyfiji.ij1.shortfall import NotTranscribed
-from pyfiji.ij1.image_plus import GRAY8, GRAY16, ImagePlus
 from pyfiji.ij1.undo import NOTHING, Undo
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -475,7 +475,7 @@ def test_a_real_conversion_off_the_thread_reports_progress_and_finishes():
     is free — and it is asserted on the recorded lists rather than on timing, so it
     cannot flake.
     """
-    from pyfiji.ij1.converter import Converter                     # noqa: F401
+    from pyfiji.ij1.converter import Converter  # noqa: F401
 
     imp = gray16(n_slices=40)
     WindowManager.set_current_image(imp)

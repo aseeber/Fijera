@@ -17,19 +17,33 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 
-import tiff_writer_survey as survey                                # noqa: E402
+import tiff_writer_survey as survey
 
-from pyfiji.ij1 import (executer, file_info as fi_mod, file_saver, image_writer,
-                        plugin_filter, prefs, tiff_encoder, writer)
+from pyfiji.ij1 import (
+    executer,
+    file_info as fi_mod,
+    file_saver,
+    image_writer,
+    plugin_filter,
+    prefs,
+    tiff_encoder,
+    writer,
+)
 from pyfiji.ij1.calibration import Calibration, sanitize_unit
 from pyfiji.ij1.file_saver import FileSaver, _int_or_double, int2hex
+
 # `_hashtable_order` and `_java_string_hash` moved to `image_plus` with #94, which needed
 # `getPropertiesAsArray` for `createImagePlus` — the method is `ImagePlus`'s in ij1 and now
 # here too. `file_saver` calls `imp.properties_as_array()`.
-from pyfiji.ij1.image_plus import _java_string_hash, hashtable_order as _hashtable_order
-from pyfiji.ij1.shortfall import NotTranscribed
-from pyfiji.ij1.image_plus import COLOR_RGB, ImagePlus, java_double_string
+from pyfiji.ij1.image_plus import (
+    COLOR_RGB,
+    ImagePlus,
+    _java_string_hash,
+    hashtable_order as _hashtable_order,
+    java_double_string,
+)
 from pyfiji.ij1.lut import Lut, grayscale, inverting
+from pyfiji.ij1.shortfall import NotTranscribed
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 
@@ -467,7 +481,7 @@ def test_write_raises_for_a_missing_or_mis_shaped_pixel_array():
     """`:273-276`, both `IOException` guards — `OSError` here, inside `FileSaver`'s net."""
     fi = _image().get_file_info()
     fi.pixels = None
-    with pytest.raises(OSError, match="fi.pixels==null"):
+    with pytest.raises(OSError, match=r"fi.pixels==null"):
         image_writer.write(io.BytesIO(), fi)
     fi = _image().get_file_info()
     fi.n_images = 3
@@ -550,9 +564,9 @@ def test_the_no_argument_arm_reaches_the_chooser_and_the_dispatch_is_still_built
     single-image and the stack door are driven, because `:90-93`'s dispatch sits **below**
     the chooser and a guard that moved above it would make one of them silent.
     """
-    with pytest.raises(NotTranscribed, match="ui/save_dialog.install"):
+    with pytest.raises(NotTranscribed, match=r"ui/save_dialog.install"):
         FileSaver(_image()).save_as_tiff()
-    with pytest.raises(NotTranscribed, match="ui/save_dialog.install"):
+    with pytest.raises(NotTranscribed, match=r"ui/save_dialog.install"):
         FileSaver(_image(n=3)).save_as_tiff()
 
 
@@ -769,7 +783,7 @@ def test_the_writers_tiff_arm_reaches_the_dialog_and_not_an_attribute_error():
     """
     w = writer.Writer("tiff")
     w.imp = _image()
-    with pytest.raises(NotTranscribed, match="ui/save_dialog.install"):
+    with pytest.raises(NotTranscribed, match=r"ui/save_dialog.install"):
         w.run(None)
 
 

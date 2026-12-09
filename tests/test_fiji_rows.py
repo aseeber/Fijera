@@ -17,8 +17,6 @@ from __future__ import annotations
 
 import pathlib
 
-import pytest
-
 import fiji_rows
 
 from pyfiji.ij1 import executer, menus, prefs
@@ -212,7 +210,7 @@ def test_no_install_skips_and_says_which_tier(monkeypatch, tmp_path):
     caught = None
     try:
         fiji_rows.needs_install()
-    except BaseException as e:                                     # noqa: BLE001
+    except BaseException as e:
         caught = e
     assert caught is not None, "an absent install has to stop the test"
     assert type(caught).__name__ == "Skipped"

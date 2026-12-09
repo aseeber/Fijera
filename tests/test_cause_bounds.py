@@ -45,13 +45,13 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
-import cause_bounds as cb                                          # noqa: E402
-import cell_reproducibility as cr                                  # noqa: E402
-import interlaunch                                                 # noqa: E402
-import outside_jvm as oj                                           # noqa: E402
-import sampled_cells as sc                                         # noqa: E402
-import settle_and_sweep as ss                                      # noqa: E402
-import write_census                                                # noqa: E402
+import cause_bounds as cb
+import cell_reproducibility as cr
+import interlaunch
+import outside_jvm as oj
+import sampled_cells as sc
+import settle_and_sweep as ss
+import write_census
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -252,7 +252,7 @@ def test_latency_alone_does_not_separate_a_fetch_and_bytes_per_ms_does_part_way(
     assert int(a["Nile Bend"]["ms"]) > int(a["URL..."]["ms"])
     aggregate, above, below = cb.throughput()
     assert len(above) + len(below) == 36
-    assert [label for _rate, label in above][0] == "Malaria Sporozoites (9.2MB)"
+    assert next(label for _rate, label in above) == "Malaria Sporozoites (9.2MB)"
     assert all(rate > aggregate for rate, _l in above)
     assert all(rate <= aggregate for rate, _l in below)
 
@@ -317,8 +317,8 @@ def test_keeps_fires_when_a_predicate_drops_its_own_control(derived_follows, bou
 
 def test_stale_fires_when_the_predicate_grows_to_cover_an_exempt_row(derived_follows, bounds):
     race = next(b for b in bounds if b.cause == "a race in the harness")
-    race.candidates = sorted(race.candidates + ["*Tile"])
-    race.kept = sorted(race.kept + ["*Tile"])
+    race.candidates = sorted([*race.candidates, "*Tile"])
+    race.kept = sorted([*race.kept, "*Tile"])
     assert tags(derived_follows(bounds), bounds) == {"stale"}
 
 

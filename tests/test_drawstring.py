@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import csv
 import pathlib
-import re
 import sys
 
 import numpy as np
@@ -47,10 +46,15 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "src"))
 
-import glyph_pixels_survey as gps                                     # noqa: E402
-from pyfiji.ij1 import blitter, fonts, shortfall                      # noqa: E402
-from pyfiji.ij1 import image_processor as IP                          # noqa: E402
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16            # noqa: E402
+import glyph_pixels_survey as gps
+
+from pyfiji.ij1 import (
+    blitter,
+    fonts,
+    image_processor as IP,
+    shortfall,
+)
+from pyfiji.ij1.image_plus import GRAY8, GRAY16
 
 ATLAS = ROOT / "src" / "pyfiji" / "ij1" / "glyph_pixels.txt"
 BLEND = ROOT / "src" / "pyfiji" / "ij1" / "text_blend.txt"
@@ -215,7 +219,7 @@ def test_the_domain_is_narrower_than_its_two_siblings_and_the_edge_refuses():
         assert fonts.advances(size) is not None, "the sibling table should have it"
         assert fonts.glyph_pixels(size) is None
         plane = IP.Plane(np.full((40, 80), 255, np.uint8), GRAY8, 0.0, 255.0, None)
-        with pytest.raises(shortfall.NotTranscribed, match="glyph_pixels.txt"):
+        with pytest.raises(shortfall.NotTranscribed, match=r"glyph_pixels.txt"):
             IP.draw_string(plane, "1", 10, 30, size, "PLAIN", True)
 
 
@@ -307,7 +311,7 @@ def test_the_antialiased_arm_refuses_an_unmeasured_ink_and_names_the_asset():
     plane = IP.Plane(np.full((60, 200), 255, np.uint8), GRAY8, 0.0, 255.0, None)
     for ink in ((0, 0, 0), (255, 255, 255)):
         IP.draw_string(plane, "12", 20, 40, 12, "PLAIN", True, ink)
-    with pytest.raises(shortfall.NotTranscribed, match="text_blend.txt"):
+    with pytest.raises(shortfall.NotTranscribed, match=r"text_blend.txt"):
         IP.draw_string(plane, "12", 20, 40, 12, "PLAIN", True, (128, 128, 128))
 
 

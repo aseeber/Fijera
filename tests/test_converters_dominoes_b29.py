@@ -8,7 +8,6 @@ listeners (`image_plus.show_listener`, `WindowManager`, `ResultsTable`), and con
 """
 from __future__ import annotations
 
-import hashlib
 import math
 import os
 import pathlib
@@ -21,26 +20,32 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-import calibrate_survey as cal                                  # noqa: E402
-import fractal_box_counter_survey as fs                         # noqa: E402
+import calibrate_survey as cal
+import fractal_box_counter_survey as fs
 
-from pyfiji.ij1 import (analyzer, composite_image,              # noqa: E402
-                        fractal_box_counter as fbc, image_plus,
-                        image_stack, lut as lut_mod, macro, plot as plot_mod,
-                        plot_window, prefs, rgb_stack_merge as rgbm,
-                        type_converter)
-from pyfiji.ij1.converter import Converter                      # noqa: E402
-from pyfiji.ij1.ij import IJ                                    # noqa: E402
-from pyfiji.ij1.image_converter import (ImageConverter,         # noqa: E402
-                                        UnsupportedConversion)
-from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8,  # noqa: E402
-                                   GRAY16, GRAY32, ImagePlus)
-from pyfiji.ij1.lut import Lut                                  # noqa: E402
-from pyfiji.ij1.roi import Roi                                  # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                 # noqa: E402
-from pyfiji.ij1.stack_converter import StackConverter           # noqa: E402
-from pyfiji.ij1.undo import NOTHING, Undo                       # noqa: E402
-from pyfiji.ij1.window_manager import WindowManager             # noqa: E402
+from pyfiji.ij1 import (
+    analyzer,
+    composite_image,
+    fractal_box_counter as fbc,
+    image_plus,
+    image_stack,
+    lut as lut_mod,
+    macro,
+    plot as plot_mod,
+    plot_window,
+    prefs,
+    rgb_stack_merge as rgbm,
+    type_converter,
+)
+from pyfiji.ij1.converter import Converter
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_converter import ImageConverter
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY32, ImagePlus
+from pyfiji.ij1.lut import Lut
+from pyfiji.ij1.roi import Roi
+from pyfiji.ij1.stack_converter import StackConverter
+from pyfiji.ij1.undo import NOTHING, Undo
+from pyfiji.ij1.window_manager import WindowManager
 
 
 @pytest.fixture(autouse=True)

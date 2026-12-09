@@ -68,7 +68,7 @@ def test_label_objects_3d_connectivities_and_u_shape():
     lbl2d_4, n2d_4 = analysis3d.label_objects_3d(mask2d, connectivity=6)
     assert lbl2d_4.shape == (3, 3)
     assert n2d_4 == 3
-    lbl2d_8, n2d_8 = analysis3d.label_objects_3d(mask2d, connectivity=26)
+    _lbl2d_8, n2d_8 = analysis3d.label_objects_3d(mask2d, connectivity=26)
     assert n2d_8 == 1
 
     # 3D diagonal pair: body-diagonal (0,0,0) and (1,1,1) -> only 26-connected
@@ -381,7 +381,7 @@ def test_public_api_wrappers_end_to_end():
     edt = api.distance_transform_3d(imp_mask)
     assert edt.dtype == np.float32 and edt.shape == mask.shape
 
-    ws_labels, n_ws = api.watershed_3d(imp_mask, min_distance=2.0)
+    _ws_labels, n_ws = api.watershed_3d(imp_mask, min_distance=2.0)
     assert n_ws == 2
 
     labels_out, rows = api.analyze_objects_3d(
