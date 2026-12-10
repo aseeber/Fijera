@@ -1,6 +1,6 @@
 # PyFiji Real-World ImageJ (`.ijm`) Macro Corpus & Benchmarks
 
-`benchmarks/macro_corpus.py` exercises **240 realistic community bioimaging macros** written in
+`benchmarks/macro_corpus.py` exercises **240 realistic in-repo regression bioimaging macros** written in
 ImageJ's macro language (`.ijm`) against deterministically generated synthetic microscopy images
 in temporary directories (no binary fixtures committed to git, no GUI windows opened, isolated prefs).
 `benchmarks/api_bench.py` complements the macro corpus with a pure display-free (zero `PySide6`)
@@ -336,7 +336,7 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
 
 ## IJ1 Macro Engine Bugs Fixed From This Corpus
 
-Probing community macro idioms against headless ImageJ 1.54p uncovered two genuine Windows/POSIX
+Probing these macro idioms against headless ImageJ 1.54p uncovered two genuine Windows/POSIX
 parity bugs in `src/pyfiji/ij1/macro_builtins_array_table.py`, both fixed with unit tests in
 `tests/test_macro_corpus.py`:
 

@@ -1,4 +1,4 @@
-"""Real-world 240-macro ImageJ (.ijm) community corpus & benchmark harness.
+"""Real-world 240-macro ImageJ (.ijm) in-repo regression corpus & benchmark harness.
 
 Runs 240 realistic bioimaging workflows written in ImageJ's macro language (.ijm)
 against deterministically generated synthetic microscopy images in temporary
@@ -625,7 +625,7 @@ class MacroRunResult:
     workdir: pathlib.Path | None = None
 
 
-# ===================================================================== 50 realistic community macros
+# ============================================================== 50 realistic in-repo regression macros
 
 def _setup_01(d: pathlib.Path) -> None:
     arr = _synth_blobs(seed=101, n=18, size=160, rings=2, pairs=3, noise=4.0, gradient=22.0)
