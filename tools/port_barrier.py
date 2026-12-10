@@ -4168,7 +4168,8 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 # Batch 2026-12-06 (B39): `MODULES` 367 -> 373 (+6: `ext/morphology3d`, `ext/spectral`, `ext/stitching`, `ext/filaments`, `ext/segmentation`, `ext/pipeline`); `REFUSING_DEFS` flat at 90; `WHOLE_BODY_REFUSALS` flat at 11; barrier census unchanged at 1161/1796/10 (2967).
 # Batch 2026-12-07 (B40): `MODULES` 373 -> 378 (+5: `ext/optical_flow`, `ext/smlm`, `ext/profiling`, `ext/volumes`, `ext/denoise`); `REFUSING_DEFS` flat at 90; `WHOLE_BODY_REFUSALS` flat at 11; barrier census unchanged at 1161/1796/10 (2967).
 # Batch 2026-12-07 (B41): `MODULES` 378 -> 383 (+5: `ext/timeseries`, `ext/pathology`, `ext/morphometry`, `ext/classify`, `ext/fourier`); `REFUSING_DEFS` flat at 90; `WHOLE_BODY_REFUSALS` flat at 11; barrier census unchanged at 1161/1796/10 (2967).
-MODULES = 383               # .py files under src/pyfiji that parse
+# Batch 2026-12-10 (W6): `MODULES` 383 -> 384 (+1: `ext/doctor` in W6-5); `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` flat at 87 and 9.
+MODULES = 384               # .py files under src/pyfiji that parse
 # Batch 2026-12-04 (B33): `REFUSING_DEFS` 264 -> 248 (-16 net across B33-1..4); `WHOLE_BODY_REFUSALS` 49 -> 40; barrier census 1077/1600/7 (2684) -> 1082/1611/7 (2700).
 # Batch 2026-12-05 (B34): `REFUSING_DEFS` 248 -> 212 (-36 net across B34-1..4); `WHOLE_BODY_REFUSALS` 40 -> 32; barrier census 1082/1611/7 (2700) -> 1136/1651/7 (2794).
 # Batch 2026-12-05 (B35): `MODULES` 350 -> 354; `REFUSING_DEFS` 212 -> 139 (-73 net across B35-1..4); `WHOLE_BODY_REFUSALS` 32 -> 20; barrier census 1136/1651/7 (2794) -> 1174/1663/7 (2844).

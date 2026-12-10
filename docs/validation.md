@@ -17,7 +17,7 @@ The figures below are a **snapshot at v0.5.0 (December 2026)**. The commands nex
 
 | Check | Result | Re-run with |
 | --- | --- | --- |
-| Live ImageJ 1.x menu surface (`command_survey`) | 423 of 527 drawn rows run (425 registered); 0 remaining `MECHANISM_GAPS`; 90 refusing `def`s across 383 modules | `python tools/command_survey.py --pane pyfiji` |
+| Live ImageJ 1.x menu surface (`command_survey`) | 423 of 527 drawn rows run (425 registered); 0 remaining `MECHANISM_GAPS`; 87 refusing `def`s across 384 modules | `python tools/command_survey.py --pane pyfiji` |
 | Ten end-to-end user workflows ([`workflows/`](../workflows/README.md)) | 248 of 249 graded steps pass (`0 wrong`, `0 error`); the single non-passing step is a deliberate refusal, not a failure | `python workflows/run.py` |
 | 240 in-repo regression ImageJ macros ([`benchmarks/`](../benchmarks/README.md)) | All 240 pass the corpus's own checks: expected counts and values, within stated tolerances | `python benchmarks/macro_corpus.py` |
 | Pure-IJ1 headless parity subset (`ij-1.54p.jar`) | 13 of those 240 macros (`5.4%`) also run headless in unmodified ImageJ 1.54p; all 83 numeric and string metrics match exactly | `python benchmarks/macro_corpus.py --compare-fiji` (needs a local Fiji install) |
