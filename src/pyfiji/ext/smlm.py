@@ -213,15 +213,39 @@ def _compute_crlb_uncertainty(
     sigma_x: float,
     sigma_y: float,
     pixel_size: float,
+    method: str = "lsq",
 ) -> float:
-    """Compute Thompson/Mortensen CRLB localization uncertainty in `pixel_size` units."""
+    """Compute the method-matched CRLB localization uncertainty in `pixel_size` units.
+
+    Two published 1D bounds are available, selected by `method` (pixel size `a = 1`,
+    pixel-integration-corrected variance `s_a^2 = sigma^2 + a^2/12`):
+
+    * `"mle"` — Mortensen, Churchman, Spudich & Flyvbjerg, *Nat. Methods* 7 (2010)
+      377-381, Eq. 5/24, the unweighted-Poisson maximum-likelihood bound::
+
+          var = (s_a^2 / N) * (16/9 + 8*pi*s_a^2*b / N)
+
+      The `16/9` prefactor makes this strictly larger than the least-squares bound
+      at `b = 0` (ratio `sqrt((16/9)*s_a^2 / (s_a^2 + 1/12))`).
+    * `"lsq"` / `"wlsq"` (default) — Thompson, Larson & Webb, *Biophys. J.* 82
+      (2002) 2775-2783, the least-squares bound::
+
+          var = (s_a^2 + 1/12) / N + 8*pi*s_a^4*b / N^2
+    """
     sigma_avg = 0.5 * (float(sigma_x) + float(sigma_y))
     sa2 = sigma_avg * sigma_avg + (1.0 / 12.0)
     n_phot = max(float(photons), 1e-6)
     b_phot = max(float(background), 0.0)
-    var_px = (sa2 + (1.0 / 12.0)) / n_phot + (
-        8.0 * math.pi * sa2 * sa2 * b_phot
-    ) / (n_phot * n_phot)
+    if str(method).strip().lower() == "mle":
+        # Mortensen et al. 2010, Eq. 5/24 (unweighted Poisson MLE).
+        var_px = (sa2 / n_phot) * (
+            (16.0 / 9.0) + (8.0 * math.pi * sa2 * b_phot) / n_phot
+        )
+    else:
+        # Thompson et al. 2002 (least-squares).
+        var_px = (sa2 + (1.0 / 12.0)) / n_phot + (
+            8.0 * math.pi * sa2 * sa2 * b_phot
+        ) / (n_phot * n_phot)
     return float(pixel_size) * math.sqrt(max(var_px, 0.0))
 
 
@@ -586,7 +610,27 @@ def fit_gaussian_emitter_2d(
             phot_patch, init_sig, method_norm, max_it
         )
 
-    uncertainty = _compute_crlb_uncertainty(photons, bg, sx, sy, px)
+    uncertainty = _compute_crlb_uncertainty(photons, bg, sx, sy, px, method=method_norm)
+
+    # Jacobian identifiability guard: a degenerate (flat or near-flat) patch leaves
+    # the 6-parameter model unidentifiable, so the converged Jacobian is singular and
+    # the CRLB above would report a spuriously small finite uncertainty.
+    yy_g, xx_g = np.mgrid[0:phot_patch.shape[0], 0:phot_patch.shape[1]].astype(np.float64)
+    yy, xx = yy_g.ravel(), xx_g.ravel()
+    theta = np.array(
+        [x0, y0, max(photons, 1e-6), max(bg, 0.0), max(sx, 1e-3), max(sy, 1e-3)],
+        dtype=np.float64,
+    )
+    _, jac = _eval_gaussian_and_jac(xx, yy, theta)
+    try:
+        # `J^T J` is the (Gauss-Newton) information matrix the CRLB inverts, so its
+        # conditioning - not that of `J` - is the identifiability measure here.
+        cond = float(np.linalg.cond(jac.T @ jac))
+    except np.linalg.LinAlgError:
+        cond = float("inf")
+    if not math.isfinite(cond) or cond > 1e12:
+        uncertainty = float("inf")
+
     peak_amp = photons / (2.0 * math.pi * sx * sy)
     bg_noise = math.sqrt(max(bg, 1.0))
     snr = peak_amp / bg_noise
