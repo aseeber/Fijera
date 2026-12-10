@@ -299,3 +299,180 @@ def test_diagnostic_and_version_flags_never_import_qt_widgets(argv):
         timeout=30,
     )
     assert proc.returncode == 0, f"argv={argv!r} stderr={proc.stderr!r} stdout={proc.stdout!r}"
+
+
+# --- `--doctor`: static .ijm compatibility preflight ---------------------------------
+
+CLEAN_MACRO = (
+    'run("Gaussian Blur...", "sigma=2");\n'
+    'run("Analyze Particles...", "size=0-Infinity display clear");\n'
+)
+
+MIXED_MACRO = (
+    '// run("TrackMate");\n'
+    'run("Bio-Formats Importer", "open=/data/cell.nd2 autoscale");\n'
+    'run("Bio-Formats Importer", "open=/data/slide.vsi");\n'
+    'run("TrackMate");\n'
+    '/* a block comment\n'
+    '   run("Labkit");\n'
+    '*/\n'
+    'open("/data/stack.ome.tif");\n'
+    'run("No Such Command Anywhere");\n'
+)
+
+
+def _by_line(report):
+    return {f["line"]: f for f in report["findings"]}
+
+
+def test_doctor_clean_macro_is_all_supported():
+    from pyfiji.ext import doctor
+
+    report = doctor.check_macro_text(CLEAN_MACRO, source="clean.ijm")
+
+    assert report["ok"] is True
+    assert report["source"] == "clean.ijm"
+    assert [f["status"] for f in report["findings"]] == ["supported", "supported"]
+    assert [f["target"] for f in report["findings"]] == [
+        "Gaussian Blur...", "Analyze Particles...",
+    ]
+    assert report["counts"] == {"supported": 2}
+
+
+def test_doctor_classifies_bioformats_plugins_and_formats():
+    from pyfiji.ext import doctor
+
+    report = doctor.check_macro_text(MIXED_MACRO, source="mixed.ijm")
+    rows = _by_line(report)
+
+    assert report["ok"] is False
+    # Line 1 is a `//` comment, so `run("TrackMate")` there is invisible; the real
+    # TrackMate call on line 4 is the only `fiji_jar_plugin` finding.
+    assert 1 not in rows
+    assert sorted(rows) == [2, 3, 4, 8, 9]
+
+    assert rows[2]["status"] == "bioformats_plugin"
+    assert "open(" in rows[2]["message"]
+    assert ".nd2" in rows[2]["message"]
+
+    assert rows[3]["status"] == "bioformats_plugin"
+    assert ".vsi" in rows[3]["message"]
+
+    assert rows[4]["status"] == "fiji_jar_plugin"
+    assert rows[4]["target"] == "TrackMate"
+    assert ".jar" in rows[4]["message"]
+
+    assert rows[8]["kind"] == "open"
+    assert rows[8]["extension"] == ".ome.tif"
+    assert rows[8]["status"] == "supported"
+
+    assert rows[9]["status"] == "unrecognized"
+    assert rows[9]["target"] == "No Such Command Anywhere"
+
+    assert report["counts"]["fiji_jar_plugin"] == 1
+
+
+def test_doctor_does_not_strip_double_slash_inside_a_string_literal():
+    from pyfiji.ext import doctor
+
+    report = doctor.check_macro_text('open("http://host/img.tif");\n')
+
+    assert [f["status"] for f in report["findings"]] == ["supported"]
+    assert report["findings"][0]["target"] == "http://host/img.tif"
+
+
+def test_doctor_never_mutates_the_command_registry():
+    from pyfiji.ext import doctor
+    from pyfiji.ij1 import executer
+
+    before = dict(executer.COMMANDS)
+    doctor.check_macro_text(MIXED_MACRO)
+
+    assert executer.COMMANDS == before
+    for name in doctor.BIOFORMATS_COMMANDS:
+        assert name not in executer.COMMANDS
+
+
+def test_doctor_refusal_rows_name_their_refusal_class():
+    from pyfiji.ext import doctor
+    from pyfiji.ij1 import executer
+
+    refused = [
+        label for label, row in executer.COMMANDS.items()
+        if isinstance(row[0], type) and issubclass(row[0], executer.REFUSALS)
+    ]
+    if not refused:
+        pytest.skip("no refusal rows registered in this build")
+    label = refused[0]
+    report = doctor.check_macro_text('run("' + label.strip() + '");\n')
+
+    assert report["findings"][0]["status"] == "refuses"
+    assert any(
+        cls.__name__ in report["findings"][0]["message"] for cls in executer.REFUSALS
+    )
+
+
+def test_doctor_check_macro_files_and_text_format(tmp_path):
+    from pyfiji.ext import doctor
+
+    one = tmp_path / "one.ijm"
+    one.write_text(MIXED_MACRO, encoding="utf-8")
+    report = doctor.check_macro_files([one])
+
+    assert report["ok"] is False
+    assert report["errors"] == []
+    assert len(report["files"]) == 1
+    assert report["counts"]["fiji_jar_plugin"] == 1
+    text = doctor.format_doctor_text(report, prog="fijera")
+    assert "TrackMate" in text
+    assert "summary:" in text
+    assert str(one) in text
+
+
+def test_doctor_cli_json_in_process(tmp_path, capsys):
+    macro = tmp_path / "clean.ijm"
+    macro.write_text(CLEAN_MACRO, encoding="utf-8")
+
+    rc = entry.main(["--no-prefs", "--doctor", str(macro), "--json"], prog="fijera")
+
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is True
+    assert payload["counts"] == {"supported": 2}
+    assert payload["files"][0]["findings"][0]["target"] == "Gaussian Blur..."
+
+
+def test_doctor_cli_missing_file_exits_1(tmp_path, capsys):
+    rc = entry.main(
+        ["--no-prefs", "--doctor", str(tmp_path / "nope.ijm")], prog="fijera"
+    )
+
+    captured = capsys.readouterr()
+    assert rc == 1
+    assert captured.out == ""
+    assert "fijera: error:" in captured.err
+
+
+def test_doctor_subprocess_never_imports_pyside6(tmp_path):
+    macro = tmp_path / "mixed.ijm"
+    macro.write_text(MIXED_MACRO, encoding="utf-8")
+    probe = (
+        "import sys\n"
+        "from pyfiji.__main__ import main\n"
+        "rc = main(['--no-prefs', '--doctor', " + repr(str(macro)) + "], prog='fijera')\n"
+        "qt = sorted(m for m in sys.modules if m.startswith('PySide6'))\n"
+        "assert not qt, qt\n"
+        "raise SystemExit(rc)\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        capture_output=True,
+        text=True,
+        timeout=180,
+        env=_worktree_env(),
+        cwd=str(REPO_ROOT),
+    )
+
+    assert proc.returncode == 0, proc.stderr
+    assert "TrackMate" in proc.stdout
+    assert "PLUGIN" in proc.stdout

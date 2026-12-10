@@ -55,6 +55,7 @@ PUBLIC_DISPLAY_FREE_MODULES = (
     "pyfiji",
     "pyfiji.api",
     "pyfiji.ext",
+    "pyfiji.ext.doctor",
     "pyfiji.ext.readers",
     "pyfiji.ext.writers",
     "pyfiji.ext.auto_threshold",
