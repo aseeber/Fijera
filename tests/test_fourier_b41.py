@@ -560,3 +560,58 @@ def test_imageplus_metadata_preservation_across_2d_filters():
     imp8 = ImagePlus("g8", ArrayPlanes(np.clip(plane, 0, 255)[None, None, None, :, :].astype(np.uint8)), image_type=GRAY8)
     out8 = fourier.bandpass_filter_2d(imp8, filter_large=20.0, filter_small=2.0, autoscale=True)
     assert out8.image_type == GRAY8
+
+
+def test_compute_phasor_poisson_variance_matches_monte_carlo() -> None:
+    """`var_g` / `var_s` predict Monte-Carlo scatter of Poisson phasors within +/-25%."""
+    n_bins = 32
+    bin_width_ns = 12.5 / n_bins
+    t = np.arange(n_bins, dtype=np.float64) * bin_width_ns
+    shape_hw = (20, 15)  # 300 independent Poisson realizations laid out as pixels
+    weights = np.exp(-t / 2.0)
+    weights = weights / float(weights.sum())
+
+    for total_photons in (500.0, 2000.0):
+        for cal_phi, cal_mod in ((0.0, 1.0), (0.3, 1.15)):
+            rng = np.random.default_rng(20250612)
+            lam = weights[:, np.newaxis, np.newaxis] * total_photons
+            stack = rng.poisson(np.broadcast_to(lam, (n_bins, *shape_hw))).astype(np.float64)
+            res = fourier.compute_phasor(
+                stack,
+                harmonic=1,
+                frequency_mhz=80.0,
+                calibration_phase_rad=cal_phi,
+                calibration_mod=cal_mod,
+            )
+
+            assert res.var_g is not None and res.var_s is not None
+            assert res.var_g.shape == shape_hw == res.var_s.shape
+            assert res.var_g.dtype == np.float64 and res.var_s.dtype == np.float64
+            assert np.all(res.var_g >= 0.0) and np.all(res.var_s >= 0.0)
+
+            pred_sd_g = float(np.mean(np.sqrt(res.var_g)))
+            pred_sd_s = float(np.mean(np.sqrt(res.var_s)))
+            assert pred_sd_g == pytest.approx(float(np.std(res.g)), rel=0.25)
+            assert pred_sd_s == pytest.approx(float(np.std(res.s)), rel=0.25)
+
+    # Pure modulation calibration scales the raw variance by m^2.
+    clean = np.broadcast_to(weights[:, np.newaxis, np.newaxis] * 1000.0, (n_bins, 4, 3))
+    raw = fourier.compute_phasor(clean, calibration_phase_rad=0.0, calibration_mod=1.0)
+    scaled = fourier.compute_phasor(clean, calibration_phase_rad=0.0, calibration_mod=2.0)
+    assert raw.var_g is not None and scaled.var_g is not None
+    assert scaled.var_s is not None and raw.var_s is not None
+    assert np.allclose(scaled.var_g, 4.0 * raw.var_g)
+    assert np.allclose(scaled.var_s, 4.0 * raw.var_s)
+
+    # Masked / non-positive-intensity pixels carry NaN variance.
+    zeroed = np.zeros((n_bins, 2, 2), dtype=np.float64)
+    zeroed[:, 0, 0] = weights * 400.0
+    res_mask = fourier.compute_phasor(zeroed, min_intensity=1.0)
+    assert res_mask.var_g is not None and res_mask.var_s is not None
+    assert math.isfinite(float(res_mask.var_g[0, 0]))
+    assert np.isnan(res_mask.var_g[0, 1]) and np.isnan(res_mask.var_s[1, 1])
+
+    # Background subtraction clamps negative samples, so variance stays >= 0.
+    res_bg = fourier.compute_phasor(zeroed[:, :1, :1] + 5.0, background=4.0)
+    assert res_bg.var_g is not None and res_bg.var_s is not None
+    assert float(res_bg.var_g[0, 0]) >= 0.0 and float(res_bg.var_s[0, 0]) >= 0.0
