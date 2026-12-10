@@ -9,6 +9,7 @@
     python -m pyfiji --info [--json]  print environment and extension diagnostics and exit
     python -m pyfiji --list-plugins [--json]  list discovered plugins and exit
     python -m pyfiji --inspect PATH [--json]  inspect image or Zarr metadata and exit
+    python -m pyfiji --doctor MACRO [--json]  statically check .ijm compatibility and exit
     python -m pyfiji --batch [SCRIPT [ARG]] run a macro, --eval, or --run headless and exit
     python -m pyfiji --batch-folder DIR   run a macro, --eval, or --run across a folder headless
     python -m pyfiji --pipeline PATH [--set K=V]  run a declarative JSON/YAML pipeline headless
@@ -444,8 +445,10 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
                             help="list discovered directory and entry-point plugins and exit")
     diag_group.add_argument("--inspect", metavar="PATH",
                             help="inspect metadata for an image file or OME-Zarr store and exit")
+    diag_group.add_argument("--doctor", nargs="+", metavar="MACRO",
+                            help="statically check .ijm macro file(s) for Fijera compatibility and exit")
     ap.add_argument("--json", action="store_true",
-                    help="emit machine-readable JSON with --info, --list-plugins, --inspect, --batch-folder, or --pipeline")
+                    help="emit machine-readable JSON with --info, --list-plugins, --inspect, --doctor, --batch-folder, or --pipeline")
     ap.add_argument("--open", metavar="FILE",
                     help="open a TIFF or PGM (milestone 1's fixture, or any)")
     ap.add_argument("--demo", action="store_true",
@@ -499,10 +502,11 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
         args.info
         or args.list_plugins
         or args.inspect is not None
+        or args.doctor is not None
         or args.batch_folder is not None
         or args.pipeline is not None
     ):
-        ap.error("--json requires --info or --list-plugins (or --inspect / --batch-folder / --pipeline)")
+        ap.error("--json requires --info or --list-plugins (or --inspect / --doctor / --batch-folder / --pipeline)")
     if args.set and args.pipeline is None:
         ap.error("--set requires --pipeline")
     if args.pipeline is not None and (args.batch is not None or args.batch_folder is not None):
@@ -519,6 +523,25 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
             json.dumps(plugins_info, indent=2)
             if args.json
             else format_plugins_text(plugins_info, show_fijera_group=(prog == "fijera"))
+        )
+        return 0
+    if args.doctor is not None:
+        # Display-free by construction: `pyfiji.ext.doctor` reads `executer.COMMANDS`
+        # and the reader tables and imports no Qt, so `--doctor` answers from the same
+        # bare wheel that `--batch` runs under.
+        from pyfiji.ext import doctor as doctor_mod
+
+        report = doctor_mod.check_macro_files(args.doctor)
+        if report["errors"]:
+            # Same contract as `--inspect` above: a path that cannot be read is exit 1
+            # on stderr, not a partial report on stdout.
+            for err in report["errors"]:
+                print(f"{prog}: error: {err['error']}", file=sys.stderr)
+            return 1
+        print(
+            json.dumps(report, indent=2)
+            if args.json
+            else doctor_mod.format_doctor_text(report, prog=prog)
         )
         return 0
     if args.inspect is not None:
@@ -620,11 +643,26 @@ def main(argv=None, *, prog: str = "pyfiji", brand: str = "PyFiji"):
     if args.pipeline is not None:
         return _run_pipeline_cli(args, prog=prog)
 
-    from PySide6.QtWidgets import QApplication
+    # **Every headless exit is already taken above.** What is left is the interactive
+    # desktop, and Qt is an extra (`pyproject.toml`'s `gui`), so a bare install reaching
+    # this line is a user asking for a window from a wheel that has none. That is a
+    # install-time fact with a one-line fix, not a bug, so it gets a named error and
+    # exit 2 rather than a `ModuleNotFoundError` traceback from inside the import.
+    try:
+        from PySide6.QtWidgets import QApplication
 
-    from pyfiji import ext
-    from pyfiji.ij1 import imagej
-    from pyfiji.ui.main_window import MainWindow
+        from pyfiji import ext
+        from pyfiji.ij1 import imagej
+        from pyfiji.ui.main_window import MainWindow
+    except ImportError as exc:
+        if "PySide6" not in str(exc) and not str(getattr(exc, "name", "")).startswith("PySide6"):
+            raise
+        print(
+            f'{prog}: error: desktop GUI requires Qt — install it with: '
+            f'pip install "{prog}[gui]"',
+            file=sys.stderr,
+        )
+        return 2
 
     app = QApplication(sys.argv[:1])
     win = MainWindow()
