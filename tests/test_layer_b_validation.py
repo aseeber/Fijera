@@ -267,7 +267,7 @@ class TestSMLMValidation:
 
         errs_x: list[float] = []
         reported_unc: list[float] = []
-        for _ in range(40):
+        for _ in range(200):
             noisy = rng.poisson(expected).astype(np.float64)
             em = smlm.fit_gaussian_emitter_2d(noisy, initial_sigma=sigma, method="mle")
             errs_x.append(em.x - true_x)
@@ -275,9 +275,9 @@ class TestSMLMValidation:
 
         rmse_x = float(np.sqrt(np.mean(np.square(errs_x))))
         mean_unc = float(np.mean(reported_unc))
-        # Empirical RMSE sits in a realistic band around Mortensen CRLB
-        assert 0.4 * crlb_1d <= rmse_x <= 2.2 * crlb_1d
-        assert 0.5 * crlb_1d <= mean_unc <= 2.0 * crlb_1d
+        # Empirical RMSE sits in a tight band around the Mortensen MLE CRLB
+        assert 0.8 * crlb_1d <= rmse_x <= 1.4 * crlb_1d
+        assert 0.85 * crlb_1d <= mean_unc <= 1.25 * crlb_1d
 
     def test_blink_merging_rcc_drift_and_frc(self):
         # Blink merging across 1 off-frame
