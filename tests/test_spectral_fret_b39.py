@@ -444,3 +444,120 @@ def test_fit_exponential_decay_mono_and_biexponential():
     with pytest.raises(ValueError, match="at least"):
         fit_exponential_decay([0.0, 1.0], [1.0, 0.5], components=1)
     assert spectral.__all__ is not None
+
+
+def test_fit_param_stderr_matches_monte_carlo() -> None:
+    """Gauss-Newton `param_stderr` matches 200-trial MC scatter within +/-30%."""
+    # --- Mono-exponential decay: y = offset + A * exp(-t / tau) -------------
+    t_decay = np.linspace(0.0, 10.0, 40)
+    amp_true, tau_true, offset_true = 100.0, 2.5, 5.0
+    clean_decay = offset_true + amp_true * np.exp(-t_decay / tau_true)
+
+    for sigma in (1.0, 4.0):
+        rng = np.random.default_rng(424242)
+        taus: list[float] = []
+        amps: list[float] = []
+        se_tau: list[float] = []
+        se_amp: list[float] = []
+        for _ in range(200):
+            noisy = clean_decay + rng.normal(0.0, sigma, size=t_decay.shape)
+            res = fit_exponential_decay(t_decay, noisy, components=1)
+            assert res.param_stderr is not None and res.covariance is not None
+            assert res.covariance.shape == (3, 3)
+            taus.append(res.taus[0])
+            amps.append(res.amplitudes[0])
+            se_tau.append(res.param_stderr["tau"])
+            se_amp.append(res.param_stderr["amp_1"])
+            # components == 1 aliases mirror the indexed keys exactly.
+            assert res.param_stderr["tau"] == res.param_stderr["tau_1"]
+            assert res.param_stderr["amplitude"] == res.param_stderr["amp_1"]
+            assert math.isfinite(res.param_stderr["offset"])
+            assert math.isfinite(res.param_stderr["tau_weighted"])
+        assert float(np.mean(se_tau)) == pytest.approx(float(np.std(taus)), rel=0.30)
+        assert float(np.mean(se_amp)) == pytest.approx(float(np.std(amps)), rel=0.30)
+
+    # --- FRAP recovery: y = i0 + A * (1 - exp(-t / tau)) --------------------
+    t_frap = np.linspace(0.0, 20.0, 40)
+    i0_true, a_true, ftau_true, pre_bleach = 20.0, 60.0, 4.0, 100.0
+    clean_frap = i0_true + a_true * (1.0 - np.exp(-t_frap / ftau_true))
+
+    for sigma in (1.0, 3.0):
+        rng = np.random.default_rng(99991)
+        ftaus: list[float] = []
+        mobiles: list[float] = []
+        se_ftau: list[float] = []
+        se_mobile: list[float] = []
+        for _ in range(200):
+            noisy = clean_frap + rng.normal(0.0, sigma, size=t_frap.shape)
+            res_f = fit_frap_recovery(t_frap, noisy, pre_bleach=pre_bleach)
+            assert res_f.param_stderr is not None and res_f.covariance is not None
+            assert res_f.covariance.shape == (3, 3)
+            ftaus.append(res_f.tau)
+            mobiles.append(res_f.mobile_fraction)
+            se_ftau.append(res_f.param_stderr["tau"])
+            se_mobile.append(res_f.param_stderr["mobile_fraction"])
+            # half_time = ln(2) * tau, and immobile = 1 - mobile.
+            assert res_f.param_stderr["half_time"] == pytest.approx(
+                math.log(2.0) * res_f.param_stderr["tau"], rel=1e-12
+            )
+            assert (
+                res_f.param_stderr["immobile_fraction"]
+                == res_f.param_stderr["mobile_fraction"]
+            )
+        assert float(np.mean(se_ftau)) == pytest.approx(float(np.std(ftaus)), rel=0.30)
+        assert float(np.mean(se_mobile)) == pytest.approx(
+            float(np.std(mobiles)), rel=0.30
+        )
+
+
+def test_fit_param_stderr_degenerate_inputs() -> None:
+    """Ill-conditioned or saturated fits fall back to inf errors without raising."""
+    # N == p for a mono-exponential decay (3 parameters, 3 points).
+    res = fit_exponential_decay([0.0, 1.0, 2.0], [3.0, 2.0, 1.5], components=1)
+    assert res.covariance is None
+    assert res.param_stderr is not None
+    assert all(math.isinf(v) for v in res.param_stderr.values())
+    assert set(res.param_stderr) == {
+        "offset",
+        "tau_weighted",
+        "amp_1",
+        "tau_1",
+        "amplitude",
+        "tau",
+    }
+
+    # N == p for FRAP (3 parameters, 3 points).
+    res_f = fit_frap_recovery([0.0, 1.0, 2.0], [1.0, 2.0, 2.5])
+    assert res_f.covariance is None
+    assert res_f.param_stderr is not None
+    assert set(res_f.param_stderr) == {
+        "i0",
+        "amplitude",
+        "tau",
+        "half_time",
+        "mobile_fraction",
+        "immobile_fraction",
+    }
+    assert all(math.isinf(v) for v in res_f.param_stderr.values())
+
+    # A perfectly flat trace keeps the fit finite and never raises.
+    flat_t = np.linspace(0.0, 5.0, 12)
+    res_flat = fit_frap_recovery(flat_t, np.full(flat_t.shape, 7.0))
+    assert res_flat.param_stderr is not None
+    assert all(v >= 0.0 for v in res_flat.param_stderr.values())
+
+    # Bi-exponential stderr keys cover both components.
+    t_bi = np.linspace(0.0, 12.0, 60)
+    y_bi = 2.0 + 80.0 * np.exp(-t_bi / 0.7) + 40.0 * np.exp(-t_bi / 5.0)
+    res_bi = fit_exponential_decay(t_bi, y_bi, components=2)
+    assert res_bi.param_stderr is not None
+    assert set(res_bi.param_stderr) == {
+        "offset",
+        "tau_weighted",
+        "amp_1",
+        "tau_1",
+        "amp_2",
+        "tau_2",
+    }
+    if res_bi.covariance is not None:
+        assert res_bi.covariance.shape == (5, 5)

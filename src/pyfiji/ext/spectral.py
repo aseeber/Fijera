@@ -42,6 +42,8 @@ __all__ = [
 ]
 
 _EPS = 1e-12
+# Reject Gauss-Newton covariances whose sensitivity Jacobian is this ill-conditioned.
+_COV_COND_MAX = 1e12
 
 
 # ---------------------------------------------------------------------------
@@ -618,6 +620,8 @@ class FrapFitResult:
     amplitude: float
     r_squared: float
     fitted: np.ndarray
+    param_stderr: dict[str, float] | None = None
+    covariance: np.ndarray | None = None
 
 
 @dataclass
@@ -631,6 +635,8 @@ class DecayFitResult:
     tau_weighted: float
     r_squared: float
     fitted: np.ndarray
+    param_stderr: dict[str, float] | None = None
+    covariance: np.ndarray | None = None
 
 
 def _prepare_1d_kinetics_inputs(
@@ -672,6 +678,49 @@ def _compute_r_squared(y: np.ndarray, fitted: np.ndarray) -> float:
     return 1.0 - ss_res / ss_tot
 
 
+def _gauss_newton_covariance(jac: np.ndarray, rss: float) -> np.ndarray | None:
+    """Return `s^2 * (J^T J)^-1`, or `None` when `N <= p` or `J` is ill-conditioned.
+
+    `s^2 = RSS / max(N - p, 1)` is the residual variance of the nonlinear least-squares
+    fit; the Gauss-Newton approximation of the parameter covariance is exact for a
+    linear model and first-order accurate otherwise. Guards `cond(J) > 1e12`,
+    non-finite Jacobians, and `np.linalg.LinAlgError` so callers never raise.
+    """
+    if jac.ndim != 2 or not np.all(np.isfinite(jac)):
+        return None
+    n_obs, n_par = jac.shape
+    if n_obs <= n_par:
+        return None
+    try:
+        cond = float(np.linalg.cond(jac))
+    except np.linalg.LinAlgError:
+        return None
+    if not math.isfinite(cond) or cond > _COV_COND_MAX:
+        return None
+    s_sq = float(rss) / max(n_obs - n_par, 1)
+    try:
+        inv_jtj = np.linalg.inv(jac.T @ jac)
+    except np.linalg.LinAlgError:
+        return None
+    cov = np.asarray(s_sq * inv_jtj, dtype=np.float64)
+    if not np.all(np.isfinite(cov)):
+        return None
+    return cov
+
+
+def _cov_stderr(cov: np.ndarray, index: int) -> float:
+    """Standard error of parameter `index` from a covariance matrix."""
+    return float(math.sqrt(max(float(cov[index, index]), 0.0)))
+
+
+def _delta_stderr(cov: np.ndarray, grad: np.ndarray) -> float:
+    """Delta-rule standard error `sqrt(grad^T Cov grad)` of a derived quantity."""
+    var = float(grad @ cov @ grad)
+    if not math.isfinite(var):
+        return float("inf")
+    return float(math.sqrt(max(var, 0.0)))
+
+
 def fit_frap_recovery(
     times: Sequence[float] | np.ndarray,
     intensities: Sequence[float] | np.ndarray,
@@ -683,6 +732,14 @@ def fit_frap_recovery(
     Uses a coarse logarithmic grid over `tau` with exact linear least squares for
     `(I0, A)`, followed by pure-NumPy Levenberg-Marquardt joint nonlinear refinement
     in `(I0, A, log(tau))`.
+
+    Notes
+    -----
+    `covariance` is the `3x3` Gauss-Newton covariance `s^2 * (J^T J)^-1` of
+    `(i0, amplitude, tau)` and `param_stderr` holds the matching standard errors under
+    keys `"i0"`, `"amplitude"`, `"tau"`, `"half_time"`, `"mobile_fraction"`, and
+    `"immobile_fraction"`. For degenerate inputs (`N <= 3` or an ill-conditioned `J`)
+    `covariance` is `None` and every standard error is `float("inf")`.
     """
     t, y = _prepare_1d_kinetics_inputs(times, intensities, min_points=3)
     if pre_bleach is not None:
@@ -781,6 +838,52 @@ def fit_frap_recovery(
         mobile_fraction = amp / denom if abs(denom) > _EPS else 0.0
     immobile_fraction = 1.0 - mobile_fraction
 
+    # Gauss-Newton parameter covariance of (i0, amplitude, tau) at the converged fit:
+    # J = [1, 1 - exp(-t/tau), -amplitude * (t/tau^2) * exp(-t/tau)].
+    exp_fin = np.exp(-t / tau)
+    jac_fin = np.column_stack((ones, 1.0 - exp_fin, -amp * (t / (tau * tau)) * exp_fin))
+    resid_fin = fitted - y
+    cov = _gauss_newton_covariance(jac_fin, float(np.dot(resid_fin, resid_fin)))
+
+    param_stderr: dict[str, float]
+    if cov is None:
+        param_stderr = {
+            "i0": float("inf"),
+            "amplitude": float("inf"),
+            "tau": float("inf"),
+            "half_time": float("inf"),
+            "mobile_fraction": float("inf"),
+            "immobile_fraction": float("inf"),
+        }
+    else:
+        se_tau = _cov_stderr(cov, 2)
+        # mobile_fraction = A / (pre_bleach - i0) or A / (i0 + A); tau does not enter.
+        if pb is not None:
+            d_denom = pb - i0
+            if abs(d_denom) > _EPS:
+                grad_mf = np.array([amp / (d_denom * d_denom), 1.0 / d_denom, 0.0])
+            else:
+                grad_mf = np.zeros(3, dtype=np.float64)
+        else:
+            d_denom = i0 + amp
+            if abs(d_denom) > _EPS:
+                grad_mf = np.array(
+                    [-amp / (d_denom * d_denom), i0 / (d_denom * d_denom), 0.0]
+                )
+            else:
+                grad_mf = np.zeros(3, dtype=np.float64)
+        se_mf = _delta_stderr(cov, grad_mf)
+        param_stderr = {
+            "i0": _cov_stderr(cov, 0),
+            "amplitude": _cov_stderr(cov, 1),
+            "tau": se_tau,
+            # half_time = tau * ln(2), so SE(half_time) = ln(2) * SE(tau).
+            "half_time": math.log(2.0) * se_tau,
+            "mobile_fraction": se_mf,
+            # immobile_fraction = 1 - mobile_fraction shares its standard error.
+            "immobile_fraction": se_mf,
+        }
+
     return FrapFitResult(
         mobile_fraction=float(mobile_fraction),
         immobile_fraction=float(immobile_fraction),
@@ -790,6 +893,8 @@ def fit_frap_recovery(
         amplitude=float(amp),
         r_squared=float(r_squared),
         fitted=fitted,
+        param_stderr=param_stderr,
+        covariance=cov,
     )
 
 
@@ -921,6 +1026,13 @@ def fit_exponential_decay(
     -----
     `tau_weighted` is the amplitude-weighted mean lifetime
     `sum(A_k * tau_k) / sum(A_k)` (falling back to `|A_k|` weights if `sum(A_k) == 0`).
+
+    `covariance` is the `(2K+1)x(2K+1)` Gauss-Newton covariance `s^2 * (J^T J)^-1` of
+    `(offset, A_1, tau_1[, A_2, tau_2])` in sorted-`taus` order, and `param_stderr`
+    holds the matching standard errors under keys `"offset"`, `"amp_k"`, `"tau_k"`,
+    plus `"tau_weighted"` by the delta rule and the aliases `"amplitude"` / `"tau"`
+    when `components == 1`. For degenerate inputs (`N <= 2K + 1` or an ill-conditioned
+    `J`) `covariance` is `None` and every standard error is `float("inf")`.
     """
     n_comp = int(components)
     if n_comp not in (1, 2):
@@ -998,6 +1110,47 @@ def fit_exponential_decay(
             tau_weighted = float(np.mean(taus_sorted))
 
     r_squared = _compute_r_squared(y, fitted)
+
+    # Analytical sensitivity Jacobian of yhat = offset + sum_k A_k exp(-t/tau_k) wrt
+    # (offset, A_1, tau_1[, A_2, tau_2]) in sorted-tau order:
+    #   d/d offset = 1, d/d A_k = exp(-t/tau_k), d/d tau_k = A_k (t/tau_k^2) exp(-t/tau_k).
+    cols: list[np.ndarray] = [np.ones_like(t)]
+    for amp_k, tau_k in zip(amps_sorted, taus_sorted, strict=False):
+        exp_k = np.exp(-t / tau_k)
+        cols.append(exp_k)
+        cols.append(amp_k * (t / (tau_k * tau_k)) * exp_k)
+    jac_fin = np.column_stack(cols)
+    resid_fin = fitted - y
+    cov = _gauss_newton_covariance(jac_fin, float(np.dot(resid_fin, resid_fin)))
+
+    param_stderr: dict[str, float]
+    if cov is None:
+        param_stderr = {"offset": float("inf"), "tau_weighted": float("inf")}
+        for k in range(1, n_comp + 1):
+            param_stderr[f"amp_{k}"] = float("inf")
+            param_stderr[f"tau_{k}"] = float("inf")
+        if n_comp == 1:
+            param_stderr["amplitude"] = float("inf")
+            param_stderr["tau"] = float("inf")
+    else:
+        param_stderr = {"offset": _cov_stderr(cov, 0)}
+        for k in range(1, n_comp + 1):
+            param_stderr[f"amp_{k}"] = _cov_stderr(cov, 2 * k - 1)
+            param_stderr[f"tau_{k}"] = _cov_stderr(cov, 2 * k)
+        if n_comp == 1:
+            param_stderr["amplitude"] = param_stderr["amp_1"]
+            param_stderr["tau"] = param_stderr["tau_1"]
+        # Delta rule on tau_weighted = sum(A_k tau_k) / sum(A_k):
+        #   d/d A_j = (tau_j - tau_weighted) / sum(A), d/d tau_j = A_j / sum(A).
+        if abs(amp_sum) > _EPS:
+            grad_tw = np.zeros(2 * n_comp + 1, dtype=np.float64)
+            for k in range(n_comp):
+                grad_tw[2 * k + 1] = (taus_sorted[k] - tau_weighted) / amp_sum
+                grad_tw[2 * k + 2] = amps_sorted[k] / amp_sum
+            param_stderr["tau_weighted"] = _delta_stderr(cov, grad_tw)
+        else:
+            param_stderr["tau_weighted"] = float("inf")
+
     return DecayFitResult(
         components=n_comp,
         amplitudes=amps_sorted,
@@ -1006,4 +1159,6 @@ def fit_exponential_decay(
         tau_weighted=float(tau_weighted),
         r_squared=float(r_squared),
         fitted=fitted,
+        param_stderr=param_stderr,
+        covariance=cov,
     )

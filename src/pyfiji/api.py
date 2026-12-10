@@ -1720,7 +1720,16 @@ def colocalize(
     seed: int = 0,
     joint_threshold: bool = False,
 ):
-    """Run 2D/3D fluorescence colocalization analysis on two channels."""
+    """Run 2D/3D fluorescence colocalization analysis on two channels.
+
+    The default `costes_randomizations=0` **disables** the Costes et al. (2004)
+    null-model significance test: `ColocResult.costes_p_value` stays `None` and
+    `coloc_to_results_table` emits `NaN` for it, so the reported Pearson's `r` carries
+    no evidence against the random-spatial-arrangement null. When reporting
+    statistical significance for Pearson's `r`, pass `costes_randomizations=200` (the
+    value used in Costes et al., *Biophys. J.* 86(6), 2004, 3993-4003); runtime scales
+    linearly with it and results are reproducible through `seed`.
+    """
     from pyfiji.ext.colocalization import colocalize as _colocalize
 
     return _colocalize(
