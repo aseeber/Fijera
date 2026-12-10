@@ -21,6 +21,7 @@ from ij._wrap import (
     wrap_stack,
     wrap_statistics,
 )
+from ij.process import wrap_processor as _ij_wrap_processor
 from pyfiji.ij1 import (
     composite_image as _ij1_composite,
     executer as _ij1_executer,
@@ -48,18 +49,10 @@ _DISPLAY_MODES = {
 
 
 def _wrap_processor(plane: Any):
-    """Hand a ``pyfiji.ij1.image_processor.Plane`` to ``ij.process`` when that module exists.
-
-    ``W3-1`` adds ``ij/process.py`` with ``wrap_processor``; until it lands this returns the
-    bare ``Plane``, so ``ij`` stays importable on its own.
-    """
+    """Wrap a ``pyfiji.ij1.image_processor.Plane`` in its ``ij.process`` camelCase facade."""
     if plane is None:
         return None
-    try:
-        from ij.process import wrap_processor
-    except ImportError:
-        return plane
-    return wrap_processor(plane)
+    return _ij_wrap_processor(plane)
 
 
 class ImageStack(_Wrapper):

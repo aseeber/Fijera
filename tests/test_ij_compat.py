@@ -547,3 +547,27 @@ def test_wrappers_reject_unmapped_attrs_and_keep_ij1_clean() -> None:
         if not name.startswith("_") and any(ch.isupper() for ch in name)
     ]
     assert camel_attrs == []
+
+
+def test_wrap_processor_returns_process_facade_not_bare_plane() -> None:
+    import ij as _ij_pkg
+    import ij.process as _ij_process
+
+    assert _ij_pkg._wrap_processor(None) is None
+
+    imp = ImagePlus("t", np.zeros((8, 8), dtype=np.uint8))
+    ip = imp.getProcessor()
+    assert isinstance(ip, _ij_process.ByteProcessor)
+    assert isinstance(ip, _ij_process.ImageProcessor)
+
+
+def test_wrap_processor_does_not_swallow_import_error(monkeypatch) -> None:
+    import ij as _ij_pkg
+
+    def _boom(plane):
+        raise ImportError("boom")
+
+    monkeypatch.setattr(_ij_pkg, "_ij_wrap_processor", _boom)
+    imp = ImagePlus("t", np.zeros((8, 8), dtype=np.uint8))
+    with pytest.raises(ImportError, match="boom"):
+        imp.getProcessor()
