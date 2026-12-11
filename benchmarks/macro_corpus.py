@@ -36,23 +36,23 @@ if str(SRC) not in sys.path:
 # `_MACRO_ERRORS` are mutable lists shared by reference, so a caller that imported the
 # name still sees a run fill them.
 from pyfiji.bench_core import (
-    DEFAULT_IJ_JAR,  # noqa: F401  (re-export)
-    DEFAULT_JJS,  # noqa: F401  (re-export)
-    DEFAULT_JRE,  # noqa: F401  (re-export)
-    _f,
-    _HeadlessTextWindow,  # noqa: F401  (re-export)
     _JJS_DRIVER,  # noqa: F401  (re-export)
     _LOG_CAPTURE,  # noqa: F401  (re-export)
     _MACRO_ERRORS,  # noqa: F401  (re-export)
     _METRIC_RE,  # noqa: F401  (re-export)
+    DEFAULT_IJ_JAR,  # noqa: F401  (re-export)
+    DEFAULT_JJS,  # noqa: F401  (re-export)
+    DEFAULT_JRE,  # noqa: F401  (re-export)
+    FijiCompareRow,
+    MacroRunResult,
+    MacroSpec,
+    _f,
+    _HeadlessTextWindow,  # noqa: F401  (re-export)
     _synth_blobs,
     _synth_disc_grid,
     _u8,
     _u16,
     _write_tif,
-    FijiCompareRow,
-    MacroRunResult,
-    MacroSpec,
     compare_with_headless_fiji,
     ensure_headless_pyfiji,  # noqa: F401  (re-export)
     isolated_pyfiji_runtime,  # noqa: F401  (re-export)
@@ -61,7 +61,6 @@ from pyfiji.bench_core import (
     run_corpus as _run_corpus,
     run_single_macro,  # noqa: F401  (re-export)
 )
-
 
 # ===================================================================== 50 realistic community macros
 
