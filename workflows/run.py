@@ -171,8 +171,8 @@ class _HeadlessEditor:
 
 def install_hooks():
     """Record every option key a dialog looks up, and every macro error message."""
-    from pyfiji import ext
-    from pyfiji.ij1 import editor, generic_dialog, image_plus, interpreter, macro, text_window
+    from pyfiji import bench_core, ext
+    from pyfiji.ij1 import editor, image_plus, interpreter, text_window
 
     ext.install(None)
 
@@ -206,22 +206,10 @@ def install_hooks():
 
     image_plus.show_listener = _show_image
 
-    orig_get = macro.get_value
-
-    def get_value(options, key, default_value):
-        try:
-            KEYS_SEEN.add(macro.trim_key(key))
-        except Exception:
-            KEYS_SEEN.add(str(key).split(" ")[0].lower())
-        return orig_get(options, key, default_value)
-    macro.get_value = get_value
-
-    orig_match = generic_dialog.is_match
-
-    def is_match(s1, s2):
-        KEYS_SEEN.add(s2.strip().lower())
-        return orig_match(s1, s2)
-    generic_dialog.is_match = is_match
+    # The same two doors the corpora watch, installed from the one place that owns
+    # them. The returned `restore()` is unused here on purpose: this runner installs
+    # for the life of the process and exits.
+    bench_core.install_option_consumption_hooks(KEYS_SEEN)
 
     orig_finish = interpreter.Interpreter.finish_up
 

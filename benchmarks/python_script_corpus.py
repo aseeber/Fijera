@@ -22,7 +22,6 @@ import argparse
 import dataclasses
 import json
 import pathlib
-import re
 import sys
 import tempfile
 import time
@@ -36,20 +35,17 @@ if str(SRC) not in sys.path:
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from benchmarks.macro_corpus import (
+from pyfiji.bench_core import (
     ensure_headless_pyfiji,
     isolated_pyfiji_runtime,
+    parse_kv_result,
     reset_pyfiji_state,
 )
 
-_TOKEN_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_.]*)=([^\s]*)")
-
-
-def parse_result(text: str | None) -> dict[str, str]:
-    """Split a script's returned ``key=value key=value`` string into a dict."""
-    if not text:
-        return {}
-    return {m.group(1): m.group(2) for m in _TOKEN_RE.finditer(str(text))}
+#: The corpus' own name for the shared parser. Fifty checks and
+#: `tests/test_python_script_corpus.py` call it `parse_result`; the canonical name
+#: says which of two grammars it is, which only matters once both live together.
+parse_result = parse_kv_result
 
 
 def _f(m: dict[str, str], key: str) -> float:
