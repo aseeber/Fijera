@@ -208,7 +208,7 @@ aligned_imp, shifts = api.register_stack(drift_imp, reference="first")
 r = api.pearson_r(ch1, ch2)
 m1, m2 = api.manders_coefficients(ch1, ch2, threshold1=10.0, threshold2=10.0)
 t1, t2, slope, intercept = api.costes_threshold(ch1, ch2)
-coloc = api.colocalize(ch1, ch2, costes_randomizations=50, seed=0)
+coloc = api.colocalize(ch1, ch2, costes_randomizations=200, seed=0)   # see note below
 
 # LoG/DoG spot detection & LAP particle tracking
 spots = api.detect_spots(timelapse_imp, radius=2.0, threshold=5.0, method="log")
@@ -222,6 +222,13 @@ deconv_rl = api.deconvolve_rl(imp, psf_g, iterations=15, tv_weight=0.01)
 deconv_w = api.deconvolve_wiener(imp, psf_a, balance=0.01)
 flat = api.shading_correction(imp, poly_order=2)
 ```
+
+> **`colocalize()` and the Costes p-value.** `costes_randomizations` defaults to `0`, so the
+> Costes randomization test does **not** run unless you ask for it: on a default call the
+> returned `costes_p_value` is `None` (or `NaN` where the result is packed into a float array),
+> which means "not computed", not "not significant". Pass `costes_randomizations=200` (Costes
+> et al. 2004's usual count) together with a fixed `seed` for a reproducible p-value. The
+> randomization is the expensive part of the call, which is why it is opt-in.
 
 ### Fiji Jython Scripts, Macro Extensions & `.ijm` → Python Translation
 
@@ -265,6 +272,7 @@ unmixed, rms = api.unmix_spectral(spectral_stack, mixing_matrix, method="nnls")
 fc = api.correct_bleedthrough(donor, acceptor, fret, donor_bt=0.25, acceptor_bt=0.1)
 eff_map, eff_stats = api.compute_fret_efficiency(donor_pre, donor_post, mode="acceptor_photobleaching")
 frap = api.fit_frap_recovery(times, intensities, pre_bleach=100.0)
+frap.param_stderr          # per-parameter 1-sigma standard errors from the fit covariance
 decay = api.fit_exponential_decay(times, decay_curve, components=2)
 
 # 2D grid stitching, affine warping & rigid stack alignment
@@ -486,8 +494,16 @@ gabor = api.gabor_filter_bank_2d(img_2d, orientations=8, wavelengths=(4.0, 8.0, 
 
 phasor = api.compute_phasor(flim_stack, harmonic=1, frequency_mhz=80.0)
 gated_mask = api.select_phasor_region(phasor, center_g=0.5, center_s=0.5, radius=0.15)
+phasor.var_g, phasor.var_s # per-pixel variance of the g and s coordinates
 phase = api.retrieve_phase_tie(below_focus, in_focus, above_focus, dz=1.0, pixel_size_um=0.5)
 ```
+
+> **Uncertainties travel with the results.** `PhasorResult` carries `var_g` and `var_s`, the
+> per-pixel variances of the phasor `g` and `s` coordinates, so a phasor cloud can be weighted
+> or thresholded by how well determined each point is rather than by intensity alone.
+> `FrapFitResult` carries `param_stderr`, the 1-sigma standard error of each fitted parameter
+> (mobile fraction, `tau`, plateau), so a recovery time can be quoted with an error bar instead
+> of as a bare number.
 
 ---
 

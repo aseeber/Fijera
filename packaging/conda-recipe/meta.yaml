@@ -28,8 +28,11 @@ requirements:
     - hatchling
   run:
     - python >=3.10
-    # PyPI uses PySide6-Essentials>=6.5 (plus !=6.12.0 on Linux py3.10);
-    # conda-forge distributes the unified `pyside6` package.
+    # On PyPI, PySide6-Essentials>=6.5 (plus !=6.12.0 on Linux py3.10) is NOT a core
+    # dependency: it lives in the `[gui]` extra, so `pip install fijera` is display-free
+    # and `pip install "fijera[gui]"` adds the desktop. This conda recipe keeps the
+    # unified conda-forge `pyside6` package in `run` by default, because a conda install
+    # of Fijera is a desktop install.
     - pyside6 >=6.5
     - numpy >=1.24
     - tifffile >=2023.7.10

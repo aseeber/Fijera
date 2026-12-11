@@ -62,6 +62,8 @@ class PhasorResult:
     intensity: np.ndarray
     harmonic: int
     frequency_mhz: float | None
+    var_g: np.ndarray | None = None
+    var_s: np.ndarray | None = None
 
 
 def _validate_positive_float(value: float, name: str) -> float:
@@ -788,11 +790,33 @@ def compute_phasor(
     min_intensity: float = 0.0,
     axis: int = 0,
 ) -> PhasorResult:
-    """Compute calibrated discrete Fourier harmonic phasor coordinates `(G, S)` and lifetimes.
+    """Compute discrete Fourier harmonic phasor coordinates `(G, S)` and lifetimes.
 
     Projects each decay/spectrum along `axis` onto the `harmonic`-th Fourier mode:
     `G_raw = sum(I(t) * cos(2*pi*n*t/T)) / I_0`, `S_raw = sum(I(t) * sin(2*pi*n*t/T)) / I_0`,
-    rotates by `calibration_phase_rad`, and scales by `calibration_mod`.
+    then rotates by `calibration_phase_rad` and scales by `calibration_mod`.
+
+    Calibration
+    -----------
+    With the **defaults** `calibration_phase_rad=0.0, calibration_mod=1.0` the rotation
+    and scaling are the *identity* transform, so the returned `(G, S)`, `modulation`,
+    `phase_rad`, `tau_phase_ns`, and `tau_mod_ns` are **uncalibrated** raw discrete
+    Fourier harmonics of the recorded decay — they still carry the instrument response
+    function (IRF) of the detection path and are therefore *not* directly comparable to
+    the universal semicircle or to published lifetimes.
+
+    To obtain instrument-calibrated phasors, measure a reference fluorophore of known
+    lifetime `tau_ref` under identical acquisition settings, run `compute_phasor` on it
+    with the defaults to get its raw `(phase_ref, mod_ref)`, and pass
+    `calibration_phase_rad = atan(omega * tau_ref) - phase_ref` and
+    `calibration_mod = 1 / (mod_ref * sqrt(1 + (omega * tau_ref)**2))`, with
+    `omega = 2 * pi * harmonic * frequency_mhz * 1e-3` rad/ns.
+
+    Uncertainty
+    -----------
+    `var_g` and `var_s` hold the first-order delta-method variances of `G` and `S` under
+    independent per-bin Poisson photon counts `I_t` (`np.nan` wherever `(G, S)` is
+    `np.nan`), propagated through the same calibration rotation/scaling as `(G, S)`.
     """
     n_harm = _validate_int_min(harmonic, "harmonic", 1)
     freq_mhz = None if frequency_mhz is None else _validate_positive_float(frequency_mhz, "frequency_mhz")
@@ -834,6 +858,25 @@ def compute_phasor(
     g = np.where(valid, cal_mod * (g_raw * c_cal - s_raw * s_cal), np.nan)
     s = np.where(valid, cal_mod * (g_raw * s_cal + s_raw * c_cal), np.nan)
 
+    # First-order delta-method Poisson covariance of the raw ratio-of-sums harmonics:
+    # Var(g0) = sum_t I_t (cos phi_t - g0)^2 / (sum_t I_t)^2 and likewise for s0, with
+    # Cov(g0, s0) = sum_t I_t (cos phi_t - g0)(sin phi_t - s0) / (sum_t I_t)^2.
+    # Background-subtracted samples are clamped at 0 so the Poisson weight stays >= 0.
+    i_poisson = np.maximum(arr_sub, 0.0)
+    dev_c = cos_w - np.expand_dims(np.where(valid, g_raw, 0.0), norm_axis)
+    dev_s = sin_w - np.expand_dims(np.where(valid, s_raw, 0.0), norm_axis)
+    i0_sq = safe_i0 * safe_i0
+    var_g0 = np.sum(i_poisson * dev_c * dev_c, axis=norm_axis) / i0_sq
+    var_s0 = np.sum(i_poisson * dev_s * dev_s, axis=norm_axis) / i0_sq
+    cov_gs0 = np.sum(i_poisson * dev_c * dev_s, axis=norm_axis) / i0_sq
+
+    # Sigma = m^2 R(theta_c) Sigma_0 R(theta_c)^T for (g, s)^T = m R(theta_c) (g0, s0)^T.
+    m_sq = cal_mod * cal_mod
+    var_g = m_sq * (c_cal * c_cal * var_g0 - 2.0 * c_cal * s_cal * cov_gs0 + s_cal * s_cal * var_s0)
+    var_s = m_sq * (s_cal * s_cal * var_g0 + 2.0 * c_cal * s_cal * cov_gs0 + c_cal * c_cal * var_s0)
+    var_g = np.where(valid, np.maximum(var_g, 0.0), np.nan)
+    var_s = np.where(valid, np.maximum(var_s, 0.0), np.nan)
+
     modulation = np.where(valid, np.hypot(g, s), np.nan)
     phase_rad = np.where(valid, np.arctan2(s, g), np.nan)
 
@@ -864,6 +907,8 @@ def compute_phasor(
         intensity=np.asarray(intensity, dtype=np.float64),
         harmonic=n_harm,
         frequency_mhz=freq_mhz,
+        var_g=np.asarray(var_g, dtype=np.float64),
+        var_s=np.asarray(var_s, dtype=np.float64),
     )
 
 

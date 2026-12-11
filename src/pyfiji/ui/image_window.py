@@ -714,7 +714,7 @@ class ImageWindow(QWidget, awt_listener.ListenerRegistries):
             "Qt / PySide6: Copyright © The Qt Company Ltd and other contributors (LGPLv3).\n"
             f"License files: licenses/NOTICE.md, licenses/LGPL-3.0.txt, licenses/GPL-3.0.txt "
             f"({licenses_dir})\n"
-            "PyFiji is an independent open-source project, not affiliated with or "
+            "Fijera (formerly PyFiji) is an independent open-source project, not affiliated with or "
             "endorsed by ImageJ or Fiji."
         )
         label = QLabel(notice_text, self)

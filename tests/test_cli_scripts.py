@@ -289,3 +289,62 @@ def test_gui_macro_eval_and_run_wire_after_startup_status(tmp_path, capsys, monk
         ("executer.run", "About ImageJ...", False),
         ("app.exec",),
     ]
+
+
+# --- GUI-launch guard when Qt is absent (`pyproject.toml`'s `gui` extra) -------------
+
+#: Runs `main` in a child interpreter whose `sys.meta_path` refuses `PySide6` outright,
+#: which is what a bare `pip install fijera` looks like from inside the process. A
+#: `--no-prefs` is passed on the GUI arm deliberately: the guard sits after every prefs
+#: path, and the test must not read or write the developer's own `IJ_Prefs.txt`.
+_QT_BLOCKED = """
+import sys
+
+class _NoQt:
+    def find_spec(self, name, path=None, target=None):
+        if name == "PySide6" or name.startswith("PySide6."):
+            raise ModuleNotFoundError("No module named 'PySide6'", name=name)
+        return None
+
+sys.meta_path.insert(0, _NoQt())
+for _m in [k for k in sys.modules if k == "PySide6" or k.startswith("PySide6.")]:
+    del sys.modules[_m]
+
+from pyfiji.__main__ import main
+
+raise SystemExit(main(%s, prog="fijera", brand="Fijera"))
+"""
+
+
+def _run_without_qt(argv):
+    env = os.environ.copy()
+    existing = env.get("PYTHONPATH", "")
+    src = str(SRC_ROOT)
+    env["PYTHONPATH"] = src if not existing else src + os.pathsep + existing
+    return subprocess.run(
+        [sys.executable, "-c", _QT_BLOCKED % (argv,)],
+        capture_output=True,
+        text=True,
+        timeout=180,
+        env=env,
+        cwd=str(REPO_ROOT),
+    )
+
+
+def test_gui_launch_without_pyside6_exits_2_with_install_hint():
+    proc = _run_without_qt(["--no-prefs"])
+
+    assert proc.returncode == 2, proc.stderr
+    assert 'pip install "fijera[gui]"' in proc.stderr
+    assert "desktop GUI requires Qt" in proc.stderr
+    # A named error, not a traceback.
+    assert "Traceback" not in proc.stderr
+    assert "ModuleNotFoundError" not in proc.stderr
+
+
+def test_batch_eval_still_runs_without_pyside6():
+    proc = _run_without_qt(["--no-prefs", "--batch", "--eval", "print(20+22);"])
+
+    assert proc.returncode == 0, proc.stderr
+    assert "42" in proc.stdout.splitlines()
+    assert "fijera[gui]" not in proc.stderr

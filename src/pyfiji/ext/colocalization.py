@@ -646,6 +646,22 @@ def colocalize(
     ImageJ `Roi`, optional explicit thresholds (defaulting to Costes automatic
     thresholds when `None`), and optional Costes spatial block-shuffling significance
     testing (`costes_randomizations > 0`).
+
+    Significance testing
+    --------------------
+    The default `costes_randomizations=0` **disables** the Costes et al. (2004)
+    null-model significance test: no block-shuffled randomizations are generated,
+    `ColocResult.costes_p_value` stays `None`, and `coloc_to_results_table` emits
+    `NaN` in its `costes_p_value` column. The returned Pearson's `r`
+    is then an uncalibrated point estimate with no evidence that it exceeds what random
+    spatial arrangement of the same intensity distributions would produce.
+
+    When reporting statistical significance for Pearson's `r`, pass
+    `costes_randomizations=200` (the value used in Costes et al., *Biophys. J.* 86(6),
+    2004, 3993-4003) so the measured `r` is compared against the distribution of `r`
+    from PSF-sized block shuffles of `ch1`; `costes_p_value` is then the fraction of
+    randomized correlations below the measured one. Runtime scales linearly with
+    `costes_randomizations`, and results are reproducible through `seed`.
     """
     arr1 = _to_channel_array(ch1, "ch1")
     arr2 = _to_channel_array(ch2, "ch2")

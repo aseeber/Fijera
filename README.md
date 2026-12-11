@@ -17,13 +17,29 @@
 
 ## Why Fijera?
 
+**Your `.ijm` macros run on a headless server, with no JVM and no display.** This is the one concrete thing Fijera does that the Java original cannot. Of the 100 core macros in the in-repo regression corpus, **87 run cleanly under Fijera with no display at all**; unmodified `ij-1.54p.jar` started with `-Djava.awt.headless=true` fails those same macros with `java.awt.HeadlessException`, because ImageJ 1.x builds AWT windows for dialogs, the ROI Manager and results tables whether or not you asked for a GUI. If you have ever wrapped ImageJ in `xvfb-run` to get a batch job through CI, that is the problem Fijera removes:
+
+```bash
+pip install fijera            # no Java, no Xvfb, no Fiji.app
+fijera --no-prefs --batch segment_nuclei.ijm
+```
+
 ImageJ is one of the most widely used tools in bioimage analysis, but it runs on Java. Fijera is for people who want ImageJ's behaviour — its menus, dialogs, macro language and image math, verified against measurements from a real Fiji — inside an ordinary Python environment: no JVM to install, and the same operations available on NumPy arrays.
 
 How it relates to tools you may already use:
 
 - **[Fiji](https://fiji.sc/)** is the reference Fijera measures itself against. Use Fiji when you need its bundled plugins (TrackMate, Bio-Formats and the rest) or exact Java behaviour for every command — Fijera does not reimplement those plugins.
 - **[pyimagej](https://github.com/imagej/pyimagej)** runs the real ImageJ2/Fiji in a JVM and drives it from Python. Use it when you need Fiji itself from Python and can run Java; Fijera is a reimplementation with no Java at all.
-- **[napari](https://napari.org/)** is a Python n-dimensional viewer with its own plugin ecosystem. It does not run ImageJ macros or reproduce ImageJ's menus; Fijera does, and can hand images to napari with `to_napari_layer`.
+- **[napari](https://napari.org/)** is a Python n-dimensional viewer with its own plugin ecosystem. It does not run ImageJ macros or reproduce ImageJ's menus; Fijera does, and can hand images to napari with `to_napari_layer`. The two are complementary rather than competing — read or process with Fijera, view and annotate in napari:
+
+```python
+import napari
+from fijera import api
+
+imp = api.open_image("cells.tif")
+data, layer_kwargs, layer_type = api.to_napari_layer(imp, hyperstack=True)
+napari.Viewer().add_image(data, **layer_kwargs)    # layer_type == "image"
+```
 
 ## Known Limitations
 
@@ -31,8 +47,9 @@ How it relates to tools you may already use:
 - **Not every ImageJ 1.x command is ported yet.** Unported commands, options and branches raise `NotTranscribed` naming what is missing; [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md) lists them.
 - **Fiji's bundled plugins are not included.** Fijera covers ImageJ 1.x itself plus its own cleanroom Python extensions.
 - **The look is Fiji on Windows.** The GUI is matched by eye to Fiji 2.14.0 on Windows ([ADR 0001](docs/adr/0001-fidelity-target.md)); on macOS and Linux it draws the same Windows-style widgets inside the operating system's own window frames.
-- **No Bio-Formats.** Vendor formats come from optional pure-Python readers (`.nd2`, `.czi`, `.lif`, OME-Zarr) via the `formats` extra.
-- **Performance differs from Java ImageJ.** [`benchmarks/README.md`](benchmarks/README.md) has measured timings against headless ImageJ 1.54p.
+- **No Bio-Formats.** Vendor formats come from optional pure-Python readers (`.nd2`, `.czi`, `.lif`, OME-Zarr) via the `formats` extra. Macros that call `run("Bio-Formats Importer", ...)` need the one-line rewrite in [Migrating a Bio-Formats macro](#migrating-a-bio-formats-macro).
+- **Performance differs from Java ImageJ.** [`benchmarks/README.md`](benchmarks/README.md) has measured timings against headless ImageJ 1.54p. Layer B is pure NumPy with no GPU path: the Layer-B workflows are benchmarked at `2048x2048` and scale roughly linearly in pixel count from there, so whole-slide or large light-sheet volumes want tiling or a dedicated accelerated library.
+- **Layer B is validated analytically, not against Fiji plugins.** The cleanroom `fijera.ext` modules are checked against closed-form ground truths and published invariants ([`docs/validation.md`](docs/validation.md)), not against TrackMate, Coloc 2 or DeconvolutionLab output; they are independent implementations of the same published methods, so numbers will not match those plugins digit for digit.
 
 ## Install
 
@@ -45,8 +62,21 @@ Fijera needs Python 3.10 or newer.
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install fijera
-pip install "fijera[codecs,formats]"
+
+pip install fijera                 # headless library + CLI, no Qt, no display
+pip install "fijera[gui]"          # adds PySide6-Essentials for the desktop app
+pip install "fijera[codecs,formats]"   # LZW TIFF + .nd2/.czi/.lif/OME-Zarr readers
+pip install "fijera[all]"          # everything above
+```
+
+`pip install fijera` is the one to use on a server, in CI or in a container: it installs the
+`.ijm` macro engine, the `ij.*` compatibility layer and `fijera.api` with no Qt dependency at
+all. Add `[gui]` only when you want the window. `fijera --doctor` prints which extras are
+present and which optional readers and codecs are therefore available:
+
+```bash
+fijera --doctor                    # environment, extras, readers, codecs
+fijera --doctor segment_nuclei.ijm # plus: which commands in this macro are unported
 ```
 
 Until `v0.5.0` is published on PyPI, you can install directly from GitHub or from a wheel attached to each release:
@@ -67,12 +97,28 @@ pip install -e ".[dev,codecs,formats]"
 
 Optional extras, defined in [`pyproject.toml`](pyproject.toml):
 
+- **`gui`** (`PySide6-Essentials`) — the desktop window; omit it for headless installs
+- **`all`** — `gui`, `codecs` and `formats` together
 - **`codecs`** (`imagecodecs`) — LZW-compressed TIFF support
 - **`formats`** (`nd2`, `czifile`, `readlif`, `zarr`) — Nikon `.nd2`, Zeiss `.czi`, Leica `.lif`, and OME-NGFF `.ome.zarr` / `.zarr` microscope readers
 - **`dev`** (`pytest`) — test runner
 - **`packaging`** (`pyinstaller`) — build the standalone one-folder app yourself (see [`packaging/README.md`](packaging/README.md))
 
-Core runtime dependencies are `PySide6-Essentials` (deliberately not the `PySide6` metapackage, which adds ~437 MB of unused add-ons including Chromium — see [ADR 0004](docs/adr/0004-lgpl-compliance.md)), `numpy`, `tifffile`, `Pillow`, and `simplejpeg`.
+Core runtime dependencies are `numpy`, `tifffile`, `Pillow`, and `simplejpeg`. The GUI adds `PySide6-Essentials` (deliberately not the `PySide6` metapackage, which adds ~437 MB of unused add-ons including Chromium — see [ADR 0004](docs/adr/0004-lgpl-compliance.md)).
+
+### Migrating a Bio-Formats macro
+
+Fijera has no Bio-Formats, so `run("Bio-Formats Importer", ...)` refuses with `NotTranscribed`. Vendor files are opened instead by the pure-Python readers in the `formats` extra, through ordinary `open()`:
+
+```ijm
+// Before, under Fiji:
+run("Bio-Formats Importer", "open=/data/sample.nd2 color_mode=Default view=Hyperstack");
+
+// After, under Fijera (pip install "fijera[formats]"):
+open("/data/sample.nd2");
+```
+
+The same rewrite applies to `.czi`, `.lif` and `.ome.zarr`; `open()` dispatches on the file extension and keeps the hyperstack dimensions and spatial calibration the reader reports. From Python the equivalent is `api.open_image("/data/sample.nd2")`, with `virtual=True` for lazy planes. Run `fijera --doctor macro.ijm` first: it lists every command in the macro that Fijera would refuse, including Bio-Formats calls, before you spend a batch run finding out.
 
 ## Quickstart
 
@@ -221,7 +267,7 @@ python workflows/run.py
 python workflows/run.py 8 10   # run specific workflows
 ```
 
-For real-world `.ijm` macro coverage and PyFiji vs. headless ImageJ 1.54p timing/parity numbers, run the **240-macro** community benchmark corpus (see [`benchmarks/README.md`](benchmarks/README.md), **240/240 passing**):
+For real-world `.ijm` macro coverage and PyFiji vs. headless ImageJ 1.54p timing/parity numbers, run the **240-macro** in-repo regression benchmark corpus (see [`benchmarks/README.md`](benchmarks/README.md), **240/240 passing**):
 
 ```bash
 python benchmarks/macro_corpus.py
@@ -263,8 +309,8 @@ For users:
 - [`docs/validation.md`](docs/validation.md) — what has been checked against ImageJ 1.54p and Fiji, how, and the known differences
 - [`docs/python-api.md`](docs/python-api.md) — `fijera.api` (`pyfiji.api`), OME-TIFF / OME-Zarr / virtual stacks, `--batch-folder` & headless CLI diagnostics, and `scikit-image` / `napari` / `xarray` ecosystem guide
 - [`docs/plugins.md`](docs/plugins.md) and [`examples/plugins/`](examples/plugins/) — writing directory (`pyfiji.config`) and `pip` (`entry_points`) plugins
-- [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/v0.5.0.md`](docs/releases/v0.5.0.md), [`docs/releases/v0.4.0.md`](docs/releases/v0.4.0.md), [`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md), and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.5.0` / `v0.4.0` / `v0.3.0` / `v0.2.0` highlights, and community launch notes
-- [`benchmarks/README.md`](benchmarks/README.md) — **240-macro** community `.ijm` benchmark corpus (**240/240 passing**), 22 display-free Python API benchmarks, and headless ImageJ 1.54p parity results
+- [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/v0.5.0.md`](docs/releases/v0.5.0.md), [`docs/releases/v0.4.0.md`](docs/releases/v0.4.0.md), [`docs/releases/v0.3.0.md`](docs/releases/v0.3.0.md), and [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) — release history, `v0.5.0` / `v0.4.0` / `v0.3.0` / `v0.2.0` highlights, and launch announcement drafts
+- [`benchmarks/README.md`](benchmarks/README.md) — **240-macro** in-repo regression `.ijm` benchmark corpus (**240/240 passing**), 22 display-free Python API benchmarks, and headless ImageJ 1.54p parity results
 
 For contributors:
 

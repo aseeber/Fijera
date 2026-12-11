@@ -147,6 +147,27 @@ def test_crlb_uncertainty_scales_inversely_with_sqrt_n():
     assert em_scaled.uncertainty_xy == pytest.approx(0.108 * em_1k.uncertainty_xy, rel=1e-6)
 
 
+def test_crlb_mle_uses_mortensen_16_over_9_vs_thompson_lsq():
+    """`method="mle"` uses Mortensen (2010) `16/9`; `"lsq"` keeps Thompson (2002)."""
+    sig = 1.3
+    patch = _render_psf_2d((11, 11), [(5.3, 5.4, 20000.0, sig, sig)], background=0.0)
+
+    em_mle = fit_gaussian_emitter_2d(patch, initial_sigma=sig, method="mle")
+    em_lsq = fit_gaussian_emitter_2d(patch, initial_sigma=sig, method="lsq")
+
+    assert em_mle.uncertainty_xy > em_lsq.uncertainty_xy
+
+    sa2 = (0.5 * (em_mle.sigma_x + em_mle.sigma_y)) ** 2 + 1.0 / 12.0
+    ratio = math.sqrt(((16.0 / 9.0) * sa2) / (sa2 + 1.0 / 12.0))
+    assert em_mle.uncertainty_xy / em_lsq.uncertainty_xy == pytest.approx(ratio, rel=1e-6)
+
+
+def test_degenerate_flat_patch_returns_infinite_uncertainty():
+    """A flat patch leaves the 6-parameter fit unidentifiable: uncertainty is infinite."""
+    em = fit_gaussian_emitter_2d(np.full((9, 9), 15.0, dtype=np.float64))
+    assert math.isinf(em.uncertainty_xy)
+
+
 def test_localize_emitters_ndarray_2d_3d_and_calibrated_imageplus():
     """`localize_emitters` handles 2D/3D arrays, uncalibrated & calibrated ImagePlus, and RGB."""
     rng = np.random.default_rng(7)

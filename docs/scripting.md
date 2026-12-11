@@ -15,13 +15,30 @@ Fijera exposes **three scripting surfaces**, and they interoperate inside a sing
 
 All three run **display-free** — no Qt window, no JVM, no `Fiji.app` installation.
 
+**Which to pick:** write new Python against `fijera.api` (surface 3) — it is the Pythonic,
+NumPy-native, documented-for-the-long-term surface — and keep `.ijm` macros and `ij.*` scripts
+for what they are best at, running existing Fiji code with zero rewriting.
+
 ---
 
 ## 1. ImageJ `.ijm` Macros
 
 Fijera transcribes the ImageJ 1.x macro interpreter (`ij.macro`), so recorded macros run
-unchanged. [`benchmarks/macro_corpus.py`](../benchmarks/macro_corpus.py) runs a community
-corpus of realistic bioimaging macros at **240/240 passing**, display-free and offline.
+unchanged. [`benchmarks/macro_corpus.py`](../benchmarks/macro_corpus.py) runs an in-repo
+regression corpus of realistic bioimaging macros at **240/240 passing**, display-free and
+offline. (All 240 were authored in this repository; 13 of them are additionally parity-checked
+against unmodified headless `ij-1.54p.jar` — see [`validation.md`](validation.md).)
+
+Before running someone else's macro, ask Fijera what it would refuse:
+
+```bash
+fijera --doctor segment_nuclei.ijm
+```
+
+`fijera --doctor` reports the interpreter and Fijera versions, which optional extras
+(`gui`, `codecs`, `formats`) are installed, and — when given a script — every command in it
+that would raise `NotTranscribed`, so an unported command surfaces in a second rather than
+halfway through a batch run.
 
 ```ijm
 // segment_nuclei.ijm

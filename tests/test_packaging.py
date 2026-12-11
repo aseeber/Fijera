@@ -72,7 +72,7 @@ def test_mit_license_file_and_third_party_notices() -> None:
     assert b"\r\n" not in raw, "LICENSE must use LF line endings"
     text = raw.decode("utf-8")
     assert "MIT License" in text
-    assert "2026 PyFiji contributors" in text
+    assert "Copyright (c) 2026 Fijera (formerly PyFiji) contributors" in text
 
     licenses_dir = REPO_ROOT / "licenses"
     for name in ("GPL-3.0.txt", "LGPL-3.0.txt", "NOTICE.md", "OFL-1.1.txt"):

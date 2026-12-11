@@ -20,6 +20,12 @@ You may use AI tools. The same rules apply to every line however it was written:
 - understand the change well enough to explain it and answer review questions yourself;
 - don't submit pull requests that an agent opened on its own without your review.
 
+### Authorship, AI Provenance & Copyright
+
+- The `Co-Authored-By:` and `Assisted-by:` commit trailers are Fijera's transparent audit trail of AI model assistance alongside human commits: every assisted commit names the model that helped.
+- Human maintainers and human contributors direct the architecture (recorded in [`docs/adr/`](docs/adr/)), review and verify every change against measured references, and license the copyrightable expression in this repository under the MIT License ([`LICENSE`](LICENSE)), aligned with the authorship recorded in [`CITATION.cff`](CITATION.cff).
+- By submitting a pull request, outside human contributors confirm they have the right to license their contribution under this repository's MIT License ([`LICENSE`](LICENSE)).
+
 ---
 
 ## 1. Development Setup
