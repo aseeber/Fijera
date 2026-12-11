@@ -549,5 +549,6 @@ def test_b40_write_set_lf_endings_and_release_check_modules() -> None:
         check=False,
     )
     assert proc.returncode == 0, f"stdout={proc.stdout!r}\nstderr={proc.stderr!r}"
-    assert "37 public modules imported without PySide6" in proc.stdout
+    # Wave 6 (`w6-5`) added pyfiji.ext.doctor (37 -> 38 display-free public modules)
+    assert "38 public modules imported without PySide6" in proc.stdout
     assert "Release check PASSED (6/6 checks)." in proc.stdout
