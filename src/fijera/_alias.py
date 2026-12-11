@@ -1,8 +1,9 @@
 """NOT A TRANSCRIPTION — Live module-alias finder redirecting `fijera.*` to `pyfiji.*`.
 
 Exposes ``fijera.api``, ``fijera.ext``, ``fijera.ij1``, ``fijera.ui``, ``fijera.plugins``,
-``fijera.painter``, and ``fijera.demo`` as live proxy modules backed by the canonical
-``pyfiji.*`` modules without copying source files or importing ``PySide6`` eagerly.
+``fijera.painter``, ``fijera.demo``, and ``fijera.bench_core`` as live proxy modules backed
+by the canonical ``pyfiji.*`` modules without copying source files or importing ``PySide6``
+eagerly.
 """
 from __future__ import annotations
 
@@ -13,7 +14,9 @@ import importlib.util
 import sys
 import types
 
-_ALLOWED_ROOTS = frozenset({"api", "ext", "ij1", "ui", "plugins", "painter", "demo"})
+_ALLOWED_ROOTS = frozenset(
+    {"api", "ext", "ij1", "ui", "plugins", "painter", "demo", "bench_core"}
+)
 _OWN_ATTRS = frozenset(
     {
         "__name__",
