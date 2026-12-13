@@ -1367,17 +1367,11 @@ class Roi:
                 and (self.frame in (0, t)))
 
     def contains(self, x, y):
-        """`Roi.contains(int,int)`, Roi.java:1525-1532 — the **bounding box**.
+        """`Roi.contains(int,int)`, Roi.java:1525-1532 — test the half-open bounds.
 
-        ij1's body is `new Rectangle(x, y, width, height).contains(x, y)`, so for
-        every type but a rounded rectangle this is a box test and *not* a test
-        against the shape: a `PolygonRoi` inherits it and answers for its bounds.
-        The subclasses that mean something narrower override it.
-
-        `java.awt.Rectangle.contains` is false whenever the width or height is
-        `<= 0`, which is not what the four comparisons alone would give — a
-        zero-width box would otherwise contain nothing anyway, but a *negative*
-        one would contain a range.
+        `OvalRoi.java:355-362` overrides the box test for ovals. The half-pixel
+        offset puts the ellipse centre in pixel-centre coordinates. Empty bounds
+        contain no pixels and must be rejected before dividing by either radius.
 
         NOT TRANSCRIBED: `cornerDiameter`'s `RoundRectangle2D` refinement
         (`:1528-1531`), tested at `x+0.4999, y+0.4999`. PyFiji has no rounded
@@ -1392,8 +1386,18 @@ class Roi:
         """
         if self.width <= 0 or self.height <= 0:
             return False
-        return (self.x <= x < self.x + self.width
-                and self.y <= y < self.y + self.height)
+        if not (self.x <= x < self.x + self.width
+                and self.y <= y < self.y + self.height):
+            return False
+        if self.type == OVAL:                                     # OvalRoi.java:355-362
+            a = self.width * 0.5
+            b = self.height * 0.5
+            cx = self.x + a - 0.5
+            cy = self.y + b - 0.5
+            dx = x - cx
+            dy = y - cy
+            return (dx * dx) / (a * a) + (dy * dy) / (b * b) <= 1.0
+        return True
 
     def is_line_or_point(self):
         """`Roi.isLineOrPoint`, Roi.java:2317-2319 — `isLine() || type==POINT`.

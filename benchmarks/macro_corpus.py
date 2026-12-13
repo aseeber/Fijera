@@ -16324,6 +16324,7 @@ for (f = 1; f <= nf; f++) {
     selectWindow("track_174.tif");
     setSlice(f);
     run("Clear Results");
+    run("Select None");
     run("Find Maxima...", "prominence=40 output=List");
     cx = getResult("X", 0);
     cy = getResult("Y", 0);
