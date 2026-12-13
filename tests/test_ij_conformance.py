@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import io
+import json
 import os
 import pathlib
 import subprocess
@@ -57,23 +58,36 @@ def _spec(ijm: str = 'print("METRIC a=1");', sid: str = "t_spec") -> MacroSpec:
                      ijm=ijm, check=lambda r: (True, ""))
 
 
+def _metric_lines(metrics):
+    return [f"METRIC {k}={v}" for k, v in metrics.items()]
+
+
 def _py(metrics: dict, errors: list | None = None) -> MacroRunResult:
     return MacroRunResult(macro_id="t_spec", category="test", title="a test spec", passed=True,
-                          detail="", wall_ms=1.5, peak_kb=None, metrics=dict(metrics), logs=[],
+                          detail="", wall_ms=1.5, peak_kb=None, metrics=dict(metrics), logs=_metric_lines(metrics),
                           errors=list(errors or []))
+
+
+_PATCH = "===PATCH preinit-ok hgd=null-label-skip-ok==="
+_DIAG = {"thread": "Run$_Macro$", "exception": "", "ij_error_message": None, "ij_log": None,
+         "interp_was_error": False, "interp_error_message": None}
+_END = "===JOB_END MS=12.5 ERR===="
+
+
+def _driver_output(body="METRIC a=1", *, patch=_PATCH, diag=None, end=_END):
+    if diag is None:
+        diag = f"===JOB_DIAG {json.dumps(_DIAG)}==="
+    return "\n".join((patch, body, diag, end))
 
 
 def _ij(metrics: dict, err: str = "", stderr: str = "", reasons: list | None = None) -> dict:
     return {"rc": 0, "patch": "preinit-ok hgd=null-label-skip-ok", "ms": 10.0, "err": err,
-            "stdout_lines": [], "stderr": stderr, "metrics": dict(metrics),
-            "error_reasons": list(reasons or []), "diag": {"thread": "Run$_Macro$"}}
+            "stdout_lines": _metric_lines(metrics), "stderr": stderr, "metrics": dict(metrics),
+            "error_reasons": list(reasons or []), "diag": dict(_DIAG)}
 
 
 def _clean_driver_result(**over) -> dict:
-    r = {"rc": 0, "patch": "preinit-ok hgd=null-label-skip-ok rw=results-window-sync-ok",
-         "diag": {"thread": "Run$_Macro$", "exception": ""}, "stdout_lines": ["METRIC a=1"],
-         "stderr": "", "ij_error_message": None, "ij_log": None, "interp_was_error": False,
-         "interp_error_message": None}
+    r = _ij({"a": "1"})
     r.update(over)
     return r
 
@@ -164,14 +178,44 @@ def test_benign_lines_are_not_errors():
 
 
 def test_parse_driver_output_turns_error_evidence_into_err():
-    out = ("===PATCH preinit-ok hgd=null-label-skip-ok===\nMacro Error: nope\nMETRIC ok=1\n"
-           '===JOB_DIAG {"exception": ""}===\n===JOB_END MS=12.5 ERR====\n')
+    out = _driver_output("Macro Error: nope\nMETRIC ok=1")
     r = ijc.parse_driver_output(out, "", 0)
     assert r["ms"] == 12.5 and r["patch"].startswith("preinit-ok")
     assert r["metrics"] == {"ok": "1"}
     assert r["err"].startswith("IJ1_ERROR: ")
     clean = ijc.parse_driver_output(out.replace("Macro Error: nope\n", ""), "", 0)
     assert clean["err"] == "" and clean["error_reasons"] == []
+
+
+@pytest.mark.parametrize("out", [
+    _driver_output(patch=""),
+    _driver_output(patch="===PATCH preinit-ok hgd===="),
+    _driver_output(patch="===PATCH preinit-ok hgd=FAILED x==="),
+    _driver_output(patch="===PATCH unpatched hgd=off==="),
+    _driver_output(patch=_PATCH + "\n" + _PATCH),
+    _driver_output(diag=""),
+    _driver_output(diag="===JOB_DIAG {broken}==="),
+    _driver_output(diag="===JOB_DIAG []==="),
+    _driver_output(diag='===JOB_DIAG {"thread": "Run$_Macro$"}==='),
+    _driver_output().replace('"ij_log": null', '"ij_log": 123'),
+    _driver_output().replace('"ij_log": null', '"ij_log": "DIAG-FAILED boom"'),
+    _driver_output(end=""),
+    _driver_output(end="===JOB_END MS=1.2.3 ERR===="),
+    _driver_output(end=_END + "\n" + _END),
+    _driver_output(body=_END + "\nMETRIC a=1", end=""),
+])
+def test_invalid_driver_output_cannot_match_even_with_equal_metrics(out):
+    r = ijc.parse_driver_output(out, "", 0)
+    assert r["err"] and r["error_reasons"]
+    assert ijc.compare(_spec(), _py({"a": "1"}), r)["classification"] == "OTHER_ERROR"
+
+
+def test_command_dump_stops_after_patch_and_command_listing():
+    out = _PATCH + "\n===CMD Measure\n===CMDCOUNT 1\n"
+    r = ijc.parse_driver_output(out, "", 0, dump_commands=True)
+    assert not r["err"] and not r["error_reasons"]
+    assert r["stdout_lines"] == ["===CMD Measure", "===CMDCOUNT 1"]
+    assert ijc.parse_driver_output(out.replace("preinit-ok", "FAILED"), "", 0, dump_commands=True)["err"]
 
 
 # ----------------------------------------------------------------------------- classification
@@ -186,8 +230,8 @@ def test_parse_driver_output_turns_error_evidence_into_err():
     ('print("METRIC a=1");', {"a": "1"},
      _ij({}, err='IJ1_ERROR: Unrecognized command: "Foo"'), "LAYER_B_OR_FIJI_EXT"),
     ('print("METRIC a=1");', {"a": "1"}, _ij({}, err="PROBE_TIMEOUT after 90000ms"), "OTHER_ERROR"),
-    ('print("METRIC a=1");', {"a": "1"}, _ij({}), "OTHER_ERROR"),
-    ('print("METRIC a=1");', {"a": "1"}, _ij({"b": "1"}), "OTHER_ERROR"),
+    ('print("METRIC a=1");', {"a": "1"}, _ij({}), "DIVERGENCE_BUG"),
+    ('print("METRIC a=1");', {"a": "1"}, _ij({"b": "1"}), "DIVERGENCE_BUG"),
     ('runMacro("{WORKDIR}/x.py");', {"a": "1"}, _ij({"a": "1"}), "NOT_ARBITRABLE_FIJERA_EXT"),
     ('runMacro("{WORKDIR}/x.py");', {}, ijc.skipped_ij1_result("no JVM"), "NOT_ARBITRABLE_FIJERA_EXT"),
 ])
@@ -199,6 +243,51 @@ def test_compare_covers_all_seven_buckets(ijm, py_m, ij_r, expected):
 
 def test_compare_bucket_population_is_exactly_seven():
     assert len(set(ijc.CLASSIFICATIONS)) == 7
+
+
+@pytest.mark.parametrize("py_m, ij_m", [
+    ({}, {}),
+    ({}, {"a": "1"}),
+    ({"a": "1", "b": "2"}, {"a": "1"}),
+    ({"a": "1"}, {"a": "1", "b": "2"}),
+    ({"a": "1"}, {"a": "1.005", "b": "2"}),
+])
+def test_key_sets_must_be_nonempty_and_equal(py_m, ij_m):
+    row = ijc.compare(_spec(), _py(py_m), _ij(ij_m))
+    assert row["classification"] == "DIVERGENCE_BUG"
+    assert row["py_only_metrics"] == sorted(py_m.keys() - ij_m.keys())
+    assert row["ij1_only_metrics"] == sorted(ij_m.keys() - py_m.keys())
+    assert "metric keys" in row["diff_detail"][0]
+
+
+@pytest.mark.parametrize("py, ij", [
+    ("NaN", "NaN"), ("inf", "inf"), ("-inf", "-inf"), ("inf", "-inf"),
+    ("1", "NaN"), ("NaN", "1"), ("1", "inf"), ("-inf", "1"),
+])
+def test_nonfinite_measurements_always_diverge(py, ij):
+    row = ijc.compare(_spec(), _py({"a": py}), _ij({"a": ij}))
+    assert row["classification"] == "DIVERGENCE_BUG"
+    assert row["n_diff_abs"] == row["n_diff_rel"] == 1
+    assert "nonfinite" in row["diff_detail"][0]
+
+
+@pytest.mark.parametrize("side", ["PyFiji", "IJ1"])
+@pytest.mark.parametrize("first, expected", [
+    ("METRIC a=1", "MATCH_EXACT"),
+    ("METRIC a=2", "DIVERGENCE_BUG"),
+    ("METRIC a", "DIVERGENCE_BUG"),
+])
+def test_raw_metric_lines_checked_before_grading(side, first, expected):
+    py = _py({"a": "1"})
+    if side == "PyFiji":
+        py.logs.insert(0, first)
+    body = first + "\nMETRIC a=1" if side == "IJ1" else "METRIC a=1"
+    ij = ijc.parse_driver_output(_driver_output(body), "", 0)
+    assert py.metrics == ij["metrics"] == {"a": "1"}
+    row = ijc.compare(_spec(), py, ij)
+    assert row["classification"] == expected
+    if expected == "DIVERGENCE_BUG":
+        assert side in row["diff_detail"][0]
 
 
 @pytest.mark.parametrize("ij_m", [{"a": "1"}, {"a": "1.005"}, {"a": "9"}])
@@ -354,6 +443,59 @@ def test_resolve_jars_dir_priority(tmp_path, monkeypatch):
     assert ijc.resolve_jars_dir(None, str(tmp_path / "fiji")) == tmp_path / "fiji" / "jars"
 
 
+@pytest.mark.parametrize("fault", [
+    None, "wrong_error", "failed_patch", "missing_patch", "missing_diag", "missing_end",
+    "crash", "launch", "timeout", "exception", "continued", "continued_in_log",
+])
+def test_fatal_canaries_require_the_expected_macro_abort(monkeypatch, fault):
+    messages = {
+        "canary_select_window": 'No window with the title "no_such_window" found.',
+        "canary_unknown_cmd": 'Unrecognized command: "No Such Command"',
+        "canary_runmacro_py": "Cannot instantiate headless dialog except in macro mode",
+    }
+
+    def run(macro, wd, engine, name):
+        if fault == "launch":
+            raise OSError("could not start jjs")
+        if name not in messages:
+            return ijc.parse_driver_output(_driver_output(), "", 0)
+        msg = messages[name]
+        if fault == "wrong_error":
+            msg = messages["canary_unknown_cmd" if name == "canary_select_window" else "canary_select_window"]
+        diag = dict(_DIAG)
+        end = _END
+        if name == "canary_unknown_cmd":
+            diag.update(interp_was_error=True, interp_error_message=msg)
+        else:
+            diag.update(ij_error_message=msg, exception="java.lang.RuntimeException: Macro canceled")
+            end = _END.replace("ERR=", f"ERR={diag['exception']} :: ij.Macro.abort(Macro.java:76)")
+        patch = _PATCH
+        if fault == "failed_patch":
+            patch = patch.replace("null-label-skip-ok", "FAILED")
+        elif fault == "missing_patch":
+            patch = ""
+        elif fault == "missing_end":
+            end = ""
+        elif fault == "timeout":
+            end = "===JOB_END MS=90000 ERR=PROBE_TIMEOUT after 90000ms==="
+        elif fault == "exception":
+            diag["exception"] = "java.lang.NullPointerException"
+        elif fault == "continued_in_log":
+            diag["ij_log"] = "METRIC ok=1"
+        out = _driver_output("METRIC ok=1" if fault == "continued" else "", patch=patch, end=end,
+                             diag="" if fault == "missing_diag" else f"===JOB_DIAG {json.dumps(diag)}===")
+        return ijc.parse_driver_output(out, "", -9 if fault == "crash" else 0)
+
+    monkeypatch.setattr(ijc, "run_ij1_source", run)
+    rows, ok = ijc.run_canaries(engine=None)
+    fatal = [r for r in rows if r["must_error"]]
+    assert {r["name"] for r in fatal} == set(messages)
+    assert ok is (fault is None)
+    assert all(r["pass"] is ok for r in fatal)
+    assert all(r["pass"] for r in rows if not r["must_error"])
+    assert all(r["aborted_before_metric"] is (fault not in ("continued", "continued_in_log")) for r in fatal)
+
+
 def test_the_driver_keeps_the_hardened_w3_1_semantics():
     js = ijc._DRIVER_JS
     assert '"Run$_Macro$"' in js
@@ -487,7 +629,6 @@ def test_live_canaries_and_one_spec(tmp_path):
                        env=env, timeout=900)
     assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
     assert "3/3 fatal canaries pass" in p.stdout
-    import json
     rows = json.loads(out.read_text(encoding="utf-8"))["rows"]
     assert [r["classification"] for r in rows] == ["MATCH_EXACT"]
     assert validate_result_report(json.loads(contract.read_text(encoding="utf-8"))) == []

@@ -64,6 +64,7 @@ import contextlib
 import datetime
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -89,6 +90,7 @@ from pyfiji.bench_core import (
     DEFAULT_JJS,
     assert_no_pyside6_imported,
     parse_metrics,
+    validate_metric_lines,
     validate_result_report,
 )
 
@@ -781,41 +783,56 @@ def run_jjs(job: dict, engine: Engine, timeout_s: int | None = None) -> dict:
 
 
 def parse_driver_output(out: str, err: str, rc: int | None, *, dump_commands: bool = False) -> dict:
-    patch_note, job_ms, job_err = "", None, "no ===JOB_END=== marker"
+    patch_note, job_ms, job_err = "", None, ""
     diag: dict = {}
     body: list[str] = []
+    markers = []
+    marker_errors = []
     for line in out.splitlines():
         s = line.strip()
         m = re.match(r"^===PATCH (.*)===$", s)
         if m:
+            markers.append("PATCH")
             patch_note = m.group(1)
             continue
         m = re.match(r"^===JOB_DIAG (.*)===$", s)
         if m:
+            markers.append("JOB_DIAG")
             try:
                 diag = json.loads(m.group(1))
-            except ValueError as exc:
-                diag = {"diag_parse_error": f"{exc}: {m.group(1)[:200]}"}
+                if not isinstance(diag, dict):
+                    raise ValueError("expected a JSON object")
+            except (ValueError, RecursionError) as exc:
+                marker_errors.append(f"malformed ===JOB_DIAG===: {exc}")
+                diag = {}
             continue
-        m = re.match(r"^===JOB_END MS=([0-9.]+) ERR=(.*)===$", s)
+        m = re.match(r"^===JOB_END MS=([0-9]+(?:\.[0-9]+)?) ERR=(.*)===$", s)
         if m:
+            markers.append("JOB_END")
             job_ms, job_err = float(m.group(1)), m.group(2).strip()
+            if not math.isfinite(job_ms):
+                job_ms = None
             continue
+        if s.startswith(("===PATCH", "===JOB_DIAG", "===JOB_END")):
+            marker_errors.append(f"malformed driver marker: {s[:120]}")
         body.append(line)
+    expected = ["PATCH"] if dump_commands else ["PATCH", "JOB_DIAG", "JOB_END"]
+    if markers != expected:
+        marker_errors.append(f"expected driver markers {expected}, got {markers}")
     r = {
         "rc": rc, "patch": patch_note, "ms": job_ms, "err": job_err,
         "stdout_lines": body, "stderr": err.strip()[:4000],
+        "marker_errors": marker_errors, "dump_commands": dump_commands,
         "diag": diag,
         "ij_error_message": diag.get("ij_error_message"),
         "ij_log": diag.get("ij_log"),
         "interp_was_error": diag.get("interp_was_error"),
         "interp_error_message": diag.get("interp_error_message"),
     }
-    if not dump_commands:
-        r["error_reasons"] = ij1_error_reasons(r)
-        if r["error_reasons"] and not r["err"]:
-            # Loud and fatal: a clean exit with any IJ1-side error evidence is an error.
-            r["err"] = "IJ1_ERROR: " + " | ".join(r["error_reasons"])[:600]
+    r["error_reasons"] = _driver_errors(r) if dump_commands else ij1_error_reasons(r)
+    if r["error_reasons"] and not r["err"]:
+        # Loud and fatal: a clean exit with any IJ1-side error evidence is an error.
+        r["err"] = "IJ1_ERROR: " + " | ".join(r["error_reasons"])[:600]
     r["metrics"] = parse_metrics(body)
     return r
 
@@ -831,21 +848,43 @@ _IJ1_ERR_TEXT = re.compile(
 )
 
 
+def _driver_errors(r: dict) -> list[str]:
+    """Infrastructure failures cannot serve as evidence of a macro abort."""
+    reasons = list(r.get("marker_errors", []))
+    if r.get("rc") != 0:
+        reasons.append(f"JVM exit code {r.get('rc')}")
+    patch = r.get("patch") or ""
+    if not patch:
+        reasons.append("no ===PATCH=== marker")
+    elif not re.match(r"preinit-ok hgd=\S+", patch) or "FAILED" in patch:
+        reasons.append(f"patch={patch!r}")
+    if r.get("dump_commands"):
+        return reasons
+    if r.get("ms") is None:
+        reasons.append("no valid ===JOB_END=== marker")
+    diag = r.get("diag") or {}
+    if not diag:
+        reasons.append("no ===JOB_DIAG=== marker")
+    elif (not isinstance(diag.get("interp_was_error"), bool)
+          or not isinstance(diag.get("exception"), str)
+          or any(k not in diag or not isinstance(diag[k], (str, type(None)))
+                 for k in ("ij_error_message", "ij_log", "interp_error_message"))
+          or any(str(v).startswith("DIAG-FAILED") for v in diag.values())):
+        reasons.append("invalid ===JOB_DIAG=== error fields")
+    return reasons
+
+
 def ij1_error_reasons(r: dict) -> list[str]:
     """Every piece of IJ1-side error evidence in one driver result. Empty = clean run."""
-    reasons: list[str] = []
+    reasons = _driver_errors(r)
     diag = r.get("diag") or {}
     if r.get("ij_error_message"):
         reasons.append(f"IJ.getErrorMessage()={r['ij_error_message']!r}")
-    if r.get("interp_was_error"):
+    if r.get("interp_was_error") or r.get("interp_error_message"):
         reasons.append(f"Interpreter.wasError() msg={r.get('interp_error_message')!r}")
     if diag.get("exception"):
         reasons.append(f"exception={diag['exception']!r}")
-    if r.get("patch") and "FAILED" in r["patch"]:
-        reasons.append(f"patch={r['patch']!r}")
-    if not diag and r.get("rc") != -9:
-        reasons.append("no ===JOB_DIAG=== marker")
-    log_lines = (r.get("ij_log") or "").splitlines()
+    log_lines = str(r.get("ij_log") or "").splitlines()
     for src, lines in (("stdout", r.get("stdout_lines") or []), ("log", log_lines),
                        ("stderr", (r.get("stderr") or "").splitlines())):
         for ln in lines:
@@ -928,6 +967,8 @@ def scan_corpus(specs=None, core_cmds: set[str] | None = None,
 def dump_commands(engine: Engine) -> set[str]:
     r = run_jjs({"patch": True, "dump_commands": True, "extra_commands": engine.extra_commands,
                  "ijm_path": "", "timeout_ms": 1000}, engine, timeout_s=300)
+    if r["err"]:
+        raise ConformanceEnvError(r["err"])
     return {ln[7:].strip() for ln in r["stdout_lines"] if ln.startswith("===CMD ")}
 
 
@@ -976,9 +1017,21 @@ _ABSENT_PAT = re.compile(
 
 
 def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
-    """Classify one spec into one of ``CLASSIFICATIONS`` over all shared ``METRIC`` keys."""
+    """Agreement requires identical, nonempty key sets and valid output on both sides.
+
+    Nonfinite numbers always diverge, even two NaNs or infinities of the same sign.
+    Neither tolerance establishes agreement for a nonfinite measurement.
+    """
     py_m, ij_m = dict(py_r.metrics), dict(ij_r.get("metrics") or {})
     shared = sorted(set(py_m) & set(ij_m))
+    # parse_metrics keeps only the last value for a repeated key.
+    metric_errors = [
+        f"{side}: {issue}"
+        for side, lines in (("PyFiji", py_r.logs), ("IJ1", ij_r.get("stdout_lines") or []))
+        for issue in validate_metric_lines(lines)
+    ]
+    if not py_m or py_m.keys() != ij_m.keys():
+        metric_errors.append(f"expected equal nonempty metric keys (py={sorted(py_m)}, ij1={sorted(ij_m)})")
     diffs_abs, diffs_rel, detail = [], [], []
     for k in shared:
         pv, iv = py_m[k], ij_m[k]
@@ -989,6 +1042,11 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
                 diffs_abs.append(k)
                 diffs_rel.append(k)
                 detail.append(f"{k}: py={pv!r} ij1={iv!r}")
+            continue
+        if not (math.isfinite(pf) and math.isfinite(ivf)):
+            diffs_abs.append(k)
+            diffs_rel.append(k)
+            detail.append(f"{k}: nonfinite metric py={pv!r} ij1={iv!r}")
             continue
         d = abs(pf - ivf)
         if d > ABS_TOL:
@@ -1004,19 +1062,18 @@ def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
         # Static, and first: whatever IJ1 would print, it would run a different program.
         cls = NOT_ARBITRABLE
         detail.append("runMacro(*.py) Fijera-extension escape; real ImageJ cannot arbitrate")
-    elif err and err != "none":
+    elif _driver_errors(ij_r):
+        cls = "OTHER_ERROR"
+    elif err or ij_r.get("error_reasons"):
         if _AWT_PAT.search(blob):
             cls = "HEADLESS_STILL_BLOCKED"
         elif _ABSENT_PAT.search(blob):
             cls = "LAYER_B_OR_FIJI_EXT"
         else:
             cls = "OTHER_ERROR"
-    elif not ij_m:
-        cls = "OTHER_ERROR"
-        detail.append("IJ1 ran clean but emitted no METRIC lines")
-    elif not shared:
-        cls = "OTHER_ERROR"
-        detail.append(f"no shared metric keys (py={sorted(py_m)}, ij1={sorted(ij_m)})")
+    elif metric_errors:
+        cls = "DIVERGENCE_BUG"
+        detail[:0] = metric_errors
     elif not diffs_abs:
         cls = "MATCH_EXACT"
     elif not diffs_rel:
@@ -1086,6 +1143,14 @@ def run_specs(specs, engine: Engine, workers: int = 4, keep_log: bool = False,
 
 # ===================================================================== canaries
 
+#: Pinned IJ1 1.54p reports these via IJ.error or Interpreter.abort. Macro_Runner
+#: tries to display a dialog when asked to run the Python file in headless mode.
+_CANARY_ERRORS = {
+    "canary_select_window": 'No window with the title "no_such_window" found.',
+    "canary_unknown_cmd": 'Unrecognized command: "No Such Command"',
+    "canary_runmacro_py": "Cannot instantiate headless dialog except in macro mode",
+}
+
 #: (name, macro, metric that must NOT appear if IJ1 aborts, must_error)
 CANARIES = (
     ("canary_select_window", 'selectWindow("no_such_window");\nprint("METRIC ok=1");\n', "ok", True),
@@ -1105,17 +1170,32 @@ def run_canaries(engine: Engine, **job_opts) -> tuple[list[dict], bool]:
         with tempfile.TemporaryDirectory(prefix=f"ij_conformance_{name}_") as td:
             wd = pathlib.Path(td)
             (wd / "x.py").write_text("import pyfiji.api\n", encoding="utf-8")
-            r = run_ij1_source(macro, wd, engine, name=name, **job_opts)
+            try:
+                r = run_ij1_source(macro, wd, engine, name=name, **job_opts)
+            except OSError as exc:
+                r = parse_driver_output("", str(exc), None)
+                r["err"] = f"DRIVER_CRASH {exc!r}"
         is_err = bool(r["err"])
+        log_lines = str(r.get("ij_log") or "").splitlines()
+        aborted = metric not in r["metrics"] and metric not in parse_metrics(log_lines)
+        # The driver either caught Macro.abort() or promoted reported IJ1 evidence
+        # to IJ1_ERROR. A timeout or unrelated JVM exception is never a canary hit.
+        passed = not must_error or (
+            aborted and not _driver_errors(r)
+            and r["err"].startswith(("IJ1_ERROR: ", "java.lang.RuntimeException: Macro canceled"))
+            and r["diag"]["exception"] in ("", "java.lang.RuntimeException: Macro canceled")
+            and _CANARY_ERRORS[name] in (r.get("ij_error_message"), r.get("interp_error_message"))
+            and not validate_metric_lines(r["stdout_lines"] + log_lines)
+        )
         row = {
             "name": name, "macro": macro, "must_error": must_error,
             "ij1_side_error": is_err,
-            "aborted_before_metric": metric not in r["metrics"],
+            "aborted_before_metric": aborted,
             "err": r["err"], "ij_error_message": r.get("ij_error_message"),
             "interp_error_message": r.get("interp_error_message"),
             "error_reasons": r.get("error_reasons"), "metrics": r["metrics"],
             "patch": r["patch"], "rc": r["rc"], "ms": r["ms"],
-            "pass": is_err if must_error else True,
+            "pass": passed,
         }
         ok &= row["pass"]
         rows.append(row)
@@ -1304,7 +1384,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.canaries:
                     canaries, ok = run_canaries(engine)
                     if not ok:
-                        print("[canary] HARD FAIL: a fatal canary ran clean")
+                        print("[canary] HARD FAIL: a fatal canary did not abort as expected")
                         rc = 1
                     else:
                         print(f"[canary] {sum(c['must_error'] for c in canaries)}/3 fatal canaries pass")
