@@ -172,8 +172,11 @@ def test_trim_char_at_get_version_and_selection_name():
     interp = _run(
         't1 = trim("  \\t hello \\n ");'
         't2 = trim(fromCharCode(1) + "abc" + fromCharCode(31));'
-        'c1 = charAt("ImageJ", 0);'
-        'c2 = charAt("ImageJ", 5);'
+        # 1.54p has only the method form (`Interpreter.java:1749`, `:2000-2004`); the free
+        # `charAt(s, i)` is rejected in `tests/test_macro_1_54p_fidelity.py`.
+        'w = "ImageJ";'
+        'c1 = w.charAt(0);'
+        'c2 = w.charAt(5);'
         's = "Macro";'
         'c3 = s.charAt(2);'
         "ver = getVersion();"

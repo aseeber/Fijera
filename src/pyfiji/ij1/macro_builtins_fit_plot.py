@@ -288,7 +288,7 @@ def do_plot(func) -> float:
     if name == "getFrameBounds":                                  # :2277
         return _get_plot_frame_bounds(func, current_plot)         # :2278
     if name in ("objectCount", "getNumObjects"):                  # :2279
-        func.interp.get_parens()
+        # 1.54p consumes no parens here, so `Plot.objectCount()` fails at the `)`.
         return float(len(current_plot.all_plot_objects))          # :2280
     if name == "add":                                             # :2281
         return _add_to_plot(func, current_plot)                   # :2282
@@ -338,7 +338,7 @@ def do_plot(func) -> float:
         func.plot.add_histogram(arr_d, bin_width, bin_center)
         return float("nan")
     if name == "appendToStack":                                   # :2333-2335
-        func.interp.get_parens()
+        # 1.54p consumes no parens here, so `Plot.appendToStack()` fails at the `)`.
         func.plot.append_to_stack()
         return float("nan")
     func.interp.error("Unrecognized plot function")               # :2337

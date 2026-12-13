@@ -124,6 +124,7 @@ at once and uncovered a flag this port had built twice.
 from __future__ import annotations
 
 import math
+import os
 import re
 import sys
 
@@ -826,7 +827,11 @@ class Functions:
         if identifier == mc.TRIM:
             return str_math.trim_(self)                           # :285
         if identifier == mc.CHARAT:
-            return str_math.char_at(self)                         # Interpreter.java:2000
+            # 1.54p has no free `charAt(s, i)`: `getStringFunction` has no `CHARAT`
+            # case, so it lands in `default` (`:286-288`). Only the method form
+            # `s.charAt(i)` exists (`Interpreter.java:1749`, `:2000-2004`).
+            self.interp.error("String function expected")         # :288
+            return ""                                             # :287
         if identifier == _GET_INFO:
             return img_io.get_info(self)                          # :261
         if identifier == _GET_IMAGE_INFO:
@@ -3536,7 +3541,8 @@ class Functions:
                 if s2.endswith("\n"):                             # :3674-3675
                     self.writer.write(s2)
                 else:                                             # :3676-3677
-                    self.writer.write(s2 + "\n")
+                    # `PrintWriter.println` ends with `line.separator`, i.e. `\r\n` on Windows.
+                    self.writer.write(s2 + os.linesep)
                 self.interp.inPrint = False                       # :3678
                 return                                            # :3679
             parts = [s]                                           # :3681

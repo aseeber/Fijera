@@ -31,7 +31,7 @@ from pyfiji.ij1 import (
 )
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY16, ImagePlus
-from pyfiji.ij1.interpreter import Interpreter
+from pyfiji.ij1.interpreter import Interpreter, MacroError
 from pyfiji.ij1.window_manager import WindowManager
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -388,13 +388,12 @@ def test_macro_builtins_ij_redirect_rename_and_options_absent_untouched():
     assert functions.Functions.OPTIONS_ABSENT == ()
     text_window.show_listener = lambda t, h, lines, w, hgt: _StubTextWindow(t, h, lines, w, hgt)
 
-    # IJ.redirectErrorMessages() & IJ.redirectErrorMessages(false) keep method callable
-    Interpreter().run_with_argument(
-        'IJ.redirectErrorMessages();'
-        'a = 1;'
-        'IJ.redirectErrorMessages(false);',
-        None,
-    )
+    # 1.54p `IJ.redirectErrorMessages` takes no argument (`Functions.java:6689-6690`):
+    # `(false)` dies in getRightParen with `')' expected`, exactly as IJ1 does.
+    with pytest.raises(MacroError) as exc:
+        Interpreter().run_with_argument("IJ.redirectErrorMessages(false);", None)
+    assert exc.value.message == "')' expected"
+    IJ.redirect_error_messages(False)
     assert callable(IJ.redirect_error_messages)
     assert not IJ.redirecting_error_messages()
 
