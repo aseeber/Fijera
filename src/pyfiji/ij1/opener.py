@@ -135,6 +135,7 @@ import pathlib
 import struct
 import threading
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -2486,6 +2487,101 @@ def _open_tiff(source, name, silent_mode, file_info, slice_index=None):
     return imp
 
 
+def _zip_read(stream, size):
+    """Read a complete field after the first local signature."""
+    data = stream.read(size)
+    if len(data) != size:
+        raise zipfile.BadZipFile("Truncated ZIP entry")
+    return data
+
+
+def _zip64_extra(extra):
+    # Streaming writers can leave both local sizes zero and mark a 64-bit
+    # descriptor only by including the ZIP64 extra field (tag 1).
+    pos = 0
+    while pos + 4 <= len(extra):
+        tag, length = struct.unpack_from("<HH", extra, pos)
+        pos += 4
+        if pos + length > len(extra):
+            raise zipfile.BadZipFile("Truncated ZIP extra field")
+        if tag == 1:
+            return extra[pos:pos + length]
+        pos += length
+    return None
+
+
+def _inflate_zip_entry(stream):
+    # Bit 3 allows the writer to defer both sizes until after the deflate
+    # stream. Only the inflater knows where the descriptor begins.
+    inflater = zlib.decompressobj(-zlib.MAX_WBITS)
+    data = io.BytesIO()
+    while not inflater.eof:
+        block = stream.read(65536)
+        if not block:
+            raise zipfile.BadZipFile("Truncated deflated ZIP entry")
+        try:
+            data.write(inflater.decompress(block))
+        except zlib.error as exc:
+            raise zipfile.BadZipFile(str(exc)) from exc
+    stream.seek(-len(inflater.unused_data), io.SEEK_CUR)
+    return data.getvalue()
+
+
+def _first_zip_entry(stream):
+    # Opener.java:1029-1066 calls ZipInputStream.getNextEntry() once at
+    # offset zero. ZipFile would require a central directory and accept
+    # arbitrary prefixes. Only an absent local signature is a silent miss.
+    if stream.read(4) != b"PK\x03\x04":
+        return None
+    flags, method, crc, compressed, size, name_len, extra_len = struct.unpack(
+        "<2xHH4xIIIHH", _zip_read(stream, 26)
+    )
+    try:
+        name = _zip_read(stream, name_len).decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise zipfile.BadZipFile("Invalid ZIP entry name") from exc
+    extra = _zip_read(stream, extra_len)
+    if flags & 1:
+        raise zipfile.BadZipFile("Encrypted ZIP entry")
+    descriptor = flags & 8
+    if descriptor and method != zipfile.ZIP_DEFLATED:
+        raise zipfile.BadZipFile("Only deflated entries can have a data descriptor")
+    if not name.endswith((".tif", ".dcm")):
+        # ROI sets reopen the path via RoiManager. No other arm reads pixels.
+        return name, None
+
+    zip64 = _zip64_extra(extra)
+    if not descriptor and 0xffffffff in (size, compressed):
+        # ZIP64 replaces each sentinel in order, uncompressed first.
+        fields = io.BytesIO(zip64 or b"")
+        if size == 0xffffffff:
+            size, = struct.unpack("<Q", _zip_read(fields, 8))
+        if compressed == 0xffffffff:
+            compressed, = struct.unpack("<Q", _zip_read(fields, 8))
+    start = stream.tell()
+    if method == zipfile.ZIP_STORED:
+        # Avoid allocating an unchecked (possibly 64-bit) size on a short file.
+        if size != compressed or size > os.fstat(stream.fileno()).st_size - start:
+            raise zipfile.BadZipFile("Invalid stored ZIP entry size")
+        data = _zip_read(stream, size)
+    elif method == zipfile.ZIP_DEFLATED:
+        data = _inflate_zip_entry(stream)
+    else:
+        raise zipfile.BadZipFile(f"Invalid compression method: {method}")
+
+    consumed = stream.tell() - start
+    if descriptor:
+        raw_crc = _zip_read(stream, 4)
+        if raw_crc == b"PK\x07\x08":  # optional descriptor signature
+            raw_crc = _zip_read(stream, 4)
+        crc, = struct.unpack("<I", raw_crc)
+        sizes = struct.Struct("<QQ" if zip64 is not None else "<II")
+        compressed, size = sizes.unpack(_zip_read(stream, sizes.size))
+    if consumed != compressed or len(data) != size or zlib.crc32(data) != crc:
+        raise zipfile.BadZipFile("Invalid ZIP entry size or CRC")
+    return name, data
+
+
 def open_zip(path, silent_mode=False):
     """Opener.openZip, Opener.java:1028-1077 — the first entry, and only the first.
 
@@ -2539,34 +2635,26 @@ def open_zip(path, silent_mode=False):
     path = pathlib.Path(path)
     roi_set = False
     try:
-        with zipfile.ZipFile(path) as zf:
-            entries = zf.infolist()                       # :1032-1033
-            if not entries:                               # :1034-1037
-                return None
-            name = entries[0].filename                    # :1038
-            if name.endswith(".roi"):                     # :1039
-                roi_set = True
-            elif name.endswith(".tif"):                   # :1048-1049
-                imp = open_tiff_stream(io.BytesIO(zf.read(entries[0])), name)
-            elif name.endswith(".dcm"):                   # :1050-1053
-                # #55. The name is the ZIP entry's and not the archive's, which is why
-                # `img.title` reads `Cardio.dcm` where `img.fi` reads `cardio.dcm.zip` —
-                # the four lines below overwrite the second and leave the first alone.
-                imp = dicom.open_dicom(zf.read(entries[0]), name)
-            else:                                         # :1054-1061
-                msg = ("This ZIP archive does not contain a TIFF or "
-                       f"DICOM file, or ROIs:\n   {path}")
-                if silent_mode:                           # :1057-1058
-                    IJ.log(msg)
-                else:                                     # :1059-1060
-                    IJ.error("Opener", msg)
-                return None
+        with path.open("rb") as stream:
+            entry = _first_zip_entry(stream)              # :1032-1033
+        if entry is None:                                 # :1034-1037
+            return None
+        name, data = entry                                # :1038
+        if name.endswith(".roi"):                         # :1039
+            roi_set = True
+        elif name.endswith(".tif"):                       # :1048-1049
+            imp = open_tiff_stream(io.BytesIO(data), name)
+        elif name.endswith(".dcm"):                       # :1050-1053
+            imp = dicom.open_dicom(data, name)
+        else:                                             # :1054-1061
+            msg = ("This ZIP archive does not contain a TIFF or "
+                   f"DICOM file, or ROIs:\n   {path}")
+            if silent_mode:                               # :1057-1058
+                IJ.log(msg)
+            else:                                         # :1059-1060
+                IJ.error("Opener", msg)
+            return None
     except (zipfile.BadZipFile, OSError) as e:             # :1064-1066
-        # **Both classes, and `BadZipFile` is the one that matters.** ij1 catches
-        # `Exception`, and `BadZipFile` subclasses `Exception` *directly* rather than
-        # `OSError` — so an `except OSError` here would let the commonest bad-file case
-        # escape the dialog entirely. Which it did, until a review caught it.
-        #
         # Narrowed from ij1's `Exception` on purpose: the two arms above raise
         # `NotTranscribed` to name a reader PyFiji has not got, and ij1's catch would
         # turn each of them into an *"Opener"* dialog about a corrupt archive. So the
