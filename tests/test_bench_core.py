@@ -224,8 +224,12 @@ def test_validate_metric_lines_rejects_a_line_that_starts_metric_and_does_not_pa
     assert any(needle in v for v in violations), violations
 
 
-def test_validate_metric_lines_rejects_a_duplicate_key_with_a_conflicting_value():
-    violations = bench_core.validate_metric_lines(["METRIC count=1", "METRIC count=2"])
+@pytest.mark.parametrize("lines", [
+    ["METRIC count=1", "METRIC count=2"],
+    ["METRIC count=1\nMETRIC count=2"],
+])
+def test_validate_metric_lines_rejects_a_duplicate_key_with_a_conflicting_value(lines):
+    violations = bench_core.validate_metric_lines(lines)
     assert any("duplicate" in v and "count" in v for v in violations), violations
 
 
