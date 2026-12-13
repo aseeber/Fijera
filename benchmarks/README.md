@@ -207,7 +207,7 @@ Wall-clock time is measured in pass 1 without `tracemalloc` overhead; peak Pytho
 | 50 | `50_end_to_end_assay_report` | Batch Folder Processing | PASS | 432.2 | 1894.4 | wells=3, nuclei=18, vox=27648, csv=1, json=141B |
 | 51 | `51_dialog_numeric_slider_workflow` | Macro Language Idioms | PASS | 57.2 | 607.9 | sigma=2.5, min_area=18, gain=3.75, flags=1010, count=6 |
 | 52 | `52_dialog_image_choice_ratio` | Multi-Channel & Ratio | PASS | 19.0 | 319.4 | num=acceptor_52.tif, den=donor_52.tif, center=1.9000, mean=0.929 |
-| 53 | `53_file_stream_writer_tsv_export` | Macro Language Idioms | PASS | 27.2 | 247.9 | rows=5, lines=6, bytes=119, first=Cell_1 |
+| 53 | `53_file_stream_writer_tsv_export` | Macro Language Idioms | PASS | 27.2 | 247.9 | rows=5, lines=6, bytes=113, first=Cell_1 |
 | 54 | `54_file_default_dir_and_sequence` | Z-Stack & Profiling | PASS | 28.8 | 1635.3 | slices=5, vox=11520, mean=397.7, dir_match=1 |
 | 55 | `55_table_apply_macro_derived_metrics` | Nuclei & Cell Counting | PASS | 9.9 | 84.9 | rows=5, circ0=1.0000, snr0=11.0, circ4=0.5027, hdr=1 |
 | 56 | `56_table_show_arrays_profiles` | Z-Stack & Profiling | PASS | 31.7 | 104.3 | rows=96, peakA=222.0@30, peakB=182.0@64 |
@@ -345,22 +345,24 @@ sorts each spec into one of seven classifications by comparing the two `METRIC` 
 
 **Disclosure: the reference engine is patched.** The unmodified `ij-1.54p.jar` bytes are
 patched in-process at class-load time by Fiji's own `ij1-patcher-1.2.6`
-(`net.imagej.patcher.LegacyInjector`), plus three guarded javassist redefinitions documented
+(`net.imagej.patcher.LegacyInjector`), plus six guarded javassist redefinitions documented
 in the harness docstring and reported on every run (`HeadlessGenericDialog.addCheckbox`
-null labels, `Analyzer.displayResults` with no Results text panel, headless
-`ResultsTable.show("Results")` adopting the system table). The contract report names the
+null labels, `HeadlessGenericDialog.getNextText` and `addImageChoice`/`getNextImage`
+macro-option lookups, `Analyzer.displayResults` with no Results text panel, headless
+`ResultsTable.show("Results")` adopting the system table, and a headless titled-table
+registry across `ResultsTable` and `Functions.getRT`). The contract report names the
 engine `ij-1.54p+ij1-patcher-1.2.6`.
 
 | Run | Result | Command |
 | --- | --- | --- |
-| Full local run (every jar of a local Fiji install on the classpath) | **86 / 240 `MATCH_EXACT`** (`35.8%` of 240; `47.5%` of the 181 arbitrable); 59 `NOT_ARBITRABLE_FIJERA_EXT`, 39 `HEADLESS_STILL_BLOCKED`, 37 `OTHER_ERROR`, 10 `LAYER_B_OR_FIJI_EXT`, 9 `DIVERGENCE_BUG`; 3 / 3 fatal canaries <!-- W4-CLOSE: refresh from w4-full-240-contract.json --> | `python benchmarks/ij_conformance.py --canaries --full --workers 4 --contract-out <file>` |
-| Core-3-jar CI subset (`ij-1.54p`, `ij1-patcher-1.2.6`, `javassist-3.30.2-GA`, SHA-256 pinned) | **10 / 10 `MATCH_EXACT`**; 3 / 3 fatal canaries <!-- W4-CLOSE: refresh from w4-full-240-contract.json --> | `python benchmarks/ij_conformance.py --core-only --canaries --core-subset` |
+| Full local run (every jar of a local Fiji install on the classpath) | **106 / 240 `MATCH_EXACT`** (`44.2%` of 240; `58.6%` of the 181 arbitrable); 59 `NOT_ARBITRABLE_FIJERA_EXT`, 39 `HEADLESS_STILL_BLOCKED`, 18 `OTHER_ERROR`, 11 `LAYER_B_OR_FIJI_EXT`, 7 `DIVERGENCE_BUG`; 3 / 3 fatal canaries | `python benchmarks/ij_conformance.py --canaries --full --workers 4 --contract-out <file>` |
+| Core-3-jar CI subset (`ij-1.54p`, `ij1-patcher-1.2.6`, `javassist-3.30.2-GA`, SHA-256 pinned) | **10 / 10 `MATCH_EXACT`**; 3 / 3 fatal canaries | `python benchmarks/ij_conformance.py --core-only --canaries --core-subset` |
 
-- **Emulated on `main`:** `GenericDialog` (through `ij1-patcher`'s headless dialog, fed from
-  macro options) and the desktop `"Results"` window.
-- **Still blocked on `main`:** `RoiManager`, `PlugInFrame` and other `java.awt.Frame` windows
-  (`HeadlessException`), and named table windows other than `"Results"` ("table not found").
-  <!-- W4-CLOSE: refresh from w4-full-240-contract.json -->
+- **Emulated in the harness:** `GenericDialog` (through `ij1-patcher`'s headless dialog, fed from
+  macro options, including text areas and image choices) and headless `"Results"` / named
+  `ResultsTable` windows.
+- **Still blocked:** `RoiManager`, `PlugInFrame` and other `java.awt.Frame` windows
+  (`HeadlessException`, `28` of the `39` `HEADLESS_STILL_BLOCKED` specs).
 - **CI:** [`.github/workflows/ij-conformance.yml`](../.github/workflows/ij-conformance.yml)
   fetches the three pinned jars with `--fetch-jars`, then runs the canaries and the core subset
   with `--core-only`; a manual dispatch can run all 240 specs on the same three jars.

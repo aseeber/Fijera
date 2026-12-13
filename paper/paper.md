@@ -78,7 +78,6 @@ JSON data contracts that pin every reported number to the versions that produced
 # Validation
 
 Each result is reproducible with the command shown.
-<!-- W4-CLOSE: refresh from w4-full-240-contract.json -->
 
 | Suite | Result | Command |
 | --- | --- | --- |
@@ -87,28 +86,27 @@ Each result is reproducible with the command shown.
 | Python script corpus | 50/50 | `python benchmarks/python_script_corpus.py` |
 | Headless ImageJ fatal-error canaries | 3/3 | `python benchmarks/ij_conformance.py --canaries` |
 | Core CI subset | 10/10 exact | `python benchmarks/ij_conformance.py --core-only --canaries --core-subset` |
-| Full conformance run | 86/240 exact | `python benchmarks/ij_conformance.py --canaries --full --workers 4 --contract-out <file>` |
-
-<!-- W4-CLOSE: refresh from w4-full-240-contract.json -->
+| Full conformance run | 106/240 exact | `python benchmarks/ij_conformance.py --canaries --full --workers 4 --contract-out <file>` |
 
 The 240 macros were written in this repository, so 240/240 is a regression result, not
 independent evidence. Under unmodified headless `ij-1.54p.jar` only 13 of them can be
 checked, because most open dialogs or windows that throw in headless Java. The
 `ij-conformance` harness lifts that baseline: it patches the unmodified jar in-process
-with `ij1-patcher` and `javassist` (all jars SHA-256 pinned), adds three source-cited
-headless fixes, and opens no windows. Of 240 specifications, 86 match exactly (47.5% of
-the 181 arbitrable), 59 exercise Fijera-only extensions, and 95 remain blocked or
+with `ij1-patcher` and `javassist` (all jars SHA-256 pinned), adds six source-cited
+headless fixes, and opens no windows. Of 240 specifications, 106 match exactly (58.6% of
+the 181 arbitrable), 59 exercise Fijera-only extensions, and 75 remain blocked or
 unresolved. Remaining divergences are triage candidates, not confirmed defects.
-<!-- W4-CLOSE: refresh from w4-full-240-contract.json -->
 
 Differential checking has already fixed real divergences. `open()` on a missing file
 had raised `NotTranscribed`; it now reports ImageJ's `File not found` error and aborts
 the macro. `run()` with an unknown command had returned silently; it now raises
 ImageJ's `Unrecognized command` error, which immediately exposed an invalid command in
-the corpus itself. Earlier parity checks caught a line-ending mismatch and
-`File.getParent` edge cases. The harness also documents an upstream `ij1-patcher`
-defect, a null-pointer exception on the particle analyzer's null checkbox labels, that
-had broken every headless `Analyze Particles...` call.
+the corpus itself. Parity checks also caught `File.open` / `print(f, s)` line-ending
+expansion, `File.getParent` edge cases, and five macro-language over-accepts
+(`IJ.redirectErrorMessages(false)`, `File.getDefaultDir()`, `Plot.objectCount()`,
+`Plot.appendToStack()`, and free `charAt(s, i)`). The harness also documents upstream
+`ij1-patcher` headless defects, including a null-pointer exception on the particle
+analyzer's null checkbox labels and ignored dialog text/image options.
 
 Layer B has no external oracle; it is checked against closed-form ground truths and
 published invariants (`tests/test_layer_b_validation.py`). Image decoders are held to
