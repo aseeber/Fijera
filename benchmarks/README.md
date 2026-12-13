@@ -334,6 +334,37 @@ Comparing against vanilla `C:\Utility\Fiji.app\jars\ij-1.54p.jar` invoked via bu
   `TextWindow` (`Results` / `Table.create`), or use Fiji Layer-B extensions (`Auto Threshold`,
   `OME-TIFF...`).
 
+The 13 / 13 above is the **unpatched** oracle. The dual-engine harness below is a separate,
+**patched** oracle, and its numbers must not be read as agreement with unmodified ImageJ.
+
+## Headless Dual-Engine Conformance (ij_conformance.py)
+
+[`ij_conformance.py`](ij_conformance.py) runs every corpus spec twice, once in Fijera and once
+in a headless (`-Djava.awt.headless=true`) ImageJ 1.54p on Nashorn, one JVM per macro, and
+sorts each spec into one of seven classifications by comparing the two `METRIC` sets.
+
+**Disclosure: the reference engine is patched.** The unmodified `ij-1.54p.jar` bytes are
+patched in-process at class-load time by Fiji's own `ij1-patcher-1.2.6`
+(`net.imagej.patcher.LegacyInjector`), plus three guarded javassist redefinitions documented
+in the harness docstring and reported on every run (`HeadlessGenericDialog.addCheckbox`
+null labels, `Analyzer.displayResults` with no Results text panel, headless
+`ResultsTable.show("Results")` adopting the system table). The contract report names the
+engine `ij-1.54p+ij1-patcher-1.2.6`.
+
+| Run | Result | Command |
+| --- | --- | --- |
+| Full local run (every jar of a local Fiji install on the classpath) | **86 / 240 `MATCH_EXACT`** (`35.8%` of 240; `47.5%` of the 181 arbitrable); 59 `NOT_ARBITRABLE_FIJERA_EXT`, 39 `HEADLESS_STILL_BLOCKED`, 37 `OTHER_ERROR`, 10 `LAYER_B_OR_FIJI_EXT`, 9 `DIVERGENCE_BUG`; 3 / 3 fatal canaries <!-- W4-CLOSE: refresh from w4-full-240-contract.json --> | `python benchmarks/ij_conformance.py --canaries --full --workers 4 --contract-out <file>` |
+| Core-3-jar CI subset (`ij-1.54p`, `ij1-patcher-1.2.6`, `javassist-3.30.2-GA`, SHA-256 pinned) | **10 / 10 `MATCH_EXACT`**; 3 / 3 fatal canaries <!-- W4-CLOSE: refresh from w4-full-240-contract.json --> | `python benchmarks/ij_conformance.py --core-only --canaries --core-subset` |
+
+- **Emulated on `main`:** `GenericDialog` (through `ij1-patcher`'s headless dialog, fed from
+  macro options) and the desktop `"Results"` window.
+- **Still blocked on `main`:** `RoiManager`, `PlugInFrame` and other `java.awt.Frame` windows
+  (`HeadlessException`), and named table windows other than `"Results"` ("table not found").
+  <!-- W4-CLOSE: refresh from w4-full-240-contract.json -->
+- **CI:** [`.github/workflows/ij-conformance.yml`](../.github/workflows/ij-conformance.yml)
+  fetches the three pinned jars with `--fetch-jars`, then runs the canaries and the core subset
+  with `--core-only`; a manual dispatch can run all 240 specs on the same three jars.
+
 ## IJ1 Macro Engine Bugs Fixed From This Corpus
 
 Probing these macro idioms against headless ImageJ 1.54p uncovered two genuine Windows/POSIX
