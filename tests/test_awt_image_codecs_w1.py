@@ -23,13 +23,12 @@ Five sections:
    interlace=True)` writes interlace 0.
 3. **Every row's pixel digest**, through `awt_image` and `composite_onto_white`, against
    the digest ij1 stored for it.
-4. **The two retired refusals** — an interlaced PNG and a short-GCT GIF now open, and the
-   values they open with are the measured ones.
-5. **The three that still refuse**, and the sentence that says why: `(2,16)`, `(4,16)` and
-   `(6,16)` refuse *because* W1 measured them, which is the opposite of unmeasured.
+4. **Retired refusals** include Adam7, short-GCT GIF and three-band 16-bit RGB.
+5. **16-bit alpha** still needs a separate compositing oracle for GA and RGBA.
 """
 import pathlib
 import sys
+import zlib
 
 import numpy as np
 import pytest
@@ -39,6 +38,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import jdk_decoders as jd
 
 from pyfiji.ij1 import awt_image
+from pyfiji.ij1.image_plus import GRAY16, ImagePlus
 from pyfiji.ij1.shortfall import NotTranscribed
 
 ROWS = jd.w1_rows()
@@ -111,8 +111,8 @@ def test_the_png_specimens_carry_the_header_they_are_evidence_for(label):
 
 
 # ---------------------------------------------------------------- 3. the pixel digests
-#: The labels that decode. The three 16-bit non-grey rows are section 5's.
-DECODES = [r["label"] for r in ROWS if r["label"] not in ("w-rgb16", "w-ga16", "w-rgba16")]
+#: The two 16-bit alpha rows are section 5's.
+DECODES = [r["label"] for r in ROWS if r["label"] not in ("w-ga16", "w-rgba16")]
 
 
 def decoded(row):
@@ -136,7 +136,9 @@ def test_the_decode_reproduces_the_array_ij1_stored(label):
     row = BY_LABEL[label]
     awt = decoded(row)
     target = row["ij.px"] if row["ij.route"] == "toolkit" else row["ijio.px"]
-    got = jd.ij_px_digest(awt.pixels, packed=(awt.pixels.ndim == 3))
+    # jdk_decoders.js:376 digests getPixels(1), the red plane for w-rgb16.
+    plane = awt.pixels[..., 0] if label == "w-rgb16" else awt.pixels
+    got = jd.ij_px_digest(plane, packed=(plane.ndim == 3))
     assert got == target
 
 
@@ -165,7 +167,65 @@ def test_the_tool_arm_agrees_with_this_file():
     assert jd.w1_check() == 0
 
 
-# ------------------------------------------------------------- 4. the two retired refusals
+# ------------------------------------------------------------- 4. retired refusals
+def test_rgb16_keeps_three_ushort_bands_and_splits_them_in_rgb_order():
+    row = BY_LABEL["w-rgb16"]
+    awt = awt_image.read(jd.REPO / row["file"])
+    assert awt.bi_type == int(row["io.type"]) == awt_image.TYPE_CUSTOM
+    assert awt.data_type == int(row["io.dt"]) == awt_image.DATA_TYPE_USHORT
+    assert awt.n_bands == int(row["io.bands"]) == 3
+    assert awt.palette is None and not awt.has_alpha and not awt.custom_8bit
+    assert awt.pixels.shape == (5, 7, 3) and awt.pixels.dtype == np.uint16
+
+    imp = ImagePlus.from_awt_image("w-rgb16.png", awt)
+    assert imp.image_type == int(row["ijio.type"]) == GRAY16
+    assert imp.bit_depth() == int(row["ijio.bd"]) == 16
+    assert imp.stack_size() == int(row["ijio.n"]) == 3
+    assert imp.dimensions() == (7, 5, 1, 3, 1)
+    for band, expected in enumerate(np.moveaxis(jd.w1_rgb16_samples(), -1, 0)):
+        # The probe hashes only red. Check both bytes of every band against the writer.
+        assert np.any((expected & 255) != (expected >> 8))
+        np.testing.assert_array_equal(awt.pixels[..., band], expected)
+        np.testing.assert_array_equal(imp.planes.plane(0, band, 0), expected, strict=True)
+
+
+def test_rgb16_adam7_reassembles_the_same_samples(tmp_path):
+    path = tmp_path / "interlaced.png"
+    path.write_bytes(jd._w1_png(2, 16, 1))
+    np.testing.assert_array_equal(awt_image.read(path).pixels,
+                                  awt_image.read(spec("w-rgb16.png")).pixels)
+
+
+def test_rgb16_filters_operate_on_bytes_six_apart_across_idat_chunks(tmp_path):
+    from pyfiji.ij1.png_image_writer import _paeth
+
+    # One row per filter (None, Sub, Up, Average, Paeth). Differences wrap at 256.
+    raw = spec("w-rgb16.png").read_bytes()
+    expected = jd.w1_rgb16_samples()
+    cur = expected.astype(">u2").view(np.uint8).astype(int)
+    left = np.zeros_like(cur)
+    left[:, 1:] = cur[:, :-1]
+    up = np.zeros_like(cur)
+    up[1:] = cur[:-1]
+    predictors = (0, left[1], up[2], (left[3] + up[3]) // 2, _paeth(left[4], up[4], left[3]))
+    data = zlib.compress(b"".join(bytes([i]) + (cur[i] - p).astype(np.uint8).tobytes()
+                                  for i, p in enumerate(predictors)))
+    path = tmp_path / "filtered.png"
+    path.write_bytes(raw[:33] + jd._chunk(b"IDAT", data[:5]) + jd._chunk(b"IDAT", data[5:])
+                     + jd._chunk(b"IEND", b""))
+    np.testing.assert_array_equal(awt_image.read(path).pixels, expected, strict=True)
+
+
+@pytest.mark.parametrize("data", [bytes(214), bytes(216), b"\x05" + bytes(214)])
+def test_rgb16_rejects_wrong_scanline_length_or_filter(tmp_path, data):
+    # The 7x5 specimen needs exactly 5 * (1 + 7 * 6) bytes after inflation.
+    header = spec("w-rgb16.png").read_bytes()[:33]
+    path = tmp_path / "invalid.png"
+    path.write_bytes(header + jd._chunk(b"IDAT", zlib.compress(data)) + jd._chunk(b"IEND", b""))
+    with pytest.raises(OSError, match="invalid RGB16 PNG"):
+        awt_image.read(path)
+
+
 def test_an_interlaced_png_opens_and_adam7_is_transport_only():
     """`w-il-p4` and `w-p4` hold the same raster and end on the same digest.
 
@@ -249,13 +309,13 @@ def test_the_srgb_transfer_is_an_eight_bit_identity_at_its_two_ends():
 
 
 # ----------------------------------------------------------- 5. what still refuses
-@pytest.mark.parametrize("label", ["w-rgb16", "w-ga16", "w-rgba16"])
-def test_a_sixteen_bit_colour_png_refuses_because_of_the_measurement(label):
+@pytest.mark.parametrize("label", ["w-ga16", "w-rgba16"])
+def test_a_sixteen_bit_alpha_png_refuses_because_of_the_measurement(label):
     """Measured and still refused, which is a different state from unmeasured.
 
     `io.dt=1` says the JDK keeps ushort samples; Pillow has no 16-bit colour mode and
     hands back eight-bit RGB/RGBA. Admitting these would lose the low byte of every
-    sample — `p-gry16`'s loss on three more shapes — so the refusal names the number.
+    sample before compositing.
     """
     row = BY_LABEL[label]
     assert row["io.dt"] == "1" and row["io.type"] == "0"
@@ -267,7 +327,7 @@ def test_a_sixteen_bit_colour_png_refuses_because_of_the_measurement(label):
 
 def test_the_refused_pairs_are_named_apart_from_the_unmeasured_ones():
     """Two tables, two sentences: a pair absent from both is simply unmeasured."""
-    assert set(awt_image._PNG_MEASURED_LOSS) == {(2, 16), (4, 16), (6, 16)}
+    assert set(awt_image._PNG_MEASURED_LOSS) == {(4, 16), (6, 16)}
     assert not set(awt_image._PNG_MEASURED_LOSS) & set(awt_image._PNG_BI_TYPE)
     assert (2, 7) not in awt_image._PNG_BI_TYPE
 

@@ -557,6 +557,12 @@ def w1_rows() -> list[dict]:
     return _read_tsv(W1TSV)
 
 
+def w1_rgb16_samples() -> np.ndarray:
+    """All three bands written to w-rgb16.png, independent of any PNG decoder."""
+    return np.array([[[_w1_sample(x, y, c, 65535) for c in range(3)]
+                      for x in range(W1_W)] for y in range(W1_H)], dtype=np.uint16)
+
+
 def w1_check() -> int:
     """`src/pyfiji/ij1/awt_image.py`'s own decode against the W1 digests.
 
@@ -566,9 +572,7 @@ def w1_check() -> int:
     GIF table arrives at its own size) and the arithmetic that lands them on the JDK's
     array lives in `awt_image` rather than in the library. So this arm drives the reader.
 
-    A refused specimen is reported as `n/a` and is not a failure: `(2,16)`, `(4,16)` and
-    `(6,16)` refuse **because** of what this table measured, and a run that scored them bad
-    would be asking the reader to guess the low byte back.
+    Only the two 16-bit alpha specimens still lack a compositing oracle.
     """
     from pyfiji.ij1 import awt_image
     from pyfiji.ij1.shortfall import NotTranscribed
@@ -584,6 +588,10 @@ def w1_check() -> int:
         try:
             awt = awt_image.create_image(path) if toolkit else awt_image.read(path)
         except NotTranscribed as exc:
+            if r["label"] not in ("w-ga16", "w-rgba16"):
+                print(f"  BAD {r['label']:12} unexpected refusal: {exc}")
+                bad += 1
+                continue
             print(f"  n/a {r['label']:12} refuses: {str(exc)[:60]}...")
             refused += 1
             continue
@@ -592,7 +600,16 @@ def w1_check() -> int:
         px = awt
         if not toolkit and (awt.has_alpha or awt.custom_8bit):
             px = awt_image.composite_onto_white(awt)         # Opener.java:760-768
-        got = ij_px_digest(px.pixels, packed=(px.pixels.ndim == 3))
+        plane = px.pixels
+        if r["label"] == "w-rgb16":
+            # jdk_decoders.js:376 hashes getPixels(1). Check every band against
+            # the writer before hashing the red ShortProcessor as big-endian shorts.
+            if plane.dtype != np.uint16 or not np.array_equal(plane, w1_rgb16_samples()):
+                print(f"  BAD {r['label']:12} RGB16 bands differ from specimen samples")
+                bad += 1
+                continue
+            plane = plane[..., 0]
+        got = ij_px_digest(plane, packed=(plane.ndim == 3))
         pal_ok = "n/a"
         if px.palette is not None:
             # `lutStr`'s digest is over n reds, then n greens, then n blues —

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import pathlib
 import struct
 import zipfile
 
@@ -12,10 +13,12 @@ from PIL import Image, ImageOps
 
 from pyfiji.ij1 import composite_image, editor, image_plus, macro, opener
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, ImagePlus
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.ui.editor import Editor
+
+SPEC_DIR = pathlib.Path(__file__).resolve().parents[1] / "docs" / "wayfinder" / "jdk-specimens"
 
 
 @pytest.fixture(autouse=True)
@@ -186,7 +189,7 @@ def test_open_png_using_url_decodes_rgb_gray8_gray16_and_indexed_without_composi
     assert imp_trns.file_info is None
 
 
-def test_open_png_using_url_error_branches_and_interlaced_refusal(served_urls, monkeypatch):
+def test_open_png_using_url_error_branches_and_interlaced_png(monkeypatch):
     def raise_fnf(_url):
         raise FileNotFoundError("not found")
 
@@ -203,18 +206,13 @@ def test_open_png_using_url_error_branches_and_interlaced_refusal(served_urls, m
     assert opener.open_png_using_url("err.png", "http://x/err.png") is None
     assert any("socket reset" in line for line in IJ.logs)
 
-    # Adam7 interlaced PNG now decodes cleanly (W1-4), while 16-bit RGB PNG remains an honest
-    # measured NotTranscribed refusal that propagates through open_url.
-    import pathlib
-
-    spec_dir = pathlib.Path(__file__).resolve().parents[1] / "docs" / "wayfinder" / "jdk-specimens"
-    monkeypatch.setattr(opener, "url_bytes", lambda _u: (spec_dir / "w-il-g8.png").read_bytes())
+    monkeypatch.setattr(opener, "url_bytes", lambda _u: (SPEC_DIR / "w-il-g8.png").read_bytes())
     imp_il = opener.open_url("http://x/adam7.png")
     assert imp_il is not None and (imp_il.width, imp_il.height) == (7, 5)
 
-    monkeypatch.setattr(opener, "url_bytes", lambda _u: (spec_dir / "w-rgb16.png").read_bytes())
+    monkeypatch.setattr(opener, "url_bytes", lambda _u: (SPEC_DIR / "w-rgba16.png").read_bytes())
     with pytest.raises(NotTranscribed, match="16-bit"):
-        opener.open_url("http://x/rgb16.png")
+        opener.open_url("http://x/rgba16.png")
 
 
 # ---------------------------------------------------------------------------
@@ -440,27 +438,28 @@ def test_open_jpeg_or_gif_applies_exif_orientation(tmp_path, orientation, endian
 # 5. open_using_image_io 16-bit multi-slice -> CompositeImage (Opener.java:770-771)
 # ---------------------------------------------------------------------------
 
-def test_open_using_image_io_wraps_16bit_multislice_in_composite(tmp_path, monkeypatch):
-    from pyfiji.ij1 import awt_image
+def test_rgb16_png_opens_as_composite_on_disk_and_z_stack_over_url(served_urls):
+    path = SPEC_DIR / "w-rgb16.png"
+    disk = opener.open_image(path)
+    assert disk.dimensions() == (7, 5, 3, 1, 1)
+    assert disk.composite and disk.display_mode == composite_image.COMPOSITE
+    assert disk.file_info.file_format == opener.FORMAT_IMAGEIO
 
-    dummy = tmp_path / "multi16.png"
-    dummy.write_bytes(b"\x89PNG\r\n\x1a\n")
-    stack16 = np.stack([
-        np.full((3, 4), 100, dtype=np.uint16),
-        np.full((3, 4), 200, dtype=np.uint16),
-        np.full((3, 4), 300, dtype=np.uint16),
-    ])
-    fake_imp = ImagePlus(dummy.name, stack16, image_type=GRAY16)
+    url = "http://example.com/w-rgb16.png"
+    served_urls[url] = path.read_bytes()
+    remote = opener.open_url(url)
+    assert remote.dimensions() == (7, 5, 1, 3, 1)
+    assert not remote.composite and remote.file_info is None
+    assert disk.image_type == remote.image_type == GRAY16
+    assert disk.bit_depth() == remote.bit_depth() == 16
 
-    monkeypatch.setattr(awt_image, "read",
-                        lambda _p: awt_image.AwtImage(np.zeros((3, 4), dtype=np.uint16), None))
-    monkeypatch.setattr(ImagePlus, "from_awt_image", classmethod(lambda cls, _n, _a: fake_imp))
-
-    imp = opener.open_using_image_io(dummy)
-    assert imp.composite is True
-    assert imp.display_mode == composite_image.COMPOSITE
-    assert imp.n_channels == 3
-    assert imp.file_info.file_format == opener.FORMAT_IMAGEIO
+    # jdk-decoders-w1.tsv:15 measures slice 1. Rebuild all three from
+    # tools/jdk_decoders.py::_w1_sample, including the low byte of each sample.
+    y, x = np.indices((5, 7))
+    for band in range(3):
+        expected = ((3 * x + 5 * y + 7 * band) * (65535 // 7)).astype(np.uint16)
+        np.testing.assert_array_equal(disk.planes.plane(0, 0, band), expected)
+        np.testing.assert_array_equal(remote.planes.plane(0, band, 0), expected)
 
 
 # ---------------------------------------------------------------------------
