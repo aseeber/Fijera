@@ -6,7 +6,6 @@ import pytest
 
 from pyfiji.ij1 import avi_reader as ar
 
-
 WRAP = 1 << 32
 MOVI = 128
 
