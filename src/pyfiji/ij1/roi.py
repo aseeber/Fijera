@@ -1969,6 +1969,11 @@ class Roi:
         (`Coordinates.java:46-47`), so the difference between a `bounds` of `None` and one
         of zero size decides which of three dialogs a click gets.
         """
+        if self.type == LINE:
+            # Line.java:350-364 builds the rectangle returned by Roi.java:499-504.
+            # PyFiji stores the ordered endpoints in bounds, so derive it on read.
+            x1, y1, x2, y2 = map(float, line_ends(self))
+            return min(x1, x2), min(y1, y2), abs(x2 - x1), abs(y2 - y1)
         if self.bounds is not None:                               # :500
             bx, by, bw, bh = self.bounds
             return float(bx), float(by), float(bw), float(bh)     # :501
@@ -2036,7 +2041,8 @@ class Roi:
         the selection after the save as well as the file
         ([#430](https://github.com/aseeber/PyFiji/issues/430)).
         """
-        self.bounds = self.float_bounds()                         # :2639
+        # RoiEncoder needs the original line endpoints even after promotion.
+        self.bounds = line_ends(self) if self.type == LINE else self.float_bounds()  # :2639
         self.sub_pixel = True                                     # :2640
 
     def polygon(self):
@@ -2430,11 +2436,7 @@ class Roi:
 
         int_args = (java_int(dx) == dx and java_int(dy) == dy)        # :294
         if self.sub_pixel_resolution() or not int_args:               # :295
-            if self.type == LINE:
-                x1d, y1d, x2d, y2d = line_ends(self)
-                rx, ry = min(x1d, x2d), min(y1d, y2d)
-            else:
-                rx, ry, _rw, _rh = self.float_bounds()                # :296
+            rx, ry, _rw, _rh = self.float_bounds()                    # :296
             self.set_location_double(rx + dx, ry + dy)                # :297
             return
         bx, by = self.x, self.y                                       # :299, `getBounds()`
