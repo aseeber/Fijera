@@ -197,6 +197,7 @@ def test_results_table_beep_does_not_hide_metrics_or_diagnostics():
     _driver_output(patch=""),
     _driver_output(patch="===PATCH preinit-ok hgd===="),
     _driver_output(patch="===PATCH preinit-ok hgd=FAILED x==="),
+    _driver_output(patch="===PATCH preinit-ok hgd=ok,image-choice-FAILED-callback-not-run tables=ok==="),
     _driver_output(patch="===PATCH preinit-ok hgd=ok tables=FAILED-callback-not-run rw=ok==="),
     _driver_output(patch="===PATCH preinit-ok hgd=ok tables=ok rw=FAILED-already-loaded==="),
     _driver_output(patch="===PATCH unpatched hgd=off==="),
@@ -517,24 +518,25 @@ def test_the_driver_restores_the_dialog_values_the_headless_dialog_drops():
     js = ijc._DRIVER_JS
     # One hgd block, one toClass: a class can be defined only once.
     assert js.count("hgd.toClass(loader") == 1
-    assert "job.fix_hgd !== false || job.fix_hgd_text !== false || job.fix_hgd_image !== false" in js
+    assert "if (job.fix_hgd !== false || job.fix_hgd_text !== false) {" in js
     # Text areas (Convolve's text1=[...]): default on, keyed text1 then text2.
     assert "if (job.fix_hgd_text !== false) {" in js
     assert 'getDeclaredMethod("getNextText").setBody(' in js
     assert 'ij.Macro.getValue(o, \\"text1\\", text)' in js and 'ij.Macro.getValue(o, \\"text2\\", text)' in js
     assert "text-areas-ok" in js
-    # Image choices (Dialog.getImageChoice): default on, looked up by the choice's label.
+    # The GenericDialog override must also run when table emulation is disabled.
+    assert "if (job.fix_hgd_image !== false || patchTables) {" in js
     assert "if (job.fix_hgd_image !== false) {" in js
-    assert 'getDeclaredMethod("addImageChoice", sigIC).insertBefore(' in js
-    assert 'getDeclaredMethod("getNextImage").setBody(' in js
-    assert "image-choice-ok" in js
+    assert 'patchImageChoices(getCt.invoke(hacker, "ij.gui.GenericDialog"))' in js
+    assert "public void addImageChoice(" in js and "public ij.ImagePlus getNextImage()" in js
+    assert "image-choice-FAILED-callback-not-run" in js and "image-choice-ok" in js
 
 
 def test_the_driver_emulates_titled_tables_headless_by_default():
     js = ijc._DRIVER_JS
-    # Default on: the callback preinit replaces the plain one only under the flag, and the
-    # plain LegacyInjector.preinit(loader) stays the fallback.
-    assert "if (job.fix_results_window !== false && job.fix_headless_tables !== false) {" in js
+    # The table hooks keep both guards inside the shared preinit callback.
+    assert "var patchTables = job.fix_results_window !== false && job.fix_headless_tables !== false;" in js
+    assert "if (!patchTables) return null;" in js
     assert "if (job.fix_headless_tables !== false) {" in js
     assert "LegacyInjector.preinit(loader);" in js and "if (!preinitDone) {" in js
     # Functions.getRT is patched on the patcher's own CodeHacker, in an "after" callback,
