@@ -600,7 +600,6 @@ CLAIMS = {
             "src/pyfiji/ij1/roi_encoder.py",
             "docs/wayfinder/find-maxima.md",
             "docs/wayfinder/roi-encoder.md",
-            "tools/find_maxima_survey.py",
         ),
     },
     "plugindialog_subclasses": {
