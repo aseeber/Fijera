@@ -22,7 +22,7 @@ from pyfiji import api
 from pyfiji.ij1 import analyzer, roi as roi_module
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.file_saver import FileSaver
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32
+from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, GRAY16, GRAY32, FilePlanes, ImagePlus
 from pyfiji.ij1.roi import Roi
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -75,6 +75,91 @@ def test_to_numpy_zero_copy_and_copy_for_2d_3d_5d():
     assert np.shares_memory(vh, imp_hyper.planes.array)
     vf = api.to_numpy(imp_hyper, hyperstack=False)
     assert vf.shape == (12, 4, 5)
+    assert np.shares_memory(vf, hyper_raw)
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.float32])
+@pytest.mark.parametrize("shape", [(6, 8), (3, 6, 8)])
+@pytest.mark.parametrize("layout", ["slice", "transpose", "fortran", "reverse"])
+def test_strided_grayscale_views_and_isolated_copies(dtype, shape, layout):
+    base = np.arange(np.prod(shape), dtype=dtype).reshape(shape)
+    raw = {
+        "slice": base[..., 1::2, ::2],
+        "transpose": base.swapaxes(-2, -1),
+        "fortran": np.asfortranarray(base),
+        "reverse": base[..., ::-1, ::-1],
+    }[layout]
+    imp = api.from_numpy(raw)
+    view = api.to_numpy(imp)
+    copied = api.to_numpy(imp, copy=True)
+    np.testing.assert_array_equal(view, raw)
+    np.testing.assert_array_equal(copied, raw)
+    assert view.strides == raw.strides
+    assert np.shares_memory(view, raw)
+    assert not np.shares_memory(copied, raw)
+    view.flat[0] = 201
+    raw.flat[-1] = 202
+    assert raw.flat[0] == 201 and view.flat[-1] == 202
+    assert copied.flat[0] != 201 and copied.flat[-1] != 202
+
+
+@pytest.mark.parametrize(
+    ("layout", "shares_flat"),
+    [("spatial", True), ("swap_tz", False), ("reverse_c", False), ("fortran", False)],
+)
+def test_strided_hyperstack_flattening_preserves_plane_order(layout, shares_flat):
+    base = np.arange(2 * 3 * 2 * 4 * 6, dtype=np.uint16).reshape(2, 3, 2, 4, 6)
+    raw = {
+        "spatial": base[..., ::-1, ::2],
+        "swap_tz": base.swapaxes(0, 1),
+        "reverse_c": base[:, :, ::-1],
+        "fortran": np.asfortranarray(base),
+    }[layout]
+    imp = api.from_numpy(raw)
+    hyper = api.to_numpy(imp, hyperstack=True)
+    assert hyper.strides == raw.strides
+    assert np.shares_memory(hyper, raw)
+    np.testing.assert_array_equal(hyper, raw)
+    assert not np.shares_memory(api.to_numpy(imp, hyperstack=True, copy=True), raw)
+
+    # ImageJ stack order advances C first, then Z, then T.
+    expected = np.stack([raw[t, z, c] for t, z, c in np.ndindex(raw.shape[:3])])
+    flat = api.to_numpy(imp)
+    np.testing.assert_array_equal(flat, expected)
+    assert np.shares_memory(flat, raw) == shares_flat
+    plane = api.to_numpy(imp, slice_index=8)
+    assert np.shares_memory(plane, raw)
+    np.testing.assert_array_equal(plane, expected[7])
+    plane[0, 0] = 999
+    assert flat[7, 0, 0] == (999 if shares_flat else expected[7, 0, 0])
+
+
+@pytest.mark.parametrize("copy", [False, True])
+@pytest.mark.parametrize("rgb", [False, True])
+def test_virtual_slice_reads_only_requested_plane(copy, rgb):
+    reads = []
+    pixels = np.arange(20, dtype=np.uint16).reshape(4, 5)[:, ::-1]
+    if rgb:
+        pixels = (np.uint32(0xFF123400) + pixels.astype(np.uint32))[:, ::-1]
+
+    def read(index):
+        reads.append(index)
+        return pixels
+
+    source = FilePlanes(range(12), (2, 3, 2, 4, 5), pixels.dtype, read)
+    imp = ImagePlus("virtual", source)
+    for index in (0, 13):
+        with pytest.raises(ValueError, match="out of range"):
+            api.to_numpy(imp, slice_index=index)
+    assert reads == []
+    result = api.to_numpy(imp, slice_index=10, copy=copy, hyperstack=True)
+    assert reads == [9]
+    assert np.shares_memory(result, pixels) == (not copy)
+    if rgb:
+        assert result.shape == (4, 5, 3)
+        np.testing.assert_array_equal(result[0, 0], [0x12, 0x34, pixels[0, 0] & 255])
+    else:
+        np.testing.assert_array_equal(result, pixels)
 
 
 def test_from_numpy_and_to_numpy_rgb_round_trip_and_zero_copy():
@@ -106,6 +191,39 @@ def test_from_numpy_and_to_numpy_rgb_round_trip_and_zero_copy():
     assert np.array_equal(out_stack, rgb_stack)
 
 
+@pytest.mark.parametrize("layout", ["fortran", "transpose", "reverse"])
+def test_strided_rgba_hyperstack_packing_and_writable_rgb_channels(layout):
+    base = np.arange(2 * 2 * 2 * 3 * 5 * 4).astype(np.uint8).reshape(2, 2, 2, 3, 5, 4)
+    rgba = {
+        "fortran": np.asfortranarray(base),
+        "transpose": base.swapaxes(-3, -2),
+        "reverse": base[..., ::-1, ::-1, ::-1],
+    }[layout]
+    imp = api.from_numpy(rgba, rgb=True)
+    packed = imp.planes.array
+    assert not np.shares_memory(packed, rgba)
+    r, g, b = np.moveaxis(rgba[..., :3].astype(np.uint32), -1, 0)
+    np.testing.assert_array_equal(packed, 0xFF000000 | (r << 16) | (g << 8) | b)
+    view = api.to_numpy(imp, hyperstack=True)
+    assert view.dtype == np.uint8 and np.shares_memory(view, packed)
+    np.testing.assert_array_equal(view, rgba[..., :3])
+    copied = api.to_numpy(imp, hyperstack=True, copy=True)
+    assert not np.shares_memory(copied, packed)
+    view[0, 0, 0, 0, 0] = [254, 127, 1]
+    assert packed.flat[0] == 0xFFFE7F01
+    np.testing.assert_array_equal(copied, rgba[..., :3])
+
+
+@pytest.mark.parametrize("dtype", [np.bool_, np.float64, np.int16, np.uint32])
+def test_strided_dtype_conversion_owns_pixels(dtype):
+    raw = np.arange(12).reshape(3, 4).astype(dtype)[::-1, ::-1]
+    view = api.to_numpy(api.from_numpy(raw))
+    expected = raw.astype(np.uint8) * 255 if dtype == np.bool_ else raw.astype(np.float32)
+    assert view.dtype == expected.dtype
+    assert not np.shares_memory(view, raw)
+    np.testing.assert_array_equal(view, expected)
+
+
 def test_from_numpy_dtype_conversions_calibration_and_show():
     """`float64`, `int32`, and `bool` convert cleanly; `calibration` and `show=True` work."""
     f64 = np.array([[0.5, 1.5], [2.5, 3.5]], dtype=np.float64)
@@ -131,6 +249,60 @@ def test_from_numpy_dtype_conversions_calibration_and_show():
     assert imp_cal.image_type == GRAY16
     assert imp_cal.calibration.pixel_width == 0.25
     assert api.active_image() is imp_cal
+
+
+@pytest.mark.parametrize("axes", ["C", "T", "TZC", "RGB"])
+@pytest.mark.parametrize(
+    "operation",
+    [api.label_objects_3d, api.distance_transform_3d, api.watershed_3d, api.analyze_objects_3d],
+)
+def test_object_analysis_rejects_nonspatial_axes_before_reading(operation, axes):
+    shape = {"C": (1, 1, 2), "T": (2, 1, 1), "TZC": (2, 3, 2), "RGB": (1, 1, 1)}[axes]
+    dtype = np.uint32 if axes == "RGB" else np.uint8
+
+    def unexpected_read(index):
+        pytest.fail(f"read plane {index} of an ambiguous {axes} image")
+
+    imp = ImagePlus(axes, FilePlanes(range(np.prod(shape)), (*shape, 4, 5), dtype, unexpected_read))
+    with pytest.raises(ValueError, match="channel|frame|RGB"):
+        operation(imp)
+
+
+@pytest.mark.parametrize("axes", ["C", "T", "TZC", "RGB"])
+def test_analyze_objects_3d_rejects_nonspatial_intensity_even_if_flat_shape_matches(axes):
+    shape = {"C": (1, 1, 2), "T": (2, 1, 1), "TZC": (2, 3, 2), "RGB": (1, 1, 1)}[axes]
+    rgb = axes == "RGB"
+    raw = np.ones((4, 5, 3) if rgb else (*shape, 4, 5), dtype=np.uint8)
+    intensity = api.from_numpy(raw, rgb=rgb)
+    mask = np.ones_like(api.to_numpy(intensity))
+    with pytest.raises(ValueError, match="channel|frame|RGB"):
+        api.analyze_objects_3d(mask, intensity, spacing=(1, 1, 1), unit="mm")
+
+
+@pytest.mark.parametrize("shape", [(4, 5), (3, 4, 5)])
+def test_object_analysis_uses_spatial_calibration_in_array_order(shape):
+    cal = Calibration(pixel_width=0.25, pixel_height=0.5, pixel_depth=2.5,
+                      frame_interval=7.5, unit="mm")
+    spacing = (2.5, 0.5, 0.25)[-len(shape):]
+    mask = np.ones(shape, dtype=np.uint8)[..., ::-1]
+    mask.flat[0] = 0
+    imp = api.from_numpy(mask, calibration=cal)
+    # The only background pixel is at the origin.
+    expected = np.sqrt(sum((axis * step) ** 2 for axis, step in zip(np.indices(shape), spacing)))
+    np.testing.assert_allclose(api.distance_transform_3d(imp), expected)
+    labels, count = api.label_objects_3d(imp)
+    assert count == 1
+    np.testing.assert_array_equal(labels, mask)
+
+    intensity = api.from_numpy(mask * 42, calibration=cal)
+    for source, signal in [(imp, mask * 42), (mask, intensity)]:
+        _, (row,) = api.analyze_objects_3d(source, signal)
+        assert row["unit"] == "mm"
+        assert row["volume"] == pytest.approx(mask.sum() * np.prod(spacing))
+        assert row["mean"] == 42
+    _, (row,) = api.analyze_objects_3d(imp, intensity, spacing=(1,) * len(shape), unit="px")
+    assert row["unit"] == "px"
+    assert row["volume"] == mask.sum()
 
 
 def test_roi_to_mask_and_mask_to_roi_across_roi_types():
