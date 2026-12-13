@@ -152,17 +152,17 @@ def test_fresh_subprocess_zero_pyside6():
 
 def test_public_all_exports():
     expected = [
-        "StainUnmixResult",
         "HScoreResult",
-        "rgb_to_optical_density",
-        "optical_density_to_rgb",
-        "unmix_stains",
-        "reconstruct_stain_rgb",
+        "StainUnmixResult",
         "estimate_stain_vectors_macenko",
-        "normalize_stain_macenko",
         "normalize_color_reinhard",
-        "segment_tissue_foreground",
+        "normalize_stain_macenko",
+        "optical_density_to_rgb",
         "quantify_stain_hscore",
+        "reconstruct_stain_rgb",
+        "rgb_to_optical_density",
+        "segment_tissue_foreground",
+        "unmix_stains",
     ]
     assert pathology.__all__ == expected
     for sym in expected:

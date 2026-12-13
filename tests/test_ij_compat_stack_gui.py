@@ -291,8 +291,17 @@ def test_wait_for_user_dialog_is_headless_and_reports_no_escape():
 
 
 def test_ij_exposes_do_wand_and_set_paste_mode():
+    from pyfiji.ij1 import blitter, roi as roi_module
+
     assert callable(ij.IJ.doWand)
-    ij.IJ.setPasteMode("Copy")
+    saved = roi_module.get_current_paste_mode()
+    try:
+        ij.IJ.setPasteMode("Add")
+        assert roi_module.get_current_paste_mode() == blitter.ADD
+        ij.IJ.setPasteMode("Copy")
+        assert roi_module.get_current_paste_mode() == blitter.COPY
+    finally:
+        roi_module.set_paste_mode(saved)
 
 
 def test_ij_all_lists_the_new_top_level_names():

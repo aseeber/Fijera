@@ -1003,7 +1003,11 @@ class _IJ:
             return _ij1_ij_mod.IJ.do_wand(unwrap(args[0]), *args[1:], **kwargs)
         return _ij1_ij_mod.IJ.do_wand(*args, **kwargs)
 
-    def setPasteMode(self, mode: str) -> None:
+    def setPasteMode(self, mode: str | int) -> None:
+        if isinstance(mode, str):
+            from pyfiji.ij1.macro_builtins_image_io import string_to_paste_mode
+
+            mode = string_to_paste_mode(mode)
         _ij1_roi.set_paste_mode(mode)
 
     def setForegroundColor(self, r: int, g: int, b: int) -> None:

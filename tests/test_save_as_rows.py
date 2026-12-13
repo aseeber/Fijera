@@ -689,7 +689,8 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # with it. Every caller above is a window `addWindow` also knows about; this one is the
     # proof that the two halves of `WindowManager` really are separate, and it is why
     # `command-effects.tsv:389` is empty with the row running.
-    assert callers == ["ij1/ij.py", "ij1/image_window.py",
+    # Wave 1 (`a04b23e2`) added `bench_core.py` to clear front-window state between benchmark runs.
+    assert callers == ["bench_core.py", "ij1/ij.py", "ij1/image_window.py",
                        "ij1/non_blocking_generic_dialog.py",
                        "ij1/results_table.py", "ui/contrast_adjuster.py",
                        "ui/control_panel.py", "ui/editor.py",

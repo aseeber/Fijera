@@ -229,6 +229,8 @@ def test_non_recent_commands_fall_through_unchanged(tmp_path, headless):
 
     assert executer.open_recent(str(tmp_path / "other.tif")) is False
     assert executer.Executer("zznosuchcommandzz").run() is None
+    assert IJ.logs == ['<<error>> Unrecognized command: "zznosuchcommandzz"']
+    IJ.logs.clear()
 
     with pytest.raises(NotTranscribed, match=executer.LADDER_GAPS["example"]):
         executer.Executer("Sphere.js").run()

@@ -112,10 +112,12 @@ def test_the_base_is_defined_in_shortfall_and_the_eleven_narrowings_are_the_only
     beside the new, is how one exception becomes two that look like one.
     """
     assert BASE.__module__ == HOME
-    assert image_converter.NotTranscribed is BASE
-    assert image_converter.NotTranscribed.__module__ == HOME
+    # `image_converter` retired all `NotTranscribed` refusals; other ij1 modules bind `BASE`.
+    assert not hasattr(image_converter, "NotTranscribed")
+    bound = _bound_everywhere()
+    assert any(cls is BASE and cls.__module__ == HOME for m, cls in bound.items() if m != "shortfall")
 
-    defining = [m for m, cls in _bound_everywhere().items()
+    defining = [m for m, cls in bound.items()
                 if cls.__module__ == f"pyfiji.ij1.{m}" and cls is not BASE]
     # v0.5.0 retired custom `NotTranscribed` subclasses in `dicom`, `filters3d`, and `pgm_reader`.
     assert sorted(defining) == [

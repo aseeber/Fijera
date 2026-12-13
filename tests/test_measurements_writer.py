@@ -603,9 +603,11 @@ def test_is_results_window_is_built_and_the_two_window_arms_stop_one_method_lowe
     # The field they did not give this port and #493 did — in ij1's own two modules and no
     # others: `IJ.setTextPanel` (`IJ.java:737-739`) and `TextWindow.close:318`.
     port = (REPO / "src" / "pyfiji").rglob("*.py")
+    # Wave 1 (`a04b23e2`) added `bench_core.py` to reset IJ1 text-panel state between runs.
     assert sorted(p.name for p in port
                   if "set_text_panel" in p.read_text(encoding="utf-8")) == [
-        "ij.py", "macro_builtins_array_table.py", "text_window.py", "text_window.py"]
+        "bench_core.py", "ij.py", "macro_builtins_array_table.py",
+        "text_window.py", "text_window.py"]
     # And the method both window arms end in, which #528 built.
     writer = _java("ij/plugin/MeasurementsWriter.java")
     assert writer[19].strip() == "return tw.getTextPanel().saveAs(path);"

@@ -39,11 +39,14 @@ def _isolate_b36_state():
     prev_current = WindowManager.current_image
     prev_temp = WindowManager.temp_current_image
     prev_img_listeners = list(image_plus._listeners)
+    prev_show_listener = image_plus.show_listener
     prev_roi_listeners = list(roi_module._listeners)
     prev_ync_listener = yes_no_cancel_dialog.show_listener
     prev_gd_listener = generic_dialog.show_listener
     prev_opt2 = prefs.get(prefs.OPTIONS2)
     prev_reg = dict(getattr(IJ, "_plugin_registry", {}))
+    image_plus.show_listener = None
+    Interpreter.set_batch_mode(False)
     toolbar.reset_slots()
     plot_window.reset()
     IJ.logs.clear()
@@ -51,9 +54,11 @@ def _isolate_b36_state():
         yield
     finally:
         options.debug_mode = prev_debug
+        Interpreter.set_batch_mode(False)
         WindowManager.set_current_image(prev_current)
         WindowManager.set_temp_current_image(prev_temp)
         image_plus._listeners[:] = prev_img_listeners
+        image_plus.show_listener = prev_show_listener
         roi_module._listeners[:] = prev_roi_listeners
         yes_no_cancel_dialog.show_listener = prev_ync_listener
         generic_dialog.show_listener = prev_gd_listener

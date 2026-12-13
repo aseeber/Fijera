@@ -1169,8 +1169,19 @@ def _like(miss, **fields):
     """A copy of a `Miss` with one field moved -- the shape the COLLIDES tests use."""
     got = {s: getattr(miss, s) for s in jk.Miss.__slots__}
     got.update(fields)
-    why = got.pop("why")
-    return jk.Miss(*[got[s] for s in jk.Miss.__slots__ if s != "why"], why)
+    # Pass in `Miss.__init__` positional order (not `__slots__`, which Ruff sorts).
+    return jk.Miss(
+        got["tool"],
+        got["func"],
+        got["name"],
+        got["key"],
+        got["default"],
+        got["kind"],
+        got["probe"],
+        got["misses"],
+        got["of"],
+        got["why"],
+    )
 
 
 def test_the_read_population_pin_fires_in_both_directions(monkeypatch):

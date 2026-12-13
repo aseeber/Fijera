@@ -260,12 +260,15 @@ def test_not_transcribed_escapes_the_synchronous_path_and_is_reported_on_the_thr
 
 
 def test_an_unknown_label_is_a_no_op_on_both_entry_points():
-    """`ij1/menus.py` is a hand-written table with rows nothing backs. Clicking one
-    has to do nothing, as ij1's `runPlugIn` with no table entry does."""
+    """An unregistered command returns None and reports IJ1's unrecognized-command error
+    (`Executer.java:180`, wired in Wave 3 `w3-2b`) without raising."""
     assert executer.run("No Such Command") is None
     t = executer.do_command("No Such Command")
     t.join(5)
-    assert IJ.logs == []
+    assert IJ.logs == [
+        '<<error>> Unrecognized command: "No Such Command"',
+        '<<error>> Unrecognized command: "No Such Command"',
+    ]
 
 
 # -- 3. the cancel, per site ----------------------------------------------

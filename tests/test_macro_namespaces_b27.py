@@ -26,7 +26,6 @@ from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import GRAY32, ImagePlus
 from pyfiji.ij1.interpreter import Interpreter, MacroError
 from pyfiji.ij1.macro_runner import Macro_Runner
-from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
 
@@ -196,8 +195,9 @@ def test_roi_defaults_and_clipboard_and_geometry():
     assert len(_array_values(interp, "px")) == 20
     assert len(_array_values(interp, "ferx")) == 4
 
-    with pytest.raises(NotTranscribed):
-        _run("Roi.setDefaultGroup(1);")
+    # Roi default groups are now transcribed (Wave 1 post-v0.5.0).
+    _run("Roi.setDefaultGroup(1);")
+    assert roi.default_group == 1
 
 
 def test_roi_attributes_properties_position_and_splines():

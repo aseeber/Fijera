@@ -719,9 +719,18 @@ def test_an_unregistered_label_is_still_a_silent_no_op():
     """
     imp = gray16(np.zeros((4, 4), np.uint16))
     assert "Repeat Command" not in menus.get_commands()
-    executer.run("Repeat Command")
-    assert IJ.logs == []
-    assert imp.image_type == GRAY16
+    # Two-arg `do_command` (`Executer.java:37-38, 55`) with no previous command is the silent
+    # no-op; one-arg `executer.run` reaches `Executer.java:180` (`w3-2b`) without touching `imp`.
+    saved_prev = executer._previous_command
+    try:
+        executer._previous_command = None
+        executer.do_command("Repeat Command").join(5)
+        assert IJ.logs == []
+        executer.run("Repeat Command")
+        assert IJ.logs == ['<<error>> Unrecognized command: "Repeat Command"']
+        assert imp.image_type == GRAY16
+    finally:
+        executer._previous_command = saved_prev
 
 
 # ================================================= 7. the status-bar click

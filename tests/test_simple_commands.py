@@ -1309,8 +1309,12 @@ def test_a_tool_a_click_installs_still_cannot_run_and_says_so_by_name():
     with pytest.raises(MacroError):
         runner.run_macro_tool("Auto Montage Action Tool")
     IJ.get_error_message()
-    runner.run_menu_tool("Magic Montage Menu Tool", "Copy")
-    assert IJ.get_error_message() == "There are no images open"
+    IJ.logs.clear()
+    # Wave 3 (`w3-2b`) wired `Functions.do_run` to unwind `macro.aborted()` (`IJ.java:329`),
+    # so `run("Copy")` with no image open now aborts with `MacroError` after logging the error.
+    with pytest.raises(MacroError):
+        runner.run_menu_tool("Magic Montage Menu Tool", "Copy")
+    assert any("There are no images open" in msg for msg in IJ.logs)
     # The two accessors that are not refusals answer for the installer they were handed.
     assert runner.get_macro_count() == len(menus.macro_names())
     assert sorted(runner.get_macro_program()) == ["Magic Montage Menu Tool", "Popup Menu"]
