@@ -67,7 +67,6 @@ def _build_synthetic_avi(fourcc: bytes, bit_count: int, width: int, height: int,
 def test_avi_reader_inherits_virtual_stack_translate_and_permutes_slices():
     """`AVI_Reader.get_processor` uses `VirtualStack.translate` (`AVI_Reader.java:438`)."""
     assert ar.AVI_Reader.translate is ar.VirtualStack.translate
-    assert set(ar.ARM_GAPS) == {"oversized"}
 
     path = ars.SPECIMENS / "w-g8-none.avi"
     reader = ar.AVI_Reader()
@@ -252,8 +251,8 @@ def test_remaining_yuv_variants_and_convert_to_gray(tmp_path):
     assert g_i420.ravel().tolist() == list(y_plane)
 
 
-def test_preserved_oversized_and_error_refusals():
-    assert "four gigabytes" in ar.ARM_GAPS["oversized"]
+def test_avi_demuxer_complete_but_java_stack_frames_still_absent():
+    assert ar.ARM_GAPS == {}
     assert "StackTraceElements" in ar.JAVA_FRAMES_ABSENT
 
 

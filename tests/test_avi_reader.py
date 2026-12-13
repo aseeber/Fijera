@@ -265,12 +265,10 @@ def test_fourcc_string_builds_four_nul_characters_for_an_uncompressed_bitmap():
     assert ars.unescape(ROWS["badbits"]["error"]).endswith("compression '\0\0\0\0'")
 
 
-# ---------------------------------------------------------------- what still refuses
-def test_every_named_arm_is_reached_by_a_real_specimen_or_says_why_not():
-    """Synthetic OpenDML fixtures cover 'indx'. Only oversized AVI-1 lacks a specimen."""
-    assert set(ar.ARM_GAPS) == {"oversized"}
+def test_all_demuxer_arms_and_reference_rows_are_available():
+    """Synthetic fixtures cover OpenDML indices and oversized AVI-1 offsets."""
+    assert ar.ARM_GAPS == {}
     assert GATED == []
-    assert "four gigabytes" in ar.ARM_GAPS["oversized"]
 
 
 def test_ij1s_y422_and_uynv_constants_hold_each_others_values():
