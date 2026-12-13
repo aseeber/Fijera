@@ -1978,46 +1978,39 @@ def test_image_to_results_reproduces_its_three_table_keys(which, tmp_path,
         assert f"{key}={value}" in cell, key
 
 
-def test_the_nan_arm_is_unreachable_here_because_roi_contains_is_the_bounding_box():
-    """`createTableFromImage`'s fork at `ResultsTable.java:389`, and **the one place #516
-    found this port answering differently from ij1.**
-
-    ij1's non-rectangle arm walks the bounding rectangle and writes `Double.NaN` into every
-    cell `roi.contains(x,y)` rejects (`:400-401`), so an oval and its bounding rectangle give
-    tables of identical dimensions and headings that differ only in which cells are NaN.
-    `ij1/roi.py` transcribes `Roi.contains` -- the bounding box, `Roi.java:1525-1532` -- and
-    ADR 0007 section 6 has none of the subclasses that override it, so **a `Roi(type=OVAL)`
-    contains every point of its own box** and the `else` cannot fire.
-
-    Asserted as the divergence rather than papered over, and in the direction that will
-    catch it: an oval table here is bit for bit the rectangle's, and the day
-    `roi.contains` learns a shape this test fails rather than quietly starting to agree.
-    No committed cell reaches the arm -- both ADR 0014 specimens carry `roi=32,32,16,16` --
-    which is why this is a named divergence and not a refusal; the wrong answer is
-    `roi.contains`', and `maximum_finder` and the ROI popup have been taking it since #104.
+@pytest.mark.parametrize(("width", "insets"), [
+    (5, (1, 0, 0, 0, 1)),
+    (6, (1, 0, 0, 0, 0, 1)),
+    (8, (2, 1, 0, 0, 0, 0, 1, 2)),
+    (8, (2, 0, 0, 0, 2)),
+])
+def test_image_to_results_writes_nan_only_outside_the_oval(width, insets):
+    """Each inset counts excluded pixel centres at each end of one row
+    (OvalRoi.java:355-362). ResultsTable.java:389-405 keeps the full bounds.
     """
     from pyfiji.ij1.image_plus import ArrayPlanes, ImagePlus
     from pyfiji.ij1.results_table import ResultsTable
     from pyfiji.ij1.roi import OVAL, Roi
 
-    arr = np.arange(64, dtype=np.uint8).reshape(8, 8)
+    height = len(insets)
+    arr = np.arange(100, dtype=np.uint8).reshape(10, 10)
     imp = ImagePlus("t", ArrayPlanes(arr))
-    imp.roi = Roi(1, 1, 5, 5)
-    square = ResultsTable.create_table_from_image(imp)
-    imp.roi = Roi(1, 1, 5, 5, type=OVAL)
+    imp.roi = Roi(1, 1, width, height)
+    rectangle = ResultsTable.create_table_from_image(imp)
+    imp.roi = Roi(1, 1, width, height, type=OVAL)
     oval = ResultsTable.create_table_from_image(imp)
-    assert square.size() == oval.size() == 5
-    assert square.get_column_headings() == oval.get_column_headings()
-    rows = lambda rt: [rt.get_row_as_string(i) for i in range(rt.size())]   # noqa: E731
-    assert rows(oval) == rows(square), (
-        "the NaN arm is unreachable while Roi.contains is the bounding box")
-    for size in (5, 6, 8):
-        rejected = [(x, y) for y in range(1, 1 + size) for x in range(1, 1 + size)
-                    if not Roi(1, 1, size, size, type=OVAL).contains(x, y)]
-        assert rejected == [], size
+    assert rectangle.size() == oval.size() == height
+    assert rectangle.get_column_headings() == oval.get_column_headings()
+    for row, inset in enumerate(insets):
+        for x in range(1, width + 1):
+            pixel = arr[row + 1, x]
+            assert rectangle.get_value(f"X{x}", row) == pixel
+            value = oval.get_value(f"X{x}", row)
+            if inset < x <= width - inset:
+                assert value == pixel
+            else:
+                assert np.isnan(value)
 
-    # The two arms are different in ij1, which is what makes the paragraph above a
-    # divergence rather than a reading of the source.
     rt_java = (IJ1SRC / "measure" / "ResultsTable.java").read_text(encoding="utf-8")
     fork = rt_java[rt_java.index("createTableFromImage(ImagePlus"):
                    rt_java.index("createTableFromImage(ImageProcessor")]
