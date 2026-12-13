@@ -187,10 +187,18 @@ def test_parse_driver_output_turns_error_evidence_into_err():
     assert clean["err"] == "" and clean["error_reasons"] == []
 
 
+def test_results_table_beep_does_not_hide_metrics_or_diagnostics():
+    out = _driver_output("\x07METRIC a=1", diag=f"\x07===JOB_DIAG {json.dumps(_DIAG)}===")
+    result = ijc.parse_driver_output(out, "", 0)
+    assert result["metrics"] == {"a": "1"} and not result["err"]
+
+
 @pytest.mark.parametrize("out", [
     _driver_output(patch=""),
     _driver_output(patch="===PATCH preinit-ok hgd===="),
     _driver_output(patch="===PATCH preinit-ok hgd=FAILED x==="),
+    _driver_output(patch="===PATCH preinit-ok hgd=ok tables=FAILED-callback-not-run rw=ok==="),
+    _driver_output(patch="===PATCH preinit-ok hgd=ok tables=ok rw=FAILED-already-loaded==="),
     _driver_output(patch="===PATCH unpatched hgd=off==="),
     _driver_output(patch=_PATCH + "\n" + _PATCH),
     _driver_output(diag=""),
@@ -526,21 +534,24 @@ def test_the_driver_emulates_titled_tables_headless_by_default():
     js = ijc._DRIVER_JS
     # Default on: the callback preinit replaces the plain one only under the flag, and the
     # plain LegacyInjector.preinit(loader) stays the fallback.
-    assert js.count("if (job.fix_headless_tables !== false) {") == 2
+    assert "if (job.fix_results_window !== false && job.fix_headless_tables !== false) {" in js
+    assert "if (job.fix_headless_tables !== false) {" in js
     assert "LegacyInjector.preinit(loader);" in js and "if (!preinitDone) {" in js
     # Functions.getRT is patched on the patcher's own CodeHacker, in an "after" callback,
     # because ij.macro.Functions is already defined once preinit returns.
     assert 'LegacyInjector.class.getDeclaredField("after")' in js
     assert '"net.imagej.patcher.LegacyInjector$Callback"' in js and "java.lang.reflect.Proxy.newProxyInstance" in js
-    assert 'getMethod("insertAtTopOfMethod", Str, Str, Str)' in js
-    assert '"private ij.measure.ResultsTable getRT(java.lang.String title)"' in js
-    assert "ij.measure.ResultsTable.getResultsTable($1)" in js and "ij.measure.ResultsTable.getActiveTable()" in js
+    assert 'getCt.invoke(hacker, "ij.macro.Functions")' in js
+    assert 'funcs.getDeclaredMethod("getRT", one).insertBefore(' in js
+    assert 'funcs.getDeclaredMethod("getResultsTable", boolArg).insertBefore(' in js
+    assert "ij.measure.ResultsTable.getResultsTable(name)" in js and "ij.measure.ResultsTable.getActiveTable()" in js
     for step in ("env.disableInitializer();", "env.noPluginClassLoader();",
                  "env.suppressIJ1ScriptDiscovery();", "env.applyPatches();"):
         assert step in js
-    # The ResultsTable side: a title registry, filled by headless show(title).
-    assert "public static java.util.Hashtable _headlessTables = new java.util.Hashtable();" in js
-    assert "_headlessTables.put($1, this); _headlessFront = this; return;" in js
+    # Show and direct system-table replacements share the ordered title registry.
+    assert "public static java.util.LinkedHashMap _headlessTables = new java.util.LinkedHashMap();" in js
+    assert 'an.getDeclaredMethod("setResultsTable").insertBefore(' in js
+    assert "_headlessTables.put(title, this); _headlessFront = this;" in js
     assert 'getDeclaredMethod("getResultsTable", sigS).insertAfter(' in js
     assert 'getDeclaredMethod("getActiveTable").insertAfter(' in js
     assert "tables=functions-getRT-ok" in js and "rw=headless-tables-ok" in js
