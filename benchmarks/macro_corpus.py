@@ -16903,7 +16903,7 @@ selectWindow("zarr_lv0_190");
 Stack.setPosition(1, 1, 1);
 run("Duplicate...", "title=C1-zarr_lv0_190");
 selectWindow("C1-zarr_lv0_190");
-run("Reset Min and Max");
+resetMinAndMax();
 run("8-bit");
 setAutoThreshold("Otsu dark");
 run("Convert to Mask");

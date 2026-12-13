@@ -687,8 +687,35 @@ def else_branch(cmd, repeating=False):
         from pyfiji.ij1.macro_runner import Macro_Runner
 
         return Macro_Runner().run_macro(cmd, "")
-    # `:179-183` — `extraCommand` and then `IJ.error("Unrecognized command: …")`.
+    if not extra_command(cmd):                                  # :179
+        # `:180` — the ladder's last word. A bare message, so `IJ.error(String)`: it
+        # aborts (`IJ.java:823-829`), and under a macro `Functions.do_run` turns that
+        # abort into `Macro Error: Unrecognized command: "…" in line N`, which is what
+        # 1.54p prints (`.scratch/gate0/m2/canaries.json`'s `canary_unknown_cmd`).
+        IJ.error(f'Unrecognized command: "{cmd}"')
     return None
+
+
+def extra_command(cmd):
+    """`Executer.extraCommand`, `Executer.java:187-198` — **one retired label kept alive.**
+
+    `IJ_Props.txt`'s `popup06=Duplicate Image...` names a command no table carries
+    (`duplicator.BUILT_LABELS` is where that is measured), so ij1 catches the label here,
+    just before it would call it unrecognized, and re-runs it as `Duplicate...` with the
+    selection ignored once. With no image it is `IJ.noImage()`. Returns whether the label
+    was claimed.
+    """
+    if cmd != "Duplicate Image...":                             # :188
+        return False                                            # :196-197
+    from pyfiji.ij1 import duplicator
+
+    imp =WindowManager.current_image                           # :189
+    if imp is not None:                                         # :190
+        duplicator.ignore_next_selection_once()                 # :191
+        run_with_options("Duplicate...", "", imp)               # :192
+    else:
+        IJ.no_image()                                           # :194
+    return True                                                 # :195
 
 
 def is_repeat(cmd):
@@ -2193,14 +2220,18 @@ def run_with_options(label, options, imp=None):
     passing a retired spelling gets the unknown-label path, which is also what a 1.53
     macro would have got.
 
-    **`testAbort()` at `:329` cannot throw here and the reason is measured, not assumed.**
-    It is `if (Macro.abort) abort()`, and `IJ.abort` (`:2477-2480`) throws only when
-    `(ij!=null || Interpreter.isBatchMode()) && macroInterpreter==null`. PyFiji has no
-    `ImageJ` instance — `ij1/commands.py`'s `quit` sentence is where that is written down —
-    and no `ij.macro.Interpreter`, which is a declared mechanism of its own, so **both
-    disjuncts of the guard are false** and the `RuntimeException` is unreachable. The flag
-    is therefore read for its own sake: `macro.abort`'s docstring says the same thing from
-    the other end. `:330`'s `macroInterpreter = null` is the interpreter's and is not here.
+    **`testAbort()` at `:329` is not a throw here, and the macro's half of it lives in
+    `Functions.do_run`.** It is `if (Macro.abort) abort()`, and `IJ.abort` (`:2477-2480`)
+    throws only when `(ij!=null || Interpreter.isBatchMode()) && macroInterpreter==null`.
+    PyFiji has no `ImageJ` instance — `ij1/commands.py`'s `quit` sentence is where that is
+    written down — so off a macro the guard's first disjunct is false and the flag is left
+    for the caller to read (`macro.abort`'s docstring says the same thing from the other
+    end). Under a macro, ij1's `IJ.run(interp, …)` (`:335-339`) sets `macroInterpreter`,
+    and any `IJ.error` during the command goes to `Interpreter.abort(msg)` instead of a
+    dialog. PyFiji keeps no `macroInterpreter` static: `Functions.do_run` reads
+    `macro.aborted()` after this returns and raises there — `MacroError` with the
+    `IJ.error` message, or a silent `MacroCanceled` when the abort carried none. `:330`'s
+    `macroInterpreter = null` is therefore that caller's too.
     """
     global _previous_thread
 
@@ -2224,7 +2255,7 @@ def run_with_options(label, options, imp=None):
         macro.set_options(None, thread)                 # :328
         if imp is not None:                             # :415
             WindowManager.set_temp_current_image(saved, thread)
-        # `:329` — `testAbort()`. Unreachable as a throw; see the docstring.
+        # `:329` — `testAbort()`. Read by `Functions.do_run`; see the docstring.
 
 
 def do_command(label, imp=None):
