@@ -543,12 +543,14 @@ def test_the_driver_emulates_titled_tables_headless_by_default():
     assert '"net.imagej.patcher.LegacyInjector$Callback"' in js and "java.lang.reflect.Proxy.newProxyInstance" in js
     assert 'getCt.invoke(hacker, "ij.macro.Functions")' in js
     assert 'funcs.getDeclaredMethod("getRT", one).insertBefore(' in js
-    assert "ij.measure.ResultsTable.getResultsTable($1)" in js and "ij.measure.ResultsTable.getActiveTable()" in js
+    assert 'funcs.getDeclaredMethod("getResultsTable", boolArg).insertBefore(' in js
+    assert "ij.measure.ResultsTable.getResultsTable(name)" in js and "ij.measure.ResultsTable.getActiveTable()" in js
     for step in ("env.disableInitializer();", "env.noPluginClassLoader();",
                  "env.suppressIJ1ScriptDiscovery();", "env.applyPatches();"):
         assert step in js
-    # The ResultsTable side: a title registry, filled by headless show(title).
-    assert "public static java.util.Hashtable _headlessTables = new java.util.Hashtable();" in js
+    # Show and direct system-table replacements share the ordered title registry.
+    assert "public static java.util.LinkedHashMap _headlessTables = new java.util.LinkedHashMap();" in js
+    assert 'an.getDeclaredMethod("setResultsTable").insertBefore(' in js
     assert "_headlessTables.put(title, this); _headlessFront = this;" in js
     assert 'getDeclaredMethod("getResultsTable", sigS).insertAfter(' in js
     assert 'getDeclaredMethod("getActiveTable").insertAfter(' in js

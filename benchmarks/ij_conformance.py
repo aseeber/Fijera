@@ -305,21 +305,43 @@ if (job.patch) {
                         tablePool = funcs.getClassPool();
                         var rt = tablePool.get("ij.measure.ResultsTable");
                         var field = Java.type("javassist.CtField");
+                        // WindowManager.getNonImageWindows() preserves opening order
+                        // (WindowManager.java:195-204). Showing an existing table keeps its slot.
                         rt.addField(field.make(
-                            "public static java.util.Hashtable _headlessTables = new java.util.Hashtable();", rt));
+                            "public static java.util.LinkedHashMap _headlessTables = new java.util.LinkedHashMap();", rt));
                         rt.addField(field.make("public static ij.measure.ResultsTable _headlessFront;", rt));
                         var str = tablePool.get("java.lang.String");
                         var one = Java.to([str], "javassist.CtClass[]");
                         var two = Java.to([str, str], "javassist.CtClass[]");
+                        // Functions.java:7637-7686. Keep applyMacroTable first, then front,
+                        // cached, Results, and finally the first surviving non-Log table.
                         funcs.getDeclaredMethod("getRT", one).insertBefore(
-                            "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
-                            "  if ($1!=null) {" +
-                            "    ij.measure.ResultsTable r = ij.measure.ResultsTable.getResultsTable($1);" +
-                            "    if (r!=null) return r;" +
-                            "  } else if (interp.applyMacroTable==null) {" +
-                            "    ij.measure.ResultsTable r = ij.measure.ResultsTable.getActiveTable();" +
-                            "    if (r!=null) { currentTable = r; return r; }" +
+                            "if (java.awt.GraphicsEnvironment.isHeadless() &&" +
+                            "    ($1!=null || interp.applyMacroTable==null)) {" +
+                            "  ij.measure.ResultsTable r = null;" +
+                            "  if ($1==null) {" +
+                            "    r = ij.measure.ResultsTable.getActiveTable();" +
+                            "    if (r==null) r = currentTable;" +
                             "  }" +
+                            "  String name = $1==null ? \"Results\" : $1;" +
+                            "  if (r==null) r = ij.measure.ResultsTable.getResultsTable(name);" +
+                            "  if (r==null && name.equals(\"Results\")) {" +
+                            "    java.util.Iterator it = ij.measure.ResultsTable._headlessTables.values().iterator();" +
+                            "    while (it.hasNext()) {" +
+                            "      ij.measure.ResultsTable t = (ij.measure.ResultsTable)it.next();" +
+                            "      if (!\"Log\".equals(t.getTitle())) { r = t; break; }" +
+                            "    }" +
+                            "  }" +
+                            "  if (r!=null) { currentTable = r; return r; }" +
+                            "}");
+                        // getResult and getValue("results.count") use a separate overload
+                        // (Functions.java:1300-1323). Leave nResults and error handling to IJ.
+                        var boolArg = Java.to([tablePool.get("boolean")], "javassist.CtClass[]");
+                        funcs.getDeclaredMethod("getResultsTable", boolArg).insertBefore(
+                            "if (java.awt.GraphicsEnvironment.isHeadless() &&" +
+                            "    ij.plugin.filter.Analyzer.getResultsTable().size()==0) {" +
+                            "  ij.measure.ResultsTable r = ij.measure.ResultsTable.getActiveTable();" +
+                            "  if (r!=null && r.size()>0) return r;" +
                             "}");
                         // Table.create reuses and resets an existing table without showing it.
                         funcs.getDeclaredMethod("toFront", one).insertBefore(
@@ -333,7 +355,7 @@ if (job.patch) {
                         // Bare close() and close("*") never reach this line.
                         var closeLine = funcs.getDeclaredMethod("close").insertAt(3376,
                             "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
-                            "  java.util.Hashtable tables = ij.measure.ResultsTable._headlessTables;" +
+                            "  java.util.Map tables = ij.measure.ResultsTable._headlessTables;" +
                             "  java.util.Iterator it = tables.keySet().iterator();" +
                             "  while (it.hasNext()) {" +
                             "    String key = (String)it.next();" +
@@ -366,23 +388,36 @@ if (job.patch) {
                         // (Analyzer.java:1047-1057); show("Results") adopts the reverse move.
                         ij.getDeclaredMethod("renameResults", two).insertBefore(
                             "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
-                            "  ij.measure.ResultsTable r = (ij.measure.ResultsTable)" +
-                            "    ij.measure.ResultsTable._headlessTables.remove($1);" +
+                            "  java.util.Map tables = ij.measure.ResultsTable._headlessTables;" +
+                            "  ij.measure.ResultsTable r = (ij.measure.ResultsTable)tables.get($1);" +
                             "  if (r==null) { ij.IJ.error(\"Rename\", \"\\\"\"+$1+\"\\\" not found\"); return; }" +
+                            // Only a move to Results disposes the source window
+                            // (TextPanel.java:667-675). Retitling keeps its original slot.
+                            "  if (!tables.containsKey($2) && !\"Results\".equals($2)) {" +
+                            "    java.util.LinkedHashMap renamed = new java.util.LinkedHashMap();" +
+                            "    java.util.Iterator it = tables.keySet().iterator();" +
+                            "    while (it.hasNext()) {" +
+                            "      String key = (String)it.next();" +
+                            "      renamed.put(key.equals($1) ? $2 : key, tables.get(key));" +
+                            "    }" +
+                            "    ij.measure.ResultsTable._headlessTables = renamed;" +
+                            "  } else if (!$1.equals($2)) tables.remove($1);" +
                             "  if ($1.equals(\"Results\")) {" +
                             "    ij.plugin.filter.Analyzer.setResultsTable(null);" +
                             "    ij.plugin.filter.Analyzer.resetCounter();" +
                             "  }" +
                             "  r.show($2); return;" +
                             "}");
-                        // Interpreter.java:2097-2098 would otherwise show a displaced
-                        // table again at macro exit, undoing a rename to Results.
-                        funcs.getDeclaredMethod("renameResults").insertAfter(
+                        // Interpreter.java:2097-2098 would otherwise restore a displaced
+                        // table at macro exit after rename or Overlay.measure.
+                        var discardDisplaced =
                             "if (java.awt.GraphicsEnvironment.isHeadless() && unUpdatedTable!=null) {" +
                             "  String name = unUpdatedTable.getTitle();" +
                             "  if (name!=null && ij.measure.ResultsTable._headlessTables.get(name)!=unUpdatedTable)" +
                             "    unUpdatedTable = null;" +
-                            "}");
+                            "}";
+                        funcs.getDeclaredMethod("renameResults").insertAfter(discardDisplaced);
+                        funcs.getDeclaredMethod("overlay").insertAfter(discardDisplaced);
                         tablesNote = "tables=functions-getRT-ok,lifecycle-ok";
                     } catch (e) {
                         tablesNote = "tables=FAILED " + String(e).replace(/\r?\n/g, " ");
@@ -443,12 +478,13 @@ if (job.patch) {
                 var an = pool2.get("ij.plugin.filter.Analyzer");
                 var rtc = pool2.get("ij.measure.ResultsTable");
                 var sigS = Java.to([pool2.get("java.lang.String")], "javassist.CtClass[]");
-                // Measure writes through displayResults rather than show. Register the
-                // populated system table before skipping the TextPanel-dependent code.
+                // IJ.write appends without raising an existing Results window
+                // (Analyzer.java:845-864). Only its first appearance takes focus.
                 an.getDeclaredMethod("displayResults").insertBefore(
                     "if (ij.IJ.getTextPanel()==null) {" +
                     (job.fix_headless_tables !== false ?
-                     "  if (rt==ij.plugin.filter.Analyzer.getResultsTable()) rt.show(\"Results\");" : "") +
+                     "  if (rt==ij.plugin.filter.Analyzer.getResultsTable() &&" +
+                     "      ij.measure.ResultsTable._headlessTables.get(\"Results\")!=rt) rt.show(\"Results\");" : "") +
                     "  return; }");
                 rtc.getDeclaredMethod("show", sigS).insertBefore(
                     "if (java.awt.GraphicsEnvironment.isHeadless() && ($1==null || $1.equals(\"Results\"))) {" +
@@ -459,11 +495,18 @@ if (job.patch) {
                 // Part 2: register before the early returns above and at ResultsTable.java:1066.
                 // Keep the title on the object too, for Table.update and deferred show calls.
                 if (job.fix_headless_tables !== false) {
-                    rtc.getDeclaredMethod("show", sigS).insertBefore(
-                        "if (java.awt.GraphicsEnvironment.isHeadless()) {" +
-                        "  title = $1==null ? \"Results\" : $1;" +
+                    rtc.addMethod(Java.type("javassist.CtNewMethod").make(
+                        "public void _headlessRegister(String name) {" +
+                        "  title = name==null ? \"Results\" : name;" +
                         "  _headlessTables.put(title, this); _headlessFront = this;" +
-                        "}");
+                        "}", rtc));
+                    rtc.getDeclaredMethod("show", sigS).insertBefore(
+                        "if (java.awt.GraphicsEnvironment.isHeadless()) _headlessRegister($1);");
+                    // Overlay.measure bypasses show (Functions.java:6867-6872). Check
+                    // before Analyzer converts a null detach into a fresh, hidden table.
+                    an.getDeclaredMethod("setResultsTable").insertBefore(
+                        "if (java.awt.GraphicsEnvironment.isHeadless() && $1!=null)" +
+                        "  $1._headlessRegister(\"Results\");");
                     rtc.getDeclaredMethod("getResultsTable", sigS).insertAfter(
                         "if ($_==null && $1!=null && java.awt.GraphicsEnvironment.isHeadless())" +
                         "  $_ = (ij.measure.ResultsTable)_headlessTables.get($1);");
