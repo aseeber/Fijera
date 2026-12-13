@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import pathlib
 import sys
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -29,7 +30,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 
 from pyfiji.ij1 import file_info as fi_module, opener, virtual_stack
 from pyfiji.ij1.file_info_virtual_stack import (
-    BIO_FORMATS_SENTENCE,
     ERROR_TITLE,
     NOT_A_TIFF_STACK,
     ZIP_UNSUPPORTED,
@@ -38,7 +38,6 @@ from pyfiji.ij1.file_info_virtual_stack import (
 from pyfiji.ij1.file_saver import FileSaver
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import ImagePlus
-from pyfiji.ij1.shortfall import NotTranscribed
 
 
 def ramp(n_slices: int, h: int = 4, w: int = 5) -> np.ndarray:
@@ -186,11 +185,13 @@ def test_a_truncated_stack_opens_as_the_slices_it_actually_holds(tmp_path):
 # 3. `init`'s three exits, each leaving `info` unset
 # ===========================================================================
 
-def test_a_zip_name_is_refused_on_the_name_and_never_opened(tmp_path):
+def test_a_zip_name_is_refused_on_the_name_and_never_opened(tmp_path, monkeypatch):
     """`:74-76`. A **string test**, so a TIFF renamed `.zip` never reaches the decoder."""
     path = written(tmp_path, ramp(1)[0], "o.tif")
     renamed = path.with_suffix(".zip")
     path.rename(renamed)
+    monkeypatch.setattr(opener, "get_tiff_info", Mock(side_effect=AssertionError))
+    monkeypatch.setattr(IJ, "open", Mock(side_effect=AssertionError))
     stack = FileInfoVirtualStack()
     logged = []
     IJ.log_listener = logged.append
@@ -223,18 +224,56 @@ def test_a_file_that_is_not_a_tiff_is_the_null_return_and_not_the_exception(tmp_
     assert any(NOT_A_TIFF_STACK in line for line in logged)
 
 
-def test_an_unreadable_file_takes_the_bio_formats_arm_and_refuses_by_name(tmp_path):
-    """`:83-88`, and it is **reachable** — a path the dialog will hand over happily.
-
-    The row runs, so this refusal carries no `MENU_GAPS` entry and the mechanism queue never
-    sees it; `BIO_FORMATS_SENTENCE` is where it is declared, and ADR 0018 §2 is why a row
-    does not refuse in another project's name.
-    """
+def test_missing_file_reports_the_opener_error(tmp_path, sample_row_state):
+    """FileInfoVirtualStack.java:81-91 delegates the error to Opener.java:154-170."""
     stack = FileInfoVirtualStack()
-    with pytest.raises(NotTranscribed) as raised:
-        stack.init(str(tmp_path / "nowhere"), "gone.tif")
-    assert BIO_FORMATS_SENTENCE in str(raised.value)
-    assert "loci.plugins" in str(raised.value)
+    stack.init(str(tmp_path / "nowhere"), "gone.tif")
+    assert stack.info is None
+    message = IJ.get_error_message()
+    assert message.startswith("File not found:") and message.endswith("gone.tif")
+
+
+def test_decoder_io_error_opens_png_through_ij(tmp_path, monkeypatch, sample_row_state):
+    path = tmp_path / "ramp.png"
+    pixels = ramp(1)[0]
+    assert FileSaver(ImagePlus(path.name, pixels)).save_as_png(str(path))
+    monkeypatch.setattr(opener, "get_tiff_info", Mock(side_effect=OSError("decode failed")))
+    monkeypatch.setattr(IJ, "open", Mock(wraps=IJ.open))
+    shown = []
+    monkeypatch.setattr(ImagePlus, "show", lambda imp: shown.append(imp))
+
+    stack = FileInfoVirtualStack()
+    stack.init(str(tmp_path), path.name)
+    IJ.open.assert_called_once_with(str(path))
+    assert stack.info is None
+    image, = shown
+    np.testing.assert_array_equal(image.plane(), pixels)
+    assert IJ.get_error_message() is None
+
+
+def test_decoder_io_error_does_not_reopen_the_same_path_recursively(tmp_path, monkeypatch):
+    def reopen(path):
+        assert IJ.open.call_count == 1
+        nested = FileInfoVirtualStack()
+        nested.init(str(tmp_path), "gone.tif")
+        assert nested.info is None
+
+    monkeypatch.setattr(IJ, "open", Mock(side_effect=reopen))
+    for _ in range(2):  # A later, independent attempt can still fall back.
+        IJ.open.reset_mock()
+        stack = FileInfoVirtualStack()
+        stack.init(str(tmp_path), "gone.tif")
+        assert stack.info is None
+        IJ.open.assert_called_once_with(str(tmp_path / "gone.tif"))
+
+
+def test_other_decoder_errors_propagate_without_reopening(tmp_path, monkeypatch):
+    monkeypatch.setattr(opener, "get_tiff_info", Mock(side_effect=ValueError("decoder bug")))
+    monkeypatch.setattr(IJ, "open", Mock())
+    stack = FileInfoVirtualStack()
+    with pytest.raises(ValueError, match="decoder bug"):
+        stack.init(str(tmp_path), "x.tif")
+    IJ.open.assert_not_called()
 
 
 # ===========================================================================
