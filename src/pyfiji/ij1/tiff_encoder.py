@@ -57,7 +57,6 @@ import numpy as np
 
 from pyfiji.ij1 import file_info as fi_mod, image_writer
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
 
 # TiffEncoder.java:6-9
 HDR_SIZE = 8
@@ -286,7 +285,7 @@ class TiffEncoder:
 
         if fi.info:                                               # :158-162
             self.n_metadata_entries = 1
-            size = len(fi.info) * 2
+            size = len(self._metadata_bytes(fi.info))
             n_types += 1
 
         if fi.slice_labels:                                       # :163-181
@@ -296,7 +295,7 @@ class TiffEncoder:
                 for label in labels:                              # :173-177
                     self.n_slice_labels += 1
                     if label is not None:
-                        size += len(label) * 2
+                        size += len(self._metadata_bytes(label))
                 if self.n_slice_labels > 0:                       # :178
                     n_types += 1
                 self.n_metadata_entries += self.n_slice_labels    # :179
@@ -332,7 +331,7 @@ class TiffEncoder:
 
         if fi.properties:                                         # :219-224
             for prop in fi.properties:
-                size += len(prop) * 2
+                size += len(self._metadata_bytes(prop))
             n_types += 1
             self.n_metadata_entries += len(fi.properties)
 
@@ -378,28 +377,18 @@ class TiffEncoder:
         """
         out.write(struct.pack("<d" if self.little_endian else ">d", v))
 
-    def _chars(self, out, s):
-        """TiffEncoder.writeChars, `:539-554` — **UTF-16 code units, two bytes each**.
+    def _metadata_bytes(self, text: str) -> bytes:
+        """TiffEncoder.java:539-554 writes each Java char in TIFF byte order.
 
-        Not the platform charset the description goes through, and not UTF-8: ij1 writes
-        `s.charAt(i)` as a 16-bit value, so the metadata block's strings are UTF-16 in
-        the encoder's byte order. That is why a slice label counts `length()*2` bytes in
-        `getMetaDataSize` and why the reference's `third\\u00b5` label survives
-        unescaped where the *description*'s `unit=` line does not.
-
-        Python's `str` is code points, not code units, so a character outside the BMP
-        would be one `len()` here and two `charAt`s in Java. `encode("utf-16-le")` gets
-        the bytes right and the *count* wrong, which would put every later offset out —
-        so it is refused by name rather than silently mis-sized.
+        The encoded byte length matches `String.length()*2` in both getMetaDataSize
+        (:160,176,221) and writeMetaData (:376,381,399). An astral character uses
+        two UTF-16 code units, so it contributes four bytes to both counts.
         """
-        if any(ord(ch) > 0xFFFF for ch in s):
-            raise NotTranscribed(
-                "TiffEncoder.writeChars over a character outside the BMP "
-                "(TiffEncoder.java:539-554): Java counts UTF-16 code **units** and "
-                "`getMetaDataSize` sizes the block with `length()*2`, so an astral "
-                "character is two units to ij1 and one to Python and every offset after "
-                "it would move")
-        out.write(s.encode("utf-16-le" if self.little_endian else "utf-16-be"))
+        return text.encode("utf-16-le" if self.little_endian else "utf-16-be")
+
+    def _chars(self, out, s):
+        """TiffEncoder.writeChars, TiffEncoder.java:539-554."""
+        out.write(self._metadata_bytes(s))
 
     def _entry(self, out, tag, field_type, count, value):
         """TiffEncoder.writeEntry, `:269-278` — one 12-byte IFD entry.
@@ -589,10 +578,10 @@ class TiffEncoder:
         # -- byte counts (the META_DATA_BYTE_COUNTS block) ------------------
         self._int(out, 4 + self.n_metadata_types * 8)             # :374
         if fi.info:                                               # :375-376
-            self._int(out, len(fi.info) * 2)
+            self._int(out, len(self._metadata_bytes(fi.info)))
         for i in range(self.n_slice_labels):                      # :377-382
             label = fi.slice_labels[i]
-            self._int(out, 0 if label is None else len(label) * 2)
+            self._int(out, 0 if label is None else len(self._metadata_bytes(label)))
         if fi.display_ranges:                                     # :383-384
             self._int(out, len(fi.display_ranges) * 8)
         if fi.channel_luts:                                       # :385-388
@@ -607,7 +596,7 @@ class TiffEncoder:
                 self._int(out, len(blob))
         if fi.properties:                                         # :397-400
             for prop in fi.properties:
-                self._int(out, len(prop) * 2)
+                self._int(out, len(self._metadata_bytes(prop)))
         for i in range(self.extra_metadata_entries):              # :401-402
             self._int(out, len(fi.metadata[i]))
 
