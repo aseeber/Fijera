@@ -89,7 +89,6 @@ from pyfiji.ij1 import (
 from pyfiji.ij1.hyper_stack_converter import is_composite
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.save_dialog import SaveDialog
-from pyfiji.ij1.shortfall import NotTranscribed
 
 
 def run(imp, path=None) -> None:
@@ -179,7 +178,7 @@ def _processor_buffered_image(plane):
     return png_image_writer.BufferedImage(                         # :132
         png_image_writer.INDEX_COLOR_MODEL,
         np.ascontiguousarray(plane.pixels, dtype=np.uint8),
-        _palette(plane))
+        plane.palette)
 
 
 def _is_default_lut(plane) -> bool:
@@ -218,20 +217,6 @@ def _is_default_lut(plane) -> bool:
     return lut_mod.Lut(plane.palette).is_default()
 
 
-def _palette(plane) -> np.ndarray:
-    """The processor's `IndexColorModel` as `(256, 3)`, or a refusal naming the map size."""
-    palette = np.ascontiguousarray(plane.palette, dtype=np.uint8)
-    if palette.shape != (256, 3):
-        raise NotTranscribed(
-            f"PyFiji has no PNG encoding for an 8-bit image whose LUT has "
-            f"{palette.shape[0]} entries — the JDK writes a PLTE of exactly the map size and "
-            f"takes the IHDR bit depth from the colour model rather than from the entry "
-            f"count, and docs/wayfinder/png-reference.tsv measures only 256 at 8; ij1's own "
-            f"LUTs are 256 and a shorter one arrives only from a file "
-            f"(see lut.Lut.__post_init__)")
-    return palette
-
-
 def _write_four_channels_with_alpha(imp, path) -> None:
     """PNG_Writer.writeFourChannelsWithAlpha, PNG_Writer.java:67-78.
 
@@ -262,24 +247,23 @@ def _write_four_channels_with_alpha(imp, path) -> None:
 def _write_image_with_transparency(imp, path, transparent_index) -> None:
     """PNG_Writer.writeImageWithTransparency, PNG_Writer.java:80-99.
 
-    Eighteen statements that amount to one: take the processor's palette, hand it back with
-    one index marked transparent, and put the same pixels under it. `:86-91` reads the three
-    channels into arrays of **256** whatever the map size is, so a shorter LUT is zero-padded
-    rather than refused — which is a difference from `_palette` above and is ij1's, though
-    `:96`'s `System.arraycopy` over `biPixels.length` is what would actually decide a short
-    palette's fate and nothing here can produce one.
+    Only this arm copies the map into three zero-filled arrays of length 256 before
+    constructing the new colour model. Even index 255 on a two-colour image can therefore
+    be marked transparent. The raster copy at `:96` still takes one byte per pixel.
 
     The transparency is spent entirely inside the encoder: `png_image_writer` moves the
-    marked entry to index 0, remaps every pixel after it and writes a one-byte `tRNS`. That
+    marked entry to index 0, shifts lower indices up one and writes a one-byte `tRNS`. That
     is the JDK's doing and not ij1's, and it is measured across four transparent indices in
     `docs/wayfinder/png-reference.tsv`'s `palt` cases.
     """
     plane = imp.processor()                                        # :83
+    palette = np.zeros((256, 3), dtype=np.uint8)                   # :86-88
+    palette[:len(plane.palette)] = plane.palette                   # :89-91
     png_image_writer.write(                                        # :92-98
         png_image_writer.BufferedImage(
             png_image_writer.INDEX_COLOR_MODEL,
             np.ascontiguousarray(plane.pixels, dtype=np.uint8),    # :96
-            _palette(plane), int(transparent_index)),
+            palette, int(transparent_index)),
         path)
 
 

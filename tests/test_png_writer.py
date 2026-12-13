@@ -476,18 +476,108 @@ def test_an_unmeasured_buffered_image_kind_refuses_by_name():
     assert "png-reference.tsv" in str(caught.value)
 
 
-def test_a_palette_shorter_than_256_refuses_rather_than_guessing_a_bit_depth():
-    """The JDK writes a 1-, 2- or 4-bit IHDR below 256 entries and nothing here measured it.
+def _short_indexed(size):
+    # Two odd-width rows expose any packing or row padding at sub-byte depths.
+    i = np.arange(size)
+    palette = np.column_stack((i, 255 - i, (37 * i + 13) % 256)).astype(np.uint8)
+    last = size - 1
+    pixels = np.array([[0, 1, last, 0, last, 1, 0],
+                       [last, 1, 0, 1, 0, last, 1]], dtype=np.uint8)
+    return pixels, palette
 
-    Reachable from a file: `lut.Lut.__post_init__` accepts any map size up to 256 because
-    `centipede-mivart.png` has two, and #57 is where that was found. So this is a refusal a
-    user can meet, which is why it names the map size it was handed.
-    """
-    image = enc.BufferedImage(enc.INDEX_COLOR_MODEL, np.zeros((2, 2), dtype=np.uint8),
-                              np.zeros((2, 3), dtype=np.uint8))
-    with pytest.raises(NotTranscribed) as caught:
-        enc.encode(image)
-    assert "2 entries" in str(caught.value) or "2-entry" in str(caught.value)
+
+# SHA-256 of bundled Java 8u322 ImageIO.write output, measured with headless jjs.
+# ByteProcessor.java:110-132 uses the default ramp's sample model from
+# ImageProcessor.java:2657-2678. Declaring 1/2/4-bit models for 2/4/16 entries
+# on that raster gave the same bytes.
+@pytest.mark.parametrize("size,opaque_sha,padded_sha", [
+    (2, "d7f7fc574dd1075a3f01d6ffbfcd1ab0bdfc60e567da45ca1e6a586bc1deb4b4",
+     "f12d43d7be20ad0b8db56301dd6269e7d8a0c894d83858cb14687a7a63d68f4e"),
+    (4, "76274a185e6d8875972345fd8c89bef9de90c6dd7655ce4345e374ce8020b20c",
+     "6f538df0af05684b0f095f4ff8ddfae2e8224c87fb4f6a5bfedb8d026fe9a7e2"),
+    (16, "20a5843f1bcbe90516e203c14efe66f09a4cb74a5b941d056b35c1ff63bf9480",
+     "ae4df20c0565c06f90785200044a9f567b4830a4e5b40b1b43147b5bee2764a8"),
+    (17, "2114232fd8b41ce0e60fbb90d27ca8c70c76a8479bb71b0f60941b5f3b19a2c0",
+     "6f7ff8e48eaea2e14b3cdf9fe94aa1baa0919c3377e11f6945f9356b24490889"),
+    (255, "c09a8b74de961ced4e249ada579a363ddda8ef4d923a60ff2eb07cff8b31b504",
+     "c72972915e7e940f87a709020bd9815682bef2265d609e14f4cb799145dd4813"),
+])
+def test_short_palette_uses_byte_indices_and_only_ij_transparency_pads(
+        tmp_path, size, opaque_sha, padded_sha):
+    from pyfiji.ij1.lut import Lut
+
+    pixels, palette = _short_indexed(size)
+    source = palette.tobytes()
+    rgb = palette[pixels]
+    imp = ip_mod.ImagePlus.from_array("short", pixels, luts=[Lut(palette)])
+    path = tmp_path / "short.png"
+    png_writer.write_image(imp, path, -1)
+    opaque = path.read_bytes()
+    assert opaque == enc.encode(enc.BufferedImage(enc.INDEX_COLOR_MODEL, pixels, palette))
+    assert opaque[24:26] == bytes([8, 3])
+    assert _chunk_data(opaque, b"PLTE") == source
+    assert _chunk_data(opaque, b"tRNS") == b""
+    assert hashlib.sha256(opaque).hexdigest() == opaque_sha
+
+    # PNG_Writer.java:86-98 copies the original bytes, including an index in the padding.
+    padded_pixels = pixels.copy()
+    padded_pixels[-1, -1] = 255
+    imp = ip_mod.ImagePlus.from_array("padded", padded_pixels, luts=[Lut(palette)])
+    png_writer.write_image(imp, path, 255)
+    padded = path.read_bytes()
+    assert padded[24:26] == bytes([8, 3])
+    assert _chunk_data(padded, b"PLTE") == bytes(3) + source + bytes(3 * (255 - size))
+    assert _chunk_data(padded, b"tRNS") == b"\x00"
+    assert hashlib.sha256(padded).hexdigest() == padded_sha
+
+    PIL = pytest.importorskip("PIL.Image")
+    with PIL.open(io.BytesIO(opaque)) as decoded:
+        np.testing.assert_array_equal(decoded, pixels)
+        np.testing.assert_array_equal(decoded.convert("RGB"), rgb)
+    with PIL.open(io.BytesIO(padded)) as decoded:
+        indices = pixels + 1
+        indices[-1, -1] = 0
+        np.testing.assert_array_equal(decoded, indices)
+        rgba = np.pad(rgb, ((0, 0), (0, 0), (0, 1)), constant_values=255)
+        rgba[-1, -1] = 0
+        np.testing.assert_array_equal(decoded.convert("RGBA"), rgba)
+
+
+def test_only_ij_pads_a_two_colour_map_even_when_the_index_is_in_range(tmp_path):
+    from pyfiji.ij1.lut import Lut
+
+    pixels, palette = _short_indexed(2)
+    blob = enc.encode(enc.BufferedImage(enc.INDEX_COLOR_MODEL, pixels, palette, 1))
+    assert _chunk_data(blob, b"PLTE") == palette[::-1].tobytes()
+    assert _chunk_data(blob, b"tRNS") == b"\x00"
+    assert hashlib.sha256(blob).hexdigest() == (
+        "deeb906186ca3b7edd22a8125b5ed908cf61a8b23d4065ef693c9ab4d82845e6")
+    outside = enc.encode(enc.BufferedImage(enc.INDEX_COLOR_MODEL, pixels, palette, 255))
+    assert outside == enc.encode(enc.BufferedImage(enc.INDEX_COLOR_MODEL, pixels, palette))
+
+    imp = ip_mod.ImagePlus.from_array("two", pixels, luts=[Lut(palette)])
+    path = tmp_path / "two.png"
+    png_writer.write_image(imp, path, 1)
+    padded = path.read_bytes()
+    assert _chunk_data(padded, b"PLTE") == palette[::-1].tobytes() + bytes(254 * 3)
+    assert _chunk_data(padded, b"IDAT") == _chunk_data(blob, b"IDAT")
+    assert hashlib.sha256(padded).hexdigest() == (
+        "ee114b19189d5d11f18cea250f86262b4fb743a3f4c39cb2f34cfcadd53a190b")
+
+
+def test_short_color_256_converts_to_rgb_before_transparency(tmp_path):
+    """PNG_Writer.java:51-54 maps through the short LUT before testing the index."""
+    from pyfiji.ij1.lut import Lut
+
+    pixels, palette = _short_indexed(2)
+    imp = ip_mod.ImagePlus.from_array("colour", pixels, image_type=ip_mod.COLOR_256,
+                                      luts=[Lut(palette)])
+    path = tmp_path / "rgb.png"
+    png_writer.write_image(imp, path, 255)
+    blob = path.read_bytes()
+    assert blob[24:26] == bytes([8, 2])
+    assert hashlib.sha256(blob).hexdigest() == (
+        "a72aea4c0b727151702c63b44ce6b97d59e88577a0a3689080193f2fa7e82808")
 
 
 def test_the_row_is_registered_as_built_and_keeps_no_refusal_sentence():

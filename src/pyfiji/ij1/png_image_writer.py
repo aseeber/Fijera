@@ -63,16 +63,11 @@ NOT TRANSCRIBED, and each is a `NotTranscribed` below rather than a silence:
   `ImageIO.write` call sites all use the no-param overload, whose metadata leaves
   `IHDR_interlaceMethod` at 0. `ij1/awt_image.py:530` refuses interlaced PNGs on the *read*
   side for the same reason, so the two ends agree about what this port has never seen.
-* **Bit depths other than 8 and 16**, and with them every palette that is not 256 entries.
-  **Measured rather than assumed, and the measurement corrected the guess**: the IHDR depth
-  the JDK writes for a palette image follows the `IndexColorModel`'s **own pixel size** and
-  not its entry count — a 2-entry model declared at 1 bit writes depth 1 and the same model
-  declared at 8 bits writes depth 8, and a 16-entry model goes out at 4 or at 8 the same way.
-  So a short palette is not by itself a short bit depth. ij1 cannot ask for either here:
-  `PNG_Writer` builds its palettes at `:92` with a literal 256 and
-  `ImageProcessor.getDefaultColorModel` is 256. A shorter one can still arrive from a file
-  (`lut.Lut.__post_init__` accepts any map size up to 256, because `centipede-mivart.png` has
-  two), which is why this is a refusal with a size in it rather than an assertion.
+* **Packed rasters at 1, 2 or 4 bits.** `ByteProcessor.java:110-132` takes its sample
+  model from the default 8-bit ramp (`ImageProcessor.java:2657-2678`). On that raster
+  bundled ImageIO writes one byte per index even with a 1-, 2- or 4-bit colour model.
+  The map size determines the number of PLTE entries. See the short palette cases in
+  `tests/test_png_writer.py`.
 * **Grey + alpha (colour type 4).** No `BufferedImage` `PNG_Writer` constructs has it:
   `writeFourChannelsWithAlpha` builds `TYPE_INT_ARGB` (`:74`) and the transparency arm builds
   an `IndexColorModel` (`:97`).
@@ -147,7 +142,7 @@ class BufferedImage:
     own `COLOR_RGB` layout (`image_plus.DTYPE`), so a `ColorProcessor`'s plane goes in
     without a copy.
 
-    `palette` is `(256, 3)` `uint8` and `transparent` is `IndexColorModel.getTransparentPixel()`
+    `palette` is `(n, 3)` `uint8` for 1..256 entries and `transparent` is the transparent index
     — `-1` for none, which is also `Prefs.transparentIndex`'s default (`Prefs.java:214`).
     """
 
@@ -279,29 +274,27 @@ def _palette_chunks(image: BufferedImage, samples: np.ndarray):
             "ByteProcessor.createBufferedImage:117 substitutes getDefaultColorModel() before "
             "it builds the BufferedImage, so a null here is this port's own and not ij1's")
     palette = np.ascontiguousarray(image.palette, dtype=np.uint8)
-    if palette.shape != (256, 3):
+    if palette.ndim != 2 or palette.shape[1] != 3 or not 1 <= len(palette) <= 256:
         raise NotTranscribed(
-            f"PyFiji has no PNG encoding for a {palette.shape[0]}-entry palette — the JDK "
-            f"writes a PLTE of exactly the map size at a bit depth taken from the "
-            f"IndexColorModel's own pixel size, which this port's Lut has no field for, and "
-            f"docs/wayfinder/png-reference.tsv measures only 256 at 8; ij1 builds 256 at "
-            f"PNG_Writer.java:92 and ImageProcessor.getDefaultColorModel")
+            f"PyFiji needs 1..256 RGB entries for an 8-bit indexed PNG, got {palette.shape}")
+    size = len(palette)
     transparent = int(image.transparent)
-    if transparent < 0:
-        return samples, palette.reshape(-1).tobytes(), None
     if transparent > 255:
         raise NotTranscribed(
-            f"PyFiji has no PNG encoding for transparent index {transparent} in a 256-entry "
+            f"PyFiji has no PNG encoding for transparent index {transparent} in a {size}-entry "
             f"palette — unreachable through ij1, whose only writer of this field turns an "
             f"out-of-band value into -1 rather than clamping it (Prefs.java:709), so a "
             f"caller that got here built the IndexColorModel itself")
-    order = np.concatenate(([transparent], np.arange(transparent, dtype=np.int64),
-                            np.arange(transparent + 1, 256, dtype=np.int64)))
+    # IndexColorModel ignores an index outside its map. PNG_Writer.java:86-92
+    # has already extended the map to 256 for ImageJ's transparency arm.
+    if not 0 <= transparent < size:
+        return samples, palette.tobytes(), None
+    order = np.concatenate(([transparent], np.arange(transparent),
+                            np.arange(transparent + 1, size)))
     # `order[new] = old`, so its inverse is what a pixel needs.
-    forward = np.empty(256, dtype=np.uint8)
-    forward[order] = np.arange(256, dtype=np.uint8)
-    remapped = forward[samples[:, :, 0]][:, :, None]
-    return remapped, palette[order].reshape(-1).tobytes(), b"\x00"
+    forward = np.empty(size, dtype=np.uint8)
+    forward[order] = np.arange(size, dtype=np.uint8)
+    return forward[samples], palette[order].tobytes(), b"\x00"
 
 
 def _filtered(samples: np.ndarray, colour_type: int, bit_depth: int) -> bytes:
