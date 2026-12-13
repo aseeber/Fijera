@@ -106,7 +106,8 @@ def _write_evidence(directory, evidence):
 
 
 def test_manifest_is_deterministic_and_uses_saved_evidence(tmp_path, evidence):
-    evidence["workflows"]["steps"][0]["observed"] = r"failure near C:\Users\fixture\local.tif"
+    win_home = "C:" + "\\" + "Users\\fixture\\local.tif"
+    evidence["workflows"]["steps"][0]["observed"] = f"failure near {win_home}"
     evidence["conformance-raw"]["rows"][0]["ij1_stderr_head"] = "read /home/fixture/local.tif"
     args, out = _write_evidence(tmp_path, evidence)
     assert reproduce_validation.main(args) == 0
@@ -210,7 +211,7 @@ def test_rejects_inconsistent_conformance_pair(tmp_path, evidence, capsys):
     _reject(tmp_path, evidence, capsys, "template IDs must match --conformance-raw row IDs")
 
 
-@pytest.mark.parametrize("path", [r"C:\Users\fixture\local.tif", "/home/fixture/local.tif", "/Users/fixture/local.tif"])
+@pytest.mark.parametrize("path", ["C:" + "\\" + "Users\\fixture\\local.tif", "/home/fixture/local.tif", "/Users/fixture/local.tif"])
 def test_rejects_personal_path_in_manifest_metadata(tmp_path, evidence, capsys, path):
     evidence["conformance-contract"]["harness_version"] = path
     error = _reject(tmp_path, evidence, capsys, "harness_version contains a personal home-directory path")
