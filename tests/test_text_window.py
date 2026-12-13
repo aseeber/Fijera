@@ -1905,10 +1905,11 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # 1710 -> 1744 (batch 2026-12-06, B37): +34 net (`1213/1744/10` over `2967` methods across B37-1..B37-8).
     # 1744 -> 1796 (batch 2026-12-06, B38): +52 net (`1161/1796/10` over `2967` methods via `ext/scripting` proxy `by-name` widening).
     # 1796 -> 1798 (batch 2026-12-09, W1-W3): +2 net (`1165/1798/10` over `2973` methods).
+    # 1798 -> 1799 (batch 2026-12-13, Wave 3 ij-conformance): +1 (`Functions._run_command` helper in W3-2b; `1165/1799/10` over `2974` methods).
     # The call-graph population grew 2967 -> 2973 because waves 1-3 transcribed new
     # methods — `Roi.set_group`, `Plot.make_high_resolution`/`set_scale` among them — and
     # every one of the six arrived keyed on an ij1 `(class, method)` this census can see.
-    assert census["refuses"] == 1798, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    assert census["refuses"] == 1799, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
                                       "696 at #499, 698 at #500, 701 at #501, 706 at #508, "

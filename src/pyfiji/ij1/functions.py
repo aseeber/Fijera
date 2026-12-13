@@ -3763,10 +3763,17 @@ class Functions:
 
         `IJ.run(this.interp, arg1, arg2)` (`:702`) is `IJ.java:335-339`: the two-argument
         `run` wrapped in a `macroInterpreter` set and clear. **PyFiji has no
-        `macroInterpreter` static and the reason is in `executer.run_with_options`'s own
-        docstring**: the only reader is `IJ.abort`'s guard, whose other disjunct is already
-        false here, so the field would be written and never read. `executer.run_with_options`
-        is therefore the whole of `:702`.
+        `macroInterpreter` static, so `_run_command` below does its job after the fact.**
+        In ij1 the field reroutes any `IJ.error` during the command to
+        `Interpreter.abort(msg)` (`IJ.java:835-839`): no dialog, `lastErrorMessage` never
+        written, and the macro stops with `Macro Error: <msg> in line N` before its next
+        statement — measured on 1.54p as `canary_unknown_cmd` in
+        `.scratch/gate0/m2/canaries.json`. Here the command runs, and then
+        `macro.aborted()` is read: an abort with an `IJ.error` message behind it is
+        `Interpreter.abort` (`Interpreter.java:2143-2151`), and an abort with none — a
+        cancelled dialog — is a silent `MacroCanceled`. `IJ.last_error_message` is cleared
+        before the command so an earlier message cannot be mistaken for this one, and
+        cleared after an abort because ij1 never wrote it.
 
         `resetImage()` at `:703` is the `defaultImp`/`defaultIP` cache this class does not
         keep — named absent in the module docstring — and `:704-706`'s
@@ -3775,9 +3782,7 @@ class Functions:
         state rather than guess at: a field no door can make non-default cannot need
         clearing.
         """
-        from pyfiji.ij1 import executer
-
-        self.interp.get_left_paren()                              # :692
+        self.interp.get_left_paren()                             # :692
         arg1 = self.get_string()                                  # :693
         self.interp.get_token()                                   # :694
         if self.interp.token not in (ord(')'), ord(',')):         # :695-696
@@ -3807,12 +3812,39 @@ class Functions:
                     else:
                         toolbar.FOREGROUND_COLOR = payload
                         toolbar.FOREGROUND_VALUE = float("nan")
-                    executer.run_with_options(arg1, arg2)         # :702
+                    self._run_command(arg1, arg2)                 # :702
                 finally:
                     toolbar.FOREGROUND_COLOR = saved_color
                     toolbar.FOREGROUND_VALUE = saved_value
                 return
-        executer.run_with_options(arg1, arg2)                     # :702
+        self._run_command(arg1, arg2)                             # :702
+
+    def _run_command(self, arg1, arg2) -> None:
+        """`IJ.run(this.interp, arg1, arg2)`, `IJ.java:335-339` — `do_run`'s docstring says
+        why the `macroInterpreter` reroute is read off `macro.aborted()` afterwards."""
+        from pyfiji.ij1 import executer, macro
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.interpreter import MacroCanceled
+
+        prev_err = IJ.last_error_message
+        IJ.last_error_message = None
+        executer.run_with_options(arg1, arg2)       # resets the abort flag on entry
+        if not macro.aborted():
+            if IJ.last_error_message is None:
+                IJ.last_error_message = prev_err
+            return
+        err_msg = IJ.last_error_message
+        IJ.last_error_message = None
+        macro.reset_abort()
+        if not err_msg:
+            raise MacroCanceled()
+        interp = self.interp                        # `Interpreter.abort`, `:2143-2151`
+        interp.errorMessage = err_msg
+        if interp.ignoreErrors:
+            interp.done = True
+            interp.finish_up()
+        else:
+            interp.error(err_msg)
 
     def exit(self) -> None:
         """`exit`, `:2864-2876` — **the only built-in whose job is to stop the macro.**

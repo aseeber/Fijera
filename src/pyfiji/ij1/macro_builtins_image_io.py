@@ -213,19 +213,39 @@ def select_image(func) -> None:
     func.reset_image()                                            # :3235
 
 
+def _raise_if_aborted() -> None:
+    """The unwind `Macro.abort()` makes on the macro thread, `Macro.java:71-78`.
+
+    `IJ.open(path)` runs `Opener.open` with `macroInterpreter` null, so an
+    `IJ.error("Opener", ...)` there (`Opener.java:168`, `IJ.java:852-853`) aborts as
+    `RuntimeException("Macro canceled")` — **not** `Interpreter.error`: no
+    `Macro Error ... in line N`, and `Interpreter.wasError()` stays false. `macro.abort`
+    only sets the flag in PyFiji, so the built-in reads it back and throws here.
+    `IJ.last_error_message` is left as `IJ.error` stored it (`IJ.java:844`), and a
+    redirected error to an `"Open"` title never sets the flag (`IJ.java:845-848`).
+    """
+    from pyfiji.ij1 import macro
+    from pyfiji.ij1.interpreter import MacroCanceled
+
+    if macro.aborted():
+        raise MacroCanceled()
+
+
 def open_(func) -> None:
     """`Functions.open()`, `Functions.java:3031-3074`."""
-    from pyfiji.ij1 import open_dialog, opener
+    from pyfiji.ij1 import macro, open_dialog, opener
     from pyfiji.ij1.ij import IJ
 
     func.interp.get_left_paren()                                  # :3033
     if func.interp.next_token() == ord(')'):                      # :3034
         func.interp.get_right_paren()                             # :3035
+        macro.reset_abort()
         IJ._macro_running = True                                  # IJ.java:1957
         try:
             opener.open()                                         # :3036, IJ.open()
         finally:
             IJ._macro_running = False
+        _raise_if_aborted()
     else:
         n = float("nan")                                          # :3038
         options = None                                            # :3039
@@ -254,11 +274,13 @@ def open_(func) -> None:
                 fo.open_as_virtual_stack = True                   # :3062
             fo.run(path)                                          # :3063-3064
         else:
+            macro.reset_abort()
             IJ._macro_running = True                              # IJ.java:1957
             try:
                 opener.open(path)                                 # :3066, IJ.open(path)
             finally:
                 IJ._macro_running = False
+            _raise_if_aborted()
         if path:                                                  # :3068
             parent = os.path.dirname(path)
             name = os.path.basename(path)

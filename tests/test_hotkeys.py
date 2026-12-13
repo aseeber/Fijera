@@ -228,15 +228,27 @@ def test_an_unknown_argument_is_answered_by_the_ladder_and_not_by_this_class():
 
     An argument this class has never heard of goes to `Executer`, finds no table entry, and
     reaches `executer.else_branch` — whose last rung is ij1's own
-    `IJ.error("Unrecognized command: …")` at `Executer.java:179-183`, named there and not
-    transcribed, so the call returns `None`. That is the assertion: **no raise at all**, and
-    in particular no `NotTranscribed` naming this class, because such a refusal would mean the
-    ladder had been bypassed and the `MENU_ANY_ARGUMENT` claim would be false.
+    `IJ.error("Unrecognized command: …")` at `Executer.java:179-180`, which logs, sets the
+    abort flag and returns `None`. That is the assertion: **no raise at all**, and in
+    particular no `NotTranscribed` naming this class, because such a refusal would mean the
+    ladder had been bypassed and the `MENU_ANY_ARGUMENT` claim would be false — and the
+    error that *is* logged is the ladder's, naming the argument.
 
     `run("Tile")` one test down is the same path with a table entry at the end of it, so the
     two together say the `else` reaches the dispatcher rather than merely returning.
     """
-    assert hotkeys.Hotkeys().run("no command has ever been called this") is None
+    from pyfiji.ij1 import macro
+    from pyfiji.ij1.ij import IJ
+
+    IJ.logs.clear()
+    try:
+        assert hotkeys.Hotkeys().run("no command has ever been called this") is None
+        assert IJ.logs == [
+            '<<error>> Unrecognized command: "no command has ever been called this"']
+    finally:
+        macro.reset_abort()
+        IJ.last_error_message = None
+        IJ.logs.clear()
 
 
 def test_the_else_hands_a_built_target_its_own_argument(monkeypatch):
