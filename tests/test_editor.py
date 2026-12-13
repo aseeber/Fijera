@@ -2889,7 +2889,8 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # Batch 2026-12-06 (B37): 99 -> 90 (-9 net refusing defs across B37-1..B37-8).
     # Batch 2026-12-09 (W1-W3): 90 -> 87 (-3 net refusing defs across waves 0-3).
     # Batch 2026-12-13 (travel-05-06..07-08, Waves 5-8): 87 -> 84 (-1 TIFF UTF-16 in 6.3, -1 FileInfoVirtualStack in 7.3, -1 avi_reader._refuse in 7.4).
-    assert port_barrier.REFUSING_DEFS == 84
+    # Batch 2026-12-13 (travel-09-10, Waves 9-10): 84 -> 83 (-1 short indexed PNG palette in 9.3).
+    assert port_barrier.REFUSING_DEFS == 83
     # **96 -> 95 with [#525](https://github.com/aseeber/PyFiji/issues/525)**, one def —
     # `generic_dialog.GenericDialog.add_to_same_row`, built — while `REFUSING_DEFS` holds at
     # 299 because `roi_enlarger.RoiEnlarger.dialog_item_changed` arrives in the same commit

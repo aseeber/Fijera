@@ -264,7 +264,7 @@ def test_object_analysis_rejects_nonspatial_axes_before_reading(operation, axes)
         pytest.fail(f"read plane {index} of an ambiguous {axes} image")
 
     imp = ImagePlus(axes, FilePlanes(range(np.prod(shape)), (*shape, 4, 5), dtype, unexpected_read))
-    with pytest.raises(ValueError, match="channel|frame|RGB"):
+    with pytest.raises(ValueError, match=r"channel|frame|RGB"):
         operation(imp)
 
 
@@ -275,7 +275,7 @@ def test_analyze_objects_3d_rejects_nonspatial_intensity_even_if_flat_shape_matc
     raw = np.ones((4, 5, 3) if rgb else (*shape, 4, 5), dtype=np.uint8)
     intensity = api.from_numpy(raw, rgb=rgb)
     mask = np.ones_like(api.to_numpy(intensity))
-    with pytest.raises(ValueError, match="channel|frame|RGB"):
+    with pytest.raises(ValueError, match=r"channel|frame|RGB"):
         api.analyze_objects_3d(mask, intensity, spacing=(1, 1, 1), unit="mm")
 
 
@@ -288,7 +288,7 @@ def test_object_analysis_uses_spatial_calibration_in_array_order(shape):
     mask.flat[0] = 0
     imp = api.from_numpy(mask, calibration=cal)
     # The only background pixel is at the origin.
-    expected = np.sqrt(sum((axis * step) ** 2 for axis, step in zip(np.indices(shape), spacing)))
+    expected = np.sqrt(sum((axis * step) ** 2 for axis, step in zip(np.indices(shape), spacing, strict=True)))
     np.testing.assert_allclose(api.distance_transform_3d(imp), expected)
     labels, count = api.label_objects_3d(imp)
     assert count == 1

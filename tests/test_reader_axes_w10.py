@@ -86,7 +86,7 @@ def test_nd2_ordered_sizes_and_positions(monkeypatch):
 
     source = np.repeat(source, 2, axis=0)
     sizes["P"] = 2
-    with pytest.raises(ValueError, match="P.*2"):
+    with pytest.raises(ValueError, match=r"P.*2"):
         readers.open_nd2(Path("positions.nd2"))
 
 
@@ -94,7 +94,7 @@ def test_nd2_ordered_sizes_and_positions(monkeypatch):
 def test_nd2_mismatched_metadata(monkeypatch, sizes):
     file = SimpleNamespace(sizes=sizes, asarray=lambda: _pixels(c=2)[0, 0])
     monkeypatch.setitem(sys.modules, "nd2", SimpleNamespace(ND2File=lambda _: nullcontext(file)))
-    with pytest.raises(ValueError, match="ND2.*shape"):
+    with pytest.raises(ValueError, match=r"ND2.*shape"):
         readers.open_nd2(Path("bad.nd2"))
 
 
@@ -108,7 +108,7 @@ def test_czifile_scene_and_sample_axes_are_different(monkeypatch):
     assert np.all(imp.plane() == 0xFF010203)
 
     source = np.zeros((3, 5, 7, 1), np.uint8)
-    with pytest.raises(ValueError, match="scene.*3"):
+    with pytest.raises(ValueError, match=r"scene.*3"):
         readers.open_czi(Path("scenes.czi"))
 
 
@@ -167,7 +167,7 @@ def test_pylibczi_rejects_extra_axes_before_default_read(monkeypatch):
         readers.open_czi(Path("scenes.czi"))
     doc.scenes_bounding_rectangle = {}
     doc.total_bounding_box = {"M": (0, 3)}
-    with pytest.raises(ValueError, match="M.*3"):
+    with pytest.raises(ValueError, match=r"M.*3"):
         readers.open_czi(Path("mosaic.czi"))
 
 
@@ -180,7 +180,7 @@ def test_lif_rejects_multiple_images_and_tiles(monkeypatch):
     )
     file = SimpleNamespace(num_images=2)
     monkeypatch.setitem(sys.modules, "readlif.reader", SimpleNamespace(LifFile=lambda _: file))
-    with pytest.raises(ValueError, match="2.*images"):
+    with pytest.raises(ValueError, match=r"2.*images"):
         readers.open_lif(Path("multiple.lif"))
     file.num_images = 1
     file.get_image = lambda index: img
@@ -190,7 +190,7 @@ def test_lif_rejects_multiple_images_and_tiles(monkeypatch):
         readers.open_lif(Path("mosaic.lif"))
     img.dims.m = 1
     img.dims_n = {1: 7, 2: 5, 3: 3, 4: 2, 5: 6}
-    with pytest.raises(ValueError, match="dimension 5.*6"):
+    with pytest.raises(ValueError, match=r"dimension 5.*6"):
         readers.open_lif(Path("wavelength.lif"))
 
 
@@ -207,10 +207,10 @@ def test_zarr_honors_declared_axes(monkeypatch):
     path = Path("volume.ome.zarr")
     _check_planes(readers.open_zarr(path), expected)
     group["0"] = np.repeat(source, 2, axis=0)
-    with pytest.raises(ValueError, match="SCENE.*2"):
+    with pytest.raises(ValueError, match=r"SCENE.*2"):
         readers.open_zarr(path)
     group["0"] = source[0]
     for axes in (["y", "x"], []):
         ms["axes"] = axes
-        with pytest.raises(ValueError, match="axes.*shape"):
+        with pytest.raises(ValueError, match=r"axes.*shape"):
             readers.open_zarr(path)

@@ -11,7 +11,6 @@ from copy import deepcopy
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-
 _CLASSIFICATIONS = ("OTHER_ERROR", "DIVERGENCE_BUG")
 _RAW = "raw report"
 _DIALOGS = "Wave 8.3 (w8/dialogs.md)"
@@ -235,7 +234,7 @@ def _comparison_findings(row: dict) -> list[_Finding]:
     # The producer can truncate diff_detail and can report mismatched metric keys.
     n_diff = row.get("n_diff_abs")
     if (keys or any(_strings(row.get(field)) for field in ("py_only_metrics", "ij1_only_metrics"))
-            or isinstance(n_diff, int) and n_diff > len(details) and findings):
+            or (isinstance(n_diff, int) and n_diff > len(details) and findings)):
         findings.append(_Finding("unclassified", _RAW,
                                  "Some metric differences have no known explanation in this reader."))
     return findings

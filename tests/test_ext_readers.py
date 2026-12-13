@@ -295,7 +295,7 @@ def test_open_npz_via_open_image_and_ij_open(tmp_path: pathlib.Path) -> None:
 def test_open_image_propagates_npz_axis_errors(tmp_path: pathlib.Path) -> None:
     path = tmp_path / "mislabelled.npz"
     np.savez(path, data=np.zeros((2, 5, 7), np.uint8), __pyfiji_axes__=["Y", "X"])
-    with pytest.raises(ValueError, match="axes.*shape"):
+    with pytest.raises(ValueError, match=r"axes.*shape"):
         opener.open_image(path)
 
 
