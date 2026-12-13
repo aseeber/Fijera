@@ -18,7 +18,7 @@ from __future__ import annotations
 import numpy as np
 
 from pyfiji.ij1 import auto_thresholder, executer, image_processor, image_stack, macro, undo
-from pyfiji.ij1.generic_dialog import GenericDialog
+from pyfiji.ij1.generic_dialog import GenericDialog, is_match
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.image_processor import NO_LUT_UPDATE, RED_LUT
@@ -164,9 +164,15 @@ class AutoThreshold:
         do_stack = gd.get_next_boolean()
         use_stack_histogram = gd.get_next_boolean()
 
+        # Accept the Fiji plugin's macro spellings alongside the IJ1 method
+        # name and our existing Set_Threshold checkbox.
+        if method == "MinError(I)":
+            method = "MinError"
         opts = macro.get_options()
-        if opts is not None and "process_stack" in opts.lower():
-            do_stack = True
+        if opts is not None:
+            set_threshold = set_threshold or is_match(opts, "setthreshold ")
+            if "process_stack" in opts.lower():
+                do_stack = True
 
         if not IJ.is_macro():
             _default_method = method
