@@ -297,10 +297,15 @@ def test_repeat_rung_runs_macro_source_from_repeat_slot_and_table_commands():
     assert ex.repeating_command is True
     assert IJ.logs == ["repeated macro"]
 
-    # Non-repeating else_branch still does not execute raw macro source.
+    # Non-repeating else_branch still does not execute raw macro source: it falls off the
+    # ladder into `IJ.error("Unrecognized command: …")` (`Executer.java:179-180`).
     IJ.logs.clear()
     assert executer.else_branch('print("not repeating");', repeating=False) is None
-    assert IJ.logs == []
+    assert IJ.logs == ['<<error>> Unrecognized command: "print("not repeating");"']
+    assert macro.aborted() is True
+    macro.reset_abort()
+    IJ.last_error_message = None
+    IJ.logs.clear()
 
     # Ordinary table commands still repeat via COMMANDS.
     imp = ImagePlus.from_array("rep_img", np.array([[10, 20]], dtype=np.uint8), image_type=GRAY8)

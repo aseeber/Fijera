@@ -229,7 +229,14 @@ def test_the_flag_travels_from_the_constructor_to_the_ladders_rung(monkeypatch):
     plain.start().join(5)
     assert plain.repeating_command is False
     assert plain.run() is None
-    assert IJ.logs == []
+    # Without the flag the text falls off the ladder: `Executer.java:179-180`'s
+    # `IJ.error("Unrecognized command: …")`, and nothing is run.
+    assert IJ.logs == [f'<<error>> Unrecognized command: "{MACRO_TEXT}"']
+    from pyfiji.ij1 import macro
+
+    macro.reset_abort()
+    IJ.last_error_message = None
+    IJ.logs.clear()
 
 
 def test_repeating_does_not_move_the_slot_so_it_is_idempotent(monkeypatch):
@@ -248,14 +255,19 @@ def test_the_ladders_rung_is_the_editors_case_and_only_that():
     the only thing that puts such a value there is the Script Editor's *Assign to Repeat
     Command* (`Editor.java:792`, `setAsRepeatCommand`'s one ij1 caller). Now wired via
     `Macro_Runner().run_macro(cmd, "")`."""
+    from pyfiji.ij1 import macro
     from pyfiji.ij1.ij import IJ
 
     assert "repeat" not in executer.LADDER_GAPS
     IJ.logs.clear()
     # Without the flag the same text falls off the end of the ladder — ij1's
-    # `IJ.error("Unrecognized command: …")`, which PyFiji has nothing to say for yet.
+    # `IJ.error("Unrecognized command: …")` (`Executer.java:179-180`), which aborts.
     assert executer.else_branch(MACRO_TEXT, repeating=False) is None
-    assert IJ.logs == []
+    assert IJ.logs == [f'<<error>> Unrecognized command: "{MACRO_TEXT}"']
+    assert macro.aborted() is True
+    macro.reset_abort()
+    IJ.last_error_message = None
+    IJ.logs.clear()
     executer.else_branch(MACRO_TEXT, repeating=True)
     assert IJ.logs == ["PyFiji 113"]
     IJ.logs.clear()
