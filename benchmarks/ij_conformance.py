@@ -1,0 +1,1209 @@
+"""ij-conformance: arbitrate the 240-macro corpus against a real, headless ImageJ 1.54p.
+
+Each spec in ``benchmarks/macro_corpus.py`` runs twice: once in Fijera (in this process)
+and once in an unmodified ``ij-1.54p.jar`` patched in-process by Fiji's own
+``net.imagej.patcher.LegacyInjector`` (ij1-patcher 1.2.6), one JVM per macro, strictly
+headless (``-Djava.awt.headless=true``). The two ``METRIC`` sets are compared and every
+spec lands in one of seven buckets (``CLASSIFICATIONS``). A contract v1.0 result report
+(``docs/bench-contracts.md``) is built from the rows by ``build_contract_report``.
+
+This is the versioned promotion of the Gate-0 W3-1 probe. Everything it writes goes to a
+``tempfile.TemporaryDirectory`` (shim jar, fake ``user.home``, per-macro work dirs) or to
+an explicit ``--out`` / ``--contract-out`` / ``--fetch-jars`` path. It never writes into
+``benchmarks/``, never imports ``PySide6`` and never reads the real ``~/.imagej``.
+
+Three environment facts the driver works around, all measured:
+
+1.  Nashorn validates ``-cp`` with ``Paths.get()``, so it takes exactly one path. A
+    *shim jar* whose manifest ``Class-Path`` lists every real jar stands in for a
+    classpath.
+2.  ``LegacyInjector.preinit()`` with no argument patches into the thread context loader,
+    which under Nashorn cannot see ``ij-1.54p.jar``; the driver passes the ``-cp`` loader.
+3.  The macro thread is ``Run$_Macro$``: ``Run$_`` so ``Macro.getOptions()`` hands
+    ``HeadlessGenericDialog`` its options, ``Macro$`` so ``Macro.abort()`` throws
+    (Macro.java:74). ``IJ.redirectErrorMessages`` is not forced: redirected errors titled
+    ``Open``/``Reader`` do not abort (IJ.java:845-848), so forcing it changes semantics.
+
+Three guarded javassist redefinitions mirror desktop IJ1 and are reported in
+``===PATCH ... hgd=... rw=...===``: ``HeadlessGenericDialog.addCheckbox`` skips null
+labels (GenericDialog.java:659), ``Analyzer.displayResults`` returns when there is no
+Results TextPanel (Analyzer.java:851-858), and headless ``ResultsTable.show("Results")``
+still adopts the table as the system table (ResultsTable.java:1093).
+
+Contract outcome mapping. ``docs/bench-contracts.md`` closes the outcome set
+(``bench_core.OUTCOME_KINDS``); ``skipped`` and ``timeout`` are not in it, so the
+conformance-level label is kept in each row's ``conformance_outcome`` and the contract
+``outcome`` is: MATCH_EXACT/MATCH_CLOSE -> ``pass``, DIVERGENCE_BUG -> ``wrong``,
+NOT_ARBITRABLE_FIJERA_EXT/LAYER_B_OR_FIJI_EXT/HEADLESS_STILL_BLOCKED -> ``blocked``
+(``skipped``: a precondition for arbitration was not met, nothing was graded),
+OTHER_ERROR -> ``error`` (``timeout`` or ``error``).
+
+Usage::
+
+    python benchmarks/ij_conformance.py --fetch-jars .ij-jars
+    python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only --canaries
+    python benchmarks/ij_conformance.py --core-only --core-subset --contract-out report.json
+    python benchmarks/ij_conformance.py --only 01_nuclei_watershed_count --keep-log --out rows.json
+    python benchmarks/ij_conformance.py --full --workers 4 --contract-out report.json
+    python benchmarks/ij_conformance.py --scan --out scan.json
+
+The Nashorn binary is resolved from ``--jjs``, then ``IJ_CONFORMANCE_JJS``, then ``PATH``,
+then ``$JAVA_HOME/bin``, then ``pyfiji.bench_core.DEFAULT_JJS``, then the JRE bundled in
+``--fiji-dir``. Jars come from ``--jars-dir`` (or ``IJ_CONFORMANCE_JARS_DIR``), else
+``--fiji-dir/jars``, else ``C:/Utility/Fiji.app/jars`` when present; every pinned jar is
+SHA-256 checked before use.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+import zipfile
+from collections import Counter
+from collections.abc import Iterable, Iterator
+
+#: Zero writes into the tracked tree, bytecode caches for `benchmarks/` included.
+sys.dont_write_bytecode = True
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+for _p in (str(REPO_ROOT), str(REPO_ROOT / "src")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from pyfiji.bench_core import (
+    CONTRACT_SCHEMA_VERSION,
+    DEFAULT_JJS,
+    assert_no_pyside6_imported,
+    parse_metrics,
+    validate_result_report,
+)
+
+HARNESS_VERSION = "ij-conformance-1.0.0"
+REFERENCE_ENGINE = "ij-1.54p+ij1-patcher-1.2.6"
+EVIDENCE_TIER = "imagej-verified"
+
+#: The only Fiji install this machine's owner keeps; used only when it exists.
+DEFAULT_FIJI_DIR = pathlib.Path("C:/Utility/Fiji.app")
+
+#: name -> (sha256, URL). Nothing runs against a jar whose digest differs.
+PINNED_JARS: dict[str, tuple[str, str]] = {
+    "ij-1.54p.jar": (
+        "2e1a09961dfb41cee66ddc821b2577a41a072566ce45a49bae69267099741e20",
+        "https://maven.scijava.org/content/repositories/public/net/imagej/ij/1.54p/ij-1.54p.jar",
+    ),
+    "ij1-patcher-1.2.6.jar": (
+        "f23e419d0aa70da433005a1d4250d2b139c728d7cc7a581569f406243f4b191b",
+        "https://maven.scijava.org/content/repositories/public/net/imagej/ij1-patcher/1.2.6/"
+        "ij1-patcher-1.2.6.jar",
+    ),
+    "javassist-3.30.2-GA.jar": (
+        "eba37290994b5e4868f3af98ff113f6244a6b099385d9ad46881307d3cb01aaf",
+        "https://maven.scijava.org/content/repositories/public/org/javassist/javassist/3.30.2-GA/"
+        "javassist-3.30.2-GA.jar",
+    ),
+}
+
+ABS_TOL = 1e-3  # == bench_core.MacroSpec.compare_tol
+REL_TOL = 0.01
+PER_MACRO_TIMEOUT_S = 150
+DRIVER_TIMEOUT_MS = 90000
+
+#: A fast core-jar subset, every one MATCH_EXACT under the hardened driver.
+CORE_SUBSET = (
+    "01_nuclei_watershed_count",
+    "02_spot_counting_find_maxima",
+    "04_threshold_methods_compare",
+    "05_rgb_split_channel_means",
+    "09_zstack_focus_profile",
+    "18_calibrated_particle_sizing",
+    "19_overlay_annotations_flatten",
+    "20_morphology_open_close_clean",
+    "23_array_stats_sort_rank",
+    "26_redirect_mask_to_fluor_quant",
+)
+
+NOT_ARBITRABLE = "NOT_ARBITRABLE_FIJERA_EXT"
+CLASSIFICATIONS = (
+    "MATCH_EXACT",
+    "MATCH_CLOSE",
+    "DIVERGENCE_BUG",
+    "HEADLESS_STILL_BLOCKED",
+    "LAYER_B_OR_FIJI_EXT",
+    "OTHER_ERROR",
+    NOT_ARBITRABLE,
+)
+MATCH_KINDS = ("MATCH_EXACT", "MATCH_CLOSE")
+_SKIPPED_KINDS = (NOT_ARBITRABLE, "LAYER_B_OR_FIJI_EXT", "HEADLESS_STILL_BLOCKED")
+
+
+class ConformanceEnvError(RuntimeError):
+    """The machine cannot run the reference engine (no Nashorn, a missing or bad jar)."""
+
+
+# ===================================================================== jjs driver
+
+_DRIVER_JS = r"""
+// One macro, one JVM. Patch before any ij.* class is resolved, then run the
+// macro on a Run$_Macro$ thread so HeadlessGenericDialog will construct.
+var System = Java.type("java.lang.System");
+var Files = Java.type("java.nio.file.Files");
+var Paths = Java.type("java.nio.file.Paths");
+var SC = Java.type("java.nio.charset.StandardCharsets");
+var Hashtable = Java.type("java.util.Hashtable");
+var JThread = Java.type("java.lang.Thread");
+var BufferedReader = Java.type("java.io.BufferedReader");
+var InputStreamReader = Java.type("java.io.InputStreamReader");
+
+function readAll(p) {
+    return String(new java.lang.String(Files.readAllBytes(Paths.get(p)), SC.UTF_8));
+}
+function frames(e, n) {
+    try {
+        var st = e.getStackTrace();
+        var out = [];
+        for (var i = 0; i < st.length && i < n; i++) out.push(String(st[i]));
+        return out.join(" | ");
+    } catch (x) { return ""; }
+}
+
+var job = JSON.parse(readAll(arguments[0]));
+
+var patchNote = "unpatched";
+var hgdNote = "off";
+if (job.patch) {
+    var LegacyInjector = Java.type("net.imagej.patcher.LegacyInjector");
+    var loader = LegacyInjector.class.getClassLoader();
+    JThread.currentThread().setContextClassLoader(loader);
+    // ij1-patcher 1.2.6's HeadlessGenericDialog.addCheckboxGroup forwards every label to
+    // addCheckbox, including the null padding cells real GenericDialog.addCheckboxGroup
+    // skips (GenericDialog.java:659). ParticleAnalyzer.showDialog passes labels[9]==null
+    // (ParticleAnalyzer.java:349-360), so every Analyze Particles NPE'd in Macro.trimKey.
+    if (job.fix_hgd !== false) {
+        try {
+            var ClassPool = Java.type("javassist.ClassPool");
+            var LoaderClassPath = Java.type("javassist.LoaderClassPath");
+            var CtClass = Java.type("javassist.CtClass");
+            var pool = new ClassPool(true);
+            pool.appendClassPath(new LoaderClassPath(loader));
+            var hgd = pool.get("net.imagej.patcher.HeadlessGenericDialog");
+            var sig = Java.to([pool.get("java.lang.String"), CtClass.booleanType], "javassist.CtClass[]");
+            hgd.getDeclaredMethod("addCheckbox", sig).insertBefore("if ($1 == null || $1.length() == 0) return;");
+            hgd.toClass(loader, LegacyInjector.class.getProtectionDomain());
+            hgdNote = "null-label-skip-ok";
+        } catch (e) {
+            hgdNote = "FAILED " + String(e).replace(/\r?\n/g, " ");
+        }
+    }
+    try {
+        LegacyInjector.preinit(loader);
+        patchNote = "preinit-ok";
+    } catch (e) {
+        patchNote = "preinit-FAILED " + e + " :: " + frames(e, 4);
+    }
+    // Emulate the desktop "Results" window. With no ImageJ frame IJ.getTextPanel() is
+    // null forever (IJ.java:730-733), so Analyzer.displayResults' "delete rt rows added
+    // by particle analyzer" block (Analyzer.java:851-858) deleted every earlier row on
+    // each Measure. And ResultsTable.show("Results") adopts `this` as the system table
+    // (ResultsTable.java:1093-1094), which headless skips at :1066; MaximumFinder
+    // output=Count (MaximumFinder.java:797-820) relies on that adoption.
+    if (job.fix_results_window !== false) {
+        try {
+            var CL = Java.type("java.lang.ClassLoader");
+            var flc = CL.class.getDeclaredMethod("findLoadedClass", java.lang.String.class);
+            flc.setAccessible(true);
+            if (flc.invoke(loader, "ij.plugin.filter.Analyzer") !== null ||
+                flc.invoke(loader, "ij.measure.ResultsTable") !== null) {
+                hgdNote += " rw=FAILED-already-loaded";
+            } else {
+                var pool2 = new (Java.type("javassist.ClassPool"))(true);
+                pool2.appendClassPath(new (Java.type("javassist.LoaderClassPath"))(loader));
+                var an = pool2.get("ij.plugin.filter.Analyzer");
+                an.getDeclaredMethod("displayResults").insertBefore("if (ij.IJ.getTextPanel()==null) return;");
+                var rtc = pool2.get("ij.measure.ResultsTable");
+                var sigS = Java.to([pool2.get("java.lang.String")], "javassist.CtClass[]");
+                rtc.getDeclaredMethod("show", sigS).insertBefore(
+                    "if (java.awt.GraphicsEnvironment.isHeadless() && ($1==null || $1.equals(\"Results\"))) {" +
+                    "  if (this!=ij.plugin.filter.Analyzer.getResultsTable()) ij.plugin.filter.Analyzer.setResultsTable(this);" +
+                    "  if (size()>0) ij.plugin.filter.Analyzer.setUnsavedMeasurements(true);" +
+                    "  return;" +
+                    "}");
+                rtc.toClass(loader, LegacyInjector.class.getProtectionDomain());
+                an.toClass(loader, LegacyInjector.class.getProtectionDomain());
+                hgdNote += " rw=results-window-sync-ok";
+            }
+        } catch (e) {
+            hgdNote += " rw=FAILED " + String(e).replace(/\r?\n/g, " ");
+        }
+    }
+}
+print("===PATCH " + patchNote + " hgd=" + hgdNote + "===");
+
+var IJ = Java.type("ij.IJ");
+var Menus = Java.type("ij.Menus");
+var Interpreter = Java.type("ij.macro.Interpreter");
+var ResultsTable = Java.type("ij.measure.ResultsTable");
+var Prefs = Java.type("ij.Prefs");
+
+// Menus.pluginsTable = ij1's own menu builder (AWT a no-op under the patcher; plugins.dir
+// left unset so it never walks an install) + IJ_Props.txt + the caller's plugins.config.
+function seedPluginsTable(extra) {
+    var menusErr = "";
+    try { Menus.updateImageJMenus(); } catch (e) { menusErr = String(e); }
+    var table = Menus.getCommands();
+    if (table === null) table = new Hashtable();
+    print("===MENUS builtins=" + table.size() + " err=" + menusErr + "===");
+    var is = IJ.class.getResourceAsStream("/IJ_Props.txt");
+    if (is !== null) {
+        var br = new BufferedReader(new InputStreamReader(is, SC.UTF_8));
+        var line;
+        while ((line = br.readLine()) !== null) {
+            line = line.trim();
+            if (line.length === 0 || line.charAt(0) === '#') continue;
+            var eq = line.indexOf('=');
+            if (eq < 0) continue;
+            var rhs = line.substring(eq + 1);
+            var q1 = rhs.indexOf('"');
+            if (q1 < 0) continue;
+            var q2 = rhs.indexOf('"', q1 + 1);
+            if (q2 < 0) continue;
+            var label = rhs.substring(q1 + 1, q2);
+            var comma = rhs.indexOf(',', q2 + 1);
+            if (comma < 0) continue;
+            var cmd = rhs.substring(comma + 1).trim();
+            if (cmd.length > 0) table.put(label, cmd);
+        }
+        br.close();
+    }
+    var builtins = {
+        "Convert to Mask": "ij.plugin.Thresholder(\"mask\")",
+        "Measure": "ij.plugin.filter.Analyzer",
+        "Clear Results": "ij.plugin.filter.Analyzer(\"clear\")",
+        "Split Channels": "ij.plugin.ChannelSplitter",
+        "Crop": "ij.plugin.filter.Resizer(\"crop\")",
+        "Fill Holes": "ij.plugin.filter.Binary(\"fill\")",
+        "Watershed": "ij.plugin.filter.EDM(\"watershed\")",
+        "Dilate": "ij.plugin.filter.Binary(\"dilate\")",
+        "Erode": "ij.plugin.filter.Binary(\"erode\")",
+        "Open": "ij.plugin.filter.Binary(\"open\")",
+        "Close-": "ij.plugin.filter.Binary(\"close\")",
+        "Find Edges": "ij.plugin.filter.Filters(\"edge\")",
+        "Flip Vertically": "ij.plugin.filter.Transformer(\"flipv\")",
+        "Rotate 90 Degrees Left": "ij.plugin.filter.Transformer(\"left\")",
+        "Flatten": "ij.plugin.OverlayCommands(\"flatten\")",
+        "8-bit": "ij.plugin.Converter(\"8-bit\")",
+        "RGB Color": "ij.plugin.Converter(\"RGB Color\")",
+        "Fire": "ij.plugin.LutLoader(\"fire\")",
+        "Draw": "ij.plugin.filter.Filler(\"draw\")",
+        "Fill": "ij.plugin.filter.Filler(\"fill\")",
+        "Select None": "ij.plugin.Selection(\"none\")",
+        "Distance Map": "ij.plugin.filter.EDM(\"edm\")",
+        "Outline": "ij.plugin.filter.Binary(\"outline\")",
+        "Skeletonize": "ij.plugin.filter.Binary(\"skel\")"
+    };
+    for (var k in builtins) if (!table.containsKey(k)) table.put(k, builtins[k]);
+    if (extra) for (var k2 in extra) if (!table.containsKey(k2)) table.put(k2, extra[k2]);
+
+    var field = Menus.class.getDeclaredField("pluginsTable");
+    field.setAccessible(true);
+    field.set(null, table);
+    return table;
+}
+
+var table = seedPluginsTable(job.extra_commands);
+Prefs.blackBackground = true;
+if (job.redirect_errors) IJ.redirectErrorMessages(true);
+
+if (job.dump_commands) {
+    var keys = java.util.Collections.list(table.keys());
+    java.util.Collections.sort(keys);
+    for (var i = 0; i < keys.size(); i++) print("===CMD " + keys.get(i));
+    print("===CMDCOUNT " + keys.size());
+    System.exit(0);
+}
+
+var code = readAll(job.ijm_path);
+var box = { err: "", ms: 0.0, interp: null, exc: "" };
+var t0 = System.nanoTime();
+var threadName = job.thread_name ? job.thread_name : "Run$_Macro$";
+var th = new java.lang.Thread(function () {
+    try {
+        box.interp = new Interpreter();
+        box.interp.run(code);
+    } catch (e) {
+        box.err = String(e) + " :: " + frames(e, 6);
+        box.exc = String(e);
+    }
+}, threadName);
+th.setDaemon(true);
+th.start();
+th.join(job.timeout_ms);
+if (th.isAlive()) box.err = "PROBE_TIMEOUT after " + job.timeout_ms + "ms";
+box.ms = (System.nanoTime() - t0) / 1e6;
+
+function str(x) { return (x === null || x === undefined) ? null : String(x); }
+var diag = { thread: threadName, redirect_errors: !!job.redirect_errors };
+try { diag.ij_error_message = str(IJ.getErrorMessage()); } catch (e) { diag.ij_error_message = "DIAG-FAILED " + e; }
+try { diag.ij_log = str(IJ.getLog()); } catch (e) { diag.ij_log = "DIAG-FAILED " + e; }
+try {
+    diag.interp_was_error = box.interp !== null ? !!box.interp.wasError() : null;
+    diag.interp_error_message = box.interp !== null ? str(box.interp.getErrorMessage()) : null;
+} catch (e) { diag.interp_was_error = null; diag.interp_error_message = "DIAG-FAILED " + e; }
+try {
+    var abortField = Java.type("ij.Macro").class.getDeclaredField("abort");
+    abortField.setAccessible(true);
+    diag.macro_abort_flag = !!abortField.getBoolean(null);
+} catch (e) { diag.macro_abort_flag = null; }
+diag.exception = box.exc;
+try { diag.n_results = ResultsTable.getResultsTable().size(); } catch (e) { diag.n_results = null; }
+print("===JOB_DIAG " + JSON.stringify(diag) + "===");
+print("===JOB_END MS=" + box.ms.toFixed(3) + " ERR=" + String(box.err).replace(/\r?\n/g, " ") + "===");
+System.exit(0);
+"""
+
+
+# ===================================================================== jars & environment
+
+def sha256_file(path: pathlib.Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def fetch_jars(dest: pathlib.Path | str, *, timeout_s: float = 120.0) -> list[pathlib.Path]:
+    """Download every pinned jar into ``dest``, SHA-256 verified before it is moved into place.
+
+    A jar already present with the pinned digest is not downloaded again. A download whose
+    digest differs is deleted and raises ``ConformanceEnvError``; nothing unverified is
+    ever left under its final name.
+    """
+    dest = pathlib.Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    out = []
+    for name, (want, url) in PINNED_JARS.items():
+        final = dest / name
+        if final.is_file() and sha256_file(final) == want:
+            print(f"[fetch] {name}: present, sha256 ok")
+            out.append(final)
+            continue
+        part = dest / (name + ".part")
+        h = hashlib.sha256()
+        try:
+            with urllib.request.urlopen(url, timeout=timeout_s) as resp, open(part, "wb") as fh:
+                while True:
+                    chunk = resp.read(1 << 16)
+                    if not chunk:
+                        break
+                    h.update(chunk)
+                    fh.write(chunk)
+        except Exception:
+            part.unlink(missing_ok=True)
+            raise
+        got = h.hexdigest()
+        if got != want:
+            part.unlink(missing_ok=True)
+            raise ConformanceEnvError(f"{name}: sha256 mismatch from {url}: got {got}, pinned {want}")
+        os.replace(part, final)
+        print(f"[fetch] {name}: downloaded, sha256 ok")
+        out.append(final)
+    return out
+
+
+def resolve_jars_dir(jars_dir: str | None = None, fiji_dir: str | None = None) -> pathlib.Path:
+    """``--jars-dir`` -> ``IJ_CONFORMANCE_JARS_DIR`` -> ``--fiji-dir/jars`` -> the default Fiji's."""
+    for cand in (jars_dir, os.environ.get("IJ_CONFORMANCE_JARS_DIR")):
+        if cand:
+            return pathlib.Path(cand)
+    if fiji_dir:
+        return pathlib.Path(fiji_dir) / "jars"
+    if (DEFAULT_FIJI_DIR / "jars").is_dir():
+        return DEFAULT_FIJI_DIR / "jars"
+    raise ConformanceEnvError(
+        "no jars: pass --jars-dir (or set IJ_CONFORMANCE_JARS_DIR), --fiji-dir, "
+        "or fetch them with --fetch-jars DIR"
+    )
+
+
+def core_jars(jars_dir: pathlib.Path) -> list[pathlib.Path]:
+    """The three pinned jars in ``jars_dir``, ij first, each SHA-256 checked."""
+    out = []
+    for name, (want, _url) in PINNED_JARS.items():
+        p = pathlib.Path(jars_dir) / name
+        if not p.is_file():
+            raise ConformanceEnvError(f"missing pinned jar {p} (fetch with --fetch-jars DIR)")
+        got = sha256_file(p)
+        if got != want:
+            raise ConformanceEnvError(f"{p}: sha256 {got} differs from the pin {want}")
+        out.append(p)
+    return out
+
+
+def _bundled_jjs(fiji_dir: pathlib.Path) -> pathlib.Path | None:
+    for pat in ("java/*/*/jre/bin/jjs*", "java/*/*/bin/jjs*", "java/*/jre/bin/jjs*"):
+        for p in sorted(fiji_dir.glob(pat)):
+            if p.is_file() and p.stem == "jjs":
+                return p
+    return None
+
+
+def resolve_jjs(jjs: str | None = None, fiji_dir: str | None = None) -> pathlib.Path:
+    """``--jjs`` -> ``IJ_CONFORMANCE_JJS`` -> PATH -> ``$JAVA_HOME/bin`` -> DEFAULT_JJS -> bundled."""
+    for cand in (jjs, os.environ.get("IJ_CONFORMANCE_JJS")):
+        if cand:
+            p = pathlib.Path(cand)
+            if not p.is_file():
+                raise ConformanceEnvError(f"Nashorn binary {p} does not exist")
+            return p
+    found = shutil.which("jjs")
+    if found:
+        return pathlib.Path(found)
+    java_home = os.environ.get("JAVA_HOME")
+    if java_home:
+        for name in ("jjs", "jjs.exe"):
+            p = pathlib.Path(java_home) / "bin" / name
+            if p.is_file():
+                return p
+    if pathlib.Path(DEFAULT_JJS).is_file():
+        return pathlib.Path(DEFAULT_JJS)
+    for root in ([pathlib.Path(fiji_dir)] if fiji_dir else []) + [DEFAULT_FIJI_DIR]:
+        if root.is_dir():
+            p = _bundled_jjs(root)
+            if p is not None:
+                return p
+    raise ConformanceEnvError(
+        "no Nashorn (jjs) found: pass --jjs, set IJ_CONFORMANCE_JJS, or put a Java 8 JDK on PATH"
+    )
+
+
+# ===================================================================== shim jar
+
+def _fold_manifest(name: str, value: str) -> bytes:
+    """One manifest attribute folded to <=72 bytes per physical line (JAR spec), CRLF-ended."""
+    b = f"{name}: {value}".encode()
+    lines = [b[:72]]
+    i = 72
+    while i < len(b):
+        lines.append(b" " + b[i:i + 71])
+        i += 71
+    return b"".join(line + b"\r\n" for line in lines)
+
+
+def make_shim(jars: Iterable[pathlib.Path | str], path: pathlib.Path) -> pathlib.Path:
+    """A one-entry jar at ``path`` whose manifest ``Class-Path`` names every jar as a ``file:`` URL.
+
+    The only way to give Nashorn's single-path ``-cp`` more than one jar. ``as_uri`` percent-
+    encodes anything outside ASCII, so folding by bytes never splits a character.
+    """
+    urls = " ".join(pathlib.Path(j).resolve().as_uri() for j in jars)
+    manifest = b"Manifest-Version: 1.0\r\n" + _fold_manifest("Class-Path", urls) + b"\r\n"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("META-INF/MANIFEST.MF", manifest)
+    return path
+
+
+_CONFIG_LINE = re.compile(r'^\s*([^,#][^,]*),\s*"([^"]+)"\s*,\s*(.+?)\s*$')
+
+
+def fiji_plugin_jars(fiji_dir: pathlib.Path, core: list[pathlib.Path]) -> list[pathlib.Path]:
+    """Every jar of a Fiji install that could add an IJ1 command, the core jars first so they win."""
+    core_names = {p.name for p in core}
+    extra = sorted(p for p in (fiji_dir / "plugins").rglob("*.jar"))
+    libs = sorted(p for p in (fiji_dir / "jars").rglob("*.jar") if p.name not in core_names)
+    return list(core) + extra + libs
+
+
+def scan_plugins_config(jars: Iterable[pathlib.Path]) -> dict[str, str]:
+    """Label -> ``class("arg")`` for every ``plugins.config`` entry in ``jars``."""
+    out: dict[str, str] = {}
+    for j in jars:
+        try:
+            with zipfile.ZipFile(j) as z:
+                if "plugins.config" not in z.namelist():
+                    continue
+                text = z.read("plugins.config").decode("utf-8", "replace")
+        except Exception:
+            continue
+        for line in text.splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            m = _CONFIG_LINE.match(line)
+            if m:
+                label, cls = m.group(2).strip(), m.group(3).strip()
+                if label and cls and label not in out:
+                    out[label] = cls
+    return out
+
+
+class Engine:
+    """Where and how the reference IJ1 runs: Nashorn, the shim jar, the fake home."""
+
+    def __init__(self, jjs: pathlib.Path, shim: pathlib.Path, fake_home: pathlib.Path,
+                 extra_commands: dict[str, str] | None = None, n_jars: int = 3,
+                 timeout_s: int = PER_MACRO_TIMEOUT_S) -> None:
+        self.jjs = jjs
+        self.shim = shim
+        self.fake_home = fake_home
+        self.extra_commands = dict(extra_commands or {})
+        self.n_jars = n_jars
+        self.timeout_s = timeout_s
+
+
+@contextlib.contextmanager
+def open_engine(*, jjs: str | None = None, jars_dir: str | None = None, fiji_dir: str | None = None,
+                core_only: bool = False, fake_home: str | None = None) -> Iterator[Engine]:
+    """Resolve the environment and build the shim inside a temp dir that is removed afterwards."""
+    exe = resolve_jjs(jjs, fiji_dir)
+    core = core_jars(resolve_jars_dir(jars_dir, fiji_dir))
+    fiji_root = pathlib.Path(fiji_dir) if fiji_dir else (DEFAULT_FIJI_DIR if DEFAULT_FIJI_DIR.is_dir() else None)
+    with tempfile.TemporaryDirectory(prefix="ij_conformance_") as td:
+        tdp = pathlib.Path(td)
+        home = pathlib.Path(fake_home) if fake_home else tdp / "fakehome"
+        home.mkdir(parents=True, exist_ok=True)
+        jars, extra = list(core), {}
+        if not core_only and fiji_root is not None and (fiji_root / "jars").is_dir():
+            jars = fiji_plugin_jars(fiji_root, core)
+            extra = scan_plugins_config(jars)
+        shim = make_shim(jars, tdp / "_shim.jar")
+        print(f"[setup] jjs={exe} jars={len(jars)} plugins.config labels={len(extra)} "
+              f"{'core-only' if len(jars) == 3 else 'fiji'}")
+        yield Engine(exe, shim, home, extra, n_jars=len(jars))
+
+
+# ===================================================================== jjs invocation
+
+def _as_text(x) -> str:
+    if x is None:
+        return ""
+    if isinstance(x, bytes):
+        return x.decode("utf-8", "replace")
+    return x
+
+
+def run_jjs(job: dict, engine: Engine, timeout_s: int | None = None) -> dict:
+    """One driver JVM for one job; returns the parsed markers, body lines and error evidence."""
+    timeout_s = timeout_s or engine.timeout_s
+    with tempfile.TemporaryDirectory(prefix="ij_conformance_job_") as td:
+        jd = pathlib.Path(td)
+        (jd / "driver.js").write_text(_DRIVER_JS, encoding="utf-8")
+        (jd / "job.json").write_text(json.dumps(job), encoding="utf-8")
+        cmd = [
+            str(engine.jjs),
+            "-J-Djava.awt.headless=true",
+            f"-J-Duser.home={engine.fake_home}",
+            "-J-Xmx1g",
+            "-cp", str(engine.shim),
+            str(jd / "driver.js"),
+            "--", str(jd / "job.json"),
+        ]
+        try:
+            # ImageJ prints Windows-1252 bytes (the micron sign is 0xb5) on calibrated
+            # macros; a strict decode raises inside subprocess's reader thread.
+            p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=timeout_s)
+            out, err, rc = p.stdout or "", p.stderr or "", p.returncode
+        except subprocess.TimeoutExpired as exc:
+            out, err, rc = _as_text(exc.stdout), _as_text(exc.stderr), -9
+            out += "\n===JOB_END MS=0 ERR=PROCESS_TIMEOUT===\n"
+    return parse_driver_output(out, err, rc, dump_commands=bool(job.get("dump_commands")))
+
+
+def parse_driver_output(out: str, err: str, rc: int | None, *, dump_commands: bool = False) -> dict:
+    patch_note, job_ms, job_err = "", None, "no ===JOB_END=== marker"
+    diag: dict = {}
+    body: list[str] = []
+    for line in out.splitlines():
+        s = line.strip()
+        m = re.match(r"^===PATCH (.*)===$", s)
+        if m:
+            patch_note = m.group(1)
+            continue
+        m = re.match(r"^===JOB_DIAG (.*)===$", s)
+        if m:
+            try:
+                diag = json.loads(m.group(1))
+            except ValueError as exc:
+                diag = {"diag_parse_error": f"{exc}: {m.group(1)[:200]}"}
+            continue
+        m = re.match(r"^===JOB_END MS=([0-9.]+) ERR=(.*)===$", s)
+        if m:
+            job_ms, job_err = float(m.group(1)), m.group(2).strip()
+            continue
+        body.append(line)
+    r = {
+        "rc": rc, "patch": patch_note, "ms": job_ms, "err": job_err,
+        "stdout_lines": body, "stderr": err.strip()[:4000],
+        "diag": diag,
+        "ij_error_message": diag.get("ij_error_message"),
+        "ij_log": diag.get("ij_log"),
+        "interp_was_error": diag.get("interp_was_error"),
+        "interp_error_message": diag.get("interp_error_message"),
+    }
+    if not dump_commands:
+        r["error_reasons"] = ij1_error_reasons(r)
+        if r["error_reasons"] and not r["err"]:
+            # Loud and fatal: a clean exit with any IJ1-side error evidence is an error.
+            r["err"] = "IJ1_ERROR: " + " | ".join(r["error_reasons"])[:600]
+    r["metrics"] = parse_metrics(body)
+    return r
+
+
+#: Lines IJ1 / the patcher print that are not errors.
+_BENIGN_LINE = re.compile(r"^(NOTICE: Please restart ImageJ|===MENUS |METRIC |\s*$)")
+#: IJ1 error text: Interpreter.error ("Macro Error: ..."), IJ.error's message, stack traces.
+_IJ1_ERR_TEXT = re.compile(
+    r"Macro Error|Unrecognized command|not a valid command|No window with|No results found|"
+    r"out of range|could not be found|not found|Cannot instantiate headless dialog|"
+    r"File is not in a supported format|Unsupported format|Exception\b|\bError:|^\s+at [\w.$]+\(",
+    re.I,
+)
+
+
+def ij1_error_reasons(r: dict) -> list[str]:
+    """Every piece of IJ1-side error evidence in one driver result. Empty = clean run."""
+    reasons: list[str] = []
+    diag = r.get("diag") or {}
+    if r.get("ij_error_message"):
+        reasons.append(f"IJ.getErrorMessage()={r['ij_error_message']!r}")
+    if r.get("interp_was_error"):
+        reasons.append(f"Interpreter.wasError() msg={r.get('interp_error_message')!r}")
+    if diag.get("exception"):
+        reasons.append(f"exception={diag['exception']!r}")
+    if r.get("patch") and "FAILED" in r["patch"]:
+        reasons.append(f"patch={r['patch']!r}")
+    if not diag and r.get("rc") != -9:
+        reasons.append("no ===JOB_DIAG=== marker")
+    log_lines = (r.get("ij_log") or "").splitlines()
+    for src, lines in (("stdout", r.get("stdout_lines") or []), ("log", log_lines),
+                       ("stderr", (r.get("stderr") or "").splitlines())):
+        for ln in lines:
+            if _BENIGN_LINE.match(ln):
+                continue
+            if _IJ1_ERR_TEXT.search(ln):
+                reasons.append(f"{src}: {ln.strip()[:200]}")
+                break  # first hit per stream is enough evidence
+    return reasons
+
+
+# ===================================================================== corpus & static scan
+
+def load_specs() -> list:
+    import benchmarks.macro_corpus as mc
+    return list(mc.MACROS)
+
+
+_RUN_RE = re.compile(r'\brun\(\s*"([^"]+)"')
+#: The Fijera-extension escape hatch: a macro handing control to a Python script. Real
+#: ImageJ cannot run it, so the spec is not arbitrable by IJ1 at all.
+PYMACRO_RE = re.compile(r'\brunMacro\s*\([^)]*\.py["\']')
+_ANY_PY_RE = re.compile(r'\.py["\']')
+_PYFIJI_RE = re.compile(r"pyfiji", re.I)
+
+
+def is_fijera_ext(ijm: str) -> bool:
+    return bool(PYMACRO_RE.search(ijm))
+
+
+def scan_corpus(specs=None, core_cmds: set[str] | None = None,
+                fiji_cmds: set[str] | None = None) -> dict:
+    """Static census: Fijera-extension specs, ``run()`` commands, and (given a command set)
+    which specs are pure IJ1. Offline; ``pure_ij1_*`` is ``None`` without a command set."""
+    specs = load_specs() if specs is None else list(specs)
+    rows = []
+    for s in specs:
+        cmds = sorted(set(_RUN_RE.findall(s.ijm)))
+        ext = is_fijera_ext(s.ijm)
+        row = {
+            "id": s.id, "category": s.category, "fiji_compatible": s.fiji_compatible,
+            "commands": cmds,
+            "not_arbitrable_fijera_ext": ext,
+            "mentions_dot_py": bool(_ANY_PY_RE.search(s.ijm)),
+            "mentions_pyfiji_in_ijm": bool(_PYFIJI_RE.search(s.ijm)),
+            "uses_roi_manager": "roiManager(" in s.ijm,
+            "uses_analyze_particles": "Analyze Particles" in s.ijm,
+        }
+        for key, known in (("core", core_cmds), ("fiji", fiji_cmds)):
+            if known is None:
+                row[f"missing_from_{key}"] = None
+                row[f"pure_ij1_{key}"] = None
+            else:
+                # ij1 looks a label up after trimming (`run("AVI... ", ...)`).
+                missing = [c for c in cmds if c.strip() not in known]
+                row[f"missing_from_{key}"] = missing
+                row[f"pure_ij1_{key}"] = not missing and not ext
+        rows.append(row)
+    n_ext = sum(r["not_arbitrable_fijera_ext"] for r in rows)
+
+    def _count(key):
+        vals = [r[key] for r in rows]
+        return None if any(v is None for v in vals) else sum(vals)
+
+    return {
+        "n": len(rows),
+        "n_fijera_ext": n_ext,
+        "fijera_ext_ids": [r["id"] for r in rows if r["not_arbitrable_fijera_ext"]],
+        "dot_py_but_not_runmacro_ids": [r["id"] for r in rows
+                                        if r["mentions_dot_py"] and not r["not_arbitrable_fijera_ext"]],
+        "arbitrable_ceiling": len(rows) - n_ext,
+        "pure_ij1_core": _count("pure_ij1_core"),
+        "pure_ij1_fiji": _count("pure_ij1_fiji"),
+        "uses_roi_manager": sum(r["uses_roi_manager"] for r in rows),
+        "uses_analyze_particles": sum(r["uses_analyze_particles"] for r in rows),
+        "rows": rows,
+    }
+
+
+def dump_commands(engine: Engine) -> set[str]:
+    r = run_jjs({"patch": True, "dump_commands": True, "extra_commands": engine.extra_commands,
+                 "ijm_path": "", "timeout_ms": 1000}, engine, timeout_s=300)
+    return {ln[7:].strip() for ln in r["stdout_lines"] if ln.startswith("===CMD ")}
+
+
+# ===================================================================== differential run
+
+def run_fijera(spec):
+    from pyfiji.bench_core import isolated_pyfiji_runtime, run_single_macro
+    with isolated_pyfiji_runtime():
+        return run_single_macro(spec, measure_memory=False)
+
+
+def run_ij1_source(ijm_text: str, wd: pathlib.Path, engine: Engine, name: str = "job",
+                   **job_opts) -> dict:
+    """Run IJM text (``{WORKDIR}`` -> ``wd``) through the hardened driver."""
+    ijm = wd / f"{name}.ijm"
+    ijm.write_text(ijm_text.replace("{WORKDIR}", str(wd).replace("\\", "/")), encoding="utf-8")
+    job = {"patch": True, "dump_commands": False, "extra_commands": engine.extra_commands,
+           "ijm_path": str(ijm), "timeout_ms": DRIVER_TIMEOUT_MS}
+    job.update(job_opts)
+    return run_jjs(job, engine)
+
+
+def run_ij1(spec, engine: Engine) -> dict:
+    with tempfile.TemporaryDirectory(prefix=f"ij_conformance_{spec.id[:24]}_") as td:
+        wd = pathlib.Path(td)
+        spec.setup(wd)
+        return run_ij1_source(spec.ijm, wd, engine, name="spec")
+
+
+def skipped_ij1_result(reason: str) -> dict:
+    """The IJ1 side of a spec no JVM was launched for."""
+    return {"rc": None, "patch": "", "ms": None, "err": "", "skipped": reason,
+            "stdout_lines": [], "stderr": "", "metrics": {}, "error_reasons": [], "diag": {}}
+
+
+_AWT_PAT = re.compile(
+    r"HeadlessException|java\.awt\.|Cannot instantiate headless dialog|"
+    r"GraphicsEnvironment|HeadlessGenericDialog|PlugInFrame|javax\.swing",
+    re.I,
+)
+_ABSENT_PAT = re.compile(
+    r"Unrecognized command|not a valid command|Unrecognized macro|unrecognized function|"
+    r"ClassNotFoundException|NoClassDefFoundError|Plugin not found|could not be found",
+    re.I,
+)
+
+
+def compare(spec, py_r, ij_r: dict, keep_log: bool = False) -> dict:
+    """Classify one spec into one of ``CLASSIFICATIONS`` over all shared ``METRIC`` keys."""
+    py_m, ij_m = dict(py_r.metrics), dict(ij_r.get("metrics") or {})
+    shared = sorted(set(py_m) & set(ij_m))
+    diffs_abs, diffs_rel, detail = [], [], []
+    for k in shared:
+        pv, iv = py_m[k], ij_m[k]
+        try:
+            pf, ivf = float(pv), float(iv)
+        except ValueError:
+            if pv != iv:
+                diffs_abs.append(k)
+                diffs_rel.append(k)
+                detail.append(f"{k}: py={pv!r} ij1={iv!r}")
+            continue
+        d = abs(pf - ivf)
+        if d > ABS_TOL:
+            diffs_abs.append(k)
+            scale = max(abs(pf), abs(ivf), 1e-12)
+            if d / scale > REL_TOL:
+                diffs_rel.append(k)
+            detail.append(f"{k}: py={pf:.6g} ij1={ivf:.6g} (abs={d:.6g}, rel={d / scale:.4%})")
+
+    err = ij_r.get("err") or ""
+    blob = " ".join([err, ij_r.get("stderr") or "", " | ".join(ij_r.get("error_reasons") or [])])
+    if is_fijera_ext(spec.ijm):
+        # Static, and first: whatever IJ1 would print, it would run a different program.
+        cls = NOT_ARBITRABLE
+        detail.append("runMacro(*.py) Fijera-extension escape; real ImageJ cannot arbitrate")
+    elif err and err != "none":
+        if _AWT_PAT.search(blob):
+            cls = "HEADLESS_STILL_BLOCKED"
+        elif _ABSENT_PAT.search(blob):
+            cls = "LAYER_B_OR_FIJI_EXT"
+        else:
+            cls = "OTHER_ERROR"
+    elif not ij_m:
+        cls = "OTHER_ERROR"
+        detail.append("IJ1 ran clean but emitted no METRIC lines")
+    elif not shared:
+        cls = "OTHER_ERROR"
+        detail.append(f"no shared metric keys (py={sorted(py_m)}, ij1={sorted(ij_m)})")
+    elif not diffs_abs:
+        cls = "MATCH_EXACT"
+    elif not diffs_rel:
+        cls = "MATCH_CLOSE"
+    else:
+        cls = "DIVERGENCE_BUG"
+
+    # A clean IJ1 run that disagrees only because Fijera itself errored is not a
+    # differential finding about ImageJ.
+    if cls in ("MATCH_EXACT", "MATCH_CLOSE", "DIVERGENCE_BUG") and py_r.errors:
+        cls = "OTHER_ERROR"
+        detail.append(f"PyFiji side errored: {py_r.errors[0][:160]}")
+
+    row = {
+        "id": spec.id, "category": spec.category, "title": spec.title,
+        "fiji_compatible": spec.fiji_compatible,
+        "not_arbitrable_fijera_ext": is_fijera_ext(spec.ijm),
+        "classification": cls,
+        "ij1_err": err, "ij1_ms": ij_r.get("ms"), "ij1_rc": ij_r.get("rc"),
+        "ij1_skipped": ij_r.get("skipped") or "",
+        "ij1_patch": (ij_r.get("patch") or "")[:160],
+        "ij1_error_message": ij_r.get("ij_error_message"),
+        "ij1_interp_was_error": ij_r.get("interp_was_error"),
+        "ij1_interp_error_message": ij_r.get("interp_error_message"),
+        "ij1_error_reasons": ij_r.get("error_reasons") or [],
+        "ij1_stderr_head": (ij_r.get("stderr") or "")[:400],
+        "pyfiji_ms": py_r.wall_ms, "pyfiji_errors": list(py_r.errors[:2]),
+        "n_shared_metrics": len(shared),
+        "py_only_metrics": sorted(set(py_m) - set(ij_m)),
+        "ij1_only_metrics": sorted(set(ij_m) - set(py_m)),
+        "n_diff_abs": len(diffs_abs), "n_diff_rel": len(diffs_rel),
+        "diff_detail": detail[:12],
+        "py_metrics": py_m, "ij1_metrics": ij_m,
+    }
+    if keep_log:
+        row["ij1_stdout_lines"] = ij_r.get("stdout_lines") or []
+        row["ij1_log"] = ij_r.get("ij_log")
+    return row
+
+
+def run_specs(specs, engine: Engine, workers: int = 4, keep_log: bool = False,
+              force_run_ext: bool = False) -> list[dict]:
+    """IJ1 JVMs run in a thread pool over isolated temp dirs; Fijera runs sequentially in
+    the main thread meanwhile, since its runtime is process-global. Fijera-extension specs
+    launch no JVM unless ``force_run_ext``."""
+    from concurrent.futures import ThreadPoolExecutor
+    rows = []
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        futs = {s.id: pool.submit(run_ij1, s, engine) for s in specs
+                if force_run_ext or not is_fijera_ext(s.ijm)}
+        py = {s.id: run_fijera(s) for s in specs}
+        for s in specs:
+            if s.id not in futs:
+                ij_r = skipped_ij1_result("NOT_ARBITRABLE_FIJERA_EXT: no JVM launched")
+            else:
+                try:
+                    ij_r = futs[s.id].result()
+                except Exception as exc:  # a driver crash is an error row, never a skip
+                    ij_r = {"rc": None, "patch": "", "ms": None, "err": f"DRIVER_CRASH {exc!r}",
+                            "stdout_lines": [], "stderr": "", "metrics": {}, "error_reasons": []}
+            row = compare(s, py[s.id], ij_r, keep_log=keep_log)
+            rows.append(row)
+            print(f"  {s.id:52s} {row['classification']:26s} shared={row['n_shared_metrics']:2d} "
+                  f"diff={row['n_diff_abs']:2d} {(row['ij1_err'] or row['ij1_skipped'])[:90]}")
+    return rows
+
+
+# ===================================================================== canaries
+
+#: (name, macro, metric that must NOT appear if IJ1 aborts, must_error)
+CANARIES = (
+    ("canary_select_window", 'selectWindow("no_such_window");\nprint("METRIC ok=1");\n', "ok", True),
+    ("canary_unknown_cmd", 'run("No Such Command");\nprint("METRIC ok=1");\n', "ok", True),
+    ("canary_runmacro_py", 'runMacro("{WORKDIR}/x.py");\nprint("METRIC ok=1");\n', "ok", True),
+    ("probe_open_missing", 'open("{WORKDIR}/does_not_exist_12345.tif");\nprint("METRIC after_open=1");\n',
+     "after_open", False),
+    ("probe_unknown_cmd_msg", 'run("Definitely Unknown Command XYZ");\nprint("METRIC after_run=1");\n',
+     "after_run", False),
+)
+
+
+def run_canaries(engine: Engine, **job_opts) -> tuple[list[dict], bool]:
+    """The three fatal canaries must each produce IJ1-side error evidence; the probes are recorded."""
+    rows, ok = [], True
+    for name, macro, metric, must_error in CANARIES:
+        with tempfile.TemporaryDirectory(prefix=f"ij_conformance_{name}_") as td:
+            wd = pathlib.Path(td)
+            (wd / "x.py").write_text("import pyfiji.api\n", encoding="utf-8")
+            r = run_ij1_source(macro, wd, engine, name=name, **job_opts)
+        is_err = bool(r["err"])
+        row = {
+            "name": name, "macro": macro, "must_error": must_error,
+            "ij1_side_error": is_err,
+            "aborted_before_metric": metric not in r["metrics"],
+            "err": r["err"], "ij_error_message": r.get("ij_error_message"),
+            "interp_error_message": r.get("interp_error_message"),
+            "error_reasons": r.get("error_reasons"), "metrics": r["metrics"],
+            "patch": r["patch"], "rc": r["rc"], "ms": r["ms"],
+            "pass": is_err if must_error else True,
+        }
+        ok &= row["pass"]
+        rows.append(row)
+        print(f"[canary] {name:24s} err={'YES' if is_err else 'no ':3s} "
+              f"aborted_before_metric={row['aborted_before_metric']!s:5s} "
+              f"{'PASS' if row['pass'] else 'FAIL'}  "
+              f"msg={r.get('ij_error_message') or r.get('interp_error_message')!r}")
+    return rows, ok
+
+
+# ===================================================================== contract report
+
+def contract_outcome(row: dict) -> tuple[str, str]:
+    """(contract ``outcome`` in ``OUTCOME_KINDS``, conformance-level label) for one row."""
+    cls = row["classification"]
+    if cls in MATCH_KINDS:
+        return "pass", "pass"
+    if cls == "DIVERGENCE_BUG":
+        return "wrong", "wrong"
+    if cls in _SKIPPED_KINDS:
+        return "blocked", "skipped"
+    err = row.get("ij1_err") or ""
+    if "TIMEOUT" in err:
+        return "error", "timeout"
+    return "error", "error"
+
+
+def template_hash(specs) -> str:
+    """sha256 over the evaluated specs' ids and IJM sources, in id order."""
+    h = hashlib.sha256()
+    for s in sorted(specs, key=lambda s: s.id):
+        h.update(s.id.encode("utf-8") + b"\0" + s.ijm.encode("utf-8") + b"\0")
+    return "sha256:" + h.hexdigest()
+
+
+def _fijera_version() -> str:
+    try:
+        from importlib.metadata import version
+        return version("fijera")
+    except Exception:
+        import pyfiji
+        return str(getattr(pyfiji, "__version__", "unknown"))
+
+
+def _pct(k: int, n: int) -> float:
+    return round(100.0 * k / n, 2) if n else 0.0
+
+
+def build_contract_report(rows: list[dict], specs=None, *, release_date: str | None = None,
+                          fijera_version: str | None = None, template_hash_value: str | None = None,
+                          canaries: list[dict] | None = None) -> dict:
+    """A contract v1.0 result report (``validate_result_report(report) == []``) from ``rows``.
+
+    ``specs`` (the evaluated MacroSpecs) feed ``template_hash``; without them the hash is
+    taken over the row ids alone, or ``template_hash_value`` is used as given.
+    """
+    counts = Counter(r["classification"] for r in rows)
+    n = len(rows)
+    results = []
+    for r in rows:
+        outcome, label = contract_outcome(r)
+        res = {
+            "template_id": r["id"],
+            "seed": 0,
+            "outcome": outcome,
+            "metrics": dict(r.get("py_metrics") or {}),
+            "conformance_outcome": label,
+            "classification": r["classification"],
+            "ij1_metrics": dict(r.get("ij1_metrics") or {}),
+            "diff_detail": list(r.get("diff_detail") or []),
+            "ij1_err": r.get("ij1_err") or "",
+            "ij1_ms": r.get("ij1_ms"),
+            "pyfiji_ms": r.get("pyfiji_ms"),
+            "detail": "; ".join(r.get("diff_detail") or []) or (r.get("ij1_err") or "")[:300],
+        }
+        if isinstance(r.get("pyfiji_ms"), (int, float)) and r["pyfiji_ms"] >= 0:
+            res["wall_ms"] = float(r["pyfiji_ms"])
+        results.append(res)
+
+    if template_hash_value is None:
+        if specs is not None:
+            template_hash_value = template_hash(specs)
+        else:
+            h = hashlib.sha256("\n".join(sorted(r["id"] for r in rows)).encode("utf-8"))
+            template_hash_value = "sha256:" + h.hexdigest()
+
+    n_verified = sum(counts[k] for k in MATCH_KINDS)
+    n_ext = counts[NOT_ARBITRABLE]
+    n_other = n - n_verified - n_ext
+    n_wrong = counts["DIVERGENCE_BUG"]
+    comparable = n_verified + n_wrong
+    report = {
+        "schema_version": CONTRACT_SCHEMA_VERSION,
+        "harness_version": HARNESS_VERSION,
+        "fijera_version": fijera_version or _fijera_version(),
+        "template_hash": template_hash_value,
+        "evidence_tier": EVIDENCE_TIER,
+        "release_date": release_date or datetime.date.today().isoformat(),
+        "reference_engine": REFERENCE_ENGINE,
+        "n": n,
+        "classification_counts": {k: counts[k] for k in CLASSIFICATIONS if counts[k]},
+        "tiers_summary": {
+            "imagej_verified": {"n": n_verified, "pct": _pct(n_verified, n)},
+            "fijera_ext": {"n": n_ext, "pct": _pct(n_ext, n)},
+            "blocked_or_other": {"n": n_other, "pct": _pct(n_other, n)},
+        },
+        "tiers": {
+            "imagej-verified": {"n_rows": comparable, "pass": n_verified,
+                                "pass_rate": round(n_verified / comparable, 4) if comparable else 0.0},
+            "fijera-trusted": {"n_rows": n - comparable, "pass": 0, "pass_rate": 0.0},
+        },
+        "engine_disagreement_rate": round(n_wrong / comparable, 4) if comparable else 0.0,
+        "self_judging_disclosure": (
+            f"Only the {comparable} of {n} rows where both engines produced comparable "
+            f"measurements are arbitrated by unmodified ImageJ 1.54p (patched in-process by "
+            f"ij1-patcher 1.2.6, headless); the other {n - comparable} are not graded here "
+            f"and carry no ImageJ verdict."
+        ),
+        "results": results,
+    }
+    if canaries is not None:
+        report["canaries"] = [{k: c[k] for k in ("name", "must_error", "ij1_side_error",
+                                                 "aborted_before_metric", "pass", "err")}
+                              for c in canaries]
+    return report
+
+
+# ===================================================================== main
+
+def _write_json(path: str, data: dict) -> None:
+    p = pathlib.Path(path)
+    if p.parent:
+        p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, indent=1, default=str), encoding="utf-8")
+    print(f"[out] wrote {p}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--canaries", action="store_true",
+                    help="3 fatal-error canaries + 2 probes; exit 1 unless all 3 error")
+    ap.add_argument("--scan", action="store_true", help="static census of the 240 specs")
+    ap.add_argument("--only", default="", help="comma-separated spec ids")
+    ap.add_argument("--core-subset", action="store_true",
+                    help=f"the {len(CORE_SUBSET)}-spec core-jar subset; exit 1 unless all MATCH_EXACT")
+    ap.add_argument("--full", action="store_true", help="all 240 specs")
+    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--keep-log", action="store_true", help="keep ij1_stdout_lines / ij1_log in rows")
+    ap.add_argument("--out", default="", help="raw rows / scan JSON path")
+    ap.add_argument("--contract-out", default="", help="contract v1.0 report JSON path")
+    ap.add_argument("--core-only", action="store_true", help="only the 3 pinned jars on the classpath")
+    ap.add_argument("--force-run-ext", action="store_true",
+                    help="launch a JVM for NOT_ARBITRABLE_FIJERA_EXT specs too")
+    ap.add_argument("--jjs", default=None, help="Nashorn binary")
+    ap.add_argument("--jars-dir", default=None, help="directory holding the pinned jars")
+    ap.add_argument("--fiji-dir", default=None, help="a Fiji install (jars, plugins, bundled JRE)")
+    ap.add_argument("--fake-home", default=None, help="user.home for the JVM (default: a temp dir)")
+    ap.add_argument("--fetch-jars", default=None, metavar="DIR",
+                    help="download and SHA-256 verify the pinned jars into DIR")
+    ap.add_argument("--release-date", default=None, help="contract release_date (default: today)")
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    rc = 0
+    try:
+        if args.fetch_jars:
+            fetch_jars(args.fetch_jars)
+
+        if args.scan:
+            scan = scan_corpus()
+            print(f"[scan] fijera-ext (runMacro *.py) {scan['n_fijera_ext']}/{scan['n']}; "
+                  f"arbitrable ceiling {scan['arbitrable_ceiling']}; "
+                  f"roiManager {scan['uses_roi_manager']}; "
+                  f"Analyze Particles {scan['uses_analyze_particles']}")
+            if args.out and not (args.only or args.full or args.core_subset):
+                _write_json(args.out, scan)
+
+        want_specs = bool(args.only or args.full or args.core_subset)
+        if args.canaries or want_specs:
+            with open_engine(jjs=args.jjs, jars_dir=args.jars_dir or args.fetch_jars,
+                             fiji_dir=args.fiji_dir,
+                             core_only=args.core_only, fake_home=args.fake_home) as engine:
+                canaries = None
+                if args.canaries:
+                    canaries, ok = run_canaries(engine)
+                    if not ok:
+                        print("[canary] HARD FAIL: a fatal canary ran clean")
+                        rc = 1
+                    else:
+                        print(f"[canary] {sum(c['must_error'] for c in canaries)}/3 fatal canaries pass")
+                if want_specs:
+                    rc = max(rc, _run_spec_phase(args, engine, canaries))
+                elif args.out:
+                    _write_json(args.out, {"canaries": canaries})
+    except ConformanceEnvError as exc:
+        print(f"[env] {exc}", file=sys.stderr)
+        return 2
+    return rc
+
+
+def _run_spec_phase(args, engine: Engine, canaries: list[dict] | None) -> int:
+    specs = load_specs()
+    by_id = {s.id: s for s in specs}
+    if args.full:
+        chosen = specs
+    else:
+        want = [x.strip() for x in args.only.split(",") if x.strip()]
+        if args.core_subset:
+            want += [w for w in CORE_SUBSET if w not in want]
+        missing = [w for w in want if w not in by_id]
+        if missing:
+            print(f"[only] unknown spec ids: {missing}", file=sys.stderr)
+            return 2
+        chosen = [by_id[w] for w in want]
+    rows = run_specs(chosen, engine, workers=args.workers, keep_log=args.keep_log,
+                     force_run_ext=args.force_run_ext)
+    counts = Counter(r["classification"] for r in rows)
+    print(f"[specs] {len(rows)} specs: {dict(counts)}")
+    rc = 0
+    if args.core_subset:
+        bad = [r["id"] for r in rows if r["id"] in CORE_SUBSET and r["classification"] != "MATCH_EXACT"]
+        if bad:
+            print(f"[core-subset] FAIL: not MATCH_EXACT: {bad}")
+            rc = 1
+        else:
+            print(f"[core-subset] {len(CORE_SUBSET)}/{len(CORE_SUBSET)} MATCH_EXACT")
+    if args.out:
+        _write_json(args.out, {"n": len(rows), "classification_counts": dict(counts),
+                               "canaries": canaries, "rows": rows})
+    report = build_contract_report(rows, chosen, release_date=args.release_date, canaries=canaries)
+    violations = validate_result_report(report)
+    if violations:
+        print(f"[contract] {len(violations)} violation(s): {violations[:5]}")
+        rc = 1
+    else:
+        print("[contract] validate_result_report == []")
+    if args.contract_out:
+        _write_json(args.contract_out, report)
+    return rc
+
+
+def cli() -> int:
+    """The command-line entry: ``main`` plus the display-free guarantee, checked after the run."""
+    rc = main()
+    assert_no_pyside6_imported()
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(cli())

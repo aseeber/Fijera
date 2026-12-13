@@ -1,0 +1,99 @@
+name: ij-conformance
+
+# Arbitrates the macro corpus against a real, headless ImageJ 1.54p (patched in-process by
+# ij1-patcher 1.2.6) on Nashorn from a Zulu 8 JDK. The three jars are fetched from the
+# SciJava Maven repository and SHA-256 verified against benchmarks/ij_conformance.py's pins.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/pyfiji/ij1/**"
+      - "benchmarks/ij_conformance.py"
+      - "benchmarks/macro_corpus.py"
+      - ".github/workflows/ij-conformance.yml"
+  pull_request:
+    paths:
+      - "src/pyfiji/ij1/**"
+      - "benchmarks/ij_conformance.py"
+      - "benchmarks/macro_corpus.py"
+      - ".github/workflows/ij-conformance.yml"
+  workflow_dispatch:
+    inputs:
+      full_sweep:
+        description: "Run all 240 specs instead of the core subset"
+        type: boolean
+        default: false
+
+jobs:
+  ij-conformance:
+    name: ij-conformance (ubuntu-latest, Zulu 8, Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Zulu 8 JDK (Nashorn)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '8'
+
+      - name: Install Fijera (headless, zero-Qt)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+
+      - name: Fetch and verify the pinned ImageJ jars
+        run: |
+          python benchmarks/ij_conformance.py --fetch-jars .ij-jars
+
+      - name: Run the fatal canaries
+        run: |
+          python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only --canaries
+
+      - name: Run the conformance sweep
+        shell: bash
+        env:
+          FULL_SWEEP: ${{ github.event_name == 'workflow_dispatch' && inputs.full_sweep }}
+        run: |
+          if [ "${FULL_SWEEP}" = "true" ]; then
+            python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only \
+              --full --workers 4 --contract-out ij-conformance-report.json
+          else
+            python benchmarks/ij_conformance.py --jars-dir .ij-jars --core-only \
+              --core-subset --contract-out ij-conformance-report.json
+          fi
+
+      - name: Assert the report is a valid contract v1.0 result report
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          import pathlib
+
+          from pyfiji.bench_core import validate_result_report
+
+          path = pathlib.Path("ij-conformance-report.json")
+          if not path.is_file():
+              raise SystemExit(f"missing {path}")
+          report = json.loads(path.read_text(encoding="utf-8"))
+          violations = validate_result_report(report)
+          print(f"classification_counts: {report.get('classification_counts')}")
+          if violations != []:
+              raise SystemExit(f"validate_result_report: {violations}")
+          print("validate_result_report == []")
+          PY
+
+      - name: Upload the conformance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ij-conformance-report
+          path: ij-conformance-report.json
+          if-no-files-found: warn

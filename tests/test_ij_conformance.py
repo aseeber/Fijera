@@ -1,0 +1,450 @@
+"""`benchmarks/ij_conformance.py`: the versioned headless ImageJ 1.54p conformance runner.
+
+Offline except the one `fiji_live` test: no JVM, no network (`urllib` is replaced), and
+nothing is written outside `tmp_path`. Fijera-side outcomes on the canary macros are not
+pinned here on purpose -- missing-`open` and unknown-`run` errors are being reworked.
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import io
+import os
+import pathlib
+import subprocess
+import sys
+import zipfile
+
+import pytest
+
+from pyfiji.bench_core import (
+    OUTCOME_KINDS,
+    PIN_FIELDS,
+    MacroRunResult,
+    MacroSpec,
+    validate_result_report,
+)
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+RUNNER = REPO_ROOT / "benchmarks" / "ij_conformance.py"
+WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ij-conformance.yml"
+
+
+def _load_runner():
+    """Load the runner without leaving a bytecode cache in `benchmarks/`.
+
+    The runner sets `sys.dont_write_bytecode` itself (it is a CLI); a test must not leave
+    that flag flipped for the rest of the session, so it is restored here.
+    """
+    prior = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location("ij_conformance_under_test", RUNNER)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = prior
+    return mod
+
+
+ijc = _load_runner()
+
+
+# ----------------------------------------------------------------------------- fixtures
+
+def _spec(ijm: str = 'print("METRIC a=1");', sid: str = "t_spec") -> MacroSpec:
+    return MacroSpec(id=sid, category="test", title="a test spec", setup=lambda wd: None,
+                     ijm=ijm, check=lambda r: (True, ""))
+
+
+def _py(metrics: dict, errors: list | None = None) -> MacroRunResult:
+    return MacroRunResult(macro_id="t_spec", category="test", title="a test spec", passed=True,
+                          detail="", wall_ms=1.5, peak_kb=None, metrics=dict(metrics), logs=[],
+                          errors=list(errors or []))
+
+
+def _ij(metrics: dict, err: str = "", stderr: str = "", reasons: list | None = None) -> dict:
+    return {"rc": 0, "patch": "preinit-ok hgd=null-label-skip-ok", "ms": 10.0, "err": err,
+            "stdout_lines": [], "stderr": stderr, "metrics": dict(metrics),
+            "error_reasons": list(reasons or []), "diag": {"thread": "Run$_Macro$"}}
+
+
+def _clean_driver_result(**over) -> dict:
+    r = {"rc": 0, "patch": "preinit-ok hgd=null-label-skip-ok rw=results-window-sync-ok",
+         "diag": {"thread": "Run$_Macro$", "exception": ""}, "stdout_lines": ["METRIC a=1"],
+         "stderr": "", "ij_error_message": None, "ij_log": None, "interp_was_error": False,
+         "interp_error_message": None}
+    r.update(over)
+    return r
+
+
+# ----------------------------------------------------------------------------- static scan
+
+def test_scan_corpus_finds_exactly_the_59_fijera_extension_specs():
+    scan = ijc.scan_corpus()
+    assert scan["n"] == 240
+    assert scan["n_fijera_ext"] == 59
+    assert len(scan["fijera_ext_ids"]) == 59
+    assert scan["arbitrable_ceiling"] == 181
+    assert any(i.startswith("186_") for i in scan["fijera_ext_ids"])
+    assert not any(i.startswith("162_") for i in scan["fijera_ext_ids"])
+    # Offline: with no command census the pure-IJ1 counts are unknown, not zero.
+    assert scan["pure_ij1_core"] is None
+
+
+def test_scan_corpus_pure_ij1_needs_every_command_and_no_python_escape():
+    specs = [_spec('run("Measure");', "a"), _spec('run("Nope");', "b"),
+             _spec('runMacro("x.py"); run("Measure");', "c")]
+    scan = ijc.scan_corpus(specs, core_cmds={"Measure"}, fiji_cmds={"Measure", "Nope"})
+    rows = {r["id"]: r for r in scan["rows"]}
+    assert [rows[i]["pure_ij1_core"] for i in "abc"] == [True, False, False]
+    assert [rows[i]["pure_ij1_fiji"] for i in "abc"] == [True, True, False]
+    assert scan["pure_ij1_core"] == 1 and scan["n_fijera_ext"] == 1
+
+
+def test_core_subset_ids_all_exist_in_the_corpus():
+    ids = {s.id for s in ijc.load_specs()}
+    assert set(ijc.CORE_SUBSET) <= ids
+    assert len(ijc.CORE_SUBSET) == 10
+    assert not any(ijc.is_fijera_ext(s.ijm) for s in ijc.load_specs() if s.id in ijc.CORE_SUBSET)
+
+
+# ----------------------------------------------------------------------------- shim jar
+
+def test_make_shim_folds_the_manifest_and_writes_only_to_the_callers_path(tmp_path):
+    jars = [tmp_path / "deep" / ("a_very_long_directory_name_" * 3) / f"lib{i}.jar" for i in range(6)]
+    out = tmp_path / "shim.jar"
+    before = set(RUNNER.parent.iterdir())
+    assert ijc.make_shim(jars, out) == out
+    assert set(RUNNER.parent.iterdir()) == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["shim.jar"]
+    with zipfile.ZipFile(out) as z:
+        assert z.namelist() == ["META-INF/MANIFEST.MF"]
+        raw = z.read("META-INF/MANIFEST.MF")
+    lines = raw.split(b"\r\n")
+    assert all(len(line) <= 72 for line in lines), [len(line) for line in lines]
+    assert sum(1 for line in lines if line.startswith(b" ")) > 3
+    # Unfolding (drop CRLF + one leading space) restores every URL intact.
+    unfolded = raw.replace(b"\r\n ", b"").decode("utf-8")
+    for j in jars:
+        assert j.resolve().as_uri() in unfolded
+    assert unfolded.startswith("Manifest-Version: 1.0\r\nClass-Path: file:")
+
+
+def test_fold_manifest_short_value_is_one_line():
+    assert ijc._fold_manifest("Class-Path", "file:/x.jar") == b"Class-Path: file:/x.jar\r\n"
+
+
+# ----------------------------------------------------------------------------- error evidence
+
+def test_ij1_error_reasons_is_empty_on_a_clean_run():
+    assert ijc.ij1_error_reasons(_clean_driver_result()) == []
+
+
+@pytest.mark.parametrize("over, needle", [
+    ({"ij_error_message": "No window with the title"}, "IJ.getErrorMessage()"),
+    ({"interp_was_error": True, "interp_error_message": "boom"}, "Interpreter.wasError()"),
+    ({"diag": {"exception": "java.lang.NullPointerException"}}, "exception="),
+    ({"patch": "preinit-ok hgd=FAILED x"}, "patch="),
+    ({"diag": {}}, "no ===JOB_DIAG=== marker"),
+    ({"stdout_lines": ['Unrecognized command: "No Such Command"']}, "stdout:"),
+    ({"stdout_lines": ["\tat ij.Macro.trimKey(Macro.java:160)"]}, "stdout:"),
+    ({"ij_log": "Macro Error: x in line 1"}, "log:"),
+    ({"stderr": "Exception in thread main"}, "stderr:"),
+])
+def test_ij1_error_reasons_reports_each_kind_of_evidence(over, needle):
+    reasons = ijc.ij1_error_reasons(_clean_driver_result(**over))
+    assert any(needle in r for r in reasons), reasons
+
+
+def test_benign_lines_are_not_errors():
+    r = _clean_driver_result(stdout_lines=["NOTICE: Please restart ImageJ", "===MENUS builtins=5 err===",
+                                           "METRIC note=File not found", ""])
+    assert ijc.ij1_error_reasons(r) == []
+
+
+def test_parse_driver_output_turns_error_evidence_into_err():
+    out = ("===PATCH preinit-ok hgd=null-label-skip-ok===\nMacro Error: nope\nMETRIC ok=1\n"
+           '===JOB_DIAG {"exception": ""}===\n===JOB_END MS=12.5 ERR====\n')
+    r = ijc.parse_driver_output(out, "", 0)
+    assert r["ms"] == 12.5 and r["patch"].startswith("preinit-ok")
+    assert r["metrics"] == {"ok": "1"}
+    assert r["err"].startswith("IJ1_ERROR: ")
+    clean = ijc.parse_driver_output(out.replace("Macro Error: nope\n", ""), "", 0)
+    assert clean["err"] == "" and clean["error_reasons"] == []
+
+
+# ----------------------------------------------------------------------------- classification
+
+@pytest.mark.parametrize("ijm, py_m, ij_r, expected", [
+    ('print("METRIC a=1");', {"a": "1"}, _ij({"a": "1.0004"}), "MATCH_EXACT"),
+    ('print("METRIC a=1");', {"a": "1"}, _ij({"a": "1.005"}), "MATCH_CLOSE"),
+    ('print("METRIC a=1");', {"a": "1"}, _ij({"a": "2"}), "DIVERGENCE_BUG"),
+    ('print("METRIC a=1");', {"a": "x"}, _ij({"a": "y"}), "DIVERGENCE_BUG"),
+    ('print("METRIC a=1");', {"a": "1"},
+     _ij({}, err="IJ1_ERROR", reasons=["java.awt.HeadlessException"]), "HEADLESS_STILL_BLOCKED"),
+    ('print("METRIC a=1");', {"a": "1"},
+     _ij({}, err='IJ1_ERROR: Unrecognized command: "Foo"'), "LAYER_B_OR_FIJI_EXT"),
+    ('print("METRIC a=1");', {"a": "1"}, _ij({}, err="PROBE_TIMEOUT after 90000ms"), "OTHER_ERROR"),
+    ('print("METRIC a=1");', {"a": "1"}, _ij({}), "OTHER_ERROR"),
+    ('print("METRIC a=1");', {"a": "1"}, _ij({"b": "1"}), "OTHER_ERROR"),
+    ('runMacro("{WORKDIR}/x.py");', {"a": "1"}, _ij({"a": "1"}), "NOT_ARBITRABLE_FIJERA_EXT"),
+    ('runMacro("{WORKDIR}/x.py");', {}, ijc.skipped_ij1_result("no JVM"), "NOT_ARBITRABLE_FIJERA_EXT"),
+])
+def test_compare_covers_all_seven_buckets(ijm, py_m, ij_r, expected):
+    row = ijc.compare(_spec(ijm), _py(py_m), ij_r)
+    assert row["classification"] == expected
+    assert row["classification"] in ijc.CLASSIFICATIONS
+
+
+def test_compare_bucket_population_is_exactly_seven():
+    assert len(set(ijc.CLASSIFICATIONS)) == 7
+
+
+@pytest.mark.parametrize("ij_m", [{"a": "1"}, {"a": "1.005"}, {"a": "9"}])
+def test_a_pyfiji_side_error_overrides_any_match_or_divergence(ij_m):
+    row = ijc.compare(_spec(), _py({"a": "1"}, errors=["Macro Error: boom"]), _ij(ij_m))
+    assert row["classification"] == "OTHER_ERROR"
+    assert any("PyFiji side errored" in d for d in row["diff_detail"])
+
+
+def test_tolerances_match_bench_core():
+    assert ijc.ABS_TOL == 1e-3 == MacroSpec.__dataclass_fields__["compare_tol"].default
+    assert ijc.REL_TOL == 0.01
+
+
+def test_fijera_extension_specs_launch_no_jvm(monkeypatch):
+    launched = []
+    monkeypatch.setattr(ijc, "run_ij1", lambda s, engine: launched.append(s.id) or _ij({"a": "1"}))
+    monkeypatch.setattr(ijc, "run_fijera", lambda s: _py({"a": "1"}))
+    specs = [_spec(sid="plain"), _spec('runMacro("{WORKDIR}/x.py");', sid="ext")]
+    rows = ijc.run_specs(specs, engine=None, workers=1)
+    assert launched == ["plain"]
+    assert [r["classification"] for r in rows] == ["MATCH_EXACT", "NOT_ARBITRABLE_FIJERA_EXT"]
+    launched.clear()
+    ijc.run_specs(specs, engine=None, workers=1, force_run_ext=True)
+    assert sorted(launched) == ["ext", "plain"]
+
+
+# ----------------------------------------------------------------------------- contract report
+
+def _row(cls: str, sid: str, err: str = "") -> dict:
+    return {"id": sid, "classification": cls, "py_metrics": {"a": "1"}, "ij1_metrics": {"a": "1"},
+            "diff_detail": [], "ij1_err": err, "ij1_ms": 5.0, "pyfiji_ms": 2.0}
+
+
+def test_build_contract_report_validates_and_summarises_the_tiers():
+    rows = [_row("MATCH_EXACT", "a"), _row("MATCH_CLOSE", "b"), _row("DIVERGENCE_BUG", "c"),
+            _row("NOT_ARBITRABLE_FIJERA_EXT", "d"), _row("LAYER_B_OR_FIJI_EXT", "e"),
+            _row("HEADLESS_STILL_BLOCKED", "f"), _row("OTHER_ERROR", "g", "PROCESS_TIMEOUT"),
+            _row("OTHER_ERROR", "h", "IJ1_ERROR: x")]
+    specs = [_spec(sid=r["id"]) for r in rows]
+    report = ijc.build_contract_report(rows, specs, release_date="2026-12-13", fijera_version="0.5.0")
+    assert validate_result_report(report) == []
+    for field in PIN_FIELDS:
+        assert report[field]
+    assert report["schema_version"] == "1.0"
+    assert report["evidence_tier"] == "imagej-verified"
+    assert report["reference_engine"] == "ij-1.54p+ij1-patcher-1.2.6"
+    assert report["template_hash"] == ijc.template_hash(specs)
+    by_id = {r["template_id"]: r for r in report["results"]}
+    assert {i: by_id[i]["outcome"] for i in "abcdefgh"} == {
+        "a": "pass", "b": "pass", "c": "wrong", "d": "blocked", "e": "blocked", "f": "blocked",
+        "g": "error", "h": "error"}
+    assert {i: by_id[i]["conformance_outcome"] for i in "dgh"} == {
+        "d": "skipped", "g": "timeout", "h": "error"}
+    assert all(r["outcome"] in OUTCOME_KINDS and r["seed"] == 0 for r in report["results"])
+    assert report["tiers_summary"] == {
+        "imagej_verified": {"n": 2, "pct": 25.0},
+        "fijera_ext": {"n": 1, "pct": 12.5},
+        "blocked_or_other": {"n": 5, "pct": 62.5},
+    }
+    assert report["classification_counts"] == {
+        "MATCH_EXACT": 1, "MATCH_CLOSE": 1, "DIVERGENCE_BUG": 1, "HEADLESS_STILL_BLOCKED": 1,
+        "LAYER_B_OR_FIJI_EXT": 1, "OTHER_ERROR": 2, "NOT_ARBITRABLE_FIJERA_EXT": 1}
+    assert report["engine_disagreement_rate"] == round(1 / 3, 4)
+    assert report["self_judging_disclosure"]
+
+
+def test_template_hash_moves_with_the_ijm_source():
+    assert ijc.template_hash([_spec("a")]) != ijc.template_hash([_spec("b")])
+    assert ijc.template_hash([_spec(sid="x"), _spec(sid="y")]) == ijc.template_hash(
+        [_spec(sid="y"), _spec(sid="x")])
+
+
+def test_an_empty_report_still_validates():
+    assert validate_result_report(ijc.build_contract_report([], release_date="2026-12-13")) == []
+
+
+# ----------------------------------------------------------------------------- jars & environment
+
+class _FakeResponse(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+
+def _pin_fake_jars(monkeypatch, payloads: dict[str, bytes]) -> list[str]:
+    pins = {name: (hashlib.sha256(data).hexdigest(), f"https://example.invalid/{name}")
+            for name, data in payloads.items()}
+    monkeypatch.setattr(ijc, "PINNED_JARS", pins)
+    urls = []
+
+    def fake_urlopen(url, timeout=None):
+        urls.append(url)
+        return _FakeResponse(payloads[url.rsplit("/", 1)[1]])
+
+    monkeypatch.setattr(ijc.urllib.request, "urlopen", fake_urlopen)
+    return urls
+
+
+def test_pinned_jars_are_the_three_scijava_artifacts():
+    assert sorted(ijc.PINNED_JARS) == ["ij-1.54p.jar", "ij1-patcher-1.2.6.jar", "javassist-3.30.2-GA.jar"]
+    for name, (sha, url) in ijc.PINNED_JARS.items():
+        assert len(sha) == 64 and int(sha, 16) >= 0
+        assert url.startswith("https://maven.scijava.org/") and url.endswith("/" + name)
+
+
+def test_fetch_jars_verifies_and_skips_what_is_already_there(tmp_path, monkeypatch):
+    urls = _pin_fake_jars(monkeypatch, {"one.jar": b"first", "two.jar": b"second"})
+    got = ijc.fetch_jars(tmp_path / "jars")
+    assert [p.read_bytes() for p in got] == [b"first", b"second"]
+    assert len(urls) == 2
+    assert sorted(p.name for p in (tmp_path / "jars").iterdir()) == ["one.jar", "two.jar"]
+    ijc.fetch_jars(tmp_path / "jars")
+    assert len(urls) == 2, "a jar already matching its pin was downloaded again"
+
+
+def test_fetch_jars_rejects_a_digest_mismatch_and_leaves_nothing(tmp_path, monkeypatch):
+    _pin_fake_jars(monkeypatch, {"one.jar": b"first"})
+    monkeypatch.setattr(ijc.urllib.request, "urlopen", lambda url, timeout=None: _FakeResponse(b"tampered"))
+    with pytest.raises(ijc.ConformanceEnvError, match="sha256 mismatch"):
+        ijc.fetch_jars(tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_core_jars_refuses_a_jar_that_differs_from_its_pin(tmp_path, monkeypatch):
+    _pin_fake_jars(monkeypatch, {"one.jar": b"first"})
+    (tmp_path / "one.jar").write_bytes(b"other")
+    with pytest.raises(ijc.ConformanceEnvError, match="differs from the pin"):
+        ijc.core_jars(tmp_path)
+    (tmp_path / "one.jar").write_bytes(b"first")
+    assert ijc.core_jars(tmp_path) == [tmp_path / "one.jar"]
+
+
+def test_resolve_jjs_flag_then_env(tmp_path, monkeypatch):
+    flag, env = tmp_path / "flag_bin", tmp_path / "env_bin"
+    flag.write_bytes(b"")
+    env.write_bytes(b"")
+    monkeypatch.setenv("IJ_CONFORMANCE_JJS", str(env))
+    assert ijc.resolve_jjs(str(flag)) == flag
+    assert ijc.resolve_jjs(None) == env
+    with pytest.raises(ijc.ConformanceEnvError):
+        ijc.resolve_jjs(str(tmp_path / "absent"))
+
+
+def test_resolve_jars_dir_priority(tmp_path, monkeypatch):
+    monkeypatch.setenv("IJ_CONFORMANCE_JARS_DIR", str(tmp_path / "env"))
+    assert ijc.resolve_jars_dir(str(tmp_path / "flag")) == tmp_path / "flag"
+    assert ijc.resolve_jars_dir(None, str(tmp_path / "fiji")) == tmp_path / "env"
+    monkeypatch.delenv("IJ_CONFORMANCE_JARS_DIR")
+    assert ijc.resolve_jars_dir(None, str(tmp_path / "fiji")) == tmp_path / "fiji" / "jars"
+
+
+def test_the_driver_keeps_the_hardened_w3_1_semantics():
+    js = ijc._DRIVER_JS
+    assert '"Run$_Macro$"' in js
+    assert "if (job.redirect_errors) IJ.redirectErrorMessages(true);" in js
+    assert "===JOB_DIAG " in js
+    assert "null-label-skip-ok" in js and "results-window-sync-ok" in js
+    assert 'getDeclaredMethod("displayResults")' in js and 'getDeclaredMethod("show", sigS)' in js
+
+
+def test_run_jjs_is_headless_with_a_fake_home_and_tolerant_decoding(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["cmd"], seen["kw"] = cmd, kw
+        return subprocess.CompletedProcess(cmd, 0, "===JOB_DIAG {}===\n===JOB_END MS=1 ERR====\n", "")
+
+    monkeypatch.setattr(ijc.subprocess, "run", fake_run)
+    engine = ijc.Engine(tmp_path / "bin", tmp_path / "shim.jar", tmp_path / "home")
+    ijc.run_jjs({"patch": True}, engine)
+    assert "-J-Djava.awt.headless=true" in seen["cmd"]
+    assert f"-J-Duser.home={tmp_path / 'home'}" in seen["cmd"]
+    assert seen["kw"]["encoding"] == "utf-8" and seen["kw"]["errors"] == "replace"
+
+
+def test_cli_flags_and_no_check_flag():
+    opts = {o for a in ijc.build_parser()._actions for o in a.option_strings}
+    for flag in ("--canaries", "--scan", "--only", "--core-subset", "--full", "--workers", "--keep-log",
+                 "--out", "--contract-out", "--core-only", "--force-run-ext", "--jjs", "--jars-dir",
+                 "--fiji-dir", "--fake-home", "--fetch-jars"):
+        assert flag in opts, flag
+    assert "--check" not in opts
+    assert ijc.build_parser().parse_args([]).workers == 4
+
+
+def test_scan_cli_writes_only_where_told(tmp_path):
+    before = set(RUNNER.parent.iterdir())
+    out = tmp_path / "scan.json"
+    assert ijc.main(["--scan", "--out", str(out)]) == 0
+    assert out.is_file()
+    assert set(RUNNER.parent.iterdir()) == before
+
+
+# ----------------------------------------------------------------------------- workflow
+
+def test_workflow_exists_is_lf_valid_yaml_and_pins_zulu_8_and_canaries():
+    assert WORKFLOW.is_file(), f"missing {WORKFLOW}"
+    raw = WORKFLOW.read_bytes()
+    assert b"\r\n" not in raw, "ij-conformance.yml must use LF line endings"
+    text = raw.decode("utf-8")
+    assert "\t" not in text
+    try:
+        import yaml
+    except ImportError:
+        yaml = None
+    if yaml is not None:
+        parsed = yaml.safe_load(text)
+        on = parsed["on"] if "on" in parsed else parsed[True]  # YAML 1.1 reads `on` as true
+        assert set(on) == {"push", "pull_request", "workflow_dispatch"}
+        assert on["workflow_dispatch"]["inputs"]["full_sweep"]["default"] is False
+        for trig in ("push", "pull_request"):
+            assert "src/pyfiji/ij1/**" in on[trig]["paths"]
+            assert "benchmarks/ij_conformance.py" in on[trig]["paths"]
+        job = parsed["jobs"]["ij-conformance"]
+        assert job["runs-on"] == "ubuntu-latest"
+        java = next(s for s in job["steps"] if str(s["uses"] if "uses" in s else "").startswith(
+            "actions/setup-java@v4"))
+        assert java["with"]["distribution"] == "zulu" and str(java["with"]["java-version"]) == "8"
+    for needle in ("actions/checkout@v4", "actions/setup-python@v5", "actions/setup-java@v4",
+                   "distribution: 'zulu'", "java-version: '8'", "actions/upload-artifact@v4",
+                   "--fetch-jars .ij-jars", "--core-only --canaries", "--core-subset",
+                   "--full --workers 4", "--contract-out ij-conformance-report.json",
+                   "validate_result_report", "pip install -e .", "full_sweep"):
+        assert needle in text, needle
+
+
+# ----------------------------------------------------------------------------- live
+
+@pytest.mark.fiji_live
+def test_live_canaries_and_one_spec(tmp_path):
+    out = tmp_path / "rows.json"
+    contract = tmp_path / "contract.json"
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(REPO_ROOT / "src")
+    p = subprocess.run([sys.executable, str(RUNNER), "--canaries", "--core-only",
+                        "--only", "01_nuclei_watershed_count", "--out", str(out),
+                        "--contract-out", str(contract)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       env=env, timeout=900)
+    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
+    assert "3/3 fatal canaries pass" in p.stdout
+    import json
+    rows = json.loads(out.read_text(encoding="utf-8"))["rows"]
+    assert [r["classification"] for r in rows] == ["MATCH_EXACT"]
+    assert validate_result_report(json.loads(contract.read_text(encoding="utf-8"))) == []
