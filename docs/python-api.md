@@ -1,8 +1,12 @@
 # Fijera Python API, Headless CLI & Ecosystem Guide
 
-> **Namespace note (`v0.5.0`):** Starting in `v0.5.0`, the project's public name is **Fijera** (`pip install fijera`, `from fijera import api`, `fijera` CLI). Both `fijera.api` / `fijera.ext` / `fijera.ij1` and legacy `pyfiji.api` / `pyfiji.ext` / `pyfiji.ij1` work identically in `v0.5.0`.
+Install with `pip install fijera` for headless scripting (`from fijera import api`) and
+the `fijera` CLI. Add `pip install "fijera[gui]"` for the desktop app,
+`pip install "fijera[formats]"` for optional microscope readers and OME-Zarr export, or
+`pip install "fijera[all]"` for the GUI, formats, and TIFF codecs. The legacy `pyfiji`
+namespace and CLI remain available for compatibility in `v0.5.0`.
 
-`fijera.api` (`pyfiji.api`) provides a zero-copy NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask and non-destructive overlay helpers, Napari/`xarray`/`pandas` interop, 3D morphology, spectral unmixing & FRET/FRAP kinetics, grid stitching & rigid alignment, filament/skeleton analysis, cell segmentation & spatial statistics, 2D optical flow/PIV & elastic registration, Single-Molecule Localization Microscopy (SMLM), kymograph/radial/orientation profiling, 3D volume resampling/projection/reslicing, edge-preserving denoising & EDOF, time-series bleach/deflicker & calcium/voltage transient analysis, brightfield pathology stain unmixing & H-score, 2D/3D local thickness & trabecular/Sholl/fractal morphometry, trainable pixel/object classification, Fourier destriping, *à trous* wavelets, Gabor filter banks, phasor analysis & TIE phase retrieval, declarative headless pipelines, headless folder batch processing, offline synthetic sample datasets, QUAREP-LiMi-aligned reproducibility reporting, and synchronous command execution without launching a JVM or requiring a display.
+`fijera.api` provides a NumPy bridge, lazy O(1)-RAM virtual stack I/O, calibrated OME-TIFF and cloud-native OME-Zarr export, ROI/label/mask and non-destructive overlay helpers, Napari/`xarray`/`pandas` interop, 3D morphology, spectral unmixing & FRET/FRAP kinetics, grid stitching & rigid alignment, filament/skeleton analysis, cell segmentation & spatial statistics, 2D optical flow/PIV & elastic registration, Single-Molecule Localization Microscopy (SMLM), kymograph/radial/orientation profiling, 3D volume resampling/projection/reslicing, edge-preserving denoising & EDOF, time-series bleach/deflicker & calcium/voltage transient analysis, brightfield pathology stain unmixing & H-score, 2D/3D local thickness & trabecular/Sholl/fractal morphometry, trainable pixel/object classification, Fourier destriping, *à trous* wavelets, Gabor filter banks, phasor analysis & TIE phase retrieval, declarative headless pipelines, headless folder batch processing, offline synthetic sample datasets, QUAREP-LiMi-aligned reproducibility reporting, and synchronous command execution without launching a JVM or requiring a display.
 
 > **Scripting surfaces:** this document is the reference for the native `fijera.api` surface.
 > For ImageJ `.ijm` macros, Fiji-style `from ij import ...` Python scripts (`ij`, `ij.process`,
@@ -11,16 +15,18 @@
 
 ---
 
-## 1. Core `pyfiji.api` Workflows
+## 1. Core `fijera.api` Workflows
 
-### Zero-copy NumPy ↔ `ImagePlus` (`to_numpy` / `from_numpy`)
+### NumPy memory sharing with `ImagePlus` (`to_numpy` / `from_numpy`)
 
-For 8-bit (`uint8`), 16-bit (`uint16`), 32-bit float (`float32`), and packed 24-bit RGB images backed by `ArrayPlanes`, `api.to_numpy(imp)` returns a zero-copy NumPy view:
+`api.from_numpy` shares storage with native `uint8`, `uint16`, and `float32`
+grayscale arrays, including transposed, sliced, and reversed views. Edits to
+shared pixels are visible through both the array and the `ImagePlus`.
 
 ```python
 import numpy as np
-from pyfiji import api
-from pyfiji.ij1.calibration import Calibration
+from fijera import api
+from fijera.ij1.calibration import Calibration
 
 # Wrap a 2D array, 3D stack (N, H, W), or 5D hyperstack (T, Z, C, H, W)
 cal = Calibration()
@@ -29,26 +35,39 @@ cal.pixel_height = 0.325
 cal.set_unit("µm")
 
 raw = np.random.randint(0, 4096, size=(2, 5, 2, 128, 128), dtype=np.uint16)
-imp = api.from_numpy(raw, title="nuclei_hyper.tif", calibration=cal, show=True)
+imp = api.from_numpy(raw, title="nuclei_hyper.tif", calibration=cal)
 
-# Zero-copy view (default collapses singleton axes; pass hyperstack=True for 5D)
+# Keep the T, Z, C axes for a view of the backing array
 view_5d = api.to_numpy(imp, hyperstack=True)   # shape: (2, 5, 2, 128, 128)
 assert np.shares_memory(view_5d, raw)
 
-# RGB images use trailing channel axis (H, W, 3) or (N, H, W, 3)
+# RGB input is packed into a new buffer. The returned view shares that buffer.
 rgb = np.zeros((64, 64, 3), dtype=np.uint8)
 rgb_imp = api.from_numpy(rgb, title="rgb.tif", rgb=True)
-rgb_view = api.to_numpy(rgb_imp)               # zero-copy (64, 64, 3) uint8 view
+rgb_view = api.to_numpy(rgb_imp)               # shape: (64, 64, 3)
 ```
 
-Use `copy=True` in `api.to_numpy(imp, copy=True)` when you need an isolated array copy. Other numeric dtypes (`float64`, `int32`, `bool`) passed to `api.from_numpy` are converted cleanly (`float32` for numeric, `uint8` `0`/`255` for boolean masks).
+With `copy=False` (the default), `to_numpy` shares in-memory pixel storage when the
+requested layout permits it. By default it flattens T, Z, and C into a plane axis
+with channels changing fastest. That flattening can copy if the strides cannot
+represent a single plane stride. `hyperstack=True` retains the native axes for a
+view of in-memory pixels. Use `copy=True` for independent pixels. Converting a
+virtual stack materializes it in full unless you pass a 1-based `slice_index`.
+
+`from_numpy` accepts grayscale arrays shaped `(H, W)`, `(N, H, W)`, or
+`(T, Z, C, H, W)`. With `rgb=True`, append a trailing axis of three RGB or four
+RGBA components. RGB packing allocates and discards input alpha. Grayscale dtype
+conversions also allocate. Other integer and floating dtypes convert to `float32`
+and boolean masks become `uint8` with values 0 and 255. Unsupported grayscale
+dtypes such as complex or object raise `TypeError`, and unsupported shapes raise
+`ValueError`. For a grayscale `(Z, C, H, W)` array, add a leading singleton T axis.
 
 ### Physical Calibration & Channel Metadata (`get_calibration` / `set_calibration`)
 
 Inspect or update spatial/temporal calibration and channel labels on any `ImagePlus` without constructing `Calibration` objects by hand:
 
 ```python
-from pyfiji import api
+from fijera import api
 
 api.set_calibration(
     imp,
@@ -66,13 +85,16 @@ print(cal_info["axes"], cal_info["scale"], cal_info["channel_names"])
 
 ### Lazy Virtual Stacks, OME-TIFF & Cloud-Native OME-Zarr I/O (`open_image`, `save_ome_tiff`, `save_ome_zarr`)
 
-Open large multi-page TIFF and OME-TIFF stacks in O(1) RAM with `virtual=True`, write calibrated 2D/3D/5D OME-TIFF files with `save_ome_tiff`, and export multi-scale OME-NGFF v0.4 `.ome.zarr` pyramids with `save_ome_zarr` (`pip install "pyfiji[formats]"`):
+The [calibrated headless quickstart](../README.md#3-calibrated-headless-workflow-fijeraapi)
+shows a complete OME-TIFF round trip using the base install.
+
+Open large multi-page TIFF and OME-TIFF stacks in O(1) RAM with `virtual=True`, write calibrated 2D/3D/5D OME-TIFF files with `save_ome_tiff`, and export multi-scale OME-NGFF v0.4 `.ome.zarr` pyramids with `save_ome_zarr` (`pip install "fijera[formats]"`):
 
 ```python
-from pyfiji import api
+from fijera import api
 
 # Save calibrated 5D hyperstack as Deflate-compressed OME-TIFF
-# compression supports None / "uncompressed", "deflate" / "zlib", or "lzw" (with pyfiji[codecs])
+# compression supports None / "uncompressed", "deflate" / "zlib", or "lzw" (with fijera[codecs])
 api.save_ome_tiff(
     imp,
     "output.ome.tif",
@@ -80,7 +102,7 @@ api.save_ome_tiff(
     channel_names=["DAPI", "GFP"],
 )
 
-# Export as a cloud-native 3-level OME-NGFF v0.4 pyramid (requires pyfiji[formats])
+# Export as a cloud-native 3-level OME-NGFF v0.4 pyramid (requires fijera[formats])
 api.save_ome_zarr(imp, "out.ome.zarr", levels=3)
 
 # Open lazily via TiffVirtualStack without loading the full pixel cube
@@ -92,12 +114,20 @@ with api.open_image("output.ome.tif", virtual=True) as vimp:
     plane = api.to_numpy(vimp, slice_index=1)
 ```
 
-For eager loading across TIFF, OME-TIFF, `.nii`/`.nii.gz`, `.mrc`/`.map`, `.nrrd`, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, or optional vendor formats (`pip install "pyfiji[formats]"` for `.nd2`, `.czi`, `.lif`, `.ome.zarr`), call `api.open_image(path)` with `virtual=False` (the default). Multiscale OME-Zarr stores written with `api.save_ome_zarr(imp, path, levels=3)` can also be inspected at any pyramid level via `pyfiji.ext.readers.open_zarr(path, level=1)`.
+For eager loading across TIFF, OME-TIFF, `.nii`/`.nii.gz`, `.mrc`/`.map`, `.nrrd`, `.npy`/`.npz`, PNG/JPEG/BMP/WebP, or optional vendor formats (`pip install "fijera[formats]"` for `.nd2`, `.czi`, `.lif`, `.ome.zarr`), call `api.open_image(path)` with `virtual=False` (the default). Multiscale OME-Zarr stores written with `api.save_ome_zarr(imp, path, levels=3)` can also be inspected at any pyramid level via `fijera.ext.readers.open_zarr(path, level=1)`.
+
+The ND2, CZI, and LIF readers preserve time, depth, channel, and spatial axes. They
+can ignore singleton extra dimensions, and raise `ValueError` on non-singleton
+excess dimensions or duplicate non-singleton axes. Select a single ND2 position,
+CZI scene, or LIF image or mosaic tile before opening. `virtual=True` is for TIFF
+and OME-TIFF. Formats such as `.vsi`, `.oir`, and `.ims` have no Fijera reader.
+For NIfTI data with a non-singleton sixth or seventh dimension, select the volume
+before importing. The NIfTI reader takes the first index on axes beyond the fifth.
 
 Write calibrated 3D/4D bioimaging volumes directly in pure Python (no `nibabel`/`mrcfile`/`pynrrd` required):
 
 ```python
-from pyfiji import api
+from fijera import api
 
 api.save_nifti(imp, "volume.nii.gz")          # NIfTI-1 (.nii or gzipped .nii.gz)
 api.save_mrc(imp, "density.mrc")              # MRC2014 / CCP4 (.mrc / .map)
@@ -108,8 +138,8 @@ reopened = api.open_image("volume.nii.gz")
 ### ROI ↔ Mask, Labels ↔ ROIs & `ResultsTable` ↔ Dicts + Running Commands
 
 ```python
-from pyfiji import api
-from pyfiji.ij1.ij import IJ
+from fijera import api
+from fijera.ij1.ij import IJ
 
 imp = api.active_image()
 arr = api.to_numpy(imp)
@@ -140,11 +170,11 @@ parsed_rows = api.results_to_dicts(rt)
 
 ### Offline Sample Datasets (`list_samples` / `sample_image`)
 
-Load deterministic, zero-network synthetic bioimaging datasets alongside programmatic ground truth (`pyfiji.ext.samples.sample_ground_truth`) for tests, tutorials, and benchmarks:
+Load deterministic, zero-network synthetic bioimaging datasets alongside programmatic ground truth (`fijera.ext.samples.sample_ground_truth`) for tests, tutorials, and benchmarks:
 
 ```python
-from pyfiji import api
-from pyfiji.ext.samples import sample_ground_truth
+from fijera import api
+from fijera.ext.samples import sample_ground_truth
 
 print(api.list_samples())
 # ('blobs', 'nuclei', 'cells_2ch', 'zstack_beads', 'timelapse_spots')
@@ -164,8 +194,8 @@ print(truth["expected_count"], truth["calibration"])
 Capture environment provenance, dependency versions, `CITATION.cff` metadata, and image calibration/channel/LUT metadata into a deterministic UTF-8 JSON report, or generate self-contained HTML QC contact sheets with embedded PNG montages, SVG intensity histograms, and optional BIDS-Microscopy `.bids.json` sidecars:
 
 ```python
-from pyfiji import api
-from pyfiji.ext.reproducibility import image_metadata
+from fijera import api
+from fijera.ext.reproducibility import image_metadata
 
 info = api.session_info()
 meta = image_metadata(cells)
@@ -188,9 +218,9 @@ qc_html = api.export_qc_report(
 Pure-NumPy display-free analysis primitives on `ImagePlus` or `np.ndarray`:
 
 ```python
-from pyfiji import api
-from pyfiji.ext.analysis3d import measure_objects_3d
-from pyfiji.ext.registration import apply_shift
+from fijera import api
+from fijera.ext.analysis3d import measure_objects_3d
+from fijera.ext.registration import apply_shift
 
 # 3D connected components, anisotropic EDT, watershed & object measurements
 labels, n_obj = api.label_objects_3d(mask_3d, connectivity=26)
@@ -232,11 +262,11 @@ flat = api.shading_correction(imp, poly_order=2)
 
 ### Fiji Jython Scripts, Macro Extensions & `.ijm` → Python Translation
 
-Run Fiji-style Python scripts with an isolated `ij` shim and `#@` SciJava parameters, expose Python functions to `.ijm` macros via `Ext.*`, or translate recorded `.ijm` macros to `pyfiji.api` Python code:
+Run Fiji-style Python scripts with an isolated `ij` shim and `#@` SciJava parameters, expose Python functions to `.ijm` macros via `Ext.*`, or translate recorded `.ijm` macros to `fijera.api` Python code:
 
 ```python
-from pyfiji import api
-from pyfiji.ext.scripting import unregister_python_extensions
+from fijera import api
+from fijera.ext.scripting import unregister_python_extensions
 
 res = api.run_fiji_python(
     "#@ int(value=3) scale\n#@output doubled\ndoubled = scale * 2\n"
@@ -253,7 +283,7 @@ unregister_python_extensions()
 Pure-NumPy display-free image processing, biophysical kinetics, and spatial statistics on `ImagePlus` or `np.ndarray`:
 
 ```python
-from pyfiji import api
+from fijera import api
 
 # 3D morphology, topology cleanup, spatial filtering & surface/shape descriptors
 opened = api.opening_3d(vol_3d, radius=1)
@@ -301,7 +331,7 @@ k_vals, l_minus_r = api.ripley_k(centroids_yx, radii=[5.0, 10.0, 20.0], bounds=(
 Load, validate, and execute JSON or YAML-subset bioimaging workflows with `${var}` interpolation, `${step_id}` dependency wiring, dynamic `api.<name>` steps, and SHA-256 provenance reports:
 
 ```python
-from pyfiji import api
+from fijera import api
 
 spec = api.load_pipeline("workflow.yaml")
 errors = api.validate_pipeline(spec, variables={"input_path": "nuclei.tif", "out_path": "report.json"})
@@ -319,7 +349,7 @@ print(result.elapsed_ms, result.artifacts)
 Pure-NumPy dense motion estimation, cross-correlation Particle Image Velocimetry (PIV), continuum flow invariants, and non-rigid stack alignment:
 
 ```python
-from pyfiji import api
+from fijera import api
 
 flow_lk = api.optical_flow_lk(frame0, frame1, window_radius=4, sigma=1.0)
 flow_hs = api.optical_flow_hs(frame0, frame1, alpha=1.0, n_iter=100)
@@ -340,7 +370,7 @@ aligned_imp, flows = api.register_elastic_stack(
 Sub-pixel 2D Gaussian PSF fitting, multi-frame detection, blinking merging, Redundant Cross-Correlation (RCC) drift correction, super-resolution rendering, and Fourier Ring Correlation (FRC):
 
 ```python
-from pyfiji import api
+from fijera import api
 
 single = api.fit_gaussian_emitter_2d(patch_2d, initial_sigma=1.3, method="mle")
 emitters = api.localize_emitters(smlm_imp, sigma_psf=1.3, threshold_factor=3.0, method="lsq")
@@ -357,7 +387,7 @@ print(frc.resolution, frc.nyquist_resolution)
 Thick-polyline kymograph generation, directional transport velocity estimation, radial/azimuthal sector profiles, and 2D/3D fiber orientation & directionality distributions:
 
 ```python
-from pyfiji import api
+from fijera import api
 
 kymo = api.build_kymograph(timelapse_imp, [(10.0, 8.0), (10.0, 56.0)], line_width=3, summary="mean")
 vel = api.estimate_kymograph_velocities(kymo, pixel_size=0.16, frame_interval=0.5)
@@ -376,7 +406,7 @@ print(dir_res.dominant_angle_deg, dir_res.order_parameter)
 Isotropic/arbitrary trilinear 3D resampling, orthogonal slice extraction and composite layouts, angled ray projections, Z-depth color coding, and arbitrary oblique plane slicing:
 
 ```python
-from pyfiji import api
+from fijera import api
 
 iso_imp = api.make_isotropic_3d(zstack_imp, order=1)
 resampled = api.resample_volume_3d(zstack_imp, scale_factors=(2.0, 1.0, 1.0), order=1)
@@ -396,7 +426,7 @@ oblique = api.reslice_oblique_3d(
 Bilateral smoothing, Perona-Malik anisotropic diffusion, integral-image non-local means, Generalized Anscombe variance-stabilizing Poisson-Gaussian denoising, and multi-focus stack fusion:
 
 ```python
-from pyfiji import api
+from fijera import api
 
 bilat = api.bilateral_filter_2d(noisy_imp, sigma_spatial=2.0)
 diffused = api.anisotropic_diffusion_2d(noisy_imp, n_iter=15, kappa=20.0, gamma=0.15, option=1)
@@ -413,7 +443,7 @@ all_in_focus, height_map = api.extended_depth_of_field(
 Photobleaching correction (`"simple_ratio"`, `"exponential"`, `"histogram_match"`), frame-to-frame excitation deflickering, annular neuropil-corrected ROI trace extraction, baseline `F0` and `dF/F0`, MAD/hysteresis transient event detection, AR(1) FISTA spike deconvolution, and lagged trace cross-correlation:
 
 ```python
-from pyfiji import api
+from fijera import api
 
 bleach = api.correct_bleaching(timelapse_imp, method="exponential")
 stable = api.deflicker_stack(bleach.corrected, mode="multiplicative", smooth_window=5)
@@ -429,7 +459,7 @@ corr = api.correlate_traces(dff_res["dff"], max_lag=5)
 Beer-Lambert RGB ↔ optical density conversion, Ruifrok & Johnston stain unmixing and single-stain RGB rendering, Macenko SVD stain vector estimation and normalization, Reinhard `l-alpha-beta` color transfer, tissue foreground gating, and clinical H-score quantification (`0..300`):
 
 ```python
-from pyfiji import api
+from fijera import api
 
 od = api.rgb_to_optical_density(rgb_img)
 rgb_back = api.optical_density_to_rgb(od)
@@ -448,7 +478,7 @@ hscore = api.quantify_stain_hscore(rgb_img, nuclei_labels, stain="H-DAB")
 Hildebrand & Rüegsegger maximal-inscribed disk/sphere local thickness, exact 2D/3D Euler-Poincaré characteristic, 3D trabecular metrics (`BV/TV`, `Tb.Th`, `Tb.Sp`, `Conn.D`, `DA`), Mean Intercept Length (MIL) fabric anisotropy, 2D/3D Sholl arborization profiling, and box-counting fractal dimension & gliding-box lacunarity:
 
 ```python
-from pyfiji import api
+from fijera import api
 
 thick_2d = api.local_thickness_2d(mask_2d, spacing=(0.5, 0.5))
 thick_3d = api.local_thickness_3d(vol_3d, spacing=(1.0, 0.5, 0.5))
@@ -464,7 +494,7 @@ frac = api.fractal_lacunarity(mask_2d, min_box=2, num_scales=8)
 Pure-NumPy multi-scale feature extraction (`gaussian`, `gradient`, `laplacian`, `dog`, `hessian`, `structure`), Random Forest pixel classification from sparse scribbles or ROIs, tabular `ResultsTable`/dict object classification, and pickle-free JSON model serialization:
 
 ```python
-from pyfiji import api
+from fijera import api
 
 feat2d, names2d = api.extract_pixel_features_2d(img_2d, sigmas=(1.0, 2.0, 4.0))
 feat3d, names3d = api.extract_pixel_features_3d(vol_3d, sigmas=(1.0, 2.0))
@@ -483,7 +513,7 @@ reloaded = api.classifier_from_json("pixel_model.json")
 Smooth 2D FFT bandpass filtering, rotated directional curtain destriping, B3-spline *à trous* wavelet decomposition/reconstruction and MAD thresholding, multi-orientation complex Gabor filter banks, FLIM/spectral harmonic phasor projection & gating, and Transport-of-Intensity Equation (TIE) quantitative phase retrieval:
 
 ```python
-from pyfiji import api
+from fijera import api
 
 bp = api.bandpass_filter_2d(img_2d, filter_large=40.0, filter_small=3.0)
 destriped = api.destripe_fourier_2d(img_2d, angle_deg=0.0, sigma_perp=3.0)
@@ -509,41 +539,53 @@ phase = api.retrieve_phase_tie(below_focus, in_focus, above_focus, dz=1.0, pixel
 
 ## 2. Running Macros, Scripts, Batch Folders & Diagnostics Headlessly
 
-PyFiji provides display-free CLI flags that run without opening Qt windows:
+Fijera provides display-free CLI flags that run without opening Qt windows.
 
 ```bash
 # Environment, Qt, codec, optional format, and plugin diagnostics
-python -m pyfiji --info
-python -m pyfiji --info --json
+python -m fijera --info
+python -m fijera --info --json
+
+# Check literal macro commands and paths before running a macro
+python -m fijera --doctor path/to/script.ijm --json
 
 # List discovered directory (pyfiji.config) and pip (entry_points) plugins
-python -m pyfiji --list-plugins --ijpath path/to/ij_dir
-python -m pyfiji --list-plugins --json
+python -m fijera --list-plugins --ijpath path/to/ij_dir
+python -m fijera --list-plugins --json
 
 # Run an .ijm macro or .py script headlessly in batch mode
-python -m pyfiji --no-prefs --batch path/to/script.ijm "optional_arg"
-python -m pyfiji --no-prefs --batch path/to/analysis.py
+python -m fijera --no-prefs --batch path/to/script.ijm "optional_arg"
+python -m fijera --no-prefs --batch path/to/analysis.py
 
 # Batch-process a folder of microscopy files headlessly without Qt
-pyfiji --batch-folder ./raw --macro seg.ijm --pattern "*.ome.tif,*.tif" --out-dir ./out --json
-pyfiji --no-prefs --batch-folder ./raw --eval 'run("Measure");' --recursive --virtual --fail-fast
+fijera --batch-folder ./raw --macro seg.ijm --pattern "*.ome.tif,*.tif" --out-dir ./out --json
+fijera --no-prefs --batch-folder ./raw --eval 'run("Measure");' --recursive --virtual --fail-fast
 
 # Validate or execute a declarative JSON/YAML pipeline headlessly without Qt
-python -m pyfiji --pipeline workflow.yaml --set input_path=raw.tif --report provenance.json --json
-python -m pyfiji --pipeline workflow.yaml --dry-run
+python -m fijera --pipeline workflow.yaml --set input_path=raw.tif --report provenance.json --json
+python -m fijera --pipeline workflow.yaml --dry-run
 
 # Evaluate an inline macro expression or run a single menu command headlessly
-python -m pyfiji --no-prefs --batch --eval 'run("Blobs (25K)"); getStatistics(area, mean); print(mean);'
-python -m pyfiji --no-prefs --batch --run "Nuclei Segmentation Demo..."
-
-# Launch the GUI and execute a macro/script immediately after startup
-python -m pyfiji --open sample.tif --macro path/to/script.ijm
+python -m fijera --no-prefs --batch --eval 'run("Blobs (25K)"); getStatistics(area, mean); print(mean);'
+python -m fijera --no-prefs --batch --run "Nuclei Segmentation Demo..."
 ```
 
-`pyfiji --version` prints the installed package version and exits. You can also invoke the folder batch runner directly from Python via `api.batch_process(...)` (thin facade over `pyfiji.ext.batch.run_batch_folder(...)`):
+`--doctor` reads one or more `.ijm` files and reports literal `run("command", "options")`
+and `open("path")` calls by line number. It skips comments and treats computed
+commands, options, or paths as dynamic. The scan checks command names and file
+extensions without running the macro or opening the images. For a `.czi` path it
+tries importing `pylibCZIrw.czi` first and falls back to `czifile` (included in
+`fijera[formats]`). Either backend suffices. The CLI exits with status `0` when it
+produces a report, even when there are findings. With `--json`, check `ok` and
+`findings` for compatibility. An unreadable macro file gives exit status `1`.
+
+To run a macro on desktop startup, install `fijera[gui]` and use
+`fijera --open sample.tif --macro path/to/script.ijm`.
+
+`fijera --version` prints the installed package version and exits. You can also invoke the folder batch runner directly from Python via `api.batch_process(...)` (thin facade over `fijera.ext.batch.run_batch_folder(...)`):
 
 ```python
-from pyfiji import api
+from fijera import api
 
 summary = api.batch_process(
     "./raw",
@@ -567,7 +609,7 @@ Because `api.to_numpy` exposes standard NumPy arrays, `api.labels_to_rois` / `ap
 import numpy as np
 from scipy import ndimage
 from skimage import filters, measure, morphology
-from pyfiji import api
+from fijera import api
 
 imp = api.open_image("nuclei.tif")
 plane = api.to_numpy(imp)
@@ -589,7 +631,7 @@ api.dicts_to_results(
 
 ```python
 import napari
-from pyfiji import api
+from fijera import api
 
 imp = api.open_image("hyperstack.ome.tif")
 data, layer_kwargs, layer_type = api.to_napari_layer(imp, hyperstack=True)
@@ -598,7 +640,7 @@ viewer = napari.Viewer()
 viewer.add_image(data, **layer_kwargs)
 if imp.roi is not None:
     mask = api.roi_to_mask(imp.roi, (imp.height, imp.width))
-    viewer.add_labels(mask.astype("uint16"), name="PyFiji ROI")
+    viewer.add_labels(mask.astype("uint16"), name="Fijera ROI")
 
 # Reconstruct a calibrated ImagePlus from Napari layer data and metadata
 roundtrip_imp = api.from_napari_layer(data, layer_kwargs)
@@ -608,7 +650,7 @@ napari.run()
 ### `xarray` (optional)
 
 ```python
-from pyfiji import api
+from fijera import api
 
 imp = api.open_image("hyperstack.ome.tif")
 da = api.to_xarray(imp)                  # DataArray with calibrated T/Z/C/Y/X coords & attrs
@@ -618,7 +660,7 @@ restored_imp = api.from_xarray(da)       # reconstructs calibrated ImagePlus
 ### `pandas` (optional)
 
 ```python
-from pyfiji import api
+from fijera import api
 
 df = api.to_dataframe()                  # converts active ResultsTable (or pass rt)
 rt_back = api.from_dataframe(df, title="Measurements")
@@ -628,7 +670,10 @@ rt_back = api.from_dataframe(df, title="Measurements")
 
 ## 4. Authoring & Distributing `pip`-Installable GUI Plugins
 
-PyFiji discovers third-party plugins both from `<imagej dir>/plugins/<Name>/pyfiji.config` directories and from installed Python packages declaring the `[project.entry-points."pyfiji.plugins"]` group (see [Writing a PyFiji plugin](plugins.md)).
+Fijera discovers third-party plugins from `<imagej dir>/plugins/<Name>/pyfiji.config`
+directories and from installed Python packages declaring the `fijera.plugins`
+entry-point group. The legacy `pyfiji.plugins` group also works. See the
+[plugin guide](plugins.md).
 
 ### Minimal `pyproject.toml` + Package Layout
 
@@ -648,12 +693,12 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pyfiji-my-plugin"
+name = "fijera-my-plugin"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = ["numpy"]
 
-[project.entry-points."pyfiji.plugins"]
+[project.entry-points."fijera.plugins"]
 my_plugin = "my_ome_plugin:get_plugins"
 
 [tool.setuptools]
@@ -663,10 +708,10 @@ packages = ["my_ome_plugin"]
 `my_ome_plugin/__init__.py`:
 
 ```python
-from pyfiji import api
-from pyfiji.ij1 import macro
-from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ
+from fijera import api
+from fijera.ij1 import macro
+from fijera.ij1.generic_dialog import GenericDialog
+from fijera.ij1.ij import IJ
 
 
 class MyCommand:
@@ -704,7 +749,7 @@ def get_plugins():
     ]
 ```
 
-Install locally during development with `pip install -e my_ome_plugin` and verify discovery with `python -m pyfiji --list-plugins`.
+Install locally during development with `pip install -e my_ome_plugin` and verify discovery with `python -m fijera --list-plugins`.
 
 ### Reference Example Plugins in This Repository
 

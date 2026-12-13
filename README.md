@@ -17,7 +17,7 @@
 
 ## Why Fijera?
 
-**Your `.ijm` macros run on a headless server, with no JVM and no display.** This is the one concrete thing Fijera does that the Java original cannot. Of the 100 core macros in the in-repo regression corpus, **87 run cleanly under Fijera with no display at all**; unmodified `ij-1.54p.jar` started with `-Djava.awt.headless=true` fails those same macros with `java.awt.HeadlessException`, because ImageJ 1.x builds AWT windows for dialogs, the ROI Manager and results tables whether or not you asked for a GUI. If you have ever wrapped ImageJ in `xvfb-run` to get a batch job through CI, that is the problem Fijera removes:
+**Run supported `.ijm` macros on a headless server with no JVM and no display.** Fijera's in-repo regression corpus recorded **240/240 passing** in the frozen validation snapshot. The batch engine can run supported commands that use dialogs, the ROI Manager, and results tables without opening windows.
 
 ```bash
 pip install fijera            # no Java, no Xvfb, no Fiji.app
@@ -47,7 +47,7 @@ napari.Viewer().add_image(data, **layer_kwargs)    # layer_type == "image"
 - **Not every ImageJ 1.x command is ported yet.** Unported commands, options and branches raise `NotTranscribed` naming what is missing; [`docs/unbuilt-inventory.md`](docs/unbuilt-inventory.md) lists them.
 - **Fiji's bundled plugins are not included.** Fijera covers ImageJ 1.x itself plus its own cleanroom Python extensions.
 - **The look is Fiji on Windows.** The GUI is matched by eye to Fiji 2.14.0 on Windows ([ADR 0001](docs/adr/0001-fidelity-target.md)); on macOS and Linux it draws the same Windows-style widgets inside the operating system's own window frames.
-- **No Bio-Formats.** Vendor formats come from optional pure-Python readers (`.nd2`, `.czi`, `.lif`, OME-Zarr) via the `formats` extra. Macros that call `run("Bio-Formats Importer", ...)` need the one-line rewrite in [Migrating a Bio-Formats macro](#migrating-a-bio-formats-macro).
+- **Vendor format support.** Install `fijera[formats]` for `.nd2`, `.czi`, `.lif`, and OME-Zarr. Formats such as `.vsi`, `.oir`, and `.ims` have no Fijera reader. See [Migrating a Bio-Formats macro](#migrating-a-bio-formats-macro) for supported inputs.
 - **Performance differs from Java ImageJ.** [`benchmarks/README.md`](benchmarks/README.md) has measured timings against headless ImageJ 1.54p. Layer B is pure NumPy with no GPU path: the Layer-B workflows are benchmarked at `2048x2048` and scale roughly linearly in pixel count from there, so whole-slide or large light-sheet volumes want tiling or a dedicated accelerated library.
 - **Layer B is validated analytically, not against Fiji plugins.** The cleanroom `fijera.ext` modules are checked against closed-form ground truths and published invariants ([`docs/validation.md`](docs/validation.md)), not against TrackMate, Coloc 2 or DeconvolutionLab output; they are independent implementations of the same published methods, so numbers will not match those plugins digit for digit.
 
@@ -65,19 +65,25 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 
 pip install fijera                 # headless library + CLI, no Qt, no display
 pip install "fijera[gui]"          # adds PySide6-Essentials for the desktop app
-pip install "fijera[codecs,formats]"   # LZW TIFF + .nd2/.czi/.lif/OME-Zarr readers
+pip install "fijera[formats]"      # .nd2/.czi/.lif/OME-Zarr readers
+pip install "fijera[codecs]"       # LZW TIFF support
 pip install "fijera[all]"          # everything above
 ```
 
 `pip install fijera` is the one to use on a server, in CI or in a container: it installs the
 `.ijm` macro engine, the `ij.*` compatibility layer and `fijera.api` with no Qt dependency at
-all. Add `[gui]` only when you want the window. `fijera --doctor` prints which extras are
-present and which optional readers and codecs are therefore available:
+all. Add `[gui]` for the desktop app. Use `fijera --info` for environment, extras, and
+codec diagnostics. Use `--doctor` to check one or more `.ijm` files before running them.
 
 ```bash
-fijera --doctor                    # environment, extras, readers, codecs
-fijera --doctor segment_nuclei.ijm # plus: which commands in this macro are unported
+fijera --info
+fijera --doctor segment_nuclei.ijm --json
 ```
+
+The scanner checks literal `run("command", "options")` and `open("path")` calls without
+executing the macro. It flags dynamic calls, unsupported commands and formats, and missing
+optional readers. For `.czi`, it checks for an importable `pylibCZIrw.czi` first, then
+`czifile`, which is included in `fijera[formats]`.
 
 Until `v0.5.0` is published on PyPI, you can install directly from GitHub or from a wheel attached to each release:
 
@@ -118,13 +124,17 @@ run("Bio-Formats Importer", "open=/data/sample.nd2 color_mode=Default view=Hyper
 open("/data/sample.nd2");
 ```
 
-The same rewrite applies to `.czi`, `.lif` and `.ome.zarr`; `open()` dispatches on the file extension and keeps the hyperstack dimensions and spatial calibration the reader reports. From Python the equivalent is `api.open_image("/data/sample.nd2")`, with `virtual=True` for lazy planes. Run `fijera --doctor macro.ijm` first: it lists every command in the macro that Fijera would refuse, including Bio-Formats calls, before you spend a batch run finding out.
+The same rewrite applies to `.czi`, `.lif`, and `.ome.zarr`. From Python, use
+`api.open_image("/data/sample.nd2")`. The ND2, CZI, and LIF readers can ignore singleton
+extra dimensions. They raise `ValueError` for non-singleton excess dimensions such as
+multiple ND2 positions, CZI scenes, or LIF mosaic tiles. Export a single position,
+scene, or tile before opening. Use `virtual=True` for lazy TIFF and OME-TIFF planes.
 
 ## Quickstart
 
 ### 1. Desktop app & headless CLI
 
-Launch the GUI with the `fijera` command (or `python -m fijera`; `pyfiji` remains as a compatibility alias):
+With `fijera[gui]` or `fijera[all]` installed, launch the GUI with `fijera` or `python -m fijera`.
 
 ```bash
 fijera
@@ -168,25 +178,32 @@ IJ.run(imp, "Gaussian Blur...", "sigma=2")
 
 Run `.py` scripts from **`Plugins > Macros > Run...`**, the built-in **Editor** (`File > Open...` → `Run`), or `fijera --batch script.py`.
 
-### 3. Zero-copy NumPy & `ImagePlus` workflow (`fijera.api`)
+### 3. Calibrated headless workflow (`fijera.api`)
+
+This example uses the base install. It wraps a NumPy stack, saves its physical
+calibration in OME-TIFF, and reads one plane back lazily.
 
 ```python
 import numpy as np
 from fijera import api
 
-imp = api.open_image("sample.tif")       # supports TIFF, OME-TIFF, .npy/.npz, and [formats]
-arr = api.to_numpy(imp)                  # zero-copy NumPy view of ImagePlus pixel data
-scaled = np.clip(arr.astype(np.float32) * 1.5, 0, 65535).astype(arr.dtype)
-out = api.from_numpy(scaled, title="Scaled", show=True)
+pixels = np.arange(24, dtype=np.uint16).reshape(2, 3, 4)  # Z, Y, X
+imp = api.from_numpy(pixels, title="Calibrated stack")
+api.set_calibration(imp, pixel_width=0.25, pixel_height=0.5, pixel_depth=1.5, unit="µm")
+path = api.save_ome_tiff(imp, "calibrated.ome.tif", compression="deflate")
 
-# Save as a calibrated OME-TIFF or OME-Zarr pyramid, then stream lazily in O(1) RAM:
-api.save_ome_tiff(out, "large_stack.ome.tif", compression="deflate")
-api.save_ome_zarr(out, "large_stack.ome.zarr", levels=3)   # requires fijera[formats]
-vstack = api.open_image("large_stack.ome.tif", virtual=True)
-slice1 = api.to_numpy(vstack, slice_index=1)
+with api.open_image(path, virtual=True) as reopened:
+    plane = api.to_numpy(reopened, slice_index=1)  # 1-based plane index
+    calibration = api.get_calibration(reopened)
+    print(calibration["axes"], calibration["scale"], calibration["unit"])
 ```
 
-See [`docs/python-api.md`](docs/python-api.md) for the full Python API, virtual-stack, OME-Zarr, `--batch-folder` CLI, and `scikit-image` / `scipy.ndimage` / `napari` / `xarray` interop guide (`to_napari_layer`, `to_xarray`, `labels_to_rois`, `get_calibration`).
+Native `uint8`, `uint16`, and `float32` grayscale arrays can share memory with an
+in-memory `ImagePlus`. Dtype conversion, RGB packing, and flattening incompatible
+strides allocate new storage. Use `hyperstack=True` to retain the native axis
+layout, or `copy=True` for isolated pixels.
+
+See [`docs/python-api.md`](docs/python-api.md) for the full Python API, virtual-stack, OME-Zarr (`save_ome_zarr` with `fijera[formats]`), `--batch-folder` CLI, and `scikit-image` / `scipy.ndimage` / `napari` / `xarray` interop guide (`to_napari_layer`, `to_xarray`, `labels_to_rois`, `get_calibration`).
 
 ### 4. Write & install a `pip` plugin (`entry_points`)
 
@@ -260,14 +277,19 @@ To install directly from GitHub with extras, run `pip install "fijera[formats] @
 
 These run from a checkout with the virtual environment active.
 
-End-to-end ImageJ 1.x tasks are graded by the 10-workflow **core IJ1 workflow acceptance suite** in `workflows/` (248/249 graded steps passing):
+The frozen validation snapshot recorded **248/249 graded steps passing** in the core
+IJ1 workflow acceptance suite, with one deliberate refusal. It also recorded one
+network-dependent step and two ungraded steps.
 
 ```bash
 python workflows/run.py
 python workflows/run.py 8 10   # run specific workflows
 ```
 
-For real-world `.ijm` macro coverage and PyFiji vs. headless ImageJ 1.54p timing/parity numbers, run the **240-macro** in-repo regression benchmark corpus (see [`benchmarks/README.md`](benchmarks/README.md), **240/240 passing**):
+For real-world `.ijm` macro coverage, run the **240-macro** in-repo regression benchmark
+corpus (**240/240 passing** in the frozen snapshot). The snapshot's ImageJ 1.54p
+conformance run recorded 111 exact matches, 6 divergences, 14 errors, and 109 blocked
+cases. See [`benchmarks/README.md`](benchmarks/README.md) for benchmark details.
 
 ```bash
 python benchmarks/macro_corpus.py
