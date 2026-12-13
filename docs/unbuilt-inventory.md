@@ -88,8 +88,13 @@ Fiji boundaries:
   manifest. Bare or undeclared `.py` files under `plugins/` are treated as Fiji Jython
   scripts and are deliberately not imported or executed; they continue to refuse by name.
 - **TIFF compression 7 (JPEG-in-TIFF)**:
-  `src/pyfiji/ij1/opener.py` refuses TIFF compression code 7 (`workflow 9.35 compr/jpeg.tif`),
-  matching ImageJ 1.x's `ImageReader`, which handles PackBits, LZW, and Deflate only.
+  ImageJ 1.54p's `ImageReader` has no JPEG-in-TIFF decoder. `TiffDecoder` rejects
+  compression 7 except for a thumbnail path for images narrower than 500 pixels
+  (`TiffDecoder.java:437–443`). That path leaves the compression set to
+  `COMPRESSION_NONE`, so the reader interprets the JPEG stream as raw pixels and
+  can display garbage. Fijera's `opener.refuse_compression` raises `NotTranscribed`
+  for code 7 at every width to avoid returning those pixels. Workflow `9.35`
+  (`compr/jpeg.tif`) records this deliberate refusal.
 - **Fiji `Auto Threshold` plugin**:
   `Image > Adjust > Auto Threshold` (`fiji.threshold.Auto_Threshold`) is not an ImageJ 1.x
   `ij.*` command, and is now provided by the cleanroom Layer-B extension
@@ -104,11 +109,10 @@ Fiji boundaries:
 
 ## 3. Branch-Level Refusals & Named Absences
 
-Many transcribed classes support their primary workflows while still raising
-`NotTranscribed` on unreached or secondary branches (or documenting unreached arms in
-module docstrings). Rather than pinning static per-method counts in prose—which go stale
-whenever a brief lands or retires a refusal—inspect the live call graph and docstring
-censuses directly:
+At Wave 11 (2026-12-13), the `port_barrier` census scanned 385 Python modules under
+`src/pyfiji` and found 83 definitions that can raise `NotTranscribed`. Of those,
+8 refuse in their entire body and 75 refuse on particular branches. Use the live
+call graph and docstring censuses for current counts and refusal paths.
 
 ```bash
 python tools/port_barrier.py             # barrier verdict per transcribed ij1 method
@@ -117,11 +121,25 @@ python tools/port_barrier.py --method FileSaver.saveAsTiff   # refusal paths bel
 python tools/silent_arms.py              # live census of named absences in docstrings
 ```
 
-### Recently retired branch refusals
+### Recently retired refusals
 
-Each of these raised `NotTranscribed` in an earlier release and now runs, measured against
-ImageJ 1.54p; they are listed so that older notes and issue threads naming them can be read
-correctly, and the censuses above remain the authority on what is left:
+Waves 5–10 brought the count from 87 to 83 refusing definitions and from 9 to 8
+whole-body refusals. Several supported paths shared a single refusal helper.
+[Wave decisions](map/decisions.md)
+
+- Wave 6 added TIFF metadata support for astral Unicode characters using UTF-16
+  surrogate pairs, retiring the refusal in `tiff_encoder._metadata_bytes`.
+- Wave 6 added AVI 2.0 OpenDML index reading. Wave 7 added offset rollover for AVI1
+  files larger than 4 GiB and removed the shared `avi_reader._refuse` helper. That
+  removal brought the whole-body count from 9 to 8.
+- Wave 7 restored the `FileInfoVirtualStack.init` fallback to `IJ.open` after an
+  `OSError` from the TIFF metadata read, retiring its branch refusal.
+- Wave 8 added true 16-bit RGB PNG decoding in `awt_image`, preserving both bytes
+  of each channel sample.
+- Wave 9 retired the `png_writer._palette` refusal on short indexed PNG palettes,
+  matching Java ImageIO on the writer path.
+
+Earlier retirements include the following.
 
 - `HyperStackMaker.label_hyperstack` (hyperstack label glyphs).
 - `Roi.get_group_color` / `Roi.set_group` (ADR 0017 group colours; still `"LUT not found"`
@@ -135,9 +153,6 @@ correctly, and the censuses above remain the authority on what is left:
 - `RasterPainter` crisp (non-antialiased) polygon, polyline, and path arms.
 - `ScaleBar` non-antialiased drawing and its `{0, 255}^3` corner-RGB overlay arms.
 
-On the automated workflow suite (`workflows/run.py`) with Layer-B extensions installed
-(`pyfiji.ext.auto_threshold.install()`), the only remaining miss outside `needs-network`
-and `ungraded` window steps is the deliberate TIFF compression 7 non-goal documented in
-Section 2 above:
-
-1. **Workflow `9.35`**: `compr/jpeg.tif` (TIFF compression 7, refused by `opener.py` just like `ImageReader.java`)
+The Wave 11 workflow run passed 248/249 graded steps with the Layer-B
+`Auto Threshold` extension installed. Workflow `9.35` is the sole graded refusal.
+[Workflow validation](validation.md#wave-11-results-at-v050)
