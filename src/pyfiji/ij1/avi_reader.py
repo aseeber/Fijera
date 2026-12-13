@@ -110,9 +110,9 @@ is the first half of that sentence answered and `ARM_GAPS` is the rest of it nam
              'Y800'/'Y8  '/'GREY', 'Y16 '/'MIL ', 24- and 32-bit RGB, top-down and
              bottom-up, padded and unpadded), the grayscale conversion, the vertical flip,
              both halves of the virtual/in-memory fork, readCompressedFrame (JPEG/MJPG/PNG),
-             all six YUV layout groups (AYUV, UYVY, YUY2, YVYU, and planar 4:2:0), and
-             VirtualStack.translate
-    refused  readAvi2Index and the >4 GB arithmetic
+             all six YUV layout groups (AYUV, UYVY, YUY2, YVYU, and planar 4:2:0),
+             VirtualStack.translate, and the AVI-2 'indx'/'ix00' indices
+    refused  the oversized AVI-1 offset rollover
 
 **The half a *click* wants is the virtual one and it is built.** `staticIsVirtual` is `true`
 (`:204`), so the *Use Virtual Stack* box is ticked by default and `makeStack:420-421` hands
@@ -194,9 +194,8 @@ FOURCC_vids = _fourcc("vids")                                 # :150
 FOURCC_00db = _fourcc("00db")                                 # :151
 FOURCC_00dc = _fourcc("00dc")                                 # :152
 
-#: `:134-135` — ij1 spells `ix00` as a field with no comment beside it; it is the per-stream
 #: AVI-2 sub-index `readAvi2Index` follows an `indx` entry to.
-FOURCC_ix00 = _fourcc("ix00")
+FOURCC_ix00 = _fourcc("ix00")                                 # AVI_Reader.java:138
 
 # `:154-186` — the compression four-character codes, in ij1's own order and grouping.
 NO_COMPRESSION = 0                                            # :155
@@ -270,8 +269,8 @@ AVIF_HASINDEX = 0x00000010                                    # :193
 AVIF_MUSTUSEINDEX = 0x00000020                                # :194
 AVIF_ISINTERLEAVED = 0x00000100                               # :195
 
-AVI_INDEX_OF_CHUNKS = 0x01                                    # :198
-AVI_INDEX_OF_INDEXES = 0x00                                   # :199
+AVI_INDEX_OF_CHUNKS = 0x01                                    # AVI_Reader.java:198
+AVI_INDEX_OF_INDEXES = 0x00                                   # AVI_Reader.java:199
 
 #: `private static final String PATH_KEY`, `:207` — the preference this row remembers its
 #: last file in, and the key whose *default* refused until
@@ -433,13 +432,6 @@ CELL_IS_THE_ERROR_ARM = (
 #: What the demuxer reaches and declines, one entry per arm, each raised **where ij1
 #: branches to it** rather than at the class door.
 ARM_GAPS = {
-    "avi2index": (
-        "reader for the AVI 2.0 index. readAvi2Index:845-911 reads an 'indx' index-of-indices and the "
-        "'ix00' chunk-indices it points at, which is how a file above four gigabytes names "
-        "its frames. ij1's own AVI_Writer writes an 'indx' and then overwrites its "
-        "signature with 'JUNK' (:426-432), so every AVI this repository can produce has an "
-        "'idx1' and none has a readable 'indx' -- the arm has no specimen and would be "
-        "transcribed blind"),
     "oversized": (
         "transcription of the >4 GB arms. isOversizedAvi1 (:234), readAVIX:654-663 and the FOUR_GB "
         "arithmetic at :591-596, :948-949 and :1131-1132 exist for files whose chunk "
@@ -750,9 +742,9 @@ class AVI_Reader(VirtualStack):
     family — so the arm a click takes and the arm a macro took are **different code**, and
     `docs/wayfinder/avi-reader-reference.tsv` drives both over the same files.
 
-    **The dialog, the demuxer, the uncompressed/YUV decoders, compressed JPEG/PNG frames,
-    and `VirtualStack.translate` are here**; the AVI-2 index and >4 GB arithmetic are
-    named in `ARM_GAPS` and refused where ij1 branches to them.
+    **The dialog, the demuxer including AVI-2 indices, the uncompressed/YUV decoders,
+    compressed JPEG/PNG frames, and `VirtualStack.translate` are here.** `ARM_GAPS`
+    records the remaining refusal for oversized AVI-1 offset rollover.
     """
 
     def __init__(self):
@@ -1514,18 +1506,54 @@ class AVI_Reader(VirtualStack):
         self.type_0xdc = FOURCC_00dc + (self.stream_number << 8)   # :840
 
     def read_avi2_index(self, end_position):
-        """readAvi2Index, AVI_Reader.java:845-911 — refused by name, `ARM_GAPS["avi2index"]`.
+        """readAvi2Index, AVI_Reader.java:845-911 — count or locate OpenDML frames.
 
-        **The refusal is here and not at the caller, and the caller matters**: `:746` asks
-        for an `indx` on every file with `throwNotFoundException` false, so a file that has
-        none never reaches this method and a file that has one does. Every AVI
-        `ij.plugin.filter.AVI_Writer` produces is in the first group *by construction* —
-        `:150-155` writes an `indx` and `:426-432` then overwrites its four signature bytes
-        with `JUNK`, leaving the payload behind — so this arm has no specimen this
-        repository can make and `docs/wayfinder/avi-writer-rows.md` is where that unwriting
-        is already written down.
+        The header pass (:744-749) counts every entry in matching standard indices.
+        The second pass (:577-580) records payload positions in index order. Blank
+        entries still occupy a frame number and thus affect later timestamps.
         """
-        _refuse(ARM_GAPS["avi2index"])                        # :846
+        longs_per_entry = self.read_short()                   # AVI_Reader.java:846
+        self.ra_file.read_byte()                              # AVI_Reader.java:847 — subtype
+        index_type = self.ra_file.read_byte()                 # AVI_Reader.java:848
+        entries_in_use = self.read_int()                      # AVI_Reader.java:849
+        chunk_id = self.read_int()                            # AVI_Reader.java:850
+        base_offset = self.read_long()                        # AVI_Reader.java:851
+        self.read_int()                                       # AVI_Reader.java:852 — reserved
+
+        if index_type == AVI_INDEX_OF_INDEXES:                # AVI_Reader.java:865
+            if longs_per_entry != 4:                          # AVI_Reader.java:866
+                return
+            for _ in range(entries_in_use):                   # AVI_Reader.java:867
+                offset = self.read_long()                     # AVI_Reader.java:868
+                size = self.read_int()                        # AVI_Reader.java:869
+                self.read_int()                               # AVI_Reader.java:870 — duration
+                next_entry = self.ra_file.get_file_pointer()  # AVI_Reader.java:873
+                self.ra_file.seek(offset)                     # AVI_Reader.java:874
+                self.find_fourcc_and_read(                    # AVI_Reader.java:875
+                    FOURCC_ix00, False, offset + size, False)
+                self.ra_file.seek(next_entry)                 # AVI_Reader.java:876
+                if self.frame_number > self.last_frame_to_read:  # AVI_Reader.java:877
+                    break
+        elif index_type == AVI_INDEX_OF_CHUNKS:               # AVI_Reader.java:879
+            if longs_per_entry != 2:                          # AVI_Reader.java:884
+                return
+            if chunk_id not in (self.type_0xdb, self.type_0xdc):  # AVI_Reader.java:885-889
+                return
+            if self.index_for_counting_only:                  # AVI_Reader.java:891
+                self.total_frames_from_index += entries_in_use  # AVI_Reader.java:892
+                return                                        # AVI_Reader.java:893
+            for _ in range(entries_in_use):                   # AVI_Reader.java:895
+                offset = self.read_int() & SIZE_MASK          # AVI_Reader.java:896
+                pos = base_offset + offset                    # AVI_Reader.java:897
+                size = self.read_int()                        # AVI_Reader.java:898
+                if self.is_virtual:                           # AVI_Reader.java:899
+                    IJ.show_progress(self.frame_number / self.last_frame_to_read)
+                if self.frame_number >= self.first_frame and size > 0:  # AVI_Reader.java:900
+                    self.frame_infos.append(                  # AVI_Reader.java:901
+                        [pos, size, self.frame_number * self.dw_micro_sec_per_frame])
+                self.frame_number += 1                        # AVI_Reader.java:905
+                if self.frame_number > self.last_frame_to_read:  # AVI_Reader.java:906
+                    break
 
     def read_old_frame_index(self, end_position):
         """readOldFrameIndex, AVI_Reader.java:914-963 — 'idx1', sixteen bytes an entry.
@@ -2292,17 +2320,9 @@ def _image_plus_for(title, stack):
 #: throwing on a path that is not there -- and it runs on a real file too, uncompressed, in
 #: memory or virtual.
 #:
-#: The sentence it held is `DEMUXER_SENTENCE` above, kept because what it priced is now
-#: **measured**: `ARM_GAPS` is five named arms and
-#: `docs/wayfinder/avi-reader-reference.tsv` prices the two a specimen can reach --
-#: `imageio` over 22 rows and `yuv` over 8. The other three are named with their reason for
-#: having none: `avi2index` because `AVI_Writer:426-432` overwrites its own `'indx'`
-#: signature with `'JUNK'` so this tree cannot produce one, `oversized` because it would
-#: take four gigabytes of AVI, and `hyperstack` because `VirtualStack.translate` is the
-#: identity on every row here. A refusal that moves from a whole class to five named arms,
-#: two of them priced and three of them with a stated reason there is no price, is the thing
-#: #502's rule was written to notice, and this is the first label to leave the queue by
-#: paying most of one mechanism rather than all of it.
+#: The original sentence is `DEMUXER_SENTENCE` above. `AVI_Writer:426-432` overwrites
+#: its own 'indx' signature with 'JUNK', so `tests/test_avi2_index_w6.py` constructs
+#: OpenDML indices directly. Only oversized AVI-1 rollover remains in `ARM_GAPS`.
 MENU_GAPS: dict[str, str] = {}
 
 #: The one label this class answers. No trailing space -- `IJ_Props.txt`'s `import11` has

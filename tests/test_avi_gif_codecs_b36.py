@@ -23,7 +23,6 @@ from pyfiji.ij1 import (
     image_plus as ip_mod,
     lut as lut_mod,
 )
-from pyfiji.ij1.shortfall import NotTranscribed
 
 
 # ---------------------------------------------------------------- helpers
@@ -68,7 +67,7 @@ def _build_synthetic_avi(fourcc: bytes, bit_count: int, width: int, height: int,
 def test_avi_reader_inherits_virtual_stack_translate_and_permutes_slices():
     """`AVI_Reader.get_processor` uses `VirtualStack.translate` (`AVI_Reader.java:438`)."""
     assert ar.AVI_Reader.translate is ar.VirtualStack.translate
-    assert set(ar.ARM_GAPS) == {"avi2index", "oversized"}
+    assert set(ar.ARM_GAPS) == {"oversized"}
 
     path = ars.SPECIMENS / "w-g8-none.avi"
     reader = ar.AVI_Reader()
@@ -253,12 +252,7 @@ def test_remaining_yuv_variants_and_convert_to_gray(tmp_path):
     assert g_i420.ravel().tolist() == list(y_plane)
 
 
-def test_preserved_avi2index_oversized_and_error_refusals():
-    """`avi2index` and `oversized` remain honestly refused; error behavior is intact."""
-    with pytest.raises(NotTranscribed) as exc1:
-        ar.AVI_Reader().read_avi2_index(0)
-    assert ar.ARM_GAPS["avi2index"] in str(exc1.value)
-
+def test_preserved_oversized_and_error_refusals():
     assert "four gigabytes" in ar.ARM_GAPS["oversized"]
     assert "StackTraceElements" in ar.JAVA_FRAMES_ABSENT
 
