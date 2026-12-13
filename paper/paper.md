@@ -58,9 +58,10 @@ tools, deferring to Fiji for Fiji's bundled plugins.
 Fijera has two layers with a strict one-way import boundary.
 
 **Layer A** (`fijera.ij1`, plus an `ij` compatibility package) transcribes ImageJ
-`1.54p`. Each module cites the ImageJ source lines it transcribes, and every
-untranscribed path raises an explicit `NotTranscribed` refusal instead of approximating
-ImageJ. A survey ratchet keeps invented menu rows at zero.
+`1.54p`. Each module cites the ImageJ source lines it transcribes. When execution
+reaches an unimplemented path, Fijera raises `NotTranscribed`. The package-wide census
+identified 83 refusing definitions (79 in `ij1/`), including 8 whole-body refusals and
+75 branch refusals.
 
 **Layer B** (`fijera.ext`, `fijera.api`) holds Python-native extensions, among them 3D
 morphology, tracking, colocalisation, deconvolution, and OME-Zarr, NIfTI and MRC
@@ -70,47 +71,66 @@ Layer A, never the reverse, and adds no invented menu rows on a bare install. Th
 interface is an optional extra (`fijera[gui]`), so the base package is display-free.
 `fijera.api` is a stable NumPy facade with zero-copy image views.
 
-`fijera.bench_core` is the one grading core shared by every corpus: seeded synthetic
-image generators, isolated runtime resets, the `METRIC` output grammar, guards against
-solutions that merely pass a macro through to the engine, and validators for versioned
-JSON data contracts that pin every reported number to the versions that produced it.
+`fijera.bench_core` generates synthetic images from fixed seeds and resets the runtime
+between cases. Macros declare which measurements to compare through `METRIC` records.
+Versioned JSON reports preserve the measurements from each engine and identify the
+software and harness versions.
 
 # Validation
 
-Each result is reproducible with the command shown.
+## Regression and workflow checks
 
-| Suite | Result | Command |
+The repository's regression tests measure whether Fijera 0.5.0 meets the project's
+own expectations. Agreement with ImageJ requires a separate comparison.
+
+| Check | Passed | Command |
 | --- | --- | --- |
-| 10-workflow acceptance suite | 248/249 (one deliberate refusal) | `python workflows/run.py --out-dir <tmp>` |
-| Macro regression corpus | 240/240 | `python benchmarks/macro_corpus.py` |
-| Python script corpus | 50/50 | `python benchmarks/python_script_corpus.py` |
-| Headless ImageJ fatal-error canaries | 3/3 | `python benchmarks/ij_conformance.py --canaries` |
-| Core CI subset | 10/10 exact | `python benchmarks/ij_conformance.py --core-only --canaries --core-subset` |
-| Full conformance run | 106/240 exact | `python benchmarks/ij_conformance.py --canaries --full --workers 4 --contract-out <file>` |
+| Regression macros | 240/240 | `python benchmarks/macro_corpus.py` |
+| Python scripts | 50/50 | `python benchmarks/python_script_corpus.py` |
+| Graded workflow steps | 248/249 | `python workflows/run.py --out-dir <tmp>` |
 
-The 240 macros were written in this repository, so 240/240 is a regression result, not
-independent evidence. Under unmodified headless `ij-1.54p.jar` only 13 of them can be
-checked, because most open dialogs or windows that throw in headless Java. The
-`ij-conformance` harness lifts that baseline: it patches the unmodified jar in-process
-with `ij1-patcher` and `javassist` (all jars SHA-256 pinned), adds six source-cited
-headless fixes, and opens no windows. Of 240 specifications, 106 match exactly (58.6% of
-the 181 arbitrable), 59 exercise Fijera-only extensions, and 75 remain blocked or
-unresolved. Remaining divergences are triage candidates, not confirmed defects.
+Across ten workflows there were 0 wrong results, 0 errors and 1 deliberate refusal
+when opening a TIFF file with compression code 7. Of 252 steps, one required network
+access and two were ungraded, leaving 249 in the denominator.
 
-Differential checking has already fixed real divergences. `open()` on a missing file
-had raised `NotTranscribed`; it now reports ImageJ's `File not found` error and aborts
-the macro. `run()` with an unknown command had returned silently; it now raises
-ImageJ's `Unrecognized command` error, which immediately exposed an invalid command in
-the corpus itself. Parity checks also caught `File.open` / `print(f, s)` line-ending
-expansion, `File.getParent` edge cases, and five macro-language over-accepts
-(`IJ.redirectErrorMessages(false)`, `File.getDefaultDir()`, `Plot.objectCount()`,
-`Plot.appendToStack()`, and free `charAt(s, i)`). The harness also documents upstream
-`ij1-patcher` headless defects, including a null-pointer exception on the particle
-analyzer's null checkbox labels and ignored dialog text/image options.
+## Comparison with headless ImageJ
 
-Layer B has no external oracle; it is checked against closed-form ground truths and
-published invariants (`tests/test_layer_b_validation.py`). Image decoders are held to
-the JDK's own output by digest (`tests/test_jdk_decoders.py`).
+An isolated run against unpatched, headless `ij-1.54p.jar` tested selected macros
+covering tasks such as threshold selection and nonlinear curve fitting. Comparing
+their declared measurements yielded 14/14 exact matches, 0 tolerance-only matches
+and 0 failures.
+
+To test macros that invoke dialogs or windows, `ij-conformance` patches ImageJ in
+memory for headless execution. The harness confirmed that 3/3 fatal-error canaries
+aborted before reporting a measurement, including a macro that called an unknown
+command; two additional diagnostic probes were also recorded.
+
+Portable CI checks 17 specifications (10 core and 7 additional portable cases) using
+three SHA-256-pinned jars, `ij-1.54p`, `ij1-patcher-1.2.6` and `javassist-3.30.2-GA`.
+The full local run adds unpinned jars from the local Fiji installation.
+
+In the full patched run, 111/240 macros classified as `MATCH_EXACT` (within tolerance
+`1e-3` absolute or relative). Both engines produced comparable measurements for 117
+macros—111 matches and 6 divergences (`DIVERGENCE_BUG`)—giving **111/117 (94.9%)**
+agreement.
+For a JPEG with EXIF orientation 6, for example, Fijera reported a height of 48 pixels
+and ImageJ reported 32. A discrepancy alone does not establish which engine is at fault.
+
+Excluding 59 Fijera-only extensions (`NOT_ARBITRABLE_FIJERA_EXT`) sets an upper
+limit of 181 potentially comparable macros. Exact matches covered **111/181 (61.3%)**
+of this larger set, which includes 64 macros with no comparable results. Headless execution
+blocked 39 (`HEADLESS_STILL_BLOCKED`), 14 encountered other errors (`OTHER_ERROR`)
+and 11 involved Layer B or Fiji extensions (`LAYER_B_OR_FIJI_EXT`).
+
+The full run uses `python benchmarks/ij_conformance.py --canaries --full --workers 4 --contract-out report.json`.
+
+## Layer B and the Python API
+
+For Layer B, 12 independent analytical suites in `tests/test_layer_b_validation.py`
+check results against closed-form solutions, brute-force calculations and mathematical
+invariants. For example, rescaling a nonconstant image by a positive factor should
+give a Pearson correlation of one with the original image. Separately, 22/22 display-free
+API benchmarks completed without skips (`python benchmarks/api_bench.py --suite all`).
 
 # AI usage disclosure
 
